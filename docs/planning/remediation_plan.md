@@ -130,7 +130,7 @@ place and listed in Appendix A.
 
 ## 3. Fixed decisions, ground rules and scope freeze
 
-### 3.1 Decisions taken on 2026-12-11
+### 3.1 Decisions taken on 2026-12-11 and 2026-12-14
 
 These are settled and are not re-opened by this plan.
 
@@ -141,6 +141,8 @@ These are settled and are not re-opened by this plan.
 | One-game-per-root lockout | Replace with a BoLD-style all-vs-all protocol | GM retires the two-party theory; EP models and proves the new protocol in Lean; DG builds it |
 | Data availability | EIP-4844 blobs from the start | DA posts actions in blobs; the one-step proof opens action bytes with KZG point evaluations; KZG binding and the trusted setup become named assumptions |
 | Second Lean reviewer | To be recruited | Human statement review gates every Phase 1 and Phase 2 proof; recruiting is a Phase 0 task |
+| Licio integration (2026-12-14) | Pull LI.0 to LI.3 and LI.5 forward | Only LI.4, the Sepolia pin, waits for M4 (§12.1) |
+| Mechanical mirroring (2026-12-14) | Required before Sepolia, not softened | MV is required for M4; TR.1 keeps the README claim as register debt that MV.1 closes (§11.3) |
 
 ### 3.2 Ground rules for every unit
 
@@ -446,10 +448,11 @@ theorems.  The API-stability gate allowlists all 295 bindings it would
 otherwise flag.  Four workflows (fuzz, keccak256 hash link, keccak
 cross-stack, secp256k1 link) are in GitHub's `disabled_inactivity`
 state.  The release gate has never run.  `cargo deny` went red with no
-code change between August and December 2026: RustSec advisories
-against `rustls`, `rustls-webpki`, `serde_json`, `crypto-bigint` (via
-`k256`) and `libsqlite3-sys` (via `rusqlite`), plus a yanked
-`pin-project-lite`.  Twenty-three Rust tests that
+code change between August and December 2026 (RustSec advisories
+against `rustls`, `rustls-webpki`, `serde_json`, `crypto-bigint` and
+`libsqlite3-sys`, plus a yanked `pin-project-lite`); that was fixed in
+v0.14.2, alongside this plan, by moving to `k256` 0.14 and `rusqlite`
+0.44.  Twenty-three Rust tests that
 compare against the Lean binary return early when it is absent.  No
 branch is protected.
 
@@ -460,7 +463,7 @@ branch is protected.
 | QG.2 | M | QG.0 | Vacuity gate (detail below) | A self-test fixture with an uninhabited trace type fails the gate; the gate runs report-only on `main` (the `ResponseTrace` headlines are listed, not failing) until GM.1 switches it to failing |
 | QG.3 | S | QG.0 | Consumer report: theorems with no reference outside their own file that are neither `@[headline]` nor `@[api]`; report mode first | Count published in CI; switched to failing after TR.5 |
 | QG.4 | M | QG.0 | Regenerate the 295 unascribed API pins as ascribed pins from the elaborated signatures (the registry prints each type), then delete the allowlist | `tools/api_stability_allowlist.txt` removed |
-| QG.5 | M | none | Clear `cargo deny`: a semver-compatible `cargo update` for `rustls`, `rustls-webpki`, `serde_json` and `pin-project-lite`, then the `k256` and `rusqlite` major upgrades that bring `crypto-bigint` ≥ 0.7.6 and `libsqlite3-sys` ≥ 0.39; re-enable the four disabled workflows and give each a `push`/`pull_request` path trigger so inactivity cannot disable it again; widen `ci-keccak-crossstack.yml` paths to `LegalKernel/FaultProof/**`, `Encoding/**`, `Laws/**`, `Authority/**`; build the Lean binary in `ci-rust.yml` and set `KNOMOSIS_REQUIRE_BINARY=1` so `real_knomosis_*` tests fail rather than return | No test path returns ok without comparing; the workflows API reports every workflow `active` |
+| QG.5 | M | none | Keep `cargo deny` green: a scheduled weekly run so a new advisory surfaces without waiting for a PR, and a decision on moving TLS from `ring` to the post-quantum-capable `aws-lc-rs` provider (rustls 0.23.48 deprecated `ring::default_provider`; `knomosis_host::tls::ring_provider` is the single call site); re-enable the four disabled workflows and give each a `push`/`pull_request` path trigger so inactivity cannot disable it again; widen `ci-keccak-crossstack.yml` paths to `LegalKernel/FaultProof/**`, `Encoding/**`, `Laws/**`, `Authority/**`; build the Lean binary in `ci-rust.yml` and set `KNOMOSIS_REQUIRE_BINARY=1` so `real_knomosis_*` tests fail rather than return | No test path returns ok without comparing; the workflows API reports every workflow `active` |
 | QG.6 | S | QG.5 | Cut a `v0.14.x-rc` tag so `ci-release-gate.yml` runs once; fix what it finds | One green run recorded |
 | QG.7 | S | QG.5 | Branch protection on `main` in both repositories: required checks, no direct pushes, merge commits allowed; CODEOWNERS second owner once the reader is identified | The protection API returns an object |
 | QG.8 | S | none | Pull request template section "Statements introduced or changed": full signature, witness, consumer | Template in `.github/`; used from HP onward |
