@@ -167,7 +167,7 @@ fn reload_server_config(current: &SharedConfig, tls: &TlsConfig) {
 /// client-certificate verifier **requiring** a chain to that CA, optionally
 /// **checking revocation** against the `--mtls-crl` CRL bundle.
 fn build_server_config(tls: &TlsConfig) -> Result<Arc<ServerConfig>, TlsSetupError> {
-    use knomosis_host::tls::{load_certs, load_private_key};
+    use knomosis_host::tls::{load_certs, load_private_key, ring_provider};
 
     let certs = load_certs(&tls.cert).map_err(TlsSetupError::Cert)?;
     let key = load_private_key(&tls.key).map_err(TlsSetupError::Key)?;
@@ -175,8 +175,8 @@ fn build_server_config(tls: &TlsConfig) -> Result<Arc<ServerConfig>, TlsSetupErr
     // Per-config crypto-provider pinning (mirrors `knomosis_host::tls`): the
     // resulting config always uses `ring`, regardless of any process default a
     // downstream consumer may have installed.
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let _ = ring_provider().install_default();
+    let provider = Arc::new(ring_provider());
 
     let builder = ServerConfig::builder_with_provider(Arc::clone(&provider))
         .with_protocol_versions(&[&rustls::version::TLS13])
@@ -599,7 +599,7 @@ mod handshake_tests {
         client_auth: Option<(&Path, &Path)>,
         req: &[u8],
     ) -> std::io::Result<Vec<u8>> {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(knomosis_host::tls::ring_provider());
         let builder = rustls::ClientConfig::builder_with_provider(provider)
             .with_protocol_versions(&[&rustls::version::TLS13])
             .unwrap()

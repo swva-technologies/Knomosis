@@ -138,8 +138,8 @@ impl TlsConfigBuilder {
         // via the global default path get the same provider; the
         // load-bearing pin for knomosis-host's server side is the
         // explicit `builder_with_provider` call below.
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+        let _ = ring_provider().install_default();
+        let provider = std::sync::Arc::new(ring_provider());
 
         // Pick the protocol versions.
         let versions: &[&SupportedProtocolVersion] = if self.allow_tls12 {
@@ -174,6 +174,23 @@ fn pem_io_error(path: &Path, err: pem::Error) -> TlsConfigError {
         path: path.to_path_buf(),
         source,
     }
+}
+
+/// The `ring`-backed rustls crypto provider every Knomosis TLS endpoint
+/// pins (this crate's server side and `knomosis-gateway`'s).
+///
+/// rustls 0.23.48 deprecated `rustls::crypto::ring::default_provider`
+/// because `ring` offers no post-quantum key exchange (ML-KEM hybrid).
+/// The only rustls provider that does is `aws-lc-rs`, a large C/CMake
+/// build that would be a new supply-chain surface under
+/// `runtime/deny.toml`; moving to it is tracked as remediation-plan unit
+/// QG.5's follow-up rather than done silently here.  Until then this is
+/// the ONE place the deprecated constructor is called, so the switch is a
+/// one-line change and the `allow` cannot spread.
+#[must_use]
+#[allow(deprecated)]
+pub fn ring_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
 }
 
 /// Load PEM-encoded certificates from a file.  Returns the

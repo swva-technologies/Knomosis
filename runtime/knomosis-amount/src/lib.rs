@@ -74,7 +74,7 @@ use core::cmp::Ordering;
 use core::fmt;
 use core::str::FromStr;
 
-use crypto_bigint::{CheckedAdd, CheckedMul, CheckedSub, Encoding, NonZero, U256};
+use crypto_bigint::{CheckedAdd, CheckedSub, Encoding, NonZero, U256};
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -256,7 +256,7 @@ impl Amount {
     /// The canonical fixed-width big-endian encoding.
     #[must_use]
     pub fn to_be_bytes(self) -> [u8; AMOUNT_BYTES] {
-        self.0.to_be_bytes()
+        self.0.to_be_bytes().into()
     }
 
     /// Decode from the canonical fixed-width big-endian encoding.
@@ -266,7 +266,7 @@ impl Amount {
     /// decoder infallible where the `u128` one had to reject.
     #[must_use]
     pub fn from_be_bytes(bytes: [u8; AMOUNT_BYTES]) -> Self {
-        Self(U256::from_be_bytes(bytes))
+        Self(U256::from_be_bytes(bytes.into()))
     }
 
     /// The canonical fixed-width LITTLE-endian encoding.
@@ -278,13 +278,13 @@ impl Amount {
     /// Both are provided so no caller hand-rolls a reversal.
     #[must_use]
     pub fn to_le_bytes(self) -> [u8; AMOUNT_BYTES] {
-        self.0.to_le_bytes()
+        self.0.to_le_bytes().into()
     }
 
     /// Decode from the canonical fixed-width little-endian encoding.
     #[must_use]
     pub fn from_le_bytes(bytes: [u8; AMOUNT_BYTES]) -> Self {
-        Self(U256::from_le_bytes(bytes))
+        Self(U256::from_le_bytes(bytes.into()))
     }
 
     /// Decode from a big-endian slice, requiring exactly

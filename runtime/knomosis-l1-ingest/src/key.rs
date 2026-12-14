@@ -45,6 +45,7 @@
 //! adjudicates at the fault-proof game's terminal step.
 
 use k256::ecdsa::{RecoveryId, Signature, SigningKey, VerifyingKey};
+use k256::elliptic_curve::scalar::IsHigh;
 use sha3::{Digest, Keccak256};
 use zeroize::Zeroizing;
 
@@ -209,7 +210,7 @@ impl BridgeActorKey {
         let signing_key = SigningKey::from_slice(&buf).map_err(|_| KeyError::InvalidScalar)?;
         // Cache the SEC1-compressed public key.
         let verifying = VerifyingKey::from(&signing_key);
-        let pk_bytes = verifying.to_encoded_point(true);
+        let pk_bytes = verifying.to_sec1_point(true);
         if pk_bytes.as_bytes().len() != COMPRESSED_PUBKEY_LEN {
             // k256 invariant — would only fire if k256 changed
             // the compressed encoding length.
@@ -334,20 +335,22 @@ impl BridgeActorKey {
         }
         let signing_key = SigningKey::from_slice(self.private_bytes.as_ref())
             .map_err(|_| KeyError::InvalidScalar)?;
-        let (sig, recid): (Signature, RecoveryId) = signing_key
-            .sign_prehash_recoverable(prehash)
-            .map_err(|_| KeyError::InvalidScalar)?;
-        // Belt-and-suspenders: explicitly normalise to low-s.
-        // `k256::ecdsa::Signature::normalize_s` returns `Some` iff
-        // the input was high-s; negating `s` flips the recovered
-        // point's y-parity, so the recovery id is flipped in
-        // lockstep.
-        let (normalised, recid) = match sig.normalize_s() {
-            Some(low_s) => (
-                low_s,
+        // Infallible since k256 0.14: the prehash length is checked
+        // above and the scalar was validated by `from_slice`.
+        let (sig, recid): (Signature, RecoveryId) = signing_key.sign_prehash_recoverable(prehash);
+        // Belt-and-suspenders: explicitly normalise to low-s.  k256
+        // already does (`NORMALIZE_S`), but the wire refuses high-s,
+        // so this does not rely on it.  Negating `s` flips the
+        // recovered point's y-parity, so the recovery id is flipped
+        // in lockstep.  (`normalize_s` is total since ecdsa 0.17, so
+        // the high-s test is explicit.)
+        let (normalised, recid) = if bool::from(sig.s().is_high()) {
+            (
+                sig.normalize_s(),
                 RecoveryId::new(!recid.is_y_odd(), recid.is_x_reduced()),
-            ),
-            None => (sig, recid),
+            )
+        } else {
+            (sig, recid)
         };
         let bytes = normalised.to_bytes();
         if bytes.len() != SIGNATURE_LEN - 1 {

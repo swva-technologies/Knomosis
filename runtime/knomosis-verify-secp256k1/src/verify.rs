@@ -284,7 +284,7 @@ pub fn verify_signed_message(pk: &[u8], msg: &[u8], sig: &[u8]) -> bool {
     let Ok(recovered) = VerifyingKey::recover_from_prehash(&digest, &signature, recovery_id) else {
         return false;
     };
-    let recovered_sec1 = recovered.to_encoded_point(true);
+    let recovered_sec1 = recovered.to_sec1_point(true);
     recovered_sec1.as_bytes().ct_eq(pk).unwrap_u8() == 1
 }
 
@@ -840,6 +840,7 @@ mod wire_tests {
 
     use super::{verify_signed_message, ETH_V_EVEN_Y, ETH_V_ODD_Y, WIRE_SIGNATURE_LEN};
     use k256::ecdsa::SigningKey;
+    use k256::elliptic_curve::scalar::IsHigh;
     use sha3::{Digest, Keccak256};
 
     /// Deterministic test key (scalar `0x01…01`, matching the
@@ -855,18 +856,17 @@ mod wire_tests {
         let mut hasher = Keccak256::new();
         hasher.update(msg);
         let digest = hasher.finalize();
-        let (sig, recid) = key
-            .sign_prehash_recoverable(&digest)
-            .expect("signing succeeds");
+        let (sig, recid) = key.sign_prehash_recoverable(&digest);
         // Belt-and-suspenders low-s normalisation with the matching
         // recovery-id parity flip (the same discipline the
         // production signer in `knomosis-l1-ingest` follows).
-        let (sig, recid) = match sig.normalize_s() {
-            Some(normalised) => (
-                normalised,
+        let (sig, recid) = if bool::from(sig.s().is_high()) {
+            (
+                sig.normalize_s(),
                 k256::ecdsa::RecoveryId::new(!recid.is_y_odd(), recid.is_x_reduced()),
-            ),
-            None => (sig, recid),
+            )
+        } else {
+            (sig, recid)
         };
         let mut out = [0u8; WIRE_SIGNATURE_LEN];
         out[..64].copy_from_slice(&sig.to_bytes());
@@ -876,7 +876,7 @@ mod wire_tests {
 
     /// The compressed public key of [`test_key`].
     fn test_pk() -> [u8; 33] {
-        let point = test_key().verifying_key().to_encoded_point(true);
+        let point = test_key().verifying_key().to_sec1_point(true);
         let mut pk = [0u8; 33];
         pk.copy_from_slice(point.as_bytes());
         pk
@@ -915,7 +915,7 @@ mod wire_tests {
         let msg = b"wrong-key rejection";
         let sig = wire_sign(&test_key(), msg);
         let other = SigningKey::from_slice(&[0x02u8; 32]).expect("scalar in range");
-        let point = other.verifying_key().to_encoded_point(true);
+        let point = other.verifying_key().to_sec1_point(true);
         assert!(!verify_signed_message(point.as_bytes(), msg, &sig));
     }
 
@@ -1027,15 +1027,14 @@ mod wire_tests {
         // Now sign msg AS a prehash (the strict-core convention) and
         // present the same 32 bytes on the wire path: the internal
         // keccak256 moves the digest, so it must not verify.
-        let (core_sig, recid) = test_key()
-            .sign_prehash_recoverable(&msg)
-            .expect("signing succeeds");
-        let (core_sig, recid) = match core_sig.normalize_s() {
-            Some(normalised) => (
-                normalised,
+        let (core_sig, recid) = test_key().sign_prehash_recoverable(&msg);
+        let (core_sig, recid) = if bool::from(core_sig.s().is_high()) {
+            (
+                core_sig.normalize_s(),
                 k256::ecdsa::RecoveryId::new(!recid.is_y_odd(), recid.is_x_reduced()),
-            ),
-            None => (core_sig, recid),
+            )
+        } else {
+            (core_sig, recid)
         };
         let mut wire = [0u8; WIRE_SIGNATURE_LEN];
         wire[..64].copy_from_slice(&core_sig.to_bytes());
@@ -1087,6 +1086,7 @@ mod lean_self_test_vector {
 
     use super::{verify_signed_message, WIRE_SIGNATURE_LEN};
     use k256::ecdsa::SigningKey;
+    use k256::elliptic_curve::scalar::IsHigh;
     use sha3::{Digest, Keccak256};
 
     /// Secret scalar `0x01…01` — the self-test vector's key.
@@ -1106,13 +1106,14 @@ mod lean_self_test_vector {
         let mut hasher = Keccak256::new();
         hasher.update(msg);
         let digest = hasher.finalize();
-        let (sig, recid) = key.sign_prehash_recoverable(&digest).expect("signs");
-        let (sig, recid) = match sig.normalize_s() {
-            Some(n) => (
-                n,
+        let (sig, recid) = key.sign_prehash_recoverable(&digest);
+        let (sig, recid) = if bool::from(sig.s().is_high()) {
+            (
+                sig.normalize_s(),
                 k256::ecdsa::RecoveryId::new(!recid.is_y_odd(), recid.is_x_reduced()),
-            ),
-            None => (sig, recid),
+            )
+        } else {
+            (sig, recid)
         };
         let mut out = [0u8; WIRE_SIGNATURE_LEN];
         out[..64].copy_from_slice(&sig.to_bytes());
@@ -1126,7 +1127,7 @@ mod lean_self_test_vector {
     #[test]
     fn lean_vector_bytes_pinned() {
         let key = SigningKey::from_slice(&SK).expect("scalar in range");
-        let pk = key.verifying_key().to_encoded_point(true);
+        let pk = key.verifying_key().to_sec1_point(true);
         assert_eq!(
             hex::encode(pk.as_bytes()),
             "031b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f"

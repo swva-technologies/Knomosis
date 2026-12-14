@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "c76509a741a2efc32b74eda18e72d07b0384b626bd27f8937ddec78ebabf2c14"
+    "source_digest": "9c451ecf0527f9ba597a7371a338a7f055a7e3e5c01e14b90c598c363b623887"
   },
   "summary": {
     "module_count": 194,
-    "declaration_count": 6277
+    "declaration_count": 6278
   },
   "modules": [
     {
@@ -30512,6 +30512,7 @@
             "load_certs",
             "load_crls",
             "load_private_key",
+            "ring_provider",
             "roots",
             "tls"
           ]
@@ -45321,7 +45322,7 @@
     {
       "module": "runtime::knomosis-host::src::tls",
       "path": "runtime/knomosis-host/src/tls.rs",
-      "declaration_count": 21,
+      "declaration_count": 22,
       "declarations": [
         {
           "kind": "enum",
@@ -45381,7 +45382,8 @@
             "TlsConfigError",
             "_",
             "allow_tls12",
-            "key"
+            "key",
+            "ring_provider"
           ]
         },
         {
@@ -45396,8 +45398,14 @@
         },
         {
           "kind": "fn",
+          "name": "ring_provider",
+          "line": 191,
+          "called": []
+        },
+        {
+          "kind": "fn",
           "name": "load_certs",
-          "line": 187,
+          "line": 204,
           "called": [
             "Err",
             "TlsConfigError",
@@ -45411,7 +45419,7 @@
         {
           "kind": "fn",
           "name": "load_private_key",
-          "line": 214,
+          "line": 231,
           "called": [
             "Err",
             "TlsConfigError",
@@ -45424,7 +45432,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 231,
+          "line": 248,
           "called": [
             "TlsConfigBuilder",
             "TlsConfigError",
@@ -45435,7 +45443,7 @@
         {
           "kind": "fn",
           "name": "default_builder_disallows_tls12",
-          "line": 237,
+          "line": 254,
           "called": [
             "allow_tls12",
             "b"
@@ -45444,7 +45452,7 @@
         {
           "kind": "fn",
           "name": "allow_tls12_flips_flag",
-          "line": 244,
+          "line": 261,
           "called": [
             "allow_tls12",
             "b"
@@ -45453,7 +45461,7 @@
         {
           "kind": "fn",
           "name": "missing_cert_file_returns_io",
-          "line": 251,
+          "line": 268,
           "called": [
             "Err",
             "load_certs",
@@ -45463,7 +45471,7 @@
         {
           "kind": "fn",
           "name": "missing_key_file_returns_io",
-          "line": 261,
+          "line": 278,
           "called": [
             "Err",
             "load_private_key",
@@ -45473,7 +45481,7 @@
         {
           "kind": "fn",
           "name": "empty_cert_file_returns_no_certificates",
-          "line": 271,
+          "line": 288,
           "called": [
             "Err",
             "load_certs",
@@ -45483,7 +45491,7 @@
         {
           "kind": "fn",
           "name": "empty_key_file_returns_no_private_key",
-          "line": 281,
+          "line": 298,
           "called": [
             "Err",
             "load_private_key",
@@ -45493,13 +45501,13 @@
         {
           "kind": "fn",
           "name": "tls_config_error_is_send_sync",
-          "line": 292,
+          "line": 309,
           "called": []
         },
         {
           "kind": "fn",
           "name": "assert_send_sync",
-          "line": 293,
+          "line": 310,
           "called": [
             "TlsConfigError"
           ]
@@ -45507,7 +45515,7 @@
         {
           "kind": "fn",
           "name": "garbage_file_returns_no_certificates",
-          "line": 302,
+          "line": 319,
           "called": [
             "Err",
             "_",
@@ -45520,7 +45528,7 @@
         {
           "kind": "fn",
           "name": "garbage_file_returns_no_private_key",
-          "line": 315,
+          "line": 332,
           "called": [
             "Err",
             "_",
@@ -56880,37 +56888,37 @@
         {
           "kind": "const",
           "name": "PRIVATE_KEY_LEN",
-          "line": 51,
+          "line": 52,
           "called": []
         },
         {
           "kind": "const",
           "name": "COMPRESSED_PUBKEY_LEN",
-          "line": 54,
+          "line": 55,
           "called": []
         },
         {
           "kind": "const",
           "name": "SIGNATURE_LEN",
-          "line": 61,
+          "line": 62,
           "called": []
         },
         {
           "kind": "const",
           "name": "PREHASH_LEN",
-          "line": 64,
+          "line": 65,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_KEYSTORE_FILE_BYTES",
-          "line": 76,
+          "line": 77,
           "called": []
         },
         {
           "kind": "struct",
           "name": "BridgeActorKey",
-          "line": 99,
+          "line": 100,
           "called": [
             "COMPRESSED_PUBKEY_LEN",
             "PRIVATE_KEY_LEN"
@@ -56919,7 +56927,7 @@
         {
           "kind": "impl",
           "name": "core::fmt::Debug for BridgeActorKey",
-          "line": 108,
+          "line": 109,
           "called": [
             "BridgeActorKey"
           ]
@@ -56927,7 +56935,7 @@
         {
           "kind": "fn",
           "name": "fmt",
-          "line": 109,
+          "line": 110,
           "called": [
             "_"
           ]
@@ -56935,7 +56943,7 @@
         {
           "kind": "enum",
           "name": "KeyError",
-          "line": 121,
+          "line": 122,
           "called": [
             "error",
             "path",
@@ -56946,7 +56954,7 @@
         {
           "kind": "fn",
           "name": "check_key_file_permissions",
-          "line": 160,
+          "line": 161,
           "called": [
             "Err",
             "KeyError",
@@ -56958,7 +56966,7 @@
         {
           "kind": "fn",
           "name": "check_key_file_permissions",
-          "line": 181,
+          "line": 182,
           "called": [
             "KeyError"
           ]
@@ -56966,13 +56974,13 @@
         {
           "kind": "impl",
           "name": "BridgeActorKey",
-          "line": 188,
+          "line": 189,
           "called": []
         },
         {
           "kind": "fn",
           "name": "from_private_bytes",
-          "line": 196,
+          "line": 197,
           "called": [
             "COMPRESSED_PUBKEY_LEN",
             "Err",
@@ -56987,7 +56995,7 @@
         {
           "kind": "fn",
           "name": "from_file",
-          "line": 249,
+          "line": 250,
           "called": [
             "Err",
             "KeyError",
@@ -57005,7 +57013,7 @@
         {
           "kind": "fn",
           "name": "public_key_compressed",
-          "line": 301,
+          "line": 302,
           "called": [
             "COMPRESSED_PUBKEY_LEN"
           ]
@@ -57013,7 +57021,7 @@
         {
           "kind": "fn",
           "name": "sign_prehash",
-          "line": 327,
+          "line": 328,
           "called": [
             "Err",
             "KeyError",
@@ -57029,7 +57037,7 @@
         {
           "kind": "fn",
           "name": "sign_keccak256",
-          "line": 375,
+          "line": 378,
           "called": [
             "KeyError",
             "SIGNATURE_LEN",
@@ -57040,7 +57048,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 386,
+          "line": 389,
           "called": [
             "BridgeActorKey",
             "COMPRESSED_PUBKEY_LEN",
@@ -57053,7 +57061,7 @@
         {
           "kind": "fn",
           "name": "constants_stable",
-          "line": 394,
+          "line": 397,
           "called": [
             "COMPRESSED_PUBKEY_LEN",
             "PREHASH_LEN",
@@ -57064,7 +57072,7 @@
         {
           "kind": "fn",
           "name": "from_bytes_known_good_scalar",
-          "line": 404,
+          "line": 407,
           "called": [
             "COMPRESSED_PUBKEY_LEN",
             "PRIVATE_KEY_LEN",
@@ -57076,7 +57084,7 @@
         {
           "kind": "fn",
           "name": "from_bytes_rejects_wrong_length",
-          "line": 421,
+          "line": 424,
           "called": [
             "Err"
           ]
@@ -57084,7 +57092,7 @@
         {
           "kind": "fn",
           "name": "from_bytes_rejects_zero_scalar",
-          "line": 442,
+          "line": 445,
           "called": [
             "Err",
             "PRIVATE_KEY_LEN"
@@ -57093,7 +57101,7 @@
         {
           "kind": "fn",
           "name": "sign_prehash_length",
-          "line": 452,
+          "line": 455,
           "called": [
             "PRIVATE_KEY_LEN",
             "SIGNATURE_LEN",
@@ -57105,7 +57113,7 @@
         {
           "kind": "fn",
           "name": "sign_prehash_rejects_wrong_length",
-          "line": 462,
+          "line": 465,
           "called": [
             "Err",
             "PRIVATE_KEY_LEN",
@@ -57116,7 +57124,7 @@
         {
           "kind": "fn",
           "name": "sign_prehash_deterministic",
-          "line": 485,
+          "line": 488,
           "called": [
             "PRIVATE_KEY_LEN",
             "key",
@@ -57126,13 +57134,13 @@
         {
           "kind": "fn",
           "name": "sign_prehash_emits_low_s",
-          "line": 501,
+          "line": 504,
           "called": []
         },
         {
           "kind": "const",
           "name": "HALF_ORDER",
-          "line": 503,
+          "line": 506,
           "called": [
             "PRIVATE_KEY_LEN",
             "key",
@@ -57143,7 +57151,7 @@
         {
           "kind": "fn",
           "name": "sign_prehash_emits_eth_v",
-          "line": 526,
+          "line": 529,
           "called": [
             "PRIVATE_KEY_LEN",
             "SIGNATURE_LEN",
@@ -57155,7 +57163,7 @@
         {
           "kind": "fn",
           "name": "sign_verifies_under_the_production_wire_verifier",
-          "line": 547,
+          "line": 550,
           "called": [
             "PRIVATE_KEY_LEN",
             "b",
@@ -57167,7 +57175,7 @@
         {
           "kind": "fn",
           "name": "sign_keccak256_deterministic",
-          "line": 569,
+          "line": 572,
           "called": [
             "PRIVATE_KEY_LEN",
             "b",
@@ -57178,7 +57186,7 @@
         {
           "kind": "fn",
           "name": "sign_keccak256_different_messages",
-          "line": 581,
+          "line": 584,
           "called": [
             "PRIVATE_KEY_LEN",
             "b",
@@ -57189,7 +57197,7 @@
         {
           "kind": "fn",
           "name": "write_key_file",
-          "line": 594,
+          "line": 597,
           "called": [
             "bytes",
             "path",
@@ -57199,7 +57207,7 @@
         {
           "kind": "fn",
           "name": "from_file_round_trip",
-          "line": 605,
+          "line": 608,
           "called": [
             "PRIVATE_KEY_LEN",
             "key",
@@ -57211,7 +57219,7 @@
         {
           "kind": "fn",
           "name": "from_file_too_short",
-          "line": 618,
+          "line": 621,
           "called": [
             "Err",
             "path",
@@ -57222,7 +57230,7 @@
         {
           "kind": "fn",
           "name": "from_file_rejects_world_readable_keystore",
-          "line": 638,
+          "line": 641,
           "called": [
             "Err",
             "PRIVATE_KEY_LEN",
@@ -57234,7 +57242,7 @@
         {
           "kind": "fn",
           "name": "from_file_accepts_owner_and_group_only_keystores",
-          "line": 662,
+          "line": 665,
           "called": [
             "PRIVATE_KEY_LEN",
             "path"
@@ -57243,7 +57251,7 @@
         {
           "kind": "fn",
           "name": "from_file_missing",
-          "line": 680,
+          "line": 683,
           "called": [
             "Err"
           ]
@@ -57251,7 +57259,7 @@
         {
           "kind": "fn",
           "name": "from_file_rejects_oversized_file",
-          "line": 691,
+          "line": 694,
           "called": [
             "Err",
             "PRIVATE_KEY_LEN",
@@ -57263,7 +57271,7 @@
         {
           "kind": "fn",
           "name": "from_file_accepts_exact_length",
-          "line": 710,
+          "line": 713,
           "called": [
             "PRIVATE_KEY_LEN",
             "key",
@@ -57275,7 +57283,7 @@
         {
           "kind": "fn",
           "name": "from_file_accepts_under_threshold",
-          "line": 726,
+          "line": 729,
           "called": [
             "PRIVATE_KEY_LEN",
             "key",
@@ -57287,7 +57295,7 @@
         {
           "kind": "fn",
           "name": "debug_redacts_secret",
-          "line": 740,
+          "line": 743,
           "called": [
             "PRIVATE_KEY_LEN",
             "key"
@@ -69279,13 +69287,13 @@
         {
           "kind": "fn",
           "name": "test_key",
-          "line": 846,
+          "line": 847,
           "called": []
         },
         {
           "kind": "fn",
           "name": "wire_sign",
-          "line": 853,
+          "line": 854,
           "called": [
             "WIRE_SIGNATURE_LEN",
             "finalize",
@@ -69432,7 +69440,7 @@
         {
           "kind": "fn",
           "name": "wire_raw_mirror_agrees",
-          "line": 1049,
+          "line": 1048,
           "called": [
             "b",
             "len",
@@ -69445,7 +69453,7 @@
         {
           "kind": "mod",
           "name": "lean_self_test_vector",
-          "line": 1079,
+          "line": 1078,
           "called": [
             "WIRE_SIGNATURE_LEN",
             "verify_signed_message"
@@ -69479,7 +69487,7 @@
         {
           "kind": "fn",
           "name": "lean_vector_bytes_pinned",
-          "line": 1126,
+          "line": 1127,
           "called": [
             "MSG",
             "SK",

@@ -37,6 +37,11 @@ version = 2
 #   * ISC                        — `ring` (`Apache-2.0 AND ISC`),
 #                                  `rustls-webpki`, `untrusted`.
 #   * BSD-3-Clause               — `subtle` (sole licence).
+#   * Zlib                       — `foldhash` (sole licence), the
+#                                  default hasher of `hashbrown` 0.17,
+#                                  reached via `rusqlite`'s `cache`
+#                                  feature (`hashlink`).  OSI-approved,
+#                                  FSF-free and GPL-3.0-compatible.
 #   * Unicode-3.0                — `unicode-ident`
 #                                  (`(MIT OR Apache-2.0) AND Unicode-3.0`).
 #   * GPL-3.0-or-later           — the project's own workspace crates,
@@ -51,6 +56,7 @@ allow = [
     "ISC",
     "BSD-3-Clause",
     "Unicode-3.0",
+    "Zlib",
     "GPL-3.0-or-later",
 ]
 # Default detection confidence; a lower-confidence licence match is a

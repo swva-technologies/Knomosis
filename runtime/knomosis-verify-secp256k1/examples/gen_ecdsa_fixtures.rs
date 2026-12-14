@@ -245,7 +245,7 @@ fn build_valid_vectors() -> Vec<ValidVector> {
         let sk = SigningKey::from_bytes(&sk_bytes.into())
             .expect("derived 32-byte scalar yields a valid SigningKey");
         let vk: &VerifyingKey = sk.verifying_key();
-        let pk_point = vk.to_encoded_point(true);
+        let pk_point = vk.to_sec1_point(true);
         let pk_slice = pk_point.as_bytes();
         assert_eq!(
             pk_slice.len(),

@@ -53,7 +53,7 @@ particular.
 
 | Crate | Kind | Role | Justification |
 |-------|------|------|---------------|
-| `crypto-bigint` | normal, workspace-pinned `0.5` | The const-generic `U256` behind `knomosis-amount`'s 256-bit accounting scalar. | **Adds no new crate and no new code to any binary**: `crypto-bigint 0.5.5` was already in `Cargo.lock` transitively as `k256`'s arithmetic backend, so it was already compiled in and already evaluated by `cargo-deny`, which walks the whole graph rather than the direct edges.  The promotion to a DIRECT dependency exists so the version is a reviewed workspace decision rather than whatever `k256`'s resolver happens to select — the same minor-pin discipline the plan §7 risk register applies to the other audited crypto crates.  `default-features = false` drops the default `rand` feature (and with it `rand_core/std`); the `serde` feature is deliberately left OFF, because `Amount` serialises as a decimal string rather than in the engine's own representation, so `serdect` never enters the graph. |
+| `crypto-bigint` | normal, workspace-pinned `0.7` (was `0.5`; moved to `0.7.12` with `k256` 0.14 for RUSTSEC-2026-0387) | The const-generic `U256` behind `knomosis-amount`'s 256-bit accounting scalar. | **Adds no new crate and no new code to any binary**: `crypto-bigint` was already in `Cargo.lock` transitively as `k256`'s arithmetic backend, so it was already compiled in and already evaluated by `cargo-deny`, which walks the whole graph rather than the direct edges.  The promotion to a DIRECT dependency exists so the version is a reviewed workspace decision rather than whatever `k256`'s resolver happens to select — the same minor-pin discipline the plan §7 risk register applies to the other audited crypto crates.  `default-features = false` drops the default `rand` feature (and with it `rand_core/std`); the `serde` feature is deliberately left OFF, because `Amount` serialises as a decimal string rather than in the engine's own representation, so `serdect` never enters the graph. |
 
 Policy check, all four clauses:
 
@@ -78,7 +78,7 @@ crate's release cadence from driving an accounting type's API.
 `runtime/deny.toml`'s allow-list was derived from, and verified against, the
 **actual** licence expressions in the resolved dependency tree (via
 `cargo metadata`).  Every expression in the tree is satisfiable by the
-allow-list `{ MIT, Apache-2.0, ISC, BSD-3-Clause, Unicode-3.0,
+allow-list `{ MIT, Apache-2.0, ISC, BSD-3-Clause, Unicode-3.0, Zlib,
 GPL-3.0-or-later }`:
 
 | Expression (as resolved) | Satisfied by | Example crates |
@@ -90,14 +90,16 @@ GPL-3.0-or-later }`:
 | `Apache-2.0 OR ISC OR MIT` | MIT | `rustls`, `rustls-pki-types` |
 | `ISC` | ISC | `rustls-webpki`, `untrusted` |
 | `BSD-3-Clause` | **BSD-3-Clause** | `subtle` |
+| `Zlib` | **Zlib** | `foldhash` (via `rusqlite` `cache` → `hashlink` → `hashbrown` 0.17; added with the v0.14.2 advisory refresh) |
 | `BSD-2-Clause OR Apache-2.0 OR MIT` | MIT | `zerocopy` |
 | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | MIT | `rustix`, `wasi` |
 | `Unlicense OR MIT` | MIT | `aho-corasick`, `memchr` |
 | `GPL-3.0-or-later` | GPL-3.0-or-later | the project's own workspace crates |
 
-The three load-bearing single-/conjunctive-licence entries are
+The four load-bearing single-/conjunctive-licence entries are
 `BSD-3-Clause` (`subtle`, sole licence), `ISC` (`ring`'s `AND` conjunct),
-and `Unicode-3.0` (`unicode-ident`'s `AND` conjunct) — none is reachable via
+`Unicode-3.0` (`unicode-ident`'s `AND` conjunct) and `Zlib` (`foldhash`,
+sole licence; permissive and GPL-3.0-compatible) — none is reachable via
 an `OR` alternative, so each is mandatory.  `GPL-3.0-or-later` covers the
 project's own crates (Knomosis is GPL-3.0-or-later); there is **no
 third-party copyleft dependency** in the tree.
