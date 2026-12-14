@@ -203,19 +203,29 @@ tempfile = "~3.14"
 # RH-C (knomosis-host network adaptor) TLS dependencies.  Pinned to
 # minor versions per the plan §7 risk register.
 #
-#   * `rustls` — TLS termination at the TCP boundary.  `ring` is
-#     the audited cryptographic backend (vs `aws-lc-rs` which
-#     pulls in cmake + an out-of-tree C library).  `tls12` is
-#     enabled so operators can opt into TLS 1.2 for interop with
-#     older clients; default minimum is still 1.3 per the plan
-#     §RH-C.3 recommendation.
+#   * `rustls` — TLS termination at the TCP boundary, on the latest
+#     stable line (0.23).  The crypto backend is `aws-lc-rs`, rustls's
+#     default and recommended provider: rustls 0.23.48 deprecated the
+#     `ring` provider because it has no post-quantum key exchange.
+#     `prefer-post-quantum` puts the hybrid X25519MLKEM768 group first,
+#     so a capable peer negotiates a post-quantum-safe key exchange and
+#     an older one falls back to X25519.  `aws-lc-rs` builds AWS-LC from
+#     source with `cc` (`prebuilt-nasm` covers the x86 assembly on
+#     Windows); no cmake is needed on Linux or macOS.  `tls12` is
+#     enabled so operators can opt into TLS 1.2 for interop with older
+#     clients; default minimum is still 1.3 per the plan §RH-C.3
+#     recommendation.
+#   * `aws-lc-rs` — named directly only for the gateway's SHA-256
+#     idempotency fingerprint (`aws_lc_rs::digest`), the same library
+#     rustls already links, so the direct edge adds no new code.
 #   * `rustls-pki-types` — shared certificate / private-key type
 #     vocabulary for rustls, INCLUDING the PEM parsing surface (the
 #     `pem::PemObject` trait, >= 1.9) the cert / key / CRL loaders
 #     use.  The formerly-separate `rustls-pemfile` wrapper
 #     (unmaintained, RUSTSEC-2025-0134) was dropped in favour of
 #     this crate's own parser — the same code, one fewer dependency.
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
 rustls-pki-types = { version = "1.10", default-features = false, features = ["std"] }
 
 # RH-E (storage abstraction + indexer) dependencies.  Pinned to minor

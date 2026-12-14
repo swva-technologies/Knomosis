@@ -27,9 +27,9 @@ and a thread-per-connection model) over `rustls 0.23`.  Its only new
 
 | Crate | Kind | Role | Justification |
 |-------|------|------|---------------|
-| `rustls` | normal | Native in-process HTTPS / mTLS (G4.2, `src/http/tls.rs`) **and** the gateway's whole HTTP stack (after the `tiny_http` retirement). | The **workspace-pinned `rustls 0.23`** (TLS 1.3, the `ring` backend) — the SAME audited stack `knomosis-host` already uses.  Adds **no new crate** to the graph (rustls 0.23 + its transitive deps were already present via `knomosis-host`).  PEM cert/key/CA loading reuses `knomosis_host::tls`'s vetted loaders, and the `--mtls-crl` CRL parsing goes through rustls's re-exported `pki_types::pem::PemObject` — the maintained parser that replaced the retired `rustls-pemfile` (RUSTSEC-2025-0134). |
+| `rustls` | normal | Native in-process HTTPS / mTLS (G4.2, `src/http/tls.rs`) **and** the gateway's whole HTTP stack (after the `tiny_http` retirement). | The **workspace-pinned `rustls 0.23`** (TLS 1.3, the `aws-lc-rs` backend with `prefer-post-quantum`; moved off `ring` in v0.14.2 after rustls 0.23.48 deprecated the `ring` provider for lacking post-quantum key exchange) — the SAME audited stack `knomosis-host` already uses.  Adds **no new crate** to the graph (rustls 0.23 + its transitive deps were already present via `knomosis-host`).  PEM cert/key/CA loading reuses `knomosis_host::tls`'s vetted loaders, and the `--mtls-crl` CRL parsing goes through rustls's re-exported `pki_types::pem::PemObject` — the maintained parser that replaced the retired `rustls-pemfile` (RUSTSEC-2025-0134). |
 | `tracing-subscriber` (feature `json`) | normal | The gateway installs its own structured-log subscriber (`src/logging.rs`, `--log-format json\|text`); cli-common is text-only and the gateway is the first WU needing JSON. | The same workspace-pinned crate the sibling crates use, with the additive `json` feature.  That feature pulls two new transitive crates — `tracing-serde` and `valuable`, both MIT (on the allow-list, §below). |
-| `ring` | normal | The SHA-256 the G2.4 idempotency cache fingerprints request bodies with (`src/submit/idempotency.rs::fingerprint`). | Adds **no new crate and no new code**: `ring 0.17` is already compiled into this binary as rustls 0.23's crypto backend (see the `rustls` row), so the direct edge only names what is already linked.  The fingerprint has to be cryptographic — a collision there is not a cache miss but one action receiving another's verdict while never being submitted, so the 64-bit `DefaultHasher` that namespaces credentials (where a collision is harmless) is not adequate.  `default-features = false` + `alloc`: the digest API only, no `std` file/rand surface. |
+| `aws-lc-rs` | normal | The SHA-256 the G2.4 idempotency cache fingerprints request bodies with (`src/submit/idempotency.rs::fingerprint`). | Adds **no new crate and no new code**: `aws-lc-rs` is already compiled into this binary as rustls's crypto backend (see the `rustls` row), so the direct edge only names what is already linked (`aws_lc_rs::digest`, the same API shape `ring` had).  The fingerprint has to be cryptographic — a collision there is not a cache miss but one action receiving another's verdict while never being submitted, so the 64-bit `DefaultHasher` that namespaces credentials (where a collision is harmless) is not adequate.  Workspace-pinned with `default-features = false` and only `aws-lc-sys` + `prebuilt-nasm`, the set rustls itself enables. |
 | `subtle` | normal | Constant-time bearer-token comparison (G1.4 auth gate). | The same audited, `no_std`, constant-time crate the secp256k1 verifier already uses workspace-wide; eliminates an early-return timing oracle on the secret token. |
 | `signal-hook` | normal | SIGTERM/SIGINT graceful-shutdown trigger (G4.4). | A safe `sigaction` wrapper — the crate's `unsafe = forbid` rules out a hand-rolled handler.  `default-features = false` pulls only the atomic-flag registration (`flag::register`), not the channel/iterator helpers. |
 
@@ -86,7 +86,8 @@ GPL-3.0-or-later }`:
 | `MIT OR Apache-2.0` / `Apache-2.0 OR MIT` / `MIT/Apache-2.0` / `Apache-2.0/MIT` | MIT | ~90 crates (most of the tree, incl. `signal-hook`) |
 | `MIT` | MIT | `rusqlite`, `generic-array`, `tracing-serde`, `valuable` (the latter two new via `tracing-subscriber`'s `json` feature), … |
 | `(MIT OR Apache-2.0) AND Unicode-3.0` | MIT **+ Unicode-3.0** | `unicode-ident` |
-| `Apache-2.0 AND ISC` | Apache-2.0 **+ ISC** | `ring` |
+| `ISC AND (Apache-2.0 OR ISC)` | **ISC** | `aws-lc-rs` |
+| `ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0)` | ISC **+ Apache-2.0 + MIT + BSD-3-Clause** | `aws-lc-sys` (the vendored AWS-LC C library) |
 | `Apache-2.0 OR ISC OR MIT` | MIT | `rustls`, `rustls-pki-types` |
 | `ISC` | ISC | `rustls-webpki`, `untrusted` |
 | `BSD-3-Clause` | **BSD-3-Clause** | `subtle` |
@@ -97,7 +98,7 @@ GPL-3.0-or-later }`:
 | `GPL-3.0-or-later` | GPL-3.0-or-later | the project's own workspace crates |
 
 The four load-bearing single-/conjunctive-licence entries are
-`BSD-3-Clause` (`subtle`, sole licence), `ISC` (`ring`'s `AND` conjunct),
+`BSD-3-Clause` (`subtle`, sole licence), `ISC` (`aws-lc-rs`'s and `aws-lc-sys`'s `AND` conjunct),
 `Unicode-3.0` (`unicode-ident`'s `AND` conjunct) and `Zlib` (`foldhash`,
 sole licence; permissive and GPL-3.0-compatible) — none is reachable via
 an `OR` alternative, so each is mandatory.  `GPL-3.0-or-later` covers the

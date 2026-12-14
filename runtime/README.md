@@ -69,7 +69,7 @@ it needs.  Current state:
     Cross-stack equivalence enforced by 12-record
     `l1_ingest.cxsf` corpus.
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.
-    Listens on TCP / TLS-on-TCP (via `rustls` + `ring`) /
+    Listens on TCP / TLS-on-TCP (via `rustls` + `aws-lc-rs`) /
     Unix-socket and accepts length-prefixed CBE-encoded
     `SignedAction` frames; forwards each to a `Kernel`
     implementation (`MockKernel` for tests, `CommandKernel` that

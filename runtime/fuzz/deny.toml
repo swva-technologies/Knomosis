@@ -37,7 +37,8 @@ version = 2
 # The allow-list is the parent `runtime/deny.toml` set, verified against
 # the fuzz workspace's actual dependency licences, PLUS `NCSA`:
 #   * MIT / Apache-2.0           — the overwhelming majority (dual-licensed).
-#   * ISC                        — `ring` (`Apache-2.0 AND ISC`),
+#   * ISC                        — `aws-lc-rs` / `aws-lc-sys`
+#                                  (`ISC AND (Apache-2.0 OR ISC)`),
 #                                  `rustls-webpki`, `untrusted`.
 #   * BSD-3-Clause               — `subtle` (sole licence).
 #   * Zlib                       — `foldhash` (sole licence), the

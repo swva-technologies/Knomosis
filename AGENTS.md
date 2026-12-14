@@ -1183,7 +1183,7 @@ audit — the repo's first `runtime/deny.toml` cargo-deny policy
 `docs/audits/gateway_dependency_audit.md`); G4.7 (the operator runbook
 `docs/gateway_runbook.md`); and G4.2 (native in-process HTTPS + the
 own-HTTP-stack unification — `src/http/{conn,plain,tls}.rs`: a rustls 0.23
-(TLS 1.3, ring) front-end with optional mTLS + CRL revocation
+(TLS 1.3, aws-lc-rs, post-quantum X25519MLKEM768 preferred) front-end with optional mTLS + CRL revocation
 (`--tls-listen`/`--tls-cert`/`--tls-key`/`--mtls-client-ca`/`--mtls-crl`/
 `--tls-max-connections`) running ALONGSIDE the plaintext `--listen` socket and
 sharing the EXACT transport-neutral connection handler (`http::conn`) + request

@@ -15,10 +15,13 @@
 //!
 //! ## Backend choice
 //!
-//! `rustls` supports two cryptographic backends: `ring` and
-//! `aws-lc-rs`.  We pin `ring` (the historic default) to avoid
-//! pulling in `aws-lc-rs`'s build-time `cmake` + out-of-tree C
-//! library dependencies.
+//! `rustls` supports two cryptographic backends: `aws-lc-rs` and
+//! `ring`.  We pin `aws-lc-rs`, rustls's default and recommended
+//! provider: rustls 0.23.48 deprecated the `ring` provider because it
+//! offers no post-quantum key exchange.  The workspace enables
+//! rustls's `prefer-post-quantum` feature, so the hybrid
+//! `X25519MLKEM768` group is offered first and a peer without it falls
+//! back to `X25519`.
 //!
 //! ## TLS version
 //!
@@ -64,8 +67,8 @@ pub enum TlsConfigError {
     /// the process already installed a different provider).
     /// `rustls` requires a process-global crypto provider; if a
     /// downstream consumer of this crate has already installed
-    /// `aws-lc-rs` (say), the `ring` install will be a no-op
-    /// but the existing default is preserved.
+    /// a different provider (say `ring`), the `aws-lc-rs` install is a
+    /// no-op but the existing default is preserved.
     #[error("could not install crypto provider: {0}")]
     CryptoProviderInstall(String),
 }
@@ -129,17 +132,17 @@ impl TlsConfigBuilder {
     ) -> Result<Arc<ServerConfig>, TlsConfigError> {
         // Per-config crypto-provider pinning (audit-3 #4).
         // `builder_with_provider` takes the provider explicitly,
-        // so the resulting `ServerConfig` always uses `ring`
+        // so the resulting `ServerConfig` always uses `aws-lc-rs`
         // regardless of any process-global default a downstream
         // consumer of this crate may have installed (e.g.
-        // `aws-lc-rs` installed by a different test harness).  We
+        // `ring` installed by a different test harness).  We
         // ALSO still call `install_default` (best-effort
         // idempotent) so callers that build a `rustls::ClientConfig`
         // via the global default path get the same provider; the
         // load-bearing pin for knomosis-host's server side is the
         // explicit `builder_with_provider` call below.
-        let _ = ring_provider().install_default();
-        let provider = std::sync::Arc::new(ring_provider());
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
 
         // Pick the protocol versions.
         let versions: &[&SupportedProtocolVersion] = if self.allow_tls12 {
@@ -174,23 +177,6 @@ fn pem_io_error(path: &Path, err: pem::Error) -> TlsConfigError {
         path: path.to_path_buf(),
         source,
     }
-}
-
-/// The `ring`-backed rustls crypto provider every Knomosis TLS endpoint
-/// pins (this crate's server side and `knomosis-gateway`'s).
-///
-/// rustls 0.23.48 deprecated `rustls::crypto::ring::default_provider`
-/// because `ring` offers no post-quantum key exchange (ML-KEM hybrid).
-/// The only rustls provider that does is `aws-lc-rs`, a large C/CMake
-/// build that would be a new supply-chain surface under
-/// `runtime/deny.toml`; moving to it is tracked as remediation-plan unit
-/// QG.5's follow-up rather than done silently here.  Until then this is
-/// the ONE place the deprecated constructor is called, so the switch is a
-/// one-line change and the `allow` cannot spread.
-#[must_use]
-#[allow(deprecated)]
-pub fn ring_provider() -> rustls::crypto::CryptoProvider {
-    rustls::crypto::ring::default_provider()
 }
 
 /// Load PEM-encoded certificates from a file.  Returns the
