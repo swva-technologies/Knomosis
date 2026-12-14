@@ -52,9 +52,11 @@ entirely (pre-deployment, so nothing was stranded) — the L2 pool
 is the ONE venue, `Action` index 23 / `Event` tag 21 are permanent
 holes, and the kill-switch family is re-pointed at the L2 pool
 (`reserveSwap` admission requires `ammDisabled = false`).
-Phase 7 (Advanced Capabilities) is the next scoped work.  See
-`docs/GENESIS_PLAN.md` §12 / §15B / §15D and the relevant plan
-documents under `docs/planning/` for per-phase deliverables.
+The active plan is `docs/planning/remediation_plan.md`: post-audit
+remediation through a Sepolia testnet, with Phase 7, Lex v2/v3,
+parameterised laws and G2.1c frozen until its testnet milestone (M4).
+Earlier workstream plans are kept under `docs/dev_history/`; see
+`docs/GENESIS_PLAN.md` §12 / §15B / §15D for per-phase deliverables.
 See "Implementation roadmap" below for the full status table.
 
 ## Build and run
@@ -470,7 +472,7 @@ exactly `propext`, `Classical.choice`, `Quot.sound`):
 
 ## Reading large files
 
-`docs/GENESIS_PLAN.md` is ~4200 lines / ~180 KB.  Read in chunks with
+`docs/GENESIS_PLAN.md` is ~7800 lines / ~460 KB.  Read in chunks with
 `Read(file_path, offset=…, limit=500)` rather than the whole file.
 The table of contents at the top maps section numbers to line ranges.
 
@@ -834,10 +836,12 @@ work units.  Status:
 | CA | Chain-level bridge accounting | Complete (closes m-16; §7.6.4 / §7.6.5) |
 | EI | Encoder injectivity | Complete |
 | GW | Gateway (HTTP/JSON + SSE) | In progress (read-only + submit + events tracks complete; G4 hardening complete (G4.1–G4.7).  **The gateway owns its WHOLE HTTP stack** — the transport-neutral `http::conn` handler over the workspace rustls 0.23, **no `tiny_http`**: one thread per connection on both the plaintext and native-TLS listeners, each with a socket-owned timeout + a per-request read deadline; this closed OQ-GW-14 (concurrent-SSE ceiling = `--sse-max-streams`) and OQ-GW-15 (the `--sse-write-timeout-ms` write deadline now honoured on both transports).  The §9.2 surface is complete incl. `--mtls-crl` (mTLS revocation), `--cors-origin` (+ OPTIONS preflight), `--log-format`, `--dev` (in-process mock upstreams), and `--upstream-subscriptions`.  G3.2c cross-stack pin shipped: the Lean `Encodable Event` (`Encoding/Event.lean`) is the byte authority, pinned byte-for-byte by `knomosis-indexer` and lifted to the gateway §6.2 envelope by `knomosis-gateway/tests/cross_stack_lean_event.rs` (every frozen tag 0..=24).  Only G2.1c submit pipelining deferred — `gateway_integration_plan.md`) |
-| 7 | Advanced capabilities | Not started |
+| 7 | Advanced capabilities | Frozen until M4 of `docs/planning/remediation_plan.md` |
 
-Read the Genesis Plan's per-phase work-unit breakdown and the
-relevant workstream plan in `docs/planning/` before starting new work.
+Read `docs/planning/remediation_plan.md` (the active plan, the
+single planning index) before starting new work; the Genesis Plan's
+per-phase breakdown and the earlier workstream plans under
+`docs/dev_history/` are the background it builds on.
 
 ## Documentation rules
 
@@ -884,7 +888,7 @@ every match.
 ## Current development status
 
 **Runtime version** (`kernelVersion` in `LegalKernel.lean`): mirrors
-the `lakefile.lean` `version` field (currently `0.14.0`) — the single
+the `lakefile.lean` `version` field (currently `0.14.2`) — the single
 project-wide build identifier, surfaced by `knomosis info` and the
 test driver.  It is bumped in lockstep with `lakefile.lean`,
 `runtime/Cargo.toml`, and the `README.md` banner per the
@@ -1086,7 +1090,7 @@ exercise.
 ## Workstream reference
 
 Each workstream's detailed plan, design rationale, and per-WU
-completion narrative live in the relevant `docs/planning/` document
+completion narrative live in the relevant `docs/dev_history/` document
 and in git history (`git log --grep="WU"` / `git log --grep="audit"`).
 This section is a concise index pointing to source and documentation.
 

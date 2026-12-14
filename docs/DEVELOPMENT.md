@@ -71,7 +71,7 @@ topic:
 
 | Attribute | Value |
 |-----------|-------|
-| Project version | `v0.14.1` (Lean + Rust in lockstep; `kernelVersion` in `LegalKernel.lean`) |
+| Project version | `v0.14.2` (Lean + Rust in lockstep; `kernelVersion` in `LegalKernel.lean`) |
 | Lean toolchain | `leanprover/lean4:v4.29.1` (pinned in [`../lean-toolchain`](../lean-toolchain)) |
 | Rust toolchain | stable **1.97** (pinned in `runtime/rust-toolchain.toml`; MSRV `1.97`) |
 | Solidity toolchain | Foundry **v1.7.1** + solc **0.8.36** (`evm_version = shanghai`, `via_ir`, `optimizer_runs = 200`) |
@@ -983,7 +983,7 @@ The Lean and Rust versions move **in lockstep to the same value in every PR**:
 | README banner | [`../README.md`](../README.md) — the version badge + the "at a glance" table |
 
 After a Rust bump, `Cargo.lock` regenerates automatically and **must be
-committed**. Current version: `v0.14.1` (Lean + Rust).
+committed**. Current version: `v0.14.2` (Lean + Rust).
 
 ## 15. Git & branch workflow
 
@@ -1171,8 +1171,11 @@ path that produced it.
 - On-disk frame formats + CLI ABI: [`abi.md`](abi.md).
 - Std-core dependency audit: [`std_dependencies.md`](std_dependencies.md).
 - Decidability discipline: [`decidability_discipline.md`](decidability_discipline.md).
-- Workstream plans: [`planning/`](planning/) (Ethereum integration, fault-proof
-  migration, unified gas pool, Lex, Rust host runtime, encoder injectivity, …).
+- Active plan: [`planning/remediation_plan.md`](planning/remediation_plan.md)
+  (post-audit remediation through the Sepolia testnet; the single planning index).
+- Earlier workstream plans: [`dev_history/`](dev_history/) (Ethereum integration,
+  fault-proof migration, unified gas pool, Lex, Rust host runtime, encoder
+  injectivity, …), kept as the historical record.
 - Audit reports & open questions: [`audits/`](audits/),
   [`planning/open_questions.md`](planning/open_questions.md),
   [`planning/deferred_work_index.md`](planning/deferred_work_index.md).

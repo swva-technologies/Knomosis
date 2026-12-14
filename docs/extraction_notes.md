@@ -384,7 +384,7 @@ $ file .lake/build/bin/knomosis
 
 $ .lake/build/bin/knomosis info
 knomosis: legal-kernel runtime
-  version:   0.14.1
+  version:   0.14.2
   proof-carrying state-transition kernel (see CLAUDE.md for milestone status)
   hash:        fnv1a64-padded-32
   hash-grade:  fallback (FNV-1a-64 padded to 32, NOT FOR PRODUCTION)

@@ -8,6 +8,12 @@
 
 # Deferred Work — Master Index
 
+> **Relocation note (2026-12-14).**  The workstream plans this index
+> catalogues now live in `docs/dev_history/` (bare file names below
+> refer to that directory).  The active plan, including the landing
+> order and the scope freeze, is `docs/planning/remediation_plan.md`;
+> its unit TR.9 refreshes this index to list only open work.
+
 This document is the navigator for the deferred-work and
 forward-looking planning documents authored after the
 2026-05-14 comprehensive audit of deferred work (plus
