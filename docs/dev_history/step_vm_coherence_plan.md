@@ -790,11 +790,11 @@ related work surfaced.
   * **Closes:** the `SubmitError::TerminateNotImplemented`
     deferral in `runtime/knomosis-faultproof-observer/src/submitter.rs`.
   * **References:**
-    - `docs/planning/rust_host_runtime_plan.md` §RH-G.5
+    - `docs/dev_history/rust_host_runtime_plan.md` §RH-G.5
       (response submission scope).
-    - `docs/planning/smt_cell_proofs_plan.md` (template for
+    - `docs/dev_history/smt_cell_proofs_plan.md` (template for
       cross-stack plans).
-    - `docs/planning/fault_proof_migration_plan.md` (Workstream
+    - `docs/dev_history/fault_proof_migration_plan.md` (Workstream
       H plan).
     - `LegalKernel/FaultProof/Coherence.lean`
       (`recomputeCommitment_coherent_with_kernelOnlyApply`).

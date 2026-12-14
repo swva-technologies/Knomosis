@@ -1634,7 +1634,7 @@ id is a classification hint that influences ordering and `Busy`-drop
 only, never the kernel's verdict (`GP.8` §2.6 invariant 1).
 The Rung-1 extension (§10.4.2) adds an optional, version-gated per-frame
 signer hint; it is the inner DRR tier layered on top of this same core.
-See `docs/planning/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §2.3–§2.8 for the
+See `docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §2.3–§2.8 for the
 design.
 
 Because the *default* (one-shot) connection lifecycle holds one frame per
@@ -1810,7 +1810,7 @@ handler can flip the flag for graceful drain.
   * Wire-format verdict / response: `runtime/knomosis-host/src/verdict.rs`.
   * Admission-stage ladder + receipts:
     `runtime/knomosis-host/src/admission.rs`.
-  * Engineering plan: `docs/planning/rust_host_runtime_plan.md`
+  * Engineering plan: `docs/dev_history/rust_host_runtime_plan.md`
     §RH-C.
   * Kernel abstraction: `runtime/knomosis-host/src/kernel.rs`
     (`Kernel` trait with `ok_admission_stage` method;
@@ -2131,8 +2131,8 @@ graceful drain.
     additive-extension contract):
     `runtime/knomosis-event-subscribe/src/event_type.rs`.
   * Engineering plan:
-    `docs/planning/rust_host_runtime_plan.md` §RH-D; gas-pool
-    event variants: `docs/planning/unified_gas_pool_plan.md` §GP.6.3.
+    `docs/dev_history/rust_host_runtime_plan.md` §RH-D; gas-pool
+    event variants: `docs/dev_history/unified_gas_pool_plan.md` §GP.6.3.
   * Event constructor table (frozen indices 0..24, including the
     Workstream-GP gas-pool family 16..22 and the Workstream-SB
     pair 23/24):
@@ -2600,8 +2600,8 @@ one-shot query subcommands:
   * Indexer orchestration: `runtime/knomosis-indexer/src/indexer.rs`.
   * Wire-protocol client: `runtime/knomosis-indexer/src/client.rs`.
   * Engineering plan:
-    `docs/planning/rust_host_runtime_plan.md` §RH-E and
-    `docs/planning/unified_gas_pool_plan.md` §GP.6.4.
+    `docs/dev_history/rust_host_runtime_plan.md` §RH-E and
+    `docs/dev_history/unified_gas_pool_plan.md` §GP.6.4.
 
 ## 12. Hash Swap-Point ABI (Audit-3.1)
 
@@ -3036,16 +3036,16 @@ contract `docs/api/gateway.openapi.yaml` and
   * Genesis Plan §8.7 (Persistence and Logging)
   * Genesis Plan §8.8 (Canonical Encoding)
   * Genesis Plan §13.2 (Repository Layout — for the file paths above)
-  * `docs/planning/ethereum_integration_plan.md` §9 (Workstream E spec).
-  * `docs/planning/ethereum_integration_plan.md` §20 (Immutability amendment).
-  * `docs/planning/actor_scoped_policies_plan.md` (Workstream LP — adds the
+  * `docs/dev_history/ethereum_integration_plan.md` §9 (Workstream E spec).
+  * `docs/dev_history/ethereum_integration_plan.md` §20 (Immutability amendment).
+  * `docs/dev_history/actor_scoped_policies_plan.md` (Workstream LP — adds the
     `declareLocalPolicy` / `revokeLocalPolicy` Action ctors at
     frozen indices 15 / 16 and the matching `localPolicyDeclared` /
     `localPolicyRevoked` Event ctors at indices 11 / 12).
-  * `docs/planning/lex_implementation_plan.md` (Workstream LX — `lexlaw`
+  * `docs/dev_history/lex_implementation_plan.md` (Workstream LX — `lexlaw`
     macro, `deployment` macro, `lex_diff` / `lex_format` audit
     binaries).
-  * `docs/planning/fault_proof_migration_plan.md` (Workstream H — the two
+  * `docs/dev_history/fault_proof_migration_plan.md` (Workstream H — the two
     new `Action` ctors at frozen indices 17 / 18 and the three
     new `Event` ctors at indices 13 / 14 / 15, plus the five
     new Solidity contracts and the L1 fault-proof game).
@@ -3340,7 +3340,7 @@ This section is the **canonical cross-reference** for every Ethereum-
 integration ABI surface (Workstream E — A through G).  The wire-
 format spec for each surface lives in a more specific section above;
 §16 catalogues the surfaces and points to the canonical authority for
-each.  WG.3 of `docs/planning/ethereum_workstream_g_plan.md` produces
+each.  WG.3 of `docs/dev_history/ethereum_workstream_g_plan.md` produces
 this section.
 
 ### 16.1 Action constructor encodings (Workstream E indices)
@@ -3640,9 +3640,9 @@ load-bearing entries:
 ### 16.10 Cross-reference
 
   * Genesis Plan §15D (Workstream E Amendment: Ethereum Integration).
-  * `docs/planning/ethereum_integration_plan.md` (Workstreams E-A
+  * `docs/dev_history/ethereum_integration_plan.md` (Workstreams E-A
     through E-F engineering plan).
-  * `docs/planning/ethereum_workstream_g_plan.md` (this WG.3
+  * `docs/dev_history/ethereum_workstream_g_plan.md` (this WG.3
     deliverable's engineering plan).
   * `docs/extraction_notes.md` §2 (Ethereum trust assumptions
     TA-2.1 – TA-2.5).

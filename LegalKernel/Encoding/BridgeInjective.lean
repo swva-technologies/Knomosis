@@ -11,7 +11,7 @@
 LegalKernel.Encoding.BridgeInjective — Encoder injectivity (EI.6 + EI.7)
 for the `BridgeState` codec.
 
-Workstream EI (`docs/planning/encoder_injectivity_plan.md` §4.6 + §4.7).
+Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.6 + §4.7).
 Closes the per-sub-state injectivity obligation for the two map-backed
 sub-fields of `BridgeState` plus the concatenation-form headline
 theorem for `BridgeState.encode`.
@@ -170,7 +170,7 @@ private theorem bridgeState_encodeConsumed_eq_via_consumedProj
     bounds (the resource, userAmount, poolAmount, and budgetGrant
     fields).
 
-    Workstream EI (`docs/planning/encoder_injectivity_plan.md` §4.6
+    Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.6
     EI.6.c). -/
 theorem Bridge.BridgeState.encodeConsumed_injective
     (bs₁ bs₂ : Bridge.BridgeState)

@@ -7,7 +7,7 @@
 # `knomosis-verify-secp256k1` — RH-A.1.  Materialises the ECDSA
 # secp256k1 verification adaptor for Lean's `Authority.Crypto.Verify`
 # opaque, exposed under the C ABI symbol `knomosis_verify_ecdsa`.  See
-# `docs/planning/rust_host_runtime_plan.md` §RH-A.1 for the
+# `docs/dev_history/rust_host_runtime_plan.md` §RH-A.1 for the
 # decomposition and `src/verify.rs` for the cryptographic core.
 #
 # Build artefacts:

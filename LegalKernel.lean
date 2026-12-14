@@ -285,7 +285,7 @@ import LegalKernel.Bridge.Finalisation
 -- state machine, the law classification for the two new
 -- Action constructors, and the witness-bearing
 -- FaultProofChallengerWon predicate.  See
--- `docs/planning/fault_proof_migration_plan.md` for the full plan.
+-- `docs/dev_history/fault_proof_migration_plan.md` for the full plan.
 import LegalKernel.FaultProof.Cell
 import LegalKernel.FaultProof.CellValue
 import LegalKernel.FaultProof.CellStore

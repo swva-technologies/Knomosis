@@ -18,7 +18,7 @@ equality.
 The work is the single largest residual Lean proof debt identified
 by the audit-remediation pass.  The formal design (CBE canonicality
 for map-backed types) lives in `docs/GENESIS_PLAN.md` §15B.1 / §15C.7
-and `docs/planning/audit_remediation_plan.md` §4.4 / §15C.7.
+and `docs/dev_history/audit_remediation_plan.md` §4.4 / §15C.7.
 
 ## Status
 
@@ -36,7 +36,7 @@ and `docs/planning/audit_remediation_plan.md` §4.4 / §15C.7.
     sub-units `EI.1` … `EI.8`, each decomposed into sub-sub-units
     (e.g. `EI.1.a`, `EI.1.b`, …) sized for a single-day PR.
     Inherits the eight-sub-unit decomposition sketched in
-    `docs/planning/audit_remediation_plan.md` §4.4 (formerly
+    `docs/dev_history/audit_remediation_plan.md` §4.4 (formerly
     AR.4.1 – AR.4.8); `EI.k` corresponds to the AR plan's
     `AR.4.k`.  The sub-sub-unit decomposition is new in this
     revision and is the engineering plan's primary deliverable.
@@ -363,10 +363,10 @@ and `docs/planning/audit_remediation_plan.md` §4.4 / §15C.7.
      a turnkey injectivity proof.  EI.1 (the helpers) and EI.2
      (the `State.encode` template) are the templates.  Two
      downstream workstreams plan to reuse them: PA
-     (`docs/planning/parameterized_laws_landing_plan.md` PA.3)
+     (`docs/dev_history/parameterized_laws_landing_plan.md` PA.3)
      for the `parameters` substrate encoder, and any Phase 7
      sub-workstream that adds a new map-backed sub-state (see
-     `docs/planning/phase_7_plan.md`).
+     `docs/dev_history/phase_7_plan.md`).
 
 ### §1.2 Non-goals
 
@@ -1023,7 +1023,7 @@ Three candidate layouts:
 **Implementation steps.**
 
   1. Document the decision (Option B or alternative) in
-     `docs/planning/encoder_injectivity_plan.md` Appendix D
+     `docs/dev_history/encoder_injectivity_plan.md` Appendix D
      OQ-EI-1 (this plan).
   2. Update Appendix D OQ-EI-1's "Decision" field.
   3. No code changes in this sub-sub-unit.
@@ -3085,7 +3085,7 @@ of the round-trip lemma is the safety net.
 **Scope.**  `LegalKernel/FaultProof/Commit.lean` (composition
 theorem), `LegalKernel/Test/Integration/SnapshotBootstrap.lean`
 (test lift), CLAUDE.md, GENESIS_PLAN.md,
-`docs/planning/audit_remediation_plan.md`, this plan, AGENTS.md
+`docs/dev_history/audit_remediation_plan.md`, this plan, AGENTS.md
 (parity), and any straggler cross-references identified by
 EI.8.j's grep sweep.
 
@@ -3284,7 +3284,7 @@ EI.8.c lifts the test by:
      map-backed sub-states) is a 9–16 working-day proof track…"
      paragraph with a one-line "AR.4: Complete; landed under
      Workstream EI (see
-     `docs/planning/encoder_injectivity_plan.md`)".
+     `docs/dev_history/encoder_injectivity_plan.md`)".
   4. In the "Current development status" section, bump the
      status entry for "Active development history" if needed.
      The build-tag bump (EI.8.i) lands separately.
@@ -3357,7 +3357,7 @@ canonical design document.
 
 #### EI.8.f — `audit_remediation_plan.md` update
 
-**Scope.**  `docs/planning/audit_remediation_plan.md`.
+**Scope.**  `docs/dev_history/audit_remediation_plan.md`.
 
 **Edits required.**
 
@@ -3368,11 +3368,11 @@ canonical design document.
   3. §15C.7 mirror: section heading from "(deferred)" to
      "(complete)".
   4. §4.4 body: append a brief "Complete (see
-     `docs/planning/encoder_injectivity_plan.md` §4)" note.
+     `docs/dev_history/encoder_injectivity_plan.md` §4)" note.
 
 **Implementation steps.**
 
-  1. Locate the status table (`grep -n "^| AR\.4 \||" docs/planning/audit_remediation_plan.md`).
+  1. Locate the status table (`grep -n "^| AR\.4 \||" docs/dev_history/audit_remediation_plan.md`).
   2. Single Edit per status update.
 
 **Acceptance criteria.**
@@ -3795,7 +3795,7 @@ EI is **complete** when:
 
 ## §10 References
 
-  * `docs/planning/audit_remediation_plan.md` §4.4 (original AR.4
+  * `docs/dev_history/audit_remediation_plan.md` §4.4 (original AR.4
     spec) and §15C.7 (deferral note).
   * `docs/GENESIS_PLAN.md` §15B.1 (state-commitment scheme),
     §15C.7 (encoder injectivity deferral).
@@ -3949,11 +3949,11 @@ EI workstream closeout:
   * [x] `docs/GENESIS_PLAN.md` §15B.1 — cites new theorem.
   * [x] `docs/GENESIS_PLAN.md` §15C.7 — heading from "(deferred)"
         to "(complete)"; section body rewritten.
-  * [x] `docs/planning/audit_remediation_plan.md` §4 AR.4 group
+  * [x] `docs/dev_history/audit_remediation_plan.md` §4 AR.4 group
         docstring — appended "Status: Complete" block citing
         Workstream EI.  (Note: this document has no §15C.2 — the
         original checklist's section reference was aspirational.)
-  * [x] `docs/planning/encoder_injectivity_plan.md` (this file) —
+  * [x] `docs/dev_history/encoder_injectivity_plan.md` (this file) —
         Status section updated; per-sub-unit completion block
         for EI.3 – EI.8 added.
   * [x] `docs/planning/deferred_work_index.md` — EI row marked

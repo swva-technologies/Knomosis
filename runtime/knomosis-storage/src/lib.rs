@@ -9,7 +9,7 @@
 //!
 //! Storage abstraction crate + SQLite-backed implementation shared
 //! by `knomosis-indexer` (RH-E.1) and `knomosis-faultproof-observer`
-//! (RH-G).  See `docs/planning/rust_host_runtime_plan.md` §RH-E.0
+//! (RH-G).  See `docs/dev_history/rust_host_runtime_plan.md` §RH-E.0
 //! for the engineering plan.
 //!
 //! ## What this crate provides

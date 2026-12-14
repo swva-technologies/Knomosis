@@ -27,7 +27,7 @@ imports this.  Nothing here depends on how the state root is
 computed, which is exactly the property that makes the split
 possible and the swap tractable.
 
-`docs/planning/state_root_merkleisation_plan.md` §3.
+`docs/dev_history/state_root_merkleisation_plan.md` §3.
 -/
 
 import LegalKernel.Authority.LocalPolicy

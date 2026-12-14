@@ -54,7 +54,7 @@
 //!   3. **Documentation by example**: the corpus is a worked
 //!      catalogue of every translatable event variant.
 //!
-//! See `docs/planning/rust_host_runtime_plan.md` §RH-B Closeout
+//! See `docs/dev_history/rust_host_runtime_plan.md` §RH-B Closeout
 //! for the full cross-stack-equivalence story.
 
 use knomosis_cross_stack::{FixtureFile, FixtureKind};

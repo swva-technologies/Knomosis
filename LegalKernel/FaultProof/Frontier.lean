@@ -10,7 +10,7 @@
 /-
 # The multiproof frontier
 
-`docs/planning/state_root_merkleisation_plan.md` §6.  A step opens
+`docs/dev_history/state_root_merkleisation_plan.md` §6.  A step opens
 several cells, and the chained fold opens each against the root the
 previous write produced — so it walks the tree once per opening and
 carries a per-opening "which occurrence is this" rule.  A pre-root

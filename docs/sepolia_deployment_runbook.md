@@ -324,7 +324,7 @@ MANIFEST=solidity/deployments/sepolia.json \
 ```
 
 Daemon roles + the exact per-daemon flags are in
-`docs/planning/rust_host_runtime_plan.md` and each crate's `--help`.
+`docs/dev_history/rust_host_runtime_plan.md` and each crate's `--help`.
 
 **Budget policy — default OFF (ungated), which Licio needs.** By default the
 launcher passes **no** budget flags to `knomosis-host`, so a signed action is

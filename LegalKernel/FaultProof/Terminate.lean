@@ -50,7 +50,7 @@ Two properties run through it, both inherited from `VerifierWrites`:
   * **the reader is PARTIAL** — an omitted opening derives `none`
     rather than a value of the responder's choosing.
 
-`docs/planning/state_root_merkleisation_plan.md` §4 step 3.
+`docs/dev_history/state_root_merkleisation_plan.md` §4 step 3.
 
 This module is **not** part of the trusted computing base.
 -/
@@ -519,7 +519,7 @@ def stepMultiBundle (es : ExtendedState) (st : SignedAction) : MultiBundle :=
     Composing this with the `*_correct` family is the remaining step
     toward `stepMultiPostRoot = some (commitExtendedState
     (productionApplyBudget …))` — see
-    `docs/planning/state_root_merkleisation_plan.md` §6.5 M8. -/
+    `docs/dev_history/state_root_merkleisation_plan.md` §6.5 M8. -/
 theorem bundleValueAt_stepMultiBundle (es : ExtendedState) (st : SignedAction)
     (t : CellTag)
     (h_mem : t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId) :

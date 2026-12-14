@@ -1092,7 +1092,7 @@ This section is a concise index pointing to source and documentation.
 
 ### Knomosis Gateway (Workstream GW)
 
-Plan: `docs/planning/gateway_integration_plan.md` · Contract:
+Plan: `docs/dev_history/gateway_integration_plan.md` · Contract:
 `docs/api/gateway.openapi.yaml` · HTTP-layer decision:
 `docs/audits/gateway_http_spike.md`.
 
@@ -1226,7 +1226,7 @@ downtime) — or is terminated at a co-located edge.
 
 ### Rust host runtime (Workstream RH)
 
-Plan: `docs/planning/rust_host_runtime_plan.md`
+Plan: `docs/dev_history/rust_host_runtime_plan.md`
 
 | Workstream | Crate | Status | Key surface |
 |------------|-------|--------|-------------|
@@ -1246,7 +1246,7 @@ Workspace conventions: `unsafe_code = "forbid"` default;
 
 ### Unified gas pool / budgets / AMM (Workstream GP)
 
-Plan: `docs/planning/unified_gas_pool_plan.md`
+Plan: `docs/dev_history/unified_gas_pool_plan.md`
 
 | Sub-WU | Status | Key surface |
 |--------|--------|-------------|
@@ -1268,7 +1268,7 @@ Plan: `docs/planning/unified_gas_pool_plan.md`
 
 ### Ethereum integration (Workstreams A–G)
 
-Plan: `docs/planning/ethereum_integration_plan.md`
+Plan: `docs/dev_history/ethereum_integration_plan.md`
 
 All seven Lean-side workstreams complete.  Solidity surface:
 11 contracts + 16 libraries + 7 interfaces in `solidity/`.  Cross-stack: F.1.x
@@ -1277,7 +1277,7 @@ corpus (278 entries / 170 happy).
 
 ### Fault-proof migration (Workstream H)
 
-Plans: `docs/planning/fault_proof_migration_plan.md`,
+Plans: `docs/dev_history/fault_proof_migration_plan.md`,
 `docs/fault_proof_design.md`, `docs/fault_proof_runbook.md`
 
 Built (Lean + Rust).  State-commitment scheme, bisection game,
@@ -1494,7 +1494,7 @@ from that surface is the L1 FIELD LAYOUT: `actionKindByte`,
 `l1ActionCommit`.  Those were never recipe-bound, and the
 root-computing step VM reads them unchanged.
 `docs/audits/19-findings-and-followups.md` records the blast radius
-and `docs/planning/state_root_merkleisation_plan.md` §4 step 3 is the
+and `docs/dev_history/state_root_merkleisation_plan.md` §4 step 3 is the
 specification.
 
 **And so is the chained fold that replaced it.**
@@ -1553,7 +1553,7 @@ variants, and the well-formedness side conditions.  Recorded in
 
 ### Fair queuing (Workstream FQ / GP.8)
 
-Plan: `docs/planning/GP.8_SEQUENCER_INTEGRATION_PLAN.md`
+Plan: `docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md`
 
 Track A complete: two-tier DRR fair scheduler in `knomosis-host`,
 signer-hint wire protocol (`PROTOCOL_VERSION 2`), persistent
@@ -1584,7 +1584,7 @@ for the BOLD oracle).
 
 ### Audit remediation (Workstream AR)
 
-Plan: `docs/planning/audit_remediation_plan.md`
+Plan: `docs/dev_history/audit_remediation_plan.md`
 
 Complete.  Key contributions: `signedActionDomain`, deployment-id
 threading, snapshot chain-anchor checks, `Action`/`Event` tag
@@ -1594,7 +1594,7 @@ Workstream CA below.
 
 ### Chain-level bridge accounting (Workstream CA)
 
-Plan: `docs/planning/chain_level_accounting_plan.md`
+Plan: `docs/dev_history/chain_level_accounting_plan.md`
 
 Complete.  Closes audit finding m-16 (GENESIS_PLAN §7.6.4 / §7.6.5).
 `Bridge/Reachable.lean` defines `BridgeReachable` (reachability over the
@@ -1608,21 +1608,21 @@ now the concrete `bridgeEscrowBalance` (`Bridge/Accounting.lean`).
 
 ### Encoder injectivity (Workstream EI)
 
-Plan: `docs/planning/encoder_injectivity_plan.md`
+Plan: `docs/dev_history/encoder_injectivity_plan.md`
 
 Complete (EI.0–EI.8).  Headline: `State.encode_injective` →
 `commitExtendedState_subcommits_extensional_eq_under_collision_free`.
 
 ### Lex language (Workstream LX)
 
-Plan: `docs/planning/lex_implementation_plan.md`
+Plan: `docs/dev_history/lex_implementation_plan.md`
 
 Complete (M1–M3).  Macro skeleton + synthesiser, 17 re-expressed
 kernel laws, deployment manifests + governance.
 
 ### Actor-scoped policies (Workstream LP)
 
-Plan: `docs/planning/actor_scoped_policies_plan.md`
+Plan: `docs/dev_history/actor_scoped_policies_plan.md`
 
 Complete (Lean side).  Classification typeclasses: `LocalTo`,
 `FreezePreserving`, `RegistryPreserving`.

@@ -11,7 +11,7 @@
 LegalKernel.Encoding.LocalPolicyInjective — Encoder injectivity (EI.5)
 for the `LocalPolicies` codec.
 
-Workstream EI (`docs/planning/encoder_injectivity_plan.md` §4.5).
+Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.5).
 Closes the per-sub-state injectivity obligation for the per-actor
 local-policies map `LocalPolicies := TreeMap ActorId LocalPolicy
 compare`.  The inner `LocalPolicy` (and its `LocalPolicyClause`)
@@ -136,7 +136,7 @@ private theorem localPolicies_encodeMap_eq_via_outerProj (lp : LocalPolicies) :
     Injectivity in the reverse direction recovers exactly the same
     `Equiv` relation.
 
-    Workstream EI (`docs/planning/encoder_injectivity_plan.md` §4.5
+    Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.5
     EI.5.d). -/
 theorem LocalPolicies.encodeMap_injective
     (lp₁ lp₂ : LocalPolicies)

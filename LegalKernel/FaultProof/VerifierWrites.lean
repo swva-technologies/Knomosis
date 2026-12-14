@@ -23,7 +23,7 @@ who can choose it can fold to any root.
 So the verifier must DERIVE each written cell's new value from the
 PROVEN pre-values.  This module is that derivation, and the theorems
 that it agrees with the sequencer's.
-`docs/planning/state_root_merkleisation_plan.md` §4 step 3 is the
+`docs/dev_history/state_root_merkleisation_plan.md` §4 step 3 is the
 specification; `docs/audits/19-findings-and-followups.md` records why
 it is the largest remaining piece of the state-root swap.
 

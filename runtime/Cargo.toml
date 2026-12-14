@@ -5,7 +5,7 @@
 # under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
 
 # Rust host-runtime workspace manifest.  Houses the stack specified
-# in `docs/planning/rust_host_runtime_plan.md` §2.2.  Each member
+# in `docs/dev_history/rust_host_runtime_plan.md` §2.2.  Each member
 # crate corresponds to one sub-workstream (RH-A through RH-G);
 # `knomosis-cross-stack` is a shared dev-only fixture loader (per §4
 # RH-H step 4); `knomosis-cli-common` is a shared runtime library.

@@ -7,7 +7,7 @@
 # `knomosis-gateway` — Workstream GW.  HTTP/JSON + SSE gateway that
 # fronts the Knomosis binary host (§10), event-subscribe (§11), and
 # indexer SQLite (§11A) surfaces for browser-facing consumers.  See
-# `docs/planning/gateway_integration_plan.md` for the plan and
+# `docs/dev_history/gateway_integration_plan.md` for the plan and
 # `docs/api/gateway.openapi.yaml` for the contract.
 #
 # The gateway owns its whole HTTP stack — the plaintext + native-TLS accept

@@ -3573,7 +3573,7 @@ settles on the merits (an incorrect sequencer still loses). The
 residual is only that the sequencer can escape a `TimedOutSequencer`
 slash by playing late when its root is in fact correct — and the
 migration-plan spec for this entry point
-(docs/planning/fault_proof_migration_plan.md:3265-3285) deliberately
+(docs/dev_history/fault_proof_migration_plan.md:3265-3285) deliberately
 lists no deadline step, unlike submitMidpoint (step 3, line 3211) and
 respondToMidpoint (step 3). …
 

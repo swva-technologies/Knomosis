@@ -27,7 +27,7 @@
 # admissibility predicate — a bug in the host can drop or duplicate
 # requests but cannot violate any §8.2 admissibility witness.
 #
-# See `docs/planning/rust_host_runtime_plan.md` §RH-C for the full
+# See `docs/dev_history/rust_host_runtime_plan.md` §RH-C for the full
 # design discussion and `docs/abi.md` §10 for the wire-format
 # specification.
 

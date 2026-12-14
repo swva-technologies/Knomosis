@@ -363,7 +363,7 @@ refuses to start without an explicit `--deployment-id` flag. -/
     `depositId`, re-registration of an existing actor,
     bridge-only action signed by a non-bridge actor); this is the
     intended security fix and is recorded in
-    `docs/planning/unified_gas_pool_plan.md` §RB.  The
+    `docs/dev_history/unified_gas_pool_plan.md` §RB.  The
     `l2LogIndex` threaded into the bridge-state advance is the
     log-entry's own `idx`. -/
 def replayStepWith

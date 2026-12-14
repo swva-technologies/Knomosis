@@ -11,7 +11,7 @@
 LegalKernel.Test.Deployments.GasPoolExample — Workstream GP.7.4
 integration tests for the worked unified-gas-pool deployment.
 
-`docs/planning/unified_gas_pool_plan.md` WU GP.7.4.
+`docs/dev_history/unified_gas_pool_plan.md` WU GP.7.4.
 
 End-to-end coverage of `Deployments.Examples.GasPoolExample`:
 

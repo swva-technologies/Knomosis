@@ -38,7 +38,7 @@ Both are stated over the canonical value constructors named here
 that is the form `getCellValue` itself emits — so a write set built
 from them is closed under the reader.
 
-`docs/planning/state_root_merkleisation_plan.md` §4.
+`docs/dev_history/state_root_merkleisation_plan.md` §4.
 -/
 
 import LegalKernel.FaultProof.CellValue

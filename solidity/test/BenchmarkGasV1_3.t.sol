@@ -1053,7 +1053,7 @@ contract BenchmarkGasV1_3DisasterRecoveryTest is BenchmarkGasV1_3Base {
 ///         defender each pay to settle a game, so it is the one whose
 ///         calldata and hashing budget an operator most needs, and the
 ///         one any change to the opening discipline
-///         (`docs/planning/state_root_merkleisation_plan.md` §6) must
+///         (`docs/dev_history/state_root_merkleisation_plan.md` §6) must
 ///         be measured against.
 ///
 ///         Two probes rather than one, because the cost is not a single

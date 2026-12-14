@@ -464,7 +464,7 @@ AR.23 asserts bytes-equality only.
 
 ### CL.5 — LP forward-roadmap registry in open-questions doc
 
-**Finding map.**  `docs/planning/actor_scoped_policies_plan.md` §13.2.
+**Finding map.**  `docs/dev_history/actor_scoped_policies_plan.md` §13.2.
 
 **Scope.**  `docs/planning/open_questions.md`.
 
@@ -546,13 +546,13 @@ CL is **complete** when:
 
 ## §7 References
 
-  * `docs/planning/audit_remediation_plan.md` §15C.6, §15C.2.
+  * `docs/dev_history/audit_remediation_plan.md` §15C.6, §15C.2.
   * `docs/GENESIS_PLAN.md` §15C.6.
   * `docs/audits/19-findings-and-followups.md` "Open follow-
     ups".
   * `CLAUDE.md` "Names describe content, never provenance"
     rule (applied to comments by extension).
-  * `docs/planning/encoder_injectivity_plan.md` — CL.4 dependency.
+  * `docs/dev_history/encoder_injectivity_plan.md` — CL.4 dependency.
 
 ---
 

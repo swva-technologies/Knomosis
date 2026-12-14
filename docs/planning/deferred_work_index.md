@@ -211,18 +211,18 @@ that workstream.  When a sub-unit lands:
 
 ## References
 
-  * `docs/planning/encoder_injectivity_plan.md`
-  * `docs/planning/rust_host_runtime_plan.md`
-  * `docs/planning/fair_queuing_plan.md`
-  * `docs/planning/GP.8_SEQUENCER_INTEGRATION_PLAN.md` (unifies FQ +
+  * `docs/dev_history/encoder_injectivity_plan.md`
+  * `docs/dev_history/rust_host_runtime_plan.md`
+  * `docs/dev_history/fair_queuing_plan.md`
+  * `docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md` (unifies FQ +
     `unified_gas_pool_plan.md` §GP.8 — the canonical sequencer plan)
-  * `docs/planning/smt_cell_proofs_plan.md`
-  * `docs/planning/ethereum_workstream_g_plan.md`
-  * `docs/planning/chain_level_accounting_plan.md`
-  * `docs/planning/parameterized_laws_landing_plan.md`
-  * `docs/planning/phase_7_plan.md`
-  * `docs/planning/lex_v2_v3_roadmap_plan.md`
-  * `docs/planning/cleanup_and_consolidation_plan.md`
+  * `docs/dev_history/smt_cell_proofs_plan.md`
+  * `docs/dev_history/ethereum_workstream_g_plan.md`
+  * `docs/dev_history/chain_level_accounting_plan.md`
+  * `docs/dev_history/parameterized_laws_landing_plan.md`
+  * `docs/dev_history/phase_7_plan.md`
+  * `docs/dev_history/lex_v2_v3_roadmap_plan.md`
+  * `docs/dev_history/cleanup_and_consolidation_plan.md`
   * `docs/planning/open_questions.md`
   * `CLAUDE.md` — canonical status tables.
   * `docs/GENESIS_PLAN.md` — canonical design + roadmap.

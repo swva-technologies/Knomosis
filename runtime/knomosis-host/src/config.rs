@@ -1047,7 +1047,7 @@ pub fn help_text(program_name: &str) -> String {
          \x20 --version / -v            Print the host version\n\
          \n\
          See `docs/abi.md` §10 for the wire-format specification and\n\
-         `docs/planning/rust_host_runtime_plan.md` §RH-C for the design.\n",
+         `docs/dev_history/rust_host_runtime_plan.md` §RH-C for the design.\n",
     )
 }
 

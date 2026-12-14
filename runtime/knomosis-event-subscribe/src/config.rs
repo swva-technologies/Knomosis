@@ -654,7 +654,7 @@ pub fn help_text(program_name: &str) -> String {
          \x20 --version / -v                Print the subscriber version\n\
          \n\
          See `docs/abi.md` §11 for the wire-format specification and\n\
-         `docs/planning/rust_host_runtime_plan.md` §RH-D for the design.\n",
+         `docs/dev_history/rust_host_runtime_plan.md` §RH-D for the design.\n",
     )
 }
 

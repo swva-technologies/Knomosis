@@ -436,7 +436,7 @@ Order your local loop from cheapest to most expensive so failures surface early:
 The Rust workspace materialises Knomosis's deployment-supplied substrates
 (crypto adaptors, L1 watcher, fault-proof observer) and host services. Its
 design deep-dive is [`../runtime/README.md`](../runtime/README.md) and
-[`planning/rust_host_runtime_plan.md`](planning/rust_host_runtime_plan.md).
+[`dev_history/rust_host_runtime_plan.md`](dev_history/rust_host_runtime_plan.md).
 
 Run these gates from `runtime/` before pushing any Rust change — they mirror
 `.github/workflows/ci-rust.yml`:
@@ -490,7 +490,7 @@ Two further Rust lanes ride their own workflows rather than the
 The Solidity tree is the **L1 mirror** of the kernel: 11 immutable contracts, 16
 libraries, 7 interfaces. Its deep-dive is
 [`../solidity/README.md`](../solidity/README.md); design rationale is in
-[`planning/ethereum_integration_plan.md`](planning/ethereum_integration_plan.md)
+[`dev_history/ethereum_integration_plan.md`](dev_history/ethereum_integration_plan.md)
 and the fault-proof / SMT / step-VM plans.
 
 ```bash

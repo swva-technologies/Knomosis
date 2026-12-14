@@ -88,7 +88,7 @@ fn run_daemon(cfg: DaemonConfig) -> OperatorExitCode {
     if cfg.verify_against_knomosis.is_some() {
         tracing::error!(
             "--verify-against-knomosis is set but the verification path is not yet implemented; \
-             see docs/planning/rust_host_runtime_plan.md §RH-E.1"
+             see docs/dev_history/rust_host_runtime_plan.md §RH-E.1"
         );
         return OperatorExitCode::NotImplemented;
     }
@@ -96,7 +96,7 @@ fn run_daemon(cfg: DaemonConfig) -> OperatorExitCode {
     if cfg.verify_budget_against_knomosis.is_some() {
         tracing::error!(
             "--verify-budget-against-knomosis is set but the budget-verification path is \
-             not yet implemented; see docs/planning/unified_gas_pool_plan.md §GP.6.4"
+             not yet implemented; see docs/dev_history/unified_gas_pool_plan.md §GP.6.4"
         );
         return OperatorExitCode::NotImplemented;
     }

@@ -10,7 +10,7 @@
 /-
 Lex.DSL.Events — the §11 `events` block elaborator.
 
-LX.10 of `docs/planning/lex_implementation_plan.md`.
+LX.10 of `docs/dev_history/lex_implementation_plan.md`.
 
 Exports:
 

@@ -27,7 +27,7 @@
 #               subscription handshake).
 #   * RH-D.5 — Wire format + integration tests (`frame.rs` + tests/).
 #
-# See `docs/planning/rust_host_runtime_plan.md` §RH-D for the engineering
+# See `docs/dev_history/rust_host_runtime_plan.md` §RH-D for the engineering
 # plan and `docs/abi.md` §11 for the wire-format specification.
 
 [package]

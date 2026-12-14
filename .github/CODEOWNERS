@@ -36,7 +36,7 @@
 # Genesis Plan and per-workstream design docs: requires the
 # project owner's acknowledgement.
 /docs/GENESIS_PLAN.md           @hatter6822
-/docs/audit_remediation_plan.md @hatter6822
-/docs/ethereum_integration_plan.md @hatter6822
-/docs/fault_proof_migration_plan.md @hatter6822
-/docs/lex_implementation_plan.md @hatter6822
+/docs/dev_history/audit_remediation_plan.md @hatter6822
+/docs/dev_history/ethereum_integration_plan.md @hatter6822
+/docs/dev_history/fault_proof_migration_plan.md @hatter6822
+/docs/dev_history/lex_implementation_plan.md @hatter6822

@@ -29,7 +29,7 @@ WITHOUT yet touching the frozen `Action` set or the §13.6-sensitive
 admission gate (the signable-action wiring — a new `Action`
 constructor, the admission-gate refund arm, and the cross-stack
 CBE / step-VM / Solidity / Rust mirrors — is the GP.9.1 landing
-scoped in `docs/planning/unified_gas_pool_plan.md` §GP.9.1):
+scoped in `docs/dev_history/unified_gas_pool_plan.md` §GP.9.1):
 
   1. **Free-tier immunity (anti-drain).**  `refundableBudget`
      subtracts BOTH the per-action cost AND the free tier from

@@ -11,7 +11,7 @@
 LegalKernel.Encoding.StateInjective — Encoder injectivity (EI.2) for the
 `State` / `BalanceMap` codec.
 
-Workstream EI (`docs/planning/encoder_injectivity_plan.md` §4.2).  The
+Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.2).  The
 load-bearing nested-map sub-state of the project's canonical encoding
 discipline: `State.balances : TreeMap ResourceId BalanceMap` is the
 *only* two-level map in the codec, and EI.2 establishes the
@@ -125,7 +125,7 @@ notion. -/
     The actor-key side has no hypothesis: every `a : ActorId =
     UInt64` automatically satisfies `a.toNat < 2^64`.
 
-    Workstream EI (`docs/planning/encoder_injectivity_plan.md` §4.2
+    Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.2
     EI.2.a).  Conclusion is `Std.TreeMap.Equiv` — the appropriate
     relation since two structurally-distinct extensionally-equal
     `BalanceMap`s encode to identical bytes (per
@@ -318,7 +318,7 @@ outer-key-set agreement spelled out separately. -/
     and `mem_iff_isSome_getElem?`.  The `Bool`-`Eq` form is
     derivable as a corollary (`State.Equiv.outer_isSome_eq`).
 
-    Workstream EI (`docs/planning/encoder_injectivity_plan.md` §4.2
+    Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.2
     EI.2.d). -/
 def State.Equiv (s₁ s₂ : State) : Prop :=
   (∀ r : ResourceId, r ∈ s₁.balances ↔ r ∈ s₂.balances) ∧
@@ -448,7 +448,7 @@ private theorem state_encode_eq_via_outerProj (s : State) :
     encoding constraints (§8.5 / §8.8.6); the runtime adaptor
     (Phase 5) gates inputs at the boundary.
 
-    Workstream EI (`docs/planning/encoder_injectivity_plan.md` §4.2
+    Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.2
     EI.2.d). -/
 theorem State.encode_injective
     (s₁ s₂ : State)
@@ -718,7 +718,7 @@ private theorem nonceState_pair_proj_injective :
     distinction is mostly cosmetic, but downstream consumers may
     want the flat `expectedNonce`-equality form (derivable below).
 
-    Workstream EI (`docs/planning/encoder_injectivity_plan.md` §4.3
+    Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.3
     EI.3.a). -/
 theorem NonceState.encode_injective
     (n₁ n₂ : NonceState)
@@ -853,7 +853,7 @@ private theorem keyRegistry_pair_proj_injective :
     is a deployment-level invariant maintained at the runtime
     boundary.
 
-    Workstream EI (`docs/planning/encoder_injectivity_plan.md` §4.4
+    Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.4
     EI.4.a). -/
 theorem KeyRegistry.encodeMap_injective
     (kr₁ kr₂ : KeyRegistry)

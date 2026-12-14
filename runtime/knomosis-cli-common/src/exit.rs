@@ -41,7 +41,7 @@ pub enum OperatorExitCode {
     /// unreachable beyond the retry budget.
     OperatorAction = 2,
     /// The binary is a skeleton; the implementing work unit (per
-    /// `docs/planning/rust_host_runtime_plan.md` §4) has not yet
+    /// `docs/dev_history/rust_host_runtime_plan.md` §4) has not yet
     /// landed.  This code is distinct from `GeneralFailure` so
     /// supervisors do not retry an unimplemented binary in a loop.
     NotImplemented = 3,

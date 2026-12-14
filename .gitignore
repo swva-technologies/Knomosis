@@ -26,7 +26,7 @@
 # Lex codegen sidecar files are COMMITTED (not ignored).  Listed
 # explicitly so a future contributor scanning .gitignore sees the
 # inclusion intent; see `Lex/Inputs/README.md` and
-# `docs/lex_implementation_plan.md` §5.
+# `docs/dev_history/lex_implementation_plan.md` §5.
 #
 # LX-M2 audit-3 also commits the canonical manifest produced by
 # `lake exe lex_codegen --canonical` (a structured summary of all

@@ -13,7 +13,7 @@ synchronous HTTP/JSON + Server-Sent-Events service that fronts the Knomosis
 binary host (§10, submit), event-subscribe (§11, the live event stream), and
 indexer SQLite (§11A, reads) for a browser-facing BFF.
 
-Design + rationale: `docs/planning/gateway_integration_plan.md`.
+Design + rationale: `docs/dev_history/gateway_integration_plan.md`.
 Contract: `docs/api/gateway.openapi.yaml`.
 Supply-chain review: `docs/audits/gateway_dependency_audit.md`.
 

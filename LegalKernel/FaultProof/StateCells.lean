@@ -31,7 +31,7 @@ writes, computable on L1 from an `O(log N)` opening
 `KnomosisStepVM.executeStep` has NOT yet been rewritten to exploit
 that, so the fault-proof game still does not adjudicate — see
 `docs/audits/19-findings-and-followups.md` and
-`docs/planning/state_root_merkleisation_plan.md` §4.  This module is
+`docs/dev_history/state_root_merkleisation_plan.md` §4.  This module is
 the half of the fix that makes the other half possible.
 
 ## Completeness

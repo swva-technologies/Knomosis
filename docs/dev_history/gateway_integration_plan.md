@@ -2191,7 +2191,7 @@ Format mirrors `docs/planning/open_questions.md`; promote there on sign-off.
   `knomosis_indexer::{client::SubscribeClient,decoder::decode_event,event::Event,balance::BalanceView,budget_view::BudgetReadView,cursor}`,
   `knomosis_event_subscribe::event_type`, `knomosis_cli_common::{exit,logging}`.
   Crate maturity + conventions: `runtime/README.md`;
-  `docs/planning/rust_host_runtime_plan.md`.
+  `docs/dev_history/rust_host_runtime_plan.md`.
 * Licio: https://github.com/hatter6822/Licio (React 19 PWA + Hono BFF +
   Postgres/pgvector + Redis).
 * Standards: RFC 9457 (Problem Details); WHATWG HTML §9.2 "Server-sent

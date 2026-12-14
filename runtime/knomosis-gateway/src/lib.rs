@@ -10,7 +10,7 @@
 //! A synchronous HTTP/JSON + Server-Sent-Events service that bridges
 //! Knomosis's binary, socket-based runtime surfaces to a
 //! browser-friendly contract.  See
-//! `docs/planning/gateway_integration_plan.md` for the rationale and
+//! `docs/dev_history/gateway_integration_plan.md` for the rationale and
 //! ABI mappings, and `docs/api/gateway.openapi.yaml` for the
 //! machine-readable contract.
 //!

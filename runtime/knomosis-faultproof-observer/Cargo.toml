@@ -12,7 +12,7 @@
 # responses to the L1 contract, and persists watcher / game state
 # in `knomosis-storage` for crash-recovery.
 #
-# See `docs/planning/rust_host_runtime_plan.md` §RH-G,
+# See `docs/dev_history/rust_host_runtime_plan.md` §RH-G,
 # `docs/fault_proof_runbook.md` §7, and the seven sub-sub-units
 # RH-G.1 .. RH-G.7 documented in the planning file.
 

@@ -10,7 +10,7 @@
 # HTTP listener with concurrent raw-HTTP `GET` clients, and reports
 # end-to-end throughput + a latency percentile summary (with optional
 # baseline regression detection) — the peer of `knomosis-bench` for the
-# host.  See `docs/planning/gateway_integration_plan.md` §G4.6.
+# host.  See `docs/dev_history/gateway_integration_plan.md` §G4.6.
 #
 # Build artefacts:
 #   * `rlib` (library) — the fixture / runner / report / config

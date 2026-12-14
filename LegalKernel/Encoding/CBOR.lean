@@ -466,7 +466,7 @@ theorem cborAmountHeadEncode_ne_cborHeadEncode (n₁ n₂ : Nat) :
 /-! ## CBE-head injectivity (EI.1.c)
 
 The first link in the encoder-injectivity stack
-(`docs/planning/encoder_injectivity_plan.md` §4.1).  Used by the
+(`docs/dev_history/encoder_injectivity_plan.md` §4.1).  Used by the
 load-bearing `encodeSortedPairs_injective` lemma to extract the
 pair-count and major-tag from a CBE map header, and by every
 per-sub-state injectivity proof to discriminate distinct

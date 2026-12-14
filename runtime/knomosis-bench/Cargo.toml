@@ -6,7 +6,7 @@
 
 # `knomosis-bench` — RH-F.  Transfer-throughput benchmark suite measuring
 # `knomosis-host` performance end-to-end over a Unix-socket (TCP fallback
-# for non-Unix platforms).  See `docs/planning/rust_host_runtime_plan.md`
+# for non-Unix platforms).  See `docs/dev_history/rust_host_runtime_plan.md`
 # §RH-F for the engineering plan.
 #
 # Build artefacts:

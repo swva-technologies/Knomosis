@@ -20,7 +20,7 @@
 #   * RH-E.0.d — Migration scaffolding (`migration.rs`).
 #   * RH-E.0.e — Test suite + benchmark fixtures.
 #
-# See `docs/planning/rust_host_runtime_plan.md` §RH-E.0 for the
+# See `docs/dev_history/rust_host_runtime_plan.md` §RH-E.0 for the
 # engineering plan.
 
 [package]

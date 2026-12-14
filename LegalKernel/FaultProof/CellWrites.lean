@@ -59,7 +59,7 @@ a hypothesis that is FALSE on a real action.  Pinned by
 `faultproof-cell-writes`'s "cell agreement is STRICTLY WEAKER than map
 agreement".
 
-`docs/planning/state_root_merkleisation_plan.md` §4.
+`docs/dev_history/state_root_merkleisation_plan.md` §4.
 -/
 
 import LegalKernel.FaultProof.CellStore

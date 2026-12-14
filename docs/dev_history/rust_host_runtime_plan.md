@@ -1945,7 +1945,7 @@ the original lump estimate implied).
 ### RH-C Closeout
 
 **Complete.**  Lands `runtime/knomosis-host/` per
-`docs/planning/rust_host_runtime_plan.md` §RH-C.  Headlines:
+`docs/dev_history/rust_host_runtime_plan.md` §RH-C.  Headlines:
 
   * **Library + binary surface.**  `knomosis-host` is a library
     (`lib.rs` exporting 8 sub-modules: `config`, `frame`,
@@ -3795,7 +3795,7 @@ cell-proof bundle JSON that the Rust submitter
 consumes as the `terminateOnSingleStep` calldata input.
 
 **Cross-workstream interaction with SC.**  When SC ships
-(`docs/planning/smt_cell_proofs_plan.md`), RH-G.4's cell-proof generator
+(`docs/dev_history/smt_cell_proofs_plan.md`), RH-G.4's cell-proof generator
 defaults to SMT-path format.  Pre-SC, RH-G emits witness-state
 proofs.  The crate supports both via the
 `cell-proof-format` feature flag; the default flips when SC.2's
@@ -3896,7 +3896,7 @@ RH is **complete** when:
   * `docs/abi.md` §10 (Network ABI placeholder; closed by RH-C).
   * `docs/GENESIS_PLAN.md` §12 Phase 5 status; §15B Workstream
     H Rust observer reference.
-  * `docs/planning/ethereum_integration_plan.md` §5 (E-A Rust adaptors),
+  * `docs/dev_history/ethereum_integration_plan.md` §5 (E-A Rust adaptors),
     §11 (E-B Rust ingestor).
   * `docs/fault_proof_runbook.md` §7 (observer runbook
     skeleton).

@@ -11,7 +11,7 @@
 Deployments.Examples.GasPoolExample — Workstream GP.7.4 worked
 example deployment: a unified-gas-pool deployment ratified at genesis.
 
-`docs/planning/unified_gas_pool_plan.md` WU GP.7.4.
+`docs/dev_history/unified_gas_pool_plan.md` WU GP.7.4.
 
 This is the canonical GP.7.4 acceptance gate: a complete, runnable
 deployment that wires the gas-pool discipline at genesis via the
