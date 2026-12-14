@@ -445,7 +445,11 @@ filler work in the documents lane.
 theorems.  The API-stability gate allowlists all 295 bindings it would
 otherwise flag.  Four workflows (fuzz, keccak256 hash link, keccak
 cross-stack, secp256k1 link) are in GitHub's `disabled_inactivity`
-state.  The release gate has never run.  Twenty-three Rust tests that
+state.  The release gate has never run.  `cargo deny` went red with no
+code change between August and December 2026: RustSec advisories
+against `rustls`, `rustls-webpki`, `serde_json`, `crypto-bigint` (via
+`k256`) and `libsqlite3-sys` (via `rusqlite`), plus a yanked
+`pin-project-lite`.  Twenty-three Rust tests that
 compare against the Lean binary return early when it is absent.  No
 branch is protected.
 
@@ -456,7 +460,7 @@ branch is protected.
 | QG.2 | M | QG.0 | Vacuity gate (detail below) | A self-test fixture with an uninhabited trace type fails the gate; `main` passes after GM.1 |
 | QG.3 | S | QG.0 | Consumer report: theorems with no reference outside their own file that are neither `@[headline]` nor `@[api]`; report mode first | Count published in CI; switched to failing after TR.5 |
 | QG.4 | M | QG.0 | Regenerate the 295 unascribed API pins as ascribed pins from the elaborated signatures (the registry prints each type), then delete the allowlist | `tools/api_stability_allowlist.txt` removed |
-| QG.5 | M | none | Re-enable the four disabled workflows and give each a `push`/`pull_request` path trigger so inactivity cannot disable it again; widen `ci-keccak-crossstack.yml` paths to `LegalKernel/FaultProof/**`, `Encoding/**`, `Laws/**`, `Authority/**`; build the Lean binary in `ci-rust.yml` and set `KNOMOSIS_REQUIRE_BINARY=1` so `real_knomosis_*` tests fail rather than return | No test path returns ok without comparing; the workflows API reports every workflow `active` |
+| QG.5 | M | none | Clear `cargo deny`: a semver-compatible `cargo update` for `rustls`, `rustls-webpki`, `serde_json` and `pin-project-lite`, then the `k256` and `rusqlite` major upgrades that bring `crypto-bigint` ≥ 0.7.6 and `libsqlite3-sys` ≥ 0.39; re-enable the four disabled workflows and give each a `push`/`pull_request` path trigger so inactivity cannot disable it again; widen `ci-keccak-crossstack.yml` paths to `LegalKernel/FaultProof/**`, `Encoding/**`, `Laws/**`, `Authority/**`; build the Lean binary in `ci-rust.yml` and set `KNOMOSIS_REQUIRE_BINARY=1` so `real_knomosis_*` tests fail rather than return | No test path returns ok without comparing; the workflows API reports every workflow `active` |
 | QG.6 | S | QG.5 | Cut a `v0.14.x-rc` tag so `ci-release-gate.yml` runs once; fix what it finds | One green run recorded |
 | QG.7 | S | QG.5 | Branch protection on `main` in both repositories: required checks, no direct pushes, merge commits allowed; CODEOWNERS second owner once the reader is identified | The protection API returns an object |
 | QG.8 | S | none | Pull request template section "Statements introduced or changed": full signature, witness, consumer | Template in `.github/`; used from HP onward |
