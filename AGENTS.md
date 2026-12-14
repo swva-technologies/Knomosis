@@ -53,8 +53,10 @@ is the ONE venue, `Action` index 23 / `Event` tag 21 are permanent
 holes, and the kill-switch family is re-pointed at the L2 pool
 (`reserveSwap` admission requires `ammDisabled = false`).
 The active plan is `docs/planning/remediation_plan.md`: post-audit
-remediation through a Sepolia testnet, with Phase 7, Lex v2/v3,
-parameterised laws and G2.1c frozen until its testnet milestone (M4).
+remediation through a Sepolia testnet (M4) to a production-ready,
+secure L2 (M5), with publication only after M5 and with Phase 7, Lex
+v2/v3, parameterised laws and G2.1c frozen until the testnet
+milestone (M4).
 Earlier workstream plans are kept under `docs/dev_history/`; see
 `docs/GENESIS_PLAN.md` §12 / §15B / §15D for per-phase deliverables.
 See "Implementation roadmap" below for the full status table.
@@ -888,7 +890,7 @@ every match.
 ## Current development status
 
 **Runtime version** (`kernelVersion` in `LegalKernel.lean`): mirrors
-the `lakefile.lean` `version` field (currently `0.14.2`) — the single
+the `lakefile.lean` `version` field (currently `0.14.3`) — the single
 project-wide build identifier, surfaced by `knomosis info` and the
 test driver.  It is bumped in lockstep with `lakefile.lean`,
 `runtime/Cargo.toml`, and the `README.md` banner per the

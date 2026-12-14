@@ -10,7 +10,7 @@
 
 | | |
 |---|---|
-| Status | Active.  The single planning index for the project until the testnet milestone (M4). |
+| Status | Active.  The single planning index for the project through the production-readiness milestone (M5). |
 | Baseline | `main` at `10a6c79`, version 0.14.1 (re-verified 2026-12-14; see Appendix A) |
 | Source | The December 2026 full-codebase audit and the 2026-12-11 remediation draft, after an optimisation pass |
 | Owner | Adam Hall |
@@ -18,18 +18,21 @@
 
 This plan takes Knomosis from v0.14.1 to a state where every public
 claim is backed by a theorem or a test that would fail if the claim
-were false, and then to a Sepolia testnet whose fault proof is the only
-thing that protects the bridge.  It is organised as 21 workstreams in
-five phases, broken into 150 units of work.  No unit is larger
+were false, then to a Sepolia testnet whose fault proof is the only
+thing that protects the bridge, and then to a production-ready, secure
+L2.  Publication comes after that and gates nothing.  It is organised
+as 22 workstreams in five phases, broken into 166 units of work.  No unit is larger
 than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
 
-The total is about 70 effort-weeks for one person working with agents.
+The total is about 79 effort-weeks for one person working with agents.
 Because agent-run lanes (mirrors, runtime, documentation, research)
 proceed while proof units wait on human statement review, the
-calendar estimate is shorter than the effort sum: paper A is submitted
-around week 22 and the testnet milestone lands around week 47.
+calendar estimate is shorter than the effort sum: the testnet
+milestone lands around week 49 and production readiness around week
+61.  The second date depends on an external auditor's calendar.  The
+papers are written after it.
 
 ---
 
@@ -43,10 +46,10 @@ around week 22 and the testnet milestone lands around week 47.
 6. Critical path and parallel lanes
 7. Phase 0: truth and gates (TR, QG, GM early units)
 8. Phase 1a: the fault-proof theorem chain (HP, VS, GM.3)
-9. Phase 1b: connecting the proofs to what runs (RX, KR, PT, CB, BD)
+9. Phase 1b: connecting the proofs to what runs (RX, KR, PT, CB, BD, GL)
 10. Phase 2: protocol repair (DA, EP, AD, DG, BF, OP)
 11. Phase 3: mirrors and runtime (MX, CK, MV)
-12. Phase 4: Licio and publication (LI, PB)
+12. Phase 4: Licio, production readiness and publication (LI, OP.6 to OP.8, PB)
 13. Milestones and schedule
 14. Risks
 15. Out of scope and open decisions
@@ -104,7 +107,7 @@ several blocked whole workstreams on one early unit.  The changes:
 | Dependencies stated per unit, with entry and exit conditions | Workstream-level edges serialised work that can overlap | M4 moves from week 50 to about week 47 despite a larger effort estimate |
 | GM.1, GM.2 and GM.4 (delete the vacuous game theory) moved into Phase 0 | Deleting needs no new proof; "subtract before adding" | The vacuity gate goes green at Phase 0 exit with no carve-out |
 | VS.9 merged into GM.3 | Both removed `h_truthful` from the same two theorems | One owner, one PR |
-| HP.4 split; the generic hash layer (HP.4a) becomes VS's entry condition | VS's walk lemmas should be proved once, over an arbitrary hash | Paper A's theorems quantify over `H` without a later restatement |
+| HP.4 split; the generic hash layer (HP.4a) becomes VS's entry condition | VS's walk lemmas should be proved once, over an arbitrary hash | The verifier theorems quantify over `H` without a later restatement |
 | RX.3 made an explicit entry condition of VS.4 to VS.6 | RX.3 changes the function VS proves things about | No re-proof of VS after RX.3 |
 | RX.3 reclassified from tidy-up to correctness fix | The epoch advance writes the budget-policy cell, which the verifier treats as read-only (Appendix A, item 6) | Regression test required before the fix |
 | RX.6 rewritten | `productionApply` is defined through `kernelOnlyApply`, so the latter cannot simply be deleted | Relocate and rename the core; delete only the replay paths |
@@ -112,7 +115,7 @@ several blocked whole workstreams on one early unit.  The changes:
 | QG.0 added: one attribute registry and environment walker | TR.4, QG.1, QG.2, QG.3 and QG.10 each needed the same infrastructure | Built once |
 | QG.10 added: approved-statement diff in CI | The draft's risk table relied on it but no unit delivered it | Closes the "weaker statement merged" failure mode mechanically |
 | TR.3 and TR.8 split; TR.8 taken off the Phase 0 exit | `GENESIS_PLAN.md` is 7,778 lines, not ~4,200; folding it is two weeks of work that blocks nothing | Phase 0 shortens; TR.8 completes by M2 |
-| PB.1 (prior-art search) moved to Phase 0 | EP.0's design and paper A's framing both depend on it, and the audit's novelty claims were made from memory | Wrong framing caught before proof work starts |
+| PB.1 (prior-art search) moved to Phase 0 | EP.0's design and MV.0's spike both depend on it, and the audit's novelty claims were made from memory | Wrong framing caught before proof work starts |
 | EP split at EP.3; DG.1 may start once the model is frozen | Contracts follow the executable model, not the safety proof; DG.3's model-based testing catches drift | DG starts about 6 weeks earlier |
 | DG depends on DA.2 (the action-source interface), not all of DA | DG needs "the action at index i", not blobs | DA's blob work runs beside DG |
 | DA.7 (escape hatch) made dependent on DG.1 and BF.1 | Exit mode pays against a confirmed root, which only exists after DG | A hidden backward edge removed |
@@ -126,6 +129,19 @@ several blocked whole workstreams on one early unit.  The changes:
 Facts the draft stated that no longer hold on `main` are corrected in
 place and listed in Appendix A.
 
+### 2.1 Revision of 2026-12-14: owner decisions applied
+
+The owner answered every open decision of §15.2 and changed the
+primary goal.  The changes to this plan:
+
+| Change | Why | Effect |
+|---|---|---|
+| Primary goal reversed: a production-ready, secure L2 first, papers only after it | Owner decision | PB.2 to PB.5 take M5 as their entry; M1 is renamed "Verifier core"; M2 no longer carries a submission |
+| New milestone M5 (production-ready L2) and units OP.6 to OP.8 | "Production-ready and secure" needs more than a testnet: a soak, an independent audit and a readiness review | The external audit moves from out of scope into the plan (OP.7) |
+| New workstream GL (governance laws for Licio), 13 units | Owner chose on-ledger governance at LI.0 | The §3.3 freeze on new laws is lifted for GL only; M2 to M4 move by one to two weeks |
+| Eleven decisions moved from §15.2 to §3.1 and written into their owner units | They are settled | HP, RX.3, RX.5, KR.2, PT.2, EP.0, DA.0, DG.6, AD.7, MX.5 and LI.0 no longer carry an alternative |
+| Effort 70 to about 79 weeks; 21 to 22 workstreams; 150 to 166 units | GL (7 weeks) and OP.6 to OP.8 (1.5 weeks) | M4 moves from week 47 to about week 49 |
+
 ---
 
 ## 3. Fixed decisions, ground rules and scope freeze
@@ -136,13 +152,24 @@ These are settled and are not re-opened by this plan.
 
 | Decision | Chosen | Consequence in this plan |
 |---|---|---|
-| Primary goal | Paper first, then Sepolia testnet | Phases 0 and 1 lead to paper A; Phase 2 follows toward Sepolia |
+| Primary goal (2026-12-14, replaces "paper first" of 2026-12-11) | A production-ready, secure L2 first; papers only after it is complete | Phases 0 to 3 lead to the Sepolia testnet (M4) and then to production readiness (M5); PB.2 to PB.5 start after M5 (§12.3) |
 | Unused `Legal` / `CertifiedTransition` layer | Make it load-bearing, without editing `Kernel.lean` | KR routes the runtime step through the certified layer from non-TCB modules |
 | One-game-per-root lockout | Replace with a BoLD-style all-vs-all protocol | GM retires the two-party theory; EP models and proves the new protocol in Lean; DG builds it |
 | Data availability | EIP-4844 blobs from the start | DA posts actions in blobs; the one-step proof opens action bytes with KZG point evaluations; KZG binding and the trusted setup become named assumptions |
 | Second Lean reviewer | To be recruited | Human statement review gates every Phase 1 and Phase 2 proof; recruiting is a Phase 0 task |
 | Licio integration (2026-12-14) | Pull LI.0 to LI.3 and LI.5 forward | Only LI.4, the Sepolia pin, waits for M4 (§12.1) |
 | Mechanical mirroring (2026-12-14) | Required before Sepolia, not softened | MV is required for M4; TR.1 keeps the README claim as register debt that MV.1 closes (§11.3) |
+| Hash abstraction (2026-12-14) | Opaque constant everywhere; explicit `H` for the modules VS and EP rest on | HP.1 and HP.4a as designed in §8.1 |
+| Where `epochLength` lives (2026-12-14) | Committed in the `budgetPolicy` cell | RX.3a changes the cell's encoding and regenerates the corpus once; no sidecar or L1 immutable carries it |
+| Log commitment (2026-12-14) | `postStateHash` is the SMT root only | RX.5a; the log does not carry a second commitment |
+| `compileTransition` (2026-12-14) | Delete it | KR.2 makes every caller use `toTransition`; no agreement theorem is kept |
+| Policy-table hash (2026-12-14) | L1 immutable plus the genesis manifest | PT.2; the hash is not a state cell |
+| Challenge period, latency and bonds (2026-12-14) | Derived, with T targeted near 7 days | EP.0 and EP.7 derive T, δ and bond sizes from the analysis and measured gas; T stays inside the blob-retention window |
+| KZG library for Rust (2026-12-14) | Chosen in DA.0 by audit | DA.0 audits the candidates against `deny.toml`; DA.4 uses the result |
+| Loser bonds (2026-12-14) | Burned, with the winner's gas refunded | DG.6 |
+| Receipt gating (2026-12-14) | Wire it | AD.7 wires `receiptGatedAdmissibleUnified` and gives `ConsumedReceipts` a cell |
+| Host budget mirror (2026-12-14) | Delete it | MX.5 removes the gate, ledger and wire-view parser from `knomosis-host/src/budget.rs` |
+| Licio governance (2026-12-14) | On-ledger: add governance laws | New workstream GL (§9.6); the §3.3 freeze on new laws is lifted for GL only |
 
 ### 3.2 Ground rules for every unit
 
@@ -176,9 +203,9 @@ These are settled and are not re-opened by this plan.
 
 Frozen until M4 (testnet): Phase 7 capabilities, Lex v2 and v3,
 parameterised laws (PA), gateway submit pipelining (G2.1c), new laws of
-any kind (including governance laws for Licio unless LI.0 decides
-otherwise), and GP.10 ratification beyond what the two-reviewer pass
-needs.  A new workstream may start only after it has an entry in this
+any kind other than the governance laws of workstream GL (§9.6, lifted
+by the owner's LI.0 decision of 2026-12-14), and GP.10 ratification
+beyond what the two-reviewer pass needs.  A new workstream may start only after it has an entry in this
 plan with a dependency, an entry condition and an exit condition.
 
 ---
@@ -226,6 +253,7 @@ these files.
 |---|---|---|---|
 | SP1 | week 3 | HP.4b generic lemmas; VS.1 to VS.8; GM.3 | Phase 1a proofs |
 | SP2 | week 8 | RX.2, RX.3a; KR.1, KR.3 to KR.6; PT.1; CB.1, CB.3 to CB.5; BD.3 | Phase 1b proofs |
+| SP2g | week 11 | GL.2a, GL.2b, GL.4b | Governance-law proofs |
 | SP3 | week 19 | EP.1, EP.4 to EP.7; DA.1, DA.6a, DA.7a; AD.2b, AD.4, AD.5; BF.1 | Phase 2 proofs |
 
 A statement that changes after approval goes back through review as a
@@ -270,19 +298,20 @@ entries in the phase sections.
 | PT | Authority policy as data | 1b | none | 1 | Every shipped deployment's policy is a `PolicyTable` with decidable predicates |
 | CB | Chain accounting over all actions | 1b | PT.1, KR.4 | 2 | Conservation and solvency proved over runtime traces under a named policy predicate |
 | BD | Canonical bounds | 1b | RX.1 | 1.5 | All 25 `CanonicalBounds` fields discharged or enforced at admission |
+| GL | Governance laws for Licio | 1b, 2 | GL.0: LI.0 | 7 | Proposals, votes, ratification, charter updates, steward rotation and governed payouts are kernel laws, adjudicated by the step verifier on all three stacks, and Licio ratifies through them |
 | DA | Data availability (blobs) and forced inclusion | 2 | DA.0: M1 | 6.5 | A party with only L1 execution and beacon access reconstructs every batch and its per-action roots |
 | EP | Edge-protocol model and theorems | 2 | EP.0: PB.1 | 5.5 | Safety and delay for the all-vs-all protocol proved in Lean with multi-adversary witnesses |
 | AD | Admission adjudication in the one-step proof | 2 | PT.1, VS.6 | 3 | A user-signed `mint` in a committed batch is adjudicated as a no-op on all three stacks |
 | DG | Dispute protocol build | 2 | EP.3, DA.2 | 6 | Spoiler and Sybil tests fail to confirm a false assertion; contracts and observer match the Lean model on generated runs |
 | BF | Bridge and finality binding | 2 | BF.1: DG.1a interface | 1.5 | `withdrawWithProof` reads only a confirmed assertion; no attestor on the withdrawal path |
-| OP | Operators and end-to-end run | 2 | DG.4, DA.5 | 3 | One anvil test runs deposit, batch, fraud, rival assertion, confirmation and withdrawal with real binaries |
+| OP | Operators, end-to-end run and production readiness | 2, 4 | DG.4, DA.5; OP.6: OP.4 | 4.5 | One anvil test runs deposit, batch, fraud, rival assertion, confirmation and withdrawal with real binaries; then the soak, the external audit and the readiness review close (M5) |
 | MX | Mirror differential testing | 3 | none | 4 | A generated corpus covers every adjudicable kind in both precondition outcomes; no silent skips in CI |
 | CK | Kernel process and throughput | 3 | RX.1 | 2.5 | Persistent kernel process; published throughput measured with the Lean kernel |
 | MV | Verify the L1 verifier mirror | 3 | VS.6, MX.2 | 6 | One Solidity or Rust component proved equal to its Lean specification |
 | LI | Licio integration | 4 | LI.0: none | 2 | Licio CI runs a contract test against a pinned `knomosis-gateway` and passes |
-| PB | Publication | 0, 4 | PB.1: none | 3 | Paper A submitted with a reproducible artefact; paper A2 drafted after EP |
+| PB | Publication | 0, 4 | PB.1: none; PB.2: M5 | 3 | Paper A submitted with a reproducible artefact after M5; papers A2 and B drafted |
 
-Total: about 70 weeks, of which about 18 are proof work gated on human
+Total: about 79 weeks, of which about 19 are proof work gated on human
 statement review and the rest can be run by agents in parallel lanes.
 
 ### 5.2 Dependency graph
@@ -327,6 +356,9 @@ flowchart LR
     KR4 --> CB3[CB.3 chain_conserves]
     CB2 --> CB3
     KR4 --> BD3[BD.3 bounds from reachability]
+    KR2 --> GL1[GL.1 governance laws]
+    GL1 --> GL2[GL.2 governance theorems]
+    KR4 --> GL2
   end
   subgraph P2[Phase 2]
     PB1 --> EP0[EP.0 design] --> EP1[EP.1 history commit] --> EP2[EP.2 model] --> EP3[EP.3 runs]
@@ -350,6 +382,15 @@ flowchart LR
     DG4 --> OP2[OP.2 e2e]
     DA5 --> OP2
     BF2 --> OP3[OP.3 scenarios] --> OP4[OP.4 Sepolia]
+    GL1 --> GL4[GL.4 verifier covers governance]
+    VS6 --> GL4
+    GL4 --> GL5[GL.5 mirrors] --> GL7[GL.7 Licio ratifies on-ledger]
+    GL7 --> OP3
+  end
+  subgraph P4[Phase 4]
+    OP4 --> OP6[OP.6 soak] --> OP8[OP.8 readiness review, M5]
+    OP4 --> OP7[OP.7 external audit] --> OP8
+    OP8 --> PB2[PB.2 paper A]
   end
 ```
 
@@ -362,19 +403,25 @@ fillers in §6.
 
 ## 6. Critical path and parallel lanes
 
-### 6.1 Critical path to paper A
+### 6.1 Critical path to the verifier core (M1)
 
 QG.0 → QG.2 → (statement packet SP1, review) → HP.4a → VS.1a → VS.1b →
-VS.2 → VS.3 → {VS.4 after RX.3, VS.5} → VS.6 → GM.3 → PB.2.
+VS.2 → VS.3 → {VS.4 after RX.3, VS.5} → VS.6 → GM.3.
 
 RX.1 → RX.3 runs alongside VS.1 to VS.3 and must land before VS.4
 starts.  This is the one place where the runtime lane can delay the
 proof lane, so RX.3 is scheduled first in that lane.
 
-### 6.2 Critical path to the testnet
+### 6.2 Critical path to the testnet (M4) and production readiness (M5)
 
-Paper path → EP.0 → EP.1 → EP.2 → EP.3 (model frozen) → DG.1a/DG.1b →
-DG.3 → DG.5 → BF.2 → OP.3 → OP.4.
+Verifier path → EP.0 → EP.1 → EP.2 → EP.3 (model frozen) → DG.1a/DG.1b →
+DG.3 → DG.5 → BF.2 → OP.3 → OP.4 (M4) → {OP.6, OP.7} → OP.8 (M5).
+
+GL joins at OP.3: GL.1 → GL.4a → GL.5a/GL.5b → GL.6 → GL.7.  It is not
+on the critical path as long as GL.1 lands before AD.6 and MX.3 close,
+so the mirrors and the coverage gate are extended once.  OP.7's
+duration is set by the auditor and is the largest uncertainty after
+M4.  No publication unit is on either path.
 
 EP.4 to EP.8 (the proofs) run beside DG.1 to DG.4 (the build); a model
 change found during EP.5 or EP.6 is applied to the contracts through
@@ -389,12 +436,12 @@ run while proof units wait.
 
 | Lane | Runs | Human involvement |
 |---|---|---|
-| Proof | VS, GM.3, KR, CB, BD.3, EP, AD.2b/AD.4 | Statement approval, proof direction, review |
-| Runtime | RX, CK, OP.1 | Design comment per L unit; review |
-| Mirrors | MX, AD.6, BD.2b, DA.3, DG.1 | Review of generated-corpus coverage reports |
+| Proof | VS, GM.3, KR, CB, BD.3, GL.2, GL.4b, EP, AD.2b/AD.4 | Statement approval, proof direction, review |
+| Runtime | RX, CK, GL.1, GL.4a, OP.1 | Design comment per L unit; review |
+| Mirrors | MX, AD.6, BD.2b, DA.3, DG.1, GL.5 | Review of generated-corpus coverage reports |
 | Protocol infrastructure | DA.4, DA.5, DA.8, DG.4, OP.2 | Review |
-| Documents | TR, PB, LI.0 | Writing and approval |
-| Licio | LI.1 to LI.3, LI.5 | Review in the Licio repository |
+| Documents | TR, PB.1, LI.0, GL.0, OP.8; PB.2 to PB.5 after M5 | Writing and approval |
+| Licio | LI.1 to LI.3, LI.5, GL.7 | Review in the Licio repository |
 
 Fillers, ordered by value, for any week where the proof lane is
 blocked on review: RX.3, MX.1, MX.2, CK.1, PT.1, MX.4, TR.8a, LI.2.
@@ -545,7 +592,7 @@ HP, VS and GM.3 turn the commitment and multiproof algebra into one
 statement about the one-step proof: under collision-freeness of the
 hash on the strings the step actually hashes, the verifier accepts a
 step only if it returns the true post-root, and an honest responder
-can always make it accept.  This is the core of paper A.  The game
+can always make it accept.  This is the core of the fault proof.  The game
 around the one-step proof is replaced in Phase 2, so Phase 1 proves
 nothing new about the two-party game.
 
@@ -593,7 +640,8 @@ name `knomosis_hash_bytes` means neither `runtime/knomosis-hash-fallback.c`
 nor the keccak adaptor changes, and the two recorded staticlib SHA-256
 pins stay valid; HP.3 confirms that rather than assuming it.
 
-For the modules paper A rests on, a stronger form: the SMT walk,
+For the modules VS and EP rest on, a stronger form (decided
+2026-12-14: the opaque constant everywhere, explicit `H` here): the SMT walk,
 roots, keys and leaves become functions of an explicit
 `H : ByteArray → ByteArray` with `hH : ∀ b, (H b).size = 32`, and the
 existing names become specialisations that unfold by `rfl`
@@ -693,7 +741,9 @@ and to real traces.  Today the IO loop, the exporter and the
 fault-proof model each use a different state function; the kernel's
 certified layer has no consumer; accounting covers deposit-and-withdraw
 chains only; and 24 of 25 canonical bounds are assumed.  RX.1 and KR.2
-have no entry condition and start in week 1.
+have no entry condition and start in week 1.  GL (§9.6) adds Licio's
+governance laws on top of the repaired step; its Lean units close with
+Phase 1 and its verifier, mirror and Licio units run in Phase 2.
 
 **Phase 1 exit (M2, v0.15.0).**  Every headline theorem is stated over
 `runtimeStep` or `runtimeReplay`, has a witness and a consumer, and
@@ -742,12 +792,12 @@ regression test that shows the disagreement on `main`, then fixes it.
   (es.withAdvancedEpoch cfg.epochLength idx) st idx`, and the
   verifier derives the policy cell's post-value as
   `advanceEpoch policyValue epochLength idx` instead of copying it.
-- **Where `epochLength` lives.**  The verifier must know it.  Default:
-  it moves into the committed `budgetPolicy` cell, so the root binds
-  it and no sidecar can disagree with the chain (this changes the
-  cell's encoding and regenerates the corpus once).  Alternative: an
-  L1 immutable plus a Lean parameter bound by the genesis manifest.
-  Listed in §15.2.
+- **Where `epochLength` lives (decided 2026-12-14).**  The verifier
+  must know it.  It moves into the committed `budgetPolicy` cell, so
+  the root binds it and no sidecar can disagree with the chain.  This
+  changes the cell's encoding and regenerates the corpus once.
+  `RuntimeConfig.epochLength` is read from the committed cell, and the
+  `--epoch-length` flag only seeds genesis.
 - **Theorems.**  `runtimeStep_ok_eq : runtimeStep cfg es idx st = .ok es'
   → es' = stepFunction cfg es st idx`;
   `writeSetComplete_stepFunction`, the existing proof extended by the
@@ -765,7 +815,7 @@ regression test that shows the disagreement on `main`, then fixes it.
   per action is O(state).  RX.5a measures the per-action cost at
   10^3, 10^4 and 10^5 live cells.  If it exceeds 5 ms at 10^5 cells,
   CK.5 (incremental root) is pulled ahead of RX.5b.
-- **Why not carry both.**  Two commitments need a theorem relating
+- **Why not carry both (decided 2026-12-14: the SMT root only).**  Two commitments need a theorem relating
   them and double the places a mismatch can hide; no deployment exists,
   so the one-off churn is the cheaper risk (§14).
 
@@ -796,7 +846,7 @@ kernel's own vocabulary without editing `Kernel.lean`.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| KR.2 | M | none | One transition function (detail below) | `compileTransition` deleted or `compile_toTransition_agree` proved; the placeholder for signer-aware actions gone |
+| KR.2 | M | none | One transition function (detail below) | `compileTransition` deleted; no non-test reference to it remains; the placeholder for signer-aware actions gone |
 | KR.1 | M | KR.2, SP2 | `SignedAction.certify : BridgeAdmissibleWith verify P d es st → CertifiedTransition es.base` for `Action.toTransition st.action st.signer`. The real obligation is that admissibility implies the law's `pre` | `Legal` and `CertifiedTransition` have a production consumer |
 | KR.3 | S | KR.1, RX.1 | `runtimeStep_base_eq_apply_certified`: the `.base` projection of a successful `runtimeStep` equals `apply_certified` of KR.1's certificate (`apply_bridge_admissible_with_base` already gives the `step_impl` half) | `impl_refines_spec` and `apply_certified_eq_step_impl` gain their first consumer |
 | KR.4 | M | KR.3, RX.2 | `RuntimeReachable cfg` (reachability over `runtimeStep`) and `runtime_trace_reachable : RuntimeReachable cfg genesis (runtimeReplay cfg genesis log)`; plus the bridge lemma below | The runtime is connected to the relation the invariants are stated over |
@@ -810,12 +860,13 @@ kernel's own vocabulary without editing `Kernel.lean`.
 signer-free and sends `topUpActionBudget` and the other signer-aware
 actions to `Laws.freezeResource 0`; `Action.toTransition action signer`
 is signer-aware and is what `kernelOnlyApply` runs.  Admission
-consults one, execution runs the other.  Default: delete
+consults one, execution runs the other.  Decided 2026-12-14: delete
 `compileTransition` and make every caller use `toTransition`, so the
-mismatch is unrepresentable.  If a caller genuinely needs a signer-free
-form (the encoding layer's `compile_injective` is a candidate), prove
-`compile_toTransition_agree` on `pre` and `apply_impl` for all 25
-actions instead, and state which actions the agreement is up to.
+mismatch is unrepresentable.  No agreement theorem is kept.  The one
+theorem stated over the deleted function, `Action.compile_injective`,
+is restated over `toTransition` at a fixed signer
+(`toTransition_injective`); TR.5 has already taken the old form out of
+the headline set.
 
 #### KR.4 in detail: the bridge to existing reachability
 
@@ -837,7 +888,7 @@ CB.2 (Phase 1) needs it.
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | PT.1 | M | none | `PolicyTable`: per signer role, the permitted action kinds and resource scopes, plus a `faultProofOnly` flag; `PolicyTable.toPolicy : PolicyTable → AuthorityPolicy`; decidable `BridgeBackedPolicy` and `AdjudicableOnly` predicates with `decide`-friendly instances | `toPolicy` proved to agree with each shipped hand-written policy it replaces |
-| PT.2 | M | PT.1 | `Deployments/Examples` (UsdClearing, GasPool) and the genesis-ratification CLI expressed as tables; the table's hash recorded in the genesis manifest and, from DG.1, as an L1 immutable | Every shipped deployment's policy is a table |
+| PT.2 | M | PT.1 | `Deployments/Examples` (UsdClearing, GasPool) and the genesis-ratification CLI expressed as tables; the table's hash recorded in the genesis manifest and, from DG.1, as an L1 immutable (decided 2026-12-14; the hash is not a state cell, so changing a policy is a redeployment) | Every shipped deployment's policy is a table |
 | PT.3 | S | PT.1 | CBE encoding of `PolicyTable` with Rust and Solidity decoders and a hash vector | Cross-stack vector green (consumed by AD.6) |
 
 ### 9.4 CB: chain accounting over all actions
@@ -869,6 +920,63 @@ and the rest are hypotheses of the cell-determination theorems.
 | BD.2b | M | BD.2a, MX.2 | The same conjuncts in Solidity and Rust, with generated corpus rows for each crossing | A crossing write is a no-op on all three stacks |
 | BD.3 | M | BD.2a, KR.4, SP2 | `canonicalBounds_of_reachable`: all 25 fields from `RuntimeReachable` and a bounded genesis | `commitExtendedState_determines_cells` and VS.6 lose their `CanonicalBounds` hypothesis for reachable states |
 
+### 9.6 GL: governance laws for Licio
+
+**Decision taken (2026-12-14): Licio's governance actions go on-ledger.**
+The default was to keep them off-ledger and let only their treasury
+effects reach Knomosis.  Instead proposals, votes, ratification,
+charter updates and steward rotation become kernel laws, so a room's
+governance outcome is a committed state transition that the fault
+proof adjudicates, not a row in Licio's database.  This lifts the §3.3
+freeze on new laws for this workstream and for nothing else.
+
+**Constraints the design must meet.**
+
+- **Append-only.**  New `Action` indices follow the last frozen one
+  (25) and new `Event` tags follow 24; the laws are appended to
+  `Lex/IndexRegistry.txt`.  `Action` index 23 and `Event` tag 21 stay
+  holes.
+- **Adjudicable by construction.**  Every new law has a write set whose
+  size is fixed by the action, never by the state.  A tally is a
+  running counter that each vote updates; ratification reads the
+  counter and never walks a voter set.  This is the lesson of the bulk
+  pair, which the fault proof cannot adjudicate (§10.3, AD.5).
+- **Bounded.**  Proposal bodies and charters are committed by hash, not
+  stored, and every stored field is bounded at admission in the BD.2a
+  style so the cell encoders stay injective.
+- **Outside the TCB.**  No unit edits `Kernel.lean` or
+  `RBMapLemmas.lean`.  Laws are written in the Lex DSL, one per file.
+- **Identity stays in Licio.**  The ledger sees an eligibility role
+  cell.  Who may hold the role (Licio's KYC gate) is not a kernel
+  concern and no personal data reaches the chain.
+
+The law list below is the proposal GL.0 starts from; GL.0 fixes it.
+
+| Unit | Size | Entry | Deliverable | Exit |
+|---|---|---|---|---|
+| GL.0 | M | LI.0 | Design note: the governance state per room (charter hash, steward set, eligibility roles, proposal records with running tallies, per-voter vote markers, the room treasury actor), the law list with its frozen indices, the tally and quorum rules, the cells each law reads and writes, the payload bounds, and the `GENESIS_PLAN.md` amendment text | `docs/planning/governance_laws_design.md` reviewed before any Lean; the amendment drafted; statement packet SP2g prepared from it |
+| GL.1a | L | GL.0, RX.1 | Governance state in `ExtendedState`: the component, its cell tags, CBE encoders with round-trip and injectivity theorems, its `CanonicalBounds` fields with admission-side bounds, and `commitExtendedState` extended over the new cells | An empty governance state contributes no cell, so every existing root is unchanged (pinned by a test); `commitExtendedState_determines_cells` holds with the new cells; BD.3 covers the new fields |
+| GL.1b | L | GL.1a, KR.2 | Laws `propose`, `castVote` and `ratify` under `LegalKernel/Laws/Governance/`: `Action` indices and `Event` tags appended, `decPre` by `inferInstance`, `toTransition`, sign-input and CBE arms | `lex_lint` and both `lex_codegen` checks green; a second vote by the same voter, a vote after close and a ratification below quorum are each a no-op in the per-law tests |
+| GL.1c | M | GL.1b | Laws `updateCharter`, `rotateSteward` and `executePayout`, the last a transfer out of the room treasury that is admissible only against a ratified, not yet executed proposal naming the recipient and amount | A payout with no ratified proposal, and a second payout for the same proposal, are no-ops in the per-law tests |
+| GL.2a | M | GL.1b, KR.4, SP2g | `vote_counted_once`, `tally_eq_votes_cast` and `ratified_requires_quorum`, stated over `RuntimeReachable` | Merged with witnesses on a trace with at least three voters |
+| GL.2b | M | GL.1c, CB.1, SP2g | `treasury_outflow_requires_ratification`: along any runtime trace the room treasury's balance falls only by an `executePayout` whose proposal is ratified, and each proposal pays at most once.  `Action.supplyClass` extended: every governance action is supply-neutral | CB.3 and CB.4 hold over the extended action set with no new hypothesis |
+| GL.3 | S | GL.1c, PT.1 | `PolicyTable` rows for the member, steward and room-treasury roles; the treasury actor is deny-all on its own signatures, as the AMM reserve actor is; decidable `GovernedTreasuryPolicy` | Checked at genesis ratification; stated in `TRUST_MODEL.md` as a deployment obligation |
+| GL.4a | L | GL.1c, VS.6 | Step verifier in Lean for the new actions: `writeCells`, `WriteSetComplete`, the `VerifierWrites` derivations with their `*_correct` theorems, and the frontier arms | `writeSetComplete` and `derivedCellValue_correct` cover every action; `FaultProofAdjudicable` is true of every governance action, by theorem |
+| GL.4b | M | GL.4a, AD.2b, SP2g | `verifierPostRootMulti_sound`, `verifierPostRootMulti_complete` and `verifierAdmissible_iff` re-established over the extended action set | The approved statements are unchanged (QG.10); witnesses added for a vote step and a payout step |
+| GL.5a | L | GL.4a, AD.6, MX.2 | Solidity arms in `StepWrites`, `StepPlan`, `SignInput` and `CBEEncode`; the MX generator emits the new kinds | The MX.3 coverage gate includes every governance kind in each of its outcome classes |
+| GL.5b | L | GL.4a, MX.4 | Rust arms: the encoders, the event-type registry, indexer views for proposals and tallies, and the observer's bundle builders | Cross-stack corpus green; no decoder on any stack treats a new tag as unknown |
+| GL.6 | M | GL.5b, LI.5 | Gateway: read endpoints for proposals, tallies and the charter; the new event types in the §6.2 envelope; an OpenAPI minor version | `ci-gateway.yml` lint green; `cross_stack_lean_event.rs` covers the new tags |
+| GL.7 | M | GL.6, LI.3 | In the Licio repository: the six governance action types are signed as Knomosis `SignedAction`s per LI.0's mapping; ratification in Licio's governance runtime reads the on-ledger outcome; the contract test runs propose, vote, ratify and payout against `knomosis-gateway`; OP.3 gains the same scenario | Licio has no ratification path that does not read Knomosis |
+
+**Risk.**  GL is the one place this plan adds semantics before the
+testnet, and scope growth is the project's recorded failure mode
+(§14).  The lift covers the six action types Licio already defines.
+A seventh type, delegation, or parameterised voting rules go back
+under the §3.3 freeze.  If GL.4b or GL.5 threatens M4, the testnet
+ships with governance laws admitted only in deployments whose policy
+table authorises them, and the Sepolia table leaves them off until
+GL.7 closes; that defers a capability and weakens no claim.
+
 ---
 
 ## 10. Phase 2: protocol repair
@@ -885,8 +993,10 @@ interface, so the blob work runs beside it.
 **Phase 2 exit (M4, v0.17.0).**  A stranger with an L1 endpoint, a
 beacon endpoint and the published binaries can run an observer, detect
 a false assertion and win; the bridge pays only against confirmed
-roots; the Sepolia manifest is committed.  An independent external
-audit is still required before any deployment that holds value.
+roots; the Sepolia manifest is committed.  A testnet is not a
+production system: the soak, the independent external audit and the
+readiness review (OP.6 to OP.8, §12.2) stand between M4 and any
+deployment that holds value.
 
 **Intermediate milestone (M3, v0.16.0).**  EP.5 merged, AD.4 merged,
 and a blob-sourced one-step proof passes the generated corpus.
@@ -930,7 +1040,7 @@ endpoint becomes a runtime dependency of every observer.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| DA.0 | M | M1 | Design note: blob encoding and element order, offsets, maximum batch size under the current fork, blob gas per action at B = 100 and 500, dispute-time opening cost against the EIP-7825 cap, retention window against T, the PeerDAS-era blob-transaction wrapper and tool support (foundry, alloy, anvil) | `docs/planning/blob_da_design.md` reviewed; runbook amortised-cost table regenerated |
+| DA.0 | M | M1 | Design note: blob encoding and element order, offsets, maximum batch size under the current fork, blob gas per action at B = 100 and 500, dispute-time opening cost against the EIP-7825 cap, retention window against T, the PeerDAS-era blob-transaction wrapper and tool support (foundry, alloy, anvil); the Rust KZG library, chosen here by audit (decided 2026-12-14): each candidate's licence, advisories, `unsafe` and FFI surface, maintenance record and trusted-setup handling checked against `deny.toml` | `docs/planning/blob_da_design.md` reviewed; runbook amortised-cost table regenerated |
 | DA.1a | M | DA.0 | Lean `blobEncode` / `blobDecode` for batches: 31-byte packing, canonical-element check, header and offsets; round-trip and injectivity theorems | `blobDecode_blobEncode` and `blobEncode_injective` merged |
 | DA.1b | M | DA.1a, SP3 | Abstract vector commitment `VC` (`commit`, `verifyOpen`) with a scoped binding hypothesis `PositionBindingOn S VC`, in the style of `CollisionFreeOn`; KZG is not formalised | `actionAt_sound`: verified openings of offsets and body against a commitment determine action i of the decoded batch; witness with a toy commitment |
 | DA.2 | M | DA.1b | `IActionSource` in Lean and Solidity; a `CalldataActionSource` for tests; `terminate_ok_requires_authentication` and the SB anchoring theorems restated over `actionAt`; the index-keyed SMT actions root retired | No theorem mentions `actionsRoot`; DG.1 may start |
@@ -1028,7 +1138,7 @@ Phase 1 theorems speak about the same function.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| EP.0 | M | PB.1 | Design note from the BoLD paper (arXiv 2404.10491): exact timer rule, bond rules, the constants `safetyFactor` and `delayFactor` as the paper states them for one level with depth 16, the theorems above with T, δ and depth as parameters. Confirm the licence of the reference contracts before reading their code; write ours from the paper | `docs/planning/edge_protocol_design.md` reviewed before any Lean |
+| EP.0 | M | PB.1 | Design note from the BoLD paper (arXiv 2404.10491): exact timer rule, bond rules, the constants `safetyFactor` and `delayFactor` as the paper states them for one level with depth 16, the theorems above with T, δ and depth as parameters. T, δ and the bond sizes are derived, not picked (decided 2026-12-14): the target for T is near 7 days (50,400 blocks at 12 seconds), which must satisfy `ep_safety`'s bound for the assumed δ and sit inside the roughly 18-day blob-retention window with margin. Confirm the licence of the reference contracts before reading their code; write ours from the paper | `docs/planning/edge_protocol_design.md` reviewed before any Lean |
 | EP.1 | M | EP.0, HP.4a | `HistoryCommit`: Merkle commitment to a padded digest list, expansion-based prefix proofs, `prefixProof_sound` and `historyCommit_injective` under `CollisionFreeOn`, generic over `H` | Witness built with `exists_uniformOutputSize_collisionFreeOn` |
 | EP.2 | L | EP.1 | Executable model: `ChainState`, `Tx`, `step`, `advance` as sketched; a JSON emitter for runs | `knomosis-ep-gen` emits runs; the model is DG.3's oracle. Tag "model v1" freezes it for DG.1 |
 | EP.3 | M | EP.2 | `Run`, `ValidRun`, `honestStrategy`, `HonestScheduled` | Witness run with two adversaries and one honest party, length over 20 |
@@ -1062,7 +1172,7 @@ honest sequencer that executed one loses.  `FaultProofAdjudicable`
 | AD.4 | M | AD.2b, RX.3a, VS.6 | `osp_adjudicates_runtimeStep`: the verifier's result is the commitment of `runtimeStep`'s output when it succeeds and the pre-root when it fails | The verifier and the runtime adjudicate the same relation |
 | AD.5 | S | PT.1 | Enforce `FaultProofAdjudicable` in `BridgeAdmissibleWith` for deployments whose table sets `faultProofOnly`, so `distributeOthers` and `proportionalDilute` cannot enter a batch; theorem that every logged action in such a deployment is adjudicable. May be pulled into Phase 1b | The honest-sequencer precondition in EP.4 is discharged, not assumed |
 | AD.6 | L | AD.2b, AD.3, PT.3, MX.2 | Solidity and Rust mirrors of AD.2 and AD.3 with generated rows for each admission failure mode per action kind | MX.3 coverage includes inadmissible cases |
-| AD.7 | M | AD.2b | Wire `receiptGatedAdmissibleUnified` into the admission path and give `ConsumedReceipts` a cell (closing workstream F1), or record a decision to drop receipt gating and delete it (§15.2) | "Built, not wired" no longer appears anywhere |
+| AD.7 | M | AD.2b | Wire `receiptGatedAdmissibleUnified` into the admission path and give `ConsumedReceipts` a cell in `BridgeState`, closing workstream F1 (decided 2026-12-14: wired, not deleted); the verifier's frontier gains the consumed-receipt cell | "Built, not wired" no longer appears anywhere; the `min(cap, L1 wei cost)` bound is enforced on the production path, by theorem |
 
 ### 10.4 DG: dispute protocol build
 
@@ -1077,7 +1187,7 @@ honest sequencer that executed one loses.  `FaultProofAdjudicable`
 | DG.4b | L | DG.4a, EP.3 | Honest strategy exactly as `honestStrategy` in EP.3, timer updates, confirmation, and opening rival assertions (which the present observer cannot) | The observer's decisions match the Lean strategy on DG.3's runs |
 | DG.4c | M | DG.4b | Port the chaos suite | Chaos suite green |
 | DG.5 | M | DG.3, DG.4b | Permanent attack suite: the audit's spoiler sequence, N Sybil rival assertions, a stalling adversary at every depth, a false one-step proof, a truncated prefix proof | Each fails to confirm a false root and confirms the true one within EP.6's bound |
-| DG.6 | M | EP.7, DG.7 | Parameters: T, bond sizes and assumed δ from EP.7 and measured gas; loser-bond policy (§15.2) | Runbook section; the cap-audit gate covers the new constants |
+| DG.6 | M | EP.7, DG.7 | Parameters: T (target near 7 days), bond sizes and assumed δ from EP.7 and measured gas; loser bonds are burned and the winner's measured gas is refunded (decided 2026-12-14), so no party profits from a dispute and griefing an honest defender costs the griefer | Runbook section; the cap-audit gate covers the new constants; a forge test shows a winner made whole and a loser's bond destroyed |
 | DG.7 | S | DG.1b, DA.3 | Gas benchmarks for every edge operation and a full-depth dispute, added to the GP.11.9 baseline; every dispute transaction checked against the EIP-7825 cap | Worst-case honest defence cost published |
 
 ### 10.5 BF: bridge and finality binding
@@ -1094,7 +1204,7 @@ finality ignores open disputes.
 | BF.3 | M | none | Inventory the remaining privileged roles (`boldAdmin`, `boldCircuitBreaker`, the AMM disaster multisig, migration) in `TRUST_MODEL.md`; replace single keys with the existing multisig pattern or justify them | Audit 21 B.2 closed in the register |
 | BF.4 | M | BF.2, DA.7b | Forge invariant suite: total paid out never exceeds total deposited across deposit, dispute and exit-mode sequences | Mirrors CB.3 on L1 |
 
-### 10.6 OP: operators and end-to-end run
+### 10.6 OP: operators, end-to-end run and production readiness
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
@@ -1103,6 +1213,12 @@ finality ignores open disputes.
 | OP.3 | L | OP.2, BF.2, DA.6c | Scenarios: honest run to withdrawal; false root defeated by one honest observer; five colluding rival assertions; censored user exits through forced inclusion; halted sequencer and exit mode; inadmissible action in a batch | A nightly lane and a path-triggered lane on protocol files |
 | OP.4 | M | OP.3 | Sepolia: dry run, then broadcast with verified sources after an explicit go-ahead from the owner; `solidity/deployments/sepolia.json` committed; `docs/testnet_readiness.md` boxes ticked from evidence | First tagged release, so the release gate runs for real |
 | OP.5 | M | OP.2 | Minimum operations: monitoring of assertion and edge events, alert on any rival assertion, key-custody procedure for poster and observer keys | `testnet_readiness.md` §4 item 3 closed |
+| OP.6 | M | OP.4 | Testnet soak: the Sepolia stack runs for 30 consecutive days with the OP.3 scenarios and the DG.5 attack suite replayed against it nightly, a second observer operated independently of the sequencer, and every OP.5 alert triaged in the audit register | 30 days with no unexplained root divergence, no missed batch or forced-inclusion deadline and no open high-severity alert; soak report committed |
+| OP.7 | L+ | OP.4; auditor engaged by the owner | Independent external security audit of the assertion chain, edge challenge, step verifier, bridge and blob action source contracts, the observer and the batch poster.  Every finding enters `docs/audits/register.yaml` (TR.3a) with an owner unit; the fixes are split into units when the report arrives | No critical or high finding open; each medium finding closed or accepted in writing by the owner; the auditor's re-review recorded |
+| OP.8 | S | OP.6, OP.7, LI.4, MV.1 | Production-readiness review, `docs/production_readiness.md`, ticked from evidence: every `TRUST_MODEL.md` line removed by its unit or accepted by the owner; no open critical or high entry in the register; the release gate green on the candidate tag; runbooks for key custody, incident response and upgrade by redeployment | The owner signs the review; M5 is tagged |
+
+OP.6 to OP.8 run after M4 and are Phase 4 work (§12.2).  They are what
+"production-ready and secure" means in this plan.
 
 ---
 
@@ -1135,7 +1251,7 @@ corpus loop checks that a post-commit is 32 bytes long.
 | MX.2 | L | MX.1, RX.3a | Step-verifier corpus: per generated case the pre-root, action, honest bundle, post-root and mutated bundles (forged value, short wire, extra mask bit, wrong cell set, permuted) with expected verdicts | 2,000 cases per PR and 50,000 nightly consumed by `StepVMRootMulti.t.sol`; the twenty probes become a smoke subset |
 | MX.3 | M | MX.2 | Coverage gate: every adjudicable kind in {precondition true, false} and, after AD.6, {admissible, inadmissible}; forge line and branch coverage of `StepWrites`, `StepPlan`, `SignInput`, `SmtMultiVerifier` and `KnomosisStepVMRoot` from the corpus alone at least 95% | CI fails on a hole |
 | MX.4 | L | MX.1 | Signing input and CBE: generated `SignedAction`s with the Lean digest, consumed by `SignInput.sol` and the Rust encoders; the Rust-emitted `l1-ingest` `.cxsf` corpora replaced by Lean-emitted ones; ECDSA and keccak vectors sourced from published test vectors and labelled so | Every encoder on every stack has a Lean oracle; `runtime/tests/cross-stack/README.md` is true. These vectors also pin Licio's encoder (LI.1) |
-| MX.5 | S | none | `knomosis-host/src/budget.rs`: delete it now that `CommandKernel` makes Lean the admission authority, or pin it with generated vectors (§15.2) | No unchecked "byte-equivalent" claim remains |
+| MX.5 | S | none | `knomosis-host/src/budget.rs` (decided 2026-12-14: delete, not pin): remove `BudgetGate`, `EpochBudgetState`, `ActorBudget`, `decode_budget_view` and their tests, and `MockKernel`'s budget hook.  The `BudgetPolicy` flag type stays, reduced to what `config.rs` parses and `CommandKernel` forwards to the Lean binary.  The budget-rejection integration tests move to `CommandKernel` against the real kernel | No Rust re-implementation of budget admission and no unchecked "byte-equivalent" claim remains; an `InsufficientBudget` rejection is still exercised over the wire, by Lean |
 | MX.6 | S | MX.2 | Rewrite the 278-entry `StepVM.t.sol` loop to assert the post-root, or delete it in favour of MX.2 | No test asserts only a length |
 | MX.7 | M | none | Fuzzing: a libFuzzer target for the gateway's HTTP/1.1 reader with a stable-lane proptest twin; a differential target feeding random bytes to the Rust CBE decoder and the Lean decoder through the kernel process (after CK.1) | Five targets become seven; `ci-fuzz.yml` active |
 | MX.8 | M | MX.2 | `make corpus-check` regenerates every corpus under keccak and fails on drift, on every PR that touches Lean, with no path filter | The nightly lane is a backstop, not the only check |
@@ -1162,9 +1278,9 @@ stderr only after exit.  The published 7.5k operations per second is
 MV is the only workstream that closes the gap between the Lean model
 and code on another stack, and it is what makes the README's
 "mechanically mirrored" claim true rather than softened (the
-implement-the-improvement rule in `CLAUDE.md`).  It is required for M4,
-not for paper A, and runs in the documents-and-research lane from
-week 5 so M4's date does not move.  The default target is the code that
+implement-the-improvement rule in `CLAUDE.md`).  It is required for M4
+and runs in the documents-and-research lane from week 5 so M4's date
+does not move.  The default target is the code that
 holds funds: `SmtMultiVerifier.sol`'s walk and `StepWrites.sol`'s cell
 derivations, proved equal to `verifierPostRootMulti`.  It is also the
 basis of a possible third paper.
@@ -1176,7 +1292,7 @@ basis of a possible third paper.
 
 ---
 
-## 12. Phase 4: Licio and publication
+## 12. Phase 4: Licio, production readiness and publication
 
 ### 12.1 LI: Licio integration
 
@@ -1195,7 +1311,7 @@ Work in the Licio repository follows Licio's own conventions
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| LI.0 | S | none | Mapping decision: for each of Licio's six action types (proposal signature, treasury deposit, grant payout, charter update, bounty contribution, steward rotation), either an existing Knomosis action expresses it or it stays off-ledger in Licio with only its treasury effect reaching Knomosis (§15.2) | One page committed in both repositories |
+| LI.0 | S | none | Mapping (decided 2026-12-14: on-ledger).  For each of Licio's six action types (proposal signature, treasury deposit, grant payout, charter update, bounty contribution, steward rotation), the Knomosis action that expresses it: an existing law where one fits (default: a treasury deposit and a bounty contribution are `transfer`s to the room treasury actor) or a GL law (§9.6) | One page committed in both repositories; GL.0 starts from it |
 | LI.5 | S | none | Fix the OpenAPI event-tag description (0..24) and publish the document's version with each Knomosis release | Licio's pin equals the gateway's version |
 | LI.2 | M | LI.0, LI.5 | Rewrite `apps/api/src/knomosis/gateway.ts` schemas from the shipped OpenAPI document (generated where possible); handle `ParseError`, `Busy` and a null reason; consume `nextCursor` and `hasMore`; map kernel event types | The zod schemas are derived from the OpenAPI file at a pinned Knomosis commit |
 | LI.1 | M | LI.0, MX.4 | TypeScript CBE encoder and `SignedAction` builder in `@licio/shared`, pinned by the MX.4 Lean vectors | Byte-equal on the corpus in Licio CI |
@@ -1206,15 +1322,32 @@ Gateway-facing changes during Phase 2 (new event types from DG, the
 log-format change in RX.5) bump the OpenAPI version, and LI.3's pin is
 moved deliberately rather than tracking `main`.
 
-### 12.2 PB: publication
+### 12.2 Production readiness (OP.6 to OP.8)
+
+M4 is a testnet.  M5 is the point at which the system is ready to hold
+value: the 30-day soak (OP.6), the independent external audit with its
+findings closed (OP.7) and the owner-signed readiness review (OP.8),
+with Licio pinned to the Sepolia manifest (LI.4) and governing through
+the ledger (GL.7).  The unit table is in §10.6.  A mainnet deployment
+is not a unit of this plan; it is the owner's decision once M5 holds.
+
+### 12.3 PB: publication
+
+**Decision taken (2026-12-14): publication follows the production-ready
+L2.**  This replaces "paper first".  No paper is outlined, drafted or
+submitted before M5.  PB.1 stays in Phase 0 because EP.0 and MV.0
+consume the prior-art search as engineering input.  What the papers
+will need is collected by the units that produce it and costs
+publication nothing: the `v0.14.1-audit` tag (TR.0), the QG.2 and QG.3
+counts, the defects MX finds, and the vacuity witnesses.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | PB.1 | M | none | Prior-art search (§7.4) | `docs/planning/prior_art.md` |
-| PB.2 | L | M1, PB.1 | Paper A: a mechanised state commitment and one-step fault-proof verifier in Lean 4. Contributions: the cell layout and root injectivity under scoped collision-freeness; the deduplicating multiproof; verifier soundness and completeness for 25 actions (VS); the link to the executable step (RX, KR); generated differential testing of two hand-written mirrors (MX) and the defects it found | Submitted to the first proof-engineering venue (CPP, ITP or FMBC, checked against current calls) whose deadline follows M2 |
+| PB.2 | L | M5, PB.1 | Paper A: a mechanised state commitment and one-step fault-proof verifier in Lean 4. Contributions: the cell layout and root injectivity under scoped collision-freeness; the deduplicating multiproof; verifier soundness and completeness for every adjudicable action (VS, GL.4); the link to the executable step (RX, KR); generated differential testing of two hand-written mirrors (MX), the defects it found, and the verified mirror (MV) | Submitted to the first suitable proof-engineering venue (CPP, ITP or FMBC, checked against current calls) whose deadline follows M5 |
 | PB.3 | M | PB.2 | Artefact: tagged release, a container that builds in under ten minutes, a script printing each paper claim beside its theorem and `#print axioms`, the vacuity witnesses | Passes an artefact-evaluation dry run by the external reader |
-| PB.4 | L | EP.5b | Paper A2: a mechanised safety (and, if EP.6 lands, delay) proof for an all-vs-all dispute protocol with a concrete one-step verifier; stronger than A if PB.1 finds no prior mechanisation | Drafted by M3 |
-| PB.5 | M | TR.0, M2 | Paper B, independent: an experience report on failure modes of agent-written proofs, with the audit's findings as the taxonomy, QG.2 and QG.3 as the tools, and counts before and after Phases 0 and 1 against `v0.14.1-audit` | Draft circulated |
+| PB.4 | L | M5, EP.5b | Paper A2: a mechanised safety (and, if EP.6 lands, delay) proof for an all-vs-all dispute protocol with a concrete one-step verifier, deployed and audited; stronger than A if PB.1 finds no prior mechanisation | Drafted after paper A is submitted |
+| PB.5 | M | M5, TR.0 | Paper B, independent: an experience report on failure modes of agent-written proofs, with the audit's findings as the taxonomy, QG.2 and QG.3 as the tools, and counts before and after each phase against `v0.14.1-audit` | Draft circulated |
 
 ---
 
@@ -1229,11 +1362,12 @@ Each milestone is a version and a fact that can be checked.
 | Milestone | Week | Contents | Version | Evidence |
 |---|---|---|---|---|
 | M0 Truthful baseline | 3 | Phase 0 exit; reader recruited; SP1 submitted; RX.1, RX.2, KR.2 merged | 0.14.x | Every workflow active and green; vacuity gate green with no carve-out |
-| M1 Paper core | 11 | HP, VS, GM.3; RX.3, RX.4 | 0.14.x | `verifierPostRootMulti_sound` merged; exporter divergence test green |
-| M2 Phase 1 exit | 22 | KR, PT, CB, BD, RX.5 to RX.7; MX and CK (Phase 3 exit); LI.0 to LI.3, LI.5; paper A submitted | 0.15.0 | Every headline has a witness, a consumer and an approved statement; real-kernel throughput published; Licio contract test green against a pinned release |
-| M3 Protocol proved | 36 | EP.0 to EP.5b, AD.2 to AD.5, DA.0 to DA.3, DA.6a; DG.1 and DG.3 green | 0.16.0 | Edge-protocol safety merged; blob-sourced one-step proof passes the generated corpus |
-| M4 Testnet | 47 | EP.6 to EP.8, DG, BF, OP, MV, the rest of DA and AD | 0.17.0 | Attack suite and end-to-end scenarios green; Sepolia manifest committed; first tagged release |
-| M5 Integration | 49 | LI.4; PB.4, PB.5 | 0.17.x | Licio pinned to the Sepolia manifest; paper A2 drafted |
+| M1 Verifier core | 11 | HP, VS, GM.3; RX.3, RX.4 | 0.14.x | `verifierPostRootMulti_sound` merged; exporter divergence test green |
+| M2 Phase 1 exit | 23 | KR, PT, CB, BD, RX.5 to RX.7; MX and CK (Phase 3 exit); LI.0 to LI.3, LI.5; GL.0 to GL.3 | 0.15.0 | Every headline has a witness, a consumer and an approved statement; real-kernel throughput published; Licio contract test green against a pinned release; the governance laws and their theorems merged in Lean |
+| M3 Protocol proved | 37 | EP.0 to EP.5b, AD.2 to AD.5, DA.0 to DA.3, DA.6a; DG.1 and DG.3 green; GL.4a, GL.4b | 0.16.0 | Edge-protocol safety merged; blob-sourced one-step proof passes the generated corpus; verifier soundness covers the governance actions |
+| M4 Testnet | 49 | EP.6 to EP.8, DG, BF, OP.1 to OP.5, MV, the rest of DA and AD; GL.5a to GL.7 | 0.17.0 | Attack suite and end-to-end scenarios green, the governance scenario included; Sepolia manifest committed; first tagged release |
+| M5 Production-ready L2 | about 61 | LI.4; OP.6 to OP.8 | 0.18.0 | 30-day soak report; external audit with no critical or high finding open; readiness review signed by the owner; Licio pinned to the Sepolia manifest |
+| M6 Publication | after M5 | PB.2 to PB.5 | none | Paper A submitted with its artefact; papers A2 and B drafted |
 
 Compared with the draft (M1 week 10, M2 week 21, M3 week 37, M4 week
 50, M5 week 57), M0 to M2 move by about a week because the estimates
@@ -1241,19 +1375,28 @@ for TR, QG, HP and RX were raised, and M3 to M5 move earlier because DG
 starts at the frozen model, DA's blob work runs beside DG, and LI no
 longer waits for the testnet.
 
+The 2026-12-14 owner decisions (§2.1) then moved M2, M3 and M4 from
+weeks 22, 36 and 47 to about weeks 23, 37 and 49, because GL adds
+seven effort-weeks, about one of them in the proof lane.  M5 was
+"Integration" at week 49; it is now production readiness.  Its week is
+an estimate that assumes the auditor starts at M4 and reports within
+six weeks, with four weeks for fixes and re-review.  Publication has
+no week: it starts when M5 holds.
+
 ### 13.2 Lane schedule
 
 | Weeks | Proof lane (human-gated) | Runtime and mirror lanes (agents) | Documents and Licio lanes |
 |---|---|---|---|
 | 1 to 3 | QG.0, QG.2, QG.10, GM.1; prepare SP1 | RX.1, RX.2, KR.2, QG.4, QG.5, CK.3, MX.5 | TR.0 to TR.7, TR.9, GM.2, GM.4, PB.1, LI.5 |
 | 3 to 5 | HP.1, HP.4a | RX.3a to RX.3c, RX.4, MX.1 | TR.8a, LI.0 |
-| 5 to 10 | VS.1a to VS.8, VS.10; HP.4b | RX.5a, RX.5b, RX.6, RX.7, MX.2 to MX.4, CK.1, CK.2, PT.1 | TR.8b, LI.2, MV.0 |
-| 10 to 11 | GM.3; prepare SP2 | MX.6 to MX.8, CK.4, PT.2, PT.3 | PB.2 outline |
-| 11 to 18 | KR.1, KR.3 to KR.6, CB, BD.3 | BD.2a, BD.2b, AD.5, CK.5 (if triggered) | EP.0, DA.0 design notes; LI.1 |
-| 18 to 22 | prepare SP3 | BF.3 | PB.2, PB.3; LI.3 |
-| 22 to 36 | EP.1 to EP.5b, AD.2b, AD.4, DA.1b, DA.6a | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, AD.7, DG.1a to DG.3 | PB.4, MV.1 |
-| 36 to 47 | EP.6a, EP.6b, EP.7, EP.8, DA.7a | DA.5, DA.6b, DA.6c, DA.7b, DA.8, DG.4a to DG.7, BF.1, BF.2, BF.4, OP.1 to OP.5 | DA.9, MV.1, trust-model updates |
-| 47 to 49 | | | LI.4, PB.5 |
+| 5 to 10 | VS.1a to VS.8, VS.10; HP.4b | RX.5a, RX.5b, RX.6, RX.7, MX.2 to MX.4, CK.1, CK.2, PT.1 | TR.8b, LI.2, MV.0, GL.0 |
+| 10 to 11 | GM.3; prepare SP2 and SP2g | MX.6 to MX.8, CK.4, PT.2, PT.3 | GL.0 review |
+| 11 to 19 | KR.1, KR.3 to KR.6, CB, BD.3, GL.2a, GL.2b | BD.2a, BD.2b, AD.5, GL.1a to GL.1c, GL.3, CK.5 (if triggered) | EP.0, DA.0 design notes; LI.1 |
+| 19 to 23 | prepare SP3 | BF.3 | LI.3 |
+| 23 to 37 | EP.1 to EP.5b, AD.2b, AD.4, DA.1b, DA.6a, GL.4b | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, AD.7, DG.1a to DG.3, GL.4a | MV.1 |
+| 37 to 49 | EP.6a, EP.6b, EP.7, EP.8, DA.7a | DA.5, DA.6b, DA.6c, DA.7b, DA.8, DG.4a to DG.7, BF.1, BF.2, BF.4, OP.1 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, trust-model updates |
+| 49 to 61 | | OP.6; OP.7 fixes as the report arrives | LI.4, OP.8 |
+| after M5 | | | PB.2 to PB.5 |
 
 ---
 
@@ -1261,7 +1404,7 @@ longer waits for the testnet.
 
 | Risk | Likelihood | Effect | Response |
 |---|---|---|---|
-| VS.1b and VS.2 (merged-walk soundness) take much longer than planned | Medium | M1 and paper A slip; EP.4 blocked | Three-week timebox from VS.1a, then the chained fallback through `expandMultiProof_buildMultiProof` (§8.2) |
+| VS.1b and VS.2 (merged-walk soundness) take much longer than planned | Medium | M1 slips; EP.4 blocked | Three-week timebox from VS.1a, then the chained fallback through `expandMultiProof_buildMultiProof` (§8.2) |
 | RX.3 lands late and blocks VS.4 | Medium | Proof lane idles | RX.3a is the first unit in the runtime lane; VS.1 to VS.3 do not depend on it |
 | EP.6 (delay) is too hard to mechanise in its timebox | High | M4 slips | Ship EP.5 mechanised and EP.6 as a written argument; state it in the trust model and in paper A2 |
 | The model changes during EP.5/EP.6 after DG.1 started from it | Medium | Contract rework | DG.3's generated runs fail until the contracts follow; model changes are versioned ("model v1", "v2") |
@@ -1272,6 +1415,9 @@ longer waits for the testnet.
 | RX.5 makes per-action cost O(state) | Medium | Runtime slows sharply | RX.5a measures; past 5 ms at 10^5 cells, CK.5 moves ahead |
 | No external reader is found | Medium | Statement errors recur | After four weeks, independent-agent statement review plus a 48-hour human re-read, stated in the papers |
 | Scope growth resumes | High, on past behaviour | Nothing reaches M2 | §3.3 freeze; a new workstream needs an entry here with entry and exit conditions |
+| GL grows past the six action types Licio defines, or lands after the mirrors are closed | Medium | The step verifier and both mirrors are reopened; M4 slips | The lift in §3.3 names GL only; GL.1 is scheduled before AD.6 and MX.3 close; the §9.6 fallback keeps governance laws out of the Sepolia policy table rather than delaying M4 |
+| The external audit starts late, runs long or finds a design-level defect | Medium | M5 slips; papers slip with it | The owner engages the auditor at M3 so work starts at M4; OP.7's fixes are split into units when the report arrives; nothing after M5 is scheduled by week |
+| The soak exposes a divergence between the sequencer's roots and an observer's | Medium | OP.6's 30 days restart | Each divergence becomes a register entry and an MX corpus row before the clock restarts |
 | RX.5's log-format change breaks existing logs and fixtures | Certain | One-off churn | No deployment exists; regenerate fixtures and bump the ABI version once |
 | HP breaks tests that evaluate hashes in the interpreter | Medium | A week of test repair | HP.3 budgets for it; tests move to compiled evaluation |
 | Agent-written proofs pass with statements weaker than approved | Medium | The audit's failure mode recurs | QG.2 witnesses, QG.3 consumers, QG.10 statement diff |
@@ -1285,36 +1431,35 @@ longer waits for the testnet.
 
 - Phase 7 capabilities, Lex v2 and v3, parameterised laws and gateway
   submit pipelining, until M4.
-- New laws, including governance laws for Licio, unless LI.0 decides
-  otherwise.
+- New laws other than the governance laws of GL (§9.6).  Delegation,
+  parameterised voting rules and any seventh Licio action type stay
+  frozen.
 - Sequencer decentralisation.  Forced inclusion and the escape hatch
   bound what a single sequencer can do; rotating or electing
   sequencers is later work.
-- An independent external security audit.  It is required before any
-  deployment that holds value and should be commissioned at M4.
+- A mainnet deployment.  M5 makes the system ready to hold value;
+  deploying it is the owner's decision after M5.  (The independent
+  external audit, out of scope until 2026-12-14, is now OP.7.)
 - Formalising KZG, secp256k1 or keccak.  They stay named assumptions.
 - Verifying the Rust host, gateway, indexer or observer.  They are
   tested, and the trust model says so.
 
 ### 15.2 Open decisions
 
-None blocks Phase 0.  Each is owned by the unit named and has a default
-that is taken if no decision is recorded before that unit starts.
+The twelve decisions listed here when the plan was committed were all
+answered by the owner on 2026-12-14 and are recorded in §3.1.  The
+answers to this revision raised six more.  None blocks Phase 0.  Each
+is owned by the unit named and has a default that is taken if no
+decision is recorded before that unit starts.
 
 | Decision | Owner unit | Default |
 |---|---|---|
-| Hash abstraction by opaque constant everywhere, or explicit `H` everywhere | HP.1, HP.4a | Opaque constant everywhere; explicit `H` for the modules paper A and EP rest on |
-| Where `epochLength` lives | RX.3a | Committed in the `budgetPolicy` cell |
-| Log `postStateHash` becomes the SMT root, or the log carries both | RX.5a | SMT root only |
-| Delete `compileTransition`, or keep it with an agreement theorem | KR.2 | Delete |
-| Policy-table hash as an L1 immutable, or committed in state | PT.2 | L1 immutable plus the genesis manifest |
-| Challenge period T, latency δ, bond sizes | EP.0, DG.6 | From the paper's analysis and measured gas |
-| KZG library for Rust | DA.0, DA.4 | Chosen in DA.0 against `deny.toml` |
-| Loser bonds burned, or partly paid to the winner | DG.6 | Burned, with the winner's gas refunded |
-| Receipt gating wired or deleted | AD.7 | Wired |
-| Licio governance actions on-ledger or off-ledger | LI.0 | Off-ledger; only treasury effects reach Knomosis |
-| Delete the host budget mirror or pin it | MX.5 | Delete |
-| Venue for paper A | PB.2 | First proof-engineering deadline after M2 |
+| Which of Licio's six action types map to existing laws | LI.0 | Treasury deposit and bounty contribution are `transfer`s to the room treasury actor; the other four are GL laws |
+| Governance state as a new `ExtendedState` component, or encoded in existing cells | GL.0 | A new component with its own cell tags |
+| Tally and eligibility rules on-ledger | GL.0 | One vote per eligible actor per proposal; eligibility is a role cell written by a steward-signed action; quorum and threshold are fixed per room in the charter record |
+| What M5 requires beyond M4 | OP.6 to OP.8 | A 30-day soak, an external audit with no critical or high finding open, and an owner-signed readiness review |
+| External auditor, scope and start date | OP.7 | Engaged by the owner at M3 to start at M4; scope is the L1 contracts, the observer and the batch poster |
+| Venue for paper A | PB.2 | The first suitable proof-engineering deadline after M5 |
 
 ---
 
@@ -1388,14 +1533,15 @@ above uses the corrected fact.
 | PT | PT.1 (M), PT.2 (M), PT.3 (S) | 3 |
 | CB | CB.1 (M), CB.2 (S), CB.3 (L), CB.4 (M), CB.5 (M) | 5 |
 | BD | BD.1 (S), BD.2a (M), BD.2b (M), BD.3 (M) | 4 |
+| GL | GL.0 (M), GL.1a (L), GL.1b (L), GL.1c (M), GL.2a (M), GL.2b (M), GL.3 (S), GL.4a (L), GL.4b (M), GL.5a (L), GL.5b (L), GL.6 (M), GL.7 (M) | 13 |
 | DA | DA.0 (M), DA.1a (M), DA.1b (M), DA.2 (M), DA.3 (L), DA.4 (L), DA.5 (L), DA.6a (M), DA.6b (M), DA.6c (M), DA.7a (M), DA.7b (M), DA.8 (M), DA.9 (S) | 14 |
 | EP | EP.0 (M), EP.1 (M), EP.2 (L), EP.3 (M), EP.4 (M), EP.5a (L), EP.5b (M), EP.6a (L), EP.6b (M), EP.7 (M), EP.8 (M) | 11 |
 | AD | AD.2a (M), AD.2b (M), AD.3 (M), AD.4 (M), AD.5 (S), AD.6 (L), AD.7 (M) | 7 |
 | DG | DG.1a (L), DG.1b (L), DG.1c (S), DG.2 (M), DG.3 (L), DG.4a (L), DG.4b (L), DG.4c (M), DG.5 (M), DG.6 (M), DG.7 (S) | 11 |
 | BF | BF.1 (M), BF.2 (M), BF.3 (M), BF.4 (M) | 4 |
-| OP | OP.1 (L), OP.2 (L), OP.3 (L), OP.4 (M), OP.5 (M) | 5 |
+| OP | OP.1 (L), OP.2 (L), OP.3 (L), OP.4 (M), OP.5 (M), OP.6 (M), OP.7 (L+), OP.8 (S) | 8 |
 | MX | MX.1 (L), MX.2 (L), MX.3 (M), MX.4 (L), MX.5 (S), MX.6 (S), MX.7 (M), MX.8 (M) | 8 |
 | CK | CK.1 (L), CK.2 (M), CK.3 (S), CK.4 (M), CK.5 (L) | 5 |
 | MV | MV.0 (M), MV.1 (L+) | 2 |
 | LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S) | 6 |
-| Total | | 150 |
+| Total | | 166 |
