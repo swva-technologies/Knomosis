@@ -407,7 +407,7 @@ It takes about 3 calendar weeks.  Everything later is judged by the
 gates built here.
 
 **Phase 0 exit.**  TR.0 to TR.7, TR.9, QG.0 to QG.10, GM.1, GM.2, GM.4
-and PB.1 merged; all workflows green on `main`; the vacuity gate green
+and PB.1 merged; all workflows green on `main`; the vacuity gate in failing mode and green
 with no carve-out; statement packet SP1 submitted for review; the
 external reader identified or the fallback in §14 triggered.
 
@@ -457,7 +457,7 @@ branch is protected.
 |---|---|---|---|---|
 | QG.0 | M | none | Declaration registry and environment walker (detail below) | `lake exe decl_registry --list` prints every theorem with its module and tags |
 | QG.1 | S | QG.0 | `lake exe axiom_sweep`: `collectAxioms` over every theorem in non-test modules, failing outside `propext`, `Classical.choice`, `Quot.sound` | In CI; `count_sorries` widened to every file as a fast pre-check; `AxiomFootprint.lean` keeps only the headline pins |
-| QG.2 | M | QG.0 | Vacuity gate (detail below) | A self-test fixture with an uninhabited trace type fails the gate; `main` passes after GM.1 |
+| QG.2 | M | QG.0 | Vacuity gate (detail below) | A self-test fixture with an uninhabited trace type fails the gate; the gate runs report-only on `main` (the `ResponseTrace` headlines are listed, not failing) until GM.1 switches it to failing |
 | QG.3 | S | QG.0 | Consumer report: theorems with no reference outside their own file that are neither `@[headline]` nor `@[api]`; report mode first | Count published in CI; switched to failing after TR.5 |
 | QG.4 | M | QG.0 | Regenerate the 295 unascribed API pins as ascribed pins from the elaborated signatures (the registry prints each type), then delete the allowlist | `tools/api_stability_allowlist.txt` removed |
 | QG.5 | M | none | Clear `cargo deny`: a semver-compatible `cargo update` for `rustls`, `rustls-webpki`, `serde_json` and `pin-project-lite`, then the `k256` and `rusqlite` major upgrades that bring `crypto-bigint` ≥ 0.7.6 and `libsqlite3-sys` ≥ 0.39; re-enable the four disabled workflows and give each a `push`/`pull_request` path trigger so inactivity cannot disable it again; widen `ci-keccak-crossstack.yml` paths to `LegalKernel/FaultProof/**`, `Encoding/**`, `Laws/**`, `Authority/**`; build the Lean binary in `ci-rust.yml` and set `KNOMOSIS_REQUIRE_BINARY=1` so `real_knomosis_*` tests fail rather than return | No test path returns ok without comparing; the workflows API reports every workflow `active` |
@@ -496,10 +496,16 @@ branch is protected.
   the witness's type is definitionally equal to it, which rejects a
   witness for a weaker set of hypotheses.
 - **Trace length.**  For hypotheses over an inductive family indexed
-  by `Nat` (traces, reachability-in-k), the statement packet records
-  the index the witness must fix; QG.10 checks the recorded witness
-  signature, so "length at least 3" is enforced through the approved
-  text rather than by heuristics in the tool.
+  by `Nat` (traces, reachability-in-k), an existential over the index
+  is inhabited by the empty trace at `k = 0`, so the plain transform
+  above would accept exactly the witness that hid the `ResponseTrace`
+  defect.  The `@[headline]` attribute therefore takes an optional
+  `minIndex k n` argument, recorded in the statement packet, and the
+  tool adds it to the generated proposition: `∃ k, n ≤ k ∧ ∃ trace :
+  T … k …, True`.  The witness must be definitionally equal to that
+  strengthened type, so a `k = 0` witness fails, and a witness at
+  `k = n` or above passes.  QG.10 diffs the `minIndex` argument along
+  with the statement, so weakening it is a visible statement change.
 - **Self-test.**  A test-only copy of the `ResponseTrace` shape with a
   headline and no possible witness must make the tool exit non-zero.
   This is the gate's own negative control, and it survives GM.1's
@@ -516,7 +522,7 @@ Repairing them would be work on a model about to be deleted.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| GM.1 | M | QG.2 | Delete `ResponseTrace` and its dependents: `range_size_after_k_rounds`, `range_size_after_k_canonical_rounds`, `bisection_converges_after_enough_rounds`, `bisection_converges_in_log_rounds`, `bisection_converges_at_max_depth` (`Convergence.lean`), `disagreement_persists_along_trace` (`Honesty.lean`), `single_honest_challenger_narrows_with_disagreement` and `trust_model_upgrade_composite` (`Trust.lean`), `faultProof_challenger_won_implies_state_root_wrong` (`Witness.lean`), with their tests and API pins | Vacuity gate green on `main`; no headline row refers to them |
+| GM.1 | M | QG.2 | Delete `ResponseTrace` and its dependents: `range_size_after_k_rounds`, `range_size_after_k_canonical_rounds`, `bisection_converges_after_enough_rounds`, `bisection_converges_in_log_rounds`, `bisection_converges_at_max_depth` (`Convergence.lean`), `disagreement_persists_along_trace` (`Honesty.lean`), `single_honest_challenger_narrows_with_disagreement` and `trust_model_upgrade_composite` (`Trust.lean`), `faultProof_challenger_won_implies_state_root_wrong` (`Witness.lean`), with their tests and API pins | Vacuity gate switched from report-only to failing in the same PR, and green on `main`; no headline row refers to them |
 | GM.2 | S | GM.1 | `Game.lean`'s `applyTransition` kept only as the executable mirror of the deployed two-party contract until DG lands, tested by the 50 scripted observer traces; module docstring marks it superseded by EP | No theorem about multi-round play remains over it |
 | GM.4 | S | TR.2 | `TRUST_MODEL.md` records that until DG ships the dispute game is single-challenger and open to the spoiler attack | Line present, owner unit DG.5 |
 
@@ -597,7 +603,7 @@ over `H`; the `hashBytes` versions are one-line instances.
 | HP.2 | S | HP.1 | Repair proofs that unfolded the FNV body (expected to be few: the theorems take `CollisionFreeOn` as a hypothesis) | Full `lake build` clean; QG.1 sweep unchanged |
 | HP.3 | M | HP.1 | Repair tests and `#eval`s that evaluated hashes in the interpreter or by kernel reduction; they run compiled (the `Tests` executable links the fallback shim). Re-run `verify_keccak_link.sh --check` and `verify_secp256k1_link.sh --check` | `lake test` and `verify_release_crypto.sh` green; pins unchanged or re-recorded with a note |
 | HP.4a | L | none | Generic layer: `smtRootListAuxWith`, `multiWalkWith`, `multiSiblingsWith`, `smtCellKeyWith`, `cellLeafWith`, `commitExtendedStateWith` over `H`; `hashBytes` specialisations defined as abbreviations with `@[simp]` `rfl` lemmas; every existing theorem still elaborates unchanged | Full build and `lake test` green with no theorem statement changed |
-| HP.4b | M | HP.4a, SP1 | Generic restatement of the SMT core theorems used by VS and EP.1 (`smtRootListAux_perm_of_eq_under_collision_free`, `multiWalk_eq_smtRootListAux`, `multiSiblings_congr`, `pathSorted_frontierOf`, `commitExtendedState_determines_cells`) over `H`; the `hashBytes` forms become instances. Adds `exists_uniformOutputSize_collisionFreeOn`: for any list `S`, some `H` with 32-byte outputs is injective on `S` (the existing lemma covers only two strings) | Each generic theorem has a witness built from the new existence lemma |
+| HP.4b | M | HP.4a, SP1 | Generic restatement of the SMT core theorems used by VS and EP.1 (`smtRootListAux_perm_of_eq_under_collision_free`, `multiWalk_eq_smtRootListAux`, `multiSiblings_congr`, `pathSorted_frontierOf`, `commitExtendedState_determines_cells`) over `H`; the `hashBytes` forms become instances. Adds `exists_uniformOutputSize_collisionFreeOn`: for any list `S`, with `S.eraseDups.length ≤ 2^256`, some `H` with 32-byte outputs is injective on `S` (the existing lemma covers only two strings; the cardinality bound is necessary, since a fixed-width `H` is injective on no set larger than its codomain, and every witness VS.10 and EP.1 build discharges it by `decide` on a short concrete list) | Each generic theorem has a witness built from the new existence lemma |
 | HP.5 | S | HP.1 | `TRUST_MODEL.md` paragraph stating the hash assumption exactly as the theorems consume it | TR.2 updated |
 
 **Risk.**  HP.4a is a wide but shallow refactor.  If an existing proof
