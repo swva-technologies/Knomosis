@@ -25,7 +25,7 @@ than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
 
-The total is about 64 effort-weeks for one person working with agents.
+The total is about 70 effort-weeks for one person working with agents.
 Because agent-run lanes (mirrors, runtime, documentation, research)
 proceed while proof units wait on human statement review, the
 calendar estimate is shorter than the effort sum: paper A is submitted
@@ -120,7 +120,7 @@ several blocked whole workstreams on one early unit.  The changes:
 | BD.2 split into Lean (BD.2a) and mirrors with generated rows (BD.2b) | Mirror rows should come from the MX generator, not by hand | No hand-written corpus rows |
 | AD.5 (bulk-action exclusion) may be pulled into Phase 1b | It needs only PT.1 and closes the "honest sequencer loses" defect | Earlier closure of a live defect |
 | LI split so only LI.4 waits for the testnet (decided 2026-12-14) | `knomosis-gateway --dev` already exists, so the contract test needs no new protocol | M5 shrinks from about 7 weeks to about 2 |
-| Estimates corrected upward for TR, QG, RX and DA | The draft's 1 week for TR could not cover a 7,778-line fold and a 67-entry re-triage | 64 effort-weeks instead of 57; earlier calendar milestones despite that |
+| Estimates corrected upward for TR, QG, RX and DA | The draft's 1 week for TR could not cover a 7,778-line fold and a 67-entry re-triage | 64 effort-weeks instead of 57 (70 once MV became required, 2026-12-14); earlier calendar milestones despite that |
 | Fusaka parameters written into DA.0 and DG.7 | EIP-7825 (live since 2025-12-03) caps every transaction at 2^24 gas; BPO forks move the blob limits | Dispute transactions are sized against the cap from the start |
 
 Facts the draft stated that no longer hold on `main` are corrected in
@@ -276,11 +276,11 @@ entries in the phase sections.
 | OP | Operators and end-to-end run | 2 | DG.4, DA.5 | 3 | One anvil test runs deposit, batch, fraud, rival assertion, confirmation and withdrawal with real binaries |
 | MX | Mirror differential testing | 3 | none | 4 | A generated corpus covers every adjudicable kind in both precondition outcomes; no silent skips in CI |
 | CK | Kernel process and throughput | 3 | RX.1 | 2.5 | Persistent kernel process; published throughput measured with the Lean kernel |
-| MV | Verify one mirror (optional) | 3 | VS.6, MX.2 | 6 (not counted) | One Solidity or Rust component proved equal to its Lean specification |
+| MV | Verify the L1 verifier mirror | 3 | VS.6, MX.2 | 6 | One Solidity or Rust component proved equal to its Lean specification |
 | LI | Licio integration | 4 | LI.0: none | 2 | Licio CI runs a contract test against a pinned `knomosis-gateway` and passes |
 | PB | Publication | 0, 4 | PB.1: none | 3 | Paper A submitted with a reproducible artefact; paper A2 drafted after EP |
 
-Total: about 64 weeks, of which about 18 are proof work gated on human
+Total: about 70 weeks, of which about 18 are proof work gated on human
 statement review and the rest can be run by agents in parallel lanes.
 
 ### 5.2 Dependency graph
@@ -424,7 +424,7 @@ least three criticals are fixed in code.
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | TR.0 | S | none | Tag `v0.14.1-audit` on `10a6c79` so paper B's baseline and every audit citation stay resolvable | Tag exists on the remote |
-| TR.1 | M | none | Rewrite the README's "What Knomosis guarantees": "mechanically mirrored" becomes "differentially tested against Lean-emitted vectors"; BLAKE3 removed; each guarantee qualified by the layer it holds at (Lean model, Lean binary, tested mirror) | Every sentence in the section cites a theorem or a test suite |
+| TR.1 | M | none | Rewrite the README's "What Knomosis guarantees": BLAKE3 removed (the production hash is keccak-256); each guarantee cites the theorem or suite that backs it. "Mechanically mirrored" is not weakened: it is entered in the audit register (TR.3a) as open debt owned by MV.1 with closure target M4, and M4 does not tag a release until MV.1 closes it | Every sentence in the section cites a theorem, a test suite or a register entry |
 | TR.2 | M | none | `docs/TRUST_MODEL.md`: one page of what an end user trusts today (single sequencer, single attestor key, no DA, no forced inclusion, immutable single-key emergency roles, hand-written mirrors, the Lean compiler and extern shims, secp256k1 and keccak); each line names the unit that removes it | Linked from the README's first screen; `GENESIS_PLAN.md` §10 replaced by a pointer |
 | TR.3a | M | none | `docs/audits/register.yaml` schema (id, source audit, severity, status, evidence as commit/test/theorem, owner unit) and `scripts/check_audit_register.py`; audits 19, 20 and 21 converted | CI fails on an entry without status and evidence |
 | TR.3b | M | TR.3a | Audit 22's 67 entries re-triaged against the code and added to the register | The roadmap's "AR: Complete" row is generated from the register |
@@ -1154,16 +1154,22 @@ stderr only after exit.  The published 7.5k operations per second is
 | CK.4 | M | CK.2 | Benchmark the real kernel at log lengths 10^3, 10^5 and 10^6 with keccak linked; publish it and relabel the mock figure as transport-only | README and runbook updated |
 | CK.5 | L | CK.4 or RX.5a's trigger | Incremental `commitExtendedState` with `incrementalRoot_eq_commitExtendedState` | Throughput target set from CK.4's first measurement and met |
 
-### 11.3 MV: verify one mirror (optional, not counted)
+### 11.3 MV: verify the L1 verifier mirror (required for M4)
 
 MV is the only workstream that closes the gap between the Lean model
-and code on another stack.  It is optional for paper A and the testnet
-and is the basis of a possible third paper.
+and code on another stack, and it is what makes the README's
+"mechanically mirrored" claim true rather than softened (the
+implement-the-improvement rule in `CLAUDE.md`).  It is required for M4,
+not for paper A, and runs in the documents-and-research lane from
+week 5 so M4's date does not move.  The default target is the code that
+holds funds: `SmtMultiVerifier.sol`'s walk and `StepWrites.sol`'s cell
+derivations, proved equal to `verifierPostRootMulti`.  It is also the
+basis of a possible third paper.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | MV.0 | M | PB.1 | Feasibility spike: the current state of EVM and Yul semantics in Lean 4 and of Rust-to-Lean extraction, tried on `SmtMultiVerifier.sol`'s walk and on the Rust CBE integer codec | Go or no-go note naming the target |
-| MV.1 | L+ | MV.0, VS.6, MX.2 | Prove the chosen component equal to its Lean specification on all inputs within stated bounds (split into L units once MV.0 names the target) | One mirror is proved and the README names exactly which |
+| MV.1 | L+ | MV.0, VS.6, MX.2 | Prove the chosen component equal to its Lean specification on all inputs within stated bounds (split into L units once MV.0 names the target) | The L1 verifier mirror is proved, the README names exactly which code, and the TR.3a register entry closes. A no-go from MV.0 defers the M4 release tag rather than weakening the claim |
 
 ---
 
@@ -1223,7 +1229,7 @@ Each milestone is a version and a fact that can be checked.
 | M1 Paper core | 11 | HP, VS, GM.3; RX.3, RX.4 | 0.14.x | `verifierPostRootMulti_sound` merged; exporter divergence test green |
 | M2 Phase 1 exit | 22 | KR, PT, CB, BD, RX.5 to RX.7; MX and CK (Phase 3 exit); LI.0 to LI.3, LI.5; paper A submitted | 0.15.0 | Every headline has a witness, a consumer and an approved statement; real-kernel throughput published; Licio contract test green against a pinned release |
 | M3 Protocol proved | 36 | EP.0 to EP.5b, AD.2 to AD.5, DA.0 to DA.3, DA.6a; DG.1 and DG.3 green | 0.16.0 | Edge-protocol safety merged; blob-sourced one-step proof passes the generated corpus |
-| M4 Testnet | 47 | EP.6 to EP.8, DG, BF, OP, the rest of DA and AD | 0.17.0 | Attack suite and end-to-end scenarios green; Sepolia manifest committed; first tagged release |
+| M4 Testnet | 47 | EP.6 to EP.8, DG, BF, OP, MV, the rest of DA and AD | 0.17.0 | Attack suite and end-to-end scenarios green; Sepolia manifest committed; first tagged release |
 | M5 Integration | 49 | LI.4; PB.4, PB.5 | 0.17.x | Licio pinned to the Sepolia manifest; paper A2 drafted |
 
 Compared with the draft (M1 week 10, M2 week 21, M3 week 37, M4 week
@@ -1238,12 +1244,12 @@ longer waits for the testnet.
 |---|---|---|---|
 | 1 to 3 | QG.0, QG.2, QG.10, GM.1; prepare SP1 | RX.1, RX.2, KR.2, QG.4, QG.5, CK.3, MX.5 | TR.0 to TR.7, TR.9, GM.2, GM.4, PB.1, LI.5 |
 | 3 to 5 | HP.1, HP.4a | RX.3a to RX.3c, RX.4, MX.1 | TR.8a, LI.0 |
-| 5 to 10 | VS.1a to VS.8, VS.10; HP.4b | RX.5a, RX.5b, RX.6, RX.7, MX.2 to MX.4, CK.1, CK.2, PT.1 | TR.8b, LI.2 |
+| 5 to 10 | VS.1a to VS.8, VS.10; HP.4b | RX.5a, RX.5b, RX.6, RX.7, MX.2 to MX.4, CK.1, CK.2, PT.1 | TR.8b, LI.2, MV.0 |
 | 10 to 11 | GM.3; prepare SP2 | MX.6 to MX.8, CK.4, PT.2, PT.3 | PB.2 outline |
 | 11 to 18 | KR.1, KR.3 to KR.6, CB, BD.3 | BD.2a, BD.2b, AD.5, CK.5 (if triggered) | EP.0, DA.0 design notes; LI.1 |
 | 18 to 22 | prepare SP3 | BF.3 | PB.2, PB.3; LI.3 |
-| 22 to 36 | EP.1 to EP.5b, AD.2b, AD.4, DA.1b, DA.6a | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, AD.7, DG.1a to DG.3 | PB.4 |
-| 36 to 47 | EP.6a, EP.6b, EP.7, EP.8, DA.7a | DA.5, DA.6b, DA.6c, DA.7b, DA.8, DG.4a to DG.7, BF.1, BF.2, BF.4, OP.1 to OP.5 | DA.9, trust-model updates |
+| 22 to 36 | EP.1 to EP.5b, AD.2b, AD.4, DA.1b, DA.6a | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, AD.7, DG.1a to DG.3 | PB.4, MV.1 |
+| 36 to 47 | EP.6a, EP.6b, EP.7, EP.8, DA.7a | DA.5, DA.6b, DA.6c, DA.7b, DA.8, DG.4a to DG.7, BF.1, BF.2, BF.4, OP.1 to OP.5 | DA.9, MV.1, trust-model updates |
 | 47 to 49 | | | LI.4, PB.5 |
 
 ---
