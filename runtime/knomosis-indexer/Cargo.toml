@@ -7,7 +7,7 @@
 # `knomosis-indexer` — RH-E.1.  Long-running daemon that consumes
 # events from a running `knomosis-event-subscribe` (RH-D) and maintains
 # a per-(actor, resource) balance view in a `knomosis-storage`
-# (RH-E.0) database.  See `docs/planning/rust_host_runtime_plan.md`
+# (RH-E.0) database.  See `docs/dev_history/rust_host_runtime_plan.md`
 # §RH-E.1 for the engineering plan.
 #
 # Build artefacts:

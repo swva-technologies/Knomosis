@@ -11,7 +11,7 @@
 //! bisection-game events, computes the honest response via a
 //! Lean-mirrored game-state machine + a deployment-supplied
 //! truth oracle, and submits responses on-chain.  See
-//! `docs/planning/rust_host_runtime_plan.md` §RH-G,
+//! `docs/dev_history/rust_host_runtime_plan.md` §RH-G,
 //! `docs/fault_proof_runbook.md` §7, and the seven sub-sub-units
 //! RH-G.1 .. RH-G.7 documented in the planning file.
 //!
@@ -126,7 +126,7 @@
 //!      off-chain observer cannot synthesise alone until the
 //!      L1 step-VM cross-stack coherence is extended from the
 //!      current 2 variants (Transfer + Mint) to all 19 `Action`
-//!      variants.  See `docs/planning/step_vm_coherence_plan.md`
+//!      variants.  See `docs/dev_history/step_vm_coherence_plan.md`
 //!      (workstream SVC).  The minimum-form calldata's selector
 //!      does NOT match the deployed contract;
 //!      [`submitter::encode_calldata`] refuses to silently emit
@@ -171,7 +171,7 @@
 //!     production wiring requires the L1 step-VM cross-stack
 //!     coherence to be extended from the current 2 variants
 //!     (Transfer + Mint) to all 19 `Action` variants.  See
-//!     `docs/planning/step_vm_coherence_plan.md` for the
+//!     `docs/dev_history/step_vm_coherence_plan.md` for the
 //!     engineering plan (~9 weeks across 5 sub-units).  The
 //!     observer's current safety posture is unaffected: the
 //!     other 3 move types (`Submit` / `RespondAgree` /

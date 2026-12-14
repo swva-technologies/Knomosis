@@ -8,7 +8,7 @@
 //! `knomosis-bench` — RH-F transfer-throughput benchmark suite.
 //!
 //! Materialises the closing Phase-5 work unit per
-//! `docs/planning/rust_host_runtime_plan.md` §RH-F: a Criterion-style
+//! `docs/dev_history/rust_host_runtime_plan.md` §RH-F: a Criterion-style
 //! benchmark suite measuring `knomosis-host`'s end-to-end transfer
 //! throughput.
 //!

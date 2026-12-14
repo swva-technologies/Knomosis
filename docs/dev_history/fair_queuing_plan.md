@@ -84,7 +84,7 @@ admitted actions, while productive bursts on an idle/underutilised
 host pass through unthrottled.
 
 FQ is the **liveness / quality-of-service complement** to Workstream
-GP (`docs/planning/unified_gas_pool_plan.md`).  GP bounds the
+GP (`docs/dev_history/unified_gas_pool_plan.md`).  GP bounds the
 *stock* an actor can spend (a safety property: pay-per-action,
 bounded lifetime cost, proven in the Lean kernel).  FQ bounds the
 *flow* — the share of the serial dispatch worker any one actor can
@@ -1358,8 +1358,8 @@ FQ is Complete when:
 ---
 
 **Cross-references.**  Builds on
-`docs/planning/rust_host_runtime_plan.md` §RH-C (the `knomosis-host`
-adaptor).  Complements `docs/planning/unified_gas_pool_plan.md`
+`docs/dev_history/rust_host_runtime_plan.md` §RH-C (the `knomosis-host`
+adaptor).  Complements `docs/dev_history/unified_gas_pool_plan.md`
 (Workstream GP — the kernel-side stock/safety bound).  Wire format:
 `docs/abi.md` §10.  Code: `runtime/knomosis-host/src/{queue,server,
 listener,frame,config,lib}.rs` and the new `src/fair/drr.rs`.

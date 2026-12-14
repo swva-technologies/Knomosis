@@ -134,7 +134,7 @@ def decodeNPairs {K V : Type} [Encodable K] [Encodable V] :
 
 The load-bearing polymorphic injectivity lemma for the
 encoder-injectivity stack
-(`docs/planning/encoder_injectivity_plan.md` §4.1).  Every per-sub-
+(`docs/dev_history/encoder_injectivity_plan.md` §4.1).  Every per-sub-
 state injectivity proof (EI.2 – EI.7) consumes
 `encodeSortedPairs_injective` after specialising to its `(K, V)`
 carrier.
@@ -202,7 +202,7 @@ private theorem decodeNPairs_encode_foldr
     canonical-encoding length bound on the input pair lists, equal
     encoded byte streams imply equal pair lists.
 
-    EI.1.e — `docs/planning/encoder_injectivity_plan.md` §4.1.  The
+    EI.1.e — `docs/dev_history/encoder_injectivity_plan.md` §4.1.  The
     headline polymorphic injectivity lemma of Workstream EI: every
     per-sub-state proof (EI.2 – EI.7) consumes this lemma after
     specialising to its `(K, V)` carrier.
@@ -328,7 +328,7 @@ private theorem decodeNPairs_encode_foldr_in
     `encodeSortedPairs_injective` is unprovable.
 
     EI.1.e (bounded variant) —
-    `docs/planning/encoder_injectivity_plan.md` §4.1.  Use this
+    `docs/dev_history/encoder_injectivity_plan.md` §4.1.  Use this
     when the carrier's round-trip is itself bound-conditional;
     use the universal `encodeSortedPairs_injective` when the
     carrier has unconditional round-trip (e.g. UInt8/16/32/64). -/
@@ -401,7 +401,7 @@ equalities. -/
 /-- Self-delimiting property of `encodeSortedPairs`: from byte-equality
     of two encoded-pair-list prefixes with arbitrary suffixes, recover
     both the pair-list equality and the suffix equality.  EI.7.e
-    precursor — `docs/planning/encoder_injectivity_plan.md` §4.7. -/
+    precursor — `docs/dev_history/encoder_injectivity_plan.md` §4.7. -/
 theorem encodeSortedPairs_self_delim_split
     {K V : Type} [Encodable K] [Encodable V]
     (pairs₁ pairs₂ : List (K × V))
@@ -473,7 +473,7 @@ during EI.2.c). -/
     `ByteArray.mk (encode m).toArray` form inherits the same
     `Equiv` conclusion.
 
-    EI.1.d (Equiv variant) — `docs/planning/encoder_injectivity_plan.md`
+    EI.1.d (Equiv variant) — `docs/dev_history/encoder_injectivity_plan.md`
     §4.1.  The `Eq` sibling lives in `Encoding/Encodable.lean`. -/
 theorem encodeAsBytes_equiv_injective_of_encode_equiv_injective
     {α β : Type} {cmp : α → α → Ordering}
@@ -1031,7 +1031,7 @@ instance instEncodableEpochBudgetState : Encodable EpochBudgetState where
 
 The injectivity theorems for the new GP-introduced sub-state encodings,
 shipping the GP.3.1.d "extension to ExtendedState.encode_injective"
-deliverable per `docs/planning/unified_gas_pool_plan.md` §GP.3.1.
+deliverable per `docs/dev_history/unified_gas_pool_plan.md` §GP.3.1.
 Mirrors the per-segment round-trip + nat-injectivity pattern used by
 `depositRecord_roundtrip` / `pendingWithdrawal_roundtrip` (above) and
 `nat_encode_injective` (`Encoding/Encodable.lean`).
@@ -1352,7 +1352,7 @@ theorem depositRecord_roundtrip
     `EthAddress.ofBytes` recovers exactly via the existing
     `EthAddress.ofBytes_toBytes` lemma).
 
-    EI.7.b precursor — `docs/planning/encoder_injectivity_plan.md` §4.7. -/
+    EI.7.b precursor — `docs/dev_history/encoder_injectivity_plan.md` §4.7. -/
 theorem pendingWithdrawal_roundtrip
     (wd : Bridge.PendingWithdrawal) (rest : Stream)
     (h_res : wd.resource.toNat < 256 ^ 8)
@@ -1429,7 +1429,7 @@ below provide named aliases for each wrapper's injectivity so
 per-sub-state proofs (EI.2 – EI.7) can lean on the conventional
 wrapper-named lemma instead of unfolding the abbreviation.
 
-Per `docs/planning/encoder_injectivity_plan.md` §4.1 EI.1.g, the
+Per `docs/dev_history/encoder_injectivity_plan.md` §4.1 EI.1.g, the
 wrappers are shipped here (in `Encoding/State.lean`, which already
 imports every project-wrapper type) rather than in
 `Encoding/Encodable.lean` (which would otherwise need to import

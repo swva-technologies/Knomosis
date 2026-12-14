@@ -75,7 +75,7 @@ on-disk tag is a permanent hole no future fixture kind may reuse.
 
 Each downstream work unit's fixtures are committed alongside the
 implementing PR.  See
-[`docs/planning/rust_host_runtime_plan.md`](../../../docs/planning/rust_host_runtime_plan.md)
+[`docs/dev_history/rust_host_runtime_plan.md`](../../../docs/dev_history/rust_host_runtime_plan.md)
 §4 for the per-WU corpus specifications.
 
 ### Fixture-kind details

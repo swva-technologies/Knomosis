@@ -10,7 +10,7 @@
 /-
 Lex.DSL.PreGrammar — the §7 `pre` grammar enforcer.
 
-LX.7 of `docs/planning/lex_implementation_plan.md`.
+LX.7 of `docs/dev_history/lex_implementation_plan.md`.
 
 Exports:
 

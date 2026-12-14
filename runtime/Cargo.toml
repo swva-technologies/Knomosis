@@ -5,7 +5,7 @@
 # under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
 
 # Rust host-runtime workspace manifest.  Houses the stack specified
-# in `docs/planning/rust_host_runtime_plan.md` §2.2.  Each member
+# in `docs/dev_history/rust_host_runtime_plan.md` §2.2.  Each member
 # crate corresponds to one sub-workstream (RH-A through RH-G);
 # `knomosis-cross-stack` is a shared dev-only fixture loader (per §4
 # RH-H step 4); `knomosis-cli-common` is a shared runtime library.
@@ -107,7 +107,7 @@ exclude = [
 # version here propagates to every member crate via
 # `version.workspace = true`.
 [workspace.package]
-version = "0.14.1"
+version = "0.14.2"
 edition = "2021"
 # `rust-version` documents the workspace's minimum-supported-Rust-
 # version (MSRV).  `rust-toolchain.toml` pins the build channel; this
@@ -158,7 +158,7 @@ signal-hook = { version = "0.3", default-features = false }
 #   * `cc` — C compiler driver for the Lean-ABI shim build.rs
 #     scripts.  Build-dependency only; not in the production
 #     binary.
-k256 = { version = "0.13", default-features = false, features = ["ecdsa", "arithmetic"] }
+k256 = { version = "0.14", default-features = false, features = ["ecdsa", "arithmetic"] }
 sha3 = { version = "0.10", default-features = false }
 subtle = { version = "2.6", default-features = false }
 # `crypto-bigint` — the const-generic big-integer arithmetic behind
@@ -172,7 +172,7 @@ subtle = { version = "2.6", default-features = false }
 # serialises as a decimal string, not in `crypto-bigint`'s own
 # representation.  Same minor-version pin discipline as the crypto
 # crates above.
-crypto-bigint = { version = "0.5", default-features = false }
+crypto-bigint = { version = "0.7", default-features = false }
 hex = { version = "0.4", default-features = false, features = ["alloc"] }
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 cc = "1.0"
@@ -203,19 +203,29 @@ tempfile = "~3.14"
 # RH-C (knomosis-host network adaptor) TLS dependencies.  Pinned to
 # minor versions per the plan §7 risk register.
 #
-#   * `rustls` — TLS termination at the TCP boundary.  `ring` is
-#     the audited cryptographic backend (vs `aws-lc-rs` which
-#     pulls in cmake + an out-of-tree C library).  `tls12` is
-#     enabled so operators can opt into TLS 1.2 for interop with
-#     older clients; default minimum is still 1.3 per the plan
-#     §RH-C.3 recommendation.
+#   * `rustls` — TLS termination at the TCP boundary, on the latest
+#     stable line (0.23).  The crypto backend is `aws-lc-rs`, rustls's
+#     default and recommended provider: rustls 0.23.48 deprecated the
+#     `ring` provider because it has no post-quantum key exchange.
+#     `prefer-post-quantum` puts the hybrid X25519MLKEM768 group first,
+#     so a capable peer negotiates a post-quantum-safe key exchange and
+#     an older one falls back to X25519.  `aws-lc-rs` builds AWS-LC from
+#     source with `cc` (`prebuilt-nasm` covers the x86 assembly on
+#     Windows); no cmake is needed on Linux or macOS.  `tls12` is
+#     enabled so operators can opt into TLS 1.2 for interop with older
+#     clients; default minimum is still 1.3 per the plan §RH-C.3
+#     recommendation.
+#   * `aws-lc-rs` — named directly only for the gateway's SHA-256
+#     idempotency fingerprint (`aws_lc_rs::digest`), the same library
+#     rustls already links, so the direct edge adds no new code.
 #   * `rustls-pki-types` — shared certificate / private-key type
 #     vocabulary for rustls, INCLUDING the PEM parsing surface (the
 #     `pem::PemObject` trait, >= 1.9) the cert / key / CRL loaders
 #     use.  The formerly-separate `rustls-pemfile` wrapper
 #     (unmaintained, RUSTSEC-2025-0134) was dropped in favour of
 #     this crate's own parser — the same code, one fewer dependency.
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
 rustls-pki-types = { version = "1.10", default-features = false, features = ["std"] }
 
 # RH-E (storage abstraction + indexer) dependencies.  Pinned to minor
@@ -232,7 +242,7 @@ rustls-pki-types = { version = "1.10", default-features = false, features = ["st
 #     the version-check.  Default features (`modern_sqlite`,
 #     `min_sqlite_version_3_14_0`) intentionally kept; we rely on
 #     `WAL` mode (3.7+) and `BEGIN DEFERRED` (any version).
-rusqlite = { version = "0.31", default-features = false, features = ["bundled"] }
+rusqlite = { version = "0.44", default-features = false, features = ["bundled", "cache"] }
 
 # Workspace-internal crates (other members depend on these via the
 # `workspace = true` shorthand).

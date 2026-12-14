@@ -71,7 +71,7 @@
 //!     realisation of `apply_admissible_with_budget`.
 //!
 //! Production budget enforcement remains the Lean kernel's
-//! responsibility (see `docs/planning/unified_gas_pool_plan.md`
+//! responsibility (see `docs/dev_history/unified_gas_pool_plan.md`
 //! §GP.3.2 / §GP.6.2).
 //!
 //! ## Integer width

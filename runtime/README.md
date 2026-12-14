@@ -18,7 +18,7 @@ nightly-only `fuzz/` cargo-fuzz workspace, which is excluded from
 `--workspace`.
 
 The full design rationale lives in
-[`docs/planning/rust_host_runtime_plan.md`](../docs/planning/rust_host_runtime_plan.md);
+[`docs/dev_history/rust_host_runtime_plan.md`](../docs/dev_history/rust_host_runtime_plan.md);
 read it first.  This README is the day-to-day developer guide.
 
 ## Status
@@ -48,7 +48,7 @@ it needs.  Current state:
     C ABI symbol — the v2 WIRE semantics: raw signing-input bytes
     keccak256-hashed in-adaptor, 65-byte `(r ‖ s ‖ v)` signatures
     validated by recovery (mirroring L1 `ecrecover`).  Strict input
-    validation, EIP-2 / BIP-62 low-s canonicalisation, k256 v0.13
+    validation, EIP-2 / BIP-62 low-s canonicalisation, k256 v0.14
     backend.
   * **`knomosis-hash-keccak256`** — RH-A.2 Keccak-256 hash adaptor.
     Production cdylib exposing the `knomosis_hash_bytes` /
@@ -69,7 +69,7 @@ it needs.  Current state:
     Cross-stack equivalence enforced by 12-record
     `l1_ingest.cxsf` corpus.
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.
-    Listens on TCP / TLS-on-TCP (via `rustls` + `ring`) /
+    Listens on TCP / TLS-on-TCP (via `rustls` + `aws-lc-rs`) /
     Unix-socket and accepts length-prefixed CBE-encoded
     `SignedAction` frames; forwards each to a `Kernel`
     implementation (`MockKernel` for tests, `CommandKernel` that
@@ -165,7 +165,7 @@ it needs.  Current state:
     no `tiny_http` — and serves the read endpoints, the
     content-negotiated opaque `SignedAction` submit path, and the
     SSE event fan-out with resume.  See
-    `docs/planning/gateway_integration_plan.md` and
+    `docs/dev_history/gateway_integration_plan.md` and
     `docs/gateway_runbook.md`.
   * **`knomosis-gateway-bench`** — Workstream GW (G4.6) read-path
     throughput / latency benchmark for the gateway.  Seeds a
@@ -175,7 +175,7 @@ it needs.  Current state:
     `--baseline` regression detection.  A manual tool, not a CI
     gate.
 
-Work-unit status (per `docs/planning/rust_host_runtime_plan.md`):
+Work-unit status (per `docs/dev_history/rust_host_runtime_plan.md`):
 
 | Work unit | Crate(s)                            | Status           |
 |-----------|-------------------------------------|------------------|
@@ -191,7 +191,7 @@ Work-unit status (per `docs/planning/rust_host_runtime_plan.md`):
 | RH-G      | `knomosis-faultproof-observer`         | **Complete**     |
 
 The two gateway crates arrived later under Workstream GW (plan:
-`docs/planning/gateway_integration_plan.md`), and `knomosis-amount`
+`docs/dev_history/gateway_integration_plan.md`), and `knomosis-amount`
 under the amount-widening work (AM.1) that replaced the Rust side's
 `u128` balances with the kernel-exact 256-bit scalar.
 
@@ -407,7 +407,7 @@ Rust workflow at all.
 ### Running the benchmark
 
 `knomosis-bench` (RH-F) materialises the transfer-throughput benchmark
-suite per `docs/planning/rust_host_runtime_plan.md` §RH-F.  In
+suite per `docs/dev_history/rust_host_runtime_plan.md` §RH-F.  In
 `--standalone` mode (default), the binary spawns its own
 knomosis-host backed by `MockKernel` on an auto-allocated tempdir
 Unix socket; the benchmark itself runs the documented workload

@@ -12,7 +12,7 @@
 # `cargo {build,test,clippy,fmt} --workspace` run, which triggers on
 # any `runtime/**` change (the gateway crate lives under `runtime/`).
 # Duplicating those here would only burn CI minutes — see
-# `docs/planning/gateway_integration_plan.md` §10 / G0.3.
+# `docs/dev_history/gateway_integration_plan.md` §10 / G0.3.
 #
 # What remains gateway-specific is the OpenAPI contract gate: the
 # consumer-facing protocol (`docs/api/gateway.openapi.yaml`) is the

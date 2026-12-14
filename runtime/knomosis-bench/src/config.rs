@@ -570,7 +570,7 @@ OUTPUT:
     --help, -h                 Print this help and exit.
     --version, -V, -v          Print version and exit.
 
-See `docs/planning/rust_host_runtime_plan.md` §RH-F for the engineering plan."
+See `docs/dev_history/rust_host_runtime_plan.md` §RH-F for the engineering plan."
     )
 }
 

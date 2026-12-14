@@ -6,7 +6,7 @@
 #
 # Knomosis Gateway API — OpenAPI 3.1 contract sketch (DRAFT).
 # North-side (consumer-facing) protocol for the proposed `knomosis-gateway`
-# service.  Rationale + ABI mappings: docs/planning/gateway_integration_plan.md.
+# service.  Rationale + ABI mappings: docs/dev_history/gateway_integration_plan.md.
 openapi: 3.1.0
 info:
   title: Knomosis Gateway API

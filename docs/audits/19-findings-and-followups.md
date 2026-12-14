@@ -47,7 +47,7 @@ Lean's `stepPostRoot` by the corpus's `writeBundleGoldens`), and
 comparison are state roots.  What survives is a cleanup: the old
 `KnomosisStepVM` and Lean's `stepVMHash` are still compiled alongside
 the new path, called by nothing in the game.  Retiring them is
-`docs/planning/state_root_merkleisation_plan.md` §5's S7.
+`docs/dev_history/state_root_merkleisation_plan.md` §5's S7.
 
 Landed:
 
@@ -524,7 +524,7 @@ epoch budget are all openable cells), but it amounts to
 proven policy cell uniformly, `.balance` is the per-variant arithmetic
 the Solidity handlers already do, and the eight variants that write
 registry / local-policy / bridge cells supply those from the action's
-own fields.  `docs/planning/state_root_merkleisation_plan.md` §4 step 3
+own fields.  `docs/dev_history/state_root_merkleisation_plan.md` §4 step 3
 holds the specification.
 
 On the L1 side `StepVMMerkle.updateCellRoot` and `cellLeafHash` supply
@@ -1379,7 +1379,7 @@ All are deployment-level concerns, not kernel soundness.
 > AR (Audit Remediation) workstream has since **closed every major
 > finding** listed here; each item is annotated inline with the AR
 > sub-unit that remediated it (canonical status:
-> `docs/planning/audit_remediation_plan.md` §15C.2).  **All audit
+> `docs/dev_history/audit_remediation_plan.md` §15C.2).  **All audit
 > follow-ups are now closed**: the lone deferred finding **m-16**
 > (chain-level bridge accounting) was closed by Workstream **CA**
 > (`LegalKernel/Bridge/{Reachable,ChainAccounting}.lean`; headline
@@ -1435,7 +1435,7 @@ closed; see the reconciliation note above)*.
     promote the runtime / cross-stack-checked bridge supply
     identities to inductive `BridgeReachable` theorems.  Triaged
     "Defer" in AR §15C.2; tracked by the CA workstream
-    (`docs/planning/chain_level_accounting_plan.md`).  It was the
+    (`docs/dev_history/chain_level_accounting_plan.md`).  It was the
     last open finding from the comprehensive audit — with it
     closed, **no audit finding from this report remains open**.
 
@@ -1814,7 +1814,7 @@ the machinery that carried it has changed.  The current statements are:
     `dropKey_stateCellEntries_perm_of_agree_off` still discharging its
     hypothesis.
 
-See `docs/planning/state_root_merkleisation_plan.md` M9e for the
+See `docs/dev_history/state_root_merkleisation_plan.md` M9e for the
 retirement's scope and the two declarations reclassified against the
 original list.
 

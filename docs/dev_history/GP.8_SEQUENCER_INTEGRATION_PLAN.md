@@ -14,10 +14,10 @@ This document is the single, complete implementation plan for the
 **Knomosis sequencer**.  It unifies two previously-separate planning
 documents that each described one facet of the same component:
 
-  * `docs/planning/fair_queuing_plan.md` (Workstream **FQ**, v1.1) —
+  * `docs/dev_history/fair_queuing_plan.md` (Workstream **FQ**, v1.1) —
     the sequencer's *inbound liveness* layer: per-actor fair queuing
     inside `knomosis-host` so one actor's burst cannot delay others.
-  * `docs/planning/unified_gas_pool_plan.md` **§GP.8** (within
+  * `docs/dev_history/unified_gas_pool_plan.md` **§GP.8** (within
     Workstream GP, v1.5) — the sequencer's *outbound economic* layer
     (reimbursement claim), its *configuration* (free-tier / epoch
     policy), and its *operations* (the operator runbook).
@@ -2194,13 +2194,13 @@ The unified sequencer integration is **Complete** when:
 ## Cross-references
 
   * **Source documents unified here.**
-    `docs/planning/fair_queuing_plan.md` (Workstream FQ — Track A);
-    `docs/planning/unified_gas_pool_plan.md` §GP.8 (Tracks B–D) and its
+    `docs/dev_history/fair_queuing_plan.md` (Workstream FQ — Track A);
+    `docs/dev_history/unified_gas_pool_plan.md` §GP.8 (Tracks B–D) and its
     §15E / Appendix B (attack tree) / Appendix C (dependency graph).
-  * **Prerequisites.**  `docs/planning/rust_host_runtime_plan.md` §RH-C
+  * **Prerequisites.**  `docs/dev_history/rust_host_runtime_plan.md` §RH-C
     (`knomosis-host`); Workstream GP §GP.6.2 (host budget gate), §GP.7
     (`gasPoolActor` / `gasPoolPolicy` governance); Workstream H +
-    `docs/planning/rust_host_runtime_plan.md` §RH-G (state-root submission
+    `docs/dev_history/rust_host_runtime_plan.md` §RH-G (state-root submission
     + fault-proof observer).
   * **Kernel anchors.**  `LegalKernel/Bridge/BridgeActor.lean`
     (`gasPoolActor` = 1, `sequencerActor` = 2);

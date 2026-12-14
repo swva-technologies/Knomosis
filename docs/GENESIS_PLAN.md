@@ -3850,7 +3850,7 @@ crash-consistency fuzz green.
 **Phase 5 status.** Complete.  The Lean-side WUs landed with the
 phase; the Rust-side WUs (deferred at the time) have since shipped
 via Workstream RH — the `runtime/` workspace (see §12's RH rows and
-`docs/planning/rust_host_runtime_plan.md`).
+`docs/dev_history/rust_host_runtime_plan.md`).
 
 - WU 5.1: `LegalKernel/Runtime/Loop.lean` ships the `RuntimeState`
   record + `processSignedAction` (single-step state advance with
@@ -3889,7 +3889,7 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
   `CommandKernel` that spawns `knomosis process` per request).
   Wire-format specification finalised in `docs/abi.md` §10
   with the new `Verdict::Busy = 3` byte; engineering plan and
-  closeout in `docs/planning/rust_host_runtime_plan.md` §RH-C.
+  closeout in `docs/dev_history/rust_host_runtime_plan.md` §RH-C.
   140 new tests (110 lib + 12 TCP integration + 7 Unix-socket
   integration + 11 property) bring the Rust workspace total to
   483.  The `CommandKernel` is heavy (O(log size) per request
@@ -3918,7 +3918,7 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
   streams them to TCP subscribers with bounded-lag eviction and
   resume-from-sequence backfill.  Wire format documented in
   `docs/abi.md` §11; engineering plan in
-  `docs/planning/rust_host_runtime_plan.md` §RH-D.  158 new tests
+  `docs/dev_history/rust_host_runtime_plan.md` §RH-D.  158 new tests
   bring the Rust workspace total to 684 at that point.  The
   `knomosis extract-events` Lean-side subcommand the
   `SubprocessExtractor` delegates to has since shipped
@@ -3959,7 +3959,7 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
   a wire-format amendment).  The harness faithfully measures
   the production wire-format ceiling and supports baseline
   regression detection via `--baseline <PATH>` for CI gating.
-  See `docs/planning/rust_host_runtime_plan.md` §RH-F
+  See `docs/dev_history/rust_host_runtime_plan.md` §RH-F
   closeout for the full per-sub-unit decomposition.
 - WU 5.12: `LegalKernel/Runtime/Snapshot.lean` ships the
   `Snapshot` record (`stateHash`, `encodedState`, `logIndex`,
@@ -3994,7 +3994,7 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
   the Rust adaptors are *interop* deliverables that landed in a
   follow-up PR sequence with their own CI infrastructure.  At the
   RH-F landing all four Phase-5 Rust WUs (5.4 / 5.7 / 5.8 / 5.11)
-  are materialised — see `docs/planning/rust_host_runtime_plan.md`
+  are materialised — see `docs/dev_history/rust_host_runtime_plan.md`
   for the per-sub-workstream closeouts.
 
 ### Phase 6: Disputes and Adjudication
@@ -5110,7 +5110,7 @@ deployments that stay within the subset?
 
 **Amendment summary.**  This section amends the Genesis Plan to
 specify the Workstream-H fault-proof migration architecture.  Per
-`docs/planning/fault_proof_migration_plan.md`, Workstream H replaces the
+`docs/dev_history/fault_proof_migration_plan.md`, Workstream H replaces the
 Phase-6 adjudicator-quorum mechanism for the four deterministic
 claim variants (`preconditionFalse`, `signatureInvalid`,
 `nonceMismatch`, `doubleApply`) with an interactive on-chain
@@ -5203,7 +5203,7 @@ step, can tell those apart.
 The step VM HAS been rewritten to exploit it
 (`KnomosisStepVMRoot.executeStepToRootMulti`; see §15B.2 — the
 finding that section used to carry is closed), per
-`docs/planning/state_root_merkleisation_plan.md` §4.
+`docs/dev_history/state_root_merkleisation_plan.md` §4.
 
 ### 15B.2 Step semantics
 
@@ -5498,7 +5498,7 @@ Workstream H deviates from the plan's spec in a few places:
     **Workstream SC.1 status (Lean side).**  The sparse-Merkle-
     tree cell-proof spec + soundness theorem ships in
     `LegalKernel/FaultProof/Smt.lean` (Workstream SC.1, see
-    `docs/planning/smt_cell_proofs_plan.md`).  Headline
+    `docs/dev_history/smt_cell_proofs_plan.md`).  Headline
     theorems: `smtCellProof_no_value_substitution` (the
     load-bearing operational binding property — under
     `CollisionFreeOn` over the two walks' pre-images and
@@ -5786,7 +5786,7 @@ and forge (333) tests pass.
 
 ## 15C. Workstream AR Amendment: Audit Remediation
 
-See `docs/planning/audit_remediation_plan.md` for the per-WU specifications.
+See `docs/dev_history/audit_remediation_plan.md` for the per-WU specifications.
 Workstream AR is a remediation pass over the deployment-facing
 infrastructure surfaced by the comprehensive Lean module audit
 (`docs/audits/`).  The audit found **no critical findings** in the
@@ -5893,7 +5893,7 @@ and the dispute test files; `lake build` + `lake test` are clean.
 The map-backed sub-state encoder-injectivity proof chain
 (originally scoped as AR.4) shipped under Workstream EI
 (Encoder Injectivity) — see
-`docs/planning/encoder_injectivity_plan.md` for the per-sub-unit
+`docs/dev_history/encoder_injectivity_plan.md` for the per-sub-unit
 catalogue and `LegalKernel/Encoding/{StateInjective,
 LocalPolicyInjective, BridgeInjective}.lean` plus
 `LegalKernel/FaultProof/Commit.lean` for the shipped theorems.
@@ -5926,8 +5926,8 @@ level invariants enforced at the runtime boundary (Phase 5).
 specify the Ethereum-integration architecture shipped under
 Workstreams E-A through E-F (Lean side + Solidity side + cross-
 stack ratification).  See
-`docs/planning/ethereum_integration_plan.md` for the per-WU
-engineering plan and `docs/planning/ethereum_workstream_g_plan.md`
+`docs/dev_history/ethereum_integration_plan.md` for the per-WU
+engineering plan and `docs/dev_history/ethereum_workstream_g_plan.md`
 for the documentation-amendment plan WG.1 – WG.5 that produced this
 chapter.
 
@@ -6290,7 +6290,7 @@ The per-action delta theorems
 `LegalKernel/Laws/{Deposit,Withdraw}.lean` are the per-step
 building blocks; the inductive promotion to a reachable-state
 property is the chain-level §7.6.4 / §7.6.5 follow-up (planning
-document `docs/planning/chain_level_accounting_plan.md`; the
+document `docs/dev_history/chain_level_accounting_plan.md`; the
 per-step theorems suffice for the current acceptance test).
 
 **Classification typeclasses.**  The `deposit` law ships
@@ -6717,7 +6717,7 @@ symbol `knomosis_hash_bytes`, both sides walk keccak256 and the
 verdicts match byte-for-byte.
 
 **Future extensions.**  Per
-`docs/planning/ethereum_integration_plan.md` §10 and §11, the
+`docs/dev_history/ethereum_integration_plan.md` §10 and §11, the
 cross-stack scope is expandable:
 
   * Workstream RH-A's Rust crypto-adaptor cross-stack corpus
@@ -6748,10 +6748,10 @@ workstream.
      would be a kernel-TCB change requiring two reviewers per
      §14.4 plus a non-trivial migration of every Phase-2 /
      Phase-3 theorem.  Cross-reference:
-     `docs/planning/ethereum_integration_plan.md` §2.2 #1.
+     `docs/dev_history/ethereum_integration_plan.md` §2.2 #1.
   2. **ZK proofs of `apply_admissible`.**  The MVP is
      optimistic-only.  ZK extension is candidate Phase-7
-     scope.  Cross-reference: `docs/planning/phase_7_plan.md`
+     scope.  Cross-reference: `docs/dev_history/phase_7_plan.md`
      §P7.C ("Zero-Knowledge Admissibility Proofs").
   3. **Bisection dispute games for the v1 pipeline.**  The
      v1 `KnomosisDisputeVerifier` used one-shot fraud proofs.
@@ -6761,7 +6761,7 @@ workstream.
      strictly weaker trust model
      (`1-of-anyone-honest` replaces `M-of-N-adjudicators-
      honest`).  Cross-reference: §15B and
-     `docs/planning/fault_proof_migration_plan.md`.
+     `docs/dev_history/fault_proof_migration_plan.md`.
   4. **ERC-4337 account abstraction.**  EIP-1271 (TA-2.5) is
      in scope (smart-contract wallets); ERC-4337's
      `UserOperation` envelope is not.  A future workstream
@@ -6806,14 +6806,14 @@ workstream.
       (e.g. tuning `slashRatioBps` via on-chain proposal)
       is deferred to the parameterised-laws workstream;
       cross-reference
-      `docs/planning/parameterized_laws_landing_plan.md`.
+      `docs/dev_history/parameterized_laws_landing_plan.md`.
 
 Each non-goal is reachable via the existing migration mechanism
 (`KnomosisMigration` for v1 contracts, `KnomosisFaultProofMigration`
 for the v1 → v2 fault-proof handoff): a deployment that needs
 a non-goal feature deploys a new immutable contract suite and
 uses the attested-handoff to retire the old one.  See §15B.7
-and `docs/planning/fault_proof_migration_plan.md` for the
+and `docs/dev_history/fault_proof_migration_plan.md` for the
 migration mechanism's correctness story.
 
 ---
@@ -7634,7 +7634,7 @@ one-line summary, and a link to the amending discussion.
 | 1.0      | 2026-05-03 | Initial Genesis Plan.                                                                    |
 | 1.1      | 2026-05-03 | Add `decPre` field to `Transition` (Lean-correctness fix); add Action layer (§4.13); restructure authority around `SignedAction`; decompose dispute pipeline into four stages; add canonical encoding (§8.8), event log (§8.9), capabilities (§8.10); decompose roadmap into per-WU work units; add runbooks (§13.6–§13.9); add anti-patterns and review checklists (§14.6–§14.8); add Table of Contents and Appendix E. |
 | 1.2      | 2026-05-04 | Phase 3 (Authority Layer) marked complete (WU 3.1 – 3.10).  `Action.compile` redesigned to produce a `CompiledAction` wrapper so that `compile_injective` is a one-line structural proof.  `KeyRegistry` moved from `AuthorityPolicy` to `ExtendedState` so `replaceKey` (WU 3.10) can mutate it through `apply_admissible`.  `Verify` declared `opaque` (not `axiom`) so the kernel's axiom audit continues to return only the three Lean built-ins. |
-| 1.3      | 2026-05-20 | Workstream E-G (Ethereum documentation amendment) lands chapter §15D "Workstream E Amendment: Ethereum Integration".  Documents the knomosis-as-rollup deployment scenario, the five trust assumptions (EUF-CMA secp256k1, keccak256 collision-resistance, L1 finality, Solidity-contract correctness, EIP-1271 contract correctness), the `Action` / `Event` constructor extensions at frozen indices 12 – 14 and 9 – 10, the `BridgeState` accounting equation, the height-64 withdrawal SMT, the EIP-712 signing surface, the ten-contract Solidity surface, the F.1.x cross-stack verification corpus, and the eleven v2 deferrals.  Zero source change; zero new axioms; zero TCB delta.  See `docs/planning/ethereum_workstream_g_plan.md` for the per-sub-unit specification. |
+| 1.3      | 2026-05-20 | Workstream E-G (Ethereum documentation amendment) lands chapter §15D "Workstream E Amendment: Ethereum Integration".  Documents the knomosis-as-rollup deployment scenario, the five trust assumptions (EUF-CMA secp256k1, keccak256 collision-resistance, L1 finality, Solidity-contract correctness, EIP-1271 contract correctness), the `Action` / `Event` constructor extensions at frozen indices 12 – 14 and 9 – 10, the `BridgeState` accounting equation, the height-64 withdrawal SMT, the EIP-712 signing surface, the ten-contract Solidity surface, the F.1.x cross-stack verification corpus, and the eleven v2 deferrals.  Zero source change; zero new axioms; zero TCB delta.  See `docs/dev_history/ethereum_workstream_g_plan.md` for the per-sub-unit specification. |
 | 1.4      | 2026-05-21 | Workstream GP Phase GP.0 foundations landed: add chapter §15E "Unified Gas Pool and Per-Actor Budgets", pre-reserve Lex action indices 18–19 for GP actions, reserve event indices 16–18 in the event-tag registry commentary, and add GP cross-references in planning documents (`open_questions.md`, `deferred_work_index.md`, `phase_7_plan.md`). No kernel TCB delta, no new axioms. |
 | 1.5      | 2026-05-28 | Workstream GP.5.5 v1.0 (BOLD-specific safety hardening, initial implementation) lands on the L1 mirror.  `KnomosisBridge.sol` gains the lone privileged surface: tightly-scoped immutable `boldCircuitBreaker` / `boldAdmin` roles governing the per-currency BOLD circuit breaker (manual `closeBoldCircuit` / `openBoldCircuit` plus the initial Liquity-V2 *redemption-rate* auto-trigger `closeBoldCircuitIfRedeemingHeavily` reading `getRedemptionRate()` against a constructor-immutable oracle, with threshold `BOLD_DEPEG_REDEMPTION_THRESHOLD_BPS = 500`) and per-BOLD TVL cap.  §15D.8 + §15E.8 amended with the new privileged surface + operational trust assumption.  Deposit-side, L1-only; cannot move funds, alter state roots, or halt withdrawals.  No kernel TCB delta, no new axioms. |
 | 1.6      | 2026-05-28 | Workstream GP.5.5 v1.1 (branch-shutdown signal refactor) replaces the redemption-rate threshold with the strictly stronger per-branch `TroveManager.shutdownTime() != 0` signal — the definitive on-chain Liquity-V2 depeg indicator.  Function renamed to `closeBoldCircuitIfAnyLiquityBranchShutdown`; the constructor-immutable oracle is replaced by three constitutional `address public constant` TroveManager pins (`LIQUITY_V2_TROVE_MANAGER_ETH` / `_WSTETH` / `_RETH`) under the GP.5.2 cap-audit gate.  The constructor adds role-distinctness (`BoldRolesNotDistinct`) and no-self-as-role (`BoldRoleIsBridge`) guards.  The staticcall is gas-bounded by `LIQUITY_ORACLE_READ_GAS = 100k` to bound malicious-TroveManager griefing.  Event signature widens to `(timestamp, indexed shutdownBranch, branchShutdownTime)`.  §15D.8 + §15E.8 + §15D's privileged-surface narrative re-amended.  No kernel TCB delta, no new axioms. |

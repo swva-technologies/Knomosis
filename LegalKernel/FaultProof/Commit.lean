@@ -667,7 +667,7 @@ fault-proof game's correctness. -/
     five conjuncts for the five sub-states (`base`, `nonces`,
     `registry`, `localPolicies`, `bridge`-as-three-fields).
 
-    Workstream EI (`docs/planning/encoder_injectivity_plan.md` §4.8
+    Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.8
     EI.8.a). -/
 def ExtendedState.extEq (es₁ es₂ : ExtendedState) : Prop :=
   State.Equiv es₁.base es₂.base ∧
@@ -894,7 +894,7 @@ theorem budgetPolicy_bounded_of_canonicalBounds (es : ExtendedState)
     the bytes-eq theorem) and lifted to its `Equiv`/`Eq` conclusion
     via the corresponding EI lemma.
 
-    Workstream EI (`docs/planning/encoder_injectivity_plan.md` §4.8
+    Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.8
     EI.8.b).  Retires CLAUDE.md footnote 1. -/
 theorem commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free
     (es₁ es₂ : ExtendedState)

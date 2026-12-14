@@ -106,7 +106,7 @@ proptest! {
             return Ok(());
         };
         let vk = sk.verifying_key();
-        let pk = vk.to_encoded_point(true);
+        let pk = vk.to_sec1_point(true);
         let mut msg_arr = [0u8; MESSAGE_LEN];
         msg_arr.copy_from_slice(&msg);
 
@@ -140,7 +140,7 @@ proptest! {
             return Ok(());
         };
         let vk = sk.verifying_key();
-        let pk = vk.to_encoded_point(true);
+        let pk = vk.to_sec1_point(true);
         let mut msg_arr = [0u8; MESSAGE_LEN];
         msg_arr.copy_from_slice(&msg);
 

@@ -8,16 +8,16 @@ SC.2), L1 step-VM coherence (Workstream SVC), and the attested-handoff
 migration mechanism.
 
 The full design rationale lives in
-[`docs/planning/ethereum_integration_plan.md`](../docs/planning/ethereum_integration_plan.md)
+[`docs/dev_history/ethereum_integration_plan.md`](../docs/dev_history/ethereum_integration_plan.md)
 §9 (Workstream E) and §20 (immutability amendment); the fault-proof
 layer is specified in
-[`docs/planning/fault_proof_migration_plan.md`](../docs/planning/fault_proof_migration_plan.md)
+[`docs/dev_history/fault_proof_migration_plan.md`](../docs/dev_history/fault_proof_migration_plan.md)
 and motivated in
 [`docs/fault_proof_design.md`](../docs/fault_proof_design.md); the SMT
 cell-proof verifier is specified in
-[`docs/planning/smt_cell_proofs_plan.md`](../docs/planning/smt_cell_proofs_plan.md);
+[`docs/dev_history/smt_cell_proofs_plan.md`](../docs/dev_history/smt_cell_proofs_plan.md);
 the step-VM coherence corpus is specified in
-[`docs/planning/step_vm_coherence_plan.md`](../docs/planning/step_vm_coherence_plan.md).
+[`docs/dev_history/step_vm_coherence_plan.md`](../docs/dev_history/step_vm_coherence_plan.md).
 Read those first; this README is the day-to-day developer guide.
 
 ## Layout
@@ -742,7 +742,7 @@ A future `KnomosisDisputeVerifier` extension may add a sixth claim
 variant (`localPolicyMisreported`) for adjudicating disputes about
 whether a particular L2 transaction violated the actor's declared
 policy. See
-[`docs/planning/actor_scoped_policies_plan.md`](../docs/planning/actor_scoped_policies_plan.md)
+[`docs/dev_history/actor_scoped_policies_plan.md`](../docs/dev_history/actor_scoped_policies_plan.md)
 for the full engineering plan and
 [`docs/abi.md`](../docs/abi.md) §5.4 for the canonical on-disk byte
 layouts.

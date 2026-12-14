@@ -9,7 +9,7 @@
 # Knomosis Gas-Pool Operator Runbook
 
 This document is the operator-facing companion to
-`docs/planning/unified_gas_pool_plan.md` (the Workstream-GP
+`docs/dev_history/unified_gas_pool_plan.md` (the Workstream-GP
 engineering plan) and the Genesis-Plan §15E amendment.  It covers the
 day-to-day operation of the L1 `KnomosisBridge` BOLD safety surface
 introduced in **WU GP.5.5: BOLD-specific safety hardening** — the
@@ -357,7 +357,7 @@ indicates the host is saturated overall.
   * **Reversible.**  Switch back with `--scheduler fifo` (or drop the
     flag) — the FIFO path is byte-for-byte unchanged.
 
-See `docs/planning/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §2 (design) and
+See `docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §2 (design) and
 §2.6 (the trust/safety invariants) for the full treatment.
 
 ### 8.1 Budget admission epochs: the action-clock model (Track C)
@@ -402,7 +402,7 @@ roughly-time-based replenishment can choose
 `--epoch-length ≈ target_seconds × observed_admit_rate` (actions/second),
 accepting that the mapping is load-dependent — but it must not introduce
 a real clock into the admission path.  See
-`docs/planning/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §6.3 for the design
+`docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §6.3 for the design
 decision.
 
 ---

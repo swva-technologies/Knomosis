@@ -323,7 +323,7 @@ The five TAs above are also documented in:
 
   * Genesis Plan §15D.2 (architectural framing).
   * `docs/abi.md` §16 (Ethereum ABI cross-reference).
-  * `docs/planning/ethereum_workstream_g_plan.md` §WG.4
+  * `docs/dev_history/ethereum_workstream_g_plan.md` §WG.4
     (the engineering plan for this trust-assumption catalogue).
 
 A toolchain bump, a re-deployment, or a new Solidity audit
@@ -384,7 +384,7 @@ $ file .lake/build/bin/knomosis
 
 $ .lake/build/bin/knomosis info
 knomosis: legal-kernel runtime
-  version:   0.14.1
+  version:   0.14.2
   proof-carrying state-transition kernel (see CLAUDE.md for milestone status)
   hash:        fnv1a64-padded-32
   hash-grade:  fallback (FNV-1a-64 padded to 32, NOT FOR PRODUCTION)
@@ -477,7 +477,7 @@ binaries, but all touched modules that are shipped to production:
 
 Phase 5's Lean-only implementation did *not* ship the host-side
 interop deliverables.  Workstream RH (the Rust host runtime;
-`docs/planning/rust_host_runtime_plan.md`) has since closed all
+`docs/dev_history/rust_host_runtime_plan.md`) has since closed all
 four as crates in the `runtime/` workspace, with their own CI
 lane (`ci-rust.yml`):
 
@@ -615,5 +615,5 @@ checked into the repository for deterministic CI behaviour.
   * Genesis Plan §12 WU 5.9 (Extraction Notes — this document)
   * Genesis Plan §13.4 (Reproducibility)
   * `docs/abi.md` (the on-wire and on-disk contracts)
-  * `docs/planning/ethereum_integration_plan.md` (Workstream-by-workstream
+  * `docs/dev_history/ethereum_integration_plan.md` (Workstream-by-workstream
     deliverables for the Bridge layer)

@@ -87,7 +87,7 @@ pub enum Lookup {
 /// already linked as rustls's backend, so this costs no new dependency.
 #[must_use]
 pub fn fingerprint(body: &[u8]) -> [u8; 32] {
-    let digest = ring::digest::digest(&ring::digest::SHA256, body);
+    let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, body);
     let mut out = [0u8; 32];
     out.copy_from_slice(digest.as_ref());
     out

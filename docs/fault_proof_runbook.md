@@ -9,7 +9,7 @@
 # Knomosis Fault-Proof Operator Runbook
 
 This document is the operator-facing companion to
-`docs/planning/fault_proof_migration_plan.md` (engineering plan) and
+`docs/dev_history/fault_proof_migration_plan.md` (engineering plan) and
 `docs/fault_proof_design.md` (design rationale).  It covers
 deployment, monitoring, and incident response for the
 Workstream-H fault-proof migration.

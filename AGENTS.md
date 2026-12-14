@@ -52,9 +52,11 @@ entirely (pre-deployment, so nothing was stranded) — the L2 pool
 is the ONE venue, `Action` index 23 / `Event` tag 21 are permanent
 holes, and the kill-switch family is re-pointed at the L2 pool
 (`reserveSwap` admission requires `ammDisabled = false`).
-Phase 7 (Advanced Capabilities) is the next scoped work.  See
-`docs/GENESIS_PLAN.md` §12 / §15B / §15D and the relevant plan
-documents under `docs/planning/` for per-phase deliverables.
+The active plan is `docs/planning/remediation_plan.md`: post-audit
+remediation through a Sepolia testnet, with Phase 7, Lex v2/v3,
+parameterised laws and G2.1c frozen until its testnet milestone (M4).
+Earlier workstream plans are kept under `docs/dev_history/`; see
+`docs/GENESIS_PLAN.md` §12 / §15B / §15D for per-phase deliverables.
 See "Implementation roadmap" below for the full status table.
 
 ## Build and run
@@ -470,7 +472,7 @@ exactly `propext`, `Classical.choice`, `Quot.sound`):
 
 ## Reading large files
 
-`docs/GENESIS_PLAN.md` is ~4200 lines / ~180 KB.  Read in chunks with
+`docs/GENESIS_PLAN.md` is ~7800 lines / ~460 KB.  Read in chunks with
 `Read(file_path, offset=…, limit=500)` rather than the whole file.
 The table of contents at the top maps section numbers to line ranges.
 
@@ -834,10 +836,12 @@ work units.  Status:
 | CA | Chain-level bridge accounting | Complete (closes m-16; §7.6.4 / §7.6.5) |
 | EI | Encoder injectivity | Complete |
 | GW | Gateway (HTTP/JSON + SSE) | In progress (read-only + submit + events tracks complete; G4 hardening complete (G4.1–G4.7).  **The gateway owns its WHOLE HTTP stack** — the transport-neutral `http::conn` handler over the workspace rustls 0.23, **no `tiny_http`**: one thread per connection on both the plaintext and native-TLS listeners, each with a socket-owned timeout + a per-request read deadline; this closed OQ-GW-14 (concurrent-SSE ceiling = `--sse-max-streams`) and OQ-GW-15 (the `--sse-write-timeout-ms` write deadline now honoured on both transports).  The §9.2 surface is complete incl. `--mtls-crl` (mTLS revocation), `--cors-origin` (+ OPTIONS preflight), `--log-format`, `--dev` (in-process mock upstreams), and `--upstream-subscriptions`.  G3.2c cross-stack pin shipped: the Lean `Encodable Event` (`Encoding/Event.lean`) is the byte authority, pinned byte-for-byte by `knomosis-indexer` and lifted to the gateway §6.2 envelope by `knomosis-gateway/tests/cross_stack_lean_event.rs` (every frozen tag 0..=24).  Only G2.1c submit pipelining deferred — `gateway_integration_plan.md`) |
-| 7 | Advanced capabilities | Not started |
+| 7 | Advanced capabilities | Frozen until M4 of `docs/planning/remediation_plan.md` |
 
-Read the Genesis Plan's per-phase work-unit breakdown and the
-relevant workstream plan in `docs/planning/` before starting new work.
+Read `docs/planning/remediation_plan.md` (the active plan, the
+single planning index) before starting new work; the Genesis Plan's
+per-phase breakdown and the earlier workstream plans under
+`docs/dev_history/` are the background it builds on.
 
 ## Documentation rules
 
@@ -884,7 +888,7 @@ every match.
 ## Current development status
 
 **Runtime version** (`kernelVersion` in `LegalKernel.lean`): mirrors
-the `lakefile.lean` `version` field (currently `0.14.0`) — the single
+the `lakefile.lean` `version` field (currently `0.14.2`) — the single
 project-wide build identifier, surfaced by `knomosis info` and the
 test driver.  It is bumped in lockstep with `lakefile.lean`,
 `runtime/Cargo.toml`, and the `README.md` banner per the
@@ -1086,13 +1090,13 @@ exercise.
 ## Workstream reference
 
 Each workstream's detailed plan, design rationale, and per-WU
-completion narrative live in the relevant `docs/planning/` document
+completion narrative live in the relevant `docs/dev_history/` document
 and in git history (`git log --grep="WU"` / `git log --grep="audit"`).
 This section is a concise index pointing to source and documentation.
 
 ### Knomosis Gateway (Workstream GW)
 
-Plan: `docs/planning/gateway_integration_plan.md` · Contract:
+Plan: `docs/dev_history/gateway_integration_plan.md` · Contract:
 `docs/api/gateway.openapi.yaml` · HTTP-layer decision:
 `docs/audits/gateway_http_spike.md`.
 
@@ -1179,7 +1183,7 @@ audit — the repo's first `runtime/deny.toml` cargo-deny policy
 `docs/audits/gateway_dependency_audit.md`); G4.7 (the operator runbook
 `docs/gateway_runbook.md`); and G4.2 (native in-process HTTPS + the
 own-HTTP-stack unification — `src/http/{conn,plain,tls}.rs`: a rustls 0.23
-(TLS 1.3, ring) front-end with optional mTLS + CRL revocation
+(TLS 1.3, aws-lc-rs, post-quantum X25519MLKEM768 preferred) front-end with optional mTLS + CRL revocation
 (`--tls-listen`/`--tls-cert`/`--tls-key`/`--mtls-client-ca`/`--mtls-crl`/
 `--tls-max-connections`) running ALONGSIDE the plaintext `--listen` socket and
 sharing the EXACT transport-neutral connection handler (`http::conn`) + request
@@ -1226,7 +1230,7 @@ downtime) — or is terminated at a co-located edge.
 
 ### Rust host runtime (Workstream RH)
 
-Plan: `docs/planning/rust_host_runtime_plan.md`
+Plan: `docs/dev_history/rust_host_runtime_plan.md`
 
 | Workstream | Crate | Status | Key surface |
 |------------|-------|--------|-------------|
@@ -1246,7 +1250,7 @@ Workspace conventions: `unsafe_code = "forbid"` default;
 
 ### Unified gas pool / budgets / AMM (Workstream GP)
 
-Plan: `docs/planning/unified_gas_pool_plan.md`
+Plan: `docs/dev_history/unified_gas_pool_plan.md`
 
 | Sub-WU | Status | Key surface |
 |--------|--------|-------------|
@@ -1268,7 +1272,7 @@ Plan: `docs/planning/unified_gas_pool_plan.md`
 
 ### Ethereum integration (Workstreams A–G)
 
-Plan: `docs/planning/ethereum_integration_plan.md`
+Plan: `docs/dev_history/ethereum_integration_plan.md`
 
 All seven Lean-side workstreams complete.  Solidity surface:
 11 contracts + 16 libraries + 7 interfaces in `solidity/`.  Cross-stack: F.1.x
@@ -1277,7 +1281,7 @@ corpus (278 entries / 170 happy).
 
 ### Fault-proof migration (Workstream H)
 
-Plans: `docs/planning/fault_proof_migration_plan.md`,
+Plans: `docs/dev_history/fault_proof_migration_plan.md`,
 `docs/fault_proof_design.md`, `docs/fault_proof_runbook.md`
 
 Built (Lean + Rust).  State-commitment scheme, bisection game,
@@ -1494,7 +1498,7 @@ from that surface is the L1 FIELD LAYOUT: `actionKindByte`,
 `l1ActionCommit`.  Those were never recipe-bound, and the
 root-computing step VM reads them unchanged.
 `docs/audits/19-findings-and-followups.md` records the blast radius
-and `docs/planning/state_root_merkleisation_plan.md` §4 step 3 is the
+and `docs/dev_history/state_root_merkleisation_plan.md` §4 step 3 is the
 specification.
 
 **And so is the chained fold that replaced it.**
@@ -1553,7 +1557,7 @@ variants, and the well-formedness side conditions.  Recorded in
 
 ### Fair queuing (Workstream FQ / GP.8)
 
-Plan: `docs/planning/GP.8_SEQUENCER_INTEGRATION_PLAN.md`
+Plan: `docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md`
 
 Track A complete: two-tier DRR fair scheduler in `knomosis-host`,
 signer-hint wire protocol (`PROTOCOL_VERSION 2`), persistent
@@ -1584,7 +1588,7 @@ for the BOLD oracle).
 
 ### Audit remediation (Workstream AR)
 
-Plan: `docs/planning/audit_remediation_plan.md`
+Plan: `docs/dev_history/audit_remediation_plan.md`
 
 Complete.  Key contributions: `signedActionDomain`, deployment-id
 threading, snapshot chain-anchor checks, `Action`/`Event` tag
@@ -1594,7 +1598,7 @@ Workstream CA below.
 
 ### Chain-level bridge accounting (Workstream CA)
 
-Plan: `docs/planning/chain_level_accounting_plan.md`
+Plan: `docs/dev_history/chain_level_accounting_plan.md`
 
 Complete.  Closes audit finding m-16 (GENESIS_PLAN §7.6.4 / §7.6.5).
 `Bridge/Reachable.lean` defines `BridgeReachable` (reachability over the
@@ -1608,21 +1612,21 @@ now the concrete `bridgeEscrowBalance` (`Bridge/Accounting.lean`).
 
 ### Encoder injectivity (Workstream EI)
 
-Plan: `docs/planning/encoder_injectivity_plan.md`
+Plan: `docs/dev_history/encoder_injectivity_plan.md`
 
 Complete (EI.0–EI.8).  Headline: `State.encode_injective` →
 `commitExtendedState_subcommits_extensional_eq_under_collision_free`.
 
 ### Lex language (Workstream LX)
 
-Plan: `docs/planning/lex_implementation_plan.md`
+Plan: `docs/dev_history/lex_implementation_plan.md`
 
 Complete (M1–M3).  Macro skeleton + synthesiser, 17 re-expressed
 kernel laws, deployment manifests + governance.
 
 ### Actor-scoped policies (Workstream LP)
 
-Plan: `docs/planning/actor_scoped_policies_plan.md`
+Plan: `docs/dev_history/actor_scoped_policies_plan.md`
 
 Complete (Lean side).  Classification typeclasses: `LocalTo`,
 `FreezePreserving`, `RegistryPreserving`.

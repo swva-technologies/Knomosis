@@ -24,7 +24,7 @@ package knomosis where
   -- Lockstep with the Rust workspace version
   -- (`runtime/Cargo.toml`'s `[workspace.package] version`).  Bumped
   -- on every PR per the patch-version-bump policy in `CLAUDE.md`.
-  version := v!"0.14.1"
+  version := v!"0.14.2"
   -- Per-package Lean options.  Phase 0's hygiene gate:
   --
   -- * `autoImplicit := false` — every universe / type variable must
@@ -349,7 +349,7 @@ lean_exe mock_import_audit where
 /-- Workstream LX (LX.4) — shared utilities consumed by the Lex
     audit binaries (`lex_lint`, `lex_codegen`, `lex_diff`,
     `lex_format`).  Provides the `LawDecl` Lean structure mirroring
-    `docs/planning/lex_implementation_plan.md` §5.2's JSON schema, registry
+    `docs/dev_history/lex_implementation_plan.md` §5.2's JSON schema, registry
     parsing, the JSON codec, and the `Diagnostic` record + uniform
     formatter (§18.1). -/
 lean_lib LexCommon where

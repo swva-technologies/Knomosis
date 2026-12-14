@@ -11,7 +11,7 @@
 LegalKernel.Test.FaultProof.Frontier — the multiproof frontier, and
 the same-cell case it exists to get right.
 
-`docs/planning/state_root_merkleisation_plan.md` §6.4 records why this
+`docs/dev_history/state_root_merkleisation_plan.md` §6.4 records why this
 module's FIRST test is the duplicate-cell one rather than its last.
 The corpus cannot see the question: `deriveTransferBalances` at an
 alias returns BOTH entries equal, and every sibling in the

@@ -22,7 +22,7 @@
 //!
 //! These helpers are intentionally minimal: each adds shared, stable
 //! infrastructure consumed by the downstream binaries (RH-A through
-//! RH-G).  See `docs/planning/rust_host_runtime_plan.md` §2.2 for the
+//! RH-G).  See `docs/dev_history/rust_host_runtime_plan.md` §2.2 for the
 //! workspace layout.
 
 #![doc(html_root_url = "https://docs.rs/knomosis-cli-common/0.1.0")]

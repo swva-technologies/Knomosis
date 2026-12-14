@@ -11,7 +11,7 @@
 **Status: DECIDED.** The `knomosis-gateway` HTTP/1.1 layer is built on a
 **vetted synchronous HTTP crate — `tiny_http` 0.12** — not a hand-rolled
 parser. This resolves **OQ-GW-8** and is the foundation `G1.2` builds on.
-See `docs/planning/gateway_integration_plan.md` §3.2 / §3.2.1 for the
+See `docs/dev_history/gateway_integration_plan.md` §3.2 / §3.2.1 for the
 constraints this memo answers.
 
 ## The question (OQ-GW-8 / §3.2.1)

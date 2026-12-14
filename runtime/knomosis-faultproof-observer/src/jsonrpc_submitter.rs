@@ -793,7 +793,7 @@ fn recover_y_parity(
             JsonRpcSubmitError::Malformed(format!("invalid recovery id {candidate}"))
         })?;
         if let Ok(recovered) = VerifyingKey::recover_from_prehash(prehash, &sig, rec_id) {
-            let recovered_compressed = recovered.to_encoded_point(true);
+            let recovered_compressed = recovered.to_sec1_point(true);
             if recovered_compressed.as_bytes() == compressed_pubkey {
                 return Ok(candidate);
             }
@@ -820,7 +820,7 @@ pub fn derive_address_from_pubkey(
     let vk = VerifyingKey::from_sec1_bytes(compressed_pubkey).map_err(|e| {
         JsonRpcSubmitError::Malformed(format!("invalid SEC1-compressed pubkey: {e}"))
     })?;
-    let point = vk.to_encoded_point(false);
+    let point = vk.to_sec1_point(false);
     let uncompressed = point.as_bytes();
     // `uncompressed` is 65 bytes: `0x04 || X(32) || Y(32)`.
     if uncompressed.len() != 65 || uncompressed[0] != 0x04 {

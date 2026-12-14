@@ -9,7 +9,7 @@
 
 /-
 LegalKernel.Bridge.Accounting — Workstream C.6
-(`docs/planning/ethereum_integration_plan.md` §7.6).
+(`docs/dev_history/ethereum_integration_plan.md` §7.6).
 
 The bridge accounting theorem chain:
 

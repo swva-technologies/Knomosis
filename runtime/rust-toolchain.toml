@@ -13,7 +13,7 @@
 # `runtime/`).
 #
 # Channel choice.  `1.97` is the current stable (2026-07); it succeeds the
-# original `1.83` pin (per `docs/planning/rust_host_runtime_plan.md` §4 RH-H
+# original `1.83` pin (per `docs/dev_history/rust_host_runtime_plan.md` §4 RH-H
 # step 2).  Bumping the channel is a workspace-level PR per the plan §7 risk
 # register — we don't let any single sub-stream silently drift the toolchain —
 # so this bump was verified across the full `cargo build` / `cargo test` /

@@ -25,7 +25,7 @@
 //!     concurrency wrapper ([`crate::queue::FairQueue`]) and the
 //!     server wiring ([`crate::server`]) build on it.
 //!
-//! See `docs/planning/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §2.3–§2.8
+//! See `docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §2.3–§2.8
 //! for the design and §2.6 for the trust/safety invariants every WU
 //! preserves (most importantly: the routing key influences order and
 //! drop only, **never** admissibility).

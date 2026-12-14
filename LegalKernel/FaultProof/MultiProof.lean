@@ -10,7 +10,7 @@
 /-
 LegalKernel.FaultProof.MultiProof — one walk for many cells.
 
-`docs/planning/state_root_merkleisation_plan.md` §6.  A chained fold
+`docs/dev_history/state_root_merkleisation_plan.md` §6.  A chained fold
 walks the tree once per opening, and every opening carries a full
 256-level sibling path even where those paths coincide.  Near the root
 they always coincide: `m` keys share the top levels, and the deeper

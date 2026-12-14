@@ -39,7 +39,7 @@ have one — `Laws.bulkRecipients`, capped by the law's own
 is what `Action.stateWriteCells` is for.  The obstacle was never the
 size of the set but the arity of `Action.writeCells`.
 
-`docs/planning/state_root_merkleisation_plan.md` §4A.
+`docs/dev_history/state_root_merkleisation_plan.md` §4A.
 -/
 
 import LegalKernel.FaultProof.CellWrites
@@ -766,7 +766,7 @@ theorem mem_writeCellsAt_epochBudget_topUpFor
 
 /-- **`WriteSetComplete` for the production advance, on every action.**
 
-    This is what `docs/planning/state_root_merkleisation_plan.md` §4A
+    This is what `docs/dev_history/state_root_merkleisation_plan.md` §4A
     asks for on the Lean side.  Composed with
     `stepMultiFold_eq_commit_post`, it says the L1's fold of a
     step's proven writes lands on exactly the root an honest sequencer

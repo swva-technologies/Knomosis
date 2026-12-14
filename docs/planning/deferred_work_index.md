@@ -8,6 +8,12 @@
 
 # Deferred Work — Master Index
 
+> **Relocation note (2026-12-14).**  The workstream plans this index
+> catalogues now live in `docs/dev_history/` (bare file names below
+> refer to that directory).  The active plan, including the landing
+> order and the scope freeze, is `docs/planning/remediation_plan.md`;
+> its unit TR.9 refreshes this index to list only open work.
+
 This document is the navigator for the deferred-work and
 forward-looking planning documents authored after the
 2026-05-14 comprehensive audit of deferred work (plus
@@ -211,18 +217,18 @@ that workstream.  When a sub-unit lands:
 
 ## References
 
-  * `docs/planning/encoder_injectivity_plan.md`
-  * `docs/planning/rust_host_runtime_plan.md`
-  * `docs/planning/fair_queuing_plan.md`
-  * `docs/planning/GP.8_SEQUENCER_INTEGRATION_PLAN.md` (unifies FQ +
+  * `docs/dev_history/encoder_injectivity_plan.md`
+  * `docs/dev_history/rust_host_runtime_plan.md`
+  * `docs/dev_history/fair_queuing_plan.md`
+  * `docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md` (unifies FQ +
     `unified_gas_pool_plan.md` §GP.8 — the canonical sequencer plan)
-  * `docs/planning/smt_cell_proofs_plan.md`
-  * `docs/planning/ethereum_workstream_g_plan.md`
-  * `docs/planning/chain_level_accounting_plan.md`
-  * `docs/planning/parameterized_laws_landing_plan.md`
-  * `docs/planning/phase_7_plan.md`
-  * `docs/planning/lex_v2_v3_roadmap_plan.md`
-  * `docs/planning/cleanup_and_consolidation_plan.md`
+  * `docs/dev_history/smt_cell_proofs_plan.md`
+  * `docs/dev_history/ethereum_workstream_g_plan.md`
+  * `docs/dev_history/chain_level_accounting_plan.md`
+  * `docs/dev_history/parameterized_laws_landing_plan.md`
+  * `docs/dev_history/phase_7_plan.md`
+  * `docs/dev_history/lex_v2_v3_roadmap_plan.md`
+  * `docs/dev_history/cleanup_and_consolidation_plan.md`
   * `docs/planning/open_questions.md`
   * `CLAUDE.md` — canonical status tables.
   * `docs/GENESIS_PLAN.md` — canonical design + roadmap.

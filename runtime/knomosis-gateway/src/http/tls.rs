@@ -7,7 +7,7 @@
 
 //! G4.2 native in-process HTTPS — the TLS listener on `--tls-listen`.
 //!
-//! This is the **TLS-specific** half: the `rustls 0.23` (TLS 1.3, `ring`)
+//! This is the **TLS-specific** half: the `rustls 0.23` (TLS 1.3, `aws-lc-rs`)
 //! `ServerConfig` (optional mTLS), a SIGHUP zero-downtime certificate reload,
 //! and the accept loop / handshake.  Once the handshake completes, every
 //! connection is served by the **transport-neutral** [`crate::http::conn`]
@@ -161,8 +161,8 @@ fn reload_server_config(current: &SharedConfig, tls: &TlsConfig) {
     }
 }
 
-/// Build the `rustls 0.23` `ServerConfig`: TLS 1.3 only, the `ring` backend
-/// (pinned per-config so any process-global default is irrelevant), the
+/// Build the `rustls 0.23` `ServerConfig`: TLS 1.3 only, the `aws-lc-rs` backend
+/// with post-quantum `X25519MLKEM768` preferred (pinned per-config so any process-global default is irrelevant), the
 /// gateway's server cert + key, and — iff `--mtls-client-ca` is set — a WebPKI
 /// client-certificate verifier **requiring** a chain to that CA, optionally
 /// **checking revocation** against the `--mtls-crl` CRL bundle.
@@ -173,10 +173,10 @@ fn build_server_config(tls: &TlsConfig) -> Result<Arc<ServerConfig>, TlsSetupErr
     let key = load_private_key(&tls.key).map_err(TlsSetupError::Key)?;
 
     // Per-config crypto-provider pinning (mirrors `knomosis_host::tls`): the
-    // resulting config always uses `ring`, regardless of any process default a
+    // resulting config always uses `aws-lc-rs`, regardless of any process default a
     // downstream consumer may have installed.
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
 
     let builder = ServerConfig::builder_with_provider(Arc::clone(&provider))
         .with_protocol_versions(&[&rustls::version::TLS13])
@@ -599,7 +599,7 @@ mod handshake_tests {
         client_auth: Option<(&Path, &Path)>,
         req: &[u8],
     ) -> std::io::Result<Vec<u8>> {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let builder = rustls::ClientConfig::builder_with_provider(provider)
             .with_protocol_versions(&[&rustls::version::TLS13])
             .unwrap()
@@ -714,6 +714,47 @@ mod handshake_tests {
         // closes without desync.
         let bad = request(server.addr, &ca, None, b"GET / HTTP/2.0\r\nHost: x\r\n\r\n");
         assert!(text(&bad).contains("HTTP/1.1 505"));
+        drop(server);
+    }
+
+    /// The gateway negotiates the post-quantum hybrid key exchange.  The
+    /// server config is built from rustls's `aws-lc-rs` provider with
+    /// `prefer-post-quantum`, so a client offering the same default groups
+    /// must land on `X25519MLKEM768`, not classical `X25519`.  This pins the
+    /// reason the `ring` provider was dropped: a silent fallback to a
+    /// classical-only provider fails here rather than shipping.
+    #[test]
+    fn native_tls_negotiates_post_quantum_key_exchange() {
+        let dir = tempfile::tempdir().unwrap();
+        if !gen_pki(dir.path()) {
+            eprintln!(
+                "skipping native_tls_negotiates_post_quantum_key_exchange: openssl unavailable"
+            );
+            return;
+        }
+        let state = make_state(dir.path());
+        let (server, _shared) = serve(&server_tls(dir.path()), &state);
+        let ca = dir.path().join("ca.crt");
+
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let config = rustls::ClientConfig::builder_with_provider(provider)
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .unwrap()
+            .with_root_certificates(roots(&ca))
+            .with_no_client_auth();
+        let name = rustls::pki_types::ServerName::try_from("127.0.0.1").unwrap();
+        let mut conn = rustls::ClientConnection::new(Arc::new(config), name).unwrap();
+        let mut sock = TcpStream::connect(server.addr).unwrap();
+        sock.set_read_timeout(Some(Duration::from_secs(5))).ok();
+        sock.set_write_timeout(Some(Duration::from_secs(5))).ok();
+        while conn.is_handshaking() {
+            conn.complete_io(&mut sock).expect("handshake");
+        }
+        let group = conn
+            .negotiated_key_exchange_group()
+            .expect("TLS 1.3 negotiates a key-exchange group")
+            .name();
+        assert_eq!(group, rustls::NamedGroup::X25519MLKEM768, "got {group:?}");
         drop(server);
     }
 

@@ -1,5 +1,5 @@
 # Knomosis — Lex action-index registry
-# Workstream LX (docs/planning/lex_implementation_plan.md §4).
+# Workstream LX (docs/dev_history/lex_implementation_plan.md §4).
 #
 # Format: <identifier>  <action_index>  <first_release>
 # Comments start with '#'.  Blank lines are ignored.

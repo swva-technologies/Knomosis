@@ -16,7 +16,7 @@
 //! but produce DIFFERENT digests for the same input; mistaking
 //! one for the other is a documented common foot-gun.  This crate
 //! uses `sha3::Keccak256` from the `sha3` crate, which is the
-//! correct variant.  See `docs/planning/rust_host_runtime_plan.md`
+//! correct variant.  See `docs/dev_history/rust_host_runtime_plan.md`
 //! §RH-A.2.a for the discussion.
 //!
 //! ## Output width

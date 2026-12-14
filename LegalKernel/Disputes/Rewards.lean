@@ -726,7 +726,7 @@ def totalSignerStake
     it would require a `disputeRewardActions_sum_le_pool`
     inductive lemma over the `filterMap` body — a parameterized-
     laws-tier enhancement (Workstream PA,
-    `docs/planning/parameterized_laws_landing_plan.md`).  The
+    `docs/dev_history/parameterized_laws_landing_plan.md`).  The
     cross-stack F-corpus exercises the bound on representative
     inputs. -/
 def stakeWeightedAdjudicatorRewards

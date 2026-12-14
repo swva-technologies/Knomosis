@@ -725,7 +725,7 @@ recipe when it was removed.
 What survives from this module is the L1 FIELD LAYOUT —
 `actionKindByte`, `actionFieldsForL1`, the big-endian readers, and the
 log-entry chain's `l1ActionCommit`.  Those were never recipe-bound.
-`docs/planning/state_root_merkleisation_plan.md` §5's S7. -/
+`docs/dev_history/state_root_merkleisation_plan.md` §5's S7. -/
 
 /-! ## Smoke checks -/
 

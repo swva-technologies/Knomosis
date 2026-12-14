@@ -285,7 +285,7 @@ import LegalKernel.Bridge.Finalisation
 -- state machine, the law classification for the two new
 -- Action constructors, and the witness-bearing
 -- FaultProofChallengerWon predicate.  See
--- `docs/planning/fault_proof_migration_plan.md` for the full plan.
+-- `docs/dev_history/fault_proof_migration_plan.md` for the full plan.
 import LegalKernel.FaultProof.Cell
 import LegalKernel.FaultProof.CellValue
 import LegalKernel.FaultProof.CellStore
@@ -345,6 +345,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.1"
+def kernelVersion : String := "0.14.2"
 
 end LegalKernel

@@ -168,7 +168,7 @@
 //! (Rung 1) round-robins across the optional, advisory per-frame signer
 //! hint within each connection.  Rung 0 is the degenerate single-hint
 //! case (a legacy connection routes every request to one sentinel hint).
-//! The design (`docs/planning/GP.8_SEQUENCER_INTEGRATION_PLAN.md`
+//! The design (`docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md`
 //! §2.3–§2.8) is governed by these load-bearing invariants:
 //!
 //!   * **Classification-only routing (§2.6 invariant 1).**  The routing
@@ -216,7 +216,7 @@
 //! what makes the single-upstream-connection case fair.  The fairness
 //! *property* is therefore pinned at the queue API (where multi-request
 //! flows are constructable), not through the one-shot server.  See
-//! `docs/planning/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §2.5.
+//! `docs/dev_history/GP.8_SEQUENCER_INTEGRATION_PLAN.md` §2.5.
 //!
 //! ## What this crate does NOT provide
 //!
@@ -228,7 +228,7 @@
 //!     `knomosis serve` Lean-side subcommand that reads CBE frames
 //!     from stdin and writes verdicts to stdout, eliminating the
 //!     per-request bootstrap cost.  Documented in
-//!     `docs/planning/rust_host_runtime_plan.md` §RH-C closeout.
+//!     `docs/dev_history/rust_host_runtime_plan.md` §RH-C closeout.
 //!   * **An HTTP/1.1 compatibility shim.**  The canonical wire
 //!     format is the raw TCP length-prefixed protocol per the
 //!     plan §RH-C.1.  The existing

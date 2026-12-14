@@ -49,7 +49,7 @@ fn known_good_signature_verifies() {
 
     let sk = SigningKey::from_bytes(&sk_bytes.into()).expect("valid scalar");
     let vk = sk.verifying_key();
-    let pk = vk.to_encoded_point(true);
+    let pk = vk.to_sec1_point(true);
     let pk_bytes = pk.as_bytes();
     assert_eq!(pk_bytes.len(), 33);
 
@@ -75,7 +75,7 @@ fn wrong_key_does_not_verify() {
     let sk1 = SigningKey::from_bytes(&sk1_bytes.into()).expect("valid scalar");
     let sk2 = SigningKey::from_bytes(&sk2_bytes.into()).expect("valid scalar");
     let vk2 = sk2.verifying_key();
-    let pk2 = vk2.to_encoded_point(true);
+    let pk2 = vk2.to_sec1_point(true);
 
     let sig: Signature = sk1.sign_prehash(&msg).expect("sign");
     let sig_bytes = sig.to_bytes();
@@ -95,7 +95,7 @@ fn message_tampering_rejected() {
 
     let sk = SigningKey::from_bytes(&sk_bytes.into()).expect("valid scalar");
     let vk = sk.verifying_key();
-    let pk = vk.to_encoded_point(true);
+    let pk = vk.to_sec1_point(true);
 
     let sig: Signature = sk.sign_prehash(&msg).expect("sign");
     let sig_bytes = sig.to_bytes();
@@ -117,7 +117,7 @@ fn high_s_rejected() {
 
     let sk = SigningKey::from_bytes(&sk_bytes.into()).expect("valid scalar");
     let vk = sk.verifying_key();
-    let pk = vk.to_encoded_point(true);
+    let pk = vk.to_sec1_point(true);
 
     let sig: Signature = sk.sign_prehash(&msg).expect("sign");
     let sig_bytes = sig.to_bytes();
@@ -148,7 +148,7 @@ fn high_s_rejected() {
         "high-s signature must be rejected"
     );
 
-    // Defence-in-depth note: in k256 0.13, `verify_prehash` itself
+    // Defence-in-depth note: in k256 0.13 and 0.14 (`NORMALIZE_S`), `verify_prehash` itself
     // also rejects high-s signatures (the library applies the same
     // EIP-2 / BIP-62 canonicalisation).  The adaptor's explicit
     // `is_high()` check is therefore *redundant* with k256 today,
@@ -175,7 +175,7 @@ fn zero_r_rejected() {
 
     let sk = SigningKey::from_bytes(&sk_bytes.into()).expect("valid scalar");
     let vk = sk.verifying_key();
-    let pk = vk.to_encoded_point(true);
+    let pk = vk.to_sec1_point(true);
 
     let sig: Signature = sk.sign_prehash(&msg).expect("sign");
     let mut sig_bytes = sig.to_bytes();
@@ -196,7 +196,7 @@ fn zero_s_rejected() {
 
     let sk = SigningKey::from_bytes(&sk_bytes.into()).expect("valid scalar");
     let vk = sk.verifying_key();
-    let pk = vk.to_encoded_point(true);
+    let pk = vk.to_sec1_point(true);
 
     let sig: Signature = sk.sign_prehash(&msg).expect("sign");
     let mut sig_bytes = sig.to_bytes();
@@ -227,7 +227,7 @@ fn batch_roundtrip_with_bit_flips() {
         let msg = [key_idx; 32];
         let sk = SigningKey::from_bytes(&sk_bytes.into()).expect("valid scalar");
         let vk = sk.verifying_key();
-        let pk = vk.to_encoded_point(true);
+        let pk = vk.to_sec1_point(true);
         let sig: Signature = sk.sign_prehash(&msg).expect("sign");
         let sig_bytes = sig.to_bytes();
 

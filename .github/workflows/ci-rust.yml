@@ -8,7 +8,7 @@
 #
 # This workflow handles the `runtime/` Cargo workspace introduced by
 # the RH-H sub-workstream of the Rust host runtime engineering plan
-# (`docs/planning/rust_host_runtime_plan.md` §RH-H).  It runs in
+# (`docs/dev_history/rust_host_runtime_plan.md` §RH-H).  It runs in
 # parallel to (and is independent of) the Lean-side `ci.yml`
 # workflow.
 #

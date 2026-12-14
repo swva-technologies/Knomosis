@@ -277,7 +277,7 @@ surface specifically.
 ## EI.0.a — Encoder-injectivity Std-lemma audit (informational)
 
 This subsection is the deliverable for Workstream EI sub-sub-unit
-EI.0.a (`docs/planning/encoder_injectivity_plan.md` §4.0).  It
+EI.0.a (`docs/dev_history/encoder_injectivity_plan.md` §4.0).  It
 records the exact `Std.Data.TreeMap` lemma signatures the
 encoder-injectivity proof recipe (§2.2 of that plan) relies on, as
 observed in the **pinned** toolchain (`lean-toolchain` ⇒
@@ -384,7 +384,7 @@ through `UInt64` via their `abbrev` aliases.
 ## WG.5 — Workstream-E TCB import refresh (informational)
 
 This subsection is the deliverable for Workstream WG.5
-(`docs/planning/ethereum_workstream_g_plan.md` §WG.5).  It
+(`docs/dev_history/ethereum_workstream_g_plan.md` §WG.5).  It
 records the post-Workstream-E status of the TCB import allowlist
 and confirms no Bridge-module imports leaked into the TCB-core
 file set (`Kernel.lean` + `RBMapLemmas.lean`).

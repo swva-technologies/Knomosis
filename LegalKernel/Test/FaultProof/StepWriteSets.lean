@@ -236,7 +236,7 @@ def tests : List TestCase :=
         -- `FaultProofAdjudicable` is false on exactly the two bulk
         -- variants, so a deployment leaning on the fault proof must
         -- not authorise them.  See
-        -- `docs/planning/state_root_merkleisation_plan.md` §4 step 3.
+        -- `docs/dev_history/state_root_merkleisation_plan.md` §4 step 3.
         let bulk : Authority.Action := .distributeOthers 1 7 30
         let post := productionApplyBudget base (sign bulk) 0
         let ts := Authority.Action.writeCellsAt base bulk 7

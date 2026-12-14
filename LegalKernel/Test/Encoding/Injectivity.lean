@@ -9,7 +9,7 @@
 
 /-
 LegalKernel.Test.Encoding.Injectivity — Workstream EI scaffolding
-(`docs/planning/encoder_injectivity_plan.md` §4.0 EI.0.c).
+(`docs/dev_history/encoder_injectivity_plan.md` §4.0 EI.0.c).
 
 This module is the home for every Workstream-EI test case.  It is
 seeded with four shared-fixture smoke checks at the EI.0.c

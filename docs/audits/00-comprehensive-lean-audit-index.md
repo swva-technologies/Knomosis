@@ -24,7 +24,7 @@ in `19-findings-and-followups.md` are unchanged.
 > (`LegalKernel/Bridge/{Reachable,ChainAccounting}.lean`; headline
 > `bridge_chain_accounting_equation`) — so **every audit finding is now
 > resolved**.  Per-finding closure
-> status is in `docs/planning/audit_remediation_plan.md` §15C.2, and
+> status is in `docs/dev_history/audit_remediation_plan.md` §15C.2, and
 > `19-findings-and-followups.md` carries the annotated "Open follow-ups"
 > list.  The per-area reports (01–18) are preserved verbatim as the
 > audit-time record.

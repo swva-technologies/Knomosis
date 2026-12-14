@@ -1708,7 +1708,7 @@ predecessor branches `claude/review-encoder-plan-0p5MI`
 (EI.0), `claude/atomic-injectivity-foundation-yHSwQ` (EI.1),
 and `claude/implement-state-encode-nested-nbXhh` (EI.2).  All
 EI.0 – EI.8 sub-units landed.  See
-`docs/planning/encoder_injectivity_plan.md` for the per-sub-unit
+`docs/dev_history/encoder_injectivity_plan.md` for the per-sub-unit
 catalogue and `LegalKernel/Encoding/{StateInjective,
 LocalPolicyInjective, BridgeInjective}.lean` plus
 `LegalKernel/FaultProof/Commit.lean` for the shipped theorems.
@@ -3580,7 +3580,7 @@ lake build LegalKernel.Runtime.LogFile \
     the deposit flow at the Lean level bypasses `ingest` and
     is materialised by the runtime adaptor's
     `applyActionToBridgeState` step.  See
-    `docs/planning/ethereum_integration_plan.md` §C.4."
+    `docs/dev_history/ethereum_integration_plan.md` §C.4."
   * `LegalKernel/Bridge/State.lean:88-115` — add a docstring
     note on `DepositId` projection collision risk:
     "Deployment-correctness obligation: the L1 (receiptHash,
@@ -3732,7 +3732,7 @@ lake build LexCommon LexAudit
     unconditionally `True`; the deposit-id uniqueness gate is
     enforced entirely by `applyActionToBridgeState`'s
     `consumed`-membership check.  See
-    `docs/planning/ethereum_integration_plan.md` §C.3 for the
+    `docs/dev_history/ethereum_integration_plan.md` §C.3 for the
     bridge-level layering."
   * `LegalKernel/Laws/Withdraw.lean` — confirm the
     `withdraw.pre` lacking positivity (m-4 documents; AR.21
@@ -3803,7 +3803,7 @@ changes.  Affected files:
     note: "Returns `(b, none)` for `depositInitiated` events;
     the deposit flow at the Lean level bypasses `ingest` and
     is materialised by the runtime adaptor's
-    `applyActionToBridgeState` step.  See `docs/planning/ethereum_integration_plan.md`
+    `applyActionToBridgeState` step.  See `docs/dev_history/ethereum_integration_plan.md`
     §C.4."
 
   * `LegalKernel/Bridge/State.lean:88-115` — add a docstring
@@ -5491,7 +5491,7 @@ PR bodies follow the workstream's standard template
 (`## Summary` + `## Test plan`) plus a leading line:
 
 ```
-Implements AR.<sub-id> (see docs/planning/audit_remediation_plan.md §4).
+Implements AR.<sub-id> (see docs/dev_history/audit_remediation_plan.md §4).
 ```
 
 The leading line lets a reviewer route to the sub-WU
@@ -5914,17 +5914,17 @@ estimate against the dependency graph.
     the audit findings (the primary input to this plan).
   * `docs/audits/01-tcb-core.md` … `docs/audits/18-tests-overview.md`
     — per-area audit detail.
-  * `docs/planning/ethereum_integration_plan.md` — Workstream A–G
+  * `docs/dev_history/ethereum_integration_plan.md` — Workstream A–G
     deliverables (AR.2's deploymentId parameterisation
     interacts with Workstream B / C call sites).
-  * `docs/planning/actor_scoped_policies_plan.md` — Workstream LP
+  * `docs/dev_history/actor_scoped_policies_plan.md` — Workstream LP
     (AR.6's Event tag pins overlap with LP's event-extension
     surface).
-  * `docs/planning/lex_implementation_plan.md` — Workstream LX (AR.7,
+  * `docs/dev_history/lex_implementation_plan.md` — Workstream LX (AR.7,
     AR.11, AR.12 fold into LX tooling).
-  * `docs/planning/fault_proof_migration_plan.md` — Workstream H
+  * `docs/dev_history/fault_proof_migration_plan.md` — Workstream H
     (AR.3 + AR.4 close the Workstream H follow-ups).
-  * `docs/planning/parameterized_laws_plan.md` — Workstream PA
+  * `docs/dev_history/parameterized_laws_plan.md` — Workstream PA
     (parallel workstream; AR establishes the proof patterns
     that PA's encoder injectivity work will reuse).
   * `docs/std_dependencies.md` — Std-API surface used by the

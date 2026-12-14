@@ -865,7 +865,7 @@ theorem uInt64_roundtrip (n : UInt64) (rest : Stream) :
 /-! ## Encoder-injectivity foundation (Workstream EI.1)
 
 The lemmas below form the atomic-injectivity layer of the
-encoder-injectivity stack (`docs/planning/encoder_injectivity_plan.md`
+encoder-injectivity stack (`docs/dev_history/encoder_injectivity_plan.md`
 §4.1).  They are consumed by:
 
   * `encodeSortedPairs_injective` (EI.1.e in
@@ -911,7 +911,7 @@ namespace Encodable
     discharge for every atomic-carrier injectivity proof in EI.1.f
     / EI.1.g and as a sub-step in EI.1.h.
 
-    EI.1.b — `docs/planning/encoder_injectivity_plan.md` §4.1. -/
+    EI.1.b — `docs/dev_history/encoder_injectivity_plan.md` §4.1. -/
 theorem Encodable_via_decode_inj
     {T : Type} [Encodable T]
     (hRound : ∀ (v : T),
@@ -968,7 +968,7 @@ below lifts inner-encoder `Eq`-injectivity through the
     `ByteArray.mk` on its single field and (b) `List.toArray`
     injectivity via `List.toList_toArray`.
 
-    EI.1.d (Eq variant) — `docs/planning/encoder_injectivity_plan.md`
+    EI.1.d (Eq variant) — `docs/dev_history/encoder_injectivity_plan.md`
     §4.1.  The `Equiv` sibling lives in `Encoding/State.lean`. -/
 theorem encodeAsBytes_eq_injective_of_encode_eq_injective
     {Inner : Type} (encode : Inner → Stream)
@@ -1031,7 +1031,7 @@ on each input list (so the CBE head's pair-count fits in 8 bytes);
     round-trip and conditional on the canonical-encoding length
     bound (each input list has `length < 2^64`).
 
-    EI.1.h — `docs/planning/encoder_injectivity_plan.md` §4.1. -/
+    EI.1.h — `docs/dev_history/encoder_injectivity_plan.md` §4.1. -/
 theorem list_encode_injective {α : Type} [Encodable α]
     (hαRound : ElemRoundtrip α)
     {xs₁ xs₂ : List α}
@@ -1054,7 +1054,7 @@ theorem list_encode_injective {α : Type} [Encodable α]
     round-trip.  Unconditional in the `Option` count (the CBE head
     payload is 0 or 1, trivially `< 2^64`).
 
-    EI.1.h — `docs/planning/encoder_injectivity_plan.md` §4.1. -/
+    EI.1.h — `docs/dev_history/encoder_injectivity_plan.md` §4.1. -/
 theorem option_encode_injective {α : Type} [Encodable α]
     (hαRound : ElemRoundtrip α)
     {o₁ o₂ : Option α}

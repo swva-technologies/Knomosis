@@ -13,7 +13,7 @@ synchronous HTTP/JSON + Server-Sent-Events service that fronts the Knomosis
 binary host (§10, submit), event-subscribe (§11, the live event stream), and
 indexer SQLite (§11A, reads) for a browser-facing BFF.
 
-Design + rationale: `docs/planning/gateway_integration_plan.md`.
+Design + rationale: `docs/dev_history/gateway_integration_plan.md`.
 Contract: `docs/api/gateway.openapi.yaml`.
 Supply-chain review: `docs/audits/gateway_dependency_audit.md`.
 
@@ -139,7 +139,7 @@ unseen records.
     submits, the fan-out ring, and the idempotency cache are all bounded;
     an over-cap request is a `503`, never unbounded growth.
   * **TLS termination.**  Two supported models: **native in-process HTTPS**
-    (`--tls-listen`, rustls 0.23, TLS 1.3 floor, the `ring` backend), which
+    (`--tls-listen`, rustls 0.23, TLS 1.3 floor, the `aws-lc-rs` backend with post-quantum `X25519MLKEM768` preferred), which
     runs **alongside** the plaintext `--listen` socket and can additionally
     **require client certificates** via `--mtls-client-ca` (mTLS); **or** an
     **L7 edge** that terminates TLS and forwards loopback-plaintext HTTP (then

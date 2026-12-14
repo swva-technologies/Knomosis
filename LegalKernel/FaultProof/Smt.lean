@@ -11,7 +11,7 @@
 LegalKernel.FaultProof.Smt — sparse-Merkle-tree (SMT) cell-proof
 spec + soundness (Workstream SC.1).
 
-`docs/planning/smt_cell_proofs_plan.md` §SC.1 ships the
+`docs/dev_history/smt_cell_proofs_plan.md` §SC.1 ships the
 gas-efficient cell-proof scheme that the L1 step VM consumes
 instead of the witness-state form (`LegalKernel/FaultProof/Cell.lean`).
 The witness-state form is sound but costs `O(|sub-state|)` gas;
@@ -718,7 +718,7 @@ def smtRootListAux {K V : Type} [BitsKey K] [Encodable K] [Encodable V] :
     implementation (the production keccak256 adaptor for L1
     deployments).
 
-    SC.1.b — `docs/planning/smt_cell_proofs_plan.md` §SC.1.b. -/
+    SC.1.b — `docs/dev_history/smt_cell_proofs_plan.md` §SC.1.b. -/
 def smtRoot {K V : Type} [Ord K] [BitsKey K] [Encodable K] [Encodable V]
     (m : Std.TreeMap K V compare) : ByteArray :=
   smtRootListAux smtDepth m.toList
@@ -1204,7 +1204,7 @@ def smtCellProofPreimages {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
     adversarial responder cannot use a forged SMT proof to
     substitute a wrong cell value.
 
-    SC.1.e — `docs/planning/smt_cell_proofs_plan.md` §SC.1.e. -/
+    SC.1.e — `docs/dev_history/smt_cell_proofs_plan.md` §SC.1.e. -/
 theorem smtCellProof_no_value_substitution
     {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
     (hVInj : Function.Injective (Encodable.encode : V → Stream))
@@ -1273,7 +1273,7 @@ theorem smtCellProof_no_value_substitution
 /-- Soundness (alias for `smtCellProof_no_value_substitution`,
     matching the SC.1 plan's naming).
 
-    SC.1.d — `docs/planning/smt_cell_proofs_plan.md` §SC.1.d. -/
+    SC.1.d — `docs/dev_history/smt_cell_proofs_plan.md` §SC.1.d. -/
 theorem smtCellProof_sound_under_collision_free
     {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
     (hVInj : Function.Injective (Encodable.encode : V → Stream))
