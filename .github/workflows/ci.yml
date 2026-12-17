@@ -227,6 +227,14 @@ jobs:
         # deferral language.  Non-zero exit blocks the merge.
         run: lake exe deferral_audit
 
+      - name: audit register gate (TR.3a)
+        # Every finding in docs/audits/register.yaml carries a status and
+        # evidence that resolves against the tree; an open finding names
+        # its owner unit.  The self-test runs the gate's negative controls.
+        run: |
+          python3 scripts/check_audit_register.py --self-test
+          python3 scripts/check_audit_register.py --summary
+
       - name: codemap regeneration gate
         # Enforces that codemaps remain in sync with source on every PR.
         # Regenerates `codemaps/*/codemap.json` and fails if git detects

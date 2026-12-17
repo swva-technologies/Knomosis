@@ -21,7 +21,7 @@ claim is backed by a theorem or a test that would fail if the claim
 were false, then to a Sepolia testnet whose fault proof is the only
 thing that protects the bridge, and then to a production-ready, secure
 L2.  Publication comes after that and gates nothing.  It is organised
-as 22 workstreams in five phases, broken into 166 units of work.  No unit is larger
+as 22 workstreams in five phases, broken into 167 units of work.  No unit is larger
 than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
@@ -516,6 +516,7 @@ branch is protected.
 | QG.8 | S | none | Pull request template section "Statements introduced or changed": full signature, witness, consumer | Template in `.github/`; used from HP onward |
 | QG.9 | S | none | Hash-check the solc download in `ci-solidity.yml`; README badge and licence URLs point at `swva-technologies` | Done |
 | QG.10 | M | QG.0 | `lake exe statement_check`: pretty-prints each headline's elaborated type and diffs it (whitespace- and binder-name-normalised) against the approved text in `docs/planning/statements/` | A deliberately weakened copy of an approved statement fails the check in its self-test |
+| QG.11 | S | none | Audit-19 tool residuals entered by TR.3a: `tcb_audit` rejects `prelude`, `import all` and `meta import` in TCB files (m-1); `stub_audit` scans to the start of the docstring instead of a fixed 12 lines (m-3); `selfOnlyCheckStmt` checks the signer's position, not a substring (m-12); every codegen sort tie-breaks on the identifier (m-18) | Each has a negative test; the four register entries are closed |
 
 #### QG.0 in detail: declaration registry
 
@@ -1523,7 +1524,7 @@ above uses the corrected fact.
 | Workstream | Units (size) | Count |
 |---|---|---|
 | TR | TR.0 (S), TR.1 (M), TR.2 (M), TR.3a (M), TR.3b (M), TR.4 (M), TR.5 (M), TR.6 (S), TR.7 (M), TR.8a (L), TR.8b (M), TR.9 (S) | 12 |
-| QG | QG.0 (M), QG.1 (S), QG.2 (M), QG.3 (S), QG.4 (M), QG.5 (M), QG.6 (S), QG.7 (S), QG.8 (S), QG.9 (S), QG.10 (M) | 11 |
+| QG | QG.0 (M), QG.1 (S), QG.2 (M), QG.3 (S), QG.4 (M), QG.5 (M), QG.6 (S), QG.7 (S), QG.8 (S), QG.9 (S), QG.10 (M), QG.11 (S) | 12 |
 | GM | GM.1 (M), GM.2 (S), GM.3 (M), GM.4 (S) | 4 |
 | PB | PB.1 (M), PB.2 (L), PB.3 (M), PB.4 (L), PB.5 (M) | 5 |
 | HP | HP.1 (M), HP.2 (S), HP.3 (M), HP.4a (L), HP.4b (M), HP.5 (S) | 6 |
@@ -1544,4 +1545,4 @@ above uses the corrected fact.
 | CK | CK.1 (L), CK.2 (M), CK.3 (S), CK.4 (M), CK.5 (L) | 5 |
 | MV | MV.0 (M), MV.1 (L+) | 2 |
 | LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S) | 6 |
-| Total | | 166 |
+| Total | | 167 |

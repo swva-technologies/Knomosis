@@ -1,0 +1,620 @@
+# Knomosis audit register (remediation plan TR.3a).
+#
+# One entry per audit finding.  Checked by scripts/check_audit_register.py
+# (CI: ci.yml); the format and the rules are in that script's docstring.
+# status: open | closed | accepted | superseded.  An open entry names the
+# remediation-plan unit that owns it; a closed entry cites evidence that
+# resolves against the tree.  Audit 22 is added by TR.3b.
+#
+# Project claims kept as open debt (TR.1, TR.5): the claim is not weakened
+# in the README; its entry closes when the owning unit lands.
+
+- id: DEBT-mechanical-mirroring
+  source: README.md
+  title: "README claims mechanically mirrored Solidity and Rust; the mirrors are hand-written and corpus-checked only"
+  severity: high
+  status: open
+  owner: MV.1
+  evidence:
+    - suite: crosscheck-step-vm
+    - note: "Closure target M4; M4 is not tagged until MV.1 proves the L1 verifier path equal to its Lean specification"
+
+- id: DEBT-unconditional-accounting
+  source: README.md
+  title: "Chain accounting is claimed unconditional; it is proved over BridgeReachable only, not over runtime traces of every action"
+  severity: high
+  status: open
+  owner: CB.3
+  evidence:
+    - decl: bridge_chain_accounting_equation
+    - note: "Closed by CB.3 (chain_conserves over RuntimeReachable) and CB.4 (solvency)"
+
+# ---------------------------------------------------------------- audit 19
+
+- id: A19-C-1
+  source: docs/audits/19-findings-and-followups.md#critical-findings
+  title: "State.encode non-injective on balances >= 2^64"
+  severity: critical
+  status: closed
+  owner: AR
+  evidence:
+    - decl: cborAmountHeadEncode_injective
+    - decl: State.encode_injective
+
+- id: A19-B-1
+  source: docs/audits/19-findings-and-followups.md#critical-findings
+  title: "Unbounded budget minting through topUpActionBudget"
+  severity: critical
+  status: closed
+  owner: GP
+  evidence:
+    - decl: MAX_TOPUP_BUDGET_PER_ACTION
+    - test: runtime/knomosis-host/src/budget.rs::MAX_TOPUP_BUDGET_PER_ACTION
+    - suite: authority-signed-budget
+
+- id: A19-B-2
+  source: docs/audits/19-findings-and-followups.md#critical-findings
+  title: "Headline injectivity theorems conditioned on a refutable global CollisionFree predicate"
+  severity: critical
+  status: closed
+  owner: AR
+  evidence:
+    - decl: CollisionFreeOn
+    - decl: collisionFreeOn_id
+
+- id: A19-B-4a
+  source: docs/audits/19-findings-and-followups.md#critical-findings
+  title: "Observer terminate ABI drifted from the contract"
+  severity: critical
+  status: closed
+  owner: H
+  evidence:
+    - test: runtime/knomosis-faultproof-observer/src/submitter.rs::method_selectors_pinned_against_solidity_abi
+    - file: solidity/scripts/export_method_selectors.py
+
+- id: A19-B-4b
+  source: docs/audits/19-findings-and-followups.md#critical-findings
+  title: "Game model echoed the responder's post-state commit"
+  severity: critical
+  status: closed
+  owner: H
+  evidence:
+    - decl: frontierShapeOk_nil_of_cons
+    - suite: faultproof-terminate
+
+- id: A19-C-2
+  source: docs/audits/19-findings-and-followups.md#c-2
+  title: "A bulk step's post-state was not determined by the pre-state root"
+  severity: critical
+  status: closed
+  owner: H
+  evidence:
+    - decl: bulkRecipients_eq_law_list
+    - suite: faultproof-substep
+
+- id: A19-C-3
+  source: docs/audits/19-findings-and-followups.md#c-3
+  title: "The commitment is blind to balances at multiples of the amount head's modulus"
+  severity: critical
+  status: closed
+  owner: H
+  evidence:
+    - decl: canonicalBounds_base_amt_of_reachable
+    - suite: faultproof-bounds-reachable
+
+- id: A19-B-3
+  source: docs/audits/19-findings-and-followups.md#critical-findings
+  title: "Fault-proof cell values bound to nothing; terminal comparison mixed two recipes"
+  severity: critical
+  status: closed
+  owner: H
+  evidence:
+    - decl: stepMultiFold_eq_commit_post
+    - test: solidity/src/contracts/KnomosisStepVMRoot.sol::executeStepToRootMulti
+    - suite: faultproof-terminate
+
+- id: A19-canonical-bounds
+  source: docs/audits/19-findings-and-followups.md#canonicalbounds-remaining-fields
+  title: "24 of 25 CanonicalBounds fields remain hypotheses (trace-length- and payload-bounded)"
+  severity: major
+  status: open
+  owner: BD.3
+  evidence:
+    - decl: expectsNonce_le_of_reachableIn
+    - note: "BD.2a enforces the payload-bounded fields at admission; BD.3 discharges the rest from RuntimeReachable"
+
+- id: A19-bulk-decomposition
+  source: docs/audits/19-findings-and-followups.md#closed-a-bulk-action-could-exceed-what-the-game-can-decompose
+  title: "A bulk action could exceed what the game can decompose"
+  severity: major
+  status: closed
+  owner: H
+  evidence:
+    - decl: maxRecipientsPerBulkAction
+    - suite: faultproof-write-sets
+
+- id: A19-bulk-verifiability
+  source: docs/audits/19-findings-and-followups.md#closed-a-bulk-action-could-exceed-what-the-game-can-decompose
+  title: "An L1 verifier cannot tell a complete bulk recipient set from a truncated one"
+  severity: major
+  status: accepted
+  owner: H
+  evidence:
+    - decl: faultProofAdjudicable_eq_false_iff
+    - note: "Resolved by exclusion: a deployment relying on the fault proof must not authorise distributeOthers / proportionalDilute"
+
+- id: A19-H-1
+  source: docs/audits/19-findings-and-followups.md#h-1-high-commitextendedstate-binds-5-of-extendedstates-7
+  title: "commitExtendedState bound 5 of ExtendedState's 7 fields"
+  severity: high
+  status: closed
+  owner: H
+  evidence:
+    - decl: commitExtendedState_determines_cells
+    - suite: faultproof-state-cells-injective
+
+- id: A19-M-1
+  source: docs/audits/19-findings-and-followups.md#m-1
+  title: "Replay tool's deploymentId defaulted to ByteArray.empty"
+  severity: major
+  status: closed
+  owner: AR.2
+  evidence:
+    - decl: replayWith
+    - test: LegalKernel/Runtime/Replay.lean::refuses to start without an explicit
+    - note: "Library defaults remain as the documented empty-deployment test sentinel; the knomosis CLI warns and knomosis-replay refuses to start without --deployment-id"
+
+- id: A19-M-2
+  source: docs/audits/19-findings-and-followups.md#m-2
+  title: "bootstrapFromSnapshot did not check the log prefix chains to the snapshot seed"
+  severity: major
+  status: closed
+  owner: AR.3
+  evidence:
+    - test: LegalKernel/Runtime/Loop.lean::anchorMismatch
+    - file: LegalKernel/Runtime/AttestedSnapshot.lean
+
+- id: A19-M-3
+  source: docs/audits/19-findings-and-followups.md#m-3
+  title: "Map-backed sub-states had no encode_injective or roundtrip theorems"
+  severity: major
+  status: closed
+  owner: EI
+  evidence:
+    - decl: State.encode_injective
+    - suite: encoding-injectivity
+
+- id: A19-M-4
+  source: docs/audits/19-findings-and-followups.md#m-4
+  title: "Encoder uses CBE major-type tags, not per-instance tags"
+  severity: major
+  status: accepted
+  owner: EI
+  evidence:
+    - decl: State.encode_injective
+    - note: "The audit's own recommendation: fine as designed; injectivity is proved per encoder (EI.2-EI.7), so a cross-type collision cannot reach a commitment"
+
+- id: A19-M-5
+  source: docs/audits/19-findings-and-followups.md#m-5
+  title: "checkSignatureInvalid hardcoded deploymentId := ByteArray.empty"
+  severity: major
+  status: closed
+  owner: AR.2
+  evidence:
+    - file: LegalKernel/Disputes/Evidence.lean
+    - test: LegalKernel/Disputes/Evidence.lean::empty-deployment test path
+
+- id: A19-M-6
+  source: docs/audits/19-findings-and-followups.md#m-6
+  title: "lex_diff parameter and proof-override comparators compared names only"
+  severity: major
+  status: closed
+  owner: AR.7
+  evidence:
+    - test: Lex/Tools/Diff.lean::AR.7 / M-6
+    - test: Lex/Tools/Diff.lean::proofOverridesDiff
+
+- id: A19-M-7
+  source: docs/audits/19-findings-and-followups.md#m-7
+  title: "signedActionDomain duplicated as a separate string literal"
+  severity: major
+  status: closed
+  owner: AR.1
+  evidence:
+    - decl: signedActionDomain
+    - decl: signedActionDomainBytes
+
+- id: A19-M-8
+  source: docs/audits/19-findings-and-followups.md#m-8
+  title: "Action tag indices not mechanically linked across enumerations"
+  severity: major
+  status: closed
+  owner: AR.5
+  evidence:
+    - test: LegalKernel/Test/Authority/Action.lean::AR.5
+    - suite: authority-action
+
+- id: A19-M-9
+  source: docs/audits/19-findings-and-followups.md#m-9
+  title: "naming_audit enforcement narrower than the documented policy"
+  severity: major
+  status: closed
+  owner: AR.8
+  evidence:
+    - file: Tools/NamingAudit.lean
+    - file: Deployments/Examples/UsdClearing.lean
+
+- id: A19-M-10
+  source: docs/audits/19-findings-and-followups.md#m-10
+  title: "MockCrypto claimed stub_audit catches production imports"
+  severity: major
+  status: closed
+  owner: AR.9
+  evidence:
+    - test: lakefile.lean::mock_import_audit
+    - test: .github/workflows/ci.yml::lake exe mock_import_audit
+
+- id: A19-m-1
+  source: docs/audits/19-findings-and-followups.md#m-1-tcb_audit-parser
+  title: "tcb_audit accepts unrecognised import forms (prelude, import all, meta import) silently"
+  severity: minor
+  status: open
+  owner: QG.11
+  evidence:
+    - test: Tools/TcbAudit.lean::import all
+    - note: "Documented, not enforced: a TCB file using one of these forms passes the gate"
+
+- id: A19-m-2
+  source: docs/audits/19-findings-and-followups.md#m-2
+  title: "count_sorries pattern set not exhaustive"
+  severity: minor
+  status: superseded
+  owner: QG.1
+  evidence:
+    - test: Tools/CountSorries.lean::AR.14 / m-2
+    - note: "AR.14 widened the patterns; QG.1's axiom_sweep (collectAxioms sees every sorry as sorryAx) supersedes the textual check"
+
+- id: A19-m-3
+  source: docs/audits/19-findings-and-followups.md#m-3
+  title: "stub_audit 12-line docstring lookback is a magic number"
+  severity: minor
+  status: open
+  owner: QG.11
+  evidence:
+    - test: "Tools/StubAudit.lean::lookback : Nat := 12"
+
+- id: A19-m-4
+  source: docs/audits/19-findings-and-followups.md#m-4
+  title: "withdraw's precondition permitted amount = 0"
+  severity: minor
+  status: closed
+  owner: AR.21
+  evidence:
+    - test: LegalKernel/Laws/Withdraw.lean::AR.21 / m-4
+    - suite: withdraw
+
+- id: A19-m-5
+  source: docs/audits/19-findings-and-followups.md#m-5
+  title: "deposit.pre := True; deposit-id uniqueness enforced only by the bridge gate"
+  severity: minor
+  status: accepted
+  owner: E-C
+  evidence:
+    - decl: deposit_replay_blocked_by_consumed
+    - note: "By design: the bridge admissibility gate is load-bearing for deposit-id freshness"
+
+- id: A19-m-6
+  source: docs/audits/19-findings-and-followups.md#m-6
+  title: "affectedActors omitted actors who gained balance"
+  severity: minor
+  status: closed
+  owner: H
+  evidence:
+    - decl: subSteps_affectedActors_nodup
+    - suite: events-extract
+
+- id: A19-m-7
+  source: docs/audits/19-findings-and-followups.md#m-7
+  title: "Event constructor-index drift relied on the encoder"
+  severity: minor
+  status: closed
+  owner: AR.6
+  evidence:
+    - test: LegalKernel/Test/Events/Types.lean::AR.6
+    - suite: events-types
+
+- id: A19-m-8
+  source: docs/audits/19-findings-and-followups.md#m-8
+  title: "Lex codegen fence markers are a string convention"
+  severity: minor
+  status: accepted
+  owner: LX
+  evidence:
+    - test: LegalKernel/Events/Extract.lean::BEGIN LEX-GENERATED
+    - note: "Documented in source; lex_codegen --check fails if the fenced region drifts"
+
+- id: A19-m-9
+  source: docs/audits/19-findings-and-followups.md#m-9
+  title: "LawDecl.toCanonicalJson emits reverse-alphabetical field order"
+  severity: minor
+  status: accepted
+  owner: LX
+  evidence:
+    - file: Lex/Tools/Common.lean
+    - note: "Deterministic; the order is a canonicality contract with the JSON consumer"
+
+- id: A19-m-10
+  source: docs/audits/19-findings-and-followups.md#m-10
+  title: "lex_codegen emission policy is a no-op; full-body regeneration never landed"
+  severity: minor
+  status: open
+  owner: LX.30
+  evidence:
+    - test: Lex/Tools/Codegen.lean::def requiresEmission
+    - file: docs/planning/deferred_work_index.md
+
+- id: A19-m-11
+  source: docs/audits/19-findings-and-followups.md#m-11
+  title: "synth_* synthesizers emitted placeholder strings"
+  severity: minor
+  status: closed
+  owner: AR.11
+  evidence:
+    - test: Lex/DSL/Property.lean::AR.11
+
+- id: A19-m-12
+  source: docs/audits/19-findings-and-followups.md#m-12
+  title: "Shim.stmtReferencesSignedBy is a positionless substring match"
+  severity: minor
+  status: open
+  owner: QG.11
+  evidence:
+    - test: Lex/DSL/Shim.lean::stmtReferencesSignedBy
+    - note: "Authorisation is enforced by the AuthorityPolicy; the lint is weaker than its name"
+
+- id: A19-m-13
+  source: docs/audits/19-findings-and-followups.md#m-13
+  title: "lexlaw renderSyntax := toString could drift from source bytes"
+  severity: minor
+  status: closed
+  owner: AR.12
+  evidence:
+    - test: Lex/DSL/Law.lean::AR.12 / m-13
+
+- id: A19-m-14
+  source: docs/audits/19-findings-and-followups.md#m-14
+  title: "kernelOnlyApply used a non-exhaustive wildcard"
+  severity: minor
+  status: closed
+  owner: AR.17
+  evidence:
+    - decl: kernelOnlyApply
+
+- id: A19-m-15
+  source: docs/audits/19-findings-and-followups.md#m-15
+  title: "ingest returned none for depositInitiated events"
+  severity: minor
+  status: closed
+  owner: SB.9
+  evidence:
+    - test: runtime/knomosis-l1-ingest/src/main.rs::materialise-deposits
+
+- id: A19-m-16
+  source: docs/audits/19-findings-and-followups.md#m-16
+  title: "Chain-level bridge accounting deferred to runtime checks"
+  severity: minor
+  status: closed
+  owner: CA
+  evidence:
+    - decl: bridge_chain_conserves
+    - decl: bridge_chain_accounting_equation
+    - suite: bridge-chain-accounting
+
+- id: A19-m-17
+  source: docs/audits/19-findings-and-followups.md#m-17
+  title: "Verdict.encode relied on List.zip_unzip"
+  severity: minor
+  status: closed
+  owner: AR.16
+  evidence:
+    - test: LegalKernel/Test/Encoding/Disputes.lean::AR.16
+
+- id: A19-m-18
+  source: docs/audits/19-findings-and-followups.md#m-18
+  title: "Codegen load order is non-deterministic under duplicate-index registries"
+  severity: minor
+  status: open
+  owner: QG.11
+  evidence:
+    - test: Lex/Tools/Codegen.lean::Array.qsort
+    - note: "Tie-broken in the canonical manifest and AutoGen; not everywhere.  lex_lint rejects duplicate indices"
+
+- id: A19-m-19
+  source: docs/audits/19-findings-and-followups.md#m-19
+  title: "Several stale docstring claims"
+  severity: minor
+  status: closed
+  owner: AR.13
+  evidence:
+    - file: docs/dev_history/cleanup_and_consolidation_plan.md
+    - note: "AR.13 and the CL.2 stale-comment pass"
+
+- id: A19-i-1
+  source: docs/audits/19-findings-and-followups.md#i-1
+  title: "Two non-Lean trust assumptions surfaced via opaque"
+  severity: informational
+  status: accepted
+  owner: TR.2
+  evidence:
+    - file: docs/TRUST_MODEL.md
+
+- id: A19-i-6
+  source: docs/audits/19-findings-and-followups.md#i-6
+  title: "The two-reviewer rule is a process rule, not technically enforced"
+  severity: informational
+  status: open
+  owner: QG.7
+  evidence:
+    - file: .github/CODEOWNERS
+    - note: "QG.7 adds branch protection and the second CODEOWNER"
+
+- id: A19-i-7
+  source: docs/audits/19-findings-and-followups.md#i-7
+  title: "Coherence by construction in FaultProof.Coherence"
+  severity: informational
+  status: superseded
+  owner: H
+  evidence:
+    - decl: stepMultiFold_eq_commit_post
+    - note: "The rfl-class coherence is no longer what the game relies on; the multiproof fold is"
+
+- id: A19-i-8
+  source: docs/audits/19-findings-and-followups.md#i-8
+  title: "Commit-injectivity shipped at bytes level only"
+  severity: informational
+  status: closed
+  owner: EI
+  evidence:
+    - decl: commitExtendedState_determines_cells
+
+- id: A19-i-9
+  source: docs/audits/19-findings-and-followups.md#i-9
+  title: "proportionalDilute dust-bound proof has a brittle invariant"
+  severity: informational
+  status: closed
+  owner: AR.15
+  evidence:
+    - test: LegalKernel/Laws/ProportionalDilute.lean::AR.15
+
+- id: A19-i-11
+  source: docs/audits/19-findings-and-followups.md#i-11
+  title: "Reward and stake economics have sharp edges"
+  severity: informational
+  status: open
+  owner: EP.7
+  evidence:
+    - file: docs/economic_incentive_analysis.md
+    - note: "EP.0 and EP.7 derive T, delta and bond sizes from analysis and measured gas"
+
+# i-2, i-3, i-4, i-5 and i-10 are positive observations with nothing to
+# remediate; they are not register entries.
+
+# ---------------------------------------------------------------- audit 20
+
+- id: A20-F-1
+  source: docs/audits/20-production-security-review-and-external-audit-scope.md#5-findings
+  title: "A production binary could ship the 64-bit FNV hash fallback"
+  severity: medium
+  status: closed
+  owner: P2
+  evidence:
+    - test: Main.lean::hash-check
+    - file: .github/workflows/ci-release-gate.yml
+    - note: "The release gate has never run on a tag; QG.6 records its first green run"
+
+- id: A20-F-2
+  source: docs/audits/20-production-security-review-and-external-audit-scope.md#5-findings
+  title: "The verifier and hash injection point is unauthenticated at the Lean level"
+  severity: low
+  status: closed
+  owner: P2
+  evidence:
+    - file: scripts/verify_secp256k1_link.sh
+    - file: scripts/verify_keccak_link.sh
+    - file: scripts/verify_release_crypto.sh
+
+- id: A20-F-3
+  source: docs/audits/20-production-security-review-and-external-audit-scope.md#5-findings
+  title: "Cross-stack equivalence is corpus-validated; the risk is coverage"
+  severity: informational
+  status: open
+  owner: MX.2
+  evidence:
+    - suite: crosscheck-step-vm
+
+- id: A20-F-4
+  source: docs/audits/20-production-security-review-and-external-audit-scope.md#5-findings
+  title: "Economic incentives are unmodelled"
+  severity: informational
+  status: open
+  owner: EP.7
+  evidence:
+    - file: scripts/economic_simulation.py
+
+# ---------------------------------------------------------------- audit 21
+
+- id: A21-1.1
+  source: docs/audits/21-solidity-deep-security-review.md#11-unanchored-attacker-controlled-low-interval-endpoint
+  title: "Unanchored attacker-controlled low interval endpoint"
+  severity: critical
+  status: closed
+  owner: A21
+  evidence:
+    - test: solidity/test/KnomosisFaultProofGame.t.sol::test_initiateChallenge_rejects_unanchored_low_commit
+
+- id: A21-1.2
+  source: docs/audits/21-solidity-deep-security-review.md#12-active-game-lock-cleared-under-the-wrong-key
+  title: "Active-game lock cleared under the wrong key"
+  severity: high
+  status: closed
+  owner: A21
+  evidence:
+    - test: solidity/test/KnomosisFaultProofGame.t.sol::test_rechallenge_succeeds_after_settled_game_with_reassigned_high
+
+- id: A21-1.3
+  source: docs/audits/21-solidity-deep-security-review.md#13-push-payment-settlement-dos
+  title: "Push-payment settlement DoS if winner or treasury rejects ETH"
+  severity: medium
+  status: closed
+  owner: A21
+  evidence:
+    - test: solidity/test/KnomosisFaultProofGame.t.sol::test_settlement_not_bricked_by_reverting_treasury
+
+- id: A21-1.4
+  source: docs/audits/21-solidity-deep-security-review.md#14-constructor-does-not-validate-responsetimeout
+  title: "No constructor check responseTimeout > stepInterval"
+  severity: low
+  status: closed
+  owner: A21
+  evidence:
+    - test: solidity/test/KnomosisFaultProofGame.t.sol::test_constructor_rejects_timeout_le_step_interval
+
+- id: A21-B.1
+  source: docs/audits/21-solidity-deep-security-review.md#b1-smt-verifier-omits-the-per-sibling-size-check
+  title: "SMT verifier omitted the per-sibling size check the Lean proof requires"
+  severity: medium
+  status: closed
+  owner: A21
+  evidence:
+    - test: solidity/test/SmtVerifier.t.sol::test_recomputeRoot_revert_on_oversized_upper_sibling
+    - test: solidity/test/SmtVerifier.t.sol::test_recomputeRoot_revert_on_undersized_upper_sibling
+
+- id: A21-B.2
+  source: docs/audits/21-solidity-deep-security-review.md#b2-bridge-emergency-roles-are-immutable-single-keys
+  title: "Bridge emergency roles are immutable single keys"
+  severity: low
+  status: open
+  owner: BF.3
+  evidence:
+    - test: solidity/src/contracts/KnomosisBridge.sol::address public immutable boldCircuitBreaker
+    - file: docs/TRUST_MODEL.md
+
+- id: A21-2.1
+  source: docs/audits/21-solidity-deep-security-review.md#21-first-slash-zeroes-the-entire-sequencer-stake
+  title: "First slash zeroes the entire sequencer stake"
+  severity: low
+  status: open
+  owner: DG.6
+  evidence:
+    - file: solidity/src/contracts/KnomosisSequencerStake.sol
+    - note: "The all-vs-all protocol replaces the per-dispute stake model; DG.6 settles bonds per edge"
+
+- id: A21-3.1
+  source: docs/audits/21-solidity-deep-security-review.md#31-multisig-stale-round-confirmations
+  title: "Multisig stale-round confirmations read live until rolled"
+  severity: informational
+  status: accepted
+  owner: A21
+  evidence:
+    - test: solidity/src/contracts/KnomosisAmmDisasterRecoveryMultisig.sol::roundExpired
+    - note: "Observability caveat only; an expired quorum can never execute"
