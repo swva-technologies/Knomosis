@@ -21,17 +21,17 @@ claim is backed by a theorem or a test that would fail if the claim
 were false, then to a Sepolia testnet whose fault proof is the only
 thing that protects the bridge, and then to a production-ready, secure
 L2.  Publication comes after that and gates nothing.  It is organised
-as 22 workstreams in five phases, broken into 166 units of work.  No unit is larger
+as 23 workstreams in five phases, broken into 172 units of work.  No unit is larger
 than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
 
-The total is about 79 effort-weeks for one person working with agents.
+The total is about 83 effort-weeks for one person working with agents.
 Because agent-run lanes (mirrors, runtime, documentation, research)
 proceed while proof units wait on human statement review, the
 calendar estimate is shorter than the effort sum: the testnet
-milestone lands around week 49 and production readiness around week
-61.  The second date depends on an external auditor's calendar.  The
+milestone lands around week 50 and production readiness around week
+62.  The second date depends on an external auditor's calendar.  The
 papers are written after it.
 
 ---
@@ -46,10 +46,10 @@ papers are written after it.
 6. Critical path and parallel lanes
 7. Phase 0: truth and gates (TR, QG, GM early units)
 8. Phase 1a: the fault-proof theorem chain (HP, VS, GM.3)
-9. Phase 1b: connecting the proofs to what runs (RX, KR, PT, CB, BD, GL)
+9. Phase 1b: connecting the proofs to what runs (RX, KR, PT, CB, BD, GL; RX.8 joins Phase 1a)
 10. Phase 2: protocol repair (DA, EP, AD, DG, BF, OP)
 11. Phase 3: mirrors and runtime (MX, CK, MV)
-12. Phase 4: Licio, production readiness and publication (LI, OP.6 to OP.8, PB)
+12. Phase 4: Licio, production readiness and publication (LI, OP.6 to OP.8, PB; BA after M5)
 13. Milestones and schedule
 14. Risks
 15. Out of scope and open decisions
@@ -142,6 +142,33 @@ primary goal.  The changes to this plan:
 | Eleven decisions moved from §15.2 to §3.1 and written into their owner units | They are settled | HP, RX.3, RX.5, KR.2, PT.2, EP.0, DA.0, DG.6, AD.7, MX.5 and LI.0 no longer carry an alternative |
 | Effort 70 to about 79 weeks; 21 to 22 workstreams; 150 to 166 units | GL (7 weeks) and OP.6 to OP.8 (1.5 weeks) | M4 moves from week 47 to about week 49 |
 
+### 2.2 Revision of 2026-12-17: scale and throughput
+
+A design review against realistic traffic found that the plan fixed
+the right protocol defects but left three cost shapes unchosen, each
+cheapest to settle before the unit that freezes it.  The owner
+approved all of the review's recommendations on 2026-12-17.
+
+| Change | Why | Effect |
+|---|---|---|
+| CK.5 (incremental root) becomes the entry of RX.5a instead of a measured trigger | `smtRootListAux` rebuilds the tree from its cell list: about N x (256 - log2 N) hashes and 256 list partitions per root, so a per-action SMT root costs an estimated 0.1 to 0.25 s at 10^3 cells and over 10 s at 10^5. The 5 ms trigger would fire at once | RX.5a never ships an O(state) step; the §14 risk row is removed |
+| New RX.8a to RX.8c: a path-compressed commitment | With `smtDepth = 256` every written cell costs 256 hashes even incrementally (about 1,200 for a transfer). A subtree holding one entry hashing as that entry's domain-separated leaf stops each walk at the divergence depth, about log2 N levels | About 10x fewer hashes per write and shorter proofs. RX.8a sits between HP.4a and VS.1a so VS and MV prove the final walk once; M1 moves by about a week |
+| CK.1 keeps batch-boundary snapshots and serves the exporters | `replay-up-to`, `export-cell-proofs` and the terminate-bundle export replay from genesis on every query | A proof query replays at most one batch |
+| OP.2 gains CK.2 as an entry | The end-to-end harness must not run on the per-action spawn path | none |
+| CK.4 publishes a blob-space model | After BPO2 the network's target blob space is about 148 KB/s, roughly 740 actions per second at 200 bytes for every rollup combined; DA, not execution, is the ceiling | The throughput figure the README quotes is the binding one |
+| DA.0 sets byte targets; DA.1a encodes a compact projection | A `SignedAction` transfer is about 165 bytes on the wire (69-byte action, 9-byte signer and nonce, 65-byte signature plus framing); the sender, nonce and fixed-width identifiers are recoverable from cells the verifier already opens | About 85 bytes per transfer, roughly twice the actions per blob, and fewer KZG openings per dispute. DA.1a grows from M to L |
+| One-step granularity k becomes an EP.0 parameter | Per-action history leaves are the poster's largest per-action cost after the root | Default k = 1, measured at k = 4 and 16 in DG.7 |
+| MV.0 weighs a second target: a Lex-IR interpreter on L1 | Every law GL adds is otherwise a new hand-written derivation in `StepWrites.sol` and a new MV obligation | The go or no-go note compares both targets |
+| New workstream BA (bulk distribution as an accumulator), after M5 | `distributeOthers` and `proportionalDilute` are O(recipients), capped at 256 recipients (`maxRecipientsPerBulkAction`) and not adjudicable | They scale and re-enter fault-proof deployments; AD.5's exclusion holds until then |
+| Effort about 79 to about 83 weeks; 22 to 23 workstreams; 166 to 172 units | RX.8 (1.6 weeks), BA (1.6 weeks, after M5), DA.1a and CK.1 enlarged | M1 to M5 move by about one week; BA is off every milestone path |
+
+Not adopted, by the same review: parallel execution, a Rust executor
+(it would reopen the executor gap the compiled Lean kernel closes) and
+sequencer sharding, because blob space binds first.  A validity-proof
+backend is revisited after M5; until then `IActionSource`, the
+one-step prover and the history commitment stay behind narrow
+interfaces so it remains possible.
+
 ---
 
 ## 3. Fixed decisions, ground rules and scope freeze
@@ -170,6 +197,9 @@ These are settled and are not re-opened by this plan.
 | Receipt gating (2026-12-14) | Wire it | AD.7 wires `receiptGatedAdmissibleUnified` and gives `ConsumedReceipts` a cell |
 | Host budget mirror (2026-12-14) | Delete it | MX.5 removes the gate, ledger and wire-view parser from `knomosis-host/src/budget.rs` |
 | Licio governance (2026-12-14) | On-ledger: add governance laws | New workstream GL (§9.6); the §3.3 freeze on new laws is lifted for GL only |
+| State-root cost (2026-12-17) | Incremental from the first SMT-root log; the tree path-compressed | CK.5 is RX.5a's entry; RX.8a to RX.8c land before VS.1a and MX.2 (§9.1) |
+| Bytes per action (2026-12-17) | A design target: blobs carry a compact projection of each signed action | DA.0 sets the targets; DA.1a defines the projection and its soundness theorem |
+| Bulk distribution (2026-12-17) | Replace with an accumulator after M5 | Workstream BA (§12.4); AD.5's exclusion holds until it lands |
 
 ### 3.2 Ground rules for every unit
 
@@ -205,7 +235,8 @@ Frozen until M4 (testnet): Phase 7 capabilities, Lex v2 and v3,
 parameterised laws (PA), gateway submit pipelining (G2.1c), new laws of
 any kind other than the governance laws of workstream GL (§9.6, lifted
 by the owner's LI.0 decision of 2026-12-14), and GP.10 ratification
-beyond what the two-reviewer pass needs.  A new workstream may start only after it has an entry in this
+beyond what the two-reviewer pass needs.  Workstream BA (§12.4) is
+scheduled after M5 and so is outside the freeze.  A new workstream may start only after it has an entry in this
 plan with a dependency, an entry condition and an exit condition.
 
 ---
@@ -293,25 +324,26 @@ entries in the phase sections.
 | GM | Retire the two-party game theory | 0, 1a | GM.1: QG.2; GM.3: VS.6, RX.2 | 1 | No vacuous game theorem remains; the one-step pair is the fault-proof headline |
 | HP | Hash abstraction | 1a | none | 2.5 | `hashBytes bs = hashBytesFallback bs` no longer elaborates; the SMT core is generic over `H` |
 | VS | Verifier soundness | 1a | HP.4a | 4 | `verifierPostRootMulti_sound` proved with no soundness hypothesis |
-| RX | Runtime and exporter coherence | 1b | none | 4.5 | One pure `runtimeStep`; loop, exporter and fault-proof truth all call it |
+| RX | Runtime and exporter coherence | 1a, 1b | none | 6 | One pure `runtimeStep`; loop, exporter and fault-proof truth all call it; the log's per-action root is incremental over a path-compressed tree |
 | KR | Kernel role | 1b | KR.2: none | 2.5 | `runtime_trace_reachable` proved; `Legal` has a production consumer |
 | PT | Authority policy as data | 1b | none | 1 | Every shipped deployment's policy is a `PolicyTable` with decidable predicates |
 | CB | Chain accounting over all actions | 1b | PT.1, KR.4 | 2 | Conservation and solvency proved over runtime traces under a named policy predicate |
 | BD | Canonical bounds | 1b | RX.1 | 1.5 | All 25 `CanonicalBounds` fields discharged or enforced at admission |
 | GL | Governance laws for Licio | 1b, 2 | GL.0: LI.0 | 7 | Proposals, votes, ratification, charter updates, steward rotation and governed payouts are kernel laws, adjudicated by the step verifier on all three stacks, and Licio ratifies through them |
-| DA | Data availability (blobs) and forced inclusion | 2 | DA.0: M1 | 6.5 | A party with only L1 execution and beacon access reconstructs every batch and its per-action roots |
+| DA | Data availability (blobs) and forced inclusion | 2 | DA.0: M1 | 7 | A party with only L1 execution and beacon access reconstructs every batch and its per-action roots |
 | EP | Edge-protocol model and theorems | 2 | EP.0: PB.1 | 5.5 | Safety and delay for the all-vs-all protocol proved in Lean with multi-adversary witnesses |
 | AD | Admission adjudication in the one-step proof | 2 | PT.1, VS.6 | 3 | A user-signed `mint` in a committed batch is adjudicated as a no-op on all three stacks |
 | DG | Dispute protocol build | 2 | EP.3, DA.2 | 6 | Spoiler and Sybil tests fail to confirm a false assertion; contracts and observer match the Lean model on generated runs |
 | BF | Bridge and finality binding | 2 | BF.1: DG.1a interface | 1.5 | `withdrawWithProof` reads only a confirmed assertion; no attestor on the withdrawal path |
 | OP | Operators, end-to-end run and production readiness | 2, 4 | DG.4, DA.5; OP.6: OP.4 | 4.5 | One anvil test runs deposit, batch, fraud, rival assertion, confirmation and withdrawal with real binaries; then the soak, the external audit and the readiness review close (M5) |
 | MX | Mirror differential testing | 3 | none | 4 | A generated corpus covers every adjudicable kind in both precondition outcomes; no silent skips in CI |
-| CK | Kernel process and throughput | 3 | RX.1 | 2.5 | Persistent kernel process; published throughput measured with the Lean kernel |
+| CK | Kernel process and throughput | 3 | RX.1 | 2.7 | Persistent kernel process with batch snapshots and an incremental root; published throughput measured with the Lean kernel, beside the blob-space ceiling |
 | MV | Verify the L1 verifier mirror | 3 | VS.6, MX.2 | 6 | One Solidity or Rust component proved equal to its Lean specification |
 | LI | Licio integration | 4 | LI.0: none | 2 | Licio CI runs a contract test against a pinned `knomosis-gateway` and passes |
 | PB | Publication | 0, 4 | PB.1: none; PB.2: M5 | 3 | Paper A submitted with a reproducible artefact after M5; papers A2 and B drafted |
+| BA | Bulk distribution as an accumulator | after M5 | M5 | 1.6 | `distributeOthers` and `proportionalDilute` write O(1) cells, have no recipient cap, and are adjudicable on all three stacks |
 
-Total: about 79 weeks, of which about 19 are proof work gated on human
+Total: about 83 weeks, of which about 20 are proof work gated on human
 statement review and the rest can be run by agents in parallel lanes.
 
 ### 5.2 Dependency graph
@@ -332,7 +364,8 @@ flowchart LR
     PB1[PB.1 prior art]
   end
   subgraph P1a[Phase 1a]
-    HP4a[HP.4a generic walk] --> VS1[VS.1 walk soundness]
+    HP4a[HP.4a generic walk] --> RX8a[RX.8a compressed commitment] --> VS1[VS.1 walk soundness]
+    RX8a --> RX8b[RX.8b/c mirrors of the walk]
     HP1[HP.1 opaque hash] --> HP2[HP.2/HP.3 repairs]
     VS1 --> VS2[VS.2 siblings] --> VS3[VS.3 bundle values]
     VS3 --> VS4[VS.4 derived values]
@@ -347,7 +380,8 @@ flowchart LR
     RX1 --> RX3[RX.3 epoch advance folded]
     RX3 --> VS4
     RX2 --> RX4[RX.4 exporter]
-    RX2 --> RX5[RX.5 log commitment]
+    RX2 --> CK5[CK.5 incremental root] --> RX5[RX.5 log commitment]
+    RX8a --> CK5
     RX2 --> GM3
     KR2[KR.2 one transition fn] --> KR1[KR.1 certify]
     KR1 --> KR3[KR.3] --> KR4[KR.4 runtime reachable]
@@ -405,12 +439,16 @@ fillers in §6.
 
 ### 6.1 Critical path to the verifier core (M1)
 
-QG.0 → QG.2 → (statement packet SP1, review) → HP.4a → VS.1a → VS.1b →
+QG.0 → QG.2 → (statement packet SP1, review) → HP.4a → RX.8a → VS.1a → VS.1b →
 VS.2 → VS.3 → {VS.4 after RX.3, VS.5} → VS.6 → GM.3.
 
 RX.1 → RX.3 runs alongside VS.1 to VS.3 and must land before VS.4
 starts.  This is the one place where the runtime lane can delay the
 proof lane, so RX.3 is scheduled first in that lane.
+
+RX.8a (the path-compressed commitment) sits on this path on purpose:
+changing the tree after VS.1 would mean re-proving VS and, later, MV.1.
+It costs M1 about a week and saves both re-proofs.
 
 ### 6.2 Critical path to the testnet (M4) and production readiness (M5)
 
@@ -436,9 +474,9 @@ run while proof units wait.
 
 | Lane | Runs | Human involvement |
 |---|---|---|
-| Proof | VS, GM.3, KR, CB, BD.3, GL.2, GL.4b, EP, AD.2b/AD.4 | Statement approval, proof direction, review |
-| Runtime | RX, CK, GL.1, GL.4a, OP.1 | Design comment per L unit; review |
-| Mirrors | MX, AD.6, BD.2b, DA.3, DG.1, GL.5 | Review of generated-corpus coverage reports |
+| Proof | RX.8a, VS, GM.3, KR, CB, BD.3, GL.2, GL.4b, EP, AD.2b/AD.4 | Statement approval, proof direction, review |
+| Runtime | RX, CK, GL.1, GL.4a, OP.1; BA after M5 | Design comment per L unit; review |
+| Mirrors | RX.8b, RX.8c, MX, AD.6, BD.2b, DA.3, DG.1, GL.5 | Review of generated-corpus coverage reports |
 | Protocol infrastructure | DA.4, DA.5, DA.8, DG.4, OP.2 | Review |
 | Documents | TR, PB.1, LI.0, GL.0, OP.8; PB.2 to PB.5 after M5 | Writing and approval |
 | Licio | LI.1 to LI.3, LI.5, GL.7 | Review in the Licio repository |
@@ -654,7 +692,7 @@ over `H`; the `hashBytes` versions are one-line instances.
 | HP.2 | S | HP.1 | Repair proofs that unfolded the FNV body (expected to be few: the theorems take `CollisionFreeOn` as a hypothesis) | Full `lake build` clean; QG.1 sweep unchanged |
 | HP.3 | M | HP.1 | Repair tests and `#eval`s that evaluated hashes in the interpreter or by kernel reduction; they run compiled (the `Tests` executable links the fallback shim). Re-run `verify_keccak_link.sh --check` and `verify_secp256k1_link.sh --check` | `lake test` and `verify_release_crypto.sh` green; pins unchanged or re-recorded with a note |
 | HP.4a | L | none | Generic layer: `smtRootListAuxWith`, `multiWalkWith`, `multiSiblingsWith`, `smtCellKeyWith`, `cellLeafWith`, `commitExtendedStateWith` over `H`; `hashBytes` specialisations defined as abbreviations with `@[simp]` `rfl` lemmas; every existing theorem still elaborates unchanged | Full build and `lake test` green with no theorem statement changed |
-| HP.4b | M | HP.4a, SP1 | Generic restatement of the SMT core theorems used by VS and EP.1 (`smtRootListAux_perm_of_eq_under_collision_free`, `multiWalk_eq_smtRootListAux`, `multiSiblings_congr`, `pathSorted_frontierOf`, `commitExtendedState_determines_cells`) over `H`; the `hashBytes` forms become instances. Adds `exists_uniformOutputSize_collisionFreeOn`: for any list `S`, with `S.eraseDups.length ≤ 2^256`, some `H` with 32-byte outputs is injective on `S` (the existing lemma covers only two strings; the cardinality bound is necessary, since a fixed-width `H` is injective on no set larger than its codomain, and every witness VS.10 and EP.1 build discharges it by `decide` on a short concrete list) | Each generic theorem has a witness built from the new existence lemma |
+| HP.4b | M | HP.4a, RX.8a, SP1 | Generic restatement of the SMT core theorems used by VS and EP.1 (`smtRootListAux_perm_of_eq_under_collision_free`, `multiWalk_eq_smtRootListAux`, `multiSiblings_congr`, `pathSorted_frontierOf`, `commitExtendedState_determines_cells`) over `H`; the `hashBytes` forms become instances. Adds `exists_uniformOutputSize_collisionFreeOn`: for any list `S`, with `S.eraseDups.length ≤ 2^256`, some `H` with 32-byte outputs is injective on `S` (the existing lemma covers only two strings; the cardinality bound is necessary, since a fixed-width `H` is injective on no set larger than its codomain, and every witness VS.10 and EP.1 build discharges it by `decide` on a short concrete list) | Each generic theorem has a witness built from the new existence lemma |
 | HP.5 | S | HP.1 | `TRUST_MODEL.md` paragraph stating the hash assumption exactly as the theorems consume it | TR.2 updated |
 
 **Risk.**  HP.4a is a wide but shallow refactor.  If an existing proof
@@ -704,7 +742,7 @@ exhibited a collision inside that set.
 
 | Unit | Size | Entry | Lemma | Notes |
 |---|---|---|---|---|
-| VS.1a | M | HP.4a, SP1 | `multiWalkWith_sound_single`: for a single opened cell, a walk that reaches the true root fixes the opened value to `getCellValue es t`, absent case included | The `m = 1` case and the fallback if VS.1b stalls; mirrors `smtCellProof_sound_under_collision_free` (`Smt.lean:1277`) on the merged-walk data structure |
+| VS.1a | M | HP.4a, RX.8a, SP1 | `multiWalkWith_sound_single`: for a single opened cell, a walk that reaches the true root fixes the opened value to `getCellValue es t`, absent case included | The `m = 1` case and the fallback if VS.1b stalls; mirrors `smtCellProof_sound_under_collision_free` (`Smt.lean:1277`) on the merged-walk data structure |
 | VS.1b | L | VS.1a | `multiWalkWith_sound`: for any opened set accepted by `frontierShapeOk`, a walk of `(cells, gapMask, siblings)` that reaches `commitExtendedStateWith H es` fixes every opened value | Induct on depth with the motive carrying the remaining-siblings list (the walk returns the unconsumed suffix, so the two recursive calls thread); at each merge or sibling step use `CollisionFreeOn` on the node pre-image; uses `pathSorted_frontierOf` and `keysSeparated_cellTags` |
 | VS.2 | M | VS.1b | `multiWalkWith_siblings_canonical`: under the same hypotheses, the expanded siblings equal `multiSiblingsWith H` of the true entries off the frontier | Same induction with a stronger motive; needed because the post-fold reuses the siblings |
 | VS.3 | S | VS.2 | `bundleValueAt_of_accepted`: for an accepted bundle, `bundleValueAt b t = some (getCellValue es t)` on every derived frontier tag | Generalises `bundleValueAt_stepMultiBundle` (`Terminate.lean:523`) from the honest bundle to any accepted one |
@@ -772,10 +810,13 @@ bundles cannot reproduce.
 | RX.3b | M | RX.3a | Solidity: `StepWrites` and `KnomosisStepVMRoot` derive the budget-policy cell's post-value; the corpus gains epoch-boundary probes | Forge suite green on the regenerated corpus |
 | RX.3c | M | RX.3a | Rust: the observer's and exporter's bundle builders treat the policy cell as written | Cross-stack tests green |
 | RX.4 | M | RX.2 | `export-batch` and `export-terminate-bundle` compute states with `runtimeReplay`; the stale comments at `Main.lean:689` and `:786` go; `Witness.canonicalCommitAt` redefined over `runtimeReplay` | Regression test: the exported post-root for each fixture equals `commitExtendedState` of the runtime's state and the exported bundle verifies against the exported pre-root. This test fails on `main` today |
-| RX.5a | L | RX.2 | The log's `postStateHash` becomes `commitExtendedState` (detail below) | `knomosis-replay` verifies the SMT root per entry |
+| RX.5a | L | RX.2, CK.5 | The log's `postStateHash` becomes `commitExtendedState`, computed through CK.5's incremental root (detail below) | `knomosis-replay` verifies the SMT root per entry through the incremental root; per-action cost measured at 10^3, 10^4 and 10^5 live cells and independent of state size |
 | RX.5b | M | RX.5a | `docs/abi.md` log-format version bump with a migration note; Rust readers (event-subscribe, indexer, observer) and every log fixture regenerated | Rust workspace green; cross-stack log fixtures regenerated by one script |
 | RX.6 | M | RX.4 | Retire the replay path, not the core (detail below) | No non-test reference to `kernelOnlyReplay` remains |
 | RX.7 | M | RX.2 | Sidecars: state as theorems or documented trust what `BudgetSidecar`, `GasPoolSidecar` and `RefundRateSidecar` contribute to `RuntimeConfig`; prove that a restart from log plus sidecars reproduces `runtimeReplay` | Restart-equivalence test over a 1,000-action fixture |
+| RX.8a | L | HP.4a | Lean: path-compressed commitment (detail below). `smtRootListAuxWith` hashes a one-entry subtree as that entry's leaf; leaf and node hashes are domain-separated; the multiproof's gap mask and `gapCountClosed` follow; the SmtInjective and StateCellsInjective chains re-proved | `commitExtendedState_determines_cells`, `multiWalk_eq_smtRootListAux` and `smtRootListAux_perm_of_eq_under_collision_free` hold for the new tree with no statement weakened; corpus regenerated once |
+| RX.8b | M | RX.8a | Solidity: `SmtMultiVerifier`, `SmtCellVerifier` and `StepVMMerkle` walk the compressed tree | Forge suites green on the regenerated corpus; gas baseline re-recorded, with the per-write saving published |
+| RX.8c | M | RX.8a | Rust: the observer's and exporter's proof builders and the `.cxsf` SMT corpora follow | Cross-stack tests green; MX.2 and MV.1 start on the final walk |
 
 #### RX.3 in detail: the epoch advance is a state write
 
@@ -811,13 +852,37 @@ regression test that shows the disagreement on `main`, then fixes it.
 - **Change.**  `LogEntry.postStateHash` holds `commitExtendedState`
   of the post-state.  The log's own chain (`LogEntry.hash`, `prevHash`)
   is unchanged.
-- **Cost.**  Recomputing the sparse-Merkle root over the whole state
-  per action is O(state).  RX.5a measures the per-action cost at
-  10^3, 10^4 and 10^5 live cells.  If it exceeds 5 ms at 10^5 cells,
-  CK.5 (incremental root) is pulled ahead of RX.5b.
+- **Cost (decided 2026-12-17: incremental from the start).**
+  Recomputing the sparse-Merkle root over the whole state per action
+  is O(state): `smtRootListAux` partitions the full cell list at each
+  of 256 levels and hashes every node on every path, an estimated 0.1
+  to 0.25 s per action at 10^3 cells and over 10 s at 10^5.  RX.5a
+  therefore computes the root through CK.5's node cache, which updates
+  only the paths of the cells an action writes, and measures the
+  per-action cost at 10^3, 10^4 and 10^5 live cells to confirm it does
+  not grow with the state.
 - **Why not carry both (decided 2026-12-14: the SMT root only).**  Two commitments need a theorem relating
   them and double the places a mismatch can hide; no deployment exists,
   so the one-off churn is the cheaper risk (§14).
+
+#### RX.8 in detail: a path-compressed commitment
+
+- **Change.**  Keys stay 256-bit hashed cell identities.  A subtree
+  that holds exactly one entry hashes as `leafHash k v`, which binds
+  the full key, instead of walking down to depth 0 through empty
+  siblings (the Jellyfish Merkle Tree rule).  A walk then ends at the
+  depth where its key diverges from every other, about log2 N levels
+  (17 at 10^5 cells) instead of 256.
+- **Domain separation becomes load-bearing.**  A leaf can now sit at
+  any depth, so leaf and node pre-images carry distinct tag bytes and
+  `CollisionFreeOn` is stated over the tagged strings; otherwise a
+  64-byte leaf encoding could stand in for a node.
+- **Absence.**  An absent key is proved by the empty subtree or the
+  one other leaf at its divergence point; `canonicalSiblings_verifies_absent`
+  is restated for both cases.
+- **Why now.**  HP.4a has just made the SMT core generic over `H`, and
+  VS.1 is about to prove the walk sound.  Changing the tree after VS or
+  MV.1 would mean proving each of them twice.
 
 #### RX.6 in detail: retire the replay, keep the core
 
@@ -1040,8 +1105,8 @@ endpoint becomes a runtime dependency of every observer.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| DA.0 | M | M1 | Design note: blob encoding and element order, offsets, maximum batch size under the current fork, blob gas per action at B = 100 and 500, dispute-time opening cost against the EIP-7825 cap, retention window against T, the PeerDAS-era blob-transaction wrapper and tool support (foundry, alloy, anvil); the Rust KZG library, chosen here by audit (decided 2026-12-14): each candidate's licence, advisories, `unsafe` and FFI surface, maintenance record and trusted-setup handling checked against `deny.toml` | `docs/planning/blob_da_design.md` reviewed; runbook amortised-cost table regenerated |
-| DA.1a | M | DA.0 | Lean `blobEncode` / `blobDecode` for batches: 31-byte packing, canonical-element check, header and offsets; round-trip and injectivity theorems | `blobDecode_blobEncode` and `blobEncode_injective` merged |
+| DA.0 | M | M1 | Design note: blob encoding and element order, offsets, maximum batch size under the current fork, blob gas per action at B = 100 and 500, dispute-time opening cost against the EIP-7825 cap, retention window against T, byte targets per action kind (a transfer at 100 bytes or less on the wire) and the projected bytes-per-kind table, the PeerDAS-era blob-transaction wrapper and tool support (foundry, alloy, anvil); the Rust KZG library, chosen here by audit (decided 2026-12-14): each candidate's licence, advisories, `unsafe` and FFI surface, maintenance record and trusted-setup handling checked against `deny.toml` | `docs/planning/blob_da_design.md` reviewed; runbook amortised-cost table regenerated |
+| DA.1a | L | DA.0 | Lean `blobEncode` / `blobDecode` for batches: 31-byte packing, canonical-element check, header and offsets; round-trip and injectivity theorems.  Each action is a compact projection of its `SignedAction`: varint identifiers and amounts, the nonce and any field equal to the signer omitted, chain and deployment identifiers implicit; `expandProjection` rebuilds the signed struct from the projection and the pre-state cells the step verifier already opens (signer nonce, registry) | `blobDecode_blobEncode`, `blobEncode_injective` and `expandProjection_sound` (the rebuilt struct is the one whose signature is checked) merged; DA.0's byte targets met |
 | DA.1b | M | DA.1a, SP3 | Abstract vector commitment `VC` (`commit`, `verifyOpen`) with a scoped binding hypothesis `PositionBindingOn S VC`, in the style of `CollisionFreeOn`; KZG is not formalised | `actionAt_sound`: verified openings of offsets and body against a commitment determine action i of the decoded batch; witness with a toy commitment |
 | DA.2 | M | DA.1b | `IActionSource` in Lean and Solidity; a `CalldataActionSource` for tests; `terminate_ok_requires_authentication` and the SB anchoring theorems restated over `actionAt`; the index-keyed SMT actions root retired | No theorem mentions `actionsRoot`; DG.1 may start |
 | DA.3 | L | DA.2 | Solidity `BlobActionSource`: `submitBatch` stores `blobhash(i)`; openings verified through `0x0A`, action bytes reassembled, non-canonical elements rejected, element order matching EIP-4844's bit-reversed evaluation domain | Fuzz tests on malformed openings; gas benchmark for 100-, 200- and 400-byte actions |
@@ -1138,7 +1203,7 @@ Phase 1 theorems speak about the same function.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| EP.0 | M | PB.1 | Design note from the BoLD paper (arXiv 2404.10491): exact timer rule, bond rules, the constants `safetyFactor` and `delayFactor` as the paper states them for one level with depth 16, the theorems above with T, δ and depth as parameters. T, δ and the bond sizes are derived, not picked (decided 2026-12-14): the target for T is near 7 days (50,400 blocks at 12 seconds), which must satisfy `ep_safety`'s bound for the assumed δ and sit inside the roughly 18-day blob-retention window with margin. Confirm the licence of the reference contracts before reading their code; write ours from the paper | `docs/planning/edge_protocol_design.md` reviewed before any Lean |
+| EP.0 | M | PB.1 | Design note from the BoLD paper (arXiv 2404.10491): exact timer rule, bond rules, the constants `safetyFactor` and `delayFactor` as the paper states them for one level with depth 16, the theorems above with T, δ and depth as parameters. T, δ and the bond sizes are derived, not picked (decided 2026-12-14): the target for T is near 7 days (50,400 blocks at 12 seconds), which must satisfy `ep_safety`'s bound for the assumed δ and sit inside the roughly 18-day blob-retention window with margin. The one-step granularity k (actions per leaf of the history commitment) is a parameter, default 1, with the trade-off against one-step gas stated. Confirm the licence of the reference contracts before reading their code; write ours from the paper | `docs/planning/edge_protocol_design.md` reviewed before any Lean |
 | EP.1 | M | EP.0, HP.4a | `HistoryCommit`: Merkle commitment to a padded digest list, expansion-based prefix proofs, `prefixProof_sound` and `historyCommit_injective` under `CollisionFreeOn`, generic over `H` | Witness built with `exists_uniformOutputSize_collisionFreeOn` |
 | EP.2 | L | EP.1 | Executable model: `ChainState`, `Tx`, `step`, `advance` as sketched; a JSON emitter for runs | `knomosis-ep-gen` emits runs; the model is DG.3's oracle. Tag "model v1" freezes it for DG.1 |
 | EP.3 | M | EP.2 | `Run`, `ValidRun`, `honestStrategy`, `HonestScheduled` | Witness run with two adversaries and one honest party, length over 20 |
@@ -1170,7 +1235,7 @@ honest sequencer that executed one loses.  `FaultProofAdjudicable`
 | AD.2b | M | AD.2a, SP3 | `verifierAdmissible_iff`: on an accepted bundle it equals `decide (BridgeAdmissibleWith … ∧ budgetGateAdmits …)` | Theorem merged with witness |
 | AD.3 | M | AD.2a | Deposit existence: for deposit kinds the L1 verifier reads the bridge's deposit record by id and requires it to predate the batch; Lean models it as an oracle argument fixed by L1 state | A bridge-key-signed deposit with no L1 counterpart is a no-op |
 | AD.4 | M | AD.2b, RX.3a, VS.6 | `osp_adjudicates_runtimeStep`: the verifier's result is the commitment of `runtimeStep`'s output when it succeeds and the pre-root when it fails | The verifier and the runtime adjudicate the same relation |
-| AD.5 | S | PT.1 | Enforce `FaultProofAdjudicable` in `BridgeAdmissibleWith` for deployments whose table sets `faultProofOnly`, so `distributeOthers` and `proportionalDilute` cannot enter a batch; theorem that every logged action in such a deployment is adjudicable. May be pulled into Phase 1b | The honest-sequencer precondition in EP.4 is discharged, not assumed |
+| AD.5 | S | PT.1 | Enforce `FaultProofAdjudicable` in `BridgeAdmissibleWith` for deployments whose table sets `faultProofOnly`, so `distributeOthers` and `proportionalDilute` cannot enter a batch; theorem that every logged action in such a deployment is adjudicable. May be pulled into Phase 1b.  BA (§12.4) later makes both laws adjudicable and lifts this exclusion | The honest-sequencer precondition in EP.4 is discharged, not assumed |
 | AD.6 | L | AD.2b, AD.3, PT.3, MX.2 | Solidity and Rust mirrors of AD.2 and AD.3 with generated rows for each admission failure mode per action kind | MX.3 coverage includes inadmissible cases |
 | AD.7 | M | AD.2b | Wire `receiptGatedAdmissibleUnified` into the admission path and give `ConsumedReceipts` a cell in `BridgeState`, closing workstream F1 (decided 2026-12-14: wired, not deleted); the verifier's frontier gains the consumed-receipt cell | "Built, not wired" no longer appears anywhere; the `min(cap, L1 wei cost)` bound is enforced on the production path, by theorem |
 
@@ -1183,12 +1248,12 @@ honest sequencer that executed one loses.  `FaultProofAdjudicable`
 | DG.1c | S | DG.1b | Delete `KnomosisFaultProofGame` and the per-root game registry; `KnomosisStepVMRoot` stays as the one-step prover | No reference to the two-party game in `solidity/src` |
 | DG.2 | M | DG.1a | The batch record gains `historyRoot`; the sequencer's post goes through the same code path as a rival assertion | One code path for both |
 | DG.3 | L | DG.1b, EP.2 | Model-based testing: `knomosis-ep-gen` produces random adversarial runs with the expected observable state after every transaction; a forge harness replays each and compares every field | 500 runs per PR and 10,000 nightly; any divergence fails. DG.4 onward are not called done before this is green; DG.1a, DG.1b and DG.2 close at their own exits and DG.3 re-checks them, so a divergence it finds reopens the unit that caused it |
-| DG.4a | L | DG.1b, RX.5a | Rust observer: history-commitment builder over per-action roots, edge tracker | Cross-stack corpus for edge ids and prefix proofs |
+| DG.4a | L | DG.1b, RX.5a | Rust observer: history-commitment builder over per-action roots (or per-k-action roots, EP.0), edge tracker | Cross-stack corpus for edge ids and prefix proofs |
 | DG.4b | L | DG.4a, EP.3 | Honest strategy exactly as `honestStrategy` in EP.3, timer updates, confirmation, and opening rival assertions (which the present observer cannot) | The observer's decisions match the Lean strategy on DG.3's runs |
 | DG.4c | M | DG.4b | Port the chaos suite | Chaos suite green |
 | DG.5 | M | DG.3, DG.4b | Permanent attack suite: the audit's spoiler sequence, N Sybil rival assertions, a stalling adversary at every depth, a false one-step proof, a truncated prefix proof | Each fails to confirm a false root and confirms the true one within EP.6's bound |
 | DG.6 | M | EP.7, DG.7 | Parameters: T (target near 7 days), bond sizes and assumed δ from EP.7 and measured gas; loser bonds are burned and the winner's measured gas is refunded (decided 2026-12-14), so no party profits from a dispute and griefing an honest defender costs the griefer | Runbook section; the cap-audit gate covers the new constants; a forge test shows a winner made whole and a loser's bond destroyed |
-| DG.7 | S | DG.1b, DA.3 | Gas benchmarks for every edge operation and a full-depth dispute, added to the GP.11.9 baseline; every dispute transaction checked against the EIP-7825 cap | Worst-case honest defence cost published |
+| DG.7 | S | DG.1b, DA.3 | Gas benchmarks for every edge operation and a full-depth dispute, the one-step proof at k = 1, 4 and 16, added to the GP.11.9 baseline; every dispute transaction checked against the EIP-7825 cap | Worst-case honest defence cost published |
 
 ### 10.5 BF: bridge and finality binding
 
@@ -1209,7 +1274,7 @@ finality ignores open disputes.
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | OP.1 | L | DA.4, DG.2 | `knomosis-batch-poster` crate: forms batches from the log, encodes blobs, computes the history root, sends the blob transaction, manages the bond | Replaces the JSON-printing `export-batch` as the production path |
-| OP.2 | L | OP.1, DG.4b, DA.5 | End-to-end harness on anvil with the real `knomosis` binary linked against keccak and secp256k1, plus host, l1-ingest, batch poster, observer and gateway | `make e2e` runs locally in under 15 minutes |
+| OP.2 | L | OP.1, DG.4b, DA.5, CK.2 | End-to-end harness on anvil with the real `knomosis` binary linked against keccak and secp256k1, plus host, l1-ingest, batch poster, observer and gateway | `make e2e` runs locally in under 15 minutes |
 | OP.3 | L | OP.2, BF.2, DA.6c | Scenarios: honest run to withdrawal; false root defeated by one honest observer; five colluding rival assertions; censored user exits through forced inclusion; halted sequencer and exit mode; inadmissible action in a batch | A nightly lane and a path-triggered lane on protocol files |
 | OP.4 | M | OP.3 | Sepolia: dry run, then broadcast with verified sources after an explicit go-ahead from the owner; `solidity/deployments/sepolia.json` committed; `docs/testnet_readiness.md` boxes ticked from evidence | First tagged release, so the release gate runs for real |
 | OP.5 | M | OP.2 | Minimum operations: monitoring of assertion and edge events, alert on any rival assertion, key-custody procedure for poster and observer keys | `testnet_readiness.md` §4 item 3 closed |
@@ -1248,7 +1313,7 @@ corpus loop checks that a post-commit is 32 bytes long.
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | MX.1 | L | none | Seeded generator in `LegalKernel/Test/Gen/`: random well-formed `ExtendedState`s over small actor and resource sets, random actions of every kind, signers drawn to hit authorised and unauthorised cases; deterministic from a seed | The generator's own distribution test covers every action kind, both precondition outcomes, present and absent cells, duplicate-cell shapes and epoch boundaries |
-| MX.2 | L | MX.1, RX.3a | Step-verifier corpus: per generated case the pre-root, action, honest bundle, post-root and mutated bundles (forged value, short wire, extra mask bit, wrong cell set, permuted) with expected verdicts | 2,000 cases per PR and 50,000 nightly consumed by `StepVMRootMulti.t.sol`; the twenty probes become a smoke subset |
+| MX.2 | L | MX.1, RX.3a, RX.8b | Step-verifier corpus: per generated case the pre-root, action, honest bundle, post-root and mutated bundles (forged value, short wire, extra mask bit, wrong cell set, permuted) with expected verdicts | 2,000 cases per PR and 50,000 nightly consumed by `StepVMRootMulti.t.sol`; the twenty probes become a smoke subset |
 | MX.3 | M | MX.2 | Coverage gate: every adjudicable kind in {precondition true, false} and, after AD.6, {admissible, inadmissible}; forge line and branch coverage of `StepWrites`, `StepPlan`, `SignInput`, `SmtMultiVerifier` and `KnomosisStepVMRoot` from the corpus alone at least 95% | CI fails on a hole |
 | MX.4 | L | MX.1 | Signing input and CBE: generated `SignedAction`s with the Lean digest, consumed by `SignInput.sol` and the Rust encoders; the Rust-emitted `l1-ingest` `.cxsf` corpora replaced by Lean-emitted ones; ECDSA and keccak vectors sourced from published test vectors and labelled so | Every encoder on every stack has a Lean oracle; `runtime/tests/cross-stack/README.md` is true. These vectors also pin Licio's encoder (LI.1) |
 | MX.5 | S | none | `knomosis-host/src/budget.rs` (decided 2026-12-14: delete, not pin): remove `BudgetGate`, `EpochBudgetState`, `ActorBudget`, `decode_budget_view` and their tests, and `MockKernel`'s budget hook.  The `BudgetPolicy` flag type stays, reduced to what `config.rs` parses and `CommandKernel` forwards to the Lean binary.  The budget-rejection integration tests move to `CommandKernel` against the real kernel | No Rust re-implementation of budget admission and no unchecked "byte-equivalent" claim remains; an `InsufficientBudget` rejection is still exercised over the wire, by Lean |
@@ -1260,7 +1325,9 @@ corpus loop checks that a post-commit is 32 bytes long.
 
 **Problem.**  `CommandKernel` (`knomosis-host/src/kernel.rs`) spawns a
 `knomosis` process per action under a global mutex and replays the
-whole log each time, so cost grows with log length.  It passes
+whole log each time, so cost grows with log length.  The exporters
+(`replay-up-to`, `export-cell-proofs`, the terminate-bundle export)
+also replay from genesis on every query.  It passes
 `--allow-fallback-hash` unconditionally (`kernel.rs:1294`) and drains
 stderr only after exit.  The published 7.5k operations per second is
 `MockKernel`.
@@ -1268,10 +1335,10 @@ stderr only after exit.  The published 7.5k operations per second is
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | CK.3 | S | none | Remove the unconditional `--allow-fallback-hash`; the host refuses to start a kernel whose `hash-check` and `verify-check` fail unless a test-only flag is set | A production start with the fallback binary exits non-zero |
-| CK.1 | L | RX.1 | `knomosis serve`: a long-lived kernel process speaking a length-framed protocol on stdin/stdout, holding `RuntimeState` in memory, calling `runtimeStep` per request; crash recovery by replay from the last snapshot | Per-action cost independent of log length |
+| CK.1 | L | RX.1 | `knomosis serve`: a long-lived kernel process speaking a length-framed protocol on stdin/stdout, holding `RuntimeState` and the CK.5 node cache in memory, calling `runtimeStep` per request; a state snapshot kept at every batch boundary; proof and bundle queries (the exporter subcommands' requests) answered from the nearest snapshot; crash recovery by replay from the last snapshot | Per-action cost independent of log length; a proof query replays at most one batch |
 | CK.2 | M | CK.1 | `PersistentKernel` in `knomosis-host` replacing per-action spawn; stderr drained on its own thread; a watchdog restarts the child | The audit's stderr stall cannot occur (test) |
-| CK.4 | M | CK.2 | Benchmark the real kernel at log lengths 10^3, 10^5 and 10^6 with keccak linked; publish it and relabel the mock figure as transport-only | README and runbook updated |
-| CK.5 | L | CK.4 or RX.5a's trigger | Incremental `commitExtendedState` with `incrementalRoot_eq_commitExtendedState` | Throughput target set from CK.4's first measurement and met |
+| CK.4 | M | CK.2 | Benchmark the real kernel at log lengths 10^3, 10^5 and 10^6 with keccak linked; publish it and relabel the mock figure as transport-only.  Beside it, the blob-space model: bytes per action per kind (from DA.0), actions per blob, actions per second per blob per slot, and blob fee per action at the fork's parameters | README and runbook updated; the README's throughput figure is the lower of execution and DA |
+| CK.5 | L | RX.2, RX.8a | Incremental `commitExtendedState`: a persistent node cache updated per written cell, with `incrementalRoot_eq_commitExtendedState` (from `updateStateCellRoot_eq_commit_of_canonical` and `dropKey_stateCellEntries_perm_of_agree_off`) | RX.5a's entry; per-action root cost O(cells written x depth), checked at 10^5 cells |
 
 ### 11.3 MV: verify the L1 verifier mirror (required for M4)
 
@@ -1287,8 +1354,8 @@ basis of a possible third paper.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| MV.0 | M | PB.1 | Feasibility spike: the current state of EVM and Yul semantics in Lean 4 and of Rust-to-Lean extraction, tried on `SmtMultiVerifier.sol`'s walk and on the Rust CBE integer codec | Go or no-go note naming the target |
-| MV.1 | L+ | MV.0, VS.6, MX.2 | Prove the chosen component equal to its Lean specification on all inputs within stated bounds (split into L units once MV.0 names the target) | The L1 verifier mirror is proved, the README names exactly which code, and the TR.3a register entry closes. A no-go from MV.0 defers the M4 release tag rather than weakening the claim |
+| MV.0 | M | PB.1 | Feasibility spike: the current state of EVM and Yul semantics in Lean 4 and of Rust-to-Lean extraction, tried on `SmtMultiVerifier.sol`'s walk and on the Rust CBE integer codec.  A second candidate target is compared with the per-kind derivations in `StepWrites.sol`: an L1 interpreter for the Lex IR, proved once, with each law compiled to IR, so a law GL adds needs no new mirror proof | Go or no-go note naming the target and the chosen route |
+| MV.1 | L+ | MV.0, VS.6, MX.2, RX.8b | Prove the chosen component equal to its Lean specification on all inputs within stated bounds (split into L units once MV.0 names the target) | The L1 verifier mirror is proved, the README names exactly which code, and the TR.3a register entry closes. A no-go from MV.0 defers the M4 release tag rather than weakening the claim |
 
 ---
 
@@ -1351,6 +1418,27 @@ counts, the defects MX finds, and the vacuity witnesses.
 
 ---
 
+### 12.4 BA: bulk distribution as an accumulator (after M5)
+
+**Problem.**  `distributeOthers` and `proportionalDilute` enumerate
+their recipients, so an action writes O(holders) cells, is refused on
+any resource with more than `maxRecipientsPerBulkAction` (256)
+holders, and cannot be adjudicated by the one-step proof (AD.5
+excludes it).  BA starts after M5 so the audited contracts are not
+reopened before the readiness review.
+
+**Design.**  A per-resource cumulative-index cell records the amount
+distributed per unit held; each holder carries a checkpoint of the
+index at their last touch.  A bulk action updates the index alone; a
+holder's pending share is settled into their balance on the next
+action that reads or writes it.  Every action then writes O(1) cells.
+
+| Unit | Size | Entry | Deliverable | Exit |
+|---|---|---|---|---|
+| BA.1 | L | M5 | Lean: the index and checkpoint cells, the two laws re-expressed over them, settlement folded into `runtimeStep`; conservation (`IsConservative` over settled plus pending amounts), `AmountBounded` and `WriteSetComplete` for both | `FaultProofAdjudicable` true for both laws; AD.5's exclusion removed |
+| BA.2 | M | BA.1 | Step verifier: the new cells in the frontier and their derivations in `StepWrites.sol` and the Rust builders, through the MX generator | MX.3 coverage includes both laws in both precondition outcomes |
+| BA.3 | M | BA.2 | Migration note and a forge invariant test that the sum of settled and pending shares never exceeds the distributed total | Register entry for the 256-recipient cap closed |
+
 ## 13. Milestones and schedule
 
 ### 13.1 Milestones
@@ -1362,12 +1450,12 @@ Each milestone is a version and a fact that can be checked.
 | Milestone | Week | Contents | Version | Evidence |
 |---|---|---|---|---|
 | M0 Truthful baseline | 3 | Phase 0 exit; reader recruited; SP1 submitted; RX.1, RX.2, KR.2 merged | 0.14.x | Every workflow active and green; vacuity gate green with no carve-out |
-| M1 Verifier core | 11 | HP, VS, GM.3; RX.3, RX.4 | 0.14.x | `verifierPostRootMulti_sound` merged; exporter divergence test green |
-| M2 Phase 1 exit | 23 | KR, PT, CB, BD, RX.5 to RX.7; MX and CK (Phase 3 exit); LI.0 to LI.3, LI.5; GL.0 to GL.3 | 0.15.0 | Every headline has a witness, a consumer and an approved statement; real-kernel throughput published; Licio contract test green against a pinned release; the governance laws and their theorems merged in Lean |
-| M3 Protocol proved | 37 | EP.0 to EP.5b, AD.2 to AD.5, DA.0 to DA.3, DA.6a; DG.1 and DG.3 green; GL.4a, GL.4b | 0.16.0 | Edge-protocol safety merged; blob-sourced one-step proof passes the generated corpus; verifier soundness covers the governance actions |
-| M4 Testnet | 49 | EP.6 to EP.8, DG, BF, OP.1 to OP.5, MV, the rest of DA and AD; GL.5a to GL.7 | 0.17.0 | Attack suite and end-to-end scenarios green, the governance scenario included; Sepolia manifest committed; first tagged release |
-| M5 Production-ready L2 | about 61 | LI.4; OP.6 to OP.8 | 0.18.0 | 30-day soak report; external audit with no critical or high finding open; readiness review signed by the owner; Licio pinned to the Sepolia manifest |
-| M6 Publication | after M5 | PB.2 to PB.5 | none | Paper A submitted with its artefact; papers A2 and B drafted |
+| M1 Verifier core | 12 | HP, RX.8, VS, GM.3; RX.3, RX.4 | 0.14.x | `verifierPostRootMulti_sound` merged; exporter divergence test green |
+| M2 Phase 1 exit | 24 | KR, PT, CB, BD, RX.5 to RX.7; MX and CK (Phase 3 exit); LI.0 to LI.3, LI.5; GL.0 to GL.3 | 0.15.0 | Every headline has a witness, a consumer and an approved statement; real-kernel throughput published; Licio contract test green against a pinned release; the governance laws and their theorems merged in Lean |
+| M3 Protocol proved | 38 | EP.0 to EP.5b, AD.2 to AD.5, DA.0 to DA.3, DA.6a; DG.1 and DG.3 green; GL.4a, GL.4b | 0.16.0 | Edge-protocol safety merged; blob-sourced one-step proof passes the generated corpus; verifier soundness covers the governance actions |
+| M4 Testnet | 50 | EP.6 to EP.8, DG, BF, OP.1 to OP.5, MV, the rest of DA and AD; GL.5a to GL.7 | 0.17.0 | Attack suite and end-to-end scenarios green, the governance scenario included; Sepolia manifest committed; first tagged release |
+| M5 Production-ready L2 | about 62 | LI.4; OP.6 to OP.8 | 0.18.0 | 30-day soak report; external audit with no critical or high finding open; readiness review signed by the owner; Licio pinned to the Sepolia manifest |
+| M6 Publication | after M5 | PB.2 to PB.5; BA runs beside it | none | Paper A submitted with its artefact; papers A2 and B drafted |
 
 Compared with the draft (M1 week 10, M2 week 21, M3 week 37, M4 week
 50, M5 week 57), M0 to M2 move by about a week because the estimates
@@ -1383,20 +1471,24 @@ an estimate that assumes the auditor starts at M4 and reports within
 six weeks, with four weeks for fixes and re-review.  Publication has
 no week: it starts when M5 holds.
 
+The 2026-12-17 revision (§2.2) moves M1 to M5 by about one week:
+RX.8a joins the path to M1, and the later milestones inherit the
+shift.  BA runs after M5 and moves no milestone.
+
 ### 13.2 Lane schedule
 
 | Weeks | Proof lane (human-gated) | Runtime and mirror lanes (agents) | Documents and Licio lanes |
 |---|---|---|---|
 | 1 to 3 | QG.0, QG.2, QG.10, GM.1; prepare SP1 | RX.1, RX.2, KR.2, QG.4, QG.5, CK.3, MX.5 | TR.0 to TR.7, TR.9, GM.2, GM.4, PB.1, LI.5 |
-| 3 to 5 | HP.1, HP.4a | RX.3a to RX.3c, RX.4, MX.1 | TR.8a, LI.0 |
-| 5 to 10 | VS.1a to VS.8, VS.10; HP.4b | RX.5a, RX.5b, RX.6, RX.7, MX.2 to MX.4, CK.1, CK.2, PT.1 | TR.8b, LI.2, MV.0, GL.0 |
-| 10 to 11 | GM.3; prepare SP2 and SP2g | MX.6 to MX.8, CK.4, PT.2, PT.3 | GL.0 review |
-| 11 to 19 | KR.1, KR.3 to KR.6, CB, BD.3, GL.2a, GL.2b | BD.2a, BD.2b, AD.5, GL.1a to GL.1c, GL.3, CK.5 (if triggered) | EP.0, DA.0 design notes; LI.1 |
-| 19 to 23 | prepare SP3 | BF.3 | LI.3 |
-| 23 to 37 | EP.1 to EP.5b, AD.2b, AD.4, DA.1b, DA.6a, GL.4b | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, AD.7, DG.1a to DG.3, GL.4a | MV.1 |
-| 37 to 49 | EP.6a, EP.6b, EP.7, EP.8, DA.7a | DA.5, DA.6b, DA.6c, DA.7b, DA.8, DG.4a to DG.7, BF.1, BF.2, BF.4, OP.1 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, trust-model updates |
-| 49 to 61 | | OP.6; OP.7 fixes as the report arrives | LI.4, OP.8 |
-| after M5 | | | PB.2 to PB.5 |
+| 3 to 6 | HP.1, HP.4a, RX.8a | RX.3a to RX.3c, RX.4, MX.1, RX.8b, RX.8c | TR.8a, LI.0 |
+| 6 to 11 | VS.1a to VS.8, VS.10; HP.4b | CK.5, RX.5a, RX.5b, RX.6, RX.7, MX.2 to MX.4, CK.1, CK.2, PT.1 | TR.8b, LI.2, MV.0, GL.0 |
+| 11 to 12 | GM.3; prepare SP2 and SP2g | MX.6 to MX.8, CK.4, PT.2, PT.3 | GL.0 review |
+| 12 to 20 | KR.1, KR.3 to KR.6, CB, BD.3, GL.2a, GL.2b | BD.2a, BD.2b, AD.5, GL.1a to GL.1c, GL.3 | EP.0, DA.0 design notes; LI.1 |
+| 20 to 24 | prepare SP3 | BF.3 | LI.3 |
+| 24 to 38 | EP.1 to EP.5b, AD.2b, AD.4, DA.1b, DA.6a, GL.4b | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, AD.7, DG.1a to DG.3, GL.4a | MV.1 |
+| 38 to 50 | EP.6a, EP.6b, EP.7, EP.8, DA.7a | DA.5, DA.6b, DA.6c, DA.7b, DA.8, DG.4a to DG.7, BF.1, BF.2, BF.4, OP.1 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, trust-model updates |
+| 50 to 62 | | OP.6; OP.7 fixes as the report arrives | LI.4, OP.8 |
+| after M5 | | BA.1 to BA.3 | PB.2 to PB.5 |
 
 ---
 
@@ -1412,7 +1504,7 @@ no week: it starts when M5 holds.
 | Blob tooling or fork parameters change during the work (BPO forks, PeerDAS wrapper) | Medium | DA rework | DA.0 pins a named fork; the blob maximum is configuration; `IActionSource` isolates blob code |
 | A dispute transaction exceeds the EIP-7825 per-transaction gas cap | Low to medium | One-step proofs for large actions cannot be submitted | DG.7 checks every dispute transaction against 2^24 gas; DA.0 sets a maximum action size from the opening cost |
 | The KZG library brings FFI and a large dependency | Medium | `unsafe` and supply-chain surface | Isolated in `knomosis-blob`; only poster and observer link it |
-| RX.5 makes per-action cost O(state) | Medium | Runtime slows sharply | RX.5a measures; past 5 ms at 10^5 cells, CK.5 moves ahead |
+| RX.8a's re-proof of the SMT injectivity chain runs long | Medium | M1 slips beyond its one-week allowance | Timebox of two weeks; past it, VS starts on the uncompressed walk and RX.8 moves behind VS.6 with a recorded re-proof cost for VS and MV.1 |
 | No external reader is found | Medium | Statement errors recur | After four weeks, independent-agent statement review plus a 48-hour human re-read, stated in the papers |
 | Scope growth resumes | High, on past behaviour | Nothing reaches M2 | §3.3 freeze; a new workstream needs an entry here with entry and exit conditions |
 | GL grows past the six action types Licio defines, or lands after the mirrors are closed | Medium | The step verifier and both mirrors are reopened; M4 slips | The lift in §3.3 names GL only; GL.1 is scheduled before AD.6 and MX.3 close; the §9.6 fallback keeps governance laws out of the Sepolia policy table rather than delaying M4 |
@@ -1528,13 +1620,13 @@ above uses the corrected fact.
 | PB | PB.1 (M), PB.2 (L), PB.3 (M), PB.4 (L), PB.5 (M) | 5 |
 | HP | HP.1 (M), HP.2 (S), HP.3 (M), HP.4a (L), HP.4b (M), HP.5 (S) | 6 |
 | VS | VS.1a (M), VS.1b (L), VS.2 (M), VS.3 (S), VS.4 (M), VS.5 (M), VS.6 (M), VS.7 (S), VS.8 (M), VS.10 (M) | 10 |
-| RX | RX.1 (M), RX.2 (S), RX.3a (L), RX.3b (M), RX.3c (M), RX.4 (M), RX.5a (L), RX.5b (M), RX.6 (M), RX.7 (M) | 10 |
+| RX | RX.1 (M), RX.2 (S), RX.3a (L), RX.3b (M), RX.3c (M), RX.4 (M), RX.5a (L), RX.5b (M), RX.6 (M), RX.7 (M), RX.8a (L), RX.8b (M), RX.8c (M) | 13 |
 | KR | KR.1 (M), KR.2 (M), KR.3 (S), KR.4 (M), KR.5 (S), KR.6 (L), KR.7 (S) | 7 |
 | PT | PT.1 (M), PT.2 (M), PT.3 (S) | 3 |
 | CB | CB.1 (M), CB.2 (S), CB.3 (L), CB.4 (M), CB.5 (M) | 5 |
 | BD | BD.1 (S), BD.2a (M), BD.2b (M), BD.3 (M) | 4 |
 | GL | GL.0 (M), GL.1a (L), GL.1b (L), GL.1c (M), GL.2a (M), GL.2b (M), GL.3 (S), GL.4a (L), GL.4b (M), GL.5a (L), GL.5b (L), GL.6 (M), GL.7 (M) | 13 |
-| DA | DA.0 (M), DA.1a (M), DA.1b (M), DA.2 (M), DA.3 (L), DA.4 (L), DA.5 (L), DA.6a (M), DA.6b (M), DA.6c (M), DA.7a (M), DA.7b (M), DA.8 (M), DA.9 (S) | 14 |
+| DA | DA.0 (M), DA.1a (L), DA.1b (M), DA.2 (M), DA.3 (L), DA.4 (L), DA.5 (L), DA.6a (M), DA.6b (M), DA.6c (M), DA.7a (M), DA.7b (M), DA.8 (M), DA.9 (S) | 14 |
 | EP | EP.0 (M), EP.1 (M), EP.2 (L), EP.3 (M), EP.4 (M), EP.5a (L), EP.5b (M), EP.6a (L), EP.6b (M), EP.7 (M), EP.8 (M) | 11 |
 | AD | AD.2a (M), AD.2b (M), AD.3 (M), AD.4 (M), AD.5 (S), AD.6 (L), AD.7 (M) | 7 |
 | DG | DG.1a (L), DG.1b (L), DG.1c (S), DG.2 (M), DG.3 (L), DG.4a (L), DG.4b (L), DG.4c (M), DG.5 (M), DG.6 (M), DG.7 (S) | 11 |
@@ -1544,4 +1636,5 @@ above uses the corrected fact.
 | CK | CK.1 (L), CK.2 (M), CK.3 (S), CK.4 (M), CK.5 (L) | 5 |
 | MV | MV.0 (M), MV.1 (L+) | 2 |
 | LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S) | 6 |
-| Total | | 166 |
+| BA | BA.1 (L), BA.2 (M), BA.3 (M) | 3 |
+| Total | | 172 |
