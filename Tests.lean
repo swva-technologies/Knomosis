@@ -92,6 +92,7 @@ import Lex.Test.DSL.ImplLowering
 import Lex.Test.DSL.Property
 import Lex.Test.Tools.Common
 import LegalKernel.Test.Meta.RegistryFixture
+import LegalKernel.Test.Meta.VacuityFixture
 import LegalKernel.Test.Meta.Registry
 import Lex.Test.Tools.Codegen
 import Lex.Test.Tools.Diff

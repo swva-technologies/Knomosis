@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "e7ac2a19ab3135c9955c9c0d24a14bdb50f752c4adc006083bbf01225be6b571"
+    "source_digest": "359f61e991ec33c2305d4e094e5bd7b7006f86e8328a83d02646c80f477367a8"
   },
   "summary": {
-    "module_count": 352,
-    "declaration_count": 6104
+    "module_count": 354,
+    "declaration_count": 6126
   },
   "modules": [
     {
@@ -33,6 +33,24 @@
           "line": 24,
           "called": [
             "aggregate"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "AxiomSweep",
+      "path": "AxiomSweep.lean",
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "kind": "def",
+          "name": "main",
+          "line": 24,
+          "called": [
+            "discoverModules",
+            "loadEnvironment",
+            "sweep",
+            "theorems"
           ]
         }
       ]
@@ -38633,12 +38651,12 @@
     {
       "module": "LegalKernel.Meta.Headlines",
       "path": "LegalKernel/Meta/Headlines.lean",
-      "declaration_count": 1,
+      "declaration_count": 17,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 22,
+          "line": 26,
           "called": [
             "Reachable.refl",
             "Reachable.trans",
@@ -38648,6 +38666,152 @@
             "invariant_preservation",
             "invariant_preservation_via_laws",
             "invariants_compose"
+          ]
+        },
+        {
+          "kind": "namespace",
+          "name": "HeadlineWitness",
+          "line": 41,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "emptyState",
+          "line": 44,
+          "called": [
+            "State"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "alwaysAdmissible",
+          "line": 47,
+          "called": [
+            "Transition"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "neverAdmissible",
+          "line": 51,
+          "called": [
+            "Transition"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "trivialInvariant",
+          "line": 55,
+          "called": [
+            "State"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "oneEntry",
+          "line": 58,
+          "called": [
+            "HeadlineWitness",
+            "impl_refines_spec"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "impl_refines_spec_witness",
+          "line": 67,
+          "called": [
+            "alwaysAdmissible",
+            "emptyState",
+            "impl_noop_if_not_pre",
+            "impl_refines_spec"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "impl_noop_if_not_pre_witness",
+          "line": 73,
+          "called": [
+            "emptyState",
+            "impl_noop_if_not_pre",
+            "invariant_preservation",
+            "neverAdmissible"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "invariant_preservation_witness",
+          "line": 78,
+          "called": [
+            "base",
+            "emptyState",
+            "invariant_preservation",
+            "invariants_compose",
+            "trivialInvariant"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "invariants_compose_witness",
+          "line": 83,
+          "called": [
+            "Reachable.trans",
+            "base",
+            "emptyState",
+            "invariants_compose",
+            "trivialInvariant"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "reachable_trans_witness",
+          "line": 89,
+          "called": [
+            "Reachable.trans",
+            "alwaysAdmissible",
+            "base",
+            "emptyState",
+            "invariant_preservation_via_laws",
+            "step",
+            "step_impl"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "invariant_preservation_via_laws_witness",
+          "line": 96,
+          "called": [
+            "alwaysAdmissible",
+            "base",
+            "emptyState",
+            "invariant_preservation_via_laws",
+            "trivialInvariant"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "find?_insert_self_witness",
+          "line": 103,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "find?_insert_other_witness",
+          "line": 108,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "sumValues_insert_absent_witness",
+          "line": 113,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "sumValues_insert_present_witness",
+          "line": 119,
+          "called": [
+            "LegalKernel",
+            "oneEntry"
           ]
         }
       ]
@@ -64012,17 +64176,18 @@
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Meta.RegistryTests",
-          "line": 22,
+          "line": 23,
           "called": [
             "LegalKernel.Meta",
             "LegalKernel.Test",
+            "LegalKernel.Tools.AxiomSweep",
             "LegalKernel.Tools.DeclRegistry"
           ]
         },
         {
           "kind": "def",
           "name": "fixtureNs",
-          "line": 27,
+          "line": 28,
           "called": [
             "LegalKernel.Test.Meta.RegistryFixture"
           ]
@@ -64030,7 +64195,7 @@
         {
           "kind": "def",
           "name": "loadFixture",
-          "line": 29,
+          "line": 30,
           "called": [
             "LegalKernel.Test.Meta.RegistryFixture",
             "loadEnvironment"
@@ -64039,11 +64204,13 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 33,
+          "line": 34,
           "called": [
+            "LegalKernel.Test",
             "LegalKernel.Test.Meta.RegistryFixture",
             "LegalKernel.Test.Meta.RegistryTests",
             "TestCase",
+            "axiomsOf",
             "fixtureAxiom",
             "fixtureNs",
             "fixture_api",
@@ -64053,8 +64220,10 @@
             "fixture_uses_axiom",
             "headlines",
             "isApi",
+            "loadEnvironment",
             "loadFixture",
             "moduleOf?",
+            "sweep",
             "theorems",
             "witnessesFor"
           ]
@@ -74504,7 +74673,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 233,
+          "line": 234,
           "called": [
             "runAll"
           ]
@@ -74620,6 +74789,50 @@
             "readAllowlist",
             "scanFile",
             "searchRoots"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "Tools.AxiomSweep",
+      "path": "Tools/AxiomSweep.lean",
+      "declaration_count": 5,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Tools.AxiomSweep",
+          "line": 24,
+          "called": [
+            "LegalKernel.Tools.DeclRegistry"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "canonicalAxioms",
+          "line": 29,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "axiomsOf",
+          "line": 32,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "Violation",
+          "line": 37,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "sweep",
+          "line": 47,
+          "called": [
+            "DeclInfo",
+            "LegalKernel.Tools.AxiomSweep",
+            "Violation",
+            "axiomsOf"
           ]
         }
       ]

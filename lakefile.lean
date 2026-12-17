@@ -353,6 +353,17 @@ lean_exe axiom_sweep where
   root := `AxiomSweep
   supportInterpreter := true
 
+/-- QG.2 — vacuity-gate library: every headline with Prop hypotheses
+    needs a `@[witness_for]` of the mechanically derived type. -/
+lean_lib VacuityGateLib where
+  roots := #[`Tools.VacuityGate]
+
+/-- QG.2 — `lake exe vacuity_gate [--report-only]`. -/
+@[default_target]
+lean_exe vacuity_gate where
+  root := `VacuityGate
+  supportInterpreter := true
+
 /-- AR.9 / M-10 — production-import-of-test-module audit.  Scans
     every `.lean` file in the production source roots
     (`LegalKernel/`, `Lex/`, `Tools/`, `Deployments/`, plus the

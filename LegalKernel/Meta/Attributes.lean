@@ -123,7 +123,9 @@ private def parseHeadline (stx : Syntax) : AttrM DeclTag := do
     | throwError "@[headline]: the property must be a string literal"
   if property.isEmpty then throwError "@[headline]: the property must not be empty"
   let indexBound ← if stx[3].isNone then pure none else do
-    let opt := stx[3][0]
+    -- `(&" minIndex " ident num)?` is a null node holding the three
+    -- children directly.
+    let opt := stx[3]
     let some bound := opt[2].isNatLit?
       | throwError "@[headline]: minIndex bound must be a numeral"
     pure (some { binder := opt[1].getId, bound })

@@ -239,6 +239,14 @@ jobs:
         # anywhere in a proof's dependency cone appears as sorryAx.
         run: lake exe axiom_sweep
 
+      - name: lake exe vacuity_gate (QG.2, report-only until GM.1)
+        # Every @[headline] with a Prop hypothesis needs a @[witness_for]
+        # whose type is definitionally the derived "∃ binders, True"
+        # proposition (with the minIndex bound for trace-indexed ones).
+        # Report-only until GM.1 deletes the ResponseTrace headlines;
+        # GM.1 drops --report-only in the same PR.
+        run: lake exe vacuity_gate --report-only
+
       - name: audit register gate (TR.3a)
         # Every finding in docs/audits/register.yaml carries a status and
         # evidence that resolves against the tree; an open finding names

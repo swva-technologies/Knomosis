@@ -10,9 +10,10 @@
 import LegalKernel.Test.Framework
 import Tools.DeclRegistry
 import Tools.AxiomSweep
+import Tools.VacuityGate
 
 /-!
-# Declaration-registry and axiom-sweep self-tests (QG.0, QG.1)
+# Declaration-registry, axiom-sweep and vacuity-gate self-tests (QG.0–QG.2)
 
 Loads `LegalKernel.Test.Meta.RegistryFixture` from its `.olean` and
 checks the walker finds each tag with the right arguments, plus the
@@ -23,7 +24,7 @@ trusted-core headlines attached from outside their files by
 namespace LegalKernel.Test.Meta.RegistryTests
 
 open Lean LegalKernel.Test LegalKernel.Meta LegalKernel.Tools.DeclRegistry
-open LegalKernel.Tools.AxiomSweep
+open LegalKernel.Tools.AxiomSweep LegalKernel.Tools.VacuityGate
 
 private def fixtureNs : Name := `LegalKernel.Test.Meta.RegistryFixture
 
@@ -70,6 +71,38 @@ def tests : List TestCase := [
       let extra := (axiomsOf env `LegalKernel.impl_refines_spec).filter
         (!canonicalAxioms.contains ·)
       unless extra.isEmpty do throw (IO.userError s!"unexpected axioms {extra}") },
+  { name := "vacuity gate: verdicts on the fixture headlines (QG.2)"
+    body := do
+      let env ← loadEnvironment #[`LegalKernel.Test.Meta.VacuityFixture]
+      let vs ← checkAll env
+      let ns : Name := `LegalKernel.Test.Meta.VacuityFixture
+      let verdict (n : Name) : IO (Option Finding) := do
+        let some v := vs.find? (·.headline == ns ++ n)
+          | throw (IO.userError s!"no verdict for {n}")
+        pure v.finding
+      -- The ResponseTrace shape: an empty-trace witness must not pass.
+      match ← verdict `short_trace_headline with
+      | some (.wrongType ..) => pure ()
+      | _ => throw (IO.userError "the k = 0 witness of a minIndex 2 headline passed")
+      -- A witness for a weaker hypothesis set must not pass.
+      match ← verdict `two_hypotheses with
+      | some (.wrongType ..) => pure ()
+      | _ => throw (IO.userError "a witness dropping a hypothesis passed")
+      match ← verdict `unwitnessed with
+      | some .noWitness => pure ()
+      | _ => throw (IO.userError "a headline with no witness passed")
+      if (← verdict `witnessed).isSome then
+        throw (IO.userError "a correctly witnessed headline failed")
+      if (← verdict `long_trace_headline).isSome then
+        throw (IO.userError "a length-2 witness of a minIndex 2 headline failed") },
+  { name := "vacuity gate: every trusted-core headline is witnessed"
+    body := do
+      let env ← loadFixture
+      let vs ← checkAll env
+      let bad := vs.filter fun v =>
+        v.finding.isSome && (`LegalKernel.Test).isPrefixOf v.headline == false
+      unless bad.isEmpty do
+        throw (IO.userError s!"unwitnessed: {bad.map (·.headline)}") },
   { name := "Kernel.lean headlines are tagged from outside the trusted file"
     body := do
       let env ← loadFixture
