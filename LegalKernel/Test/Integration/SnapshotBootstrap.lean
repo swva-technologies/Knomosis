@@ -115,7 +115,7 @@ def correctAnchorAcceptance : TestCase := {
     `bootstrap`-from-genesis.
 
     Workstream EI (EI.8.b) shipped the extensional-equality
-    lemma `commitExtendedState_subcommits_extensional_eq_under_collision_free`
+    lemma `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
     that lifts hash-equality to per-sub-state `Equiv` equality.
     This baseline test continues to use the hash-equality check
     because it covers the empty-log path where the two states

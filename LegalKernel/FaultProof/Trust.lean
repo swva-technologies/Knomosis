@@ -143,7 +143,7 @@ The Lean-side packaging:
     composition of `terminal_disagreement_implies_sequencer_claim_wrong`
     (the type-level wrongness of the sequencer's claim at the
     terminal range) with the L1 step VM's coherence (#225,
-    `recomputeCommitment_coherent_with_kernelOnlyApply`).  The
+    `recomputeCommitment_coherent_with_productionApplyBudget`).  The
     latter is established in `Coherence.lean`; this theorem
     composes the L2-side content. -/
 theorem trust_model_upgrade_composite

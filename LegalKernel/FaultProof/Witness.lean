@@ -62,12 +62,15 @@ open LegalKernel.Runtime
     use-site by passing the verifier function as an argument
     rather than relying on the global opaque.
 
-    Production deployments link this opaque to a Rust watcher
-    crate (`runtime/knomosis-faultproof-observer`, deferred per the
-    plan §H.10.5).  Until that crate ships, the production
-    behavior at the Lean level is to return `false`, ensuring no
-    witness is constructible without an explicit deployment-time
-    binding. -/
+    The observer crate (`runtime/knomosis-faultproof-observer`)
+    has shipped, but it watches L1 from its own process and does
+    NOT bind this opaque: there is no `@[extern]` on it, so the
+    compiled runtime evaluates it to the `Inhabited Bool` default,
+    `false`.  Logically its value is unknown — no theorem can
+    assume either answer — and at runtime no witness is
+    constructible from it.  The rollback path is therefore reached
+    only through callers that pass a verifier function explicitly,
+    as the tests do. -/
 opaque l1FaultProofVerifier
     (bindingHash : ByteArray) (gameId : Nat)
     (winner : ActorId) (revertFromIdx : LogIndex) : Bool

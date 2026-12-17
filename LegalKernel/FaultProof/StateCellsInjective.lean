@@ -507,7 +507,7 @@ private theorem cell_transfer (es₁ es₂ : ExtendedState)
     step VM has, so it is exactly what the fault-proof game needs.
 
     This replaces
-    `commitExtendedState_subcommits_extensional_eq_under_collision_free`
+    `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
     (EI.8) for the cell root.  The conclusion is behavioural rather
     than `ExtendedState.extEq` because `extEq` is not reachable and
     should not be: `State.Equiv` separates a resource present with an

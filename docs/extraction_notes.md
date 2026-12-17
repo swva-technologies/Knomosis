@@ -179,7 +179,7 @@ name the precise swap-points and consuming theorems.
   * **L1 mirror.**  The EVM `KECCAK256` opcode.
   * **Consuming Lean theorems.**  Every
     `*_under_collision_free` lemma, most notably:
-    `commitExtendedState_subcommits_extensional_eq_under_collision_free`
+    `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
     (Workstream EI.8.b / Workstream H),
     `smtCellProof_sound_under_collision_free` (SC.1.d),
     `smtCellProof_no_value_substitution` (SC.1.e),

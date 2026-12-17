@@ -14,7 +14,7 @@ LegalKernel.FaultProof.SmtInjective — injectivity of the SMT root.
 
 `commitExtendedState` hashes seven concatenated sub-state ENCODINGS,
 and its injectivity is proved by decomposing that concatenation
-(`commitExtendedState_subcommits_extensional_eq_under_collision_free`,
+(`commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`,
 EI.8).  Replacing it with a root over CELLS — which is what makes a
 post-root computable on L1 from a pre-root plus the step's proven
 writes — replaces that argument wholesale: the SMT root is not a

@@ -1617,7 +1617,7 @@ now the concrete `bridgeEscrowBalance` (`Bridge/Accounting.lean`).
 Plan: `docs/dev_history/encoder_injectivity_plan.md`
 
 Complete (EI.0–EI.8).  Headline: `State.encode_injective` →
-`commitExtendedState_subcommits_extensional_eq_under_collision_free`.
+`commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`.
 
 ### Lex language (Workstream LX)
 
