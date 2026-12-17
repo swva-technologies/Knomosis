@@ -2485,72 +2485,12 @@ A failing CI blocks merge.
 
 ## 10. Threat Model
 
-We enumerate the threats the kernel is and is not designed to defend
-against, and the trust assumptions on which the defences depend.
-
-### 10.1 In-Scope Threats
-
-- **Malicious laws** that attempt to violate a deployed invariant.
-  Defence: invariants are inductive, so a law that violated them would
-  fail to compile. Status: defended by `invariant_preservation`.
-- **Forged certifications.** A `Legal s t` value can only be
-  constructed by exhibiting a proof of `t.pre s`; forging one requires
-  forging a Lean proof, which requires a soundness bug in Lean.
-  Defence: type system. Status: as strong as Lean.
-- **State corruption via partial transitions.** A transition whose
-  precondition fails leaves state untouched. Status: defended by
-  `impl_noop_if_not_pre`.
-- **Non-deterministic divergence between replicas.** Defence: the
-  kernel is purely functional. Status: defended by typing.
-- **Replay of old authorised transitions.** Defence: per-actor nonces
-  (Section 8.5). Status: planned for Phase 3.
-
-### 10.2 Out-of-Scope Threats
-
-- **Compromise of the operating system or hardware** running the
-  kernel. The kernel cannot defend against an attacker who can
-  arbitrarily modify memory. Mitigation: deploy on hardened hosts;
-  use attestation.
-- **Compromise of the Lean type checker.** A flaw in Lean's type
-  theory would invalidate kernel proofs. Mitigation: track Lean
-  releases; pin to audited versions.
-- **Compromise of cryptographic primitives.** A break of the
-  signature scheme would invalidate the authority layer. Mitigation:
-  use widely-reviewed schemes; design to allow algorithmic agility.
-- **Liveness attacks.** The kernel guarantees safety, not liveness.
-  An adversary that prevents transitions from being submitted (DoS)
-  cannot violate invariants but can prevent progress. Mitigation:
-  deployment-level concerns (rate limiting, redundancy).
-
-### 10.3 Trust Assumptions
-
-To rely on the kernel's guarantees, you must trust:
-
-1. The Lean 4 type checker (a few thousand lines of well-reviewed C++).
-2. The `Std` library's `RBMap` (bounded by Phase 1 audit; see Section
-   7.4).
-3. The kernel module of Section 4.12.
-4. The operating system kernel and hardware on which Lean runs.
-5. (For authorised transitions only) The cryptographic primitives.
-
-Note that *you do not trust* the law authors, the application
-developers, the oracle providers, or the network operators. Their
-malice is bounded by what the kernel will accept.
-
-### 10.4 Side Channels
-
-The kernel's pure-functional structure has no observable side channels
-*within the Lean runtime*. After extraction (Phase 5), timing channels
-become possible:
-
-- Signature verification time may leak signing key material; use
-  constant-time implementations.
-- `RBMap.find?` is logarithmic but not constant-time; this can in
-  principle leak which keys are present. For most deployments this is
-  acceptable; for high-assurance ones, swap `RBMap` for a
-  constant-time data structure (perforce a non-trivial change).
-
-These mitigations are deployment-time, not kernel-time, decisions.
+The threat model and the trust assumptions live in
+[`docs/TRUST_MODEL.md`](TRUST_MODEL.md), which states what an end user
+trusts as the code stands today and which remediation-plan unit removes
+each item.  The earlier text of this section described the kernel in
+isolation and predated the bridge, the fault proof and the L1
+contracts; it is kept in git history.
 
 ---
 
@@ -5170,7 +5110,7 @@ equality:
 
   * `commitExtendedState_subcommits_bytes_eq_under_collision_free`
     establishes per-sub-state CBE-bytes equality (theorem #220).
-  * `commitExtendedState_subcommits_extensional_eq_under_collision_free`
+  * `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
     (Workstream EI, EI.8.b) lifts bytes-equality to extensional
     `Std.TreeMap.Equiv` on every map-backed sub-state, packaged
     as `ExtendedState.extEq`.  This is the form most downstream
@@ -5899,7 +5839,7 @@ LocalPolicyInjective, BridgeInjective}.lean` plus
 `LegalKernel/FaultProof/Commit.lean` for the shipped theorems.
 
 The headline composition theorem
-`commitExtendedState_subcommits_extensional_eq_under_collision_free`
+`commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
 in `FaultProof/Commit.lean` lifts the existing bytes-equality
 theorem `commitExtendedState_subcommits_bytes_eq_under_collision_free`
 to extensional state equality (`ExtendedState.extEq`).  Per-
@@ -6052,7 +5992,7 @@ to the relevant theorems.
     `hashBytes` opaque in `Runtime/Hash.lean`, linked at runtime
     to `runtime/knomosis-hash-keccak256` (RH-A.2).  *Consumes:*
     every `*_under_collision_free` lemma (most notably
-    `commitExtendedState_subcommits_extensional_eq_under_collision_free`,
+    `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`,
     `smtCellProof_sound_under_collision_free`,
     `verifyProof_sound`, `eip712Wrap_injective`).  *L1 mirror:*
     the EVM `KECCAK256` opcode.
