@@ -3,7 +3,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -->
 
 <p align="center">
@@ -29,14 +29,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hatter6822/Knomosis/actions/workflows/ci.yml">
-    <img alt="Lean CI" src="https://img.shields.io/github/actions/workflow/status/hatter6822/Knomosis/ci.yml?branch=main&label=Lean%20CI" />
+  <a href="https://github.com/swva-technologies/Knomosis/actions/workflows/ci.yml">
+    <img alt="Lean CI" src="https://img.shields.io/github/actions/workflow/status/swva-technologies/Knomosis/ci.yml?branch=main&label=Lean%20CI" />
   </a>
-  <a href="https://github.com/hatter6822/Knomosis/actions/workflows/ci-rust.yml">
-    <img alt="Rust CI" src="https://img.shields.io/github/actions/workflow/status/hatter6822/Knomosis/ci-rust.yml?branch=main&label=Rust%20CI" />
+  <a href="https://github.com/swva-technologies/Knomosis/actions/workflows/ci-rust.yml">
+    <img alt="Rust CI" src="https://img.shields.io/github/actions/workflow/status/swva-technologies/Knomosis/ci-rust.yml?branch=main&label=Rust%20CI" />
   </a>
-  <a href="https://github.com/hatter6822/Knomosis/actions/workflows/ci-solidity.yml">
-    <img alt="Solidity CI" src="https://img.shields.io/github/actions/workflow/status/hatter6822/Knomosis/ci-solidity.yml?branch=main&label=Solidity%20CI" />
+  <a href="https://github.com/swva-technologies/Knomosis/actions/workflows/ci-solidity.yml">
+    <img alt="Solidity CI" src="https://img.shields.io/github/actions/workflow/status/swva-technologies/Knomosis/ci-solidity.yml?branch=main&label=Solidity%20CI" />
   </a>
   <img alt="Version" src="https://img.shields.io/badge/version-v0.14.3-blue" />
   <img alt="Lean" src="https://img.shields.io/badge/Lean-4.29.1-10b981" />

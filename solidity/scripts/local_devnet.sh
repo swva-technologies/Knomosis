@@ -5,7 +5,7 @@
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
 # under certain conditions. See:
-#   https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+#   https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 #
 # Local devnet end-to-end deploy + verification (Workstream F.3 / P2).
