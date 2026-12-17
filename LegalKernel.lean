@@ -328,6 +328,7 @@ import LegalKernel.FaultProof.StateCellsInjective
 import LegalKernel.FaultProof.ProductionApply
 import LegalKernel.Encoding.KernelStep
 import LegalKernel.Encoding.GameState
+import LegalKernel.Meta.Headlines
 
 namespace LegalKernel
 

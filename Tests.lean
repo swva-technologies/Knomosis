@@ -91,6 +91,8 @@ import Lex.Test.DSL.Law
 import Lex.Test.DSL.ImplLowering
 import Lex.Test.DSL.Property
 import Lex.Test.Tools.Common
+import LegalKernel.Test.Meta.RegistryFixture
+import LegalKernel.Test.Meta.Registry
 import Lex.Test.Tools.Codegen
 import Lex.Test.Tools.Diff
 import Lex.Test.Tools.Format
@@ -530,6 +532,9 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.StepVMCoherence.tests)
   failed := failed + (← runAll "faultproof-terminate-bundle"
                                     LegalKernel.Test.FaultProof.TerminateBundle.tests)
+  -- Remediation plan QG.0 — declaration registry.
+  failed := failed + (← runAll "meta-decl-registry"
+                                    LegalKernel.Test.Meta.RegistryTests.tests)
   if failed = 0 then
     IO.println "ALL TESTS PASSED"
     pure 0

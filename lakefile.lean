@@ -325,6 +325,21 @@ lean_exe deferral_audit where
   root := `DeferralAudit
   supportInterpreter := true
 
+/-- Declaration-registry library (remediation plan QG.0): loads the
+    compiled environment and answers which theorems exist, where, and
+    which carry `@[headline]` / `@[witness_for]` / `@[api]`.  Shared by
+    the `decl_registry` executable, the gates built on it, and the test
+    driver's self-tests. -/
+lean_lib DeclRegistryLib where
+  roots := #[`Tools.DeclRegistry]
+
+/-- QG.0 — `lake exe decl_registry --list` prints every theorem with
+    its module and tags; `--headlines` prints the headline set. -/
+@[default_target]
+lean_exe decl_registry where
+  root := `DeclRegistry
+  supportInterpreter := true
+
 /-- AR.9 / M-10 — production-import-of-test-module audit.  Scans
     every `.lean` file in the production source roots
     (`LegalKernel/`, `Lex/`, `Tools/`, `Deployments/`, plus the

@@ -227,6 +227,12 @@ jobs:
         # deferral language.  Non-zero exit blocks the merge.
         run: lake exe deferral_audit
 
+      - name: lake exe decl_registry --list (QG.0)
+        # Loads every non-test module's compiled environment and lists
+        # each theorem with its module and @[headline]/@[witness_for]/
+        # @[api] tags; fails if the environment cannot be loaded.
+        run: lake exe decl_registry --list > /dev/null
+
       - name: audit register gate (TR.3a)
         # Every finding in docs/audits/register.yaml carries a status and
         # evidence that resolves against the tree; an open finding names

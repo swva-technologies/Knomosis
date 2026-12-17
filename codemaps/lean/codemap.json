@@ -15,7 +15,7 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "b9e504e318f3959259421a96cd51a70a23b931eeaa32f3ce5ae44ee86b8fa7bf"
+    "source_digest": "0b6e58a286a246d6cb56da30d616aabc3a50294c0906dcc381510f33bd030639"
   },
   "summary": {
     "module_count": 346,
@@ -544,13 +544,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 331,
+          "line": 332,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 347,
+          "line": 348,
           "called": [
             "LegalKernel"
           ]
@@ -34754,7 +34754,7 @@
         {
           "kind": "opaque",
           "name": "l1FaultProofVerifier",
-          "line": 70,
+          "line": 73,
           "called": [
             "ActorId",
             "LogIndex"
@@ -34763,7 +34763,7 @@
         {
           "kind": "structure",
           "name": "FaultProofChallengerWon",
-          "line": 98,
+          "line": 101,
           "called": [
             "LogEntry",
             "LogIndex",
@@ -34773,7 +34773,7 @@
         {
           "kind": "def",
           "name": "FaultProofChallengerWon.of_log_entry",
-          "line": 126,
+          "line": 129,
           "called": [
             "ActorId",
             "FaultProofChallengerWon",
@@ -34785,7 +34785,7 @@
         {
           "kind": "theorem",
           "name": "FaultProofChallengerWon.logIdx_proj",
-          "line": 146,
+          "line": 149,
           "called": [
             "FaultProofChallengerWon",
             "LogEntry",
@@ -34795,7 +34795,7 @@
         {
           "kind": "theorem",
           "name": "FaultProofChallengerWon.action_eq_proj",
-          "line": 152,
+          "line": 155,
           "called": [
             "FaultProofChallengerWon",
             "LogEntry",
@@ -34805,7 +34805,7 @@
         {
           "kind": "def",
           "name": "stateRootConsistent",
-          "line": 185,
+          "line": 188,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -34819,7 +34819,7 @@
         {
           "kind": "def",
           "name": "canonicalCommitAt",
-          "line": 193,
+          "line": 196,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -34833,7 +34833,7 @@
         {
           "kind": "theorem",
           "name": "faultProof_challenger_won_carries_l1_attestation",
-          "line": 210,
+          "line": 213,
           "called": [
             "FaultProofChallengerWon",
             "LogEntry",
@@ -34844,7 +34844,7 @@
         {
           "kind": "def",
           "name": "L1AttestationSemantics",
-          "line": 232,
+          "line": 235,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -34857,7 +34857,7 @@
         {
           "kind": "theorem",
           "name": "faultProof_challenger_won_implies_state_root_wrong",
-          "line": 255,
+          "line": 258,
           "called": [
             "ExtendedState",
             "FaultProof",
@@ -72457,25 +72457,25 @@
         {
           "kind": "def",
           "name": "autoGenSupportedLaws",
-          "line": 928,
+          "line": 929,
           "called": []
         },
         {
           "kind": "def",
           "name": "sanitiseLawIdForTestName",
-          "line": 937,
+          "line": 938,
           "called": []
         },
         {
           "kind": "def",
           "name": "renderTestCaseTemplate",
-          "line": 943,
+          "line": 944,
           "called": []
         },
         {
           "kind": "def",
           "name": "renderConservativeTest",
-          "line": 963,
+          "line": 964,
           "called": [
             "renderTestCaseTemplate",
             "sanitiseLawIdForTestName"
@@ -72484,7 +72484,7 @@
         {
           "kind": "def",
           "name": "renderMonotonicTest",
-          "line": 988,
+          "line": 989,
           "called": [
             "renderTestCaseTemplate",
             "sanitiseLawIdForTestName"
@@ -72493,7 +72493,7 @@
         {
           "kind": "def",
           "name": "renderLocalTest",
-          "line": 1021,
+          "line": 1022,
           "called": [
             "renderTestCaseTemplate",
             "sanitiseLawIdForTestName"
@@ -72502,7 +72502,7 @@
         {
           "kind": "def",
           "name": "renderFreezePreservingTest",
-          "line": 1052,
+          "line": 1053,
           "called": [
             "renderTestCaseTemplate",
             "sanitiseLawIdForTestName"
@@ -72511,7 +72511,7 @@
         {
           "kind": "def",
           "name": "renderPropertyTest",
-          "line": 1073,
+          "line": 1074,
           "called": [
             "renderConservativeTest",
             "renderFreezePreservingTest",
@@ -72522,7 +72522,7 @@
         {
           "kind": "def",
           "name": "emitAutoGenLean",
-          "line": 1091,
+          "line": 1092,
           "called": [
             "LawDecl",
             "renderPropertyTest",
@@ -72532,7 +72532,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 1220,
+          "line": 1221,
           "called": [
             "LegalKernel.Tools.Lex.Codegen",
             "actionFileFences",
@@ -74275,7 +74275,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 231,
+          "line": 233,
           "called": [
             "runAll"
           ]
