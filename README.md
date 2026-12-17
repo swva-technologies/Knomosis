@@ -45,13 +45,20 @@
 
 Knomosis is a **proof-carrying state-transition kernel** in Lean 4 with mechanically mirrored Solidity (L1) and Rust (host-runtime) implementations. It does not hardcode one economy; it formalizes legality itself as a type-level contract so every accepted state transition is accompanied by machine-checkable evidence.
 
+> **What you trust today:** [`docs/TRUST_MODEL.md`](docs/TRUST_MODEL.md) lists every operator, key and unverified component an end user relies on as the code stands, and the remediation unit that removes each one.  Nothing is deployed yet.
+
 ## What Knomosis guarantees
 
-- **Legality as a type**: transitions carry preconditions and executable witnesses, and `step_impl` refines the specification exactly.
-- **Tiny trusted core (TCB)**: only `LegalKernel/Kernel.lean` and `LegalKernel/RBMapLemmas.lean` are trusted kernel files.
-- **No custom axioms in kernel reasoning**: kernel theorems reduce to Lean built-ins only (`propext`, `Classical.choice`, `Quot.sound`).
-- **Cross-stack determinism discipline**: Lean, Solidity, and Rust are kept aligned through explicit fixture corpora and CI gates.
-- **Zero-sorry policy where it matters most**: kernel-adjacent safety checks are continuously audited.
+Each guarantee below cites the theorem or test suite that backs it.  Where the code does not yet back a claim the project makes, the claim is kept and entered as open debt in the audit register ([`docs/audits/register.yaml`](docs/audits/register.yaml)) with the unit that closes it.
+
+- **Legality as a type.**  The executable step refines the specification exactly (`impl_refines_spec`, `LegalKernel/Kernel.lean`), and a transition whose precondition fails changes nothing (`impl_noop_if_not_pre`, same file).
+- **Invariants are inductive.**  An invariant every law preserves holds on every reachable state (`invariant_preservation`, `invariants_compose`, `LegalKernel/Kernel.lean`).
+- **Signed actions cannot be replayed.**  `replay_impossible` and `nonce_uniqueness` (`LegalKernel/Authority/SignedAction.lean`).
+- **Tiny trusted core.**  Only `LegalKernel/Kernel.lean` and `LegalKernel/RBMapLemmas.lean` are trusted kernel files; `lake exe tcb_audit` fails on any import outside `tcb_allowlist.txt`.
+- **No custom axioms.**  The headline theorems depend only on `propext`, `Classical.choice` and `Quot.sound`, checked at build time by `#assert_canonical_axioms` (`LegalKernel/Test/AxiomFootprint.lean`).
+- **Supply is conserved by every conservative law** (`total_supply_global`, `LegalKernel/Conservation.lean`).  **Bridge accounting** holds over bridge-reachable traces (`bridge_chain_conserves`, `bridge_chain_accounting_equation`, `LegalKernel/Bridge/ChainAccounting.lean`); the project's claim that it holds *unconditionally*, over every runtime trace and every action, is open debt `debt-unconditional-accounting`, closed by CB.3 and CB.4.
+- **The state root determines the state.**  Two states behind one published root read identically through every cell (`commitExtendedState_determines_cells`, `LegalKernel/FaultProof/StateCellsInjective.lean`), and the honest one-step bundle reaches the published post-state root (`stepMultiFold_eq_commit_post`, `LegalKernel/FaultProof/Terminate.lean`).  These theorems take collision resistance of the hash as a hypothesis; the production hash is keccak-256.
+- **Mechanically mirrored Solidity and Rust.**  Today the mirrors are hand-written and checked against Lean on fixture corpora (`crosscheck-step-vm`, `crosscheck-smt-multi-proof`, `solidity/test/CrossCheck/`, `./scripts/verify_keccak_crossstack.sh`); no mirror is yet proved equal to its Lean specification.  The claim is open debt `debt-mechanical-mirroring`, closed by MV.1 with target M4, and M4 is not tagged until it closes.
 
 The canonical design specification is [`docs/GENESIS_PLAN.md`](docs/GENESIS_PLAN.md). Day-to-day engineering rules and validation workflow are in [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md).
 
@@ -139,8 +146,8 @@ python3 scripts/regenerate_codemaps.py
 
 # Deploy-readiness gates (security-review F-1 / F-2): both FAIL CLOSED
 # on the default build (exit 1) — the FNV-1a-64 hash + Lean-opaque
-# verifier fallbacks must never reach production.  They exit 0 once a
-# production BLAKE3/keccak hash and the secp256k1 verifier are
+# verifier fallbacks must never reach production.  They exit 0 once the
+# production keccak-256 hash and the secp256k1 verifier are
 # @[extern]-linked; `scripts/verify_secp256k1_link.sh` proves the flip.
 .lake/build/bin/knomosis hash-check    # exit 1 on the fallback hash
 .lake/build/bin/knomosis verify-check  # exit 1 on the fallback verifier;
@@ -189,7 +196,7 @@ Ten CI workflows under `.github/workflows/` run these gates on pull requests (pa
 Knomosis isolates two non-Lean cryptographic/runtime assumptions behind opaque declarations:
 
 1. `Authority.Crypto.Verify`: the configured signature system is EUF-CMA secure.
-2. `Runtime.Hash.hashBytes`: the production hash adapter is collision-resistant.
+2. `Runtime.Hash.hashBytes`: the production hash adapter (keccak-256) is collision-resistant on the pre-images each theorem hashes (`Bridge.CollisionFreeOn`).
 
 Three further deployment-supplied opaques follow the same pattern for the L1 attestation surface (`l1FaultProofVerifier`, `l1GasReceiptVerifier`, `l1EthBoldRateOracle`) — none is an axiom, so `#print axioms` on kernel theorems stays at Lean's three built-ins. Kernel theorems and replay guarantees are conditional on these assumptions.
 
