@@ -15,7 +15,7 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "10f624c50a534feffbb020cd98406e9e435ea6cfd2af77fd2e6a71f10b567b9f"
+    "source_digest": "28cd5d51e3f7b1a4225b6649d85bae1fdf54f6348950c979f8b294621ef1e7d0"
   },
   "summary": {
     "module_count": 357,
@@ -24078,25 +24078,25 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 37,
+          "line": 55,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "FaultProof",
-          "line": 38,
+          "line": 56,
           "called": []
         },
         {
           "kind": "def",
           "name": "MAX_BISECTION_DEPTH",
-          "line": 53,
+          "line": 71,
           "called": []
         },
         {
           "kind": "structure",
           "name": "Claim",
-          "line": 60,
+          "line": 78,
           "called": [
             "LogIndex",
             "StateCommit"
@@ -24105,7 +24105,7 @@
         {
           "kind": "structure",
           "name": "DisputedRange",
-          "line": 74,
+          "line": 92,
           "called": [
             "Claim"
           ]
@@ -24113,7 +24113,7 @@
         {
           "kind": "inductive",
           "name": "TurnSide",
-          "line": 84,
+          "line": 102,
           "called": [
             "challenger"
           ]
@@ -24121,13 +24121,13 @@
         {
           "kind": "inductive",
           "name": "GameStatus",
-          "line": 92,
+          "line": 110,
           "called": []
         },
         {
           "kind": "structure",
           "name": "GameState",
-          "line": 112,
+          "line": 130,
           "called": [
             "ActorId",
             "Claim",
@@ -24142,7 +24142,7 @@
         {
           "kind": "inductive",
           "name": "GameTransition",
-          "line": 187,
+          "line": 205,
           "called": [
             "KernelStep",
             "SmtCellProof",
@@ -24152,13 +24152,13 @@
         {
           "kind": "inductive",
           "name": "GameError",
-          "line": 239,
+          "line": 257,
           "called": []
         },
         {
           "kind": "def",
           "name": "DisputedRange.midpointIdx",
-          "line": 279,
+          "line": 297,
           "called": [
             "DisputedRange",
             "LogIndex"
@@ -24167,7 +24167,7 @@
         {
           "kind": "def",
           "name": "DisputedRange.isSingleStep",
-          "line": 285,
+          "line": 303,
           "called": [
             "DisputedRange"
           ]
@@ -24175,7 +24175,7 @@
         {
           "kind": "instance",
           "name": "instDecidableIsSingleStep",
-          "line": 289,
+          "line": 307,
           "called": [
             "DisputedRange",
             "DisputedRange.isSingleStep"
@@ -24184,7 +24184,7 @@
         {
           "kind": "def",
           "name": "TurnSide.flip",
-          "line": 296,
+          "line": 314,
           "called": [
             "TurnSide",
             "challenger"
@@ -24193,7 +24193,7 @@
         {
           "kind": "def",
           "name": "registryCellKey",
-          "line": 316,
+          "line": 334,
           "called": [
             "PublicKey"
           ]
@@ -24201,7 +24201,7 @@
         {
           "kind": "def",
           "name": "frontierNonce",
-          "line": 332,
+          "line": 350,
           "called": [
             "ActorId",
             "MultiBundle",
@@ -24212,7 +24212,7 @@
         {
           "kind": "def",
           "name": "signatureAdmissible",
-          "line": 355,
+          "line": 373,
           "called": [
             "KernelStep",
             "PublicKey",
@@ -24226,7 +24226,7 @@
         {
           "kind": "def",
           "name": "applyTransitionWith",
-          "line": 381,
+          "line": 399,
           "called": [
             "GameError",
             "GameState",
@@ -24246,7 +24246,7 @@
         {
           "kind": "abbrev",
           "name": "applyTransition",
-          "line": 555,
+          "line": 573,
           "called": [
             "GameError",
             "GameState",
@@ -24257,7 +24257,7 @@
         {
           "kind": "theorem",
           "name": "applyTransition_deterministic",
-          "line": 562,
+          "line": 580,
           "called": [
             "GameState",
             "GameTransition",
@@ -24267,7 +24267,7 @@
         {
           "kind": "def",
           "name": "pendingMidpointInRange",
-          "line": 573,
+          "line": 591,
           "called": [
             "GameState"
           ]
@@ -24275,7 +24275,7 @@
         {
           "kind": "instance",
           "name": "instDecidablePendingMidpointInRange",
-          "line": 580,
+          "line": 598,
           "called": [
             "GameState",
             "pendingMidpointInRange"
@@ -24284,7 +24284,7 @@
         {
           "kind": "def",
           "name": "turnAlignedWithPending",
-          "line": 607,
+          "line": 625,
           "called": [
             "GameState"
           ]
@@ -24292,7 +24292,7 @@
         {
           "kind": "instance",
           "name": "instDecidableTurnAlignedWithPending",
-          "line": 610,
+          "line": 628,
           "called": [
             "GameState",
             "turnAlignedWithPending"
@@ -24301,7 +24301,7 @@
         {
           "kind": "theorem",
           "name": "turn_aligned_of_start",
-          "line": 621,
+          "line": 639,
           "called": [
             "GameState",
             "turnAlignedWithPending"
@@ -24310,7 +24310,7 @@
         {
           "kind": "theorem",
           "name": "turn_aligned_preserved",
-          "line": 631,
+          "line": 649,
           "called": [
             "GameState",
             "GameTransition",
@@ -24325,7 +24325,7 @@
         {
           "kind": "theorem",
           "name": "terminate_owner_is_sequencer",
-          "line": 735,
+          "line": 753,
           "called": [
             "GameState",
             "turnAlignedWithPending"
@@ -24334,7 +24334,7 @@
         {
           "kind": "def",
           "name": "gameWellFormed",
-          "line": 754,
+          "line": 772,
           "called": [
             "GameState",
             "MAX_BISECTION_DEPTH",
@@ -24344,7 +24344,7 @@
         {
           "kind": "instance",
           "name": "instDecidableGameWellFormed",
-          "line": 764,
+          "line": 782,
           "called": [
             "GameState",
             "gameWellFormed"
@@ -24353,7 +24353,7 @@
         {
           "kind": "theorem",
           "name": "applyTransition_respondAgree_shape",
-          "line": 779,
+          "line": 797,
           "called": [
             "Claim",
             "GameState",
@@ -24365,7 +24365,7 @@
         {
           "kind": "theorem",
           "name": "applyTransition_respondDisagree_shape",
-          "line": 800,
+          "line": 818,
           "called": [
             "Claim",
             "GameState",
@@ -24377,19 +24377,19 @@
         {
           "kind": "theorem",
           "name": "nat_sub_lt_sub_left",
-          "line": 818,
+          "line": 836,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "nat_sub_lt_sub_right",
-          "line": 824,
+          "line": 842,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "range_narrows_on_response_agree",
-          "line": 832,
+          "line": 850,
           "called": [
             "Claim",
             "GameState",
@@ -24401,7 +24401,7 @@
         {
           "kind": "theorem",
           "name": "range_narrows_on_response_disagree",
-          "line": 849,
+          "line": 867,
           "called": [
             "Claim",
             "GameState",
@@ -24413,13 +24413,13 @@
         {
           "kind": "theorem",
           "name": "midpoint_halves",
-          "line": 882,
+          "line": 900,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "range_halves_on_response_agree",
-          "line": 889,
+          "line": 907,
           "called": [
             "Claim",
             "DisputedRange.midpointIdx",
@@ -24432,7 +24432,7 @@
         {
           "kind": "theorem",
           "name": "range_halves_on_response_disagree",
-          "line": 906,
+          "line": 924,
           "called": [
             "Claim",
             "DisputedRange.midpointIdx",
@@ -24445,7 +24445,7 @@
         {
           "kind": "theorem",
           "name": "submitMidpoint_installs_canonical",
-          "line": 925,
+          "line": 943,
           "called": [
             "DisputedRange",
             "DisputedRange.midpointIdx",
@@ -24612,7 +24612,7 @@
         {
           "kind": "theorem",
           "name": "honest_challenger_wins_per_round",
-          "line": 208,
+          "line": 209,
           "called": [
             "Claim",
             "FaultProof",

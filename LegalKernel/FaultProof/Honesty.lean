@@ -192,8 +192,9 @@ H.10.3 fixture corpus. -/
     The honest strategy is the unique strategy preserving the
     invariant (per `honest_strategy_unique` from `Strategy.lean`);
     therefore the disagreement persistence theorems above
-    establish that an honest-strategy challenger preserves
-    disagreement throughout the game.
+    establish that each honest response preserves disagreement.
+    (The statement over a whole game is EP's; see `Game.lean`'s
+    status note.)
 
     The game narrows to single-step (the per-round halving is
     `midpoint_halves` in `Game.lean`; the multi-round statement

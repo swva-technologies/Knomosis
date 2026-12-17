@@ -26,6 +26,24 @@ either accepts (collapsing the range to the second half) or
 rejects (collapsing to the first half).  v2 implements the
 correct shape.
 
+**Status: superseded by workstream EP.**  The two-party bisection
+game modelled here is the one the deployed
+`KnomosisFaultProofGame` runs today, and the owner's 2026-12-11
+decision replaces it with a BoLD-style all-vs-all protocol, modelled
+and proved in Lean by EP and built by DG
+(`docs/planning/remediation_plan.md` §3.1).  Until DG lands,
+`applyTransition` is kept for one purpose only: it is the executable
+mirror of the deployed two-party contract, held to it by the
+50 scripted traces of `observer_game_traces.json`
+(`LegalKernel/Test/Bridge/CrossCheck/ObserverGameTraces.lean`,
+consumed by `runtime/knomosis-faultproof-observer`).  The theorems
+kept over it are per-transition facts (determinism, turn parity,
+one response narrowing or halving the range, the terminal step's
+verdict).  No theorem about multi-round play is stated over it:
+the `ResponseTrace` family that tried was vacuous and was deleted
+by remediation unit GM.1, and multi-round results belong to EP's
+model.  Do not add new multi-round theory here.
+
 This module is **not** part of the trusted computing base.  Bugs
 here would weaken the L1 fault-proof game's correctness but
 cannot violate any kernel invariant.
