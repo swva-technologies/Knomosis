@@ -22,8 +22,10 @@
 ## 1. Why safety proofs are not incentive proofs
 
 `honest_challenger_wins_at_termination` proves that an honest challenger
-*can always win* against an invalid state root, and
-`bisection_converges_after_enough_rounds` bounds the game length.  That
+*can always win* against an invalid state root, and each response
+halves the disputed range (`range_halves_on_response_*`), so the game
+length is logarithmic in the batch width (the multi-round statement
+is workstream EP's).  That
 guarantees **safety conditional on someone honest playing**.  It does
 **not** establish that anyone *will* play, that playing is profitable,
 or that the cost of *defending against frivolous play* is bounded below

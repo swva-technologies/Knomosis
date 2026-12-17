@@ -241,32 +241,5 @@ def L1AttestationSemantics
     sequencerSubmittedRoot ≠
       canonicalCommitAt genesis log revertFromIdx
 
-/-- #233 — Bridge to state-root invalidity (composed form).
-
-    Given:
-      * A `FaultProofChallengerWon` witness for `(gameId,
-        revertFromIdx)`.
-      * The deployment-level `L1AttestationSemantics` assumption
-        relating attestations to state-root inequalities.
-
-    The sequencer's submitted state root at `revertFromIdx`
-    provably differs from the canonical L2 commit at the same
-    index.
-
-    The proof is a direct discharge: the witness's L1 attestation
-    feeds into the deployment-level implication, yielding the
-    inequality. -/
-theorem faultProof_challenger_won_implies_state_root_wrong
-    {log : List LogEntry} {gameId : Nat} {revertFromIdx : LogIndex}
-    (w : FaultProofChallengerWon log gameId revertFromIdx)
-    (genesis : ExtendedState) (sequencerSubmittedRoot : StateCommit)
-    (h_semantics :
-        L1AttestationSemantics genesis log sequencerSubmittedRoot) :
-    sequencerSubmittedRoot ≠
-      canonicalCommitAt genesis log revertFromIdx := by
-  obtain ⟨bh, winner, _h_action, h_attest⟩ :=
-    faultProof_challenger_won_carries_l1_attestation w
-  exact h_semantics bh gameId winner revertFromIdx h_attest
-
 end FaultProof
 end LegalKernel

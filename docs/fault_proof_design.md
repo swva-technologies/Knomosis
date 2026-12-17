@@ -169,10 +169,11 @@ The new assumption is satisfied in strictly more scenarios.
   * `honest_challenger_wins_per_round` — per-step content.
   * `honest_challenger_wins_via_sequencer_timeout` — timeout
     corollary.
-  * `disagreement_persists_along_trace` — multi-step content.
 
-Together with the convergence theorem (#231:
-`bisection_converges_after_enough_rounds`) and the
+The multi-step content (`disagreement_persists_along_trace`) and
+the convergence theorem (#231) ranged over the vacuous
+`ResponseTrace` and were deleted by remediation unit GM.1; their
+replacement is workstream EP's.  With the
 coherence theorem (#225:
 `recomputeCommitment_coherent_with_productionApplyBudget`), these
 establish the trust-model upgrade at the type level.

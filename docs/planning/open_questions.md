@@ -816,9 +816,9 @@ production-grade SNARK infrastructure.
 
 ### OQ-H-4 — L1AttestationSemantics deployment model
 
-**Context.**  CLAUDE.md footnote 2: the
+**Context.**  CLAUDE.md footnote 2: the (GM.1-deleted, EP-rebuilt)
 `faultProof_challenger_won_implies_state_root_wrong` theorem
-relies on `L1AttestationSemantics` (a deployment-level
+relied on `L1AttestationSemantics` (a deployment-level
 assumption).  Today: cross-stack corpus ratifies operationally.
 
 **Options.**

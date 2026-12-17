@@ -20,20 +20,16 @@ H.4.4c + H.4.4d).
 — if the sequencer times out (the symmetric corollary), the
 challenger wins.
 
-The full plan-spec form of #232 — "given the sequencer's wrong
-state root + an honest challenger + no challenger timeout, the
-challenger wins" — requires inductive reasoning on transcript
-length and disagreement-persistence, which depends on the full
-SMT verifier soundness lifted to the L1 contract execution
-trace.  We provide the strict mathematical content as a
-disagreement-persistence lemma plus a termination corollary;
-the full operational form composes the two via the L1 contract's
-behaviour (which is verified cross-stack in WU H.10.3).
+This module states the per-round content of the two-party game only.
+The multi-round trace theorems that used to sit on top of it
+(`ResponseTrace`, `disagreement_persists_along_trace`) were vacuous
+past one round and were deleted (remediation plan GM.1); the
+all-vs-all protocol that replaces this game is modelled and proved in
+workstream EP.
 
 This module is **not** part of the trusted computing base.
 -/
 
-import LegalKernel.FaultProof.Convergence
 import LegalKernel.FaultProof.Strategy
 
 namespace LegalKernel
@@ -199,8 +195,9 @@ H.10.3 fixture corpus. -/
     establish that an honest-strategy challenger preserves
     disagreement throughout the game.
 
-    Combined with `bisection_converges_after_enough_rounds`
-    (#231), the game narrows to single-step.  At single-step,
+    The game narrows to single-step (the per-round halving is
+    `midpoint_halves` in `Game.lean`; the multi-round statement
+    is workstream EP's).  At single-step,
     the L1 step VM (via `kernelStepApply` coherent with
     `kernelOnlyApply` from #225) computes the truthful post-
     commit, which differs from the sequencer's claim by
@@ -231,42 +228,6 @@ theorem honest_challenger_wins_per_round
     have h_dishonest := h_honest_choice.2 rfl
     exact disagreement_persists_on_disagree truth gs gs' mp
             h_pending h_status h_disagree h_dishonest h_apply
-
-/-- An honest response trace (from `Convergence.lean`) preserves
-    disagreement.  The full operational form of the
-    single-honest-challenger property is this lemma plus #231 plus
-    the L1 step VM's coherence.
-
-    **Why the honesty hypothesis lives in the trace.**  This
-    previously took a `ResponseTrace` plus a free-standing
-    `h_each_honest` quantified over every `(gs, gs', mp, t)` with
-    `t` applicable at `gs`.  That hypothesis is unsatisfiable: from
-    any in-progress state with a pending midpoint BOTH
-    `respondAgree` and `respondDisagree` apply, so instantiating at
-    each in turn demands `mp.commit = truth mp.idx` and
-    `mp.commit ≠ truth mp.idx` for the same `mp`.  The theorem was
-    therefore vacuously true and asserted nothing about honest play.
-
-    `HonestResponseTrace` attaches the obligation to the response
-    actually taken at each node, which is satisfiable — and
-    `honestResponseTrace_refl_exists` exhibits an inhabitant rather
-    than leaving it to be assumed. -/
-theorem disagreement_persists_along_trace
-    (truth : LogIndex → StateCommit)
-    (gs₀ gs_k : LegalKernel.FaultProof.GameState) (k : Nat)
-    (h_trace : HonestResponseTrace truth gs₀ k gs_k)
-    (h_disagree₀ : inDisagreementWithTruth truth gs₀) :
-    inDisagreementWithTruth truth gs_k := by
-  induction h_trace with
-  | refl => exact h_disagree₀
-  | @step gs gs' gs_k k mp t h_pending h_status _h_canonical _h_wf_mp h_t h_apply
-          h_honest _h_tail ih =>
-    -- The node's own response carries its honesty obligation.
-    have h_disagree' :=
-      honest_challenger_wins_per_round truth gs gs' mp
-        h_pending h_status h_disagree₀ t h_t h_apply h_honest
-    -- Recurse on the tail with disagreement persisting at gs'.
-    exact ih h_disagree'
 
 end FaultProof
 end LegalKernel

@@ -311,7 +311,6 @@ import LegalKernel.FaultProof.StepVMCoherence
 import LegalKernel.FaultProof.TerminateBundle
 import LegalKernel.FaultProof.Transcript
 import LegalKernel.FaultProof.Strategy
-import LegalKernel.FaultProof.Convergence
 import LegalKernel.FaultProof.Honesty
 import LegalKernel.FaultProof.Settlement
 import LegalKernel.FaultProof.Trust

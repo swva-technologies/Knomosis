@@ -23,7 +23,6 @@ Strengthens the initial property tests:
 This module is **not** part of the trusted computing base.
 -/
 
-import LegalKernel.FaultProof.Convergence
 import LegalKernel.FaultProof.Game
 import LegalKernel.FaultProof.Honesty
 import LegalKernel.Test.Framework

@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "359f61e991ec33c2305d4e094e5bd7b7006f86e8328a83d02646c80f477367a8"
+    "source_digest": "0e20dd97968de287bd9f56e73fa7e87a223908d5444a01d23cebaa75d83c0343"
   },
   "summary": {
-    "module_count": 354,
-    "declaration_count": 6126
+    "module_count": 357,
+    "declaration_count": 6132
   },
   "modules": [
     {
@@ -581,13 +581,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 332,
+          "line": 331,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 348,
+          "line": 347,
           "called": [
             "LegalKernel"
           ]
@@ -23360,175 +23360,6 @@
       ]
     },
     {
-      "module": "LegalKernel.FaultProof.Convergence",
-      "path": "LegalKernel/FaultProof/Convergence.lean",
-      "declaration_count": 17,
-      "declarations": [
-        {
-          "kind": "namespace",
-          "name": "LegalKernel",
-          "line": 27,
-          "called": []
-        },
-        {
-          "kind": "namespace",
-          "name": "FaultProof",
-          "line": 28,
-          "called": []
-        },
-        {
-          "kind": "inductive",
-          "name": "ResponseTrace",
-          "line": 39,
-          "called": [
-            "Claim",
-            "GameTransition",
-            "applyTransition",
-            "step"
-          ]
-        },
-        {
-          "kind": "inductive",
-          "name": "HonestResponseTrace",
-          "line": 92,
-          "called": [
-            "Claim",
-            "GameTransition",
-            "StateCommit",
-            "applyTransition",
-            "step"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "HonestResponseTrace.toResponseTrace",
-          "line": 118,
-          "called": [
-            "HonestResponseTrace",
-            "ResponseTrace",
-            "StateCommit",
-            "step"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "honestResponseTrace_refl_exists",
-          "line": 133,
-          "called": [
-            "HonestResponseTrace",
-            "StateCommit"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "range_size_after_k_rounds",
-          "line": 148,
-          "called": [
-            "ResponseTrace",
-            "range_narrows_on_response_agree",
-            "range_narrows_on_response_disagree",
-            "step"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "range_narrows_to_zero_after_enough_rounds",
-          "line": 192,
-          "called": [
-            "ResponseTrace",
-            "range_size_after_k_rounds"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "bisection_converges_after_enough_rounds",
-          "line": 216,
-          "called": [
-            "ResponseTrace",
-            "range_narrows_to_zero_after_enough_rounds"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "halveCeil",
-          "line": 238,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "halveCeilIter",
-          "line": 244,
-          "called": [
-            "halveCeil"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "halveCeilIter_mono",
-          "line": 250,
-          "called": [
-            "halveCeil",
-            "halveCeilIter"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "halveCeilIter_le_one",
-          "line": 261,
-          "called": [
-            "halveCeil",
-            "halveCeilIter"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "range_size_after_k_canonical_rounds",
-          "line": 279,
-          "called": [
-            "ResponseTrace",
-            "halveCeil",
-            "halveCeilIter",
-            "halveCeilIter_mono",
-            "range_halves_on_response_agree",
-            "range_halves_on_response_disagree",
-            "step"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "bisection_converges_in_log_rounds",
-          "line": 313,
-          "called": [
-            "ResponseTrace",
-            "halveCeilIter_le_one",
-            "range_size_after_k_canonical_rounds"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "bisection_converges_at_max_depth",
-          "line": 327,
-          "called": [
-            "MAX_BISECTION_DEPTH",
-            "ResponseTrace",
-            "bisection_converges_in_log_rounds"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "bisection_terminates_in_at_most_max_depth_rounds",
-          "line": 342,
-          "called": [
-            "FaultProof",
-            "LegalKernel",
-            "MAX_BISECTION_DEPTH",
-            "ResponseTrace",
-            "range_narrows_to_zero_after_enough_rounds"
-          ]
-        }
-      ]
-    },
-    {
       "module": "LegalKernel.FaultProof.DisputeConfig",
       "path": "LegalKernel/FaultProof/DisputeConfig.lean",
       "declaration_count": 10,
@@ -24311,7 +24142,7 @@
         {
           "kind": "inductive",
           "name": "GameTransition",
-          "line": 188,
+          "line": 187,
           "called": [
             "KernelStep",
             "SmtCellProof",
@@ -24321,13 +24152,13 @@
         {
           "kind": "inductive",
           "name": "GameError",
-          "line": 240,
+          "line": 239,
           "called": []
         },
         {
           "kind": "def",
           "name": "DisputedRange.midpointIdx",
-          "line": 280,
+          "line": 279,
           "called": [
             "DisputedRange",
             "LogIndex"
@@ -24336,7 +24167,7 @@
         {
           "kind": "def",
           "name": "DisputedRange.isSingleStep",
-          "line": 286,
+          "line": 285,
           "called": [
             "DisputedRange"
           ]
@@ -24344,7 +24175,7 @@
         {
           "kind": "instance",
           "name": "instDecidableIsSingleStep",
-          "line": 290,
+          "line": 289,
           "called": [
             "DisputedRange",
             "DisputedRange.isSingleStep"
@@ -24353,7 +24184,7 @@
         {
           "kind": "def",
           "name": "TurnSide.flip",
-          "line": 297,
+          "line": 296,
           "called": [
             "TurnSide",
             "challenger"
@@ -24362,7 +24193,7 @@
         {
           "kind": "def",
           "name": "registryCellKey",
-          "line": 317,
+          "line": 316,
           "called": [
             "PublicKey"
           ]
@@ -24370,7 +24201,7 @@
         {
           "kind": "def",
           "name": "frontierNonce",
-          "line": 333,
+          "line": 332,
           "called": [
             "ActorId",
             "MultiBundle",
@@ -24381,7 +24212,7 @@
         {
           "kind": "def",
           "name": "signatureAdmissible",
-          "line": 356,
+          "line": 355,
           "called": [
             "KernelStep",
             "PublicKey",
@@ -24395,7 +24226,7 @@
         {
           "kind": "def",
           "name": "applyTransitionWith",
-          "line": 382,
+          "line": 381,
           "called": [
             "GameError",
             "GameState",
@@ -24415,7 +24246,7 @@
         {
           "kind": "abbrev",
           "name": "applyTransition",
-          "line": 556,
+          "line": 555,
           "called": [
             "GameError",
             "GameState",
@@ -24426,7 +24257,7 @@
         {
           "kind": "theorem",
           "name": "applyTransition_deterministic",
-          "line": 563,
+          "line": 562,
           "called": [
             "GameState",
             "GameTransition",
@@ -24436,7 +24267,7 @@
         {
           "kind": "def",
           "name": "pendingMidpointInRange",
-          "line": 574,
+          "line": 573,
           "called": [
             "GameState"
           ]
@@ -24444,7 +24275,7 @@
         {
           "kind": "instance",
           "name": "instDecidablePendingMidpointInRange",
-          "line": 581,
+          "line": 580,
           "called": [
             "GameState",
             "pendingMidpointInRange"
@@ -24453,7 +24284,7 @@
         {
           "kind": "def",
           "name": "turnAlignedWithPending",
-          "line": 608,
+          "line": 607,
           "called": [
             "GameState"
           ]
@@ -24461,7 +24292,7 @@
         {
           "kind": "instance",
           "name": "instDecidableTurnAlignedWithPending",
-          "line": 611,
+          "line": 610,
           "called": [
             "GameState",
             "turnAlignedWithPending"
@@ -24470,7 +24301,7 @@
         {
           "kind": "theorem",
           "name": "turn_aligned_of_start",
-          "line": 622,
+          "line": 621,
           "called": [
             "GameState",
             "turnAlignedWithPending"
@@ -24479,7 +24310,7 @@
         {
           "kind": "theorem",
           "name": "turn_aligned_preserved",
-          "line": 632,
+          "line": 631,
           "called": [
             "GameState",
             "GameTransition",
@@ -24494,7 +24325,7 @@
         {
           "kind": "theorem",
           "name": "terminate_owner_is_sequencer",
-          "line": 736,
+          "line": 735,
           "called": [
             "GameState",
             "turnAlignedWithPending"
@@ -24503,7 +24334,7 @@
         {
           "kind": "def",
           "name": "gameWellFormed",
-          "line": 755,
+          "line": 754,
           "called": [
             "GameState",
             "MAX_BISECTION_DEPTH",
@@ -24513,7 +24344,7 @@
         {
           "kind": "instance",
           "name": "instDecidableGameWellFormed",
-          "line": 765,
+          "line": 764,
           "called": [
             "GameState",
             "gameWellFormed"
@@ -24522,7 +24353,7 @@
         {
           "kind": "theorem",
           "name": "applyTransition_respondAgree_shape",
-          "line": 780,
+          "line": 779,
           "called": [
             "Claim",
             "GameState",
@@ -24534,7 +24365,7 @@
         {
           "kind": "theorem",
           "name": "applyTransition_respondDisagree_shape",
-          "line": 801,
+          "line": 800,
           "called": [
             "Claim",
             "GameState",
@@ -24546,19 +24377,19 @@
         {
           "kind": "theorem",
           "name": "nat_sub_lt_sub_left",
-          "line": 819,
+          "line": 818,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "nat_sub_lt_sub_right",
-          "line": 825,
+          "line": 824,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "range_narrows_on_response_agree",
-          "line": 833,
+          "line": 832,
           "called": [
             "Claim",
             "GameState",
@@ -24570,7 +24401,7 @@
         {
           "kind": "theorem",
           "name": "range_narrows_on_response_disagree",
-          "line": 850,
+          "line": 849,
           "called": [
             "Claim",
             "GameState",
@@ -24582,13 +24413,13 @@
         {
           "kind": "theorem",
           "name": "midpoint_halves",
-          "line": 884,
+          "line": 882,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "range_halves_on_response_agree",
-          "line": 891,
+          "line": 889,
           "called": [
             "Claim",
             "DisputedRange.midpointIdx",
@@ -24601,7 +24432,7 @@
         {
           "kind": "theorem",
           "name": "range_halves_on_response_disagree",
-          "line": 908,
+          "line": 906,
           "called": [
             "Claim",
             "DisputedRange.midpointIdx",
@@ -24614,7 +24445,7 @@
         {
           "kind": "theorem",
           "name": "submitMidpoint_installs_canonical",
-          "line": 927,
+          "line": 925,
           "called": [
             "DisputedRange",
             "DisputedRange.midpointIdx",
@@ -24701,24 +24532,24 @@
     {
       "module": "LegalKernel.FaultProof.Honesty",
       "path": "LegalKernel/FaultProof/Honesty.lean",
-      "declaration_count": 10,
+      "declaration_count": 9,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 38,
+          "line": 34,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "FaultProof",
-          "line": 39,
+          "line": 35,
           "called": []
         },
         {
           "kind": "def",
           "name": "inDisagreementWithTruth",
-          "line": 57,
+          "line": 53,
           "called": [
             "LogIndex",
             "StateCommit"
@@ -24727,7 +24558,7 @@
         {
           "kind": "instance",
           "name": "instDecidableInDisagreementWithTruth",
-          "line": 65,
+          "line": 61,
           "called": [
             "LogIndex",
             "StateCommit",
@@ -24737,7 +24568,7 @@
         {
           "kind": "theorem",
           "name": "disagreement_persists_on_agree",
-          "line": 91,
+          "line": 87,
           "called": [
             "Claim",
             "LogIndex",
@@ -24750,7 +24581,7 @@
         {
           "kind": "theorem",
           "name": "disagreement_persists_on_disagree",
-          "line": 115,
+          "line": 111,
           "called": [
             "Claim",
             "LogIndex",
@@ -24763,7 +24594,7 @@
         {
           "kind": "theorem",
           "name": "applyTransition_sequencer_timeout_settles",
-          "line": 146,
+          "line": 142,
           "called": [
             "applyTransition",
             "applyTransitionWith"
@@ -24772,7 +24603,7 @@
         {
           "kind": "theorem",
           "name": "honest_challenger_wins_via_sequencer_timeout",
-          "line": 165,
+          "line": 161,
           "called": [
             "applyTransition",
             "applyTransition_sequencer_timeout_settles"
@@ -24781,31 +24612,18 @@
         {
           "kind": "theorem",
           "name": "honest_challenger_wins_per_round",
-          "line": 211,
+          "line": 208,
           "called": [
             "Claim",
+            "FaultProof",
             "GameTransition",
+            "LegalKernel",
             "LogIndex",
             "StateCommit",
             "applyTransition",
             "disagreement_persists_on_agree",
             "disagreement_persists_on_disagree",
             "inDisagreementWithTruth"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "disagreement_persists_along_trace",
-          "line": 253,
-          "called": [
-            "FaultProof",
-            "HonestResponseTrace",
-            "LegalKernel",
-            "LogIndex",
-            "StateCommit",
-            "honest_challenger_wins_per_round",
-            "inDisagreementWithTruth",
-            "step"
           ]
         }
       ]
@@ -27446,19 +27264,19 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 44,
+          "line": 46,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "FaultProof",
-          "line": 45,
+          "line": 47,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "terminate_responder_wins_when_step_reproduces_high",
-          "line": 79,
+          "line": 81,
           "called": [
             "GameState",
             "KernelStep",
@@ -27478,7 +27296,7 @@
         {
           "kind": "theorem",
           "name": "terminate_responder_loses_when_step_differs",
-          "line": 116,
+          "line": 118,
           "called": [
             "GameState",
             "KernelStep",
@@ -27499,7 +27317,7 @@
         {
           "kind": "theorem",
           "name": "terminate_responder_with_invalid_proofs_loses",
-          "line": 150,
+          "line": 152,
           "called": [
             "GameState",
             "KernelStep",
@@ -27518,7 +27336,7 @@
         {
           "kind": "theorem",
           "name": "terminate_responder_with_wrong_prestate_loses",
-          "line": 187,
+          "line": 189,
           "called": [
             "GameState",
             "KernelStep",
@@ -27535,7 +27353,7 @@
         {
           "kind": "def",
           "name": "settlementDisagreement",
-          "line": 230,
+          "line": 232,
           "called": [
             "GameState",
             "LogIndex",
@@ -27545,7 +27363,7 @@
         {
           "kind": "instance",
           "name": "instDecidableSettlementDisagreement",
-          "line": 237,
+          "line": 239,
           "called": [
             "GameState",
             "LogIndex",
@@ -27556,7 +27374,7 @@
         {
           "kind": "theorem",
           "name": "honest_challenger_wins_against_invalid_state_root",
-          "line": 256,
+          "line": 258,
           "called": [
             "GameState",
             "KernelStep",
@@ -27579,7 +27397,7 @@
         {
           "kind": "theorem",
           "name": "honest_challenger_wins_of_turn_aligned",
-          "line": 304,
+          "line": 306,
           "called": [
             "GameState",
             "KernelStep",
@@ -27604,7 +27422,7 @@
         {
           "kind": "theorem",
           "name": "terminate_ok_requires_authentication",
-          "line": 363,
+          "line": 365,
           "called": [
             "GameState",
             "KernelStep",
@@ -27620,7 +27438,7 @@
         {
           "kind": "theorem",
           "name": "anchored_challenger_wins",
-          "line": 419,
+          "line": 421,
           "called": [
             "GameState",
             "KernelStep",
@@ -27649,7 +27467,7 @@
         {
           "kind": "theorem",
           "name": "inDisagreementWithTruth_implies_settlementDisagreement",
-          "line": 561,
+          "line": 562,
           "called": [
             "FaultProof",
             "GameState",
@@ -32782,39 +32600,26 @@
     {
       "module": "LegalKernel.FaultProof.Trust",
       "path": "LegalKernel/FaultProof/Trust.lean",
-      "declaration_count": 8,
+      "declaration_count": 6,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 28,
+          "line": 30,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "FaultProof",
-          "line": 29,
+          "line": 31,
           "called": [
             "LegalKernel.Runtime"
           ]
         },
         {
           "kind": "theorem",
-          "name": "single_honest_challenger_narrows_with_disagreement",
-          "line": 61,
-          "called": [
-            "HonestResponseTrace",
-            "LogIndex",
-            "StateCommit",
-            "bisection_converges_after_enough_rounds",
-            "disagreement_persists_along_trace",
-            "inDisagreementWithTruth"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "terminal_disagreement_implies_sequencer_claim_wrong",
-          "line": 98,
+          "line": 58,
           "called": [
             "LogIndex",
             "StateCommit",
@@ -32824,7 +32629,7 @@
         {
           "kind": "theorem",
           "name": "sequencer_high_truthful_breaks_disagreement",
-          "line": 109,
+          "line": 69,
           "called": [
             "LogIndex",
             "StateCommit",
@@ -32833,21 +32638,8 @@
         },
         {
           "kind": "theorem",
-          "name": "trust_model_upgrade_composite",
-          "line": 148,
-          "called": [
-            "HonestResponseTrace",
-            "LogIndex",
-            "StateCommit",
-            "inDisagreementWithTruth",
-            "single_honest_challenger_narrows_with_disagreement",
-            "terminal_disagreement_implies_sequencer_claim_wrong"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "state_root_invalidity_inequality",
-          "line": 178,
+          "line": 90,
           "called": [
             "LogIndex",
             "StateCommit"
@@ -32856,7 +32648,7 @@
         {
           "kind": "theorem",
           "name": "disagreement_to_state_root_invalidity",
-          "line": 190,
+          "line": 102,
           "called": [
             "FaultProof",
             "LegalKernel",
@@ -34772,7 +34564,7 @@
     {
       "module": "LegalKernel.FaultProof.Witness",
       "path": "LegalKernel/FaultProof/Witness.lean",
-      "declaration_count": 12,
+      "declaration_count": 11,
       "declarations": [
         {
           "kind": "namespace",
@@ -34884,29 +34676,13 @@
           "line": 235,
           "called": [
             "ExtendedState",
+            "FaultProof",
+            "LegalKernel",
             "LogEntry",
             "StateCommit",
             "canonicalCommitAt",
             "genesis",
             "l1FaultProofVerifier"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "faultProof_challenger_won_implies_state_root_wrong",
-          "line": 258,
-          "called": [
-            "ExtendedState",
-            "FaultProof",
-            "FaultProofChallengerWon",
-            "L1AttestationSemantics",
-            "LegalKernel",
-            "LogEntry",
-            "LogIndex",
-            "StateCommit",
-            "canonicalCommitAt",
-            "faultProof_challenger_won_carries_l1_attestation",
-            "genesis"
           ]
         }
       ]
@@ -38812,6 +38588,52 @@
           "called": [
             "LegalKernel",
             "oneEntry"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Meta.Vacuity",
+      "path": "LegalKernel/Meta/Vacuity.lean",
+      "declaration_count": 5,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Meta",
+          "line": 32,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "hasPropHypothesis",
+          "line": 37,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "expectedWitnessType",
+          "line": 43,
+          "called": [
+            "MinIndex"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "headlineMinIndex",
+          "line": 68,
+          "called": [
+            "MinIndex",
+            "tagsOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "elabWitnessType",
+          "line": 77,
+          "called": [
+            "LegalKernel.Meta",
+            "expectedWitnessType",
+            "headlineMinIndex"
           ]
         }
       ]
@@ -44080,7 +43902,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 184,
+          "line": 183,
           "called": [
             "LegalKernel.Test.AxiomFootprint"
           ]
@@ -62214,11 +62036,8 @@
           "name": "tests",
           "line": 70,
           "called": [
-            "HonestResponseTrace",
-            "HonestResponseTrace.toResponseTrace",
             "LegalKernel.Test.FaultProof.Trust",
             "LogIndex",
-            "ResponseTrace",
             "StateCommit",
             "TestCase",
             "assert",
@@ -62226,16 +62045,12 @@
             "asymmetricTruth",
             "constantTruth",
             "disagreeingGameState",
-            "disagreement_persists_along_trace",
             "disagreement_to_state_root_invalidity",
-            "honestResponseTrace_refl_exists",
             "inDisagreementWithTruth",
             "sequencer_high_truthful_breaks_disagreement",
-            "single_honest_challenger_narrows_with_disagreement",
             "state_root_invalidity_inequality",
             "terminal_disagreement_implies_sequencer_claim_wrong",
-            "trivialGameState",
-            "trust_model_upgrade_composite"
+            "trivialGameState"
           ]
         }
       ]
@@ -62329,28 +62144,31 @@
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.FaultProof.Witness",
-          "line": 33,
+          "line": 34,
           "called": []
         },
         {
           "kind": "def",
           "name": "tests",
-          "line": 37,
+          "line": 38,
           "called": [
+            "ActorId",
+            "ExtendedState",
             "ExtendedState.empty",
+            "FaultProofChallengerWon",
             "FaultProofChallengerWon.action_eq_proj",
             "FaultProofChallengerWon.logIdx_proj",
             "FaultProofChallengerWon.of_log_entry",
             "L1AttestationSemantics",
             "LegalKernel.Test.FaultProof.Witness",
             "LogEntry",
+            "LogIndex",
             "StateCommit",
             "TestCase",
             "assert",
             "assertEq",
             "canonicalCommitAt",
             "faultProof_challenger_won_carries_l1_attestation",
-            "faultProof_challenger_won_implies_state_root_wrong",
             "genesis",
             "l1FaultProofVerifier"
           ]
@@ -64181,7 +63999,8 @@
             "LegalKernel.Meta",
             "LegalKernel.Test",
             "LegalKernel.Tools.AxiomSweep",
-            "LegalKernel.Tools.DeclRegistry"
+            "LegalKernel.Tools.DeclRegistry",
+            "LegalKernel.Tools.VacuityGate"
           ]
         },
         {
@@ -64206,11 +64025,14 @@
           "name": "tests",
           "line": 34,
           "called": [
+            "Finding",
             "LegalKernel.Test",
             "LegalKernel.Test.Meta.RegistryFixture",
             "LegalKernel.Test.Meta.RegistryTests",
+            "LegalKernel.Test.Meta.VacuityFixture",
             "TestCase",
             "axiomsOf",
+            "checkAll",
             "fixtureAxiom",
             "fixtureNs",
             "fixture_api",
@@ -64222,9 +64044,14 @@
             "isApi",
             "loadEnvironment",
             "loadFixture",
+            "long_trace_headline",
             "moduleOf?",
+            "short_trace_headline",
             "sweep",
             "theorems",
+            "two_hypotheses",
+            "unwitnessed",
+            "witnessed",
             "witnessesFor"
           ]
         }
@@ -64278,6 +64105,108 @@
           "called": [
             "LegalKernel.Test.Meta.RegistryFixture",
             "fixtureAxiom"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Meta.VacuityFixture",
+      "path": "LegalKernel/Test/Meta/VacuityFixture.lean",
+      "declaration_count": 13,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Meta.VacuityFixture",
+          "line": 22,
+          "called": []
+        },
+        {
+          "kind": "inductive",
+          "name": "ShortTrace",
+          "line": 26,
+          "called": [
+            "step"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "shortTrace_length_le_one",
+          "line": 33,
+          "called": [
+            "ShortTrace",
+            "step"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "short_trace_headline",
+          "line": 42,
+          "called": [
+            "ShortTrace",
+            "shortTrace_length_le_one"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "short_trace_empty_witness",
+          "line": 48,
+          "called": [
+            "ShortTrace"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "two_hypotheses",
+          "line": 54,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "two_hypotheses_weak_witness",
+          "line": 59,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "unwitnessed",
+          "line": 64,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "witnessed",
+          "line": 68,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "witnessed_witness",
+          "line": 72,
+          "called": [
+            "witnessed"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "Ticks",
+          "line": 75,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "long_trace_headline",
+          "line": 83,
+          "called": [
+            "Ticks"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "long_trace_witness",
+          "line": 87,
+          "called": [
+            "LegalKernel.Test.Meta.VacuityFixture",
+            "Ticks"
           ]
         }
       ]
@@ -64695,19 +64624,19 @@
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Properties.FaultProofDeep",
-          "line": 38,
+          "line": 37,
           "called": []
         },
         {
           "kind": "structure",
           "name": "MultiRoundInput",
-          "line": 48,
+          "line": 47,
           "called": []
         },
         {
           "kind": "def",
           "name": "genMultiRoundInput",
-          "line": 56,
+          "line": 55,
           "called": [
             "DisputedRange",
             "Gen",
@@ -64721,7 +64650,7 @@
         {
           "kind": "def",
           "name": "simulateRound",
-          "line": 82,
+          "line": 81,
           "called": [
             "applyTransition"
           ]
@@ -64729,7 +64658,7 @@
         {
           "kind": "def",
           "name": "simulateNRounds",
-          "line": 102,
+          "line": 101,
           "called": [
             "simulateRound"
           ]
@@ -64737,7 +64666,7 @@
         {
           "kind": "def",
           "name": "multiRoundDisagreementPersists",
-          "line": 112,
+          "line": 111,
           "called": [
             "MultiRoundInput",
             "simulateNRounds"
@@ -64746,7 +64675,7 @@
         {
           "kind": "def",
           "name": "runMultiRoundDisagreement",
-          "line": 127,
+          "line": 126,
           "called": [
             "forAll",
             "genMultiRoundInput",
@@ -64758,13 +64687,13 @@
         {
           "kind": "structure",
           "name": "BondConservationInput",
-          "line": 140,
+          "line": 139,
           "called": []
         },
         {
           "kind": "def",
           "name": "genBondConservationInput",
-          "line": 148,
+          "line": 147,
           "called": [
             "BondConservationInput",
             "Gen",
@@ -64777,7 +64706,7 @@
         {
           "kind": "def",
           "name": "bondPoolConserved",
-          "line": 170,
+          "line": 169,
           "called": [
             "BondConservationInput",
             "simulateNRounds"
@@ -64786,7 +64715,7 @@
         {
           "kind": "def",
           "name": "runBondConservation",
-          "line": 179,
+          "line": 178,
           "called": [
             "bondPoolConserved",
             "forAll",
@@ -64798,13 +64727,13 @@
         {
           "kind": "structure",
           "name": "PerfInput",
-          "line": 191,
+          "line": 190,
           "called": []
         },
         {
           "kind": "def",
           "name": "genPerfInput",
-          "line": 197,
+          "line": 196,
           "called": [
             "Gen",
             "PerfInput",
@@ -64814,7 +64743,7 @@
         {
           "kind": "def",
           "name": "roundCountWithinLinearBound",
-          "line": 205,
+          "line": 204,
           "called": [
             "PerfInput",
             "actionsRoot",
@@ -64826,7 +64755,7 @@
         {
           "kind": "def",
           "name": "runPerfProperty",
-          "line": 230,
+          "line": 229,
           "called": [
             "forAll",
             "genPerfInput",
@@ -64838,7 +64767,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 239,
+          "line": 238,
           "called": [
             "LegalKernel.Test.Properties.FaultProofDeep",
             "TestCase",
@@ -64857,19 +64786,19 @@
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Properties.FaultProofExtended",
-          "line": 25,
+          "line": 24,
           "called": []
         },
         {
           "kind": "structure",
           "name": "HonestChallengerInput",
-          "line": 36,
+          "line": 35,
           "called": []
         },
         {
           "kind": "def",
           "name": "genHonestChallengerInput",
-          "line": 46,
+          "line": 45,
           "called": [
             "DisputedRange",
             "Gen",
@@ -64883,7 +64812,7 @@
         {
           "kind": "def",
           "name": "disagreementInvariantHoldsAtInit",
-          "line": 75,
+          "line": 74,
           "called": [
             "HonestChallengerInput"
           ]
@@ -64891,7 +64820,7 @@
         {
           "kind": "def",
           "name": "runDisagreementInvariant",
-          "line": 91,
+          "line": 90,
           "called": [
             "disagreementInvariantHoldsAtInit",
             "forAll",
@@ -64903,13 +64832,13 @@
         {
           "kind": "structure",
           "name": "BondAccountingInput",
-          "line": 103,
+          "line": 102,
           "called": []
         },
         {
           "kind": "def",
           "name": "genBondAccountingInput",
-          "line": 109,
+          "line": 108,
           "called": [
             "BondAccountingInput",
             "Gen",
@@ -64922,7 +64851,7 @@
         {
           "kind": "def",
           "name": "bondAccountingWellFormed",
-          "line": 131,
+          "line": 130,
           "called": [
             "BondAccountingInput"
           ]
@@ -64930,7 +64859,7 @@
         {
           "kind": "def",
           "name": "runBondAccounting",
-          "line": 139,
+          "line": 138,
           "called": [
             "bondAccountingWellFormed",
             "forAll",
@@ -64942,7 +64871,7 @@
         {
           "kind": "def",
           "name": "perRoundNarrowingProperty",
-          "line": 153,
+          "line": 152,
           "called": [
             "BondAccountingInput",
             "Claim",
@@ -64953,7 +64882,7 @@
         {
           "kind": "def",
           "name": "runPerRoundNarrowing",
-          "line": 173,
+          "line": 172,
           "called": [
             "forAll",
             "genBondAccountingInput",
@@ -64965,7 +64894,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 181,
+          "line": 180,
           "called": [
             "LegalKernel.Test.Properties.FaultProofExtended",
             "TestCase",
@@ -75779,6 +75708,99 @@
             "auditModule",
             "readAllowlist",
             "tcbCoreFiles"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "Tools.VacuityGate",
+      "path": "Tools/VacuityGate.lean",
+      "declaration_count": 8,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Tools.VacuityGate",
+          "line": 43,
+          "called": [
+            "LegalKernel.Meta",
+            "LegalKernel.Tools.DeclRegistry"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "Finding",
+          "line": 48,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "Verdict",
+          "line": 57,
+          "called": [
+            "Finding"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "typeAt",
+          "line": 64,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "checkHeadline",
+          "line": 68,
+          "called": [
+            "Finding",
+            "Headline",
+            "expectedWitnessType",
+            "hasPropHypothesis",
+            "typeAt",
+            "witnessesFor"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "runMeta",
+          "line": 90,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "checkAll",
+          "line": 97,
+          "called": [
+            "Verdict",
+            "checkHeadline",
+            "headlines",
+            "runMeta"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "renderFinding",
+          "line": 105,
+          "called": [
+            "Finding",
+            "LegalKernel.Tools.VacuityGate"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "VacuityGate",
+      "path": "VacuityGate.lean",
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "kind": "def",
+          "name": "main",
+          "line": 25,
+          "called": [
+            "checkAll",
+            "discoverModules",
+            "loadEnvironment",
+            "renderFinding"
           ]
         }
       ]

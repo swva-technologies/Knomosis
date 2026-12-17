@@ -775,7 +775,7 @@ The Genesis Plan promises a small set of type-level guarantees
 | CA | Chain bridge conservation | `bridge_chain_conserves` | `Bridge/ChainAccounting.lean` |
 | CA | Chain bridge solvency | `bridgeReachable_solvent` | `Bridge/ChainAccounting.lean` |
 | CA | §7.6.4 escrow identity (unconditional) | `bridge_chain_accounting_equation` | `Bridge/ChainAccounting.lean` |
-| H | Bisection convergence | `bisection_converges_after_enough_rounds` | `FaultProof/Convergence.lean` |
+| H | Each response halves the range | `range_halves_on_response_agree` / `..._disagree` | `FaultProof/Game.lean` |
 | H | Honest challenger wins | `honest_challenger_wins_against_invalid_state_root` | `FaultProof/Settlement.lean` |
 | SB | Terminate settles only authenticated actions | `terminate_ok_requires_authentication` | `FaultProof/Settlement.lean` |
 | SB | Anchored challenger wins (committed spelling) | `anchored_challenger_wins` | `FaultProof/Settlement.lean` |
@@ -1310,8 +1310,8 @@ responder's own claim.  Both halves are closed.  `kernelStepApply`
 computes through `verifierPostRootMulti`, and `terminateOnSingleStep`
 reads both the pre-state and the target from the game state.  The
 midpoint is derived rather than caller-chosen on all three stacks, so
-convergence is proved *logarithmically*
-(`bisection_converges_in_log_rounds`).
+each response halves the range (`range_halves_on_response_agree` /
+`..._disagree`); the multi-round bound is workstream EP's.
 
 Closing the recipe mismatch meant Merkleising the state root so a
 post-root is recomputable from the pre-root plus the proven cell

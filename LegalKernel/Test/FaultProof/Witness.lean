@@ -16,9 +16,10 @@ Tests cover:
   * Witness construction via `FaultProofChallengerWon.of_log_entry`.
   * Projection theorems (`logIdx_proj`, `action_eq_proj`,
     `carries_l1_attestation`).
-  * The composed implication theorem
-    `faultProof_challenger_won_implies_state_root_wrong` under a
-    concrete `L1AttestationSemantics` instantiation.
+  * `L1AttestationSemantics` under a concrete instantiation.  (The
+    composed `faultProof_challenger_won_implies_state_root_wrong` was
+    deleted by remediation unit GM.1: it consumed the vacuous
+    `ResponseTrace` theory.)
 -/
 
 import LegalKernel.FaultProof.Witness
@@ -39,17 +40,32 @@ def tests : List TestCase :=
   [ -- ===== API stability =====
     { name := "FaultProofChallengerWon.of_log_entry API stable"
     , body := do
-        let _ := @FaultProofChallengerWon.of_log_entry
+        let _pin : ∀ (log : List LogEntry) (logIdx : LogIndex) (entry : LogEntry),
+            log[logIdx]? = some entry →
+            ∀ (gameId : Nat) (winner : ActorId) (revertFromIdx : LogIndex)
+              (bindingHash : ByteArray),
+            entry.signedAction.action =
+              .faultProofResolution bindingHash gameId winner revertFromIdx →
+            l1FaultProofVerifier bindingHash gameId winner revertFromIdx = true →
+            FaultProofChallengerWon log gameId revertFromIdx :=
+          @FaultProofChallengerWon.of_log_entry
         pure ()
     }
   , { name := "FaultProofChallengerWon.logIdx_proj API stable"
     , body := do
-        let _ := @FaultProofChallengerWon.logIdx_proj
+        let _pin : ∀ {log : List LogEntry} {gameId : Nat} {revertFromIdx : LogIndex}
+            (w : FaultProofChallengerWon log gameId revertFromIdx),
+            log[w.logIdx]? = some w.entry :=
+          @FaultProofChallengerWon.logIdx_proj
         pure ()
     }
   , { name := "FaultProofChallengerWon.action_eq_proj API stable"
     , body := do
-        let _ := @FaultProofChallengerWon.action_eq_proj
+        let _pin : ∀ {log : List LogEntry} {gameId : Nat} {revertFromIdx : LogIndex}
+            (w : FaultProofChallengerWon log gameId revertFromIdx),
+            ∃ bh ww, w.entry.signedAction.action =
+              .faultProofResolution bh gameId ww revertFromIdx :=
+          @FaultProofChallengerWon.action_eq_proj
         pure ()
     }
   , { name := "l1FaultProofVerifier API stable (opaque present)"
@@ -60,18 +76,20 @@ def tests : List TestCase :=
   , -- ===== New projection theorem =====
     { name := "faultProof_challenger_won_carries_l1_attestation API stable"
     , body := do
-        let _ := @faultProof_challenger_won_carries_l1_attestation
+        let _pin : ∀ {log : List LogEntry} {gameId : Nat} {revertFromIdx : LogIndex}
+            (w : FaultProofChallengerWon log gameId revertFromIdx),
+            ∃ bh winner,
+              w.entry.signedAction.action =
+                .faultProofResolution bh gameId winner revertFromIdx ∧
+              l1FaultProofVerifier bh gameId winner revertFromIdx = true :=
+          @faultProof_challenger_won_carries_l1_attestation
         pure ()
     }
   , -- ===== L1AttestationSemantics definition + use =====
     { name := "L1AttestationSemantics API stable"
     , body := do
-        let _ := @L1AttestationSemantics
-        pure ()
-    }
-  , { name := "faultProof_challenger_won_implies_state_root_wrong API stable"
-    , body := do
-        let _ := @faultProof_challenger_won_implies_state_root_wrong
+        let _pin : ExtendedState → List LogEntry → StateCommit → Prop :=
+          @L1AttestationSemantics
         pure ()
     }
   , -- ===== canonicalCommitAt is deterministic + total =====

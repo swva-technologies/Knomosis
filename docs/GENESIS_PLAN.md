@@ -5228,31 +5228,22 @@ Per the workstream plan §12.4, the bisection game's state
 machine is formalised in
 `LegalKernel.FaultProof.Game.GameState` with five terminal
 status values (`inProgress`, `sequencerWon`, `challengerWon`,
-`timedOutSequencer`, `timedOutChallenger`).  Convergence is
+`timedOutSequencer`, `timedOutChallenger`).  Per-round progress is
 established by:
 
   * Per-round strict narrowing (theorem #264:
     `range_narrows_on_response_{agree,disagree}`).
-  * Multi-round descent (theorem #265:
-    `range_size_after_k_rounds`).
-  * Termination after enough rounds (theorem #231:
-    `bisection_converges_after_enough_rounds`).
-  * Depth-cap bound (theorem #267:
-    `bisection_terminates_in_at_most_max_depth_rounds` with
-    `MAX_BISECTION_DEPTH = 64`).
+  * Per-round halving under the DERIVED midpoint
+    (`range_halves_on_response_{agree,disagree}`): the midpoint is
+    computed as `(low + high) / 2` on all three stacks rather than
+    chosen by the caller.
 
-The midpoint is now DERIVED rather than caller-chosen on all three
-stacks — the contract always computed `(low + high) / 2` while the
-Lean model accepted any interior index, which is why the theorems
-above prove only linear narrowing and their depth-64 corollary
-covers width ≤ 64 rather than `2^64`.  With the canonical midpoint,
-convergence is logarithmic:
-
-  * Per-round halving (`range_halves_on_response_{agree,disagree}`).
-  * Multi-round halving (`range_size_after_k_canonical_rounds`).
-  * `bisection_converges_in_log_rounds`, and
-    `bisection_converges_at_max_depth` for the `2^64` width the
-    depth cap was always meant to cover.
+The multi-round theorems (#231, #265, #267 and their logarithmic
+forms) were stated over `ResponseTrace`, a trace type admitting the
+empty trace, and so held vacuously.  Remediation unit GM.1 deleted
+them; the multi-round convergence statement is rebuilt over the
+dispute-protocol model by workstream EP
+(`docs/planning/remediation_plan.md`).
 
 ### 15B.4 Single-honest-challenger property
 
@@ -5266,8 +5257,6 @@ single composite statement at the settlement boundary:
     under one honest response.
   * `honest_challenger_wins_via_sequencer_timeout` (#269) — if
     the sequencer times out, the challenger wins.
-  * `disagreement_persists_along_trace` — disagreement persists
-    along any honest-strategy trace.
   * `honest_challenger_responds_truthfully_wins` (settlement) —
     when the challenger is the responding party at single-step
     termination, a truthful step gives a `challengerWon` verdict.
@@ -5280,8 +5269,9 @@ single composite statement at the settlement boundary:
     theorem; unifies the per-branch settlement results into a
     single proposition over both response sides.
 
-Combined with the per-step coherence (#225) and the convergence
-chain (#231), an honest challenger always wins against a
+Combined with the per-step coherence (#225) — and, for the
+multi-round half, workstream EP's convergence statement (the #231
+chain was vacuous and is deleted) — an honest challenger always wins against a
 sequencer who has published an invalid state root — in the Lean
 model AND in the deployed game: since the terminal step computes a
 state root (§15B.2), the settlement boundary is reached, and the
@@ -5495,7 +5485,10 @@ Workstream H deviates from the plan's spec in a few places:
     available for legacy deployments via
     `StepVMMerkle.verifyCellProofWitness`.
   * **Witness implication (#233) requires deployment assumption.**
-    `faultProof_challenger_won_implies_state_root_wrong` takes an
+    (Its composed form `faultProof_challenger_won_implies_state_root_wrong`
+    consumed the vacuous `ResponseTrace` theory and was deleted by
+    GM.1; the shape below is what its EP replacement must carry.)
+    It took an
     explicit `L1AttestationSemantics` predicate as a hypothesis,
     capturing the deployment-level semantics of the
     `l1FaultProofVerifier` opaque (i.e., "a positive L1

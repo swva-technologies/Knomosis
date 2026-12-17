@@ -169,10 +169,9 @@ structure GameState where
       `KnomosisFaultProofGame.submitMidpoint` computes
       `mpIdx = (g.low.idx + g.high.idx) / 2`.  Taking the index
       from the caller — as this did — let a party narrow by a
-      single step per round, which is why
-      `bisection_converges_after_enough_rounds` could only prove
-      *linear* narrowing.  With the midpoint canonical the bound
-      is logarithmic (`bisection_converges_in_log_rounds`).
+      single step per round, so only *linear* narrowing was
+      provable.  With the midpoint canonical each response halves
+      the range (`midpoint_halves`).
 
     * `terminateOnSingleStep` carries only the step.  There is no
       `claimedPostCommit`: the disputed endpoint is
@@ -871,8 +870,7 @@ is all an arbitrary interior midpoint supports.  Now that
 `submitMidpoint` derives the index as `gs.range.midpointIdx`, the
 pending midpoint of any reachable state is the canonical one and
 each response **halves** the range rather than merely shrinking
-it.  That is what upgrades `bisection_converges_after_enough_rounds`
-from a linear bound to a logarithmic one. -/
+it, which is what makes a logarithmic round bound available. -/
 
 /-- Ceiling-halving bound for both response directions, over bare
     `Nat`.  `respondAgree` leaves `high - (lo+hi)/2`;
