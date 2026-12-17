@@ -95,6 +95,7 @@ import LegalKernel.Test.Meta.RegistryFixture
 import LegalKernel.Test.Meta.VacuityFixture
 import LegalKernel.Test.Meta.Registry
 import Lex.Test.Tools.Codegen
+import Lex.Test.Tools.Lint
 import Lex.Test.Tools.Diff
 import Lex.Test.Tools.Format
 import Lex.Test.Tools.DiagnosticCoverage
@@ -292,6 +293,8 @@ def main : IO UInt32 := do
                                     Lex.Test.Tools.CommonTests.tests)
   failed := failed + (← runAll "tools-lex-codegen"
                                     Lex.Test.Tools.CodegenTests.tests)
+  failed := failed + (← runAll "tools-lex-lint"
+                                    Lex.Test.Tools.Lint.tests)
   failed := failed + (← runAll "tools-lex-diff"
                                     Lex.Test.Tools.DiffTests.tests)
   failed := failed + (← runAll "tools-lex-format"
