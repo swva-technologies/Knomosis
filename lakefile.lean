@@ -340,6 +340,19 @@ lean_exe decl_registry where
   root := `DeclRegistry
   supportInterpreter := true
 
+/-- QG.1 — axiom-sweep library (`collectAxioms` over every non-test
+    theorem), shared by the executable and the test driver. -/
+lean_lib AxiomSweepLib where
+  roots := #[`Tools.AxiomSweep]
+
+/-- QG.1 — `lake exe axiom_sweep` fails on any non-test theorem whose
+    axiom footprint leaves `propext` / `Classical.choice` /
+    `Quot.sound` (a `sorry` shows up as `sorryAx`). -/
+@[default_target]
+lean_exe axiom_sweep where
+  root := `AxiomSweep
+  supportInterpreter := true
+
 /-- AR.9 / M-10 — production-import-of-test-module audit.  Scans
     every `.lean` file in the production source roots
     (`LegalKernel/`, `Lex/`, `Tools/`, `Deployments/`, plus the

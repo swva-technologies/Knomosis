@@ -36,4 +36,12 @@ theorem fixture_api : (1 : Nat) + 1 = 2 := rfl
 /-- An untagged theorem. -/
 theorem fixture_untagged : (2 : Nat) + 2 = 4 := rfl
 
+/-- A non-canonical axiom, for the axiom-sweep negative control (QG.1).
+    Test-only: `axiom_sweep` skips test modules, and the self-test loads
+    this module explicitly to check the sweep flags its consumer. -/
+axiom fixtureAxiom : (0 : Nat) = 0
+
+/-- A theorem whose footprint leaves the canonical three axioms. -/
+theorem fixture_uses_axiom : (0 : Nat) = 0 := fixtureAxiom
+
 end LegalKernel.Test.Meta.RegistryFixture

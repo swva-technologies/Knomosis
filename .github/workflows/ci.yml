@@ -233,6 +233,12 @@ jobs:
         # @[api] tags; fails if the environment cannot be loaded.
         run: lake exe decl_registry --list > /dev/null
 
+      - name: lake exe axiom_sweep (QG.1)
+        # collectAxioms over every non-test theorem: anything outside
+        # propext / Classical.choice / Quot.sound fails, and a sorry
+        # anywhere in a proof's dependency cone appears as sorryAx.
+        run: lake exe axiom_sweep
+
       - name: audit register gate (TR.3a)
         # Every finding in docs/audits/register.yaml carries a status and
         # evidence that resolves against the tree; an open finding names

@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "0b6e58a286a246d6cb56da30d616aabc3a50294c0906dcc381510f33bd030639"
+    "source_digest": "e7ac2a19ab3135c9955c9c0d24a14bdb50f752c4adc006083bbf01225be6b571"
   },
   "summary": {
-    "module_count": 346,
-    "declaration_count": 6064
+    "module_count": 352,
+    "declaration_count": 6104
   },
   "modules": [
     {
@@ -51,6 +51,25 @@
             "fileMatches",
             "kernelTcbFiles",
             "selfCheckPatternDetector"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "DeclRegistry",
+      "path": "DeclRegistry.lean",
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "kind": "def",
+          "name": "main",
+          "line": 24,
+          "called": [
+            "discoverModules",
+            "headlines",
+            "loadEnvironment",
+            "renderDecl",
+            "theorems"
           ]
         }
       ]
@@ -38533,6 +38552,107 @@
       ]
     },
     {
+      "module": "LegalKernel.Meta.Attributes",
+      "path": "LegalKernel/Meta/Attributes.lean",
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Meta",
+          "line": 37,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "MinIndex",
+          "line": 43,
+          "called": []
+        },
+        {
+          "kind": "inductive",
+          "name": "DeclTag",
+          "line": 51,
+          "called": [
+            "MinIndex"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "TagEntry",
+          "line": 61,
+          "called": [
+            "DeclTag"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "allTags",
+          "line": 82,
+          "called": [
+            "TagEntry"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tagsOf",
+          "line": 89,
+          "called": [
+            "DeclTag",
+            "allTags"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "requireTheorem",
+          "line": 102,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "addEntry",
+          "line": 108,
+          "called": [
+            "DeclTag",
+            "tagsOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "parseHeadline",
+          "line": 114,
+          "called": [
+            "DeclTag",
+            "LegalKernel.Meta",
+            "addEntry",
+            "requireTheorem",
+            "tagsOf"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Meta.Headlines",
+      "path": "LegalKernel/Meta/Headlines.lean",
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 22,
+          "called": [
+            "Reachable.refl",
+            "Reachable.trans",
+            "apply_certified_eq_step_impl",
+            "impl_noop_if_not_pre",
+            "impl_refines_spec",
+            "invariant_preservation",
+            "invariant_preservation_via_laws",
+            "invariants_compose"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.RBMapLemmas",
       "path": "LegalKernel/RBMapLemmas.lean",
       "declaration_count": 14,
@@ -63885,6 +64005,115 @@
       ]
     },
     {
+      "module": "LegalKernel.Test.Meta.Registry",
+      "path": "LegalKernel/Test/Meta/Registry.lean",
+      "declaration_count": 4,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Meta.RegistryTests",
+          "line": 22,
+          "called": [
+            "LegalKernel.Meta",
+            "LegalKernel.Test",
+            "LegalKernel.Tools.DeclRegistry"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "fixtureNs",
+          "line": 27,
+          "called": [
+            "LegalKernel.Test.Meta.RegistryFixture"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "loadFixture",
+          "line": 29,
+          "called": [
+            "LegalKernel.Test.Meta.RegistryFixture",
+            "loadEnvironment"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 33,
+          "called": [
+            "LegalKernel.Test.Meta.RegistryFixture",
+            "LegalKernel.Test.Meta.RegistryTests",
+            "TestCase",
+            "fixtureAxiom",
+            "fixtureNs",
+            "fixture_api",
+            "fixture_headline",
+            "fixture_headline_witness",
+            "fixture_untagged",
+            "fixture_uses_axiom",
+            "headlines",
+            "isApi",
+            "loadFixture",
+            "moduleOf?",
+            "theorems",
+            "witnessesFor"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Meta.RegistryFixture",
+      "path": "LegalKernel/Test/Meta/RegistryFixture.lean",
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Meta.RegistryFixture",
+          "line": 19,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "fixture_headline",
+          "line": 23,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "fixture_headline_witness",
+          "line": 28,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "fixture_api",
+          "line": 33,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "fixture_untagged",
+          "line": 36,
+          "called": []
+        },
+        {
+          "kind": "axiom",
+          "name": "fixtureAxiom",
+          "line": 41,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "fixture_uses_axiom",
+          "line": 44,
+          "called": [
+            "LegalKernel.Test.Meta.RegistryFixture",
+            "fixtureAxiom"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Test.MockCrypto",
       "path": "LegalKernel/Test/MockCrypto.lean",
       "declaration_count": 5,
@@ -74488,13 +74717,13 @@
         {
           "kind": "def",
           "name": "searchRoots",
-          "line": 67,
+          "line": 69,
           "called": []
         },
         {
           "kind": "def",
           "name": "listLeanFiles",
-          "line": 73,
+          "line": 77,
           "called": [
             "entries"
           ]
@@ -74502,25 +74731,25 @@
         {
           "kind": "def",
           "name": "listContains",
-          "line": 93,
+          "line": 97,
           "called": []
         },
         {
           "kind": "def",
           "name": "dropLeadingWs",
-          "line": 106,
+          "line": 110,
           "called": []
         },
         {
           "kind": "def",
           "name": "dropTrailingWs",
-          "line": 111,
+          "line": 115,
           "called": []
         },
         {
           "kind": "def",
           "name": "isSorryProofPosition",
-          "line": 124,
+          "line": 128,
           "called": [
             "dropLeadingWs",
             "dropTrailingWs",
@@ -74530,13 +74759,13 @@
         {
           "kind": "def",
           "name": "splitOnNewline",
-          "line": 149,
+          "line": 153,
           "called": []
         },
         {
           "kind": "def",
           "name": "matchesInContent",
-          "line": 162,
+          "line": 166,
           "called": [
             "isSorryProofPosition",
             "maskNonCode",
@@ -74546,7 +74775,7 @@
         {
           "kind": "def",
           "name": "fileMatches",
-          "line": 178,
+          "line": 182,
           "called": [
             "matchesInContent",
             "readFileSafe"
@@ -74555,7 +74784,7 @@
         {
           "kind": "def",
           "name": "aggregate",
-          "line": 186,
+          "line": 190,
           "called": [
             "fileMatches",
             "listLeanFiles",
@@ -74565,17 +74794,166 @@
         {
           "kind": "def",
           "name": "patternSelfTests",
-          "line": 232,
+          "line": 236,
           "called": []
         },
         {
           "kind": "def",
           "name": "selfCheckPatternDetector",
-          "line": 253,
+          "line": 257,
           "called": [
             "LegalKernel.Tools.CountSorries",
             "isSorryProofPosition",
             "maskNonCode"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "Tools.DeclRegistry",
+      "path": "Tools/DeclRegistry.lean",
+      "declaration_count": 18,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Tools.DeclRegistry",
+          "line": 28,
+          "called": [
+            "LegalKernel.Meta"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "projectRoots",
+          "line": 33,
+          "called": [
+            "LegalKernel",
+            "Lex"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "isProjectModule",
+          "line": 36,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "isTestModule",
+          "line": 40,
+          "called": [
+            "Test"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "sourceDirs",
+          "line": 44,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "moduleOfPath",
+          "line": 48,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "discoverModules",
+          "line": 58,
+          "called": [
+            "isTestModule",
+            "moduleOfPath",
+            "sourceDirs"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "loadEnvironment",
+          "line": 78,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "DeclInfo",
+          "line": 83,
+          "called": [
+            "DeclTag"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "moduleOf?",
+          "line": 93,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "hasSourceRange",
+          "line": 99,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "theorems",
+          "line": 105,
+          "called": [
+            "DeclInfo",
+            "allTags",
+            "hasSourceRange",
+            "isProjectModule",
+            "moduleOf?"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Headline",
+          "line": 124,
+          "called": [
+            "MinIndex"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "headlines",
+          "line": 136,
+          "called": [
+            "Headline",
+            "allTags"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "witnessesFor",
+          "line": 142,
+          "called": [
+            "allTags"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "isApi",
+          "line": 148,
+          "called": [
+            "tagsOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "renderTag",
+          "line": 152,
+          "called": [
+            "DeclTag"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "renderDecl",
+          "line": 160,
+          "called": [
+            "DeclInfo",
+            "LegalKernel.Tools.DeclRegistry",
+            "renderTag"
           ]
         }
       ]

@@ -9,9 +9,10 @@
 
 import LegalKernel.Test.Framework
 import Tools.DeclRegistry
+import Tools.AxiomSweep
 
 /-!
-# Declaration-registry self-test (QG.0)
+# Declaration-registry and axiom-sweep self-tests (QG.0, QG.1)
 
 Loads `LegalKernel.Test.Meta.RegistryFixture` from its `.olean` and
 checks the walker finds each tag with the right arguments, plus the
@@ -22,6 +23,7 @@ trusted-core headlines attached from outside their files by
 namespace LegalKernel.Test.Meta.RegistryTests
 
 open Lean LegalKernel.Test LegalKernel.Meta LegalKernel.Tools.DeclRegistry
+open LegalKernel.Tools.AxiomSweep
 
 private def fixtureNs : Name := `LegalKernel.Test.Meta.RegistryFixture
 
@@ -51,9 +53,23 @@ def tests : List TestCase := [
     body := do
       let env ← loadFixture
       let ts := (theorems env).filter (fixtureNs.isPrefixOf ·.name)
-      unless ts.size == 4 do throw (IO.userError s!"expected 4 fixture theorems, found {ts.size}")
+      unless ts.size == 5 do throw (IO.userError s!"expected 5 fixture theorems, found {ts.size}")
       unless ts.all (·.module == `LegalKernel.Test.Meta.RegistryFixture) do
         throw (IO.userError "wrong module") },
+  { name := "axiom sweep flags a theorem resting on a non-canonical axiom (QG.1)"
+    body := do
+      let env ← loadFixture
+      let ts := (theorems env).filter (fixtureNs.isPrefixOf ·.name)
+      let bad := sweep env ts
+      unless bad.size == 1 && bad[0]!.decl == fixtureNs ++ `fixture_uses_axiom
+          && bad[0]!.extra == #[fixtureNs ++ `fixtureAxiom] do
+        throw (IO.userError s!"expected exactly fixture_uses_axiom, got {bad.map (·.decl)}") },
+  { name := "axiom sweep accepts the canonical footprint of impl_refines_spec"
+    body := do
+      let env ← loadFixture
+      let extra := (axiomsOf env `LegalKernel.impl_refines_spec).filter
+        (!canonicalAxioms.contains ·)
+      unless extra.isEmpty do throw (IO.userError s!"unexpected axioms {extra}") },
   { name := "Kernel.lean headlines are tagged from outside the trusted file"
     body := do
       let env ← loadFixture

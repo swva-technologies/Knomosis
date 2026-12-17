@@ -60,14 +60,18 @@ namespace LegalKernel.Tools.CountSorries
 
 open LegalKernel.Tools (kernelTcbFiles readFileSafe)
 
-/-- Files-and-directories search root.  Covers the kernel
-    (`LegalKernel`) and the Lex programming language (`Lex`)
-    source trees, while avoiding the lake build cache and the
-    audit tool's own pattern strings.  CI scans the kernel-
-    adjacent surface; non-TCB auxiliary tooling is out of scope. -/
+/-- Files-and-directories search roots: every first-party Lean source
+    tree (remediation plan QG.1 widened the gate from the kernel-TCB
+    files to every file).  The lake build cache is not under any of
+    them, and the tool's own pattern strings are masked as string
+    literals.  This textual scan is the fast pre-check; the
+    authoritative check is `axiom_sweep`, which sees every `sorry`,
+    however spelled, as `sorryAx`. -/
 def searchRoots : List String :=
   [ "LegalKernel"
   , "Lex"
+  , "Deployments"
+  , "Tools"
   ]
 
 /-- Recursively enumerate every `.lean` file under `root`. -/
