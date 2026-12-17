@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -17,9 +17,11 @@ challenger composite, #266 terminal-disagreement-implies-
 sequencer-loss).
 
 The disagreement-persistence machinery (per-round) lives in
-`Honesty.lean`; this module composes it with `Convergence.lean`
-(#231) and `Strategy.lean` (#268) to deliver the operational
-form of the trust-model upgrade.
+`Honesty.lean`.  The trace-level composites that chained it with
+the former `Convergence.lean` were deleted by remediation unit
+GM.1: they ranged over `ResponseTrace`, a trace type admitting the
+empty trace, so they held vacuously.  The multi-round statement is
+rebuilt over the dispute-protocol model by workstream EP.
 
 This module is **not** part of the trusted computing base.
 -/
@@ -32,48 +34,6 @@ namespace FaultProof
 open LegalKernel.Authority
 open LegalKernel.Disputes
 open LegalKernel.Runtime
-
-/-! ## #257 — Single-honest-challenger composite
-
-The composite property: given an honest challenger playing
-the canonical strategy from `honestStrategy`, after enough
-rounds (per #231), the disputed range is at most single-step,
-AND the disagreement-with-truth invariant still holds. -/
-
-/-- #257 — Single-honest-challenger composite.  An honest
-    challenger maintaining the disagreement-with-truth invariant
-    along the trace, given enough rounds, narrows the range to
-    width 1 while preserving the invariant.
-
-    Takes a `HonestResponseTrace`, which carries each node's honesty
-    obligation on the response actually taken there.  The previous
-    free-standing `h_each_honest` — quantified over every transition
-    applicable at every node — was unsatisfiable, since both
-    responses apply at an in-progress node and it demanded opposite
-    facts about the same midpoint under each.
-
-    The conclusion is the conjunction of:
-      * `disagreement_persists_along_trace` (the invariant
-        survives every round).
-      * `bisection_converges_after_enough_rounds` (the range
-        narrows to ≤ 1).
-    Together they characterise the position from which the
-    sequencer loses at termination. -/
-theorem single_honest_challenger_narrows_with_disagreement
-    (truth : LogIndex → StateCommit)
-    (gs₀ gs_k : LegalKernel.FaultProof.GameState) (k : Nat)
-    (h_trace : HonestResponseTrace truth gs₀ k gs_k)
-    (h_disagree₀ : inDisagreementWithTruth truth gs₀)
-    (h_k : k ≥ gs₀.range.high.idx - gs₀.range.low.idx) :
-    inDisagreementWithTruth truth gs_k ∧
-    gs_k.range.high.idx - gs_k.range.low.idx ≤ 1 := by
-  refine ⟨?_, ?_⟩
-  · exact disagreement_persists_along_trace truth gs₀ gs_k k
-            h_trace h_disagree₀
-  -- The honest trace erases to an ordinary response trace, so the
-  -- narrowing result applies unchanged.
-  · exact bisection_converges_after_enough_rounds gs₀ gs_k k
-            h_trace.toResponseTrace h_k
 
 /-! ## #266 — Terminal disagreement implies sequencer loss
 
@@ -114,54 +74,6 @@ theorem sequencer_high_truthful_breaks_disagreement
     ¬ inDisagreementWithTruth truth gs := by
   intro ⟨_, h_neq⟩
   exact h_neq h_high_truthful
-
-/-! ## #232 — Trust-model upgrade composite (operational form)
-
-Given:
-  * The sequencer published a wrong state root at
-    `revertFromIdx` (formalised as: `claim ≠ truth revertFromIdx`).
-  * An honest challenger initiates and plays the bisection game.
-  * Bisection runs for at least `initial_width` rounds.
-
-Then: at the end of the trace, the challenger's terminal
-position satisfies the disagreement invariant, which the L1
-step VM converts into a settlement against the sequencer.
-
-The Lean-side packaging:
-
-  inDisagreementWithTruth_at_termination
-    : after enough rounds with honest play, the terminal range
-      has width ≤ 1 AND the disagreement invariant holds. -/
-
-/-- #232 composite (operational form) — Given the
-    disagreement-with-truth invariant at trace start and an
-    honest-strategy challenger playing the trace, after enough
-    rounds the terminal game state is positioned for the L1
-    step VM to settle against the sequencer.
-
-    The "settled-against-sequencer" conclusion is the
-    composition of `terminal_disagreement_implies_sequencer_claim_wrong`
-    (the type-level wrongness of the sequencer's claim at the
-    terminal range) with the L1 step VM's coherence (#225,
-    `recomputeCommitment_coherent_with_kernelOnlyApply`).  The
-    latter is established in `Coherence.lean`; this theorem
-    composes the L2-side content. -/
-theorem trust_model_upgrade_composite
-    (truth : LogIndex → StateCommit)
-    (gs₀ gs_k : LegalKernel.FaultProof.GameState) (k : Nat)
-    (h_trace : HonestResponseTrace truth gs₀ k gs_k)
-    (h_disagree₀ : inDisagreementWithTruth truth gs₀)
-    (h_k : k ≥ gs₀.range.high.idx - gs₀.range.low.idx) :
-    -- The trifecta: disagreement persists, range narrows, and
-    -- the sequencer's high-commit at termination is wrong.
-    inDisagreementWithTruth truth gs_k ∧
-    gs_k.range.high.idx - gs_k.range.low.idx ≤ 1 ∧
-    gs_k.range.high.commit ≠ truth gs_k.range.high.idx := by
-  obtain ⟨h_inv, h_narrow⟩ :=
-    single_honest_challenger_narrows_with_disagreement truth
-      gs₀ gs_k k h_trace h_disagree₀ h_k
-  refine ⟨h_inv, h_narrow, ?_⟩
-  exact terminal_disagreement_implies_sequencer_claim_wrong truth gs_k h_inv
 
 /-! ## #233 — Inequality form (the standalone version)
 

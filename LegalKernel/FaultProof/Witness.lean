@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -62,12 +62,15 @@ open LegalKernel.Runtime
     use-site by passing the verifier function as an argument
     rather than relying on the global opaque.
 
-    Production deployments link this opaque to a Rust watcher
-    crate (`runtime/knomosis-faultproof-observer`, deferred per the
-    plan §H.10.5).  Until that crate ships, the production
-    behavior at the Lean level is to return `false`, ensuring no
-    witness is constructible without an explicit deployment-time
-    binding. -/
+    The observer crate (`runtime/knomosis-faultproof-observer`)
+    has shipped, but it watches L1 from its own process and does
+    NOT bind this opaque: there is no `@[extern]` on it, so the
+    compiled runtime evaluates it to the `Inhabited Bool` default,
+    `false`.  Logically its value is unknown — no theorem can
+    assume either answer — and at runtime no witness is
+    constructible from it.  The rollback path is therefore reached
+    only through callers that pass a verifier function explicitly,
+    as the tests do. -/
 opaque l1FaultProofVerifier
     (bindingHash : ByteArray) (gameId : Nat)
     (winner : ActorId) (revertFromIdx : LogIndex) : Bool
@@ -237,33 +240,6 @@ def L1AttestationSemantics
     l1FaultProofVerifier bh gameId winner revertFromIdx = true →
     sequencerSubmittedRoot ≠
       canonicalCommitAt genesis log revertFromIdx
-
-/-- #233 — Bridge to state-root invalidity (composed form).
-
-    Given:
-      * A `FaultProofChallengerWon` witness for `(gameId,
-        revertFromIdx)`.
-      * The deployment-level `L1AttestationSemantics` assumption
-        relating attestations to state-root inequalities.
-
-    The sequencer's submitted state root at `revertFromIdx`
-    provably differs from the canonical L2 commit at the same
-    index.
-
-    The proof is a direct discharge: the witness's L1 attestation
-    feeds into the deployment-level implication, yielding the
-    inequality. -/
-theorem faultProof_challenger_won_implies_state_root_wrong
-    {log : List LogEntry} {gameId : Nat} {revertFromIdx : LogIndex}
-    (w : FaultProofChallengerWon log gameId revertFromIdx)
-    (genesis : ExtendedState) (sequencerSubmittedRoot : StateCommit)
-    (h_semantics :
-        L1AttestationSemantics genesis log sequencerSubmittedRoot) :
-    sequencerSubmittedRoot ≠
-      canonicalCommitAt genesis log revertFromIdx := by
-  obtain ⟨bh, winner, _h_action, h_attest⟩ :=
-    faultProof_challenger_won_carries_l1_attestation w
-  exact h_semantics bh gameId winner revertFromIdx h_attest
 
 end FaultProof
 end LegalKernel

@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -25,6 +25,24 @@ midpoint claim** from the responding party; the opposing party
 either accepts (collapsing the range to the second half) or
 rejects (collapsing to the first half).  v2 implements the
 correct shape.
+
+**Status: superseded by workstream EP.**  The two-party bisection
+game modelled here is the one the deployed
+`KnomosisFaultProofGame` runs today, and the owner's 2026-12-11
+decision replaces it with a BoLD-style all-vs-all protocol, modelled
+and proved in Lean by EP and built by DG
+(`docs/planning/remediation_plan.md` §3.1).  Until DG lands,
+`applyTransition` is kept for one purpose only: it is the executable
+mirror of the deployed two-party contract, held to it by the
+50 scripted traces of `observer_game_traces.json`
+(`LegalKernel/Test/Bridge/CrossCheck/ObserverGameTraces.lean`,
+consumed by `runtime/knomosis-faultproof-observer`).  The theorems
+kept over it are per-transition facts (determinism, turn parity,
+one response narrowing or halving the range, the terminal step's
+verdict).  No theorem about multi-round play is stated over it:
+the `ResponseTrace` family that tried was vacuous and was deleted
+by remediation unit GM.1, and multi-round results belong to EP's
+model.  Do not add new multi-round theory here.
 
 This module is **not** part of the trusted computing base.  Bugs
 here would weaken the L1 fault-proof game's correctness but
@@ -169,10 +187,9 @@ structure GameState where
       `KnomosisFaultProofGame.submitMidpoint` computes
       `mpIdx = (g.low.idx + g.high.idx) / 2`.  Taking the index
       from the caller — as this did — let a party narrow by a
-      single step per round, which is why
-      `bisection_converges_after_enough_rounds` could only prove
-      *linear* narrowing.  With the midpoint canonical the bound
-      is logarithmic (`bisection_converges_in_log_rounds`).
+      single step per round, so only *linear* narrowing was
+      provable.  With the midpoint canonical each response halves
+      the range (`midpoint_halves`).
 
     * `terminateOnSingleStep` carries only the step.  There is no
       `claimedPostCommit`: the disputed endpoint is
@@ -871,8 +888,7 @@ is all an arbitrary interior midpoint supports.  Now that
 `submitMidpoint` derives the index as `gs.range.midpointIdx`, the
 pending midpoint of any reachable state is the canonical one and
 each response **halves** the range rather than merely shrinking
-it.  That is what upgrades `bisection_converges_after_enough_rounds`
-from a linear bound to a logarithmic one. -/
+it, which is what makes a logarithmic round bound available. -/
 
 /-- Ceiling-halving bound for both response directions, over bare
     `Nat`.  `respondAgree` leaves `high - (lo+hi)/2`;

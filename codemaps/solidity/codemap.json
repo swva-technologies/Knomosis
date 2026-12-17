@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0.0",
   "repository": {
-    "name": "hatter6822/Knomosis",
-    "url": "https://github.com/hatter6822/Knomosis",
+    "name": "swva-technologies/Knomosis",
+    "url": "https://github.com/swva-technologies/Knomosis",
     "head": {
       "branch": "source-independent",
       "commit_sha": "source-independent",
@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "21a6ba9dea8df5056dbd4a05390b44bc1bb959a0d1cec5dc77b288a46bedfb86"
+    "source_digest": "7f1aeaadb1993429b061691b2b251e4ec60c2efc5967d9dfb4395bd02caa7811"
   },
   "summary": {
     "module_count": 107,

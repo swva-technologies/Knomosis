@@ -1,0 +1,142 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+/-
+  Knomosis  - A Societal Kernel
+  Copyright (C) 2026  Adam Hall
+  This program comes with ABSOLUTELY NO WARRANTY.
+  This is free software, and you are welcome to redistribute it
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+-/
+
+import LegalKernel.Test.Framework
+import Tools.DeclRegistry
+import Tools.AxiomSweep
+import Tools.VacuityGate
+import Tools.ConsumerReport
+
+/-!
+# Declaration-registry, axiom-sweep and vacuity-gate self-tests (QG.0–QG.2)
+
+Loads `LegalKernel.Test.Meta.RegistryFixture` from its `.olean` and
+checks the walker finds each tag with the right arguments, plus the
+trusted-core headlines attached from outside their files by
+`LegalKernel.Meta.Headlines`.
+-/
+
+namespace LegalKernel.Test.Meta.RegistryTests
+
+open Lean LegalKernel.Test LegalKernel.Meta LegalKernel.Tools.DeclRegistry
+open LegalKernel.Tools.AxiomSweep LegalKernel.Tools.VacuityGate
+open LegalKernel.Tools.ConsumerReport
+
+private def fixtureNs : Name := `LegalKernel.Test.Meta.RegistryFixture
+
+private def loadFixture : IO Environment :=
+  loadEnvironment #[`LegalKernel.Test.Meta.RegistryFixture, `LegalKernel.Meta.Headlines]
+
+/-- The registry self-test suite. -/
+def tests : List TestCase := [
+  { name := "walker finds the fixture headline with its tier and property"
+    body := do
+      let env ← loadFixture
+      let hs := (headlines env).filter (·.name == fixtureNs ++ `fixture_headline)
+      unless hs.size == 1 do throw (IO.userError s!"expected 1 headline, found {hs.size}")
+      let h := hs[0]!
+      unless h.tier == "Fixture" && h.property == "registry fixture" && h.minIndex.isNone do
+        throw (IO.userError s!"wrong arguments: {h.tier} / {h.property}") },
+  { name := "walker finds the witness and the api tag"
+    body := do
+      let env ← loadFixture
+      unless witnessesFor env (fixtureNs ++ `fixture_headline)
+          == #[fixtureNs ++ `fixture_headline_witness] do
+        throw (IO.userError "witness_for not found")
+      unless isApi env (fixtureNs ++ `fixture_api) do throw (IO.userError "@[api] not found")
+      if isApi env (fixtureNs ++ `fixture_untagged) then
+        throw (IO.userError "untagged theorem reported as @[api]") },
+  { name := "theorem listing reports the declaring module and skips generated lemmas"
+    body := do
+      let env ← loadFixture
+      let ts := (theorems env).filter (fixtureNs.isPrefixOf ·.name)
+      unless ts.size == 5 do throw (IO.userError s!"expected 5 fixture theorems, found {ts.size}")
+      unless ts.all (·.module == `LegalKernel.Test.Meta.RegistryFixture) do
+        throw (IO.userError "wrong module") },
+  { name := "axiom sweep flags a theorem resting on a non-canonical axiom (QG.1)"
+    body := do
+      let env ← loadFixture
+      let ts := (theorems env).filter (fixtureNs.isPrefixOf ·.name)
+      let bad := sweep env ts
+      unless bad.size == 1 && bad[0]!.decl == fixtureNs ++ `fixture_uses_axiom
+          && bad[0]!.extra == #[fixtureNs ++ `fixtureAxiom] do
+        throw (IO.userError s!"expected exactly fixture_uses_axiom, got {bad.map (·.decl)}") },
+  { name := "axiom sweep accepts the canonical footprint of impl_refines_spec"
+    body := do
+      let env ← loadFixture
+      let extra := (axiomsOf env `LegalKernel.impl_refines_spec).filter
+        (!canonicalAxioms.contains ·)
+      unless extra.isEmpty do throw (IO.userError s!"unexpected axioms {extra}") },
+  { name := "vacuity gate: verdicts on the fixture headlines (QG.2)"
+    body := do
+      let env ← loadEnvironment #[`LegalKernel.Test.Meta.VacuityFixture]
+      let vs ← checkAll env
+      let ns : Name := `LegalKernel.Test.Meta.VacuityFixture
+      let verdict (n : Name) : IO (Option Finding) := do
+        let some v := vs.find? (·.headline == ns ++ n)
+          | throw (IO.userError s!"no verdict for {n}")
+        pure v.finding
+      -- The ResponseTrace shape: an empty-trace witness must not pass.
+      match ← verdict `short_trace_headline with
+      | some (.wrongType ..) => pure ()
+      | _ => throw (IO.userError "the k = 0 witness of a minIndex 2 headline passed")
+      -- A witness for a weaker hypothesis set must not pass.
+      match ← verdict `two_hypotheses with
+      | some (.wrongType ..) => pure ()
+      | _ => throw (IO.userError "a witness dropping a hypothesis passed")
+      match ← verdict `unwitnessed with
+      | some .noWitness => pure ()
+      | _ => throw (IO.userError "a headline with no witness passed")
+      if (← verdict `witnessed).isSome then
+        throw (IO.userError "a correctly witnessed headline failed")
+      if (← verdict `long_trace_headline).isSome then
+        throw (IO.userError "a length-2 witness of a minIndex 2 headline failed") },
+  { name := "vacuity gate: every trusted-core headline is witnessed"
+    body := do
+      let env ← loadFixture
+      let vs ← checkAll env
+      let bad := vs.filter fun v =>
+        v.finding.isSome && (`LegalKernel.Test).isPrefixOf v.headline == false
+      unless bad.isEmpty do
+        throw (IO.userError s!"unwitnessed: {bad.map (·.headline)}") },
+  { name := "Kernel.lean headlines are tagged from outside the trusted file"
+    body := do
+      let env ← loadFixture
+      let h := (headlines env).filter (·.name == `LegalKernel.impl_refines_spec)
+      unless h.size == 1 && h[0]!.tier == "TCB" do
+        throw (IO.userError "impl_refines_spec is not a TCB headline")
+      unless moduleOf? env `LegalKernel.impl_refines_spec == some `LegalKernel.Kernel do
+        throw (IO.userError "impl_refines_spec should be declared in LegalKernel.Kernel") },
+  { name := "consumer report: chains, definitions and tags consume; tests and dead chains do not (QG.3)"
+    body := do
+      -- Synthetic usages in two production modules `A` and `B` and a
+      -- test module `A.Test.T`.
+      let thm (n : Name) (m : Name) (tags : Array DeclTag) (users : Array User) :
+          Usage := { decl := { name := n, module := m, tags }, users }
+      let user (n m : Name) (isTheorem := true) : User := { name := n, module := m, isTheorem }
+      let us : Array Usage := #[
+        -- used from another module: consumed
+        thm `crossUsed `A #[] #[user `b `B],
+        -- used only by a same-file lemma that is itself consumed: consumed
+        thm `helper `A #[] #[user `crossUsed `A],
+        -- used by a same-file definition: consumed (wired into code)
+        thm `wired `A #[] #[user `someDef `A (isTheorem := false)],
+        -- tagged @[api]: consumed
+        thm `pinned `A #[.api] #[],
+        -- pinned only by a test: NOT consumed
+        thm `testOnly `A #[] #[user `tests `A.Test.T (isTheorem := false)],
+        -- a same-file chain ending nowhere: neither link consumed
+        thm `deadTop `A #[] #[],
+        thm `deadHelper `A #[] #[user `deadTop `A]]
+      let bad := (unconsumed us).map (·.decl.name)
+      unless bad == #[`testOnly, `deadTop, `deadHelper] do
+        throw (IO.userError s!"wrong unconsumed set: {bad}") }
+]
+
+end LegalKernel.Test.Meta.RegistryTests

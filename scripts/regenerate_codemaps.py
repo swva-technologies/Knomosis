@@ -522,8 +522,8 @@ def build_map(
     return {
         "schema_version": "1.0.0",
         "repository": {
-            "name": "hatter6822/Knomosis",
-            "url": "https://github.com/hatter6822/Knomosis",
+            "name": "swva-technologies/Knomosis",
+            "url": "https://github.com/swva-technologies/Knomosis",
             "head": head,
         },
         "source_sync": {

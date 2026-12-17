@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -311,7 +311,6 @@ import LegalKernel.FaultProof.StepVMCoherence
 import LegalKernel.FaultProof.TerminateBundle
 import LegalKernel.FaultProof.Transcript
 import LegalKernel.FaultProof.Strategy
-import LegalKernel.FaultProof.Convergence
 import LegalKernel.FaultProof.Honesty
 import LegalKernel.FaultProof.Settlement
 import LegalKernel.FaultProof.Trust
@@ -328,6 +327,7 @@ import LegalKernel.FaultProof.StateCellsInjective
 import LegalKernel.FaultProof.ProductionApply
 import LegalKernel.Encoding.KernelStep
 import LegalKernel.Encoding.GameState
+import LegalKernel.Meta.Headlines
 
 namespace LegalKernel
 
@@ -345,6 +345,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.4"
+def kernelVersion : String := "0.14.5"
 
 end LegalKernel

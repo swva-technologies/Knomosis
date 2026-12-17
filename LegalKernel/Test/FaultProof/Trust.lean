@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -83,71 +83,6 @@ def tests : List TestCase :=
                     gs.range.high.commit = truth gs.range.high.idx →
                     ¬ inDisagreementWithTruth truth gs :=
           sequencer_high_truthful_breaks_disagreement
-        assert true "API exists"
-    }
-  , { name := "honesty hypothesis is satisfiable (not vacuous)"
-    , body := do
-        -- The point of `HonestResponseTrace`.  The predicate it
-        -- replaced quantified honesty over EVERY transition
-        -- applicable at a node; since both `respondAgree` and
-        -- `respondDisagree` apply at any in-progress node with a
-        -- pending midpoint, it demanded `mp.commit = truth mp.idx`
-        -- and `mp.commit ≠ truth mp.idx` for the same `mp` — so the
-        -- theorems carrying it were vacuously true.  Exhibit an
-        -- inhabitant rather than assume one exists.
-        let _witness : ∀ (truth : LogIndex → StateCommit)
-            (gs : LegalKernel.FaultProof.GameState),
-            HonestResponseTrace truth gs 0 gs :=
-          honestResponseTrace_refl_exists
-        -- And an honest trace really does erase to a response trace,
-        -- so the narrowing results still apply to it.
-        let _erase : ∀ {truth : LogIndex → StateCommit}
-            {gs₀ gs_k : LegalKernel.FaultProof.GameState} {k : Nat},
-            HonestResponseTrace truth gs₀ k gs_k → ResponseTrace gs₀ k gs_k :=
-          HonestResponseTrace.toResponseTrace
-        pure ()
-    }
-  , { name := "#256: disagreement_persists_along_trace takes an HONEST trace"
-    , body := do
-        -- Pin the signature: the honesty obligation must live in the
-        -- trace, not in a separate universally-quantified hypothesis.
-        let _proof : ∀ (truth : LogIndex → StateCommit)
-            (gs₀ gs_k : LegalKernel.FaultProof.GameState) (k : Nat),
-            HonestResponseTrace truth gs₀ k gs_k →
-            inDisagreementWithTruth truth gs₀ →
-            inDisagreementWithTruth truth gs_k :=
-          disagreement_persists_along_trace
-        pure ()
-    }
-  , { name := "#257: single_honest_challenger_narrows_with_disagreement API stable"
-    , body := do
-        -- Just verify the function signature is callable; the
-        -- conclusion type-checks.
-        let _name :
-            ∀ (truth : LogIndex → StateCommit)
-              (gs₀ gs_k : LegalKernel.FaultProof.GameState) (k : Nat)
-              (h_trace : HonestResponseTrace truth gs₀ k gs_k)
-              (h_disagree₀ : inDisagreementWithTruth truth gs₀)
-              (h_k : k ≥ gs₀.range.high.idx - gs₀.range.low.idx),
-              inDisagreementWithTruth truth gs_k ∧
-              gs_k.range.high.idx - gs_k.range.low.idx ≤ 1 :=
-          single_honest_challenger_narrows_with_disagreement
-        assert true "API exists"
-    }
-  , { name := "#232: trust_model_upgrade_composite API stable"
-    , body := do
-        let _name :
-            ∀ (truth : LogIndex → StateCommit)
-              (gs₀ gs_k : LegalKernel.FaultProof.GameState) (k : Nat)
-              (h_trace : HonestResponseTrace truth gs₀ k gs_k)
-              (h_disagree₀ : inDisagreementWithTruth truth gs₀)
-              (h_k : k ≥ gs₀.range.high.idx - gs₀.range.low.idx),
-              -- The trifecta: disagreement persists, range narrows, and
-              -- the sequencer's high-commit at termination is wrong.
-              inDisagreementWithTruth truth gs_k ∧
-              gs_k.range.high.idx - gs_k.range.low.idx ≤ 1 ∧
-              gs_k.range.high.commit ≠ truth gs_k.range.high.idx :=
-          trust_model_upgrade_composite
         assert true "API exists"
     }
   , { name := "#233: state_root_invalidity_inequality API stable"

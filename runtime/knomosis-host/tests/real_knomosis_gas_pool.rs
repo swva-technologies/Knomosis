@@ -3,7 +3,7 @@
 // Copyright (C) 2026  Adam Hall
 // This program comes with ABSOLUTELY NO WARRANTY.
 // This is free software, and you are welcome to redistribute it
-// under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+// under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 //! WU GP.7.4 — end-to-end smoke test of the real `knomosis` binary's
 //! unified-gas-pool CLI flags (`--gas-pool-eth-cap` /

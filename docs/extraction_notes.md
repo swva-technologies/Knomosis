@@ -3,7 +3,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -->
 
 # Phase 5 Extraction Notes (WU 5.9)
@@ -179,7 +179,7 @@ name the precise swap-points and consuming theorems.
   * **L1 mirror.**  The EVM `KECCAK256` opcode.
   * **Consuming Lean theorems.**  Every
     `*_under_collision_free` lemma, most notably:
-    `commitExtendedState_subcommits_extensional_eq_under_collision_free`
+    `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
     (Workstream EI.8.b / Workstream H),
     `smtCellProof_sound_under_collision_free` (SC.1.d),
     `smtCellProof_no_value_substitution` (SC.1.e),

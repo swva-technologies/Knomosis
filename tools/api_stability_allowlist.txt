@@ -2,7 +2,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 # tools/api_stability_allowlist.txt — frozen debt for `api_stability_audit`.
 #
@@ -312,19 +312,11 @@ LegalKernel/Test/FaultProof/GameTransitionEdgeCases.lean:44
 LegalKernel/Test/FaultProof/Settlement.lean:232
 LegalKernel/Test/FaultProof/Settlement.lean:237
 LegalKernel/Test/FaultProof/Settlement.lean:242
-LegalKernel/Test/FaultProof/Trust.lean:124
-LegalKernel/Test/FaultProof/Trust.lean:129
 LegalKernel/Test/FaultProof/Verify.lean:136
 LegalKernel/Test/FaultProof/Verify.lean:153
 LegalKernel/Test/FaultProof/Verify.lean:158
 LegalKernel/Test/FaultProof/Verify.lean:163
 LegalKernel/Test/FaultProof/Verify.lean:168
-LegalKernel/Test/FaultProof/Witness.lean:42
-LegalKernel/Test/FaultProof/Witness.lean:47
-LegalKernel/Test/FaultProof/Witness.lean:52
-LegalKernel/Test/FaultProof/Witness.lean:63
-LegalKernel/Test/FaultProof/Witness.lean:69
-LegalKernel/Test/FaultProof/Witness.lean:74
 LegalKernel/Test/Laws/ReclaimAmmReserves.lean:287
 LegalKernel/Test/Laws/ReclaimAmmReserves.lean:293
 LegalKernel/Test/Laws/ReclaimAmmReserves.lean:305

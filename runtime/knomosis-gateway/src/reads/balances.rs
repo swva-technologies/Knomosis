@@ -3,7 +3,7 @@
 // Copyright (C) 2026  Adam Hall
 // This program comes with ABSOLUTELY NO WARRANTY.
 // This is free software, and you are welcome to redistribute it
-// under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+// under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 //! `GET /v1/actors/{actor}/balances[/{resource}]` — the balance reads
 //! (G1.6b), rendered to the OpenAPI `Balance` / `BalanceList` schemas.

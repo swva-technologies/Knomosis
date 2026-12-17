@@ -10,7 +10,6 @@ property-based tests covering H.11.2 + H.11.3 + H.11.4
 (Workstream H §15).
 -/
 
-import LegalKernel.FaultProof.Convergence
 import LegalKernel.FaultProof.Game
 import LegalKernel.FaultProof.Honesty
 import LegalKernel.FaultProof.Strategy

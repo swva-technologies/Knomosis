@@ -2,7 +2,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 # Continuous integration.  Started at Phase 0 WU 0.4; extended at
 # Phase 1 (WU 1.11, WU 1.12) to enforce the TCB allowlist and the
@@ -226,6 +226,59 @@ jobs:
         # implementation, OR rewrite the comment without
         # deferral language.  Non-zero exit blocks the merge.
         run: lake exe deferral_audit
+
+      - name: lake exe decl_registry --list (QG.0)
+        # Loads every non-test module's compiled environment and lists
+        # each theorem with its module and @[headline]/@[witness_for]/
+        # @[api] tags; fails if the environment cannot be loaded.
+        run: lake exe decl_registry --list > /dev/null
+
+      - name: lake exe axiom_sweep (QG.1)
+        # collectAxioms over every non-test theorem: anything outside
+        # propext / Classical.choice / Quot.sound fails, and a sorry
+        # anywhere in a proof's dependency cone appears as sorryAx.
+        run: lake exe axiom_sweep
+
+      - name: lake exe vacuity_gate (QG.2; failing mode since GM.1)
+        # Every @[headline] with a Prop hypothesis needs a @[witness_for]
+        # whose type is definitionally the derived "∃ binders, True"
+        # proposition (with the minIndex bound for trace-indexed ones).
+        # Failing mode: GM.1 deleted the vacuous ResponseTrace family,
+        # so no carve-out remains.
+        run: lake exe vacuity_gate
+
+      - name: lake exe consumer_report (QG.3, report mode)
+        # Theorems that are neither @[headline] nor @[api] and that
+        # nothing outside their file relies on, directly or through a
+        # consumed lemma chain.  Report mode: the count is published to
+        # the job summary; TR.5 works the list down and then switches
+        # this step to --fail.
+        run: |
+          lake exe consumer_report > consumer_report.txt
+          tail -n 1 consumer_report.txt | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: every test module runs (no orphaned suites)
+        # A test module the driver does not import is compiled by nothing
+        # and runs nowhere; Lex/Test/Tools/Lint.lean sat in that state
+        # until QG.3's loader tripped over its missing .olean.
+        run: |
+          missing=0
+          for f in $(find LegalKernel Lex Deployments -path '*/Test/*' -name '*.lean'); do
+            m=$(echo "${f%.lean}" | tr / .)
+            if ! grep -qx "import $m" Tests.lean; then
+              echo "::error file=$f::test module $m is not imported by Tests.lean"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: audit register gate (TR.3a)
+        # Every finding in docs/audits/register.yaml carries a status and
+        # evidence that resolves against the tree; an open finding names
+        # its owner unit.  The self-test runs the gate's negative controls.
+        run: |
+          python3 scripts/check_audit_register.py --self-test
+          python3 scripts/check_audit_register.py --summary
 
       - name: codemap regeneration gate
         # Enforces that codemaps remain in sync with source on every PR.

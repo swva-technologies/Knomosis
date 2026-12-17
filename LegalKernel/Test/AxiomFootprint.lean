@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -130,7 +130,6 @@ elab "#assert_canonical_axioms " id:ident : command => do
 
 /-! ## Fault proof: the game -/
 
-#assert_canonical_axioms LegalKernel.FaultProof.bisection_converges_in_log_rounds
 #assert_canonical_axioms LegalKernel.FaultProof.honest_challenger_wins_against_invalid_state_root
 #assert_canonical_axioms LegalKernel.FaultProof.honest_challenger_wins_of_turn_aligned
 #assert_canonical_axioms LegalKernel.FaultProof.turn_aligned_preserved

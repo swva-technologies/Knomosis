@@ -3,7 +3,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -->
 
 # Open Questions — Master Design-Decision Registry
@@ -816,9 +816,9 @@ production-grade SNARK infrastructure.
 
 ### OQ-H-4 — L1AttestationSemantics deployment model
 
-**Context.**  CLAUDE.md footnote 2: the
+**Context.**  CLAUDE.md footnote 2: the (GM.1-deleted, EP-rebuilt)
 `faultProof_challenger_won_implies_state_root_wrong` theorem
-relies on `L1AttestationSemantics` (a deployment-level
+relied on `L1AttestationSemantics` (a deployment-level
 assumption).  Today: cross-stack corpus ratifies operationally.
 
 **Options.**
