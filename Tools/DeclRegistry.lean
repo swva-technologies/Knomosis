@@ -73,6 +73,25 @@ def discoverModules (root : System.FilePath := ".") : IO (Array Name) := do
   -- directories.
   pure (out ++ sourceDirs.toArray.map Name.mkSimple |>.qsort (·.toString < ·.toString))
 
+/-- Every test module under `sourceDirs` (a `Test` path component),
+    with the same `def main` exclusion as `discoverModules`.  The
+    consumer report loads them to tell a test-only consumer from a
+    production one. -/
+def discoverTestModules (root : System.FilePath := ".") : IO (Array Name) := do
+  let mut out : Array Name := #[]
+  for dir in sourceDirs do
+    let files ← (root / dir).walkDir
+    for f in files do
+      if f.extension != some "lean" then continue
+      let some rel := (f.toString.dropPrefix? (root.toString ++ "/")).map (·.toString)
+        | continue
+      let m := moduleOfPath rel
+      if !isTestModule m then continue
+      let text ← IO.FS.readFile f
+      if (text.splitOn "\ndef main").length > 1 || text.startsWith "def main" then continue
+      out := out.push m
+  pure (out.qsort (·.toString < ·.toString))
+
 /-- Load the environment of `mods` from the build's `.olean` files.
     The search path comes from `LEAN_PATH`, which `lake exe` and
     `lake test` set to the workspace's build directory. -/

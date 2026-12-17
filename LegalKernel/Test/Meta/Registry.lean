@@ -11,6 +11,7 @@ import LegalKernel.Test.Framework
 import Tools.DeclRegistry
 import Tools.AxiomSweep
 import Tools.VacuityGate
+import Tools.ConsumerReport
 
 /-!
 # Declaration-registry, axiom-sweep and vacuity-gate self-tests (QG.0–QG.2)
@@ -25,6 +26,7 @@ namespace LegalKernel.Test.Meta.RegistryTests
 
 open Lean LegalKernel.Test LegalKernel.Meta LegalKernel.Tools.DeclRegistry
 open LegalKernel.Tools.AxiomSweep LegalKernel.Tools.VacuityGate
+open LegalKernel.Tools.ConsumerReport
 
 private def fixtureNs : Name := `LegalKernel.Test.Meta.RegistryFixture
 
@@ -110,7 +112,31 @@ def tests : List TestCase := [
       unless h.size == 1 && h[0]!.tier == "TCB" do
         throw (IO.userError "impl_refines_spec is not a TCB headline")
       unless moduleOf? env `LegalKernel.impl_refines_spec == some `LegalKernel.Kernel do
-        throw (IO.userError "impl_refines_spec should be declared in LegalKernel.Kernel") }
+        throw (IO.userError "impl_refines_spec should be declared in LegalKernel.Kernel") },
+  { name := "consumer report: chains, definitions and tags consume; tests and dead chains do not (QG.3)"
+    body := do
+      -- Synthetic usages in two production modules `A` and `B` and a
+      -- test module `A.Test.T`.
+      let thm (n : Name) (m : Name) (tags : Array DeclTag) (users : Array User) :
+          Usage := { decl := { name := n, module := m, tags }, users }
+      let user (n m : Name) (isTheorem := true) : User := { name := n, module := m, isTheorem }
+      let us : Array Usage := #[
+        -- used from another module: consumed
+        thm `crossUsed `A #[] #[user `b `B],
+        -- used only by a same-file lemma that is itself consumed: consumed
+        thm `helper `A #[] #[user `crossUsed `A],
+        -- used by a same-file definition: consumed (wired into code)
+        thm `wired `A #[] #[user `someDef `A (isTheorem := false)],
+        -- tagged @[api]: consumed
+        thm `pinned `A #[.api] #[],
+        -- pinned only by a test: NOT consumed
+        thm `testOnly `A #[] #[user `tests `A.Test.T (isTheorem := false)],
+        -- a same-file chain ending nowhere: neither link consumed
+        thm `deadTop `A #[] #[],
+        thm `deadHelper `A #[] #[user `deadTop `A]]
+      let bad := (unconsumed us).map (·.decl.name)
+      unless bad == #[`testOnly, `deadTop, `deadHelper] do
+        throw (IO.userError s!"wrong unconsumed set: {bad}") }
 ]
 
 end LegalKernel.Test.Meta.RegistryTests

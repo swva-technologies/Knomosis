@@ -87,6 +87,10 @@ lake exe naming_audit               # content-name discipline gate
 lake exe deferral_audit             # no-deferrals policy gate
 lake exe mock_import_audit          # no-test-import-in-production gate
 lake exe api_stability_audit        # term-level API-pin gate
+lake exe decl_registry --list       # every theorem with module + @[headline]/@[api] tags (QG.0)
+lake exe axiom_sweep                # axiom footprint of EVERY non-test theorem (QG.1)
+lake exe vacuity_gate               # every @[headline] has a non-vacuity witness (QG.2)
+lake exe consumer_report            # unconsumed, untagged theorems (QG.3; report mode)
 lake exe lex_lint                   # Lex registry + sidecar gate
 lake exe lex_codegen --check        # Lex codegen-consistency gate
 lake exe lex_codegen --canonical --check  # Lex canonical-manifest gate

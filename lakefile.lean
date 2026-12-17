@@ -364,6 +364,17 @@ lean_exe vacuity_gate where
   root := `VacuityGate
   supportInterpreter := true
 
+/-- QG.3 — consumer-report library: theorems with no reference from
+    another non-test module that are neither headline nor API. -/
+lean_lib ConsumerReportLib where
+  roots := #[`Tools.ConsumerReport]
+
+/-- QG.3 — `lake exe consumer_report [--fail | --summary]`. -/
+@[default_target]
+lean_exe consumer_report where
+  root := `ConsumerReport
+  supportInterpreter := true
+
 /-- AR.9 / M-10 — production-import-of-test-module audit.  Scans
     every `.lean` file in the production source roots
     (`LegalKernel/`, `Lex/`, `Tools/`, `Deployments/`, plus the

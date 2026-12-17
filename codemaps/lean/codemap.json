@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "28cd5d51e3f7b1a4225b6649d85bae1fdf54f6348950c979f8b294621ef1e7d0"
+    "source_digest": "fa54d2b60801355e448038336927ad6bed5225cb4508fdb101db0299da8a1779"
   },
   "summary": {
     "module_count": 357,
-    "declaration_count": 6132
+    "declaration_count": 6133
   },
   "modules": [
     {
@@ -63994,7 +63994,7 @@
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Meta.RegistryTests",
-          "line": 23,
+          "line": 24,
           "called": [
             "LegalKernel.Meta",
             "LegalKernel.Test",
@@ -64006,7 +64006,7 @@
         {
           "kind": "def",
           "name": "fixtureNs",
-          "line": 28,
+          "line": 30,
           "called": [
             "LegalKernel.Test.Meta.RegistryFixture"
           ]
@@ -64014,7 +64014,7 @@
         {
           "kind": "def",
           "name": "loadFixture",
-          "line": 30,
+          "line": 32,
           "called": [
             "LegalKernel.Test.Meta.RegistryFixture",
             "loadEnvironment"
@@ -64023,8 +64023,9 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 34,
+          "line": 36,
           "called": [
+            "DeclTag",
             "Finding",
             "LegalKernel.Test",
             "LegalKernel.Test.Meta.RegistryFixture",
@@ -74602,7 +74603,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 234,
+          "line": 235,
           "called": [
             "runAll"
           ]
@@ -74954,7 +74955,7 @@
     {
       "module": "Tools.DeclRegistry",
       "path": "Tools/DeclRegistry.lean",
-      "declaration_count": 18,
+      "declaration_count": 19,
       "declarations": [
         {
           "kind": "namespace",
@@ -75011,14 +75012,24 @@
         },
         {
           "kind": "def",
+          "name": "discoverTestModules",
+          "line": 79,
+          "called": [
+            "isTestModule",
+            "moduleOfPath",
+            "sourceDirs"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "loadEnvironment",
-          "line": 78,
+          "line": 97,
           "called": []
         },
         {
           "kind": "structure",
           "name": "DeclInfo",
-          "line": 83,
+          "line": 102,
           "called": [
             "DeclTag"
           ]
@@ -75026,19 +75037,19 @@
         {
           "kind": "def",
           "name": "moduleOf?",
-          "line": 93,
+          "line": 112,
           "called": []
         },
         {
           "kind": "def",
           "name": "hasSourceRange",
-          "line": 99,
+          "line": 118,
           "called": []
         },
         {
           "kind": "def",
           "name": "theorems",
-          "line": 105,
+          "line": 124,
           "called": [
             "DeclInfo",
             "allTags",
@@ -75050,7 +75061,7 @@
         {
           "kind": "structure",
           "name": "Headline",
-          "line": 124,
+          "line": 143,
           "called": [
             "MinIndex"
           ]
@@ -75058,7 +75069,7 @@
         {
           "kind": "def",
           "name": "headlines",
-          "line": 136,
+          "line": 155,
           "called": [
             "Headline",
             "allTags"
@@ -75067,7 +75078,7 @@
         {
           "kind": "def",
           "name": "witnessesFor",
-          "line": 142,
+          "line": 161,
           "called": [
             "allTags"
           ]
@@ -75075,7 +75086,7 @@
         {
           "kind": "def",
           "name": "isApi",
-          "line": 148,
+          "line": 167,
           "called": [
             "tagsOf"
           ]
@@ -75083,7 +75094,7 @@
         {
           "kind": "def",
           "name": "renderTag",
-          "line": 152,
+          "line": 171,
           "called": [
             "DeclTag"
           ]
@@ -75091,7 +75102,7 @@
         {
           "kind": "def",
           "name": "renderDecl",
-          "line": 160,
+          "line": 179,
           "called": [
             "DeclInfo",
             "LegalKernel.Tools.DeclRegistry",
