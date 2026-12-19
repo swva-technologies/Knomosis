@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "fa54d2b60801355e448038336927ad6bed5225cb4508fdb101db0299da8a1779"
+    "source_digest": "b114405f925b7db3c27314dfe9019bebf93a06cab71e56ca7870f9fc2cf26285"
   },
   "summary": {
-    "module_count": 357,
-    "declaration_count": 6133
+    "module_count": 359,
+    "declaration_count": 6145
   },
   "modules": [
     {
@@ -51,6 +51,27 @@
             "loadEnvironment",
             "sweep",
             "theorems"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "ConsumerReport",
+      "path": "ConsumerReport.lean",
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "kind": "def",
+          "name": "main",
+          "line": 27,
+          "called": [
+            "discoverModules",
+            "discoverTestModules",
+            "loadEnvironment",
+            "renderUsage",
+            "testUsers",
+            "unconsumed",
+            "usages"
           ]
         }
       ]
@@ -63999,6 +64020,7 @@
             "LegalKernel.Meta",
             "LegalKernel.Test",
             "LegalKernel.Tools.AxiomSweep",
+            "LegalKernel.Tools.ConsumerReport",
             "LegalKernel.Tools.DeclRegistry",
             "LegalKernel.Tools.VacuityGate"
           ]
@@ -64032,6 +64054,8 @@
             "LegalKernel.Test.Meta.RegistryTests",
             "LegalKernel.Test.Meta.VacuityFixture",
             "TestCase",
+            "Usage",
+            "User",
             "axiomsOf",
             "checkAll",
             "fixtureAxiom",
@@ -64051,6 +64075,7 @@
             "sweep",
             "theorems",
             "two_hypotheses",
+            "unconsumed",
             "unwitnessed",
             "witnessed",
             "witnessesFor"
@@ -74838,6 +74863,109 @@
           "line": 176,
           "called": [
             "LegalKernel.Tools"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "Tools.ConsumerReport",
+      "path": "Tools/ConsumerReport.lean",
+      "declaration_count": 11,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Tools.ConsumerReport",
+          "line": 30,
+          "called": [
+            "LegalKernel.Tools.DeclRegistry"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "User",
+          "line": 35,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "Usage",
+          "line": 47,
+          "called": [
+            "DeclInfo",
+            "User"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ownerOf",
+          "line": 56,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "usersOf",
+          "line": 68,
+          "called": [
+            "User",
+            "isProjectModule",
+            "ownerOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "usages",
+          "line": 88,
+          "called": [
+            "Usage",
+            "isTestModule",
+            "theorems",
+            "usersOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "isTagged",
+          "line": 98,
+          "called": [
+            "Usage"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "testUsers",
+          "line": 105,
+          "called": [
+            "Usage",
+            "User",
+            "isTestModule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "consumedSet",
+          "line": 115,
+          "called": [
+            "Usage",
+            "isTagged",
+            "isTestModule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "unconsumed",
+          "line": 133,
+          "called": [
+            "Usage",
+            "consumedSet"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "renderUsage",
+          "line": 139,
+          "called": [
+            "LegalKernel.Tools.ConsumerReport",
+            "Usage"
           ]
         }
       ]
