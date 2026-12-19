@@ -176,7 +176,9 @@ lake build Tests
 #    test so it skips in this intended keccak build.
 # ------------------------------------------------------------------
 log "regenerating corpora under real keccak256 ..."
-KNOMOSIS_FIXTURES_OVERWRITE=1 .lake/build/bin/Tests
+# Through `lake env`, as `lake test` runs it: the registry suites
+# (QG.0 to QG.2) import the built modules and need its LEAN_PATH.
+KNOMOSIS_FIXTURES_OVERWRITE=1 lake env .lake/build/bin/Tests
 # The corpora are now fully written; from here an exit checks them for
 # drift rather than discarding them.
 REGEN_COMPLETE=1
