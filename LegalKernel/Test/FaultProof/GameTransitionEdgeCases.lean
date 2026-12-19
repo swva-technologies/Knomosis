@@ -26,17 +26,38 @@ namespace LegalKernel.Test.FaultProof.GameTransitionEdgeCases
 def tests : List TestCase :=
   [ { name := "#271.1: response_without_pendingMidpoint API stable"
     , body := do
-        let _ := @applyTransition_rejects_response_without_pendingMidpoint
+        let _ :
+            ∀ (gs : LegalKernel.FaultProof.GameState),
+              gs.pendingMidpoint = Option.none →
+                gs.status = LegalKernel.FaultProof.GameStatus.inProgress →
+                  ∃ e,
+                    LegalKernel.FaultProof.applyTransition gs
+                        LegalKernel.FaultProof.GameTransition.respondAgree =
+                      Except.error e :=
+          @applyTransition_rejects_response_without_pendingMidpoint
         assert true "API exists"
     }
   , { name := "#271.2: disagree_without_pendingMidpoint API stable"
     , body := do
-        let _ := @applyTransition_rejects_disagree_without_pendingMidpoint
+        let _ :
+            ∀ (gs : LegalKernel.FaultProof.GameState),
+              gs.pendingMidpoint = Option.none →
+                gs.status = LegalKernel.FaultProof.GameStatus.inProgress →
+                  ∃ e,
+                    LegalKernel.FaultProof.applyTransition gs
+                        LegalKernel.FaultProof.GameTransition.respondDisagree =
+                      Except.error e :=
+          @applyTransition_rejects_disagree_without_pendingMidpoint
         assert true "API exists"
     }
   , { name := "#271.3: applyTransition_rejects_post_settlement API stable"
     , body := do
-        let _ := @applyTransition_rejects_post_settlement
+        let _ :
+            ∀ (gs : LegalKernel.FaultProof.GameState)
+              (t : LegalKernel.FaultProof.GameTransition),
+              gs.status ≠ LegalKernel.FaultProof.GameStatus.inProgress →
+                ∃ e, LegalKernel.FaultProof.applyTransition gs t = Except.error e :=
+          @applyTransition_rejects_post_settlement
         assert true "API exists"
     }
   , { name := "#271.6: submitMidpoint rejects iff the range is degenerate"

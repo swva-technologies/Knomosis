@@ -154,27 +154,136 @@ def tests : List TestCase :=
     }
   , { name := "accounting_delta_non_bridge: term-level API"
     , body := do
-        let _t := @accounting_delta_non_bridge
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
+              (∀ (r : LegalKernel.ResourceId) (recipient : LegalKernel.ActorId)
+                  (amount : LegalKernel.Amount) (d' : LegalKernel.Bridge.DepositId),
+                  st.action ≠ LegalKernel.Authority.Action.deposit r recipient amount d') →
+                (∀ (r : LegalKernel.ResourceId) (recipient poolActor : LegalKernel.ActorId)
+                    (ua pa : LegalKernel.Amount) (bg : Nat) (d' : LegalKernel.Bridge.DepositId)
+                    (sa : LegalKernel.Amount),
+                    st.action ≠
+                      LegalKernel.Authority.Action.depositWithFee r recipient poolActor ua pa bg
+                        d' sa) →
+                  (∀ (r : LegalKernel.ResourceId) (sender : LegalKernel.ActorId)
+                      (amount : LegalKernel.Amount) (rcp : LegalKernel.Bridge.EthAddress),
+                      st.action ≠ LegalKernel.Authority.Action.withdraw r sender amount rcp) →
+                    ∀ (r : LegalKernel.ResourceId),
+                      LegalKernel.Bridge.totalDeposited
+                            (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st
+                              idx h)
+                            r =
+                          LegalKernel.Bridge.totalDeposited es r ∧
+                        LegalKernel.Bridge.totalWithdrawn
+                            (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st
+                              idx h)
+                            r =
+                          LegalKernel.Bridge.totalWithdrawn es r :=
+          @accounting_delta_non_bridge
         pure ()
     }
   , { name := "accounting_delta_transfer: term-level API"
     , body := do
-        let _t := @accounting_delta_transfer
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
+              (∃ r₀ s r' a, st.action = LegalKernel.Authority.Action.transfer r₀ s r' a) →
+                ∀ (r : LegalKernel.ResourceId),
+                  LegalKernel.Bridge.totalDeposited
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st idx h)
+                        r =
+                      LegalKernel.Bridge.totalDeposited es r ∧
+                    LegalKernel.Bridge.totalWithdrawn
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st idx h)
+                        r =
+                      LegalKernel.Bridge.totalWithdrawn es r :=
+          @accounting_delta_transfer
         pure ()
     }
   , { name := "accounting_delta_freeze: term-level API"
     , body := do
-        let _t := @accounting_delta_freeze
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
+              (∃ r₀, st.action = LegalKernel.Authority.Action.freezeResource r₀) →
+                ∀ (r : LegalKernel.ResourceId),
+                  LegalKernel.Bridge.totalDeposited
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st idx h)
+                        r =
+                      LegalKernel.Bridge.totalDeposited es r ∧
+                    LegalKernel.Bridge.totalWithdrawn
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st idx h)
+                        r =
+                      LegalKernel.Bridge.totalWithdrawn es r :=
+          @accounting_delta_freeze
         pure ()
     }
   , { name := "accounting_delta_replaceKey: term-level API"
     , body := do
-        let _t := @accounting_delta_replaceKey
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
+              (∃ actor newKey,
+                  st.action = LegalKernel.Authority.Action.replaceKey actor newKey) →
+                ∀ (r : LegalKernel.ResourceId),
+                  LegalKernel.Bridge.totalDeposited
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st idx h)
+                        r =
+                      LegalKernel.Bridge.totalDeposited es r ∧
+                    LegalKernel.Bridge.totalWithdrawn
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st idx h)
+                        r =
+                      LegalKernel.Bridge.totalWithdrawn es r :=
+          @accounting_delta_replaceKey
         pure ()
     }
   , { name := "accounting_delta_registerIdentity: term-level API"
     , body := do
-        let _t := @accounting_delta_registerIdentity
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
+              (∃ actor pk, st.action = LegalKernel.Authority.Action.registerIdentity actor pk) →
+                ∀ (r : LegalKernel.ResourceId),
+                  LegalKernel.Bridge.totalDeposited
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st idx h)
+                        r =
+                      LegalKernel.Bridge.totalDeposited es r ∧
+                    LegalKernel.Bridge.totalWithdrawn
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st idx h)
+                        r =
+                      LegalKernel.Bridge.totalWithdrawn es r :=
+          @accounting_delta_registerIdentity
         pure ()
     }
   , { name := "applyActionToBridgeState_deposit: term-level API"
@@ -251,12 +360,50 @@ def tests : List TestCase :=
     }
   , { name := "accounting_delta_declareLocalPolicy term-level API"
     , body := do
-        let _t := @accounting_delta_declareLocalPolicy
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
+              (∃ p, st.action = LegalKernel.Authority.Action.declareLocalPolicy p) →
+                ∀ (r : LegalKernel.ResourceId),
+                  LegalKernel.Bridge.totalDeposited
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st idx h)
+                        r =
+                      LegalKernel.Bridge.totalDeposited es r ∧
+                    LegalKernel.Bridge.totalWithdrawn
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st idx h)
+                        r =
+                      LegalKernel.Bridge.totalWithdrawn es r :=
+          @accounting_delta_declareLocalPolicy
         pure ()
     }
   , { name := "accounting_delta_revokeLocalPolicy term-level API"
     , body := do
-        let _t := @accounting_delta_revokeLocalPolicy
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
+              st.action = LegalKernel.Authority.Action.revokeLocalPolicy →
+                ∀ (r : LegalKernel.ResourceId),
+                  LegalKernel.Bridge.totalDeposited
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st idx h)
+                        r =
+                      LegalKernel.Bridge.totalDeposited es r ∧
+                    LegalKernel.Bridge.totalWithdrawn
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st idx h)
+                        r =
+                      LegalKernel.Bridge.totalWithdrawn es r :=
+          @accounting_delta_revokeLocalPolicy
         pure ()
     }
   -- ====================================================================

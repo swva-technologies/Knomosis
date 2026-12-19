@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "a2c2c00189d721ae5a7af4768d306104911b716a8b3a3f02b1ac1ded4ae57d4b"
+    "source_digest": "893d787306b33f2727bc893aa76ddd44e0484284f16bb5e7dbfb6cd15c31eb51"
   },
   "summary": {
     "module_count": 362,
-    "declaration_count": 6208
+    "declaration_count": 6204
   },
   "modules": [
     {
@@ -42108,44 +42108,53 @@
           "line": 580,
           "called": [
             "TestCase",
+            "actionCost",
             "assert",
-            "delegatedTopUp_grants_budget_to_recipient"
+            "delegatedTopUp_grants_budget_to_recipient",
+            "es",
+            "freeTier"
           ]
         },
         {
           "kind": "def",
           "name": "requiresApi",
-          "line": 588,
+          "line": 621,
           "called": [
             "TestCase",
+            "actionCost",
             "assert",
-            "delegatedTopUp_requires_allowTopUpFrom"
+            "delegatedTopUp_requires_allowTopUpFrom",
+            "es",
+            "freeTier"
           ]
         },
         {
           "kind": "def",
           "name": "signerDebitedApi",
-          "line": 596,
+          "line": 658,
           "called": [
             "TestCase",
             "assert",
-            "delegatedTopUp_signer_balance_debited"
+            "base",
+            "delegatedTopUp_signer_balance_debited",
+            "es"
           ]
         },
         {
           "kind": "def",
           "name": "consentIffApi",
-          "line": 604,
+          "line": 690,
           "called": [
             "TestCase",
             "assert",
-            "delegatedTopUpConsentBool_iff"
+            "delegatedTopUpConsentBool_iff",
+            "es"
           ]
         },
         {
           "kind": "def",
           "name": "lawConservativeInstance",
-          "line": 613,
+          "line": 708,
           "called": [
             "IsConservative",
             "TestCase",
@@ -42159,7 +42168,7 @@
         {
           "kind": "def",
           "name": "lawLocalToInstance",
-          "line": 622,
+          "line": 717,
           "called": [
             "LocalTo",
             "TestCase",
@@ -42173,7 +42182,7 @@
         {
           "kind": "def",
           "name": "actionRegistryPreservingInstance",
-          "line": 631,
+          "line": 726,
           "called": [
             "RegistryPreserving",
             "TestCase",
@@ -42187,7 +42196,7 @@
         {
           "kind": "def",
           "name": "admitSignerBudgetConsumed",
-          "line": 645,
+          "line": 740,
           "called": [
             "TestCase",
             "admit",
@@ -42204,7 +42213,7 @@
         {
           "kind": "def",
           "name": "admitFreeTierInteraction",
-          "line": 662,
+          "line": 757,
           "called": [
             "TestCase",
             "admit",
@@ -42221,7 +42230,7 @@
         {
           "kind": "def",
           "name": "admitDelegateBudgetExhaustedRejected",
-          "line": 684,
+          "line": 779,
           "called": [
             "TestCase",
             "admit",
@@ -42238,7 +42247,7 @@
         {
           "kind": "def",
           "name": "consentEmptyWhitelist",
-          "line": 701,
+          "line": 796,
           "called": [
             "TestCase",
             "admit",
@@ -42256,7 +42265,7 @@
         {
           "kind": "def",
           "name": "consentMixedClauses",
-          "line": 717,
+          "line": 812,
           "called": [
             "LocalPolicy",
             "TestCase",
@@ -42275,7 +42284,7 @@
         {
           "kind": "def",
           "name": "admitRecipientScopedConsent",
-          "line": 739,
+          "line": 834,
           "called": [
             "TestCase",
             "admit",
@@ -42293,7 +42302,7 @@
         {
           "kind": "def",
           "name": "admitSignerBudgetAbsolute",
-          "line": 758,
+          "line": 853,
           "called": [
             "TestCase",
             "admit",
@@ -42310,7 +42319,7 @@
         {
           "kind": "def",
           "name": "lawFreezePreservingNonEmpty",
-          "line": 775,
+          "line": 870,
           "called": [
             "FreezePreserving",
             "TestCase",
@@ -42324,90 +42333,118 @@
         {
           "kind": "def",
           "name": "coherenceApi",
-          "line": 788,
+          "line": 883,
           "called": [
             "TestCase",
-            "assert"
+            "assert",
+            "es",
+            "gasResource",
+            "poolActor"
           ]
         },
         {
           "kind": "def",
           "name": "cellwritesApi",
-          "line": 796,
+          "line": 911,
           "called": [
             "TestCase",
-            "assert"
+            "assert",
+            "es",
+            "gasResource",
+            "poolActor"
           ]
         },
         {
           "kind": "def",
           "name": "signerBudgetConsumedApi",
-          "line": 804,
+          "line": 938,
           "called": [
             "TestCase",
+            "actionCost",
             "assert",
-            "delegatedTopUp_signer_budget_consumed"
+            "delegatedTopUp_signer_budget_consumed",
+            "es",
+            "freeTier"
           ]
         },
         {
           "kind": "def",
           "name": "budgetLocalityApi",
-          "line": 812,
+          "line": 979,
           "called": [
             "TestCase",
+            "actionCost",
             "assert",
-            "delegatedTopUp_budget_locality"
+            "delegatedTopUp_budget_locality",
+            "es",
+            "freeTier",
+            "other"
           ]
         },
         {
           "kind": "def",
           "name": "bridgeRequiresApi",
-          "line": 821,
+          "line": 1023,
           "called": [
             "TestCase",
-            "assert"
+            "actionCost",
+            "assert",
+            "es",
+            "freeTier"
           ]
         },
         {
           "kind": "def",
           "name": "bridgeGrantsApi",
-          "line": 830,
+          "line": 1061,
           "called": [
             "TestCase",
-            "assert"
+            "actionCost",
+            "assert",
+            "es",
+            "freeTier"
           ]
         },
         {
           "kind": "def",
           "name": "bridgeSignerBudgetConsumedApi",
-          "line": 839,
+          "line": 1103,
           "called": [
             "TestCase",
-            "assert"
+            "actionCost",
+            "assert",
+            "es",
+            "freeTier"
           ]
         },
         {
           "kind": "def",
           "name": "bridgeBudgetLocalityApi",
-          "line": 848,
+          "line": 1145,
           "called": [
             "TestCase",
-            "assert"
+            "actionCost",
+            "assert",
+            "es",
+            "freeTier",
+            "other"
           ]
         },
         {
           "kind": "def",
           "name": "bridgeAgreementApi",
-          "line": 858,
+          "line": 1190,
           "called": [
             "TestCase",
-            "assert"
+            "assert",
+            "es",
+            "refundRate"
           ]
         },
         {
           "kind": "def",
           "name": "tests",
-          "line": 870,
+          "line": 1254,
           "called": [
             "DelegatedTopup",
             "LegalKernel.Test.Authority",
@@ -43896,84 +43933,119 @@
           "line": 843,
           "called": [
             "TestCase",
-            "bridgeActor_budget_exempt"
+            "actionCost",
+            "bridgeActor_budget_exempt",
+            "es",
+            "freeTier",
+            "poolActor"
           ]
         },
         {
           "kind": "def",
           "name": "depositWithFeeGrantsBudgetAPI",
-          "line": 851,
+          "line": 893,
           "called": [
             "TestCase",
-            "depositWithFee_grants_budget"
+            "actionCost",
+            "budgetGrant",
+            "depositWithFee_grants_budget",
+            "es",
+            "freeTier",
+            "poolActor"
           ]
         },
         {
           "kind": "def",
           "name": "depositWithFeeBudgetLocalityAPI",
-          "line": 859,
+          "line": 937,
           "called": [
             "TestCase",
-            "depositWithFee_budget_locality"
+            "actionCost",
+            "budgetGrant",
+            "depositWithFee_budget_locality",
+            "es",
+            "freeTier",
+            "other",
+            "poolActor"
           ]
         },
         {
           "kind": "def",
           "name": "topUpActionBudgetNetChangeAPI",
-          "line": 867,
+          "line": 983,
           "called": [
             "TestCase",
+            "actionCost",
+            "es",
+            "freeTier",
+            "gasResource",
+            "poolActor",
             "topUpActionBudget_net_budget_change"
           ]
         },
         {
           "kind": "def",
           "name": "admissionLocalityAPI",
-          "line": 875,
+          "line": 1027,
           "called": [
             "TestCase",
-            "admission_locality_in_budget"
+            "actionCost",
+            "admission_locality_in_budget",
+            "es",
+            "freeTier",
+            "other",
+            "poolActor"
           ]
         },
         {
           "kind": "def",
           "name": "replenishmentAPI",
-          "line": 883,
+          "line": 1077,
           "called": [
             "TestCase",
+            "now",
             "replenishment_via_epoch_advance"
           ]
         },
         {
           "kind": "def",
           "name": "nonceUniquenessAPI",
-          "line": 891,
+          "line": 1091,
           "called": [
             "TestCase",
+            "es",
             "nonce_uniqueness_preserved"
           ]
         },
         {
           "kind": "def",
           "name": "replayImpossibleAPI",
-          "line": 899,
+          "line": 1110,
           "called": [
             "TestCase",
+            "es",
             "replay_impossible_preserved"
           ]
         },
         {
           "kind": "def",
           "name": "bridgeBudgetTheoremsAPI",
-          "line": 910,
+          "line": 1134,
           "called": [
-            "TestCase"
+            "TestCase",
+            "actionCost",
+            "budgetGrant",
+            "es",
+            "freeTier",
+            "gasResource",
+            "other",
+            "poolActor"
           ]
         },
         {
           "kind": "def",
           "name": "bridgeAdmissibleTopupInsufficientGasRejected",
-          "line": 935,
+          "line": 1413,
           "called": [
             "ExtendedState",
             "NonceState.empty",
@@ -43994,7 +44066,7 @@
         {
           "kind": "def",
           "name": "bridgeAdmissibleBridgeActorExempt",
-          "line": 962,
+          "line": 1440,
           "called": [
             "EpochBudgetState",
             "ExtendedState",
@@ -44015,7 +44087,7 @@
         {
           "kind": "def",
           "name": "bridgeAdmissibleNonBridgeConsumes",
-          "line": 993,
+          "line": 1471,
           "called": [
             "TestCase",
             "actionCost",
@@ -44033,7 +44105,7 @@
         {
           "kind": "def",
           "name": "depositWithFeeZeroGrant",
-          "line": 1017,
+          "line": 1495,
           "called": [
             "AdmissibleWith",
             "ExtendedState",
@@ -44056,7 +44128,7 @@
         {
           "kind": "def",
           "name": "topUpActionBudgetZeroIncrement",
-          "line": 1046,
+          "line": 1524,
           "called": [
             "AdmissibleWith",
             "TestCase",
@@ -44077,7 +44149,7 @@
         {
           "kind": "def",
           "name": "nonceUniquenessAcrossBudgetGate",
-          "line": 1074,
+          "line": 1552,
           "called": [
             "AdmissibleWith",
             "TestCase",
@@ -44098,7 +44170,7 @@
         {
           "kind": "def",
           "name": "depositWithFeeRecipientIsBridgeActor",
-          "line": 1106,
+          "line": 1584,
           "called": [
             "AdmissibleWith",
             "ExtendedState",
@@ -44121,7 +44193,7 @@
         {
           "kind": "def",
           "name": "admissionPreservesBridge",
-          "line": 1140,
+          "line": 1618,
           "called": [
             "AdmissibleWith",
             "TestCase",
@@ -44141,7 +44213,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 1156,
+          "line": 1634,
           "called": [
             "LegalKernel.Test.Authority",
             "SignedActionBudget",
@@ -45419,6 +45491,7 @@
             "TotalSupply",
             "apply_bridge_admissible_with_base",
             "assertEq",
+            "base",
             "bridgeConserves_step",
             "bridgeEscrowBalance",
             "bridgeReachable_preserves",
@@ -45429,6 +45502,7 @@
             "bsDep",
             "bsDepWd",
             "bsFee",
+            "deploymentId",
             "depositWithFee_step_deposited",
             "depositWithFee_step_supply",
             "depositWithFee_step_withdrawn",
@@ -45437,6 +45511,7 @@
             "deposit_step_withdrawn",
             "es",
             "genesisExtended",
+            "sender",
             "totalDeposited",
             "totalWithdrawn",
             "withdraw_step_deposited",
@@ -52602,7 +52677,9 @@
             "apply_bridge_admissible_with_budget_base_eq_apply",
             "assert",
             "assertEq",
+            "base",
             "baseState",
+            "es",
             "es0",
             "gasPoolActor",
             "gasPoolActorAuthorized",
@@ -52637,6 +52714,8 @@
             "pool_signed_step_drain_le_budget",
             "pool_signed_step_drain_le_eth",
             "pool_step_drain_le",
+            "receiver",
+            "sender",
             "sequencerActor",
             "someUser",
             "testDeploymentId",
@@ -52700,6 +52779,8 @@
             "l1GasReceiptVerifier",
             "mBold",
             "mEth",
+            "maxDrainPerActionBold",
+            "maxDrainPerActionEth",
             "mint",
             "permits",
             "receiptEnforcedBoldClaimAdmissible",
@@ -53652,15 +53733,19 @@
             "LegalKernel.Test.Deployments",
             "SignedAction",
             "TestCase",
+            "actionCost",
             "admissibleAt",
             "apply_bridge_admissible_with_budget",
             "assert",
             "assertEq",
+            "base",
             "boldClaimAction",
             "bridgeActor",
             "bridgePolicy",
+            "budgetGrant",
             "deposit",
             "depositWithFee_grants_budget_bridge",
+            "es",
             "ethClaimAction",
             "ethDepositAction",
             "exampleDeploymentId",
@@ -53674,6 +53759,7 @@
             "example_eth_claim_authorized",
             "example_rejects_pool_meta",
             "expectsNonce",
+            "freeTier",
             "fundedState",
             "gasPoolActor",
             "gasPoolGenesis",
@@ -53704,13 +53790,19 @@
             "gasPoolPolicy_roundtrip",
             "getBalance",
             "hashEncodable",
+            "mBold",
+            "mEth",
             "maxDrainPerActionBold",
             "maxDrainPerActionEth",
             "mkExampleSignedAction",
             "permits",
+            "policy",
+            "poolActor",
+            "receiver",
             "restoreSnapshot",
             "runGasPoolExample",
             "runGasPoolExamplePure",
+            "sender",
             "sequencerActor",
             "signingInput",
             "takeSnapshot",
@@ -60255,7 +60347,9 @@
             "getBalance",
             "getBalance_setBalance_other",
             "mint_creates_balance_cell",
+            "receiver",
             "reward_creates_balance_cell",
+            "sender",
             "setBalance",
             "transfer_credits_receiver_from_fresh_actor"
           ]
@@ -64233,6 +64327,7 @@
             "bridgeAuthorizedAction",
             "emptyState",
             "es",
+            "es0",
             "gasPoolDeniedTags",
             "getBalance",
             "other",
@@ -68848,7 +68943,7 @@
     {
       "module": "LegalKernel.Test.Tools.AuditBinaries",
       "path": "LegalKernel/Test/Tools/AuditBinaries.lean",
-      "declaration_count": 11,
+      "declaration_count": 10,
       "declarations": [
         {
           "kind": "namespace",
@@ -68926,21 +69021,11 @@
         },
         {
           "kind": "def",
-          "name": "apiStabilityAllowlistKeyShape",
-          "line": 294,
-          "called": [
-            "TestCase",
-            "assertEq"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "tests",
-          "line": 305,
+          "line": 292,
           "called": [
             "LegalKernel.Test.Tools.AuditBinaries",
             "TestCase",
-            "apiStabilityAllowlistKeyShape",
             "apiStabilityDetectsUnascribedPins",
             "countSorriesSeesPastCharLiteral",
             "deferralAcceptsCleanContent",
@@ -75156,12 +75241,12 @@
     {
       "module": "Tools.ApiStabilityAudit",
       "path": "Tools/ApiStabilityAudit.lean",
-      "declaration_count": 13,
+      "declaration_count": 10,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Tools.ApiStabilityAudit",
-          "line": 47,
+          "line": 48,
           "called": [
             "LegalKernel.Tools",
             "readFileSafe"
@@ -75170,31 +75255,25 @@
         {
           "kind": "def",
           "name": "searchRoots",
-          "line": 54,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "allowlistPath",
-          "line": 58,
+          "line": 55,
           "called": []
         },
         {
           "kind": "def",
           "name": "strip",
-          "line": 61,
+          "line": 59,
           "called": []
         },
         {
           "kind": "def",
           "name": "containsSub",
-          "line": 64,
+          "line": 62,
           "called": []
         },
         {
           "kind": "def",
           "name": "isUnascribedPin",
-          "line": 79,
+          "line": 77,
           "called": [
             "containsSub",
             "strip"
@@ -75203,21 +75282,13 @@
         {
           "kind": "structure",
           "name": "Violation",
-          "line": 96,
+          "line": 94,
           "called": []
         },
         {
           "kind": "def",
-          "name": "Violation.key",
-          "line": 109,
-          "called": [
-            "Violation"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "Violation.format",
-          "line": 112,
+          "line": 104,
           "called": [
             "Violation"
           ]
@@ -75225,7 +75296,7 @@
         {
           "kind": "def",
           "name": "listLeanFiles",
-          "line": 116,
+          "line": 108,
           "called": [
             "entries"
           ]
@@ -75233,7 +75304,7 @@
         {
           "kind": "def",
           "name": "scanFile",
-          "line": 134,
+          "line": 126,
           "called": [
             "Violation",
             "isUnascribedPin",
@@ -75243,23 +75314,12 @@
         },
         {
           "kind": "def",
-          "name": "readAllowlist",
-          "line": 147,
-          "called": [
-            "allowlistPath",
-            "readFileSafe",
-            "strip"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "aggregate",
-          "line": 156,
+          "line": 140,
           "called": [
             "LegalKernel.Tools.ApiStabilityAudit",
             "Violation",
             "listLeanFiles",
-            "readAllowlist",
             "scanFile",
             "searchRoots"
           ]

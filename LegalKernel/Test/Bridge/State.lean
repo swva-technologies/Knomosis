@@ -140,22 +140,49 @@ def tests : List TestCase :=
     }
   , { name := "depositRecord_roundtrip: term-level API (audit-1)"
     , body := do
-        let _t := @depositRecord_roundtrip
+        let _t :
+            ∀ (rec : LegalKernel.Bridge.DepositRecord) (rest : LegalKernel.Encoding.Stream),
+              UInt64.toNat rec.resource < 256 ^ 8 ∧
+                  rec.userAmount < 256 ^ 32 ∧
+                    rec.poolAmount < 256 ^ 32 ∧ rec.budgetGrant < 256 ^ 8 →
+                LegalKernel.Encoding.Bridge.DepositRecord.decode
+                    (LegalKernel.Encoding.Bridge.DepositRecord.encode rec ++ rest) =
+                  Except.ok (rec, rest) :=
+          @depositRecord_roundtrip
         pure ()
     }
   , { name := "depositRecord_encode_deterministic: term-level API (audit-1)"
     , body := do
-        let _t := @depositRecord_encode_deterministic
+        let _t :
+            ∀ (rec₁ rec₂ : LegalKernel.Bridge.DepositRecord),
+              rec₁ = rec₂ →
+                LegalKernel.Encoding.Bridge.DepositRecord.encode rec₁ =
+                  LegalKernel.Encoding.Bridge.DepositRecord.encode rec₂ :=
+          @depositRecord_encode_deterministic
         pure ()
     }
   , { name := "pendingWithdrawal_encode_deterministic: term-level API (audit-1)"
     , body := do
-        let _t := @pendingWithdrawal_encode_deterministic
+        let _t :
+            ∀ (wd₁ wd₂ : LegalKernel.Bridge.PendingWithdrawal),
+              wd₁ = wd₂ →
+                LegalKernel.Encoding.Bridge.PendingWithdrawal.encode wd₁ =
+                  LegalKernel.Encoding.Bridge.PendingWithdrawal.encode wd₂ :=
+          @pendingWithdrawal_encode_deterministic
         pure ()
     }
   , { name := "pendingWithdrawal_roundtrip: term-level API (EI.7.b precursor)"
     , body := do
-        let _t := @pendingWithdrawal_roundtrip
+        let _t :
+            ∀ (wd : LegalKernel.Bridge.PendingWithdrawal) (rest : LegalKernel.Encoding.Stream),
+              UInt64.toNat wd.resource < 256 ^ 8 →
+                wd.amount < 256 ^ 32 →
+                  wd.l2LogIndex < 256 ^ 8 →
+                    wd.wdId < 256 ^ 8 →
+                      LegalKernel.Encoding.Bridge.PendingWithdrawal.decode
+                          (LegalKernel.Encoding.Bridge.PendingWithdrawal.encode wd ++ rest) =
+                        Except.ok (wd, rest) :=
+          @pendingWithdrawal_roundtrip
         pure ()
     }
   , { name := "pendingWithdrawal_roundtrip: value-level smoke (EI.7.b precursor)"

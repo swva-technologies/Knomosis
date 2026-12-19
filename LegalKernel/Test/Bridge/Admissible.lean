@@ -319,27 +319,92 @@ def tests : List TestCase :=
     }
   , { name := "BridgeAdmissibleWith.depositIdFresh: term-level API"
     , body := do
-        let _t := @BridgeAdmissibleWith.depositIdFresh
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction),
+              LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
+                ∀ (r : LegalKernel.ResourceId) (recipient : LegalKernel.ActorId)
+                  (amount : LegalKernel.Amount) (depositId : LegalKernel.Bridge.DepositId),
+                  st.action =
+                      LegalKernel.Authority.Action.deposit r recipient amount depositId →
+                    Std.TreeMap.contains es.bridge.consumed depositId = Bool.false :=
+          @BridgeAdmissibleWith.depositIdFresh
         pure ()
     }
   , { name := "BridgeAdmissibleWith.depositWithFeeIdFresh: term-level API (Workstream GP)"
     , body := do
-        let _t := @BridgeAdmissibleWith.depositWithFeeIdFresh
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction),
+              LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
+                ∀ (r : LegalKernel.ResourceId) (recipient poolActor : LegalKernel.ActorId)
+                  (userAmount poolAmount : LegalKernel.Amount) (budgetGrant : Nat)
+                  (depositId : LegalKernel.Bridge.DepositId) (seedAmount : LegalKernel.Amount),
+                  st.action =
+                      LegalKernel.Authority.Action.depositWithFee r recipient poolActor
+                        userAmount poolAmount budgetGrant depositId seedAmount →
+                    Std.TreeMap.contains es.bridge.consumed depositId = Bool.false :=
+          @BridgeAdmissibleWith.depositWithFeeIdFresh
         pure ()
     }
   , { name := "BridgeAdmissibleWith.registrationFresh: term-level API"
     , body := do
-        let _t := @BridgeAdmissibleWith.registrationFresh
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction),
+              LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
+                ∀ (actor : LegalKernel.ActorId) (pk : LegalKernel.Authority.PublicKey),
+                  st.action = LegalKernel.Authority.Action.registerIdentity actor pk →
+                    es.registry[actor]? = Option.none :=
+          @BridgeAdmissibleWith.registrationFresh
         pure ()
     }
   , { name := "BridgeAdmissibleWith.bridgeOnlySigner: term-level API"
     , body := do
-        let _t := @BridgeAdmissibleWith.bridgeOnlySigner
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction),
+              LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
+                LegalKernel.Bridge.Action.isBridgeOnly st.action = Bool.true →
+                  st.signer = LegalKernel.Bridge.bridgeActor :=
+          @BridgeAdmissibleWith.bridgeOnlySigner
         pure ()
     }
   , { name := "applyActionToBridgeState_depositWithFee_consumed: term-level API (Workstream GP)"
     , body := do
-        let _t := @applyActionToBridgeState_depositWithFee_consumed
+        let _t :
+            ∀ (bs : LegalKernel.Bridge.BridgeState) (r : LegalKernel.ResourceId)
+              (recipient poolActor : LegalKernel.ActorId)
+              (userAmount poolAmount : LegalKernel.Amount) (budgetGrant : Nat)
+              (d : LegalKernel.Bridge.DepositId) (seedAmount : LegalKernel.Amount) (idx : Nat),
+              Std.TreeMap.contains
+                  (LegalKernel.Bridge.applyActionToBridgeState bs
+                      (LegalKernel.Authority.Action.depositWithFee r recipient poolActor
+                        userAmount poolAmount budgetGrant d seedAmount)
+                      idx).consumed
+                  d =
+                Bool.true :=
+          @applyActionToBridgeState_depositWithFee_consumed
         pure ()
     }
   , { name := "bridge_replay_impossible: term-level API"
@@ -355,12 +420,46 @@ def tests : List TestCase :=
   -- Audit-1 post-state invariants
   , { name := "deposit_marks_consumed: term-level API (audit-1)"
     , body := do
-        let _t := @deposit_marks_consumed
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (depId : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P depId es st)
+              (r : LegalKernel.ResourceId) (recipient : LegalKernel.ActorId)
+              (amount : LegalKernel.Amount) (d : LegalKernel.Bridge.DepositId),
+              st.action = LegalKernel.Authority.Action.deposit r recipient amount d →
+                Std.TreeMap.contains
+                    (LegalKernel.Bridge.apply_bridge_admissible_with verify P depId es st idx
+                          h).bridge.consumed
+                    d =
+                  Bool.true :=
+          @deposit_marks_consumed
         pure ()
     }
   , { name := "deposit_replay_blocked_by_consumed: term-level API (audit-1)"
     , body := do
-        let _t := @deposit_replay_blocked_by_consumed
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (depId : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P depId es st)
+              (r : LegalKernel.ResourceId) (recipient : LegalKernel.ActorId)
+              (amount : LegalKernel.Amount) (d : LegalKernel.Bridge.DepositId),
+              st.action = LegalKernel.Authority.Action.deposit r recipient amount d →
+                ¬Std.TreeMap.contains
+                      (LegalKernel.Bridge.apply_bridge_admissible_with verify P depId es st idx
+                            h).bridge.consumed
+                      d =
+                    Bool.false :=
+          @deposit_replay_blocked_by_consumed
         pure ()
     }
   -- Workstream LP / LP.8: declareLocalPolicy/revokeLocalPolicy are
@@ -389,7 +488,22 @@ def tests : List TestCase :=
     }
   , { name := "withdraw_bumps_nextWdId: term-level API (audit-1)"
     , body := do
-        let _t := @withdraw_bumps_nextWdId
+        let _t :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (depId : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P depId es st)
+              (r : LegalKernel.ResourceId) (sender : LegalKernel.ActorId)
+              (amount : LegalKernel.Amount) (rcp : LegalKernel.Bridge.EthAddress),
+              st.action = LegalKernel.Authority.Action.withdraw r sender amount rcp →
+                (LegalKernel.Bridge.apply_bridge_admissible_with verify P depId es st idx
+                        h).bridge.nextWdId =
+                  es.bridge.nextWdId + 1 :=
+          @withdraw_bumps_nextWdId
         pure ()
     }
     -- ## Workstream GP: bridge-classification consistency invariant

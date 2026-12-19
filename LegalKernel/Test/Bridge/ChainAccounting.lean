@@ -96,28 +96,295 @@ def tests : List TestCase :=
     , body := do
         -- The §7.6.4 / §7.6.5 chain headline: every state bridge-reachable
         -- from genesis conserves, is solvent, and satisfies the equation.
-        let _conserves := @bridge_chain_conserves
-        let _solvent := @bridgeReachable_solvent
-        let _equation := @bridge_chain_accounting_equation
-        let _preserves := @bridgeReachable_preserves
-        let _step := @bridgeConserves_step
-        let _mono := @withdrawalsMonotonic_step
+        let _conserves :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.BridgeReachable verify P dep LegalKernel.Bridge.genesisExtended
+                  es' →
+                LegalKernel.Bridge.BridgeConserves es' :=
+          @bridge_chain_conserves
+        let _solvent :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.BridgeReachable verify P dep LegalKernel.Bridge.genesisExtended
+                  es' →
+                LegalKernel.Bridge.BridgeSolvent es' :=
+          @bridgeReachable_solvent
+        let _equation :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.BridgeReachable verify P dep LegalKernel.Bridge.genesisExtended
+                  es' →
+                ∀ (r : LegalKernel.ResourceId),
+                  LegalKernel.Bridge.totalDeposited es' r =
+                    LegalKernel.Bridge.totalWithdrawn es' r +
+                      LegalKernel.Bridge.bridgeEscrowBalance es' r :=
+          @bridge_chain_accounting_equation
+        let _preserves :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.BridgeReachable verify P dep es es' →
+                LegalKernel.Bridge.WithdrawalsMonotonic es →
+                  LegalKernel.Bridge.BridgeConserves es →
+                    LegalKernel.Bridge.WithdrawalsMonotonic es' ∧
+                      LegalKernel.Bridge.BridgeConserves es' :=
+          @bridgeReachable_preserves
+        let _step :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (ba : LegalKernel.Bridge.BridgeAction),
+              st.action = LegalKernel.Bridge.BridgeAction.toAction ba →
+                ∀ (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P dep es st),
+                  LegalKernel.Bridge.WithdrawalsMonotonic es →
+                    LegalKernel.Bridge.BridgeConserves es →
+                      LegalKernel.Bridge.BridgeConserves
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P dep es st idx
+                          h) :=
+          @bridgeConserves_step
+        let _mono :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (ba : LegalKernel.Bridge.BridgeAction),
+              st.action = LegalKernel.Bridge.BridgeAction.toAction ba →
+                ∀ (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P dep es st),
+                  LegalKernel.Bridge.WithdrawalsMonotonic es →
+                    LegalKernel.Bridge.WithdrawalsMonotonic
+                      (LegalKernel.Bridge.apply_bridge_admissible_with verify P dep es st idx h) :=
+          @withdrawalsMonotonic_step
         pure ()
     }
   , { name := "CA per-action deltas + substrate: term-level API stability"
     , body := do
-        let _dS := @deposit_step_supply
-        let _wS := @withdraw_step_supply
-        let _fS := @depositWithFee_step_supply
-        let _dD := @deposit_step_deposited
-        let _wD := @withdraw_step_deposited
-        let _fD := @depositWithFee_step_deposited
-        let _dW := @deposit_step_withdrawn
-        let _wW := @withdraw_step_withdrawn
-        let _fW := @depositWithFee_step_withdrawn
-        let _toAction := @BridgeAction.toAction_injective
-        let _trans := @BridgeReachable.trans
-        let _base := @apply_bridge_admissible_with_base
+        let _dS :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (r₀ : LegalKernel.ResourceId) (recip : LegalKernel.ActorId)
+              (amt : LegalKernel.Amount) (dpid : LegalKernel.Bridge.DepositId),
+              st.action = LegalKernel.Authority.Action.deposit r₀ recip amt dpid →
+                ∀ (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P dep es st)
+                  (r : LegalKernel.ResourceId),
+                  LegalKernel.TotalSupply
+                      (LegalKernel.Bridge.apply_bridge_admissible_with verify P dep es st idx
+                          h).base
+                      r =
+                    LegalKernel.TotalSupply es.base r + if r₀ = r then amt else 0 :=
+          @deposit_step_supply
+        let _wS :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (r₀ : LegalKernel.ResourceId) (sender : LegalKernel.ActorId)
+              (amt : LegalKernel.Amount) (rcp : LegalKernel.Bridge.EthAddress),
+              st.action = LegalKernel.Authority.Action.withdraw r₀ sender amt rcp →
+                ∀ (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P dep es st)
+                  (r : LegalKernel.ResourceId),
+                  (LegalKernel.TotalSupply
+                        (LegalKernel.Bridge.apply_bridge_admissible_with verify P dep es st idx
+                            h).base
+                        r +
+                      if r₀ = r then amt else 0) =
+                    LegalKernel.TotalSupply es.base r :=
+          @withdraw_step_supply
+        let _fS :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (r₀ : LegalKernel.ResourceId) (recip pool : LegalKernel.ActorId)
+              (ua pa : LegalKernel.Amount) (bg : Nat) (dpid : LegalKernel.Bridge.DepositId)
+              (sa : LegalKernel.Amount),
+              st.action =
+                  LegalKernel.Authority.Action.depositWithFee r₀ recip pool ua pa bg dpid sa →
+                ∀ (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P dep es st)
+                  (r : LegalKernel.ResourceId),
+                  LegalKernel.TotalSupply
+                      (LegalKernel.Bridge.apply_bridge_admissible_with verify P dep es st idx
+                          h).base
+                      r =
+                    LegalKernel.TotalSupply es.base r + if r₀ = r then ua + pa else 0 :=
+          @depositWithFee_step_supply
+        let _dD :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (r₀ : LegalKernel.ResourceId) (recip : LegalKernel.ActorId)
+              (amt : LegalKernel.Amount) (dpid : LegalKernel.Bridge.DepositId),
+              st.action = LegalKernel.Authority.Action.deposit r₀ recip amt dpid →
+                ∀ (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P dep es st)
+                  (r : LegalKernel.ResourceId),
+                  LegalKernel.Bridge.totalDeposited
+                      (LegalKernel.Bridge.apply_bridge_admissible_with verify P dep es st idx h)
+                      r =
+                    LegalKernel.Bridge.totalDeposited es r + if r₀ = r then amt else 0 :=
+          @deposit_step_deposited
+        let _wD :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (r₀ : LegalKernel.ResourceId) (sender : LegalKernel.ActorId)
+              (amt : LegalKernel.Amount) (rcp : LegalKernel.Bridge.EthAddress),
+              st.action = LegalKernel.Authority.Action.withdraw r₀ sender amt rcp →
+                ∀ (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P dep es st)
+                  (r : LegalKernel.ResourceId),
+                  LegalKernel.Bridge.totalDeposited
+                      (LegalKernel.Bridge.apply_bridge_admissible_with verify P dep es st idx h)
+                      r =
+                    LegalKernel.Bridge.totalDeposited es r :=
+          @withdraw_step_deposited
+        let _fD :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (r₀ : LegalKernel.ResourceId) (recip pool : LegalKernel.ActorId)
+              (ua pa : LegalKernel.Amount) (bg : Nat) (dpid : LegalKernel.Bridge.DepositId)
+              (sa : LegalKernel.Amount),
+              st.action =
+                  LegalKernel.Authority.Action.depositWithFee r₀ recip pool ua pa bg dpid sa →
+                ∀ (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P dep es st)
+                  (r : LegalKernel.ResourceId),
+                  LegalKernel.Bridge.totalDeposited
+                      (LegalKernel.Bridge.apply_bridge_admissible_with verify P dep es st idx h)
+                      r =
+                    LegalKernel.Bridge.totalDeposited es r + if r₀ = r then ua + pa else 0 :=
+          @depositWithFee_step_deposited
+        let _dW :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (r₀ : LegalKernel.ResourceId) (recip : LegalKernel.ActorId)
+              (amt : LegalKernel.Amount) (dpid : LegalKernel.Bridge.DepositId),
+              st.action = LegalKernel.Authority.Action.deposit r₀ recip amt dpid →
+                ∀ (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P dep es st)
+                  (r : LegalKernel.ResourceId),
+                  LegalKernel.Bridge.totalWithdrawn
+                      (LegalKernel.Bridge.apply_bridge_admissible_with verify P dep es st idx h)
+                      r =
+                    LegalKernel.Bridge.totalWithdrawn es r :=
+          @deposit_step_withdrawn
+        let _wW :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (r₀ : LegalKernel.ResourceId) (sender : LegalKernel.ActorId)
+              (amt : LegalKernel.Amount) (rcp : LegalKernel.Bridge.EthAddress),
+              st.action = LegalKernel.Authority.Action.withdraw r₀ sender amt rcp →
+                ∀ (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P dep es st),
+                  LegalKernel.Bridge.WithdrawalsMonotonic es →
+                    ∀ (r : LegalKernel.ResourceId),
+                      LegalKernel.Bridge.totalWithdrawn
+                          (LegalKernel.Bridge.apply_bridge_admissible_with verify P dep es st
+                            idx h)
+                          r =
+                        LegalKernel.Bridge.totalWithdrawn es r + if r₀ = r then amt else 0 :=
+          @withdraw_step_withdrawn
+        let _fW :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (dep : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (r₀ : LegalKernel.ResourceId) (recip pool : LegalKernel.ActorId)
+              (ua pa : LegalKernel.Amount) (bg : Nat) (dpid : LegalKernel.Bridge.DepositId)
+              (sa : LegalKernel.Amount),
+              st.action =
+                  LegalKernel.Authority.Action.depositWithFee r₀ recip pool ua pa bg dpid sa →
+                ∀ (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P dep es st)
+                  (r : LegalKernel.ResourceId),
+                  LegalKernel.Bridge.totalWithdrawn
+                      (LegalKernel.Bridge.apply_bridge_admissible_with verify P dep es st idx h)
+                      r =
+                    LegalKernel.Bridge.totalWithdrawn es r :=
+          @depositWithFee_step_withdrawn
+        let _toAction :
+            ∀ (a b : LegalKernel.Bridge.BridgeAction),
+              LegalKernel.Bridge.BridgeAction.toAction a =
+                  LegalKernel.Bridge.BridgeAction.toAction b →
+                a = b :=
+          @BridgeAction.toAction_injective
+        let _trans :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (deploymentId : ByteArray)
+              (es es' es'' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.BridgeReachable verify P deploymentId es es' →
+                LegalKernel.Bridge.BridgeReachable verify P deploymentId es' es'' →
+                  LegalKernel.Bridge.BridgeReachable verify P deploymentId es es'' :=
+          @BridgeReachable.trans
+        let _base :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
+              (LegalKernel.Bridge.apply_bridge_admissible_with verify P d es st idx h).base =
+                LegalKernel.step_impl es.base
+                  (LegalKernel.Authority.Action.toTransition st.action st.signer) :=
+          @apply_bridge_admissible_with_base
         pure ()
     }
   , { name := "bridge_accounting_equation (concrete escrow under solvency): term-level API"

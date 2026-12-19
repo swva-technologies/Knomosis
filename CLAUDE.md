@@ -254,10 +254,8 @@ After any source change, also run:
   term-level API pin of the form `let _ := @theoremName` that lacks
   a full type ascription (an unascribed pin elaborates against
   *whatever* the theorem's current signature is, so it cannot catch
-  a signature change — the one job a pin exists for).  The
-  historical unascribed pins are frozen in
-  `tools/api_stability_allowlist.txt`; the allowlist must never be
-  extended — new pins state the expected type explicitly.
+  a signature change — the one job a pin exists for).  There is no
+  allowlist: every pin states the expected type explicitly.
 * `lake exe lex_lint` + `lake exe lex_codegen --check` +
   `lake exe lex_codegen --canonical --check` — enforce
   the Lex action-index registry's append-only discipline, the
@@ -329,8 +327,8 @@ knomosis/
 │   └── Test/                  -- Lex test modules
 ├── Deployments/Examples/      -- worked example deployments (UsdClearing, GasPool)
 ├── Tools/                     -- non-Lex audit binaries + shared Common library
-├── tools/                     -- audit allowlists (api_stability_allowlist.txt;
-│                                 stub/naming allowlists when present)
+├── tools/                     -- stub/naming audit allowlists (absent by
+│                                 default: a missing file is an empty allowlist)
 ├── codemaps/                  -- generated per-language navigation maps (CI gate)
 ├── solidity/                  -- Workstreams E + H + GP + AX: L1 mirror contracts
 │                                 (see solidity/README.md)

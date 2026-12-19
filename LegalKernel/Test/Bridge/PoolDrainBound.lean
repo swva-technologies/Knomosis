@@ -533,32 +533,447 @@ def tests : List TestCase :=
   , -- ## Term-level API stability
     { name := "GP.7.3: term-level API stability (per-resource + applyTrace + corollaries)"
     , body := do
-        let _t1 := @pool_signed_step_drain_le
-        let _t2 := @pool_signed_step_drain_le_eth
-        let _t3 := @pool_signed_step_drain_le_bold
-        let _t4 := @transfer_other_sender_pool_nondecreasing
-        let _t5 := @pool_nondecreasing_of_does_not_debit
-        let _t6 := @pool_step_drain_le
-        let _t7 := @pool_drain_bounded_by_action_count_per_resource
-        let _t8 := @pool_drain_bounded_by_action_count
-        let _t9 := @pool_drain_bounded_by_action_count_bold
-        let _t10 := @pool_balance_lower_bound_via_trace_per_resource
-        let _t11 := @pool_balance_lower_bound_via_trace
-        let _t12 := @pool_cannot_drain_when_cap_zero
-        let _t13 := @gasPoolActorAuthorized_of_admissible_intersect
-        let _t14 := @per_resource_pool_independence
-        let _t15 := @pool_balance_eth_leg_independent_of_bold_actions
-        let _t16 := @pool_balance_bold_leg_independent_of_eth_actions
-        let _t17 := @applyTrace
-        let _t18 := @applyTrace_drain_bounded_per_resource
-        let _t19 := @applyTrace_yields_poolBoundedTrace
-        let _t20 := @apply_admissible_with_base
-        let _t21 := @pool_signed_step_drain_le_budget
-        let _t22 := @pool_nondecreasing_of_does_not_debit_budget
-        let _t23 := @apply_bridge_admissible_with_budget_base_eq_apply
-        let _c1 := @PoolBoundedTrace.refl
-        let _c2 := @PoolBoundedTrace.step
-        let _c3 := @PoolBoundedTrace.headStep
+        let _t1 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount)
+              (rLeg : LegalKernel.ResourceId)
+              (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
+              st.signer = LegalKernel.Bridge.gasPoolActor →
+                LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
+                    LegalKernel.Bridge.gasPoolActor st.action →
+                  LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
+                    LegalKernel.getBalance
+                        (LegalKernel.Authority.apply_admissible_with verify P d es st h).base
+                        rLeg LegalKernel.Bridge.gasPoolActor +
+                      LegalKernel.Bridge.legCap mEth mBold rLeg :=
+          @pool_signed_step_drain_le
+        let _t2 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount)
+              (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
+              st.signer = LegalKernel.Bridge.gasPoolActor →
+                LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
+                    LegalKernel.Bridge.gasPoolActor st.action →
+                  LegalKernel.getBalance es.base 0 LegalKernel.Bridge.gasPoolActor ≤
+                    LegalKernel.getBalance
+                        (LegalKernel.Authority.apply_admissible_with verify P d es st h).base 0
+                        LegalKernel.Bridge.gasPoolActor +
+                      mEth :=
+          @pool_signed_step_drain_le_eth
+        let _t3 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount)
+              (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
+              st.signer = LegalKernel.Bridge.gasPoolActor →
+                LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
+                    LegalKernel.Bridge.gasPoolActor st.action →
+                  LegalKernel.getBalance es.base 1 LegalKernel.Bridge.gasPoolActor ≤
+                    LegalKernel.getBalance
+                        (LegalKernel.Authority.apply_admissible_with verify P d es st h).base 1
+                        LegalKernel.Bridge.gasPoolActor +
+                      mBold :=
+          @pool_signed_step_drain_le_bold
+        let _t4 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction)
+              (h : LegalKernel.Authority.AdmissibleWith verify P d es st)
+              (r : LegalKernel.ResourceId) (sender receiver : LegalKernel.ActorId)
+              (amount : LegalKernel.Amount),
+              st.action = LegalKernel.Authority.Action.transfer r sender receiver amount →
+                sender ≠ LegalKernel.Bridge.gasPoolActor →
+                  LegalKernel.getBalance es.base 0 LegalKernel.Bridge.gasPoolActor ≤
+                    LegalKernel.getBalance
+                      (LegalKernel.Authority.apply_admissible_with verify P d es st h).base 0
+                      LegalKernel.Bridge.gasPoolActor :=
+          @transfer_other_sender_pool_nondecreasing
+        let _t5 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (rLeg : LegalKernel.ResourceId)
+              (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
+              LegalKernel.Bridge.Action.doesNotDebitPoolAt rLeg st.signer st.action →
+                LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
+                  LegalKernel.getBalance
+                    (LegalKernel.Authority.apply_admissible_with verify P d es st h).base rLeg
+                    LegalKernel.Bridge.gasPoolActor :=
+          @pool_nondecreasing_of_does_not_debit
+        let _t6 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount)
+              (rLeg : LegalKernel.ResourceId)
+              (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
+              (st.signer = LegalKernel.Bridge.gasPoolActor →
+                  LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
+                    LegalKernel.Bridge.gasPoolActor st.action) →
+                (st.signer ≠ LegalKernel.Bridge.gasPoolActor →
+                    LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
+                      LegalKernel.getBalance
+                        (LegalKernel.Authority.apply_admissible_with verify P d es st h).base
+                        rLeg LegalKernel.Bridge.gasPoolActor) →
+                  LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
+                    LegalKernel.getBalance
+                        (LegalKernel.Authority.apply_admissible_with verify P d es st h).base
+                        rLeg LegalKernel.Bridge.gasPoolActor +
+                      LegalKernel.Bridge.legCap mEth mBold rLeg :=
+          @pool_step_drain_le
+        let _t7 :
+            ∀ (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId)
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0 n es' →
+                LegalKernel.getBalance es'.base rLeg LegalKernel.Bridge.gasPoolActor +
+                    n * LegalKernel.Bridge.legCap mEth mBold rLeg ≥
+                  LegalKernel.getBalance es0.base rLeg LegalKernel.Bridge.gasPoolActor :=
+          @pool_drain_bounded_by_action_count_per_resource
+        let _t8 :
+            ∀ (mEth mBold : LegalKernel.Amount)
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.PoolBoundedTrace mEth mBold 0 verify P d es0 n es' →
+                LegalKernel.getBalance es'.base 0 LegalKernel.Bridge.gasPoolActor + n * mEth ≥
+                  LegalKernel.getBalance es0.base 0 LegalKernel.Bridge.gasPoolActor :=
+          @pool_drain_bounded_by_action_count
+        let _t9 :
+            ∀ (mEth mBold : LegalKernel.Amount)
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.PoolBoundedTrace mEth mBold 1 verify P d es0 n es' →
+                LegalKernel.getBalance es'.base 1 LegalKernel.Bridge.gasPoolActor + n * mBold ≥
+                  LegalKernel.getBalance es0.base 1 LegalKernel.Bridge.gasPoolActor :=
+          @pool_drain_bounded_by_action_count_bold
+        let _t10 :
+            ∀ (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId)
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0 n es' →
+                LegalKernel.getBalance es'.base rLeg LegalKernel.Bridge.gasPoolActor ≥
+                  LegalKernel.getBalance es0.base rLeg LegalKernel.Bridge.gasPoolActor -
+                    n * LegalKernel.Bridge.legCap mEth mBold rLeg :=
+          @pool_balance_lower_bound_via_trace_per_resource
+        let _t11 :
+            ∀ (mEth mBold : LegalKernel.Amount)
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.PoolBoundedTrace mEth mBold 0 verify P d es0 n es' →
+                LegalKernel.getBalance es'.base 0 LegalKernel.Bridge.gasPoolActor ≥
+                  LegalKernel.getBalance es0.base 0 LegalKernel.Bridge.gasPoolActor - n * mEth :=
+          @pool_balance_lower_bound_via_trace
+        let _t12 :
+            ∀ (mBold : LegalKernel.Amount)
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.PoolBoundedTrace 0 mBold 0 verify P d es0 n es' →
+                LegalKernel.getBalance es'.base 0 LegalKernel.Bridge.gasPoolActor ≥
+                  LegalKernel.getBalance es0.base 0 LegalKernel.Bridge.gasPoolActor :=
+          @pool_cannot_drain_when_cap_zero
+        let _t13 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P₀ : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount),
+              LegalKernel.Authority.AdmissibleWith verify
+                  (LegalKernel.Authority.AuthorityPolicy.intersect P₀
+                    (LegalKernel.Bridge.gasPoolAuthorityPolicy mEth mBold))
+                  d es st →
+                st.signer = LegalKernel.Bridge.gasPoolActor →
+                  LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
+                    LegalKernel.Bridge.gasPoolActor st.action :=
+          @gasPoolActorAuthorized_of_admissible_intersect
+        let _t14 :
+            ∀ (rTransfer rOther : LegalKernel.ResourceId) (s : LegalKernel.State)
+              (amount : LegalKernel.Amount),
+              rTransfer ≠ rOther →
+                LegalKernel.getBalance
+                    ((LegalKernel.Laws.transfer rTransfer LegalKernel.Bridge.gasPoolActor
+                          LegalKernel.Bridge.sequencerActor amount).apply_impl
+                      s)
+                    rOther LegalKernel.Bridge.gasPoolActor =
+                  LegalKernel.getBalance s rOther LegalKernel.Bridge.gasPoolActor :=
+          @per_resource_pool_independence
+        let _t15 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (amount : LegalKernel.Amount)
+              (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
+              st.signer = LegalKernel.Bridge.gasPoolActor →
+                st.action =
+                    LegalKernel.Authority.Action.transfer 1 LegalKernel.Bridge.gasPoolActor
+                      LegalKernel.Bridge.sequencerActor amount →
+                  (LegalKernel.Laws.transfer 1 LegalKernel.Bridge.gasPoolActor
+                          LegalKernel.Bridge.sequencerActor amount).pre
+                      es.base →
+                    LegalKernel.getBalance
+                        (LegalKernel.Authority.apply_admissible_with verify P d es st h).base 0
+                        LegalKernel.Bridge.gasPoolActor =
+                      LegalKernel.getBalance es.base 0 LegalKernel.Bridge.gasPoolActor :=
+          @pool_balance_eth_leg_independent_of_bold_actions
+        let _t16 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (amount : LegalKernel.Amount)
+              (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
+              st.signer = LegalKernel.Bridge.gasPoolActor →
+                st.action =
+                    LegalKernel.Authority.Action.transfer 0 LegalKernel.Bridge.gasPoolActor
+                      LegalKernel.Bridge.sequencerActor amount →
+                  (LegalKernel.Laws.transfer 0 LegalKernel.Bridge.gasPoolActor
+                          LegalKernel.Bridge.sequencerActor amount).pre
+                      es.base →
+                    LegalKernel.getBalance
+                        (LegalKernel.Authority.apply_admissible_with verify P d es st h).base 1
+                        LegalKernel.Bridge.gasPoolActor =
+                      LegalKernel.getBalance es.base 1 LegalKernel.Bridge.gasPoolActor :=
+          @pool_balance_bold_leg_independent_of_eth_actions
+        let _t17 :
+            (LegalKernel.Authority.PublicKey →
+                ByteArray → LegalKernel.Authority.Signature → Bool) →
+              LegalKernel.Authority.AuthorityPolicy →
+                ByteArray →
+                  LegalKernel.Authority.ExtendedState →
+                    List LegalKernel.Authority.SignedAction →
+                      Option LegalKernel.Authority.ExtendedState :=
+          @applyTrace
+        let _t18 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId),
+              (∀ (es : LegalKernel.Authority.ExtendedState)
+                  (st : LegalKernel.Authority.SignedAction),
+                  LegalKernel.Authority.AdmissibleWith verify P d es st →
+                    st.signer = LegalKernel.Bridge.gasPoolActor →
+                      LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
+                        LegalKernel.Bridge.gasPoolActor st.action) →
+                (∀ (es : LegalKernel.Authority.ExtendedState)
+                    (st : LegalKernel.Authority.SignedAction)
+                    (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
+                    st.signer ≠ LegalKernel.Bridge.gasPoolActor →
+                      LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
+                        LegalKernel.getBalance
+                          (LegalKernel.Authority.apply_admissible_with verify P d es st h).base
+                          rLeg LegalKernel.Bridge.gasPoolActor) →
+                  ∀ (es0 es' : LegalKernel.Authority.ExtendedState)
+                    (trace : List LegalKernel.Authority.SignedAction),
+                    LegalKernel.Bridge.applyTrace verify P d es0 trace = Option.some es' →
+                      LegalKernel.getBalance es'.base rLeg LegalKernel.Bridge.gasPoolActor +
+                          List.length trace * LegalKernel.Bridge.legCap mEth mBold rLeg ≥
+                        LegalKernel.getBalance es0.base rLeg LegalKernel.Bridge.gasPoolActor :=
+          @applyTrace_drain_bounded_per_resource
+        let _t19 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId),
+              (∀ (es : LegalKernel.Authority.ExtendedState)
+                  (st : LegalKernel.Authority.SignedAction),
+                  LegalKernel.Authority.AdmissibleWith verify P d es st →
+                    st.signer = LegalKernel.Bridge.gasPoolActor →
+                      LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
+                        LegalKernel.Bridge.gasPoolActor st.action) →
+                (∀ (es : LegalKernel.Authority.ExtendedState)
+                    (st : LegalKernel.Authority.SignedAction)
+                    (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
+                    st.signer ≠ LegalKernel.Bridge.gasPoolActor →
+                      LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
+                        LegalKernel.getBalance
+                          (LegalKernel.Authority.apply_admissible_with verify P d es st h).base
+                          rLeg LegalKernel.Bridge.gasPoolActor) →
+                  ∀ (es0 es' : LegalKernel.Authority.ExtendedState)
+                    (trace : List LegalKernel.Authority.SignedAction),
+                    LegalKernel.Bridge.applyTrace verify P d es0 trace = Option.some es' →
+                      LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0
+                        (List.length trace) es' :=
+          @applyTrace_yields_poolBoundedTrace
+        let _t20 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction)
+              (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
+              (LegalKernel.Authority.apply_admissible_with verify P d es st h).base =
+                LegalKernel.step_impl es.base
+                  (LegalKernel.Authority.Action.toTransition st.action st.signer) :=
+          @apply_admissible_with_base
+        let _t21 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount)
+              (rLeg : LegalKernel.ResourceId) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h =
+                  Option.some es' →
+                st.signer = LegalKernel.Bridge.gasPoolActor →
+                  LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
+                      LegalKernel.Bridge.gasPoolActor st.action →
+                    LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
+                      LegalKernel.getBalance es'.base rLeg LegalKernel.Bridge.gasPoolActor +
+                        LegalKernel.Bridge.legCap mEth mBold rLeg :=
+          @pool_signed_step_drain_le_budget
+        let _t22 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (rLeg : LegalKernel.ResourceId)
+              (idx : Nat) (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h =
+                  Option.some es' →
+                LegalKernel.Bridge.Action.doesNotDebitPoolAt rLeg st.signer st.action →
+                  LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
+                    LegalKernel.getBalance es'.base rLeg LegalKernel.Bridge.gasPoolActor :=
+          @pool_nondecreasing_of_does_not_debit_budget
+        let _t23 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h =
+                  Option.some es' →
+                es'.base =
+                  (LegalKernel.Authority.apply_admissible_with verify P d es st
+                      (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h)).base :=
+          @apply_bridge_admissible_with_budget_base_eq_apply
+        let _c1 :
+            ∀ (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId)
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es0 : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0 0 es0 :=
+          @PoolBoundedTrace.refl
+        let _c2 :
+            ∀ (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId)
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction),
+              LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0 n es →
+                ∀ (hadm : LegalKernel.Authority.AdmissibleWith verify P d es st),
+                  (st.signer = LegalKernel.Bridge.gasPoolActor →
+                      LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
+                        LegalKernel.Bridge.gasPoolActor st.action) →
+                    (st.signer ≠ LegalKernel.Bridge.gasPoolActor →
+                        LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
+                          LegalKernel.getBalance
+                            (LegalKernel.Authority.apply_admissible_with verify P d es st
+                                hadm).base
+                            rLeg LegalKernel.Bridge.gasPoolActor) →
+                      LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0 (n + 1)
+                        (LegalKernel.Authority.apply_admissible_with verify P d es st hadm) :=
+          @PoolBoundedTrace.step
+        let _c3 :
+            ∀ (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId)
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es0 : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction)
+              (hadm : LegalKernel.Authority.AdmissibleWith verify P d es0 st),
+              (st.signer = LegalKernel.Bridge.gasPoolActor →
+                  LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
+                    LegalKernel.Bridge.gasPoolActor st.action) →
+                (st.signer ≠ LegalKernel.Bridge.gasPoolActor →
+                    LegalKernel.getBalance es0.base rLeg LegalKernel.Bridge.gasPoolActor ≤
+                      LegalKernel.getBalance
+                        (LegalKernel.Authority.apply_admissible_with verify P d es0 st
+                            hadm).base
+                        rLeg LegalKernel.Bridge.gasPoolActor) →
+                  ∀ (n : Nat) (es' : LegalKernel.Authority.ExtendedState),
+                    LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d
+                        (LegalKernel.Authority.apply_admissible_with verify P d es0 st hadm) n
+                        es' →
+                      LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0 (n + 1)
+                        es' :=
+          @PoolBoundedTrace.headStep
         pure ()
     }
   ]

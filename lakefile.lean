@@ -275,13 +275,12 @@ lean_exe stub_audit where
     elaborates and the test still reports PASS.
 
     This gate flags the unascribed form under `LegalKernel/Test/**`
-    and `Lex/Test/**`.  Pre-existing occurrences are frozen in
-    `tools/api_stability_allowlist.txt` so the debt is bounded and
-    burns down; anything new fails the build.
+    and `Lex/Test/**`, with no allowlist (QG.4 ascribed the historical
+    pins and deleted it).
 
     Exit semantics:
-      * 0 — every unascribed pin is allowlisted.
-      * 1 — at least one new unascribed pin. -/
+      * 0 — no unascribed pin.
+      * 1 — at least one unascribed pin. -/
 @[default_target]
 lean_exe api_stability_audit where
   root := `ApiStabilityAudit

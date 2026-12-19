@@ -31,13 +31,33 @@ def tests : List TestCase :=
   [ -- ## #213 byte-injectivity
     { name := "#213: commitState_setBalance_bytes_inj_under_collision_free API stable"
     , body := do
-        let _ := @commitState_setBalance_bytes_inj_under_collision_free
+        let _ :
+            ∀ (s : LegalKernel.State) (r : LegalKernel.ResourceId) (a : LegalKernel.ActorId)
+              (v₁ v₂ : LegalKernel.Amount),
+              LegalKernel.Bridge.CollisionFreeOn
+                  [(ByteArray.mk
+                          (List.toArray (LegalKernel.Encoding.State.encode (LegalKernel.setBalance s r a v₁)))),
+                    (ByteArray.mk
+                          (List.toArray (LegalKernel.Encoding.State.encode (LegalKernel.setBalance s r a v₂))))]
+                  LegalKernel.Runtime.hashBytes →
+                LegalKernel.FaultProof.commitState (LegalKernel.setBalance s r a v₁) =
+                    LegalKernel.FaultProof.commitState (LegalKernel.setBalance s r a v₂) →
+                  (ByteArray.mk
+                          (List.toArray (LegalKernel.Encoding.State.encode (LegalKernel.setBalance s r a v₁)))) =
+                    (ByteArray.mk
+                          (List.toArray (LegalKernel.Encoding.State.encode (LegalKernel.setBalance s r a v₂)))) :=
+          @commitState_setBalance_bytes_inj_under_collision_free
         assert true "API exists"
     }
     -- ## #228
   , { name := "#228: kernelStep_encode_deterministic API stable"
     , body := do
-        let _ := @kernelStep_encode_deterministic
+        let _ :
+            ∀ (s₁ s₂ : LegalKernel.FaultProof.KernelStep),
+              s₁ = s₂ →
+                LegalKernel.Encoding.KernelStep.encode s₁ =
+                  LegalKernel.Encoding.KernelStep.encode s₂ :=
+          @kernelStep_encode_deterministic
         assert true "API exists"
     }
   , { name := "#228 value-level: equal KernelSteps produce equal bytes"
