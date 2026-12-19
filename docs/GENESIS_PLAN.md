@@ -3598,9 +3598,9 @@ Implementation deviations from the §8.8 sketch (documented):
   set produce identical bytes) but not strictly inverse to the
   `ofList`-backed decoder (because the RB-tree shape after
   `ofList` is determined by the canonical insertion order, not the
-  original `TreeMap`'s history).  Phase 4 ships a *determinism*
-  theorem (`state_encode_deterministic`) and an
-  `Equiv`-conditional one
+  original `TreeMap`'s history).  Structural determinism holds because
+  `encode` is a function; Phase 4 ships the
+  `Equiv`-conditional determinism theorem
   (`balanceMap_encode_deterministic_of_equiv`); the full abstract
   `decode_encode_extensional` theorem is deferred to a follow-up.
   The value-level round-trip is verified by tests in

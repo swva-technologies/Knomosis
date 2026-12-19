@@ -79,7 +79,8 @@ def deploymentRecordShape : TestCase := {
 /-! ## LX.32 — manifest-hash determinism + distinguishability -/
 
 /-- The manifest-hash computation is deterministic on equal
-    inputs.  Audit-equivalent of `signInput_deterministic`. -/
+    inputs (a value-level check: the property itself holds of any
+    Lean function). -/
 def manifestHashDeterminism : TestCase := {
   name := "LX.32: manifest hash is deterministic"
   body := do

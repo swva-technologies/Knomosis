@@ -102,7 +102,7 @@ def recomputeCommitment
     (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) : StateCommit :=
   commitExtendedState (applyCellWrites_to_state es st l2LogIndex)
 
-/-! ## Determinism + reduction lemmas -/
+/-! ## Reduction lemmas -/
 
 /-- `recomputeCommitment`'s defining equation, as a rewrite rule.
 
@@ -115,13 +115,6 @@ theorem recomputeCommitment_def
     recomputeCommitment es st l2LogIndex
       = commitExtendedState (applyCellWrites_to_state es st l2LogIndex) := rfl
 
-/-- `applyCellWrites_to_state` is deterministic. -/
-theorem applyCellWrites_to_state_deterministic
-    (es₁ es₂ : ExtendedState) (st₁ st₂ : SignedAction) (i₁ i₂ : Nat)
-    (h_es : es₁ = es₂) (h_st : st₁ = st₂) (h_i : i₁ = i₂) :
-    applyCellWrites_to_state es₁ st₁ i₁ = applyCellWrites_to_state es₂ st₂ i₂ := by
-  rw [h_es, h_st, h_i]
-
 /-- #249 — `applyCellWrites_to_state` is type-level total.  By
     virtue of being a total Lean function returning
     `ExtendedState` (not `Option ExtendedState`), every input
@@ -132,13 +125,6 @@ theorem applyCellWrites_to_state_total
     (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) :
     ∃ es', applyCellWrites_to_state es st l2LogIndex = es' :=
   ⟨applyCellWrites_to_state es st l2LogIndex, rfl⟩
-
-/-- `recomputeCommitment` is deterministic. -/
-theorem recomputeCommitment_deterministic
-    (es₁ es₂ : ExtendedState) (st₁ st₂ : SignedAction) (i₁ i₂ : Nat)
-    (h_es : es₁ = es₂) (h_st : st₁ = st₂) (h_i : i₁ = i₂) :
-    recomputeCommitment es₁ st₁ i₁ = recomputeCommitment es₂ st₂ i₂ := by
-  rw [h_es, h_st, h_i]
 
 /-- `recomputeCommitment` is extensional: equal post-states ⇒
     equal recommitted hashes. -/

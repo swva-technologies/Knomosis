@@ -150,15 +150,6 @@ def disputeRewardActions
 
 /-! ## Core theorems (WU 6.15d) -/
 
-/-- Determinism: equal inputs produce equal reward action lists. -/
-theorem disputeRewardActions_deterministic
-    (policy : DisputeRewardPolicy) (log₁ log₂ : List LogEntry)
-    (d₁ d₂ : Dispute) (v₁ v₂ : Verdict)
-    (h_l : log₁ = log₂) (h_d : d₁ = d₂) (h_v : v₁ = v₂) :
-    disputeRewardActions policy log₁ d₁ v₁ =
-    disputeRewardActions policy log₂ d₂ v₂ := by
-  rw [h_l, h_d, h_v]
-
 /-- Sanity: every emitted action is a `reward`.  Documents that
     the reward mechanism is strictly positive-incentive. -/
 theorem disputeRewardActions_emits_only_rewards
@@ -423,16 +414,6 @@ def proposeAndApplyVerdictWithRewardsMulti
   | .error e => .error e
 
 /-! ## Wrapper theorems (WU 6.16c, renamed) -/
-
-/-- Determinism for `applyVerdictWithRewardsUnchecked`. -/
-theorem applyVerdictWithRewardsUnchecked_deterministic
-    (P : AuthorityPolicy) (rewardPolicy : DisputeRewardPolicy)
-    (es₁ es₂ : ExtendedState) (g₁ g₂ : ExtendedState)
-    (l₁ l₂ : List LogEntry) (v₁ v₂ : Verdict)
-    (h_es : es₁ = es₂) (h_g : g₁ = g₂) (h_l : l₁ = l₂) (h_v : v₁ = v₂) :
-    applyVerdictWithRewardsUnchecked P rewardPolicy es₁ g₁ l₁ v₁ =
-    applyVerdictWithRewardsUnchecked P rewardPolicy es₂ g₂ l₂ v₂ := by
-  rw [h_es, h_g, h_l, h_v]
 
 /-- Unknown-dispute error path for `applyVerdictWithRewardsUnchecked`. -/
 theorem applyVerdictWithRewardsUnchecked_unknown_dispute

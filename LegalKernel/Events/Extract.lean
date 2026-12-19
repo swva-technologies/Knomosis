@@ -575,16 +575,6 @@ def extractEvents
 produce equal output event lists.  This is the type-level statement
 that "two replays of the same log produce identical event streams". -/
 
-/-- Determinism: equal inputs produce equal event lists. -/
-theorem extractEvents_deterministic
-    (preState₁ postState₁ : ExtendedState) (st₁ : SignedAction)
-    (preState₂ postState₂ : ExtendedState) (st₂ : SignedAction)
-    (h_pre : preState₁ = preState₂) (h_post : postState₁ = postState₂)
-    (h_st : st₁ = st₂) :
-    extractEvents preState₁ postState₁ st₁ =
-    extractEvents preState₂ postState₂ st₂ := by
-  rw [h_pre, h_post, h_st]
-
 /-! ## Spot-check lemmas (acceptance gates per WU 5.6)
 
 These document the per-constructor event-emission behaviour at the

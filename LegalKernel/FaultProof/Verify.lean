@@ -120,18 +120,6 @@ instance instDecidableVerifyCellProofs
     Decidable (verifyCellProofs commit bundle = true) :=
   inferInstance
 
-/-! ## Determinism -/
-
-theorem verifyCellProof_deterministic
-    (c₁ c₂ : StateCommit) (p₁ p₂ : CellProof)
-    (h_c : c₁ = c₂) (h_p : p₁ = p₂) :
-    verifyCellProof c₁ p₁ = verifyCellProof c₂ p₂ := by rw [h_c, h_p]
-
-theorem verifyCellProofs_deterministic
-    (c₁ c₂ : StateCommit) (b₁ b₂ : CellProofBundle)
-    (h_c : c₁ = c₂) (h_b : b₁ = b₂) :
-    verifyCellProofs c₁ b₁ = verifyCellProofs c₂ b₂ := by rw [h_c, h_b]
-
 /-! ## #221 — Verifier completeness (unconditional) -/
 
 /-- The canonical cell proof for any cell at any state always

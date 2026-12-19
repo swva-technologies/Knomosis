@@ -579,14 +579,5 @@ def processPure (rs : RuntimeState) (st : SignedAction) :
   else
     .error .notAdmissible
 
-/-- `processPure` is deterministic: equal inputs produce equal
-    outputs.  Trivial (it's a pure function), but stated for the
-    acceptance gate. -/
-theorem processPure_deterministic
-    (rs₁ rs₂ : RuntimeState) (st₁ st₂ : SignedAction)
-    (h_rs : rs₁ = rs₂) (h_st : st₁ = st₂) :
-    processPure rs₁ st₁ = processPure rs₂ st₂ := by
-  rw [h_rs, h_st]
-
 end Runtime
 end LegalKernel

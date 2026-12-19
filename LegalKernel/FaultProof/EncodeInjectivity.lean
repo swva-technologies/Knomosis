@@ -28,7 +28,7 @@ unprovable hypotheses**:
 
 Plan §18 mapping:
   * #213 (byte form): `commitState_setBalance_bytes_inj_under_collision_free`
-  * #228:              `kernelStep_encode_deterministic`
+  * #228:              holds by construction (`KernelStep.encode` is a function)
   * #229:              `kernelStep_encode_distinguishes_inputs`
   * #272:              `gameState_encode_distinguishes_inputs`
 
@@ -75,14 +75,6 @@ theorem commitState_setBalance_bytes_inj_under_collision_free
     ByteArray.mk (Encoding.State.encode (setBalance s r a v₂)).toArray :=
   commitState_bytes_injective_under_collision_free _ _ h_cf h_eq
 
-/-! ## #228 — KernelStep encode determinism -/
-
-/-- #228 — `KernelStep.encode` is deterministic. -/
-theorem kernelStep_encode_deterministic
-    (s₁ s₂ : FaultProof.KernelStep) (h : s₁ = s₂) :
-    Encoding.KernelStep.encode s₁ = Encoding.KernelStep.encode s₂ := by
-  rw [h]
-
 /-! ## #229 — KernelStep encode distinguishes inputs -/
 
 /-- #229 — `KernelStep.encode` distinguishes inputs:
@@ -94,15 +86,9 @@ theorem kernelStep_encode_distinguishes_inputs
     s₁ ≠ s₂ := by
   intro h_eq
   apply h
-  exact kernelStep_encode_deterministic _ _ h_eq
+  exact congrArg Encoding.KernelStep.encode h_eq
 
-/-! ## #272 — GameState encode determinism + distinguish inputs -/
-
-/-- #272 (determinism) — `GameState.encode` is deterministic. -/
-theorem gameState_encode_deterministic
-    (g₁ g₂ : LegalKernel.FaultProof.GameState) (h : g₁ = g₂) :
-    Encoding.GameState.encode g₁ = Encoding.GameState.encode g₂ := by
-  rw [h]
+/-! ## #272 — GameState encode distinguishes inputs -/
 
 /-- #272 (distinguish-inputs) — `GameState.encode` distinguishes
     inputs.  Contrapositive of determinism. -/
@@ -112,7 +98,7 @@ theorem gameState_encode_distinguishes_inputs
     g₁ ≠ g₂ := by
   intro h_eq
   apply h
-  exact gameState_encode_deterministic _ _ h_eq
+  exact congrArg Encoding.GameState.encode h_eq
 
 end FaultProof
 end LegalKernel

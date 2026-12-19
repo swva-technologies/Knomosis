@@ -219,13 +219,6 @@ def buildTerminateBundle
 
 /-! ## Well-formedness theorems -/
 
-/-- `buildTerminateBundle` is deterministic. -/
-theorem buildTerminateBundle_deterministic
-    (es₁ es₂ : ExtendedState) (e₁ e₂ : LogEntry)
-    (h_es : es₁ = es₂) (h_e : e₁ = e₂) :
-    buildTerminateBundle es₁ e₁ = buildTerminateBundle es₂ e₂ := by
-  rw [h_es, h_e]
-
 /-- The bundle's `actionKind` agrees with `actionKindByte`. -/
 theorem buildTerminateBundle_actionKind
     (es : ExtendedState) (entry : LogEntry) :

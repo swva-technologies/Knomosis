@@ -134,22 +134,5 @@ theorem extractProof_consistent_with_root
       rw [← h_proof_eq]
       exact verifyProof_complete hashBytes es.bridge idx wd h_lookup
 
-/-! ## extractProof determinism -/
-
-/-- `extractProof` is deterministic: equal snapshots and equal
-    indices produce equal proof outputs.  Pure function, so this
-    follows by `rfl` after rewriting. -/
-theorem extractProof_deterministic
-    (snap₁ snap₂ : Snapshot) (idx₁ idx₂ : WithdrawalId)
-    (h_snap : snap₁ = snap₂) (h_idx : idx₁ = idx₂) :
-    extractProof snap₁ idx₁ = extractProof snap₂ idx₂ := by
-  rw [h_snap, h_idx]
-
-/-- `Snapshot.bridgeWithdrawalRoot` is deterministic. -/
-theorem bridgeWithdrawalRoot_deterministic
-    (snap₁ snap₂ : Snapshot) (h : snap₁ = snap₂) :
-    snap₁.bridgeWithdrawalRoot = snap₂.bridgeWithdrawalRoot := by
-  rw [h]
-
 end Bridge
 end LegalKernel

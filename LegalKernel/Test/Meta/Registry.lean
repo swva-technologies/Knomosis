@@ -138,6 +138,17 @@ def tests : List TestCase := [
       let bad := (unconsumed us).map (·.decl.name)
       unless bad == #[`testOnly, `deadTop, `deadHelper] do
         throw (IO.userError s!"wrong unconsumed set: {bad}") },
+  { name := "consumer report ratchet: new debt and stale entries both fail (TR.5)"
+    body := do
+      let base := parseBaseline "# header\n\nA.old\nA.gone\n"
+      unless base == #[`A.old, `A.gone] do throw (IO.userError s!"parse: {base}")
+      let (fresh, stale) := ratchet base #[`A.old, `A.added]
+      unless fresh == #[`A.added] do throw (IO.userError s!"fresh: {fresh}")
+      unless stale == #[`A.gone] do throw (IO.userError s!"stale: {stale}")
+      let (f2, s2) := ratchet base #[`A.old, `A.gone]
+      unless f2.isEmpty && s2.isEmpty do throw (IO.userError "exact baseline must pass")
+      unless parseBaseline (renderBaseline #[`B.y, `A.x]) == #[`A.x, `B.y] do
+        throw (IO.userError "render/parse round trip failed") },
   { name := "headline table: grouping, TCB first, owed split, splice and register check (TR.4)"
     body := do
       let e (tier prop name : String) (owed : Option String := none) : Entry :=

@@ -123,28 +123,7 @@ def tests : List TestCase :=
         pure ()
     }
   -- Determinism tests
-  , { name := "extractProof_deterministic: term-level API"
-    , body := do
-        let _t :
-            ∀ (snap₁ snap₂ : LegalKernel.Runtime.Snapshot)
-              (idx₁ idx₂ : LegalKernel.Bridge.WithdrawalId),
-              snap₁ = snap₂ →
-                idx₁ = idx₂ →
-                  LegalKernel.Bridge.extractProof snap₁ idx₁ =
-                    LegalKernel.Bridge.extractProof snap₂ idx₂ :=
-          @extractProof_deterministic
-        pure ()
-    }
-  , { name := "bridgeWithdrawalRoot_deterministic: term-level API"
-    , body := do
-        let _t :
-            ∀ (snap₁ snap₂ : LegalKernel.Runtime.Snapshot),
-              snap₁ = snap₂ →
-                LegalKernel.Runtime.Snapshot.bridgeWithdrawalRoot snap₁ =
-                  LegalKernel.Runtime.Snapshot.bridgeWithdrawalRoot snap₂ :=
-          @bridgeWithdrawalRoot_deterministic
-        pure ()
-    }
+
   , { name := "extractProof on same input gives same output"
     , body := do
         let p1 := extractProof fixtureSnapshot 0

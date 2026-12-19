@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "893d787306b33f2727bc893aa76ddd44e0484284f16bb5e7dbfb6cd15c31eb51"
+    "source_digest": "f897572aa23d61d863738f4bddcc6c2f5dd974d2695866b8a36ed4002f2cfc3d"
   },
   "summary": {
     "module_count": 362,
-    "declaration_count": 6204
+    "declaration_count": 6125
   },
   "modules": [
     {
@@ -63,11 +63,15 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 27,
+          "line": 30,
           "called": [
+            "baselinePath",
             "discoverModules",
             "discoverTestModules",
             "loadEnvironment",
+            "parseBaseline",
+            "ratchet",
+            "renderBaseline",
             "renderUsage",
             "testUsers",
             "unconsumed",
@@ -8939,7 +8943,7 @@
     {
       "module": "LegalKernel.Bridge.Eip712",
       "path": "LegalKernel/Bridge/Eip712.lean",
-      "declaration_count": 48,
+      "declaration_count": 47,
       "declarations": [
         {
           "kind": "namespace",
@@ -9297,18 +9301,9 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "eip712Wrap_deterministic",
-          "line": 588,
-          "called": [
-            "Eip712Message",
-            "eip712Wrap"
-          ]
-        },
-        {
           "kind": "def",
           "name": "eip712WrapPreimages",
-          "line": 633,
+          "line": 629,
           "called": [
             "Eip712Message",
             "signInput",
@@ -9318,7 +9313,7 @@
         {
           "kind": "theorem",
           "name": "eip712Wrap_injective",
-          "line": 655,
+          "line": 651,
           "called": [
             "CollisionFreeOn",
             "Eip712Message",
@@ -9341,7 +9336,7 @@
         {
           "kind": "def",
           "name": "domainPreHashPreimages",
-          "line": 756,
+          "line": 752,
           "called": [
             "DomainParams"
           ]
@@ -9349,7 +9344,7 @@
         {
           "kind": "theorem",
           "name": "domainPreHash_injective",
-          "line": 769,
+          "line": 765,
           "called": [
             "CollisionFreeOn",
             "DomainParams",
@@ -9368,7 +9363,7 @@
         {
           "kind": "theorem",
           "name": "eip712DomainSeparator_distinguishes",
-          "line": 848,
+          "line": 844,
           "called": [
             "CollisionFreeOn",
             "DomainParams",
@@ -9382,7 +9377,7 @@
         {
           "kind": "theorem",
           "name": "eip712Wrap_distinguishes",
-          "line": 886,
+          "line": 882,
           "called": [
             "CollisionFreeOn",
             "Eip712Message",
@@ -9402,7 +9397,7 @@
     {
       "module": "LegalKernel.Bridge.Finalisation",
       "path": "LegalKernel/Bridge/Finalisation.lean",
-      "declaration_count": 13,
+      "declaration_count": 11,
       "declarations": [
         {
           "kind": "namespace",
@@ -9479,19 +9474,9 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "isFinalised_deterministic",
-          "line": 238,
-          "called": [
-            "FinalisableSnapshot",
-            "LogEntry",
-            "isFinalised"
-          ]
-        },
-        {
           "kind": "def",
           "name": "extractFinalisedProof",
-          "line": 262,
+          "line": 251,
           "called": [
             "FinalisableSnapshot",
             "LogEntry",
@@ -9504,7 +9489,7 @@
         {
           "kind": "theorem",
           "name": "extractFinalisedProof_consistent_with_root",
-          "line": 276,
+          "line": 265,
           "called": [
             "FinalisableSnapshot",
             "LogEntry",
@@ -9518,19 +9503,8 @@
         },
         {
           "kind": "theorem",
-          "name": "extractFinalisedProof_deterministic",
-          "line": 294,
-          "called": [
-            "FinalisableSnapshot",
-            "LogEntry",
-            "WithdrawalId",
-            "extractFinalisedProof"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "extractFinalisedProof_unfinalised",
-          "line": 305,
+          "line": 283,
           "called": [
             "Bridge",
             "FinalisableSnapshot",
@@ -10493,12 +10467,12 @@
     {
       "module": "LegalKernel.Bridge.HashAdaptor",
       "path": "LegalKernel/Bridge/HashAdaptor.lean",
-      "declaration_count": 16,
+      "declaration_count": 15,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Bridge",
-          "line": 65,
+          "line": 67,
           "called": [
             "LegalKernel.Runtime"
           ]
@@ -10506,13 +10480,13 @@
         {
           "kind": "def",
           "name": "keccak256AdaptorIdentifier",
-          "line": 81,
+          "line": 83,
           "called": []
         },
         {
           "kind": "def",
           "name": "isKeccak256Linked",
-          "line": 90,
+          "line": 92,
           "called": [
             "hashImplementationIdentifier",
             "keccak256AdaptorIdentifier"
@@ -10521,37 +10495,37 @@
         {
           "kind": "def",
           "name": "kat_empty",
-          "line": 105,
+          "line": 107,
           "called": []
         },
         {
           "kind": "def",
           "name": "kat_abc",
-          "line": 114,
+          "line": 116,
           "called": []
         },
         {
           "kind": "def",
           "name": "kat_helloWorld",
-          "line": 123,
+          "line": 125,
           "called": []
         },
         {
           "kind": "def",
           "name": "kat_singleZero",
-          "line": 132,
+          "line": 134,
           "called": []
         },
         {
           "kind": "def",
           "name": "expectedFallbackEmptyHash",
-          "line": 152,
+          "line": 154,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "hashAdaptor_thirty_two_byte_output",
-          "line": 171,
+          "line": 173,
           "called": [
             "hashBytes",
             "hashBytes_size"
@@ -10559,17 +10533,8 @@
         },
         {
           "kind": "theorem",
-          "name": "hashAdaptor_deterministic",
-          "line": 177,
-          "called": [
-            "hashBytes",
-            "hashBytes_deterministic"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "hashAdaptor_identifier_distinct",
-          "line": 184,
+          "line": 180,
           "called": [
             "fallbackHashIdentifier",
             "keccak256AdaptorIdentifier"
@@ -10578,31 +10543,31 @@
         {
           "kind": "theorem",
           "name": "kat_empty_size",
-          "line": 195,
+          "line": 191,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "kat_abc_size",
-          "line": 198,
+          "line": 194,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "kat_helloWorld_size",
-          "line": 201,
+          "line": 197,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "kat_singleZero_size",
-          "line": 204,
+          "line": 200,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "expectedFallbackEmptyHash_size",
-          "line": 207,
+          "line": 203,
           "called": [
             "LegalKernel.Bridge"
           ]
@@ -12434,7 +12399,7 @@
     {
       "module": "LegalKernel.Bridge.VerifyAdaptor",
       "path": "LegalKernel/Bridge/VerifyAdaptor.lean",
-      "declaration_count": 20,
+      "declaration_count": 19,
       "declarations": [
         {
           "kind": "namespace",
@@ -12535,18 +12500,8 @@
         },
         {
           "kind": "theorem",
-          "name": "Verify_deterministic",
-          "line": 221,
-          "called": [
-            "PublicKey",
-            "Signature",
-            "Verify"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "secp256k1HalfOrder_eq",
-          "line": 228,
+          "line": 220,
           "called": [
             "secp256k1HalfOrder",
             "secp256k1Order"
@@ -12555,13 +12510,13 @@
         {
           "kind": "theorem",
           "name": "secp256k1OrderBytes_size",
-          "line": 232,
+          "line": 224,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "isLowS_zero",
-          "line": 235,
+          "line": 227,
           "called": [
             "isLowS",
             "secp256k1HalfOrder"
@@ -12570,7 +12525,7 @@
         {
           "kind": "theorem",
           "name": "isLowS_at_threshold",
-          "line": 242,
+          "line": 234,
           "called": [
             "isLowS",
             "secp256k1HalfOrder"
@@ -12579,7 +12534,7 @@
         {
           "kind": "theorem",
           "name": "isLowS_just_below_order",
-          "line": 250,
+          "line": 242,
           "called": [
             "LegalKernel.Bridge",
             "isLowS",
@@ -12592,7 +12547,7 @@
     {
       "module": "LegalKernel.Bridge.WithdrawalProof",
       "path": "LegalKernel/Bridge/WithdrawalProof.lean",
-      "declaration_count": 8,
+      "declaration_count": 6,
       "declarations": [
         {
           "kind": "namespace",
@@ -12645,6 +12600,8 @@
           "name": "extractProof_consistent_with_root",
           "line": 112,
           "called": [
+            "Bridge",
+            "LegalKernel",
             "Snapshot",
             "Snapshot.bridgeWithdrawalRoot",
             "WithdrawalId",
@@ -12656,33 +12613,13 @@
             "verifyProof",
             "verifyProof_complete"
           ]
-        },
-        {
-          "kind": "theorem",
-          "name": "extractProof_deterministic",
-          "line": 141,
-          "called": [
-            "Snapshot",
-            "WithdrawalId",
-            "extractProof"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "bridgeWithdrawalRoot_deterministic",
-          "line": 148,
-          "called": [
-            "Bridge",
-            "LegalKernel",
-            "Snapshot"
-          ]
         }
       ]
     },
     {
       "module": "LegalKernel.Bridge.WithdrawalRoot",
       "path": "LegalKernel/Bridge/WithdrawalRoot.lean",
-      "declaration_count": 54,
+      "declaration_count": 53,
       "declarations": [
         {
           "kind": "namespace",
@@ -13009,19 +12946,8 @@
         },
         {
           "kind": "theorem",
-          "name": "constructProof_deterministic",
-          "line": 482,
-          "called": [
-            "BridgeState",
-            "H",
-            "WithdrawalId",
-            "constructProof"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "constructProof_siblings_length",
-          "line": 490,
+          "line": 482,
           "called": [
             "BridgeState",
             "H",
@@ -13033,7 +12959,7 @@
         {
           "kind": "theorem",
           "name": "verifyProof_total",
-          "line": 495,
+          "line": 487,
           "called": [
             "H",
             "WithdrawalProof",
@@ -13043,7 +12969,7 @@
         {
           "kind": "theorem",
           "name": "siblings_toList",
-          "line": 507,
+          "line": 499,
           "called": [
             "smtHeight"
           ]
@@ -13051,7 +12977,7 @@
         {
           "kind": "theorem",
           "name": "verifyProofRec_emptyProof_eq_defaultHash",
-          "line": 516,
+          "line": 508,
           "called": [
             "H",
             "WithdrawalId",
@@ -13066,7 +12992,7 @@
         {
           "kind": "theorem",
           "name": "verifyProofRec_eq_rangeRoot",
-          "line": 543,
+          "line": 535,
           "called": [
             "H",
             "PendingWithdrawal",
@@ -13090,7 +13016,7 @@
         {
           "kind": "theorem",
           "name": "constructProof_siblings_toList",
-          "line": 614,
+          "line": 606,
           "called": [
             "BridgeState",
             "H",
@@ -13104,7 +13030,7 @@
         {
           "kind": "theorem",
           "name": "constructProof_leaf",
-          "line": 622,
+          "line": 614,
           "called": [
             "BridgeState",
             "H",
@@ -13117,7 +13043,7 @@
         {
           "kind": "theorem",
           "name": "constructProof_index",
-          "line": 628,
+          "line": 620,
           "called": [
             "BridgeState",
             "H",
@@ -13128,7 +13054,7 @@
         {
           "kind": "theorem",
           "name": "verifyProof_complete_any_index",
-          "line": 642,
+          "line": 634,
           "called": [
             "BridgeState",
             "H",
@@ -13147,7 +13073,7 @@
         {
           "kind": "theorem",
           "name": "verifyProof_complete",
-          "line": 660,
+          "line": 652,
           "called": [
             "BridgeState",
             "H",
@@ -13162,7 +13088,7 @@
         {
           "kind": "def",
           "name": "UniformOutputSize",
-          "line": 686,
+          "line": 678,
           "called": [
             "H"
           ]
@@ -13170,13 +13096,13 @@
         {
           "kind": "theorem",
           "name": "byteArray_append_inj",
-          "line": 696,
+          "line": 688,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "hashUp_inj_of_collisionFree",
-          "line": 720,
+          "line": 712,
           "called": [
             "CollisionFreeOn",
             "H",
@@ -13189,7 +13115,7 @@
         {
           "kind": "theorem",
           "name": "verifyProofRec_size_succ",
-          "line": 746,
+          "line": 738,
           "called": [
             "H",
             "UniformOutputSize",
@@ -13202,13 +13128,13 @@
         {
           "kind": "def",
           "name": "siblingsHaveMatchingSizes",
-          "line": 767,
+          "line": 759,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "siblingsHaveMatchingSizes_of_all_32",
-          "line": 772,
+          "line": 764,
           "called": [
             "siblingsHaveMatchingSizes"
           ]
@@ -13216,7 +13142,7 @@
         {
           "kind": "def",
           "name": "verifyProofPreimages",
-          "line": 786,
+          "line": 778,
           "called": [
             "H",
             "WithdrawalId",
@@ -13228,7 +13154,7 @@
         {
           "kind": "theorem",
           "name": "verifyProofRec_inj",
-          "line": 803,
+          "line": 795,
           "called": [
             "CollisionFreeOn",
             "H",
@@ -13247,7 +13173,7 @@
         {
           "kind": "theorem",
           "name": "mem_filter_pathBitAtLevel_self",
-          "line": 962,
+          "line": 954,
           "called": [
             "PendingWithdrawal",
             "WithdrawalId",
@@ -13258,7 +13184,7 @@
         {
           "kind": "theorem",
           "name": "constructProofAux_leaf_singleton",
-          "line": 981,
+          "line": 973,
           "called": [
             "H",
             "PendingWithdrawal",
@@ -13273,7 +13199,7 @@
         {
           "kind": "theorem",
           "name": "verifyProof_sound",
-          "line": 1083,
+          "line": 1075,
           "called": [
             "BridgeState",
             "CollisionFreeOn",
@@ -13298,7 +13224,7 @@
         {
           "kind": "theorem",
           "name": "verifyProof_sound_all_32",
-          "line": 1156,
+          "line": 1148,
           "called": [
             "Bridge",
             "BridgeState",
@@ -13780,7 +13706,7 @@
     {
       "module": "LegalKernel.Disputes.Evidence",
       "path": "LegalKernel/Disputes/Evidence.lean",
-      "declaration_count": 24,
+      "declaration_count": 22,
       "declarations": [
         {
           "kind": "namespace",
@@ -13991,35 +13917,8 @@
         },
         {
           "kind": "theorem",
-          "name": "checkEvidence_deterministic",
-          "line": 498,
-          "called": [
-            "AuthorityPolicy",
-            "DisputeRecord",
-            "ExtendedState",
-            "LogEntry",
-            "OraclePolicy",
-            "checkEvidence",
-            "genesis"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "checkPreconditionFalse_deterministic",
-          "line": 510,
-          "called": [
-            "AuthorityPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "LogIndex",
-            "checkPreconditionFalse",
-            "genesis"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "checkOracleMisreported_returns_oracle_verdict",
-          "line": 522,
+          "line": 504,
           "called": [
             "LogEntry",
             "LogIndex",
@@ -14030,7 +13929,7 @@
         {
           "kind": "theorem",
           "name": "checkOracleMisreported_inconclusive_on_out_of_range",
-          "line": 536,
+          "line": 518,
           "called": [
             "LogEntry",
             "LogIndex",
@@ -14041,7 +13940,7 @@
         {
           "kind": "theorem",
           "name": "checkDoubleApply_rejects_self",
-          "line": 545,
+          "line": 527,
           "called": [
             "LogEntry",
             "LogIndex",
@@ -14051,7 +13950,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_with_eq_kernelOnlyApply",
-          "line": 593,
+          "line": 575,
           "called": [
             "Action.compile",
             "AdmissibleWith",
@@ -14084,7 +13983,7 @@
         {
           "kind": "inductive",
           "name": "RuntimeAdmissibleWith",
-          "line": 675,
+          "line": 657,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -14099,7 +13998,7 @@
         {
           "kind": "theorem",
           "name": "RuntimeAdmissibleWith.head",
-          "line": 720,
+          "line": 702,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -14114,7 +14013,7 @@
         {
           "kind": "theorem",
           "name": "kernelOnlyApply_eq_apply_admissible_with_at_head",
-          "line": 735,
+          "line": 717,
           "called": [
             "AuthorityPolicy",
             "Disputes",
@@ -14586,7 +14485,7 @@
     {
       "module": "LegalKernel.Disputes.Rewards",
       "path": "LegalKernel/Disputes/Rewards.lean",
-      "declaration_count": 51,
+      "declaration_count": 49,
       "declarations": [
         {
           "kind": "namespace",
@@ -14666,21 +14565,8 @@
         },
         {
           "kind": "theorem",
-          "name": "disputeRewardActions_deterministic",
-          "line": 153,
-          "called": [
-            "Dispute",
-            "DisputeRewardPolicy",
-            "LogEntry",
-            "Verdict",
-            "disputeRewardActions",
-            "policy"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "disputeRewardActions_emits_only_rewards",
-          "line": 163,
+          "line": 154,
           "called": [
             "Dispute",
             "DisputeRewardPolicy",
@@ -14693,7 +14579,7 @@
         {
           "kind": "theorem",
           "name": "disputeRewardActions_length_bound",
-          "line": 192,
+          "line": 183,
           "called": [
             "Action",
             "Dispute",
@@ -14707,7 +14593,7 @@
         {
           "kind": "theorem",
           "name": "flatChallengerReward_rejected_no_reward",
-          "line": 217,
+          "line": 208,
           "called": [
             "Amount",
             "Dispute",
@@ -14719,7 +14605,7 @@
         {
           "kind": "theorem",
           "name": "flatChallengerReward_upheld_emits",
-          "line": 224,
+          "line": 215,
           "called": [
             "Amount",
             "Dispute",
@@ -14731,7 +14617,7 @@
         {
           "kind": "theorem",
           "name": "flatAdjudicatorReward_emits_for_every_verdict",
-          "line": 231,
+          "line": 222,
           "called": [
             "Amount",
             "DisputeRewardPolicy.flatAdjudicatorReward",
@@ -14743,7 +14629,7 @@
         {
           "kind": "theorem",
           "name": "empty_no_actions",
-          "line": 238,
+          "line": 229,
           "called": [
             "Dispute",
             "DisputeRewardPolicy.empty",
@@ -14755,7 +14641,7 @@
         {
           "kind": "theorem",
           "name": "union_challenger_left_bias_some",
-          "line": 246,
+          "line": 237,
           "called": [
             "Amount",
             "Dispute",
@@ -14769,7 +14655,7 @@
         {
           "kind": "theorem",
           "name": "union_challenger_left_bias_fallthrough",
-          "line": 260,
+          "line": 251,
           "called": [
             "Dispute",
             "DisputeRewardPolicy",
@@ -14781,7 +14667,7 @@
         {
           "kind": "theorem",
           "name": "union_adjudicator_left_bias_some",
-          "line": 276,
+          "line": 267,
           "called": [
             "Amount",
             "DisputeRewardPolicy",
@@ -14794,7 +14680,7 @@
         {
           "kind": "theorem",
           "name": "union_adjudicator_left_bias_fallthrough",
-          "line": 290,
+          "line": 281,
           "called": [
             "DisputeRewardPolicy",
             "DisputeRewardPolicy.union",
@@ -14805,7 +14691,7 @@
         {
           "kind": "def",
           "name": "applyVerdictWithRewardsUnchecked",
-          "line": 310,
+          "line": 301,
           "called": [
             "Action",
             "AuthorityPolicy",
@@ -14821,7 +14707,7 @@
         {
           "kind": "def",
           "name": "disputeRewardActionsMulti",
-          "line": 331,
+          "line": 322,
           "called": [
             "Action",
             "Dispute",
@@ -14834,7 +14720,7 @@
         {
           "kind": "def",
           "name": "applyVerdictWithRewardsMultiUnchecked",
-          "line": 338,
+          "line": 329,
           "called": [
             "Action",
             "AuthorityPolicy",
@@ -14850,7 +14736,7 @@
         {
           "kind": "def",
           "name": "applyVerdictWithRewards",
-          "line": 364,
+          "line": 355,
           "called": [
             "Action",
             "AuthorityPolicy",
@@ -14869,7 +14755,7 @@
         {
           "kind": "def",
           "name": "applyVerdictWithRewardsMulti",
-          "line": 374,
+          "line": 365,
           "called": [
             "Action",
             "AuthorityPolicy",
@@ -14888,7 +14774,7 @@
         {
           "kind": "def",
           "name": "proposeAndApplyVerdictWithRewards",
-          "line": 390,
+          "line": 381,
           "called": [
             "Action",
             "AuthorityPolicy",
@@ -14910,7 +14796,7 @@
         {
           "kind": "def",
           "name": "proposeAndApplyVerdictWithRewardsMulti",
-          "line": 409,
+          "line": 400,
           "called": [
             "Action",
             "AuthorityPolicy",
@@ -14931,22 +14817,8 @@
         },
         {
           "kind": "theorem",
-          "name": "applyVerdictWithRewardsUnchecked_deterministic",
-          "line": 427,
-          "called": [
-            "AuthorityPolicy",
-            "DisputeRewardPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "Verdict",
-            "applyVerdictWithRewardsUnchecked",
-            "es"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "applyVerdictWithRewardsUnchecked_unknown_dispute",
-          "line": 437,
+          "line": 418,
           "called": [
             "AuthorityPolicy",
             "DisputeRewardPolicy",
@@ -14960,7 +14832,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdictWithRewards_eq_unchecked",
-          "line": 448,
+          "line": 429,
           "called": [
             "AuthorityPolicy",
             "DisputeRewardPolicy",
@@ -14978,7 +14850,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdictWithRewardsMulti_eq_unchecked",
-          "line": 458,
+          "line": 439,
           "called": [
             "AuthorityPolicy",
             "DisputeRewardPolicy",
@@ -14996,7 +14868,7 @@
         {
           "kind": "theorem",
           "name": "proposeAndApplyVerdictWithRewards_eq_when_proposed_ok",
-          "line": 468,
+          "line": 449,
           "called": [
             "AuthorityPolicy",
             "DisputeRewardPolicy",
@@ -15014,7 +14886,7 @@
         {
           "kind": "theorem",
           "name": "proposeAndApplyVerdictWithRewards_error_path",
-          "line": 489,
+          "line": 470,
           "called": [
             "AuthorityPolicy",
             "DisputeRewardPolicy",
@@ -15032,7 +14904,7 @@
         {
           "kind": "theorem",
           "name": "disputeRewardActionsMulti_concat",
-          "line": 511,
+          "line": 492,
           "called": [
             "Dispute",
             "DisputeRewardPolicy",
@@ -15045,7 +14917,7 @@
         {
           "kind": "theorem",
           "name": "disputeRewardActionsMulti_empty_no_actions",
-          "line": 518,
+          "line": 499,
           "called": [
             "Dispute",
             "LogEntry",
@@ -15056,7 +14928,7 @@
         {
           "kind": "theorem",
           "name": "disputeRewardActionsMulti_emits_only_rewards",
-          "line": 524,
+          "line": 505,
           "called": [
             "Dispute",
             "DisputeRewardPolicy",
@@ -15069,7 +14941,7 @@
         {
           "kind": "theorem",
           "name": "disputeRewardActionsMulti_length_bound",
-          "line": 543,
+          "line": 524,
           "called": [
             "Dispute",
             "DisputeRewardPolicy",
@@ -15083,7 +14955,7 @@
         {
           "kind": "def",
           "name": "claimImpugnedAmount",
-          "line": 593,
+          "line": 574,
           "called": [
             "Amount",
             "DisputeClaim",
@@ -15100,7 +14972,7 @@
         {
           "kind": "def",
           "name": "DisputeRewardPolicy.byClaimVariant",
-          "line": 612,
+          "line": 593,
           "called": [
             "Amount",
             "DisputeRewardPolicy",
@@ -15110,7 +14982,7 @@
         {
           "kind": "def",
           "name": "DisputeRewardPolicy.proportionalChallengerReward",
-          "line": 644,
+          "line": 625,
           "called": [
             "Amount",
             "DisputeRewardPolicy",
@@ -15121,7 +14993,7 @@
         {
           "kind": "theorem",
           "name": "byClaimVariant_returns_none_on_rejected",
-          "line": 657,
+          "line": 638,
           "called": [
             "Amount",
             "Dispute",
@@ -15133,7 +15005,7 @@
         {
           "kind": "theorem",
           "name": "proportionalChallengerReward_returns_none_on_rejected",
-          "line": 667,
+          "line": 648,
           "called": [
             "Amount",
             "Dispute",
@@ -15145,7 +15017,7 @@
         {
           "kind": "theorem",
           "name": "proportionalChallengerReward_value_correct",
-          "line": 676,
+          "line": 657,
           "called": [
             "Amount",
             "Dispute",
@@ -15158,7 +15030,7 @@
         {
           "kind": "theorem",
           "name": "proportionalChallengerReward_returns_none_on_amountless_impugned",
-          "line": 690,
+          "line": 671,
           "called": [
             "Amount",
             "Dispute",
@@ -15171,7 +15043,7 @@
         {
           "kind": "def",
           "name": "totalSignerStake",
-          "line": 704,
+          "line": 685,
           "called": [
             "ActorId",
             "Amount",
@@ -15184,7 +15056,7 @@
         {
           "kind": "def",
           "name": "stakeWeightedAdjudicatorRewards",
-          "line": 731,
+          "line": 712,
           "called": [
             "Action",
             "ActorId",
@@ -15200,7 +15072,7 @@
         {
           "kind": "theorem",
           "name": "stakeWeightedAdjudicatorRewards_zero_pool_no_actions",
-          "line": 746,
+          "line": 727,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -15213,7 +15085,7 @@
         {
           "kind": "theorem",
           "name": "stakeWeightedAdjudicatorRewards_zero_total_stake_no_actions",
-          "line": 760,
+          "line": 741,
           "called": [
             "ActorId",
             "Amount",
@@ -15227,7 +15099,7 @@
         {
           "kind": "theorem",
           "name": "stakeWeightedAdjudicatorRewards_emits_only_rewards",
-          "line": 769,
+          "line": 750,
           "called": [
             "ActorId",
             "Amount",
@@ -15242,7 +15114,7 @@
         {
           "kind": "theorem",
           "name": "foldl_balance_acc_le",
-          "line": 795,
+          "line": 776,
           "called": [
             "ActorId",
             "Amount",
@@ -15255,7 +15127,7 @@
         {
           "kind": "theorem",
           "name": "getBalance_le_totalSignerStake",
-          "line": 808,
+          "line": 789,
           "called": [
             "ActorId",
             "Amount",
@@ -15270,7 +15142,7 @@
         {
           "kind": "theorem",
           "name": "stakeWeightedAdjudicatorRewards_each_le_pool",
-          "line": 847,
+          "line": 828,
           "called": [
             "ActorId",
             "Amount",
@@ -15668,7 +15540,7 @@
     {
       "module": "LegalKernel.Disputes.Verdict",
       "path": "LegalKernel/Disputes/Verdict.lean",
-      "declaration_count": 39,
+      "declaration_count": 35,
       "declarations": [
         {
           "kind": "namespace",
@@ -15837,23 +15709,8 @@
         },
         {
           "kind": "theorem",
-          "name": "proposeVerdict_deterministic",
-          "line": 535,
-          "called": [
-            "AuthorityPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "OraclePolicy",
-            "QuorumPolicy",
-            "Verdict",
-            "genesis",
-            "proposeVerdict"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "applyVerdictUnchecked_rejected_no_change",
-          "line": 548,
+          "line": 537,
           "called": [
             "AuthorityPolicy",
             "Dispute",
@@ -15867,7 +15724,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdictUnchecked_inconclusive_no_change",
-          "line": 568,
+          "line": 557,
           "called": [
             "AuthorityPolicy",
             "Dispute",
@@ -15881,19 +15738,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdictUnchecked_unknown_dispute",
-          "line": 588,
-          "called": [
-            "AuthorityPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "Verdict",
-            "genesis"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "applyVerdictUnchecked_deterministic",
-          "line": 598,
+          "line": 577,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -15905,7 +15750,7 @@
         {
           "kind": "def",
           "name": "applyVerdict",
-          "line": 633,
+          "line": 612,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -15921,7 +15766,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_eq_unchecked",
-          "line": 646,
+          "line": 625,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -15937,7 +15782,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_rejected_no_change",
-          "line": 662,
+          "line": 641,
           "called": [
             "AuthorityPolicy",
             "Dispute",
@@ -15957,7 +15802,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_inconclusive_no_change",
-          "line": 678,
+          "line": 657,
           "called": [
             "AuthorityPolicy",
             "Dispute",
@@ -15976,26 +15821,8 @@
         },
         {
           "kind": "theorem",
-          "name": "applyVerdict_deterministic",
-          "line": 693,
-          "called": [
-            "AuthorityPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "OraclePolicy",
-            "QuorumPolicy",
-            "Verdict",
-            "VerdictPassedStage3",
-            "applyVerdict",
-            "applyVerdictUnchecked_deterministic",
-            "applyVerdict_eq_unchecked",
-            "genesis"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "applyVerdict_log_in_range",
-          "line": 725,
+          "line": 687,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -16011,7 +15838,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_entry_is_dispute",
-          "line": 739,
+          "line": 701,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -16027,13 +15854,13 @@
         {
           "kind": "theorem",
           "name": "List_idx_lt_of_getElem?_some",
-          "line": 774,
+          "line": 736,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "claimImpugnedIdx_in_range_when_upheld",
-          "line": 783,
+          "line": 745,
           "called": [
             "AuthorityPolicy",
             "DisputeRecord",
@@ -16055,7 +15882,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_dispute_open",
-          "line": 857,
+          "line": 819,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -16074,7 +15901,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_outcome_matches",
-          "line": 888,
+          "line": 850,
           "called": [
             "AuthorityPolicy",
             "Dispute",
@@ -16093,7 +15920,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_under_witness_succeeds",
-          "line": 930,
+          "line": 892,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -16120,7 +15947,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_unknownDispute_unreachable",
-          "line": 988,
+          "line": 950,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -16137,7 +15964,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_alreadyDecided_unreachable",
-          "line": 1001,
+          "line": 963,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -16154,7 +15981,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_replayFailed_unreachable",
-          "line": 1013,
+          "line": 975,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -16171,7 +15998,7 @@
         {
           "kind": "def",
           "name": "proposeAndApplyVerdict",
-          "line": 1037,
+          "line": 999,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -16191,7 +16018,7 @@
         {
           "kind": "theorem",
           "name": "proposeAndApplyVerdict_eq_applyVerdict_when_proposed_ok",
-          "line": 1056,
+          "line": 1018,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -16207,7 +16034,7 @@
         {
           "kind": "theorem",
           "name": "proposeAndApplyVerdict_proposeVerdict_error_path",
-          "line": 1077,
+          "line": 1039,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -16223,23 +16050,8 @@
         },
         {
           "kind": "theorem",
-          "name": "proposeAndApplyVerdict_deterministic",
-          "line": 1098,
-          "called": [
-            "AuthorityPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "OraclePolicy",
-            "QuorumPolicy",
-            "Verdict",
-            "es",
-            "proposeAndApplyVerdict"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "proposeAndApplyVerdict_unknown_dispute",
-          "line": 1109,
+          "line": 1062,
           "called": [
             "AuthorityPolicy",
             "Disputes",
@@ -16995,7 +16807,7 @@
     {
       "module": "LegalKernel.Encoding.Disputes",
       "path": "LegalKernel/Encoding/Disputes.lean",
-      "declaration_count": 38,
+      "declaration_count": 36,
       "declarations": [
         {
           "kind": "namespace",
@@ -17318,24 +17130,8 @@
         },
         {
           "kind": "theorem",
-          "name": "verdict_encode_deterministic",
-          "line": 509,
-          "called": [
-            "Verdict"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "dispute_encode_deterministic",
-          "line": 514,
-          "called": [
-            "Dispute"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "actorId_elem_roundtrip",
-          "line": 532,
+          "line": 520,
           "called": [
             "ActorId",
             "ElemRoundtrip",
@@ -17345,7 +17141,7 @@
         {
           "kind": "theorem",
           "name": "signature_elem_roundtripIn",
-          "line": 539,
+          "line": 527,
           "called": [
             "ElemRoundtripIn",
             "Signature",
@@ -17355,7 +17151,7 @@
         {
           "kind": "theorem",
           "name": "actorsStrictlyAscending_of_canonical",
-          "line": 555,
+          "line": 543,
           "called": [
             "ActorId",
             "Signature",
@@ -17365,7 +17161,7 @@
         {
           "kind": "theorem",
           "name": "verdict_roundtrip",
-          "line": 592,
+          "line": 580,
           "called": [
             "ActorId",
             "EvidenceVerdict",
@@ -17390,7 +17186,7 @@
         {
           "kind": "theorem",
           "name": "verdict_roundtrip_empty",
-          "line": 707,
+          "line": 695,
           "called": [
             "Verdict",
             "Verdict.canonical",
@@ -17401,7 +17197,7 @@
         {
           "kind": "theorem",
           "name": "verdict_encode_injective",
-          "line": 718,
+          "line": 706,
           "called": [
             "DecodeError",
             "Encoding",
@@ -18296,7 +18092,7 @@
     {
       "module": "LegalKernel.Encoding.GameState",
       "path": "LegalKernel/Encoding/GameState.lean",
-      "declaration_count": 15,
+      "declaration_count": 12,
       "declarations": [
         {
           "kind": "namespace",
@@ -18415,42 +18211,17 @@
           "called": [
             "DecodeError",
             "Encodable",
+            "Encoding",
             "GameState.encode",
+            "GameStatus.encode",
+            "LegalKernel",
             "Stream",
+            "TurnSide.encode",
             "actionsRoot",
             "challenger",
             "decode",
             "deploymentId",
             "encode"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "gameState_encode_deterministic",
-          "line": 208,
-          "called": [
-            "GameState.encode"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "claim_encode_deterministic",
-          "line": 212,
-          "called": [
-            "Claim.encode"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "disputedRange_encode_deterministic",
-          "line": 216,
-          "called": [
-            "DisputedRange.encode",
-            "Encoding",
-            "GameStatus.encode",
-            "LegalKernel",
-            "TurnSide.encode",
-            "challenger"
           ]
         }
       ]
@@ -18458,7 +18229,7 @@
     {
       "module": "LegalKernel.Encoding.KernelStep",
       "path": "LegalKernel/Encoding/KernelStep.lean",
-      "declaration_count": 26,
+      "declaration_count": 23,
       "declarations": [
         {
           "kind": "namespace",
@@ -18688,39 +18459,16 @@
           "name": "KernelStep.decode",
           "line": 538,
           "called": [
+            "CellTag.encode",
             "DecodeError",
             "Encodable",
+            "Encoding",
             "KernelStep.encode",
+            "LegalKernel",
             "SignedAction",
             "Stream",
             "decode",
             "encode"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "kernelStep_encode_deterministic",
-          "line": 569,
-          "called": [
-            "KernelStep.encode"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellProof_encode_deterministic",
-          "line": 574,
-          "called": [
-            "CellProof.encode"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellTag_encode_deterministic",
-          "line": 579,
-          "called": [
-            "CellTag.encode",
-            "Encoding",
-            "LegalKernel"
           ]
         }
       ]
@@ -18728,7 +18476,7 @@
     {
       "module": "LegalKernel.Encoding.LocalPolicy",
       "path": "LegalKernel/Encoding/LocalPolicy.lean",
-      "declaration_count": 39,
+      "declaration_count": 36,
       "declarations": [
         {
           "kind": "namespace",
@@ -18872,17 +18620,9 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "localPolicyClause_encode_deterministic",
-          "line": 374,
-          "called": [
-            "LocalPolicyClause"
-          ]
-        },
-        {
           "kind": "def",
           "name": "LocalPolicy.encode",
-          "line": 387,
+          "line": 378,
           "called": [
             "LocalPolicy",
             "LocalPolicyClause",
@@ -18892,7 +18632,7 @@
         {
           "kind": "def",
           "name": "LocalPolicy.decode",
-          "line": 397,
+          "line": 388,
           "called": [
             "DecodeError",
             "LocalPolicy",
@@ -18903,7 +18643,7 @@
         {
           "kind": "instance",
           "name": "instEncodableLocalPolicy",
-          "line": 408,
+          "line": 399,
           "called": [
             "Encodable",
             "LocalPolicy",
@@ -18916,7 +18656,7 @@
         {
           "kind": "theorem",
           "name": "localPolicyClause_elem_roundtripIn",
-          "line": 413,
+          "line": 404,
           "called": [
             "ElemRoundtripIn",
             "LocalPolicyClause",
@@ -18927,7 +18667,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_roundtrip",
-          "line": 428,
+          "line": 419,
           "called": [
             "LocalPolicy",
             "LocalPolicy.decode",
@@ -18941,7 +18681,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_roundtrip_empty",
-          "line": 449,
+          "line": 440,
           "called": [
             "LocalPolicy",
             "LocalPolicy.fieldsBounded",
@@ -18951,7 +18691,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_encode_injective",
-          "line": 456,
+          "line": 447,
           "called": [
             "DecodeError",
             "LocalPolicy",
@@ -18962,16 +18702,8 @@
         },
         {
           "kind": "theorem",
-          "name": "localPolicy_encode_deterministic",
-          "line": 470,
-          "called": [
-            "LocalPolicy"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "cborHeadEncode_length",
-          "line": 499,
+          "line": 483,
           "called": [
             "cborHeadEncode",
             "natToBytesLE_length"
@@ -18980,7 +18712,7 @@
         {
           "kind": "theorem",
           "name": "nat_encode_length",
-          "line": 505,
+          "line": 489,
           "called": [
             "cborHeadEncode_length"
           ]
@@ -18988,7 +18720,7 @@
         {
           "kind": "theorem",
           "name": "actorId_encode_length",
-          "line": 510,
+          "line": 494,
           "called": [
             "ActorId",
             "cborHeadEncode_length"
@@ -18997,7 +18729,7 @@
         {
           "kind": "theorem",
           "name": "encodeList_length_le",
-          "line": 518,
+          "line": 502,
           "called": [
             "Encodable",
             "cborHeadEncode_length",
@@ -19007,13 +18739,13 @@
         {
           "kind": "def",
           "name": "MAX_CLAUSE_ENCODE_BYTES",
-          "line": 553,
+          "line": 537,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "localPolicyClause_encode_size_bound",
-          "line": 557,
+          "line": 541,
           "called": [
             "ActorId",
             "LocalPolicyClause",
@@ -19028,7 +18760,7 @@
         {
           "kind": "theorem",
           "name": "LocalPolicy.encode_size_bound",
-          "line": 609,
+          "line": 593,
           "called": [
             "LocalPolicy",
             "LocalPolicy.encode",
@@ -19044,7 +18776,7 @@
         {
           "kind": "def",
           "name": "encodeSortedPairs",
-          "line": 653,
+          "line": 637,
           "called": [
             "Encodable",
             "Stream",
@@ -19055,7 +18787,7 @@
         {
           "kind": "def",
           "name": "LocalPolicy.encodeAsBytes",
-          "line": 667,
+          "line": 651,
           "called": [
             "LocalPolicy",
             "LocalPolicy.encode"
@@ -19064,7 +18796,7 @@
         {
           "kind": "def",
           "name": "LocalPolicies.encodeMap",
-          "line": 672,
+          "line": 656,
           "called": [
             "LocalPolicies",
             "LocalPolicy.encodeAsBytes",
@@ -19075,7 +18807,7 @@
         {
           "kind": "def",
           "name": "decodeNPairs",
-          "line": 679,
+          "line": 663,
           "called": [
             "DecodeError",
             "Encodable",
@@ -19085,13 +18817,13 @@
         {
           "kind": "def",
           "name": "keysStrictlyAscending",
-          "line": 697,
+          "line": 681,
           "called": []
         },
         {
           "kind": "def",
           "name": "LocalPolicies.decodeMap",
-          "line": 709,
+          "line": 693,
           "called": [
             "ActorId",
             "DecodeError",
@@ -19109,7 +18841,7 @@
         {
           "kind": "instance",
           "name": "instEncodableLocalPolicies",
-          "line": 736,
+          "line": 720,
           "called": [
             "Encodable",
             "LocalPolicies",
@@ -19121,17 +18853,8 @@
         },
         {
           "kind": "theorem",
-          "name": "localPolicies_encodeMap_deterministic",
-          "line": 743,
-          "called": [
-            "LocalPolicies",
-            "LocalPolicies.encodeMap"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "localPolicies_encodeMap_deterministic_of_equiv",
-          "line": 751,
+          "line": 727,
           "called": [
             "Encoding",
             "LegalKernel",
@@ -19235,7 +18958,7 @@
     {
       "module": "LegalKernel.Encoding.SignInput",
       "path": "LegalKernel/Encoding/SignInput.lean",
-      "declaration_count": 7,
+      "declaration_count": 6,
       "declarations": [
         {
           "kind": "namespace",
@@ -19280,19 +19003,8 @@
         },
         {
           "kind": "theorem",
-          "name": "signInput_deterministic",
-          "line": 147,
-          "called": [
-            "Action",
-            "ActorId",
-            "Nonce",
-            "signInput"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "signInput_nonempty",
-          "line": 153,
+          "line": 148,
           "called": [
             "Action",
             "ActorId",
@@ -19424,24 +19136,24 @@
     {
       "module": "LegalKernel.Encoding.State",
       "path": "LegalKernel/Encoding/State.lean",
-      "declaration_count": 68,
+      "declaration_count": 63,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 85,
+          "line": 84,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Encoding",
-          "line": 86,
+          "line": 85,
           "called": []
         },
         {
           "kind": "def",
           "name": "encodeSortedPairs",
-          "line": 107,
+          "line": 106,
           "called": [
             "Encodable",
             "Stream",
@@ -19452,7 +19164,7 @@
         {
           "kind": "def",
           "name": "decodeNPairs",
-          "line": 118,
+          "line": 117,
           "called": [
             "DecodeError",
             "Encodable",
@@ -19462,7 +19174,7 @@
         {
           "kind": "theorem",
           "name": "decodeNPairs_encode_foldr",
-          "line": 162,
+          "line": 161,
           "called": [
             "ElemRoundtrip",
             "Encodable",
@@ -19473,7 +19185,7 @@
         {
           "kind": "theorem",
           "name": "encodeSortedPairs_injective",
-          "line": 212,
+          "line": 211,
           "called": [
             "DecodeError",
             "ElemRoundtrip",
@@ -19488,7 +19200,7 @@
         {
           "kind": "theorem",
           "name": "decodeNPairs_encode_foldr_in",
-          "line": 284,
+          "line": 283,
           "called": [
             "Encodable",
             "Stream",
@@ -19498,7 +19210,7 @@
         {
           "kind": "theorem",
           "name": "encodeSortedPairs_injective_bounded",
-          "line": 334,
+          "line": 333,
           "called": [
             "DecodeError",
             "Encodable",
@@ -19512,7 +19224,7 @@
         {
           "kind": "theorem",
           "name": "encodeSortedPairs_self_delim_split",
-          "line": 404,
+          "line": 403,
           "called": [
             "DecodeError",
             "Encodable",
@@ -19526,7 +19238,7 @@
         {
           "kind": "theorem",
           "name": "encodeAsBytes_equiv_injective_of_encode_equiv_injective",
-          "line": 477,
+          "line": 476,
           "called": [
             "Stream",
             "encode"
@@ -19535,13 +19247,13 @@
         {
           "kind": "def",
           "name": "keysStrictlyAscending",
-          "line": 497,
+          "line": 496,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeMap",
-          "line": 525,
+          "line": 524,
           "called": [
             "DecodeError",
             "Encodable",
@@ -19555,7 +19267,7 @@
         {
           "kind": "def",
           "name": "balanceMapPair",
-          "line": 565,
+          "line": 564,
           "called": [
             "ActorId",
             "Amount",
@@ -19565,7 +19277,7 @@
         {
           "kind": "theorem",
           "name": "balanceMapPair_injective",
-          "line": 570,
+          "line": 569,
           "called": [
             "ActorId",
             "Amount",
@@ -19575,7 +19287,7 @@
         {
           "kind": "def",
           "name": "BalanceMap.encode",
-          "line": 600,
+          "line": 599,
           "called": [
             "BalanceMap",
             "Stream",
@@ -19586,7 +19298,7 @@
         {
           "kind": "def",
           "name": "BalanceMap.encodeAsBytes",
-          "line": 618,
+          "line": 617,
           "called": [
             "BalanceMap",
             "BalanceMap.encode"
@@ -19595,7 +19307,7 @@
         {
           "kind": "def",
           "name": "State.encode",
-          "line": 627,
+          "line": 626,
           "called": [
             "BalanceMap.encodeAsBytes",
             "State",
@@ -19606,7 +19318,7 @@
         {
           "kind": "def",
           "name": "BalanceMap.decode",
-          "line": 638,
+          "line": 637,
           "called": [
             "ActorId",
             "Amount",
@@ -19620,7 +19332,7 @@
         {
           "kind": "def",
           "name": "State.decode",
-          "line": 653,
+          "line": 652,
           "called": [
             "BalanceMap",
             "BalanceMap.decode",
@@ -19635,7 +19347,7 @@
         {
           "kind": "instance",
           "name": "instEncodableState",
-          "line": 674,
+          "line": 673,
           "called": [
             "Encodable",
             "State",
@@ -19648,7 +19360,7 @@
         {
           "kind": "def",
           "name": "NonceState.encode",
-          "line": 687,
+          "line": 686,
           "called": [
             "NonceState",
             "Stream",
@@ -19658,7 +19370,7 @@
         {
           "kind": "def",
           "name": "KeyRegistry.encodeMap",
-          "line": 691,
+          "line": 690,
           "called": [
             "KeyRegistry",
             "Stream",
@@ -19668,7 +19380,7 @@
         {
           "kind": "def",
           "name": "Bridge.DepositRecord.encode",
-          "line": 728,
+          "line": 727,
           "called": [
             "Stream",
             "encodeAmount"
@@ -19677,7 +19389,7 @@
         {
           "kind": "def",
           "name": "Bridge.DepositRecord.decode",
-          "line": 736,
+          "line": 735,
           "called": [
             "DecodeError",
             "Stream",
@@ -19688,7 +19400,7 @@
         {
           "kind": "def",
           "name": "Bridge.DepositRecord.encodeAsBytes",
-          "line": 767,
+          "line": 766,
           "called": [
             "Bridge.DepositRecord.encode"
           ]
@@ -19696,7 +19408,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.encodeConsumed",
-          "line": 772,
+          "line": 771,
           "called": [
             "Bridge.DepositRecord.encodeAsBytes",
             "Stream",
@@ -19706,7 +19418,7 @@
         {
           "kind": "def",
           "name": "Bridge.PendingWithdrawal.encode",
-          "line": 784,
+          "line": 783,
           "called": [
             "Stream",
             "encodeAmount"
@@ -19715,7 +19427,7 @@
         {
           "kind": "def",
           "name": "Bridge.PendingWithdrawal.encodeAsBytes",
-          "line": 799,
+          "line": 798,
           "called": [
             "Bridge.PendingWithdrawal.encode"
           ]
@@ -19723,7 +19435,7 @@
         {
           "kind": "def",
           "name": "Bridge.PendingWithdrawal.decode",
-          "line": 804,
+          "line": 803,
           "called": [
             "DecodeError",
             "Stream",
@@ -19733,7 +19445,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.encodePending",
-          "line": 837,
+          "line": 836,
           "called": [
             "Bridge.PendingWithdrawal.encodeAsBytes",
             "Stream",
@@ -19743,7 +19455,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.encode",
-          "line": 851,
+          "line": 850,
           "called": [
             "Bridge.BridgeState.encodeConsumed",
             "Bridge.BridgeState.encodePending",
@@ -19754,7 +19466,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.decodeConsumed",
-          "line": 862,
+          "line": 861,
           "called": [
             "Bridge.DepositRecord.decode",
             "DecodeError",
@@ -19766,7 +19478,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.decodePending",
-          "line": 882,
+          "line": 881,
           "called": [
             "Bridge.PendingWithdrawal.decode",
             "DecodeError",
@@ -19778,7 +19490,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.decode",
-          "line": 904,
+          "line": 903,
           "called": [
             "Bridge.BridgeState.decodeConsumed",
             "Bridge.BridgeState.decodePending",
@@ -19790,7 +19502,7 @@
         {
           "kind": "instance",
           "name": "instEncodableBridgeState",
-          "line": 938,
+          "line": 937,
           "called": [
             "Bridge.BridgeState.decode",
             "Bridge.BridgeState.encode",
@@ -19802,7 +19514,7 @@
         {
           "kind": "def",
           "name": "ActorBudget.encode",
-          "line": 943,
+          "line": 942,
           "called": [
             "ActorBudget",
             "Stream"
@@ -19811,7 +19523,7 @@
         {
           "kind": "def",
           "name": "ActorBudget.decode",
-          "line": 948,
+          "line": 947,
           "called": [
             "ActorBudget",
             "DecodeError",
@@ -19821,7 +19533,7 @@
         {
           "kind": "instance",
           "name": "instEncodableActorBudget",
-          "line": 957,
+          "line": 956,
           "called": [
             "ActorBudget",
             "ActorBudget.decode",
@@ -19834,7 +19546,7 @@
         {
           "kind": "def",
           "name": "BudgetPolicy.encode",
-          "line": 963,
+          "line": 962,
           "called": [
             "BudgetPolicy",
             "Stream",
@@ -19845,7 +19557,7 @@
         {
           "kind": "def",
           "name": "BudgetPolicy.decode",
-          "line": 971,
+          "line": 970,
           "called": [
             "BudgetPolicy",
             "DecodeError",
@@ -19857,7 +19569,7 @@
         {
           "kind": "instance",
           "name": "instEncodableBudgetPolicy",
-          "line": 990,
+          "line": 989,
           "called": [
             "BudgetPolicy",
             "BudgetPolicy.decode",
@@ -19870,7 +19582,7 @@
         {
           "kind": "def",
           "name": "EpochBudgetState.encode",
-          "line": 1011,
+          "line": 1010,
           "called": [
             "EpochBudgetState",
             "Stream",
@@ -19880,7 +19592,7 @@
         {
           "kind": "def",
           "name": "EpochBudgetState.decode",
-          "line": 1018,
+          "line": 1017,
           "called": [
             "ActorBudget",
             "DecodeError",
@@ -19892,7 +19604,7 @@
         {
           "kind": "instance",
           "name": "instEncodableEpochBudgetState",
-          "line": 1025,
+          "line": 1024,
           "called": [
             "Encodable",
             "EpochBudgetState",
@@ -19905,7 +19617,7 @@
         {
           "kind": "theorem",
           "name": "actorBudget_roundtrip",
-          "line": 1054,
+          "line": 1053,
           "called": [
             "ActorBudget",
             "ActorBudget.decode",
@@ -19917,7 +19629,7 @@
         {
           "kind": "theorem",
           "name": "actorBudget_encode_injective",
-          "line": 1073,
+          "line": 1072,
           "called": [
             "ActorBudget",
             "ActorBudget.encode",
@@ -19929,7 +19641,7 @@
         {
           "kind": "theorem",
           "name": "budgetPolicy_bounded_roundtrip",
-          "line": 1096,
+          "line": 1095,
           "called": [
             "BudgetPolicy.decode",
             "BudgetPolicy.encode",
@@ -19942,7 +19654,7 @@
         {
           "kind": "theorem",
           "name": "budgetPolicy_encode_injective",
-          "line": 1131,
+          "line": 1130,
           "called": [
             "BudgetPolicy",
             "BudgetPolicy.encode",
@@ -19954,7 +19666,7 @@
         {
           "kind": "def",
           "name": "ExtendedState.encode",
-          "line": 1161,
+          "line": 1160,
           "called": [
             "ActorBudget",
             "Bridge.BridgeState.encode",
@@ -19972,7 +19684,7 @@
         {
           "kind": "def",
           "name": "NonceState.decode",
-          "line": 1173,
+          "line": 1172,
           "called": [
             "ActorId",
             "DecodeError",
@@ -19985,7 +19697,7 @@
         {
           "kind": "def",
           "name": "KeyRegistry.decodeMap",
-          "line": 1183,
+          "line": 1182,
           "called": [
             "ActorId",
             "DecodeError",
@@ -19997,7 +19709,7 @@
         {
           "kind": "def",
           "name": "ExtendedState.decode",
-          "line": 1194,
+          "line": 1193,
           "called": [
             "ActorBudget",
             "Bridge.BridgeState.decode",
@@ -20016,7 +19728,7 @@
         {
           "kind": "instance",
           "name": "instEncodableExtendedState",
-          "line": 1220,
+          "line": 1219,
           "called": [
             "Encodable",
             "ExtendedState",
@@ -20028,16 +19740,8 @@
         },
         {
           "kind": "theorem",
-          "name": "state_encode_deterministic",
-          "line": 1246,
-          "called": [
-            "State"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "balanceMap_encode_deterministic_of_equiv",
-          "line": 1253,
+          "line": 1245,
           "called": [
             "BalanceMap",
             "BalanceMap.encode"
@@ -20045,39 +19749,8 @@
         },
         {
           "kind": "theorem",
-          "name": "extendedState_encode_deterministic",
-          "line": 1263,
-          "called": [
-            "ExtendedState",
-            "es"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "bridgeState_encode_deterministic",
-          "line": 1274,
-          "called": []
-        },
-        {
-          "kind": "theorem",
-          "name": "depositRecord_encode_deterministic",
-          "line": 1282,
-          "called": [
-            "Bridge.DepositRecord.encode"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "pendingWithdrawal_encode_deterministic",
-          "line": 1288,
-          "called": [
-            "Bridge.PendingWithdrawal.encode"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "depositRecord_roundtrip",
-          "line": 1298,
+          "line": 1261,
           "called": [
             "Bridge.DepositRecord.decode",
             "Bridge.DepositRecord.encode",
@@ -20091,7 +19764,7 @@
         {
           "kind": "theorem",
           "name": "pendingWithdrawal_roundtrip",
-          "line": 1355,
+          "line": 1318,
           "called": [
             "Bridge.PendingWithdrawal.decode",
             "Bridge.PendingWithdrawal.encode",
@@ -20105,7 +19778,7 @@
         {
           "kind": "theorem",
           "name": "actorId_encode_injective",
-          "line": 1444,
+          "line": 1407,
           "called": [
             "ActorId",
             "Stream",
@@ -20115,7 +19788,7 @@
         {
           "kind": "theorem",
           "name": "resourceId_encode_injective",
-          "line": 1450,
+          "line": 1413,
           "called": [
             "ResourceId",
             "Stream",
@@ -20125,7 +19798,7 @@
         {
           "kind": "theorem",
           "name": "amount_encode_injective",
-          "line": 1456,
+          "line": 1419,
           "called": [
             "Amount",
             "nat_encode_injective"
@@ -20134,7 +19807,7 @@
         {
           "kind": "theorem",
           "name": "nonce_encode_injective",
-          "line": 1465,
+          "line": 1428,
           "called": [
             "Nonce",
             "nat_encode_injective"
@@ -20143,7 +19816,7 @@
         {
           "kind": "theorem",
           "name": "depositId_encode_injective",
-          "line": 1474,
+          "line": 1437,
           "called": [
             "nat_encode_injective"
           ]
@@ -20151,7 +19824,7 @@
         {
           "kind": "theorem",
           "name": "withdrawalId_encode_injective",
-          "line": 1484,
+          "line": 1447,
           "called": [
             "nat_encode_injective"
           ]
@@ -20159,7 +19832,7 @@
         {
           "kind": "theorem",
           "name": "publicKey_encode_injective",
-          "line": 1497,
+          "line": 1460,
           "called": [
             "Encoding",
             "LegalKernel",
@@ -20400,7 +20073,7 @@
     {
       "module": "LegalKernel.Events.Extract",
       "path": "LegalKernel/Events/Extract.lean",
-      "declaration_count": 20,
+      "declaration_count": 19,
       "declarations": [
         {
           "kind": "namespace",
@@ -20489,18 +20162,8 @@
         },
         {
           "kind": "theorem",
-          "name": "extractEvents_deterministic",
-          "line": 578,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "extractEvents"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "extractEvents_nonempty",
-          "line": 597,
+          "line": 587,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -20510,7 +20173,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_freeze_only_nonce",
-          "line": 617,
+          "line": 607,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -20526,7 +20189,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_replaceKey_emits_registration",
-          "line": 631,
+          "line": 621,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -20541,7 +20204,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_deposit_emits_credited",
-          "line": 658,
+          "line": 648,
           "called": [
             "ActorId",
             "Amount",
@@ -20556,7 +20219,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_withdraw_emits_requested",
-          "line": 681,
+          "line": 671,
           "called": [
             "ActorId",
             "Amount",
@@ -20572,7 +20235,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_declareLocalPolicy_emits_localPolicyDeclared",
-          "line": 711,
+          "line": 701,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -20584,7 +20247,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_revokeLocalPolicy_emits_localPolicyRevoked",
-          "line": 731,
+          "line": 721,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -20596,7 +20259,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_faultProofChallenge_emits_gameOpened",
-          "line": 758,
+          "line": 748,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -20608,7 +20271,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_faultProofResolution_emits_gameSettled",
-          "line": 781,
+          "line": 771,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -20620,7 +20283,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_depositWithFee_emits_credited",
-          "line": 812,
+          "line": 802,
           "called": [
             "ActorId",
             "Amount",
@@ -20637,7 +20300,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_depositWithFee_emits_reserveSeeded",
-          "line": 842,
+          "line": 832,
           "called": [
             "ActorId",
             "Amount",
@@ -20654,7 +20317,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_topUpActionBudget_emits_topUp",
-          "line": 868,
+          "line": 858,
           "called": [
             "ActorId",
             "Amount",
@@ -20671,7 +20334,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_emits_budgetConsumed_for_non_bridge_signer",
-          "line": 905,
+          "line": 895,
           "called": [
             "Events",
             "ExtendedState",
@@ -20885,7 +20548,7 @@
     {
       "module": "LegalKernel.FaultProof.ActionsRoot",
       "path": "LegalKernel/FaultProof/ActionsRoot.lean",
-      "declaration_count": 31,
+      "declaration_count": 30,
       "declarations": [
         {
           "kind": "namespace",
@@ -20996,17 +20659,9 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "actionsRoot_deterministic",
-          "line": 155,
-          "called": [
-            "actionsRoot"
-          ]
-        },
-        {
           "kind": "def",
           "name": "buildActionProof",
-          "line": 167,
+          "line": 161,
           "called": [
             "SmtCellProof",
             "actionKey",
@@ -21020,7 +20675,7 @@
         {
           "kind": "def",
           "name": "verifyActionProof",
-          "line": 181,
+          "line": 175,
           "called": [
             "SmtCellProof",
             "actionKey",
@@ -21030,7 +20685,7 @@
         {
           "kind": "def",
           "name": "batchKeyPreimages",
-          "line": 197,
+          "line": 191,
           "called": [
             "actionKeyPreimage"
           ]
@@ -21038,7 +20693,7 @@
         {
           "kind": "theorem",
           "name": "actionKeyPreimage_mem_batchKeyPreimages",
-          "line": 203,
+          "line": 197,
           "called": [
             "actionKeyPreimage",
             "batchKeyPreimages"
@@ -21047,7 +20702,7 @@
         {
           "kind": "theorem",
           "name": "actionKeyPreimage_inj",
-          "line": 216,
+          "line": 210,
           "called": [
             "actionKeyDomain",
             "actionKeyPreimage",
@@ -21057,7 +20712,7 @@
         {
           "kind": "theorem",
           "name": "actionKey_ne_of_ne",
-          "line": 227,
+          "line": 221,
           "called": [
             "actionKey",
             "actionKeyPreimage",
@@ -21067,7 +20722,7 @@
         {
           "kind": "theorem",
           "name": "key_of_mem_batchActionEntries",
-          "line": 239,
+          "line": 233,
           "called": [
             "actionKey",
             "batchActionEntries",
@@ -21077,7 +20732,7 @@
         {
           "kind": "theorem",
           "name": "batchActionEntries_keys_size",
-          "line": 254,
+          "line": 248,
           "called": [
             "actionKey_size",
             "batchActionEntries",
@@ -21088,7 +20743,7 @@
         {
           "kind": "theorem",
           "name": "batchActionEntries_keys_pairwise_ne",
-          "line": 265,
+          "line": 259,
           "called": [
             "actionKeyPreimage",
             "actionKeyPreimage_mem_batchKeyPreimages",
@@ -21102,7 +20757,7 @@
         {
           "kind": "theorem",
           "name": "batchActionEntries_bitsDistinct",
-          "line": 316,
+          "line": 310,
           "called": [
             "BitsDistinctBelow",
             "batchActionEntries",
@@ -21117,7 +20772,7 @@
         {
           "kind": "theorem",
           "name": "mem_batchActionEntries",
-          "line": 330,
+          "line": 324,
           "called": [
             "actionKey",
             "actionLeafValue",
@@ -21128,7 +20783,7 @@
         {
           "kind": "theorem",
           "name": "actionProof_canonical_walks_to_root",
-          "line": 360,
+          "line": 354,
           "called": [
             "actionKey",
             "actionLeafValue",
@@ -21149,7 +20804,7 @@
         {
           "kind": "theorem",
           "name": "actionProof_no_value_substitution",
-          "line": 390,
+          "line": 384,
           "called": [
             "SmtCellProof",
             "Stream",
@@ -21174,7 +20829,7 @@
         {
           "kind": "theorem",
           "name": "actionLeafPreimage_inj",
-          "line": 454,
+          "line": 448,
           "called": [
             "actionLeafPreimage",
             "byteArray_append_inj_left"
@@ -21183,7 +20838,7 @@
         {
           "kind": "theorem",
           "name": "actionProof_binds_action",
-          "line": 494,
+          "line": 488,
           "called": [
             "SmtCellProof",
             "actionKey",
@@ -21197,7 +20852,7 @@
         {
           "kind": "def",
           "name": "genesisChainSeed",
-          "line": 538,
+          "line": 532,
           "called": [
             "genesisStateCommit"
           ]
@@ -21205,7 +20860,7 @@
         {
           "kind": "def",
           "name": "batchChainFold",
-          "line": 546,
+          "line": 540,
           "called": [
             "FaultProof",
             "LegalKernel",
@@ -22069,7 +21724,7 @@
     {
       "module": "LegalKernel.FaultProof.CellValue",
       "path": "LegalKernel/FaultProof/CellValue.lean",
-      "declaration_count": 17,
+      "declaration_count": 15,
       "declarations": [
         {
           "kind": "namespace",
@@ -22107,19 +21762,8 @@
         },
         {
           "kind": "theorem",
-          "name": "getCellValue_deterministic",
-          "line": 177,
-          "called": [
-            "CellTag",
-            "ExtendedState",
-            "es",
-            "getCellValue"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "getCellValue_boldCircuitClosed",
-          "line": 201,
+          "line": 194,
           "called": [
             "ExtendedState",
             "es",
@@ -22129,7 +21773,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_boldTvlCap",
-          "line": 208,
+          "line": 201,
           "called": [
             "ExtendedState",
             "es",
@@ -22139,7 +21783,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_boldTotalLockedValue",
-          "line": 214,
+          "line": 207,
           "called": [
             "ExtendedState",
             "es",
@@ -22149,7 +21793,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_ammDisabled",
-          "line": 225,
+          "line": 218,
           "called": [
             "ExtendedState",
             "es",
@@ -22159,7 +21803,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_ammDisabled_distinguishes",
-          "line": 234,
+          "line": 227,
           "called": [
             "ExtendedState",
             "es",
@@ -22169,7 +21813,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_epochBudget",
-          "line": 244,
+          "line": 237,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -22180,7 +21824,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_budgetPolicy_eq",
-          "line": 252,
+          "line": 245,
           "called": [
             "ExtendedState",
             "es",
@@ -22190,7 +21834,7 @@
         {
           "kind": "def",
           "name": "isCellAbsent",
-          "line": 262,
+          "line": 255,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -22202,7 +21846,7 @@
         {
           "kind": "instance",
           "name": "instDecidableIsCellAbsent",
-          "line": 267,
+          "line": 260,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -22213,7 +21857,7 @@
         {
           "kind": "def",
           "name": "setCell",
-          "line": 284,
+          "line": 277,
           "called": [
             "Bridge.DepositRecord.decode",
             "Bridge.PendingWithdrawal.decode",
@@ -22224,20 +21868,9 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "setCell_deterministic",
-          "line": 414,
-          "called": [
-            "CellTag",
-            "ExtendedState",
-            "es",
-            "setCell"
-          ]
-        },
-        {
           "kind": "def",
           "name": "buildCellProof",
-          "line": 426,
+          "line": 412,
           "called": [
             "CellProof",
             "CellTag",
@@ -22507,7 +22140,7 @@
     {
       "module": "LegalKernel.FaultProof.Coherence",
       "path": "LegalKernel/FaultProof/Coherence.lean",
-      "declaration_count": 18,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "namespace",
@@ -22562,41 +22195,19 @@
         },
         {
           "kind": "theorem",
-          "name": "applyCellWrites_to_state_deterministic",
-          "line": 118,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "applyCellWrites_to_state",
-            "es"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "applyCellWrites_to_state_total",
-          "line": 130,
+          "line": 123,
           "called": [
             "ExtendedState",
             "SignedAction",
             "applyCellWrites_to_state",
             "es"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "recomputeCommitment_deterministic",
-          "line": 136,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "es",
-            "recomputeCommitment"
           ]
         },
         {
           "kind": "theorem",
           "name": "recomputeCommitment_extensional",
-          "line": 144,
+          "line": 130,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -22608,7 +22219,7 @@
         {
           "kind": "theorem",
           "name": "recomputeCommitment_coherent_with_productionApplyBudget",
-          "line": 174,
+          "line": 160,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -22621,7 +22232,7 @@
         {
           "kind": "theorem",
           "name": "applyCellWrites_to_state_bridge",
-          "line": 187,
+          "line": 173,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -22633,7 +22244,7 @@
         {
           "kind": "def",
           "name": "foldStepApplyOverLog",
-          "line": 203,
+          "line": 189,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -22644,7 +22255,7 @@
         {
           "kind": "theorem",
           "name": "foldStepApplyOverLog_nil",
-          "line": 211,
+          "line": 197,
           "called": [
             "ExtendedState",
             "es",
@@ -22654,7 +22265,7 @@
         {
           "kind": "theorem",
           "name": "foldStepApplyOverLog_cons",
-          "line": 216,
+          "line": 202,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -22666,7 +22277,7 @@
         {
           "kind": "theorem",
           "name": "foldStepApplyOverLog_eq_productionReplayBudget",
-          "line": 229,
+          "line": 215,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -22679,7 +22290,7 @@
         {
           "kind": "theorem",
           "name": "recomputeCommitment_chain_coherent_with_productionReplayBudget",
-          "line": 243,
+          "line": 229,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -22693,7 +22304,7 @@
         {
           "kind": "def",
           "name": "buildCellProofsForAction",
-          "line": 274,
+          "line": 260,
           "called": [
             "CellProofBundle",
             "ExtendedState",
@@ -22705,7 +22316,7 @@
         {
           "kind": "theorem",
           "name": "buildCellProofsForAction_verifies",
-          "line": 280,
+          "line": 266,
           "called": [
             "ExtendedState",
             "FaultProof",
@@ -22723,18 +22334,18 @@
     {
       "module": "LegalKernel.FaultProof.Commit",
       "path": "LegalKernel/FaultProof/Commit.lean",
-      "declaration_count": 60,
+      "declaration_count": 54,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 68,
+          "line": 67,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "FaultProof",
-          "line": 69,
+          "line": 68,
           "called": [
             "LegalKernel.Bridge",
             "LegalKernel.Runtime"
@@ -22743,7 +22354,7 @@
         {
           "kind": "def",
           "name": "commitState",
-          "line": 82,
+          "line": 81,
           "called": [
             "State.encode",
             "hashBytes"
@@ -22752,7 +22363,7 @@
         {
           "kind": "def",
           "name": "commitNonceState",
-          "line": 86,
+          "line": 85,
           "called": [
             "NonceState",
             "NonceState.encode",
@@ -22762,7 +22373,7 @@
         {
           "kind": "def",
           "name": "commitKeyRegistry",
-          "line": 92,
+          "line": 91,
           "called": [
             "KeyRegistry",
             "KeyRegistry.encodeMap",
@@ -22772,7 +22383,7 @@
         {
           "kind": "def",
           "name": "commitLocalPolicies",
-          "line": 97,
+          "line": 96,
           "called": [
             "LocalPolicies",
             "hashBytes"
@@ -22781,7 +22392,7 @@
         {
           "kind": "def",
           "name": "commitBridgeState",
-          "line": 102,
+          "line": 101,
           "called": [
             "BridgeState",
             "hashBytes"
@@ -22790,7 +22401,7 @@
         {
           "kind": "def",
           "name": "commitEpochBudgets",
-          "line": 113,
+          "line": 112,
           "called": [
             "EpochBudgetState",
             "hashBytes"
@@ -22799,7 +22410,7 @@
         {
           "kind": "def",
           "name": "commitBudgetPolicy",
-          "line": 121,
+          "line": 120,
           "called": [
             "BudgetPolicy",
             "hashBytes"
@@ -22808,7 +22419,7 @@
         {
           "kind": "def",
           "name": "extendedStatePreimage",
-          "line": 130,
+          "line": 129,
           "called": [
             "ExtendedState",
             "commitBridgeState",
@@ -22824,7 +22435,7 @@
         {
           "kind": "def",
           "name": "commitExtendedStateConcat",
-          "line": 148,
+          "line": 147,
           "called": [
             "ExtendedState",
             "StateCommit",
@@ -22836,7 +22447,7 @@
         {
           "kind": "def",
           "name": "subStatePreimages",
-          "line": 156,
+          "line": 155,
           "called": [
             "BridgeState",
             "BudgetPolicy",
@@ -22852,7 +22463,7 @@
         {
           "kind": "def",
           "name": "extendedStateCommitPreimages",
-          "line": 169,
+          "line": 168,
           "called": [
             "ExtendedState",
             "es",
@@ -22862,62 +22473,8 @@
         },
         {
           "kind": "theorem",
-          "name": "commitState_deterministic",
-          "line": 175,
-          "called": [
-            "commitState"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "commitNonceState_deterministic",
-          "line": 178,
-          "called": [
-            "NonceState",
-            "commitNonceState"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "commitKeyRegistry_deterministic",
-          "line": 181,
-          "called": [
-            "KeyRegistry",
-            "commitKeyRegistry"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "commitLocalPolicies_deterministic",
-          "line": 184,
-          "called": [
-            "LocalPolicies",
-            "commitLocalPolicies"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "commitBridgeState_deterministic",
-          "line": 187,
-          "called": [
-            "BridgeState",
-            "commitBridgeState"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "commitExtendedStateConcat_deterministic",
-          "line": 190,
-          "called": [
-            "ExtendedState",
-            "commitExtendedStateConcat",
-            "es"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "commitExtendedStateConcat_size",
-          "line": 195,
+          "line": 174,
           "called": [
             "ExtendedState",
             "commitExtendedStateConcat",
@@ -22928,7 +22485,7 @@
         {
           "kind": "theorem",
           "name": "commitState_size",
-          "line": 200,
+          "line": 179,
           "called": [
             "commitState",
             "hashAdaptor_thirty_two_byte_output"
@@ -22937,7 +22494,7 @@
         {
           "kind": "theorem",
           "name": "commitNonceState_size",
-          "line": 205,
+          "line": 184,
           "called": [
             "NonceState",
             "commitNonceState",
@@ -22947,7 +22504,7 @@
         {
           "kind": "theorem",
           "name": "commitKeyRegistry_size",
-          "line": 210,
+          "line": 189,
           "called": [
             "KeyRegistry",
             "commitKeyRegistry",
@@ -22957,7 +22514,7 @@
         {
           "kind": "theorem",
           "name": "commitLocalPolicies_size",
-          "line": 215,
+          "line": 194,
           "called": [
             "LocalPolicies",
             "commitLocalPolicies",
@@ -22967,7 +22524,7 @@
         {
           "kind": "theorem",
           "name": "commitBridgeState_size",
-          "line": 220,
+          "line": 199,
           "called": [
             "BridgeState",
             "commitBridgeState",
@@ -22977,7 +22534,7 @@
         {
           "kind": "theorem",
           "name": "commitEpochBudgets_size",
-          "line": 226,
+          "line": 205,
           "called": [
             "EpochBudgetState",
             "commitEpochBudgets",
@@ -22987,7 +22544,7 @@
         {
           "kind": "theorem",
           "name": "commitBudgetPolicy_size",
-          "line": 232,
+          "line": 211,
           "called": [
             "BudgetPolicy",
             "commitBudgetPolicy",
@@ -22997,7 +22554,7 @@
         {
           "kind": "def",
           "name": "extendedStateExtensionallyEqual",
-          "line": 254,
+          "line": 233,
           "called": [
             "ExtendedState",
             "es"
@@ -23006,7 +22563,7 @@
         {
           "kind": "theorem",
           "name": "commitState_bytes_injective_under_collision_free",
-          "line": 276,
+          "line": 255,
           "called": [
             "State.encode",
             "commitState",
@@ -23016,7 +22573,7 @@
         {
           "kind": "theorem",
           "name": "commitNonceState_bytes_injective_under_collision_free",
-          "line": 287,
+          "line": 266,
           "called": [
             "NonceState",
             "NonceState.encode",
@@ -23027,7 +22584,7 @@
         {
           "kind": "theorem",
           "name": "commitKeyRegistry_bytes_injective_under_collision_free",
-          "line": 298,
+          "line": 277,
           "called": [
             "KeyRegistry",
             "KeyRegistry.encodeMap",
@@ -23038,7 +22595,7 @@
         {
           "kind": "theorem",
           "name": "commitLocalPolicies_bytes_injective_under_collision_free",
-          "line": 309,
+          "line": 288,
           "called": [
             "LocalPolicies",
             "commitLocalPolicies",
@@ -23048,7 +22605,7 @@
         {
           "kind": "theorem",
           "name": "commitBridgeState_bytes_injective_under_collision_free",
-          "line": 320,
+          "line": 299,
           "called": [
             "BridgeState",
             "commitBridgeState",
@@ -23058,7 +22615,7 @@
         {
           "kind": "theorem",
           "name": "commitEpochBudgets_bytes_injective_under_collision_free",
-          "line": 331,
+          "line": 310,
           "called": [
             "EpochBudgetState",
             "commitEpochBudgets",
@@ -23068,7 +22625,7 @@
         {
           "kind": "theorem",
           "name": "commitBudgetPolicy_bytes_injective_under_collision_free",
-          "line": 342,
+          "line": 321,
           "called": [
             "BudgetPolicy",
             "commitBudgetPolicy",
@@ -23078,13 +22635,13 @@
         {
           "kind": "theorem",
           "name": "byteArrayAppendInj",
-          "line": 380,
+          "line": 359,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "byteArray_concat_five_split",
-          "line": 406,
+          "line": 385,
           "called": [
             "byteArrayAppendInj"
           ]
@@ -23092,7 +22649,7 @@
         {
           "kind": "theorem",
           "name": "byteArray_concat_seven_split",
-          "line": 458,
+          "line": 437,
           "called": [
             "byteArrayAppendInj",
             "byteArray_concat_five_split"
@@ -23101,7 +22658,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedStateConcat_subcommits_eq_under_collision_free",
-          "line": 492,
+          "line": 471,
           "called": [
             "ExtendedState",
             "base",
@@ -23129,7 +22686,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedStateConcat_subcommits_bytes_eq_under_collision_free",
-          "line": 551,
+          "line": 529,
           "called": [
             "BridgeState",
             "BudgetPolicy",
@@ -23158,7 +22715,7 @@
         {
           "kind": "def",
           "name": "ExtendedState.extEq",
-          "line": 672,
+          "line": 650,
           "called": [
             "ExtendedState",
             "State.Equiv",
@@ -23169,7 +22726,7 @@
         {
           "kind": "theorem",
           "name": "ExtendedState.extEq.refl",
-          "line": 687,
+          "line": 665,
           "called": [
             "ExtendedState",
             "ExtendedState.extEq",
@@ -23180,7 +22737,7 @@
         {
           "kind": "structure",
           "name": "ExtendedState.CanonicalBounds",
-          "line": 708,
+          "line": 686,
           "called": [
             "BalanceMap.encodeAsBytes",
             "Bridge.DepositRecord.encodeAsBytes",
@@ -23195,7 +22752,7 @@
         {
           "kind": "theorem",
           "name": "getBalance_lt_of_canonicalBounds",
-          "line": 797,
+          "line": 775,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -23207,7 +22764,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_lt_of_canonicalBounds",
-          "line": 813,
+          "line": 791,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -23218,7 +22775,7 @@
         {
           "kind": "theorem",
           "name": "registry_size_lt_of_canonicalBounds",
-          "line": 825,
+          "line": 803,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -23229,7 +22786,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_bounded_of_canonicalBounds",
-          "line": 831,
+          "line": 809,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -23241,7 +22798,7 @@
         {
           "kind": "theorem",
           "name": "depositRecord_bounded_of_canonicalBounds",
-          "line": 837,
+          "line": 815,
           "called": [
             "ExtendedState",
             "ExtendedState.CanonicalBounds",
@@ -23251,7 +22808,7 @@
         {
           "kind": "theorem",
           "name": "pendingWithdrawal_bounded_of_canonicalBounds",
-          "line": 846,
+          "line": 824,
           "called": [
             "ExtendedState",
             "ExtendedState.CanonicalBounds",
@@ -23261,7 +22818,7 @@
         {
           "kind": "theorem",
           "name": "actorBudget_bounded_of_canonicalBounds",
-          "line": 856,
+          "line": 834,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -23272,7 +22829,7 @@
         {
           "kind": "theorem",
           "name": "budgetPolicy_bounded_of_canonicalBounds",
-          "line": 869,
+          "line": 847,
           "called": [
             "ExtendedState",
             "ExtendedState.CanonicalBounds",
@@ -23282,7 +22839,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free",
-          "line": 900,
+          "line": 878,
           "called": [
             "Bridge.BridgeState.encode",
             "Bridge.BridgeState.encode_injective",
@@ -23311,7 +22868,7 @@
         {
           "kind": "theorem",
           "name": "bridgeState_commit_includes_mirrorState",
-          "line": 1033,
+          "line": 1011,
           "called": [
             "Bridge.BridgeState.encode",
             "Bridge.BridgeState.encodeConsumed",
@@ -23322,7 +22879,7 @@
         {
           "kind": "def",
           "name": "bridgeStateEncodeBase",
-          "line": 1046,
+          "line": 1024,
           "called": [
             "Bridge.BridgeState.encodeConsumed",
             "Bridge.BridgeState.encodePending"
@@ -23331,7 +22888,7 @@
         {
           "kind": "def",
           "name": "bridgeStateEncodeMirrorSuffix",
-          "line": 1056,
+          "line": 1034,
           "called": [
             "encodeAmount"
           ]
@@ -23339,7 +22896,7 @@
         {
           "kind": "theorem",
           "name": "bridgeState_encode_factored",
-          "line": 1065,
+          "line": 1043,
           "called": [
             "Bridge.BridgeState.encode",
             "bridgeStateEncodeBase",
@@ -23349,7 +22906,7 @@
         {
           "kind": "theorem",
           "name": "bridgeState_mirror_genesis_suffix_const",
-          "line": 1075,
+          "line": 1053,
           "called": [
             "bridgeStateEncodeMirrorSuffix"
           ]
@@ -23357,7 +22914,7 @@
         {
           "kind": "theorem",
           "name": "bridgeState_commit_extends_v1_2",
-          "line": 1097,
+          "line": 1075,
           "called": [
             "Bridge.BridgeState.encode",
             "Bridge.BridgeState.encodeConsumed",
@@ -23373,7 +22930,7 @@
         {
           "kind": "theorem",
           "name": "commitBridgeState_reflects_ammDisabled",
-          "line": 1134,
+          "line": 1112,
           "called": [
             "Bridge.BridgeState.encode",
             "Bridge.BridgeState.encodeConsumed",
@@ -23390,7 +22947,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedStateConcat_reflects_ammDisabled",
-          "line": 1218,
+          "line": 1196,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -23508,7 +23065,7 @@
     {
       "module": "LegalKernel.FaultProof.EncodeInjectivity",
       "path": "LegalKernel/FaultProof/EncodeInjectivity.lean",
-      "declaration_count": 7,
+      "declaration_count": 5,
       "declarations": [
         {
           "kind": "namespace",
@@ -23539,32 +23096,17 @@
         },
         {
           "kind": "theorem",
-          "name": "kernelStep_encode_deterministic",
-          "line": 80,
-          "called": []
-        },
-        {
-          "kind": "theorem",
           "name": "kernelStep_encode_distinguishes_inputs",
-          "line": 90,
-          "called": [
-            "kernelStep_encode_deterministic"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "gameState_encode_deterministic",
-          "line": 101,
+          "line": 82,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "gameState_encode_distinguishes_inputs",
-          "line": 108,
+          "line": 94,
           "called": [
             "FaultProof",
-            "LegalKernel",
-            "gameState_encode_deterministic"
+            "LegalKernel"
           ]
         }
       ]
@@ -24133,7 +23675,7 @@
     {
       "module": "LegalKernel.FaultProof.Game",
       "path": "LegalKernel/FaultProof/Game.lean",
-      "declaration_count": 39,
+      "declaration_count": 38,
       "declarations": [
         {
           "kind": "namespace",
@@ -24315,19 +23857,9 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "applyTransition_deterministic",
-          "line": 581,
-          "called": [
-            "GameState",
-            "GameTransition",
-            "applyTransition"
-          ]
-        },
-        {
           "kind": "def",
           "name": "pendingMidpointInRange",
-          "line": 592,
+          "line": 582,
           "called": [
             "GameState"
           ]
@@ -24335,7 +23867,7 @@
         {
           "kind": "instance",
           "name": "instDecidablePendingMidpointInRange",
-          "line": 599,
+          "line": 589,
           "called": [
             "GameState",
             "pendingMidpointInRange"
@@ -24344,7 +23876,7 @@
         {
           "kind": "def",
           "name": "turnAlignedWithPending",
-          "line": 626,
+          "line": 616,
           "called": [
             "GameState"
           ]
@@ -24352,7 +23884,7 @@
         {
           "kind": "instance",
           "name": "instDecidableTurnAlignedWithPending",
-          "line": 629,
+          "line": 619,
           "called": [
             "GameState",
             "turnAlignedWithPending"
@@ -24361,7 +23893,7 @@
         {
           "kind": "theorem",
           "name": "turn_aligned_of_start",
-          "line": 640,
+          "line": 630,
           "called": [
             "GameState",
             "turnAlignedWithPending"
@@ -24370,7 +23902,7 @@
         {
           "kind": "theorem",
           "name": "turn_aligned_preserved",
-          "line": 650,
+          "line": 640,
           "called": [
             "GameState",
             "GameTransition",
@@ -24385,7 +23917,7 @@
         {
           "kind": "theorem",
           "name": "terminate_owner_is_sequencer",
-          "line": 754,
+          "line": 744,
           "called": [
             "GameState",
             "turnAlignedWithPending"
@@ -24394,7 +23926,7 @@
         {
           "kind": "def",
           "name": "gameWellFormed",
-          "line": 773,
+          "line": 763,
           "called": [
             "GameState",
             "MAX_BISECTION_DEPTH",
@@ -24404,7 +23936,7 @@
         {
           "kind": "instance",
           "name": "instDecidableGameWellFormed",
-          "line": 783,
+          "line": 773,
           "called": [
             "GameState",
             "gameWellFormed"
@@ -24413,7 +23945,7 @@
         {
           "kind": "theorem",
           "name": "applyTransition_respondAgree_shape",
-          "line": 798,
+          "line": 788,
           "called": [
             "Claim",
             "GameState",
@@ -24425,7 +23957,7 @@
         {
           "kind": "theorem",
           "name": "applyTransition_respondDisagree_shape",
-          "line": 819,
+          "line": 809,
           "called": [
             "Claim",
             "GameState",
@@ -24437,19 +23969,19 @@
         {
           "kind": "theorem",
           "name": "nat_sub_lt_sub_left",
-          "line": 837,
+          "line": 827,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "nat_sub_lt_sub_right",
-          "line": 843,
+          "line": 833,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "range_narrows_on_response_agree",
-          "line": 851,
+          "line": 841,
           "called": [
             "Claim",
             "GameState",
@@ -24461,7 +23993,7 @@
         {
           "kind": "theorem",
           "name": "range_narrows_on_response_disagree",
-          "line": 868,
+          "line": 858,
           "called": [
             "Claim",
             "GameState",
@@ -24473,13 +24005,13 @@
         {
           "kind": "theorem",
           "name": "midpoint_halves",
-          "line": 901,
+          "line": 891,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "range_halves_on_response_agree",
-          "line": 909,
+          "line": 899,
           "called": [
             "Claim",
             "DisputedRange.midpointIdx",
@@ -24492,7 +24024,7 @@
         {
           "kind": "theorem",
           "name": "range_halves_on_response_disagree",
-          "line": 927,
+          "line": 917,
           "called": [
             "Claim",
             "DisputedRange.midpointIdx",
@@ -24505,7 +24037,7 @@
         {
           "kind": "theorem",
           "name": "submitMidpoint_installs_canonical",
-          "line": 946,
+          "line": 936,
           "called": [
             "DisputedRange",
             "DisputedRange.midpointIdx",
@@ -24691,7 +24223,7 @@
     {
       "module": "LegalKernel.FaultProof.KeyDerivation",
       "path": "LegalKernel/FaultProof/KeyDerivation.lean",
-      "declaration_count": 28,
+      "declaration_count": 26,
       "declarations": [
         {
           "kind": "namespace",
@@ -24726,16 +24258,8 @@
         },
         {
           "kind": "theorem",
-          "name": "smtPathFromNat_deterministic",
-          "line": 54,
-          "called": [
-            "smtPathFromNat"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "smtPathFromNat_eq_iff_bits_eq",
-          "line": 76,
+          "line": 69,
           "called": [
             "smtHeight",
             "smtPathFromNat"
@@ -24744,13 +24268,13 @@
         {
           "kind": "def",
           "name": "smtHeight",
-          "line": 117,
+          "line": 110,
           "called": []
         },
         {
           "kind": "def",
           "name": "smtPath",
-          "line": 120,
+          "line": 113,
           "called": [
             "smtHeight",
             "smtPathFromNat"
@@ -24759,7 +24283,7 @@
         {
           "kind": "theorem",
           "name": "smtPath_length",
-          "line": 123,
+          "line": 116,
           "called": [
             "smtPath",
             "smtPathFromNat_length"
@@ -24768,7 +24292,7 @@
         {
           "kind": "theorem",
           "name": "smtPath_bits_eq",
-          "line": 132,
+          "line": 125,
           "called": [
             "smtPath",
             "smtPathFromNat_eq_iff_bits_eq",
@@ -24778,13 +24302,13 @@
         {
           "kind": "theorem",
           "name": "nat_eq_of_testBit_below",
-          "line": 161,
+          "line": 154,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "smtPathFromNat_inj_under_bound",
-          "line": 185,
+          "line": 178,
           "called": [
             "nat_eq_of_testBit_below",
             "smtHeight",
@@ -24795,13 +24319,13 @@
         {
           "kind": "def",
           "name": "natToBytes32BE",
-          "line": 244,
+          "line": 237,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "natToBytes32BE_size",
-          "line": 248,
+          "line": 241,
           "called": [
             "natToBytes32BE"
           ]
@@ -24809,7 +24333,7 @@
         {
           "kind": "theorem",
           "name": "natToBytes32BE_injective",
-          "line": 254,
+          "line": 247,
           "called": [
             "natToBytes32BE"
           ]
@@ -24817,7 +24341,7 @@
         {
           "kind": "def",
           "name": "cellKeyPreimageOf",
-          "line": 265,
+          "line": 258,
           "called": [
             "keyA",
             "keyB",
@@ -24827,7 +24351,7 @@
         {
           "kind": "theorem",
           "name": "cellKeyPreimageOf_size",
-          "line": 270,
+          "line": 263,
           "called": [
             "cellKeyPreimageOf",
             "keyA",
@@ -24838,7 +24362,7 @@
         {
           "kind": "theorem",
           "name": "cellKeyPreimageOf_injective",
-          "line": 284,
+          "line": 277,
           "called": [
             "byteArray_append_inj_left",
             "cellKeyPreimageOf",
@@ -24849,7 +24373,7 @@
         {
           "kind": "def",
           "name": "cellKeyPreimage",
-          "line": 313,
+          "line": 306,
           "called": [
             "CellTag",
             "cellKeyPreimageOf",
@@ -24860,7 +24384,7 @@
         {
           "kind": "theorem",
           "name": "cellKeyPreimage_size",
-          "line": 318,
+          "line": 311,
           "called": [
             "CellTag",
             "cellKeyPreimage",
@@ -24870,7 +24394,7 @@
         {
           "kind": "def",
           "name": "CellTag.KeyBounded",
-          "line": 336,
+          "line": 329,
           "called": [
             "CellTag"
           ]
@@ -24878,7 +24402,7 @@
         {
           "kind": "theorem",
           "name": "CellTag.kindIndex_lt",
-          "line": 341,
+          "line": 334,
           "called": [
             "CellTag",
             "CellTag.kindIndex"
@@ -24887,7 +24411,7 @@
         {
           "kind": "theorem",
           "name": "CellTag.flatKey_injective",
-          "line": 347,
+          "line": 340,
           "called": [
             "CellTag",
             "CellTag.flatKey",
@@ -24898,7 +24422,7 @@
         {
           "kind": "theorem",
           "name": "cellKeyPreimage_injective",
-          "line": 356,
+          "line": 349,
           "called": [
             "CellTag",
             "CellTag.flatKey_injective",
@@ -24910,7 +24434,7 @@
         {
           "kind": "def",
           "name": "smtCellKey",
-          "line": 374,
+          "line": 367,
           "called": [
             "CellTag",
             "cellKeyPreimage"
@@ -24919,7 +24443,7 @@
         {
           "kind": "theorem",
           "name": "smtCellKey_size",
-          "line": 378,
+          "line": 371,
           "called": [
             "CellTag",
             "smtCellKey"
@@ -24928,21 +24452,12 @@
         {
           "kind": "theorem",
           "name": "smtCellKey_injective_under_collision_free",
-          "line": 391,
-          "called": [
-            "CellTag",
-            "cellKeyPreimage",
-            "smtCellKey"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "smtCellKey_deterministic",
-          "line": 402,
+          "line": 384,
           "called": [
             "CellTag",
             "FaultProof",
             "LegalKernel",
+            "cellKeyPreimage",
             "smtCellKey"
           ]
         }
@@ -25049,7 +24564,7 @@
     {
       "module": "LegalKernel.FaultProof.MigrationFreeze",
       "path": "LegalKernel/FaultProof/MigrationFreeze.lean",
-      "declaration_count": 9,
+      "declaration_count": 8,
       "declarations": [
         {
           "kind": "namespace",
@@ -25075,17 +24590,8 @@
         },
         {
           "kind": "theorem",
-          "name": "isMigrationActivation_deterministic",
-          "line": 52,
-          "called": [
-            "LogEntry",
-            "isMigrationActivation"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "isMigrationActivation_always_false",
-          "line": 57,
+          "line": 52,
           "called": [
             "LogEntry",
             "isMigrationActivation"
@@ -25094,7 +24600,7 @@
         {
           "kind": "def",
           "name": "noMigrationActivationInLog",
-          "line": 76,
+          "line": 71,
           "called": [
             "LogEntry",
             "entries",
@@ -25104,7 +24610,7 @@
         {
           "kind": "instance",
           "name": "instDecidableNoMigrationActivationInLog",
-          "line": 82,
+          "line": 77,
           "called": [
             "LogEntry",
             "entries",
@@ -25114,7 +24620,7 @@
         {
           "kind": "theorem",
           "name": "every_log_lacks_migration_activation",
-          "line": 100,
+          "line": 95,
           "called": [
             "LogEntry",
             "entries",
@@ -25125,7 +24631,7 @@
         {
           "kind": "theorem",
           "name": "migration_activation_count_zero",
-          "line": 109,
+          "line": 104,
           "called": [
             "FaultProof",
             "LegalKernel",
@@ -26094,7 +25600,7 @@
     {
       "module": "LegalKernel.FaultProof.Observer",
       "path": "LegalKernel/FaultProof/Observer.lean",
-      "declaration_count": 7,
+      "declaration_count": 6,
       "declarations": [
         {
           "kind": "namespace",
@@ -26131,21 +25637,9 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "detectFault_deterministic",
-          "line": 62,
-          "called": [
-            "ExtendedState",
-            "LogEntry",
-            "LogIndex",
-            "StateCommit",
-            "detectFault"
-          ]
-        },
-        {
           "kind": "def",
           "name": "buildObserverCellProofs",
-          "line": 75,
+          "line": 66,
           "called": [
             "Action",
             "Action.requiredCells",
@@ -26159,7 +25653,7 @@
         {
           "kind": "theorem",
           "name": "buildObserverCellProofs_verifies",
-          "line": 83,
+          "line": 74,
           "called": [
             "Action",
             "Action.readOnlyCells",
@@ -27549,7 +27043,7 @@
     {
       "module": "LegalKernel.FaultProof.Smt",
       "path": "LegalKernel/FaultProof/Smt.lean",
-      "declaration_count": 71,
+      "declaration_count": 70,
       "declarations": [
         {
           "kind": "namespace",
@@ -28073,19 +27567,8 @@
         },
         {
           "kind": "theorem",
-          "name": "verifySmtCellProof_deterministic",
-          "line": 906,
-          "called": [
-            "BitsKey",
-            "Encodable",
-            "SmtCellProof",
-            "verifySmtCellProof"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "verifySmtCellProof_walks_to_root",
-          "line": 925,
+          "line": 916,
           "called": [
             "BitsKey",
             "Encodable",
@@ -28097,13 +27580,13 @@
         {
           "kind": "theorem",
           "name": "SmtCellProof.empty_isWellFormed",
-          "line": 938,
+          "line": 929,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "verifySmtCellProof_empty_self_verifies",
-          "line": 953,
+          "line": 944,
           "called": [
             "BitsKey",
             "Encodable",
@@ -28116,7 +27599,7 @@
         {
           "kind": "theorem",
           "name": "expandSiblingsAux_all_32",
-          "line": 980,
+          "line": 971,
           "called": [
             "SmtCellProof",
             "emptySubtreeHash_size",
@@ -28128,7 +27611,7 @@
         {
           "kind": "theorem",
           "name": "expandSiblings_all_32",
-          "line": 1021,
+          "line": 1012,
           "called": [
             "SmtCellProof",
             "expandSiblings",
@@ -28139,7 +27622,7 @@
         {
           "kind": "theorem",
           "name": "expandSiblingsAux_length",
-          "line": 1032,
+          "line": 1023,
           "called": [
             "SmtCellProof",
             "expandSiblingsAux"
@@ -28148,7 +27631,7 @@
         {
           "kind": "theorem",
           "name": "expandSiblings_length",
-          "line": 1046,
+          "line": 1037,
           "called": [
             "SmtCellProof",
             "expandSiblings",
@@ -28159,7 +27642,7 @@
         {
           "kind": "theorem",
           "name": "keyBits_length",
-          "line": 1051,
+          "line": 1042,
           "called": [
             "BitsKey",
             "keyBits",
@@ -28169,7 +27652,7 @@
         {
           "kind": "def",
           "name": "walkPreimages",
-          "line": 1060,
+          "line": 1051,
           "called": [
             "smtStepPreimage",
             "stepPair"
@@ -28178,7 +27661,7 @@
         {
           "kind": "theorem",
           "name": "walk_leaf_inj_under_collision_free",
-          "line": 1077,
+          "line": 1068,
           "called": [
             "CollisionFreeOn",
             "hashBytes",
@@ -28192,7 +27675,7 @@
         {
           "kind": "def",
           "name": "smtCellProofPreimages",
-          "line": 1189,
+          "line": 1180,
           "called": [
             "BitsKey",
             "Encodable",
@@ -28207,7 +27690,7 @@
         {
           "kind": "theorem",
           "name": "smtCellProof_no_value_substitution",
-          "line": 1208,
+          "line": 1199,
           "called": [
             "BitsKey",
             "CollisionFreeOn",
@@ -28234,7 +27717,7 @@
         {
           "kind": "theorem",
           "name": "smtCellProof_sound_under_collision_free",
-          "line": 1278,
+          "line": 1269,
           "called": [
             "BitsKey",
             "CollisionFreeOn",
@@ -29089,7 +28572,7 @@
     {
       "module": "LegalKernel.FaultProof.StateCells",
       "path": "LegalKernel/FaultProof/StateCells.lean",
-      "declaration_count": 13,
+      "declaration_count": 12,
       "declarations": [
         {
           "kind": "namespace",
@@ -29193,18 +28676,8 @@
         },
         {
           "kind": "theorem",
-          "name": "commitExtendedState_deterministic",
-          "line": 165,
-          "called": [
-            "ExtendedState",
-            "commitExtendedState",
-            "es"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "singleton_tags_enumerated",
-          "line": 177,
+          "line": 172,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -29216,7 +28689,7 @@
         {
           "kind": "theorem",
           "name": "balance_tag_enumerated",
-          "line": 184,
+          "line": 179,
           "called": [
             "ActorId",
             "Amount",
@@ -29230,7 +28703,7 @@
         {
           "kind": "theorem",
           "name": "epochBudget_tag_enumerated",
-          "line": 200,
+          "line": 195,
           "called": [
             "ActorBudget",
             "ActorId",
@@ -29878,7 +29351,7 @@
     {
       "module": "LegalKernel.FaultProof.Step",
       "path": "LegalKernel/FaultProof/Step.lean",
-      "declaration_count": 17,
+      "declaration_count": 15,
       "declarations": [
         {
           "kind": "namespace",
@@ -29951,18 +29424,9 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "kernelStepApply_deterministic",
-          "line": 173,
-          "called": [
-            "KernelStep",
-            "kernelStepApply"
-          ]
-        },
-        {
           "kind": "def",
           "name": "chainKernelStepApply",
-          "line": 182,
+          "line": 177,
           "called": [
             "KernelStep",
             "StateCommit",
@@ -29972,18 +29436,8 @@
         {
           "kind": "theorem",
           "name": "chainKernelStepApply_empty",
-          "line": 194,
+          "line": 189,
           "called": [
-            "StateCommit",
-            "chainKernelStepApply"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "chainKernelStepApply_deterministic",
-          "line": 199,
-          "called": [
-            "KernelStep",
             "StateCommit",
             "chainKernelStepApply"
           ]
@@ -29991,7 +29445,7 @@
         {
           "kind": "theorem",
           "name": "chainKernelStepApply_singleton_match",
-          "line": 210,
+          "line": 198,
           "called": [
             "KernelStep",
             "StateCommit",
@@ -30002,7 +29456,7 @@
         {
           "kind": "theorem",
           "name": "chainKernelStepApply_split",
-          "line": 226,
+          "line": 214,
           "called": [
             "KernelStep",
             "StateCommit",
@@ -30014,7 +29468,7 @@
         {
           "kind": "def",
           "name": "buildKernelStep",
-          "line": 272,
+          "line": 260,
           "called": [
             "ExtendedState",
             "KernelStep",
@@ -30028,7 +29482,7 @@
         {
           "kind": "theorem",
           "name": "buildKernelStep_preStateCommit",
-          "line": 286,
+          "line": 274,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -30040,7 +29494,7 @@
         {
           "kind": "theorem",
           "name": "buildKernelStep_postStateCommit",
-          "line": 299,
+          "line": 287,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -30052,7 +29506,7 @@
         {
           "kind": "theorem",
           "name": "kernelStepApply_canonical",
-          "line": 325,
+          "line": 313,
           "called": [
             "ExtendedState",
             "FaultProof",
@@ -31136,7 +30590,7 @@
     {
       "module": "LegalKernel.FaultProof.Strategy",
       "path": "LegalKernel/FaultProof/Strategy.lean",
-      "declaration_count": 11,
+      "declaration_count": 10,
       "declarations": [
         {
           "kind": "namespace",
@@ -31167,20 +30621,9 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "truthfulCommit_deterministic",
-          "line": 50,
-          "called": [
-            "ExtendedState",
-            "LogEntry",
-            "LogIndex",
-            "truthfulCommit"
-          ]
-        },
-        {
           "kind": "def",
           "name": "isMyTurn",
-          "line": 64,
+          "line": 57,
           "called": [
             "TurnSide"
           ]
@@ -31188,7 +30631,7 @@
         {
           "kind": "def",
           "name": "honestStrategy",
-          "line": 84,
+          "line": 77,
           "called": [
             "GameTransition",
             "LogIndex",
@@ -31199,7 +30642,7 @@
         {
           "kind": "def",
           "name": "isHonestByTruth",
-          "line": 124,
+          "line": 117,
           "called": [
             "GameTransition",
             "LogIndex",
@@ -31211,7 +30654,7 @@
         {
           "kind": "theorem",
           "name": "honest_strategy_unique",
-          "line": 140,
+          "line": 133,
           "called": [
             "GameTransition",
             "LogIndex",
@@ -31224,13 +30667,13 @@
         {
           "kind": "namespace",
           "name": "Observer",
-          "line": 163,
+          "line": 156,
           "called": []
         },
         {
           "kind": "def",
           "name": "computeNextMove",
-          "line": 168,
+          "line": 161,
           "called": [
             "GameTransition",
             "LogIndex",
@@ -31242,7 +30685,7 @@
         {
           "kind": "theorem",
           "name": "computeNextMove_is_honest",
-          "line": 176,
+          "line": 169,
           "called": [
             "FaultProof",
             "LegalKernel",
@@ -31259,7 +30702,7 @@
     {
       "module": "LegalKernel.FaultProof.SubStep",
       "path": "LegalKernel/FaultProof/SubStep.lean",
-      "declaration_count": 22,
+      "declaration_count": 21,
       "declarations": [
         {
           "kind": "namespace",
@@ -31517,19 +30960,6 @@
           "line": 428,
           "called": [
             "Action.distributeOthers_subSteps",
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "ResourceId",
-            "es"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "subSteps_deterministic",
-          "line": 455,
-          "called": [
-            "Action",
             "Action.subSteps",
             "ActorId",
             "Amount",
@@ -32169,7 +31599,7 @@
     {
       "module": "LegalKernel.FaultProof.TerminateBundle",
       "path": "LegalKernel/FaultProof/TerminateBundle.lean",
-      "declaration_count": 26,
+      "declaration_count": 25,
       "declarations": [
         {
           "kind": "namespace",
@@ -32222,19 +31652,8 @@
         },
         {
           "kind": "theorem",
-          "name": "buildTerminateBundle_deterministic",
-          "line": 222,
-          "called": [
-            "ExtendedState",
-            "LogEntry",
-            "buildTerminateBundle",
-            "es"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "buildTerminateBundle_actionKind",
-          "line": 229,
+          "line": 222,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -32246,7 +31665,7 @@
         {
           "kind": "theorem",
           "name": "buildTerminateBundle_actionFields",
-          "line": 235,
+          "line": 228,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -32258,7 +31677,7 @@
         {
           "kind": "theorem",
           "name": "buildTerminateBundle_signer",
-          "line": 241,
+          "line": 234,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -32269,7 +31688,7 @@
         {
           "kind": "theorem",
           "name": "buildTerminateBundle_expectedPostCommit",
-          "line": 253,
+          "line": 246,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -32281,7 +31700,7 @@
         {
           "kind": "theorem",
           "name": "buildTerminateBundle_openedCells",
-          "line": 259,
+          "line": 252,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -32294,7 +31713,7 @@
         {
           "kind": "theorem",
           "name": "buildTerminateBundle_wire",
-          "line": 265,
+          "line": 258,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -32306,7 +31725,7 @@
         {
           "kind": "theorem",
           "name": "buildTerminateBundle_openedCells_tags",
-          "line": 279,
+          "line": 272,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -32319,7 +31738,7 @@
         {
           "kind": "structure",
           "name": "BatchBinding",
-          "line": 304,
+          "line": 297,
           "called": [
             "SmtCellProof",
             "actionKey",
@@ -32329,7 +31748,7 @@
         {
           "kind": "def",
           "name": "buildBatchBinding",
-          "line": 338,
+          "line": 331,
           "called": [
             "BatchBinding",
             "LogEntry",
@@ -32343,7 +31762,7 @@
         {
           "kind": "theorem",
           "name": "buildBatchBinding_none_of_out_of_range",
-          "line": 358,
+          "line": 351,
           "called": [
             "LogEntry",
             "buildBatchBinding",
@@ -32353,7 +31772,7 @@
         {
           "kind": "theorem",
           "name": "buildBatchBinding_actionsRoot",
-          "line": 367,
+          "line": 360,
           "called": [
             "BatchBinding",
             "LogEntry",
@@ -32365,7 +31784,7 @@
         {
           "kind": "theorem",
           "name": "buildBatchBinding_binds_entry",
-          "line": 387,
+          "line": 380,
           "called": [
             "BatchBinding",
             "LegalKernel.Runtime.CellProofJson",
@@ -32379,19 +31798,19 @@
         {
           "kind": "def",
           "name": "formatUInt8",
-          "line": 414,
+          "line": 407,
           "called": []
         },
         {
           "kind": "def",
           "name": "formatUInt64",
-          "line": 418,
+          "line": 411,
           "called": []
         },
         {
           "kind": "def",
           "name": "formatOpenedCellJson",
-          "line": 427,
+          "line": 420,
           "called": [
             "CellTag",
             "bytesHex",
@@ -32402,7 +31821,7 @@
         {
           "kind": "def",
           "name": "formatOpenedCellsArray",
-          "line": 438,
+          "line": 431,
           "called": [
             "CellTag",
             "cells",
@@ -32413,7 +31832,7 @@
         {
           "kind": "def",
           "name": "formatBatchBindingFields",
-          "line": 449,
+          "line": 442,
           "called": [
             "BatchBinding",
             "bytesHex"
@@ -32422,7 +31841,7 @@
         {
           "kind": "def",
           "name": "formatTerminateBundleJson",
-          "line": 484,
+          "line": 477,
           "called": [
             "BatchBinding",
             "TerminateBundle",
@@ -32436,7 +31855,7 @@
         {
           "kind": "def",
           "name": "formatBatchExportJson",
-          "line": 528,
+          "line": 521,
           "called": [
             "actionsRoot",
             "bytesHex"
@@ -32445,7 +31864,7 @@
         {
           "kind": "def",
           "name": "formatActionProofExportJson",
-          "line": 546,
+          "line": 539,
           "called": [
             "BatchBinding",
             "FaultProof",
@@ -32465,7 +31884,7 @@
     {
       "module": "LegalKernel.FaultProof.Transcript",
       "path": "LegalKernel/FaultProof/Transcript.lean",
-      "declaration_count": 18,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "namespace",
@@ -32492,18 +31911,9 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "extractRequiredCells_deterministic",
-          "line": 58,
-          "called": [
-            "SignedAction",
-            "extractRequiredCells"
-          ]
-        },
-        {
           "kind": "def",
           "name": "Action.requiredCellProofs",
-          "line": 68,
+          "line": 63,
           "called": [
             "CellProofBundle",
             "ExtendedState",
@@ -32515,7 +31925,7 @@
         {
           "kind": "theorem",
           "name": "Action.requiredCellProofs_size",
-          "line": 74,
+          "line": 69,
           "called": [
             "Action.requiredCellProofs",
             "ExtendedState",
@@ -32528,7 +31938,7 @@
         {
           "kind": "structure",
           "name": "NonMembershipProof",
-          "line": 87,
+          "line": 82,
           "called": [
             "CellTag",
             "ExtendedState"
@@ -32537,7 +31947,7 @@
         {
           "kind": "def",
           "name": "NonMembershipProof.build",
-          "line": 100,
+          "line": 95,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -32547,20 +31957,9 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "NonMembershipProof.build_deterministic",
-          "line": 107,
-          "called": [
-            "CellTag",
-            "ExtendedState",
-            "NonMembershipProof.build",
-            "es"
-          ]
-        },
-        {
           "kind": "def",
           "name": "isLegalTranscript",
-          "line": 119,
+          "line": 107,
           "called": [
             "KernelStep",
             "StateCommit"
@@ -32569,7 +31968,7 @@
         {
           "kind": "instance",
           "name": "instDecidableIsLegalTranscript",
-          "line": 128,
+          "line": 116,
           "called": [
             "KernelStep",
             "StateCommit",
@@ -32579,7 +31978,7 @@
         {
           "kind": "theorem",
           "name": "isLegalTranscript_nil",
-          "line": 142,
+          "line": 130,
           "called": [
             "StateCommit",
             "isLegalTranscript"
@@ -32588,7 +31987,7 @@
         {
           "kind": "theorem",
           "name": "isLegalTranscript_singleton",
-          "line": 147,
+          "line": 135,
           "called": [
             "KernelStep",
             "StateCommit",
@@ -32598,7 +31997,7 @@
         {
           "kind": "def",
           "name": "chainKernelStepApplyFromLog",
-          "line": 166,
+          "line": 154,
           "called": [
             "ExtendedState",
             "KernelStep",
@@ -32612,7 +32011,7 @@
         {
           "kind": "theorem",
           "name": "chainKernelStepApplyFromLog_empty",
-          "line": 176,
+          "line": 164,
           "called": [
             "ExtendedState",
             "chainKernelStepApplyFromLog",
@@ -32622,7 +32021,7 @@
         {
           "kind": "theorem",
           "name": "chainKernelStepApplyFromLog_length",
-          "line": 180,
+          "line": 168,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -32634,7 +32033,7 @@
         {
           "kind": "theorem",
           "name": "chainKernelStepApplyFromLog_first_preCommit",
-          "line": 191,
+          "line": 179,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -32646,7 +32045,7 @@
         {
           "kind": "theorem",
           "name": "chainKernelStepApplyFromLog_isLegalTranscript",
-          "line": 201,
+          "line": 189,
           "called": [
             "ExtendedState",
             "FaultProof",
@@ -34358,7 +33757,7 @@
     {
       "module": "LegalKernel.FaultProof.Verify",
       "path": "LegalKernel/FaultProof/Verify.lean",
-      "declaration_count": 22,
+      "declaration_count": 20,
       "declarations": [
         {
           "kind": "namespace",
@@ -34427,28 +33826,8 @@
         },
         {
           "kind": "theorem",
-          "name": "verifyCellProof_deterministic",
-          "line": 124,
-          "called": [
-            "CellProof",
-            "StateCommit",
-            "verifyCellProof"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "verifyCellProofs_deterministic",
-          "line": 129,
-          "called": [
-            "CellProofBundle",
-            "StateCommit",
-            "verifyCellProofs"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "verifyCellProof_complete",
-          "line": 139,
+          "line": 127,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -34461,7 +33840,7 @@
         {
           "kind": "theorem",
           "name": "verifyCellProofs_empty",
-          "line": 146,
+          "line": 134,
           "called": [
             "CellProofBundle.empty",
             "StateCommit",
@@ -34471,7 +33850,7 @@
         {
           "kind": "theorem",
           "name": "verifyCellProofs_singleton",
-          "line": 150,
+          "line": 138,
           "called": [
             "CellProof",
             "StateCommit",
@@ -34482,7 +33861,7 @@
         {
           "kind": "theorem",
           "name": "verifyCellProofs_complete_for_canonical_bundle",
-          "line": 159,
+          "line": 147,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -34496,7 +33875,7 @@
         {
           "kind": "theorem",
           "name": "verifyCellProofs_complete_for_opening_bundle",
-          "line": 173,
+          "line": 161,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -34512,7 +33891,7 @@
         {
           "kind": "theorem",
           "name": "verifyCellProof_witness_recommits",
-          "line": 190,
+          "line": 178,
           "called": [
             "CellProof",
             "StateCommit",
@@ -34523,7 +33902,7 @@
         {
           "kind": "theorem",
           "name": "verifyCellProof_witness_has_cell_value",
-          "line": 203,
+          "line": 191,
           "called": [
             "CellProof",
             "StateCommit",
@@ -34534,7 +33913,7 @@
         {
           "kind": "theorem",
           "name": "verifyCellProof_sound",
-          "line": 222,
+          "line": 210,
           "called": [
             "CellProof",
             "StateCommit",
@@ -34549,7 +33928,7 @@
         {
           "kind": "theorem",
           "name": "verifyCellProof_witness_cells_agree_under_collision_free",
-          "line": 248,
+          "line": 236,
           "called": [
             "CellProof",
             "CellTag",
@@ -34568,7 +33947,7 @@
         {
           "kind": "theorem",
           "name": "verifyCellProof_no_value_substitution_under_collision_free",
-          "line": 266,
+          "line": 254,
           "called": [
             "CellProof",
             "ExtendedState",
@@ -34586,7 +33965,7 @@
         {
           "kind": "def",
           "name": "updateCommitment",
-          "line": 290,
+          "line": 278,
           "called": [
             "CellProof",
             "StateCommit",
@@ -34597,7 +33976,7 @@
         {
           "kind": "theorem",
           "name": "updateCommitment_agrees_with_setCell",
-          "line": 296,
+          "line": 284,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -34611,7 +33990,7 @@
         {
           "kind": "theorem",
           "name": "verifyCellProof_complete_for_absent_cell",
-          "line": 314,
+          "line": 302,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -39774,18 +39153,18 @@
     {
       "module": "LegalKernel.Runtime.Hash",
       "path": "LegalKernel/Runtime/Hash.lean",
-      "declaration_count": 26,
+      "declaration_count": 23,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 79,
+          "line": 78,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Runtime",
-          "line": 80,
+          "line": 79,
           "called": [
             "Encoding"
           ]
@@ -39793,19 +39172,19 @@
         {
           "kind": "def",
           "name": "fnvOffsetBasis",
-          "line": 94,
+          "line": 93,
           "called": []
         },
         {
           "kind": "def",
           "name": "fnvPrime",
-          "line": 97,
+          "line": 96,
           "called": []
         },
         {
           "kind": "def",
           "name": "fnv1a64Stream",
-          "line": 113,
+          "line": 112,
           "called": [
             "Stream",
             "fnvOffsetBasis",
@@ -39815,7 +39194,7 @@
         {
           "kind": "def",
           "name": "fnv1a64Bytes",
-          "line": 118,
+          "line": 117,
           "called": [
             "fnv1a64Stream"
           ]
@@ -39823,13 +39202,13 @@
         {
           "kind": "abbrev",
           "name": "ContentHash",
-          "line": 134,
+          "line": 133,
           "called": []
         },
         {
           "kind": "def",
           "name": "uint64ToBytesLE",
-          "line": 138,
+          "line": 137,
           "called": [
             "natToBytesLE"
           ]
@@ -39837,7 +39216,7 @@
         {
           "kind": "def",
           "name": "padTo32",
-          "line": 146,
+          "line": 145,
           "called": [
             "uint64ToBytesLE"
           ]
@@ -39845,7 +39224,7 @@
         {
           "kind": "def",
           "name": "hashStreamFallback",
-          "line": 174,
+          "line": 173,
           "called": [
             "ContentHash",
             "Stream",
@@ -39856,7 +39235,7 @@
         {
           "kind": "def",
           "name": "hashBytesFallback",
-          "line": 181,
+          "line": 180,
           "called": [
             "ContentHash",
             "fnv1a64Bytes",
@@ -39866,7 +39245,7 @@
         {
           "kind": "def",
           "name": "hashStream",
-          "line": 204,
+          "line": 203,
           "called": [
             "ContentHash",
             "Stream",
@@ -39876,7 +39255,7 @@
         {
           "kind": "def",
           "name": "hashBytes",
-          "line": 215,
+          "line": 214,
           "called": [
             "ContentHash",
             "hashBytesFallback"
@@ -39885,7 +39264,7 @@
         {
           "kind": "def",
           "name": "hashEncodable",
-          "line": 223,
+          "line": 222,
           "called": [
             "ContentHash",
             "Encodable",
@@ -39895,41 +39274,15 @@
         {
           "kind": "def",
           "name": "zeroHash",
-          "line": 236,
+          "line": 235,
           "called": [
             "ContentHash"
           ]
         },
         {
           "kind": "theorem",
-          "name": "hashBytes_deterministic",
-          "line": 247,
-          "called": [
-            "hashBytes"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "hashStream_deterministic",
-          "line": 252,
-          "called": [
-            "Stream",
-            "hashStream"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "hashEncodable_deterministic",
-          "line": 257,
-          "called": [
-            "Encodable",
-            "hashEncodable"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "padTo32_size",
-          "line": 271,
+          "line": 255,
           "called": [
             "natToBytesLE",
             "natToBytesLE_length",
@@ -39940,7 +39293,7 @@
         {
           "kind": "theorem",
           "name": "hashBytes_size",
-          "line": 282,
+          "line": 266,
           "called": [
             "hashBytes",
             "padTo32_size"
@@ -39949,7 +39302,7 @@
         {
           "kind": "theorem",
           "name": "hashStream_size",
-          "line": 286,
+          "line": 270,
           "called": [
             "Stream",
             "hashStream",
@@ -39959,19 +39312,19 @@
         {
           "kind": "theorem",
           "name": "zeroHash_size",
-          "line": 291,
+          "line": 275,
           "called": []
         },
         {
           "kind": "def",
           "name": "hashImplementationIdentifierFallback",
-          "line": 310,
+          "line": 294,
           "called": []
         },
         {
           "kind": "def",
           "name": "hashImplementationIdentifier",
-          "line": 327,
+          "line": 311,
           "called": [
             "hashImplementationIdentifierFallback"
           ]
@@ -39979,13 +39332,13 @@
         {
           "kind": "def",
           "name": "fallbackHashIdentifier",
-          "line": 332,
+          "line": 316,
           "called": []
         },
         {
           "kind": "def",
           "name": "isProductionHash",
-          "line": 337,
+          "line": 321,
           "called": [
             "LegalKernel",
             "Runtime",
@@ -39998,7 +39351,7 @@
     {
       "module": "LegalKernel.Runtime.LogFile",
       "path": "LegalKernel/Runtime/LogFile.lean",
-      "declaration_count": 34,
+      "declaration_count": 32,
       "declarations": [
         {
           "kind": "namespace",
@@ -40281,32 +39634,14 @@
         },
         {
           "kind": "theorem",
-          "name": "encodeFrame_deterministic",
-          "line": 572,
-          "called": [
-            "LogEntry",
-            "encodeFrame"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "LogEntry_hash_deterministic",
-          "line": 577,
-          "called": [
-            "LogEntry",
-            "LogEntry.hash"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "frameMagicBytes_length",
-          "line": 582,
+          "line": 572,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "frameTrailer_length",
-          "line": 585,
+          "line": 575,
           "called": [
             "Stream",
             "frameTrailer",
@@ -40316,7 +39651,7 @@
         {
           "kind": "theorem",
           "name": "encodeFrame_length",
-          "line": 593,
+          "line": 583,
           "called": [
             "LegalKernel",
             "LogEntry",
@@ -40334,7 +39669,7 @@
     {
       "module": "LegalKernel.Runtime.Loop",
       "path": "LegalKernel/Runtime/Loop.lean",
-      "declaration_count": 15,
+      "declaration_count": 14,
       "declarations": [
         {
           "kind": "namespace",
@@ -40532,9 +39867,11 @@
           "called": [
             "BridgeAdmissibleWith",
             "Event",
+            "LegalKernel",
             "LogEntry",
             "LogEntry.hash",
             "ProcessError",
+            "Runtime",
             "RuntimeState",
             "SignedAction",
             "Verify",
@@ -40544,18 +39881,6 @@
             "hashEncodable",
             "policy",
             "refundRate"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "processPure_deterministic",
-          "line": 584,
-          "called": [
-            "LegalKernel",
-            "Runtime",
-            "RuntimeState",
-            "SignedAction",
-            "processPure"
           ]
         }
       ]
@@ -40691,7 +40016,7 @@
     {
       "module": "LegalKernel.Runtime.Replay",
       "path": "LegalKernel/Runtime/Replay.lean",
-      "declaration_count": 23,
+      "declaration_count": 22,
       "declarations": [
         {
           "kind": "namespace",
@@ -40984,21 +40309,8 @@
         },
         {
           "kind": "theorem",
-          "name": "replay_deterministic",
-          "line": 546,
-          "called": [
-            "AuthorityPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "entries",
-            "genesis",
-            "replay"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "replay_empty",
-          "line": 556,
+          "line": 547,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -41141,7 +40453,7 @@
     {
       "module": "LegalKernel.Runtime.Snapshot",
       "path": "LegalKernel/Runtime/Snapshot.lean",
-      "declaration_count": 14,
+      "declaration_count": 13,
       "declarations": [
         {
           "kind": "namespace",
@@ -41268,19 +40580,9 @@
           "line": 234,
           "called": [
             "DecodeError",
-            "Snapshot"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "takeSnapshot_deterministic",
-          "line": 253,
-          "called": [
-            "ContentHash",
-            "ExtendedState",
             "LegalKernel",
             "Runtime",
-            "takeSnapshot"
+            "Snapshot"
           ]
         }
       ]
@@ -51879,12 +51181,10 @@
             "emptyFsnap",
             "extractFinalisedProof",
             "extractFinalisedProof_consistent_with_root",
-            "extractFinalisedProof_deterministic",
             "extractFinalisedProof_unfinalised",
             "hasUpheldInRange",
             "hasUpheldInRange_false_implies",
             "isFinalised",
-            "isFinalised_deterministic",
             "isFinalised_implies_no_upheld_against",
             "isFinalised_monotonic_in_currentBlock",
             "takeSnapshot",
@@ -52069,7 +51369,7 @@
     {
       "module": "LegalKernel.Test.Bridge.HashAdaptor",
       "path": "LegalKernel/Test/Bridge/HashAdaptor.lean",
-      "declaration_count": 29,
+      "declaration_count": 28,
       "declarations": [
         {
           "kind": "namespace",
@@ -52301,18 +51601,8 @@
         },
         {
           "kind": "def",
-          "name": "hashDeterministicAPI",
-          "line": 342,
-          "called": [
-            "TestCase",
-            "hashAdaptor_deterministic",
-            "hashBytes"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "identifierDistinctAPI",
-          "line": 352,
+          "line": 343,
           "called": [
             "TestCase",
             "fallbackHashIdentifier",
@@ -52323,7 +51613,7 @@
         {
           "kind": "def",
           "name": "katEmptySizeAPI",
-          "line": 361,
+          "line": 352,
           "called": [
             "TestCase",
             "kat_empty_size"
@@ -52332,7 +51622,7 @@
         {
           "kind": "def",
           "name": "fallbackHashSizeAPI",
-          "line": 370,
+          "line": 361,
           "called": [
             "TestCase",
             "expectedFallbackEmptyHash_size"
@@ -52341,7 +51631,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 379,
+          "line": 370,
           "called": [
             "HashAdaptorTests",
             "LegalKernel.Test.Bridge",
@@ -52353,7 +51643,6 @@
             "hashAdaptorMatchesL1KeccakHelloWorld",
             "hashAdaptorSingleZeroBranches",
             "hashBytesDeterminism",
-            "hashDeterministicAPI",
             "hashOutput32API",
             "hashOutputAlways32",
             "hashStreamDeterminism",
@@ -52855,13 +52144,10 @@
             "appendWithdrawal",
             "assert",
             "assertEq",
-            "bridgeState_encode_deterministic",
             "bs1",
             "budgetGrant",
-            "depositRecord_encode_deterministic",
             "depositRecord_roundtrip",
             "es",
-            "pendingWithdrawal_encode_deterministic",
             "pendingWithdrawal_roundtrip"
           ]
         }
@@ -52870,7 +52156,7 @@
     {
       "module": "LegalKernel.Test.Bridge.VerifyAdaptor",
       "path": "LegalKernel/Test/Bridge/VerifyAdaptor.lean",
-      "declaration_count": 28,
+      "declaration_count": 27,
       "declarations": [
         {
           "kind": "namespace",
@@ -53088,20 +52374,8 @@
         },
         {
           "kind": "def",
-          "name": "verifyDeterministicAPI",
-          "line": 302,
-          "called": [
-            "PublicKey",
-            "Signature",
-            "TestCase",
-            "Verify",
-            "Verify_deterministic"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "halfOrderEqAPI",
-          "line": 313,
+          "line": 302,
           "called": [
             "TestCase",
             "secp256k1HalfOrder",
@@ -53112,7 +52386,7 @@
         {
           "kind": "def",
           "name": "orderBytesSizeAPI",
-          "line": 322,
+          "line": 311,
           "called": [
             "TestCase",
             "secp256k1OrderBytes_size"
@@ -53121,7 +52395,7 @@
         {
           "kind": "def",
           "name": "isLowSZeroAPI",
-          "line": 330,
+          "line": 319,
           "called": [
             "TestCase",
             "isLowS",
@@ -53131,7 +52405,7 @@
         {
           "kind": "def",
           "name": "isLowSAtThresholdAPI",
-          "line": 338,
+          "line": 327,
           "called": [
             "TestCase",
             "isLowS",
@@ -53142,7 +52416,7 @@
         {
           "kind": "def",
           "name": "isLowSJustBelowAPI",
-          "line": 346,
+          "line": 335,
           "called": [
             "TestCase",
             "isLowS",
@@ -53153,7 +52427,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 354,
+          "line": 343,
           "called": [
             "LegalKernel.Test.Bridge",
             "TestCase",
@@ -53181,8 +52455,7 @@
             "pkCompressedSize",
             "pkUncompressedSize",
             "productionVerifyRejectsAtLeanLevel",
-            "signatureSize",
-            "verifyDeterministicAPI"
+            "signatureSize"
           ]
         }
       ]
@@ -53251,12 +52524,10 @@
             "LegalKernel.Test.Bridge.WithdrawalProofTests",
             "TestCase",
             "assertEq",
-            "bridgeWithdrawalRoot_deterministic",
             "defaultHash",
             "emptySnapshot",
             "extractProof",
             "extractProof_consistent_with_root",
-            "extractProof_deterministic",
             "fixtureSnapshot",
             "hashBytes",
             "smtHeight",
@@ -54343,16 +53614,11 @@
           "name": "dispatcherTests",
           "line": 345,
           "called": [
-            "AuthorityPolicy",
             "DisputeRecord",
-            "ExtendedState",
-            "LogEntry",
-            "OraclePolicy",
             "Pall",
             "TestCase",
             "challenger",
             "checkEvidence",
-            "checkEvidence_deterministic",
             "genesis",
             "oracleReject",
             "oracleUphold",
@@ -54363,7 +53629,7 @@
         {
           "kind": "def",
           "name": "coherenceLemmaAPI",
-          "line": 389,
+          "line": 376,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -54381,7 +53647,7 @@
         {
           "kind": "def",
           "name": "runtimeAdmissibleHeadAPI",
-          "line": 405,
+          "line": 392,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -54398,7 +53664,7 @@
         {
           "kind": "def",
           "name": "chainLevelCohAPI",
-          "line": 420,
+          "line": 407,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -54416,7 +53682,7 @@
         {
           "kind": "def",
           "name": "runtimeAdmissibleNilAPI",
-          "line": 435,
+          "line": 422,
           "called": [
             "AuthorityPolicy.unrestricted",
             "ExtendedState.empty",
@@ -54428,7 +53694,7 @@
         {
           "kind": "def",
           "name": "coherenceTests",
-          "line": 449,
+          "line": 436,
           "called": [
             "TestCase",
             "chainLevelCohAPI",
@@ -54440,7 +53706,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 454,
+          "line": 441,
           "called": [
             "LegalKernel.Test.Disputes.EvidenceTests",
             "TestCase",
@@ -55221,25 +54487,19 @@
           "line": 108,
           "called": [
             "Amount",
-            "AuthorityPolicy",
             "Dispute",
             "DisputeRewardPolicy",
             "DisputeRewardPolicy.empty",
             "DisputeRewardPolicy.flatAdjudicatorReward",
             "DisputeRewardPolicy.flatChallengerReward",
             "EvidenceVerdict",
-            "ExtendedState",
             "LogEntry",
             "ResourceId",
             "TestCase",
             "Verdict",
-            "applyVerdictWithRewardsUnchecked",
-            "applyVerdictWithRewardsUnchecked_deterministic",
             "disputeRewardActions",
-            "disputeRewardActions_deterministic",
             "disputeRewardActions_emits_only_rewards",
             "disputeRewardActions_length_bound",
-            "es",
             "fixtureDispute",
             "fixtureVerdictUpheld",
             "other",
@@ -55253,7 +54513,7 @@
         {
           "kind": "def",
           "name": "multiPolicyTests",
-          "line": 218,
+          "line": 194,
           "called": [
             "DisputeRewardPolicy.flatAdjudicatorReward",
             "DisputeRewardPolicy.flatChallengerReward",
@@ -55269,7 +54529,7 @@
         {
           "kind": "def",
           "name": "graduatedRewardTests",
-          "line": 247,
+          "line": 223,
           "called": [
             "Amount",
             "Dispute",
@@ -55295,7 +54555,7 @@
         {
           "kind": "def",
           "name": "stakeWeightedTests",
-          "line": 367,
+          "line": 343,
           "called": [
             "ActorId",
             "Amount",
@@ -55321,7 +54581,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 431,
+          "line": 407,
           "called": [
             "LegalKernel.Test.Disputes.RewardsTests",
             "TestCase",
@@ -55689,7 +54949,6 @@
             "Pall",
             "TestCase",
             "Verdict",
-            "applyVerdictUnchecked_deterministic",
             "applyVerdictUnchecked_unknown_dispute",
             "assert",
             "baseEs",
@@ -55703,7 +54962,7 @@
         {
           "kind": "def",
           "name": "quorumPolicyTests",
-          "line": 191,
+          "line": 178,
           "called": [
             "TestCase",
             "Verdict",
@@ -55720,7 +54979,7 @@
         {
           "kind": "def",
           "name": "witnessApiTests",
-          "line": 334,
+          "line": 321,
           "called": [
             "AuthorityPolicy",
             "DisputeRecord",
@@ -55753,7 +55012,7 @@
         {
           "kind": "def",
           "name": "proposeAndApplyVerdictTests",
-          "line": 452,
+          "line": 439,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -55767,12 +55026,10 @@
             "VerdictError",
             "assert",
             "baseEs",
-            "es",
             "genesis",
             "oracleUphold",
             "other",
             "proposeAndApplyVerdict",
-            "proposeAndApplyVerdict_deterministic",
             "proposeAndApplyVerdict_eq_applyVerdict_when_proposed_ok",
             "proposeAndApplyVerdict_proposeVerdict_error_path",
             "proposeAndApplyVerdict_unknown_dispute",
@@ -55784,7 +55041,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 519,
+          "line": 493,
           "called": [
             "LegalKernel.Test.Disputes.VerdictTests",
             "TestCase",
@@ -56817,14 +56074,13 @@
             "assertEq",
             "fixtureVerdict",
             "other",
-            "verdict_encode_deterministic",
             "verdict_roundtrip_empty"
           ]
         },
         {
           "kind": "def",
           "name": "tests",
-          "line": 315,
+          "line": 307,
           "called": [
             "LegalKernel.Test.Encoding.DisputesTests",
             "TestCase",
@@ -58701,7 +57957,7 @@
     {
       "module": "LegalKernel.Test.Encoding.SignInput",
       "path": "LegalKernel/Test/Encoding/SignInput.lean",
-      "declaration_count": 10,
+      "declaration_count": 9,
       "declarations": [
         {
           "kind": "namespace",
@@ -58779,21 +58035,8 @@
         },
         {
           "kind": "def",
-          "name": "signInputDeterministicAPI",
-          "line": 98,
-          "called": [
-            "Action",
-            "ActorId",
-            "Nonce",
-            "TestCase",
-            "signInput",
-            "signInput_deterministic"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "signInputNonemptyAPI",
-          "line": 108,
+          "line": 98,
           "called": [
             "Action",
             "ActorId",
@@ -58806,7 +58049,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 118,
+          "line": 108,
           "called": [
             "LegalKernel.Test.Encoding",
             "SignInputTests",
@@ -58815,7 +58058,6 @@
             "crossDeploymentDistinct",
             "crossNonceDistinct",
             "signInputDeterministic",
-            "signInputDeterministicAPI",
             "signInputDomainPrefix",
             "signInputNonemptyAPI"
           ]
@@ -58904,7 +58146,7 @@
     {
       "module": "LegalKernel.Test.Encoding.State",
       "path": "LegalKernel/Test/Encoding/State.lean",
-      "declaration_count": 41,
+      "declaration_count": 39,
       "declarations": [
         {
           "kind": "namespace",
@@ -58946,28 +58188,8 @@
         },
         {
           "kind": "def",
-          "name": "stateDeterministicAPI",
-          "line": 69,
-          "called": [
-            "TestCase",
-            "state_encode_deterministic"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "extendedStateDeterministicAPI",
-          "line": 80,
-          "called": [
-            "ExtendedState",
-            "TestCase",
-            "es",
-            "extendedState_encode_deterministic"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "balanceMapEquivAPI",
-          "line": 91,
+          "line": 69,
           "called": [
             "BalanceMap.encode",
             "TestCase",
@@ -58977,7 +58199,7 @@
         {
           "kind": "def",
           "name": "stateRoundtripGetBalance",
-          "line": 103,
+          "line": 81,
           "called": [
             "TestCase",
             "assertEq"
@@ -58986,7 +58208,7 @@
         {
           "kind": "def",
           "name": "emptyStateRoundtrip",
-          "line": 122,
+          "line": 100,
           "called": [
             "Amount",
             "TestCase",
@@ -58996,7 +58218,7 @@
         {
           "kind": "def",
           "name": "extendedStateRoundtrip",
-          "line": 136,
+          "line": 114,
           "called": [
             "ExtendedState",
             "PublicKey",
@@ -59010,7 +58232,7 @@
         {
           "kind": "def",
           "name": "decoderRejectsUnsortedKeys",
-          "line": 164,
+          "line": 142,
           "called": [
             "BalanceMap.decode",
             "TestCase",
@@ -59023,7 +58245,7 @@
         {
           "kind": "def",
           "name": "decoderRejectsDuplicateKeys",
-          "line": 182,
+          "line": 160,
           "called": [
             "BalanceMap.decode",
             "TestCase",
@@ -59036,7 +58258,7 @@
         {
           "kind": "def",
           "name": "decoderAcceptsCanonicalMap",
-          "line": 199,
+          "line": 177,
           "called": [
             "ActorId",
             "Amount",
@@ -59052,7 +58274,7 @@
         {
           "kind": "def",
           "name": "decoderRejectsNarrowHeadBalance",
-          "line": 225,
+          "line": 203,
           "called": [
             "BalanceMap.decode",
             "TestCase",
@@ -59064,7 +58286,7 @@
         {
           "kind": "def",
           "name": "decoderRoundtripsBalanceAtNarrowOverflow",
-          "line": 242,
+          "line": 220,
           "called": [
             "ActorId",
             "Amount",
@@ -59078,7 +58300,7 @@
         {
           "kind": "def",
           "name": "encoderSeparatesBalancesDifferingByNarrowModulus",
-          "line": 258,
+          "line": 236,
           "called": [
             "ActorId",
             "Amount",
@@ -59092,7 +58314,7 @@
         {
           "kind": "def",
           "name": "stateEncodeDecodeEncodeIdempotent",
-          "line": 274,
+          "line": 252,
           "called": [
             "TestCase"
           ]
@@ -59100,7 +58322,7 @@
         {
           "kind": "def",
           "name": "extendedStateLocalPoliciesRoundtrip",
-          "line": 297,
+          "line": 275,
           "called": [
             "TestCase",
             "assertEq",
@@ -59112,7 +58334,7 @@
         {
           "kind": "def",
           "name": "extendedStateMultiActorPoliciesRoundtrip",
-          "line": 318,
+          "line": 296,
           "called": [
             "TestCase",
             "assertEq",
@@ -59124,7 +58346,7 @@
         {
           "kind": "def",
           "name": "extendedStateLPDeterministic",
-          "line": 344,
+          "line": 322,
           "called": [
             "TestCase",
             "base",
@@ -59135,7 +58357,7 @@
         {
           "kind": "def",
           "name": "extendedStateBudgetFieldsRoundtrip",
-          "line": 364,
+          "line": 342,
           "called": [
             "TestCase",
             "assertEq",
@@ -59147,7 +58369,7 @@
         {
           "kind": "def",
           "name": "extendedStateRejectsInvalidBudgetPolicyTag",
-          "line": 389,
+          "line": 367,
           "called": [
             "ActorBudget",
             "Bridge.BridgeState.encode",
@@ -59166,7 +58388,7 @@
         {
           "kind": "def",
           "name": "extendedStateRejectsZeroActionCostPolicy",
-          "line": 419,
+          "line": 397,
           "called": [
             "ActorBudget",
             "Bridge.BridgeState.encode",
@@ -59184,7 +58406,7 @@
         {
           "kind": "def",
           "name": "actorBudgetRoundtripAPI",
-          "line": 451,
+          "line": 429,
           "called": [
             "ActorBudget",
             "ActorBudget.decode",
@@ -59197,7 +58419,7 @@
         {
           "kind": "def",
           "name": "actorBudgetEncodeInjectiveAPI",
-          "line": 466,
+          "line": 444,
           "called": [
             "ActorBudget",
             "ActorBudget.encode",
@@ -59208,7 +58430,7 @@
         {
           "kind": "def",
           "name": "budgetPolicyRoundtripAPI",
-          "line": 484,
+          "line": 462,
           "called": [
             "BudgetPolicy.decode",
             "BudgetPolicy.encode",
@@ -59222,7 +58444,7 @@
         {
           "kind": "def",
           "name": "budgetPolicyEncodeInjectiveAPI",
-          "line": 501,
+          "line": 479,
           "called": [
             "BudgetPolicy",
             "BudgetPolicy.encode",
@@ -59233,7 +58455,7 @@
         {
           "kind": "def",
           "name": "actorBudgetEncodeDistinguishesFields",
-          "line": 520,
+          "line": 498,
           "called": [
             "ActorBudget",
             "ActorBudget.encode",
@@ -59244,7 +58466,7 @@
         {
           "kind": "def",
           "name": "budgetPolicyEncodeDistinguishesFields",
-          "line": 534,
+          "line": 512,
           "called": [
             "BudgetPolicy",
             "BudgetPolicy.encode",
@@ -59255,7 +58477,7 @@
         {
           "kind": "def",
           "name": "actorBudgetRoundtripSmoke",
-          "line": 551,
+          "line": 529,
           "called": [
             "ActorBudget",
             "ActorBudget.decode",
@@ -59268,7 +58490,7 @@
         {
           "kind": "def",
           "name": "budgetPolicyRoundtripSmoke",
-          "line": 567,
+          "line": 545,
           "called": [
             "BudgetPolicy",
             "BudgetPolicy.decode",
@@ -59281,7 +58503,7 @@
         {
           "kind": "def",
           "name": "extendedStateEncodeSensitiveToBudgetFields",
-          "line": 587,
+          "line": 565,
           "called": [
             "TestCase",
             "assert",
@@ -59292,19 +58514,19 @@
         {
           "kind": "def",
           "name": "kvUint",
-          "line": 640,
+          "line": 618,
           "called": []
         },
         {
           "kind": "def",
           "name": "kvMapHead",
-          "line": 645,
+          "line": 623,
           "called": []
         },
         {
           "kind": "def",
           "name": "actorBudgetEncodeKnownVector",
-          "line": 650,
+          "line": 628,
           "called": [
             "ActorBudget",
             "ActorBudget.encode",
@@ -59316,7 +58538,7 @@
         {
           "kind": "def",
           "name": "actorBudgetEncodeMultibyteKnownVector",
-          "line": 663,
+          "line": 641,
           "called": [
             "ActorBudget",
             "ActorBudget.encode",
@@ -59327,7 +58549,7 @@
         {
           "kind": "def",
           "name": "budgetPolicyEncodeKnownVector",
-          "line": 677,
+          "line": 655,
           "called": [
             "BudgetPolicy",
             "BudgetPolicy.encode",
@@ -59339,7 +58561,7 @@
         {
           "kind": "def",
           "name": "epochBudgetsMapEncodeKnownVector",
-          "line": 690,
+          "line": 668,
           "called": [
             "ActorBudget",
             "ActorId",
@@ -59354,7 +58576,7 @@
         {
           "kind": "def",
           "name": "epochBudgetsLargeKeyOrdering",
-          "line": 716,
+          "line": 694,
           "called": [
             "ActorBudget",
             "ActorId",
@@ -59366,7 +58588,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 730,
+          "line": 708,
           "called": [
             "LegalKernel.Test.Encoding",
             "StateTests",
@@ -59394,7 +58616,6 @@
             "epochBudgetsLargeKeyOrdering",
             "epochBudgetsMapEncodeKnownVector",
             "extendedStateBudgetFieldsRoundtrip",
-            "extendedStateDeterministicAPI",
             "extendedStateEncodeSensitiveToBudgetFields",
             "extendedStateLPDeterministic",
             "extendedStateLocalPoliciesRoundtrip",
@@ -59402,7 +58623,6 @@
             "extendedStateRejectsInvalidBudgetPolicyTag",
             "extendedStateRejectsZeroActionCostPolicy",
             "extendedStateRoundtrip",
-            "stateDeterministicAPI",
             "stateEncodeDecodeEncodeIdempotent",
             "stateEncodeDeterministic",
             "stateEncodeOrderInvariant",
@@ -59414,7 +58634,7 @@
     {
       "module": "LegalKernel.Test.Events.Extract",
       "path": "LegalKernel/Test/Events/Extract.lean",
-      "declaration_count": 40,
+      "declaration_count": 39,
       "declarations": [
         {
           "kind": "namespace",
@@ -59671,20 +58891,8 @@
         },
         {
           "kind": "def",
-          "name": "determinismAPI",
-          "line": 274,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "TestCase",
-            "extractEvents",
-            "extractEvents_deterministic"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "nonemptyAPI",
-          "line": 286,
+          "line": 274,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59696,7 +58904,7 @@
         {
           "kind": "def",
           "name": "depositEmitsCredited",
-          "line": 298,
+          "line": 286,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59714,7 +58922,7 @@
         {
           "kind": "def",
           "name": "withdrawEmitsRequested",
-          "line": 314,
+          "line": 302,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59732,7 +58940,7 @@
         {
           "kind": "def",
           "name": "depositZeroAmountEmitsCredited",
-          "line": 330,
+          "line": 318,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59747,7 +58955,7 @@
         {
           "kind": "def",
           "name": "depositEmitsCreditedAPI",
-          "line": 343,
+          "line": 331,
           "called": [
             "ActorId",
             "Amount",
@@ -59764,7 +58972,7 @@
         {
           "kind": "def",
           "name": "withdrawEmitsRequestedAPI",
-          "line": 358,
+          "line": 346,
           "called": [
             "ActorId",
             "Amount",
@@ -59782,7 +58990,7 @@
         {
           "kind": "def",
           "name": "declareEmitsLocalPolicyDeclared",
-          "line": 375,
+          "line": 363,
           "called": [
             "ExtendedState",
             "LocalPolicy",
@@ -59797,7 +59005,7 @@
         {
           "kind": "def",
           "name": "revokeEmitsLocalPolicyRevoked",
-          "line": 389,
+          "line": 377,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59811,7 +59019,7 @@
         {
           "kind": "def",
           "name": "declareTwoEvents",
-          "line": 403,
+          "line": 391,
           "called": [
             "ExtendedState",
             "LocalPolicy",
@@ -59826,7 +59034,7 @@
         {
           "kind": "def",
           "name": "revokeTwoEvents",
-          "line": 418,
+          "line": 406,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59840,7 +59048,7 @@
         {
           "kind": "def",
           "name": "lpEventCarriesSigner",
-          "line": 432,
+          "line": 420,
           "called": [
             "ExtendedState",
             "LocalPolicy",
@@ -59854,7 +59062,7 @@
         {
           "kind": "def",
           "name": "lpEventDeterministic",
-          "line": 449,
+          "line": 437,
           "called": [
             "ExtendedState",
             "LocalPolicy",
@@ -59868,7 +59076,7 @@
         {
           "kind": "def",
           "name": "declareEmitsAPI",
-          "line": 464,
+          "line": 452,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -59883,7 +59091,7 @@
         {
           "kind": "def",
           "name": "revokeEmitsAPI",
-          "line": 477,
+          "line": 465,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -59897,7 +59105,7 @@
         {
           "kind": "def",
           "name": "preBulkWithLiveZero",
-          "line": 507,
+          "line": 495,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59908,7 +59116,7 @@
         {
           "kind": "def",
           "name": "distributeOthersEmitsPerRecipient",
-          "line": 523,
+          "line": 511,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59926,7 +59134,7 @@
         {
           "kind": "def",
           "name": "affectedActorsIsTheRecipientList",
-          "line": 556,
+          "line": 544,
           "called": [
             "ResourceId",
             "TestCase",
@@ -59939,7 +59147,7 @@
         {
           "kind": "def",
           "name": "proportionalDiluteEmitsPerChangedRecipient",
-          "line": 575,
+          "line": 563,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59958,7 +59166,7 @@
         {
           "kind": "def",
           "name": "reserveSwapEmitsFourLegsAndSemantic",
-          "line": 616,
+          "line": 604,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59977,7 +59185,7 @@
         {
           "kind": "def",
           "name": "rejectedReserveSwapEmitsNoBalanceLegs",
-          "line": 663,
+          "line": 651,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59995,7 +59203,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 683,
+          "line": 671,
           "called": [
             "ExtractTests",
             "LegalKernel.Test.Events",
@@ -60010,7 +59218,6 @@
             "depositEmitsCreditedAPI",
             "depositZeroAmountEmitsCredited",
             "determinism",
-            "determinismAPI",
             "distributeOthersEmitsPerRecipient",
             "emitsBudgetConsumedAPI",
             "freezeOneEvent",
@@ -60853,12 +60060,8 @@
             "LegalKernel.Test.FaultProof.EncodeInjectivity",
             "TestCase",
             "assert",
-            "cells",
             "commitState_setBalance_bytes_inj_under_collision_free",
-            "freezeResource",
-            "gameState_encode_deterministic",
             "gameState_encode_distinguishes_inputs",
-            "kernelStep_encode_deterministic",
             "kernelStep_encode_distinguishes_inputs"
           ]
         }
@@ -62524,7 +61727,6 @@
             "base",
             "buildTerminateBundle",
             "buildTerminateBundle_actionKind",
-            "buildTerminateBundle_deterministic",
             "buildTerminateBundle_openedCells_tags",
             "buildTerminateBundle_wire",
             "cells",
@@ -62586,11 +61788,8 @@
             "LegalKernel.Test.FaultProof.Transcript",
             "LogEntry",
             "NonMembershipProof.build",
-            "SignedAction",
             "StateCommit",
             "TestCase",
-            "applyCellWrites_to_state",
-            "applyCellWrites_to_state_deterministic",
             "assert",
             "assertEq",
             "chainKernelStepApplyFromLog",
@@ -62599,7 +61798,6 @@
             "commitExtendedState",
             "emptyES",
             "es",
-            "extractRequiredCells_deterministic",
             "isLegalTranscript",
             "isLegalTranscript_nil",
             "isLegalTranscript_singleton",
@@ -64665,6 +63863,7 @@
             "Usage",
             "User",
             "axiomsOf",
+            "base",
             "checkAll",
             "es",
             "fixtureAxiom",
@@ -64681,7 +63880,10 @@
             "long_trace_headline",
             "missingDebt",
             "moduleOf?",
+            "parseBaseline",
+            "ratchet",
             "render",
+            "renderBaseline",
             "short_trace_headline",
             "splice",
             "sweep",
@@ -67018,7 +66220,7 @@
     {
       "module": "LegalKernel.Test.Runtime.Hash",
       "path": "LegalKernel/Test/Runtime/Hash.lean",
-      "declaration_count": 18,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "namespace",
@@ -67138,18 +66340,8 @@
         },
         {
           "kind": "def",
-          "name": "hashDeterministicAPI",
-          "line": 154,
-          "called": [
-            "TestCase",
-            "hashBytes",
-            "hashBytes_deterministic"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "hashBytesSizeAPI",
-          "line": 163,
+          "line": 154,
           "called": [
             "TestCase",
             "hashBytes",
@@ -67159,7 +66351,7 @@
         {
           "kind": "def",
           "name": "hashStreamSizeAPI",
-          "line": 172,
+          "line": 163,
           "called": [
             "Stream",
             "TestCase",
@@ -67170,7 +66362,7 @@
         {
           "kind": "def",
           "name": "padTo32SizeAPI",
-          "line": 181,
+          "line": 172,
           "called": [
             "TestCase",
             "padTo32",
@@ -67179,19 +66371,8 @@
         },
         {
           "kind": "def",
-          "name": "hashStreamDeterministicAPI",
-          "line": 190,
-          "called": [
-            "Stream",
-            "TestCase",
-            "hashStream",
-            "hashStream_deterministic"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "tests",
-          "line": 199,
+          "line": 181,
           "called": [
             "HashTests",
             "LegalKernel.Test.Runtime",
@@ -67205,9 +66386,7 @@
             "fnvEmpty",
             "fnvSingleZero",
             "hashBytesSizeAPI",
-            "hashDeterministicAPI",
             "hashSize",
-            "hashStreamDeterministicAPI",
             "hashStreamSizeAPI",
             "padTo32SizeAPI",
             "zeroHashSize"
@@ -67218,7 +66397,7 @@
     {
       "module": "LegalKernel.Test.Runtime.LogFile",
       "path": "LegalKernel/Test/Runtime/LogFile.lean",
-      "declaration_count": 27,
+      "declaration_count": 26,
       "declarations": [
         {
           "kind": "namespace",
@@ -67505,19 +66684,8 @@
         },
         {
           "kind": "def",
-          "name": "deterministicAPI",
-          "line": 378,
-          "called": [
-            "LogEntry",
-            "TestCase",
-            "encodeFrame",
-            "encodeFrame_deterministic"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "trailerLengthAPI",
-          "line": 387,
+          "line": 378,
           "called": [
             "Stream",
             "TestCase",
@@ -67528,7 +66696,7 @@
         {
           "kind": "def",
           "name": "offsetLoaderAgreesWithStreamLoader",
-          "line": 406,
+          "line": 397,
           "called": [
             "LogEntry",
             "LogEntry.hash",
@@ -67546,7 +66714,7 @@
         {
           "kind": "def",
           "name": "truncatePreservesTheRetainedPrefix",
-          "line": 450,
+          "line": 441,
           "called": [
             "TestCase",
             "assertEq",
@@ -67556,7 +66724,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 475,
+          "line": 466,
           "called": [
             "LegalKernel.Test.Runtime",
             "LogFileTests",
@@ -67567,7 +66735,6 @@
             "chainValid",
             "crashConsistencySweep",
             "crashConsistencyTruncation",
-            "deterministicAPI",
             "emptyLog",
             "emptyStreamDecode",
             "entryRoundtrip",
@@ -67590,7 +66757,7 @@
     {
       "module": "LegalKernel.Test.Runtime.Loop",
       "path": "LegalKernel/Test/Runtime/Loop.lean",
-      "declaration_count": 23,
+      "declaration_count": 22,
       "declarations": [
         {
           "kind": "namespace",
@@ -67711,20 +66878,8 @@
         },
         {
           "kind": "def",
-          "name": "deterministicAPI",
-          "line": 162,
-          "called": [
-            "RuntimeState",
-            "SignedAction",
-            "TestCase",
-            "processPure",
-            "processPure_deterministic"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "bootstrapTwiceIdempotent",
-          "line": 176,
+          "line": 165,
           "called": [
             "TestCase",
             "assertEq",
@@ -67737,7 +66892,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshotSurfacesSnapshotError",
-          "line": 201,
+          "line": 190,
           "called": [
             "TestCase",
             "bootstrapFromSnapshot",
@@ -67752,7 +66907,7 @@
         {
           "kind": "def",
           "name": "bootstrapErrorRepr",
-          "line": 222,
+          "line": 211,
           "called": [
             "TestCase",
             "chainBroken"
@@ -67761,7 +66916,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshotIndexOverrun",
-          "line": 246,
+          "line": 235,
           "called": [
             "TestCase",
             "assertEq",
@@ -67776,7 +66931,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshotEmptyTail",
-          "line": 268,
+          "line": 257,
           "called": [
             "TestCase",
             "assertEq",
@@ -67791,7 +66946,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshotDropsPreSnapEntries",
-          "line": 295,
+          "line": 284,
           "called": [
             "LogEntry",
             "LogEntry.hash",
@@ -67813,7 +66968,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshotPartialSlice",
-          "line": 337,
+          "line": 326,
           "called": [
             "LogEntry",
             "LogEntry.hash",
@@ -67833,7 +66988,7 @@
         {
           "kind": "def",
           "name": "processSignedActionReadsDeploymentIdField",
-          "line": 378,
+          "line": 367,
           "called": [
             "RuntimeState",
             "TestCase",
@@ -67848,7 +67003,7 @@
         {
           "kind": "def",
           "name": "bootstrapWithDeploymentId",
-          "line": 405,
+          "line": 394,
           "called": [
             "TestCase",
             "bootstrap",
@@ -67860,7 +67015,7 @@
         {
           "kind": "def",
           "name": "processPureMirrorsProcessSignedAction",
-          "line": 442,
+          "line": 431,
           "called": [
             "RuntimeState",
             "TestCase",
@@ -67876,7 +67031,7 @@
         {
           "kind": "def",
           "name": "processPureBudgetGatedAPI",
-          "line": 478,
+          "line": 467,
           "called": [
             "LogEntry",
             "ProcessError",
@@ -67889,7 +67044,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 489,
+          "line": 478,
           "called": [
             "LegalKernel.Test.Runtime",
             "LoopTests",
@@ -67903,7 +67058,6 @@
             "bootstrapFromSnapshotSurfacesSnapshotError",
             "bootstrapTwiceIdempotent",
             "bootstrapWithDeploymentId",
-            "deterministicAPI",
             "processBatchAllReject",
             "processInadmissible",
             "processPureBudgetGatedAPI",
@@ -68521,7 +67675,7 @@
     {
       "module": "LegalKernel.Test.Runtime.Replay",
       "path": "LegalKernel/Test/Runtime/Replay.lean",
-      "declaration_count": 17,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "namespace",
@@ -68690,21 +67844,8 @@
         },
         {
           "kind": "def",
-          "name": "deterministicAPI",
-          "line": 191,
-          "called": [
-            "AuthorityPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "TestCase",
-            "replay",
-            "replay_deterministic"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "emptyAPI",
-          "line": 203,
+          "line": 191,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -68716,13 +67857,12 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 213,
+          "line": 201,
           "called": [
             "LegalKernel.Test.Runtime",
             "ReplayTests",
             "TestCase",
             "chainBrokenRejected",
-            "deterministicAPI",
             "emptyAPI",
             "multiEntryFailsAtFirst",
             "notAdmissibleRejected",
@@ -68738,7 +67878,7 @@
     {
       "module": "LegalKernel.Test.Runtime.Snapshot",
       "path": "LegalKernel/Test/Runtime/Snapshot.lean",
-      "declaration_count": 16,
+      "declaration_count": 15,
       "declarations": [
         {
           "kind": "namespace",
@@ -68858,20 +67998,8 @@
         },
         {
           "kind": "def",
-          "name": "deterministicAPI",
-          "line": 137,
-          "called": [
-            "ContentHash",
-            "ExtendedState",
-            "TestCase",
-            "takeSnapshot",
-            "takeSnapshot_deterministic"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "encodeDeterministic",
-          "line": 148,
+          "line": 137,
           "called": [
             "Snapshot.encode",
             "TestCase",
@@ -68883,7 +68011,7 @@
         {
           "kind": "def",
           "name": "truncatedSnapshotFile",
-          "line": 161,
+          "line": 150,
           "called": [
             "Snapshot.encode",
             "TestCase",
@@ -68896,7 +68024,7 @@
         {
           "kind": "def",
           "name": "replicaFromSnapshotPreservesState",
-          "line": 181,
+          "line": 170,
           "called": [
             "TestCase",
             "assertEq",
@@ -68911,7 +68039,7 @@
         {
           "kind": "def",
           "name": "loadSnapshotMissingFile",
-          "line": 200,
+          "line": 189,
           "called": [
             "TestCase",
             "loadSnapshot"
@@ -68920,13 +68048,12 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 213,
+          "line": 202,
           "called": [
             "LegalKernel.Test.Runtime",
             "SnapshotTests",
             "TestCase",
             "bootstrapEmptyTail",
-            "deterministicAPI",
             "encodeDeterministic",
             "loadSnapshotMissingFile",
             "replicaFromSnapshotPreservesState",
@@ -70602,7 +69729,7 @@
         {
           "kind": "def",
           "name": "manifestHashDeterminism",
-          "line": 82,
+          "line": 83,
           "called": [
             "TestCase",
             "assertEq",
@@ -70613,7 +69740,7 @@
         {
           "kind": "def",
           "name": "manifestHashDistinguishesIdentifier",
-          "line": 100,
+          "line": 101,
           "called": [
             "TestCase",
             "assert",
@@ -70624,7 +69751,7 @@
         {
           "kind": "def",
           "name": "manifestHashDistinguishesDeploymentId",
-          "line": 117,
+          "line": 118,
           "called": [
             "TestCase",
             "assert",
@@ -70636,7 +69763,7 @@
         {
           "kind": "def",
           "name": "manifestHashSize",
-          "line": 130,
+          "line": 131,
           "called": [
             "TestCase",
             "assertEq",
@@ -70647,7 +69774,7 @@
         {
           "kind": "def",
           "name": "manifestHashDistinguishesVersion",
-          "line": 140,
+          "line": 141,
           "called": [
             "TestCase",
             "assert",
@@ -70658,7 +69785,7 @@
         {
           "kind": "def",
           "name": "hexDecodeAllZeros",
-          "line": 152,
+          "line": 153,
           "called": [
             "TestCase",
             "assert",
@@ -70669,7 +69796,7 @@
         {
           "kind": "def",
           "name": "hexDecodeMixedCase",
-          "line": 167,
+          "line": 168,
           "called": [
             "TestCase",
             "assertEq",
@@ -70679,7 +69806,7 @@
         {
           "kind": "def",
           "name": "hexDecodeRejectsOddLength",
-          "line": 184,
+          "line": 185,
           "called": [
             "TestCase",
             "decodeHexString"
@@ -70688,7 +69815,7 @@
         {
           "kind": "def",
           "name": "hexDecodeRejectsNonHex",
-          "line": 194,
+          "line": 195,
           "called": [
             "TestCase",
             "decodeHexString"
@@ -70697,7 +69824,7 @@
         {
           "kind": "def",
           "name": "invariantClaimKindTagDistinct",
-          "line": 206,
+          "line": 207,
           "called": [
             "AuthorityPolicy.unrestricted",
             "TestCase",
@@ -70708,7 +69835,7 @@
         {
           "kind": "def",
           "name": "deploymentMacroEmitsRecord",
-          "line": 238,
+          "line": 239,
           "called": [
             "Deployment",
             "TestCase",
@@ -70718,7 +69845,7 @@
         {
           "kind": "def",
           "name": "deploymentMacroEmitsIdConstant",
-          "line": 254,
+          "line": 255,
           "called": [
             "TestCase",
             "assert",
@@ -70728,7 +69855,7 @@
         {
           "kind": "def",
           "name": "deploymentMacroIdMatchesRecord",
-          "line": 265,
+          "line": 266,
           "called": [
             "TestCase",
             "assertEq"
@@ -70737,7 +69864,7 @@
         {
           "kind": "def",
           "name": "deploymentMacroManifestHashStable",
-          "line": 275,
+          "line": 276,
           "called": [
             "TestCase",
             "assertEq"
@@ -70746,7 +69873,7 @@
         {
           "kind": "def",
           "name": "deploymentMacroManifestHashMatchesRecord",
-          "line": 287,
+          "line": 288,
           "called": [
             "TestCase",
             "assertEq"
@@ -70755,7 +69882,7 @@
         {
           "kind": "def",
           "name": "deploymentMacroEmitsAdmissible",
-          "line": 298,
+          "line": 299,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -70765,7 +69892,7 @@
         {
           "kind": "def",
           "name": "fixtureFreezeLaw",
-          "line": 331,
+          "line": 332,
           "called": [
             "Transition"
           ]
@@ -70773,7 +69900,7 @@
         {
           "kind": "instance",
           "name": "fixtureFreezeLaw_isMonotonic",
-          "line": 335,
+          "line": 336,
           "called": [
             "IsMonotonic",
             "fixtureFreezeLaw",
@@ -70783,7 +69910,7 @@
         {
           "kind": "instance",
           "name": "fixtureFreezeLaw_isConservative",
-          "line": 340,
+          "line": 341,
           "called": [
             "IsConservative",
             "fixtureFreezeLaw",
@@ -70793,7 +69920,7 @@
         {
           "kind": "def",
           "name": "monotonicLawSetConsTest",
-          "line": 346,
+          "line": 347,
           "called": [
             "MonotonicLawSet",
             "MonotonicLawSet.cons",
@@ -70806,7 +69933,7 @@
         {
           "kind": "def",
           "name": "conservativeLawSetConsTest",
-          "line": 357,
+          "line": 358,
           "called": [
             "ConservativeLawSet",
             "ConservativeLawSet.cons",
@@ -70819,7 +69946,7 @@
         {
           "kind": "def",
           "name": "hexDecodeBoundary30Bytes",
-          "line": 374,
+          "line": 375,
           "called": [
             "TestCase",
             "assertEq",
@@ -70829,7 +69956,7 @@
         {
           "kind": "def",
           "name": "deploymentMacroEmitsAuthorityPolicy",
-          "line": 389,
+          "line": 390,
           "called": [
             "AuthorityPolicy",
             "AuthorityPolicy.unrestricted",
@@ -70840,7 +69967,7 @@
         {
           "kind": "def",
           "name": "wildcardExpansionTest",
-          "line": 412,
+          "line": 413,
           "called": [
             "AuthorityPolicy.unrestricted",
             "TestCase",
@@ -70851,7 +69978,7 @@
         {
           "kind": "def",
           "name": "attestorPlaceholderTest",
-          "line": 435,
+          "line": 436,
           "called": [
             "AuthorityPolicy.unrestricted",
             "Deployment",
@@ -70862,7 +69989,7 @@
         {
           "kind": "def",
           "name": "versionPinTest",
-          "line": 461,
+          "line": 462,
           "called": [
             "TestCase",
             "assertEq"
@@ -70871,7 +69998,7 @@
         {
           "kind": "def",
           "name": "synthMonotonicNamedAPITest",
-          "line": 475,
+          "line": 476,
           "called": [
             "TestCase",
             "synth_monotonic_law_set"
@@ -70880,7 +70007,7 @@
         {
           "kind": "def",
           "name": "synthConservativeNamedAPITest",
-          "line": 489,
+          "line": 490,
           "called": [
             "TestCase",
             "synth_conservative_law_set"
@@ -70889,7 +70016,7 @@
         {
           "kind": "def",
           "name": "synthFreezePreservingNamedAPITest",
-          "line": 498,
+          "line": 499,
           "called": [
             "TestCase",
             "synth_freeze_preserving_law_set"
@@ -70898,7 +70025,7 @@
         {
           "kind": "def",
           "name": "parseDeploymentNamedAPITest",
-          "line": 510,
+          "line": 511,
           "called": [
             "DeploymentDecl",
             "TestCase",
@@ -70908,7 +70035,7 @@
         {
           "kind": "def",
           "name": "manifestHashClaimListInjective",
-          "line": 530,
+          "line": 531,
           "called": [
             "TestCase",
             "assert",
@@ -70919,7 +70046,7 @@
         {
           "kind": "def",
           "name": "manifestHashAllEmpty",
-          "line": 553,
+          "line": 554,
           "called": [
             "TestCase",
             "assertEq",
@@ -70930,7 +70057,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 563,
+          "line": 564,
           "called": [
             "Lex.Test.DSL.DeploymentTests",
             "TestCase",
@@ -75448,7 +74575,7 @@
     {
       "module": "Tools.ConsumerReport",
       "path": "Tools/ConsumerReport.lean",
-      "declaration_count": 11,
+      "declaration_count": 15,
       "declarations": [
         {
           "kind": "namespace",
@@ -75542,8 +74669,33 @@
           "name": "renderUsage",
           "line": 140,
           "called": [
-            "LegalKernel.Tools.ConsumerReport",
             "Usage"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "baselinePath",
+          "line": 145,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "parseBaseline",
+          "line": 149,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "ratchet",
+          "line": 158,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "renderBaseline",
+          "line": 162,
+          "called": [
+            "LegalKernel.Tools.ConsumerReport"
           ]
         }
       ]

@@ -37,7 +37,6 @@ path.
 **Headline theorems.**
 
   * `commitExtendedStateConcat_size = 32` — uniform 32-byte output.
-  * `commitExtendedStateConcat_deterministic` — equal states ⇒ equal commits.
   * `commitExtendedStateConcat_injective_under_collision_free` (#220) — under
     collision-freeness of `hashBytes` on the commitment chain's own
     pre-images, equal commits imply observably-equal states.  The
@@ -170,26 +169,6 @@ def subStatePreimages (es : ExtendedState) : List ByteArray :=
 def extendedStateCommitPreimages (es₁ es₂ : ExtendedState) : List ByteArray :=
   extendedStatePreimage es₁ :: extendedStatePreimage es₂ ::
     (subStatePreimages es₁ ++ subStatePreimages es₂)
-
-/-! ## Determinism theorems -/
-
-theorem commitState_deterministic (s₁ s₂ : LegalKernel.State) (h : s₁ = s₂) :
-    commitState s₁ = commitState s₂ := by rw [h]
-
-theorem commitNonceState_deterministic (n₁ n₂ : NonceState) (h : n₁ = n₂) :
-    commitNonceState n₁ = commitNonceState n₂ := by rw [h]
-
-theorem commitKeyRegistry_deterministic (kr₁ kr₂ : KeyRegistry) (h : kr₁ = kr₂) :
-    commitKeyRegistry kr₁ = commitKeyRegistry kr₂ := by rw [h]
-
-theorem commitLocalPolicies_deterministic (lp₁ lp₂ : LocalPolicies) (h : lp₁ = lp₂) :
-    commitLocalPolicies lp₁ = commitLocalPolicies lp₂ := by rw [h]
-
-theorem commitBridgeState_deterministic (bs₁ bs₂ : BridgeState) (h : bs₁ = bs₂) :
-    commitBridgeState bs₁ = commitBridgeState bs₂ := by rw [h]
-
-theorem commitExtendedStateConcat_deterministic (es₁ es₂ : ExtendedState) (h : es₁ = es₂) :
-    commitExtendedStateConcat es₁ = commitExtendedStateConcat es₂ := by rw [h]
 
 /-! ## Output-size theorems -/
 
@@ -536,8 +515,7 @@ theorem commitExtendedStateConcat_subcommits_eq_under_collision_free
     enforcement closes the gap on input).
 
     Under the existing Phase-4 canonical-encoding discipline:
-    `state_encode_deterministic`, `extendedState_encode_deterministic`,
-    and the §8.8.6 `keysStrictlyAscending` decoder check
+    the encoders are functions, and the §8.8.6 `keysStrictlyAscending` decoder check
     establish that the encoded bytes uniquely determine the
     extensional state.  This theorem is the cryptographic step
     that lifts equal hashes to equal bytes; the encoder

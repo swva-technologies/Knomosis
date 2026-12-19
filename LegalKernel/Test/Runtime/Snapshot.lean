@@ -134,17 +134,6 @@ def snapshotFileRoundtrip : TestCase := {
     IO.FS.removeFile path
 }
 
-/-- Term-level API: `takeSnapshot_deterministic`. -/
-def deterministicAPI : TestCase := {
-  name := "takeSnapshot_deterministic API stability"
-  body := do
-    let _proof : ∀ (s₁ s₂ : ExtendedState) (h₁ h₂ : ContentHash) (i₁ i₂ : Nat),
-                   s₁ = s₂ → h₁ = h₂ → i₁ = i₂ →
-                   takeSnapshot s₁ h₁ i₁ = takeSnapshot s₂ h₂ i₂ :=
-      takeSnapshot_deterministic
-    pure ()
-}
-
 /-- Encoding determinism: `Snapshot.encode` is a pure function. -/
 def encodeDeterministic : TestCase := {
   name := "Snapshot.encode is byte-deterministic"
@@ -215,7 +204,7 @@ def tests : List TestCase :=
   [takeSnapshotShape, snapshotRoundtrip, restoreSnapshotState,
    restoreSnapshotTampered, bootstrapEmptyTail, snapshotFileRoundtrip,
    encodeDeterministic, truncatedSnapshotFile, replicaFromSnapshotPreservesState,
-   loadSnapshotMissingFile, deterministicAPI]
+   loadSnapshotMissingFile]
 
 end SnapshotTests
 end LegalKernel.Test.Runtime

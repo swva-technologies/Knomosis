@@ -49,11 +49,6 @@ def isMigrationActivation (entry : LogEntry) : Bool :=
   match entry.signedAction.action with
   | _ => false  -- migration is L1-only; no L2 action records it.
 
-/-- Determinism: equal log entries are equally classified. -/
-theorem isMigrationActivation_deterministic
-    (e₁ e₂ : LogEntry) (h : e₁ = e₂) :
-    isMigrationActivation e₁ = isMigrationActivation e₂ := by rw [h]
-
 /-- The classifier always returns `false` (migration is L1-only). -/
 theorem isMigrationActivation_always_false
     (e : LogEntry) :

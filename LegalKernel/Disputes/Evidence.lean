@@ -491,30 +491,12 @@ def checkEvidence
   checkEvidenceWith Verify ByteArray.empty P oracle
                     currentEs genesis log rec
 
-/-! ## Determinism (§8.4.3 headline property) -/
+/-! ## Determinism (§8.4.3) and oracle pass-through
 
-/-- `checkEvidence` is deterministic: equal inputs produce equal
-    outputs.  Trivial (it's a pure function), but stated for the
-    Phase-6 acceptance gate. -/
-theorem checkEvidence_deterministic
-    (P : AuthorityPolicy) (oracle : OraclePolicy)
-    (currentEs₁ currentEs₂ : ExtendedState)
-    (genesis₁ genesis₂ : ExtendedState)
-    (log₁ log₂ : List LogEntry) (rec₁ rec₂ : DisputeRecord)
-    (h_es : currentEs₁ = currentEs₂) (h_g : genesis₁ = genesis₂)
-    (h_l : log₁ = log₂) (h_r : rec₁ = rec₂) :
-    checkEvidence P oracle currentEs₁ genesis₁ log₁ rec₁ =
-    checkEvidence P oracle currentEs₂ genesis₂ log₂ rec₂ := by
-  rw [h_es, h_g, h_l, h_r]
-
-/-- `checkPreconditionFalse` is deterministic. -/
-theorem checkPreconditionFalse_deterministic
-    (P : AuthorityPolicy) (genesis₁ genesis₂ : ExtendedState)
-    (log₁ log₂ : List LogEntry) (idx₁ idx₂ : LogIndex)
-    (h_g : genesis₁ = genesis₂) (h_l : log₁ = log₂) (h_idx : idx₁ = idx₂) :
-    checkPreconditionFalse P genesis₁ log₁ idx₁ =
-    checkPreconditionFalse P genesis₂ log₂ idx₂ := by
-  rw [h_g, h_l, h_idx]
+`checkEvidence` is a total Lean function, so equal inputs give equal
+verdicts by construction; the property is its type, and a congruence
+lemma restating it was removed (remediation plan TR.5).  What follows
+pins the one input the verdict does not compute itself: the oracle. -/
 
 /-- `checkOracleMisreported` returns whatever the oracle policy
     returns *when the impugned index is in range*.  Pass-through

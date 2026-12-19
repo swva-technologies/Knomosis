@@ -339,15 +339,6 @@ def hashOutput32API : TestCase := {
     pure ()
 }
 
-/-- `hashAdaptor_deterministic` is reachable as a term-level proof. -/
-def hashDeterministicAPI : TestCase := {
-  name := "hashAdaptor_deterministic API stability"
-  body := do
-    let _proof : ∀ (bs₁ bs₂ : ByteArray), bs₁ = bs₂ → hashBytes bs₁ = hashBytes bs₂ :=
-      hashAdaptor_deterministic
-    pure ()
-}
-
 /-- `hashAdaptor_identifier_distinct` is reachable as a term-level
     proof. -/
 def identifierDistinctAPI : TestCase := {
@@ -388,7 +379,7 @@ def tests : List TestCase :=
     hashAdaptorMatchesL1Keccak, hashAdaptorSingleZeroBranches,
     hashAdaptorMatchesL1KeccakAbc, hashAdaptorMatchesL1KeccakHelloWorld,
     katVectorsLeadingBytesDistinct,
-    hashOutput32API, hashDeterministicAPI, identifierDistinctAPI,
+    hashOutput32API, identifierDistinctAPI,
     katEmptySizeAPI, fallbackHashSizeAPI ]
 
 end HashAdaptorTests

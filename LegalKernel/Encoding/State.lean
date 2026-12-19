@@ -47,9 +47,8 @@ inserts in the canonical sorted-list order).
 
 Phase 4 ships:
 
-  * **Determinism** at the structural level
-    (`state_encode_deterministic`): equal `State`s produce equal
-    bytes (trivially, because `encode` is a function).
+  * **Determinism** at the structural level: equal `State`s produce
+    equal bytes (by construction, because `encode` is a function).
   * **Determinism** at the extensional level for `BalanceMap`
     (`balanceMap_encode_deterministic_of_equiv`): two
     `Equiv`-equivalent inner balance maps produce identical bytes.
@@ -1241,13 +1240,6 @@ Both forms hold for our encoder:
     happen to be extensionally equal but structurally distinct can
     be canonicalised by re-encoding before hashing). -/
 
-/-- Determinism (structural): `encode` is a function, so equal inputs
-    produce equal outputs.  Trivially true; stated explicitly so the
-    Phase-4 §8.8.3 deliverable is documented. -/
-theorem state_encode_deterministic (s₁ s₂ : State) (h : s₁ = s₂) :
-    Encodable.encode (T := State) s₁ = Encodable.encode (T := State) s₂ :=
-  h ▸ rfl
-
 /-- Determinism (extensional, via Equiv) for the `BalanceMap`:
     extensionally equal `BalanceMap`s encode to identical bytes,
     via `TreeMap.equiv_iff_toList_eq`. -/
@@ -1260,36 +1252,7 @@ theorem balanceMap_encode_deterministic_of_equiv
 
 /-! ## ExtendedState determinism (analogous) -/
 
-/-- Determinism (structural) for `ExtendedState`. -/
-theorem extendedState_encode_deterministic
-    (es₁ es₂ : ExtendedState) (h : es₁ = es₂) :
-    Encodable.encode (T := ExtendedState) es₁ = Encodable.encode (T := ExtendedState) es₂ :=
-  h ▸ rfl
-
 /-! ## BridgeState encoding determinism (§7.1.4) -/
-
-/-- Determinism (structural) for `BridgeState`: equal inputs
-    produce equal bytes.  Trivially true (encode is a function);
-    stated explicitly so the Workstream-C §7.1.4 deliverable is
-    documented. -/
-theorem bridgeState_encode_deterministic
-    (bs₁ bs₂ : Bridge.BridgeState) (h : bs₁ = bs₂) :
-    Encodable.encode (T := Bridge.BridgeState) bs₁ =
-    Encodable.encode (T := Bridge.BridgeState) bs₂ :=
-  h ▸ rfl
-
-/-- Determinism for `DepositRecord`: equal inputs produce equal
-    bytes. -/
-theorem depositRecord_encode_deterministic
-    (rec₁ rec₂ : Bridge.DepositRecord) (h : rec₁ = rec₂) :
-    Bridge.DepositRecord.encode rec₁ = Bridge.DepositRecord.encode rec₂ :=
-  h ▸ rfl
-
-/-- Determinism for `PendingWithdrawal`. -/
-theorem pendingWithdrawal_encode_deterministic
-    (wd₁ wd₂ : Bridge.PendingWithdrawal) (h : wd₁ = wd₂) :
-    Bridge.PendingWithdrawal.encode wd₁ = Bridge.PendingWithdrawal.encode wd₂ :=
-  h ▸ rfl
 
 /-- Round-trip for `DepositRecord`: under canonical-encoding bounds on
     the resource and the three `Nat` quantity fields, encode-then-decode

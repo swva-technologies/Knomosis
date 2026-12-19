@@ -141,4 +141,32 @@ def unconsumed (us : Array Usage) : Array Usage :=
 def renderUsage (u : Usage) : String :=
   s!"{u.decl.module}\t{u.decl.name}\ttests={(testUsers u).size}"
 
+/-- Path of the ratchet baseline: the unconsumed theorems that predate
+    failing mode, one fully qualified name per line. -/
+def baselinePath : System.FilePath := "tools/consumer_report_baseline.txt"
+
+/-- Parse a baseline file: one name per line; blank lines and `#`
+    comments ignored. -/
+def parseBaseline (text : String) : Array Name :=
+  (text.splitOn "\n").toArray.filterMap fun l =>
+    let l := l.trimAscii.toString
+    if l.isEmpty || l.startsWith "#" then none else some l.toName
+
+/-- The ratchet.  `fresh`: unconsumed theorems the baseline does not
+    list (new debt, refused).  `stale`: baseline entries that are no
+    longer unconsumed (consumed, tagged or deleted) and must leave the
+    file, so the baseline only shrinks. -/
+def ratchet (baseline bad : Array Name) : Array Name × Array Name :=
+  (bad.filter (!baseline.contains ·), baseline.filter (!bad.contains ·))
+
+/-- Render a baseline file for `bad`, sorted. -/
+def renderBaseline (bad : Array Name) : String :=
+  let header := "# Unconsumed theorems that predate consumer_report's failing mode\n\
+    # (remediation plan TR.5).  Ratchet: `lake exe consumer_report --check`\n\
+    # fails on an unconsumed theorem missing here and on an entry here that\n\
+    # is no longer unconsumed, so this list only shrinks.  Never add a line;\n\
+    # consume, tag (@[api] / @[headline]) or delete the theorem instead.\n"
+  let names := (bad.map toString).qsort (· < ·)
+  header ++ String.join (names.toList.map (· ++ "\n"))
+
 end LegalKernel.Tools.ConsumerReport

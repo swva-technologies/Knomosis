@@ -585,10 +585,6 @@ theorem eip712Wrap_size (m : Eip712Message) (domainSep : ByteArray) :
   rw [ByteArray.size_append, ByteArray.size_append]
   rw [eip712Prefix_size, eip712StructHash_size]
 
-/-- The wrap is deterministic. -/
-theorem eip712Wrap_deterministic (m : Eip712Message) (d : ByteArray) :
-    eip712Wrap m d = eip712Wrap m d := rfl
-
 /-! ## Theorem 24 — `eip712Wrap_injective`
 
 Under collision-free hashing, equal wraps for a fixed domain

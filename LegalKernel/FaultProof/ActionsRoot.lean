@@ -152,12 +152,6 @@ theorem actionsRoot_size (first : Nat) (entries : List Runtime.LogEntry) :
     (actionsRoot first entries).size = 32 :=
   smtRootListAux_size _ _
 
-/-- Determinism: equal inputs give equal roots. -/
-theorem actionsRoot_deterministic (f₁ f₂ : Nat)
-    (e₁ e₂ : List Runtime.LogEntry) (hf : f₁ = f₂) (he : e₁ = e₂) :
-    actionsRoot f₁ e₁ = actionsRoot f₂ e₂ := by
-  rw [hf, he]
-
 /-! ## Proof construction and verification -/
 
 /-- Build the bitmask-compressed inclusion proof for absolute log

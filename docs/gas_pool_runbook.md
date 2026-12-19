@@ -380,9 +380,9 @@ as `epoch_for_seq(seq) = (seq − 1) / epoch_length`,
 `runtime/knomosis-indexer/src/budget_view.rs`).  Because the epoch is a
 pure function of position in the log, deterministic replay reproduces
 every epoch — and therefore every admit/reject verdict — exactly.  This
-is the property the `replay_deterministic`
-(`LegalKernel/Runtime/Replay.lean`) and `replenishment_via_epoch_advance`
-(`LegalKernel/Authority/SignedAction.lean`) theorems carry, exercised
+is the property `replay` (`LegalKernel/Runtime/Replay.lean`, a pure
+function) and the `replenishment_via_epoch_advance`
+(`LegalKernel/Authority/SignedAction.lean`) theorem carry, exercised
 end-to-end by the `epochAdvanceReplenishesAndReplays` value-level test.
 
 **There is no `--epoch-duration-seconds` flag (a deliberate non-goal).**

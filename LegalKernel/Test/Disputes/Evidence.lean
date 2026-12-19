@@ -367,20 +367,7 @@ def dispatcherTests : List TestCase :=
         | .upheld => pure ()
         | other => throw <| IO.userError s!"expected .upheld, got {repr other}"
     }
-  , { name := "checkEvidence_deterministic API stability"
-    , body := do
-        let _proof : ∀ (P : AuthorityPolicy) (oracle : OraclePolicy)
-                       (currentEs₁ currentEs₂ : ExtendedState)
-                       (genesis₁ genesis₂ : ExtendedState)
-                       (log₁ log₂ : List LogEntry) (rec₁ rec₂ : DisputeRecord),
-            currentEs₁ = currentEs₂ → genesis₁ = genesis₂ →
-            log₁ = log₂ → rec₁ = rec₂ →
-            checkEvidence P oracle currentEs₁ genesis₁ log₁ rec₁ =
-            checkEvidence P oracle currentEs₂ genesis₂ log₂ rec₂ :=
-          fun P o e1 e2 g1 g2 l1 l2 r1 r2 he hg hl hr =>
-            checkEvidence_deterministic P o e1 e2 g1 g2 l1 l2 r1 r2 he hg hl hr
-        pure ()
-    }
+
   ]
 
 /-! ## Audit-3.6 coherence-theorem API stability -/

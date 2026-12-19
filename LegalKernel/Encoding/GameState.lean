@@ -204,20 +204,6 @@ instance : Encodable LegalKernel.FaultProof.GameState where
   encode := GameState.encode
   decode := GameState.decode
 
-/-! ## Determinism theorems -/
-
-theorem gameState_encode_deterministic
-    (g₁ g₂ : LegalKernel.FaultProof.GameState) (h : g₁ = g₂) :
-    GameState.encode g₁ = GameState.encode g₂ := by rw [h]
-
-theorem claim_encode_deterministic
-    (c₁ c₂ : LegalKernel.FaultProof.Claim) (h : c₁ = c₂) :
-    Claim.encode c₁ = Claim.encode c₂ := by rw [h]
-
-theorem disputedRange_encode_deterministic
-    (r₁ r₂ : LegalKernel.FaultProof.DisputedRange) (h : r₁ = r₂) :
-    DisputedRange.encode r₁ = DisputedRange.encode r₂ := by rw [h]
-
 /-! ## Smoke checks -/
 
 /-- TurnSide encoding distinguishes constructors. -/

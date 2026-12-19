@@ -173,13 +173,6 @@ def getCellValue (es : ExtendedState) (tag : CellTag) : ByteArray :=
   | .budgetPolicy =>
     ByteArray.mk (Encodable.encode (T := Authority.BudgetPolicy) es.budgetPolicy).toArray
 
-/-- Determinism of `getCellValue`: equal states + equal tags
-    produce equal cell values.  Mechanical via `rfl`. -/
-theorem getCellValue_deterministic
-    (es₁ es₂ : ExtendedState) (tag₁ tag₂ : CellTag)
-    (h_es : es₁ = es₂) (h_tag : tag₁ = tag₂) :
-    getCellValue es₁ tag₁ = getCellValue es₂ tag₂ := by rw [h_es, h_tag]
-
 /-! ## Cell-space coverage
 
 `commitExtendedState` binds all seven `ExtendedState` fields, but
@@ -410,13 +403,6 @@ def setCell (es : ExtendedState) (tag : CellTag) (value : ByteArray) :
     match Encodable.decode (T := Authority.BudgetPolicy) value.data.toList with
     | .ok (p, _) => { es with budgetPolicy := p }
     | .error _   => es
-
-/-- Determinism of `setCell`. -/
-theorem setCell_deterministic
-    (es₁ es₂ : ExtendedState) (tag₁ tag₂ : CellTag) (v₁ v₂ : ByteArray)
-    (h_es : es₁ = es₂) (h_tag : tag₁ = tag₂) (h_v : v₁ = v₂) :
-    setCell es₁ tag₁ v₁ = setCell es₂ tag₂ v₂ := by
-  rw [h_es, h_tag, h_v]
 
 /-! ## `buildCellProof` (§12.1.2 helper) -/
 

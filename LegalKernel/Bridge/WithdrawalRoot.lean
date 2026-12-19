@@ -26,7 +26,7 @@ Coverage (per the integration plan):
     `withdrawalRoot_extensional`).
   * D.1.2 — verifier and constructor definitions (`WithdrawalProof`,
     `verifyProof`, `constructProof`, plus
-    `constructProof_deterministic`, `constructProof_siblings_length`,
+    `constructProof_siblings_length`,
     `verifyProof_total`).
   * D.1.3 — `verifyProof_complete` (unconditional — completeness is
     a structural recursion identity).
@@ -478,14 +478,6 @@ def constructProof (H : ByteArray → ByteArray) (b : BridgeState)
     siblings := ⟨raw.2.toArray, h_size⟩ }
 
 /-! ## §8.1.2 theorems -/
-
-/-- §8.1.2: `constructProof` is deterministic. -/
-theorem constructProof_deterministic
-    (H : ByteArray → ByteArray) (b₁ b₂ : BridgeState)
-    (idx₁ idx₂ : WithdrawalId)
-    (hb : b₁ = b₂) (hi : idx₁ = idx₂) :
-    constructProof H b₁ idx₁ = constructProof H b₂ idx₂ := by
-  rw [hb, hi]
 
 /-- §8.1.2: the `siblings` vector has length `smtHeight`. -/
 theorem constructProof_siblings_length

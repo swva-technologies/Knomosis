@@ -569,16 +569,6 @@ abstract round-trip (`decodeAllFrames (encodeAllFrames es) = (es,
 single-frame case and use value-level tests to verify the multi-frame
 case. -/
 
-/-- Determinism: equal inputs produce equal frame encodings. -/
-theorem encodeFrame_deterministic (e₁ e₂ : LogEntry) (h : e₁ = e₂) :
-    encodeFrame e₁ = encodeFrame e₂ :=
-  h ▸ rfl
-
-/-- Determinism: equal entries produce equal log-entry hashes. -/
-theorem LogEntry_hash_deterministic (e₁ e₂ : LogEntry) (h : e₁ = e₂) :
-    LogEntry.hash e₁ = LogEntry.hash e₂ :=
-  h ▸ rfl
-
 /-- The 4-byte frame magic header has length 4. -/
 private theorem frameMagicBytes_length : frameMagicBytes.length = 4 := rfl
 

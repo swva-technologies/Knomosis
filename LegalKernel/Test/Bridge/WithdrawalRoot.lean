@@ -152,7 +152,7 @@ def tests : List TestCase :=
         let proof := constructProof H fixtureOne 0
         assertEq (expected := smtHeight) (actual := proof.siblings.size) "len"
     }
-  , { name := "constructProof_deterministic: same input → same output"
+  , { name := "constructProof: same input → same output"
     , body := do
         let p1 := constructProof H fixtureOne 0
         let p2 := constructProof H fixtureOne 0

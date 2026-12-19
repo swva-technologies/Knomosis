@@ -235,7 +235,7 @@ def tests : List TestCase :=
                    "depth incremented to MAX"
         | .error _ => assert false "should accept at depth = MAX - 1"
     }
-  , { name := "applyTransition_deterministic"
+  , { name := "applyTransition: same input, same result"
     , body := do
         -- Determinism is structurally `rfl`: equal inputs produce
         -- equal outputs.  We don't have BEq on `Except GameError

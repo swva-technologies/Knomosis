@@ -51,7 +51,7 @@ Coverage map:
   * §5.1 (WU A.1) — `secp256k1Order`, `secp256k1HalfOrder`,
     `secp256k1OrderBytes`, `ecdsaSignatureSize`,
     `ecdsaPublicKeyCompressedSize`, `ecdsaPublicKeyUncompressedSize`,
-    `verifyAdaptorIdentifier`, `Verify_deterministic`,
+    `verifyAdaptorIdentifier`,
     `isLowS`, `isLowSDecidable`.
   * §12.14 (test obligations) — exercised via
     `Test/Bridge/VerifyAdaptor.lean`.
@@ -214,14 +214,6 @@ its signature is fixed, and the trivially-true properties
 (determinism on equal inputs, the low-s threshold value) are
 re-asserted as theorems so that downstream callers can ascribe
 them as term-level API stability checks. -/
-
-/-- Determinism: equal inputs to `Verify` produce equal outputs.
-    Trivially true for any pure Lean `opaque`; restated here
-    so that the §12.14 contract ("the runtime adaptor must be
-    deterministic") has a Lean-level witness. -/
-theorem Verify_deterministic
-    (pk : PublicKey) (msg : ByteArray) (sig : Signature) :
-    Verify pk msg sig = Verify pk msg sig := rfl
 
 /-- The low-s threshold is exactly half the curve order
     (rounded down).  Sanity check that the constant is wired

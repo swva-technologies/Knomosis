@@ -107,19 +107,7 @@ def atomicConstructorTests : List TestCase :=
 
 /-- Sub-suite: API stability. -/
 def apiStabilityTests : List TestCase :=
-  [ { name := "disputeRewardActions_deterministic API stability"
-    , body := do
-        let _proof : ∀ (policy : DisputeRewardPolicy)
-                       (log₁ log₂ : List LogEntry)
-                       (d₁ d₂ : Dispute) (v₁ v₂ : Verdict),
-            log₁ = log₂ → d₁ = d₂ → v₁ = v₂ →
-            disputeRewardActions policy log₁ d₁ v₁ =
-            disputeRewardActions policy log₂ d₂ v₂ :=
-          fun policy l₁ l₂ d₁ d₂ v₁ v₂ hl hd hv =>
-            disputeRewardActions_deterministic policy l₁ l₂ d₁ d₂ v₁ v₂ hl hd hv
-        pure ()
-    }
-  , { name := "disputeRewardActions_emits_only_rewards API stability"
+  [ { name := "disputeRewardActions_emits_only_rewards API stability"
     , body := do
         let _proof : ∀ (policy : DisputeRewardPolicy)
                        (log : List LogEntry) (d : Dispute) (v : Verdict),
@@ -134,18 +122,6 @@ def apiStabilityTests : List TestCase :=
                        (log : List LogEntry) (d : Dispute) (v : Verdict),
             (disputeRewardActions policy log d v).length ≤ 1 + v.signers.length :=
           fun policy log d v => disputeRewardActions_length_bound policy log d v
-        pure ()
-    }
-  , { name := "applyVerdictWithRewardsUnchecked_deterministic API stability"
-    , body := do
-        let _proof : ∀ (P : AuthorityPolicy) (rewardPolicy : DisputeRewardPolicy)
-                       (es₁ es₂ g₁ g₂ : ExtendedState)
-                       (l₁ l₂ : List LogEntry) (v₁ v₂ : Verdict),
-            es₁ = es₂ → g₁ = g₂ → l₁ = l₂ → v₁ = v₂ →
-            applyVerdictWithRewardsUnchecked P rewardPolicy es₁ g₁ l₁ v₁ =
-            applyVerdictWithRewardsUnchecked P rewardPolicy es₂ g₂ l₂ v₂ :=
-          fun P rp e₁ e₂ g₁ g₂ l₁ l₂ v₁ v₂ he hg hl hv =>
-            applyVerdictWithRewardsUnchecked_deterministic P rp e₁ e₂ g₁ g₂ l₁ l₂ v₁ v₂ he hg hl hv
         pure ()
     }
   , { name := "union_challenger_left_bias_some API stability"

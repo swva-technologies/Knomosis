@@ -902,15 +902,6 @@ def verifySmtCellProof {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
     Bool :=
   proof.isWellFormed && decide (smtWalk key value proof = root)
 
-/-- Determinism: equal inputs to `verifySmtCellProof` yield
-    equal verdicts. -/
-theorem verifySmtCellProof_deterministic
-    {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (r₁ r₂ : ByteArray) (k₁ k₂ : K) (v₁ v₂ : V) (p₁ p₂ : SmtCellProof)
-    (h_r : r₁ = r₂) (h_k : k₁ = k₂) (h_v : v₁ = v₂) (h_p : p₁ = p₂) :
-    verifySmtCellProof r₁ k₁ v₁ p₁ = verifySmtCellProof r₂ k₂ v₂ p₂ := by
-  rw [h_r, h_k, h_v, h_p]
-
 /-! ## Completeness
 
 The verifier is *complete*: every well-formed proof verifies

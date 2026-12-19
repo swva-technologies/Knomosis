@@ -254,15 +254,16 @@ jobs:
         # does not carry as DEBT-witness-<unit> debt.
         run: lake exe headline_table --check
 
-      - name: lake exe consumer_report (QG.3, report mode)
+      - name: lake exe consumer_report --check (QG.3 / TR.5 ratchet)
         # Theorems that are neither @[headline] nor @[api] and that
         # nothing outside their file relies on, directly or through a
-        # consumed lemma chain.  Report mode: the count is published to
-        # the job summary; TR.5 works the list down and then switches
-        # this step to --fail.
+        # consumed lemma chain.  Failing mode since TR.5, as a ratchet:
+        # a NEW unconsumed theorem fails, and so does a baseline entry
+        # that is no longer unconsumed, so
+        # tools/consumer_report_baseline.txt only shrinks.
         run: |
-          lake exe consumer_report > consumer_report.txt
-          tail -n 1 consumer_report.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          lake exe consumer_report --check | tee consumer_report.txt
+          tail -n 1 consumer_report.txt >> "$GITHUB_STEP_SUMMARY"
 
       - name: every test module runs (no orphaned suites)
         # A test module the driver does not import is compiled by nothing

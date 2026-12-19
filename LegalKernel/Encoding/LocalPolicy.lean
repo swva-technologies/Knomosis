@@ -369,15 +369,6 @@ theorem localPolicyClause_encode_injective
            = Except.ok (c₂, []) := r₁.symm.trans r₂
   exact (Prod.mk.injEq _ _ _ _).mp (Except.ok.inj heq) |>.1
 
-/-- Determinism: equal inputs produce equal clause encodings.  The
-    structural form (encode is a function); useful for downstream
-    hashing arguments. -/
-theorem localPolicyClause_encode_deterministic
-    (c₁ c₂ : LocalPolicyClause) (h : c₁ = c₂) :
-    Encodable.encode (T := LocalPolicyClause) c₁ =
-    Encodable.encode (T := LocalPolicyClause) c₂ :=
-  h ▸ rfl
-
 /-! ## LocalPolicy encoding
 
 A `LocalPolicy` is encoded as the underlying `List
@@ -466,13 +457,6 @@ theorem localPolicy_encode_injective
   have heq : (Except.ok (p₁, ([] : Stream)) : Except DecodeError (LocalPolicy × Stream))
            = Except.ok (p₂, []) := r₁.symm.trans r₂
   exact (Prod.mk.injEq _ _ _ _).mp (Except.ok.inj heq) |>.1
-
-/-- Determinism for `LocalPolicy` encoding (structural). -/
-theorem localPolicy_encode_deterministic
-    (p₁ p₂ : LocalPolicy) (h : p₁ = p₂) :
-    Encodable.encode (T := LocalPolicy) p₁ =
-    Encodable.encode (T := LocalPolicy) p₂ :=
-  h ▸ rfl
 
 /-! ## §3.0 Encode-size bound
 
@@ -737,14 +721,6 @@ def LocalPolicies.decodeMap (s : Stream) :
 instance instEncodableLocalPolicies : Encodable LocalPolicies where
   encode := LocalPolicies.encodeMap
   decode := LocalPolicies.decodeMap
-
-/-- Determinism (structural): equal inputs produce equal encoded
-    bytes.  Trivially true; stated explicitly so the LP.2
-    deliverable is documented. -/
-theorem localPolicies_encodeMap_deterministic
-    (lp₁ lp₂ : LocalPolicies) (h : lp₁ = lp₂) :
-    LocalPolicies.encodeMap lp₁ = LocalPolicies.encodeMap lp₂ :=
-  h ▸ rfl
 
 /-- Determinism (extensional, via Equiv): two extensionally equal
     `LocalPolicies` tables encode to identical bytes, via

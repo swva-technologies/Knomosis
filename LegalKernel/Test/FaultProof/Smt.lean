@@ -387,7 +387,7 @@ def tests : List TestCase :=
         assert (¬ verifySmtCellProof any_root key value bad_proof)
           "wrong-sibling-size proof rejected"
     }
-  , { name := "verifySmtCellProof_deterministic spot-check"
+  , { name := "verifySmtCellProof: same input, same verdict"
     , body := do
         let key : UInt64 := 42
         let value : UInt64 := 100

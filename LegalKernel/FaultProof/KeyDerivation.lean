@@ -51,13 +51,6 @@ theorem smtPathFromNat_length (k : Nat) (smtHeight : Nat) :
   unfold smtPathFromNat
   simp [List.length_map, List.length_range]
 
-/-- Determinism: equal keys + heights ⇒ equal paths. -/
-theorem smtPathFromNat_deterministic
-    (k₁ k₂ height₁ height₂ : Nat)
-    (h_k : k₁ = k₂) (h_h : height₁ = height₂) :
-    smtPathFromNat k₁ height₁ = smtPathFromNat k₂ height₂ := by
-  rw [h_k, h_h]
-
 /-! ## Aliasing analysis
 
 Two distinct keys `k₁ ≠ k₂` map to the same SMT path iff
@@ -398,10 +391,6 @@ theorem smtCellKey_injective_under_collision_free
     t₁ = t₂ := by
   apply h_preimage_inj
   exact h_cf _ (by simp) _ (by simp) h_key
-
-/-- The key derivation is deterministic. -/
-theorem smtCellKey_deterministic (t₁ t₂ : CellTag) (h : t₁ = t₂) :
-    smtCellKey t₁ = smtCellKey t₂ := by rw [h]
 
 end FaultProof
 end LegalKernel

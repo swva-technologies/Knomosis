@@ -575,16 +575,6 @@ def applyTransitionWith
 abbrev applyTransition : GameState → GameTransition → Except GameError GameState :=
   applyTransitionWith Authority.Verify
 
-/-! ## Decidability + determinism -/
-
-/-- `applyTransition` is deterministic: equal inputs produce
-    equal outputs.  Mechanical via `rfl`. -/
-theorem applyTransition_deterministic
-    (gs₁ gs₂ : GameState) (t₁ t₂ : GameTransition)
-    (h_gs : gs₁ = gs₂) (h_t : t₁ = t₂) :
-    applyTransition gs₁ t₁ = applyTransition gs₂ t₂ := by
-  rw [h_gs, h_t]
-
 /-! ## Game well-formedness (§12.4.6 / WU H.4.6) -/
 
 /-- Helper: the pending-midpoint constraint as a decidable

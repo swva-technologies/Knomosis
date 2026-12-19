@@ -114,9 +114,9 @@ edit accidentally cleared `tests`.
 
 Each is **fixture-only** (no per-theorem coverage); they verify
 that the helper produces the documented shape and that
-deterministic encoding holds on the chosen fixtures (a property
-already shipped by `state_encode_deterministic`, but re-asserted
-here on the EI fixtures to detect drift in the generator). -/
+deterministic encoding holds on the chosen fixtures (true of any
+function, re-asserted here on the EI fixtures to detect drift in the
+generator). -/
 
 /-- `genTreeMap .empty` is the canonical empty map: no key is
     present.  Catches a future regression where someone "fills in"

@@ -130,14 +130,7 @@ def tests : List TestCase :=
         assert (! (w1 == w3)) "distinct pending"
     }
   -- Audit-1: encoding determinism API stability (§7.1.4 deliverable)
-  , { name := "bridgeState_encode_deterministic: term-level API (audit-1)"
-    , body := do
-        let _t : ∀ (bs₁ bs₂ : BridgeState) (_h : bs₁ = bs₂),
-                   Encodable.encode (T := BridgeState) bs₁ =
-                   Encodable.encode (T := BridgeState) bs₂ :=
-          bridgeState_encode_deterministic
-        pure ()
-    }
+
   , { name := "depositRecord_roundtrip: term-level API (audit-1)"
     , body := do
         let _t :
@@ -149,26 +142,6 @@ def tests : List TestCase :=
                     (LegalKernel.Encoding.Bridge.DepositRecord.encode rec ++ rest) =
                   Except.ok (rec, rest) :=
           @depositRecord_roundtrip
-        pure ()
-    }
-  , { name := "depositRecord_encode_deterministic: term-level API (audit-1)"
-    , body := do
-        let _t :
-            ∀ (rec₁ rec₂ : LegalKernel.Bridge.DepositRecord),
-              rec₁ = rec₂ →
-                LegalKernel.Encoding.Bridge.DepositRecord.encode rec₁ =
-                  LegalKernel.Encoding.Bridge.DepositRecord.encode rec₂ :=
-          @depositRecord_encode_deterministic
-        pure ()
-    }
-  , { name := "pendingWithdrawal_encode_deterministic: term-level API (audit-1)"
-    , body := do
-        let _t :
-            ∀ (wd₁ wd₂ : LegalKernel.Bridge.PendingWithdrawal),
-              wd₁ = wd₂ →
-                LegalKernel.Encoding.Bridge.PendingWithdrawal.encode wd₁ =
-                  LegalKernel.Encoding.Bridge.PendingWithdrawal.encode wd₂ :=
-          @pendingWithdrawal_encode_deterministic
         pure ()
     }
   , { name := "pendingWithdrawal_roundtrip: term-level API (EI.7.b precursor)"

@@ -232,17 +232,6 @@ theorem isFinalised_implies_no_upheld_against
     Bool.not_eq_true' _ |>.mp h_no_upheld
   exact hasUpheldInRange_false_implies log _ _ h_eq
 
-/-! ## isFinalised determinism -/
-
-/-- `isFinalised` is deterministic: equal inputs produce equal
-    booleans. -/
-theorem isFinalised_deterministic
-    (fsnap₁ fsnap₂ : FinalisableSnapshot) (b₁ b₂ w₁ w₂ : Nat)
-    (log₁ log₂ : List LogEntry)
-    (hf : fsnap₁ = fsnap₂) (hb : b₁ = b₂) (hw : w₁ = w₂) (hl : log₁ = log₂) :
-    isFinalised fsnap₁ b₁ w₁ log₁ = isFinalised fsnap₂ b₂ w₂ log₂ := by
-  rw [hf, hb, hw, hl]
-
 /-! ## §8.2 / §8.3 — `extractFinalisedProof`
 
 Combines `extractProof` (§8.2) with the §8.3 finalisation predicate:
@@ -289,17 +278,6 @@ theorem extractFinalisedProof_consistent_with_root
   case isFalse h_not_fin =>
     -- Not finalised; extractFinalisedProof returned none, contradicting h.
     exact absurd h (by simp)
-
-/-- `extractFinalisedProof` is deterministic: equal inputs produce
-    equal proof outputs. -/
-theorem extractFinalisedProof_deterministic
-    (fsnap₁ fsnap₂ : FinalisableSnapshot) (b₁ b₂ w₁ w₂ : Nat)
-    (log₁ log₂ : List LogEntry) (idx₁ idx₂ : WithdrawalId)
-    (hf : fsnap₁ = fsnap₂) (hb : b₁ = b₂) (hw : w₁ = w₂)
-    (hl : log₁ = log₂) (hi : idx₁ = idx₂) :
-    extractFinalisedProof fsnap₁ b₁ w₁ log₁ idx₁ =
-      extractFinalisedProof fsnap₂ b₂ w₂ log₂ idx₂ := by
-  rw [hf, hb, hw, hl, hi]
 
 /-- Negative: an unfinalised snapshot returns `none` regardless of
     the underlying snapshot's pending state. -/

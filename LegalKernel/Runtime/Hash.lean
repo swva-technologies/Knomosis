@@ -21,8 +21,7 @@ library.  This module ships a **deterministic Lean-native fallback**
 — FNV-1a-64 zero-padded to 32 bytes — so that the runtime, replay
 tool, and snapshot machinery can compose end-to-end without an
 external dependency, and so that every chain-related theorem
-(`hashBytes_deterministic`, `hashStream_deterministic`,
-`hashBytes_size`, `hashStream_size`) is provable inside Lean.
+(`hashBytes_size`, `hashStream_size`) is provable inside Lean.
 
 Audit-3.1 unifies the on-disk hash width to a fixed 32 bytes
 (matching BLAKE3-256), eliminates the variable-width chain
@@ -240,25 +239,10 @@ def zeroHash : ContentHash :=
 /-! ## Determinism (the headline property)
 
 `hashBytes` and friends are pure Lean functions, so equal inputs
-trivially produce equal outputs.  Stated explicitly so the Phase-5
+produce equal outputs by construction — which is what the Phase-5
 acceptance gate ("the replay tool reproduces the runtime's state
-hash") is documented. -/
-
-/-- Determinism: equal byte inputs produce equal hashes. -/
-theorem hashBytes_deterministic (bs₁ bs₂ : ByteArray) (h : bs₁ = bs₂) :
-    hashBytes bs₁ = hashBytes bs₂ :=
-  h ▸ rfl
-
-/-- Determinism: equal stream inputs produce equal hashes. -/
-theorem hashStream_deterministic (s₁ s₂ : Stream) (h : s₁ = s₂) :
-    hashStream s₁ = hashStream s₂ :=
-  h ▸ rfl
-
-/-- Determinism: equal `Encodable` inputs produce equal hashes. -/
-theorem hashEncodable_deterministic {T : Type} [Encodable T]
-    (v₁ v₂ : T) (h : v₁ = v₂) :
-    hashEncodable v₁ = hashEncodable v₂ :=
-  h ▸ rfl
+hash") rests on.  A congruence lemma restating it was removed
+(remediation plan TR.5). -/
 
 /-! ## Output-shape lemma
 

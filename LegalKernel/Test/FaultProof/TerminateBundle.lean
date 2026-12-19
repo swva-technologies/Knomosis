@@ -287,15 +287,6 @@ def tests : List TestCase :=
           fun es entry idx => buildTerminateBundle es entry idx
         assert true "API exists"
     }
-  , { name := "buildTerminateBundle_deterministic API stable"
-    , body := do
-        let _proof : ∀ (es₁ es₂ : ExtendedState) (e₁ e₂ : LogEntry),
-            es₁ = es₂ → e₁ = e₂ →
-            buildTerminateBundle es₁ e₁ = buildTerminateBundle es₂ e₂ :=
-          fun es₁ es₂ e₁ e₂ h_es h_e =>
-            buildTerminateBundle_deterministic es₁ es₂ e₁ e₂ h_es h_e
-        assert true "API exists"
-    }
   , { name := "buildTerminateBundle_actionKind API stable"
     , body := do
         let _proof : ∀ (es : ExtendedState) (entry : LogEntry),

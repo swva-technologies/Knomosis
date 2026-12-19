@@ -134,21 +134,6 @@ def tests : List TestCase :=
           @hasUpheldInRange_false_implies
         pure ()
     }
-  -- isFinalised_deterministic
-  , { name := "isFinalised_deterministic: term-level API"
-    , body := do
-        let _t :
-            ∀ (fsnap₁ fsnap₂ : LegalKernel.Bridge.FinalisableSnapshot) (b₁ b₂ w₁ w₂ : Nat)
-              (log₁ log₂ : List LegalKernel.Runtime.LogEntry),
-              fsnap₁ = fsnap₂ →
-                b₁ = b₂ →
-                  w₁ = w₂ →
-                    log₁ = log₂ →
-                      LegalKernel.Bridge.isFinalised fsnap₁ b₁ w₁ log₁ =
-                        LegalKernel.Bridge.isFinalised fsnap₂ b₂ w₂ log₂ :=
-          @isFinalised_deterministic
-        pure ()
-    }
   , { name := "isFinalised: deterministic on same inputs"
     , body := do
         let r1 := isFinalised emptyFsnap 5000 100 []
@@ -200,22 +185,6 @@ def tests : List TestCase :=
                     (LegalKernel.Runtime.Snapshot.bridgeWithdrawalRoot fsnap.snapshot) =
                   Bool.true :=
           @extractFinalisedProof_consistent_with_root
-        pure ()
-    }
-  , { name := "extractFinalisedProof_deterministic: term-level API"
-    , body := do
-        let _t :
-            ∀ (fsnap₁ fsnap₂ : LegalKernel.Bridge.FinalisableSnapshot) (b₁ b₂ w₁ w₂ : Nat)
-              (log₁ log₂ : List LegalKernel.Runtime.LogEntry)
-              (idx₁ idx₂ : LegalKernel.Bridge.WithdrawalId),
-              fsnap₁ = fsnap₂ →
-                b₁ = b₂ →
-                  w₁ = w₂ →
-                    log₁ = log₂ →
-                      idx₁ = idx₂ →
-                        LegalKernel.Bridge.extractFinalisedProof fsnap₁ b₁ w₁ log₁ idx₁ =
-                          LegalKernel.Bridge.extractFinalisedProof fsnap₂ b₂ w₂ log₂ idx₂ :=
-          @extractFinalisedProof_deterministic
         pure ()
     }
   , { name := "extractFinalisedProof_unfinalised: term-level API"

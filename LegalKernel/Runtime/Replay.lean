@@ -28,7 +28,7 @@ non-determinism bug.
 **Determinism property.**  The kernel's `apply_admissible` is a pure
 Lean function (no IO, no global state, no concurrency).  Replay
 calls it on the same inputs in the same order, so equal logs produce
-equal final states (`replay_deterministic`).  This is what the
+equal final states — a property of `replay`'s type, not a lemma.  This is what the
 Phase-5 acceptance gate requires.
 
 **Admissibility witness reconstruction.**  Each `LogEntry` carries
@@ -542,15 +542,6 @@ def replayHash
 is what allows an auditor running the replay tool on a separate
 machine (or at a separate time) to reproduce the runtime's
 `StateHash` byte-for-byte. -/
-
-/-- Determinism: equal inputs produce equal replay results. -/
-theorem replay_deterministic
-    (P : AuthorityPolicy)
-    (genesis₁ genesis₂ : ExtendedState)
-    (entries₁ entries₂ : List LogEntry)
-    (h_g : genesis₁ = genesis₂) (h_e : entries₁ = entries₂) :
-    replay P genesis₁ entries₁ = replay P genesis₂ entries₂ := by
-  rw [h_g, h_e]
 
 /-- Empty-log replay returns the genesis state.  Trivial but
     documents the acceptance condition for a fresh deployment. -/

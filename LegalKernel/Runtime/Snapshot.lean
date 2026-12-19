@@ -249,14 +249,5 @@ state as a fresh-replay-from-genesis replica" is the
 `replicaFromSnapshot` value-level test in
 `LegalKernel/Test/Runtime/Snapshot.lean`. -/
 
-/-- Determinism: equal inputs to `takeSnapshot` produce equal
-    snapshot records. -/
-theorem takeSnapshot_deterministic
-    (state₁ state₂ : ExtendedState) (seed₁ seed₂ : ContentHash)
-    (idx₁ idx₂ : Nat)
-    (h_s : state₁ = state₂) (h_h : seed₁ = seed₂) (h_i : idx₁ = idx₂) :
-    takeSnapshot state₁ seed₁ idx₁ = takeSnapshot state₂ seed₂ idx₂ := by
-  rw [h_s, h_h, h_i]
-
 end Runtime
 end LegalKernel

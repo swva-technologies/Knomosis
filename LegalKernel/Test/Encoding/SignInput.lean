@@ -95,16 +95,6 @@ def signInputDeterministic : TestCase := {
     else throw <| IO.userError "non-deterministic"
 }
 
-/-- Term-level API check. -/
-def signInputDeterministicAPI : TestCase := {
-  name := "signInput_deterministic API stability"
-  body := do
-    let _proof : ∀ (a : Action) (s : ActorId) (n : Nonce) (d : ByteArray),
-        signInput a s n d = signInput a s n d :=
-      signInput_deterministic
-    pure ()
-}
-
 /-- Term-level API check: nonempty bound. -/
 def signInputNonemptyAPI : TestCase := {
   name := "signInput_nonempty API stability"
@@ -118,7 +108,7 @@ def signInputNonemptyAPI : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [signInputDomainPrefix, crossDeploymentDistinct, crossActionDistinct,
-   crossNonceDistinct, signInputDeterministic, signInputDeterministicAPI,
+   crossNonceDistinct, signInputDeterministic,
    signInputNonemptyAPI]
 
 end SignInputTests

@@ -24,8 +24,8 @@ Covered rejection paths:
 
 The other plan-spec #271 items (depth overflow, timeout during
 active turn) are direct consequences of the same case-match
-discipline and are exercised by the existing
-`applyTransition_deterministic` theorem in `Game.lean`.
+discipline (`applyTransition` is a function of the game state and
+the transition).
 
 This module is **not** part of the trusted computing base.
 -/

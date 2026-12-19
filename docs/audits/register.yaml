@@ -29,6 +29,16 @@
     - decl: bridge_chain_accounting_equation
     - note: "Closed by CB.3 (chain_conserves over RuntimeReachable) and CB.4 (solvency)"
 
+- id: DEBT-unconsumed-theorems
+  source: tools/consumer_report_baseline.txt
+  title: "964 theorems are neither headline nor API and have no consumer outside their module (606 pinned only by tests)"
+  severity: low
+  status: open
+  owner: QG.3
+  evidence:
+    - file: tools/consumer_report_baseline.txt
+    - note: "Shrink-only ratchet since TR.5 (consumer_report --check in CI). Each entry is consumed, tagged @[api]/@[headline], or deleted; closure target M4"
+
 # ---------------------------------------------------------------- audit 19
 
 - id: A19-C-1

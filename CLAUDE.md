@@ -90,7 +90,7 @@ lake exe api_stability_audit        # term-level API-pin gate
 lake exe decl_registry --list       # every theorem with module + @[headline]/@[api] tags (QG.0)
 lake exe axiom_sweep                # axiom footprint of EVERY non-test theorem (QG.1)
 lake exe vacuity_gate               # every @[headline] has a non-vacuity witness (QG.2)
-lake exe consumer_report            # unconsumed, untagged theorems (QG.3; report mode)
+lake exe consumer_report --check    # no new unconsumed theorem (QG.3/TR.5 shrink-only ratchet)
 lake exe lex_lint                   # Lex registry + sidecar gate
 lake exe lex_codegen --check        # Lex codegen-consistency gate
 lake exe lex_codegen --canonical --check  # Lex canonical-manifest gate
@@ -327,8 +327,8 @@ knomosis/
 │   └── Test/                  -- Lex test modules
 ├── Deployments/Examples/      -- worked example deployments (UsdClearing, GasPool)
 ├── Tools/                     -- non-Lex audit binaries + shared Common library
-├── tools/                     -- stub/naming audit allowlists (absent by
-│                                 default: a missing file is an empty allowlist)
+├── tools/                     -- consumer_report ratchet baseline; stub/naming
+│                                 audit allowlists when present
 ├── codemaps/                  -- generated per-language navigation maps (CI gate)
 ├── solidity/                  -- Workstreams E + H + GP + AX: L1 mirror contracts
 │                                 (see solidity/README.md)

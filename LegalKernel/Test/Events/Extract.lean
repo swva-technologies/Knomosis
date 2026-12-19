@@ -271,18 +271,6 @@ def determinism : TestCase := {
     else throw <| IO.userError "non-deterministic extractEvents"
 }
 
-/-- Term-level API: `extractEvents_deterministic`. -/
-def determinismAPI : TestCase := {
-  name := "extractEvents_deterministic API stability"
-  body := do
-    let _proof : ∀ (pre₁ post₁ : ExtendedState) (st₁ : SignedAction)
-                   (pre₂ post₂ : ExtendedState) (st₂ : SignedAction),
-                   pre₁ = pre₂ → post₁ = post₂ → st₁ = st₂ →
-                   extractEvents pre₁ post₁ st₁ = extractEvents pre₂ post₂ st₂ :=
-      extractEvents_deterministic
-    pure ()
-}
-
 /-- Term-level API: `extractEvents_nonempty`. -/
 def nonemptyAPI : TestCase := {
   name := "extractEvents_nonempty API stability"
@@ -686,7 +674,7 @@ def tests : List TestCase :=
    mintTwoEvents, burnTwoEvents, rewardThreeEvents,
    rewardZeroAmountEmitsRewardIssued, transferNoRewardIssued,
    selfTransferOneEvent,
-   determinism, determinismAPI, nonemptyAPI,
+   determinism, nonemptyAPI,
    depositEmitsCredited, withdrawEmitsRequested,
    depositZeroAmountEmitsCredited,
    depositEmitsCreditedAPI, withdrawEmitsRequestedAPI,

@@ -504,18 +504,6 @@ instance instEncodableVerdict : Encodable Verdict where
   encode := Verdict.encode
   decode := Verdict.decode
 
-/-- Determinism: equal inputs produce equal verdict encodings.  The
-    structural form (encode is a function); useful for downstream
-    hashing arguments. -/
-theorem verdict_encode_deterministic (v₁ v₂ : Verdict) (h : v₁ = v₂) :
-    Encodable.encode (T := Verdict) v₁ = Encodable.encode (T := Verdict) v₂ :=
-  h ▸ rfl
-
-/-- Determinism for `Dispute` encoding. -/
-theorem dispute_encode_deterministic (d₁ d₂ : Dispute) (h : d₁ = d₂) :
-    Encodable.encode (T := Dispute) d₁ = Encodable.encode (T := Dispute) d₂ :=
-  h ▸ rfl
-
 /-! ## Round-trip lemmas for Verdict's list components
 
 The `Verdict` round-trip composes:

@@ -162,11 +162,6 @@ theorem commitExtendedState_size (es : ExtendedState) :
     (commitExtendedState es).size = 32 :=
   smtRootListAux_size smtDepth _
 
-/-- Determinism. -/
-theorem commitExtendedState_deterministic
-    (es₁ es₂ : ExtendedState) (h : es₁ = es₂) :
-    commitExtendedState es₁ = commitExtendedState es₂ := by rw [h]
-
 /-! ## Coverage
 
 The enumeration is only as good as its completeness: a cell the

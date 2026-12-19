@@ -218,14 +218,6 @@ def verdictTests : List TestCase :=
           fun h hc => verdict_roundtrip_empty _ h hc
         pure ()
     }
-  , { name := "verdict_encode_deterministic API stability"
-    , body := do
-        let _proof :
-            ∀ v₁ v₂ : Verdict, v₁ = v₂ →
-            Encodable.encode (T := Verdict) v₁ = Encodable.encode (T := Verdict) v₂ :=
-          fun v₁ v₂ h => verdict_encode_deterministic v₁ v₂ h
-        pure ()
-    }
   , { name := "Audit-3.5: Verdict.canonical decides true for sorted fixture"
     , body := do
         -- fixtureVerdict's signatures = [(1, _), (2, _)]: strictly ascending.

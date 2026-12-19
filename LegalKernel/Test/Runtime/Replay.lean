@@ -188,18 +188,6 @@ def multiEntryFailsAtFirst : TestCase := {
       throw <| IO.userError s!"expected notAdmissible at idx 0, got {repr other}"
 }
 
-/-- Term-level API: `replay_deterministic`. -/
-def deterministicAPI : TestCase := {
-  name := "replay_deterministic API stability"
-  body := do
-    let _proof : ∀ (P : AuthorityPolicy) (g₁ g₂ : ExtendedState)
-                   (e₁ e₂ : List LogEntry),
-                   g₁ = g₂ → e₁ = e₂ →
-                   replay P g₁ e₁ = replay P g₂ e₂ :=
-      replay_deterministic
-    pure ()
-}
-
 /-- Term-level API: `replay_empty`. -/
 def emptyAPI : TestCase := {
   name := "replay_empty API stability"
@@ -215,7 +203,7 @@ def tests : List TestCase :=
   [replayEmpty, replayEmptyHash, replayDeterministic,
    chainBrokenRejected, notAdmissibleRejected,
    replayFromSeedEmpty, replayFromSeedChainBroken, multiEntryFailsAtFirst,
-   deterministicAPI, emptyAPI]
+   emptyAPI]
 
 end ReplayTests
 end LegalKernel.Test.Runtime

@@ -151,15 +151,6 @@ def emptyVsSingle : TestCase := {
     else throw <| IO.userError "empty and single-byte hashed identically"
 }
 
-/-- Term-level API: `hashBytes_deterministic`. -/
-def hashDeterministicAPI : TestCase := {
-  name := "hashBytes_deterministic API stability"
-  body := do
-    let _proof : ∀ (b₁ b₂ : ByteArray), b₁ = b₂ → hashBytes b₁ = hashBytes b₂ :=
-      hashBytes_deterministic
-    pure ()
-}
-
 /-- Term-level API: `hashBytes_size`. -/
 def hashBytesSizeAPI : TestCase := {
   name := "hashBytes_size API stability"
@@ -187,21 +178,12 @@ def padTo32SizeAPI : TestCase := {
     pure ()
 }
 
-/-- Term-level API: `hashStream_deterministic`. -/
-def hashStreamDeterministicAPI : TestCase := {
-  name := "hashStream_deterministic API stability"
-  body := do
-    let _proof : ∀ (s₁ s₂ : Stream), s₁ = s₂ → hashStream s₁ = hashStream s₂ :=
-      hashStream_deterministic
-    pure ()
-}
-
 /-- All tests in this suite. -/
 def tests : List TestCase :=
   [fnvEmpty, fnvSingleZero, determinism, hashSize, fallbackPaddingZero,
    zeroHashSize, fallbackIdentifier, fallbackNotProduction, avalanche,
-   emptyVsSingle, hashDeterministicAPI, hashBytesSizeAPI, hashStreamSizeAPI,
-   padTo32SizeAPI, hashStreamDeterministicAPI]
+   emptyVsSingle, hashBytesSizeAPI, hashStreamSizeAPI,
+   padTo32SizeAPI]
 
 end HashTests
 end LegalKernel.Test.Runtime

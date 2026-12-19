@@ -50,33 +50,7 @@ def tests : List TestCase :=
         assert true "API exists"
     }
     -- ## #228
-  , { name := "#228: kernelStep_encode_deterministic API stable"
-    , body := do
-        let _ :
-            ∀ (s₁ s₂ : LegalKernel.FaultProof.KernelStep),
-              s₁ = s₂ →
-                LegalKernel.Encoding.KernelStep.encode s₁ =
-                  LegalKernel.Encoding.KernelStep.encode s₂ :=
-          @kernelStep_encode_deterministic
-        assert true "API exists"
-    }
-  , { name := "#228 value-level: equal KernelSteps produce equal bytes"
-    , body := do
-        let st : Authority.SignedAction := {
-          action := .freezeResource 1,
-          signer := 0, nonce := 0, sig := ByteArray.empty }
-        let s : FaultProof.KernelStep := {
-          preStateCommit := ByteArray.empty,
-          signedAction := st,
-          postStateCommit := ByteArray.empty,
-          l2LogIndex := 0,
-          bundle := { cells := [(.budgetPolicy, ByteArray.empty)],
-                      proof := { gapMask := ByteArray.empty, siblings := #[] } } }
-        let h_eq : s = s := rfl
-        let h := kernelStep_encode_deterministic s s h_eq
-        let _ := h
-        assert true "determinism holds value-level"
-    }
+
     -- ## #229 distinguish-inputs
   , { name := "#229: kernelStep_encode_distinguishes_inputs API stable"
     , body := do
@@ -87,13 +61,7 @@ def tests : List TestCase :=
         assert true "API exists"
     }
     -- ## #272
-  , { name := "#272: gameState_encode_deterministic API stable"
-    , body := do
-        let _proof : ∀ (g₁ g₂ : LegalKernel.FaultProof.GameState), g₁ = g₂ →
-            Encoding.GameState.encode g₁ = Encoding.GameState.encode g₂ :=
-          fun g₁ g₂ h => gameState_encode_deterministic g₁ g₂ h
-        assert true "API exists"
-    }
+
   , { name := "#272: gameState_encode_distinguishes_inputs API stable"
     , body := do
         let _proof : ∀ (g₁ g₂ : LegalKernel.FaultProof.GameState),

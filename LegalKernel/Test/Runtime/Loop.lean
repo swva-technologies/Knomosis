@@ -159,17 +159,6 @@ def processPureRejection : TestCase := {
       throw <| IO.userError "BUG: base-inadmissible action mis-reported as .budgetRejected"
 }
 
-/-- Term-level API: `processPure_deterministic`. -/
-def deterministicAPI : TestCase := {
-  name := "processPure_deterministic API stability"
-  body := do
-    let _proof : ∀ (rs₁ rs₂ : RuntimeState) (st₁ st₂ : SignedAction),
-                   rs₁ = rs₂ → st₁ = st₂ →
-                   processPure rs₁ st₁ = processPure rs₂ st₂ :=
-      processPure_deterministic
-    pure ()
-}
-
 /-- Bootstrap then bootstrap again: a fresh log followed by a
     re-bootstrap (no actions in between) should produce identical
     `RuntimeState`s.  This catches cases where bootstrap mutates
@@ -489,7 +478,7 @@ def processPureBudgetGatedAPI : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [bootstrapEmpty, processInadmissible, processBatchAllReject,
-   processPureDeterministic, processPureRejection, deterministicAPI,
+   processPureDeterministic, processPureRejection,
    bootstrapTwiceIdempotent, bootstrapFromSnapshotSurfacesSnapshotError,
    bootstrapFromSnapshotIndexOverrun, bootstrapFromSnapshotEmptyTail,
    bootstrapFromSnapshotDropsPreSnapEntries, bootstrapFromSnapshotPartialSlice,

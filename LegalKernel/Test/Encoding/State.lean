@@ -66,28 +66,6 @@ def stateEncodeOrderInvariant : TestCase := {
     else throw <| IO.userError "different insertion orders produced different bytes"
 }
 
-/-- Term-level API check: `state_encode_deterministic`. -/
-def stateDeterministicAPI : TestCase := {
-  name := "state_encode_deterministic API stability"
-  body := do
-    let _proof : ∀ (s₁ s₂ : LegalKernel.State), s₁ = s₂ →
-      Encodable.encode (T := LegalKernel.State) s₁ =
-      Encodable.encode (T := LegalKernel.State) s₂ :=
-      state_encode_deterministic
-    pure ()
-}
-
-/-- Term-level API check: `extendedState_encode_deterministic`. -/
-def extendedStateDeterministicAPI : TestCase := {
-  name := "extendedState_encode_deterministic API stability"
-  body := do
-    let _proof : ∀ (es₁ es₂ : ExtendedState), es₁ = es₂ →
-      Encodable.encode (T := ExtendedState) es₁ =
-      Encodable.encode (T := ExtendedState) es₂ :=
-      extendedState_encode_deterministic
-    pure ()
-}
-
 /-- Term-level API check: `balanceMap_encode_deterministic_of_equiv`. -/
 def balanceMapEquivAPI : TestCase := {
   name := "balanceMap_encode_deterministic_of_equiv API stability"
@@ -735,7 +713,7 @@ def tests : List TestCase :=
    decoderRejectsNarrowHeadBalance, decoderRoundtripsBalanceAtNarrowOverflow,
    encoderSeparatesBalancesDifferingByNarrowModulus,
    stateEncodeDecodeEncodeIdempotent,
-   stateDeterministicAPI, extendedStateDeterministicAPI, balanceMapEquivAPI,
+   balanceMapEquivAPI,
    -- LP.3:
    extendedStateLocalPoliciesRoundtrip,
    extendedStateMultiActorPoliciesRoundtrip,
