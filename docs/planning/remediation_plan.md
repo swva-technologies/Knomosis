@@ -1133,6 +1133,23 @@ endpoint becomes a runtime dependency of every observer.
 defeat any number of colluding adversaries, with a confirmation delay
 bounded independently of their number.
 
+**Prior work (PB.1, `docs/planning/prior_art.md` §1).**  No
+machine-checked proof of BoLD, Dave or any all-vs-all dispute protocol
+was found as of 2026-12-19.  Two-party games are mechanised:
+Ceresa and Sánchez, "Towards a Mechanization of Fraud Proof Games in
+Lean" (FMBC 2025), proves winning strategies for an honest challenger
+and an honest defender in refereed-delegation arbitration games over
+an abstract disputed step; `Tongji708A/verified-arbitrum` describes a
+Lean proof of the 2018 Arbitrum bisection game.  EP cites both and
+differs in three ways it states wherever it is described: the
+protocol is all-vs-all (one honest party against any number of
+colluding adversaries, with a delay bound independent of their
+number), the disputed step is the concrete one-step verifier VS
+proves sound over the committed state, and the model is the deployed
+contract's, held to it by the MX corpus.  EP.2 and EP.3 first check
+whether the Ceresa and Sánchez game abstractions can carry the
+model.
+
 **Shape in Knomosis terms.**  A batch has at most 2^16 actions and each
 action is one step, so a single challenge level suffices; BoLD's block,
 big-step and small-step levels are not needed.
@@ -1421,9 +1438,9 @@ counts, the defects MX finds, and the vacuity witnesses.
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | PB.1 | M | none | Prior-art search (§7.4) | `docs/planning/prior_art.md` |
-| PB.2 | L | M5, PB.1 | Paper A: a mechanised state commitment and one-step fault-proof verifier in Lean 4. Contributions: the cell layout and root injectivity under scoped collision-freeness; the deduplicating multiproof; verifier soundness and completeness for every adjudicable action (VS, GL.4); the link to the executable step (RX, KR); generated differential testing of two hand-written mirrors (MX), the defects it found, and the verified mirror (MV) | Submitted to the first suitable proof-engineering venue (CPP, ITP or FMBC, checked against current calls) whose deadline follows M5 |
+| PB.2 | L | M5, PB.1 | Paper A: a mechanised state commitment and one-step fault-proof verifier in Lean 4. Contributions: the cell layout and root injectivity under scoped collision-freeness; the deduplicating multiproof; verifier soundness and completeness for every adjudicable action (VS, GL.4); the link to the executable step (RX, KR); generated differential testing of two hand-written mirrors (MX), the defects it found, and the verified mirror (MV).  The game is not a contribution: two-party fraud-proof games are already mechanised in Lean (Ceresa and Sánchez, FMBC 2025), which the related-work section cites (`docs/planning/prior_art.md`) | Submitted to the first suitable proof-engineering venue (CPP, ITP or FMBC, checked against current calls) whose deadline follows M5 |
 | PB.3 | M | PB.2 | Artefact: tagged release, a container that builds in under ten minutes, a script printing each paper claim beside its theorem and `#print axioms`, the vacuity witnesses | Passes an artefact-evaluation dry run by the external reader |
-| PB.4 | L | M5, EP.5b | Paper A2: a mechanised safety (and, if EP.6 lands, delay) proof for an all-vs-all dispute protocol with a concrete one-step verifier, deployed and audited; stronger than A if PB.1 finds no prior mechanisation | Drafted after paper A is submitted |
+| PB.4 | L | M5, EP.5b | Paper A2: a mechanised safety (and, if EP.6 lands, delay) proof for an all-vs-all dispute protocol with a concrete one-step verifier, deployed and audited; PB.1 found none of an all-vs-all protocol; the related-work section positions it against the two-party mechanisations (Ceresa and Sánchez, FMBC 2025; `verified-arbitrum`) and claims only what all-vs-all and the concrete verifier add | Drafted after paper A is submitted |
 | PB.5 | M | M5, TR.0 | Paper B, independent: an experience report on failure modes of agent-written proofs, with the audit's findings as the taxonomy, QG.2 and QG.3 as the tools, and counts before and after each phase against `v0.14.1-audit` | Draft circulated |
 
 ---
