@@ -76,6 +76,12 @@ on:
       - 'LegalKernel/Runtime/Hash.lean'
       - 'LegalKernel/Test/Bridge/HashAdaptor.lean'
       - 'LegalKernel/Test/Bridge/CrossCheck/**'
+      # The corpora are generated from these modules; a change to any
+      # of them can move a byte the cross-stack check compares (QG.5).
+      - 'LegalKernel/FaultProof/**'
+      - 'LegalKernel/Encoding/**'
+      - 'LegalKernel/Laws/**'
+      - 'LegalKernel/Authority/**'
       - 'solidity/test/CrossCheck/**'
       - 'lakefile.lean'
       - 'lean-toolchain'
@@ -90,6 +96,12 @@ on:
       - 'LegalKernel/Runtime/Hash.lean'
       - 'LegalKernel/Test/Bridge/HashAdaptor.lean'
       - 'LegalKernel/Test/Bridge/CrossCheck/**'
+      # The corpora are generated from these modules; a change to any
+      # of them can move a byte the cross-stack check compares (QG.5).
+      - 'LegalKernel/FaultProof/**'
+      - 'LegalKernel/Encoding/**'
+      - 'LegalKernel/Laws/**'
+      - 'LegalKernel/Authority/**'
       - 'solidity/test/CrossCheck/**'
       - 'lakefile.lean'
       - 'lean-toolchain'

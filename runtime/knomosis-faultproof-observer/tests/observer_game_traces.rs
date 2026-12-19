@@ -347,6 +347,13 @@ fn locate_fixture() -> Option<PathBuf> {
     if fixture.exists() {
         Some(fixture)
     } else {
+        // The corpus is committed; under CI its absence is a deleted or
+        // moved fixture, not a fresh checkout, so fail rather than skip.
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "observer_game_traces.json is absent under CI; restore it or \
+             regenerate via `KNOMOSIS_FIXTURES_OVERWRITE=1 lake test`"
+        );
         None
     }
 }

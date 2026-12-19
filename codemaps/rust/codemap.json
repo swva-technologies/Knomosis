@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "a0abd8695d809f4713554207b67791744e6510f4e0747726b553a95a6cae655e"
+    "source_digest": "f620bd936c6505bb080f55132f7eeed49ed63c320194baa2393dbcd0012ebe8c"
   },
   "summary": {
     "module_count": 194,
@@ -11039,7 +11039,7 @@
         {
           "kind": "fn",
           "name": "extract_events_clean_eof_exits_zero",
-          "line": 46,
+          "line": 54,
           "called": [
             "drop",
             "is_empty",
@@ -11053,7 +11053,7 @@
         {
           "kind": "fn",
           "name": "extract_events_truncated_header_exits_nonzero",
-          "line": 84,
+          "line": 92,
           "called": [
             "locate_knomosis_binary",
             "path",
@@ -21402,7 +21402,7 @@
         {
           "kind": "fn",
           "name": "load_corpus",
-          "line": 357,
+          "line": 364,
           "called": [
             "Fixture",
             "bytes",
@@ -21414,7 +21414,7 @@
         {
           "kind": "fn",
           "name": "rust_outcome_to_fixture",
-          "line": 375,
+          "line": 382,
           "called": [
             "Err",
             "FixtureOutcome",
@@ -21427,7 +21427,7 @@
         {
           "kind": "fn",
           "name": "fixture_outcome_to_canonical_form",
-          "line": 386,
+          "line": 393,
           "called": [
             "FixtureOutcome",
             "GameState",
@@ -21439,7 +21439,7 @@
         {
           "kind": "fn",
           "name": "rust_outcome_to_canonical_form",
-          "line": 395,
+          "line": 402,
           "called": [
             "Err",
             "GameError",
@@ -21451,7 +21451,7 @@
         {
           "kind": "fn",
           "name": "error_tag",
-          "line": 402,
+          "line": 409,
           "called": [
             "GameError"
           ]
@@ -21459,7 +21459,7 @@
         {
           "kind": "fn",
           "name": "corpus_loads_and_has_minimum_size",
-          "line": 417,
+          "line": 424,
           "called": [
             "count",
             "identifier",
@@ -21470,7 +21470,7 @@
         {
           "kind": "fn",
           "name": "every_trace_id_is_unique",
-          "line": 435,
+          "line": 442,
           "called": [
             "clone",
             "id",
@@ -21481,7 +21481,7 @@
         {
           "kind": "fn",
           "name": "every_trace_initial_state_decodes",
-          "line": 451,
+          "line": 458,
           "called": [
             "decode",
             "id",
@@ -21491,7 +21491,7 @@
         {
           "kind": "fn",
           "name": "every_step_outcome_byte_equals_lean_reference",
-          "line": 465,
+          "line": 472,
           "called": [
             "Err",
             "apply_transition",
@@ -21510,7 +21510,7 @@
         {
           "kind": "fn",
           "name": "rust_outcome_round_trips_through_fixture_encoding",
-          "line": 544,
+          "line": 551,
           "called": [
             "Claim",
             "DisputedRange",
@@ -21524,7 +21524,7 @@
         {
           "kind": "fn",
           "name": "outcome_encoder_recognises_ok_and_err",
-          "line": 580,
+          "line": 587,
           "called": [
             "Claim",
             "DisputedRange",
@@ -21857,7 +21857,7 @@
         {
           "kind": "fn",
           "name": "fnv1a64",
-          "line": 52,
+          "line": 60,
           "called": [
             "b",
             "bytes"
@@ -21866,7 +21866,7 @@
         {
           "kind": "fn",
           "name": "u64_le",
-          "line": 62,
+          "line": 70,
           "called": [
             "to_le_bytes"
           ]
@@ -21874,7 +21874,7 @@
         {
           "kind": "fn",
           "name": "cbe_bytes",
-          "line": 69,
+          "line": 77,
           "called": [
             "len",
             "push",
@@ -21884,7 +21884,7 @@
         {
           "kind": "fn",
           "name": "wrap_frame",
-          "line": 79,
+          "line": 87,
           "called": [
             "b",
             "fnv1a64",
@@ -21895,7 +21895,7 @@
         {
           "kind": "fn",
           "name": "build_synthetic_log_with_transfer",
-          "line": 91,
+          "line": 99,
           "called": [
             "action",
             "amount",
@@ -21908,7 +21908,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_cell_proofs_transfer_round_trip",
-          "line": 116,
+          "line": 124,
           "called": [
             "CellProof",
             "assert_openings_present",
@@ -21924,7 +21924,7 @@
         {
           "kind": "fn",
           "name": "assert_openings_present",
-          "line": 245,
+          "line": 253,
           "called": [
             "CellProof",
             "is_empty",
@@ -21935,7 +21935,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_cell_proofs_deterministic",
-          "line": 263,
+          "line": 271,
           "called": [
             "build_synthetic_log_with_transfer",
             "locate_knomosis_binary",
@@ -21947,7 +21947,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_cell_proofs_withdraw",
-          "line": 302,
+          "line": 310,
           "called": [
             "CellProof",
             "action",
@@ -21967,7 +21967,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_cell_proofs_out_of_range_exits_2",
-          "line": 397,
+          "line": 405,
           "called": [
             "b",
             "locate_knomosis_binary",
@@ -21978,7 +21978,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_cell_proofs_non_nat_idx_exits_2",
-          "line": 434,
+          "line": 442,
           "called": [
             "b",
             "locate_knomosis_binary",
@@ -21989,7 +21989,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_cell_proofs_non_nat_signer_exits_2",
-          "line": 466,
+          "line": 474,
           "called": [
             "b",
             "locate_knomosis_binary",
@@ -22000,7 +22000,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_cell_proofs_signer_mismatch_exits_2",
-          "line": 503,
+          "line": 511,
           "called": [
             "build_synthetic_log_with_transfer",
             "locate_knomosis_binary",
@@ -22024,7 +22024,7 @@
         {
           "kind": "fn",
           "name": "fnv1a64",
-          "line": 60,
+          "line": 68,
           "called": [
             "b",
             "bytes"
@@ -22033,7 +22033,7 @@
         {
           "kind": "fn",
           "name": "u64_le",
-          "line": 69,
+          "line": 77,
           "called": [
             "to_le_bytes"
           ]
@@ -22041,7 +22041,7 @@
         {
           "kind": "fn",
           "name": "cbe_bytes",
-          "line": 74,
+          "line": 82,
           "called": [
             "len",
             "push",
@@ -22051,7 +22051,7 @@
         {
           "kind": "fn",
           "name": "wrap_frame",
-          "line": 83,
+          "line": 91,
           "called": [
             "b",
             "fnv1a64",
@@ -22062,7 +22062,7 @@
         {
           "kind": "fn",
           "name": "build_log_with_action",
-          "line": 93,
+          "line": 101,
           "called": [
             "Action",
             "action",
@@ -22075,7 +22075,7 @@
         {
           "kind": "fn",
           "name": "run_export_terminate_bundle",
-          "line": 104,
+          "line": 112,
           "called": [
             "log_path"
           ]
@@ -22083,7 +22083,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_transfer_round_trip",
-          "line": 128,
+          "line": 136,
           "called": [
             "action",
             "amount",
@@ -22103,7 +22103,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_deterministic",
-          "line": 209,
+          "line": 217,
           "called": [
             "action",
             "amount",
@@ -22118,7 +22118,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_mint_variant",
-          "line": 238,
+          "line": 246,
           "called": [
             "action",
             "amount",
@@ -22136,7 +22136,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_withdraw_variant",
-          "line": 285,
+          "line": 293,
           "called": [
             "action",
             "amount",
@@ -22154,7 +22154,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_out_of_range_exits_2",
-          "line": 347,
+          "line": 355,
           "called": [
             "b",
             "locate_knomosis_binary",
@@ -22165,7 +22165,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_non_nat_idx_exits_2",
-          "line": 385,
+          "line": 393,
           "called": [
             "b",
             "locate_knomosis_binary",
@@ -22176,7 +22176,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_json_is_single_line_object",
-          "line": 417,
+          "line": 425,
           "called": [
             "action",
             "amount",
@@ -22204,7 +22204,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_replay_up_to_empty_log",
-          "line": 64,
+          "line": 72,
           "called": [
             "_",
             "b",
@@ -22221,7 +22221,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_replay_up_to_out_of_range",
-          "line": 124,
+          "line": 132,
           "called": [
             "b",
             "commit",
@@ -22235,7 +22235,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_replay_up_to_missing_log",
-          "line": 146,
+          "line": 154,
           "called": [
             "_",
             "commit_at",
@@ -22248,7 +22248,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_replay_up_to_deterministic",
-          "line": 165,
+          "line": 173,
           "called": [
             "b",
             "commit_at",
@@ -47576,7 +47576,7 @@
         {
           "kind": "fn",
           "name": "run",
-          "line": 46,
+          "line": 54,
           "called": [
             "args"
           ]
@@ -47584,7 +47584,7 @@
         {
           "kind": "fn",
           "name": "run_stderr",
-          "line": 56,
+          "line": 64,
           "called": [
             "args"
           ]
@@ -47592,7 +47592,7 @@
         {
           "kind": "fn",
           "name": "gas_pool_process_sidecar_and_replay_cross_check",
-          "line": 72,
+          "line": 80,
           "called": [
             "b",
             "locate_knomosis_binary",
@@ -47603,7 +47603,7 @@
         {
           "kind": "fn",
           "name": "gas_pool_genesis_distinct_from_plain",
-          "line": 156,
+          "line": 164,
           "called": [
             "args",
             "is_empty",
@@ -47615,7 +47615,7 @@
         {
           "kind": "fn",
           "name": "gas_pool_export_terminate_bundle_config_checked",
-          "line": 216,
+          "line": 224,
           "called": [
             "b",
             "locate_knomosis_binary",

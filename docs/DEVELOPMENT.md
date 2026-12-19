@@ -1148,18 +1148,20 @@ committed**. Current version: `v0.14.2` (Lean + Rust).
 Ten workflows live in [`../.github/workflows/`](../.github/workflows/). The
 single-stack workflows are **path-filtered**, so a PR triggers only the stacks it
 touches (the Lean `ci.yml` always runs); the two link-proof lanes and the
-keccak cross-stack lane also run on a daily schedule, the fuzz lane weekly,
-and all four on `workflow_dispatch`.
+keccak cross-stack lane also run on a daily schedule, the fuzz and cargo-deny
+lanes weekly, and all five on `workflow_dispatch`.  A disabled workflow is
+silent, so `ci.yml`'s `workflows-active` job fails any PR while one is not
+`active`.
 
 | Workflow | Triggers on | Gates |
 |----------|-------------|-------|
-| `ci.yml` | every PR (always) | `lake build` (full project) · strict-warnings gate · `lake test` · F-1/F-2 fail-closed assertion · `count_sorries` · `tcb_audit` · `stub_audit` · `lex_lint` · `lex_codegen --check` · `lex_codegen --canonical --check` · `api_stability_audit` · `naming_audit` · `deferral_audit` · codemap-sync · `mock_import_audit` |
-| `ci-rust.yml` | `runtime/**` (+ shared fixtures) | `cargo fmt --check` · `cargo build --workspace --all-targets --locked` · `cargo test --workspace --locked` · fee-split fixture drift · `cargo clippy -- -D warnings` |
+| `ci.yml` | every PR (always) | `workflows-active` job (every workflow `active` per the API) · `lake build` (full project) · strict-warnings gate · `lake test` · F-1/F-2 fail-closed assertion · `count_sorries` · `tcb_audit` · `stub_audit` · `lex_lint` · `lex_codegen --check` · `lex_codegen --canonical --check` · `api_stability_audit` · `naming_audit` · `deferral_audit` · codemap-sync · `mock_import_audit` |
+| `ci-rust.yml` | `runtime/**` (+ shared fixtures, Lean sources) | `cargo fmt --check` · `cargo build --workspace --all-targets --locked` · `lake build knomosis` · `cargo test --workspace --locked` with `KNOMOSIS_REQUIRE_BINARY=1`, so the `real_knomosis_*` tests fail rather than skip · fee-split fixture drift · `cargo clippy -- -D warnings` |
 | `ci-fuzz.yml` | `runtime/**` + weekly schedule | Nightly-toolchain libFuzzer lane: fuzz-lockfile freshness · `cargo +nightly fuzz build` (all targets, the API-drift guard) · per-target smoke runs. |
-| `ci-cargo-deny.yml` | `runtime/**` manifests / lockfiles / `deny.toml` | `cargo deny check` on **both** the stable workspace and the `fuzz/` workspace (licences, advisories, bans, sources). |
+| `ci-cargo-deny.yml` | `runtime/**` manifests / lockfiles / `deny.toml`, weekly | `cargo deny check` on **both** the stable workspace and the `fuzz/` workspace (licences, advisories, bans, sources). |
 | `ci-solidity.yml` | `solidity/**` (+ gas runbook) | **caps-audit job:** `make audit-caps` + self-test + gas-gate self-tests + runbook sync (toolchain-free, fast). **forge job:** vendor deps · `forge build` · Solidity strict-warnings gate · `forge test` (CI profile, fuzz 1000) · method-selector cross-stack pin · `make snapshot-gas-check` |
 | `ci-gateway.yml` | `docs/api/**` + gateway crate | Redocly lint of the gateway OpenAPI contract (`docs/api/gateway.openapi.yaml`) — the BFF-facing protocol gate. (The gateway's Rust gates ride `ci-rust.yml`.) |
-| `ci-keccak-crossstack.yml` | hash-interface + cross-stack surface, daily | Links the real keccak adaptor and runs the Lean↔EVM `keccak256` byte-equivalence corpora (all three toolchains). |
+| `ci-keccak-crossstack.yml` | hash-interface + cross-stack surface + `LegalKernel/{FaultProof,Encoding,Laws,Authority}/**`, daily | Links the real keccak adaptor and runs the Lean↔EVM `keccak256` byte-equivalence corpora (all three toolchains). |
 | `ci-verify-secp256k1.yml` | verifier surface, daily | Proves linking the real secp256k1 adaptor flips `verify-check` to exit 0 with the production identifier + functional self-test. |
 | `ci-hash-keccak256-link.yml` | hash-adaptor surface, daily | Proves linking the real keccak256 hash adaptor flips `hash-check` to exit 0, and records/verifies the staticlib SHA-256 pin. |
 | `ci-release-gate.yml` | version tags (`v*`) + dispatch | F-1/F-2 release gate: builds ONE `knomosis` with BOTH production adaptors linked and requires `hash-check` AND `verify-check` to pass on that single binary. |

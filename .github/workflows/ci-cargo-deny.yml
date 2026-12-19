@@ -56,6 +56,13 @@ on:
       - 'runtime/fuzz/deny.toml'
       - '.github/workflows/ci-cargo-deny.yml'
 
+  # Weekly run (Tuesdays 04:41 UTC, an off-peak minute) so a newly
+  # published advisory against an unchanged lockfile surfaces without
+  # waiting for a PR that touches Cargo files (QG.5).
+  schedule:
+    - cron: '41 4 * * 2'
+  workflow_dispatch:
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

@@ -328,3 +328,28 @@ jobs:
         # claimed `stub_audit` flagged production imports; it did
         # not — `stub_audit` is about placeholder bodies).
         run: lake exe mock_import_audit
+
+  workflows-active:
+    # GitHub disables a workflow after a stretch of repository
+    # inactivity, and a disabled workflow is silent: four lanes (fuzz,
+    # keccak cross-stack, keccak link, secp256k1 link) sat disabled
+    # until QG.5 found them.  Every PR now asks the workflows API and
+    # fails if any workflow is not `active`.
+    name: every workflow active (QG.5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: gh api actions/workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          inactive=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows?per_page=100" \
+            --jq '.workflows[] | select(.state != "active") | "\(.path) \(.state)"')
+          if [ -n "$inactive" ]; then
+            echo "::error::workflows not active (re-enable them in the Actions tab):"
+            echo "$inactive"
+            exit 1
+          fi
+          echo "every workflow is active"

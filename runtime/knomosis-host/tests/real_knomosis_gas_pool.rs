@@ -38,6 +38,14 @@ fn locate_knomosis_binary() -> Option<PathBuf> {
     if knomosis.exists() && knomosis.is_file() {
         Some(knomosis)
     } else {
+        // `ci-rust.yml` builds the Lean binary and sets this, so a
+        // missing binary there FAILS instead of letting every test in
+        // this file report ok without comparing anything.
+        assert!(
+            std::env::var("KNOMOSIS_REQUIRE_BINARY").as_deref() != Ok("1"),
+            "KNOMOSIS_REQUIRE_BINARY=1 but {} does not exist; run `lake build`",
+            knomosis.display()
+        );
         None
     }
 }
