@@ -4,7 +4,8 @@
 # (CI: ci.yml); the format and the rules are in that script's docstring.
 # status: open | closed | accepted | superseded.  An open entry names the
 # remediation-plan unit that owns it; a closed entry cites evidence that
-# resolves against the tree.  Audit 22 is added by TR.3b.
+# resolves against the tree.  Audits 19 to 21 were converted by TR.3a;
+# audit 22 was re-triaged against the tree by TR.3b.
 #
 # Project claims kept as open debt (TR.1, TR.5): the claim is not weakened
 # in the README; its entry closes when the owning unit lands.
@@ -628,6 +629,697 @@
   evidence:
     - test: solidity/src/contracts/KnomosisAmmDisasterRecoveryMultisig.sol::roundExpired
     - note: "Observability caveat only; an expired quorum can never execute"
+
+# ---------------------------------------------------------------- audit 22
+#
+# Audit 22 (baseline 96500be) re-triaged against the tree by TR.3b,
+# 2026-12-19.  A22-NN is the NN-th finding in document order.
+
+- id: A22-01
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Withdrawal SMT is keyed by `nextWdId` but L1 redemption requires the proof index to equal the leaf's `l2LogIndex` — no production withdrawal can be redeemed"
+  severity: critical
+  status: closed
+  owner: AR
+  evidence:
+    - decl: appendWithdrawal_wdId_eq_key
+    - file: solidity/src/contracts/KnomosisBridge.sol
+    - note: "PendingWithdrawal carries wdId (the SMT key, overwritten by appendWithdrawal) and withdrawWithProof checks proofIndex == wd.wdId; l2LogIndex is no longer the key"
+
+- id: A22-02
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "An honest responder loses the game outright on any step over `distributeOthers` / `proportionalDilute`, and nothing enforces the deployment-level exclusion the design relies on"
+  severity: critical
+  status: open
+  owner: AD.5
+  evidence:
+    - decl: faultProofAdjudicable_eq_false_iff
+    - note: "The exclusion is a decidable predicate but no admission gate enforces it; AD.5 makes it a BridgeAdmissibleWith conjunct under faultProofOnly (A19 H-entry accepted the exclusion; the enforcement is still owed)"
+
+- id: A22-03
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Pivot de-duplication cache blocks the honest sequencer's terminateOnSingleStep, forcing a bond loss in the normal adversarial trace"
+  severity: critical
+  status: closed
+  owner: EG.3
+  evidence:
+    - test: runtime/knomosis-faultproof-observer/src/observer.rs::pivot_dedup_is_per_move_kind_not_per_pivot
+    - commit: 5f16eb6
+    - note: "The dedup key is (game_id, MoveKind, pivot_idx); a Respond at a pivot no longer blocks Terminate there"
+
+- id: A22-04
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "AMM has no minimum-liquidity/reserve guard: a 1-wei BOLD seed lets an attacker drain ~half the ETH reserve per swap"
+  severity: critical
+  status: superseded
+  owner: AX
+  evidence:
+    - commit: 101e5fc
+    - commit: fab7eef
+    - note: "The L1 AMM was excised before any deployment (Workstream AX); the surviving L2 pool's reserveSwap carries the same minimumLiquidity floor on both legs (EG.1)"
+
+- id: A22-05
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Withdrawal proof binds the SMT leaf position to `l2LogIndex`, but the Lean authority keys the withdrawal SMT by `WithdrawalId` — all withdrawals become unredeemable"
+  severity: critical
+  status: closed
+  owner: AR
+  evidence:
+    - decl: appendWithdrawal_wdId_eq_key
+    - file: solidity/src/contracts/KnomosisBridge.sol
+    - note: "Same defect as the first withdrawal finding, seen from the Lean side; closed by the wdId field"
+
+- id: A22-06
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "The attestation-staleness circuit breaker gates `submitStateRoot` itself, so one missed window permanently bricks the bridge"
+  severity: critical
+  status: closed
+  owner: EG
+  evidence:
+    - test: solidity/test/KnomosisBridge.t.sol::test_breaker_AttestationStale_is_self_clearing
+    - note: "submitStateRoot is gated by circuitOpenExceptStaleness, so the staleness breaker is self-clearing"
+
+- id: A22-07
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "StepWrites.applyGrantAt skips the epoch normalisation Lean performs on a ZERO grant, forking the state root"
+  severity: critical
+  status: closed
+  owner: SB
+  evidence:
+    - file: solidity/src/lib/StepWrites.sol
+    - note: "applyGrantAt takes an explicit grants flag; a zero grant to the recipient still normalises the epoch as ActorBudget.topUp does"
+
+- id: A22-08
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "MAX_TOPUP_BUDGET_PER_ACTION lets 1 wei buy 1,000,000 budget units, defeating the L2's only spam-admission control"
+  severity: major
+  status: open
+  owner: CB.6
+  evidence:
+    - decl: topUpActionBudget_gasCheck
+    - note: "Budget minting is still bound to payment only through topUpRoundTripCheck, which is vacuous at the default refundRate = 0"
+
+- id: A22-09
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Cross-resource budget arbitrage: budget is minted at the buy leg's refund rate and redeemed at the sell leg's rate, draining the gas pool"
+  severity: major
+  status: open
+  owner: CB.6
+  evidence:
+    - decl: topUpActionBudget_gasCheck
+    - note: "Mint and refund are priced per leg; no resource-invariant price link exists"
+
+- id: A22-10
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "No gas-price floor on budget minting: with refunds disabled (the default) 1 wei mints 10^6 budget units, defeating the per-actor admission gate"
+  severity: major
+  status: open
+  owner: CB.6
+  evidence:
+    - decl: topUpActionBudget_gasCheck
+    - note: "No deployment-configured minimum price per budget unit in the top-up gates"
+
+- id: A22-11
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Bridge-signed `ammSwap` is actor-parametric with no admission conjunct pinning the reserve actor — it can debit an arbitrary actor's balance"
+  severity: major
+  status: superseded
+  owner: AX
+  evidence:
+    - commit: d7f382e
+    - note: "Laws.ammSwap (Action 23) was retired with the L1 AMM; index 23 is a permanent hole"
+
+- id: A22-12
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "GP.7.3 pool-drain bound excludes the refund outflow by hypothesis, so the 'per-resource pool drain bound' does not bound total pool outflow"
+  severity: major
+  status: open
+  owner: CB.6
+  evidence:
+    - decl: pool_drain_bounded_by_action_count_per_resource
+    - note: "PoolBoundedTrace still excludes the refund outflow; CB.6 adds the refund arm or a per-action refund cap with its own drain bound"
+
+- id: A22-13
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "`LocalPolicyClause.capAmount`'s `max : Amount` is encoded on the 8-byte uint head, silently truncating wei-denominated caps mod 2^64"
+  severity: major
+  status: open
+  owner: BD.2a
+  evidence:
+    - file: LegalKernel/Encoding/LocalPolicy.lean
+    - note: "capAmount still rides the 8-byte uint head; the bound is enforced at decode only. BD.1/BD.2a decide the field's bound and route it through the amount head"
+
+- id: A22-14
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Epoch-budget cell truncates mod 2^64 into the canonical-absent value; the `eb_val` bound is neither enforced nor correctly justified (C-3 reproduced on the budget cell)"
+  severity: major
+  status: open
+  owner: BD.2a
+  evidence:
+    - file: LegalKernel/FaultProof/CellValue.lean
+    - note: "The epoch-budget cell encodes budgetBalance on the 8-byte head; BD.2a adds the ceiling as an admission conjunct (named in BD.2a's text)"
+
+- id: A22-15
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "The epoch-budget cell rides the truncating 8-byte CBE head, so `commitExtendedState` is not injective in `budgetBalance` — and at `budgetBalance ≡ 0 (mod 2^64)` the cell disappears from the root entirely (C-3, unclosed for budgets)"
+  severity: major
+  status: open
+  owner: BD.2a
+  evidence:
+    - file: LegalKernel/FaultProof/CellValue.lean
+    - note: "Same truncation as the previous entry, stated as non-injectivity of commitExtendedState in budgetBalance"
+
+- id: A22-16
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "`CellWriteReady.keysInjective` is self-contradictory for any cell the state actually holds, so `verifyStateCellProof_buildStateCellProof` is vacuous exactly on present cells"
+  severity: major
+  status: open
+  owner: VS.10
+  evidence:
+    - decl: verifyStateCellProof_buildStateCellProof
+    - note: "CellWriteReady.keysInjective still lacks the t' != t guard, so it is unsatisfiable for a present cell; the headline is in the owed-witness table under VS.10"
+
+- id: A22-17
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Lean game model's terminal step adjudicates an unauthenticated, caller-supplied action — the L1 log-chain binding has no Lean counterpart"
+  severity: major
+  status: closed
+  owner: SB
+  evidence:
+    - decl: terminate_ok_requires_authentication
+    - commit: e51de36
+    - commit: c00c066
+    - note: "The Lean game model carries the batch actions root and refuses an action that does not open against it"
+
+- id: A22-18
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Lean game model's terminal step never binds the executed action to the disputed log entry (Solidity does); the headline settlement theorems are proved over this weaker model"
+  severity: major
+  status: closed
+  owner: SB
+  evidence:
+    - decl: anchored_challenger_wins
+    - commit: e51de36
+    - note: "The terminal step binds the executed action to the disputed log entry through the actions-root anchor"
+
+- id: A22-19
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "No theorem connects `verifierPostRootMulti` to the true post-state root in either direction; the settlement theorems' load-bearing hypothesis is never discharged"
+  severity: major
+  status: open
+  owner: VS.6
+  evidence:
+    - decl: stepMultiFold_eq_commit_post
+    - note: "No theorem relates verifierPostRootMulti to the true post-root; VS.6 (soundness) and VS.7 (completeness) are exactly that"
+
+- id: A22-20
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "`Laws.ammSwap` places no relation between `amountOut` and the reserves, so a single admitted swap can zero the AMM reserve; the constant-product guarantee exists only in `AmmMath`, which nothing on the L2 path calls"
+  severity: major
+  status: superseded
+  owner: AX
+  evidence:
+    - commit: d7f382e
+    - note: "Laws.ammSwap was retired; the L2 reserveSwap prices the output in-kernel by AmmMath over the live reserves"
+
+- id: A22-21
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "BulkBounded caps live holders at 256, making both bulk laws unusable on any real deployment and permanently griefable by any unprivileged actor"
+  severity: major
+  status: open
+  owner: BA.1
+  evidence:
+    - file: LegalKernel/Laws/BulkBound.lean
+    - note: "BulkBounded stays in both bulk laws' preconditions until the accumulator replaces them (BA, after M5)"
+
+- id: A22-22
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Observer only ever moves in reaction to an opponent event, so the honest sequencer never submits its first midpoint and any deferred move is never retried"
+  severity: major
+  status: closed
+  owner: EG.3
+  evidence:
+    - test: runtime/knomosis-faultproof-observer/src/observer.rs::an_owed_move_is_played_with_no_event_to_react_to
+    - note: "An owed move is played with no opponent event to react to"
+
+- id: A22-23
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "A move whose L1 broadcast fails is marked Failed and its pivot stays consumed forever, so one transient RPC error permanently forfeits the move"
+  severity: major
+  status: closed
+  owner: EG.3
+  evidence:
+    - test: runtime/knomosis-faultproof-observer/src/observer.rs::a_failed_broadcast_does_not_consume_the_move
+    - note: "A failed broadcast is retried on the next iteration under a bounded retry budget"
+
+- id: A22-24
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Observer is deadline-blind: it never claims an opponent's timeout, never checks tx inclusion, and never escalates fees"
+  severity: major
+  status: open
+  owner: DG.4b
+  evidence:
+    - test: runtime/knomosis-faultproof-observer/src/observer.rs::our_own_lapsed_deadline_is_never_claimed
+    - note: "Timeout claims are closed (turn_deadline, sweep_timeout_claims). Still open: the loop never calls check_inclusion or escalate_for_deadline, so a stuck move is neither detected nor re-priced; DG.4b's honest strategy owns it"
+
+- id: A22-25
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "The mux swallows the upstream TRUNCATED gap, so the ring holds a hole that `position` classifies as InWindow"
+  severity: major
+  status: closed
+  owner: G4
+  evidence:
+    - test: runtime/knomosis-gateway/src/events/fanout/ring.rs::a_gap_makes_a_spanning_cursor_behind_not_in_window
+    - note: "The mux reports a TRUNCATED range to the ring (note_gap), so a cursor below the hole is Behind"
+
+- id: A22-26
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Upstream cursor regresses to the live-tail sentinel on LagExceeded{0}/ServerShutdown{0}, turning a backfill page into a false \"caught up\" answer"
+  severity: major
+  status: closed
+  owner: G4
+  evidence:
+    - test: runtime/knomosis-gateway/src/events/subscribe.rs::lag_and_shutdown_reconnect_from_last_delivered
+    - note: "LagExceeded/ServerShutdown only advance resume_from (max), never to the live-tail sentinel"
+
+- id: A22-27
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "POST /rpc is auth- and rate-limit-exempt and fully materialises a --max-frame-size JSON body before the MAX_BATCH cap is applied"
+  severity: major
+  status: closed
+  owner: G4
+  evidence:
+    - test: runtime/knomosis-gateway/src/rpc.rs::oversized_body_is_rejected_before_it_is_parsed
+    - note: "/rpc has its own 64 KiB cap checked before the JSON parse, and http::conn rejects an over-long declared Content-Length before reading the body"
+
+- id: A22-28
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "`CommandKernel` waits for the `knomosis` child to exit before draining its piped stderr — a pipe-capacity block stalls the entire single-threaded host for the full 60 s timeout"
+  severity: major
+  status: open
+  owner: CK.2
+  evidence:
+    - file: runtime/knomosis-host/src/kernel.rs
+    - note: "CommandKernel still reads stderr after wait_with_timeout; CK.2 drains it on its own thread in the persistent kernel"
+
+- id: A22-29
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Per-connection writer-thread spawn uses `.expect()`, so an OS thread refusal aborts the whole host process (release `panic = \"abort\"`)"
+  severity: major
+  status: closed
+  owner: RH-C
+  evidence:
+    - file: runtime/knomosis-host/src/listener.rs
+    - note: "The persistent writer-thread spawn failure is handled (log and close the connection), not expect()ed"
+
+- id: A22-30
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "The gas-pool drain event (tag 18) is never emitted, so `pool_balances_*` are monotone-increasing gross inflows and the gateway serves them as `net: true`"
+  severity: major
+  status: open
+  owner: CK.7
+  evidence:
+    - file: LegalKernel/Events/Types.lean
+    - note: "extractEvents still never emits gasPoolClaim (tag 18) and the indexer's pool view is gross inflow; CK.7 emits it and drains the view"
+
+- id: A22-31
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Indexer CBE decoder caps amounts at 2^128 while the Lean authority admits < 2^256 — a legally-admitted balance permanently wedges the indexer"
+  severity: major
+  status: closed
+  owner: AM
+  evidence:
+    - test: runtime/knomosis-indexer/src/balance.rs::credit_overflow_refuses_and_leaves_the_cell_unchanged
+    - commit: b89930a
+    - note: "The indexer reads 256-bit amounts (knomosis-amount), matching Laws.maxAmount"
+
+- id: A22-32
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "JSON-RPC log fetch verifies the returned blockHash but not the emitting contract address, and neither decoder checks it"
+  severity: major
+  status: closed
+  owner: RH-B
+  evidence:
+    - test: runtime/knomosis-l1-ingest/src/source.rs::logs_in_block_by_hash_returns_empty_for_other_contract
+    - note: "The JSON-RPC log fetch drops a log whose emitting address is not the watched contract"
+
+- id: A22-33
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "`bridge_chain_accounting_equation` is proved over a trace relation that excludes the supply-moving actions a production deployment must admit, so the \"unconditional\" escrow identity does not hold on any real chain"
+  severity: minor
+  status: open
+  owner: CB.3
+  evidence:
+    - decl: bridge_chain_accounting_equation
+    - note: "Same debt as DEBT-unconditional-accounting: CB.3/CB.4 restate conservation and solvency over RuntimeReachable under BridgeBackedPolicy"
+
+- id: A22-34
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "Terminal step takes `l2LogIndex` from the caller instead of from the game range, contradicting its own docstring and the contract"
+  severity: minor
+  status: closed
+  owner: SB
+  evidence:
+    - file: LegalKernel/FaultProof/Game.lean
+    - commit: e51de36
+    - note: "applyTransition rejects step.l2LogIndex != gs.range.high.idx alongside the pre-state check"
+
+- id: A22-35
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "`step.l2LogIndex` is caller-supplied and unconstrained in the Lean terminal step, though its own docstring says the game must supply it"
+  severity: minor
+  status: closed
+  owner: SB
+  evidence:
+    - file: LegalKernel/FaultProof/Game.lean
+    - commit: e51de36
+    - note: "Same guard as the previous entry"
+
+- id: A22-36
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "/readyz is exempt from both the auth gate and the rate limiter yet performs upstream I/O, giving anonymous callers a thread- and lock-exhaustion primitive"
+  severity: minor
+  status: closed
+  owner: EG.4
+  evidence:
+    - test: runtime/knomosis-gateway/src/system.rs::a_probe_in_flight_does_not_block_other_callers
+    - commit: 1366f61
+    - note: "/readyz serves a cached sample; the probe rate is independent of the request rate"
+
+- id: A22-37
+  source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
+  title: "V1 dispute verifier's quorum tally reverts on a malleable signature instead of skipping it, letting one adjudicator block finalisation"
+  severity: minor
+  status: open
+  owner: BF.5
+  evidence:
+    - file: solidity/src/contracts/KnomosisDisputeVerifier.sol
+    - note: "_countVerifiedSignatures still calls ECDSA.recover directly, so one high-s signature reverts finalisation; BF.5 uses tryRecover as V2 does"
+
+- id: A22-38
+  source: docs/audits/22-full-codebase-sweep.md#refuted
+  title: "CellTag.decode handles only tags 0..6 (refuted)"
+  severity: informational
+  status: closed
+  owner: AR
+  evidence:
+    - decl: cellTag_roundtrip
+    - suite: encoding-kernelstep
+    - note: "Refuted by the audit's verifier: CellTag.decode covers all fifteen tags (fixed in the pass that produced audit 22)"
+
+- id: A22-39
+  source: docs/audits/22-full-codebase-sweep.md#refuted
+  title: "declareLocalPolicy accepts policies the CBE decoder rejects (refuted)"
+  severity: informational
+  status: closed
+  owner: LP
+  evidence:
+    - file: LegalKernel/Runtime/LogFile.lean
+    - note: "Refuted by the audit's verifier: every production SignedAction ingress decodes through the bounded CBE decoder, so an over-cap local policy cannot reach declareLocalPolicy"
+
+- id: A22-40
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "The idempotency cache replays a stored response without binding it to the request body, and its namespace is the service credential rather than the end user"
+  severity: major
+  status: closed
+  owner: G2.4
+  evidence:
+    - test: runtime/knomosis-gateway/src/submit/idempotency.rs::the_same_key_with_a_different_body_conflicts
+    - note: "A cached response is replayed only when the body fingerprint matches; a replay with identical client-signed bytes is the correct answer whichever end user sent it"
+
+- id: A22-41
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "The C-3 AmountBounded conjunct is absent from the three signer-aware admission gates, so the budget grant can run when the kernel step no-ops"
+  severity: minor
+  status: open
+  owner: KR.2
+  evidence:
+    - decl: topUpActionBudget_gasCheck
+    - note: "The three signer-aware gates omit the AmountBounded conjunct; KR.2's single transition function makes the law's pre the gate"
+
+- id: A22-42
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "Laws.topUpActionBudget and Laws.depositWithFee ship with no conservation, locality, or classification results, unlike every sibling law"
+  severity: minor
+  status: open
+  owner: CB.1
+  evidence:
+    - file: LegalKernel/Laws/TopUpActionBudget.lean
+    - note: "topUpActionBudget and depositWithFee still have no conservation or classification results; CB.1's per-action supplyClass theorem covers both"
+
+- id: A22-43
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "`CanonicalBounds.base_amt` and `Laws.bulkRecipients` docstrings state a `2^128` amount-head modulus that the code has not used since `maxAmount` became `2^256`"
+  severity: minor
+  status: closed
+  owner: AM
+  evidence:
+    - file: LegalKernel/FaultProof/Commit.lean
+    - decl: maxAmount
+    - note: "No Lean docstring outside tests states a 2^128 modulus any more"
+
+- id: A22-44
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "Admissibility conjunct 5 is `True` for the three signer-aware value-moving actions, so the documented `apply_admissible` entry point moves funds with no gate at all"
+  severity: minor
+  status: open
+  owner: KR.2
+  evidence:
+    - file: LegalKernel/Authority/Action.lean
+    - note: "compileTransition maps the three signer-aware value movers to freezeResource 0, so AdmissibleWith conjunct 5 is True for them; KR.2 deletes compileTransition (2026-12-14 decision)"
+
+- id: A22-45
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "`gapCountClosed` is dead code whose docstring claims the verifier uses it; the closed form the on-chain length gate depends on is never proved equal to the gap enumeration"
+  severity: minor
+  status: open
+  owner: VS.11
+  evidence:
+    - decl: gapCountClosed
+    - note: "The closed form the L1 length gate relies on is checked on examples only; VS.11 proves gapCount = gapCountClosed under frontierShapeOk"
+
+- id: A22-46
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "`BoundsReachable`'s stated justification for leaving `eb_val` undischarged ('advances a nonce by one') is false for `budgetBalance`"
+  severity: minor
+  status: open
+  owner: BD.2a
+  evidence:
+    - file: LegalKernel/FaultProof/BoundsReachable.lean
+    - note: "The module header still justifies eb_val by nonce advance; BD.2a bounds eb_val in the admission gate and the header follows"
+
+- id: A22-47
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "Authenticated read responses carry an ETag with no Cache-Control, and Vary: Origin is emitted only on the origin-allowed branch"
+  severity: minor
+  status: open
+  owner: CK.6
+  evidence:
+    - file: runtime/knomosis-gateway/src/reads/balances.rs
+    - note: "ETag responses carry no Cache-Control: private, and Vary: Origin is still emitted only on the allowed-origin branch"
+
+- id: A22-48
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "Watermark fallback `oldest_seq - 1` collides with the live-tail sentinel when the ring starts at seq 1"
+  severity: minor
+  status: open
+  owner: CK.6
+  evidence:
+    - file: runtime/knomosis-gateway/src/events/fanout/mux.rs
+    - note: "next_resume still falls back to oldest_seq - 1, which is the live-tail sentinel 0 when the ring starts at seq 1"
+
+- id: A22-49
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "Multi-subscription fan-in can silently drop records: `push`'s reject is ignored and the dedup guard is monotonic-only"
+  severity: minor
+  status: open
+  owner: CK.6
+  evidence:
+    - file: runtime/knomosis-gateway/src/events/fanout/ring.rs
+    - note: "push's rejection is still discarded and the guard is monotone-only, so N > 1 subscriptions can drop a record"
+
+- id: A22-50
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "The SSE ring is bounded in record count but not in bytes"
+  severity: minor
+  status: open
+  owner: CK.6
+  evidence:
+    - file: runtime/knomosis-gateway/src/events/fanout/ring.rs
+    - note: "Eviction is by record count only; no byte budget"
+
+- id: A22-51
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "`records_after` scans and clones the entire ring under the shared mutex on every client poll"
+  severity: minor
+  status: open
+  owner: CK.6
+  evidence:
+    - file: runtime/knomosis-gateway/src/events/fanout/ring.rs
+    - note: "records_after still filters the whole deque under the shared lock; the deque is sorted, so partition_point applies"
+
+- id: A22-52
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "Strict-mode refund pool-solvency check multiplies two wire-controlled integers without overflow checking and fails OPEN on wrap"
+  severity: minor
+  status: closed
+  owner: AM
+  evidence:
+    - test: runtime/knomosis-host/src/budget.rs::strict_gate_refund_solvency_product_does_not_wrap
+    - commit: ee16540
+    - note: "The product is computed in 256 bits with checked_mul. MX.5 deletes this host mirror; the entry then cites the commit alone"
+
+- id: A22-53
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "`read_current_epoch` fails open on a corrupt cell, silently wiping a live epoch's grant/consumption counters"
+  severity: minor
+  status: open
+  owner: CK.7
+  evidence:
+    - file: runtime/knomosis-indexer/src/budget_view.rs
+    - note: "read_current_epoch still treats a corrupt cell as epoch 0 with a warning instead of failing closed"
+
+- id: A22-54
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "`--epoch-length` is neither persisted nor validated, so a restart under a different value silently mis-scopes the per-epoch budget tables"
+  severity: minor
+  status: open
+  owner: CK.7
+  evidence:
+    - file: runtime/knomosis-indexer/src/budget_view.rs
+    - note: "--epoch-length is neither persisted nor checked against the stored value on restart"
+
+- id: A22-55
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "CBEEncode._leBytes reverts on values >= 2^64 where Lean's cborHeadEncode truncates, turning a no-op step into an un-adjudicable revert"
+  severity: minor
+  status: open
+  owner: BD.2b
+  evidence:
+    - file: solidity/src/lib/CBEEncode.sol
+    - note: "Lean truncates the epoch-budget head mod 2^64 while Solidity reverts; BD.2a's ceiling makes the crossing a no-op and BD.2b mirrors it"
+
+- id: A22-56
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "StepWrites.decodeBudgetPolicy omits Lean's actionCost != 0 canonicality gate, so the L1 adjudicates a policy the Lean verifier refuses"
+  severity: minor
+  status: open
+  owner: RX.3b
+  evidence:
+    - file: solidity/src/lib/StepWrites.sol
+    - note: "decodeBudgetPolicy still accepts actionCost = 0, which Lean's decoder refuses; RX.3b rewrites this decoder's consumer (the policy cell becomes a written cell)"
+
+- id: A22-57
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "The kernel's unrestricted `Reachable` relation is the universal relation, so `invariant_preservation` over it is unusable for any non-constant predicate"
+  severity: informational
+  status: accepted
+  owner: Kernel
+  evidence:
+    - decl: invariant_preservation_via_laws
+    - note: "By design (Kernel.lean): the unrestricted Reachable is universal; every substantive invariant is stated over a restricted relation (ReachableViaLaws, BridgeReachable, AdmissibleReachableIn; RuntimeReachable from KR.4)"
+
+- id: A22-58
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "The fail-closed startup warning understates the auth-exempt surface: it omits /rpc"
+  severity: informational
+  status: open
+  owner: CK.6
+  evidence:
+    - file: runtime/knomosis-gateway/src/config.rs
+    - note: "The fail-closed help text still names only /healthz and /readyz as exempt; /rpc is exempt too"
+
+- id: A22-59
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "write_response emits Content-Length on 204 No Content responses, which RFC 9110 forbids"
+  severity: informational
+  status: open
+  owner: CK.6
+  evidence:
+    - file: runtime/knomosis-gateway/src/http/conn.rs
+    - note: "write_response still emits Content-Length on 204 No Content"
+
+- id: A22-60
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "Host budget decoder narrows the CBE amount space to 2^128 while the Lean encoder/kernel admits up to 2^256, so identical bytes get different verdicts on the two stacks"
+  severity: informational
+  status: closed
+  owner: AM
+  evidence:
+    - commit: ee16540
+    - file: runtime/knomosis-host/src/budget.rs
+    - note: "The host decoder reads the full 32-byte amount payload; MX.5 then deletes the host budget mirror entirely"
+
+- id: A22-61
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "`BalanceView::credit` writes a saturated `u128::MAX` balance non-transactionally before returning the overflow error"
+  severity: informational
+  status: closed
+  owner: AM
+  evidence:
+    - test: runtime/knomosis-indexer/src/balance.rs::credit_overflow_refuses_and_leaves_the_cell_unchanged
+    - note: "credit leaves the cell unchanged and returns CreditOverflow instead of saturating"
+
+- id: A22-62
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "CBE amount-head constants are documented at 17 bytes while the code and the Lean authority use 33"
+  severity: informational
+  status: open
+  owner: CK.7
+  evidence:
+    - file: runtime/knomosis-indexer/src/decoder.rs
+    - note: "AMOUNT_HEAD_LEN's doc is fixed (1 + 32); write_amount still says '16-byte amount head' and 'lossless for every u128', and KnomosisBridge.sol's leaf layout comment still says 17 bytes"
+
+- id: A22-63
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "`terminateOnSingleStep` omits the turn-deadline check that every other move enforces"
+  severity: informational
+  status: open
+  owner: DG.1c
+  evidence:
+    - file: solidity/src/contracts/KnomosisFaultProofGame.sol
+    - note: "Informational: terminate has no deadline check but only the sequencer can call it and it settles on the merits; DG.1c deletes the contract"
+
+- id: A22-64
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "SMT leaf level hashes two variable-length operands with no length separation, leaving an unguarded concatenation boundary"
+  severity: informational
+  status: open
+  owner: BF.1
+  evidence:
+    - file: solidity/src/lib/SmtVerifier.sol
+    - note: "Latent: the leaf-level hash has no length separation; safe today only because the withdrawal leaf is fixed-width. BF.1 deletes the 64-height withdrawal tree"
+
+- id: A22-65
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "`CellTag.decode` handles only tags 0..6, so every honest fault-proof `MultiBundle`/`KernelStep` fails to decode (refuted)"
+  severity: informational
+  status: closed
+  owner: AR
+  evidence:
+    - decl: cellTag_roundtrip
+    - suite: encoding-kernelstep
+    - note: "Refuted by the audit's second pass; same subject as the first refuted entry"
+
+- id: A22-66
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "`declareLocalPolicy` accepts policies the CBE decoder rejects, so one user action permanently breaks snapshot restore (refuted)"
+  severity: informational
+  status: closed
+  owner: LP
+  evidence:
+    - file: LegalKernel/Runtime/LogFile.lean
+    - note: "Refuted by the audit's second pass; same subject as the second refuted entry"
+
+- id: A22-67
+  source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
+  title: "The CORS preflight short-circuit is evaluated before both the auth gate and the rate limiter, for every path and every Origin (refuted)"
+  severity: informational
+  status: closed
+  owner: G4
+  evidence:
+    - file: runtime/knomosis-gateway/src/auth.rs
+    - note: "Refuted by the audit's second pass: the rate limiter is per-credential and anonymous requests are refused before it, so the preflight short-circuit bypasses nothing"
 
 # ---------------------------------------------------------------- owed witnesses (TR.4)
 #

@@ -35,10 +35,18 @@ and a non-empty `evidence` list.  The gate fails when:
     `Tests.lean`, a `test` (`path::name`) must name an existing file
     containing `name`, a `file` must exist, and a `commit` must be a
     hex object id;
-  * an id repeats, or the `source` file does not exist.
+  * an id repeats, or the `source` file does not exist;
+  * an `open` entry's owner is neither a unit row of
+    `docs/planning/remediation_plan.md` nor an item of
+    `docs/planning/deferred_work_index.md` (an owner nobody can find
+    owns nothing);
+  * the "AR" row of the roadmap table in `CLAUDE.md` / `AGENTS.md`
+    differs from the row this script generates from the register
+    (remediation plan TR.3b: the row is generated, never hand-edited).
 
-`--summary` prints the per-status count (used to generate status
-rows); `--self-test` runs the gate's own negative controls.
+`--summary` prints the per-status count; `--write-roadmap` rewrites
+the AR row in both files; `--self-test` runs the gate's own negative
+controls.
 """
 
 from __future__ import annotations
@@ -50,6 +58,10 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REGISTER = ROOT / "docs" / "audits" / "register.yaml"
+PLAN = ROOT / "docs" / "planning" / "remediation_plan.md"
+DEFERRED = ROOT / "docs" / "planning" / "deferred_work_index.md"
+ROADMAP_FILES = ("CLAUDE.md", "AGENTS.md")
+ROADMAP_PREFIX = "| AR | Audit remediation |"
 
 STATUSES = {"open", "closed", "accepted", "superseded"}
 SEVERITIES = {"critical", "high", "major", "medium", "low", "minor", "informational"}
@@ -128,12 +140,28 @@ def _lean_sources() -> str:
     return "\n".join((ROOT / f).read_text(encoding="utf-8") for f in files)
 
 
+def known_owners(root: pathlib.Path = ROOT) -> set[str]:
+    """Unit ids an open entry may name: the plan's unit rows, and the
+    items of the deferred-work index (`| LX.30 — ...`)."""
+    owners: set[str] = set()
+    plan = root / "docs" / "planning" / "remediation_plan.md"
+    if plan.exists():
+        owners |= set(re.findall(r"^\| ([A-Z]{2}\.\d+[a-z]?) \|",
+                                 plan.read_text(encoding="utf-8"), re.MULTILINE))
+    deferred = root / "docs" / "planning" / "deferred_work_index.md"
+    if deferred.exists():
+        owners |= set(re.findall(r"^\| ([A-Z]+[A-Z0-9-]*\.\d+[a-z]?) —",
+                                 deferred.read_text(encoding="utf-8"), re.MULTILINE))
+    return owners
+
+
 def check(entries: list[dict], root: pathlib.Path = ROOT,
           lean_text: str | None = None) -> list[str]:
     """Return the list of gate failures (empty when the register passes)."""
     errors: list[str] = []
     if lean_text is None:
         lean_text = _lean_sources()
+    owners = known_owners(root)
     tests_lean = (root / "Tests.lean").read_text(encoding="utf-8") \
         if (root / "Tests.lean").exists() else ""
     seen: set[str] = set()
@@ -159,6 +187,9 @@ def check(entries: list[dict], root: pathlib.Path = ROOT,
             errors.append(f"{where}: no evidence")
         if status == "open" and "owner" not in e:
             errors.append(f"{where}: open entry has no owner unit")
+        elif status == "open" and e["owner"] not in owners:
+            errors.append(f"{where}: owner '{e['owner']}' is not a unit of the "
+                          "remediation plan or an item of the deferred-work index")
         if status == "closed" and not any(k in CHECKABLE for k, _ in ev):
             errors.append(f"{where}: closed entry cites no checkable evidence")
         for kind, value in ev:
@@ -197,6 +228,52 @@ def summary(entries: list[dict]) -> dict[str, dict[str, int]]:
     return out
 
 
+def roadmap_row(entries: list[dict]) -> str:
+    """The roadmap's AR row, generated from the audit entries.
+
+    Only entries whose source is an audit report (`docs/audits/`) count;
+    the project-claim debt and the owed witnesses have their own rows.
+    The row says Complete only when no audit entry is open."""
+    audits = [e for e in entries if e["source"].startswith("docs/audits/")]
+    n = {s: sum(1 for e in audits if e["status"] == s) for s in STATUSES}
+    blocking = sum(1 for e in audits if e["status"] == "open"
+                   and e["severity"] in ("critical", "high", "major"))
+    reports = sorted({re.match(r"docs/audits/(\d+)", e["source"]).group(1)
+                      for e in audits if re.match(r"docs/audits/(\d+)", e["source"])})
+    span = f"audits {reports[0]} to {reports[-1]}" if reports else "no audits"
+    tally = (f"{len(audits)} findings ({span}): {n['closed']} closed, "
+             f"{n['superseded']} superseded, {n['accepted']} accepted, "
+             f"{n['open']} open ({blocking} critical, high or major), each "
+             "open one owned by a plan unit")
+    status = "Complete" if n["open"] == 0 else "In progress"
+    return (f"{ROADMAP_PREFIX} {status}: {tally}; generated from "
+            "`docs/audits/register.yaml` |")
+
+
+def check_roadmap(entries: list[dict], root: pathlib.Path = ROOT,
+                  write: bool = False) -> list[str]:
+    """Compare (or, with `write`, replace) the AR row in each roadmap file."""
+    errors: list[str] = []
+    want = roadmap_row(entries)
+    for name in ROADMAP_FILES:
+        path = root / name
+        if not path.exists():
+            continue
+        lines = path.read_text(encoding="utf-8").split("\n")
+        rows = [i for i, l in enumerate(lines) if l.startswith(ROADMAP_PREFIX)]
+        if len(rows) != 1:
+            errors.append(f"{name}: expected exactly one '{ROADMAP_PREFIX}' row, found {len(rows)}")
+            continue
+        if lines[rows[0]] != want:
+            if write:
+                lines[rows[0]] = want
+                path.write_text("\n".join(lines), encoding="utf-8")
+            else:
+                errors.append(f"{name}: AR roadmap row is stale; run "
+                              "python3 scripts/check_audit_register.py --write-roadmap")
+    return errors
+
+
 def self_test() -> int:
     """Negative controls: each malformed register must fail the gate."""
     good = (
@@ -211,6 +288,8 @@ def self_test() -> int:
         "dangling decl": good.replace("- file: Tests.lean", "- decl: no_such_theorem_anywhere"),
         "dangling file": good.replace("- file: Tests.lean", "- file: no/such/file"),
         "bad status": good.replace("closed", "done"),
+        "open with an unknown owner": good.replace(
+            "  status: closed\n", "  status: open\n  owner: ZZ.99\n"),
     }
     failures = 0
     if check(parse(good)):
@@ -236,7 +315,7 @@ def main(argv: list[str]) -> int:
     except (OSError, RegisterError) as exc:
         print(f"check_audit_register: {exc}", file=sys.stderr)
         return 2
-    errors = check(entries)
+    errors = check(entries) + check_roadmap(entries, write="--write-roadmap" in argv)
     if "--summary" in argv:
         for audit, counts in summary(entries).items():
             print(audit, " ".join(f"{k}={v}" for k, v in counts.items()))
