@@ -13,6 +13,7 @@ import Tools.AxiomSweep
 import Tools.VacuityGate
 import Tools.ConsumerReport
 import Tools.HeadlineTable
+import Tools.StatementCheck
 
 /-!
 # Declaration-registry, axiom-sweep, vacuity-gate, consumer-report and headline-table self-tests (QG.0–QG.3, TR.4)
@@ -149,6 +150,46 @@ def tests : List TestCase := [
       unless f2.isEmpty && s2.isEmpty do throw (IO.userError "exact baseline must pass")
       unless parseBaseline (renderBaseline #[`B.y, `A.x]) == #[`A.x, `B.y] do
         throw (IO.userError "render/parse round trip failed") },
+  { name := "statement check: binder names and layout are free, a weakened statement fails (QG.10)"
+    body := do
+      -- Pretty-printing needs a live environment, which the driver does
+      -- not load here; the printed text is exercised by `lake exe
+      -- statement_check` over the real file.  This case checks the
+      -- normalisation and the comparison on fixed text.
+      let thm : Name := `Fixture.thm
+      let approved := "∀ (x0 : Nat), 0 < x0 → x0 ≠ 0"
+      let file := LegalKernel.Tools.StatementCheck.parse
+        (LegalKernel.Tools.StatementCheck.renderFile
+          #[{ name := thm, status := "approved", text := approved }])
+      unless (LegalKernel.Tools.StatementCheck.compare file #[(thm, approved)]).isEmpty do
+        throw (IO.userError "an approved statement did not match itself")
+      let reflowed := approved.replace " " "\n  "
+      unless (LegalKernel.Tools.StatementCheck.compare
+          #[{ name := thm, status := "approved", text := reflowed }] #[(thm, approved)]).isEmpty do
+        throw (IO.userError "whitespace changes must not count")
+      -- binder names do not matter: `∀ a, a = a` and `∀ b, b = b` normalise alike
+      let nat := Lean.mkConst ``Nat
+      let mk (n : Name) : Lean.Expr :=
+        .forallE n nat (Lean.mkApp3 (Lean.mkConst ``Eq [1]) nat (.bvar 0) (.bvar 0)) .default
+      unless LegalKernel.Tools.StatementCheck.canonicalBinders (mk `a) ==
+          LegalKernel.Tools.StatementCheck.canonicalBinders (mk `b) do
+        throw (IO.userError "binder names leaked through normalisation")
+      -- a weakened copy (the hypothesis dropped) fails
+      match LegalKernel.Tools.StatementCheck.compare
+          #[{ name := thm, status := "approved", text := approved }]
+          #[(thm, "∀ (x0 : Nat), x0 ≠ 0")] with
+      | #[.changed ..] => pure ()
+      | other => throw (IO.userError s!"a weakened statement was not caught: {repr other}")
+      -- an unknown status and a stale entry are findings too
+      let fs := LegalKernel.Tools.StatementCheck.compare
+        #[{ name := thm, status := "ok", text := approved },
+          { name := `Gone.thm, status := "approved", text := "True" }] #[(thm, approved)]
+      unless fs.size == 2 do throw (IO.userError s!"expected badStatus + stale: {repr fs}")
+      -- regenerating keeps an unchanged entry's status and resets a changed one
+      let regen := LegalKernel.Tools.StatementCheck.regenerate
+        #[{ name := thm, status := "approved", text := approved }] #[(thm, "∀ (x0 : Nat), x0 ≠ 0")]
+      unless regen.map (·.status) == #["proposed"] do
+        throw (IO.userError "a changed statement kept its approval") },
   { name := "headline table: grouping, TCB first, owed split, splice and register check (TR.4)"
     body := do
       let e (tier prop name : String) (owed : Option String := none) : Entry :=

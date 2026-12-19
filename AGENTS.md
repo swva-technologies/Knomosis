@@ -91,6 +91,8 @@ lake exe decl_registry --list       # every theorem with module + @[headline]/@[
 lake exe axiom_sweep                # axiom footprint of EVERY non-test theorem (QG.1)
 lake exe vacuity_gate               # every @[headline] has a non-vacuity witness (QG.2)
 lake exe consumer_report --check    # no new unconsumed theorem (QG.3/TR.5 shrink-only ratchet)
+lake exe headline_table --check     # CLAUDE.md headline table matches the tags (TR.4)
+lake exe statement_check            # headline statements match docs/planning/statements/ (QG.10)
 lake exe lex_lint                   # Lex registry + sidecar gate
 lake exe lex_codegen --check        # Lex codegen-consistency gate
 lake exe lex_codegen --canonical --check  # Lex canonical-manifest gate

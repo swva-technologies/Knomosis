@@ -254,6 +254,14 @@ jobs:
         # does not carry as DEBT-witness-<unit> debt.
         run: lake exe headline_table --check
 
+      - name: lake exe statement_check (QG.10)
+        # Each @[headline] / @[headline_owed] theorem's elaborated
+        # statement must equal its reviewed text in
+        # docs/planning/statements/headlines.md (whitespace and binder
+        # names normalised), so a weakened statement cannot merge
+        # without a visible edit to that file.
+        run: lake exe statement_check
+
       - name: lake exe consumer_report --check (QG.3 / TR.5 ratchet)
         # Theorems that are neither @[headline] nor @[api] and that
         # nothing outside their file relies on, directly or through a

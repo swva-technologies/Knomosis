@@ -29,6 +29,11 @@
 
 # CI and harness configuration.
 /.github/workflows/             @hatter6822
+
+# Reviewed headline statements (QG.10): a change here is a change to
+# what a headline theorem claims.  Add the second Lean reviewer once
+# recruited (remediation plan §3.1, 2026-12-11).
+/docs/planning/statements/      @hatter6822
 /lakefile.lean                  @hatter6822
 /lean-toolchain                 @hatter6822
 /scripts/                       @hatter6822

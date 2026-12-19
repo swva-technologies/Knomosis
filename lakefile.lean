@@ -374,6 +374,17 @@ lean_exe headline_table where
   root := `HeadlineTable
   supportInterpreter := true
 
+/-- QG.10 — statement-check library: each headline's elaborated
+    statement against its reviewed text. -/
+lean_lib StatementCheckLib where
+  roots := #[`Tools.StatementCheck]
+
+/-- QG.10 — `lake exe statement_check [--write]`. -/
+@[default_target]
+lean_exe statement_check where
+  root := `StatementCheck
+  supportInterpreter := true
+
 /-- QG.3 — consumer-report library: theorems with no reference from
     another non-test module that are neither headline nor API. -/
 lean_lib ConsumerReportLib where
