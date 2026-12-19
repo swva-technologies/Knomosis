@@ -285,7 +285,7 @@ closure target, never a weaker claim.
 - **Version bump per PR (DEFAULT: patch).**  Lean and Rust move in
   lockstep: `lakefile.lean` `version`, `LegalKernel.lean`
   `kernelVersion`, `runtime/Cargo.toml` `[workspace.package] version`
-  (commit the regenerated `Cargo.lock`), `solidity/foundry.toml` if it
+  (commit the regenerated `Cargo.lock` and `runtime/fuzz/Cargo.lock`), `solidity/foundry.toml` if it
   has one, and the `README.md` badge and version row.  Standalone
   doc-only PRs bump too; doc edits inside a workstream PR do not.
 
