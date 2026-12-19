@@ -254,6 +254,18 @@ jobs:
         # does not carry as DEBT-witness-<unit> debt.
         run: lake exe headline_table --check
 
+      - name: CLAUDE.md twin and size check (TR.7)
+        # AGENTS.md is a byte-identical twin of CLAUDE.md, and CLAUDE.md
+        # stays under 500 lines: conventions, commands, one status
+        # table and the generated headline tables.  Narratives belong in
+        # commit messages, PR descriptions and docs/dev_history/.
+        run: |
+          cmp CLAUDE.md AGENTS.md || { echo "::error::AGENTS.md differs from CLAUDE.md"; exit 1; }
+          lines=$(wc -l < CLAUDE.md)
+          if [ "$lines" -ge 500 ]; then
+            echo "::error::CLAUDE.md has $lines lines; the limit is 499"; exit 1
+          fi
+
       - name: lake exe statement_check (QG.10)
         # Each @[headline] / @[headline_owed] theorem's elaborated
         # statement must equal its reviewed text in

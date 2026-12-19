@@ -880,6 +880,120 @@ Key facts about the harness:
 > and no value-pinning regression test — the former `kernelBuildTag` was
 > removed as redundant once every PR bumps the version.
 
+### Notable Lean suites
+
+Selected; `LegalKernel/Test/` holds the full catalogue.
+
+- `authority-signed-budget` — GP.3.2 admission-gate theorems +
+  five-round security hardening regression tests.
+- `axiom-footprint` — the presence marker for the build-time
+  "No custom axioms (ABSOLUTE)" gate.  The gate itself is
+  `#assert_canonical_axioms` in
+  `LegalKernel/Test/AxiomFootprint.lean` and has already run by the
+  time the suite executes; the case exists so a `lake test`
+  transcript records that the check is present, since a silent gate
+  and an absent one look identical in the log.
+- `encoding-kernelstep` — the `CellTag` CBE codec, swept over every
+  constructor off an arity-pinned list rather than a sample.  It
+  exists because `CellTag.encode` emitted tags 0..14 while
+  `CellTag.decode` handled 0..6, and nothing noticed: the module's
+  only theorems were `*_encode_deterministic`
+  (`t₁ = t₂ → encode t₁ = encode t₂`, true of every function), and
+  no test called the decoder.  Carries the two negative controls
+  that stop the sweep passing vacuously — an unknown tag must be
+  refused, and no two constructors may share an encoding.
+- `faultproof-terminate` — the openings-only verifier
+  (`verifierPostRootMulti`) against the sequencer's fold on nineteen
+  probes, plus the forgeries it must refuse: a forged pre-value, a wire
+  short by one sibling, a mask bit set past the last gap, a bundle
+  whose cells are not the step's, the two bulk variants.  And the one
+  case the multiproof ACCEPTS that its chained predecessor refused: a
+  permuted bundle reaches the identical root.  The calldata claim is
+  measured here rather than asserted — 13 312 → 3 596 bytes over the
+  probe set.
+- `faultproof-frontier` / `faultproof-multiproof` — the merged walk's
+  own suites: the same-cell case first (a duplicate is not
+  representable), the gap-count closed form, `multiWalk` against the
+  reference root, and the wire's exact shape.
+- `crosscheck-smt-multi-proof` — the non-degenerate cross-stack pin for
+  the MERGED walk (`smt_multi_proof.json`): six probes covering merges
+  at two depths, an absent cell written, a present cell swept to
+  absent, and one opening every live cell so the gap mask is all
+  zeros.  The `m = 1` transitive pin exercises no merge, which is what
+  this corpus exists for.
+- `faultproof-smt-injective` — B-3 SMT root injectivity, cell
+  updates, canonical-path coherence; includes the negative control
+  showing a duplicate-keyed bucket hashes as if it were empty.
+- `faultproof-cell-writes` — the write-list machinery: a later write
+  to the same cell wins (the self-transfer shape), a write moves the
+  published root and restoring the value restores it, each chain link
+  opens against its OWN state (with the stale pre-state path shown to
+  differ), and the negative control — an INCOMPLETE write set does not
+  reproduce the post-state, so `WriteSetComplete` is a hypothesis
+  something actually exercises.
+- `faultproof-write-sets` — `WriteSetComplete` per action and the
+  honest sequencer's bundle: the fold lands on the published root for
+  every variant shape including `withdraw`'s state-keyed pending cell
+  and both bulk variants; a bulk write set covers every cell the
+  advance moves and over-declares none; and a FORGED post-value does
+  not reach the honest root.
+- `faultproof-substep` — the bulk decomposition, and the pin that a
+  bulk step's post-state is a function of the pre-state ROOT: a live
+  zero-balance entry is not a recipient (it has no leaf, so crediting
+  it would let two root-identical pre-states reach different
+  post-roots), the PRECONDITION is root-determined for the same reason
+  (`BulkBounded` counts the recipient list, so under the retired rule a
+  state carrying 300 swept-to-zero actors sat over the cap while its
+  twin sat under it — one advances, one no-ops), both bulk laws agree
+  on a state holding one, and — the negative control — the retired rule
+  is rebuilt in the test and shown to fork the post-root on the same
+  fixture pair, so nothing above passes vacuously.  Carries the closed
+  form of finding C-3, which this suite recorded as an open obligation
+  until v0.13.0: the `2^128` pair that used to share a root while
+  reaching different post-roots is now root-DISTINCT, and the residual
+  collision — any fixed-width encoder aliases at its own modulus — is
+  unreachable rather than merely wider, since `Laws.AmountBounded` is
+  exactly `< Laws.maxAmount` and so excludes precisely the first
+  colliding value.
+- `faultproof-bounds-reachable` — the C-3 discharge: the amount ceiling
+  is exhibited as a real constraint (a state AT it is representable and
+  unbounded) before anything is proved about it, then the laws are shown
+  refusing to reach one — a crossing credit is a NO-OP, not a truncated
+  write.  Includes the self-transfer corner that a conjunct stated over
+  the pre-state would wrongly refuse.
+- `events-extract` — per-action event emission, including the bulk-law
+  path, which had no coverage at all until `Events.affectedActors` was
+  found to be a fourth spelling of the recipient rule.  Its three cases
+  build the post-state by APPLYING the kernel rather than by hand, so
+  the events are checked against what the law did rather than against a
+  fixture that agrees by construction.
+- `faultproof-state-cells-injective` — cell determination, the
+  well-formedness side conditions checked on a real state, and the
+  write algebra: a single write lands on the post-state's published
+  root (both leaf branches), the ordered multi-write fold lands on the
+  last state's root, and a stale opening replayed after an earlier
+  write is rejected.
+- `crosscheck-step-vm` — 278-entry cross-stack fixture corpus.
+- `reclaim-amm-reserves` — GP.11.10 exact-sweep law + AMM-mirror
+  trace-constancy theorems.
+- `faultproof-smt` — SC.1 SMT cell-proof soundness.
+- `encoding-injectivity` — EI.2–EI.8 injectivity ladder.
+- `bridge-gas-pool-policy` — GP.7.2 gas-pool policy characterisation.
+- `bridge-pool-drain-bound` — GP.7.3 inductive pool-drain bound.
+- `bridge-receipt-verified-claim` — GP.8.5 v2 receipt-verified
+  sequencer-reimbursement gate, both legs (the `min(cap, cost)` bound;
+  ETH wei-exact + BOLD via the OQ-GP-8b ETH→BOLD oracle + the unified
+  composer).
+- `bridge-amm-reserve-policy` — GP.11.6 AMM reserve policy.
+- `crosscheck-amm-getamountout` — GP.11.7 tri-stack `AmmMath.getAmountOut`
+  fixture corpus (the swap-execution corpus went with the Workstream AX
+  L1-AMM excision).
+- `faultproof-amm-commit` — GP.11.8 AMM state-root commitment
+  integration + GP.11.10 `ammDisabled` kill-switch mirror (28 cases).
+- `deployments-gas-pool-example` — GP.7.4 end-to-end genesis ratification.
+- `bridge-chain-accounting` — CA §7.6.4 / §7.6.5 chain conservation,
+  solvency, and the unconditional escrow identity (closes m-16).
+
 ## 13. Worked walkthroughs (adding code)
 
 These are the common change shapes. Each ends in the same place: green local
