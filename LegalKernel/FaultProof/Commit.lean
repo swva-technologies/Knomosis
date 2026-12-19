@@ -64,6 +64,7 @@ import LegalKernel.Encoding.StateInjective
 import LegalKernel.Encoding.LocalPolicyInjective
 import LegalKernel.Encoding.BridgeInjective
 import LegalKernel.Runtime.Hash
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -896,6 +897,7 @@ theorem budgetPolicy_bounded_of_canonicalBounds (es : ExtendedState)
 
     Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.8
     EI.8.b).  Retires CLAUDE.md footnote 1. -/
+@[headline_owed "EI.8" "Concat-commit extensional equality (retired root)" "HP.4b"]
 theorem commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free
     (es₁ es₂ : ExtendedState)
     (h_cf : Bridge.CollisionFreeOn
@@ -1028,6 +1030,7 @@ FROM.) -/
     `ammDisabled`.
     Proof: the `BridgeState.encode` definition includes all four
     fields in sequence after the v1.2 segments. -/
+@[headline "GP.11.8" "Mirror state committed to bridge"]
 theorem bridgeState_commit_includes_mirrorState (bs : Bridge.BridgeState) :
     Bridge.BridgeState.encode bs =
       Bridge.BridgeState.encodeConsumed bs ++
@@ -1059,6 +1062,7 @@ def bridgeStateEncodeMirrorSuffix (bs : Bridge.BridgeState) : Encoding.Stream :=
 
 /-- GP.11.8: the encoding factorizes as a v1.2 base prefix appended
     with the mirror suffix. -/
+@[headline "GP.11.8" "Encoding factoring"]
 theorem bridgeState_encode_factored (bs : Bridge.BridgeState) :
     Bridge.BridgeState.encode bs =
     bridgeStateEncodeBase bs ++ bridgeStateEncodeMirrorSuffix bs := by
@@ -1068,6 +1072,7 @@ theorem bridgeState_encode_factored (bs : Bridge.BridgeState) :
 /-- GP.11.8 / GP.11.10: two bridge states whose mirror fields are all
     at genesis defaults (circuit open, caps zero, kill switch not
     fired) produce identical mirror encoding suffixes. -/
+@[headline "GP.11.8" "Mirror genesis suffix const"]
 theorem bridgeState_mirror_genesis_suffix_const
     (bs₁ bs₂ : Bridge.BridgeState)
     (h₁ : bs₁.boldCircuitClosed = false ∧ bs₁.boldTvlCap = 0 ∧
@@ -1089,6 +1094,7 @@ theorem bridgeState_mirror_genesis_suffix_const
     base prefixes are identical; when the mirror fields are at genesis
     the suffixes are identical; therefore the full encodings agree and
     `commitBridgeState` (which hashes the encoding) agrees. -/
+@[headline "GP.11.8" "v1.2 backward compatibility"]
 theorem bridgeState_commit_extends_v1_2
     (bs₁ bs₂ : Bridge.BridgeState)
     (h_consumed : bs₁.consumed = bs₂.consumed)

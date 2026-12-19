@@ -75,6 +75,7 @@ import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Encoding.Encodable
 import LegalKernel.Encoding.Disputes
 import LegalKernel.Encoding.LocalPolicy
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace Encoding
@@ -718,6 +719,7 @@ theorem readAmountField_roundtrip (n : Nat) (rest : Stream) (h : n < 256 ^ 32) :
 /-- Round-trip with suffix: encoding `a` and appending `rest`, then
     decoding, yields `(a, rest)` for `Action`s satisfying the
     canonical-encoding bound. -/
+@[headline "Phase 4" "CBE round-trip"]
 theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded a) :
     Encodable.decode (T := Action) (Encodable.encode a ++ rest) = .ok (a, rest) := by
   cases a with
@@ -1221,6 +1223,7 @@ theorem action_roundtrip_empty (a : Action) (h : Action.fieldsBounded a) :
 
 /-- Action injectivity (bounded): for `a₁`, `a₂` both
     `fieldsBounded`, equal encodings imply equal actions. -/
+@[headline "Phase 4" "CBE injectivity"]
 theorem action_encode_injective (a₁ a₂ : Action)
     (h₁ : Action.fieldsBounded a₁) (h₂ : Action.fieldsBounded a₂)
     (h : Encodable.encode (T := Action) a₁ = Encodable.encode (T := Action) a₂) :

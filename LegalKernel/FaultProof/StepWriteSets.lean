@@ -44,6 +44,7 @@ size of the set but the arity of `Action.writeCells`.
 
 import LegalKernel.FaultProof.CellWrites
 import LegalKernel.FaultProof.ProductionApply
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -775,6 +776,7 @@ theorem mem_writeCellsAt_epochBudget_topUpFor
 
     All twenty-five, bulk included: `Action.stateWriteCells` names the
     bulk recipient set, so there is nothing left to exclude. -/
+@[headline "B-3" "A step's write set is complete"]
 theorem writeSetComplete_productionApplyBudget
     (es : ExtendedState) (st : SignedAction) (idx : Nat) :
     WriteSetComplete es (productionApplyBudget es st idx) st.action st.signer :=

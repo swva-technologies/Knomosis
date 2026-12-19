@@ -12,9 +12,10 @@ import Tools.DeclRegistry
 import Tools.AxiomSweep
 import Tools.VacuityGate
 import Tools.ConsumerReport
+import Tools.HeadlineTable
 
 /-!
-# Declaration-registry, axiom-sweep and vacuity-gate self-tests (QG.0–QG.2)
+# Declaration-registry, axiom-sweep, vacuity-gate, consumer-report and headline-table self-tests (QG.0–QG.3, TR.4)
 
 Loads `LegalKernel.Test.Meta.RegistryFixture` from its `.olean` and
 checks the walker finds each tag with the right arguments, plus the
@@ -26,7 +27,7 @@ namespace LegalKernel.Test.Meta.RegistryTests
 
 open Lean LegalKernel.Test LegalKernel.Meta LegalKernel.Tools.DeclRegistry
 open LegalKernel.Tools.AxiomSweep LegalKernel.Tools.VacuityGate
-open LegalKernel.Tools.ConsumerReport
+open LegalKernel.Tools.ConsumerReport LegalKernel.Tools.HeadlineTable
 
 private def fixtureNs : Name := `LegalKernel.Test.Meta.RegistryFixture
 
@@ -136,7 +137,34 @@ def tests : List TestCase := [
         thm `deadHelper `A #[] #[user `deadTop `A]]
       let bad := (unconsumed us).map (·.decl.name)
       unless bad == #[`testOnly, `deadTop, `deadHelper] do
-        throw (IO.userError s!"wrong unconsumed set: {bad}") }
+        throw (IO.userError s!"wrong unconsumed set: {bad}") },
+  { name := "headline table: grouping, TCB first, owed split, splice and register check (TR.4)"
+    body := do
+      let e (tier prop name : String) (owed : Option String := none) : Entry :=
+        { tier, property := prop, name, file := "F.lean", owedTo := owed }
+      let es := #[e "M" "P" "a", e "TCB" "Q" "k", e "M" "P" "b", e "M" "P" "c" (some "VS.10")]
+      let region := render es
+      let lines := region.splitOn "\n"
+      -- the TCB row precedes the M row, and `a`, `b` share one row
+      let rows := lines.filter (·.startsWith "| ")
+      unless rows[1]? == some "| TCB | Q | `k` | `F.lean` |" do
+        throw (IO.userError s!"TCB row not first: {rows}")
+      unless rows[2]? == some "| M | P | `a`, `b` | `F.lean` |" do
+        throw (IO.userError s!"grouped row wrong: {rows}")
+      unless rows.contains "| M | P | `c` | `F.lean` | VS.10 |" do
+        throw (IO.userError s!"owed row missing: {rows}")
+      -- splice replaces only the marked region, and refuses a doc without markers
+      let doc := s!"head\n{beginMarker}\nstale\n{endMarker}\ntail"
+      unless splice doc region == some s!"head\n{region}\ntail" do
+        throw (IO.userError "splice did not replace exactly the region")
+      unless (splice "no markers" region).isNone do
+        throw (IO.userError "splice accepted a doc without markers")
+      -- the owed headline must be carried by its unit's debt entry
+      let reg := "\n- id: DEBT-witness-VS.10\n  evidence:\n    - decl: c\n"
+      unless (missingDebt reg es).isEmpty do
+        throw (IO.userError "a carried owed headline was reported missing")
+      unless missingDebt "\n- id: DEBT-witness-GM.3\n    - decl: c\n" es == #[("VS.10", "c")] do
+        throw (IO.userError "an uncarried owed headline was not reported") }
 ]
 
 end LegalKernel.Test.Meta.RegistryTests

@@ -77,6 +77,7 @@ same induction factored through `bucketAt`.
 -/
 
 import LegalKernel.FaultProof.Smt
+import LegalKernel.Meta.Attributes
 
 set_option maxRecDepth 4096
 
@@ -527,6 +528,7 @@ theorem perm_partition (d : Nat) (e : SmtEntries) :
     `smtRootListAux` partitions and therefore reorders; the
     distinctness hypothesis is what makes "equal as maps" the right
     reading of that conclusion. -/
+@[headline_owed "B-3" "SMT root injectivity" "HP.4b"]
 theorem smtRootListAux_perm_of_eq_under_collision_free :
     ∀ (d : Nat), d ≤ 256 → ∀ (e₁ e₂ : SmtEntries),
       BitsDistinctBelow d e₁ → BitsDistinctBelow d e₂ →
@@ -823,6 +825,7 @@ theorem smtUpdateRoot_verifies {K V : Type} [BitsKey K] [Encodable K] [Encodable
     losing terminal step could shop among openings for one whose
     update lands on the root it needs; with it, the post-root the L1
     computes is a function of `(pre-root, key, new value)` alone. -/
+@[headline_owed "B-3" "Cell update proof-independent" "HP.4b"]
 theorem smtUpdateRoot_proof_independent
     {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
     (root : ByteArray) (key : K) (value newValue : V)
@@ -928,6 +931,7 @@ theorem canonicalSiblings_length (d : Nat) (entries : SmtEntries) (key : ByteArr
     This is the honest defender's guarantee: the opening it can
     construct is one the verifier accepts against the published root,
     so the post-root it computes is the one the L1 computes too. -/
+@[headline "B-3" "Canonical path walks to the root"]
 theorem canonicalSiblings_walks_to_root :
     ∀ (d : Nat) (entries : SmtEntries) (key value : ByteArray),
       (key, value) ∈ entries → BitsDistinctBelow d entries →
@@ -1253,6 +1257,7 @@ theorem perm_of_nodup_of_mem_iff {α : Type} [DecidableEq α] :
 
 /-- **The root is order-independent.**  Permuted entry lists produce
     the same root, given the distinctness the depth-0 leaf case needs. -/
+@[headline "B-3" "The root is order-independent"]
 theorem smtRootListAux_perm :
     ∀ (d : Nat) (e e' : SmtEntries), e.Perm e' → BitsDistinctBelow d e →
       smtRootListAux d e = smtRootListAux d e' := by

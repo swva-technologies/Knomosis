@@ -49,6 +49,7 @@ has no wire representation.
 -/
 
 import LegalKernel.FaultProof.KeyDerivation
+import LegalKernel.Meta.Attributes
 
 
 open LegalKernel.Authority
@@ -232,7 +233,11 @@ theorem pathLess_irrefl (a : ByteArray) : pathLess a a = false := by
     second pair's puts `b` on the left, and `b` cannot be both.  This
     is what licenses the frontier's single left-to-right scan — with
     it, a merge consumes exactly two neighbours and the scan advances
-    by two. -/
+    by two.
+
+    Stated with a `False` conclusion, so its hypotheses are jointly
+    unsatisfiable by design; the headline is the satisfiable form
+    `adjacent_divBelow_ne` below. -/
 theorem adjacent_div_ne (a b c : ByteArray) (d : Nat)
     (hab : pathLess a b = true) (hbc : pathLess b c = true)
     (ha : divBelow smtDepth a b = some d)
@@ -251,6 +256,21 @@ theorem adjacent_div_ne (a b c : ByteArray) (d : Nat)
     unfold pathLess at hbc; rw [hb] at hbc; simpa using hbc
   rw [h_b_true] at h_b_false
   exact Bool.noConfusion h_b_false
+
+/-- **At most two adjacent entries merge at a level** (headline form).
+
+    For three keys in path order, the level at which the first pair
+    diverges is not the level at which the second pair diverges.
+    Same content as `adjacent_div_ne`, stated so its hypotheses are
+    satisfiable — the vacuity gate can then check it against a
+    concrete triple rather than accept a `False` conclusion whose
+    premises nothing can meet. -/
+@[headline "M" "Adjacent divergences are distinct"]
+theorem adjacent_divBelow_ne (a b c : ByteArray) (d : Nat)
+    (hab : pathLess a b = true) (hbc : pathLess b c = true)
+    (ha : divBelow smtDepth a b = some d) :
+    divBelow smtDepth b c ≠ some d :=
+  fun hb => adjacent_div_ne a b c d hab hbc ha hb
 
 /-- Above the divergence the two keys agree — that is what makes the
     divergence "the" level rather than "a" level. -/
@@ -313,6 +333,7 @@ theorem divBelow_eq_of :
     arrays agreeing on all 256 read bits are equal only once their SIZE
     is fixed; the collision-freedom the state root already assumes is
     what supplies it for real cell keys. -/
+@[headline "M" "Path order is a strict total order"]
 theorem pathLess_total (a b : ByteArray)
     (h_sep : divBelow smtDepth a b ≠ none) (h_ab : pathLess a b = false) :
     pathLess b a = true := by
@@ -335,6 +356,7 @@ theorem pathLess_total (a b : ByteArray)
     keep: equal divergence levels are impossible for a sorted triple,
     so only the two strict orderings remain and each determines
     `div a c` outright. -/
+@[headline "M" "Path order is a strict total order"]
 theorem pathLess_trans (a b c : ByteArray)
     (hab : pathLess a b = true) (hbc : pathLess b c = true) :
     pathLess a c = true := by
@@ -492,6 +514,7 @@ theorem frontierOf_cons_ne_nil (t : CellTag) (ts : List CellTag) :
     wire is read.  The chained verifier needed the same fact per
     variant, from `writeCells` naming the nonce and the epoch budget;
     here it is one lemma about the list's shape. -/
+@[headline "M" "An empty bundle is refused"]
 theorem frontierShapeOk_nil_of_cons (t : CellTag) (ts : List CellTag) :
     frontierShapeOk (t :: ts) [] = false := by
   unfold frontierShapeOk
@@ -545,6 +568,7 @@ def KeysSeparated (ts : List CellTag) : Prop :=
     conditional (`smtCellKey_injective_under_collision_free`).  The
     two look alike and are not: one is arithmetic on a fixed width,
     the other is collision-freeness of a hash. -/
+@[headline "M" "Cell keys always diverge"]
 theorem keysSeparated_cellTags (ts : List CellTag) : KeysSeparated ts := by
   intro t _ u _ hne
   exact divBelow_ne_none_of_ne _ _ (smtCellKey_size t) (smtCellKey_size u) hne
@@ -776,6 +800,7 @@ theorem pathSorted_frontierInsert (t : CellTag) (l : List CellTag)
     Unconditional, because `keysSeparated_cellTags` is.  The write set
     it is built from needs no hypothesis at all: whatever cells a step
     touches, the tree can order them. -/
+@[headline "M" "The frontier is strictly ascending"]
 theorem pathSorted_frontierOf (ts : List CellTag) :
     pathSorted (frontierOf ts) = true := by
   induction ts with
@@ -799,6 +824,7 @@ theorem pathSorted_keys_nodup (l : List CellTag) (h : pathSorted l = true) :
   exact Bool.noConfusion h_lt
 
 /-- The frontier's keys are pairwise distinct, all the way down. -/
+@[headline "M" "Its keys are distinct"]
 theorem frontierOf_keys_nodup (ts : List CellTag) :
     (frontierOf ts).map smtCellKey |>.Nodup := by
   -- Induction on the SORTED list rather than on `ts`: distinctness is

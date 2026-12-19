@@ -103,6 +103,7 @@ import LegalKernel.Bridge.State
 import LegalKernel.Bridge.HashAdaptor
 import LegalKernel.Bridge.Eip712
 import LegalKernel.Encoding.State
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace Bridge
@@ -656,6 +657,7 @@ theorem verifyProof_complete_any_index
     `verifyProof_complete_any_index`; the `b.pending[idx]? = some
     wd` hypothesis is the spec-required form, retained verbatim
     even though the underlying proof works without it. -/
+@[headline "E-D" "SMT verifier completeness"]
 theorem verifyProof_complete
     (H : ByteArray → ByteArray) (b : BridgeState)
     (idx : WithdrawalId) (wd : PendingWithdrawal)
@@ -1078,6 +1080,7 @@ canonical's bytes (computed from the bridge state). -/
     could in principle pass `verifyProof` without satisfying the
     soundness conclusion — but the adaptor's `verifyProof_complete`
     consumer never exercises that path. -/
+@[headline_owed "E-D" "SMT verifier soundness" "HP.4b"]
 theorem verifyProof_sound
     {H : ByteArray → ByteArray}
     (h_uniform : UniformOutputSize H 32)

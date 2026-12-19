@@ -247,6 +247,14 @@ jobs:
         # so no carve-out remains.
         run: lake exe vacuity_gate
 
+      - name: lake exe headline_table --check (TR.4)
+        # The type-level-properties table in CLAUDE.md / AGENTS.md is
+        # generated from the @[headline] / @[headline_owed] attributes;
+        # a hand edit or a retagged theorem without a regenerated table
+        # fails here, and so does an owed headline the audit register
+        # does not carry as DEBT-witness-<unit> debt.
+        run: lake exe headline_table --check
+
       - name: lake exe consumer_report (QG.3, report mode)
         # Theorems that are neither @[headline] nor @[api] and that
         # nothing outside their file relies on, directly or through a

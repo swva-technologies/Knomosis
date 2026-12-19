@@ -110,6 +110,7 @@ keccak256 binding (Workstream A.2).
 
 import LegalKernel.Encoding.SignInput
 import LegalKernel.Runtime.Hash
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel.Bridge
 
@@ -651,6 +652,7 @@ def eip712WrapPreimages (m₁ m₂ : Eip712Message) : List ByteArray :=
     sign-input-bytes form.  Production wallet adaptors that need
     structured field equality apply CBE field-injectivity at the
     FFI boundary. -/
+@[headline_owed "E-A" "EIP-712 wrap injectivity" "HP.4b"]
 theorem eip712Wrap_injective
     (m₁ m₂ : Eip712Message) (d : ByteArray)
     (hcf : CollisionFreeOn (eip712WrapPreimages m₁ m₂) hashBytes)

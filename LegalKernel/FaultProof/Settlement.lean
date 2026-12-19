@@ -43,6 +43,7 @@ violate any kernel invariant.
 -/
 
 import LegalKernel.FaultProof.Honesty
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -256,6 +257,7 @@ instance instDecidableSettlementDisagreement
     responder — the sequencer — loses.  No adjudicator quorum
     participates; the challenger's only obligation was to bisect
     honestly so that the sequencer owes the terminate. -/
+@[headline_owed "H" "Honest challenger wins" "GM.3"]
 theorem honest_challenger_wins_against_invalid_state_root
     (truth : LogIndex → StateCommit)
         (verify : PublicKey → ByteArray → Signature → Bool)
@@ -363,6 +365,7 @@ not a settlement. -/
     the executed action's signature has the fixed 65-byte width and
     its signature-bound leaf opens at the disputed index against the
     game's anchored actions root. -/
+@[headline_owed "SB" "Terminate settles only authenticated actions" "GM.3"]
 theorem terminate_ok_requires_authentication
     {verify : PublicKey → ByteArray → Signature → Bool}
     {gs gs' : GameState} {step : KernelStep} {actionProof : SmtCellProof}
@@ -419,6 +422,7 @@ theorem terminate_ok_requires_authentication
     pins every fold the responder can produce to the truth, which
     disagrees with the fabricated endpoint — so every settlement path
     is a challenger win. -/
+@[headline_owed "SB" "Anchored challenger wins" "GM.3"]
 theorem anchored_challenger_wins
     (truth : LogIndex → StateCommit)
     (verify : PublicKey → ByteArray → Signature → Bool)

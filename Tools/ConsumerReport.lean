@@ -101,6 +101,7 @@ def isTagged (u : Usage) : Bool :=
     | .headline .. => true
     | .api => true
     | .witnessFor _ => true
+    | .owed .. => true
 
 /-- Test modules that mention the theorem. -/
 def testUsers (u : Usage) : Array User :=

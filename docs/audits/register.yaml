@@ -618,3 +618,106 @@
   evidence:
     - test: solidity/src/contracts/KnomosisAmmDisasterRecoveryMultisig.sol::roundExpired
     - note: "Observability caveat only; an expired quorum can never execute"
+
+# ---------------------------------------------------------------- owed witnesses (TR.4)
+#
+# Headlines tagged @[headline_owed]: stated, not yet witnessed by the vacuity
+# gate.  Each entry closes when its unit adds the @[witness_for] and retags
+# the theorem @[headline].
+
+- id: DEBT-witness-CB.5
+  source: CLAUDE.md#type-level-design-properties
+  title: "5 headline(s) owe a non-vacuity witness to CB.5"
+  severity: medium
+  status: open
+  owner: CB.5
+  evidence:
+    - decl: nonce_uniqueness
+    - decl: replay_impossible
+    - decl: deposit_replay_blocked_by_consumed
+    - decl: pool_drain_bounded_by_action_count_per_resource
+    - decl: expectsNonce_le_of_reachableIn
+    - note: "Witness blocked until CB.5: admissibility goes through the opaque Verify; CB.5 restates these over RuntimeReachable with a witness trace"
+
+- id: DEBT-witness-HP.4b
+  source: CLAUDE.md#type-level-design-properties
+  title: "7 headline(s) owe a non-vacuity witness to HP.4b"
+  severity: medium
+  status: open
+  owner: HP.4b
+  evidence:
+    - decl: eip712Wrap_injective
+    - decl: verifyProof_sound
+    - decl: smtCellProof_sound_under_collision_free
+    - decl: commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free
+    - decl: smtRootListAux_perm_of_eq_under_collision_free
+    - decl: smtUpdateRoot_proof_independent
+    - decl: commitExtendedState_determines_cells
+    - note: "Witness blocked until HP.4b: the hypothesis CollisionFreeOn S hashBytes on a computed set is only exhibitable once HP.4b restates these over an explicit H"
+
+- id: DEBT-witness-CB.4
+  source: CLAUDE.md#type-level-design-properties
+  title: "3 headline(s) owe a non-vacuity witness to CB.4"
+  severity: medium
+  status: open
+  owner: CB.4
+  evidence:
+    - decl: bridge_chain_conserves
+    - decl: bridgeReachable_solvent
+    - decl: bridge_chain_accounting_equation
+    - note: "Witness blocked until CB.4: CB.4 restates these over the runtime relation with a witness trace mixing deposits, transfers, a swap and a withdrawal"
+
+- id: DEBT-witness-VS.10
+  source: CLAUDE.md#type-level-design-properties
+  title: "13 headline(s) owe a non-vacuity witness to VS.10"
+  severity: medium
+  status: open
+  owner: VS.10
+  evidence:
+    - decl: canonicalSiblings_verifies_absent
+    - decl: updateStateCellRoot_eq_commit_of_canonical
+    - decl: commitExtendedState_eq_of_cells_agree
+    - decl: dropKey_stateCellEntries_perm_of_agree_off
+    - decl: verifyStateCellProof_buildStateCellProof
+    - decl: multiWalk_eq_smtRootListAux
+    - decl: multiSiblings_congr
+    - decl: multiFold_eq_commit_post
+    - decl: multiFold_eq_commit_pre
+    - decl: bundleValueAt_stepMultiBundle
+    - decl: plannedBalances_stepMultiBundle
+    - decl: derivedCellValue_correct
+    - decl: stepMultiFold_eq_commit_post
+    - note: "Witness blocked until VS.10: VS.10 supplies a concrete state, action and bundle meeting every hypothesis, with H from exists_uniformOutputSize_collisionFreeOn"
+
+- id: DEBT-witness-KR.5
+  source: CLAUDE.md#type-level-design-properties
+  title: "2 headline(s) owe a non-vacuity witness to KR.5"
+  severity: medium
+  status: open
+  owner: KR.5
+  evidence:
+    - decl: balancesBounded_apply_impl
+    - decl: canonicalBounds_base_amt_of_reachable
+    - note: "Witness blocked until KR.5: KR.5 lifts the bound through invariant_preservation on the runtime trace, which supplies the witness trace"
+
+- id: DEBT-witness-AD.2b
+  source: CLAUDE.md#type-level-design-properties
+  title: "1 headline(s) owe a non-vacuity witness to AD.2b"
+  severity: medium
+  status: open
+  owner: AD.2b
+  evidence:
+    - decl: apply_bridge_admissible_with_budget_eq
+    - note: "Witness blocked until AD.2b: AD.2b states verifierAdmissible_iff with its witness; this theorem's admissibility hypothesis goes through the opaque Verify"
+
+- id: DEBT-witness-GM.3
+  source: CLAUDE.md#type-level-design-properties
+  title: "3 headline(s) owe a non-vacuity witness to GM.3"
+  severity: medium
+  status: open
+  owner: GM.3
+  evidence:
+    - decl: honest_challenger_wins_against_invalid_state_root
+    - decl: terminate_ok_requires_authentication
+    - decl: anchored_challenger_wins
+    - note: "Witness blocked until GM.3: GM.3 restates the terminal arm over kernelStepApply; a terminated game with an accepting bundle is its witness"

@@ -74,6 +74,7 @@ import LegalKernel.Bridge.GasPoolPolicy
 import LegalKernel.Bridge.Admissible
 import LegalKernel.Authority.SignedAction
 import LegalKernel.Laws.Transfer
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace Bridge
@@ -810,6 +811,7 @@ theorem PoolBoundedTrace.headStep
     leg-`rLeg` balance cannot have decreased by more than
     `n × legCap mEth mBold rLeg` (the ETH cap on resource `0`, the BOLD
     cap on resource `1`). -/
+@[headline_owed "GP.7.3" "Per-resource pool drain bound" "CB.5"]
 theorem pool_drain_bounded_by_action_count_per_resource
     (mEth mBold : Amount) (rLeg : ResourceId)
     (verify : PublicKey → ByteArray → Signature → Bool)

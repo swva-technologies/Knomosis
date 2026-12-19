@@ -47,6 +47,7 @@ keeps each per-law conservation proof short.
 
 import LegalKernel.Kernel
 import LegalKernel.RBMapLemmas
+import LegalKernel.Meta.Attributes
 
 open Std
 open scoped Std.TreeMap
@@ -596,6 +597,7 @@ structure ConservativeLawSet where
     by the invariant.  Phase 2 is mostly interested in the
     fully-conservative case, captured by the
     `total_supply_global_via_law_set` corollary below. -/
+@[headline "Phase 2" "Global supply preservation"]
 theorem total_supply_global
     (r₀ : ResourceId) (target : Nat)
     (s0 : State) (h_init : TotalSupplyEquals r₀ target s0)

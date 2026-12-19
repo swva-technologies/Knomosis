@@ -32,6 +32,7 @@ This module is **not** part of the kernel TCB.
 
 import LegalKernel.Bridge.Reachable
 import LegalKernel.Bridge.Accounting
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace Bridge
@@ -600,6 +601,7 @@ theorem bridgeReachable_preserves
            (bridgeConserves_step haction h hmono hconv)
 
 /-- Conservation holds at every state bridge-reachable from genesis. -/
+@[headline_owed "CA" "Chain bridge conservation" "CB.4"]
 theorem bridge_chain_conserves
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es' : ExtendedState}
@@ -610,6 +612,7 @@ theorem bridge_chain_conserves
 /-- **Solvency.**  Every state bridge-reachable from genesis is solvent:
     no resource has more withdrawn than deposited.  Immediate from
     conservation (`TotalSupply ≥ 0`). -/
+@[headline_owed "CA" "Chain bridge solvency" "CB.4"]
 theorem bridgeReachable_solvent
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es' : ExtendedState}
@@ -626,6 +629,7 @@ theorem bridgeReachable_solvent
     `bridge_accounting_equation_balanced_iff` left abstract is now the
     concrete `bridgeEscrowBalance`, and solvency is proved rather than
     assumed. -/
+@[headline_owed "CA" "§7.6.4 escrow identity" "CB.4"]
 theorem bridge_chain_accounting_equation
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es' : ExtendedState}

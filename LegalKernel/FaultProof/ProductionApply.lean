@@ -52,6 +52,7 @@ composes the two back into the guarded entry point.
 
 import LegalKernel.Bridge.Admissible
 import LegalKernel.Disputes.Evidence
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -215,6 +216,7 @@ def productionApplyBudget (es : ExtendedState) (st : SignedAction)
     This is the shape the step VM needs: one total function for the
     computation, one decidable predicate for the gate, and a proof
     that together they are the production entry point. -/
+@[headline_owed "B-3" "Production-faithful semantic core" "AD.2b"]
 theorem apply_bridge_admissible_with_budget_eq
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)

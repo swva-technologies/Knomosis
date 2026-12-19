@@ -62,6 +62,7 @@ Coverage map:
 import LegalKernel.Authority.SignedAction
 import LegalKernel.Bridge.State
 import LegalKernel.Bridge.BridgeActor
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace Bridge
@@ -885,6 +886,7 @@ theorem deposit_marks_consumed
     application means the depositId is ALWAYS recorded as
     consumed at the post-state.  Cannot be `false` in the
     `consumed` map after a successful application. -/
+@[headline_owed "E-C" "Deposit/withdraw replay impossible" "CB.5"]
 theorem deposit_replay_blocked_by_consumed
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (depId : ByteArray) (es : ExtendedState)

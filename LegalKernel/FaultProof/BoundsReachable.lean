@@ -60,6 +60,7 @@ This module is **not** part of the trusted computing base.
 
 import LegalKernel.Bridge.Reachable
 import LegalKernel.Laws.AmountBound
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -205,6 +206,7 @@ unprovable is now the case that closes by projection.
     Stated over `apply_impl` under the precondition rather than over
     `step_impl`, because that is where the content is; the `step_impl`
     form below adds only the no-op branch. -/
+@[headline_owed "C-3" "Credits stay under the head's modulus, inductively" "KR.5"]
 theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
     (hs : ∀ r a', LegalKernel.getBalance s r a' < Laws.maxAmount)
     (hpre : (Action.toTransition a signer).pre s) :
@@ -426,6 +428,7 @@ inductive AdmissibleReachableIn
     `2^64` steps, which is why the nonce cell stays on the 8-byte head
     rather than paying 24 extra bytes in every fault-proof opening
     (the nonce is one of the two cells EVERY action writes). -/
+@[headline_owed "C-3" "Trace-length bound on the 8-byte heads" "CB.5"]
 theorem expectsNonce_le_of_reachableIn
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {n : Nat} {es es' : ExtendedState}
@@ -519,6 +522,7 @@ theorem balancesBounded_genesis (es : ExtendedState)
     The other twenty-four fields remain hypotheses; see this module's
     header for why they are a different problem (trace-length bounds
     and payload-width caps) rather than the same one left undone. -/
+@[headline_owed "C-3" "CanonicalBounds.base_amt is discharged, not assumed" "KR.5"]
 theorem canonicalBounds_base_amt_of_reachable
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState}

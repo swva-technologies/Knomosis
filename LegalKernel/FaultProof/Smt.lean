@@ -62,6 +62,7 @@ Lean built-ins (`propext`, `Classical.choice`, `Quot.sound`).
 import LegalKernel.Bridge.Eip712
 import LegalKernel.Encoding.Encodable
 import LegalKernel.Runtime.Hash
+import LegalKernel.Meta.Attributes
 
 -- Increase elaboration recursion depth for the SMT spec's
 -- helper-lemma proofs.  The hash-chain-of-256-levels structure
@@ -1274,6 +1275,7 @@ theorem smtCellProof_no_value_substitution
     matching the SC.1 plan's naming).
 
     SC.1.d — `docs/dev_history/smt_cell_proofs_plan.md` §SC.1.d. -/
+@[headline_owed "SC.1" "SMT cell-proof soundness" "HP.4b"]
 theorem smtCellProof_sound_under_collision_free
     {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
     (hVInj : Function.Injective (Encodable.encode : V → Stream))

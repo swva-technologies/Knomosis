@@ -175,6 +175,7 @@ def renderTag : DeclTag → String
       s!"headline[{tier}|{property}|minIndex {mi.binder} {mi.bound}]"
   | .witnessFor t => s!"witness_for[{t}]"
   | .api => "api"
+  | .owed tier property unit => s!"headline_owed[{tier}|{property}|{unit}]"
 
 /-- One `--list` line: module, name and tags, tab-separated. -/
 def renderDecl (d : DeclInfo) : String :=

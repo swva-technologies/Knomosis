@@ -74,6 +74,7 @@ must remain ⊆ `[propext, Classical.choice, Quot.sound]`.
 -/
 
 import LegalKernel.Encoding.State
+import LegalKernel.Meta.Attributes
 
 open Std
 
@@ -130,6 +131,7 @@ notion. -/
     relation since two structurally-distinct extensionally-equal
     `BalanceMap`s encode to identical bytes (per
     `balanceMap_encode_deterministic_of_equiv`). -/
+@[headline "EI.2–7" "Encoder injectivity ladder"]
 theorem BalanceMap.encode_injective
     (bm₁ bm₂ : BalanceMap)
     (h_len₁ : bm₁.toList.length < 256 ^ 8)
@@ -450,6 +452,7 @@ private theorem state_encode_eq_via_outerProj (s : State) :
 
     Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.2
     EI.2.d). -/
+@[headline "EI.2–7" "Encoder injectivity ladder"]
 theorem State.encode_injective
     (s₁ s₂ : State)
     (h_outer_len₁ : s₁.balances.toList.length < 256 ^ 8)
@@ -720,6 +723,7 @@ private theorem nonceState_pair_proj_injective :
 
     Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.3
     EI.3.a). -/
+@[headline "EI.2–7" "Encoder injectivity ladder"]
 theorem NonceState.encode_injective
     (n₁ n₂ : NonceState)
     (h_len₁ : n₁.next.toList.length < 256 ^ 8)

@@ -328,6 +328,7 @@ import LegalKernel.FaultProof.ProductionApply
 import LegalKernel.Encoding.KernelStep
 import LegalKernel.Encoding.GameState
 import LegalKernel.Meta.Headlines
+import LegalKernel.Meta.Witnesses
 
 namespace LegalKernel
 

@@ -86,6 +86,7 @@ import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Authority.SignedAction
 import LegalKernel.Encoding.LocalPolicy
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace Bridge
@@ -455,6 +456,7 @@ rather than hiding behind prose.  See that theorem's docstring. -/
     the precise, honest statement of the policy's reach over a
     transfer; the companion `gasPoolPolicy_denies_all_non_transfer`
     covers every non-transfer action. -/
+@[headline "GP.7.2" "Gas-pool outflow capped"]
 theorem gasPoolPolicy_permits_transfer_iff
     (maxDrainPerActionEth maxDrainPerActionBold : Amount)
     (r : ResourceId) (sender receiver : ActorId) (amount : Amount) :

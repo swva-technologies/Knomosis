@@ -364,6 +364,17 @@ lean_exe vacuity_gate where
   root := `VacuityGate
   supportInterpreter := true
 
+/-- TR.4 — headline-table library: renders the type-level-properties
+    table of `CLAUDE.md` from the headline attributes. -/
+lean_lib HeadlineTableLib where
+  roots := #[`Tools.HeadlineTable]
+
+/-- TR.4 — `lake exe headline_table [--check]`. -/
+@[default_target]
+lean_exe headline_table where
+  root := `HeadlineTable
+  supportInterpreter := true
+
 /-- QG.3 — consumer-report library: theorems with no reference from
     another non-test module that are neither headline nor API. -/
 lean_lib ConsumerReportLib where

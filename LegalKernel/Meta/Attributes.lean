@@ -26,6 +26,13 @@ read back from the compiled environment:
   for the headline `thm`.
 * `@[api]` marks a theorem as public surface with no in-tree consumer
   by design (QG.3 does not report it).
+* `@[headline_owed tier "property" "UNIT"]` marks a theorem the project
+  intends to publish as a headline but whose non-vacuity witness is
+  owed by remediation unit `UNIT` (a witness that needs, say, a hash
+  injective on a concrete set, which HP.4b's generic `H` supplies).  It
+  is NOT a headline: the vacuity gate does not count it, and the
+  generated table (TR.4) lists it apart, under its owner, so the claim
+  is not made before the witness exists.
 
 Unlike Lean's `TagAttribute` / `ParametricAttribute`, these may be
 attached to a declaration from an imported module.  That is the only
@@ -56,6 +63,8 @@ inductive DeclTag where
   | witnessFor (target : Name)
   /-- `@[api]`. -/
   | api
+  /-- `@[headline_owed tier "property" "UNIT"]`. -/
+  | owed (tier : String) (property : String) (unit : String)
   deriving Inhabited, BEq, Repr
 
 /-- One tag attached to one declaration. -/
@@ -99,6 +108,10 @@ syntax (name := witness_for) &"witness_for " ident : attr
 
 /-- `@[api]`. -/
 syntax (name := api) &"api" : attr
+
+/-- `@[headline_owed tier "property" "UNIT"]`. -/
+syntax (name := headline_owed)
+  &"headline_owed " (ident <|> str) ppSpace str ppSpace str : attr
 
 private def requireTheorem (decl : Name) (attr : String) : AttrM Unit := do
   match (← getEnv).find? decl with
@@ -162,6 +175,30 @@ initialize registerBuiltinAttribute {
     unless kind == .global do throwError "@[api] must be global"
     requireTheorem decl "api"
     addEntry decl .api
+}
+
+initialize registerBuiltinAttribute {
+  name := `headline_owed
+  descr := "headline whose witness a named remediation unit owes (TR.4)"
+  applicationTime := .afterTypeChecking
+  add := fun decl stx kind => do
+    unless kind == .global do throwError "@[headline_owed] must be global"
+    requireTheorem decl "headline_owed"
+    let tier ← match stx[1].isStrLit? with
+      | some s => pure s
+      | none =>
+        if stx[1].isIdent then pure stx[1].getId.toString
+        else throwError "@[headline_owed]: tier must be an identifier or a string"
+    let some property := stx[2].isStrLit?
+      | throwError "@[headline_owed]: the property must be a string literal"
+    let some unit := stx[3].isStrLit?
+      | throwError "@[headline_owed]: the owner unit must be a string literal"
+    if property.isEmpty || unit.isEmpty then
+      throwError "@[headline_owed]: property and owner unit must not be empty"
+    if (tagsOf (← getEnv) decl).any
+        (fun | .headline .. => true | .owed .. => true | _ => false) then
+      throwError "'{decl}' is already a headline or an owed headline"
+    addEntry decl (.owed tier property unit)
 }
 
 end LegalKernel.Meta

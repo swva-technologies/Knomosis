@@ -69,6 +69,7 @@ axioms` on every theorem must remain ⊆
 -/
 
 import LegalKernel.Encoding.State
+import LegalKernel.Meta.Attributes
 
 open Std
 
@@ -96,6 +97,7 @@ shared byte stream forces the decoded records to coincide. -/
     `BridgeState.encodeConsumed` proof.  The `userAmount` / `poolAmount`
     / `budgetGrant` bounds are deployment-level constraints enforced at
     the runtime boundary (§8.5). -/
+@[headline "EI.2–7" "Encoder injectivity ladder"]
 theorem Bridge.DepositRecord.encode_injective
     (rec₁ rec₂ : Bridge.DepositRecord)
     (h₁ : rec₁.resource.toNat < 256 ^ 8 ∧ rec₁.userAmount < 256 ^ 32 ∧
@@ -342,6 +344,7 @@ The inner-record injectivity theorem for the 4-field
     (`EthAddress`) has no explicit bound: `toBytes` always produces
     a fixed 20-byte payload that satisfies the underlying
     `byteArray_roundtrip`'s size bound unconditionally. -/
+@[headline "EI.2–7" "Encoder injectivity ladder"]
 theorem Bridge.PendingWithdrawal.encode_injective
     (wd₁ wd₂ : Bridge.PendingWithdrawal)
     (h_res₁ : wd₁.resource.toNat < 256 ^ 8)
@@ -629,6 +632,7 @@ Proof structure:
     and EI.7.d (pending map) plus per-field bounds for the trailing
     scalar CBE Nats (the two Bool fields' bounds are discharged
     inline since `if b then 1 else 0 < 256^8` is trivial). -/
+@[headline "EI.2–7" "Encoder injectivity ladder"]
 theorem Bridge.BridgeState.encode_injective
     (bs₁ bs₂ : Bridge.BridgeState)
     (h_cons_len₁ : bs₁.consumed.toList.length < 256 ^ 8)

@@ -125,6 +125,7 @@ The four reserved `ActorId` constants (`bridgeActor`, `gasPoolActor`,
 narrative (`AddressBook.empty.nextActorId = 4` is what keeps the
 slots un-issuable) and that sits BELOW `Authority.Action` in the
 import graph, so the action compiler can name the canonical slots
+import LegalKernel.Meta.Attributes
 (the Workstream-SB seed leg pins its reserve target that way).  This
 module keeps the pairwise-disjointness theorems, which the policy
 layers consume. -/
@@ -747,6 +748,7 @@ safety net this section provides. -/
     `Action` constructor is caught one level earlier, by
     `bridgeAuthorizedAction`'s wildcard-free exhaustive match, before
     this theorem is even reached.) -/
+@[headline "E-B" "Bridge policy characterisation"]
 theorem bridgeAuthorizedAction_eq_true_iff (action : Action) :
     bridgeAuthorizedAction action = true ↔
       (∃ actor newKey, action = .replaceKey actor newKey) ∨

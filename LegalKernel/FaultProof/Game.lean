@@ -52,6 +52,7 @@ cannot violate any kernel invariant.
 import LegalKernel.Disputes.Types
 import LegalKernel.FaultProof.ActionsRoot
 import LegalKernel.FaultProof.Step
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -905,6 +906,7 @@ theorem midpoint_halves (lo hi : Nat) :
 
 /-- After a `respondAgree` on a canonical midpoint, the width is
     at most `⌈w/2⌉`. -/
+@[headline "H" "Each response halves the range"]
 theorem range_halves_on_response_agree
     (gs gs' : GameState) (mp : Claim)
     (h_pending : gs.pendingMidpoint = some mp)
@@ -922,6 +924,7 @@ theorem range_halves_on_response_agree
   exact (midpoint_halves gs.range.low.idx gs.range.high.idx).1
 
 /-- Symmetric halving bound for `respondDisagree`. -/
+@[headline "H" "Each response halves the range"]
 theorem range_halves_on_response_disagree
     (gs gs' : GameState) (mp : Claim)
     (h_pending : gs.pendingMidpoint = some mp)

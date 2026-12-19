@@ -42,6 +42,7 @@ so it is also exactly what the game needs.
 
 import LegalKernel.FaultProof.SmtInjective
 import LegalKernel.FaultProof.StateCells
+import LegalKernel.Meta.Attributes
 
 set_option maxRecDepth 8192
 
@@ -513,6 +514,7 @@ private theorem cell_transfer (es₁ es₂ : ExtendedState)
     should not be: `State.Equiv` separates a resource present with an
     all-zero balance map from a resource absent entirely, and no cell
     read — hence no step — can tell those apart. -/
+@[headline_owed "B-3" "Published root determines every cell" "HP.4b"]
 theorem commitExtendedState_determines_cells (es₁ es₂ : ExtendedState)
     (h_wf₁ : StateCellsWellFormed es₁) (h_wf₂ : StateCellsWellFormed es₂)
     (h_cf : CollisionFreeOn (stateCommitSmtPreimages es₁ es₂) hashBytes)
@@ -612,6 +614,7 @@ theorem canonicalSiblings_verifies_present (es : ExtendedState) (t : CellTag)
     a hypothesis ranging over every enumerated tag would demand
     `smtCellKey t ≠ smtCellKey t` in precisely that case, making the
     theorem vacuous on a reachable state. -/
+@[headline_owed "B-3" "Absent cells open against the root" "VS.10"]
 theorem canonicalSiblings_verifies_absent (es : ExtendedState) (t : CellTag)
     (h_abs : getCellValue es t = canonicalAbsentValue t)
     (h_keys : ∀ t' ∈ stateCellTags es,
@@ -731,6 +734,7 @@ theorem canonicalSiblings_updates_root
     path is pinned by `faultproof-smt-injective` rather than proved —
     so it is taken as the hypothesis `h_expand` rather than assumed
     silently. -/
+@[headline_owed "B-3" "One write lands on the post-state root" "VS.10"]
 theorem updateStateCellRoot_eq_commit_of_canonical
     (es es' : ExtendedState) (t : CellTag) (canon : SmtCellProof)
     (h_expand : expandSiblings canon
@@ -870,6 +874,7 @@ theorem stateCellEntries_perm_of_cells_agree
     decorative — the depth-0 leaf case of `smtRootListAux` collapses a
     bucket holding two entries, so a root over indistinguishable
     entries is not determined by the entries at all. -/
+@[headline_owed "B-3" "Root observes exactly the cells" "VS.10"]
 theorem commitExtendedState_eq_of_cells_agree
     (es₁ es₂ : ExtendedState)
     (h_wf₁ : BitsDistinctBelow smtDepth (stateCellEntries es₁))
@@ -887,6 +892,7 @@ theorem commitExtendedState_eq_of_cells_agree
     `updateStateCellRoot_eq_commit_of_canonical`, and it is stated at
     the level a caller can actually establish — cell values, not
     entry-list layout. -/
+@[headline_owed "B-3" "Off-cell agreement discharges the update" "VS.10"]
 theorem dropKey_stateCellEntries_perm_of_agree_off
     (es es' : ExtendedState) (t₀ : CellTag)
     (h_wf : BitsDistinctBelow smtDepth (stateCellEntries es))
