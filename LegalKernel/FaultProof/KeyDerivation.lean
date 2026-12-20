@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -50,13 +50,6 @@ theorem smtPathFromNat_length (k : Nat) (smtHeight : Nat) :
     (smtPathFromNat k smtHeight).length = smtHeight := by
   unfold smtPathFromNat
   simp [List.length_map, List.length_range]
-
-/-- Determinism: equal keys + heights ⇒ equal paths. -/
-theorem smtPathFromNat_deterministic
-    (k₁ k₂ height₁ height₂ : Nat)
-    (h_k : k₁ = k₂) (h_h : height₁ = height₂) :
-    smtPathFromNat k₁ height₁ = smtPathFromNat k₂ height₂ := by
-  rw [h_k, h_h]
 
 /-! ## Aliasing analysis
 
@@ -398,10 +391,6 @@ theorem smtCellKey_injective_under_collision_free
     t₁ = t₂ := by
   apply h_preimage_inj
   exact h_cf _ (by simp) _ (by simp) h_key
-
-/-- The key derivation is deterministic. -/
-theorem smtCellKey_deterministic (t₁ t₂ : CellTag) (h : t₁ = t₂) :
-    smtCellKey t₁ = smtCellKey t₂ := by rw [h]
 
 end FaultProof
 end LegalKernel

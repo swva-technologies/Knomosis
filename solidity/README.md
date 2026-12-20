@@ -99,8 +99,9 @@ export PATH="/usr/local/foundry/bin:$PATH"
 
 # Install solc 0.8.36 (one-time):
 curl -sSfL https://github.com/ethereum/solidity/releases/download/v0.8.36/solc-static-linux \
-  -o /usr/local/bin/solc
-chmod +x /usr/local/bin/solc
+  -o /tmp/solc
+echo "c8d35afdddc3cd2743ee88b8f25e0fecd16e2bdd5f2120f37e52cd9cc45ae0e6  /tmp/solc" | sha256sum -c -
+install -m 0755 /tmp/solc /usr/local/bin/solc
 
 # Vendor OpenZeppelin v5.0.2 + forge-std v1.9.4 (run from this dir):
 ./scripts/vendor-deps.sh

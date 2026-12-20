@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -161,18 +161,13 @@ theorem kernelStepApply_empty_bundle_refused
     List.map_nil]
   rw [if_pos (show ¬(false = true) by simp)]
 
-/-! ## Decidability + determinism -/
+/-! ## Decidability -/
 
 /-- Named decidable instance for `kernelStepApply step = some commit`. -/
 instance instDecidableKernelStepApplySome
     (step : KernelStep) (commit : StateCommit) :
     Decidable (kernelStepApply step = some commit) :=
   inferInstance
-
-/-- `kernelStepApply` is deterministic: equal inputs produce
-    equal outputs.  Mechanical via `rfl`. -/
-theorem kernelStepApply_deterministic (s₁ s₂ : KernelStep) (h : s₁ = s₂) :
-    kernelStepApply s₁ = kernelStepApply s₂ := by rw [h]
 
 /-! ## Multi-step composition (§12.1.6 / WU H.1.6) -/
 
@@ -194,13 +189,6 @@ def chainKernelStepApply (initialCommit : StateCommit)
 /-- The empty-chain reduction. -/
 theorem chainKernelStepApply_empty (initialCommit : StateCommit) :
     chainKernelStepApply initialCommit [] = some initialCommit := rfl
-
-/-- `chainKernelStepApply` is deterministic: equal inputs produce
-    equal outputs. -/
-theorem chainKernelStepApply_deterministic
-    (c₁ c₂ : StateCommit) (steps : List KernelStep) (h : c₁ = c₂) :
-    chainKernelStepApply c₁ steps = chainKernelStepApply c₂ steps := by
-  rw [h]
 
 /-- The single-step reduction: applying a one-element chain
     matches `kernelStepApply` directly under the matching-pre-commit

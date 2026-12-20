@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -844,7 +844,49 @@ def admissionRejectedAPI : TestCase := {
 def bridgeActorExemptAPI : TestCase := {
   name := "bridgeActor_budget_exempt API stability"
   body := do
-    let _proof := @bridgeActor_budget_exempt
+    let _proof :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState)
+          (st : LegalKernel.Authority.SignedAction)
+          (h : LegalKernel.Authority.AdmissibleWith verify P d es st)
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            st.signer = LegalKernel.Bridge.bridgeActor →
+              (∀ (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+                  (pa : LegalKernel.ActorId),
+                  st.action ≠ LegalKernel.Authority.Action.topUpActionBudget gr ga bi pa) →
+                (∀ (recipient : LegalKernel.ActorId) (gr : LegalKernel.ResourceId)
+                    (ga : LegalKernel.Amount) (bi : Nat) (pa : LegalKernel.ActorId),
+                    st.action ≠
+                      LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi
+                        pa) →
+                  (∀ (gr : LegalKernel.ResourceId) (bu w : Nat) (pa : LegalKernel.ActorId),
+                      st.action ≠
+                        LegalKernel.Authority.Action.claimBudgetRefund gr bu w pa) →
+                    (∀ (r : LegalKernel.ResourceId)
+                        (recipient poolActor : LegalKernel.ActorId)
+                        (ua pa : LegalKernel.Amount) (bg : Nat)
+                        (dep : LegalKernel.Bridge.DepositId) (sa : LegalKernel.Amount),
+                        st.action =
+                            LegalKernel.Authority.Action.depositWithFee r recipient
+                              poolActor ua pa bg dep sa →
+                          recipient ≠ LegalKernel.Bridge.bridgeActor) →
+                      ∀ (es' : LegalKernel.Authority.ExtendedState),
+                        LegalKernel.Authority.apply_admissible_with_budget verify P d es st
+                              h =
+                            Option.some es' →
+                          LegalKernel.Authority.EpochBudgetState.currentBudget
+                              es'.epochBudgets LegalKernel.Bridge.bridgeActor currentEpoch
+                              freeTier =
+                            LegalKernel.Authority.EpochBudgetState.currentBudget
+                              es.epochBudgets LegalKernel.Bridge.bridgeActor currentEpoch
+                              freeTier :=
+      @bridgeActor_budget_exempt
     pure ()
 }
 
@@ -852,7 +894,43 @@ def bridgeActorExemptAPI : TestCase := {
 def depositWithFeeGrantsBudgetAPI : TestCase := {
   name := "depositWithFee_grants_budget API stability"
   body := do
-    let _proof := @depositWithFee_grants_budget
+    let _proof :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (r : LegalKernel.ResourceId)
+          (recipient poolActor : LegalKernel.ActorId)
+          (userAmount poolAmount : LegalKernel.Amount) (budgetGrant : Nat)
+          (depositId : LegalKernel.Bridge.DepositId) (seedAmount : LegalKernel.Amount)
+          (signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature)
+          (h :
+            LegalKernel.Authority.AdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.depositWithFee r recipient poolActor
+                    userAmount poolAmount budgetGrant depositId seedAmount,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            ∀ (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Authority.apply_admissible_with_budget verify P d es
+                    {
+                      action :=
+                        LegalKernel.Authority.Action.depositWithFee r recipient poolActor
+                          userAmount poolAmount budgetGrant depositId seedAmount,
+                      signer := signer, nonce := nonce, sig := sig }
+                    h =
+                  Option.some es' →
+                LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                    recipient currentEpoch freeTier =
+                  LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                      recipient currentEpoch freeTier +
+                    budgetGrant :=
+      @depositWithFee_grants_budget
     pure ()
 }
 
@@ -860,7 +938,45 @@ def depositWithFeeGrantsBudgetAPI : TestCase := {
 def depositWithFeeBudgetLocalityAPI : TestCase := {
   name := "depositWithFee_budget_locality API stability"
   body := do
-    let _proof := @depositWithFee_budget_locality
+    let _proof :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (r : LegalKernel.ResourceId)
+          (recipient poolActor : LegalKernel.ActorId)
+          (userAmount poolAmount : LegalKernel.Amount) (budgetGrant : Nat)
+          (depositId : LegalKernel.Bridge.DepositId) (seedAmount : LegalKernel.Amount)
+          (signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature)
+          (h :
+            LegalKernel.Authority.AdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.depositWithFee r recipient poolActor
+                    userAmount poolAmount budgetGrant depositId seedAmount,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            ∀ (other : LegalKernel.ActorId),
+              other ≠ recipient →
+                ∀ (es' : LegalKernel.Authority.ExtendedState),
+                  LegalKernel.Authority.apply_admissible_with_budget verify P d es
+                        {
+                          action :=
+                            LegalKernel.Authority.Action.depositWithFee r recipient
+                              poolActor userAmount poolAmount budgetGrant depositId
+                              seedAmount,
+                          signer := signer, nonce := nonce, sig := sig }
+                        h =
+                      Option.some es' →
+                    LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                        other currentEpoch freeTier =
+                      LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                        other currentEpoch freeTier :=
+      @depositWithFee_budget_locality
     pure ()
 }
 
@@ -868,7 +984,43 @@ def depositWithFeeBudgetLocalityAPI : TestCase := {
 def topUpActionBudgetNetChangeAPI : TestCase := {
   name := "topUpActionBudget_net_budget_change API stability"
   body := do
-    let _proof := @topUpActionBudget_net_budget_change
+    let _proof :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (gasResource : LegalKernel.ResourceId)
+          (gasAmount : LegalKernel.Amount) (budgetIncrement : Nat)
+          (poolActor signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature)
+          (h :
+            LegalKernel.Authority.AdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudget gasResource gasAmount
+                    budgetIncrement poolActor,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            signer ≠ LegalKernel.Bridge.bridgeActor →
+              ∀ (es' : LegalKernel.Authority.ExtendedState),
+                LegalKernel.Authority.apply_admissible_with_budget verify P d es
+                      {
+                        action :=
+                          LegalKernel.Authority.Action.topUpActionBudget gasResource
+                            gasAmount budgetIncrement poolActor,
+                        signer := signer, nonce := nonce, sig := sig }
+                      h =
+                    Option.some es' →
+                  LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                      signer currentEpoch freeTier =
+                    LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                          signer currentEpoch freeTier -
+                        actionCost +
+                      budgetIncrement :=
+      @topUpActionBudget_net_budget_change
     pure ()
 }
 
@@ -876,7 +1028,49 @@ def topUpActionBudgetNetChangeAPI : TestCase := {
 def admissionLocalityAPI : TestCase := {
   name := "admission_locality_in_budget API stability"
   body := do
-    let _proof := @admission_locality_in_budget
+    let _proof :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState)
+          (st : LegalKernel.Authority.SignedAction)
+          (h : LegalKernel.Authority.AdmissibleWith verify P d es st)
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            st.signer ≠ LegalKernel.Bridge.bridgeActor →
+              (∀ (r : LegalKernel.ResourceId) (recipient poolActor : LegalKernel.ActorId)
+                  (ua pa : LegalKernel.Amount) (bg : Nat)
+                  (dep : LegalKernel.Bridge.DepositId) (sa : LegalKernel.Amount),
+                  st.action ≠
+                    LegalKernel.Authority.Action.depositWithFee r recipient poolActor ua pa
+                      bg dep sa) →
+                (∀ (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+                    (pa : LegalKernel.ActorId),
+                    st.action ≠
+                      LegalKernel.Authority.Action.topUpActionBudget gr ga bi pa) →
+                  (∀ (recipient : LegalKernel.ActorId) (gr : LegalKernel.ResourceId)
+                      (ga : LegalKernel.Amount) (bi : Nat) (pa : LegalKernel.ActorId),
+                      st.action ≠
+                        LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi
+                          pa) →
+                    (∀ (gr : LegalKernel.ResourceId) (bu w : Nat)
+                        (pa : LegalKernel.ActorId),
+                        st.action ≠
+                          LegalKernel.Authority.Action.claimBudgetRefund gr bu w pa) →
+                      ∀ (other : LegalKernel.ActorId),
+                        st.signer ≠ other →
+                          ∀ (es' : LegalKernel.Authority.ExtendedState),
+                            LegalKernel.Authority.apply_admissible_with_budget verify P d es
+                                  st h =
+                                Option.some es' →
+                              LegalKernel.Authority.EpochBudgetState.currentBudget
+                                  es'.epochBudgets other currentEpoch freeTier =
+                                LegalKernel.Authority.EpochBudgetState.currentBudget
+                                  es.epochBudgets other currentEpoch freeTier :=
+      @admission_locality_in_budget
     pure ()
 }
 
@@ -884,7 +1078,13 @@ def admissionLocalityAPI : TestCase := {
 def replenishmentAPI : TestCase := {
   name := "replenishment_via_epoch_advance API stability"
   body := do
-    let _proof := @replenishment_via_epoch_advance
+    let _proof :
+        ∀ (ebs : LegalKernel.Authority.EpochBudgetState) (a : LegalKernel.ActorId)
+          (now ft : Nat),
+          (Option.getD ebs[a]? LegalKernel.Authority.ActorBudget.empty).lastSeenEpoch <
+              now →
+            LegalKernel.Authority.EpochBudgetState.currentBudget ebs a now ft ≥ ft :=
+      @replenishment_via_epoch_advance
     pure ()
 }
 
@@ -892,7 +1092,18 @@ def replenishmentAPI : TestCase := {
 def nonceUniquenessAPI : TestCase := {
   name := "nonce_uniqueness_preserved API stability"
   body := do
-    let _proof := @nonce_uniqueness_preserved
+    let _proof :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState)
+          (st₁ st₂ : LegalKernel.Authority.SignedAction),
+          LegalKernel.Authority.AdmissibleWith verify P d es st₁ →
+            LegalKernel.Authority.AdmissibleWith verify P d es st₂ →
+              st₁.signer = st₂.signer → st₁.nonce = st₂.nonce :=
+      @nonce_uniqueness_preserved
     pure ()
 }
 
@@ -900,7 +1111,20 @@ def nonceUniquenessAPI : TestCase := {
 def replayImpossibleAPI : TestCase := {
   name := "replay_impossible_preserved API stability"
   body := do
-    let _proof := @replay_impossible_preserved
+    let _proof :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState)
+          (st : LegalKernel.Authority.SignedAction)
+          (h : LegalKernel.Authority.AdmissibleWith verify P d es st)
+          (es' : LegalKernel.Authority.ExtendedState),
+          LegalKernel.Authority.apply_admissible_with_budget verify P d es st h =
+              Option.some es' →
+            ¬LegalKernel.Authority.AdmissibleWith verify P d es' st :=
+      @replay_impossible_preserved
     pure ()
 }
 
@@ -911,13 +1135,267 @@ def replayImpossibleAPI : TestCase := {
 def bridgeBudgetTheoremsAPI : TestCase := {
   name := "GP.3.2: bridge-aware budget theorems (production path) API stable"
   body := do
-    let _ := @LegalKernel.Bridge.admission_consumes_budget_on_success_bridge
-    let _ := @LegalKernel.Bridge.admission_rejected_when_budget_zero_bridge
-    let _ := @LegalKernel.Bridge.bridgeActor_budget_exempt_bridge
-    let _ := @LegalKernel.Bridge.depositWithFee_grants_budget_bridge
-    let _ := @LegalKernel.Bridge.depositWithFee_budget_locality_bridge
-    let _ := @LegalKernel.Bridge.topUpActionBudget_net_budget_change_bridge
-    let _ := @LegalKernel.Bridge.admission_locality_in_budget_bridge
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState)
+          (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+          (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            st.signer ≠ LegalKernel.Bridge.bridgeActor →
+              (∀ (r : LegalKernel.ResourceId) (recipient poolActor : LegalKernel.ActorId)
+                  (ua pa : LegalKernel.Amount) (bg : Nat)
+                  (dep : LegalKernel.Bridge.DepositId) (sa : LegalKernel.Amount),
+                  st.action ≠
+                    LegalKernel.Authority.Action.depositWithFee r recipient poolActor ua pa
+                      bg dep sa) →
+                (∀ (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+                    (pa : LegalKernel.ActorId),
+                    st.action ≠
+                      LegalKernel.Authority.Action.topUpActionBudget gr ga bi pa) →
+                  (∀ (recipient : LegalKernel.ActorId) (gr : LegalKernel.ResourceId)
+                      (ga : LegalKernel.Amount) (bi : Nat) (pa : LegalKernel.ActorId),
+                      st.action ≠
+                        LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi
+                          pa) →
+                    (∀ (gr : LegalKernel.ResourceId) (bu w : Nat)
+                        (pa : LegalKernel.ActorId),
+                        st.action ≠
+                          LegalKernel.Authority.Action.claimBudgetRefund gr bu w pa) →
+                      ∀ (es' : LegalKernel.Authority.ExtendedState),
+                        LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
+                              st idx h =
+                            Option.some es' →
+                          LegalKernel.Authority.EpochBudgetState.currentBudget
+                              es'.epochBudgets st.signer currentEpoch freeTier =
+                            LegalKernel.Authority.EpochBudgetState.currentBudget
+                                es.epochBudgets st.signer currentEpoch freeTier -
+                              actionCost :=
+      @LegalKernel.Bridge.admission_consumes_budget_on_success_bridge
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState)
+          (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+          (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            st.signer ≠ LegalKernel.Bridge.bridgeActor →
+              LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets st.signer
+                    currentEpoch freeTier <
+                  actionCost →
+                LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx
+                    h =
+                  Option.none :=
+      @LegalKernel.Bridge.admission_rejected_when_budget_zero_bridge
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState)
+          (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+          (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            st.signer = LegalKernel.Bridge.bridgeActor →
+              (∀ (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+                  (pa : LegalKernel.ActorId),
+                  st.action ≠ LegalKernel.Authority.Action.topUpActionBudget gr ga bi pa) →
+                (∀ (recipient : LegalKernel.ActorId) (gr : LegalKernel.ResourceId)
+                    (ga : LegalKernel.Amount) (bi : Nat) (pa : LegalKernel.ActorId),
+                    st.action ≠
+                      LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi
+                        pa) →
+                  (∀ (gr : LegalKernel.ResourceId) (bu w : Nat) (pa : LegalKernel.ActorId),
+                      st.action ≠
+                        LegalKernel.Authority.Action.claimBudgetRefund gr bu w pa) →
+                    (∀ (r : LegalKernel.ResourceId)
+                        (recipient poolActor : LegalKernel.ActorId)
+                        (ua pa : LegalKernel.Amount) (bg : Nat)
+                        (dep : LegalKernel.Bridge.DepositId) (sa : LegalKernel.Amount),
+                        st.action =
+                            LegalKernel.Authority.Action.depositWithFee r recipient
+                              poolActor ua pa bg dep sa →
+                          recipient ≠ LegalKernel.Bridge.bridgeActor) →
+                      ∀ (es' : LegalKernel.Authority.ExtendedState),
+                        LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
+                              st idx h =
+                            Option.some es' →
+                          LegalKernel.Authority.EpochBudgetState.currentBudget
+                              es'.epochBudgets LegalKernel.Bridge.bridgeActor currentEpoch
+                              freeTier =
+                            LegalKernel.Authority.EpochBudgetState.currentBudget
+                              es.epochBudgets LegalKernel.Bridge.bridgeActor currentEpoch
+                              freeTier :=
+      @LegalKernel.Bridge.bridgeActor_budget_exempt_bridge
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (r : LegalKernel.ResourceId)
+          (recipient poolActor : LegalKernel.ActorId)
+          (userAmount poolAmount : LegalKernel.Amount) (budgetGrant : Nat)
+          (depositId : LegalKernel.Bridge.DepositId) (seedAmount : LegalKernel.Amount)
+          (signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature) (idx : Nat)
+          (h :
+            LegalKernel.Bridge.BridgeAdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.depositWithFee r recipient poolActor
+                    userAmount poolAmount budgetGrant depositId seedAmount,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            ∀ (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
+                    {
+                      action :=
+                        LegalKernel.Authority.Action.depositWithFee r recipient poolActor
+                          userAmount poolAmount budgetGrant depositId seedAmount,
+                      signer := signer, nonce := nonce, sig := sig }
+                    idx h =
+                  Option.some es' →
+                LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                    recipient currentEpoch freeTier =
+                  LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                      recipient currentEpoch freeTier +
+                    budgetGrant :=
+      @LegalKernel.Bridge.depositWithFee_grants_budget_bridge
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (r : LegalKernel.ResourceId)
+          (recipient poolActor : LegalKernel.ActorId)
+          (userAmount poolAmount : LegalKernel.Amount) (budgetGrant : Nat)
+          (depositId : LegalKernel.Bridge.DepositId) (seedAmount : LegalKernel.Amount)
+          (signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature) (idx : Nat)
+          (h :
+            LegalKernel.Bridge.BridgeAdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.depositWithFee r recipient poolActor
+                    userAmount poolAmount budgetGrant depositId seedAmount,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            ∀ (other : LegalKernel.ActorId),
+              other ≠ recipient →
+                ∀ (es' : LegalKernel.Authority.ExtendedState),
+                  LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
+                        {
+                          action :=
+                            LegalKernel.Authority.Action.depositWithFee r recipient
+                              poolActor userAmount poolAmount budgetGrant depositId
+                              seedAmount,
+                          signer := signer, nonce := nonce, sig := sig }
+                        idx h =
+                      Option.some es' →
+                    LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                        other currentEpoch freeTier =
+                      LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                        other currentEpoch freeTier :=
+      @LegalKernel.Bridge.depositWithFee_budget_locality_bridge
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (gasResource : LegalKernel.ResourceId)
+          (gasAmount : LegalKernel.Amount) (budgetIncrement : Nat)
+          (poolActor signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature) (idx : Nat)
+          (h :
+            LegalKernel.Bridge.BridgeAdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudget gasResource gasAmount
+                    budgetIncrement poolActor,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            signer ≠ LegalKernel.Bridge.bridgeActor →
+              ∀ (es' : LegalKernel.Authority.ExtendedState),
+                LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
+                      {
+                        action :=
+                          LegalKernel.Authority.Action.topUpActionBudget gasResource
+                            gasAmount budgetIncrement poolActor,
+                        signer := signer, nonce := nonce, sig := sig }
+                      idx h =
+                    Option.some es' →
+                  LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                      signer currentEpoch freeTier =
+                    LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                          signer currentEpoch freeTier -
+                        actionCost +
+                      budgetIncrement :=
+      @LegalKernel.Bridge.topUpActionBudget_net_budget_change_bridge
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState)
+          (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+          (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            st.signer ≠ LegalKernel.Bridge.bridgeActor →
+              (∀ (r : LegalKernel.ResourceId) (recipient poolActor : LegalKernel.ActorId)
+                  (ua pa : LegalKernel.Amount) (bg : Nat)
+                  (dep : LegalKernel.Bridge.DepositId) (sa : LegalKernel.Amount),
+                  st.action ≠
+                    LegalKernel.Authority.Action.depositWithFee r recipient poolActor ua pa
+                      bg dep sa) →
+                (∀ (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+                    (pa : LegalKernel.ActorId),
+                    st.action ≠
+                      LegalKernel.Authority.Action.topUpActionBudget gr ga bi pa) →
+                  (∀ (recipient : LegalKernel.ActorId) (gr : LegalKernel.ResourceId)
+                      (ga : LegalKernel.Amount) (bi : Nat) (pa : LegalKernel.ActorId),
+                      st.action ≠
+                        LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi
+                          pa) →
+                    (∀ (gr : LegalKernel.ResourceId) (bu w : Nat)
+                        (pa : LegalKernel.ActorId),
+                        st.action ≠
+                          LegalKernel.Authority.Action.claimBudgetRefund gr bu w pa) →
+                      ∀ (other : LegalKernel.ActorId),
+                        st.signer ≠ other →
+                          ∀ (es' : LegalKernel.Authority.ExtendedState),
+                            LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P
+                                  d es st idx h =
+                                Option.some es' →
+                              LegalKernel.Authority.EpochBudgetState.currentBudget
+                                  es'.epochBudgets other currentEpoch freeTier =
+                                LegalKernel.Authority.EpochBudgetState.currentBudget
+                                  es.epochBudgets other currentEpoch freeTier :=
+      @LegalKernel.Bridge.admission_locality_in_budget_bridge
     pure ()
 }
 

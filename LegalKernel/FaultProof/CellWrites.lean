@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -66,6 +66,7 @@ import LegalKernel.FaultProof.CellStore
 import LegalKernel.FaultProof.Commit
 import LegalKernel.FaultProof.StateCellsInjective
 import LegalKernel.FaultProof.StepVariants
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -170,6 +171,7 @@ case. -/
 
 /-- The canonical opening of a cell verifies against its own state's
     published root. -/
+@[headline_owed "B-3" "The canonical opening verifies" "VS.10"]
 theorem verifyStateCellProof_buildStateCellProof
     (es : ExtendedState) (t : CellTag) (h : CellWriteReady es t) :
     verifyStateCellProof (commitExtendedState es) t (getCellValue es t)
@@ -233,6 +235,7 @@ def CellTag.appendOnly : CellTag → Bool
     Note what is NOT required: the two states need no relation beyond
     these.  In particular the target may be an intermediate state of a
     write chain, which is exactly how the per-variant proofs use it. -/
+@[headline "B-3" "setCell round-trips the reader"]
 theorem getCellValue_setCell_getCellValue
     (target source : ExtendedState) (t : CellTag)
     (h_bounds : ExtendedState.CanonicalBounds source)

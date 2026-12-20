@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -119,18 +119,6 @@ instance instDecidableVerifyCellProofs
     (commit : StateCommit) (bundle : CellProofBundle) :
     Decidable (verifyCellProofs commit bundle = true) :=
   inferInstance
-
-/-! ## Determinism -/
-
-theorem verifyCellProof_deterministic
-    (c₁ c₂ : StateCommit) (p₁ p₂ : CellProof)
-    (h_c : c₁ = c₂) (h_p : p₁ = p₂) :
-    verifyCellProof c₁ p₁ = verifyCellProof c₂ p₂ := by rw [h_c, h_p]
-
-theorem verifyCellProofs_deterministic
-    (c₁ c₂ : StateCommit) (b₁ b₂ : CellProofBundle)
-    (h_c : c₁ = c₂) (h_b : b₁ = b₂) :
-    verifyCellProofs c₁ b₁ = verifyCellProofs c₂ b₂ := by rw [h_c, h_b]
 
 /-! ## #221 — Verifier completeness (unconditional) -/
 

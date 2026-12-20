@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -339,15 +339,6 @@ def hashOutput32API : TestCase := {
     pure ()
 }
 
-/-- `hashAdaptor_deterministic` is reachable as a term-level proof. -/
-def hashDeterministicAPI : TestCase := {
-  name := "hashAdaptor_deterministic API stability"
-  body := do
-    let _proof : ∀ (bs₁ bs₂ : ByteArray), bs₁ = bs₂ → hashBytes bs₁ = hashBytes bs₂ :=
-      hashAdaptor_deterministic
-    pure ()
-}
-
 /-- `hashAdaptor_identifier_distinct` is reachable as a term-level
     proof. -/
 def identifierDistinctAPI : TestCase := {
@@ -388,7 +379,7 @@ def tests : List TestCase :=
     hashAdaptorMatchesL1Keccak, hashAdaptorSingleZeroBranches,
     hashAdaptorMatchesL1KeccakAbc, hashAdaptorMatchesL1KeccakHelloWorld,
     katVectorsLeadingBytesDistinct,
-    hashOutput32API, hashDeterministicAPI, identifierDistinctAPI,
+    hashOutput32API, identifierDistinctAPI,
     katEmptySizeAPI, fallbackHashSizeAPI ]
 
 end HashAdaptorTests

@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -19,9 +19,9 @@ collide with every sibling gate's entry point.  This wrapper is the
 `lean_exe` root, mirroring `NamingAudit.lean` / `DeferralAudit.lean`.
 
 Exit codes:
-  * 0 — every kernel-TCB module has zero `sorry` occurrences.
-  * 1 — at least one kernel-TCB module has a `sorry`, or the
-    pattern-detector self-check regressed.
+  * 0 — no first-party Lean file has a `sorry` in proof position.
+  * 1 — at least one does, or the pattern-detector self-check
+    regressed.
 -/
 
 import Tools.CountSorries
@@ -49,16 +49,19 @@ def main : IO UInt32 := do
   IO.println s!"count_sorries: {total} sorry/sorries across {counts.length} file(s)."
   for (path, n) in counts do
     IO.println s!"  {path}: {n}"
-  let mut tcbFail := false
+  -- QG.1: any `sorry` in any first-party file fails the gate; the
+  -- kernel-TCB files are reported first because they are the ones
+  -- that also trigger the two-reviewer rule.
   for tcbPath in kernelTcbFiles do
     let ms ← fileMatches tcbPath
     if ms.length > 0 then
-      IO.eprintln s!"count_sorries: FAIL — kernel-TCB file '{tcbPath}' has {ms.length} sorry/sorries:"
-      for (n, line) in ms do
-        IO.eprintln s!"{tcbPath}:{n}: {line}"
-      tcbFail := true
-  if tcbFail then
+      IO.eprintln s!"count_sorries: kernel-TCB file '{tcbPath}' has {ms.length} sorry/sorries"
+  if total > 0 then
+    for (path, _) in counts do
+      for (n, line) in ← fileMatches path do
+        IO.eprintln s!"{path}:{n}: {line}"
+    IO.eprintln s!"count_sorries: FAIL — {total} sorry/sorries in first-party sources."
     pure 1
   else
-    IO.println "count_sorries: PASS — every kernel-TCB module has zero sorries."
+    IO.println "count_sorries: PASS — no first-party Lean file has a sorry in proof position."
     pure 0

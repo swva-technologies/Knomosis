@@ -2,7 +2,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 # Continuous integration.  Started at Phase 0 WU 0.4; extended at
 # Phase 1 (WU 1.11, WU 1.12) to enforce the TCB allowlist and the
@@ -202,9 +202,8 @@ jobs:
         # signature changes".  The type ascription is what delivers
         # that — `let _ := @thm` pins only that the NAME exists, so
         # reordering hypotheses or weakening a conclusion still
-        # elaborates and the test still reports PASS.  This gate
-        # blocks NEW unascribed pins; the pre-existing ones are frozen
-        # in `tools/api_stability_allowlist.txt` and burn down.
+        # elaborates and the test still reports PASS.  No allowlist:
+        # every unascribed pin fails (QG.4).
         run: lake exe api_stability_audit
 
       - name: lake exe naming_audit (content-name discipline gate)
@@ -227,6 +226,88 @@ jobs:
         # deferral language.  Non-zero exit blocks the merge.
         run: lake exe deferral_audit
 
+      - name: lake exe decl_registry --list (QG.0)
+        # Loads every non-test module's compiled environment and lists
+        # each theorem with its module and @[headline]/@[witness_for]/
+        # @[api] tags; fails if the environment cannot be loaded.
+        run: lake exe decl_registry --list > /dev/null
+
+      - name: lake exe axiom_sweep (QG.1)
+        # collectAxioms over every non-test theorem: anything outside
+        # propext / Classical.choice / Quot.sound fails, and a sorry
+        # anywhere in a proof's dependency cone appears as sorryAx.
+        run: lake exe axiom_sweep
+
+      - name: lake exe vacuity_gate (QG.2; failing mode since GM.1)
+        # Every @[headline] with a Prop hypothesis needs a @[witness_for]
+        # whose type is definitionally the derived "∃ binders, True"
+        # proposition (with the minIndex bound for trace-indexed ones).
+        # Failing mode: GM.1 deleted the vacuous ResponseTrace family,
+        # so no carve-out remains.
+        run: lake exe vacuity_gate
+
+      - name: lake exe headline_table --check (TR.4)
+        # The type-level-properties table in CLAUDE.md / AGENTS.md is
+        # generated from the @[headline] / @[headline_owed] attributes;
+        # a hand edit or a retagged theorem without a regenerated table
+        # fails here, and so does an owed headline the audit register
+        # does not carry as DEBT-witness-<unit> debt.
+        run: lake exe headline_table --check
+
+      - name: CLAUDE.md twin and size check (TR.7)
+        # AGENTS.md is a byte-identical twin of CLAUDE.md, and CLAUDE.md
+        # stays under 500 lines: conventions, commands, one status
+        # table and the generated headline tables.  Narratives belong in
+        # commit messages, PR descriptions and docs/dev_history/.
+        run: |
+          cmp CLAUDE.md AGENTS.md || { echo "::error::AGENTS.md differs from CLAUDE.md"; exit 1; }
+          lines=$(wc -l < CLAUDE.md)
+          if [ "$lines" -ge 500 ]; then
+            echo "::error::CLAUDE.md has $lines lines; the limit is 499"; exit 1
+          fi
+
+      - name: lake exe statement_check (QG.10)
+        # Each @[headline] / @[headline_owed] theorem's elaborated
+        # statement must equal its reviewed text in
+        # docs/planning/statements/headlines.md (whitespace and binder
+        # names normalised), so a weakened statement cannot merge
+        # without a visible edit to that file.
+        run: lake exe statement_check
+
+      - name: lake exe consumer_report --check (QG.3 / TR.5 ratchet)
+        # Theorems that are neither @[headline] nor @[api] and that
+        # nothing outside their file relies on, directly or through a
+        # consumed lemma chain.  Failing mode since TR.5, as a ratchet:
+        # a NEW unconsumed theorem fails, and so does a baseline entry
+        # that is no longer unconsumed, so
+        # tools/consumer_report_baseline.txt only shrinks.
+        run: |
+          lake exe consumer_report --check | tee consumer_report.txt
+          tail -n 1 consumer_report.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: every test module runs (no orphaned suites)
+        # A test module the driver does not import is compiled by nothing
+        # and runs nowhere; Lex/Test/Tools/Lint.lean sat in that state
+        # until QG.3's loader tripped over its missing .olean.
+        run: |
+          missing=0
+          for f in $(find LegalKernel Lex Deployments -path '*/Test/*' -name '*.lean'); do
+            m=$(echo "${f%.lean}" | tr / .)
+            if ! grep -qx "import $m" Tests.lean; then
+              echo "::error file=$f::test module $m is not imported by Tests.lean"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: audit register gate (TR.3a)
+        # Every finding in docs/audits/register.yaml carries a status and
+        # evidence that resolves against the tree; an open finding names
+        # its owner unit.  The self-test runs the gate's negative controls.
+        run: |
+          python3 scripts/check_audit_register.py --self-test
+          python3 scripts/check_audit_register.py --summary
+
       - name: codemap regeneration gate
         # Enforces that codemaps remain in sync with source on every PR.
         # Regenerates `codemaps/*/codemap.json` and fails if git detects
@@ -247,3 +328,28 @@ jobs:
         # claimed `stub_audit` flagged production imports; it did
         # not — `stub_audit` is about placeholder bodies).
         run: lake exe mock_import_audit
+
+  workflows-active:
+    # GitHub disables a workflow after a stretch of repository
+    # inactivity, and a disabled workflow is silent: four lanes (fuzz,
+    # keccak cross-stack, keccak link, secp256k1 link) sat disabled
+    # until QG.5 found them.  Every PR now asks the workflows API and
+    # fails if any workflow is not `active`.
+    name: every workflow active (QG.5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: gh api actions/workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          inactive=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows?per_page=100" \
+            --jq '.workflows[] | select(.state != "active") | "\(.path) \(.state)"')
+          if [ -n "$inactive" ]; then
+            echo "::error::workflows not active (re-enable them in the Actions tab):"
+            echo "$inactive"
+            exit 1
+          fi
+          echo "every workflow is active"

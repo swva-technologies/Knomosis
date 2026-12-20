@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -26,22 +26,53 @@ namespace LegalKernel.Test.FaultProof.AbsentCellCreation
 def tests : List TestCase :=
   [ { name := "#261.mint API stable"
     , body := do
-        let _ := @mint_creates_balance_cell
+        let _ :
+            ∀ (s : LegalKernel.State) (r : LegalKernel.ResourceId) (to : LegalKernel.ActorId)
+              (amount : LegalKernel.Amount),
+              LegalKernel.getBalance s r to = 0 →
+                LegalKernel.getBalance ((LegalKernel.Laws.mint r to amount).apply_impl s) r to =
+                  amount :=
+          @mint_creates_balance_cell
         assert true "API exists"
     }
   , { name := "#261.reward API stable"
     , body := do
-        let _ := @reward_creates_balance_cell
+        let _ :
+            ∀ (s : LegalKernel.State) (r : LegalKernel.ResourceId) (to : LegalKernel.ActorId)
+              (amount : LegalKernel.Amount),
+              LegalKernel.getBalance s r to = 0 →
+                LegalKernel.getBalance ((LegalKernel.Laws.reward r to amount).apply_impl s) r
+                    to =
+                  amount :=
+          @reward_creates_balance_cell
         assert true "API exists"
     }
   , { name := "#261.deposit API stable"
     , body := do
-        let _ := @deposit_creates_balance_cell
+        let _ :
+            ∀ (s : LegalKernel.State) (r : LegalKernel.ResourceId)
+              (recipient : LegalKernel.ActorId) (amount : LegalKernel.Amount)
+              (depositId : LegalKernel.Bridge.DepositId),
+              LegalKernel.getBalance s r recipient = 0 →
+                LegalKernel.getBalance
+                    ((LegalKernel.Laws.deposit r recipient amount depositId).apply_impl s) r
+                    recipient =
+                  amount :=
+          @deposit_creates_balance_cell
         assert true "API exists"
     }
   , { name := "#261.transfer API stable"
     , body := do
-        let _ := @transfer_credits_receiver_from_fresh_actor
+        let _ :
+            ∀ (s : LegalKernel.State) (r : LegalKernel.ResourceId)
+              (sender receiver : LegalKernel.ActorId) (amount : LegalKernel.Amount),
+              sender ≠ receiver →
+                LegalKernel.getBalance s r receiver = 0 →
+                  LegalKernel.getBalance
+                      ((LegalKernel.Laws.transfer r sender receiver amount).apply_impl s) r
+                      receiver =
+                    amount :=
+          @transfer_credits_receiver_from_fresh_actor
         assert true "API exists"
     }
   , { name := "#261.mint value-level: minting to fresh actor creates balance"

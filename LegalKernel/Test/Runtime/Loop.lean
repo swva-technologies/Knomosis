@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -157,17 +157,6 @@ def processPureRejection : TestCase := {
     | .error .notAdmissible => pure ()
     | .error .budgetRejected =>
       throw <| IO.userError "BUG: base-inadmissible action mis-reported as .budgetRejected"
-}
-
-/-- Term-level API: `processPure_deterministic`. -/
-def deterministicAPI : TestCase := {
-  name := "processPure_deterministic API stability"
-  body := do
-    let _proof : ∀ (rs₁ rs₂ : RuntimeState) (st₁ st₂ : SignedAction),
-                   rs₁ = rs₂ → st₁ = st₂ →
-                   processPure rs₁ st₁ = processPure rs₂ st₂ :=
-      processPure_deterministic
-    pure ()
 }
 
 /-- Bootstrap then bootstrap again: a fresh log followed by a
@@ -489,7 +478,7 @@ def processPureBudgetGatedAPI : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [bootstrapEmpty, processInadmissible, processBatchAllReject,
-   processPureDeterministic, processPureRejection, deterministicAPI,
+   processPureDeterministic, processPureRejection,
    bootstrapTwiceIdempotent, bootstrapFromSnapshotSurfacesSnapshotError,
    bootstrapFromSnapshotIndexOverrun, bootstrapFromSnapshotEmptyTail,
    bootstrapFromSnapshotDropsPreSnapEntries, bootstrapFromSnapshotPartialSlice,

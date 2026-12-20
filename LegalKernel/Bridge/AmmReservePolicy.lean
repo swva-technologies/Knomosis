@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -76,6 +76,7 @@ import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Authority.SignedAction
 import LegalKernel.Encoding.LocalPolicy
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace Bridge
@@ -142,6 +143,7 @@ theorem ammReservePolicy_denies_all (action : Action) :
 /-- **Complete characterisation of `ammReservePolicy`.**  No action is
     permitted by `ammReservePolicy` for `ammReserveActor`.  This is
     the single source-of-truth for the reserve policy's behaviour. -/
+@[headline "GP.11.6" "AMM reserve outflow restricted"]
 theorem ammReservePolicy_permits_iff (action : Action) :
     ammReservePolicy.permits ammReserveActor action ↔ False := by
   exact iff_false_intro (ammReservePolicy_denies_all action)

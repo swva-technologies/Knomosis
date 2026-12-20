@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -289,19 +289,6 @@ def apiStabilityDetectsUnascribedPins : TestCase := {
         throw <| IO.userError s!"BUG: `{line}` was flagged; it is not a broken pin"
 }
 
-/-- The allowlist key is `path:line` and omits the line text, so a
-    binding that gains its ascription stops matching and one that moves
-    is re-reported — the correct direction for a burn-down list. -/
-def apiStabilityAllowlistKeyShape : TestCase := {
-  name := "api_stability_audit: allowlist key is path:line only"
-  body := do
-    let v : Tools.ApiStabilityAudit.Violation :=
-      { path := "LegalKernel/Test/Foo.lean", lineNo := 42, rawLine := "let _ := @bar" }
-    assertEq (expected := "LegalKernel/Test/Foo.lean:42")
-      (actual := Tools.ApiStabilityAudit.Violation.key v)
-      "the key must not embed the line text"
-}
-
 /-- All audit-binary self-tests. -/
 def tests : List TestCase :=
   [ deferralDetectsUppercaseMarkers
@@ -312,7 +299,6 @@ def tests : List TestCase :=
   , stubAuditFindsIndentedDocstring
   , stubAuditMasksCommentsButStillFires
   , apiStabilityDetectsUnascribedPins
-  , apiStabilityAllowlistKeyShape
   ]
 
 end LegalKernel.Test.Tools.AuditBinaries

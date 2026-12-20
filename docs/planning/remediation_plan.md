@@ -3,7 +3,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -->
 
 # Remediation plan (post-audit, December 2026)
@@ -21,12 +21,12 @@ claim is backed by a theorem or a test that would fail if the claim
 were false, then to a Sepolia testnet whose fault proof is the only
 thing that protects the bridge, and then to a production-ready, secure
 L2.  Publication comes after that and gates nothing.  It is organised
-as 23 workstreams in five phases, broken into 172 units of work.  No unit is larger
+as 23 workstreams in five phases, broken into 178 units of work.  No unit is larger
 than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
 
-The total is about 83 effort-weeks for one person working with agents.
+The total is about 85 effort-weeks for one person working with agents.
 Because agent-run lanes (mirrors, runtime, documentation, research)
 proceed while proof units wait on human statement review, the
 calendar estimate is shorter than the effort sum: the testnet
@@ -161,6 +161,10 @@ approved all of the review's recommendations on 2026-12-17.
 | MV.0 weighs a second target: a Lex-IR interpreter on L1 | Every law GL adds is otherwise a new hand-written derivation in `StepWrites.sol` and a new MV obligation | The go or no-go note compares both targets |
 | New workstream BA (bulk distribution as an accumulator), after M5 | `distributeOthers` and `proportionalDilute` are O(recipients), capped at 256 recipients (`maxRecipientsPerBulkAction`) and not adjudicable | They scale and re-enter fault-proof deployments; AD.5's exclusion holds until then |
 | Effort about 79 to about 83 weeks; 22 to 23 workstreams; 166 to 172 units | RX.8 (1.6 weeks), BA (1.6 weeks, after M5), DA.1a and CK.1 enlarged | M1 to M5 move by about one week; BA is off every milestone path |
+| New unit QG.11 (Phase 0 execution, 2026-12-17) | TR.3a's register gives every open audit-19 tool residual an owner; m-1, m-3, m-12 and m-18 had none | 172 to 173 units; no milestone moves |
+| New units CB.6, VS.11, BF.5, CK.6 and CK.7 (TR.3b execution, 2026-12-19) | Audit 22's 67 findings re-triaged against the tree: 28 closed, 3 superseded by the AMM excision, 1 accepted, 35 open; 18 of the open ones fall to existing units (AD.5, VS.6, VS.10, KR.2, CB.1, CB.3, BD.2a, BD.2b, RX.3b, CK.2, DG.1c, DG.4b, BF.1, BA.1), 17 had no owner. `check_audit_register.py` now refuses an open entry whose owner is not a plan unit, and generates the roadmap's AR row | 173 to 178 units; about 83 to about 85 effort-weeks; all five sit off the critical path, so no milestone moves |
+| TR.4 execution (2026-12-19): `@[headline_owed tier "property" "UNIT"]` added; 34 headlines whose witness needs a later unit's machinery carry it, listed in a second generated table and as `DEBT-witness-<unit>` register entries; `adjacent_div_ne` (conclusion `False`) gets the satisfiable headline form `adjacent_divBelow_ne` | A headline with no possible witness yet must not hold the vacuity gate red, and must not be dropped from the table either; a `False`-concluding headline has unsatisfiable hypotheses by design | Vacuity gate green in failing mode over 54 headlines; each owed witness closes with its unit (HP.4b, VS.10, CB.4, CB.5, KR.5, AD.2b, GM.3); `adjacent_divBelow_ne` is a new statement for SP1 review |
+| SP1 prepared (Phase 0 execution, 2026-12-19): `docs/planning/statements/sp1.md` | The packet makes three choices the sketches in §8 left open: `stepFunction` takes no `RuntimeConfig` (the epoch length is in the committed policy cell, so a `cfg` argument could name one the chain does not commit to); the GM.3 settlement theorems carry `h_admitted` until AD.4 proves the verifier adjudicates `runtimeStep`; the game's signature check is bound to admission by `h_verify` and `h_deployment` | Each is a reviewer question in the packet; AD.4's exit also removes `h_admitted` from the GM.3 theorems |
 
 Not adopted, by the same review: parallel execution, a Rust executor
 (it would reopen the executor gap the compiled Lean kernel closes) and
@@ -323,27 +327,27 @@ entries in the phase sections.
 | QG | Gates, CI and process | 0 | none | 3 | Axiom, vacuity, consumer and statement gates run project-wide; all workflows active; `main` protected |
 | GM | Retire the two-party game theory | 0, 1a | GM.1: QG.2; GM.3: VS.6, RX.2 | 1 | No vacuous game theorem remains; the one-step pair is the fault-proof headline |
 | HP | Hash abstraction | 1a | none | 2.5 | `hashBytes bs = hashBytesFallback bs` no longer elaborates; the SMT core is generic over `H` |
-| VS | Verifier soundness | 1a | HP.4a | 4 | `verifierPostRootMulti_sound` proved with no soundness hypothesis |
+| VS | Verifier soundness | 1a | HP.4a | 4.2 | `verifierPostRootMulti_sound` proved with no soundness hypothesis |
 | RX | Runtime and exporter coherence | 1a, 1b | none | 6 | One pure `runtimeStep`; loop, exporter and fault-proof truth all call it; the log's per-action root is incremental over a path-compressed tree |
 | KR | Kernel role | 1b | KR.2: none | 2.5 | `runtime_trace_reachable` proved; `Legal` has a production consumer |
 | PT | Authority policy as data | 1b | none | 1 | Every shipped deployment's policy is a `PolicyTable` with decidable predicates |
-| CB | Chain accounting over all actions | 1b | PT.1, KR.4 | 2 | Conservation and solvency proved over runtime traces under a named policy predicate |
+| CB | Chain accounting over all actions | 1b | PT.1, KR.4 | 2.4 | Conservation and solvency proved over runtime traces under a named policy predicate |
 | BD | Canonical bounds | 1b | RX.1 | 1.5 | All 25 `CanonicalBounds` fields discharged or enforced at admission |
 | GL | Governance laws for Licio | 1b, 2 | GL.0: LI.0 | 7 | Proposals, votes, ratification, charter updates, steward rotation and governed payouts are kernel laws, adjudicated by the step verifier on all three stacks, and Licio ratifies through them |
 | DA | Data availability (blobs) and forced inclusion | 2 | DA.0: M1 | 7 | A party with only L1 execution and beacon access reconstructs every batch and its per-action roots |
 | EP | Edge-protocol model and theorems | 2 | EP.0: PB.1 | 5.5 | Safety and delay for the all-vs-all protocol proved in Lean with multi-adversary witnesses |
 | AD | Admission adjudication in the one-step proof | 2 | PT.1, VS.6 | 3 | A user-signed `mint` in a committed batch is adjudicated as a no-op on all three stacks |
 | DG | Dispute protocol build | 2 | EP.3, DA.2 | 6 | Spoiler and Sybil tests fail to confirm a false assertion; contracts and observer match the Lean model on generated runs |
-| BF | Bridge and finality binding | 2 | BF.1: DG.1a interface | 1.5 | `withdrawWithProof` reads only a confirmed assertion; no attestor on the withdrawal path |
+| BF | Bridge and finality binding | 2 | BF.1: DG.1a interface | 1.7 | `withdrawWithProof` reads only a confirmed assertion; no attestor on the withdrawal path |
 | OP | Operators, end-to-end run and production readiness | 2, 4 | DG.4, DA.5; OP.6: OP.4 | 4.5 | One anvil test runs deposit, batch, fraud, rival assertion, confirmation and withdrawal with real binaries; then the soak, the external audit and the readiness review close (M5) |
 | MX | Mirror differential testing | 3 | none | 4 | A generated corpus covers every adjudicable kind in both precondition outcomes; no silent skips in CI |
-| CK | Kernel process and throughput | 3 | RX.1 | 2.7 | Persistent kernel process with batch snapshots and an incremental root; published throughput measured with the Lean kernel, beside the blob-space ceiling |
+| CK | Kernel process and throughput | 3 | RX.1 | 3.5 | Persistent kernel process with batch snapshots and an incremental root; published throughput measured with the Lean kernel, beside the blob-space ceiling |
 | MV | Verify the L1 verifier mirror | 3 | VS.6, MX.2 | 6 | One Solidity or Rust component proved equal to its Lean specification |
 | LI | Licio integration | 4 | LI.0: none | 2 | Licio CI runs a contract test against a pinned `knomosis-gateway` and passes |
 | PB | Publication | 0, 4 | PB.1: none; PB.2: M5 | 3 | Paper A submitted with a reproducible artefact after M5; papers A2 and B drafted |
 | BA | Bulk distribution as an accumulator | after M5 | M5 | 1.6 | `distributeOthers` and `proportionalDilute` write O(1) cells, have no recipient cap, and are adjudicable on all three stacks |
 
-Total: about 83 weeks, of which about 20 are proof work gated on human
+Total: about 85 weeks, of which about 20 are proof work gated on human
 statement review and the rest can be run by agents in parallel lanes.
 
 ### 5.2 Dependency graph
@@ -554,6 +558,7 @@ branch is protected.
 | QG.8 | S | none | Pull request template section "Statements introduced or changed": full signature, witness, consumer | Template in `.github/`; used from HP onward |
 | QG.9 | S | none | Hash-check the solc download in `ci-solidity.yml`; README badge and licence URLs point at `swva-technologies` | Done |
 | QG.10 | M | QG.0 | `lake exe statement_check`: pretty-prints each headline's elaborated type and diffs it (whitespace- and binder-name-normalised) against the approved text in `docs/planning/statements/` | A deliberately weakened copy of an approved statement fails the check in its self-test |
+| QG.11 | S | none | Audit-19 tool residuals entered by TR.3a: `tcb_audit` rejects `prelude`, `import all` and `meta import` in TCB files (m-1); `stub_audit` scans to the start of the docstring instead of a fixed 12 lines (m-3); `selfOnlyCheckStmt` checks the signer's position, not a substring (m-12); every codegen sort tie-breaks on the identifier (m-18) | Each has a negative test; the four register entries are closed |
 
 #### QG.0 in detail: declaration registry
 
@@ -752,6 +757,7 @@ exhibited a collision inside that set.
 | VS.7 | S | VS.6 | `verifierPostRootMulti_complete`: with the same hypotheses, the honest bundle `stepMultiBundle es st` is accepted and returns the true post-root | Restates existing completeness so the pair is matched |
 | VS.8 | M | VS.6 | `verifierPostRootMulti_eq_none_iff`: `none` exactly when `¬ FaultProofAdjudicable a` or the bundle fails a named shape predicate; `honest_bundle_accepted`: an adjudicable step always has an accepting bundle | Feeds GM.3 and EP.4 |
 | VS.10 | M | VS.6 | Witnesses and negative controls: a concrete state, action and bundle satisfying every hypothesis of VS.6 (with `H` from `exists_uniformOutputSize_collisionFreeOn`); one test per hypothesis in which dropping it lets a constructed collision steer the root | Vacuity gate green; each hypothesis shown necessary |
+| VS.11 | S | VS.1b | `gapCount_eq_gapCountClosed`: for a frontier accepted by `frontierShapeOk`, the simulated gap count equals the closed form `(smtDepth + 1) - m + sum divs` that `SmtMultiVerifier.sol`'s exact-length check uses (audit 22, A22-45); the Lean verifier's length check uses the closed form | The L1 length gate's formula is a theorem, not two examples |
 
 (VS.9 of the draft is now part of GM.3.)
 
@@ -970,6 +976,7 @@ stepper.  A chain with one transfer is outside `bridge_chain_conserves`
 | CB.3 | L | KR.4, CB.2, SP2 | `chain_conserves`: over `RuntimeReachable` from genesis under `BridgeBackedPolicy`, `totalWithdrawn + TotalSupply = totalDeposited` per bridged resource | Replaces `bridge_chain_conserves` as the headline; "unconditional" gone from the docs |
 | CB.4 | M | CB.3 | `chain_solvent` and the escrow identity over the same relation, holding of `runtimeReplay` via KR.4 | Witness: a trace mixing deposits, transfers, a swap and a withdrawal |
 | CB.5 | M | KR.4 | `nonce_never_reused` and `deposit_never_reapplied` over `RuntimeReachable`, replacing the immediate-successor facts as headlines | No signed action is admissible twice along any trace |
+| CB.6 | M | KR.2 | Budget minting is priced (audit 22, register A22-08 to A22-10 and A22-12): a deployment-configured `minWeiPerBudgetUnit` per blessed leg, at least 1, and the conjunct `budgetIncrement * minWeiPerBudgetUnit gasResource <= gasAmount` in the top-up gates, so the mint is bound to payment when refunds are off; the round-trip check prices at the larger of the two legs' refund rates, so budget bought on the cheap leg cannot be redeemed on the rich one; a per-action refund cap in `claimBudgetRefund_gate` with `refund_drain_bounded_by_action_count`, so the pool-drain headline bounds both outflows | The four register entries close; each conjunct has a negative test that admits the attack without it |
 
 ### 9.5 BD: canonical bounds
 
@@ -1126,6 +1133,23 @@ endpoint becomes a runtime dependency of every observer.
 defeat any number of colluding adversaries, with a confirmation delay
 bounded independently of their number.
 
+**Prior work (PB.1, `docs/planning/prior_art.md` §1).**  No
+machine-checked proof of BoLD, Dave or any all-vs-all dispute protocol
+was found as of 2026-12-19.  Two-party games are mechanised:
+Ceresa and Sánchez, "Towards a Mechanization of Fraud Proof Games in
+Lean" (FMBC 2025), proves winning strategies for an honest challenger
+and an honest defender in refereed-delegation arbitration games over
+an abstract disputed step; `Tongji708A/verified-arbitrum` describes a
+Lean proof of the 2018 Arbitrum bisection game.  EP cites both and
+differs in three ways it states wherever it is described: the
+protocol is all-vs-all (one honest party against any number of
+colluding adversaries, with a delay bound independent of their
+number), the disputed step is the concrete one-step verifier VS
+proves sound over the committed state, and the model is the deployed
+contract's, held to it by the MX corpus.  EP.2 and EP.3 first check
+whether the Ceresa and Sánchez game abstractions can carry the
+model.
+
 **Shape in Knomosis terms.**  A batch has at most 2^16 actions and each
 action is one step, so a single challenge level suffices; BoLD's block,
 big-step and small-step levels are not needed.
@@ -1203,7 +1227,7 @@ Phase 1 theorems speak about the same function.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| EP.0 | M | PB.1 | Design note from the BoLD paper (arXiv 2404.10491): exact timer rule, bond rules, the constants `safetyFactor` and `delayFactor` as the paper states them for one level with depth 16, the theorems above with T, δ and depth as parameters. T, δ and the bond sizes are derived, not picked (decided 2026-12-14): the target for T is near 7 days (50,400 blocks at 12 seconds), which must satisfy `ep_safety`'s bound for the assumed δ and sit inside the roughly 18-day blob-retention window with margin. The one-step granularity k (actions per leaf of the history commitment) is a parameter, default 1, with the trade-off against one-step gas stated. Confirm the licence of the reference contracts before reading their code; write ours from the paper | `docs/planning/edge_protocol_design.md` reviewed before any Lean |
+| EP.0 | M | PB.1 | Design note from the BoLD paper (arXiv 2404.10491): exact timer rule, bond rules, the constants `safetyFactor` and `delayFactor` as the paper states them for one level with depth 16, the theorems above with T, δ and depth as parameters. T, δ and the bond sizes are derived, not picked (decided 2026-12-14): the target for T is near 7 days (50,400 blocks at 12 seconds), which must satisfy `ep_safety`'s bound for the assumed δ and sit inside the roughly 18-day blob-retention window with margin. The one-step granularity k (actions per leaf of the history commitment) is a parameter, default 1, with the trade-off against one-step gas stated. Confirm the licence of the reference contracts before reading their code; write ours from the paper. Start from the dispute-protocol section of `docs/planning/prior_art.md` (PB.1), and cite the Lean formalisation of BoLD by Ceresa and Sánchez as the closest prior work | `docs/planning/edge_protocol_design.md` reviewed before any Lean, citing `docs/planning/prior_art.md` |
 | EP.1 | M | EP.0, HP.4a | `HistoryCommit`: Merkle commitment to a padded digest list, expansion-based prefix proofs, `prefixProof_sound` and `historyCommit_injective` under `CollisionFreeOn`, generic over `H` | Witness built with `exists_uniformOutputSize_collisionFreeOn` |
 | EP.2 | L | EP.1 | Executable model: `ChainState`, `Tx`, `step`, `advance` as sketched; a JSON emitter for runs | `knomosis-ep-gen` emits runs; the model is DG.3's oracle. Tag "model v1" freezes it for DG.1 |
 | EP.3 | M | EP.2 | `Run`, `ValidRun`, `honestStrategy`, `HonestScheduled` | Witness run with two adversaries and one honest party, length over 20 |
@@ -1234,7 +1258,7 @@ honest sequencer that executed one loses.  `FaultProofAdjudicable`
 | AD.2a | M | PT.1, VS.6 | `verifierAdmissible`: a decidable admission check computed from opened cells and the policy table: authority, nonce, local policy, the five budget gates, the bridge conjuncts. The frontier gains the cells admission reads (signer nonce, local-policy cell, consumed-deposit cell); the table is supplied in calldata and checked against the committed hash | Frontier extended; `writeSetComplete` unaffected |
 | AD.2b | M | AD.2a, SP3 | `verifierAdmissible_iff`: on an accepted bundle it equals `decide (BridgeAdmissibleWith … ∧ budgetGateAdmits …)` | Theorem merged with witness |
 | AD.3 | M | AD.2a | Deposit existence: for deposit kinds the L1 verifier reads the bridge's deposit record by id and requires it to predate the batch; Lean models it as an oracle argument fixed by L1 state | A bridge-key-signed deposit with no L1 counterpart is a no-op |
-| AD.4 | M | AD.2b, RX.3a, VS.6 | `osp_adjudicates_runtimeStep`: the verifier's result is the commitment of `runtimeStep`'s output when it succeeds and the pre-root when it fails | The verifier and the runtime adjudicate the same relation |
+| AD.4 | M | AD.2b, RX.3a, VS.6 | `osp_adjudicates_runtimeStep`: the verifier's result is the commitment of `runtimeStep`'s output when it succeeds and the pre-root when it fails | The verifier and the runtime adjudicate the same relation; GM.3's settlement theorems lose `h_admitted` |
 | AD.5 | S | PT.1 | Enforce `FaultProofAdjudicable` in `BridgeAdmissibleWith` for deployments whose table sets `faultProofOnly`, so `distributeOthers` and `proportionalDilute` cannot enter a batch; theorem that every logged action in such a deployment is adjudicable. May be pulled into Phase 1b.  BA (§12.4) later makes both laws adjudicable and lifts this exclusion | The honest-sequencer precondition in EP.4 is discharged, not assumed |
 | AD.6 | L | AD.2b, AD.3, PT.3, MX.2 | Solidity and Rust mirrors of AD.2 and AD.3 with generated rows for each admission failure mode per action kind | MX.3 coverage includes inadmissible cases |
 | AD.7 | M | AD.2b | Wire `receiptGatedAdmissibleUnified` into the admission path and give `ConsumedReceipts` a cell in `BridgeState`, closing workstream F1 (decided 2026-12-14: wired, not deleted); the verifier's frontier gains the consumed-receipt cell | "Built, not wired" no longer appears anywhere; the `min(cap, L1 wei cost)` bound is enforced on the production path, by theorem |
@@ -1268,6 +1292,7 @@ finality ignores open disputes.
 | BF.2 | M | BF.1, DG.5 | Remove `attestor`, `submitStateRoot`, `revertToPriorRoot` and the rollback authority from the bridge | The bridge constructor has no single-key role on the withdrawal path |
 | BF.3 | M | none | Inventory the remaining privileged roles (`boldAdmin`, `boldCircuitBreaker`, the AMM disaster multisig, migration) in `TRUST_MODEL.md`; replace single keys with the existing multisig pattern or justify them | Audit 21 B.2 closed in the register |
 | BF.4 | M | BF.2, DA.7b | Forge invariant suite: total paid out never exceeds total deposited across deposit, dispute and exit-mode sequences | Mirrors CB.3 on L1 |
+| BF.5 | S | none | `KnomosisDisputeVerifier._countVerifiedSignatures` recovers through `tryRecover` and skips a malformed or high-s signature, as `KnomosisDisputeVerifierV2` does, so one adjudicator cannot block finalisation (audit 22, A22-37) | A forge test with one high-s signature beside a met quorum finalises |
 
 ### 10.6 OP: operators, end-to-end run and production readiness
 
@@ -1339,6 +1364,8 @@ stderr only after exit.  The published 7.5k operations per second is
 | CK.2 | M | CK.1 | `PersistentKernel` in `knomosis-host` replacing per-action spawn; stderr drained on its own thread; a watchdog restarts the child | The audit's stderr stall cannot occur (test) |
 | CK.4 | M | CK.2 | Benchmark the real kernel at log lengths 10^3, 10^5 and 10^6 with keccak linked; publish it and relabel the mock figure as transport-only.  Beside it, the blob-space model: bytes per action per kind (from DA.0), actions per blob, actions per second per blob per slot, and blob fee per action at the fork's parameters | README and runbook updated; the README's throughput figure is the lower of execution and DA |
 | CK.5 | L | RX.2, RX.8a | Incremental `commitExtendedState`: a persistent node cache updated per written cell, with `incrementalRoot_eq_commitExtendedState` (from `updateStateCellRoot_eq_commit_of_canonical` and `dropKey_stateCellEntries_perm_of_agree_off`) | RX.5a's entry; per-action root cost O(cells written x depth), checked at 10^5 cells |
+| CK.6 | M | none | Gateway residuals from audit 22 (A22-47 to A22-51, A22-58, A22-59): `Cache-Control: private, no-cache` beside every `ETag` and `Vary: Origin` on every response when CORS is configured; the mux's resume fallback never lands on the live-tail sentinel; the ring reports a rejected push and dedups across subscriptions by cursor set, with an N > 1 test; a byte budget on the ring beside the record cap; `records_after` by `partition_point`; the fail-closed help text names `/rpc`; no `Content-Length` on 204 | The seven register entries close, each with a test that fails on the old behaviour |
+| CK.7 | M | none | Event and indexer residuals from audit 22 (A22-30, A22-53, A22-54, A22-62): `extractEvents` emits `gasPoolClaim` (tag 18) for the gas-pool-to-sequencer transfer, pinned in the event corpus, and the indexer's pool view drains on it; `read_current_epoch` fails closed on a corrupt cell; `--epoch-length` is persisted and a restart under a different value refuses to start; the amount-head comments in the indexer decoder and the bridge's leaf layout say 33 bytes | The four register entries close; the pool view served as `net` is a net balance |
 
 ### 11.3 MV: verify the L1 verifier mirror (required for M4)
 
@@ -1354,7 +1381,7 @@ basis of a possible third paper.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| MV.0 | M | PB.1 | Feasibility spike: the current state of EVM and Yul semantics in Lean 4 and of Rust-to-Lean extraction, tried on `SmtMultiVerifier.sol`'s walk and on the Rust CBE integer codec.  A second candidate target is compared with the per-kind derivations in `StepWrites.sol`: an L1 interpreter for the Lex IR, proved once, with each law compiled to IR, so a law GL adds needs no new mirror proof | Go or no-go note naming the target and the chosen route |
+| MV.0 | M | PB.1 | Feasibility spike: the current state of EVM and Yul semantics in Lean 4 and of Rust-to-Lean extraction, tried on `SmtMultiVerifier.sol`'s walk and on the Rust CBE integer codec.  A second candidate target is compared with the per-kind derivations in `StepWrites.sol`: an L1 interpreter for the Lex IR, proved once, with each law compiled to IR, so a law GL adds needs no new mirror proof.  Start from the Lean EVM and Rust-extraction section of `docs/planning/prior_art.md` (PB.1) | Go or no-go note, citing `docs/planning/prior_art.md`, naming the target and the chosen route |
 | MV.1 | L+ | MV.0, VS.6, MX.2, RX.8b | Prove the chosen component equal to its Lean specification on all inputs within stated bounds (split into L units once MV.0 names the target) | The L1 verifier mirror is proved, the README names exactly which code, and the TR.3a register entry closes. A no-go from MV.0 defers the M4 release tag rather than weakening the claim |
 
 ---
@@ -1411,9 +1438,9 @@ counts, the defects MX finds, and the vacuity witnesses.
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | PB.1 | M | none | Prior-art search (§7.4) | `docs/planning/prior_art.md` |
-| PB.2 | L | M5, PB.1 | Paper A: a mechanised state commitment and one-step fault-proof verifier in Lean 4. Contributions: the cell layout and root injectivity under scoped collision-freeness; the deduplicating multiproof; verifier soundness and completeness for every adjudicable action (VS, GL.4); the link to the executable step (RX, KR); generated differential testing of two hand-written mirrors (MX), the defects it found, and the verified mirror (MV) | Submitted to the first suitable proof-engineering venue (CPP, ITP or FMBC, checked against current calls) whose deadline follows M5 |
+| PB.2 | L | M5, PB.1 | Paper A: a mechanised state commitment and one-step fault-proof verifier in Lean 4. Contributions: the cell layout and root injectivity under scoped collision-freeness; the deduplicating multiproof; verifier soundness and completeness for every adjudicable action (VS, GL.4); the link to the executable step (RX, KR); generated differential testing of two hand-written mirrors (MX), the defects it found, and the verified mirror (MV).  The game is not a contribution: two-party fraud-proof games are already mechanised in Lean (Ceresa and Sánchez, FMBC 2025), which the related-work section cites (`docs/planning/prior_art.md`) | Submitted to the first suitable proof-engineering venue (CPP, ITP or FMBC, checked against current calls) whose deadline follows M5 |
 | PB.3 | M | PB.2 | Artefact: tagged release, a container that builds in under ten minutes, a script printing each paper claim beside its theorem and `#print axioms`, the vacuity witnesses | Passes an artefact-evaluation dry run by the external reader |
-| PB.4 | L | M5, EP.5b | Paper A2: a mechanised safety (and, if EP.6 lands, delay) proof for an all-vs-all dispute protocol with a concrete one-step verifier, deployed and audited; stronger than A if PB.1 finds no prior mechanisation | Drafted after paper A is submitted |
+| PB.4 | L | M5, EP.5b | Paper A2: a mechanised safety (and, if EP.6 lands, delay) proof for an all-vs-all dispute protocol with a concrete one-step verifier, deployed and audited; PB.1 found none of an all-vs-all protocol; the related-work section positions it against the two-party mechanisations (Ceresa and Sánchez, FMBC 2025; `verified-arbitrum`) and claims only what all-vs-all and the concrete verifier add | Drafted after paper A is submitted |
 | PB.5 | M | M5, TR.0 | Paper B, independent: an experience report on failure modes of agent-written proofs, with the audit's findings as the taxonomy, QG.2 and QG.3 as the tools, and counts before and after each phase against `v0.14.1-audit` | Draft circulated |
 
 ---
@@ -1481,9 +1508,9 @@ shift.  BA runs after M5 and moves no milestone.
 |---|---|---|---|
 | 1 to 3 | QG.0, QG.2, QG.10, GM.1; prepare SP1 | RX.1, RX.2, KR.2, QG.4, QG.5, CK.3, MX.5 | TR.0 to TR.7, TR.9, GM.2, GM.4, PB.1, LI.5 |
 | 3 to 6 | HP.1, HP.4a, RX.8a | RX.3a to RX.3c, RX.4, MX.1, RX.8b, RX.8c | TR.8a, LI.0 |
-| 6 to 11 | VS.1a to VS.8, VS.10; HP.4b | CK.5, RX.5a, RX.5b, RX.6, RX.7, MX.2 to MX.4, CK.1, CK.2, PT.1 | TR.8b, LI.2, MV.0, GL.0 |
+| 6 to 11 | VS.1a to VS.8, VS.10, VS.11; HP.4b | CK.5, RX.5a, RX.5b, RX.6, RX.7, MX.2 to MX.4, CK.1, CK.2, PT.1 | TR.8b, LI.2, MV.0, GL.0 |
 | 11 to 12 | GM.3; prepare SP2 and SP2g | MX.6 to MX.8, CK.4, PT.2, PT.3 | GL.0 review |
-| 12 to 20 | KR.1, KR.3 to KR.6, CB, BD.3, GL.2a, GL.2b | BD.2a, BD.2b, AD.5, GL.1a to GL.1c, GL.3 | EP.0, DA.0 design notes; LI.1 |
+| 12 to 20 | KR.1, KR.3 to KR.6, CB, BD.3, GL.2a, GL.2b | BD.2a, BD.2b, AD.5, GL.1a to GL.1c, GL.3, CK.6, CK.7, BF.5 | EP.0, DA.0 design notes; LI.1 |
 | 20 to 24 | prepare SP3 | BF.3 | LI.3 |
 | 24 to 38 | EP.1 to EP.5b, AD.2b, AD.4, DA.1b, DA.6a, GL.4b | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, AD.7, DG.1a to DG.3, GL.4a | MV.1 |
 | 38 to 50 | EP.6a, EP.6b, EP.7, EP.8, DA.7a | DA.5, DA.6b, DA.6c, DA.7b, DA.8, DG.4a to DG.7, BF.1, BF.2, BF.4, OP.1 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, trust-model updates |
@@ -1615,26 +1642,26 @@ above uses the corrected fact.
 | Workstream | Units (size) | Count |
 |---|---|---|
 | TR | TR.0 (S), TR.1 (M), TR.2 (M), TR.3a (M), TR.3b (M), TR.4 (M), TR.5 (M), TR.6 (S), TR.7 (M), TR.8a (L), TR.8b (M), TR.9 (S) | 12 |
-| QG | QG.0 (M), QG.1 (S), QG.2 (M), QG.3 (S), QG.4 (M), QG.5 (M), QG.6 (S), QG.7 (S), QG.8 (S), QG.9 (S), QG.10 (M) | 11 |
+| QG | QG.0 (M), QG.1 (S), QG.2 (M), QG.3 (S), QG.4 (M), QG.5 (M), QG.6 (S), QG.7 (S), QG.8 (S), QG.9 (S), QG.10 (M), QG.11 (S) | 12 |
 | GM | GM.1 (M), GM.2 (S), GM.3 (M), GM.4 (S) | 4 |
 | PB | PB.1 (M), PB.2 (L), PB.3 (M), PB.4 (L), PB.5 (M) | 5 |
 | HP | HP.1 (M), HP.2 (S), HP.3 (M), HP.4a (L), HP.4b (M), HP.5 (S) | 6 |
-| VS | VS.1a (M), VS.1b (L), VS.2 (M), VS.3 (S), VS.4 (M), VS.5 (M), VS.6 (M), VS.7 (S), VS.8 (M), VS.10 (M) | 10 |
+| VS | VS.1a (M), VS.1b (L), VS.2 (M), VS.3 (S), VS.4 (M), VS.5 (M), VS.6 (M), VS.7 (S), VS.8 (M), VS.10 (M), VS.11 (S) | 11 |
 | RX | RX.1 (M), RX.2 (S), RX.3a (L), RX.3b (M), RX.3c (M), RX.4 (M), RX.5a (L), RX.5b (M), RX.6 (M), RX.7 (M), RX.8a (L), RX.8b (M), RX.8c (M) | 13 |
 | KR | KR.1 (M), KR.2 (M), KR.3 (S), KR.4 (M), KR.5 (S), KR.6 (L), KR.7 (S) | 7 |
 | PT | PT.1 (M), PT.2 (M), PT.3 (S) | 3 |
-| CB | CB.1 (M), CB.2 (S), CB.3 (L), CB.4 (M), CB.5 (M) | 5 |
+| CB | CB.1 (M), CB.2 (S), CB.3 (L), CB.4 (M), CB.5 (M), CB.6 (M) | 6 |
 | BD | BD.1 (S), BD.2a (M), BD.2b (M), BD.3 (M) | 4 |
 | GL | GL.0 (M), GL.1a (L), GL.1b (L), GL.1c (M), GL.2a (M), GL.2b (M), GL.3 (S), GL.4a (L), GL.4b (M), GL.5a (L), GL.5b (L), GL.6 (M), GL.7 (M) | 13 |
 | DA | DA.0 (M), DA.1a (L), DA.1b (M), DA.2 (M), DA.3 (L), DA.4 (L), DA.5 (L), DA.6a (M), DA.6b (M), DA.6c (M), DA.7a (M), DA.7b (M), DA.8 (M), DA.9 (S) | 14 |
 | EP | EP.0 (M), EP.1 (M), EP.2 (L), EP.3 (M), EP.4 (M), EP.5a (L), EP.5b (M), EP.6a (L), EP.6b (M), EP.7 (M), EP.8 (M) | 11 |
 | AD | AD.2a (M), AD.2b (M), AD.3 (M), AD.4 (M), AD.5 (S), AD.6 (L), AD.7 (M) | 7 |
 | DG | DG.1a (L), DG.1b (L), DG.1c (S), DG.2 (M), DG.3 (L), DG.4a (L), DG.4b (L), DG.4c (M), DG.5 (M), DG.6 (M), DG.7 (S) | 11 |
-| BF | BF.1 (M), BF.2 (M), BF.3 (M), BF.4 (M) | 4 |
+| BF | BF.1 (M), BF.2 (M), BF.3 (M), BF.4 (M), BF.5 (S) | 5 |
 | OP | OP.1 (L), OP.2 (L), OP.3 (L), OP.4 (M), OP.5 (M), OP.6 (M), OP.7 (L+), OP.8 (S) | 8 |
 | MX | MX.1 (L), MX.2 (L), MX.3 (M), MX.4 (L), MX.5 (S), MX.6 (S), MX.7 (M), MX.8 (M) | 8 |
-| CK | CK.1 (L), CK.2 (M), CK.3 (S), CK.4 (M), CK.5 (L) | 5 |
+| CK | CK.1 (L), CK.2 (M), CK.3 (S), CK.4 (M), CK.5 (L), CK.6 (M), CK.7 (M) | 7 |
 | MV | MV.0 (M), MV.1 (L+) | 2 |
 | LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S) | 6 |
 | BA | BA.1 (L), BA.2 (M), BA.3 (M) | 3 |
-| Total | | 172 |
+| Total | | 178 |

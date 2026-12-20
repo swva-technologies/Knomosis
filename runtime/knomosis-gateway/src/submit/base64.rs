@@ -3,7 +3,7 @@
 // Copyright (C) 2026  Adam Hall
 // This program comes with ABSOLUTELY NO WARRANTY.
 // This is free software, and you are welcome to redistribute it
-// under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+// under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 //! A small, dependency-free **standard** Base64 decoder (RFC 4648 §4,
 //! the `+/` alphabet with `=` padding) for the `application/json` submit

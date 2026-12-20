@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -375,15 +375,6 @@ def partialTailConsumedIsExact : TestCase := {
       throw <| IO.userError "expected truncation diagnostic"
 }
 
-/-- Term-level API: `encodeFrame_deterministic`. -/
-def deterministicAPI : TestCase := {
-  name := "encodeFrame_deterministic API stability"
-  body := do
-    let _proof : ∀ (e₁ e₂ : LogEntry), e₁ = e₂ → encodeFrame e₁ = encodeFrame e₂ :=
-      encodeFrame_deterministic
-    pure ()
-}
-
 /-- Term-level API: `frameTrailer_length`. -/
 def trailerLengthAPI : TestCase := {
   name := "frameTrailer_length API stability"
@@ -480,7 +471,7 @@ def tests : List TestCase :=
    chainValid, chainBroken, hashDeterminism,
    fileRoundtrip, fileTwoEntries, crashConsistencyTruncation, crashConsistencySweep,
    emptyLog, truncationProducesCleanFile, emptyStreamDecode, partialTailConsumedIsExact,
-   deterministicAPI, trailerLengthAPI]
+   trailerLengthAPI]
 
 end LogFileTests
 end LegalKernel.Test.Runtime

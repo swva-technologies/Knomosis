@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -130,32 +130,32 @@ def tests : List TestCase :=
         assert (! (w1 == w3)) "distinct pending"
     }
   -- Audit-1: encoding determinism API stability (§7.1.4 deliverable)
-  , { name := "bridgeState_encode_deterministic: term-level API (audit-1)"
-    , body := do
-        let _t : ∀ (bs₁ bs₂ : BridgeState) (_h : bs₁ = bs₂),
-                   Encodable.encode (T := BridgeState) bs₁ =
-                   Encodable.encode (T := BridgeState) bs₂ :=
-          bridgeState_encode_deterministic
-        pure ()
-    }
+
   , { name := "depositRecord_roundtrip: term-level API (audit-1)"
     , body := do
-        let _t := @depositRecord_roundtrip
-        pure ()
-    }
-  , { name := "depositRecord_encode_deterministic: term-level API (audit-1)"
-    , body := do
-        let _t := @depositRecord_encode_deterministic
-        pure ()
-    }
-  , { name := "pendingWithdrawal_encode_deterministic: term-level API (audit-1)"
-    , body := do
-        let _t := @pendingWithdrawal_encode_deterministic
+        let _t :
+            ∀ (rec : LegalKernel.Bridge.DepositRecord) (rest : LegalKernel.Encoding.Stream),
+              UInt64.toNat rec.resource < 256 ^ 8 ∧
+                  rec.userAmount < 256 ^ 32 ∧
+                    rec.poolAmount < 256 ^ 32 ∧ rec.budgetGrant < 256 ^ 8 →
+                LegalKernel.Encoding.Bridge.DepositRecord.decode
+                    (LegalKernel.Encoding.Bridge.DepositRecord.encode rec ++ rest) =
+                  Except.ok (rec, rest) :=
+          @depositRecord_roundtrip
         pure ()
     }
   , { name := "pendingWithdrawal_roundtrip: term-level API (EI.7.b precursor)"
     , body := do
-        let _t := @pendingWithdrawal_roundtrip
+        let _t :
+            ∀ (wd : LegalKernel.Bridge.PendingWithdrawal) (rest : LegalKernel.Encoding.Stream),
+              UInt64.toNat wd.resource < 256 ^ 8 →
+                wd.amount < 256 ^ 32 →
+                  wd.l2LogIndex < 256 ^ 8 →
+                    wd.wdId < 256 ^ 8 →
+                      LegalKernel.Encoding.Bridge.PendingWithdrawal.decode
+                          (LegalKernel.Encoding.Bridge.PendingWithdrawal.encode wd ++ rest) =
+                        Except.ok (wd, rest) :=
+          @pendingWithdrawal_roundtrip
         pure ()
     }
   , { name := "pendingWithdrawal_roundtrip: value-level smoke (EI.7.b precursor)"

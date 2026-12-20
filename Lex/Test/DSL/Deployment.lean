@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -79,7 +79,8 @@ def deploymentRecordShape : TestCase := {
 /-! ## LX.32 — manifest-hash determinism + distinguishability -/
 
 /-- The manifest-hash computation is deterministic on equal
-    inputs.  Audit-equivalent of `signInput_deterministic`. -/
+    inputs (a value-level check: the property itself holds of any
+    Lean function). -/
 def manifestHashDeterminism : TestCase := {
   name := "LX.32: manifest hash is deterministic"
   body := do

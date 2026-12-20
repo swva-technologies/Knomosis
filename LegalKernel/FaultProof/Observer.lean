@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -58,15 +58,6 @@ def detectFault
   let truthCommit :=
     commitExtendedState (kernelOnlyReplay genesis (log.take logIndex))
   decide (truthCommit ≠ sequencerCommit)
-
-/-- Determinism of `detectFault`. -/
-theorem detectFault_deterministic
-    (g₁ g₂ : ExtendedState) (l₁ l₂ : List LogEntry)
-    (s₁ s₂ : StateCommit) (i₁ i₂ : LogIndex)
-    (h_g : g₁ = g₂) (h_l : l₁ = l₂)
-    (h_s : s₁ = s₂) (h_i : i₁ = i₂) :
-    detectFault g₁ l₁ s₁ i₁ = detectFault g₂ l₂ s₂ i₂ := by
-  rw [h_g, h_l, h_s, h_i]
 
 /-! ## Cell-proof generation -/
 

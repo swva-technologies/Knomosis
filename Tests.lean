@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -91,7 +91,11 @@ import Lex.Test.DSL.Law
 import Lex.Test.DSL.ImplLowering
 import Lex.Test.DSL.Property
 import Lex.Test.Tools.Common
+import LegalKernel.Test.Meta.RegistryFixture
+import LegalKernel.Test.Meta.VacuityFixture
+import LegalKernel.Test.Meta.Registry
 import Lex.Test.Tools.Codegen
+import Lex.Test.Tools.Lint
 import Lex.Test.Tools.Diff
 import Lex.Test.Tools.Format
 import Lex.Test.Tools.DiagnosticCoverage
@@ -289,6 +293,8 @@ def main : IO UInt32 := do
                                     Lex.Test.Tools.CommonTests.tests)
   failed := failed + (← runAll "tools-lex-codegen"
                                     Lex.Test.Tools.CodegenTests.tests)
+  failed := failed + (← runAll "tools-lex-lint"
+                                    Lex.Test.Tools.Lint.tests)
   failed := failed + (← runAll "tools-lex-diff"
                                     Lex.Test.Tools.DiffTests.tests)
   failed := failed + (← runAll "tools-lex-format"
@@ -530,6 +536,9 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.StepVMCoherence.tests)
   failed := failed + (← runAll "faultproof-terminate-bundle"
                                     LegalKernel.Test.FaultProof.TerminateBundle.tests)
+  -- Remediation plan QG.0 — declaration registry.
+  failed := failed + (← runAll "meta-decl-registry"
+                                    LegalKernel.Test.Meta.RegistryTests.tests)
   if failed = 0 then
     IO.println "ALL TESTS PASSED"
     pure 0

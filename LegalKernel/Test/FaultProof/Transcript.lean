@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -38,27 +38,7 @@ private def emptyES : ExtendedState := ExtendedState.empty
 
 /-- Tests for the transcript machinery. -/
 def tests : List TestCase :=
-  [ { name := "applyCellWrites_to_state is deterministic on equal inputs"
-    , body := do
-        -- Term-level: the signature callers depend on.
-        let _proof : ∀ (es₁ es₂ : ExtendedState) (st₁ st₂ : SignedAction) (i₁ i₂ : Nat),
-            es₁ = es₂ → st₁ = st₂ → i₁ = i₂ →
-            applyCellWrites_to_state es₁ st₁ i₁ = applyCellWrites_to_state es₂ st₂ i₂ :=
-          applyCellWrites_to_state_deterministic
-        -- Value-level: the advance produces a state whose root is a
-        -- real 32-byte commitment.  `assert true` used to stand here,
-        -- which is not a test — it passes for any body at all.
-        assertEq (expected := 32)
-          (actual := (commitExtendedState (applyCellWrites_to_state emptyES transferSt 0)).size)
-          "the advance produces a committable state"
-    }
-  , { name := "extractRequiredCells is deterministic"
-    , body := do
-        let h := extractRequiredCells_deterministic transferSt transferSt rfl
-        let _ := h
-        assert true "API exists; determinism holds"
-    }
-  , { name := "Action.requiredCellProofs_size matches required cells"
+  [ { name := "Action.requiredCellProofs_size matches required cells"
     , body := do
         let h := Action.requiredCellProofs_size emptyES transferSt
         let _ := h

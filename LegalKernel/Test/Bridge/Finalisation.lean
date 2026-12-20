@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -75,7 +75,13 @@ def tests : List TestCase :=
   -- §8.3 #1: monotonicity
   , { name := "isFinalised_monotonic_in_currentBlock: term-level API"
     , body := do
-        let _t := @isFinalised_monotonic_in_currentBlock
+        let _t :
+            ∀ (fsnap : LegalKernel.Bridge.FinalisableSnapshot) (b₁ b₂ w : Nat)
+              (log : List LegalKernel.Runtime.LogEntry),
+              b₁ ≤ b₂ →
+                LegalKernel.Bridge.isFinalised fsnap b₁ w log = Bool.true →
+                  LegalKernel.Bridge.isFinalised fsnap b₂ w log = Bool.true :=
+          @isFinalised_monotonic_in_currentBlock
         pure ()
     }
   , { name := "isFinalised: monotonic in currentBlock (value-level)"
@@ -88,7 +94,18 @@ def tests : List TestCase :=
   -- §8.3 #2: no upheld against
   , { name := "isFinalised_implies_no_upheld_against: term-level API"
     , body := do
-        let _t := @isFinalised_implies_no_upheld_against
+        let _t :
+            ∀ (fsnap : LegalKernel.Bridge.FinalisableSnapshot) (b w : Nat)
+              (log : List LegalKernel.Runtime.LogEntry),
+              LegalKernel.Bridge.isFinalised fsnap b w log = Bool.true →
+                ∀ (idx : Nat),
+                  fsnap.logIndexLow ≤ idx →
+                    idx < fsnap.logIndexHigh →
+                      LegalKernel.Disputes.disputeStatus log idx ≠
+                        Option.some
+                          (LegalKernel.Disputes.DisputeStatus.decided
+                            LegalKernel.Disputes.EvidenceVerdict.upheld) :=
+          @isFinalised_implies_no_upheld_against
         pure ()
     }
   -- hasUpheldInRange tests
@@ -104,13 +121,17 @@ def tests : List TestCase :=
     }
   , { name := "hasUpheldInRange_false_implies: term-level API"
     , body := do
-        let _t := @hasUpheldInRange_false_implies
-        pure ()
-    }
-  -- isFinalised_deterministic
-  , { name := "isFinalised_deterministic: term-level API"
-    , body := do
-        let _t := @isFinalised_deterministic
+        let _t :
+            ∀ (log : List LegalKernel.Runtime.LogEntry) (fromIdx toIdx : Nat),
+              LegalKernel.Bridge.hasUpheldInRange log fromIdx toIdx = Bool.false →
+                ∀ (idx : Nat),
+                  fromIdx ≤ idx →
+                    idx < toIdx →
+                      LegalKernel.Disputes.disputeStatus log idx ≠
+                        Option.some
+                          (LegalKernel.Disputes.DisputeStatus.decided
+                            LegalKernel.Disputes.EvidenceVerdict.upheld) :=
+          @hasUpheldInRange_false_implies
         pure ()
     }
   , { name := "isFinalised: deterministic on same inputs"
@@ -141,22 +162,43 @@ def tests : List TestCase :=
   -- §8.2 + §8.3: extractFinalisedProof
   , { name := "extractFinalisedProof: term-level API"
     , body := do
-        let _t := @extractFinalisedProof
+        let _t :
+            LegalKernel.Bridge.FinalisableSnapshot →
+              Nat →
+                Nat →
+                  List LegalKernel.Runtime.LogEntry →
+                    LegalKernel.Bridge.WithdrawalId → Option LegalKernel.Bridge.WithdrawalProof :=
+          @extractFinalisedProof
         pure ()
     }
   , { name := "extractFinalisedProof_consistent_with_root: term-level API"
     , body := do
-        let _t := @extractFinalisedProof_consistent_with_root
-        pure ()
-    }
-  , { name := "extractFinalisedProof_deterministic: term-level API"
-    , body := do
-        let _t := @extractFinalisedProof_deterministic
+        let _t :
+            ∀ (fsnap : LegalKernel.Bridge.FinalisableSnapshot)
+              (currentL1Block disputeWindowBlocks : Nat)
+              (log : List LegalKernel.Runtime.LogEntry) (idx : LegalKernel.Bridge.WithdrawalId)
+              (proof : LegalKernel.Bridge.WithdrawalProof),
+              LegalKernel.Bridge.extractFinalisedProof fsnap currentL1Block disputeWindowBlocks
+                    log idx =
+                  Option.some proof →
+                LegalKernel.Bridge.verifyProof LegalKernel.Runtime.hashBytes proof
+                    (LegalKernel.Runtime.Snapshot.bridgeWithdrawalRoot fsnap.snapshot) =
+                  Bool.true :=
+          @extractFinalisedProof_consistent_with_root
         pure ()
     }
   , { name := "extractFinalisedProof_unfinalised: term-level API"
     , body := do
-        let _t := @extractFinalisedProof_unfinalised
+        let _t :
+            ∀ (fsnap : LegalKernel.Bridge.FinalisableSnapshot)
+              (currentL1Block disputeWindowBlocks : Nat)
+              (log : List LegalKernel.Runtime.LogEntry) (idx : LegalKernel.Bridge.WithdrawalId),
+              LegalKernel.Bridge.isFinalised fsnap currentL1Block disputeWindowBlocks log =
+                  Bool.false →
+                LegalKernel.Bridge.extractFinalisedProof fsnap currentL1Block
+                    disputeWindowBlocks log idx =
+                  Option.none :=
+          @extractFinalisedProof_unfinalised
         pure ()
     }
   -- §8.2 + §8.3: extractFinalisedProof on unfinalised snapshot returns none

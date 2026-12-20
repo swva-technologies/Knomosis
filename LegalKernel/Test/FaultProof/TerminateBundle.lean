@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -285,15 +285,6 @@ def tests : List TestCase :=
     , body := do
         let _builder : ExtendedState → LogEntry → Nat → TerminateBundle :=
           fun es entry idx => buildTerminateBundle es entry idx
-        assert true "API exists"
-    }
-  , { name := "buildTerminateBundle_deterministic API stable"
-    , body := do
-        let _proof : ∀ (es₁ es₂ : ExtendedState) (e₁ e₂ : LogEntry),
-            es₁ = es₂ → e₁ = e₂ →
-            buildTerminateBundle es₁ e₁ = buildTerminateBundle es₂ e₂ :=
-          fun es₁ es₂ e₁ e₂ h_es h_e =>
-            buildTerminateBundle_deterministic es₁ es₂ e₁ e₂ h_es h_e
         assert true "API exists"
     }
   , { name := "buildTerminateBundle_actionKind API stable"

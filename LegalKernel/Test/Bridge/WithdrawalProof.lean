@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -112,20 +112,18 @@ def tests : List TestCase :=
     }
   , { name := "extractProof_consistent_with_root: term-level API"
     , body := do
-        let _t := @extractProof_consistent_with_root
+        let _t :
+            ∀ (snap : LegalKernel.Runtime.Snapshot) (idx : LegalKernel.Bridge.WithdrawalId)
+              (proof : LegalKernel.Bridge.WithdrawalProof),
+              LegalKernel.Bridge.extractProof snap idx = Option.some proof →
+                LegalKernel.Bridge.verifyProof LegalKernel.Runtime.hashBytes proof
+                    (LegalKernel.Runtime.Snapshot.bridgeWithdrawalRoot snap) =
+                  Bool.true :=
+          @extractProof_consistent_with_root
         pure ()
     }
   -- Determinism tests
-  , { name := "extractProof_deterministic: term-level API"
-    , body := do
-        let _t := @extractProof_deterministic
-        pure ()
-    }
-  , { name := "bridgeWithdrawalRoot_deterministic: term-level API"
-    , body := do
-        let _t := @bridgeWithdrawalRoot_deterministic
-        pure ()
-    }
+
   , { name := "extractProof on same input gives same output"
     , body := do
         let p1 := extractProof fixtureSnapshot 0

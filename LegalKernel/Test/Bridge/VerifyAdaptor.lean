@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -26,8 +26,8 @@ What this suite covers:
     constants.
   * **Low-s reasoning tests.**  `isLowS` rejects high-s signatures
     at every boundary (zero, threshold, just-below-order).
-  * **Term-level API stability.**  The `Verify_deterministic`,
-    `secp256k1HalfOrder_eq`, etc. theorems are ascribed at the
+  * **Term-level API stability.**  The `secp256k1HalfOrder_eq`
+    etc. theorems are ascribed at the
     term level so a signature change anywhere in the API surface
     fails the build.
   * **Happy-path admissibility via `mockVerify`.**  The §5.1 spec
@@ -299,17 +299,6 @@ def mockRejectsWrongSize : TestCase := {
 
 /-! ## Term-level API stability -/
 
-/-- `Verify_deterministic` is reachable as a term-level proof. -/
-def verifyDeterministicAPI : TestCase := {
-  name := "Verify_deterministic API stability"
-  body := do
-    let _proof :
-        ∀ (pk : PublicKey) (msg : ByteArray) (sig : Signature),
-          Verify pk msg sig = Verify pk msg sig :=
-      Verify_deterministic
-    pure ()
-}
-
 /-- `secp256k1HalfOrder_eq` is reachable as a term-level proof. -/
 def halfOrderEqAPI : TestCase := {
   name := "secp256k1HalfOrder_eq API stability"
@@ -360,7 +349,7 @@ def tests : List TestCase :=
     highSComplementSmallValue, highSComplementHalfOrder,
     productionVerifyRejectsAtLeanLevel,
     mockAcceptsCanonical, mockRejectsCorrupt, mockRejectsWrongSize,
-    verifyDeterministicAPI, halfOrderEqAPI, orderBytesSizeAPI,
+    halfOrderEqAPI, orderBytesSizeAPI,
     isLowSZeroAPI, isLowSAtThresholdAPI, isLowSJustBelowAPI ]
 
 end VerifyAdaptorTests

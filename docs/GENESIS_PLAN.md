@@ -3,7 +3,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -->
 
 # Genesis Plan: The Legal Kernel
@@ -2485,72 +2485,12 @@ A failing CI blocks merge.
 
 ## 10. Threat Model
 
-We enumerate the threats the kernel is and is not designed to defend
-against, and the trust assumptions on which the defences depend.
-
-### 10.1 In-Scope Threats
-
-- **Malicious laws** that attempt to violate a deployed invariant.
-  Defence: invariants are inductive, so a law that violated them would
-  fail to compile. Status: defended by `invariant_preservation`.
-- **Forged certifications.** A `Legal s t` value can only be
-  constructed by exhibiting a proof of `t.pre s`; forging one requires
-  forging a Lean proof, which requires a soundness bug in Lean.
-  Defence: type system. Status: as strong as Lean.
-- **State corruption via partial transitions.** A transition whose
-  precondition fails leaves state untouched. Status: defended by
-  `impl_noop_if_not_pre`.
-- **Non-deterministic divergence between replicas.** Defence: the
-  kernel is purely functional. Status: defended by typing.
-- **Replay of old authorised transitions.** Defence: per-actor nonces
-  (Section 8.5). Status: planned for Phase 3.
-
-### 10.2 Out-of-Scope Threats
-
-- **Compromise of the operating system or hardware** running the
-  kernel. The kernel cannot defend against an attacker who can
-  arbitrarily modify memory. Mitigation: deploy on hardened hosts;
-  use attestation.
-- **Compromise of the Lean type checker.** A flaw in Lean's type
-  theory would invalidate kernel proofs. Mitigation: track Lean
-  releases; pin to audited versions.
-- **Compromise of cryptographic primitives.** A break of the
-  signature scheme would invalidate the authority layer. Mitigation:
-  use widely-reviewed schemes; design to allow algorithmic agility.
-- **Liveness attacks.** The kernel guarantees safety, not liveness.
-  An adversary that prevents transitions from being submitted (DoS)
-  cannot violate invariants but can prevent progress. Mitigation:
-  deployment-level concerns (rate limiting, redundancy).
-
-### 10.3 Trust Assumptions
-
-To rely on the kernel's guarantees, you must trust:
-
-1. The Lean 4 type checker (a few thousand lines of well-reviewed C++).
-2. The `Std` library's `RBMap` (bounded by Phase 1 audit; see Section
-   7.4).
-3. The kernel module of Section 4.12.
-4. The operating system kernel and hardware on which Lean runs.
-5. (For authorised transitions only) The cryptographic primitives.
-
-Note that *you do not trust* the law authors, the application
-developers, the oracle providers, or the network operators. Their
-malice is bounded by what the kernel will accept.
-
-### 10.4 Side Channels
-
-The kernel's pure-functional structure has no observable side channels
-*within the Lean runtime*. After extraction (Phase 5), timing channels
-become possible:
-
-- Signature verification time may leak signing key material; use
-  constant-time implementations.
-- `RBMap.find?` is logarithmic but not constant-time; this can in
-  principle leak which keys are present. For most deployments this is
-  acceptable; for high-assurance ones, swap `RBMap` for a
-  constant-time data structure (perforce a non-trivial change).
-
-These mitigations are deployment-time, not kernel-time, decisions.
+The threat model and the trust assumptions live in
+[`docs/TRUST_MODEL.md`](TRUST_MODEL.md), which states what an end user
+trusts as the code stands today and which remediation-plan unit removes
+each item.  The earlier text of this section described the kernel in
+isolation and predated the bridge, the fault proof and the L1
+contracts; it is kept in git history.
 
 ---
 
@@ -3658,9 +3598,9 @@ Implementation deviations from the §8.8 sketch (documented):
   set produce identical bytes) but not strictly inverse to the
   `ofList`-backed decoder (because the RB-tree shape after
   `ofList` is determined by the canonical insertion order, not the
-  original `TreeMap`'s history).  Phase 4 ships a *determinism*
-  theorem (`state_encode_deterministic`) and an
-  `Equiv`-conditional one
+  original `TreeMap`'s history).  Structural determinism holds because
+  `encode` is a function; Phase 4 ships the
+  `Equiv`-conditional determinism theorem
   (`balanceMap_encode_deterministic_of_equiv`); the full abstract
   `decode_encode_extensional` theorem is deferred to a follow-up.
   The value-level round-trip is verified by tests in
@@ -5170,7 +5110,7 @@ equality:
 
   * `commitExtendedState_subcommits_bytes_eq_under_collision_free`
     establishes per-sub-state CBE-bytes equality (theorem #220).
-  * `commitExtendedState_subcommits_extensional_eq_under_collision_free`
+  * `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
     (Workstream EI, EI.8.b) lifts bytes-equality to extensional
     `Std.TreeMap.Equiv` on every map-backed sub-state, packaged
     as `ExtendedState.extEq`.  This is the form most downstream
@@ -5288,31 +5228,22 @@ Per the workstream plan §12.4, the bisection game's state
 machine is formalised in
 `LegalKernel.FaultProof.Game.GameState` with five terminal
 status values (`inProgress`, `sequencerWon`, `challengerWon`,
-`timedOutSequencer`, `timedOutChallenger`).  Convergence is
+`timedOutSequencer`, `timedOutChallenger`).  Per-round progress is
 established by:
 
   * Per-round strict narrowing (theorem #264:
     `range_narrows_on_response_{agree,disagree}`).
-  * Multi-round descent (theorem #265:
-    `range_size_after_k_rounds`).
-  * Termination after enough rounds (theorem #231:
-    `bisection_converges_after_enough_rounds`).
-  * Depth-cap bound (theorem #267:
-    `bisection_terminates_in_at_most_max_depth_rounds` with
-    `MAX_BISECTION_DEPTH = 64`).
+  * Per-round halving under the DERIVED midpoint
+    (`range_halves_on_response_{agree,disagree}`): the midpoint is
+    computed as `(low + high) / 2` on all three stacks rather than
+    chosen by the caller.
 
-The midpoint is now DERIVED rather than caller-chosen on all three
-stacks — the contract always computed `(low + high) / 2` while the
-Lean model accepted any interior index, which is why the theorems
-above prove only linear narrowing and their depth-64 corollary
-covers width ≤ 64 rather than `2^64`.  With the canonical midpoint,
-convergence is logarithmic:
-
-  * Per-round halving (`range_halves_on_response_{agree,disagree}`).
-  * Multi-round halving (`range_size_after_k_canonical_rounds`).
-  * `bisection_converges_in_log_rounds`, and
-    `bisection_converges_at_max_depth` for the `2^64` width the
-    depth cap was always meant to cover.
+The multi-round theorems (#231, #265, #267 and their logarithmic
+forms) were stated over `ResponseTrace`, a trace type admitting the
+empty trace, and so held vacuously.  Remediation unit GM.1 deleted
+them; the multi-round convergence statement is rebuilt over the
+dispute-protocol model by workstream EP
+(`docs/planning/remediation_plan.md`).
 
 ### 15B.4 Single-honest-challenger property
 
@@ -5326,8 +5257,6 @@ single composite statement at the settlement boundary:
     under one honest response.
   * `honest_challenger_wins_via_sequencer_timeout` (#269) — if
     the sequencer times out, the challenger wins.
-  * `disagreement_persists_along_trace` — disagreement persists
-    along any honest-strategy trace.
   * `honest_challenger_responds_truthfully_wins` (settlement) —
     when the challenger is the responding party at single-step
     termination, a truthful step gives a `challengerWon` verdict.
@@ -5340,8 +5269,9 @@ single composite statement at the settlement boundary:
     theorem; unifies the per-branch settlement results into a
     single proposition over both response sides.
 
-Combined with the per-step coherence (#225) and the convergence
-chain (#231), an honest challenger always wins against a
+Combined with the per-step coherence (#225) — and, for the
+multi-round half, workstream EP's convergence statement (the #231
+chain was vacuous and is deleted) — an honest challenger always wins against a
 sequencer who has published an invalid state root — in the Lean
 model AND in the deployed game: since the terminal step computes a
 state root (§15B.2), the settlement boundary is reached, and the
@@ -5555,7 +5485,10 @@ Workstream H deviates from the plan's spec in a few places:
     available for legacy deployments via
     `StepVMMerkle.verifyCellProofWitness`.
   * **Witness implication (#233) requires deployment assumption.**
-    `faultProof_challenger_won_implies_state_root_wrong` takes an
+    (Its composed form `faultProof_challenger_won_implies_state_root_wrong`
+    consumed the vacuous `ResponseTrace` theory and was deleted by
+    GM.1; the shape below is what its EP replacement must carry.)
+    It took an
     explicit `L1AttestationSemantics` predicate as a hypothesis,
     capturing the deployment-level semantics of the
     `l1FaultProofVerifier` opaque (i.e., "a positive L1
@@ -5899,7 +5832,7 @@ LocalPolicyInjective, BridgeInjective}.lean` plus
 `LegalKernel/FaultProof/Commit.lean` for the shipped theorems.
 
 The headline composition theorem
-`commitExtendedState_subcommits_extensional_eq_under_collision_free`
+`commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
 in `FaultProof/Commit.lean` lifts the existing bytes-equality
 theorem `commitExtendedState_subcommits_bytes_eq_under_collision_free`
 to extensional state equality (`ExtendedState.extEq`).  Per-
@@ -6052,7 +5985,7 @@ to the relevant theorems.
     `hashBytes` opaque in `Runtime/Hash.lean`, linked at runtime
     to `runtime/knomosis-hash-keccak256` (RH-A.2).  *Consumes:*
     every `*_under_collision_free` lemma (most notably
-    `commitExtendedState_subcommits_extensional_eq_under_collision_free`,
+    `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`,
     `smtCellProof_sound_under_collision_free`,
     `verifyProof_sound`, `eip712Wrap_injective`).  *L1 mirror:*
     the EVM `KECCAK256` opcode.

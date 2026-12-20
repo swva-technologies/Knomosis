@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -317,36 +317,243 @@ def tests : List TestCase :=
   , -- ## Term-level API stability for the GP.7.4 genesis-hook surface.
     { name := "GP.7.4: genesis-hook theorem API stability"
     , body := do
-        let _h1 := @gasPoolGenesisState
-        let _h2 := @gasPoolGenesisPolicy
-        let _h3 := @gasPoolGenesis
-        let _t1 := @gasPoolGenesisState_declares_policy
-        let _t2 := @gasPoolGenesisState_preserves_other_localPolicies
-        let _t3 := @gasPoolGenesisState_preserves_kernel_substates
-        let _t4 := @gasPoolGenesisPolicy_rejects_meta
-        let _t5 := @gasPoolGenesisPolicy_other_actors_unrestricted
-        let _t6 := @gasPoolGenesisPolicy_rejects_non_pool_sender
-        let _t7 := @gasPoolGenesisPolicy_rejects_off_gas_legs
-        let _t8 := @gasPoolGenesisPolicy_rejects_non_sequencer
-        let _t9 := @gasPoolGenesisPolicy_rejects_non_transfer
-        let _t10 := @gasPoolGenesisPolicy_authorizes_sequencer_eth
-        let _t11 := @gasPoolGenesisPolicy_authorizes_sequencer_bold
-        let _t12 := @gasPoolGenesis_wires_both_halves
+        let _h1 :
+            LegalKernel.Authority.ExtendedState →
+              LegalKernel.Amount → LegalKernel.Amount → LegalKernel.Authority.ExtendedState :=
+          @gasPoolGenesisState
+        let _h2 :
+            LegalKernel.Authority.AuthorityPolicy →
+              LegalKernel.Amount → LegalKernel.Amount → LegalKernel.Authority.AuthorityPolicy :=
+          @gasPoolGenesisPolicy
+        let _h3 :
+            LegalKernel.Authority.ExtendedState →
+              LegalKernel.Authority.AuthorityPolicy →
+                LegalKernel.Amount → LegalKernel.Amount → LegalKernel.Bridge.GasPoolGenesis :=
+          @gasPoolGenesis
+        let _t1 :
+            ∀ (es : LegalKernel.Authority.ExtendedState) (mEth mBold : LegalKernel.Amount),
+              LegalKernel.Authority.LocalPolicies.lookup
+                  (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).localPolicies
+                  LegalKernel.Bridge.gasPoolActor =
+                LegalKernel.Bridge.gasPoolPolicy mEth mBold :=
+          @gasPoolGenesisState_declares_policy
+        let _t2 :
+            ∀ (es : LegalKernel.Authority.ExtendedState) (mEth mBold : LegalKernel.Amount)
+              (a : LegalKernel.ActorId),
+              LegalKernel.Bridge.gasPoolActor ≠ a →
+                LegalKernel.Authority.LocalPolicies.lookup
+                    (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).localPolicies a =
+                  LegalKernel.Authority.LocalPolicies.lookup es.localPolicies a :=
+          @gasPoolGenesisState_preserves_other_localPolicies
+        let _t3 :
+            ∀ (es : LegalKernel.Authority.ExtendedState) (mEth mBold : LegalKernel.Amount),
+              (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).base = es.base ∧
+                (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).registry = es.registry ∧
+                  (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).nonces = es.nonces ∧
+                    (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).bridge = es.bridge ∧
+                      (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).epochBudgets =
+                          es.epochBudgets ∧
+                        (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).budgetPolicy =
+                          es.budgetPolicy :=
+          @gasPoolGenesisState_preserves_kernel_substates
+        let _t4 :
+            ∀ (P : LegalKernel.Authority.AuthorityPolicy) (mEth mBold : LegalKernel.Amount),
+              ¬(LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold).authorized
+                    LegalKernel.Bridge.gasPoolActor
+                    LegalKernel.Authority.Action.revokeLocalPolicy ∧
+                ∀ (p : LegalKernel.Authority.LocalPolicy),
+                  ¬(LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold).authorized
+                      LegalKernel.Bridge.gasPoolActor
+                      (LegalKernel.Authority.Action.declareLocalPolicy p) :=
+          @gasPoolGenesisPolicy_rejects_meta
+        let _t5 :
+            ∀ (P : LegalKernel.Authority.AuthorityPolicy) (mEth mBold : LegalKernel.Amount)
+              (signer : LegalKernel.ActorId) (action : LegalKernel.Authority.Action),
+              signer ≠ LegalKernel.Bridge.gasPoolActor →
+                ((LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold).authorized signer
+                    action ↔
+                  P.authorized signer action) :=
+          @gasPoolGenesisPolicy_other_actors_unrestricted
+        let _t6 :
+            ∀ (P : LegalKernel.Authority.AuthorityPolicy) (mEth mBold : LegalKernel.Amount)
+              (r : LegalKernel.ResourceId) (sender receiver : LegalKernel.ActorId)
+              (amount : LegalKernel.Amount),
+              sender ≠ LegalKernel.Bridge.gasPoolActor →
+                ¬(LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold).authorized
+                    LegalKernel.Bridge.gasPoolActor
+                    (LegalKernel.Authority.Action.transfer r sender receiver amount) :=
+          @gasPoolGenesisPolicy_rejects_non_pool_sender
+        let _t7 :
+            ∀ (P : LegalKernel.Authority.AuthorityPolicy) (mEth mBold : LegalKernel.Amount)
+              (r : LegalKernel.ResourceId) (sender receiver : LegalKernel.ActorId)
+              (amount : LegalKernel.Amount),
+              r ≠ 0 →
+                r ≠ 1 →
+                  ¬(LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold).authorized
+                      LegalKernel.Bridge.gasPoolActor
+                      (LegalKernel.Authority.Action.transfer r sender receiver amount) :=
+          @gasPoolGenesisPolicy_rejects_off_gas_legs
+        let _t8 :
+            ∀ (P : LegalKernel.Authority.AuthorityPolicy) (mEth mBold : LegalKernel.Amount)
+              (r : LegalKernel.ResourceId) (sender receiver : LegalKernel.ActorId)
+              (amount : LegalKernel.Amount),
+              receiver ≠ LegalKernel.Bridge.sequencerActor →
+                ¬(LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold).authorized
+                    LegalKernel.Bridge.gasPoolActor
+                    (LegalKernel.Authority.Action.transfer r sender receiver amount) :=
+          @gasPoolGenesisPolicy_rejects_non_sequencer
+        let _t9 :
+            ∀ (P : LegalKernel.Authority.AuthorityPolicy) (mEth mBold : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Authority.Action.tag action ≠ 0 →
+                ¬(LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold).authorized
+                    LegalKernel.Bridge.gasPoolActor action :=
+          @gasPoolGenesisPolicy_rejects_non_transfer
+        let _t10 :
+            ∀ (P : LegalKernel.Authority.AuthorityPolicy)
+              (mEth mBold amount : LegalKernel.Amount),
+              P.authorized LegalKernel.Bridge.gasPoolActor
+                  (LegalKernel.Authority.Action.transfer 0 LegalKernel.Bridge.gasPoolActor
+                    LegalKernel.Bridge.sequencerActor amount) →
+                amount ≤ mEth →
+                  (LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold).authorized
+                    LegalKernel.Bridge.gasPoolActor
+                    (LegalKernel.Authority.Action.transfer 0 LegalKernel.Bridge.gasPoolActor
+                      LegalKernel.Bridge.sequencerActor amount) :=
+          @gasPoolGenesisPolicy_authorizes_sequencer_eth
+        let _t11 :
+            ∀ (P : LegalKernel.Authority.AuthorityPolicy)
+              (mEth mBold amount : LegalKernel.Amount),
+              P.authorized LegalKernel.Bridge.gasPoolActor
+                  (LegalKernel.Authority.Action.transfer 1 LegalKernel.Bridge.gasPoolActor
+                    LegalKernel.Bridge.sequencerActor amount) →
+                amount ≤ mBold →
+                  (LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold).authorized
+                    LegalKernel.Bridge.gasPoolActor
+                    (LegalKernel.Authority.Action.transfer 1 LegalKernel.Bridge.gasPoolActor
+                      LegalKernel.Bridge.sequencerActor amount) :=
+          @gasPoolGenesisPolicy_authorizes_sequencer_bold
+        let _t12 :
+            ∀ (base : LegalKernel.Authority.ExtendedState)
+              (P : LegalKernel.Authority.AuthorityPolicy) (mEth mBold : LegalKernel.Amount),
+              (LegalKernel.Bridge.gasPoolGenesis base P mEth mBold).state =
+                  LegalKernel.Bridge.gasPoolGenesisState base mEth mBold ∧
+                (LegalKernel.Bridge.gasPoolGenesis base P mEth mBold).policy =
+                  LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold :=
+          @gasPoolGenesis_wires_both_halves
         -- The production budget-grant theorem the deposits rely on.
-        let _t13 := @depositWithFee_grants_budget_bridge
+        let _t13 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState) (r : LegalKernel.ResourceId)
+              (recipient poolActor : LegalKernel.ActorId)
+              (userAmount poolAmount : LegalKernel.Amount) (budgetGrant : Nat)
+              (depositId : LegalKernel.Bridge.DepositId) (seedAmount : LegalKernel.Amount)
+              (signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+              (sig : LegalKernel.Authority.Signature) (idx : Nat)
+              (h :
+                LegalKernel.Bridge.BridgeAdmissibleWith verify P d es
+                  {
+                    action :=
+                      LegalKernel.Authority.Action.depositWithFee r recipient poolActor
+                        userAmount poolAmount budgetGrant depositId seedAmount,
+                    signer := signer, nonce := nonce, sig := sig })
+              (freeTier actionCost currentEpoch : Nat),
+              es.budgetPolicy =
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                ∀ (es' : LegalKernel.Authority.ExtendedState),
+                  LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
+                        {
+                          action :=
+                            LegalKernel.Authority.Action.depositWithFee r recipient poolActor
+                              userAmount poolAmount budgetGrant depositId seedAmount,
+                          signer := signer, nonce := nonce, sig := sig }
+                        idx h =
+                      Option.some es' →
+                    LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                        recipient currentEpoch freeTier =
+                      LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                          recipient currentEpoch freeTier +
+                        budgetGrant :=
+          @depositWithFee_grants_budget_bridge
         -- B2 / B1 / A1 surface: over-cap rejection, structural-genesis
         -- necessity, and the config-driven (opt-in) builders.
-        let _t14 := @gasPoolGenesisPolicy_rejects_over_cap_eth
-        let _t15 := @gasPoolGenesisPolicy_rejects_over_cap_bold
-        let _t16 := @gasPoolGenesisPolicy_bars_self_declaration
-        let _t17 := @gasPoolGenesisStateOfConfig
-        let _t18 := @gasPoolGenesisPolicyOfConfig
-        let _t19 := @gasPoolGenesisOfConfig
-        let _t20 := @gasPoolGenesisStateOfConfig_some_declares_policy
-        let _t21 := @gasPoolGenesisPolicyOfConfig_some_rejects_meta
+        let _t14 :
+            ∀ (P : LegalKernel.Authority.AuthorityPolicy) (mEth mBold : LegalKernel.Amount)
+              (sender receiver : LegalKernel.ActorId) (amount : LegalKernel.Amount),
+              ¬amount ≤ mEth →
+                ¬(LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold).authorized
+                    LegalKernel.Bridge.gasPoolActor
+                    (LegalKernel.Authority.Action.transfer 0 sender receiver amount) :=
+          @gasPoolGenesisPolicy_rejects_over_cap_eth
+        let _t15 :
+            ∀ (P : LegalKernel.Authority.AuthorityPolicy) (mEth mBold : LegalKernel.Amount)
+              (sender receiver : LegalKernel.ActorId) (amount : LegalKernel.Amount),
+              ¬amount ≤ mBold →
+                ¬(LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold).authorized
+                    LegalKernel.Bridge.gasPoolActor
+                    (LegalKernel.Authority.Action.transfer 1 sender receiver amount) :=
+          @gasPoolGenesisPolicy_rejects_over_cap_bold
+        let _t16 :
+            ∀ (P : LegalKernel.Authority.AuthorityPolicy) (mEth mBold : LegalKernel.Amount)
+              (p : LegalKernel.Authority.LocalPolicy),
+              ¬(LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold).authorized
+                  LegalKernel.Bridge.gasPoolActor
+                  (LegalKernel.Authority.Action.declareLocalPolicy p) :=
+          @gasPoolGenesisPolicy_bars_self_declaration
+        let _t17 :
+            LegalKernel.Authority.ExtendedState →
+              Option LegalKernel.Bridge.GasPoolConfig → LegalKernel.Authority.ExtendedState :=
+          @gasPoolGenesisStateOfConfig
+        let _t18 :
+            LegalKernel.Authority.AuthorityPolicy →
+              Option LegalKernel.Bridge.GasPoolConfig → LegalKernel.Authority.AuthorityPolicy :=
+          @gasPoolGenesisPolicyOfConfig
+        let _t19 :
+            LegalKernel.Authority.ExtendedState →
+              LegalKernel.Authority.AuthorityPolicy →
+                Option LegalKernel.Bridge.GasPoolConfig → LegalKernel.Bridge.GasPoolGenesis :=
+          @gasPoolGenesisOfConfig
+        let _t20 :
+            ∀ (es : LegalKernel.Authority.ExtendedState)
+              (cfg : LegalKernel.Bridge.GasPoolConfig),
+              LegalKernel.Authority.LocalPolicies.lookup
+                  (LegalKernel.Bridge.gasPoolGenesisStateOfConfig es
+                      (Option.some cfg)).localPolicies
+                  LegalKernel.Bridge.gasPoolActor =
+                LegalKernel.Bridge.gasPoolPolicy cfg.maxDrainPerActionEth
+                  cfg.maxDrainPerActionBold :=
+          @gasPoolGenesisStateOfConfig_some_declares_policy
+        let _t21 :
+            ∀ (P : LegalKernel.Authority.AuthorityPolicy)
+              (cfg : LegalKernel.Bridge.GasPoolConfig),
+              ¬(LegalKernel.Bridge.gasPoolGenesisPolicyOfConfig P (Option.some cfg)).authorized
+                    LegalKernel.Bridge.gasPoolActor
+                    LegalKernel.Authority.Action.revokeLocalPolicy ∧
+                ∀ (p : LegalKernel.Authority.LocalPolicy),
+                  ¬(LegalKernel.Bridge.gasPoolGenesisPolicyOfConfig P
+                          (Option.some cfg)).authorized
+                      LegalKernel.Bridge.gasPoolActor
+                      (LegalKernel.Authority.Action.declareLocalPolicy p) :=
+          @gasPoolGenesisPolicyOfConfig_some_rejects_meta
         -- The GP.7.2 round-trip prerequisite that underwrites snapshot
         -- encodability of the declared policy.
-        let _t22 := @gasPoolPolicy_roundtrip
+        let _t22 :
+            ∀ (maxDrainPerActionEth maxDrainPerActionBold : LegalKernel.Amount),
+              maxDrainPerActionEth < 256 ^ 8 →
+                maxDrainPerActionBold < 256 ^ 8 →
+                  LegalKernel.Encoding.Encodable.decode
+                      (LegalKernel.Encoding.Encodable.encode
+                        (LegalKernel.Bridge.gasPoolPolicy maxDrainPerActionEth
+                          maxDrainPerActionBold)) =
+                    Except.ok
+                      (LegalKernel.Bridge.gasPoolPolicy maxDrainPerActionEth
+                          maxDrainPerActionBold,
+                        []) :=
+          @gasPoolPolicy_roundtrip
         pure ()
     }
   ]

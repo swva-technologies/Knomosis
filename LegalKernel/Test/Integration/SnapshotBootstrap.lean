@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 import LegalKernel.Test.Framework
@@ -115,7 +115,7 @@ def correctAnchorAcceptance : TestCase := {
     `bootstrap`-from-genesis.
 
     Workstream EI (EI.8.b) shipped the extensional-equality
-    lemma `commitExtendedState_subcommits_extensional_eq_under_collision_free`
+    lemma `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
     that lifts hash-equality to per-sub-state `Equiv` equality.
     This baseline test continues to use the hash-equality check
     because it covers the empty-log path where the two states

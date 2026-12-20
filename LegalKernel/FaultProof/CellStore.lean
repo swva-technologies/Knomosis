@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -42,6 +42,7 @@ from them is closed under the reader.
 -/
 
 import LegalKernel.FaultProof.CellValue
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -202,6 +203,7 @@ set_option linter.unusedSimpArgs false in
     The linter option is scoped to this proof and is about the shared
     automation, not the statement: one argument list serves 225 tag
     pairs, so some argument is necessarily idle in some of them. -/
+@[headline "B-3" "Writing one cell leaves the rest"]
 theorem getCellValue_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : ByteArray)
     (h : t ≠ t₀) :
     getCellValue (setCell es t₀ v) t = getCellValue es t := by

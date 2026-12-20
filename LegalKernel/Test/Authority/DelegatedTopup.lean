@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -581,7 +581,40 @@ def eventTagIs19 : TestCase := {
 def grantsApi : TestCase := {
   name := "GP.3.4: delegatedTopUp_grants_budget_to_recipient API stable"
   body := do
-    let _ := @delegatedTopUp_grants_budget_to_recipient
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
+          (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+          (pa signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature)
+          (h :
+            LegalKernel.Authority.AdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            ∀ (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Authority.apply_admissible_with_budget verify P d es
+                    {
+                      action :=
+                        LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi
+                          pa,
+                      signer := signer, nonce := nonce, sig := sig }
+                    h =
+                  Option.some es' →
+                LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                    recipient currentEpoch freeTier =
+                  LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                      recipient currentEpoch freeTier +
+                    bi :=
+      @delegatedTopUp_grants_budget_to_recipient
     assert true "API exists"
 }
 
@@ -589,7 +622,36 @@ def grantsApi : TestCase := {
 def requiresApi : TestCase := {
   name := "GP.3.4: delegatedTopUp_requires_allowTopUpFrom API stable"
   body := do
-    let _ := @delegatedTopUp_requires_allowTopUpFrom
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
+          (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+          (pa signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature)
+          (h :
+            LegalKernel.Authority.AdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            LegalKernel.Authority.delegatedTopUpConsentBool es recipient signer =
+                Bool.false →
+              LegalKernel.Authority.apply_admissible_with_budget verify P d es
+                  {
+                    action :=
+                      LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi
+                        pa,
+                    signer := signer, nonce := nonce, sig := sig }
+                  h =
+                Option.none :=
+      @delegatedTopUp_requires_allowTopUpFrom
     assert true "API exists"
 }
 
@@ -597,7 +659,31 @@ def requiresApi : TestCase := {
 def signerDebitedApi : TestCase := {
   name := "GP.3.4: delegatedTopUp_signer_balance_debited API stable"
   body := do
-    let _ := @delegatedTopUp_signer_balance_debited
+    let _ :
+        ∀ (P : LegalKernel.Authority.AuthorityPolicy)
+          (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
+          (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+          (pa signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature)
+          (h :
+            LegalKernel.Authority.Admissible P es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
+                signer := signer, nonce := nonce, sig := sig }),
+          (LegalKernel.Laws.topUpActionBudgetFor recipient signer gr ga bi pa).pre es.base →
+            signer ≠ pa →
+              LegalKernel.getBalance
+                  (LegalKernel.Authority.apply_admissible P es
+                      {
+                        action :=
+                          LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga
+                            bi pa,
+                        signer := signer, nonce := nonce, sig := sig }
+                      h).base
+                  gr signer =
+                LegalKernel.getBalance es.base gr signer - ga :=
+      @delegatedTopUp_signer_balance_debited
     assert true "API exists"
 }
 
@@ -605,7 +691,16 @@ def signerDebitedApi : TestCase := {
 def consentIffApi : TestCase := {
   name := "GP.3.4: delegatedTopUpConsentBool_iff API stable"
   body := do
-    let _ := @delegatedTopUpConsentBool_iff
+    let _ :
+        ∀ (es : LegalKernel.Authority.ExtendedState)
+          (recipient signer : LegalKernel.ActorId),
+          LegalKernel.Authority.delegatedTopUpConsentBool es recipient signer = Bool.true ↔
+            ∃ delegates,
+              LegalKernel.Authority.LocalPolicyClause.allowTopUpFrom delegates ∈
+                  (LegalKernel.Authority.LocalPolicies.lookup es.localPolicies
+                      recipient).clauses ∧
+                signer ∈ delegates :=
+      @delegatedTopUpConsentBool_iff
     assert true "API exists"
 }
 
@@ -789,7 +884,27 @@ def lawFreezePreservingNonEmpty : TestCase := {
 def coherenceApi : TestCase := {
   name := "GP.3.4: coherence_topUpActionBudgetFor API stable"
   body := do
-    let _ := @LegalKernel.FaultProof.coherence_topUpActionBudgetFor
+    let _ :
+        ∀ (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
+          (gasResource : LegalKernel.ResourceId) (gasAmount : LegalKernel.Amount)
+          (budgetIncrement : Nat) (poolActor signer : LegalKernel.ActorId)
+          (nonce : LegalKernel.Authority.Nonce) (sig : ByteArray) (l2LogIndex : Nat),
+          LegalKernel.FaultProof.recomputeCommitment es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gasResource
+                    gasAmount budgetIncrement poolActor,
+                signer := signer, nonce := nonce, sig := sig }
+              l2LogIndex =
+            LegalKernel.FaultProof.commitExtendedState
+              (LegalKernel.FaultProof.productionApplyBudget es
+                {
+                  action :=
+                    LegalKernel.Authority.Action.topUpActionBudgetFor recipient gasResource
+                      gasAmount budgetIncrement poolActor,
+                  signer := signer, nonce := nonce, sig := sig }
+                l2LogIndex) :=
+      @LegalKernel.FaultProof.coherence_topUpActionBudgetFor
     assert true "API exists"
 }
 
@@ -797,7 +912,26 @@ def coherenceApi : TestCase := {
 def cellwritesApi : TestCase := {
   name := "GP.3.4: cellwrites_topUpActionBudgetFor API stable"
   body := do
-    let _ := @LegalKernel.FaultProof.cellwrites_topUpActionBudgetFor
+    let _ :
+        ∀ (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
+          (gasResource : LegalKernel.ResourceId) (gasAmount : LegalKernel.Amount)
+          (budgetIncrement : Nat) (poolActor signer : LegalKernel.ActorId)
+          (nonce : LegalKernel.Authority.Nonce) (sig : ByteArray) (l2LogIndex : Nat),
+          LegalKernel.FaultProof.applyCellWrites_to_state es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gasResource
+                    gasAmount budgetIncrement poolActor,
+                signer := signer, nonce := nonce, sig := sig }
+              l2LogIndex =
+            LegalKernel.FaultProof.productionApplyBudget es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gasResource
+                    gasAmount budgetIncrement poolActor,
+                signer := signer, nonce := nonce, sig := sig }
+              l2LogIndex :=
+      @LegalKernel.FaultProof.cellwrites_topUpActionBudgetFor
     assert true "API exists"
 }
 
@@ -805,7 +939,40 @@ def cellwritesApi : TestCase := {
 def signerBudgetConsumedApi : TestCase := {
   name := "GP.3.4: delegatedTopUp_signer_budget_consumed API stable"
   body := do
-    let _ := @delegatedTopUp_signer_budget_consumed
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
+          (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+          (pa signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature)
+          (h :
+            LegalKernel.Authority.AdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            ∀ (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Authority.apply_admissible_with_budget verify P d es
+                    {
+                      action :=
+                        LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi
+                          pa,
+                      signer := signer, nonce := nonce, sig := sig }
+                    h =
+                  Option.some es' →
+                LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets signer
+                    currentEpoch freeTier =
+                  LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                      signer currentEpoch freeTier -
+                    actionCost :=
+      @delegatedTopUp_signer_budget_consumed
     assert true "API exists"
 }
 
@@ -813,7 +980,42 @@ def signerBudgetConsumedApi : TestCase := {
 def budgetLocalityApi : TestCase := {
   name := "GP.3.4: delegatedTopUp_budget_locality API stable"
   body := do
-    let _ := @delegatedTopUp_budget_locality
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
+          (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+          (pa signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature)
+          (h :
+            LegalKernel.Authority.AdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            ∀ (other : LegalKernel.ActorId),
+              other ≠ signer →
+                other ≠ recipient →
+                  ∀ (es' : LegalKernel.Authority.ExtendedState),
+                    LegalKernel.Authority.apply_admissible_with_budget verify P d es
+                          {
+                            action :=
+                              LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr
+                                ga bi pa,
+                            signer := signer, nonce := nonce, sig := sig }
+                          h =
+                        Option.some es' →
+                      LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                          other currentEpoch freeTier =
+                        LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                          other currentEpoch freeTier :=
+      @delegatedTopUp_budget_locality
     assert true "API exists"
 }
 
@@ -822,7 +1024,36 @@ def budgetLocalityApi : TestCase := {
 def bridgeRequiresApi : TestCase := {
   name := "GP.3.4: delegatedTopUp_requires_allowTopUpFrom_bridge API stable"
   body := do
-    let _ := @LegalKernel.Bridge.delegatedTopUp_requires_allowTopUpFrom_bridge
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
+          (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+          (pa signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature) (idx : Nat)
+          (h :
+            LegalKernel.Bridge.BridgeAdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            LegalKernel.Authority.delegatedTopUpConsentBool es recipient signer =
+                Bool.false →
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
+                  {
+                    action :=
+                      LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi
+                        pa,
+                    signer := signer, nonce := nonce, sig := sig }
+                  idx h =
+                Option.none :=
+      @LegalKernel.Bridge.delegatedTopUp_requires_allowTopUpFrom_bridge
     assert true "API exists"
 }
 
@@ -831,7 +1062,40 @@ def bridgeRequiresApi : TestCase := {
 def bridgeGrantsApi : TestCase := {
   name := "GP.3.4: delegatedTopUp_grants_budget_to_recipient_bridge API stable"
   body := do
-    let _ := @LegalKernel.Bridge.delegatedTopUp_grants_budget_to_recipient_bridge
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
+          (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+          (pa signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature) (idx : Nat)
+          (h :
+            LegalKernel.Bridge.BridgeAdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            ∀ (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
+                    {
+                      action :=
+                        LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi
+                          pa,
+                      signer := signer, nonce := nonce, sig := sig }
+                    idx h =
+                  Option.some es' →
+                LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                    recipient currentEpoch freeTier =
+                  LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                      recipient currentEpoch freeTier +
+                    bi :=
+      @LegalKernel.Bridge.delegatedTopUp_grants_budget_to_recipient_bridge
     assert true "API exists"
 }
 
@@ -840,7 +1104,40 @@ def bridgeGrantsApi : TestCase := {
 def bridgeSignerBudgetConsumedApi : TestCase := {
   name := "GP.3.4: delegatedTopUp_signer_budget_consumed_bridge API stable"
   body := do
-    let _ := @LegalKernel.Bridge.delegatedTopUp_signer_budget_consumed_bridge
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
+          (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+          (pa signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature) (idx : Nat)
+          (h :
+            LegalKernel.Bridge.BridgeAdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            ∀ (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
+                    {
+                      action :=
+                        LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi
+                          pa,
+                      signer := signer, nonce := nonce, sig := sig }
+                    idx h =
+                  Option.some es' →
+                LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets signer
+                    currentEpoch freeTier =
+                  LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                      signer currentEpoch freeTier -
+                    actionCost :=
+      @LegalKernel.Bridge.delegatedTopUp_signer_budget_consumed_bridge
     assert true "API exists"
 }
 
@@ -849,7 +1146,42 @@ def bridgeSignerBudgetConsumedApi : TestCase := {
 def bridgeBudgetLocalityApi : TestCase := {
   name := "GP.3.4: delegatedTopUp_budget_locality_bridge API stable"
   body := do
-    let _ := @LegalKernel.Bridge.delegatedTopUp_budget_locality_bridge
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
+          (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+          (pa signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+          (sig : LegalKernel.Authority.Signature) (idx : Nat)
+          (h :
+            LegalKernel.Bridge.BridgeAdmissibleWith verify P d es
+              {
+                action :=
+                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
+                signer := signer, nonce := nonce, sig := sig })
+          (freeTier actionCost currentEpoch : Nat),
+          es.budgetPolicy =
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            ∀ (other : LegalKernel.ActorId),
+              other ≠ signer →
+                other ≠ recipient →
+                  ∀ (es' : LegalKernel.Authority.ExtendedState),
+                    LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
+                          {
+                            action :=
+                              LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr
+                                ga bi pa,
+                            signer := signer, nonce := nonce, sig := sig }
+                          idx h =
+                        Option.some es' →
+                      LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                          other currentEpoch freeTier =
+                        LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                          other currentEpoch freeTier :=
+      @LegalKernel.Bridge.delegatedTopUp_budget_locality_bridge
     assert true "API exists"
 }
 
@@ -859,9 +1191,61 @@ def bridgeBudgetLocalityApi : TestCase := {
 def bridgeAgreementApi : TestCase := {
   name := "GP.3.2/3.4: bridge/kernel budget-gate agreement lemma + corollaries API stable"
   body := do
-    let _ := @LegalKernel.Bridge.apply_bridge_admissible_with_budget_epochBudgets_eq
-    let _ := @LegalKernel.Bridge.apply_bridge_admissible_with_budget_none_iff
-    let _ := @LegalKernel.Bridge.apply_bridge_admissible_with_budget_kernel_epochBudgets
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState)
+          (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+          (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+          (refundRate : optParam (LegalKernel.ResourceId → Nat) fun _ => 0),
+          Option.map (fun e => e.epochBudgets)
+              (LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
+                refundRate) =
+            Option.map (fun e => e.epochBudgets)
+              (LegalKernel.Authority.apply_admissible_with_budget verify P d es st
+                (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h) refundRate) :=
+      @LegalKernel.Bridge.apply_bridge_admissible_with_budget_epochBudgets_eq
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState)
+          (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+          (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+          (refundRate : optParam (LegalKernel.ResourceId → Nat) fun _ => 0),
+          LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
+                refundRate =
+              Option.none ↔
+            LegalKernel.Authority.apply_admissible_with_budget verify P d es st
+                (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h) refundRate =
+              Option.none :=
+      @LegalKernel.Bridge.apply_bridge_admissible_with_budget_none_iff
+    let _ :
+        ∀
+          (verify :
+            LegalKernel.Authority.PublicKey →
+              ByteArray → LegalKernel.Authority.Signature → Bool)
+          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+          (es : LegalKernel.Authority.ExtendedState)
+          (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+          (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+          (refundRate : LegalKernel.ResourceId → Nat)
+          (es' : LegalKernel.Authority.ExtendedState),
+          LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
+                refundRate =
+              Option.some es' →
+            ∃ esK,
+              LegalKernel.Authority.apply_admissible_with_budget verify P d es st
+                    (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h)
+                    refundRate =
+                  Option.some esK ∧
+                esK.epochBudgets = es'.epochBudgets :=
+      @LegalKernel.Bridge.apply_bridge_admissible_with_budget_kernel_epochBudgets
     assert true "API exists"
 }
 

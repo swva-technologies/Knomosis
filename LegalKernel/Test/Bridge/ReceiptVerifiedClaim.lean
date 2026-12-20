@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -152,37 +152,85 @@ def tests : List TestCase :=
   , -- ## API stability for every public surface
     { name := "GP.8.5: gasReceiptReimbursement API stable"
     , body := do
-        let _ := @gasReceiptReimbursement
+        let _ :
+            Nat → Nat → LegalKernel.Amount :=
+          @gasReceiptReimbursement
         pure ()
     }
   , { name := "GP.8.5: SequencerReimbursementVerified.of_receipt API stable"
     , body := do
-        let _ := @SequencerReimbursementVerified.of_receipt
+        let _ :
+            (amount : LegalKernel.Amount) →
+              (receiptBindingHash : ByteArray) →
+                (batchId gasUsed gasPrice : Nat) →
+                  LegalKernel.Bridge.l1GasReceiptVerifier receiptBindingHash batchId gasUsed
+                        gasPrice =
+                      Bool.true →
+                    amount ≤ LegalKernel.Bridge.gasReceiptReimbursement gasUsed gasPrice →
+                      LegalKernel.Bridge.SequencerReimbursementVerified amount :=
+          @SequencerReimbursementVerified.of_receipt
         pure ()
     }
   , { name := "GP.8.5: sequencerReimbursementVerified_backed API stable"
     , body := do
-        let _ := @sequencerReimbursementVerified_backed
+        let _ :
+            ∀ (amount : LegalKernel.Amount)
+              (w : LegalKernel.Bridge.SequencerReimbursementVerified amount),
+              ∃ rbh batchId gasUsed gasPrice,
+                LegalKernel.Bridge.l1GasReceiptVerifier rbh batchId gasUsed gasPrice =
+                    Bool.true ∧
+                  amount ≤ LegalKernel.Bridge.gasReceiptReimbursement gasUsed gasPrice :=
+          @sequencerReimbursementVerified_backed
         pure ()
     }
   , { name := "GP.8.5: receiptVerifiedClaimAdmissible API stable"
     , body := do
-        let _ := @receiptVerifiedClaimAdmissible
+        let _ :
+            LegalKernel.Amount → LegalKernel.Authority.Action → Prop :=
+          @receiptVerifiedClaimAdmissible
         pure ()
     }
   , { name := "GP.8.5: receiptVerifiedClaim_capped_and_backed API stable"
     , body := do
-        let _ := @receiptVerifiedClaim_capped_and_backed
+        let _ :
+            ∀ (maxDrainPerActionEth : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.receiptVerifiedClaimAdmissible maxDrainPerActionEth action →
+                ∃ amount,
+                  action =
+                      LegalKernel.Authority.Action.transfer 0 LegalKernel.Bridge.gasPoolActor
+                        LegalKernel.Bridge.sequencerActor amount ∧
+                    amount ≤ maxDrainPerActionEth ∧
+                      ∃ rbh batchId gasUsed gasPrice,
+                        LegalKernel.Bridge.l1GasReceiptVerifier rbh batchId gasUsed gasPrice =
+                            Bool.true ∧
+                          amount ≤ LegalKernel.Bridge.gasReceiptReimbursement gasUsed gasPrice :=
+          @receiptVerifiedClaim_capped_and_backed
         pure ()
     }
   , { name := "GP.8.5: receiptVerifiedClaimAdmissible_implies_gasPoolPolicy API stable"
     , body := do
-        let _ := @receiptVerifiedClaimAdmissible_implies_gasPoolPolicy
+        let _ :
+            ∀ (maxDrainPerActionEth maxDrainPerActionBold : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.receiptVerifiedClaimAdmissible maxDrainPerActionEth action →
+                LegalKernel.Authority.LocalPolicy.permits LegalKernel.Bridge.gasPoolActor action
+                  (LegalKernel.Bridge.gasPoolPolicy maxDrainPerActionEth maxDrainPerActionBold) :=
+          @receiptVerifiedClaimAdmissible_implies_gasPoolPolicy
         pure ()
     }
   , { name := "GP.8.5: receiptVerifiedClaim_requires_backing API stable"
     , body := do
-        let _ := @receiptVerifiedClaim_requires_backing
+        let _ :
+            ∀ (maxDrainPerActionEth amount : LegalKernel.Amount),
+              LegalKernel.Bridge.receiptVerifiedClaimAdmissible maxDrainPerActionEth
+                  (LegalKernel.Authority.Action.transfer 0 LegalKernel.Bridge.gasPoolActor
+                    LegalKernel.Bridge.sequencerActor amount) →
+                ∃ rbh batchId gasUsed gasPrice,
+                  LegalKernel.Bridge.l1GasReceiptVerifier rbh batchId gasUsed gasPrice =
+                      Bool.true ∧
+                    amount ≤ LegalKernel.Bridge.gasReceiptReimbursement gasUsed gasPrice :=
+          @receiptVerifiedClaim_requires_backing
         pure ()
     }
   , -- ## Receipt consumption — no reuse (PR #126 review c2)
@@ -254,13 +302,61 @@ def tests : List TestCase :=
     }
   , { name := "GP.8.5: consumption + enforcement API stable"
     , body := do
-        let _ := @consumeReceipt
-        let _ := @SequencerReimbursementVerifiedFresh.backing
-        let _ := @consumeReceipt_blocks_reuse
-        let _ := @receiptEnforcedClaimAdmissible
-        let _ := @receiptEnforcedClaimAdmissible_implies_base
-        let _ := @receiptEnforcedClaimAdmissible_implies_gasPoolPolicy
-        let _ := @receiptEnforcedClaim_capped_backed_and_fresh
+        let _ :
+            LegalKernel.Bridge.ConsumedReceipts →
+              ByteArray → LegalKernel.Bridge.ConsumedReceipts :=
+          @consumeReceipt
+        let _ :
+            (consumed : LegalKernel.Bridge.ConsumedReceipts) →
+              (amount : LegalKernel.Amount) →
+                LegalKernel.Bridge.SequencerReimbursementVerifiedFresh consumed amount →
+                  LegalKernel.Bridge.SequencerReimbursementVerified amount :=
+          @SequencerReimbursementVerifiedFresh.backing
+        let _ :
+            ∀ (consumed : LegalKernel.Bridge.ConsumedReceipts) (rbh : ByteArray)
+              (amount : LegalKernel.Amount)
+              (w :
+                LegalKernel.Bridge.SequencerReimbursementVerifiedFresh
+                  (LegalKernel.Bridge.consumeReceipt consumed rbh) amount),
+              w.backing.receiptBindingHash ≠ rbh :=
+          @consumeReceipt_blocks_reuse
+        let _ :
+            LegalKernel.Bridge.ConsumedReceipts →
+              LegalKernel.Amount → LegalKernel.Authority.Action → Prop :=
+          @receiptEnforcedClaimAdmissible
+        let _ :
+            ∀ (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionEth : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.receiptEnforcedClaimAdmissible consumed maxDrainPerActionEth
+                  action →
+                LegalKernel.Bridge.receiptVerifiedClaimAdmissible maxDrainPerActionEth action :=
+          @receiptEnforcedClaimAdmissible_implies_base
+        let _ :
+            ∀ (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionEth maxDrainPerActionBold : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.receiptEnforcedClaimAdmissible consumed maxDrainPerActionEth
+                  action →
+                LegalKernel.Authority.LocalPolicy.permits LegalKernel.Bridge.gasPoolActor action
+                  (LegalKernel.Bridge.gasPoolPolicy maxDrainPerActionEth maxDrainPerActionBold) :=
+          @receiptEnforcedClaimAdmissible_implies_gasPoolPolicy
+        let _ :
+            ∀ (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionEth : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.receiptEnforcedClaimAdmissible consumed maxDrainPerActionEth
+                  action →
+                ∃ amount rbh batchId gasUsed gasPrice,
+                  action =
+                      LegalKernel.Authority.Action.transfer 0 LegalKernel.Bridge.gasPoolActor
+                        LegalKernel.Bridge.sequencerActor amount ∧
+                    amount ≤ maxDrainPerActionEth ∧
+                      LegalKernel.Bridge.l1GasReceiptVerifier rbh batchId gasUsed gasPrice =
+                          Bool.true ∧
+                        amount ≤ LegalKernel.Bridge.gasReceiptReimbursement gasUsed gasPrice ∧
+                          ¬rbh ∈ consumed :=
+          @receiptEnforcedClaim_capped_backed_and_fresh
         pure ()
     }
   , -- ## Admission path requiring the gate (c4) + no reuse across admissions (c2)
@@ -307,12 +403,57 @@ def tests : List TestCase :=
     }
   , { name := "GP.8.5: admission-composer + distinct-receipt API stable"
     , body := do
-        let _ := @isGasPoolEthClaim
-        let _ := @receiptGatedAdmissible
-        let _ := @receiptGatedAdmissible_implies_base
-        let _ := @receiptGatedAdmissible_requires_gate_for_claim
-        let _ := @receiptGatedAdmissible_eq_base_off_claim
-        let _ := @receiptEnforced_second_claim_distinct_receipt
+        let _ :
+            LegalKernel.Authority.Action → Prop :=
+          @isGasPoolEthClaim
+        let _ :
+            Prop →
+              LegalKernel.Bridge.ConsumedReceipts →
+                LegalKernel.Amount → LegalKernel.Authority.Action → Prop :=
+          @receiptGatedAdmissible
+        let _ :
+            ∀ (baseAdmissible : Prop) (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionEth : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.receiptGatedAdmissible baseAdmissible consumed
+                  maxDrainPerActionEth action →
+                baseAdmissible :=
+          @receiptGatedAdmissible_implies_base
+        let _ :
+            ∀ (baseAdmissible : Prop) (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionEth : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.isGasPoolEthClaim action →
+                LegalKernel.Bridge.receiptGatedAdmissible baseAdmissible consumed
+                    maxDrainPerActionEth action →
+                  LegalKernel.Bridge.receiptEnforcedClaimAdmissible consumed
+                    maxDrainPerActionEth action :=
+          @receiptGatedAdmissible_requires_gate_for_claim
+        let _ :
+            ∀ (baseAdmissible : Prop) (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionEth : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              ¬LegalKernel.Bridge.isGasPoolEthClaim action →
+                (LegalKernel.Bridge.receiptGatedAdmissible baseAdmissible consumed
+                    maxDrainPerActionEth action ↔
+                  baseAdmissible) :=
+          @receiptGatedAdmissible_eq_base_off_claim
+        let _ :
+            ∀ (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionEth : LegalKernel.Amount) (rbh₁ : ByteArray)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.receiptEnforcedClaimAdmissible
+                  (LegalKernel.Bridge.consumeReceipt consumed rbh₁) maxDrainPerActionEth
+                  action →
+                ∃ amount rbh₂ batchId gasUsed gasPrice,
+                  action =
+                      LegalKernel.Authority.Action.transfer 0 LegalKernel.Bridge.gasPoolActor
+                        LegalKernel.Bridge.sequencerActor amount ∧
+                    LegalKernel.Bridge.l1GasReceiptVerifier rbh₂ batchId gasUsed gasPrice =
+                        Bool.true ∧
+                      amount ≤ LegalKernel.Bridge.gasReceiptReimbursement gasUsed gasPrice ∧
+                        rbh₂ ≠ rbh₁ :=
+          @receiptEnforced_second_claim_distinct_receipt
         pure ()
     }
     -- ====================================================================
@@ -497,26 +638,174 @@ def tests : List TestCase :=
     }
   , { name := "GP.8.5-bold: BOLD-leg + unified-composer API stable"
     , body := do
-        let _ := @l1EthBoldRateOracle
-        let _ := @boldReceiptReimbursement
-        let _ := @SequencerReimbursementVerifiedBold.of_receipt
-        let _ := @sequencerReimbursementVerifiedBold_backed
-        let _ := @receiptVerifiedBoldClaimAdmissible
-        let _ := @receiptVerifiedBoldClaim_capped_and_backed
-        let _ := @receiptVerifiedBoldClaimAdmissible_implies_gasPoolPolicy
-        let _ := @SequencerReimbursementVerifiedBoldFresh.backing
-        let _ := @consumeReceipt_blocks_reuse_bold
-        let _ := @receiptEnforcedBoldClaimAdmissible
-        let _ := @receiptEnforcedBoldClaimAdmissible_implies_base
-        let _ := @receiptEnforcedBoldClaimAdmissible_implies_gasPoolPolicy
-        let _ := @receiptEnforcedBoldClaim_capped_backed_and_fresh
-        let _ := @isGasPoolBoldClaim
-        let _ := @isGasPoolClaim
-        let _ := @receiptGatedAdmissibleUnified
-        let _ := @receiptGatedAdmissibleUnified_implies_base
-        let _ := @receiptGatedAdmissibleUnified_requires_eth_gate
-        let _ := @receiptGatedAdmissibleUnified_requires_bold_gate
-        let _ := @receiptGatedAdmissibleUnified_eq_base_off_claim
+        let _ :
+            ByteArray → Nat → Nat → Nat → Bool :=
+          @l1EthBoldRateOracle
+        let _ :
+            Nat → Nat → Nat → Nat → LegalKernel.Amount :=
+          @boldReceiptReimbursement
+        let _ :
+            (amount : LegalKernel.Amount) →
+              (receiptBindingHash rateBindingHash : ByteArray) →
+                (batchId gasUsed gasPrice rateNum rateDen : Nat) →
+                  LegalKernel.Bridge.l1GasReceiptVerifier receiptBindingHash batchId gasUsed
+                        gasPrice =
+                      Bool.true →
+                    LegalKernel.Bridge.l1EthBoldRateOracle rateBindingHash batchId rateNum
+                          rateDen =
+                        Bool.true →
+                      amount ≤
+                          LegalKernel.Bridge.boldReceiptReimbursement gasUsed gasPrice rateNum
+                            rateDen →
+                        LegalKernel.Bridge.SequencerReimbursementVerifiedBold amount :=
+          @SequencerReimbursementVerifiedBold.of_receipt
+        let _ :
+            ∀ (amount : LegalKernel.Amount)
+              (w : LegalKernel.Bridge.SequencerReimbursementVerifiedBold amount),
+              ∃ rbh rateBh batchId gasUsed gasPrice rateNum rateDen,
+                LegalKernel.Bridge.l1GasReceiptVerifier rbh batchId gasUsed gasPrice =
+                    Bool.true ∧
+                  LegalKernel.Bridge.l1EthBoldRateOracle rateBh batchId rateNum rateDen =
+                      Bool.true ∧
+                    amount ≤
+                      LegalKernel.Bridge.boldReceiptReimbursement gasUsed gasPrice rateNum
+                        rateDen :=
+          @sequencerReimbursementVerifiedBold_backed
+        let _ :
+            LegalKernel.Amount → LegalKernel.Authority.Action → Prop :=
+          @receiptVerifiedBoldClaimAdmissible
+        let _ :
+            ∀ (maxDrainPerActionBold : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.receiptVerifiedBoldClaimAdmissible maxDrainPerActionBold
+                  action →
+                ∃ amount,
+                  action =
+                      LegalKernel.Authority.Action.transfer 1 LegalKernel.Bridge.gasPoolActor
+                        LegalKernel.Bridge.sequencerActor amount ∧
+                    amount ≤ maxDrainPerActionBold ∧
+                      ∃ rbh rateBh batchId gasUsed gasPrice rateNum rateDen,
+                        LegalKernel.Bridge.l1GasReceiptVerifier rbh batchId gasUsed gasPrice =
+                            Bool.true ∧
+                          LegalKernel.Bridge.l1EthBoldRateOracle rateBh batchId rateNum
+                                rateDen =
+                              Bool.true ∧
+                            amount ≤
+                              LegalKernel.Bridge.boldReceiptReimbursement gasUsed gasPrice
+                                rateNum rateDen :=
+          @receiptVerifiedBoldClaim_capped_and_backed
+        let _ :
+            ∀ (maxDrainPerActionEth maxDrainPerActionBold : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.receiptVerifiedBoldClaimAdmissible maxDrainPerActionBold
+                  action →
+                LegalKernel.Authority.LocalPolicy.permits LegalKernel.Bridge.gasPoolActor action
+                  (LegalKernel.Bridge.gasPoolPolicy maxDrainPerActionEth maxDrainPerActionBold) :=
+          @receiptVerifiedBoldClaimAdmissible_implies_gasPoolPolicy
+        let _ :
+            (consumed : LegalKernel.Bridge.ConsumedReceipts) →
+              (amount : LegalKernel.Amount) →
+                LegalKernel.Bridge.SequencerReimbursementVerifiedBoldFresh consumed amount →
+                  LegalKernel.Bridge.SequencerReimbursementVerifiedBold amount :=
+          @SequencerReimbursementVerifiedBoldFresh.backing
+        let _ :
+            ∀ (consumed : LegalKernel.Bridge.ConsumedReceipts) (rbh : ByteArray)
+              (amount : LegalKernel.Amount)
+              (w :
+                LegalKernel.Bridge.SequencerReimbursementVerifiedBoldFresh
+                  (LegalKernel.Bridge.consumeReceipt consumed rbh) amount),
+              w.backing.receiptBindingHash ≠ rbh :=
+          @consumeReceipt_blocks_reuse_bold
+        let _ :
+            LegalKernel.Bridge.ConsumedReceipts →
+              LegalKernel.Amount → LegalKernel.Authority.Action → Prop :=
+          @receiptEnforcedBoldClaimAdmissible
+        let _ :
+            ∀ (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionBold : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.receiptEnforcedBoldClaimAdmissible consumed
+                  maxDrainPerActionBold action →
+                LegalKernel.Bridge.receiptVerifiedBoldClaimAdmissible maxDrainPerActionBold
+                  action :=
+          @receiptEnforcedBoldClaimAdmissible_implies_base
+        let _ :
+            ∀ (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionEth maxDrainPerActionBold : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.receiptEnforcedBoldClaimAdmissible consumed
+                  maxDrainPerActionBold action →
+                LegalKernel.Authority.LocalPolicy.permits LegalKernel.Bridge.gasPoolActor action
+                  (LegalKernel.Bridge.gasPoolPolicy maxDrainPerActionEth maxDrainPerActionBold) :=
+          @receiptEnforcedBoldClaimAdmissible_implies_gasPoolPolicy
+        let _ :
+            ∀ (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionBold : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.receiptEnforcedBoldClaimAdmissible consumed
+                  maxDrainPerActionBold action →
+                ∃ amount rbh rateBh batchId gasUsed gasPrice rateNum rateDen,
+                  action =
+                      LegalKernel.Authority.Action.transfer 1 LegalKernel.Bridge.gasPoolActor
+                        LegalKernel.Bridge.sequencerActor amount ∧
+                    amount ≤ maxDrainPerActionBold ∧
+                      LegalKernel.Bridge.l1GasReceiptVerifier rbh batchId gasUsed gasPrice =
+                          Bool.true ∧
+                        LegalKernel.Bridge.l1EthBoldRateOracle rateBh batchId rateNum rateDen =
+                            Bool.true ∧
+                          amount ≤
+                              LegalKernel.Bridge.boldReceiptReimbursement gasUsed gasPrice
+                                rateNum rateDen ∧
+                            ¬rbh ∈ consumed :=
+          @receiptEnforcedBoldClaim_capped_backed_and_fresh
+        let _ :
+            LegalKernel.Authority.Action → Prop :=
+          @isGasPoolBoldClaim
+        let _ :
+            LegalKernel.Authority.Action → Prop :=
+          @isGasPoolClaim
+        let _ :
+            Prop →
+              LegalKernel.Bridge.ConsumedReceipts →
+                LegalKernel.Amount → LegalKernel.Amount → LegalKernel.Authority.Action → Prop :=
+          @receiptGatedAdmissibleUnified
+        let _ :
+            ∀ (baseAdmissible : Prop) (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionEth maxDrainPerActionBold : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.receiptGatedAdmissibleUnified baseAdmissible consumed
+                  maxDrainPerActionEth maxDrainPerActionBold action →
+                baseAdmissible :=
+          @receiptGatedAdmissibleUnified_implies_base
+        let _ :
+            ∀ (baseAdmissible : Prop) (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionEth maxDrainPerActionBold : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.isGasPoolEthClaim action →
+                LegalKernel.Bridge.receiptGatedAdmissibleUnified baseAdmissible consumed
+                    maxDrainPerActionEth maxDrainPerActionBold action →
+                  LegalKernel.Bridge.receiptEnforcedClaimAdmissible consumed
+                    maxDrainPerActionEth action :=
+          @receiptGatedAdmissibleUnified_requires_eth_gate
+        let _ :
+            ∀ (baseAdmissible : Prop) (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionEth maxDrainPerActionBold : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              LegalKernel.Bridge.isGasPoolBoldClaim action →
+                LegalKernel.Bridge.receiptGatedAdmissibleUnified baseAdmissible consumed
+                    maxDrainPerActionEth maxDrainPerActionBold action →
+                  LegalKernel.Bridge.receiptEnforcedBoldClaimAdmissible consumed
+                    maxDrainPerActionBold action :=
+          @receiptGatedAdmissibleUnified_requires_bold_gate
+        let _ :
+            ∀ (baseAdmissible : Prop) (consumed : LegalKernel.Bridge.ConsumedReceipts)
+              (maxDrainPerActionEth maxDrainPerActionBold : LegalKernel.Amount)
+              (action : LegalKernel.Authority.Action),
+              ¬LegalKernel.Bridge.isGasPoolClaim action →
+                (LegalKernel.Bridge.receiptGatedAdmissibleUnified baseAdmissible consumed
+                    maxDrainPerActionEth maxDrainPerActionBold action ↔
+                  baseAdmissible) :=
+          @receiptGatedAdmissibleUnified_eq_base_off_claim
         pure ()
     }
   ]

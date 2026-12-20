@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -40,6 +40,7 @@ invariant.
 
 import LegalKernel.Authority.SignedAction
 import LegalKernel.Encoding.Action
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace Encoding
@@ -132,6 +133,7 @@ purely compositional. -/
     `Action.fieldsBounded` and so a future migration to a
     `BoundedNat`-typed `signer` can keep the same predicate shape
     without API churn. -/
+@[headline "Phase 4" "CBE round-trip"]
 theorem signedAction_roundtrip (st : SignedAction) (rest : Stream)
     (h : SignedAction.fieldsBounded st) :
     Encodable.decode (T := SignedAction) (Encodable.encode st ++ rest) = .ok (st, rest) := by
@@ -163,6 +165,7 @@ theorem signedAction_roundtrip_empty (st : SignedAction)
   simpa using this
 
 /-- `SignedAction` injectivity (bounded). -/
+@[headline "Phase 4" "CBE injectivity"]
 theorem signedAction_encode_injective (st₁ st₂ : SignedAction)
     (h₁ : SignedAction.fieldsBounded st₁) (h₂ : SignedAction.fieldsBounded st₂)
     (h : Encodable.encode (T := SignedAction) st₁ = Encodable.encode (T := SignedAction) st₂) :

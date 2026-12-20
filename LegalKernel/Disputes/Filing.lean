@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -47,6 +47,7 @@ cannot violate any kernel invariant.
 import LegalKernel.Authority.SignedAction
 import LegalKernel.Disputes.Types
 import LegalKernel.Runtime.LogFile
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace Disputes
@@ -265,6 +266,7 @@ theorem applyWithdraw_idempotent (s : DisputeStatus) :
 /-! ## fileDispute basic properties -/
 
 /-- `fileDispute` rejects an unregistered challenger. -/
+@[headline "Phase 6" "Dispute filing rejects malformed"]
 theorem fileDispute_rejects_unknown_challenger
     (es : ExtendedState) (log : List LogEntry) (d : Dispute)
     (h : es.registry[d.challenger]? = none) :
@@ -279,6 +281,7 @@ theorem fileDispute_rejects_unknown_challenger
     by naming the per-error-variant theorem.  The implementation
     behaviour already matched at lines 152–153 in `fileDispute`'s
     body; this theorem promotes that arm to a named, stable API. -/
+@[headline "Phase 6" "Dispute filing rejects malformed"]
 theorem fileDispute_rejects_indexOutOfRange
     (es : ExtendedState) (log : List LogEntry) (d : Dispute) (k : PublicKey)
     (h_reg : es.registry[d.challenger]? = some k)
@@ -301,6 +304,7 @@ theorem fileDispute_rejects_indexOutOfRange
     the doubleApply-secondary present case (line 164) or the
     no-secondary case (line 170) — `findPriorDisputeIdx` returns the
     same `some priorIdx` regardless. -/
+@[headline "Phase 6" "Dispute filing rejects malformed"]
 theorem fileDispute_rejects_duplicateDispute
     (es : ExtendedState) (log : List LogEntry) (d : Dispute) (k : PublicKey)
     (priorIdx : LogIndex)

@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -42,12 +42,13 @@ not a test failure.  CI's existing `lake build` therefore gates it
 with no new workflow step, and the failure names the offending axiom
 and the theorem that reached it.
 
-**Scope.**  The list below is the headline-theorem table from
-CLAUDE.md plus the TCB core.  It is deliberately a curated list rather
-than "every theorem in the project": the guarantee the project makes
-is about these, checking all ~2000 declarations would cost build time
-for no added assurance, and a theorem important enough to name in the
-table is important enough to pin here.
+**Scope.**  `#assert_headline_axioms` checks every theorem carrying
+`@[headline]` or `@[headline_owed]` — exactly the rows of the generated
+type-level-properties table — so promoting a theorem to the table
+gates it here with no line to add.  The named assertions below predate
+the attributes and are kept as pins on the TCB core and on theorems
+outside the table.  Every other theorem is covered after the build by
+`lake exe axiom_sweep` (QG.1).
 -/
 
 import Lean.Elab.Command
@@ -130,7 +131,6 @@ elab "#assert_canonical_axioms " id:ident : command => do
 
 /-! ## Fault proof: the game -/
 
-#assert_canonical_axioms LegalKernel.FaultProof.bisection_converges_in_log_rounds
 #assert_canonical_axioms LegalKernel.FaultProof.honest_challenger_wins_against_invalid_state_root
 #assert_canonical_axioms LegalKernel.FaultProof.honest_challenger_wins_of_turn_aligned
 #assert_canonical_axioms LegalKernel.FaultProof.turn_aligned_preserved
@@ -164,6 +164,30 @@ elab "#assert_canonical_axioms " id:ident : command => do
 /-! ## Encoding: the injectivity ladder -/
 
 #assert_canonical_axioms LegalKernel.Encoding.cellTag_roundtrip
+
+/-! ## Every tagged headline -/
+
+/-- Assert the canonical footprint of every theorem tagged
+    `@[headline]` or `@[headline_owed]` in the imported environment.
+    Fails when it finds none, so a broken tag walk cannot pass
+    vacuously. -/
+elab "#assert_headline_axioms" : command => do
+  let env ← getEnv
+  let tagged := (LegalKernel.Meta.allTags env).filterMap fun e =>
+    match e.tag with
+    | .headline .. | .owed .. => some e.decl
+    | _ => none
+  if tagged.isEmpty then
+    throwError "axiom-footprint gate found no tagged headline; the attribute walk is broken"
+  for c in tagged do
+    let axs ← liftCoreM <| collectAxioms c
+    let rogue := axs.filter (fun a => !canonicalAxioms.contains a)
+    unless rogue.isEmpty do
+      throwError
+        "axiom-footprint violation: headline '{c}' depends on {rogue.toList}, \
+         which is outside the canonical set {canonicalAxioms}."
+
+#assert_headline_axioms
 
 /-! ## Test-suite surface
 

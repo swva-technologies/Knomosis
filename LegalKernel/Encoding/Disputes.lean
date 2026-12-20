@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -503,18 +503,6 @@ def Verdict.decode (s : Stream) : Except DecodeError (Verdict × Stream) :=
 instance instEncodableVerdict : Encodable Verdict where
   encode := Verdict.encode
   decode := Verdict.decode
-
-/-- Determinism: equal inputs produce equal verdict encodings.  The
-    structural form (encode is a function); useful for downstream
-    hashing arguments. -/
-theorem verdict_encode_deterministic (v₁ v₂ : Verdict) (h : v₁ = v₂) :
-    Encodable.encode (T := Verdict) v₁ = Encodable.encode (T := Verdict) v₂ :=
-  h ▸ rfl
-
-/-- Determinism for `Dispute` encoding. -/
-theorem dispute_encode_deterministic (d₁ d₂ : Dispute) (h : d₁ = d₂) :
-    Encodable.encode (T := Dispute) d₁ = Encodable.encode (T := Dispute) d₂ :=
-  h ▸ rfl
 
 /-! ## Round-trip lemmas for Verdict's list components
 

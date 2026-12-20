@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -31,32 +31,26 @@ def tests : List TestCase :=
   [ -- ## #213 byte-injectivity
     { name := "#213: commitState_setBalance_bytes_inj_under_collision_free API stable"
     , body := do
-        let _ := @commitState_setBalance_bytes_inj_under_collision_free
+        let _ :
+            ∀ (s : LegalKernel.State) (r : LegalKernel.ResourceId) (a : LegalKernel.ActorId)
+              (v₁ v₂ : LegalKernel.Amount),
+              LegalKernel.Bridge.CollisionFreeOn
+                  [(ByteArray.mk
+                          (List.toArray (LegalKernel.Encoding.State.encode (LegalKernel.setBalance s r a v₁)))),
+                    (ByteArray.mk
+                          (List.toArray (LegalKernel.Encoding.State.encode (LegalKernel.setBalance s r a v₂))))]
+                  LegalKernel.Runtime.hashBytes →
+                LegalKernel.FaultProof.commitState (LegalKernel.setBalance s r a v₁) =
+                    LegalKernel.FaultProof.commitState (LegalKernel.setBalance s r a v₂) →
+                  (ByteArray.mk
+                          (List.toArray (LegalKernel.Encoding.State.encode (LegalKernel.setBalance s r a v₁)))) =
+                    (ByteArray.mk
+                          (List.toArray (LegalKernel.Encoding.State.encode (LegalKernel.setBalance s r a v₂)))) :=
+          @commitState_setBalance_bytes_inj_under_collision_free
         assert true "API exists"
     }
     -- ## #228
-  , { name := "#228: kernelStep_encode_deterministic API stable"
-    , body := do
-        let _ := @kernelStep_encode_deterministic
-        assert true "API exists"
-    }
-  , { name := "#228 value-level: equal KernelSteps produce equal bytes"
-    , body := do
-        let st : Authority.SignedAction := {
-          action := .freezeResource 1,
-          signer := 0, nonce := 0, sig := ByteArray.empty }
-        let s : FaultProof.KernelStep := {
-          preStateCommit := ByteArray.empty,
-          signedAction := st,
-          postStateCommit := ByteArray.empty,
-          l2LogIndex := 0,
-          bundle := { cells := [(.budgetPolicy, ByteArray.empty)],
-                      proof := { gapMask := ByteArray.empty, siblings := #[] } } }
-        let h_eq : s = s := rfl
-        let h := kernelStep_encode_deterministic s s h_eq
-        let _ := h
-        assert true "determinism holds value-level"
-    }
+
     -- ## #229 distinguish-inputs
   , { name := "#229: kernelStep_encode_distinguishes_inputs API stable"
     , body := do
@@ -67,13 +61,7 @@ def tests : List TestCase :=
         assert true "API exists"
     }
     -- ## #272
-  , { name := "#272: gameState_encode_deterministic API stable"
-    , body := do
-        let _proof : ∀ (g₁ g₂ : LegalKernel.FaultProof.GameState), g₁ = g₂ →
-            Encoding.GameState.encode g₁ = Encoding.GameState.encode g₂ :=
-          fun g₁ g₂ h => gameState_encode_deterministic g₁ g₂ h
-        assert true "API exists"
-    }
+
   , { name := "#272: gameState_encode_distinguishes_inputs API stable"
     , body := do
         let _proof : ∀ (g₁ g₂ : LegalKernel.FaultProof.GameState),

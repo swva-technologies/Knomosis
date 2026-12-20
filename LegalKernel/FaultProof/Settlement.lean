@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -12,7 +12,7 @@ LegalKernel.FaultProof.Settlement — composite trust-model upgrade
 theorem.
 
 Brings together the disagreement-persistence content from
-`Honesty.lean`, the convergence content from `Convergence.lean`,
+`Honesty.lean`, the per-round halving from `Game.lean`,
 and the single-step termination semantics of `applyTransition` into
 the **load-bearing trust-model theorem**: an invalid sequencer
 claim is unconditionally refuted by an honest responding challenger
@@ -31,9 +31,11 @@ trust-model upgrade:
     invariant) must claim its original disputed `range.high.commit`
     whose value differs from the kernel's truthful computation.
 
-Together with the convergence theorem (`Convergence.lean`) and the
-disagreement-persistence chain (`Honesty.lean`), these establish:
-**any single honest challenger refutes an invalid sequencer claim**.
+These are the single-step half of "any single honest challenger
+refutes an invalid sequencer claim".  The multi-round half was
+stated over the retired `ResponseTrace` and held vacuously; it was
+deleted by remediation unit GM.1 and is rebuilt over the
+dispute-protocol model by workstream EP.
 
 This module is **not** part of the trusted computing base.  Bugs
 here would weaken the L1 fault-proof game's trust model but cannot
@@ -41,6 +43,7 @@ violate any kernel invariant.
 -/
 
 import LegalKernel.FaultProof.Honesty
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -254,6 +257,7 @@ instance instDecidableSettlementDisagreement
     responder — the sequencer — loses.  No adjudicator quorum
     participates; the challenger's only obligation was to bisect
     honestly so that the sequencer owes the terminate. -/
+@[headline_owed "H" "Honest challenger wins" "GM.3"]
 theorem honest_challenger_wins_against_invalid_state_root
     (truth : LogIndex → StateCommit)
         (verify : PublicKey → ByteArray → Signature → Bool)
@@ -361,6 +365,7 @@ not a settlement. -/
     the executed action's signature has the fixed 65-byte width and
     its signature-bound leaf opens at the disputed index against the
     game's anchored actions root. -/
+@[headline_owed "SB" "Terminate settles only authenticated actions" "GM.3"]
 theorem terminate_ok_requires_authentication
     {verify : PublicKey → ByteArray → Signature → Bool}
     {gs gs' : GameState} {step : KernelStep} {actionProof : SmtCellProof}
@@ -417,6 +422,7 @@ theorem terminate_ok_requires_authentication
     pins every fold the responder can produce to the truth, which
     disagrees with the fabricated endpoint — so every settlement path
     is a challenger win. -/
+@[headline_owed "SB" "Anchored challenger wins" "GM.3"]
 theorem anchored_challenger_wins
     (truth : LogIndex → StateCommit)
     (verify : PublicKey → ByteArray → Signature → Bool)
@@ -541,14 +547,13 @@ theorem anchored_challenger_wins
                 rw [← h_gs]
                 simp [h_turn]
 
-/-! ## Trace-level composition with `disagreement_persists_along_trace`
+/-! ## Bridge to the per-round disagreement invariant
 
 The composite theorem above operates at single-step termination.
-The full bisection-game trust-model corollary chains it with the
-trace-level disagreement persistence + the convergence theorem
-(#231) to yield: "an honest challenger, starting from a wrong
-sequencer claim, plays the game to a single-step termination that
-the L1 step VM resolves in their favour."
+The multi-round corollary ("an honest challenger, starting from a
+wrong sequencer claim, plays the game to a single-step termination
+that the L1 step VM resolves in their favour") is workstream EP's,
+stated over the dispute-protocol model.
 
 The bridging lemma below extracts the `settlementDisagreement`
 predicate from the `inDisagreementWithTruth` predicate that the

@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -45,6 +45,7 @@ remainder — provable by structural induction, and the headline is its
 
 import LegalKernel.FaultProof.Frontier
 import LegalKernel.FaultProof.StateCellsInjective
+import LegalKernel.Meta.Attributes
 
 open LegalKernel.Authority
 open LegalKernel.Runtime
@@ -333,6 +334,7 @@ theorem multiWalk_append :
 /-- **Completeness.**  The honest bundle walks to the published root
     and consumes every sibling it carries — no remainder, so a wire
     with a trailing extra is not silently ignored. -/
+@[headline_owed "M" "Merged walk = the reference root" "VS.10"]
 theorem multiWalk_eq_smtRootListAux (entries : SmtEntries) (opened : List OpenedLeaf)
     (h_ne : opened ≠ []) (h_coh : LeavesCoherent smtDepth entries opened)
     (h_dist : BitsDistinctBelow smtDepth opened) :
@@ -545,6 +547,7 @@ theorem multiSiblings_succ_empty (k : Nat) (entries : SmtEntries)
     ONE set of siblings, and it is valid against both roots.  Every
     sibling it carries is a gap — a sub-tree holding no opened cell —
     and `gapRoot_congr` says such a sub-tree is unchanged. -/
+@[headline_owed "M" "The wire is blind to entries off the frontier" "VS.10"]
 theorem multiSiblings_congr :
     ∀ (d : Nat) (e e' : SmtEntries) (opened : List OpenedLeaf),
       AgreeOffOpened opened e e' →
@@ -631,6 +634,7 @@ theorem nil_iff_map_fst_nil (l : List OpenedLeaf) : l = [] ↔ l.map Prod.fst = 
     the same cells produce the same sibling list, whatever values they
     carry — which is why one wire serves the pre-root and the post-root
     alike. -/
+@[headline "M" "The wire is blind to the leaves"]
 theorem multiSiblings_key_congr :
     ∀ (d : Nat) (e : SmtEntries) (o₁ o₂ : List OpenedLeaf),
       o₁.map Prod.fst = o₂.map Prod.fst →
@@ -851,6 +855,7 @@ theorem bitsDistinctBelow_openedOf (es : ExtendedState) (ts : List CellTag)
     It replaced the chained fold it retired — m cells at
     once, with no per-link coherence obligation and no ordering, because
     every opening is against the same root. -/
+@[headline_owed "M" "One wire, two roots" "VS.10"]
 theorem multiFold_eq_commit_post (es es' : ExtendedState) (ts : List CellTag)
     (h_ne : openedOf es' ts ≠ [])
     (h_ag : AgreeOffOpened (openedOf es' ts) (stateCellEntries es) (stateCellEntries es'))
@@ -867,6 +872,7 @@ theorem multiFold_eq_commit_post (es es' : ExtendedState) (ts : List CellTag)
 
 /-- **The pre-state's root, from the same wire.**  The other half of
     the pair: what the verifier checks the submitted pre-root against. -/
+@[headline_owed "M" "One wire, two roots" "VS.10"]
 theorem multiFold_eq_commit_pre (es : ExtendedState) (ts : List CellTag)
     (h_ne : openedOf es ts ≠ [])
     (h_coh : LeavesCoherent smtDepth (stateCellEntries es) (openedOf es ts))
@@ -1368,6 +1374,7 @@ theorem gapBit_buildMultiProof (levels : List Nat) (gaps : List ByteArray) (g : 
 set_option maxRecDepth 8000 in
 /-- **The wire round-trips.**  Expanding a built wire recovers the
     gap list it was built from. -/
+@[headline "M" "The wire round-trips"]
 theorem expandMultiProof_buildMultiProof (levels : List Nat) (gaps : List ByteArray)
     (h_len : gaps.length = levels.length) :
     expandMultiProof levels (buildMultiProof levels gaps) = gaps := by
@@ -1440,6 +1447,7 @@ theorem siblings_size_buildMultiProof (levels : List Nat) (gaps : List ByteArray
 
 set_option maxRecDepth 8000 in
 /-- **The built wire passes the shape check.**  All four conditions. -/
+@[headline "M" "An honest wire passes the shape check"]
 theorem isWellFormedFor_buildMultiProof (levels : List Nat) (gaps : List ByteArray)
     (h_size : ∀ g < levels.length, (gaps[g]!).size = 32) :
     (buildMultiProof levels gaps).isWellFormedFor levels = true := by

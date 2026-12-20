@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -212,7 +212,7 @@ private theorem uint64_key_lt_head (a : UInt64) : a.toNat < 256 ^ 8 := by
 /-- **`CellTag` round-trips.**  Decoding an encoded tag returns that
     tag and leaves the residual stream untouched.
 
-    This is what `cellTag_encode_deterministic` is not: determinism is
+    This is what a determinism lemma is not: determinism is
     `t₁ = t₂ → encode t₁ = encode t₂`, which holds of every function
     and so establishes nothing about the codec.  The round-trip is the
     statement the decoder can fail — and did, for the eight tags
@@ -562,24 +562,6 @@ def KernelStep.decode (s : Stream) :
 instance : Encodable FaultProof.KernelStep where
   encode := KernelStep.encode
   decode := KernelStep.decode
-
-/-! ## Determinism theorems -/
-
-/-- `KernelStep.encode` is deterministic.  Equal steps ⇒ equal
-    encoded bytes.  Mechanical via `rfl`. -/
-theorem kernelStep_encode_deterministic (s₁ s₂ : FaultProof.KernelStep)
-    (h : s₁ = s₂) :
-    KernelStep.encode s₁ = KernelStep.encode s₂ := by rw [h]
-
-/-- `CellProof.encode` is deterministic. -/
-theorem cellProof_encode_deterministic (p₁ p₂ : FaultProof.CellProof)
-    (h : p₁ = p₂) :
-    CellProof.encode p₁ = CellProof.encode p₂ := by rw [h]
-
-/-- `CellTag.encode` is deterministic. -/
-theorem cellTag_encode_deterministic (t₁ t₂ : FaultProof.CellTag)
-    (h : t₁ = t₂) :
-    CellTag.encode t₁ = CellTag.encode t₂ := by rw [h]
 
 /-! ## Smoke checks -/
 

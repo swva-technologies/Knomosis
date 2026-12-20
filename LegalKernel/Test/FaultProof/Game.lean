@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -235,7 +235,7 @@ def tests : List TestCase :=
                    "depth incremented to MAX"
         | .error _ => assert false "should accept at depth = MAX - 1"
     }
-  , { name := "applyTransition_deterministic"
+  , { name := "applyTransition: same input, same result"
     , body := do
         -- Determinism is structurally `rfl`: equal inputs produce
         -- equal outputs.  We don't have BEq on `Except GameError

@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -133,23 +133,6 @@ theorem extractProof_consistent_with_root
         Option.some.inj h
       rw [← h_proof_eq]
       exact verifyProof_complete hashBytes es.bridge idx wd h_lookup
-
-/-! ## extractProof determinism -/
-
-/-- `extractProof` is deterministic: equal snapshots and equal
-    indices produce equal proof outputs.  Pure function, so this
-    follows by `rfl` after rewriting. -/
-theorem extractProof_deterministic
-    (snap₁ snap₂ : Snapshot) (idx₁ idx₂ : WithdrawalId)
-    (h_snap : snap₁ = snap₂) (h_idx : idx₁ = idx₂) :
-    extractProof snap₁ idx₁ = extractProof snap₂ idx₂ := by
-  rw [h_snap, h_idx]
-
-/-- `Snapshot.bridgeWithdrawalRoot` is deterministic. -/
-theorem bridgeWithdrawalRoot_deterministic
-    (snap₁ snap₂ : Snapshot) (h : snap₁ = snap₂) :
-    snap₁.bridgeWithdrawalRoot = snap₂.bridgeWithdrawalRoot := by
-  rw [h]
 
 end Bridge
 end LegalKernel

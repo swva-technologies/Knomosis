@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -387,7 +387,7 @@ def tests : List TestCase :=
         assert (¬ verifySmtCellProof any_root key value bad_proof)
           "wrong-sibling-size proof rejected"
     }
-  , { name := "verifySmtCellProof_deterministic spot-check"
+  , { name := "verifySmtCellProof: same input, same verdict"
     , body := do
         let key : UInt64 := 42
         let value : UInt64 := 100

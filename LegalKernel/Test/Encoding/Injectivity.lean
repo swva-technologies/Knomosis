@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -114,9 +114,9 @@ edit accidentally cleared `tests`.
 
 Each is **fixture-only** (no per-theorem coverage); they verify
 that the helper produces the documented shape and that
-deterministic encoding holds on the chosen fixtures (a property
-already shipped by `state_encode_deterministic`, but re-asserted
-here on the EI fixtures to detect drift in the generator). -/
+deterministic encoding holds on the chosen fixtures (true of any
+function, re-asserted here on the EI fixtures to detect drift in the
+generator). -/
 
 /-- `genTreeMap .empty` is the canonical empty map: no key is
     present.  Catches a future regression where someone "fills in"

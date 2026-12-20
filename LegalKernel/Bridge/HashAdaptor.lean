@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -33,7 +33,7 @@ This module:
     Lean-level tests exercise them only when the production
     binding is linked (which never happens at the Lean level
     today, since the `@[extern]` swap is a runtime concern).
-  * Re-states `hashBytes_size` / `hashBytes_deterministic` in the
+  * Re-states `hashBytes_size` in the
     Bridge namespace so downstream Bridge-layer callers can ascribe
     them as term-level API stability checks without crossing a
     namespace boundary.
@@ -42,14 +42,16 @@ This module is **not** part of the trusted computing base.  The
 collision-resistance assumption on the linked binding is a *trust
 assumption*, not a Lean axiom; the kernel's state-root guarantees
 hold for any `hashBytes` implementation that respects the
-`hashBytes_size` and `hashBytes_deterministic` contracts.
+`hashBytes_size` contract and is a deterministic function — true of the
+Lean model by construction, and an obligation on the linked binary that
+the KAT vectors exercise.
 
 Coverage map:
 
   * §5.2 (WU A.2) — `keccak256AdaptorIdentifier`, KAT vectors
     (`kat_*`), `isKeccak256Linked`, `expectedFallbackEmptyHash`,
     `hashAdaptor_thirty_two_byte_output`,
-    `hashAdaptor_deterministic`, `hashAdaptor_identifier_distinct`.
+    `hashAdaptor_identifier_distinct`.
   * §12.14 (test obligations) — exercised via
     `Test/Bridge/HashAdaptor.lean`.
 
@@ -172,12 +174,6 @@ forwarder; the proofs are inherited from `Runtime/Hash.lean`. -/
 theorem hashAdaptor_thirty_two_byte_output (bs : ByteArray) :
     (hashBytes bs).size = 32 :=
   hashBytes_size bs
-
-/-- Equal inputs to the hash adaptor produce equal outputs (the
-    §5.2 acceptance criterion `hashAdaptor_deterministic`). -/
-theorem hashAdaptor_deterministic (bs₁ bs₂ : ByteArray) (h : bs₁ = bs₂) :
-    hashBytes bs₁ = hashBytes bs₂ :=
-  hashBytes_deterministic bs₁ bs₂ h
 
 /-- The keccak256 adaptor identifier is distinct from the fallback
     identifier — guarantees the runtime can distinguish the two

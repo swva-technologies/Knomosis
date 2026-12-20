@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 import Tools.Common
@@ -33,14 +33,15 @@ guarantee CLAUDE.md describes does not hold.  Written with one:
 
 any signature change fails elaboration, which is the point.
 
-This gate flags the unascribed form.  The existing occurrences are
-frozen in `tools/api_stability_allowlist.txt` so the debt is bounded
-and burns down; anything NEW fails the build.
+This gate flags the unascribed form, with no allowlist: the 250
+historical occurrences were ascribed from their elaborated signatures
+(remediation plan QG.4) and the frozen-debt file deleted, so every
+unascribed pin fails.
 
 Exit semantics:
 
-  * 0 — every unascribed binding is on the allowlist.
-  * 1 — at least one unallowlisted unascribed binding.
+  * 0 — no unascribed binding.
+  * 1 — at least one unascribed binding.
 
 This module is **not** part of the trusted computing base.
 -/
@@ -54,9 +55,6 @@ open LegalKernel.Tools (readFileSafe)
     production code is ordinary term-level code, not a broken pin. -/
 def searchRoots : List String :=
   ["LegalKernel/Test", "Lex/Test"]
-
-/-- Path to the frozen-debt allowlist. -/
-def allowlistPath : String := "tools/api_stability_allowlist.txt"
 
 /-- Drop leading and trailing ASCII whitespace. -/
 def strip (s : String) : String := s.trimAscii.toString
@@ -103,12 +101,6 @@ structure Violation where
   rawLine : String
   deriving Inhabited
 
-/-- Canonical allowlist key: `path:line`.  Deliberately does NOT
-    include the line text — an allowlisted binding that gets its
-    ascription added simply stops matching, and one that moves is
-    re-reported, which is the correct direction for a burn-down list. -/
-def Violation.key (v : Violation) : String := s!"{v.path}:{v.lineNo}"
-
 /-- Format a violation for the operator. -/
 def Violation.format (v : Violation) : String :=
   s!"  {v.path}:{v.lineNo}: unascribed API pin: {v.rawLine}"
@@ -144,29 +136,17 @@ def scanFile (path : String) : IO (List Violation) := do
         acc := { path := path, lineNo := i, rawLine := strip line } :: acc
     pure acc.reverse
 
-/-- Read the allowlist; a missing file means an empty allowlist. -/
-def readAllowlist : IO (List String) := do
-  match (← readFileSafe allowlistPath) with
-  | none      => pure []
-  | some text =>
-    pure (text.splitOn "\n"
-      |>.map strip
-      |>.filter (fun s => !s.isEmpty && !s.startsWith "#"))
-
-/-- Every unallowlisted unascribed binding under the search roots. -/
+/-- Every unascribed binding under the search roots, and the number of
+    files scanned. -/
 def aggregate : IO (List Violation × Nat) := do
-  let allowlist ← readAllowlist
   let mut all : List String := []
   for r in searchRoots do
     let xs ← listLeanFiles r
     all := xs.foldl (fun a f => f :: a) all
   let mut result : List Violation := []
-  let mut total := 0
   for f in all.reverse do
     for v in (← scanFile f) do
-      total := total + 1
-      if v.key ∉ allowlist then
-        result := v :: result
-  pure (result.reverse, total)
+      result := v :: result
+  pure (result.reverse, all.length)
 
 end LegalKernel.Tools.ApiStabilityAudit

@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -218,13 +218,6 @@ def buildTerminateBundle
     registryProof     := buildStateCellProof preState (.registry signer) }
 
 /-! ## Well-formedness theorems -/
-
-/-- `buildTerminateBundle` is deterministic. -/
-theorem buildTerminateBundle_deterministic
-    (es₁ es₂ : ExtendedState) (e₁ e₂ : LogEntry)
-    (h_es : es₁ = es₂) (h_e : e₁ = e₂) :
-    buildTerminateBundle es₁ e₁ = buildTerminateBundle es₂ e₂ := by
-  rw [h_es, h_e]
 
 /-- The bundle's `actionKind` agrees with `actionKindByte`. -/
 theorem buildTerminateBundle_actionKind

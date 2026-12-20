@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -216,14 +216,6 @@ def verdictTests : List TestCase :=
             Encodable.decode (T := Verdict) (Encodable.encode fixtureVerdict)
             = .ok (fixtureVerdict, []) :=
           fun h hc => verdict_roundtrip_empty _ h hc
-        pure ()
-    }
-  , { name := "verdict_encode_deterministic API stability"
-    , body := do
-        let _proof :
-            ∀ v₁ v₂ : Verdict, v₁ = v₂ →
-            Encodable.encode (T := Verdict) v₁ = Encodable.encode (T := Verdict) v₂ :=
-          fun v₁ v₂ h => verdict_encode_deterministic v₁ v₂ h
         pure ()
     }
   , { name := "Audit-3.5: Verdict.canonical decides true for sorted fixture"

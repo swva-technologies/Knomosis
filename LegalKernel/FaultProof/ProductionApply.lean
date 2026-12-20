@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -52,6 +52,7 @@ composes the two back into the guarded entry point.
 
 import LegalKernel.Bridge.Admissible
 import LegalKernel.Disputes.Evidence
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -215,6 +216,7 @@ def productionApplyBudget (es : ExtendedState) (st : SignedAction)
     This is the shape the step VM needs: one total function for the
     computation, one decidable predicate for the gate, and a proof
     that together they are the production entry point. -/
+@[headline_owed "B-3" "Production-faithful semantic core" "AD.2b"]
 theorem apply_bridge_admissible_with_budget_eq
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)

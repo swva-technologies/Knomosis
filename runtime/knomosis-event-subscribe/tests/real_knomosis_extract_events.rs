@@ -3,7 +3,7 @@
 // Copyright (C) 2026  Adam Hall
 // This program comes with ABSOLUTELY NO WARRANTY.
 // This is free software, and you are welcome to redistribute it
-// under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+// under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 //! WU GP.6.3 — end-to-end smoke test of the real `knomosis
 //! extract-events` subcommand (the subprocess the production
@@ -37,6 +37,14 @@ fn locate_knomosis_binary() -> Option<PathBuf> {
     if knomosis.exists() && knomosis.is_file() {
         Some(knomosis)
     } else {
+        // `ci-rust.yml` builds the Lean binary and sets this, so a
+        // missing binary there FAILS instead of letting every test in
+        // this file report ok without comparing anything.
+        assert!(
+            std::env::var("KNOMOSIS_REQUIRE_BINARY").as_deref() != Ok("1"),
+            "KNOMOSIS_REQUIRE_BINARY=1 but {} does not exist; run `lake build`",
+            knomosis.display()
+        );
         None
     }
 }

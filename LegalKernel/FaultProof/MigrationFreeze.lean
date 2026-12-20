@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -48,11 +48,6 @@ target contract from V1 to V2 going forward. -/
 def isMigrationActivation (entry : LogEntry) : Bool :=
   match entry.signedAction.action with
   | _ => false  -- migration is L1-only; no L2 action records it.
-
-/-- Determinism: equal log entries are equally classified. -/
-theorem isMigrationActivation_deterministic
-    (e₁ e₂ : LogEntry) (h : e₁ = e₂) :
-    isMigrationActivation e₁ = isMigrationActivation e₂ := by rw [h]
 
 /-- The classifier always returns `false` (migration is L1-only). -/
 theorem isMigrationActivation_always_false

@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -160,19 +160,6 @@ def applyVerdictUncheckedTests : List TestCase :=
                             transferThenDisputeLog v with
         | .ok _es' => pure ()  -- state shape OK
         | other => throw <| IO.userError s!"expected .ok, got {repr other}"
-    }
-  , { name := "applyVerdictUnchecked_deterministic API stability"
-    , body := do
-        let _proof : ∀ (P : AuthorityPolicy) (currentEs₁ currentEs₂ : ExtendedState)
-                      (genesis₁ genesis₂ : ExtendedState)
-                      (log₁ log₂ : List LogEntry) (v₁ v₂ : Verdict),
-            currentEs₁ = currentEs₂ → genesis₁ = genesis₂ →
-            log₁ = log₂ → v₁ = v₂ →
-            Disputes.applyVerdictUnchecked P currentEs₁ genesis₁ log₁ v₁ =
-            Disputes.applyVerdictUnchecked P currentEs₂ genesis₂ log₂ v₂ :=
-          fun P e1 e2 g1 g2 l1 l2 v1 v2 he hg hl hv =>
-            applyVerdictUnchecked_deterministic P e1 e2 g1 g2 l1 l2 v1 v2 he hg hl hv
-        pure ()
     }
   , { name := "applyVerdictUnchecked_unknown_dispute API stability"
     , body := do
@@ -476,19 +463,6 @@ def proposeAndApplyVerdictTests : List TestCase :=
           fun P o q e g l v err h =>
             proposeAndApplyVerdict_proposeVerdict_error_path
               P o q e g l v err h
-        pure ()
-    }
-  , { name := "proposeAndApplyVerdict_deterministic API stability"
-    , body := do
-        let _proof : ∀ (P : AuthorityPolicy) (oracle : OraclePolicy)
-                       (qp : QuorumPolicy) (es₁ es₂ g₁ g₂ : ExtendedState)
-                       (l₁ l₂ : List LogEntry) (v₁ v₂ : Verdict),
-            es₁ = es₂ → g₁ = g₂ → l₁ = l₂ → v₁ = v₂ →
-            proposeAndApplyVerdict P oracle qp es₁ g₁ l₁ v₁ =
-            proposeAndApplyVerdict P oracle qp es₂ g₂ l₂ v₂ :=
-          fun P o q e₁ e₂ g₁ g₂ l₁ l₂ v₁ v₂ he hg hl hv =>
-            proposeAndApplyVerdict_deterministic P o q e₁ e₂ g₁ g₂
-                                                  l₁ l₂ v₁ v₂ he hg hl hv
         pure ()
     }
   , { name := "proposeAndApplyVerdict_unknown_dispute API stability"

@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -24,8 +24,8 @@ Covered rejection paths:
 
 The other plan-spec #271 items (depth overflow, timeout during
 active turn) are direct consequences of the same case-match
-discipline and are exercised by the existing
-`applyTransition_deterministic` theorem in `Game.lean`.
+discipline (`applyTransition` is a function of the game state and
+the transition).
 
 This module is **not** part of the trusted computing base.
 -/

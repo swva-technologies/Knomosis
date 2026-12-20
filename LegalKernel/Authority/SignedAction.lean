@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -60,6 +60,7 @@ import LegalKernel.Authority.ActorBudget
 import LegalKernel.Bridge.BridgeActor
 import LegalKernel.Bridge.BudgetRefund
 import LegalKernel.Encoding.Action
+import LegalKernel.Meta.Attributes
 
 open Std
 
@@ -2813,6 +2814,7 @@ theorem refund_rejected_when_rate_disabled
     `Authority.expectsNonce_strict_mono`, each application advances
     the expected nonce by exactly one, so a replay or a skip has no
     admissible witness. -/
+@[headline_owed "Phase 3" "Nonce uniqueness" "CB.5"]
 theorem nonce_uniqueness
     (P : AuthorityPolicy) (es : ExtendedState)
     (st₁ st₂ : SignedAction)
@@ -2835,6 +2837,7 @@ theorem nonce_uniqueness
     `st.nonce = expectsNonce es signer`, contradicting Nat
     successor injectivity (`expectsNonce es signer ≠ expectsNonce es
     signer + 1`). -/
+@[headline_owed "Phase 3" "Replay impossible" "CB.5"]
 theorem replay_impossible
     (P : AuthorityPolicy) (es : ExtendedState)
     (st : SignedAction)
@@ -3049,6 +3052,7 @@ Together these guarantee:
     This is the type-level statement that "an actor cannot
     construct a `LocalPolicy` that locks them out of revoking it"
     is provable as a Lean theorem, not just a convention. -/
+@[headline "LP" "Meta-action independence"]
 theorem localPolicy_meta_action_independent
     (es : ExtendedState) (signer : ActorId) (action : Action)
     (h_meta : isMetaPolicyAction action = true)

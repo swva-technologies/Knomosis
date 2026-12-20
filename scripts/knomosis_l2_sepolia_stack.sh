@@ -4,7 +4,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.  This is free software,
 # and you are welcome to redistribute it under certain conditions.  See:
-#   https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+#   https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 #
 # knomosis_l2_sepolia_stack.sh — bring up the Knomosis L2 daemon stack against
 # a deployed L1 manifest (Sepolia by default) and expose the gateway HTTP/JSON

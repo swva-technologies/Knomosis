@@ -3,7 +3,7 @@
 -- Copyright (C) 2026  Adam Hall
 -- This program comes with ABSOLUTELY NO WARRANTY.
 -- This is free software, and you are welcome to redistribute it
--- under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+-- under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 import LegalKernel.FaultProof.SmtInjective
 import LegalKernel.FaultProof.StepVMCoherence
@@ -151,12 +151,6 @@ def actionsRoot (first : Nat) (entries : List Runtime.LogEntry) : ByteArray :=
 theorem actionsRoot_size (first : Nat) (entries : List Runtime.LogEntry) :
     (actionsRoot first entries).size = 32 :=
   smtRootListAux_size _ _
-
-/-- Determinism: equal inputs give equal roots. -/
-theorem actionsRoot_deterministic (f₁ f₂ : Nat)
-    (e₁ e₂ : List Runtime.LogEntry) (hf : f₁ = f₂) (he : e₁ = e₂) :
-    actionsRoot f₁ e₁ = actionsRoot f₂ e₂ := by
-  rw [hf, he]
 
 /-! ## Proof construction and verification -/
 

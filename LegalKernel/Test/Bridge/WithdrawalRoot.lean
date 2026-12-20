@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -79,25 +79,38 @@ def tests : List TestCase :=
     }
   , { name := "defaultHash 0 = emptyLeafHash"
     , body := do
-        let _t := @defaultHash_zero
+        let _t :
+            ∀ (H : ByteArray → ByteArray),
+              LegalKernel.Bridge.defaultHash H 0 = LegalKernel.Bridge.emptyLeafHash :=
+          @defaultHash_zero
         assert ((defaultHash H 0).toList == emptyLeafHash.toList) "level 0"
     }
   , { name := "defaultHash 1 = H (emptyLeafHash ++ emptyLeafHash)"
     , body := do
-        let _t := @defaultHash_succ
+        let _t :
+            ∀ (H : ByteArray → ByteArray) (i : Nat),
+              LegalKernel.Bridge.defaultHash H (i + 1) =
+                H (LegalKernel.Bridge.defaultHash H i ++ LegalKernel.Bridge.defaultHash H i) :=
+          @defaultHash_succ
         let lhs := (defaultHash H 1).toList
         let rhs := (H (emptyLeafHash ++ emptyLeafHash)).toList
         if lhs == rhs then pure () else throw <| IO.userError "level 1 mismatch"
     }
   , { name := "defaultHash_well_defined: term-level API"
     , body := do
-        let _t := @defaultHash_well_defined
+        let _t :
+            ∀ (H : ByteArray → ByteArray) (i : Nat), ∃ b, LegalKernel.Bridge.defaultHash H i = b :=
+          @defaultHash_well_defined
         pure ()
     }
   -- §8.1.1 — withdrawalRoot
   , { name := "withdrawalRoot of empty bridge state = defaultHash smtHeight"
     , body := do
-        let _t := @withdrawalRoot_empty_eq_defaultHash_top
+        let _t :
+            ∀ (H : ByteArray → ByteArray),
+              LegalKernel.Bridge.withdrawalRoot H LegalKernel.Bridge.BridgeState.empty =
+                LegalKernel.Bridge.defaultHash H LegalKernel.Bridge.smtHeight :=
+          @withdrawalRoot_empty_eq_defaultHash_top
         let lhs := (withdrawalRoot H BridgeState.empty).toList
         let rhs := (defaultHash H smtHeight).toList
         if lhs == rhs then pure () else throw <| IO.userError "empty mismatch"
@@ -126,7 +139,11 @@ def tests : List TestCase :=
     }
   , { name := "withdrawalRoot_extensional: term-level API"
     , body := do
-        let _t := @withdrawalRoot_extensional
+        let _t :
+            ∀ (H : ByteArray → ByteArray) (b₁ b₂ : LegalKernel.Bridge.BridgeState),
+              Std.TreeMap.toList b₁.pending = Std.TreeMap.toList b₂.pending →
+                LegalKernel.Bridge.withdrawalRoot H b₁ = LegalKernel.Bridge.withdrawalRoot H b₂ :=
+          @withdrawalRoot_extensional
         pure ()
     }
   -- §8.1.2 — verifyProof / constructProof
@@ -135,7 +152,7 @@ def tests : List TestCase :=
         let proof := constructProof H fixtureOne 0
         assertEq (expected := smtHeight) (actual := proof.siblings.size) "len"
     }
-  , { name := "constructProof_deterministic: same input → same output"
+  , { name := "constructProof: same input → same output"
     , body := do
         let p1 := constructProof H fixtureOne 0
         let p2 := constructProof H fixtureOne 0
@@ -156,18 +173,36 @@ def tests : List TestCase :=
     }
   , { name := "constructProof_siblings_length: term-level API"
     , body := do
-        let _t := @constructProof_siblings_length
+        let _t :
+            ∀ (H : ByteArray → ByteArray) (b : LegalKernel.Bridge.BridgeState)
+              (idx : LegalKernel.Bridge.WithdrawalId),
+              Vector.size (LegalKernel.Bridge.constructProof H b idx).siblings =
+                LegalKernel.Bridge.smtHeight :=
+          @constructProof_siblings_length
         pure ()
     }
   , { name := "verifyProof_total: term-level API"
     , body := do
-        let _t := @verifyProof_total
+        let _t :
+            ∀ (H : ByteArray → ByteArray) (proof : LegalKernel.Bridge.WithdrawalProof)
+              (root : ByteArray),
+              LegalKernel.Bridge.verifyProof H proof root = Bool.true ∨
+                LegalKernel.Bridge.verifyProof H proof root = Bool.false :=
+          @verifyProof_total
         pure ()
     }
   -- §8.1.3 — completeness
   , { name := "verifyProof_complete: term-level API"
     , body := do
-        let _t := @verifyProof_complete
+        let _t :
+            ∀ (H : ByteArray → ByteArray) (b : LegalKernel.Bridge.BridgeState)
+              (idx : LegalKernel.Bridge.WithdrawalId)
+              (wd : LegalKernel.Bridge.PendingWithdrawal),
+              b.pending[idx]? = Option.some wd →
+                LegalKernel.Bridge.verifyProof H (LegalKernel.Bridge.constructProof H b idx)
+                    (LegalKernel.Bridge.withdrawalRoot H b) =
+                  Bool.true :=
+          @verifyProof_complete
         pure ()
     }
   , { name := "fixtureOne: canonical proof verifies (single leaf)"
@@ -292,28 +327,110 @@ def tests : List TestCase :=
     }
   , { name := "verifyProof_sound: term-level API"
     , body := do
-        let _t := @verifyProof_sound
+        let _t :
+            ∀ (H : ByteArray → ByteArray),
+              LegalKernel.Bridge.UniformOutputSize H 32 →
+                ∀ (b : LegalKernel.Bridge.BridgeState)
+                  (proof : LegalKernel.Bridge.WithdrawalProof),
+                  LegalKernel.Bridge.CollisionFreeOn
+                      (LegalKernel.Bridge.verifyProofPreimages H proof.index proof.leaf
+                          (Vector.toList proof.siblings) LegalKernel.Bridge.smtHeight ++
+                        LegalKernel.Bridge.verifyProofPreimages H proof.index
+                          (LegalKernel.Bridge.constructProof H b proof.index).leaf
+                          (Vector.toList
+                            (LegalKernel.Bridge.constructProof H b proof.index).siblings)
+                          LegalKernel.Bridge.smtHeight)
+                      H →
+                    ByteArray.size proof.leaf =
+                        ByteArray.size
+                          (LegalKernel.Bridge.constructProof H b proof.index).leaf →
+                      LegalKernel.Bridge.siblingsHaveMatchingSizes
+                          (Vector.toList proof.siblings)
+                          (Vector.toList
+                            (LegalKernel.Bridge.constructProof H b proof.index).siblings) →
+                        LegalKernel.Bridge.verifyProof H proof
+                              (LegalKernel.Bridge.withdrawalRoot H b) =
+                            Bool.true →
+                          proof.leaf =
+                              (LegalKernel.Bridge.constructProof H b proof.index).leaf ∧
+                            proof.siblings =
+                              (LegalKernel.Bridge.constructProof H b proof.index).siblings :=
+          @verifyProof_sound
         pure ()
     }
   , { name := "verifyProof_sound_all_32: term-level API (32-byte corollary)"
     , body := do
-        let _t := @verifyProof_sound_all_32
+        let _t :
+            ∀ (H : ByteArray → ByteArray),
+              LegalKernel.Bridge.UniformOutputSize H 32 →
+                ∀ (b : LegalKernel.Bridge.BridgeState)
+                  (proof : LegalKernel.Bridge.WithdrawalProof),
+                  LegalKernel.Bridge.CollisionFreeOn
+                      (LegalKernel.Bridge.verifyProofPreimages H proof.index proof.leaf
+                          (Vector.toList proof.siblings) LegalKernel.Bridge.smtHeight ++
+                        LegalKernel.Bridge.verifyProofPreimages H proof.index
+                          (LegalKernel.Bridge.constructProof H b proof.index).leaf
+                          (Vector.toList
+                            (LegalKernel.Bridge.constructProof H b proof.index).siblings)
+                          LegalKernel.Bridge.smtHeight)
+                      H →
+                    ByteArray.size proof.leaf =
+                        ByteArray.size
+                          (LegalKernel.Bridge.constructProof H b proof.index).leaf →
+                      (∀ (s : ByteArray),
+                          s ∈ Vector.toList proof.siblings → ByteArray.size s = 32) →
+                        (∀ (s : ByteArray),
+                            s ∈
+                                Vector.toList
+                                  (LegalKernel.Bridge.constructProof H b proof.index).siblings →
+                              ByteArray.size s = 32) →
+                          LegalKernel.Bridge.verifyProof H proof
+                                (LegalKernel.Bridge.withdrawalRoot H b) =
+                              Bool.true →
+                            proof.leaf =
+                                (LegalKernel.Bridge.constructProof H b proof.index).leaf ∧
+                              proof.siblings =
+                                (LegalKernel.Bridge.constructProof H b proof.index).siblings :=
+          @verifyProof_sound_all_32
         pure ()
     }
   -- §8.1.4 — verifyProofRec_inj (verifier injectivity)
   , { name := "verifyProofRec_inj: term-level API"
     , body := do
-        let _t := @verifyProofRec_inj
+        let _t :
+            ∀ (H : ByteArray → ByteArray),
+              LegalKernel.Bridge.UniformOutputSize H 32 →
+                ∀ (idx : LegalKernel.Bridge.WithdrawalId) (level : Nat)
+                  (leaf₁ leaf₂ : ByteArray) (sibs₁ sibs₂ : List ByteArray),
+                  LegalKernel.Bridge.CollisionFreeOn
+                      (LegalKernel.Bridge.verifyProofPreimages H idx leaf₁ sibs₁ level ++
+                        LegalKernel.Bridge.verifyProofPreimages H idx leaf₂ sibs₂ level)
+                      H →
+                    List.length sibs₁ = level →
+                      List.length sibs₂ = level →
+                        ByteArray.size leaf₁ = ByteArray.size leaf₂ →
+                          LegalKernel.Bridge.siblingsHaveMatchingSizes sibs₁ sibs₂ →
+                            LegalKernel.Bridge.verifyProofRec H idx leaf₁ sibs₁ level =
+                                LegalKernel.Bridge.verifyProofRec H idx leaf₂ sibs₂ level →
+                              leaf₁ = leaf₂ ∧ sibs₁ = sibs₂ :=
+          @verifyProofRec_inj
         pure ()
     }
   , { name := "siblingsHaveMatchingSizes: definition shape"
     , body := do
-        let _t := @siblingsHaveMatchingSizes
+        let _t :
+            List ByteArray → List ByteArray → Prop :=
+          @siblingsHaveMatchingSizes
         pure ()
     }
   , { name := "siblingsHaveMatchingSizes_of_all_32: term-level API"
     , body := do
-        let _t := @siblingsHaveMatchingSizes_of_all_32
+        let _t :
+            ∀ (sibs₁ sibs₂ : List ByteArray),
+              (∀ (s : ByteArray), s ∈ sibs₁ → ByteArray.size s = 32) →
+                (∀ (s : ByteArray), s ∈ sibs₂ → ByteArray.size s = 32) →
+                  LegalKernel.Bridge.siblingsHaveMatchingSizes sibs₁ sibs₂ :=
+          @siblingsHaveMatchingSizes_of_all_32
         pure ()
     }
   , { name := "CollisionFreeOn: definition shape"
@@ -337,7 +454,9 @@ def tests : List TestCase :=
     }
   , { name := "UniformOutputSize: definition shape"
     , body := do
-        let _t := @UniformOutputSize
+        let _t :
+            (ByteArray → ByteArray) → Nat → Prop :=
+          @UniformOutputSize
         pure ()
     }
   -- Edge cases (audit-2)
@@ -389,7 +508,13 @@ def tests : List TestCase :=
     }
   , { name := "verifyProof_complete_any_index: term-level API"
     , body := do
-        let _t := @verifyProof_complete_any_index
+        let _t :
+            ∀ (H : ByteArray → ByteArray) (b : LegalKernel.Bridge.BridgeState)
+              (idx : LegalKernel.Bridge.WithdrawalId),
+              LegalKernel.Bridge.verifyProof H (LegalKernel.Bridge.constructProof H b idx)
+                  (LegalKernel.Bridge.withdrawalRoot H b) =
+                Bool.true :=
+          @verifyProof_complete_any_index
         pure ()
     }
   ]

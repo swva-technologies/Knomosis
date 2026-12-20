@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -248,15 +248,6 @@ acceptance "replica started from snapshot reaches the same final
 state as a fresh-replay-from-genesis replica" is the
 `replicaFromSnapshot` value-level test in
 `LegalKernel/Test/Runtime/Snapshot.lean`. -/
-
-/-- Determinism: equal inputs to `takeSnapshot` produce equal
-    snapshot records. -/
-theorem takeSnapshot_deterministic
-    (state₁ state₂ : ExtendedState) (seed₁ seed₂ : ContentHash)
-    (idx₁ idx₂ : Nat)
-    (h_s : state₁ = state₂) (h_h : seed₁ = seed₂) (h_i : idx₁ = idx₂) :
-    takeSnapshot state₁ seed₁ idx₁ = takeSnapshot state₂ seed₂ idx₂ := by
-  rw [h_s, h_h, h_i]
 
 end Runtime
 end LegalKernel

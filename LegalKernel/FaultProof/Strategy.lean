@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -46,13 +46,6 @@ def truthfulCommit
     (genesis : ExtendedState) (log : List LogEntry)
     (idx : LogIndex) : StateCommit :=
   commitExtendedState (kernelOnlyReplay genesis (log.take idx))
-
-/-- Determinism of `truthfulCommit`. -/
-theorem truthfulCommit_deterministic
-    (g₁ g₂ : ExtendedState) (l₁ l₂ : List LogEntry) (i₁ i₂ : LogIndex)
-    (h_g : g₁ = g₂) (h_l : l₁ = l₂) (h_i : i₁ = i₂) :
-    truthfulCommit g₁ l₁ i₁ = truthfulCommit g₂ l₂ i₂ := by
-  rw [h_g, h_l, h_i]
 
 /-! ## Honest-strategy definition
 

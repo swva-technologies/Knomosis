@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -26,7 +26,7 @@ Coverage (per the integration plan):
     `withdrawalRoot_extensional`).
   * D.1.2 — verifier and constructor definitions (`WithdrawalProof`,
     `verifyProof`, `constructProof`, plus
-    `constructProof_deterministic`, `constructProof_siblings_length`,
+    `constructProof_siblings_length`,
     `verifyProof_total`).
   * D.1.3 — `verifyProof_complete` (unconditional — completeness is
     a structural recursion identity).
@@ -103,6 +103,7 @@ import LegalKernel.Bridge.State
 import LegalKernel.Bridge.HashAdaptor
 import LegalKernel.Bridge.Eip712
 import LegalKernel.Encoding.State
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace Bridge
@@ -478,14 +479,6 @@ def constructProof (H : ByteArray → ByteArray) (b : BridgeState)
 
 /-! ## §8.1.2 theorems -/
 
-/-- §8.1.2: `constructProof` is deterministic. -/
-theorem constructProof_deterministic
-    (H : ByteArray → ByteArray) (b₁ b₂ : BridgeState)
-    (idx₁ idx₂ : WithdrawalId)
-    (hb : b₁ = b₂) (hi : idx₁ = idx₂) :
-    constructProof H b₁ idx₁ = constructProof H b₂ idx₂ := by
-  rw [hb, hi]
-
 /-- §8.1.2: the `siblings` vector has length `smtHeight`. -/
 theorem constructProof_siblings_length
     (H : ByteArray → ByteArray) (b : BridgeState) (idx : WithdrawalId) :
@@ -656,6 +649,7 @@ theorem verifyProof_complete_any_index
     `verifyProof_complete_any_index`; the `b.pending[idx]? = some
     wd` hypothesis is the spec-required form, retained verbatim
     even though the underlying proof works without it. -/
+@[headline "E-D" "SMT verifier completeness"]
 theorem verifyProof_complete
     (H : ByteArray → ByteArray) (b : BridgeState)
     (idx : WithdrawalId) (wd : PendingWithdrawal)
@@ -1078,6 +1072,7 @@ canonical's bytes (computed from the bridge state). -/
     could in principle pass `verifyProof` without satisfying the
     soundness conclusion — but the adaptor's `verifyProof_complete`
     consumer never exercises that path. -/
+@[headline_owed "E-D" "SMT verifier soundness" "HP.4b"]
 theorem verifyProof_sound
     {H : ByteArray → ByteArray}
     (h_uniform : UniformOutputSize H 32)

@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -284,13 +284,35 @@ def tests : List TestCase :=
     }
   , { name := "admission: conjunct 9 pins the canonical reserved actors"
     , body := do
-        let _proof := @BridgeAdmissibleWith.reclaimGate
+        let _proof :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction),
+              LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
+                ∀ (r : LegalKernel.ResourceId) (amount : LegalKernel.Amount)
+                  (reserveActor poolActor : LegalKernel.ActorId),
+                  st.action =
+                      LegalKernel.Authority.Action.reclaimAmmReserves r amount reserveActor
+                        poolActor →
+                    reserveActor = LegalKernel.Bridge.ammReserveActor ∧
+                      poolActor = LegalKernel.Bridge.gasPoolActor ∧
+                        es.bridge.ammDisabled = Bool.true :=
+          @BridgeAdmissibleWith.reclaimGate
         assert true "reclaimGate projection exists"
     }
     -- ## Mirror step-invariance (the GP.11.10 transition semantics)
   , { name := "mirror invariance: no action moves any AMM mirror field"
     , body := do
-        let _proof := @applyActionToBridgeState_preserves_amm_mirrors
+        let _proof :
+            ∀ (bs : LegalKernel.Bridge.BridgeState) (action : LegalKernel.Authority.Action)
+              (idx : Nat),
+              LegalKernel.Bridge.BridgeState.AmmMirrorsEq
+                (LegalKernel.Bridge.applyActionToBridgeState bs action idx) bs :=
+          @applyActionToBridgeState_preserves_amm_mirrors
         -- Value-level spot check on the sweep itself: the bridge
         -- LEDGER mirrors are untouched even by the reclaim action
         -- (the sweep moves KERNEL balances, not bridge-ledger fields).
@@ -302,8 +324,28 @@ def tests : List TestCase :=
     }
   , { name := "amm_mirrors_constant_over_admitted_trace API stable"
     , body := do
-        let _proof := @amm_mirrors_constant_over_admitted_trace
-        let _proj  := @ammDisabled_constant_over_admitted_trace
+        let _proof :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.BridgeAdmittedTrace verify P d es0 n es' →
+                LegalKernel.Bridge.BridgeState.AmmMirrorsEq es'.bridge es0.bridge :=
+          @amm_mirrors_constant_over_admitted_trace
+        let _proj :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.BridgeAdmittedTrace verify P d es0 n es' →
+                es'.bridge.ammDisabled = es0.bridge.ammDisabled :=
+          @ammDisabled_constant_over_admitted_trace
         assert true "trace-level mirror constancy theorems exist"
     }
   , { name := "BridgeAdmittedTrace: refl trace preserves mirrors (value-level)"

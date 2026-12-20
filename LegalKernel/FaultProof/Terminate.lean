@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -59,6 +59,7 @@ import LegalKernel.FaultProof.Frontier
 import LegalKernel.FaultProof.MultiProof
 import LegalKernel.FaultProof.StepWriteSets
 import LegalKernel.FaultProof.VerifierWrites
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -268,6 +269,7 @@ with different values would be a fork in the derivation.  `plannedBalanceAt?`
 refuses that rather than resolving it, and this theorem says the refusal
 is unreachable from any action. -/
 
+@[headline "M" "An alias cannot fork the plan"]
 theorem plannedBalances_alias_consistent (read : BalanceReader) (a : Action)
     (signer : ActorId) (plan : List ((ResourceId × ActorId) × Nat))
     (h : plannedBalances read a signer = some plan) :
@@ -520,6 +522,7 @@ def stepMultiBundle (es : ExtendedState) (st : SignedAction) : MultiBundle :=
     toward `stepMultiPostRoot = some (commitExtendedState
     (productionApplyBudget …))` — see
     `docs/dev_history/state_root_merkleisation_plan.md` §6.5 M8. -/
+@[headline_owed "M" "The bundle reads back the state" "VS.10"]
 theorem bundleValueAt_stepMultiBundle (es : ExtendedState) (st : SignedAction)
     (t : CellTag)
     (h_mem : t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId) :
@@ -623,6 +626,7 @@ theorem bundleBalanceReader_stepMultiBundle (es : ExtendedState) (st : SignedAct
     it is the point — a single lemma quantified over "the cells it
     reads" would have to compute that set, and computing it is what
     `Action.writeCells` already does. -/
+@[headline_owed "M" "The bundle plans what the state plans" "VS.10"]
 theorem plannedBalances_stepMultiBundle (es : ExtendedState) (st : SignedAction)
     (h_bounds : ExtendedState.CanonicalBounds es)
     (h_inj : KeyInjectiveOn (.budgetPolicy ::
@@ -918,6 +922,7 @@ theorem plannedBalanceAt_correct (es : ExtendedState) (st : SignedAction) (idx :
     hold).  `KeyInjectiveOn` is needed for exactly one step: reading
     the SIGNER's epoch-budget cell when the tag names someone else's,
     which requires knowing the signer's is on the frontier too. -/
+@[headline_owed "M" "Derived value = the post-state's" "VS.10"]
 theorem derivedCellValue_correct (es : ExtendedState) (st : SignedAction) (idx : Nat)
     (h_bounds : ExtendedState.CanonicalBounds es)
     (h_inj : KeyInjectiveOn (.budgetPolicy ::
@@ -1192,6 +1197,7 @@ theorem postOpened_eq_openedOf (es : ExtendedState) (st : SignedAction) (idx : N
     Non-emptiness is not an extra assumption: the frontier always
     leads with the budget-policy cell, so `frontierOf_cons_ne_nil`
     supplies it. -/
+@[headline_owed "M" "Honest fold = the published post root" "VS.10"]
 theorem stepMultiFold_eq_commit_post (es : ExtendedState) (st : SignedAction) (idx : Nat)
     (h_adj : FaultProofAdjudicable st.action = true)
     (h_inj : KeyInjectiveOn (.budgetPolicy ::

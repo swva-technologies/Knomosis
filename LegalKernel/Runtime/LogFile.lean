@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -568,16 +568,6 @@ abstract round-trip (`decodeAllFrames (encodeAllFrames es) = (es,
 …, none)`) requires inducting through the frame format; we prove the
 single-frame case and use value-level tests to verify the multi-frame
 case. -/
-
-/-- Determinism: equal inputs produce equal frame encodings. -/
-theorem encodeFrame_deterministic (e₁ e₂ : LogEntry) (h : e₁ = e₂) :
-    encodeFrame e₁ = encodeFrame e₂ :=
-  h ▸ rfl
-
-/-- Determinism: equal entries produce equal log-entry hashes. -/
-theorem LogEntry_hash_deterministic (e₁ e₂ : LogEntry) (h : e₁ = e₂) :
-    LogEntry.hash e₁ = LogEntry.hash e₂ :=
-  h ▸ rfl
 
 /-- The 4-byte frame magic header has length 4. -/
 private theorem frameMagicBytes_length : frameMagicBytes.length = 4 := rfl

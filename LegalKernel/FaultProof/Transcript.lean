@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -55,11 +55,6 @@ function bought nothing, and the one it bought was wrong. -/
 def extractRequiredCells (st : SignedAction) : List CellTag :=
   Action.requiredCells st.action st.signer
 
-/-- `extractRequiredCells` is deterministic. -/
-theorem extractRequiredCells_deterministic
-    (st₁ st₂ : SignedAction) (h : st₁ = st₂) :
-    extractRequiredCells st₁ = extractRequiredCells st₂ := by rw [h]
-
 /-! ## `Action.requiredCellProofs` — canonical cell-proof bundle -/
 
 /-- Build the canonical cell-proof bundle for an action's
@@ -103,13 +98,6 @@ def NonMembershipProof.build
   cellTag := cellTag
   witnessState := es
   absentValueHash := canonicalAbsentValue cellTag
-
-/-- `NonMembershipProof.build` is deterministic. -/
-theorem NonMembershipProof.build_deterministic
-    (es₁ es₂ : ExtendedState) (t₁ t₂ : CellTag)
-    (h_es : es₁ = es₂) (h_t : t₁ = t₂) :
-    NonMembershipProof.build es₁ t₁ = NonMembershipProof.build es₂ t₂ := by
-  rw [h_es, h_t]
 
 /-! ## `isLegalTranscript` — well-formedness predicate -/
 

@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -12,10 +12,10 @@ LegalKernel.FaultProof.PerVariantCoherence — per-Action-variant
 coherence theorems #226.* and #251.* (Workstream H WUs H.1.3.*).
 
 **Audit note (honest scope).**  The headline universal coherence
-theorem #225 (`recomputeCommitment_coherent_with_kernelOnlyApply`
-in `Coherence.lean`) covers all 19 Action variants by construction.
+theorem #225 (`recomputeCommitment_coherent_with_productionApplyBudget`
+in `Coherence.lean`) covers every Action variant by construction.
 Both sides of the equation unfold to the same
-`commitExtendedState ∘ kernelOnlyApply` definition.
+`commitExtendedState ∘ productionApplyBudget` definition.
 
 This module ships per-Action-variant **specialisations** of #225.
 Each `coherence_<variant>` and `cellwrites_<variant>` is a one-line
@@ -336,7 +336,7 @@ theorem coherence_faultProofResolution
 
 /-- #226.depositWithFee — coherence for `Action.depositWithFee`
     (Workstream GP, action-index 19).  Specialisation of the
-    universal `recomputeCommitment_coherent_with_kernelOnlyApply`
+    universal `recomputeCommitment_coherent_with_productionApplyBudget`
     lemma to the depositWithFee constructor. -/
 theorem coherence_depositWithFee
     (es : ExtendedState)

@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -62,6 +62,7 @@ Lean built-ins (`propext`, `Classical.choice`, `Quot.sound`).
 import LegalKernel.Bridge.Eip712
 import LegalKernel.Encoding.Encodable
 import LegalKernel.Runtime.Hash
+import LegalKernel.Meta.Attributes
 
 -- Increase elaboration recursion depth for the SMT spec's
 -- helper-lemma proofs.  The hash-chain-of-256-levels structure
@@ -901,15 +902,6 @@ def verifySmtCellProof {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
     Bool :=
   proof.isWellFormed && decide (smtWalk key value proof = root)
 
-/-- Determinism: equal inputs to `verifySmtCellProof` yield
-    equal verdicts. -/
-theorem verifySmtCellProof_deterministic
-    {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (r₁ r₂ : ByteArray) (k₁ k₂ : K) (v₁ v₂ : V) (p₁ p₂ : SmtCellProof)
-    (h_r : r₁ = r₂) (h_k : k₁ = k₂) (h_v : v₁ = v₂) (h_p : p₁ = p₂) :
-    verifySmtCellProof r₁ k₁ v₁ p₁ = verifySmtCellProof r₂ k₂ v₂ p₂ := by
-  rw [h_r, h_k, h_v, h_p]
-
 /-! ## Completeness
 
 The verifier is *complete*: every well-formed proof verifies
@@ -1274,6 +1266,7 @@ theorem smtCellProof_no_value_substitution
     matching the SC.1 plan's naming).
 
     SC.1.d — `docs/dev_history/smt_cell_proofs_plan.md` §SC.1.d. -/
+@[headline_owed "SC.1" "SMT cell-proof soundness" "HP.4b"]
 theorem smtCellProof_sound_under_collision_free
     {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
     (hVInj : Function.Injective (Encodable.encode : V → Stream))

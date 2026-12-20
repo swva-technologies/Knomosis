@@ -2,7 +2,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 # Cargo dependency supply-chain audit (Workstream GW §G4.5).
 #
@@ -55,6 +55,13 @@ on:
       - 'runtime/fuzz/Cargo.lock'
       - 'runtime/fuzz/deny.toml'
       - '.github/workflows/ci-cargo-deny.yml'
+
+  # Weekly run (Tuesdays 04:41 UTC, an off-peak minute) so a newly
+  # published advisory against an unchanged lockfile surfaces without
+  # waiting for a PR that touches Cargo files (QG.5).
+  schedule:
+    - cron: '41 4 * * 2'
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

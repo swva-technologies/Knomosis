@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -269,18 +269,6 @@ def determinism : TestCase := {
     let evs2 := extractEvents preStateOneHundred postTransfer st
     if evs1 == evs2 then pure ()
     else throw <| IO.userError "non-deterministic extractEvents"
-}
-
-/-- Term-level API: `extractEvents_deterministic`. -/
-def determinismAPI : TestCase := {
-  name := "extractEvents_deterministic API stability"
-  body := do
-    let _proof : ∀ (pre₁ post₁ : ExtendedState) (st₁ : SignedAction)
-                   (pre₂ post₂ : ExtendedState) (st₂ : SignedAction),
-                   pre₁ = pre₂ → post₁ = post₂ → st₁ = st₂ →
-                   extractEvents pre₁ post₁ st₁ = extractEvents pre₂ post₂ st₂ :=
-      extractEvents_deterministic
-    pure ()
 }
 
 /-- Term-level API: `extractEvents_nonempty`. -/
@@ -686,7 +674,7 @@ def tests : List TestCase :=
    mintTwoEvents, burnTwoEvents, rewardThreeEvents,
    rewardZeroAmountEmitsRewardIssued, transferNoRewardIssued,
    selfTransferOneEvent,
-   determinism, determinismAPI, nonemptyAPI,
+   determinism, nonemptyAPI,
    depositEmitsCredited, withdrawEmitsRequested,
    depositZeroAmountEmitsCredited,
    depositEmitsCreditedAPI, withdrawEmitsRequestedAPI,

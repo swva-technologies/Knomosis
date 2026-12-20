@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -450,14 +450,6 @@ theorem subSteps_affectedActors_nodup
 action)` input.  The L1 step VM's per-sub-step execution
 depends on re-deriving the sub-step sequence byte-for-byte
 identically to the L2 side. -/
-
-/-- #227 — `Action.subSteps` is deterministic: equal inputs
-    produce equal sub-step sequences. -/
-theorem subSteps_deterministic
-    (es₁ es₂ : ExtendedState) (a₁ a₂ : Action)
-    (h_es : es₁ = es₂) (h_a : a₁ = a₂) :
-    Action.subSteps es₁ a₁ = Action.subSteps es₂ a₂ := by
-  rw [h_es, h_a]
 
 /-! ## Smoke checks -/
 

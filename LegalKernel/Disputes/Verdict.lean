@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -532,17 +532,6 @@ protected def applyVerdictUnchecked
 
 /-! ## Properties -/
 
-/-- `proposeVerdict` is deterministic. -/
-theorem proposeVerdict_deterministic
-    (P : AuthorityPolicy) (oracle : OraclePolicy) (qp : QuorumPolicy)
-    (currentEs₁ currentEs₂ : ExtendedState) (genesis₁ genesis₂ : ExtendedState)
-    (log₁ log₂ : List LogEntry) (v₁ v₂ : Verdict)
-    (h_es : currentEs₁ = currentEs₂) (h_g : genesis₁ = genesis₂)
-    (h_l : log₁ = log₂) (h_v : v₁ = v₂) :
-    proposeVerdict P oracle qp currentEs₁ genesis₁ log₁ v₁ =
-    proposeVerdict P oracle qp currentEs₂ genesis₂ log₂ v₂ := by
-  rw [h_es, h_g, h_l, h_v]
-
 /-- `applyVerdictUnchecked` with a `rejected` outcome leaves the
     state unchanged (provided the dispute is open and the
     disputeId references a valid dispute entry). -/
@@ -594,16 +583,6 @@ theorem applyVerdictUnchecked_unknown_dispute
     .error (.unknownDispute v.disputeId) := by
   unfold Disputes.applyVerdictUnchecked
   rw [h]
-
-/-- `applyVerdictUnchecked` is deterministic. -/
-theorem applyVerdictUnchecked_deterministic
-    (P : AuthorityPolicy) (currentEs₁ currentEs₂ : ExtendedState)
-    (genesis₁ genesis₂ : ExtendedState) (log₁ log₂ : List LogEntry) (v₁ v₂ : Verdict)
-    (h_es : currentEs₁ = currentEs₂) (h_g : genesis₁ = genesis₂)
-    (h_l : log₁ = log₂) (h_v : v₁ = v₂) :
-    Disputes.applyVerdictUnchecked P currentEs₁ genesis₁ log₁ v₁ =
-    Disputes.applyVerdictUnchecked P currentEs₂ genesis₂ log₂ v₂ := by
-  rw [h_es, h_g, h_l, h_v]
 
 /-! ## Witness-bearing applyVerdict (C.4)
 
@@ -689,23 +668,6 @@ theorem applyVerdict_inconclusive_no_change
   rw [applyVerdict_eq_unchecked]
   exact applyVerdictUnchecked_inconclusive_no_change P currentEs genesis log v
                                                       entry d h_idx h_act h_open h_inc
-
-/-- Witness-bearing `applyVerdict` is deterministic. -/
-theorem applyVerdict_deterministic
-    (P : AuthorityPolicy) (oracle : OraclePolicy) (qp : QuorumPolicy)
-    (currentEs₁ currentEs₂ : ExtendedState)
-    (genesis₁ genesis₂ : ExtendedState) (log₁ log₂ : List LogEntry)
-    (v₁ v₂ : Verdict)
-    (h₁ : VerdictPassedStage3 P oracle qp currentEs₁ genesis₁ log₁ v₁)
-    (h₂ : VerdictPassedStage3 P oracle qp currentEs₂ genesis₂ log₂ v₂)
-    (h_es : currentEs₁ = currentEs₂) (h_g : genesis₁ = genesis₂)
-    (h_l : log₁ = log₂) (h_v : v₁ = v₂) :
-    applyVerdict P oracle qp currentEs₁ genesis₁ log₁ v₁ h₁ =
-    applyVerdict P oracle qp currentEs₂ genesis₂ log₂ v₂ h₂ := by
-  rw [applyVerdict_eq_unchecked, applyVerdict_eq_unchecked]
-  exact applyVerdictUnchecked_deterministic P currentEs₁ currentEs₂
-                                             genesis₁ genesis₂ log₁ log₂
-                                             v₁ v₂ h_es h_g h_l h_v
 
 /-! ## Witness-extraction theorems (C.4d)
 
@@ -1094,15 +1056,6 @@ theorem proposeAndApplyVerdict_proposeVerdict_error_path
       have := Except.error.inj h_propose
       exact this.symm
     rw [this]
-
-/-- `proposeAndApplyVerdict` is deterministic. -/
-theorem proposeAndApplyVerdict_deterministic
-    (P : AuthorityPolicy) (oracle : OraclePolicy) (qp : QuorumPolicy)
-    (es₁ es₂ g₁ g₂ : ExtendedState) (l₁ l₂ : List LogEntry) (v₁ v₂ : Verdict)
-    (h_es : es₁ = es₂) (h_g : g₁ = g₂) (h_l : l₁ = l₂) (h_v : v₁ = v₂) :
-    proposeAndApplyVerdict P oracle qp es₁ g₁ l₁ v₁ =
-    proposeAndApplyVerdict P oracle qp es₂ g₂ l₂ v₂ := by
-  rw [h_es, h_g, h_l, h_v]
 
 /-- `proposeAndApplyVerdict` returns `.unknownDispute` when the
     `disputeId` doesn't reference a log entry.  Direct corollary

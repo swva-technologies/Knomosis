@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -143,11 +143,6 @@ straightforward in principle but byte-surgery tedious; the value-level
 tests cover every concrete shape the runtime adaptor will encounter,
 and Phase 5's interop tests will further exercise the property
 against the production CBOR encoder. -/
-
-/-- Determinism: equal inputs produce equal sign-input bytes. -/
-theorem signInput_deterministic
-    (action : Action) (signer : ActorId) (nonce : Nonce) (d : ByteArray) :
-    signInput action signer nonce d = signInput action signer nonce d := rfl
 
 /-- The sign-input bytes are non-empty (the domain string alone is
     27 bytes plus the 9-byte CBE head). -/

@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -110,6 +110,7 @@ keccak256 binding (Workstream A.2).
 
 import LegalKernel.Encoding.SignInput
 import LegalKernel.Runtime.Hash
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel.Bridge
 
@@ -584,10 +585,6 @@ theorem eip712Wrap_size (m : Eip712Message) (domainSep : ByteArray) :
   rw [ByteArray.size_append, ByteArray.size_append]
   rw [eip712Prefix_size, eip712StructHash_size]
 
-/-- The wrap is deterministic. -/
-theorem eip712Wrap_deterministic (m : Eip712Message) (d : ByteArray) :
-    eip712Wrap m d = eip712Wrap m d := rfl
-
 /-! ## Theorem 24 — `eip712Wrap_injective`
 
 Under collision-free hashing, equal wraps for a fixed domain
@@ -651,6 +648,7 @@ def eip712WrapPreimages (m₁ m₂ : Eip712Message) : List ByteArray :=
     sign-input-bytes form.  Production wallet adaptors that need
     structured field equality apply CBE field-injectivity at the
     FFI boundary. -/
+@[headline_owed "E-A" "EIP-712 wrap injectivity" "HP.4b"]
 theorem eip712Wrap_injective
     (m₁ m₂ : Eip712Message) (d : ByteArray)
     (hcf : CollisionFreeOn (eip712WrapPreimages m₁ m₂) hashBytes)

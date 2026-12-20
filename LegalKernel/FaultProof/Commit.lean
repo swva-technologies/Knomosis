@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -37,7 +37,6 @@ path.
 **Headline theorems.**
 
   * `commitExtendedStateConcat_size = 32` — uniform 32-byte output.
-  * `commitExtendedStateConcat_deterministic` — equal states ⇒ equal commits.
   * `commitExtendedStateConcat_injective_under_collision_free` (#220) — under
     collision-freeness of `hashBytes` on the commitment chain's own
     pre-images, equal commits imply observably-equal states.  The
@@ -64,6 +63,7 @@ import LegalKernel.Encoding.StateInjective
 import LegalKernel.Encoding.LocalPolicyInjective
 import LegalKernel.Encoding.BridgeInjective
 import LegalKernel.Runtime.Hash
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -169,26 +169,6 @@ def subStatePreimages (es : ExtendedState) : List ByteArray :=
 def extendedStateCommitPreimages (es₁ es₂ : ExtendedState) : List ByteArray :=
   extendedStatePreimage es₁ :: extendedStatePreimage es₂ ::
     (subStatePreimages es₁ ++ subStatePreimages es₂)
-
-/-! ## Determinism theorems -/
-
-theorem commitState_deterministic (s₁ s₂ : LegalKernel.State) (h : s₁ = s₂) :
-    commitState s₁ = commitState s₂ := by rw [h]
-
-theorem commitNonceState_deterministic (n₁ n₂ : NonceState) (h : n₁ = n₂) :
-    commitNonceState n₁ = commitNonceState n₂ := by rw [h]
-
-theorem commitKeyRegistry_deterministic (kr₁ kr₂ : KeyRegistry) (h : kr₁ = kr₂) :
-    commitKeyRegistry kr₁ = commitKeyRegistry kr₂ := by rw [h]
-
-theorem commitLocalPolicies_deterministic (lp₁ lp₂ : LocalPolicies) (h : lp₁ = lp₂) :
-    commitLocalPolicies lp₁ = commitLocalPolicies lp₂ := by rw [h]
-
-theorem commitBridgeState_deterministic (bs₁ bs₂ : BridgeState) (h : bs₁ = bs₂) :
-    commitBridgeState bs₁ = commitBridgeState bs₂ := by rw [h]
-
-theorem commitExtendedStateConcat_deterministic (es₁ es₂ : ExtendedState) (h : es₁ = es₂) :
-    commitExtendedStateConcat es₁ = commitExtendedStateConcat es₂ := by rw [h]
 
 /-! ## Output-size theorems -/
 
@@ -535,8 +515,7 @@ theorem commitExtendedStateConcat_subcommits_eq_under_collision_free
     enforcement closes the gap on input).
 
     Under the existing Phase-4 canonical-encoding discipline:
-    `state_encode_deterministic`, `extendedState_encode_deterministic`,
-    and the §8.8.6 `keysStrictlyAscending` decoder check
+    the encoders are functions, and the §8.8.6 `keysStrictlyAscending` decoder check
     establish that the encoded bytes uniquely determine the
     extensional state.  This theorem is the cryptographic step
     that lifts equal hashes to equal bytes; the encoder
@@ -896,6 +875,7 @@ theorem budgetPolicy_bounded_of_canonicalBounds (es : ExtendedState)
 
     Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.8
     EI.8.b).  Retires CLAUDE.md footnote 1. -/
+@[headline_owed "EI.8" "Concat-commit extensional equality (retired root)" "HP.4b"]
 theorem commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free
     (es₁ es₂ : ExtendedState)
     (h_cf : Bridge.CollisionFreeOn
@@ -1028,6 +1008,7 @@ FROM.) -/
     `ammDisabled`.
     Proof: the `BridgeState.encode` definition includes all four
     fields in sequence after the v1.2 segments. -/
+@[headline "GP.11.8" "Mirror state committed to bridge"]
 theorem bridgeState_commit_includes_mirrorState (bs : Bridge.BridgeState) :
     Bridge.BridgeState.encode bs =
       Bridge.BridgeState.encodeConsumed bs ++
@@ -1059,6 +1040,7 @@ def bridgeStateEncodeMirrorSuffix (bs : Bridge.BridgeState) : Encoding.Stream :=
 
 /-- GP.11.8: the encoding factorizes as a v1.2 base prefix appended
     with the mirror suffix. -/
+@[headline "GP.11.8" "Encoding factoring"]
 theorem bridgeState_encode_factored (bs : Bridge.BridgeState) :
     Bridge.BridgeState.encode bs =
     bridgeStateEncodeBase bs ++ bridgeStateEncodeMirrorSuffix bs := by
@@ -1068,6 +1050,7 @@ theorem bridgeState_encode_factored (bs : Bridge.BridgeState) :
 /-- GP.11.8 / GP.11.10: two bridge states whose mirror fields are all
     at genesis defaults (circuit open, caps zero, kill switch not
     fired) produce identical mirror encoding suffixes. -/
+@[headline "GP.11.8" "Mirror genesis suffix const"]
 theorem bridgeState_mirror_genesis_suffix_const
     (bs₁ bs₂ : Bridge.BridgeState)
     (h₁ : bs₁.boldCircuitClosed = false ∧ bs₁.boldTvlCap = 0 ∧
@@ -1089,6 +1072,7 @@ theorem bridgeState_mirror_genesis_suffix_const
     base prefixes are identical; when the mirror fields are at genesis
     the suffixes are identical; therefore the full encodings agree and
     `commitBridgeState` (which hashes the encoding) agrees. -/
+@[headline "GP.11.8" "v1.2 backward compatibility"]
 theorem bridgeState_commit_extends_v1_2
     (bs₁ bs₂ : Bridge.BridgeState)
     (h_consumed : bs₁.consumed = bs₂.consumed)

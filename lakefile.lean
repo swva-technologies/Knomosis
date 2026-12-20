@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 import Lake
@@ -24,7 +24,7 @@ package knomosis where
   -- Lockstep with the Rust workspace version
   -- (`runtime/Cargo.toml`'s `[workspace.package] version`).  Bumped
   -- on every PR per the patch-version-bump policy in `CLAUDE.md`.
-  version := v!"0.14.4"
+  version := v!"0.14.5"
   -- Per-package Lean options.  Phase 0's hygiene gate:
   --
   -- * `autoImplicit := false` — every universe / type variable must
@@ -275,13 +275,12 @@ lean_exe stub_audit where
     elaborates and the test still reports PASS.
 
     This gate flags the unascribed form under `LegalKernel/Test/**`
-    and `Lex/Test/**`.  Pre-existing occurrences are frozen in
-    `tools/api_stability_allowlist.txt` so the debt is bounded and
-    burns down; anything new fails the build.
+    and `Lex/Test/**`, with no allowlist (QG.4 ascribed the historical
+    pins and deleted it).
 
     Exit semantics:
-      * 0 — every unascribed pin is allowlisted.
-      * 1 — at least one new unascribed pin. -/
+      * 0 — no unascribed pin.
+      * 1 — at least one unascribed pin. -/
 @[default_target]
 lean_exe api_stability_audit where
   root := `ApiStabilityAudit
@@ -323,6 +322,78 @@ lean_exe naming_audit where
 @[default_target]
 lean_exe deferral_audit where
   root := `DeferralAudit
+  supportInterpreter := true
+
+/-- Declaration-registry library (remediation plan QG.0): loads the
+    compiled environment and answers which theorems exist, where, and
+    which carry `@[headline]` / `@[witness_for]` / `@[api]`.  Shared by
+    the `decl_registry` executable, the gates built on it, and the test
+    driver's self-tests. -/
+lean_lib DeclRegistryLib where
+  roots := #[`Tools.DeclRegistry]
+
+/-- QG.0 — `lake exe decl_registry --list` prints every theorem with
+    its module and tags; `--headlines` prints the headline set. -/
+@[default_target]
+lean_exe decl_registry where
+  root := `DeclRegistry
+  supportInterpreter := true
+
+/-- QG.1 — axiom-sweep library (`collectAxioms` over every non-test
+    theorem), shared by the executable and the test driver. -/
+lean_lib AxiomSweepLib where
+  roots := #[`Tools.AxiomSweep]
+
+/-- QG.1 — `lake exe axiom_sweep` fails on any non-test theorem whose
+    axiom footprint leaves `propext` / `Classical.choice` /
+    `Quot.sound` (a `sorry` shows up as `sorryAx`). -/
+@[default_target]
+lean_exe axiom_sweep where
+  root := `AxiomSweep
+  supportInterpreter := true
+
+/-- QG.2 — vacuity-gate library: every headline with Prop hypotheses
+    needs a `@[witness_for]` of the mechanically derived type. -/
+lean_lib VacuityGateLib where
+  roots := #[`Tools.VacuityGate]
+
+/-- QG.2 — `lake exe vacuity_gate [--report-only]`. -/
+@[default_target]
+lean_exe vacuity_gate where
+  root := `VacuityGate
+  supportInterpreter := true
+
+/-- TR.4 — headline-table library: renders the type-level-properties
+    table of `CLAUDE.md` from the headline attributes. -/
+lean_lib HeadlineTableLib where
+  roots := #[`Tools.HeadlineTable]
+
+/-- TR.4 — `lake exe headline_table [--check]`. -/
+@[default_target]
+lean_exe headline_table where
+  root := `HeadlineTable
+  supportInterpreter := true
+
+/-- QG.10 — statement-check library: each headline's elaborated
+    statement against its reviewed text. -/
+lean_lib StatementCheckLib where
+  roots := #[`Tools.StatementCheck]
+
+/-- QG.10 — `lake exe statement_check [--write]`. -/
+@[default_target]
+lean_exe statement_check where
+  root := `StatementCheck
+  supportInterpreter := true
+
+/-- QG.3 — consumer-report library: theorems with no reference from
+    another non-test module that are neither headline nor API. -/
+lean_lib ConsumerReportLib where
+  roots := #[`Tools.ConsumerReport]
+
+/-- QG.3 — `lake exe consumer_report [--fail | --summary]`. -/
+@[default_target]
+lean_exe consumer_report where
+  root := `ConsumerReport
   supportInterpreter := true
 
 /-- AR.9 / M-10 — production-import-of-test-module audit.  Scans

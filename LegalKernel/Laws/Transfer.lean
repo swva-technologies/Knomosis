@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -40,6 +40,7 @@ import LegalKernel.Kernel
 import LegalKernel.Conservation
 import LegalKernel.Laws.AmountBound
 import Lex.DSL.Law
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace Laws
@@ -207,6 +208,7 @@ private theorem transfer_arithmetic
     sender, credit at receiver) and feed the resulting Nat equations
     to the `transfer_arithmetic` helper, which discharges the linear
     system with a single `omega` call. -/
+@[headline "Phase 2" "Transfer conserves supply"]
 theorem transfer_conserves
     (r : ResourceId) (sender receiver : ActorId) (amount : Amount)
     (s : State) (hpre : (transfer r sender receiver amount).pre s) :

@@ -4,7 +4,7 @@
   Copyright (C) 2026  Adam Hall
   This program comes with ABSOLUTELY NO WARRANTY.
   This is free software, and you are welcome to redistribute it
-  under certain conditions. See: https://github.com/hatter6822/Knomosis/blob/main/LICENSE
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
 /-
@@ -498,38 +498,305 @@ def tests : List TestCase :=
     { name := "GP.9.1: term-level API stability (law + accounting)"
     , body := do
         -- Kernel leg.
-        let _l0 := @Laws.claimBudgetRefund
-        let _l1 := @Laws.claimBudgetRefund_apply_eq_transfer
-        let _l2 := @Laws.claimBudgetRefund_conserves
-        let _l3 := @Laws.claimBudgetRefund_other_resource_untouched
-        let _l4 := @Laws.claimBudgetRefund_does_not_touch_other_resources
-        let _l5 := @Laws.claimBudgetRefund_conserves_other_resource
-        let _l6 := @Laws.claimBudgetRefund_pool_debited
-        let _l7 := @Laws.claimBudgetRefund_claimant_credited
-        let _l8 := @Laws.claimBudgetRefund_other_actor_untouched
-        let _l9 := @Laws.claimBudgetRefund_isConservative
-        let _l10 := @Laws.claimBudgetRefund_isMonotonic
-        let _l11 := @Laws.claimBudgetRefund_localTo
-        let _l12 := @Laws.claimBudgetRefund_freezePreserving
+        let _l0 :
+            LegalKernel.ActorId →
+              LegalKernel.ActorId →
+                LegalKernel.ResourceId → LegalKernel.Amount → LegalKernel.Transition :=
+          @Laws.claimBudgetRefund
+        let _l1 :
+            ∀ (claimant poolActor : LegalKernel.ActorId) (gasResource : LegalKernel.ResourceId)
+              (refundAmount : LegalKernel.Amount) (s : LegalKernel.State),
+              (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                      refundAmount).apply_impl
+                  s =
+                (LegalKernel.Laws.transfer gasResource poolActor claimant
+                      refundAmount).apply_impl
+                  s :=
+          @Laws.claimBudgetRefund_apply_eq_transfer
+        let _l2 :
+            ∀ (claimant poolActor : LegalKernel.ActorId) (gasResource : LegalKernel.ResourceId)
+              (refundAmount : LegalKernel.Amount) (s : LegalKernel.State),
+              (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                      refundAmount).pre
+                  s →
+                LegalKernel.TotalSupply
+                    (LegalKernel.step_impl s
+                      (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                        refundAmount))
+                    gasResource =
+                  LegalKernel.TotalSupply s gasResource :=
+          @Laws.claimBudgetRefund_conserves
+        let _l3 :
+            ∀ (claimant poolActor : LegalKernel.ActorId)
+              (gasResource r' : LegalKernel.ResourceId) (refundAmount : LegalKernel.Amount)
+              (s : LegalKernel.State),
+              gasResource ≠ r' →
+                (LegalKernel.step_impl s
+                        (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                          refundAmount)).balances[r']? =
+                  s.balances[r']? :=
+          @Laws.claimBudgetRefund_other_resource_untouched
+        let _l4 :
+            ∀ (claimant poolActor : LegalKernel.ActorId)
+              (gasResource r' : LegalKernel.ResourceId) (refundAmount : LegalKernel.Amount)
+              (a : LegalKernel.ActorId) (s : LegalKernel.State),
+              gasResource ≠ r' →
+                LegalKernel.getBalance
+                    (LegalKernel.step_impl s
+                      (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                        refundAmount))
+                    r' a =
+                  LegalKernel.getBalance s r' a :=
+          @Laws.claimBudgetRefund_does_not_touch_other_resources
+        let _l5 :
+            ∀ (claimant poolActor : LegalKernel.ActorId)
+              (gasResource r' : LegalKernel.ResourceId) (refundAmount : LegalKernel.Amount)
+              (s : LegalKernel.State),
+              gasResource ≠ r' →
+                LegalKernel.TotalSupply
+                    (LegalKernel.step_impl s
+                      (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                        refundAmount))
+                    r' =
+                  LegalKernel.TotalSupply s r' :=
+          @Laws.claimBudgetRefund_conserves_other_resource
+        let _l6 :
+            ∀ (claimant poolActor : LegalKernel.ActorId) (gasResource : LegalKernel.ResourceId)
+              (refundAmount : LegalKernel.Amount) (s : LegalKernel.State),
+              (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                      refundAmount).pre
+                  s →
+                poolActor ≠ claimant →
+                  LegalKernel.getBalance
+                      (LegalKernel.step_impl s
+                        (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                          refundAmount))
+                      gasResource poolActor =
+                    LegalKernel.getBalance s gasResource poolActor - refundAmount :=
+          @Laws.claimBudgetRefund_pool_debited
+        let _l7 :
+            ∀ (claimant poolActor : LegalKernel.ActorId) (gasResource : LegalKernel.ResourceId)
+              (refundAmount : LegalKernel.Amount) (s : LegalKernel.State),
+              (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                      refundAmount).pre
+                  s →
+                claimant ≠ poolActor →
+                  LegalKernel.getBalance
+                      (LegalKernel.step_impl s
+                        (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                          refundAmount))
+                      gasResource claimant =
+                    LegalKernel.getBalance s gasResource claimant + refundAmount :=
+          @Laws.claimBudgetRefund_claimant_credited
+        let _l8 :
+            ∀ (claimant poolActor : LegalKernel.ActorId) (gasResource : LegalKernel.ResourceId)
+              (refundAmount : LegalKernel.Amount) (other : LegalKernel.ActorId)
+              (s : LegalKernel.State),
+              (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                      refundAmount).pre
+                  s →
+                other ≠ claimant →
+                  other ≠ poolActor →
+                    LegalKernel.getBalance
+                        (LegalKernel.step_impl s
+                          (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                            refundAmount))
+                        gasResource other =
+                      LegalKernel.getBalance s gasResource other :=
+          @Laws.claimBudgetRefund_other_actor_untouched
+        let _l9 :
+            ∀ (claimant poolActor : LegalKernel.ActorId) (gasResource : LegalKernel.ResourceId)
+              (refundAmount : LegalKernel.Amount),
+              LegalKernel.IsConservative
+                (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource refundAmount) :=
+          @Laws.claimBudgetRefund_isConservative
+        let _l10 :
+            ∀ (claimant poolActor : LegalKernel.ActorId) (gasResource : LegalKernel.ResourceId)
+              (refundAmount : LegalKernel.Amount),
+              LegalKernel.IsMonotonic
+                (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource refundAmount) :=
+          @Laws.claimBudgetRefund_isMonotonic
+        let _l11 :
+            ∀ (claimant poolActor : LegalKernel.ActorId) (gasResource : LegalKernel.ResourceId)
+              (refundAmount : LegalKernel.Amount),
+              LegalKernel.LocalTo [gasResource]
+                (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource refundAmount) :=
+          @Laws.claimBudgetRefund_localTo
+        let _l12 :
+            ∀ (claimant poolActor : LegalKernel.ActorId) (gasResource : LegalKernel.ResourceId)
+              (refundAmount : LegalKernel.Amount) (S : List LegalKernel.ResourceId),
+              ¬gasResource ∈ S →
+                LegalKernel.FreezePreserving S
+                  (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                    refundAmount) :=
+          @Laws.claimBudgetRefund_freezePreserving
         -- Accounting layer.
-        let _a0 := @refundableBudget
-        let _a1 := @refundAmount
-        let _a2 := @refundableBudget_le_currentBudget
-        let _a3 := @refundableBudget_eq_zero_of_le_reserves
-        let _a4 := @refundableBudget_eq_zero_at_free_tier
-        let _a5 := @sufficient_of_refundableBudget_pos
-        let _a6 := @refund_consume_succeeds
-        let _a7 := @currentBudget_after_refund_consume
-        let _a8 := @currentBudget_after_refund_ge_free_tier
-        let _a9 := @currentBudget_after_refund_lt
-        let _a10 := @currentBudget_after_refund_other
-        let _a11 := @refundAmount_le_of_budgetUnits_le
-        let _a12 := @refundAmount_le_deposit_fee
-        let _a13 := @refundAmount_le_max
-        let _a14 := @refund_pre_iff_pool_solvent
-        let _a14b := @refund_pre_implies_pool_solvent
-        let _a15 := @refund_pays_exact_amount_from_pool
-        let _a16 := @refund_conserves_supply
+        let _a0 :
+            LegalKernel.Authority.EpochBudgetState → LegalKernel.ActorId → Nat → Nat → Nat → Nat :=
+          @refundableBudget
+        let _a1 :
+            Nat → Nat → Nat :=
+          @refundAmount
+        let _a2 :
+            ∀ (ebs : LegalKernel.Authority.EpochBudgetState) (a : LegalKernel.ActorId)
+              (now freeTier actionCost : Nat),
+              LegalKernel.Bridge.refundableBudget ebs a now freeTier actionCost ≤
+                LegalKernel.Authority.EpochBudgetState.currentBudget ebs a now freeTier :=
+          @refundableBudget_le_currentBudget
+        let _a3 :
+            ∀ (ebs : LegalKernel.Authority.EpochBudgetState) (a : LegalKernel.ActorId)
+              (now freeTier actionCost : Nat),
+              LegalKernel.Authority.EpochBudgetState.currentBudget ebs a now freeTier ≤
+                  actionCost + freeTier →
+                LegalKernel.Bridge.refundableBudget ebs a now freeTier actionCost = 0 :=
+          @refundableBudget_eq_zero_of_le_reserves
+        let _a4 :
+            ∀ (ebs : LegalKernel.Authority.EpochBudgetState) (a : LegalKernel.ActorId)
+              (now freeTier actionCost : Nat),
+              LegalKernel.Authority.EpochBudgetState.currentBudget ebs a now freeTier ≤
+                  freeTier →
+                LegalKernel.Bridge.refundableBudget ebs a now freeTier actionCost = 0 :=
+          @refundableBudget_eq_zero_at_free_tier
+        let _a5 :
+            ∀ (ebs : LegalKernel.Authority.EpochBudgetState) (a : LegalKernel.ActorId)
+              (now freeTier actionCost : Nat),
+              0 < LegalKernel.Bridge.refundableBudget ebs a now freeTier actionCost →
+                actionCost + freeTier ≤
+                  LegalKernel.Authority.EpochBudgetState.currentBudget ebs a now freeTier :=
+          @sufficient_of_refundableBudget_pos
+        let _a6 :
+            ∀ (ebs : LegalKernel.Authority.EpochBudgetState) (a : LegalKernel.ActorId)
+              (now freeTier actionCost budgetUnits : Nat),
+              1 ≤ budgetUnits →
+                budgetUnits ≤
+                    LegalKernel.Bridge.refundableBudget ebs a now freeTier actionCost →
+                  ∃ ebs',
+                    LegalKernel.Authority.EpochBudgetState.consume ebs a now freeTier
+                        (actionCost + budgetUnits) =
+                      Option.some ebs' :=
+          @refund_consume_succeeds
+        let _a7 :
+            ∀ (ebs : LegalKernel.Authority.EpochBudgetState) (a : LegalKernel.ActorId)
+              (now freeTier actionCost budgetUnits : Nat)
+              (ebs' : LegalKernel.Authority.EpochBudgetState),
+              LegalKernel.Authority.EpochBudgetState.consume ebs a now freeTier
+                    (actionCost + budgetUnits) =
+                  Option.some ebs' →
+                LegalKernel.Authority.EpochBudgetState.currentBudget ebs' a now freeTier =
+                  LegalKernel.Authority.EpochBudgetState.currentBudget ebs a now freeTier -
+                    (actionCost + budgetUnits) :=
+          @currentBudget_after_refund_consume
+        let _a8 :
+            ∀ (ebs : LegalKernel.Authority.EpochBudgetState) (a : LegalKernel.ActorId)
+              (now freeTier actionCost budgetUnits : Nat)
+              (ebs' : LegalKernel.Authority.EpochBudgetState),
+              1 ≤ budgetUnits →
+                budgetUnits ≤
+                    LegalKernel.Bridge.refundableBudget ebs a now freeTier actionCost →
+                  LegalKernel.Authority.EpochBudgetState.consume ebs a now freeTier
+                        (actionCost + budgetUnits) =
+                      Option.some ebs' →
+                    freeTier ≤
+                      LegalKernel.Authority.EpochBudgetState.currentBudget ebs' a now freeTier :=
+          @currentBudget_after_refund_ge_free_tier
+        let _a9 :
+            ∀ (ebs : LegalKernel.Authority.EpochBudgetState) (a : LegalKernel.ActorId)
+              (now freeTier actionCost budgetUnits : Nat)
+              (ebs' : LegalKernel.Authority.EpochBudgetState),
+              1 ≤ budgetUnits →
+                LegalKernel.Authority.EpochBudgetState.consume ebs a now freeTier
+                      (actionCost + budgetUnits) =
+                    Option.some ebs' →
+                  LegalKernel.Authority.EpochBudgetState.currentBudget ebs' a now freeTier <
+                    LegalKernel.Authority.EpochBudgetState.currentBudget ebs a now freeTier :=
+          @currentBudget_after_refund_lt
+        let _a10 :
+            ∀ (ebs : LegalKernel.Authority.EpochBudgetState) (a a' : LegalKernel.ActorId)
+              (now freeTier actionCost budgetUnits : Nat)
+              (ebs' : LegalKernel.Authority.EpochBudgetState),
+              LegalKernel.Authority.EpochBudgetState.consume ebs a now freeTier
+                    (actionCost + budgetUnits) =
+                  Option.some ebs' →
+                a ≠ a' →
+                  LegalKernel.Authority.EpochBudgetState.currentBudget ebs' a' now freeTier =
+                    LegalKernel.Authority.EpochBudgetState.currentBudget ebs a' now freeTier :=
+          @currentBudget_after_refund_other
+        let _a11 :
+            ∀ (budgetUnits budgetUnits' weiPerBudgetUnit : Nat),
+              budgetUnits ≤ budgetUnits' →
+                LegalKernel.Bridge.refundAmount budgetUnits weiPerBudgetUnit ≤
+                  LegalKernel.Bridge.refundAmount budgetUnits' weiPerBudgetUnit :=
+          @refundAmount_le_of_budgetUnits_le
+        let _a12 :
+            ∀ (poolAmount weiPerBudgetUnit : Nat),
+              LegalKernel.Bridge.refundAmount (poolAmount / weiPerBudgetUnit) weiPerBudgetUnit ≤
+                poolAmount :=
+          @refundAmount_le_deposit_fee
+        let _a13 :
+            ∀ (ebs : LegalKernel.Authority.EpochBudgetState) (a : LegalKernel.ActorId)
+              (now freeTier actionCost budgetUnits weiPerBudgetUnit : Nat),
+              budgetUnits ≤ LegalKernel.Bridge.refundableBudget ebs a now freeTier actionCost →
+                LegalKernel.Bridge.refundAmount budgetUnits weiPerBudgetUnit ≤
+                  LegalKernel.Bridge.refundAmount
+                    (LegalKernel.Bridge.refundableBudget ebs a now freeTier actionCost)
+                    weiPerBudgetUnit :=
+          @refundAmount_le_max
+        let _a14 :
+            ∀ (claimant poolActor : LegalKernel.ActorId) (gasResource : LegalKernel.ResourceId)
+              (refundAmt : LegalKernel.Amount) (s : LegalKernel.State),
+              (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource refundAmt).pre
+                  s ↔
+                refundAmt ≤ LegalKernel.getBalance s gasResource poolActor ∧
+                  LegalKernel.Laws.AmountBounded
+                    (LegalKernel.setBalance s gasResource poolActor
+                      (LegalKernel.getBalance s gasResource poolActor - refundAmt))
+                    gasResource claimant refundAmt :=
+          @refund_pre_iff_pool_solvent
+        let _a14b :
+            ∀ (claimant poolActor : LegalKernel.ActorId) (gasResource : LegalKernel.ResourceId)
+              (refundAmt : LegalKernel.Amount) (s : LegalKernel.State),
+              (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource refundAmt).pre
+                  s →
+                refundAmt ≤ LegalKernel.getBalance s gasResource poolActor :=
+          @refund_pre_implies_pool_solvent
+        let _a15 :
+            ∀ (claimant : LegalKernel.ActorId) (gasResource : LegalKernel.ResourceId)
+              (budgetUnits weiPerBudgetUnit : Nat) (s : LegalKernel.State),
+              claimant ≠ LegalKernel.Bridge.gasPoolActor →
+                (LegalKernel.Laws.claimBudgetRefund claimant LegalKernel.Bridge.gasPoolActor
+                        gasResource
+                        (LegalKernel.Bridge.refundAmount budgetUnits weiPerBudgetUnit)).pre
+                    s →
+                  LegalKernel.getBalance
+                        (LegalKernel.step_impl s
+                          (LegalKernel.Laws.claimBudgetRefund claimant
+                            LegalKernel.Bridge.gasPoolActor gasResource
+                            (LegalKernel.Bridge.refundAmount budgetUnits weiPerBudgetUnit)))
+                        gasResource claimant =
+                      LegalKernel.getBalance s gasResource claimant +
+                        LegalKernel.Bridge.refundAmount budgetUnits weiPerBudgetUnit ∧
+                    LegalKernel.getBalance
+                        (LegalKernel.step_impl s
+                          (LegalKernel.Laws.claimBudgetRefund claimant
+                            LegalKernel.Bridge.gasPoolActor gasResource
+                            (LegalKernel.Bridge.refundAmount budgetUnits weiPerBudgetUnit)))
+                        gasResource LegalKernel.Bridge.gasPoolActor =
+                      LegalKernel.getBalance s gasResource LegalKernel.Bridge.gasPoolActor -
+                        LegalKernel.Bridge.refundAmount budgetUnits weiPerBudgetUnit :=
+          @refund_pays_exact_amount_from_pool
+        let _a16 :
+            ∀ (claimant poolActor : LegalKernel.ActorId)
+              (gasResource r : LegalKernel.ResourceId) (refundAmt : LegalKernel.Amount)
+              (s : LegalKernel.State),
+              (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource refundAmt).pre
+                  s →
+                LegalKernel.TotalSupply
+                    (LegalKernel.step_impl s
+                      (LegalKernel.Laws.claimBudgetRefund claimant poolActor gasResource
+                        refundAmt))
+                    r =
+                  LegalKernel.TotalSupply s r :=
+          @refund_conserves_supply
         -- Ascribed rather than merely named: the locality claim IS the
         -- three hypotheses plus the equation, and a bare `let _ := @thm`
         -- would survive any of them changing.
@@ -549,10 +816,30 @@ def tests : List TestCase :=
   , { name := "GP.9.1: term-level API stability (Action layer + admission gate)"
     , body := do
         -- Signable-action wiring.
-        let _t0 := @Authority.Action.toTransition_claimBudgetRefund
-        let _t1 := @Authority.claimBudgetRefund_gate
-        let _t2 := @Authority.refundConsumeExtra
-        let _t3 := @Authority.refundConsumeExtra_eq_zero_of_ne_refund
+        let _t0 :
+            ∀ (gasResource : LegalKernel.ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
+              (poolActor signer : LegalKernel.ActorId),
+              LegalKernel.Authority.Action.toTransition
+                  (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
+                    weiPerBudgetUnit poolActor)
+                  signer =
+                LegalKernel.Laws.claimBudgetRefund signer poolActor gasResource
+                  (budgetUnits * weiPerBudgetUnit) :=
+          @Authority.Action.toTransition_claimBudgetRefund
+        let _t1 :
+            LegalKernel.Authority.Action →
+              LegalKernel.ActorId →
+                LegalKernel.Authority.ExtendedState → (LegalKernel.ResourceId → Nat) → Bool :=
+          @Authority.claimBudgetRefund_gate
+        let _t2 :
+            LegalKernel.Authority.Action → Nat :=
+          @Authority.refundConsumeExtra
+        let _t3 :
+            ∀ (action : LegalKernel.Authority.Action),
+              (∀ (gr : LegalKernel.ResourceId) (bu w : Nat) (pa : LegalKernel.ActorId),
+                  action ≠ LegalKernel.Authority.Action.claimBudgetRefund gr bu w pa) →
+                LegalKernel.Authority.refundConsumeExtra action = 0 :=
+          @Authority.refundConsumeExtra_eq_zero_of_ne_refund
         let _t4 : ∀ (action : Action) (signer : ActorId) (es : ExtendedState)
             (refundRate : ResourceId → Nat),
             (∀ (gr : ResourceId) (bu w : Nat) (pa : ActorId),
@@ -560,14 +847,190 @@ def tests : List TestCase :=
             Authority.claimBudgetRefund_gate action signer es refundRate = true :=
           Authority.claimBudgetRefund_gate_true_of_ne
         -- Admission-gate soundness theorems (kernel).
-        let _t5 := @Authority.claimBudgetRefund_gate_characterization
-        let _t6 := @Authority.admission_refund_consumes_budget
-        let _t7 := @Authority.admission_refund_preserves_free_tier
-        let _t8 := @Authority.refund_rejected_when_pool_not_canonical
-        let _t8b := @Authority.refund_rejected_when_non_canonical_resource
-        let _t9 := @Authority.refund_rejected_when_rate_mismatch
-        let _t10 := @Authority.refund_rejected_when_over_refundable
-        let _t11 := @Authority.refund_rejected_when_pool_insolvent
+        let _t5 :
+            ∀ (gasResource : LegalKernel.ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
+              (poolActor signer : LegalKernel.ActorId)
+              (es : LegalKernel.Authority.ExtendedState)
+              (refundRate : LegalKernel.ResourceId → Nat)
+              (freeTier actionCost currentEpoch : Nat),
+              es.budgetPolicy =
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                (LegalKernel.Authority.claimBudgetRefund_gate
+                      (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
+                        weiPerBudgetUnit poolActor)
+                      signer es refundRate =
+                    Bool.true ↔
+                  signer ≠ LegalKernel.Bridge.bridgeActor ∧
+                    signer ≠ poolActor ∧
+                      poolActor = LegalKernel.Bridge.gasPoolActor ∧
+                        (gasResource = 0 ∨ gasResource = 1) ∧
+                          weiPerBudgetUnit = refundRate gasResource ∧
+                            1 ≤ weiPerBudgetUnit ∧
+                              1 ≤ budgetUnits ∧
+                                budgetUnits ≤
+                                    LegalKernel.Bridge.refundableBudget es.epochBudgets signer
+                                      currentEpoch freeTier actionCost ∧
+                                  LegalKernel.getBalance es.base gasResource poolActor ≥
+                                    budgetUnits * weiPerBudgetUnit) :=
+          @Authority.claimBudgetRefund_gate_characterization
+        let _t6 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState) (gasResource : LegalKernel.ResourceId)
+              (budgetUnits weiPerBudgetUnit : Nat) (poolActor signer : LegalKernel.ActorId)
+              (nonce : LegalKernel.Authority.Nonce) (sig : LegalKernel.Authority.Signature)
+              (h :
+                LegalKernel.Authority.AdmissibleWith verify P d es
+                  {
+                    action :=
+                      LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
+                        weiPerBudgetUnit poolActor,
+                    signer := signer, nonce := nonce, sig := sig })
+              (refundRate : LegalKernel.ResourceId → Nat)
+              (freeTier actionCost currentEpoch : Nat),
+              es.budgetPolicy =
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                signer ≠ LegalKernel.Bridge.bridgeActor →
+                  LegalKernel.Authority.claimBudgetRefund_gate
+                        (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
+                          weiPerBudgetUnit poolActor)
+                        signer es refundRate =
+                      Bool.true →
+                    ∀ (es' : LegalKernel.Authority.ExtendedState),
+                      LegalKernel.Authority.apply_admissible_with_budget verify P d es
+                            {
+                              action :=
+                                LegalKernel.Authority.Action.claimBudgetRefund gasResource
+                                  budgetUnits weiPerBudgetUnit poolActor,
+                              signer := signer, nonce := nonce, sig := sig }
+                            h refundRate =
+                          Option.some es' →
+                        LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                            signer currentEpoch freeTier =
+                          LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                              signer currentEpoch freeTier -
+                            (actionCost + budgetUnits) :=
+          @Authority.admission_refund_consumes_budget
+        let _t7 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState) (gasResource : LegalKernel.ResourceId)
+              (budgetUnits weiPerBudgetUnit : Nat) (poolActor signer : LegalKernel.ActorId)
+              (nonce : LegalKernel.Authority.Nonce) (sig : LegalKernel.Authority.Signature)
+              (h :
+                LegalKernel.Authority.AdmissibleWith verify P d es
+                  {
+                    action :=
+                      LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
+                        weiPerBudgetUnit poolActor,
+                    signer := signer, nonce := nonce, sig := sig })
+              (refundRate : LegalKernel.ResourceId → Nat)
+              (freeTier actionCost currentEpoch : Nat),
+              es.budgetPolicy =
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                signer ≠ LegalKernel.Bridge.bridgeActor →
+                  LegalKernel.Authority.claimBudgetRefund_gate
+                        (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
+                          weiPerBudgetUnit poolActor)
+                        signer es refundRate =
+                      Bool.true →
+                    ∀ (es' : LegalKernel.Authority.ExtendedState),
+                      LegalKernel.Authority.apply_admissible_with_budget verify P d es
+                            {
+                              action :=
+                                LegalKernel.Authority.Action.claimBudgetRefund gasResource
+                                  budgetUnits weiPerBudgetUnit poolActor,
+                              signer := signer, nonce := nonce, sig := sig }
+                            h refundRate =
+                          Option.some es' →
+                        freeTier ≤
+                          LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                            signer currentEpoch freeTier :=
+          @Authority.admission_refund_preserves_free_tier
+        let _t8 :
+            ∀ (gasResource : LegalKernel.ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
+              (poolActor signer : LegalKernel.ActorId)
+              (es : LegalKernel.Authority.ExtendedState)
+              (refundRate : LegalKernel.ResourceId → Nat)
+              (freeTier actionCost currentEpoch : Nat),
+              es.budgetPolicy =
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                poolActor ≠ LegalKernel.Bridge.gasPoolActor →
+                  LegalKernel.Authority.claimBudgetRefund_gate
+                      (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
+                        weiPerBudgetUnit poolActor)
+                      signer es refundRate ≠
+                    Bool.true :=
+          @Authority.refund_rejected_when_pool_not_canonical
+        let _t8b :
+            ∀ (gasResource : LegalKernel.ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
+              (poolActor signer : LegalKernel.ActorId)
+              (es : LegalKernel.Authority.ExtendedState)
+              (refundRate : LegalKernel.ResourceId → Nat)
+              (freeTier actionCost currentEpoch : Nat),
+              es.budgetPolicy =
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                gasResource ≠ 0 ∧ gasResource ≠ 1 →
+                  LegalKernel.Authority.claimBudgetRefund_gate
+                      (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
+                        weiPerBudgetUnit poolActor)
+                      signer es refundRate ≠
+                    Bool.true :=
+          @Authority.refund_rejected_when_non_canonical_resource
+        let _t9 :
+            ∀ (gasResource : LegalKernel.ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
+              (poolActor signer : LegalKernel.ActorId)
+              (es : LegalKernel.Authority.ExtendedState)
+              (refundRate : LegalKernel.ResourceId → Nat)
+              (freeTier actionCost currentEpoch : Nat),
+              es.budgetPolicy =
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                weiPerBudgetUnit ≠ refundRate gasResource →
+                  LegalKernel.Authority.claimBudgetRefund_gate
+                      (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
+                        weiPerBudgetUnit poolActor)
+                      signer es refundRate ≠
+                    Bool.true :=
+          @Authority.refund_rejected_when_rate_mismatch
+        let _t10 :
+            ∀ (gasResource : LegalKernel.ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
+              (poolActor signer : LegalKernel.ActorId)
+              (es : LegalKernel.Authority.ExtendedState)
+              (refundRate : LegalKernel.ResourceId → Nat)
+              (freeTier actionCost currentEpoch : Nat),
+              es.budgetPolicy =
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                budgetUnits >
+                    LegalKernel.Bridge.refundableBudget es.epochBudgets signer currentEpoch
+                      freeTier actionCost →
+                  LegalKernel.Authority.claimBudgetRefund_gate
+                      (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
+                        weiPerBudgetUnit poolActor)
+                      signer es refundRate ≠
+                    Bool.true :=
+          @Authority.refund_rejected_when_over_refundable
+        let _t11 :
+            ∀ (gasResource : LegalKernel.ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
+              (poolActor signer : LegalKernel.ActorId)
+              (es : LegalKernel.Authority.ExtendedState)
+              (refundRate : LegalKernel.ResourceId → Nat)
+              (freeTier actionCost currentEpoch : Nat),
+              es.budgetPolicy =
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                LegalKernel.getBalance es.base gasResource poolActor <
+                    budgetUnits * weiPerBudgetUnit →
+                  LegalKernel.Authority.claimBudgetRefund_gate
+                      (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
+                        weiPerBudgetUnit poolActor)
+                      signer es refundRate ≠
+                    Bool.true :=
+          @Authority.refund_rejected_when_pool_insolvent
         let _t11b : ∀ (gasResource : ResourceId)
             (budgetUnits weiPerBudgetUnit : Nat) (poolActor signer : ActorId)
             (es : ExtendedState) (refundRate : ResourceId → Nat)
@@ -583,8 +1046,90 @@ def tests : List TestCase :=
         -- runtime entry's refund consume + free-tier preservation are
         -- proven for an ARBITRARY deployment `refundRate`, not only the
         -- disabled default.
-        let _t12 := @admission_consumes_budget_on_success_bridge
-        let _t13 := @admission_refund_consumes_budget_bridge
+        let _t12 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+              (freeTier actionCost currentEpoch : Nat),
+              es.budgetPolicy =
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                st.signer ≠ LegalKernel.Bridge.bridgeActor →
+                  (∀ (r : LegalKernel.ResourceId) (recipient poolActor : LegalKernel.ActorId)
+                      (ua pa : LegalKernel.Amount) (bg : Nat)
+                      (dep : LegalKernel.Bridge.DepositId) (sa : LegalKernel.Amount),
+                      st.action ≠
+                        LegalKernel.Authority.Action.depositWithFee r recipient poolActor ua pa
+                          bg dep sa) →
+                    (∀ (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+                        (pa : LegalKernel.ActorId),
+                        st.action ≠
+                          LegalKernel.Authority.Action.topUpActionBudget gr ga bi pa) →
+                      (∀ (recipient : LegalKernel.ActorId) (gr : LegalKernel.ResourceId)
+                          (ga : LegalKernel.Amount) (bi : Nat) (pa : LegalKernel.ActorId),
+                          st.action ≠
+                            LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi
+                              pa) →
+                        (∀ (gr : LegalKernel.ResourceId) (bu w : Nat)
+                            (pa : LegalKernel.ActorId),
+                            st.action ≠
+                              LegalKernel.Authority.Action.claimBudgetRefund gr bu w pa) →
+                          ∀ (es' : LegalKernel.Authority.ExtendedState),
+                            LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
+                                  st idx h =
+                                Option.some es' →
+                              LegalKernel.Authority.EpochBudgetState.currentBudget
+                                  es'.epochBudgets st.signer currentEpoch freeTier =
+                                LegalKernel.Authority.EpochBudgetState.currentBudget
+                                    es.epochBudgets st.signer currentEpoch freeTier -
+                                  actionCost :=
+          @admission_consumes_budget_on_success_bridge
+        let _t13 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState) (gasResource : LegalKernel.ResourceId)
+              (budgetUnits weiPerBudgetUnit : Nat) (poolActor signer : LegalKernel.ActorId)
+              (nonce : LegalKernel.Authority.Nonce) (sig : LegalKernel.Authority.Signature)
+              (idx : Nat)
+              (h :
+                LegalKernel.Bridge.BridgeAdmissibleWith verify P d es
+                  {
+                    action :=
+                      LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
+                        weiPerBudgetUnit poolActor,
+                    signer := signer, nonce := nonce, sig := sig })
+              (refundRate : LegalKernel.ResourceId → Nat)
+              (freeTier actionCost currentEpoch : Nat),
+              es.budgetPolicy =
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                signer ≠ LegalKernel.Bridge.bridgeActor →
+                  LegalKernel.Authority.claimBudgetRefund_gate
+                        (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
+                          weiPerBudgetUnit poolActor)
+                        signer es refundRate =
+                      Bool.true →
+                    ∀ (es' : LegalKernel.Authority.ExtendedState),
+                      LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
+                            {
+                              action :=
+                                LegalKernel.Authority.Action.claimBudgetRefund gasResource
+                                  budgetUnits weiPerBudgetUnit poolActor,
+                              signer := signer, nonce := nonce, sig := sig }
+                            idx h refundRate =
+                          Option.some es' →
+                        LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
+                            signer currentEpoch freeTier =
+                          LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
+                              signer currentEpoch freeTier -
+                            (actionCost + budgetUnits) :=
+          @admission_refund_consumes_budget_bridge
         let _t14 : ∀ (verify : PublicKey → ByteArray → Signature → Bool)
             (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
             (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
@@ -611,8 +1156,40 @@ def tests : List TestCase :=
           admission_refund_preserves_free_tier_bridge
         -- The four rate-generic agreement corollaries the mirrors rest on
         -- now thread `refundRate` (the S1 generalisation).
-        let _t15 := @apply_bridge_admissible_with_budget_epochBudgets_eq
-        let _t16 := @apply_bridge_admissible_with_budget_none_iff
+        let _t15 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+              (refundRate : optParam (LegalKernel.ResourceId → Nat) fun _ => 0),
+              Option.map (fun e => e.epochBudgets)
+                  (LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
+                    refundRate) =
+                Option.map (fun e => e.epochBudgets)
+                  (LegalKernel.Authority.apply_admissible_with_budget verify P d es st
+                    (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h) refundRate) :=
+          @apply_bridge_admissible_with_budget_epochBudgets_eq
+        let _t16 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState)
+              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+              (refundRate : optParam (LegalKernel.ResourceId → Nat) fun _ => 0),
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
+                    refundRate =
+                  Option.none ↔
+                LegalKernel.Authority.apply_admissible_with_budget verify P d es st
+                    (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h) refundRate =
+                  Option.none :=
+          @apply_bridge_admissible_with_budget_none_iff
         let _t17 : ∀ (verify : PublicKey → ByteArray → Signature → Bool)
             (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
             (st : SignedAction) (idx : Nat)
@@ -629,12 +1206,112 @@ def tests : List TestCase :=
         -- closing the top-up → refund pool-drain vector (the topUp side of
         -- the refund mechanism: the rate pin alone could not bound how
         -- cheaply budget was acquired).
-        let _t18 := @Authority.topUpRoundTripCheck
-        let _t19 := @Authority.topUpRoundTripCheck_true_of_ne
-        let _t20 := @Authority.topUpRoundTripCheck_true_of_zero_rate
-        let _t21 := @Authority.topUpActionBudget_roundtrip_not_profitable
-        let _t22 := @Authority.topUpActionBudgetFor_roundtrip_not_profitable
-        let _t23 := @topUpActionBudget_roundtrip_not_profitable_bridge
+        let _t18 :
+            LegalKernel.Authority.Action → (LegalKernel.ResourceId → Nat) → Bool :=
+          @Authority.topUpRoundTripCheck
+        let _t19 :
+            ∀ (action : LegalKernel.Authority.Action)
+              (refundRate : LegalKernel.ResourceId → Nat),
+              (∀ (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
+                  (pa : LegalKernel.ActorId),
+                  action ≠ LegalKernel.Authority.Action.topUpActionBudget gr ga bi pa) →
+                (∀ (recipient : LegalKernel.ActorId) (gr : LegalKernel.ResourceId)
+                    (ga : LegalKernel.Amount) (bi : Nat) (pa : LegalKernel.ActorId),
+                    action ≠
+                      LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa) →
+                  LegalKernel.Authority.topUpRoundTripCheck action refundRate = Bool.true :=
+          @Authority.topUpRoundTripCheck_true_of_ne
+        let _t20 :
+            ∀ (action : LegalKernel.Authority.Action),
+              (LegalKernel.Authority.topUpRoundTripCheck action fun _ => 0) = Bool.true :=
+          @Authority.topUpRoundTripCheck_true_of_zero_rate
+        let _t21 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState) (gasResource : LegalKernel.ResourceId)
+              (gasAmount : LegalKernel.Amount) (budgetIncrement : Nat)
+              (poolActor signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+              (sig : LegalKernel.Authority.Signature)
+              (h :
+                LegalKernel.Authority.AdmissibleWith verify P d es
+                  {
+                    action :=
+                      LegalKernel.Authority.Action.topUpActionBudget gasResource gasAmount
+                        budgetIncrement poolActor,
+                    signer := signer, nonce := nonce, sig := sig })
+              (refundRate : LegalKernel.ResourceId → Nat)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Authority.apply_admissible_with_budget verify P d es
+                    {
+                      action :=
+                        LegalKernel.Authority.Action.topUpActionBudget gasResource gasAmount
+                          budgetIncrement poolActor,
+                      signer := signer, nonce := nonce, sig := sig }
+                    h refundRate =
+                  Option.some es' →
+                budgetIncrement * refundRate gasResource ≤ gasAmount :=
+          @Authority.topUpActionBudget_roundtrip_not_profitable
+        let _t22 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
+              (gasResource : LegalKernel.ResourceId) (gasAmount : LegalKernel.Amount)
+              (budgetIncrement : Nat) (poolActor signer : LegalKernel.ActorId)
+              (nonce : LegalKernel.Authority.Nonce) (sig : LegalKernel.Authority.Signature)
+              (h :
+                LegalKernel.Authority.AdmissibleWith verify P d es
+                  {
+                    action :=
+                      LegalKernel.Authority.Action.topUpActionBudgetFor recipient gasResource
+                        gasAmount budgetIncrement poolActor,
+                    signer := signer, nonce := nonce, sig := sig })
+              (refundRate : LegalKernel.ResourceId → Nat)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Authority.apply_admissible_with_budget verify P d es
+                    {
+                      action :=
+                        LegalKernel.Authority.Action.topUpActionBudgetFor recipient gasResource
+                          gasAmount budgetIncrement poolActor,
+                      signer := signer, nonce := nonce, sig := sig }
+                    h refundRate =
+                  Option.some es' →
+                budgetIncrement * refundRate gasResource ≤ gasAmount :=
+          @Authority.topUpActionBudgetFor_roundtrip_not_profitable
+        let _t23 :
+            ∀
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es : LegalKernel.Authority.ExtendedState) (gasResource : LegalKernel.ResourceId)
+              (gasAmount : LegalKernel.Amount) (budgetIncrement : Nat)
+              (poolActor signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
+              (sig : LegalKernel.Authority.Signature) (idx : Nat)
+              (h :
+                LegalKernel.Bridge.BridgeAdmissibleWith verify P d es
+                  {
+                    action :=
+                      LegalKernel.Authority.Action.topUpActionBudget gasResource gasAmount
+                        budgetIncrement poolActor,
+                    signer := signer, nonce := nonce, sig := sig })
+              (refundRate : LegalKernel.ResourceId → Nat)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
+                    {
+                      action :=
+                        LegalKernel.Authority.Action.topUpActionBudget gasResource gasAmount
+                          budgetIncrement poolActor,
+                      signer := signer, nonce := nonce, sig := sig }
+                    idx h refundRate =
+                  Option.some es' →
+                budgetIncrement * refundRate gasResource ≤ gasAmount :=
+          @topUpActionBudget_roundtrip_not_profitable_bridge
         -- The economic seal, ascribed: the whole content is the final
         -- inequality, and a name-only pin would not notice it flipping.
         let _t24 : ∀ (verify : PublicKey → ByteArray → Signature → Bool)
