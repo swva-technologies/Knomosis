@@ -603,11 +603,15 @@
   source: docs/audits/21-solidity-deep-security-review.md#b2-bridge-emergency-roles-are-immutable-single-keys
   title: "Bridge emergency roles are immutable single keys"
   severity: low
-  status: open
+  status: closed
   owner: BF.3
   evidence:
-    - test: solidity/src/contracts/KnomosisBridge.sol::address public immutable boldCircuitBreaker
+    - file: solidity/src/contracts/KnomosisRoleMultisig.sol
+    - file: solidity/script/DeploySepolia.s.sol
     - file: docs/TRUST_MODEL.md
+    - test: solidity/test/KnomosisRoleMultisig.t.sol::test_quorumHaltsAndResumes
+    - test: solidity/test/BoldCircuitBreaker.t.sol::test_boldRoles_heldByRoleMultisigs
+    - note: "The BOLD breaker, BOLD admin and submission breaker are M-of-N role multisigs confined to their functions; a real broadcast refuses derived signers; TRUST_MODEL inventories every privileged role"
 
 - id: A21-2.1
   source: docs/audits/21-solidity-deep-security-review.md#21-first-slash-zeroes-the-entire-sequencer-stake

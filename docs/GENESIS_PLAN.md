@@ -6495,7 +6495,9 @@ full per-contract inventory lives in `solidity/README.md` and
     the ETH leg, or halt withdrawals (the "deposits halted,
     withdrawals continue" posture for a BOLD depeg).  The two roles
     MUST be distinct addresses and neither may be the bridge itself
-    (constructor-enforced).
+    (constructor-enforced).  The deployment gives each to its own
+    M-of-N `KnomosisRoleMultisig` confined to that role's functions,
+    never a single key (BF.3; `docs/TRUST_MODEL.md`).
   * `KnomosisDisputeVerifier.sol` (E.2, v1) — Three-variant
     dispute pipeline (`signatureInvalid`, `nonceMismatch`,
     `doubleApply`).  Upheld verdicts trigger
@@ -7016,7 +7018,8 @@ on `KnomosisBridge` — `boldCircuitBreaker` (pause / resume the BOLD
 deposit leg) and `boldAdmin` (tune the per-BOLD TVL cap within
 `[0, tvlCap]`).  Their authority is deliberately minimal: they cannot
 move funds, alter state roots, change any immutable, touch the ETH leg,
-or halt withdrawals, so a compromised role key degrades availability of
+or halt withdrawals, and each is held by an M-of-N `KnomosisRoleMultisig`
+(BF.3), so a compromised quorum degrades availability of
 *new BOLD deposits* at worst — it cannot cause loss of escrowed value
 or affect L2 kernel guarantees.  The optional Liquity-V2 branch-shutdown
 auto-trigger is permissionless and can only *close* the circuit when

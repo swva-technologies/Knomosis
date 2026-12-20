@@ -116,8 +116,8 @@ uint64 disputeWindowBlocks, address burnAddress)`
 | `weiPerBudgetUnitEth` / `weiPerBudgetUnitBold` | wei/unit | IC-6 | Convert deposited fee value into action-budget units.  **Guard:** non-zero (`WeiPerBudgetUnitTooSmall`).  Sets how much execution a fee buys; calibrate against per-action L1 cost. |
 | `boldTvlCap` | wei | §5 (per-asset bound) | Per-BOLD TVL sub-cap.  **Guard:** `≤ tvlCap` (`BoldTvlCapExceedsGlobal`).  Bounds single-asset (BOLD) exposure; the circuit breaker + Liquity auto-trigger are the dynamic complements. |
 | `ammSeedRatioBps` | bps | §5 | Fraction of each pool-fee deposit routed to AMM liquidity.  **Guard:** `≤ MAX_AMM_SEED_RATIO_BPS`.  `0` disables the AMM (pre-v1.3 behaviour). |
-| `boldCircuitBreaker` | address | §5 | Emergency BOLD-pause role.  Cannot move funds / alter roots / change immutables (blast radius minimised).  **Recommendation (audit-21 B.2):** a multisig; immutable single keys are a liveness/griefing risk remediable only by migration. |
-| `boldAdmin` | address | §5 | `setBoldTvlCap` role.  Same multisig recommendation; must be distinct from `boldCircuitBreaker`. |
+| `boldCircuitBreaker` | address | §5 | Emergency BOLD-pause role.  Cannot move funds / alter roots / change immutables.  Held by a `KnomosisRoleMultisig` (`KNOMOSIS_BOLD_BREAKER_SIGNERS` / `_THRESHOLD`, floor 2) that may call only `closeBoldCircuit` / `openBoldCircuit` (BF.3, audit-21 B.2). |
+| `boldAdmin` | address | §5 | `setBoldTvlCap` role.  Held by its own `KnomosisRoleMultisig` (`KNOMOSIS_BOLD_ADMIN_SIGNERS` / `_THRESHOLD`) that may call only `setBoldTvlCap`; distinct from `boldCircuitBreaker`. |
 | `ammDisasterRecovery` | address | §5 | The only caller of `emergencyDisableAmm()`.  **Guard:** required non-zero on a *functional* AMM (BOLD-enabled with `ammSeedRatioBps > 0`) — `AmmDisasterRecoveryRequired`; `!= address(this)`.  **Set this to the `KnomosisAmmDisasterRecoveryMultisig` (§6).** |
 
 Wiring/identity fields (`knomosisVersionTag`, `deploymentId`, `attestor`,

@@ -459,9 +459,11 @@ with address / string checks).
 **GP.5.5 BOLD safety hardening.**  Three BOLD-specific defence-in-depth
 mechanisms not present for the ETH leg, all gated by tightly-scoped
 immutable operator roles with strict least-privilege separation
-(`boldCircuitBreaker` — hot pause key — and `boldAdmin` — cold
-cap-tuning key — MUST be distinct addresses AND neither may be the
-bridge itself; `BoldRolesNotDistinct` / `BoldRoleIsBridge` enforce):
+(`boldCircuitBreaker` — the pause role — and `boldAdmin` — the
+cap-tuning role — MUST be distinct addresses AND neither may be the
+bridge itself; `BoldRolesNotDistinct` / `BoldRoleIsBridge` enforce).
+`DeploySepolia` gives each role to its own M-of-N
+`KnomosisRoleMultisig`, confined to that role's functions (BF.3):
 
 1. **Per-currency circuit breaker.**  `closeBoldCircuit()` /
    `openBoldCircuit()` (`onlyBoldCircuitBreaker`) toggle

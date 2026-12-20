@@ -23,7 +23,34 @@ are properties of the code, not of a running system.
 |---|---|---|
 | **One sequencer** | A single key orders and submits every batch (`KnomosisStateRootSubmission.sequencer`, immutable).  It can censor and it can halt. | Not removed: sequencer decentralisation is out of scope (plan §15.1).  Its power is bounded by forced inclusion (DA.6a–c) and exit mode (DA.7a–b) |
 | **One attestor key on the withdrawal path** | `KnomosisBridge` pays `withdrawWithProof` against roots signed by the immutable `attestor` (`KnomosisBridge.sol`), not against roots the fault proof has confirmed.  The fault proof is not on the funds path. | BF.1 (withdrawals read the confirmed root), BF.2 (attestor, `submitStateRoot`, `revertToPriorRoot` and the rollback authority removed) |
-| **Immutable single-key emergency roles** | `boldAdmin`, `boldCircuitBreaker`, `submissionBreaker`, `faultProofRollbackAuthority` and the migration roles are single addresses fixed at deployment; a lost or stolen key cannot be rotated.  The AMM disaster-recovery role is the one 3-of-N multisig. | BF.3 (inventory; single keys replaced by the multisig pattern or justified), BF.2 (rollback authority) |
+
+### Privileged roles (inventory)
+
+Every address with a power the public does not have, as `main`
+constructs it.  No role is upgradable or rotatable: replacing a holder
+means a migration (`KnomosisMigration`, with its 30-day grace window).
+
+| Role | Contract | Can do | Cannot do | Held by |
+|---|---|---|---|---|
+| `boldCircuitBreaker` | `KnomosisBridge` | `closeBoldCircuit` / `openBoldCircuit`: pause and resume BOLD deposits | move funds, change roots or immutables, touch the ETH leg or withdrawals | an M-of-N `KnomosisRoleMultisig` (floor 2) confined to those two functions |
+| `boldAdmin` | `KnomosisBridge` | `setBoldTvlCap` within `[0, tvlCap]` | everything else | its own M-of-N `KnomosisRoleMultisig` confined to `setBoldTvlCap` |
+| `submissionBreaker` | `KnomosisStateRootSubmission` | `haltSubmissions` / `resumeSubmissions` | revert or finalise a root, slash a bond, touch the game; never the sequencer (`BreakerIsSequencer`) | an M-of-N `KnomosisRoleMultisig` confined to those two functions |
+| `ammDisasterRecovery` | `KnomosisBridge` | `emergencyDisableAmm`, one way | anything else | `KnomosisAmmDisasterRecoveryMultisig`, 3-of-N floor |
+| `approvedAdjudicators` | `KnomosisDisputeVerifier`, `KnomosisDisputeVerifierV2` | sign dispute verdicts | act below the quorum | a committee with an explicit quorum |
+| `sequencer` | `KnomosisStateRootSubmission`, `KnomosisSequencerStake` | order and submit batches; censor and halt (see above) | finalise a root the fault proof rejects | one key (above) |
+| `attestor` | `KnomosisBridge`, and through `predecessor.attestor()` the `KnomosisMigration` record | sign the roots `withdrawWithProof` pays against; sign a migration | activate a migration before its 30-day grace window | one key (above) |
+| `faultProofRollbackAuthority` | `KnomosisBridge` | roll back a root the fault proof overturned | act without an upheld fault-proof verdict | a contract (`KnomosisDisputeVerifierV2`), not a key |
+
+`DeploySepolia` and `DeployFaultProof` deploy the role multisigs and
+check that each target pins its multisig; a real broadcast refuses
+derived placeholder signers and the retired single-address variables.
+The contracts themselves accept any address for these roles (as for the
+AMM multisig), so a deployment made with another script must keep the
+same discipline.
+
+| You trust | Why, today | Removed by |
+|---|---|---|
+| **A quorum of each emergency role** | The three reversible emergency roles are M-of-N multisigs, so one stolen key can no longer pause BOLD deposits, move the BOLD cap or halt submission; a colluding quorum can, and no role can be rotated without a migration. | A named assumption that stays: the emergency roles exist by design.  The migration path's dependence on the attestor goes with BF.2 |
 
 ## Data availability and censorship
 

@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "214cf9d861628fce217760165492c7e9890e997a236f70d9baf83e3e2175a689"
+    "source_digest": "bc7108307c9ac7efe46b84f9d9e7adaf279da84a702a32087d3896e22f8fc54a"
   },
   "summary": {
     "module_count": 107,
-    "declaration_count": 2187
+    "declaration_count": 2192
   },
   "modules": [
     {
@@ -49,13 +49,13 @@
         {
           "kind": "contract",
           "name": "DeployFaultProof",
-          "line": 21,
+          "line": 22,
           "called": []
         },
         {
           "kind": "function",
           "name": "run",
-          "line": 22,
+          "line": 23,
           "called": [
             "KnomosisDisputeVerifierV2",
             "KnomosisFaultProofGame",
@@ -71,19 +71,20 @@
     {
       "module": "DeploySepolia.s",
       "path": "solidity/script/DeploySepolia.s.sol",
-      "declaration_count": 13,
+      "declaration_count": 17,
       "declarations": [
         {
           "kind": "contract",
           "name": "DeploySepolia",
-          "line": 70,
+          "line": 77,
           "called": []
         },
         {
           "kind": "struct",
           "name": "DeployConfig",
-          "line": 88,
+          "line": 96,
           "called": [
+            "RoleQuorum",
             "attestor",
             "disputeWindowBlocks",
             "sequencer",
@@ -92,8 +93,16 @@
         },
         {
           "kind": "struct",
+          "name": "RoleQuorum",
+          "line": 154,
+          "called": [
+            "signers"
+          ]
+        },
+        {
+          "kind": "struct",
           "name": "Deployed",
-          "line": 143,
+          "line": 163,
           "called": [
             "bridge",
             "deploymentId",
@@ -104,7 +113,7 @@
         {
           "kind": "function",
           "name": "run",
-          "line": 158,
+          "line": 181,
           "called": [
             "_deployAll",
             "_readConfig"
@@ -113,50 +122,78 @@
         {
           "kind": "function",
           "name": "_readConfig",
-          "line": 170,
+          "line": 193,
           "called": [
             "DeployConfig",
             "_deriveSet",
             "_networkName",
+            "_readRoleQuorum",
             "_requireDistinctNonZero",
             "_requireEnvFits",
-            "_requireManifestUnderDeployments"
+            "_requireManifestUnderDeployments",
+            "_requireRoleQuorumForBroadcast"
           ]
         },
         {
           "kind": "function",
           "name": "_requireManifestUnderDeployments",
-          "line": 545,
+          "line": 560,
           "called": []
         },
         {
           "kind": "function",
           "name": "_requireEnvFits",
-          "line": 573,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_deriveSet",
           "line": 588,
           "called": []
         },
         {
           "kind": "function",
-          "name": "_requireDistinctNonZero",
-          "line": 611,
+          "name": "_deriveSet",
+          "line": 603,
           "called": []
         },
         {
           "kind": "function",
+          "name": "_requireDistinctNonZero",
+          "line": 626,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_readRoleQuorum",
+          "line": 643,
+          "called": [
+            "RoleQuorum",
+            "_deriveSet",
+            "_requireDistinctNonZero"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_requireRoleQuorumForBroadcast",
+          "line": 660,
+          "called": [
+            "RoleQuorum"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_deployRoleMultisig",
+          "line": 669,
+          "called": [
+            "RoleQuorum"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "_networkName",
-          "line": 620,
+          "line": 681,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deployAll",
-          "line": 635,
+          "line": 696,
           "called": [
             "DeployConfig",
             "Deployed",
@@ -169,6 +206,7 @@
             "KnomosisSequencerStake",
             "KnomosisStateRootSubmission",
             "KnomosisStepVMRoot",
+            "_deployRoleMultisig",
             "_logSummary",
             "_writeManifest",
             "attestor",
@@ -186,7 +224,7 @@
         {
           "kind": "function",
           "name": "_logSummary",
-          "line": 849,
+          "line": 948,
           "called": [
             "Deployed"
           ]
@@ -194,10 +232,11 @@
         {
           "kind": "function",
           "name": "_writeManifest",
-          "line": 867,
+          "line": 969,
           "called": [
             "DeployConfig",
             "Deployed",
+            "KnomosisBridge",
             "KnomosisStateRootSubmission"
           ]
         }
@@ -7088,12 +7127,12 @@
     {
       "module": "BoldCircuitBreaker.t",
       "path": "solidity/test/BoldCircuitBreaker.t.sol",
-      "declaration_count": 117,
+      "declaration_count": 118,
       "declarations": [
         {
           "kind": "contract",
           "name": "BoldCircuitBreakerTest",
-          "line": 36,
+          "line": 37,
           "called": [
             "BoldTestSupport",
             "WithdrawalFlowHarness"
@@ -7102,7 +7141,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 59,
+          "line": 60,
           "called": [
             "_etchBold",
             "_etchTroveManagers"
@@ -7111,7 +7150,7 @@
         {
           "kind": "function",
           "name": "_etchTroveManagers",
-          "line": 73,
+          "line": 74,
           "called": [
             "MockLiquityV2TroveManager"
           ]
@@ -7119,7 +7158,7 @@
         {
           "kind": "function",
           "name": "_setBranchShutdown",
-          "line": 82,
+          "line": 83,
           "called": [
             "MockLiquityV2TroveManager",
             "setShutdownTime"
@@ -7128,7 +7167,7 @@
         {
           "kind": "function",
           "name": "_deployRaw",
-          "line": 92,
+          "line": 93,
           "called": [
             "KnomosisBridge",
             "attestor",
@@ -7141,7 +7180,7 @@
         {
           "kind": "function",
           "name": "_defaultBridge",
-          "line": 133,
+          "line": 134,
           "called": [
             "KnomosisBridge",
             "_deployRaw"
@@ -7150,7 +7189,7 @@
         {
           "kind": "function",
           "name": "_bridgeWithCaps",
-          "line": 138,
+          "line": 139,
           "called": [
             "KnomosisBridge",
             "_deployRaw"
@@ -7159,7 +7198,7 @@
         {
           "kind": "function",
           "name": "_bridgeWithAuto",
-          "line": 146,
+          "line": 147,
           "called": [
             "KnomosisBridge",
             "_deployRaw"
@@ -7168,7 +7207,7 @@
         {
           "kind": "function",
           "name": "_depositBold",
-          "line": 152,
+          "line": 153,
           "called": [
             "KnomosisBridge",
             "_mintApprove",
@@ -7178,7 +7217,7 @@
         {
           "kind": "function",
           "name": "test_defaults_circuitOpenAndCountersZero",
-          "line": 164,
+          "line": 165,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7188,7 +7227,7 @@
         {
           "kind": "function",
           "name": "test_troveManagerConstants_pinned",
-          "line": 178,
+          "line": 179,
           "called": [
             "KnomosisBridge",
             "_defaultBridge",
@@ -7198,7 +7237,7 @@
         {
           "kind": "function",
           "name": "test_liquityOracleReadGas_pinned",
-          "line": 218,
+          "line": 219,
           "called": [
             "KnomosisBridge",
             "_defaultBridge",
@@ -7208,7 +7247,7 @@
         {
           "kind": "function",
           "name": "test_constructor_troveManagerDistinctness_canonicalPasses",
-          "line": 233,
+          "line": 234,
           "called": [
             "KnomosisBridge",
             "_bridgeWithAuto",
@@ -7218,7 +7257,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_zeroBoldCircuitBreaker",
-          "line": 238,
+          "line": 239,
           "called": [
             "_deployRaw"
           ]
@@ -7226,7 +7265,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_zeroBoldAdmin",
-          "line": 243,
+          "line": 244,
           "called": [
             "_deployRaw"
           ]
@@ -7234,7 +7273,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_boldRolesNotDistinct",
-          "line": 250,
+          "line": 251,
           "called": [
             "_deployRaw"
           ]
@@ -7242,7 +7281,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_boldRoleIsBridge_breaker",
-          "line": 272,
+          "line": 273,
           "called": [
             "BridgeSelfRoleProbe",
             "probe"
@@ -7251,7 +7290,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_boldRoleIsBridge_admin",
-          "line": 292,
+          "line": 293,
           "called": [
             "BridgeSelfRoleProbe",
             "probe"
@@ -7260,7 +7299,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_boldTvlCapExceedsGlobal",
-          "line": 298,
+          "line": 299,
           "called": [
             "_deployRaw"
           ]
@@ -7268,7 +7307,7 @@
         {
           "kind": "function",
           "name": "test_constructor_boldTvlCapEqualsGlobal_ok",
-          "line": 307,
+          "line": 308,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7278,7 +7317,7 @@
         {
           "kind": "function",
           "name": "test_constructor_disabledBold_zeroRolesOk",
-          "line": 312,
+          "line": 313,
           "called": [
             "KnomosisBridge",
             "_deployRaw",
@@ -7288,7 +7327,7 @@
         {
           "kind": "function",
           "name": "test_constructor_disabledBold_nonZeroRoles_storedVerbatim",
-          "line": 324,
+          "line": 325,
           "called": [
             "KnomosisBridge",
             "_deployRaw",
@@ -7298,7 +7337,7 @@
         {
           "kind": "function",
           "name": "test_disabledBold_setBoldTvlCap_byStoredAdmin_isInert",
-          "line": 344,
+          "line": 345,
           "called": [
             "KnomosisBridge",
             "_deployRaw",
@@ -7308,7 +7347,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_autoTriggerRequiresBold",
-          "line": 359,
+          "line": 360,
           "called": [
             "_deployRaw"
           ]
@@ -7316,7 +7355,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_autoTriggerOracleNoCode_ethBranch",
-          "line": 368,
+          "line": 369,
           "called": [
             "_bridgeWithAuto"
           ]
@@ -7324,7 +7363,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_autoTriggerOracleNoCode_wstethBranch",
-          "line": 376,
+          "line": 377,
           "called": [
             "_bridgeWithAuto"
           ]
@@ -7332,7 +7371,7 @@
         {
           "kind": "function",
           "name": "test_revert_constructor_autoTriggerOracleNoCode_rethBranch",
-          "line": 386,
+          "line": 387,
           "called": [
             "_bridgeWithAuto"
           ]
@@ -7340,7 +7379,7 @@
         {
           "kind": "function",
           "name": "test_constructor_autoTriggerEnabled_ok",
-          "line": 394,
+          "line": 395,
           "called": [
             "KnomosisBridge",
             "_bridgeWithAuto",
@@ -7350,7 +7389,7 @@
         {
           "kind": "function",
           "name": "test_constructor_revertOrder_zeroBreakerBeforeAdmin",
-          "line": 404,
+          "line": 405,
           "called": [
             "_deployRaw"
           ]
@@ -7358,7 +7397,7 @@
         {
           "kind": "function",
           "name": "test_constructor_revertOrder_zeroChecksBeforeDistinctness",
-          "line": 412,
+          "line": 413,
           "called": [
             "_deployRaw"
           ]
@@ -7366,7 +7405,7 @@
         {
           "kind": "function",
           "name": "test_constructor_revertOrder_distinctnessBeforeOther",
-          "line": 419,
+          "line": 420,
           "called": [
             "_deployRaw"
           ]
@@ -7374,19 +7413,19 @@
         {
           "kind": "event",
           "name": "BoldCircuitClosed",
-          "line": 428,
+          "line": 429,
           "called": []
         },
         {
           "kind": "event",
           "name": "BoldCircuitOpened",
-          "line": 429,
+          "line": 430,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_closeBoldCircuit_pausesBoldDeposits",
-          "line": 431,
+          "line": 432,
           "called": [
             "BoldCircuitClosed",
             "KnomosisBridge",
@@ -7399,7 +7438,7 @@
         {
           "kind": "function",
           "name": "test_openBoldCircuit_resumesBoldDeposits",
-          "line": 450,
+          "line": 451,
           "called": [
             "BoldCircuitOpened",
             "KnomosisBridge",
@@ -7411,7 +7450,7 @@
         {
           "kind": "function",
           "name": "test_closedBoldCircuit_ethStillWorks",
-          "line": 466,
+          "line": 467,
           "called": [
             "KnomosisBridge",
             "_defaultBridge",
@@ -7421,7 +7460,7 @@
         {
           "kind": "function",
           "name": "test_revert_closeBoldCircuit_notBreaker",
-          "line": 477,
+          "line": 478,
           "called": [
             "KnomosisBridge",
             "_defaultBridge",
@@ -7431,7 +7470,7 @@
         {
           "kind": "function",
           "name": "test_revert_openBoldCircuit_notBreaker",
-          "line": 484,
+          "line": 485,
           "called": [
             "KnomosisBridge",
             "_defaultBridge",
@@ -7441,7 +7480,7 @@
         {
           "kind": "function",
           "name": "test_revert_admin_cannotToggleCircuit",
-          "line": 493,
+          "line": 494,
           "called": [
             "KnomosisBridge",
             "_defaultBridge",
@@ -7451,7 +7490,7 @@
         {
           "kind": "function",
           "name": "test_closeBoldCircuit_idempotent",
-          "line": 500,
+          "line": 501,
           "called": [
             "KnomosisBridge",
             "_defaultBridge",
@@ -7461,7 +7500,7 @@
         {
           "kind": "function",
           "name": "test_multiDeposit_closeMidBlock_secondReverts",
-          "line": 509,
+          "line": 510,
           "called": [
             "KnomosisBridge",
             "_defaultBridge",
@@ -7473,13 +7512,13 @@
         {
           "kind": "event",
           "name": "BoldTvlCapUpdated",
-          "line": 526,
+          "line": 527,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_boldTvlCap_enforcedIndependentlyOfGlobal",
-          "line": 528,
+          "line": 529,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7490,7 +7529,7 @@
         {
           "kind": "function",
           "name": "test_boldTvlCap_ethUnaffected",
-          "line": 536,
+          "line": 537,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7500,7 +7539,7 @@
         {
           "kind": "function",
           "name": "test_boldTvlCap_accumulatesAndBinds",
-          "line": 545,
+          "line": 546,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7512,7 +7551,7 @@
         {
           "kind": "function",
           "name": "test_boldTvlCap_firesOnFullValue_notUserAmount",
-          "line": 557,
+          "line": 558,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7523,8 +7562,20 @@
         },
         {
           "kind": "function",
+          "name": "test_boldRoles_heldByRoleMultisigs",
+          "line": 572,
+          "called": [
+            "KnomosisBridge",
+            "_deployRaw",
+            "bridge",
+            "setCap",
+            "signers"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "test_setBoldTvlCap_byAdmin_raisesCap",
-          "line": 567,
+          "line": 618,
           "called": [
             "BoldTvlCapUpdated",
             "KnomosisBridge",
@@ -7536,7 +7587,7 @@
         {
           "kind": "function",
           "name": "test_setBoldTvlCap_toZero_failsClosed",
-          "line": 585,
+          "line": 636,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7547,7 +7598,7 @@
         {
           "kind": "function",
           "name": "test_setBoldTvlCap_toCurrentValue_noopButEmits",
-          "line": 598,
+          "line": 649,
           "called": [
             "BoldTvlCapUpdated",
             "KnomosisBridge",
@@ -7558,7 +7609,7 @@
         {
           "kind": "function",
           "name": "test_revert_setBoldTvlCap_exceedsGlobal",
-          "line": 607,
+          "line": 658,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7568,7 +7619,7 @@
         {
           "kind": "function",
           "name": "test_setBoldTvlCap_toGlobal_ok",
-          "line": 620,
+          "line": 671,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7578,7 +7629,7 @@
         {
           "kind": "function",
           "name": "test_revert_setBoldTvlCap_notAdmin",
-          "line": 627,
+          "line": 678,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7588,7 +7639,7 @@
         {
           "kind": "function",
           "name": "test_revert_breaker_cannotSetCap",
-          "line": 634,
+          "line": 685,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7598,13 +7649,13 @@
         {
           "kind": "event",
           "name": "BoldCircuitClosedByAutoTrigger",
-          "line": 645,
+          "line": 696,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_disabled",
-          "line": 649,
+          "line": 700,
           "called": [
             "KnomosisBridge",
             "_defaultBridge",
@@ -7614,7 +7665,7 @@
         {
           "kind": "function",
           "name": "test_autoTrigger_ethBranchShutdown_closesCircuit",
-          "line": 655,
+          "line": 706,
           "called": [
             "BoldCircuitClosedByAutoTrigger",
             "KnomosisBridge",
@@ -7627,7 +7678,7 @@
         {
           "kind": "function",
           "name": "test_autoTrigger_wstethBranchShutdown_closesCircuit",
-          "line": 672,
+          "line": 723,
           "called": [
             "BoldCircuitClosedByAutoTrigger",
             "KnomosisBridge",
@@ -7639,7 +7690,7 @@
         {
           "kind": "function",
           "name": "test_autoTrigger_rethBranchShutdown_closesCircuit",
-          "line": 683,
+          "line": 734,
           "called": [
             "BoldCircuitClosedByAutoTrigger",
             "KnomosisBridge",
@@ -7651,7 +7702,7 @@
         {
           "kind": "function",
           "name": "test_autoTrigger_multipleShutdown_emitsFirstDetected",
-          "line": 696,
+          "line": 747,
           "called": [
             "BoldCircuitClosedByAutoTrigger",
             "KnomosisBridge",
@@ -7663,7 +7714,7 @@
         {
           "kind": "function",
           "name": "test_autoTrigger_skipsHealthyEth_reportsWsteth",
-          "line": 711,
+          "line": 762,
           "called": [
             "BoldCircuitClosedByAutoTrigger",
             "KnomosisBridge",
@@ -7675,7 +7726,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_noBranchShutdown",
-          "line": 720,
+          "line": 771,
           "called": [
             "KnomosisBridge",
             "_bridgeWithAuto",
@@ -7685,7 +7736,7 @@
         {
           "kind": "function",
           "name": "test_autoTrigger_thenReopenByBreaker",
-          "line": 728,
+          "line": 779,
           "called": [
             "KnomosisBridge",
             "_bridgeWithAuto",
@@ -7696,7 +7747,7 @@
         {
           "kind": "function",
           "name": "test_autoTrigger_idempotent_whenAlreadyClosed",
-          "line": 742,
+          "line": 793,
           "called": [
             "KnomosisBridge",
             "_bridgeWithAuto",
@@ -7706,7 +7757,7 @@
         {
           "kind": "function",
           "name": "test_autoTrigger_permissionless",
-          "line": 752,
+          "line": 803,
           "called": [
             "KnomosisBridge",
             "_bridgeWithAuto",
@@ -7717,7 +7768,7 @@
         {
           "kind": "function",
           "name": "_runOracleRevertsTest",
-          "line": 771,
+          "line": 822,
           "called": [
             "KnomosisBridge",
             "MockLiquityV2TroveManager",
@@ -7729,7 +7780,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_oracleReverts_ethBranch",
-          "line": 779,
+          "line": 830,
           "called": [
             "_runOracleRevertsTest"
           ]
@@ -7737,7 +7788,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_oracleReverts_wstethBranch",
-          "line": 783,
+          "line": 834,
           "called": [
             "_runOracleRevertsTest"
           ]
@@ -7745,7 +7796,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_oracleReverts_rethBranch",
-          "line": 787,
+          "line": 838,
           "called": [
             "_runOracleRevertsTest"
           ]
@@ -7753,7 +7804,7 @@
         {
           "kind": "function",
           "name": "_runWrongSizeTest",
-          "line": 791,
+          "line": 842,
           "called": [
             "KnomosisBridge",
             "WrongSizeLiquityV2",
@@ -7764,7 +7815,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_wrongSizeReturn_ethBranch",
-          "line": 800,
+          "line": 851,
           "called": [
             "_runWrongSizeTest"
           ]
@@ -7772,7 +7823,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_wrongSizeReturn_wstethBranch",
-          "line": 804,
+          "line": 855,
           "called": [
             "_runWrongSizeTest"
           ]
@@ -7780,7 +7831,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_wrongSizeReturn_rethBranch",
-          "line": 808,
+          "line": 859,
           "called": [
             "_runWrongSizeTest"
           ]
@@ -7788,7 +7839,7 @@
         {
           "kind": "function",
           "name": "_runOversizedTest",
-          "line": 812,
+          "line": 863,
           "called": [
             "KnomosisBridge",
             "OversizedLiquityV2",
@@ -7799,7 +7850,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_oversizedReturn_ethBranch",
-          "line": 820,
+          "line": 871,
           "called": [
             "_runOversizedTest"
           ]
@@ -7807,7 +7858,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_oversizedReturn_wstethBranch",
-          "line": 824,
+          "line": 875,
           "called": [
             "_runOversizedTest"
           ]
@@ -7815,7 +7866,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_oversizedReturn_rethBranch",
-          "line": 828,
+          "line": 879,
           "called": [
             "_runOversizedTest"
           ]
@@ -7823,7 +7874,7 @@
         {
           "kind": "function",
           "name": "_runCodeRemovedTest",
-          "line": 832,
+          "line": 883,
           "called": [
             "KnomosisBridge",
             "_bridgeWithAuto",
@@ -7833,7 +7884,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_oracleCodeRemoved_ethBranch",
-          "line": 844,
+          "line": 895,
           "called": [
             "_runCodeRemovedTest"
           ]
@@ -7841,7 +7892,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_oracleCodeRemoved_wstethBranch",
-          "line": 848,
+          "line": 899,
           "called": [
             "_runCodeRemovedTest"
           ]
@@ -7849,7 +7900,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_oracleCodeRemoved_rethBranch",
-          "line": 852,
+          "line": 903,
           "called": [
             "_runCodeRemovedTest"
           ]
@@ -7857,7 +7908,7 @@
         {
           "kind": "function",
           "name": "test_autoTrigger_reentrantOracle_viewProbeOk",
-          "line": 860,
+          "line": 911,
           "called": [
             "KnomosisBridge",
             "ReentrantLiquityV2",
@@ -7870,7 +7921,7 @@
         {
           "kind": "function",
           "name": "_runMutatingOracleTest",
-          "line": 884,
+          "line": 935,
           "called": [
             "KnomosisBridge",
             "MutatingLiquityV2",
@@ -7881,7 +7932,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_mutatingOracle_ethBranch",
-          "line": 893,
+          "line": 944,
           "called": [
             "_runMutatingOracleTest"
           ]
@@ -7889,7 +7940,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_mutatingOracle_wstethBranch",
-          "line": 897,
+          "line": 948,
           "called": [
             "_runMutatingOracleTest"
           ]
@@ -7897,7 +7948,7 @@
         {
           "kind": "function",
           "name": "test_revert_autoTrigger_mutatingOracle_rethBranch",
-          "line": 901,
+          "line": 952,
           "called": [
             "_runMutatingOracleTest"
           ]
@@ -7905,7 +7956,7 @@
         {
           "kind": "function",
           "name": "test_depositBoldWithFee_nonReentrant_blocksReentryViaToken",
-          "line": 920,
+          "line": 971,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -7921,7 +7972,7 @@
         {
           "kind": "function",
           "name": "testFuzz_setBoldTvlCap_bounds",
-          "line": 958,
+          "line": 1009,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7931,7 +7982,7 @@
         {
           "kind": "function",
           "name": "testFuzz_anyBranchShutdownTriggers",
-          "line": 979,
+          "line": 1030,
           "called": [
             "BoldCircuitClosedByAutoTrigger",
             "KnomosisBridge",
@@ -7943,7 +7994,7 @@
         {
           "kind": "function",
           "name": "testFuzz_capInvariant_boldTvl",
-          "line": 1013,
+          "line": 1064,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7954,7 +8005,7 @@
         {
           "kind": "function",
           "name": "testFuzz_constructor_boldTvlCapBounds",
-          "line": 1041,
+          "line": 1092,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7964,7 +8015,7 @@
         {
           "kind": "function",
           "name": "test_gas_closeBoldCircuit",
-          "line": 1062,
+          "line": 1113,
           "called": [
             "KnomosisBridge",
             "_defaultBridge",
@@ -7974,7 +8025,7 @@
         {
           "kind": "function",
           "name": "test_gas_openBoldCircuit",
-          "line": 1072,
+          "line": 1123,
           "called": [
             "KnomosisBridge",
             "_defaultBridge",
@@ -7984,7 +8035,7 @@
         {
           "kind": "function",
           "name": "test_gas_setBoldTvlCap",
-          "line": 1084,
+          "line": 1135,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -7994,7 +8045,7 @@
         {
           "kind": "function",
           "name": "test_gas_autoTrigger_close_ethBranch",
-          "line": 1097,
+          "line": 1148,
           "called": [
             "KnomosisBridge",
             "_bridgeWithAuto",
@@ -8005,7 +8056,7 @@
         {
           "kind": "function",
           "name": "test_gas_autoTrigger_noShutdown_pays3Reads",
-          "line": 1109,
+          "line": 1160,
           "called": [
             "KnomosisBridge",
             "_bridgeWithAuto",
@@ -8015,7 +8066,7 @@
         {
           "kind": "function",
           "name": "test_gas_autoTrigger_idempotentShortCircuit",
-          "line": 1121,
+          "line": 1172,
           "called": [
             "KnomosisBridge",
             "_bridgeWithAuto",
@@ -8025,7 +8076,7 @@
         {
           "kind": "function",
           "name": "test_gas_autoTrigger_griefBounded_firstBranch",
-          "line": 1141,
+          "line": 1192,
           "called": [
             "KnomosisBridge",
             "MutatingLiquityV2",
@@ -8036,7 +8087,7 @@
         {
           "kind": "function",
           "name": "test_gas_autoTrigger_griefBounded_secondBranch",
-          "line": 1161,
+          "line": 1212,
           "called": [
             "KnomosisBridge",
             "MutatingLiquityV2",
@@ -8047,7 +8098,7 @@
         {
           "kind": "function",
           "name": "test_e2e_withdrawalWorks_whilePaused_decrementsBoldTvl",
-          "line": 1181,
+          "line": 1232,
           "called": [
             "KnomosisBridge",
             "MockBold",
@@ -8061,7 +8112,7 @@
         {
           "kind": "function",
           "name": "test_boldTvlCap_withdrawalFreesRoom",
-          "line": 1204,
+          "line": 1255,
           "called": [
             "KnomosisBridge",
             "_bridgeWithCaps",
@@ -8074,7 +8125,7 @@
         {
           "kind": "function",
           "name": "_finaliseAndRedeem",
-          "line": 1226,
+          "line": 1277,
           "called": [
             "KnomosisBridge",
             "_encodeWithdrawalLeaf",
@@ -8086,7 +8137,7 @@
         {
           "kind": "function",
           "name": "_signStateRoot",
-          "line": 1245,
+          "line": 1296,
           "called": [
             "KnomosisBridge",
             "_signStateRootAs",
@@ -8096,7 +8147,7 @@
         {
           "kind": "contract",
           "name": "BridgeSelfRoleProbe",
-          "line": 1277,
+          "line": 1328,
           "called": [
             "BoldTestSupport"
           ]
@@ -8104,7 +8155,7 @@
         {
           "kind": "function",
           "name": "deployBridgeWithSelfAsBreaker",
-          "line": 1285,
+          "line": 1336,
           "called": [
             "KnomosisBridge",
             "_deploy"
@@ -8113,7 +8164,7 @@
         {
           "kind": "function",
           "name": "deployBridgeWithSelfAsAdmin",
-          "line": 1295,
+          "line": 1346,
           "called": [
             "KnomosisBridge",
             "_deploy"
@@ -8122,7 +8173,7 @@
         {
           "kind": "function",
           "name": "_deploy",
-          "line": 1300,
+          "line": 1351,
           "called": [
             "KnomosisBridge",
             "attestor",
@@ -8135,7 +8186,7 @@
         {
           "kind": "contract",
           "name": "BoldHandler",
-          "line": 1347,
+          "line": 1398,
           "called": [
             "BoldTestSupport",
             "KnomosisBridge",
@@ -8145,7 +8196,7 @@
         {
           "kind": "constructor",
           "name": "constructor",
-          "line": 1363,
+          "line": 1414,
           "called": [
             "KnomosisBridge",
             "bridge"
@@ -8154,7 +8205,7 @@
         {
           "kind": "function",
           "name": "deposit",
-          "line": 1373,
+          "line": 1424,
           "called": [
             "MockBold",
             "approve",
@@ -8165,25 +8216,25 @@
         {
           "kind": "function",
           "name": "closeCircuit",
-          "line": 1387,
+          "line": 1438,
           "called": []
         },
         {
           "kind": "function",
           "name": "openCircuit",
-          "line": 1392,
+          "line": 1443,
           "called": []
         },
         {
           "kind": "function",
           "name": "setCap",
-          "line": 1397,
+          "line": 1448,
           "called": []
         },
         {
           "kind": "contract",
           "name": "BoldCircuitBreakerInvariantTest",
-          "line": 1411,
+          "line": 1462,
           "called": [
             "BoldHandler",
             "BoldTestSupport",
@@ -8194,7 +8245,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 1423,
+          "line": 1474,
           "called": [
             "BoldHandler",
             "KnomosisBridge",
@@ -8210,19 +8261,19 @@
         {
           "kind": "function",
           "name": "invariant_boldTvlLeqGlobalTvl",
-          "line": 1469,
+          "line": 1520,
           "called": []
         },
         {
           "kind": "function",
           "name": "invariant_boldTvlEqualsSumOfAdmittedDeposits",
-          "line": 1482,
+          "line": 1533,
           "called": []
         },
         {
           "kind": "function",
           "name": "invariant_boldTvlCapLeqGlobalCap",
-          "line": 1493,
+          "line": 1544,
           "called": []
         }
       ]

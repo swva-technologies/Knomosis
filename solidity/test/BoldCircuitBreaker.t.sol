@@ -6,6 +6,7 @@ import {Test} from "forge-std/Test.sol";
 import {Vm} from "forge-std/Vm.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
+import {KnomosisRoleMultisig} from "src/contracts/KnomosisRoleMultisig.sol";
 import {SmtVerifier} from "src/lib/SmtVerifier.sol";
 import {MockBold, ReentrantBold} from "test/utils/MockBold.sol";
 import {WithdrawalFlowHarness} from "test/utils/WithdrawalFlowHarness.sol";
@@ -563,6 +564,56 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         vm.expectRevert(KnomosisBridge.BoldTvlCapReached.selector);
         vm.prank(bob);
         bridge.depositBoldWithFee(1, 0);
+    }
+
+    /// @notice BF.3: both BOLD roles held by 2-of-3 `KnomosisRoleMultisig`s
+    ///         (the DeploySepolia wiring).  One signer can neither close the
+    ///         circuit nor move the cap; a quorum can, and each multisig is
+    ///         confined to its own role's functions.
+    function test_boldRoles_heldByRoleMultisigs() public {
+        uint64 n = vm.getNonce(address(this));
+        address predBreaker = vm.computeCreateAddress(address(this), n + 1);
+        address predAdmin = vm.computeCreateAddress(address(this), n + 2);
+        KnomosisBridge bridge =
+            _deployRaw(BOLD, type(uint256).max, 5 ether, predBreaker, predAdmin, false);
+
+        address[] memory signers = new address[](3);
+        signers[0] = address(0x5101);
+        signers[1] = address(0x5102);
+        signers[2] = address(0x5103);
+        bytes4[] memory breakerSel = new bytes4[](2);
+        breakerSel[0] = KnomosisBridge.closeBoldCircuit.selector;
+        breakerSel[1] = KnomosisBridge.openBoldCircuit.selector;
+        bytes4[] memory adminSel = new bytes4[](1);
+        adminSel[0] = KnomosisBridge.setBoldTvlCap.selector;
+        KnomosisRoleMultisig breaker =
+            new KnomosisRoleMultisig(address(bridge), breakerSel, signers, 2);
+        KnomosisRoleMultisig admin = new KnomosisRoleMultisig(address(bridge), adminSel, signers, 2);
+        assertEq(address(breaker), predBreaker, "breaker prediction");
+        assertEq(address(admin), predAdmin, "admin prediction");
+
+        bytes memory close = abi.encodeWithSelector(KnomosisBridge.closeBoldCircuit.selector);
+        vm.prank(signers[0]);
+        breaker.confirm(close);
+        assertTrue(!bridge.boldCircuitClosed(), "one signer cannot close");
+        vm.prank(signers[1]);
+        breaker.confirm(close);
+        assertTrue(bridge.boldCircuitClosed(), "quorum closes");
+
+        bytes memory setCap = abi.encodeWithSelector(KnomosisBridge.setBoldTvlCap.selector, 9 ether);
+        vm.prank(signers[2]);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                KnomosisRoleMultisig.SelectorNotAllowed.selector, KnomosisBridge.setBoldTvlCap.selector
+            )
+        );
+        breaker.confirm(setCap);
+        vm.prank(signers[2]);
+        admin.confirm(setCap);
+        assertEq(bridge.boldTvlCap(), 5 ether, "one signer cannot move the cap");
+        vm.prank(signers[0]);
+        admin.confirm(setCap);
+        assertEq(bridge.boldTvlCap(), 9 ether, "quorum moves the cap");
     }
 
     function test_setBoldTvlCap_byAdmin_raisesCap() public {

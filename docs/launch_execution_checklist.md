@@ -52,8 +52,9 @@ them.
       solidity/deploy.sepolia.env` and fill every `SET-THIS…` — including
       `KNOMOSIS_GENESIS_STATE_COMMIT` (the genesis extended-state commit;
       required, no default — the deploy script hard-reverts without it)
-      and `KNOMOSIS_SUBMISSION_BREAKER_ADDRESS` (set explicitly on a real
-      deploy; must be distinct from the sequencer). The filled copy is
+      and `KNOMOSIS_SUBMISSION_BREAKER_SIGNERS` (the signers of the
+      submission-breaker role multisig; a real broadcast refuses the
+      derived placeholders). The filled copy is
       git-ignored — never commit it.
 - [ ] **Keys custodied** (see §5 for the full inventory). Each on-chain role
       (attestor, sequencer, treasury, adjudicators, BOLD breaker/admin, the

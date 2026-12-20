@@ -37,8 +37,8 @@ or stop withdrawals.
 
 | Role                  | Powers                                                              | Suggested key custody            |
 |-----------------------|---------------------------------------------------------------------|----------------------------------|
-| `boldCircuitBreaker`  | `closeBoldCircuit()`, `openBoldCircuit()` — pause / resume BOLD deposits | Hot key / on-call keeper (fast)  |
-| `boldAdmin`           | `setBoldTvlCap(uint256)` — tune the per-BOLD TVL cap within `[0, tvlCap]` | Cold key / multisig (deliberate) |
+| `boldCircuitBreaker`  | `closeBoldCircuit()`, `openBoldCircuit()` — pause / resume BOLD deposits | `KnomosisRoleMultisig`, M-of-N (default 2), on-call signers (fast) |
+| `boldAdmin`           | `setBoldTvlCap(uint256)` — tune the per-BOLD TVL cap within `[0, tvlCap]` | `KnomosisRoleMultisig`, M-of-N (default 2), deliberate signers |
 | `ammDisasterRecovery` | `emergencyDisableAmm()` — ONE-WAY pause of the embedded AMM (§10)   | **3-of-N multisig** (operator + community representatives + auditor; see §10.2) |
 
 The split is deliberate (least privilege): the frequently-used
@@ -97,7 +97,9 @@ auto-trigger fire) when any of the following holds:
 
 ### 3.2 How to close
 
-* **Manual:** the `boldCircuitBreaker` key calls `closeBoldCircuit()`.
+* **Manual:** the `boldCircuitBreaker` multisig's signers each call
+  `confirm(abi.encodeCall(KnomosisBridge.closeBoldCircuit, ()))`; the
+  threshold-th confirmation calls `closeBoldCircuit()`.
   Emits `BoldCircuitClosed(timestamp)`.  Idempotent (re-closing is a
   harmless no-op).
 * **Automated:** any address calls
@@ -123,7 +125,8 @@ Reopen **only** after the incident resolves:
 3. Run a manual sanity check: the bridge's BOLD balance
    (`BOLD.balanceOf(bridge)`) reconciles with `boldTotalLockedValue()`
    and the L2 gas-pool accounting equation (§15E.11).
-4. The `boldCircuitBreaker` key calls `openBoldCircuit()`.  Emits
+4. The `boldCircuitBreaker` multisig's quorum confirms
+   `openBoldCircuit()`, which then runs.  Emits
    `BoldCircuitOpened(timestamp)`.
 
 ---
