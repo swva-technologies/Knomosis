@@ -58,7 +58,8 @@ lake exe deferral_audit             # no-deferrals policy
 lake exe mock_import_audit          # no test import in production
 lake exe api_stability_audit        # every API pin carries a full type ascription
 lake exe decl_registry --list       # every theorem with module + @[headline]/@[api] tags (QG.0)
-lake exe axiom_sweep                # axiom footprint of EVERY non-test theorem (QG.1)
+lake exe axiom_sweep                # axiom footprint of EVERY non-test theorem; no axiom
+                                    #   declared in any module, tests included (QG.1)
 lake exe vacuity_gate               # every @[headline] has a non-vacuity witness (QG.2)
 lake exe consumer_report --check    # no new unconsumed theorem (shrink-only ratchet)
 lake exe headline_table --check     # the headline tables below match the tags (TR.4)

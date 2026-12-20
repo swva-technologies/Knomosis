@@ -32,8 +32,39 @@ open LegalKernel.Tools.ConsumerReport LegalKernel.Tools.HeadlineTable
 
 private def fixtureNs : Name := `LegalKernel.Test.Meta.RegistryFixture
 
-private def loadFixture : IO Environment :=
-  loadEnvironment #[`LegalKernel.Test.Meta.RegistryFixture, `LegalKernel.Meta.Headlines]
+/-- The fixture environment, loaded once per test run.  An imported
+    environment is about a gigabyte and is not reclaimed when a test
+    drops it, so a suite that loads it per test grows by that much per
+    test; loading it once keeps the suite's footprint flat. -/
+initialize fixtureCache : IO.Ref (Option Environment) ← IO.mkRef none
+
+private def loadFixture : IO Environment := do
+  if let some env ← fixtureCache.get then return env
+  let env ← loadEnvironment
+    #[`LegalKernel.Test.Meta.RegistryFixture, `LegalKernel.Meta.Headlines]
+  fixtureCache.set (some env)
+  pure env
+
+/-- The synthetic axiom of the sweep's negative control.  It exists only
+    in an in-memory environment the test builds, never in a source file:
+    the project's no-custom-axioms rule has no test exception. -/
+private def probeAxiom : Name := `RegistryProbe.probeAxiom
+
+/-- The theorem whose footprint rests on `probeAxiom`. -/
+private def probeThm : Name := `RegistryProbe.probeThm
+
+/-- `env` extended, in memory, with `probeAxiom : 0 = 0` and a theorem
+    proved by it, both kernel-checked. -/
+private def withAxiomConsumer (env : Environment) : IO Environment := do
+  let ty : Expr := mkApp3 (.const ``Eq [1]) (.const ``Nat []) (mkNatLit 0) (mkNatLit 0)
+  let addOrThrow (e : Environment) (d : Declaration) : IO Environment :=
+    match e.addDeclCore 0 d none with
+    | .ok e' => pure e'
+    | .error _ => throw (IO.userError s!"could not add {d.getNames}")
+  let env ← addOrThrow env <| .axiomDecl
+    { name := probeAxiom, levelParams := [], type := ty, isUnsafe := false }
+  addOrThrow env <| .thmDecl
+    { name := probeThm, levelParams := [], type := ty, value := .const probeAxiom [] }
 
 /-- The registry self-test suite. -/
 def tests : List TestCase := [
@@ -58,17 +89,25 @@ def tests : List TestCase := [
     body := do
       let env ← loadFixture
       let ts := (theorems env).filter (fixtureNs.isPrefixOf ·.name)
-      unless ts.size == 5 do throw (IO.userError s!"expected 5 fixture theorems, found {ts.size}")
+      unless ts.size == 4 do throw (IO.userError s!"expected 4 fixture theorems, found {ts.size}")
       unless ts.all (·.module == `LegalKernel.Test.Meta.RegistryFixture) do
         throw (IO.userError "wrong module") },
   { name := "axiom sweep flags a theorem resting on a non-canonical axiom (QG.1)"
     body := do
-      let env ← loadFixture
+      let env ← withAxiomConsumer (← loadFixture)
       let ts := (theorems env).filter (fixtureNs.isPrefixOf ·.name)
-      let bad := sweep env ts
-      unless bad.size == 1 && bad[0]!.decl == fixtureNs ++ `fixture_uses_axiom
-          && bad[0]!.extra == #[fixtureNs ++ `fixtureAxiom] do
-        throw (IO.userError s!"expected exactly fixture_uses_axiom, got {bad.map (·.decl)}") },
+      let probe : DeclInfo := { name := probeThm, module := fixtureNs, tags := #[] }
+      let bad := sweep env (ts.push probe)
+      unless bad.size == 1 && bad[0]!.decl == probeThm && bad[0]!.extra == #[probeAxiom] do
+        throw (IO.userError s!"expected exactly {probeThm}, got {bad.map (·.decl)}") },
+  { name := "axiom sweep reports a declared axiom, and none in the fixture (QG.1)"
+    body := do
+      let env ← loadFixture
+      unless (declaredAxioms env).isEmpty do
+        throw (IO.userError s!"fixture declares {(declaredAxioms env).map (·.1)}")
+      let declared := (declaredAxioms (← withAxiomConsumer env)).map (·.1)
+      unless declared == #[probeAxiom] do
+        throw (IO.userError s!"expected exactly {probeAxiom}, got {declared}") },
   { name := "axiom sweep accepts the canonical footprint of impl_refines_spec"
     body := do
       let env ← loadFixture

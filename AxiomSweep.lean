@@ -23,14 +23,18 @@ open LegalKernel.Tools.DeclRegistry LegalKernel.Tools.AxiomSweep
 
 /-- CLI entrypoint. -/
 def main : IO UInt32 := do
-  let env ← loadEnvironment (← discoverModules)
-  let decls := theorems env
+  let mods ← discoverModules
+  let env ← loadEnvironment (mods ++ (← discoverTestModules))
+  let decls := (theorems env).filter (!isTestModule ·.module)
   let bad := sweep env decls
-  if bad.isEmpty then
-    IO.println s!"axiom_sweep: PASS — {decls.size} theorem(s), all within propext / Classical.choice / Quot.sound."
+  let declared := declaredAxioms env
+  for (a, m) in declared do
+    IO.eprintln s!"{m.getD `unknown}: declares axiom {a}"
+  if bad.isEmpty && declared.isEmpty then
+    IO.println s!"axiom_sweep: PASS — {decls.size} theorem(s), all within propext / Classical.choice / Quot.sound; no axiom declared in any module, tests included."
     pure 0
   else
     for v in bad do
       IO.eprintln s!"{v.module}: {v.decl} depends on {v.extra.toList}"
-    IO.eprintln s!"axiom_sweep: FAIL — {bad.size} of {decls.size} theorem(s) leave the canonical axioms."
+    IO.eprintln s!"axiom_sweep: FAIL — {bad.size} of {decls.size} theorem(s) leave the canonical axioms; {declared.size} axiom(s) declared."
     pure 1

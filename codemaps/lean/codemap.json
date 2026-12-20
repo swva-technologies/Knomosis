@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "4fa99f2b129208fed8af0a5b58e167a42d64956e4205c937c058387d565c4fdf"
+    "source_digest": "6535768dc7f47ea3a3a3f2bb9648401266e7e84f074b3cf12912c5e4ce810e04"
   },
   "summary": {
     "module_count": 364,
-    "declaration_count": 6141
+    "declaration_count": 6143
   },
   "modules": [
     {
@@ -47,7 +47,10 @@
           "name": "main",
           "line": 24,
           "called": [
+            "declaredAxioms",
             "discoverModules",
+            "discoverTestModules",
+            "isTestModule",
             "loadEnvironment",
             "sweep",
             "theorems"
@@ -63902,7 +63905,7 @@
     {
       "module": "LegalKernel.Test.Meta.Registry",
       "path": "LegalKernel/Test/Meta/Registry.lean",
-      "declaration_count": 4,
+      "declaration_count": 7,
       "declarations": [
         {
           "kind": "namespace",
@@ -63929,7 +63932,7 @@
         {
           "kind": "def",
           "name": "loadFixture",
-          "line": 34,
+          "line": 40,
           "called": [
             "LegalKernel.Test.Meta.RegistryFixture",
             "loadEnvironment"
@@ -63937,9 +63940,31 @@
         },
         {
           "kind": "def",
-          "name": "tests",
-          "line": 38,
+          "name": "probeAxiom",
+          "line": 50,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "probeThm",
+          "line": 53,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "withAxiomConsumer",
+          "line": 57,
           "called": [
+            "probeAxiom",
+            "probeThm"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 69,
+          "called": [
+            "DeclInfo",
             "DeclTag",
             "Entry",
             "Finding",
@@ -63953,14 +63978,13 @@
             "axiomsOf",
             "base",
             "checkAll",
+            "declaredAxioms",
             "es",
-            "fixtureAxiom",
             "fixtureNs",
             "fixture_api",
             "fixture_headline",
             "fixture_headline_witness",
             "fixture_untagged",
-            "fixture_uses_axiom",
             "headlines",
             "isApi",
             "loadEnvironment",
@@ -63970,6 +63994,8 @@
             "moduleOf?",
             "other",
             "parseBaseline",
+            "probeAxiom",
+            "probeThm",
             "ratchet",
             "render",
             "renderBaseline",
@@ -63980,6 +64006,7 @@
             "two_hypotheses",
             "unconsumed",
             "unwitnessed",
+            "withAxiomConsumer",
             "witnessed",
             "witnessesFor"
           ]
@@ -63989,7 +64016,7 @@
     {
       "module": "LegalKernel.Test.Meta.RegistryFixture",
       "path": "LegalKernel/Test/Meta/RegistryFixture.lean",
-      "declaration_count": 7,
+      "declaration_count": 5,
       "declarations": [
         {
           "kind": "namespace",
@@ -64019,21 +64046,8 @@
           "kind": "theorem",
           "name": "fixture_untagged",
           "line": 36,
-          "called": []
-        },
-        {
-          "kind": "axiom",
-          "name": "fixtureAxiom",
-          "line": 41,
-          "called": []
-        },
-        {
-          "kind": "theorem",
-          "name": "fixture_uses_axiom",
-          "line": 44,
           "called": [
-            "LegalKernel.Test.Meta.RegistryFixture",
-            "fixtureAxiom"
+            "LegalKernel.Test.Meta.RegistryFixture"
           ]
         }
       ]
@@ -74572,12 +74586,12 @@
     {
       "module": "Tools.AxiomSweep",
       "path": "Tools/AxiomSweep.lean",
-      "declaration_count": 5,
+      "declaration_count": 6,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Tools.AxiomSweep",
-          "line": 24,
+          "line": 29,
           "called": [
             "LegalKernel.Tools.DeclRegistry"
           ]
@@ -74585,30 +74599,38 @@
         {
           "kind": "def",
           "name": "canonicalAxioms",
-          "line": 29,
+          "line": 34,
           "called": []
         },
         {
           "kind": "def",
           "name": "axiomsOf",
-          "line": 32,
+          "line": 37,
           "called": []
         },
         {
           "kind": "structure",
           "name": "Violation",
-          "line": 37,
+          "line": 42,
           "called": []
         },
         {
           "kind": "def",
           "name": "sweep",
-          "line": 47,
+          "line": 52,
           "called": [
             "DeclInfo",
-            "LegalKernel.Tools.AxiomSweep",
             "Violation",
             "axiomsOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "declaredAxioms",
+          "line": 61,
+          "called": [
+            "LegalKernel.Tools.AxiomSweep",
+            "moduleOf?"
           ]
         }
       ]
