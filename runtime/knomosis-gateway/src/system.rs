@@ -69,13 +69,26 @@ const READINESS_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 /// probe rate becomes independent of the request rate.
 const READINESS_CACHE_TTL: Duration = Duration::from_secs(1);
 
+/// The version of the gateway contract (`docs/api/gateway.openapi.yaml`
+/// `info.version`) this build serves.  The contract is published with
+/// each Knomosis release, so it is the release version itself: the
+/// workspace version, kept in lockstep with `lakefile.lean`.  The test
+/// `contract_version_matches_openapi_document` fails if the document
+/// and the build disagree, and Licio pins this value
+/// (`gateway_contract_version` in its `pin.config.json`).
+pub const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 /// The OpenAPI `Info` schema.  `submitProtocolVersion` /
 /// `eventsProtocolVersion` / `indexerSchemaVersion` are integers;
 /// `indexerSeq` is a decimal string (the §2 bigint-as-string
 /// discipline).  `indexerSchemaVersion` is `null` when reads are
-/// disabled (no indexer to report).
+/// disabled (no indexer to report).  `contractVersion` is the version
+/// of `docs/api/gateway.openapi.yaml` this build serves, which is the
+/// Knomosis release version (`CONTRACT_VERSION`); a consumer pins it.
 #[derive(Serialize)]
 struct InfoDto {
+    #[serde(rename = "contractVersion")]
+    contract_version: &'static str,
     #[serde(rename = "deploymentId")]
     deployment_id: String,
     #[serde(rename = "l2ChainId")]
@@ -133,6 +146,7 @@ pub fn info_view(state: &AppState) -> RouteOutcome {
         None => (0, None),
     };
     let dto = InfoDto {
+        contract_version: CONTRACT_VERSION,
         deployment_id: state.config.deployment_id.clone(),
         l2_chain_id: state.config.l2_chain_id,
         ok_admission_stage: state.config.ok_admission_stage.as_str(),
@@ -341,7 +355,7 @@ fn read_failed(title: &str, detail: &str) -> RouteOutcome {
 
 #[cfg(test)]
 mod tests {
-    use super::{info_view, readyz, READINESS_CACHE_TTL};
+    use super::{info_view, readyz, CONTRACT_VERSION, READINESS_CACHE_TTL};
     use crate::config::{AdmissionStage, Config};
     use crate::state::AppState;
     use knomosis_indexer::cursor::{ensure_identifier, CURSOR_KEY};
@@ -411,6 +425,7 @@ mod tests {
         assert_eq!(o.status, 200);
         assert_eq!(o.content_type, "application/json");
         let v: serde_json::Value = serde_json::from_str(&o.body).unwrap();
+        assert_eq!(v["contractVersion"], CONTRACT_VERSION);
         assert_eq!(v["deploymentId"], "knx-devnet");
         assert_eq!(v["l2ChainId"], 8357);
         assert_eq!(v["okAdmissionStage"], "Sequenced");
@@ -658,5 +673,32 @@ mod tests {
         // Keep the live listener alive until the end so its port is not
         // reused by the "dead" bind above.
         drop(listener);
+    }
+
+    /// The OpenAPI document's `info.version` is the version this build
+    /// reports as `contractVersion` (LI.5): a release that changes one
+    /// without the other fails here, so Licio's pin names exactly the
+    /// contract the gateway serves.
+    #[test]
+    fn contract_version_matches_openapi_document() {
+        let doc = include_str!("../../../docs/api/gateway.openapi.yaml");
+        let mut in_info = false;
+        let mut version = None;
+        for line in doc.lines() {
+            if line == "info:" {
+                in_info = true;
+                continue;
+            }
+            if in_info {
+                if !line.starts_with(' ') && !line.is_empty() {
+                    break;
+                }
+                if let Some(rest) = line.strip_prefix("  version:") {
+                    version = Some(rest.trim().trim_matches('"').to_string());
+                    break;
+                }
+            }
+        }
+        assert_eq!(version.as_deref(), Some(CONTRACT_VERSION));
     }
 }

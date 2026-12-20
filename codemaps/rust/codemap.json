@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "30021d32cd908ef53a38edae5cf759168328483a3946094b542a3d971c15fa28"
+    "source_digest": "24100ef02824ae86edd5d696dd9b25e099059c1999a3cbda18425ee0f6312866"
   },
   "summary": {
     "module_count": 196,
-    "declaration_count": 6129
+    "declaration_count": 6131
   },
   "modules": [
     {
@@ -33305,7 +33305,7 @@
     {
       "module": "runtime::knomosis-gateway::src::system",
       "path": "runtime/knomosis-gateway/src/system.rs",
-      "declaration_count": 27,
+      "declaration_count": 29,
       "declarations": [
         {
           "kind": "const",
@@ -33320,9 +33320,15 @@
           "called": []
         },
         {
+          "kind": "const",
+          "name": "CONTRACT_VERSION",
+          "line": 78,
+          "called": []
+        },
+        {
           "kind": "struct",
           "name": "InfoDto",
-          "line": 77,
+          "line": 88,
           "called": [
             "BudgetPolicyEcho",
             "budget_policy",
@@ -33332,7 +33338,7 @@
         {
           "kind": "struct",
           "name": "BudgetPolicyEcho",
-          "line": 102,
+          "line": 115,
           "called": [
             "action_cost",
             "epoch_length",
@@ -33343,10 +33349,11 @@
         {
           "kind": "fn",
           "name": "info_view",
-          "line": 115,
+          "line": 128,
           "called": [
             "AppState",
             "BudgetPolicyEcho",
+            "CONTRACT_VERSION",
             "Err",
             "InfoDto",
             "RouteOutcome",
@@ -33372,7 +33379,7 @@
         {
           "kind": "struct",
           "name": "ReadinessCache",
-          "line": 168,
+          "line": 182,
           "called": [
             "CachedReadiness",
             "sample"
@@ -33381,7 +33388,7 @@
         {
           "kind": "struct",
           "name": "CachedReadiness",
-          "line": 179,
+          "line": 193,
           "called": [
             "indexer",
             "subscribe"
@@ -33390,13 +33397,13 @@
         {
           "kind": "impl",
           "name": "ReadinessCache",
-          "line": 186,
+          "line": 200,
           "called": []
         },
         {
           "kind": "fn",
           "name": "read",
-          "line": 190,
+          "line": 204,
           "called": [
             "CachedReadiness",
             "Err",
@@ -33407,7 +33414,7 @@
         {
           "kind": "fn",
           "name": "write",
-          "line": 198,
+          "line": 212,
           "called": [
             "CachedReadiness",
             "Err",
@@ -33418,7 +33425,7 @@
         {
           "kind": "fn",
           "name": "sample",
-          "line": 222,
+          "line": 236,
           "called": [
             "CachedReadiness",
             "Err",
@@ -33431,7 +33438,7 @@
         {
           "kind": "struct",
           "name": "ReadinessDto",
-          "line": 283,
+          "line": 297,
           "called": [
             "indexer",
             "subscribe"
@@ -33440,7 +33447,7 @@
         {
           "kind": "fn",
           "name": "readyz",
-          "line": 294,
+          "line": 308,
           "called": [
             "AppState",
             "CachedReadiness",
@@ -33460,7 +33467,7 @@
         {
           "kind": "fn",
           "name": "probe_indexer",
-          "line": 317,
+          "line": 331,
           "called": [
             "AppState",
             "read_cursor",
@@ -33472,7 +33479,7 @@
         {
           "kind": "fn",
           "name": "probe_tcp",
-          "line": 327,
+          "line": 341,
           "called": [
             "READINESS_PROBE_TIMEOUT",
             "addr"
@@ -33481,7 +33488,7 @@
         {
           "kind": "fn",
           "name": "read_failed",
-          "line": 335,
+          "line": 349,
           "called": [
             "RouteOutcome",
             "into_outcome",
@@ -33491,9 +33498,10 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 342,
+          "line": 356,
           "called": [
             "AdmissionStage",
+            "CONTRACT_VERSION",
             "CURSOR_KEY",
             "Config",
             "READINESS_CACHE_TTL",
@@ -33506,7 +33514,7 @@
         {
           "kind": "fn",
           "name": "config",
-          "line": 354,
+          "line": 368,
           "called": [
             "Config",
             "action_cost",
@@ -33522,7 +33530,7 @@
         {
           "kind": "fn",
           "name": "seeded_indexer",
-          "line": 386,
+          "line": 400,
           "called": [
             "CURSOR_KEY",
             "INDEXER_IDENTIFIER",
@@ -33537,8 +33545,9 @@
         {
           "kind": "fn",
           "name": "info_reports_config_and_protocol_versions",
-          "line": 396,
+          "line": 410,
           "called": [
+            "CONTRACT_VERSION",
             "action_cost",
             "body",
             "config",
@@ -33556,7 +33565,7 @@
         {
           "kind": "fn",
           "name": "info_without_indexer_reports_zero_seq_and_finalized_default",
-          "line": 437,
+          "line": 452,
           "called": [
             "body",
             "config",
@@ -33568,7 +33577,7 @@
         {
           "kind": "fn",
           "name": "readyz_with_no_upstreams_is_ready",
-          "line": 454,
+          "line": 469,
           "called": [
             "body",
             "config",
@@ -33580,7 +33589,7 @@
         {
           "kind": "fn",
           "name": "readyz_probes_configured_indexer",
-          "line": 469,
+          "line": 484,
           "called": [
             "body",
             "config",
@@ -33594,7 +33603,7 @@
         {
           "kind": "fn",
           "name": "a_probe_in_flight_does_not_block_other_callers",
-          "line": 497,
+          "line": 512,
           "called": [
             "READINESS_CACHE_TTL",
             "_",
@@ -33610,7 +33619,7 @@
         {
           "kind": "fn",
           "name": "readyz_probes_are_coalesced_within_the_ttl",
-          "line": 574,
+          "line": 589,
           "called": [
             "_",
             "config",
@@ -33623,7 +33632,7 @@
         {
           "kind": "fn",
           "name": "readyz_reprobes_after_the_ttl_expires",
-          "line": 605,
+          "line": 620,
           "called": [
             "READINESS_CACHE_TTL",
             "_",
@@ -33637,7 +33646,7 @@
         {
           "kind": "fn",
           "name": "readyz_live_host_probe_succeeds_dead_one_fails",
-          "line": 626,
+          "line": 641,
           "called": [
             "body",
             "config",
@@ -33646,6 +33655,15 @@
             "local_addr",
             "readyz",
             "state"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "contract_version_matches_openapi_document",
+          "line": 682,
+          "called": [
+            "CONTRACT_VERSION",
+            "is_empty"
           ]
         }
       ]

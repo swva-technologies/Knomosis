@@ -10,7 +10,11 @@
 openapi: 3.1.0
 info:
   title: Knomosis Gateway API
-  version: 0.1.0
+  # The contract is published with each Knomosis release: this is the
+  # release version, served as `contractVersion` on /v1/info and pinned
+  # by consumers (Licio's `gateway_contract_version`).  The gateway test
+  # `contract_version_matches_openapi_document` keeps the two equal.
+  version: 0.14.6
   summary: >-
     HTTP/JSON + SSE gateway fronting the Knomosis binary host, event-subscribe,
     and indexer surfaces for browser-facing consumers (first consumer: Licio BFF).
@@ -845,7 +849,7 @@ components:
             consumer can dedup on `(seq, index)` independently of transport).
         type:
           type: string
-          description: Event-type name from the abi.md §11A.5 registry (tags 0..22).
+          description: Event-type name from the abi.md §11A.5 registry (frozen tags 0..24; tag 21 is a permanent hole, never emitted).
           examples: ["balanceChanged"]
         actor:
           type: [string, "null"]
@@ -896,9 +900,17 @@ components:
     Info:
       type: object
       required:
-        [deploymentId, l2ChainId, okAdmissionStage, submitProtocolVersion,
+        [contractVersion, deploymentId, l2ChainId, okAdmissionStage, submitProtocolVersion,
          eventsProtocolVersion, indexerSeq, indexerSchemaVersion, budgetPolicy]
       properties:
+        contractVersion:
+          type: string
+          description: >-
+            The version of this API contract the gateway serves (this
+            document's info.version, which is the Knomosis release version).
+            A consumer compares it with its pin and refuses to run on a
+            mismatch.
+          examples: ["0.14.6"]
         deploymentId: { type: string }
         l2ChainId:
           type: integer

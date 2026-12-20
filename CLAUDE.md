@@ -289,7 +289,9 @@ closure target, never a weaker claim.
   lockstep: `lakefile.lean` `version`, `LegalKernel.lean`
   `kernelVersion`, `runtime/Cargo.toml` `[workspace.package] version`
   (commit the regenerated `Cargo.lock` and `runtime/fuzz/Cargo.lock`), `solidity/foundry.toml` if it
-  has one, and the `README.md` badge and version row.  Standalone
+  has one, the gateway contract's `info.version` in
+  `docs/api/gateway.openapi.yaml`, and the `README.md` badge and
+  version row.  Standalone
   doc-only PRs bump too; doc edits inside a workstream PR do not.
 
 
