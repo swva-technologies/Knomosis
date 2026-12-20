@@ -264,7 +264,6 @@ spawn event-subscribe "${RUST_BIN_DIR}/knomosis-event-subscribe" "${SUB_ARGS[@]}
 wait_tcp "${SUBSCRIBE_ADDR}" || die "event-subscribe did not open ${SUBSCRIBE_ADDR}"
 
 INDEXER_ARGS=(--subscribe "${SUBSCRIBE_ADDR}" --storage "${INDEXER_DB}" --epoch-length "${EPOCH_LENGTH}")
-[ -n "${GAS_POOL_ACTOR}" ] && INDEXER_ARGS+=(--gas-pool-actor "${GAS_POOL_ACTOR}")
 spawn indexer "${RUST_BIN_DIR}/knomosis-indexer" "${INDEXER_ARGS[@]}"
 # The gateway opens the indexer SQLite in READ-ONLY mode, which fails if the
 # file does not exist yet — wait for the indexer to create it before starting
