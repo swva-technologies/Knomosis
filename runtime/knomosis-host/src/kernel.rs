@@ -293,7 +293,6 @@ pub mod mock {
     use std::sync::Mutex;
 
     use crate::admission::AdmissionStage;
-    use crate::budget::{decode_budget_view, BudgetDecodeError, BudgetGate, BudgetPolicy};
     use crate::verdict::Verdict;
 
     use super::{Kernel, KernelResponse};
@@ -348,14 +347,6 @@ pub mod mock {
         /// Stage corresponding to `Verdict::Ok` for this mock.
         /// Defaults to `Finalized` (centralized semantics).
         ok_stage: AdmissionStage,
-        /// Optional per-actor budget admission gate (GP.6.2).  When
-        /// `Some`, an otherwise-`Ok` submission is additionally
-        /// checked against the budget ledger; an exhausted budget
-        /// folds into `Verdict::NotAdmissible` with the wire-stable
-        /// `"InsufficientBudget"` reason (OQ-GP-3).  `None` (the
-        /// default) disables budget checking, preserving the
-        /// pre-GP.6.2 mock behaviour exactly.
-        budget: Option<BudgetGate>,
     }
 
     impl Default for MockInner {
@@ -367,7 +358,6 @@ pub mod mock {
                 responses: Vec::new(),
                 next_response: 0,
                 ok_stage: AdmissionStage::Finalized,
-                budget: None,
             }
         }
     }
@@ -403,50 +393,6 @@ pub mod mock {
         pub fn set_ok_stage(&self, stage: AdmissionStage) {
             let mut inner = self.inner.lock().unwrap_or_else(|p| p.into_inner());
             inner.ok_stage = stage;
-        }
-
-        /// Install (or replace) the per-actor budget admission gate
-        /// (GP.6.2).  Once installed, a submission whose pre-budget
-        /// verdict would be `Verdict::Ok` is additionally driven
-        /// through the gate: the action's budget-relevant projection
-        /// is decoded from the CBE bytes and the ledger consumed /
-        /// granted per the GP.3.2 rules.  An exhausted budget folds
-        /// into `Verdict::NotAdmissible` with the wire-stable
-        /// `"InsufficientBudget"` reason.
-        ///
-        /// The gate mirrors only the balance- and policy-independent
-        /// conjuncts of the Lean kernel's gate; see
-        /// [`crate::budget`] for the documented scope boundary.
-        pub fn set_budget_gate(&self, gate: BudgetGate) {
-            let mut inner = self.inner.lock().unwrap_or_else(|p| p.into_inner());
-            inner.budget = Some(gate);
-        }
-
-        /// Convenience: install a fresh empty-ledger budget gate under
-        /// `policy`.  Equivalent to
-        /// `set_budget_gate(BudgetGate::new(policy))`.
-        pub fn set_budget_policy(&self, policy: BudgetPolicy) {
-            self.set_budget_gate(BudgetGate::new(policy));
-        }
-
-        /// Remove the budget gate, reverting to verdict-sequence-only
-        /// behaviour.
-        pub fn clear_budget_gate(&self) {
-            let mut inner = self.inner.lock().unwrap_or_else(|p| p.into_inner());
-            inner.budget = None;
-        }
-
-        /// The actor's current budget under the installed gate, or
-        /// `None` if no gate is installed.  Lets tests assert ledger
-        /// state after a sequence of submissions.
-        #[must_use]
-        pub fn budget_for(&self, actor: u64) -> Option<u64> {
-            self.inner
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .budget
-                .as_ref()
-                .map(|g| g.current_budget(actor))
         }
 
         /// Retain every submitted payload so [`Self::recorded`] can
@@ -510,9 +456,10 @@ pub mod mock {
             if inner.record_submissions {
                 inner.recorded.push(signed_action_bytes.to_vec());
             }
-            // 1. Compute the pre-budget verdict from the configured
-            //    response sequence (cycling; empty means "always Ok").
-            let base = if inner.responses.is_empty() {
+            // The configured response sequence (cycling; empty means
+            // "always Ok").  The mock decides nothing else: budget
+            // admission is the Lean kernel's alone (CommandKernel).
+            if inner.responses.is_empty() {
                 KernelResponse::from_verdict(Verdict::Ok)
             } else {
                 let response_count = inner.responses.len();
@@ -520,36 +467,6 @@ pub mod mock {
                 let response = inner.responses[idx].clone();
                 inner.next_response = inner.next_response.wrapping_add(1);
                 response
-            };
-            // 2. The budget gate is the LAST admission check: an
-            //    earlier rejection short-circuits, and the gate is
-            //    only consulted for an otherwise-admitted action.
-            if base.verdict != Verdict::Ok {
-                return base;
-            }
-            let Some(gate) = inner.budget.as_mut() else {
-                return base;
-            };
-            match decode_budget_view(signed_action_bytes) {
-                Ok(view) => match gate.admit(&view) {
-                    Ok(()) => base,
-                    Err(rejection) => {
-                        KernelResponse::with_reason(Verdict::NotAdmissible, rejection.reason())
-                    }
-                },
-                // A valid kernel action whose CBE body the in-memory
-                // mock does not model (the nested-encoding dispute /
-                // verdict / declareLocalPolicy variants).  Fail closed:
-                // the authoritative Lean kernel (CommandKernel) budgets
-                // it, but the mock cannot, so it must not silently
-                // admit.
-                Err(BudgetDecodeError::UnsupportedActionTag { .. }) => KernelResponse::with_reason(
-                    Verdict::NotAdmissible,
-                    "BudgetGateUnsupportedAction",
-                ),
-                // Malformed / truncated / unknown-tag bytes: the host
-                // contract maps undecodable CBE to ParseError.
-                Err(_) => KernelResponse::from_verdict(Verdict::ParseError),
             }
         }
 
@@ -568,7 +485,6 @@ pub mod mock {
     mod tests {
         use super::MockKernel;
         use crate::admission::AdmissionStage;
-        use crate::budget::BudgetPolicy;
         use crate::kernel::Kernel;
         use crate::verdict::{Verdict, VerdictResponse};
 
@@ -725,113 +641,6 @@ pub mod mock {
             let payload = vec![0x00u8, 0xff, 0xaa, 0x55, 0xc3, 0x28]; // includes invalid UTF-8
             k.submit(&payload);
             assert_eq!(k.recorded()[0], payload);
-        }
-
-        /// Build a CBE `transfer` `SignedAction` signed by `signer`.
-        fn transfer_sa(signer: u64) -> Vec<u8> {
-            fn u(n: u64) -> Vec<u8> {
-                let mut v = vec![0x00u8];
-                v.extend_from_slice(&n.to_le_bytes());
-                v
-            }
-            /// A CBE amount head: `[0x06] ++ LE32(n)`.  Value-carrying
-            /// fields ride this; identifiers and nonces do not.
-            fn amt(n: u128) -> Vec<u8> {
-                let mut v = vec![0x06u8];
-                v.extend_from_slice(&n.to_le_bytes());
-                v.extend_from_slice(&[0u8; 16]);
-                v
-            }
-            fn b(payload: &[u8]) -> Vec<u8> {
-                let mut v = vec![0x02u8];
-                v.extend_from_slice(&(payload.len() as u64).to_le_bytes());
-                v.extend_from_slice(payload);
-                v
-            }
-            let mut out = Vec::new();
-            // transfer: tag, r, sender, receiver, amount, then signer + nonce.
-            for chunk in [u(0), u(1), u(signer), u(99), amt(10), u(signer), u(0)] {
-                out.extend_from_slice(&chunk);
-            }
-            out.extend_from_slice(&b(&[0xAB; 4])); // sig
-            out
-        }
-
-        /// GP.6.2: `clear_budget_gate` reverts to ungated behaviour.
-        /// Under a deny-all gate the first action is rejected; after
-        /// clearing, the same action is admitted.
-        #[test]
-        fn budget_gate_set_then_clear() {
-            let k = MockKernel::new();
-            k.set_budget_policy(BudgetPolicy::mk_bounded(0, 1, 0)); // deny-all
-            let sa = transfer_sa(10);
-            let r = k.submit(&sa);
-            assert_eq!(r.verdict, Verdict::NotAdmissible);
-            assert_eq!(r.reason, "InsufficientBudget");
-            assert_eq!(k.budget_for(10), Some(0));
-            k.clear_budget_gate();
-            assert_eq!(k.budget_for(10), None);
-            assert_eq!(k.submit(&sa).verdict, Verdict::Ok);
-        }
-
-        /// GP.6.2: the budget gate is the LAST admission check.  When
-        /// the configured (pre-budget) verdict is already a rejection,
-        /// the gate is NOT consulted and the signer's budget is NOT
-        /// consumed.
-        #[test]
-        fn non_ok_response_short_circuits_budget_gate() {
-            let k = MockKernel::new();
-            k.set_budget_policy(BudgetPolicy::mk_bounded(1, 1, 1));
-            k.set_responses(vec![VerdictResponse::with_reason(
-                Verdict::NotAdmissible,
-                "nonce mismatch",
-            )]);
-            assert_eq!(k.budget_for(10), Some(1));
-            let r = k.submit(&transfer_sa(10));
-            // The configured (earlier-stage) rejection wins; the
-            // budget gate's "InsufficientBudget" reason is NOT used.
-            assert_eq!(r.verdict, Verdict::NotAdmissible);
-            assert_eq!(r.reason, "nonce mismatch");
-            // Budget untouched (gate never ran).
-            assert_eq!(k.budget_for(10), Some(1));
-        }
-
-        /// GP.6.2: a budgeted mock can run in strict mode end-to-end
-        /// via `set_budget_gate`, rejecting an insufficient-gas top-up.
-        #[test]
-        fn budget_gate_strict_mode_via_set_budget_gate() {
-            use crate::budget::BudgetGate;
-            // tag 20 topUpActionBudget: gasResource 0, gasAmount 5,
-            // budgetIncrement 100, poolActor 1 (the canonical gas pool —
-            // the gate pins it) ; signer 10 (no balance).
-            fn u(n: u64) -> Vec<u8> {
-                let mut v = vec![0x00u8];
-                v.extend_from_slice(&n.to_le_bytes());
-                v
-            }
-            fn amt(n: u128) -> Vec<u8> {
-                let mut v = vec![0x06u8];
-                v.extend_from_slice(&n.to_le_bytes());
-                v.extend_from_slice(&[0u8; 16]);
-                v
-            }
-            let k = MockKernel::new();
-            k.set_budget_gate(
-                BudgetGate::new(BudgetPolicy::mk_bounded(1, 1, 1)).with_strict_checks(),
-            );
-            let mut sa = Vec::new();
-            // topUpActionBudget: tag, gasResource, gasAmount (wide),
-            // budgetIncrement, poolActor, then signer + nonce.
-            for chunk in [u(20), u(0), amt(5), u(100), u(1), u(10), u(0)] {
-                sa.extend_from_slice(&chunk);
-            }
-            let mut sig = vec![0x02u8];
-            sig.extend_from_slice(&4u64.to_le_bytes());
-            sig.extend_from_slice(&[0xAB; 4]);
-            sa.extend_from_slice(&sig);
-            let r = k.submit(&sa);
-            assert_eq!(r.verdict, Verdict::NotAdmissible);
-            assert_eq!(r.reason, "BudgetGateInsufficientGas");
         }
     }
 }
@@ -1237,8 +1046,7 @@ pub mod command {
         /// binary, so its admission gate accepts `claimBudgetRefund` at
         /// those trusted per-resource rates.  The binary does the
         /// authoritative refund gating (rate-pin / refundable-bound /
-        /// pool-solvency); the mock gate's refund arm enforces only the
-        /// policy-independent conjuncts.  See the `refund_rate` field
+        /// pool-solvency).  See the `refund_rate` field
         /// docstring for the sidecar / restart-consistency discipline.
         #[must_use]
         pub fn with_refund_rate(mut self, eth_rate: u64, bold_rate: u64) -> Self {

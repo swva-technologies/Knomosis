@@ -60,7 +60,6 @@
   owner: GP
   evidence:
     - decl: MAX_TOPUP_BUDGET_PER_ACTION
-    - test: runtime/knomosis-host/src/budget.rs::MAX_TOPUP_BUDGET_PER_ACTION
     - suite: authority-signed-budget
 
 - id: A19-B-2
@@ -1170,9 +1169,8 @@
   status: closed
   owner: AM
   evidence:
-    - test: runtime/knomosis-host/src/budget.rs::strict_gate_refund_solvency_product_does_not_wrap
     - commit: ee16540
-    - note: "The product is computed in 256 bits with checked_mul. MX.5 deletes this host mirror; the entry then cites the commit alone"
+    - note: "The product was computed in 256 bits with checked_mul; MX.5 then deleted the host budget mirror, so no host-side refund check remains"
 
 - id: A22-53
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1252,8 +1250,7 @@
   owner: AM
   evidence:
     - commit: ee16540
-    - file: runtime/knomosis-host/src/budget.rs
-    - note: "The host decoder reads the full 32-byte amount payload; MX.5 then deletes the host budget mirror entirely"
+    - note: "The host decoder read the full 32-byte amount payload; MX.5 then deleted the host budget mirror, so only the Lean decoder remains"
 
 - id: A22-61
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder

@@ -1270,45 +1270,33 @@ a budget rejection from any other `NotAdmissible` purely by the
 reason string; the verdict byte is unchanged, so `PROTOCOL_VERSION`
 is unchanged and pre-GP clients keep working.
 
-The reason string is emitted by:
+The reason string is emitted by the Lean kernel reached through
+`CommandKernel`, the only budget gate (`apply_bridge_admissible_with_budget`,
+enabled by the `--budget-policy bounded --free-tier N
+--action-cost C --current-epoch E` flags the `CommandKernel`
+forwards).  The budget gate's `none` outcome surfaces as
+`ProcessError.budgetRejected` (`LegalKernel/Runtime/Loop.lean`),
+which the `knomosis process` subcommand prints on **stderr** as a
+structured marker line
 
-  * the Lean kernel reached through `CommandKernel` — the
-    authoritative gate (`apply_bridge_admissible_with_budget`,
-    enabled by the `--budget-policy bounded --free-tier N
-    --action-cost C --current-epoch E` flags the `CommandKernel`
-    forwards).  The budget gate's `none` outcome surfaces as
-    `ProcessError.budgetRejected` (`LegalKernel/Runtime/Loop.lean`),
-    which the `knomosis process` subcommand prints on **stderr** as a
-    structured marker line
+```text
+    knomosis-reason: InsufficientBudget
+```
 
-    ```text
-        knomosis-reason: InsufficientBudget
-    ```
+`CommandKernel` lifts the first `knomosis-reason: <TOKEN>` line off
+the subprocess's stderr into the response reason, so a budget
+rejection reaches clients as the wire-stable `InsufficientBudget`
+rather than the generic `knomosis exited with status N`.  A
+non-zero exit with no marker keeps the raw-stderr / generic reason
+(the verdict byte is correct in every case).  Base-admissibility
+failures (`ProcessError.notAdmissible`) emit no marker.
 
-    `CommandKernel` lifts the first `knomosis-reason: <TOKEN>` line off
-    the subprocess's stderr into the response reason, so a budget
-    rejection reaches clients as the wire-stable `InsufficientBudget`
-    rather than the generic `knomosis exited with status N`.  A
-    non-zero exit with no marker keeps the raw-stderr / generic reason
-    (the verdict byte is correct in every case).  Base-admissibility
-    failures (`ProcessError.notAdmissible`) emit no marker; and
-  * the in-memory `MockKernel` budget gate
-    (`runtime/knomosis-host/src/budget.rs`), used by tests and dev
-    deployments.
-
-The mock gate additionally surfaces a small family of
-budget-gate-specific `NotAdmissible` reason strings for the
-signer-correlation safety conjuncts it can check without kernel
-balances (`BudgetGateBridgeActorTopUp`, `BudgetGateSelfPoolTopUp`,
-`BudgetGateZeroGasTopUp`, `BudgetGateSelfRecipientDelegatedTopUp`,
-`BudgetGateNonBridgeDepositWithFee`), plus
-`BudgetGateUnsupportedAction` when a valid-but-unmodelled action
-reaches the in-memory gate (it fails closed; the authoritative Lean
-kernel budgets every action variant).  In the mock's optional STRICT
-mode (`BudgetGate::with_strict_checks`) two further reasons surface
-the gas-balance / consent conjuncts — `BudgetGateInsufficientGas` and
-`BudgetGateDelegationNotAuthorized`.  All are `NotAdmissible` — only
-the reason string varies.
+The host keeps no budget ledger of its own and re-implements no part
+of the gate: the in-memory `MockKernel` enforces no budget.  The
+end-to-end test of this path drives a secp256k1-linked `knomosis`
+binary with a registered genesis key over raw TCP
+(`runtime/knomosis-l1-ingest/tests/lean_budget_over_wire.rs`, run by
+`scripts/verify_secp256k1_link.sh`).
 
 ### 10.2.3 Budget-config sidecar + epoch advancement (GP.6.2)
 

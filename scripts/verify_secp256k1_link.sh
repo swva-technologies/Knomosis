@@ -166,4 +166,14 @@ if ! .lake/build/bin/knomosis verify-check; then
 fi
 log "production-linked verify-check exits 0 (production verifier + functional self-test) — F-2(b) verified."
 
+# Budget admission decided by Lean, over the wire (MX.5): a host drives
+# this secp-linked binary with a genesis key and a bounded budget; real
+# ECDSA-signed actions are admitted, then refused with InsufficientBudget.
+SECP_BIN="${ROOT}/runtime/target/knomosis-secp256k1-linked"
+cp "${ROOT}/.lake/build/bin/knomosis" "${SECP_BIN}"
+log "running the over-the-wire Lean budget test against ${SECP_BIN} ..."
+( cd runtime && KNOMOSIS_SECP_BINARY="${SECP_BIN}" KNOMOSIS_REQUIRE_SECP_BINARY=1 \
+    cargo test -p knomosis-l1-ingest --test lean_budget_over_wire )
+log "InsufficientBudget is exercised over the wire, by Lean."
+
 log "PASSED — secp256k1 verifier links; verify-check flips fallback(1) -> production(0)."

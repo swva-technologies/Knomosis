@@ -54,8 +54,8 @@ pub struct Problem {
     /// from the server's observability layer (G4.3).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub instance: Option<String>,
-    /// Extension: the kernel verdict reason (the `BudgetGate*` family,
-    /// `InsufficientBudget`, …) passed through verbatim (§5).
+    /// Extension: the kernel verdict reason (`InsufficientBudget`,
+    /// …) passed through verbatim (§5).
     #[serde(rename = "knomosisReason", skip_serializing_if = "Option::is_none")]
     pub knomosis_reason: Option<String>,
     /// Extension: the oldest retained seq for a `truncated` problem

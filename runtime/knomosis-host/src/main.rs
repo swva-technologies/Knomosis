@@ -180,19 +180,15 @@ fn main() -> ExitCode {
 fn build_kernel(cfg: &Config) -> Result<Box<dyn Kernel>, KernelBuildError> {
     if cfg.use_mock_kernel {
         info!("constructing MockKernel (test / dev mode)");
-        let kernel = MockKernel::new();
-        // GP.6.2: a dev-mode mock can opt into the in-memory budget
-        // gate so operators can smoke-test the InsufficientBudget
-        // path (and, with `--epoch-length`, lazy replenishment)
-        // without a Lean toolchain.
+        // Budget admission is the Lean kernel's alone: the mock keeps
+        // no budget ledger, so budget flags have no effect on it.
         if let Some(policy) = cfg.budget_policy() {
-            let epoch_length = cfg.budget_epoch_length.unwrap_or(0);
-            info!(?policy, epoch_length, "enabling MockKernel budget gate");
-            kernel.set_budget_gate(
-                knomosis_host::budget::BudgetGate::new(policy).with_epoch_length(epoch_length),
+            warn!(
+                ?policy,
+                "the MockKernel enforces no budget; use --knomosis-binary for budget admission"
             );
         }
-        Ok(Box::new(kernel))
+        Ok(Box::new(MockKernel::new()))
     } else {
         let binary = cfg
             .knomosis_binary
@@ -350,33 +346,17 @@ mod tests {
         cfg
     }
 
-    /// GP.6.2: `build_kernel` actually wires the configured budget
-    /// policy into the MockKernel — a fresh actor's first action is
-    /// admitted and the second is InsufficientBudget.
+    /// Budget admission is the Lean kernel's alone: a mock daemon
+    /// given budget flags still builds, keeps no ledger, and admits
+    /// what its response sequence says (MX.5).
     #[test]
-    fn build_kernel_mock_with_budget_enforces_gate() {
-        let cfg = mock_budget_config();
-        cfg.validate().unwrap();
-        let kernel = build_kernel(&cfg).unwrap();
-        let sa = transfer_signed_action(10);
-        assert_eq!(kernel.submit(&sa).verdict, Verdict::Ok);
-        let r = kernel.submit(&sa);
-        assert_eq!(r.verdict, Verdict::NotAdmissible);
-        assert_eq!(r.reason, "InsufficientBudget");
-    }
-
-    /// GP.6.2: `--epoch-length` on a mock daemon makes the budget
-    /// gate replenish each actor's free tier, so a single actor can
-    /// act repeatedly where the fixed-epoch gate would exhaust.
-    #[test]
-    fn build_kernel_mock_epoch_advancement_replenishes() {
+    fn build_kernel_mock_with_budget_flags_keeps_no_ledger() {
         let mut cfg = mock_budget_config(); // .bounded 1 1 1
         cfg.budget_epoch_length = Some(1);
         cfg.validate().unwrap();
         let kernel = build_kernel(&cfg).unwrap();
         let sa = transfer_signed_action(10);
-        // Each admit lands in a fresh epoch; the same actor keeps going.
-        for _ in 0..4 {
+        for _ in 0..3 {
             assert_eq!(kernel.submit(&sa).verdict, Verdict::Ok);
         }
     }

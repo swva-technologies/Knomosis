@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "6717c77960f9d57e1af282d21ae9c407197540e203c6235fdf20b79bb421082a"
+    "source_digest": "03518a3867f6d14f783d405e1b57c14302fcb01db7d0e6fb97b71b739d858795"
   },
   "summary": {
-    "module_count": 367,
-    "declaration_count": 6162
+    "module_count": 369,
+    "declaration_count": 6190
   },
   "modules": [
     {
@@ -39213,6 +39213,194 @@
       ]
     },
     {
+      "module": "LegalKernel.Runtime.GenesisKeySidecar",
+      "path": "LegalKernel/Runtime/GenesisKeySidecar.lean",
+      "declaration_count": 21,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Runtime.GenesisKeySidecar",
+          "line": 48,
+          "called": [
+            "LegalKernel"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "GenesisKey",
+          "line": 54,
+          "called": [
+            "ActorId",
+            "PublicKey"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "compressedKeyLength",
+          "line": 57,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "magic",
+          "line": 60,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "sidecarPath",
+          "line": 64,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "nibbleOf",
+          "line": 68,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "decodeHexChars",
+          "line": 76,
+          "called": [
+            "nibbleOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "decodeHex",
+          "line": 85,
+          "called": [
+            "decodeHexChars"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "hexDigit",
+          "line": 89,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "encodeHex",
+          "line": 93,
+          "called": [
+            "hexDigit"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "isCompressedKey",
+          "line": 100,
+          "called": [
+            "PublicKey",
+            "compressedKeyLength"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "parseEntry",
+          "line": 104,
+          "called": [
+            "GenesisKey",
+            "decodeHex",
+            "isCompressedKey"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "parseEntries",
+          "line": 122,
+          "called": [
+            "GenesisKey",
+            "parseEntry"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "registryOf",
+          "line": 129,
+          "called": [
+            "GenesisKey",
+            "KeyRegistry",
+            "KeyRegistry.empty"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "withGenesisKeys",
+          "line": 135,
+          "called": [
+            "ExtendedState",
+            "GenesisKey",
+            "genesis"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "encode",
+          "line": 141,
+          "called": [
+            "GenesisKey",
+            "entries",
+            "registryOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "decode",
+          "line": 147,
+          "called": [
+            "GenesisKey",
+            "entries",
+            "magic",
+            "parseEntries"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "describeFlags",
+          "line": 158,
+          "called": [
+            "GenesisKey",
+            "registryOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "checkConsistent",
+          "line": 167,
+          "called": [
+            "GenesisKey",
+            "decode",
+            "registryOf",
+            "sidecarPath"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "load",
+          "line": 188,
+          "called": [
+            "GenesisKey",
+            "decode",
+            "sidecarPath"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "writeSidecarIfAbsent",
+          "line": 199,
+          "called": [
+            "GenesisKey",
+            "LegalKernel.Runtime.GenesisKeySidecar",
+            "encode",
+            "sidecarPath"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Runtime.Hash",
       "path": "LegalKernel/Runtime/Hash.lean",
       "declaration_count": 23,
@@ -66409,6 +66597,83 @@
       ]
     },
     {
+      "module": "LegalKernel.Test.Runtime.GenesisKeySidecar",
+      "path": "LegalKernel/Test/Runtime/GenesisKeySidecar.lean",
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Runtime.GenesisKeySidecarTests",
+          "line": 25,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "keyA",
+          "line": 28,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "keyB",
+          "line": 31,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "shown",
+          "line": 34,
+          "called": [
+            "GenesisKey",
+            "encodeHex"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "failed",
+          "line": 38,
+          "called": [
+            "GenesisKey"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "scratchLog",
+          "line": 44,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 48,
+          "called": [
+            "ExtendedState.empty",
+            "LegalKernel.Test.Runtime.GenesisKeySidecarTests",
+            "TestCase",
+            "assert",
+            "assertEq",
+            "checkConsistent",
+            "decode",
+            "encode",
+            "encodeHex",
+            "es",
+            "failed",
+            "keyA",
+            "keyB",
+            "load",
+            "magic",
+            "other",
+            "parseEntries",
+            "scratchLog",
+            "shown",
+            "sidecarPath",
+            "withGenesisKeys",
+            "writeSidecarIfAbsent"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Test.Runtime.Hash",
       "path": "LegalKernel/Test/Runtime/Hash.lean",
       "declaration_count": 16,
@@ -74757,6 +75022,7 @@
           "name": "main",
           "line": 237,
           "called": [
+            "failed",
             "runAll"
           ]
         }

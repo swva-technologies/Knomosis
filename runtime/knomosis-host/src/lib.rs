@@ -36,14 +36,10 @@
 //!     stage information internally without changing the wire-
 //!     format byte for `Verdict::Ok`; forward-compatible with
 //!     decentralized sequencing.
-//!   * [`budget`] — the per-actor budget admission gate (GP.6.2): a
-//!     byte-equivalent Rust mirror of the Lean kernel's
-//!     `ActorBudget` / `EpochBudgetState` / `BudgetPolicy` plus the
-//!     budget-ledger portion of the GP.3.2 admission gate.  Drives
-//!     the `MockKernel`'s optional budget check (surfacing
-//!     `InsufficientBudget` under `Verdict::NotAdmissible`) and the
-//!     `CommandKernel`'s budget-policy flag pass-through to the Lean
-//!     `knomosis` binary.
+//!   * [`budget`] — the budget-policy flag type (GP.6.2) that
+//!     `config` parses and `CommandKernel` forwards to the Lean
+//!     `knomosis` binary, which alone decides budget admission
+//!     (`InsufficientBudget` under `Verdict::NotAdmissible`).
 //!   * [`queue`] — the worker queue(s).  `BoundedQueue` wraps a
 //!     `sync_channel` with a non-blocking `try_submit` API (the FIFO
 //!     default), returning the `Busy` verdict when full rather than
