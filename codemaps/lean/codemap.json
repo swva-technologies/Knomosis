@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "04dabdf3ddd46937c3f92cf95213d3651cdeff91ccaa1f6e9a78a939e4c076a4"
+    "source_digest": "656519ded6ae45d1184e9f90765baaa973dab7aaeaac36e97602b182f36158b8"
   },
   "summary": {
-    "module_count": 377,
-    "declaration_count": 6329
+    "module_count": 380,
+    "declaration_count": 6383
   },
   "modules": [
     {
@@ -613,7 +613,8 @@
           "line": 125,
           "called": [
             "PolicyTable",
-            "centralBankActor"
+            "centralBankActor",
+            "resources"
           ]
         },
         {
@@ -2380,7 +2381,8 @@
           "called": [
             "ActorId",
             "Amount",
-            "ResourceId"
+            "ResourceId",
+            "resources"
           ]
         },
         {
@@ -11007,6 +11009,7 @@
             "KindGrant",
             "mBold",
             "mEth",
+            "resources",
             "sequencerActor"
           ]
         },
@@ -18762,7 +18765,8 @@
             "challenger",
             "decode",
             "deploymentId",
-            "encode"
+            "encode",
+            "range"
           ]
         }
       ]
@@ -19650,7 +19654,8 @@
             "DecodeError",
             "KindGrant",
             "ResourceId",
-            "Stream"
+            "Stream",
+            "resources"
           ]
         },
         {
@@ -19810,6 +19815,7 @@
             "nat_roundtrip",
             "optionUInt64List_roundtrip",
             "pow8_lt_bound",
+            "resources",
             "uInt64_roundtrip"
           ]
         },
@@ -21075,7 +21081,8 @@
           "called": [
             "ActorId",
             "Event",
-            "ResourceId"
+            "ResourceId",
+            "actors"
           ]
         },
         {
@@ -21850,7 +21857,8 @@
           "called": [
             "FaultProof",
             "LegalKernel",
-            "batches"
+            "batches",
+            "seed"
           ]
         }
       ]
@@ -22961,7 +22969,8 @@
             "smtCellKey",
             "smtDepth",
             "stateCellEntries",
-            "stateCellTags"
+            "stateCellTags",
+            "wellFormed"
           ]
         },
         {
@@ -24737,7 +24746,8 @@
             "TurnSide",
             "actionsRoot",
             "challenger",
-            "deploymentId"
+            "deploymentId",
+            "range"
           ]
         },
         {
@@ -24838,6 +24848,7 @@
             "actionLeafValue",
             "challenger",
             "kernelStepApply",
+            "range",
             "signatureAdmissible",
             "step",
             "verifyActionProof",
@@ -39610,6 +39621,7 @@
             "actionsRoot",
             "challenger",
             "deploymentId",
+            "range",
             "range_halves_on_response_agree",
             "sampleClaim"
           ]
@@ -40585,6 +40597,7 @@
           "line": 122,
           "called": [
             "GenesisKey",
+            "actors",
             "parseEntry"
           ]
         },
@@ -43972,7 +43985,8 @@
           "name": "backedTable",
           "line": 32,
           "called": [
-            "PolicyTable"
+            "PolicyTable",
+            "resources"
           ]
         },
         {
@@ -46625,7 +46639,9 @@
           "kind": "def",
           "name": "sig65",
           "line": 65,
-          "called": []
+          "called": [
+            "seed"
+          ]
         },
         {
           "kind": "def",
@@ -46635,6 +46651,7 @@
             "Action",
             "ActorId",
             "Nonce",
+            "seed",
             "sig65"
           ]
         },
@@ -46745,7 +46762,8 @@
           "line": 215,
           "called": [
             "chainBatches",
-            "genesisStateCommit"
+            "genesisStateCommit",
+            "seed"
           ]
         },
         {
@@ -46774,7 +46792,8 @@
             "fixtureName",
             "flipFirstByte",
             "genesisStateCommit",
-            "negativeBatch"
+            "negativeBatch",
+            "seed"
           ]
         }
       ]
@@ -47724,7 +47743,8 @@
             "hexFromBytes",
             "hexFromUint256BE",
             "isKeccak256Linked",
-            "maxBudgetPerDeposit"
+            "maxBudgetPerDeposit",
+            "seed"
           ]
         },
         {
@@ -47759,6 +47779,7 @@
             "isKeccak256Linked",
             "maxBudgetPerDeposit",
             "readSeed",
+            "seed",
             "skipWithReason",
             "writeHashDependentFixture"
           ]
@@ -47856,7 +47877,8 @@
             "hexFromBytes",
             "hexFromUint256BE",
             "isKeccak256Linked",
-            "resourceIdBold"
+            "resourceIdBold",
+            "seed"
           ]
         },
         {
@@ -47883,6 +47905,7 @@
             "isKeccak256Linked",
             "readSeed",
             "resourceIdBold",
+            "seed",
             "skipWithReason",
             "writeHashDependentFixture"
           ]
@@ -48126,7 +48149,8 @@
             "hexFromUint256BE",
             "isKeccak256Linked",
             "replay",
-            "replayResistanceEntries"
+            "replayResistanceEntries",
+            "seed"
           ]
         },
         {
@@ -48160,6 +48184,7 @@
             "receiptPreimage",
             "replay",
             "replayResistanceEntries",
+            "seed",
             "skipWithReason",
             "writeHashDependentFixture",
             "zeroAddr20"
@@ -48485,6 +48510,7 @@
             "hashImplementationIdentifier",
             "isKeccak256Linked",
             "nonceMismatchEntries",
+            "seed",
             "signatureInvalidEntries",
             "verdictEntries"
           ]
@@ -48510,6 +48536,7 @@
             "isKeccak256Linked",
             "nonceMismatchEntries",
             "readSeed",
+            "seed",
             "signatureInvalidEntries",
             "skipWithReason",
             "verdictDomain",
@@ -48640,7 +48667,8 @@
             "Json",
             "allEntries",
             "entriesToJson",
-            "isKeccak256Linked"
+            "isKeccak256Linked",
+            "seed"
           ]
         },
         {
@@ -48664,6 +48692,7 @@
             "encode",
             "fixtureName",
             "readSeed",
+            "seed",
             "writeHashDependentFixture"
           ]
         }
@@ -49311,7 +49340,8 @@
             "TxSig",
             "genBlockHeaders",
             "genRlpEntries",
-            "genTxSigs"
+            "genTxSigs",
+            "seed"
           ]
         },
         {
@@ -49326,6 +49356,7 @@
             "hashBytes",
             "isKeccak256Linked",
             "readSeed",
+            "seed",
             "serializeBlockHeaders",
             "serializeRlpEntries",
             "serializeTxSigs",
@@ -49454,7 +49485,8 @@
             "genEntriesInRange",
             "hashImplementationIdentifier",
             "isKeccak256Linked",
-            "katEntries"
+            "katEntries",
+            "seed"
           ]
         },
         {
@@ -49478,6 +49510,7 @@
             "isKeccak256Linked",
             "katEntries",
             "readSeed",
+            "seed",
             "skipWithReason",
             "writeHashDependentFixture"
           ]
@@ -49741,7 +49774,8 @@
             "knomosisMigrationTypeString",
             "migrationDomainName",
             "migrationDomainVersion",
-            "minGraceWindowBlocks"
+            "minGraceWindowBlocks",
+            "seed"
           ]
         },
         {
@@ -49771,6 +49805,7 @@
             "migrationDomainSeparator",
             "migrationStructHash",
             "readSeed",
+            "seed",
             "skipWithReason",
             "writeHashDependentFixture"
           ]
@@ -50055,7 +50090,8 @@
           "name": "mkCommit",
           "line": 203,
           "called": [
-            "StateCommit"
+            "StateCommit",
+            "seed"
           ]
         },
         {
@@ -50076,7 +50112,8 @@
             "canonicalDeploymentId",
             "challenger",
             "deploymentId",
-            "mkCommit"
+            "mkCommit",
+            "range"
           ]
         },
         {
@@ -50472,7 +50509,8 @@
           "name": "fullTable",
           "line": 44,
           "called": [
-            "PolicyTable"
+            "PolicyTable",
+            "resources"
           ]
         },
         {
@@ -50525,6 +50563,7 @@
             "fullTable",
             "rawGrants",
             "rawTable",
+            "resources",
             "unrestrictedTable"
           ]
         },
@@ -61709,6 +61748,7 @@
             "hashBytes",
             "keyBitsUpTo",
             "leafHash",
+            "seed",
             "smtCellProofPreimages",
             "smtDepth",
             "stepPair",
@@ -62326,7 +62366,8 @@
             "actionsRoot",
             "challenger",
             "deploymentId",
-            "initialRange"
+            "initialRange",
+            "range"
           ]
         },
         {
@@ -62344,7 +62385,8 @@
             "assertEq",
             "challenger",
             "gameWellFormed",
-            "initialGame"
+            "initialGame",
+            "range"
           ]
         }
       ]
@@ -62783,6 +62825,7 @@
             "actionsRoot",
             "challenger",
             "deploymentId",
+            "range",
             "settlementActionsRoot",
             "singleStepRange"
           ]
@@ -62796,6 +62839,7 @@
             "actionsRoot",
             "challenger",
             "deploymentId",
+            "range",
             "settlementActionsRoot",
             "singleStepRange"
           ]
@@ -62833,7 +62877,8 @@
             "TurnSide",
             "challengerRespondingGame",
             "computedFor",
-            "oneCommit"
+            "oneCommit",
+            "range"
           ]
         },
         {
@@ -62887,6 +62932,7 @@
             "matchingGame",
             "mismatchGame",
             "oneCommit",
+            "range",
             "rejectingVerify",
             "settlementActionProof",
             "settlementBase",
@@ -63557,6 +63603,7 @@
             "LegalKernel.Test.FaultProof.SubStep",
             "ResourceId",
             "TestCase",
+            "actors",
             "assert",
             "assertEq",
             "balanceCell_absent_iff_balance_zero",
@@ -63942,7 +63989,8 @@
           "called": [
             "actionsRoot",
             "challenger",
-            "deploymentId"
+            "deploymentId",
+            "range"
           ]
         },
         {
@@ -63952,7 +64000,8 @@
           "called": [
             "actionsRoot",
             "challenger",
-            "deploymentId"
+            "deploymentId",
+            "range"
           ]
         },
         {
@@ -64158,6 +64207,613 @@
           "line": 87,
           "called": [
             "LegalKernel.Test"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Gen.Case",
+      "path": "LegalKernel/Test/Gen/Case.lean",
+      "declaration_count": 32,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Gen",
+          "line": 50,
+          "called": [
+            "LegalKernel",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.FaultProof",
+            "LegalKernel.Runtime"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "actors",
+          "line": 63,
+          "called": [
+            "ActorId",
+            "ammReserveActor",
+            "bridgeActor",
+            "gasPoolActor",
+            "sequencerActor"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "resources",
+          "line": 66,
+          "called": [
+            "ResourceId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "liveKinds",
+          "line": 69,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "genDeploymentId",
+          "line": 72,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "genGasPoolConfig",
+          "line": 75,
+          "called": [
+            "GasPoolConfig",
+            "maxDrainPerActionBold",
+            "maxDrainPerActionEth"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genRefundRate",
+          "line": 79,
+          "called": [
+            "ResourceId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genPolicy",
+          "line": 83,
+          "called": [
+            "AuthorityPolicy",
+            "deploymentTable",
+            "genGasPoolConfig",
+            "toPolicy"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genActor",
+          "line": 88,
+          "called": [
+            "ActorId",
+            "Gen",
+            "actors",
+            "bridgeActor",
+            "pick"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genResource",
+          "line": 91,
+          "called": [
+            "Gen",
+            "ResourceId",
+            "pick",
+            "resources"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genBytes32",
+          "line": 94,
+          "called": [
+            "Gen",
+            "below"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genBalance",
+          "line": 99,
+          "called": [
+            "Amount",
+            "Gen",
+            "below",
+            "range",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genAmountFor",
+          "line": 105,
+          "called": [
+            "Amount",
+            "Gen",
+            "below",
+            "range",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genSmall",
+          "line": 111,
+          "called": [
+            "Gen",
+            "range",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genEthAddress",
+          "line": 114,
+          "called": [
+            "EthAddress",
+            "Gen",
+            "ethAddressBound",
+            "range"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genLocalPolicy",
+          "line": 119,
+          "called": [
+            "Gen",
+            "LocalPolicy",
+            "actors",
+            "genResource",
+            "liveKinds",
+            "pick",
+            "range",
+            "subset",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genState",
+          "line": 132,
+          "called": [
+            "BridgeState",
+            "DepositId",
+            "DepositRecord",
+            "EpochBudgetState",
+            "ExtendedState",
+            "Gen",
+            "KeyRegistry",
+            "LocalPolicies",
+            "NonceState",
+            "NonceState.empty",
+            "PendingWithdrawal",
+            "WithdrawalId",
+            "actors",
+            "ammReserveActor",
+            "base",
+            "budgetGrant",
+            "chance",
+            "compare",
+            "genBalance",
+            "genEthAddress",
+            "genLocalPolicy",
+            "genResource",
+            "genesisState",
+            "mockPubKey",
+            "policy",
+            "range",
+            "resources",
+            "setBalance"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wellFormed",
+          "line": 178,
+          "called": [
+            "ExtendedState",
+            "es"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genActionOfKind",
+          "line": 190,
+          "called": [
+            "Action",
+            "ActorId",
+            "Amount",
+            "ExtendedState",
+            "Gen",
+            "ResourceId",
+            "ammReserveActor",
+            "below",
+            "burn",
+            "challenger",
+            "claimBudgetRefund",
+            "delegatedTopUpConsentBool",
+            "deposit",
+            "depositWithFee",
+            "distributeOthers",
+            "es",
+            "freezeResource",
+            "gasPoolActor",
+            "genActor",
+            "genAmountFor",
+            "genBytes32",
+            "genEthAddress",
+            "genLocalPolicy",
+            "genRefundRate",
+            "genResource",
+            "genSmall",
+            "getBalance",
+            "mint",
+            "mockPubKey",
+            "pick",
+            "proportionalDilute",
+            "range",
+            "reclaimAmmReserves",
+            "reserveSwap",
+            "reward",
+            "topUpActionBudget",
+            "topUpActionBudgetFor",
+            "transfer",
+            "weighted",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "GenCase",
+          "line": 265,
+          "called": [
+            "ExtendedState",
+            "SignedAction",
+            "es"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "GenCase.config",
+          "line": 276,
+          "called": [
+            "GenCase",
+            "RuntimeConfig",
+            "deploymentId",
+            "genDeploymentId",
+            "genPolicy",
+            "genRefundRate",
+            "mockVerify",
+            "policy",
+            "refundRate"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "preferredSigner",
+          "line": 284,
+          "called": [
+            "ActorId",
+            "Gen",
+            "bridgeActor",
+            "genActor",
+            "pick"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genCase",
+          "line": 291,
+          "called": [
+            "Gen",
+            "GenCase",
+            "es",
+            "expectsNonce",
+            "genActionOfKind",
+            "genActor",
+            "genState",
+            "liveKinds",
+            "mockSign",
+            "pick",
+            "preferredSigner",
+            "range",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genCases",
+          "line": 305,
+          "called": [
+            "GenCase",
+            "genCase",
+            "replicateGen",
+            "seed"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "StepVerdict",
+          "line": 315,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "GenCase.verdict",
+          "line": 325,
+          "called": [
+            "GenCase",
+            "StepVerdict",
+            "runtimeStep"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "GenCase.effective",
+          "line": 332,
+          "called": [
+            "ExtendedState",
+            "GenCase"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "GenCase.preHolds",
+          "line": 336,
+          "called": [
+            "GenCase"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "GenCase.frontier",
+          "line": 341,
+          "called": [
+            "CellTag",
+            "GenCase",
+            "multiFrontierOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "GenCase.presentAbsent",
+          "line": 345,
+          "called": [
+            "GenCase",
+            "smtCellKey",
+            "stateCellEntries"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "GenCase.duplicateCells",
+          "line": 351,
+          "called": [
+            "GenCase",
+            "verifierWriteCells"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "GenCase.epochBoundary",
+          "line": 356,
+          "called": [
+            "GenCase",
+            "LegalKernel.Test.Gen"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Gen.Distribution",
+      "path": "LegalKernel/Test/Gen/Distribution.lean",
+      "declaration_count": 8,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Gen.DistributionTests",
+          "line": 38,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "seed",
+          "line": 41,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "corpus",
+          "line": 44,
+          "called": [
+            "GenCase",
+            "genCases",
+            "seed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "fingerprint",
+          "line": 47,
+          "called": [
+            "GenCase"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "kindsWithPrecondition",
+          "line": 52,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "kindsWithDuplicates",
+          "line": 57,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "ofKind",
+          "line": 60,
+          "called": [
+            "GenCase"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 63,
+          "called": [
+            "GenCase",
+            "LegalKernel.Test.Gen.DistributionTests",
+            "TestCase",
+            "assert",
+            "corpus",
+            "fingerprint",
+            "genCases",
+            "kindsWithDuplicates",
+            "kindsWithPrecondition",
+            "liveKinds",
+            "ofKind",
+            "seed",
+            "wellFormed"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Gen.Rng",
+      "path": "LegalKernel/Test/Gen/Rng.lean",
+      "declaration_count": 14,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Gen",
+          "line": 24,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "Rng",
+          "line": 27,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "Rng.ofSeed",
+          "line": 34,
+          "called": [
+            "Rng",
+            "seed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Rng.next",
+          "line": 37,
+          "called": [
+            "Rng"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "Gen",
+          "line": 44,
+          "called": [
+            "Rng"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Gen.run'",
+          "line": 47,
+          "called": [
+            "Gen",
+            "Rng.ofSeed",
+            "seed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "word",
+          "line": 50,
+          "called": [
+            "Gen",
+            "Rng.next"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "below",
+          "line": 54,
+          "called": [
+            "Gen",
+            "word"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "range",
+          "line": 58,
+          "called": [
+            "Gen",
+            "below"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "chance",
+          "line": 61,
+          "called": [
+            "Gen",
+            "below"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "pick",
+          "line": 64,
+          "called": [
+            "Gen",
+            "below"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "weighted",
+          "line": 69,
+          "called": [
+            "Gen",
+            "below"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "subset",
+          "line": 78,
+          "called": [
+            "Gen",
+            "chance"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "replicateGen",
+          "line": 82,
+          "called": [
+            "Gen",
+            "LegalKernel.Test.Gen"
           ]
         }
       ]
@@ -66292,6 +66948,7 @@
             "getBalance",
             "readIterations",
             "readSeed",
+            "seed",
             "step_impl"
           ]
         },
@@ -66310,6 +66967,7 @@
             "genesisState",
             "readIterations",
             "readSeed",
+            "seed",
             "step_impl"
           ]
         },
@@ -66328,6 +66986,7 @@
             "hashBytes",
             "readIterations",
             "readSeed",
+            "seed",
             "verifyProof",
             "withdrawalRoot"
           ]
@@ -66376,7 +67035,8 @@
             "forAll",
             "genBool",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66388,7 +67048,8 @@
             "forAll",
             "genUInt8",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66400,7 +67061,8 @@
             "forAll",
             "genNat",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66412,7 +67074,8 @@
             "forAll",
             "genByteArray",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66424,7 +67087,8 @@
             "forAll",
             "genByteArray",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66436,7 +67100,8 @@
             "forAll",
             "genNat",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66488,7 +67153,8 @@
             "actionsRoot",
             "challenger",
             "deploymentId",
-            "genNat"
+            "genNat",
+            "range"
           ]
         },
         {
@@ -66529,7 +67195,8 @@
             "forAll",
             "genPropInput",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66541,7 +67208,8 @@
             "forAll",
             "genPropInput",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66553,7 +67221,8 @@
             "gameDeterminismProp",
             "genPropInput",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66598,7 +67267,8 @@
             "actionsRoot",
             "challenger",
             "deploymentId",
-            "genNat"
+            "genNat",
+            "range"
           ]
         },
         {
@@ -66635,7 +67305,8 @@
             "genMultiRoundInput",
             "multiRoundDisagreementPersists",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66654,7 +67325,8 @@
             "actionsRoot",
             "challenger",
             "deploymentId",
-            "genNat"
+            "genNat",
+            "range"
           ]
         },
         {
@@ -66675,7 +67347,8 @@
             "forAll",
             "genBondConservationInput",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66703,6 +67376,7 @@
             "actionsRoot",
             "challenger",
             "deploymentId",
+            "range",
             "simulateNRounds"
           ]
         },
@@ -66715,7 +67389,8 @@
             "genPerfInput",
             "readIterations",
             "readSeed",
-            "roundCountWithinLinearBound"
+            "roundCountWithinLinearBound",
+            "seed"
           ]
         },
         {
@@ -66760,7 +67435,8 @@
             "actionsRoot",
             "challenger",
             "deploymentId",
-            "genNat"
+            "genNat",
+            "range"
           ]
         },
         {
@@ -66780,7 +67456,8 @@
             "forAll",
             "genHonestChallengerInput",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66799,7 +67476,8 @@
             "actionsRoot",
             "challenger",
             "deploymentId",
-            "genNat"
+            "genNat",
+            "range"
           ]
         },
         {
@@ -66819,7 +67497,8 @@
             "forAll",
             "genBondAccountingInput",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66842,7 +67521,8 @@
             "genBondAccountingInput",
             "perRoundNarrowingProperty",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66971,7 +67651,8 @@
             "genLocalPolicy",
             "isBounded",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -66991,7 +67672,8 @@
             "genLocalPolicy",
             "localPolicyPermits",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -67019,6 +67701,7 @@
             "readIterations",
             "readSeed",
             "reward",
+            "seed",
             "transfer"
           ]
         },
@@ -67058,7 +67741,9 @@
           "kind": "structure",
           "name": "GenState",
           "line": 43,
-          "called": []
+          "called": [
+            "seed"
+          ]
         },
         {
           "kind": "def",
@@ -67134,7 +67819,8 @@
           "line": 110,
           "called": [
             "Gen",
-            "GenState"
+            "GenState",
+            "seed"
           ]
         },
         {
@@ -70062,7 +70748,8 @@
             "genesis",
             "hashStream",
             "policy",
-            "replayFromSeed"
+            "replayFromSeed",
+            "seed"
           ]
         },
         {
@@ -70077,6 +70764,7 @@
             "other",
             "policy",
             "replayFromSeed",
+            "seed",
             "syntheticEntry"
           ]
         },
@@ -70289,6 +70977,7 @@
             "policy",
             "populatedGenesis",
             "replicaFromSnapshot",
+            "seed",
             "takeSnapshot"
           ]
         },
@@ -70711,7 +71400,8 @@
             "AuthorityBinding",
             "InvariantClaim",
             "LawBinding",
-            "deploymentId"
+            "deploymentId",
+            "resources"
           ]
         },
         {
@@ -70722,7 +71412,8 @@
             "AuthorityBinding",
             "InvariantClaim",
             "LawBinding",
-            "deploymentId"
+            "deploymentId",
+            "resources"
           ]
         },
         {
@@ -70730,7 +71421,8 @@
           "name": "encodeManifestHashInput",
           "line": 325,
           "called": [
-            "deploymentId"
+            "deploymentId",
+            "resources"
           ]
         },
         {
@@ -70755,7 +71447,8 @@
           "line": 441,
           "called": [
             "deploymentId",
-            "encodeManifestHashInput"
+            "encodeManifestHashInput",
+            "resources"
           ]
         },
         {
@@ -70884,6 +71577,7 @@
             "invariantClaimKindTag",
             "invariantClaimScopeTag",
             "parseDeployClause",
+            "resources",
             "syntaxToSourceText",
             "validateRequiredDeployClauses"
           ]
@@ -70936,6 +71630,7 @@
             "parseDeployClause",
             "parseDeployment",
             "resolveLawName",
+            "resources",
             "synth_conservative_law_set",
             "synth_monotonic_law_set",
             "validateRequiredDeployClauses"
@@ -71958,6 +72653,7 @@
             "readIterations",
             "readSeed",
             "receiver",
+            "seed",
             "sender",
             "step_impl"
           ]
@@ -71978,6 +72674,7 @@
             "readIterations",
             "readSeed",
             "receiver",
+            "seed",
             "sender",
             "step_impl"
           ]
@@ -71997,6 +72694,7 @@
             "readIterations",
             "readSeed",
             "receiver",
+            "seed",
             "sender",
             "step_impl"
           ]
@@ -72016,6 +72714,7 @@
             "genTestState",
             "readIterations",
             "readSeed",
+            "seed",
             "step_impl"
           ]
         },
@@ -72034,6 +72733,7 @@
             "getBalance",
             "readIterations",
             "readSeed",
+            "seed",
             "step_impl"
           ]
         },
@@ -72050,6 +72750,7 @@
             "genTestState",
             "readIterations",
             "readSeed",
+            "seed",
             "step_impl"
           ]
         },
@@ -72066,6 +72767,7 @@
             "genTestState",
             "readIterations",
             "readSeed",
+            "seed",
             "step_impl"
           ]
         },
@@ -72082,6 +72784,7 @@
             "getBalance",
             "readIterations",
             "readSeed",
+            "seed",
             "step_impl"
           ]
         },
@@ -72135,7 +72838,8 @@
             "TestCase",
             "assertEq",
             "deploymentId",
-            "fixtureDeploymentId"
+            "fixtureDeploymentId",
+            "resources"
           ]
         },
         {
@@ -73230,7 +73934,8 @@
             "forAll",
             "genLawDecl",
             "readIterations",
-            "readSeed"
+            "readSeed",
+            "seed"
           ]
         },
         {
@@ -73250,7 +73955,8 @@
             "renderActionInductive",
             "renderApplyActionToRegistry",
             "renderNonRegistryMutating",
-            "renderTransitionArms"
+            "renderTransitionArms",
+            "seed"
           ]
         },
         {
@@ -73264,7 +73970,8 @@
             "readIterations",
             "readSeed",
             "renderActionInductive",
-            "replaceFenceContent"
+            "replaceFenceContent",
+            "seed"
           ]
         },
         {
@@ -73937,7 +74644,8 @@
           "name": "fixtureDeployment",
           "line": 467,
           "called": [
-            "deploymentId"
+            "deploymentId",
+            "resources"
           ]
         },
         {
@@ -76835,7 +77543,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 240,
+          "line": 241,
           "called": [
             "failed",
             "runAll"
