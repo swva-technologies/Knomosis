@@ -39,11 +39,19 @@ pub struct FanoutState {
 }
 
 impl FanoutState {
-    /// A fresh shared state with a record ring of the given capacity.
+    /// A fresh shared state with a record ring of the given capacity and no
+    /// byte budget (tests).
     #[must_use]
     pub fn new(ring_capacity: usize) -> Arc<Self> {
+        Self::with_byte_budget(ring_capacity, usize::MAX)
+    }
+
+    /// A fresh shared state whose ring keeps at most `ring_capacity` records
+    /// and `ring_max_bytes` resident bytes (`--sse-ring-max-bytes`).
+    #[must_use]
+    pub fn with_byte_budget(ring_capacity: usize, ring_max_bytes: usize) -> Arc<Self> {
         Arc::new(Self {
-            ring: Mutex::new(EventRing::new(ring_capacity)),
+            ring: Mutex::new(EventRing::with_byte_budget(ring_capacity, ring_max_bytes)),
             fault: Mutex::new(None),
         })
     }

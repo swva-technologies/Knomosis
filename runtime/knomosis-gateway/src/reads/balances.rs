@@ -61,7 +61,7 @@ pub fn actor_balance(reads: &ReadState, actor: u64, resource: u64) -> RouteOutco
         amount: amount.to_string(),
         seq: seq.to_string(),
     };
-    json_with_seq(&dto, seq).with_header("ETag", balance_etag(actor, Some(resource), seq))
+    json_with_seq(&dto, seq).with_etag(balance_etag(actor, Some(resource), seq))
 }
 
 /// `GET /v1/actors/{actor}/balances` — all balances for an actor,
@@ -127,7 +127,7 @@ pub fn actor_balances(reads: &ReadState, actor: u64) -> RouteOutcome {
         balances,
         seq: seq_str,
     };
-    json_with_seq(&dto, seq).with_header("ETag", balance_etag(actor, None, seq))
+    json_with_seq(&dto, seq).with_etag(balance_etag(actor, None, seq))
 }
 
 /// A **weak** ETag validating an actor's balance view at a cursor, keyed
@@ -289,6 +289,14 @@ mod tests {
             .headers
             .iter()
             .any(|(n, v)| *n == "ETag" && v == "W/\"7-42\""));
+        // A22-47: every ETag travels with `Cache-Control: private,
+        // no-cache`, so no cache reuses a balance without revalidating.
+        for o in [&single, &list] {
+            assert!(o
+                .headers
+                .iter()
+                .any(|(n, v)| *n == "Cache-Control" && v == "private, no-cache"));
+        }
         drop(writer);
     }
 }

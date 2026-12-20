@@ -200,7 +200,24 @@ pub fn bearer_credential_key(header: Option<&str>) -> Option<u64> {
 /// rather than `401`.
 #[must_use]
 pub fn is_exempt_path(path: &str) -> bool {
-    matches!(path, "/healthz" | "/readyz" | "/rpc")
+    EXEMPT_PATHS.contains(&path)
+}
+
+/// Every path the auth gate lets through without a credential.  The single
+/// list [`is_exempt_path`] checks and the operator-facing texts name (the
+/// fail-closed startup warning and the `--auth-token-file` help), so the
+/// surface an operator is told about is the surface that is open.
+pub const EXEMPT_PATHS: [&str; 3] = ["/healthz", "/readyz", "/rpc"];
+
+/// The exempt paths as an operator-facing list, e.g. `/healthz, /readyz and
+/// /rpc`.
+#[must_use]
+pub fn exempt_paths_display() -> String {
+    match EXEMPT_PATHS.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        Some((last, _)) => (*last).to_string(),
+        None => String::new(),
+    }
 }
 
 /// The auth gate applied before routing: `None` when the request is
@@ -295,7 +312,10 @@ fn check_token_file_permissions(_path: &Path) -> Result<(), AuthLoadError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{gate, rate_limit_check, Auth, AuthLoadError, AuthOutcome};
+    use super::{
+        exempt_paths_display, gate, is_exempt_path, rate_limit_check, Auth, AuthLoadError,
+        AuthOutcome, EXEMPT_PATHS,
+    };
     use crate::rate_limit::RateLimiter;
     use std::path::{Path, PathBuf};
 
@@ -480,5 +500,20 @@ mod tests {
         let denied = gate(&auth, "/v1/info", Some("Bearer wrong")).expect("gated");
         assert_eq!(denied.status, 403);
         assert_eq!(denied.content_type, "application/problem+json");
+    }
+
+    /// A22-58: the operator-facing texts name every exempt path, `/rpc`
+    /// included, from the same list the gate checks.
+    #[test]
+    fn exempt_surface_is_named_in_full() {
+        assert_eq!(exempt_paths_display(), "/healthz, /readyz and /rpc");
+        for path in EXEMPT_PATHS {
+            assert!(is_exempt_path(path));
+            assert!(
+                crate::config::HELP_TEXT.contains(path),
+                "--help must name the exempt path {path}"
+            );
+        }
+        assert!(!is_exempt_path("/v1/info"));
     }
 }

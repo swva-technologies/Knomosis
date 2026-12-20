@@ -1116,51 +1116,57 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "Authenticated read responses carry an ETag with no Cache-Control, and Vary: Origin is emitted only on the origin-allowed branch"
   severity: minor
-  status: open
+  status: closed
   owner: CK.6
   evidence:
-    - file: runtime/knomosis-gateway/src/reads/balances.rs
-    - note: "ETag responses carry no Cache-Control: private, and Vary: Origin is still emitted only on the allowed-origin branch"
+    - file: runtime/knomosis-gateway/src/http/router.rs
+    - file: runtime/knomosis-gateway/src/cors.rs
+    - test: runtime/knomosis-gateway/src/reads/balances.rs::balance_responses_carry_weak_etag
+    - test: runtime/knomosis-gateway/src/http/router.rs::conditional_collapses_matching_etag_to_304
+    - test: runtime/knomosis-gateway/src/cors.rs::decorate_without_policy_is_noop_and_without_origin_varies
 
 - id: A22-48
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "Watermark fallback `oldest_seq - 1` collides with the live-tail sentinel when the ring starts at seq 1"
   severity: minor
-  status: open
+  status: closed
   owner: CK.6
   evidence:
     - file: runtime/knomosis-gateway/src/events/fanout/mux.rs
-    - note: "next_resume still falls back to oldest_seq - 1, which is the live-tail sentinel 0 when the ring starts at seq 1"
+    - test: runtime/knomosis-gateway/src/events/fanout/mux.rs::a_drop_inside_group_one_replays_from_the_oldest_not_the_live_tail
+    - test: runtime/knomosis-gateway/src/events/fanout/mux.rs::a_replay_that_no_longer_starts_at_group_one_is_reported_as_a_gap
 
 - id: A22-49
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "Multi-subscription fan-in can silently drop records: `push`'s reject is ignored and the dedup guard is monotonic-only"
   severity: minor
-  status: open
+  status: closed
   owner: CK.6
   evidence:
     - file: runtime/knomosis-gateway/src/events/fanout/ring.rs
-    - note: "push's rejection is still discarded and the guard is monotone-only, so N > 1 subscriptions can drop a record"
+    - test: runtime/knomosis-gateway/src/events/fanout/mux.rs::two_subscriptions_lose_no_record_when_one_joins_ahead
+    - test: runtime/knomosis-gateway/src/events/fanout/ring.rs::dedup_is_by_the_set_of_held_cursors
+    - test: runtime/knomosis-gateway/src/events/fanout/ring.rs::a_stream_that_has_not_seen_the_newest_record_cannot_extend_the_ring
 
 - id: A22-50
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "The SSE ring is bounded in record count but not in bytes"
   severity: minor
-  status: open
+  status: closed
   owner: CK.6
   evidence:
     - file: runtime/knomosis-gateway/src/events/fanout/ring.rs
-    - note: "Eviction is by record count only; no byte budget"
+    - test: runtime/knomosis-gateway/src/events/fanout/ring.rs::the_byte_budget_evicts_beside_the_record_cap
 
 - id: A22-51
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "`records_after` scans and clones the entire ring under the shared mutex on every client poll"
   severity: minor
-  status: open
+  status: closed
   owner: CK.6
   evidence:
     - file: runtime/knomosis-gateway/src/events/fanout/ring.rs
-    - note: "records_after still filters the whole deque under the shared lock; the deque is sorted, so partition_point applies"
+    - test: runtime/knomosis-gateway/src/events/fanout/ring.rs::records_after_is_a_strict_suffix
 
 - id: A22-52
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1226,21 +1232,21 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "The fail-closed startup warning understates the auth-exempt surface: it omits /rpc"
   severity: informational
-  status: open
+  status: closed
   owner: CK.6
   evidence:
-    - file: runtime/knomosis-gateway/src/config.rs
-    - note: "The fail-closed help text still names only /healthz and /readyz as exempt; /rpc is exempt too"
+    - file: runtime/knomosis-gateway/src/auth.rs
+    - test: runtime/knomosis-gateway/src/auth.rs::exempt_surface_is_named_in_full
 
 - id: A22-59
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "write_response emits Content-Length on 204 No Content responses, which RFC 9110 forbids"
   severity: informational
-  status: open
+  status: closed
   owner: CK.6
   evidence:
     - file: runtime/knomosis-gateway/src/http/conn.rs
-    - note: "write_response still emits Content-Length on 204 No Content"
+    - test: runtime/knomosis-gateway/src/http/conn.rs::no_content_and_not_modified_carry_no_content_length
 
 - id: A22-60
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder

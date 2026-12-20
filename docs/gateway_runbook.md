@@ -105,6 +105,7 @@ Secrets (the auth token file) are passed **by path, never argv/env value**.
 | `--mtls-crl` (`…_MTLS_CRL`) | unset → no revocation check | PEM CRL bundle; with it the mTLS verifier rejects a revoked-but-unexpired client cert.  **Requires `--mtls-client-ca`.** |
 | `--tls-max-connections` (`…_TLS_MAX_CONNECTIONS`) | `1024` | Cap on concurrent TLS connections (each on its own thread); the spawn-storm bound. |
 | `--sse-ring-capacity` (`…_SSE_RING_CAPACITY`) | `4096` | SSE fan-out ring depth (records retained for replay / resume). Range `2..=1048576`. |
+| `--sse-ring-max-bytes` (`…_SSE_RING_MAX_BYTES`) | `67108864` (64 MiB) | SSE fan-out ring byte budget: older records are also evicted while the ring holds more than this (the newest is always kept). A client whose cursor falls below an evicted record is steered to backfill (`behind`). Range `1 MiB..=4 GiB - 1`. |
 | `--sse-max-streams` (`…_SSE_MAX_STREAMS`) | `256` | Max concurrent SSE streams; an over-cap connect is `503`. |
 | `--sse-max-client-lag` (`…_SSE_MAX_CLIENT_LAG`) | `2048` | Per-client lag bound (records) before a `lag_exceeded` eviction. **Must be `< --sse-ring-capacity`** (the default auto-fits a smaller ring). |
 | `--sse-heartbeat-secs` (`…_SSE_HEARTBEAT_SECS`) | `15` | SSE heartbeat-comment interval when a stream is idle. |

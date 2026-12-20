@@ -17,12 +17,19 @@
 //! Two invariants make the ring the safe foundation for resume (G3.4d) and
 //! resubscribe (G3.4b):
 //!
-//!   * **Strictly increasing.**  [`EventRing::push`] inserts a record only
-//!     when its cursor is strictly after the last inserted one, so the ring
-//!     is always a gap-free, ordered, contiguous *suffix* of the ingested
-//!     stream.  A not-newer record is a duplicate (a resubscribe re-delivers
-//!     the open group's already-seen head, §G3.4b) and is dropped — the
-//!     fail-safe dedup.
+//!   * **Strictly increasing and anchored.**  [`EventRing::push_anchored`]
+//!     appends a record only when its cursor is strictly after the newest
+//!     one AND the subscription delivering it has itself delivered that
+//!     newest record, so the ring is always a gap-free, ordered, contiguous
+//!     *suffix* of the log however many subscriptions feed it.  A not-newer
+//!     record is deduped against the set of cursors the ring holds (a
+//!     resubscribe re-delivers the open group's already-seen head, §G3.4b;
+//!     a redundant subscription re-delivers everything); one the ring does
+//!     not hold inside its window is reported, never silently dropped.
+//!   * **Bounded twice.**  Eviction keeps at most `capacity` records and, past
+//!     the newest one, at most `max_bytes` resident bytes, so a burst of
+//!     large records (an `identityRegistered` key is bounded only by the
+//!     frame size) cannot grow the ring past its byte budget.
 //!   * **Last-complete-group watermark.**  [`EventRing::watermark`] is the
 //!     highest seq provably *whole*: a group is complete only once the next
 //!     seq begins (§11.4), so the watermark is the highest seq strictly
@@ -93,6 +100,16 @@ pub struct EventRecord {
 }
 
 impl EventRecord {
+    /// The bytes this record holds resident: its two strings plus a fixed
+    /// per-record overhead (the `Arc` header, the struct, the deque slot).
+    /// What the ring's byte budget counts.
+    #[must_use]
+    pub fn resident_bytes(&self) -> usize {
+        RECORD_OVERHEAD_BYTES
+            .saturating_add(self.event_type.len())
+            .saturating_add(self.data.len())
+    }
+
     /// This record's `(seq, index)` cursor.
     #[must_use]
     pub fn cursor(&self) -> Cursor {
@@ -101,6 +118,34 @@ impl EventRecord {
             index: self.index,
         }
     }
+}
+
+/// The fixed per-record overhead [`EventRecord::resident_bytes`] adds to
+/// the two strings' lengths.
+const RECORD_OVERHEAD_BYTES: usize = 96;
+
+/// What [`EventRing::push_anchored`] did with a record.  Every outcome but
+/// `Inserted` leaves the ring unchanged, and the mux reports each one.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PushOutcome {
+    /// Newer than the ring's newest, from a subscription whose own stream
+    /// covers the ring's newest: appended.
+    Inserted,
+    /// Already ingested: a cursor the ring holds, or one older than its
+    /// floor (already evicted).  The ordinary redundant-subscription and
+    /// resubscribe-replay case; dropped.
+    Duplicate,
+    /// Newer than the ring's newest, but from a subscription that has not
+    /// itself seen the ring's newest record, so the records between them
+    /// may be ones this subscription never received (a later live-tail
+    /// subscription running ahead of a backlogged one).  Not inserted: the
+    /// subscription must resubscribe from the ring's watermark first.
+    Unanchored,
+    /// Inside the retained window but absent from it: a record the ring
+    /// skipped.  Clients past it have missed it, so the ring reports it
+    /// instead of dropping it silently.  Unreachable while every push is
+    /// anchored; kept as a detected, never silent, outcome.
+    Missing,
 }
 
 /// Where a resume cursor sits relative to the ring's retained window
@@ -128,6 +173,12 @@ pub enum CursorPosition {
 #[derive(Debug)]
 pub struct EventRing {
     capacity: usize,
+    /// The byte budget: eviction also runs while the retained records'
+    /// [`EventRecord::resident_bytes`] exceed it (the newest record is
+    /// always kept, so one oversized record cannot empty the ring).
+    max_bytes: usize,
+    /// The retained records' total [`EventRecord::resident_bytes`].
+    bytes: usize,
     buf: VecDeque<Arc<EventRecord>>,
     /// The last inserted cursor (the newest record's); persists across
     /// eviction.  `None` until the first insert.
@@ -144,11 +195,20 @@ pub struct EventRing {
 
 impl EventRing {
     /// A ring retaining the most recent `capacity` records (clamped to
-    /// `≥ 1`).
+    /// `≥ 1`), with no byte budget beyond `usize::MAX`.
     #[must_use]
     pub fn new(capacity: usize) -> Self {
+        Self::with_byte_budget(capacity, usize::MAX)
+    }
+
+    /// A ring retaining at most `capacity` records (clamped to `≥ 1`) and,
+    /// beyond its newest record, at most `max_bytes` resident bytes.
+    #[must_use]
+    pub fn with_byte_budget(capacity: usize, max_bytes: usize) -> Self {
         Self {
             capacity: capacity.max(1),
+            max_bytes,
+            bytes: 0,
             buf: VecDeque::new(),
             last: None,
             last_evicted: None,
@@ -172,6 +232,12 @@ impl EventRing {
     #[must_use]
     pub fn capacity(&self) -> usize {
         self.capacity
+    }
+
+    /// The retained records' total resident bytes.
+    #[must_use]
+    pub fn resident_bytes(&self) -> usize {
+        self.bytes
     }
 
     /// The oldest retained cursor, or `None` if empty.
@@ -223,19 +289,49 @@ impl EventRing {
     /// `Behind { oldest_seq }`.
     pub fn note_gap(&mut self, oldest_available_seq: u64) {
         self.buf.clear();
+        self.bytes = 0;
         self.watermark = None;
         self.last = None;
         self.last_evicted = Some(Cursor::new(oldest_available_seq, 0));
     }
 
-    /// Ingest a record.  Returns `true` if inserted, `false` if it is not
-    /// strictly after the last inserted cursor (a resubscribe-replay
-    /// duplicate or an out-of-order frame — dropped, fail-safe).
+    /// Ingest a record from a stream that is known to cover the ring's
+    /// newest record (a single subscription, or a test).  Returns `true` if
+    /// inserted.  See [`Self::push_anchored`].
     pub fn push(&mut self, record: EventRecord) -> bool {
+        let anchor = record.cursor().min(self.last.unwrap_or(Cursor::ORIGIN));
+        self.push_anchored(record, anchor) == PushOutcome::Inserted
+    }
+
+    /// Ingest `record`, delivered by a subscription whose current stream
+    /// began at `stream_first` (the first record it delivered since it
+    /// last (re)subscribed).
+    ///
+    /// The ring stays a gap-free suffix of the log under any number of
+    /// subscriptions feeding it, because a record is appended only when the
+    /// subscription delivering it has itself delivered the ring's newest
+    /// record: its stream is gap-free from `stream_first`, so if
+    /// `stream_first <= newest` every record between the ring's newest and
+    /// this one reached the ring through this same stream.  A subscription
+    /// that has not (it joined at the live tail ahead of a backlogged one)
+    /// gets [`PushOutcome::Unanchored`] and must resubscribe from the
+    /// watermark.  A record at or below the newest is a
+    /// [`PushOutcome::Duplicate`] when the ring holds it or has evicted it,
+    /// and [`PushOutcome::Missing`] otherwise; the check is a binary search
+    /// over the sorted window, never a monotone frontier, so redundancy is
+    /// deduped by the set of cursors actually held.
+    pub fn push_anchored(&mut self, record: EventRecord, stream_first: Cursor) -> PushOutcome {
         let cursor = record.cursor();
         if let Some(last) = self.last {
             if cursor <= last {
-                return false; // dedup / out-of-order guard
+                return if self.contains(cursor) || self.below_floor(cursor) {
+                    PushOutcome::Duplicate
+                } else {
+                    PushOutcome::Missing
+                };
+            }
+            if stream_first > last {
+                return PushOutcome::Unanchored;
             }
             // The previous newest seq is provably complete once a strictly
             // higher seq begins.
@@ -244,22 +340,49 @@ impl EventRing {
             }
         }
         self.last = Some(cursor);
+        self.bytes = self.bytes.saturating_add(record.resident_bytes());
         self.buf.push_back(Arc::new(record));
-        while self.buf.len() > self.capacity {
+        while self.buf.len() > self.capacity || (self.bytes > self.max_bytes && self.buf.len() > 1)
+        {
             if let Some(evicted) = self.buf.pop_front() {
+                self.bytes = self.bytes.saturating_sub(evicted.resident_bytes());
                 self.last_evicted = Some(evicted.cursor());
             }
         }
-        true
+        PushOutcome::Inserted
+    }
+
+    /// The index of the first retained record strictly after `cursor`
+    /// (the window is sorted by the strictly-increasing push invariant).
+    fn first_after(&self, cursor: Cursor) -> usize {
+        self.buf.partition_point(|r| r.cursor() <= cursor)
+    }
+
+    /// Whether the ring holds a record at exactly `cursor`.
+    fn contains(&self, cursor: Cursor) -> bool {
+        let i = self.buf.partition_point(|r| r.cursor() < cursor);
+        self.buf.get(i).is_some_and(|r| r.cursor() == cursor)
+    }
+
+    /// Whether `cursor` lies at or below the last evicted record (so it was
+    /// ingested and has since been dropped), or below the floor of a ring
+    /// whose pre-gap history was cleared.
+    fn below_floor(&self, cursor: Cursor) -> bool {
+        match (self.last_evicted, self.oldest()) {
+            (Some(ev), _) => cursor <= ev,
+            (None, Some(oldest)) => cursor < oldest,
+            (None, None) => true,
+        }
     }
 
     /// All retained records strictly after `cursor`, in `(seq, index)`
     /// order (a gap-free suffix when `cursor` is [`CursorPosition::InWindow`]).
+    /// A binary search for the start, then a copy of the matches only: a
+    /// caught-up client costs `O(log n)` under the shared lock, not a scan.
     #[must_use]
     pub fn records_after(&self, cursor: Cursor) -> Vec<Arc<EventRecord>> {
         self.buf
-            .iter()
-            .filter(|r| r.cursor() > cursor)
+            .range(self.first_after(cursor)..)
             .cloned()
             .collect()
     }
@@ -326,7 +449,7 @@ impl EventRing {
 
 #[cfg(test)]
 mod tests {
-    use super::{Cursor, CursorPosition, EventRecord, EventRing};
+    use super::{Cursor, CursorPosition, EventRecord, EventRing, PushOutcome};
     use proptest::prelude::*;
 
     /// A record carrying its cursor; `data` mirrors the cursor so tests can
@@ -357,6 +480,74 @@ mod tests {
             cursors,
             vec![Cursor::new(5, 0), Cursor::new(5, 1), Cursor::new(6, 0)]
         );
+    }
+
+    #[test]
+    fn dedup_is_by_the_set_of_held_cursors() {
+        let mut ring = EventRing::new(8);
+        let anchor = Cursor::ORIGIN;
+        assert_eq!(ring.push_anchored(rec(5, 0), anchor), PushOutcome::Inserted);
+        assert_eq!(ring.push_anchored(rec(7, 0), anchor), PushOutcome::Inserted);
+        // A held cursor is a duplicate; one older than the floor too.
+        assert_eq!(
+            ring.push_anchored(rec(5, 0), anchor),
+            PushOutcome::Duplicate
+        );
+        assert_eq!(
+            ring.push_anchored(rec(4, 0), anchor),
+            PushOutcome::Duplicate
+        );
+        // A cursor inside the window that the ring does NOT hold is reported
+        // (A22-49), not silently dropped as a monotone frontier would.
+        assert_eq!(ring.push_anchored(rec(6, 0), anchor), PushOutcome::Missing);
+        assert_eq!(ring.len(), 2);
+    }
+
+    #[test]
+    fn a_stream_that_has_not_seen_the_newest_record_cannot_extend_the_ring() {
+        let mut ring = EventRing::new(8);
+        assert!(ring.push(rec(5, 0)));
+        assert!(ring.push(rec(6, 0)));
+        // A subscription whose stream began at 8 never saw 7: unanchored.
+        assert_eq!(
+            ring.push_anchored(rec(8, 0), Cursor::new(8, 0)),
+            PushOutcome::Unanchored
+        );
+        assert_eq!(ring.newest(), Some(Cursor::new(6, 0)));
+        // One whose stream began at or below the newest extends it.
+        assert_eq!(
+            ring.push_anchored(rec(7, 0), Cursor::new(6, 0)),
+            PushOutcome::Inserted
+        );
+    }
+
+    #[test]
+    fn the_byte_budget_evicts_beside_the_record_cap() {
+        // A22-50: four records of ~1 KiB under a 2.5 KiB budget keep two.
+        let big = |seq| EventRecord {
+            seq,
+            index: 0,
+            event_type: "identityRegistered".to_string(),
+            data: "x".repeat(1024),
+        };
+        let one = big(1).resident_bytes();
+        let mut ring = EventRing::with_byte_budget(1000, one * 2 + one / 2);
+        for seq in 1..=4 {
+            assert!(ring.push(big(seq)));
+        }
+        assert_eq!(ring.len(), 2);
+        assert_eq!(ring.oldest(), Some(Cursor::new(3, 0)));
+        assert_eq!(ring.resident_bytes(), one * 2);
+        // An evicted record is a duplicate, and a client below it is Behind.
+        assert!(!ring.push(big(2)));
+        assert_eq!(
+            ring.position(Cursor::new(1, 0)),
+            CursorPosition::Behind { oldest_seq: 3 }
+        );
+        // A record larger than the whole budget is still kept (alone).
+        let mut tight = EventRing::with_byte_budget(1000, 1);
+        assert!(tight.push(big(9)));
+        assert_eq!(tight.len(), 1);
     }
 
     #[test]

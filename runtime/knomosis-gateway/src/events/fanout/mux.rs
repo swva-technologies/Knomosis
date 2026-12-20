@@ -12,9 +12,14 @@
 //!
 //! Each [`Mux`] runs **one** subscription.  `--upstream-subscriptions N` (the
 //! default `1`) makes [`crate::http::serve`] spawn `N` muxes that all feed the
-//! **same** ring — a redundancy / availability knob: because the ring `push`
-//! dedups on `(seq, index)` (below), `N > 1` loses no record and delivers none
-//! twice, it just ingests each event up to `N` times into the dedup gate.
+//! **same** ring — a redundancy / availability knob.  `N > 1` loses no record
+//! and delivers none twice: the ring dedups on the set of `(seq, index)`
+//! cursors it holds, and appends a record only from a mux whose own stream
+//! covers the ring's newest record
+//! ([`push_anchored`](super::ring::EventRing::push_anchored)).  A mux that
+//! joined at the live tail ahead of a backlogged one is told so
+//! ([`PushOutcome::Unanchored`]) and resubscribes from the watermark, so it
+//! can never leapfrog records the ring has not yet ingested (A22-49).
 //!
 //! **Resubscribe from the watermark, not the newest seq (finding #4).**  On
 //! any interruption the mux recreates the subscription from the ring's
@@ -42,10 +47,11 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use super::ring::EventRecord;
+use super::ring::{Cursor, EventRecord, PushOutcome};
 use super::FanoutState;
 use crate::events::decode::{render_event, DecodeError};
 use crate::events::subscribe::{StreamItem, UpstreamSubscription};
+use knomosis_event_subscribe::event_cache::FROM_OLDEST;
 
 /// The first reconnect-backoff delay after a non-progress epoch.
 const BACKOFF_BASE: Duration = Duration::from_millis(100);
@@ -143,6 +149,17 @@ impl Mux {
         );
         let mut index = IndexCounter::new(); // reset per subscription (re-derives indices)
         let mut progressed = false;
+        // The first record this subscription delivers: the anchor the ring
+        // checks every push against (`EventRing::push_anchored`).
+        let mut stream_first: Option<Cursor> = None;
+        // A `FROM_OLDEST` replay of the ring's open first group must start
+        // with that group; if the upstream has evicted it, the records
+        // between it and the replay's first one may be lost.
+        let replay_floor = if resume_from == FROM_OLDEST {
+            self.state.ring().oldest_seq()
+        } else {
+            None
+        };
         loop {
             if shutdown.load(Ordering::Relaxed) {
                 return EpochEnd::Resubscribe {
@@ -156,7 +173,39 @@ impl Mux {
                     let idx = index.next(seq);
                     match render_record(seq, idx, &payload) {
                         Ok(record) => {
-                            self.state.ring().push(record); // dedups on (seq, index)
+                            let mut ring = self.state.ring();
+                            if stream_first.is_none()
+                                && replay_floor.is_some_and(|floor| seq > floor)
+                            {
+                                // The upstream no longer holds the group the
+                                // replay was asked for: what lay between it and
+                                // `seq` may be gone.  Report it as a gap, which
+                                // steers every client below `seq` to backfill.
+                                ring.note_gap(seq);
+                            }
+                            let first = *stream_first.get_or_insert(record.cursor());
+                            match ring.push_anchored(record, first) {
+                                PushOutcome::Inserted | PushOutcome::Duplicate => {}
+                                PushOutcome::Unanchored => {
+                                    // This subscription is ahead of the ring (a
+                                    // live-tail join while another is backlogged):
+                                    // resubscribe from the watermark so its stream
+                                    // covers the ring's newest record.
+                                    drop(ring);
+                                    return EpochEnd::Resubscribe {
+                                        resume_from: self.next_resume(resume_from),
+                                        progressed,
+                                    };
+                                }
+                                PushOutcome::Missing => {
+                                    tracing::error!(
+                                        seq,
+                                        index = idx,
+                                        "fan-out ring is missing a record inside its window; \
+                                         clients past it did not receive it"
+                                    );
+                                }
+                            }
                         }
                         Err(err) => {
                             // Fail closed: a known-tag decode failure is
@@ -203,10 +252,19 @@ impl Mux {
     /// The watermark-based resume point after a drop: the last-complete-group
     /// watermark; else (only an open group seen) the oldest seq minus one,
     /// to replay that group from its start; else the previous resume point.
+    ///
+    /// The upstream reads `0` as "the live tail", not "after seq 0", so a
+    /// ring whose open group is seq 1 resumes with [`FROM_OLDEST`] (the
+    /// upstream's explicit replay-from-the-start request) rather than `0`,
+    /// which would skip everything cached between the drop and the
+    /// reconnect (A22-48).  `run_epoch` checks the replay does start at seq 1.
     fn next_resume(&self, previous: u64) -> u64 {
         let ring = self.state.ring();
         ring.watermark()
-            .or_else(|| ring.oldest_seq().map(|s| s.saturating_sub(1)))
+            .or_else(|| {
+                ring.oldest_seq()
+                    .map(|s| s.checked_sub(1).filter(|&r| r != 0).unwrap_or(FROM_OLDEST))
+            })
             .unwrap_or(previous)
     }
 }
@@ -268,8 +326,8 @@ fn sleep_interruptible(dur: Duration, shutdown: &AtomicBool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{render_record, IndexCounter, Mux};
-    use crate::events::fanout::ring::Cursor;
+    use super::{render_record, IndexCounter, Mux, FROM_OLDEST};
+    use crate::events::fanout::ring::{Cursor, CursorPosition};
     use crate::events::fanout::FanoutState;
     use knomosis_amount::Amount;
     use knomosis_indexer::client::KIND_EVENT;
@@ -515,6 +573,129 @@ mod tests {
         shutdown.store(true, Ordering::Relaxed);
         drop(mock);
         let _ = handle.join();
+    }
+
+    #[test]
+    fn a_drop_inside_group_one_replays_from_the_oldest_not_the_live_tail() {
+        // A22-48: with only group 1 seen, "oldest seq - 1" is 0, which the
+        // upstream reads as the LIVE TAIL.  The mux must ask for FROM_OLDEST
+        // instead, so the unseen tail 1.2 is recovered.
+        let mock = MockUpstream::start(vec![
+            vec![Frame::Event(1), Frame::Event(1), Frame::Close],
+            vec![
+                Frame::Event(1),
+                Frame::Event(1),
+                Frame::Event(1),
+                Frame::Hold,
+            ],
+        ]);
+        let state = FanoutState::new(64);
+        let mux = Mux::new(mock.addr, 1 << 20, TEST_STALE, Arc::clone(&state));
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let handle = mux.spawn(Arc::clone(&shutdown));
+
+        assert!(
+            wait_until(Duration::from_secs(3), || state.ring().len() == 3),
+            "the unseen tail (1,2) was recovered"
+        );
+        assert_eq!(mock.next_handshake(Duration::from_secs(1)), Some(0));
+        assert_eq!(
+            mock.next_handshake(Duration::from_secs(2)),
+            Some(FROM_OLDEST),
+            "never the 0 live-tail sentinel"
+        );
+
+        shutdown.store(true, Ordering::Relaxed);
+        drop(mock);
+        let _ = handle.join();
+    }
+
+    #[test]
+    fn a_replay_that_no_longer_starts_at_group_one_is_reported_as_a_gap() {
+        // The upstream evicted group 1 before the FROM_OLDEST replay: its
+        // first record is seq 3, and whatever lay between is unknown.  The
+        // ring must report a gap (a client at 1.1 is Behind), not stream 3
+        // as though it followed 1.1.
+        let mock = MockUpstream::start(vec![
+            vec![Frame::Event(1), Frame::Event(1), Frame::Close],
+            vec![Frame::Event(3), Frame::Hold],
+        ]);
+        let state = FanoutState::new(64);
+        let mux = Mux::new(mock.addr, 1 << 20, TEST_STALE, Arc::clone(&state));
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let handle = mux.spawn(Arc::clone(&shutdown));
+
+        assert!(wait_until(Duration::from_secs(3), || state.ring().newest()
+            == Some(Cursor::new(3, 0))));
+        assert_eq!(
+            state.ring().position(Cursor::new(1, 1)),
+            CursorPosition::Behind { oldest_seq: 3 }
+        );
+
+        shutdown.store(true, Ordering::Relaxed);
+        drop(mock);
+        let _ = handle.join();
+    }
+
+    #[test]
+    fn two_subscriptions_lose_no_record_when_one_joins_ahead() {
+        // A22-49, N = 2.  Mux A has ingested 5 and 6 and is backlogged.  Mux
+        // B joins at the live tail, where the upstream is already at 8.  B's
+        // 8 must NOT be appended (the ring would then never take 7): B is
+        // told it is unanchored, resubscribes from the watermark (5), and
+        // its replay 6, 7, 8 fills the ring in order.
+        let upstream_a =
+            MockUpstream::start(vec![vec![Frame::Event(5), Frame::Event(6), Frame::Hold]]);
+        let upstream_b = MockUpstream::start(vec![
+            // (The mock serves one connection at a time, so this one closes
+            // rather than holds; the mux has left it by then anyway.)
+            vec![Frame::Event(8), Frame::Close],
+            vec![
+                Frame::Event(6),
+                Frame::Event(7),
+                Frame::Event(8),
+                Frame::Hold,
+            ],
+        ]);
+        let state = FanoutState::new(64);
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let mux_a = Mux::new(upstream_a.addr, 1 << 20, TEST_STALE, Arc::clone(&state));
+        let handle_a = mux_a.spawn(Arc::clone(&shutdown));
+        assert!(wait_until(Duration::from_secs(3), || state.ring().len() == 2));
+        let mux_b = Mux::new(upstream_b.addr, 1 << 20, TEST_STALE, Arc::clone(&state));
+        let handle_b = mux_b.spawn(Arc::clone(&shutdown));
+
+        assert!(
+            wait_until(Duration::from_secs(3), || state.ring().len() == 4),
+            "5, 6, 7, 8"
+        );
+        let cursors: Vec<Cursor> = state
+            .ring()
+            .records_after(Cursor::ORIGIN)
+            .iter()
+            .map(|r| r.cursor())
+            .collect();
+        assert_eq!(
+            cursors,
+            vec![
+                Cursor::new(5, 0),
+                Cursor::new(6, 0),
+                Cursor::new(7, 0),
+                Cursor::new(8, 0)
+            ]
+        );
+        assert_eq!(upstream_b.next_handshake(Duration::from_secs(1)), Some(0));
+        assert_eq!(
+            upstream_b.next_handshake(Duration::from_secs(2)),
+            Some(5),
+            "the unanchored subscription resubscribed from the watermark"
+        );
+
+        shutdown.store(true, Ordering::Relaxed);
+        drop(upstream_a);
+        drop(upstream_b);
+        let _ = handle_a.join();
+        let _ = handle_b.join();
     }
 
     #[test]

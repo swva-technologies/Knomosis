@@ -159,7 +159,7 @@ impl RouteOutcome {
 
     /// A bodiless `204 No Content` outcome (the CORS preflight answer).  The
     /// `Content-Type` is irrelevant for an empty body but is carried for a
-    /// uniform writer; the IO shell emits `Content-Length: 0`.
+    /// uniform writer; the IO shell sends no `Content-Length` (RFC 9110 §8.6).
     pub(crate) fn no_content() -> Self {
         Self {
             status: 204,
@@ -209,7 +209,24 @@ impl RouteOutcome {
         self.headers.push((name, value.into()));
         self
     }
+
+    /// Attach a validator: the `ETag` and, beside it, the
+    /// [`VALIDATED_CACHE_CONTROL`] directive.  Every `ETag` the gateway
+    /// emits goes through here, so no authenticated representation is
+    /// left to a cache's heuristic freshness.
+    #[must_use]
+    pub fn with_etag(self, etag: impl Into<String>) -> Self {
+        self.with_header("ETag", etag)
+            .with_header("Cache-Control", VALIDATED_CACHE_CONTROL)
+    }
 }
+
+/// The cache directive beside every `ETag`: the representation is
+/// per-credential (`private`: no shared cache may store it) and must be
+/// revalidated before each reuse (`no-cache`), which the weak `ETag`
+/// makes cheap.  A revalidation re-presents the credential, so a rotated
+/// or revoked token never reads a cached balance.
+pub(crate) const VALIDATED_CACHE_CONTROL: &str = "private, no-cache";
 
 /// Apply an `If-None-Match` conditional to a computed [`RouteOutcome`]:
 /// when the request carried an `If-None-Match` that matches the
@@ -242,7 +259,12 @@ pub fn apply_conditional(outcome: RouteOutcome, if_none_match: Option<&str>) -> 
             status: 304,
             content_type: outcome.content_type,
             body: String::new(),
-            headers: vec![("ETag", etag)],
+            // RFC 9110 §15.4.5: a 304 carries the Cache-Control the
+            // 200 would have.
+            headers: vec![
+                ("ETag", etag),
+                ("Cache-Control", VALIDATED_CACHE_CONTROL.to_string()),
+            ],
         }
     } else {
         outcome
@@ -829,7 +851,7 @@ mod tests {
 
     #[test]
     fn conditional_collapses_matching_etag_to_304() {
-        let outcome = RouteOutcome::json(200, "{}".to_string()).with_header("ETag", "W/\"7-42\"");
+        let outcome = RouteOutcome::json(200, "{}".to_string()).with_etag("W/\"7-42\"");
         // A matching If-None-Match → 304, empty body, ETag preserved.
         let r = apply_conditional(outcome.clone(), Some("W/\"7-42\""));
         assert_eq!(r.status, 304);
@@ -838,6 +860,11 @@ mod tests {
             .headers
             .iter()
             .any(|(n, v)| *n == "ETag" && v == "W/\"7-42\""));
+        // ... and keeps the Cache-Control the 200 carried (RFC 9110 §15.4.5).
+        assert!(r
+            .headers
+            .iter()
+            .any(|(n, v)| *n == "Cache-Control" && v == "private, no-cache"));
         // `*` matches any current representation.
         assert_eq!(apply_conditional(outcome.clone(), Some("*")).status, 304);
         // A non-matching validator leaves the 200 intact.
