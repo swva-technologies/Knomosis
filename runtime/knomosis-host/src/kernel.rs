@@ -991,6 +991,13 @@ pub mod command {
         /// `<log>.refundratecfg` sidecar and subject to the same
         /// restart-consistency discipline.
         refund_rate: Option<(u64, u64)>,
+        /// The genesis key registry, as canonical `actor:hex` entries
+        /// ([`crate::config::parse_genesis_key`]), forwarded as one
+        /// `--genesis-key` flag each.  The binary persists them to the
+        /// `<log>.genesiskeys` sidecar and refuses a later run whose
+        /// keys differ, the same restart discipline as the budget
+        /// policy.
+        genesis_keys: Vec<String>,
         /// Mutex guarding sequential subprocess access.  The
         /// worker is single-threaded today but the mutex
         /// future-proofs against an accidental parallel worker.
@@ -1084,6 +1091,7 @@ pub mod command {
                 epoch_length: None,
                 gas_pool: None,
                 refund_rate: None,
+                genesis_keys: Vec::new(),
                 spawn_lock: Mutex::new(()),
                 timeout: DEFAULT_TIMEOUT,
                 allow_fallback_crypto: false,
@@ -1236,6 +1244,20 @@ pub mod command {
         pub fn with_refund_rate(mut self, eth_rate: u64, bold_rate: u64) -> Self {
             self.refund_rate = Some((eth_rate, bold_rate));
             self
+        }
+
+        /// Register the genesis keys (canonical `actor:hex` entries) the
+        /// binary's genesis registry holds.  See the `genesis_keys` field.
+        #[must_use]
+        pub fn with_genesis_keys(mut self, keys: Vec<String>) -> Self {
+            self.genesis_keys = keys;
+            self
+        }
+
+        /// The configured genesis keys.  Diagnostic only.
+        #[must_use]
+        pub fn genesis_keys(&self) -> &[String] {
+            &self.genesis_keys
         }
 
         /// The configured refund rate `(eth_rate, bold_rate)`, if
@@ -1399,6 +1421,10 @@ pub mod command {
                     .arg(action_cost.to_string())
                     .arg("--current-epoch")
                     .arg(current_epoch.to_string());
+            }
+            // The genesis key registry: one flag per entry.
+            for key in &self.genesis_keys {
+                cmd.arg("--genesis-key").arg(key);
             }
             // GP.6.2: forward the epoch-advancement schedule.
             if let Some(n) = self.epoch_length {
@@ -1986,6 +2012,33 @@ pub mod command {
                 rr_idx < process_idx,
                 "refund-rate flags must precede the subcommand: {argv}"
             );
+        }
+
+        /// `with_genesis_keys` forwards one `--genesis-key` per entry,
+        /// ahead of the `process` subcommand.
+        #[cfg(unix)]
+        #[test]
+        fn genesis_key_flags_passed_to_subprocess() {
+            let temp = tempfile::tempdir().unwrap();
+            let argv_out = temp.path().join("argv.txt");
+            let script = write_argv_capture_script(temp.path(), &argv_out);
+            let log = temp.path().join("log");
+            let work = temp.path().join("work");
+            let a = format!("0:02{}", "11".repeat(32));
+            let b = format!("10:03{}", "22".repeat(32));
+            let kernel = CommandKernel::new(script, log, work)
+                .unwrap()
+                .with_genesis_keys(vec![a.clone(), b.clone()]);
+            assert_eq!(kernel.genesis_keys(), [a.clone(), b.clone()]);
+            assert_eq!(submit_retrying_spawn(&kernel, b"x").verdict, Verdict::Ok);
+            let argv = std::fs::read_to_string(&argv_out).unwrap();
+            let lines: Vec<&str> = argv.lines().collect();
+            let flags = lines.iter().filter(|&&l| l == "--genesis-key").count();
+            assert_eq!(flags, 2, "argv: {argv}");
+            let a_idx = lines.iter().position(|&l| l == a).unwrap();
+            let b_idx = lines.iter().position(|&l| l == b).unwrap();
+            let process_idx = lines.iter().position(|&l| l == "process").unwrap();
+            assert!(a_idx < process_idx && b_idx < process_idx, "argv: {argv}");
         }
 
         /// GP.9.1: without `with_refund_rate`, NO refund-rate flags are

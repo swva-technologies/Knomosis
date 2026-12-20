@@ -94,6 +94,25 @@ fn main() -> ExitCode {
             println!("{} v{}", INGEST_IDENTIFIER, env!("CARGO_PKG_VERSION"));
             return ExitCode::from(OperatorExitCode::Success.as_i32() as u8);
         }
+        Err(ParseExit::PrintGenesisKey(path)) => {
+            // The bridge actor signs every ingress action, so the
+            // knomosis genesis registry must hold its key
+            // (`knomosis --genesis-key`); this prints that entry.
+            return match BridgeActorKey::from_file(&path) {
+                Ok(key) => {
+                    println!(
+                        "{}:{}",
+                        knomosis_l1_ingest::address_book::BRIDGE_ACTOR_ID,
+                        hex_encode(&key.public_key_compressed())
+                    );
+                    ExitCode::from(OperatorExitCode::Success.as_i32() as u8)
+                }
+                Err(e) => {
+                    eprintln!("knomosis-l1-ingest: {e}");
+                    ExitCode::from(OperatorExitCode::GeneralFailure.as_i32() as u8)
+                }
+            };
+        }
         Err(ParseExit::Error(msg)) => {
             eprintln!("knomosis-l1-ingest: {msg}");
             eprintln!("Use --help for usage.");
@@ -256,6 +275,9 @@ struct ParsedArgs {
 enum ParseExit {
     Help,
     Version,
+    /// `--print-genesis-key <KEYSTORE>`: print the bridge actor's
+    /// `ACTOR:PUBKEYHEX` genesis-registry entry and exit.
+    PrintGenesisKey(PathBuf),
     Error(String),
 }
 
@@ -280,6 +302,10 @@ fn parse_args(args: &[String]) -> Result<ParsedArgs, ParseExit> {
         match arg.as_str() {
             "--help" | "-h" => return Err(ParseExit::Help),
             "--version" | "-v" => return Err(ParseExit::Version),
+            "--print-genesis-key" => {
+                let path = iter.next().ok_or_else(|| missing("--print-genesis-key"))?;
+                return Err(ParseExit::PrintGenesisKey(PathBuf::from(path)));
+            }
             "--l1-rpc" => l1_rpc = Some(iter.next().ok_or_else(|| missing("--l1-rpc"))?.clone()),
             "--bridge-actor-keystore" => {
                 keystore_path = Some(PathBuf::from(
@@ -467,6 +493,10 @@ fn print_help(prog: &str) {
     println!("  --confirmation-depth <N>        L1 confirmations before forwarding (default: 12)");
     println!("  --poll-interval-ms <N>          Polling interval in ms (default: 12000)");
     println!("  --until-block <N>               Exit once last_confirmed_block >= N");
+    println!("  --print-genesis-key <PATH>      Print the keystore's bridge-actor genesis entry");
+    println!(
+        "                                  (ACTOR:PUBKEYHEX for knomosis --genesis-key) and exit"
+    );
     println!("  -h, --help                      Print this help");
     println!("  -v, --version                   Print version and exit");
 }
@@ -505,8 +535,16 @@ mod tests {
             Err(ParseExit::Error(e)) => e,
             Err(ParseExit::Help) => "HELP".into(),
             Err(ParseExit::Version) => "VERSION".into(),
+            Err(ParseExit::PrintGenesisKey(p)) => format!("PRINT {}", p.display()),
             Ok(_) => "OK".into(),
         }
+    }
+
+    /// `--print-genesis-key <PATH>` short-circuits the required flags.
+    #[test]
+    fn print_genesis_key_needs_only_the_keystore() {
+        assert_eq!(err_message(&["--print-genesis-key", "/k"]), "PRINT /k");
+        assert!(err_message(&["--print-genesis-key"]).contains("requires"));
     }
 
     /// FQ.13a: neither submitter endpoint → a clear "one of" error.

@@ -135,7 +135,8 @@ def runReplay (logPath : System.FilePath)
   -- only cross-checks the sidecars).  It must instead RE-DERIVE the
   -- producer's config from the persisted sidecars: the budget policy +
   -- epoch length (`<LOG>.budgetcfg`), the gas-pool policy
-  -- (`<LOG>.gaspoolcfg`), and the refund rate (`<LOG>.refundratecfg`).
+  -- (`<LOG>.gaspoolcfg`), the refund rate (`<LOG>.refundratecfg`) and the
+  -- genesis key registry (`<LOG>.genesiskeys`).
   -- All three participate in the log's post-state hashes (the refund
   -- rate additionally gates which `claimBudgetRefund` actions are
   -- admissible), so without reconstructing them a config-bearing log
@@ -151,6 +152,9 @@ def runReplay (logPath : System.FilePath)
   let refundCfg? ← match ← RefundRateSidecar.load logPath with
     | .error msg => IO.println s!"CONFIG_ERROR {msg}"; return 1
     | .ok c => pure c
+  let genesisKeys ← match ← GenesisKeySidecar.load logPath with
+    | .error msg => IO.println s!"CONFIG_ERROR {msg}"; return 1
+    | .ok keys => pure keys
   -- Replay PARAMS (applied regardless of snapshot, since they are not
   -- captured in the snapshot's state): epoch length, refund rate, and the
   -- gas-pool-intersected AuthorityPolicy.
@@ -165,11 +169,13 @@ def runReplay (logPath : System.FilePath)
   -- advanced past genesis), so the snapshot path below uses its state
   -- as-is and only this from-genesis seed is reconstructed.
   let reconstructedGenesis :=
-    Bridge.gasPoolGenesisStateOfConfig
-      ((budgetCfg?.map (fun bc =>
-          { replayGenesis with budgetPolicy := BudgetSidecar.toPolicy bc })).getD
-        replayGenesis)
-      gasPoolCfg?
+    GenesisKeySidecar.withGenesisKeys
+      (Bridge.gasPoolGenesisStateOfConfig
+        ((budgetCfg?.map (fun bc =>
+            { replayGenesis with budgetPolicy := BudgetSidecar.toPolicy bc })).getD
+          replayGenesis)
+        gasPoolCfg?)
+      genesisKeys
   -- Step 1: optionally load the snapshot.  Fail fast on error.
   -- The seed triple is (seedHash, seedState, snapLogIndex); snapLogIndex
   -- is 0 when no snapshot is provided, otherwise the snapshot's

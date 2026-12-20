@@ -260,7 +260,8 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
     (refundRateCfg : RefundRateSidecar.RefundRateConfig :=
-      RefundRateSidecar.RefundRateConfig.disabled) : IO UInt32 := do
+      RefundRateSidecar.RefundRateConfig.disabled)
+    (genesisKeys : List GenesisKeySidecar.GenesisKey := []) : IO UInt32 := do
   -- GP.6.2 / GP.7.4 / GP.9.1: cross-check the budget + gas-pool + refund-rate
   -- configs against the persisted sidecars BEFORE bootstrap, so a config
   -- mismatch yields a clear error rather than an opaque post-state-hash
@@ -300,6 +301,7 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     BudgetSidecar.writeSidecarIfAbsent logPath cfg
     GasPoolSidecar.writeSidecarIfAbsent logPath gasPoolCfg
     RefundRateSidecar.writeSidecarIfAbsent logPath refundRateCfg
+    GenesisKeySidecar.writeSidecarIfAbsent logPath genesisKeys
     -- 2. Read the input SignedAction stream.
     match (← readSignedActionsFromFile inputPath) with
     | .error e =>
@@ -999,6 +1001,13 @@ def cmdHelp : IO UInt32 := do
   IO.println "        name its own"
   IO.println "        signer as `user` and the canonical reserve as its"
   IO.println "        counterparty.  Off by default (genesis unchanged)."
+  IO.println "  --genesis-key ACTOR:PUBKEYHEX"
+  IO.println "        Register ACTOR's 33-byte SEC1-compressed secp256k1 key in"
+  IO.println "        the genesis key registry (repeat once per actor).  With"
+  IO.println "        none, no signer is registered and nothing is admissible."
+  IO.println "        Persisted to <LOG>.genesiskeys; a later command on the log"
+  IO.println "        must repeat the same keys or omit the flag, in which case"
+  IO.println "        the registry is read back from the sidecar."
   IO.println ""
   IO.println "Where:"
   IO.println "  LOG       path to the append-only transition log."
@@ -1232,6 +1241,10 @@ structure GlobalFlags where
       the deployment policy.  Off by default (the genesis stays
       byte-identical to the pre-SB one). -/
   ammReserveEnabled : Bool := false
+  /-- `--genesis-key ACTOR:PUBKEYHEX` values, in command-line order:
+      the genesis key registry (`GenesisKeySidecar`).  Without one, no
+      signer is registered and no signed action is admissible. -/
+  genesisKeySpecs : List String := []
   /-- First malformed numeric budget flag encountered, if any (e.g.
       `--free-tier ten`).  Recorded rather than silently dropped so
       `main` can FAIL loudly instead of running under a different
@@ -1284,6 +1297,17 @@ def gasPoolConfig? (g : GlobalFlags) : Option Bridge.GasPoolConfig :=
 def ammReserveConfig? (g : GlobalFlags) : Option Bridge.AmmReserveConfig :=
   if g.ammReserveEnabled then some {} else none
 
+/-- The parsed `--genesis-key` entries, or the first malformed one. -/
+def genesisKeys? (g : GlobalFlags) : Except String (List GenesisKeySidecar.GenesisKey) :=
+  GenesisKeySidecar.parseEntries g.genesisKeySpecs
+
+/-- The parsed genesis keys (`[]` when a spec is malformed; `main`
+    refuses to run in that case before anything reads this). -/
+def genesisKeyList (g : GlobalFlags) : List GenesisKeySidecar.GenesisKey :=
+  match g.genesisKeys? with
+  | .ok keys => keys
+  | .error _ => []
+
 /-- The genesis `ExtendedState` to bootstrap / replay against: the demo
     genesis with the parsed budget policy stamped in; — when the
     deployment opts into the gas pool (GP.7.4) — `gasPoolPolicy`
@@ -1297,9 +1321,11 @@ def genesis (g : GlobalFlags) : ExtendedState :=
     match g.budgetPolicy? with
     | some bp => { demoGenesis with budgetPolicy := bp }
     | none => demoGenesis
-  Bridge.ammReserveGenesisStateOfConfig
-    (Bridge.gasPoolGenesisStateOfConfig budgetGenesis g.gasPoolConfig?)
-    g.ammReserveConfig?
+  GenesisKeySidecar.withGenesisKeys
+    (Bridge.ammReserveGenesisStateOfConfig
+      (Bridge.gasPoolGenesisStateOfConfig budgetGenesis g.gasPoolConfig?)
+      g.ammReserveConfig?)
+    g.genesisKeyList
 
 /-- The deployment `AuthorityPolicy` to admit against: the demo
     (`unrestricted`) policy, narrowed by `gasPoolAuthorityPolicy` when
@@ -1383,6 +1409,9 @@ def parseGlobalFlags (args : List String) : GlobalFlags :=
     | "--wei-per-budget-unit-eth" :: n :: rest => recordNatFlag (go rest) "--wei-per-budget-unit-eth" n (fun g v => { g with refundRateEth := some v })
     | "--wei-per-budget-unit-bold" :: n :: rest => recordNatFlag (go rest) "--wei-per-budget-unit-bold" n (fun g v => { g with refundRateBold := some v })
     | "--amm-reserve" :: rest => { go rest with ammReserveEnabled := true }
+    | "--genesis-key" :: spec :: rest =>
+      let g := go rest
+      { g with genesisKeySpecs := spec :: g.genesisKeySpecs }
     | x :: rest =>
       let g := go rest
       { g with rest := x :: g.rest }
@@ -1399,6 +1428,18 @@ def warnIfNoDeploymentId (did : Option ByteArray) : IO Unit :=
     IO.eprintln
       "warning: --deployment-id <hex> not supplied; using empty sentinel (dev mode)"
 
+/-- The log path a subcommand reads or writes, if it takes one: the
+    subcommands whose genesis must match the log's. -/
+def logPathOf? : List String → Option String
+  | "process" :: log :: _ :: _ => some log
+  | ["replay", log] | ["bootstrap", log] | ["snapshot", log, _] => some log
+  | "replay-up-to" :: log :: _ => some log
+  | "export-cell-proofs" :: log :: _ => some log
+  | "export-terminate-bundle" :: log :: _ => some log
+  | "export-batch" :: log :: _ => some log
+  | ["extract-events", "--log", log] => some log
+  | _ => none
+
 /-- The Phase-5 `knomosis` runtime CLI's entry point.  Dispatches on the
     first argument; falls through to `cmdHelp` on missing / unknown
     subcommands.  Global flags are pre-parsed before the subcommand
@@ -1414,6 +1455,33 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln s!"error: {msg}"
     return 2
   | none => pure ()
+  -- A malformed or repeated `--genesis-key` is a hard error: running
+  -- under a different registry than intended would also persist it.
+  let genesisKeys ← match flags.genesisKeys? with
+    | .error msg =>
+      IO.eprintln s!"error: {msg}"
+      return 2
+    | .ok keys => pure keys
+  -- The genesis registry participates in every post-state hash.  On a
+  -- log-touching subcommand, explicit `--genesis-key` flags must match
+  -- the log's sidecar; without flags the registry is the sidecar's, so
+  -- a reader (event extraction, the exporters) needs no copy of them.
+  let genesisKeys ← match logPathOf? flags.rest with
+    | none => pure genesisKeys
+    | some log =>
+      let logPath := System.FilePath.mk log
+      if genesisKeys.isEmpty then
+        match (← GenesisKeySidecar.load logPath) with
+        | .error msg =>
+          IO.eprintln s!"genesis-key error: {msg}"
+          return 2
+        | .ok keys => pure keys
+      else
+        match (← GenesisKeySidecar.checkConsistent logPath genesisKeys) with
+        | .error msg =>
+          IO.eprintln s!"genesis-key error: {msg}"
+          return 2
+        | .ok () => pure genesisKeys
   let allowFallbackHash := flags.allowFallbackHash
   let depId? := flags.deploymentId
   let depId : ByteArray := depId?.getD ByteArray.empty
@@ -1423,7 +1491,8 @@ def main (args : List String) : IO UInt32 := do
   -- `gasPoolAuthorityPolicy` when enabled), the epoch-advancement
   -- schedule, and the opt-in gas-pool config (for sidecar persistence)
   -- from the parsed flags.
-  let genesis := flags.genesis
+  let genesis :=
+    GenesisKeySidecar.withGenesisKeys { flags with genesisKeySpecs := [] }.genesis genesisKeys
   let policy := flags.policy
   let gasPoolCfg := flags.gasPoolConfig?
   let epochLength := flags.epochLengthValue
@@ -1455,6 +1524,7 @@ def main (args : List String) : IO UInt32 := do
       | []      => none
       | o :: _  => some (System.FilePath.mk o)
     cmdProcess (System.FilePath.mk log) (System.FilePath.mk inp) out depId genesis epochLength policy gasPoolCfg refundRateCfg
+      genesisKeys
   | ["replay", log]   => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?

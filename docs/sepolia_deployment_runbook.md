@@ -323,6 +323,17 @@ MANIFEST=solidity/deployments/sepolia.json \
   ./scripts/knomosis_l2_sepolia_stack.sh
 ```
 
+**Genesis key registry.** Admission requires the signer to be registered, so
+the L2's genesis must register every key that signs before an on-ledger
+registration can happen: at least the bridge actor's.  When
+`BRIDGE_ACTOR_KEYSTORE` is set the launcher derives the bridge actor's entry
+(`knomosis-l1-ingest --print-genesis-key <keystore>` prints it) and passes it to
+`knomosis-host --genesis-key`; `GENESIS_KEYS="ACTOR:PUBKEYHEX ..."` adds more
+(33-byte SEC1-compressed secp256k1 keys).  The registry is part of genesis: the
+`knomosis` binary records it in `<log>.genesiskeys` and refuses to continue a
+log under a different one, and `knomosis-replay` rebuilds it from that file.
+With no genesis key at all the launcher warns, and nothing signed is admitted.
+
 Daemon roles + the exact per-daemon flags are in
 `docs/dev_history/rust_host_runtime_plan.md` and each crate's `--help`.
 

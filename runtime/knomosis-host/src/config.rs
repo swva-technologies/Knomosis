@@ -24,6 +24,7 @@
 //! | `--knomosis-log <PATH>`   | optional | Persistent log file for `CommandKernel`              |
 //! | `--knomosis-work-dir <P>` | optional | Temp work dir for `CommandKernel` (defaults next to LOG) |
 //! | `--deployment-id <H>`  | optional | Hex-encoded deployment id passed to knomosis binary     |
+//! | `--genesis-key <A:HEX>`| optional | Genesis key registry entry, repeatable (forwarded to knomosis) |
 //! | `--budget-policy bounded`| optional | Enable the GP.6.2 per-actor budget admission gate    |
 //! | `--free-tier <N>`      | optional | Per-epoch budget floor (with `--budget-policy`)      |
 //! | `--action-cost <C>`    | optional | Per-action budget debit (clamped `>= 1`; default 1)  |
@@ -173,6 +174,12 @@ pub struct Config {
     /// the binary's `hash-check` and `verify-check` both pass
     /// ([`crate::kernel::command::CommandKernel::check_production_crypto`]).
     pub allow_fallback_crypto: bool,
+    /// `--genesis-key <ACTOR:PUBKEYHEX>` values (repeatable), each
+    /// normalised to lowercase `actor:hex` with a 33-byte
+    /// SEC1-compressed key: the genesis key registry, forwarded to the
+    /// `knomosis` binary.  Without one no signer is registered, so no
+    /// signed action is admissible.
+    pub genesis_keys: Vec<String>,
     /// Raw `--budget-policy <mode>` value (GP.6.2).  The only
     /// recognised mode is `"bounded"`; any other value is rejected
     /// by [`Config::validate`].
@@ -268,6 +275,7 @@ impl Config {
             persistent_connections: false,
             use_mock_kernel: false,
             allow_fallback_crypto: false,
+            genesis_keys: Vec::new(),
             budget_mode: None,
             budget_free_tier: None,
             budget_action_cost: None,
@@ -569,6 +577,31 @@ pub enum ParseError {
     VersionRequested,
 }
 
+/// Parse one `--genesis-key ACTOR:PUBKEYHEX` entry into its canonical
+/// lowercase form.  The key must be a 33-byte SEC1-compressed
+/// secp256k1 point (`02..` or `03..`), the only form the production
+/// verifier accepts; the `knomosis` binary re-checks the same shape.
+///
+/// # Errors
+///
+/// A human-readable reason when the entry is malformed.
+pub fn parse_genesis_key(value: &str) -> Result<String, String> {
+    let (actor, hex) = value
+        .split_once(':')
+        .ok_or_else(|| "expected ACTOR:PUBKEYHEX".to_string())?;
+    let actor: u64 = actor
+        .parse()
+        .map_err(|e| format!("actor '{actor}' is not a u64: {e}"))?;
+    let hex = hex.to_ascii_lowercase();
+    if hex.len() != 66 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("the key must be 66 hex digits (33 bytes)".into());
+    }
+    if !(hex.starts_with("02") || hex.starts_with("03")) {
+        return Err("the key must be SEC1-compressed (prefix 02 or 03)".into());
+    }
+    Ok(format!("{actor}:{hex}"))
+}
+
 /// Validation-time errors.
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
@@ -704,6 +737,30 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
             "--version" | "-v" => return Err(ParseError::VersionRequested),
             "--mock" => cfg.use_mock_kernel = true,
             "--insecure-allow-fallback-crypto" => cfg.allow_fallback_crypto = true,
+            "--genesis-key" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| ParseError::MissingValue("--genesis-key".into()))?;
+                let entry =
+                    parse_genesis_key(value).map_err(|reason| ParseError::InvalidValue {
+                        flag: "--genesis-key".into(),
+                        value: value.clone(),
+                        reason,
+                    })?;
+                let actor = entry.split(':').next().unwrap_or_default().to_string();
+                if cfg
+                    .genesis_keys
+                    .iter()
+                    .any(|k| k.split(':').next() == Some(actor.as_str()))
+                {
+                    return Err(ParseError::InvalidValue {
+                        flag: "--genesis-key".into(),
+                        value: value.clone(),
+                        reason: format!("actor {actor} is given more than once"),
+                    });
+                }
+                cfg.genesis_keys.push(entry);
+            }
             "--persistent-connections" => cfg.persistent_connections = true,
             "--listen" => {
                 let value = iter
@@ -1021,6 +1078,8 @@ pub fn help_text(program_name: &str) -> String {
          \x20 --knomosis-log <PATH>        Persistent log file shared across requests\n\
          \x20 --knomosis-work-dir <PATH>   Per-request temp work directory\n\
          \x20 --deployment-id <HEX>     32-byte deployment id (hex) passed to knomosis\n\
+         \x20 --genesis-key <A:HEX>     Register actor A's 33-byte compressed secp256k1 key\n\
+         \x20                           in the genesis registry (repeatable)\n\
          \x20 --insecure-allow-fallback-crypto  Drive a binary built on the fallback hash or\n\
          \x20                           verifier (tests / dev only; refused at start otherwise)\n\
          \n\
@@ -1626,6 +1685,59 @@ mod tests {
         .unwrap();
         cfg.validate().unwrap();
         assert_eq!(cfg.refund_rate(), Some((1000, 3000)));
+    }
+
+    /// `--genesis-key` is repeatable, normalised to lowercase, and
+    /// refuses a malformed key or a repeated actor.
+    #[test]
+    fn genesis_key_flags_parse() {
+        let key = format!("02{}", "AB".repeat(32));
+        let cfg = parse_args(&args(&[
+            "--listen",
+            "127.0.0.1:7654",
+            "--mock",
+            "--genesis-key",
+            &format!("0:{key}"),
+            "--genesis-key",
+            &format!("10:{key}"),
+        ]))
+        .unwrap();
+        let lower = key.to_ascii_lowercase();
+        assert_eq!(
+            cfg.genesis_keys,
+            vec![format!("0:{lower}"), format!("10:{lower}")]
+        );
+        assert!(super::help_text("knomosis-host").contains("--genesis-key"));
+        for bad in [
+            "10".to_string(),
+            format!("x:{key}"),
+            "10:02ab".to_string(),
+            format!("10:04{}", "11".repeat(32)),
+            format!("10:02{}", "zz".repeat(32)),
+        ] {
+            match parse_args(&args(&[
+                "--listen",
+                "127.0.0.1:7654",
+                "--genesis-key",
+                &bad,
+            ])) {
+                Err(ParseError::InvalidValue { flag, .. }) => assert_eq!(flag, "--genesis-key"),
+                other => panic!("{bad}: expected InvalidValue, got {other:?}"),
+            }
+        }
+        match parse_args(&args(&[
+            "--listen",
+            "127.0.0.1:7654",
+            "--genesis-key",
+            &format!("10:{key}"),
+            "--genesis-key",
+            &format!("10:{key}"),
+        ])) {
+            Err(ParseError::InvalidValue { reason, .. }) => {
+                assert!(reason.contains("more than once"));
+            }
+            other => panic!("expected a repeated-actor error, got {other:?}"),
+        }
     }
 
     /// GP.9.1: no refund-rate flags → refunds disabled (back-compat).

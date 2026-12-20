@@ -257,6 +257,13 @@ fn build_kernel(cfg: &Config) -> Result<Box<dyn Kernel>, KernelBuildError> {
             );
             kernel = kernel.with_refund_rate(eth_rate, bold_rate);
         }
+        if !cfg.genesis_keys.is_empty() {
+            info!(
+                count = cfg.genesis_keys.len(),
+                "forwarding the genesis key registry"
+            );
+            kernel = kernel.with_genesis_keys(cfg.genesis_keys.clone());
+        }
         Ok(Box::new(kernel))
     }
 }

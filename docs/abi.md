@@ -909,6 +909,17 @@ config error rather than an opaque post-state-hash mismatch.
         post-state-hash mismatch rather than a clear config error.
         The sidecar gap is registered in
         `docs/planning/deferred_work_index.md`.
+  * `--genesis-key <ACTOR:PUBKEYHEX>` (repeatable) — register ACTOR's
+        33-byte SEC1-compressed secp256k1 key in the genesis key
+        registry.  Admission requires a registered signer, so without
+        one nothing signed is admissible.  A malformed entry or a
+        repeated actor exits 2.  Persisted to the `<LOG>.genesiskeys`
+        sidecar; a later log command must repeat the same keys or omit
+        the flag, in which case the registry is read back from the
+        sidecar (so log readers need no copy of the keys).
+        `knomosis-host --genesis-key` forwards the entries, and
+        `knomosis-l1-ingest --print-genesis-key <KEYSTORE>` prints the
+        bridge actor's entry.
 
 Argument semantics:
 
@@ -1069,7 +1080,7 @@ Output format (one or two lines):
     refund-rate sidecar fails to load or parse.  `knomosis-replay`
     takes NO config flags — it RE-DERIVES the producer's config
     from the persisted sidecars (`<LOG>.budgetcfg`,
-    `<LOG>.gaspoolcfg`, `<LOG>.refundratecfg`) — so a corrupt
+    `<LOG>.gaspoolcfg`, `<LOG>.refundratecfg`, `<LOG>.genesiskeys`) — so a corrupt
     sidecar fails loudly rather than auditing under the wrong
     config.
   * `FALLBACK_HASH_NOT_PERMITTED` (Audit-3.1) on the fallback hash

@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "4ee21c83c98eba93f73c2c9f005fe1774dd6005b3b111c65103508707f36a84f"
+    "source_digest": "6717c77960f9d57e1af282d21ae9c407197540e203c6235fdf20b79bb421082a"
   },
   "summary": {
     "module_count": 367,
-    "declaration_count": 6159
+    "declaration_count": 6162
   },
   "modules": [
     {
@@ -637,13 +637,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 336,
+          "line": 337,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 352,
+          "line": 353,
           "called": [
             "LegalKernel"
           ]
@@ -40356,7 +40356,7 @@
         {
           "kind": "def",
           "name": "checkHashGrade",
-          "line": 256,
+          "line": 262,
           "called": [
             "isProductionHash"
           ]
@@ -40364,13 +40364,13 @@
         {
           "kind": "def",
           "name": "hexCharToNibble",
-          "line": 273,
+          "line": 279,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeHexString",
-          "line": 280,
+          "line": 286,
           "called": [
             "hexCharToNibble"
           ]
@@ -40378,7 +40378,7 @@
         {
           "kind": "structure",
           "name": "GlobalFlags",
-          "line": 304,
+          "line": 310,
           "called": [
             "PublicKey",
             "deploymentId"
@@ -40387,7 +40387,7 @@
         {
           "kind": "def",
           "name": "GlobalFlags.withError",
-          "line": 320,
+          "line": 326,
           "called": [
             "GlobalFlags"
           ]
@@ -40395,7 +40395,7 @@
         {
           "kind": "def",
           "name": "parseGlobalFlags",
-          "line": 331,
+          "line": 337,
           "called": [
             "GlobalFlags",
             "GlobalFlags.withError",
@@ -74154,7 +74154,7 @@
     {
       "module": "Main",
       "path": "Main.lean",
-      "declaration_count": 47,
+      "declaration_count": 50,
       "declarations": [
         {
           "kind": "def",
@@ -74284,7 +74284,7 @@
         {
           "kind": "def",
           "name": "cmdReplay",
-          "line": 345,
+          "line": 347,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -74302,7 +74302,7 @@
         {
           "kind": "def",
           "name": "cmdBootstrap",
-          "line": 384,
+          "line": 386,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -74317,7 +74317,7 @@
         {
           "kind": "def",
           "name": "cmdSnapshot",
-          "line": 420,
+          "line": 422,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -74335,7 +74335,7 @@
         {
           "kind": "def",
           "name": "cmdReplayUpTo",
-          "line": 474,
+          "line": 476,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -74354,13 +74354,13 @@
         {
           "kind": "def",
           "name": "formatCellProofJson",
-          "line": 530,
+          "line": 532,
           "called": []
         },
         {
           "kind": "def",
           "name": "cmdExportCellProofs",
-          "line": 549,
+          "line": 551,
           "called": [
             "ActorId",
             "AuthorityPolicy",
@@ -74379,7 +74379,7 @@
         {
           "kind": "def",
           "name": "cmdExportTerminateBundle",
-          "line": 675,
+          "line": 677,
           "called": [
             "ExtendedState",
             "demoGenesis",
@@ -74392,7 +74392,7 @@
         {
           "kind": "def",
           "name": "cmdExportBatch",
-          "line": 778,
+          "line": 780,
           "called": [
             "ExtendedState",
             "demoGenesis",
@@ -74404,7 +74404,7 @@
         {
           "kind": "def",
           "name": "cmdExportActionProof",
-          "line": 833,
+          "line": 835,
           "called": [
             "entries",
             "readAllEntries"
@@ -74413,7 +74413,7 @@
         {
           "kind": "def",
           "name": "formatWithdrawalProof",
-          "line": 864,
+          "line": 866,
           "called": [
             "formatHashHex"
           ]
@@ -74421,7 +74421,7 @@
         {
           "kind": "def",
           "name": "cmdWithdrawalProof",
-          "line": 879,
+          "line": 881,
           "called": [
             "formatWithdrawalProof",
             "loadSnapshot",
@@ -74431,19 +74431,19 @@
         {
           "kind": "def",
           "name": "cmdHelp",
-          "line": 901,
+          "line": 903,
           "called": []
         },
         {
           "kind": "def",
           "name": "hexCharToNibble",
-          "line": 1022,
+          "line": 1031,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeHexString",
-          "line": 1031,
+          "line": 1040,
           "called": [
             "hexCharToNibble"
           ]
@@ -74451,19 +74451,19 @@
         {
           "kind": "def",
           "name": "maxExtractFrameBytes",
-          "line": 1070,
+          "line": 1079,
           "called": []
         },
         {
           "kind": "def",
           "name": "readExactOrEof",
-          "line": 1081,
+          "line": 1090,
           "called": []
         },
         {
           "kind": "def",
           "name": "extractEventsLoop",
-          "line": 1096,
+          "line": 1105,
           "called": [
             "AuthorityPolicy",
             "ContentHash",
@@ -74485,7 +74485,7 @@
         {
           "kind": "def",
           "name": "cmdExtractEvents",
-          "line": 1155,
+          "line": 1164,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -74501,7 +74501,7 @@
         {
           "kind": "structure",
           "name": "GlobalFlags",
-          "line": 1188,
+          "line": 1197,
           "called": [
             "actionCost",
             "deploymentId",
@@ -74511,13 +74511,13 @@
         {
           "kind": "namespace",
           "name": "GlobalFlags",
-          "line": 1244,
+          "line": 1257,
           "called": []
         },
         {
           "kind": "def",
           "name": "budgetPolicy?",
-          "line": 1255,
+          "line": 1268,
           "called": [
             "BudgetPolicy",
             "GlobalFlags"
@@ -74526,7 +74526,7 @@
         {
           "kind": "def",
           "name": "gasPoolConfig?",
-          "line": 1271,
+          "line": 1284,
           "called": [
             "GlobalFlags",
             "maxDrainPerActionBold",
@@ -74536,7 +74536,23 @@
         {
           "kind": "def",
           "name": "ammReserveConfig?",
-          "line": 1283,
+          "line": 1296,
+          "called": [
+            "GlobalFlags"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genesisKeys?",
+          "line": 1300,
+          "called": [
+            "GlobalFlags"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genesisKeyList",
+          "line": 1305,
           "called": [
             "GlobalFlags"
           ]
@@ -74544,7 +74560,7 @@
         {
           "kind": "def",
           "name": "genesis",
-          "line": 1294,
+          "line": 1318,
           "called": [
             "ExtendedState",
             "GlobalFlags",
@@ -74554,7 +74570,7 @@
         {
           "kind": "def",
           "name": "policy",
-          "line": 1312,
+          "line": 1338,
           "called": [
             "AuthorityPolicy",
             "GlobalFlags",
@@ -74566,7 +74582,7 @@
         {
           "kind": "def",
           "name": "hasUnknownBudgetMode",
-          "line": 1322,
+          "line": 1348,
           "called": [
             "GlobalFlags"
           ]
@@ -74574,7 +74590,7 @@
         {
           "kind": "def",
           "name": "epochLengthValue",
-          "line": 1329,
+          "line": 1355,
           "called": [
             "GlobalFlags"
           ]
@@ -74582,7 +74598,7 @@
         {
           "kind": "def",
           "name": "refundRateConfig",
-          "line": 1335,
+          "line": 1361,
           "called": [
             "GlobalFlags"
           ]
@@ -74590,7 +74606,7 @@
         {
           "kind": "def",
           "name": "refundRate",
-          "line": 1342,
+          "line": 1368,
           "called": [
             "GlobalFlags",
             "ResourceId"
@@ -74599,7 +74615,7 @@
         {
           "kind": "def",
           "name": "recordNatFlag",
-          "line": 1353,
+          "line": 1379,
           "called": [
             "GlobalFlags"
           ]
@@ -74607,7 +74623,7 @@
         {
           "kind": "def",
           "name": "parseGlobalFlags",
-          "line": 1369,
+          "line": 1395,
           "called": [
             "GlobalFlags",
             "actionCost",
@@ -74620,13 +74636,19 @@
         {
           "kind": "def",
           "name": "warnIfNoDeploymentId",
-          "line": 1394,
+          "line": 1423,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "logPathOf?",
+          "line": 1432,
           "called": []
         },
         {
           "kind": "def",
           "name": "main",
-          "line": 1405,
+          "line": 1446,
           "called": [
             "cmdBootstrap",
             "cmdExportActionProof",
@@ -74644,6 +74666,7 @@
             "cmdVerifyCheck",
             "cmdWithdrawalProof",
             "genesis",
+            "logPathOf?",
             "parseGlobalFlags",
             "policy",
             "warnIfFallbackHash",
@@ -74732,7 +74755,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 236,
+          "line": 237,
           "called": [
             "runAll"
           ]
