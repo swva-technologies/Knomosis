@@ -25,7 +25,7 @@ use knomosis_host::listener::HandlerConfig;
 use knomosis_host::server::{Server, ServerConfigBuilder};
 use knomosis_host::tls::TlsConfigBuilder;
 use knomosis_host::{HOST_IDENTIFIER, PROTOCOL_VERSION};
-use tracing::{error, info, Level};
+use tracing::{error, info, warn, Level};
 
 #[cfg(unix)]
 use knomosis_host::listener::unix::UnixListener;
@@ -213,6 +213,16 @@ fn build_kernel(cfg: &Config) -> Result<Box<dyn Kernel>, KernelBuildError> {
             "constructing CommandKernel"
         );
         let mut kernel = CommandKernel::new(binary, log, work_dir)?;
+        if cfg.allow_fallback_crypto {
+            warn!(
+                "--insecure-allow-fallback-crypto: driving a kernel that may be built on the \
+                 FALLBACK hash or verifier; never use this for a deployment"
+            );
+            kernel = kernel.with_fallback_crypto_allowed();
+        }
+        // CK.3: refuse a binary that fails its own deploy gates
+        // (`hash-check`, `verify-check`) before serving anything.
+        kernel.check_production_crypto()?;
         if let Some(hex) = cfg.deployment_id.as_ref() {
             kernel = kernel.with_deployment_id(hex.clone());
         }
@@ -281,6 +291,8 @@ mod tests {
     use super::build_kernel;
     use knomosis_host::config::Config;
     use knomosis_host::verdict::Verdict;
+    #[cfg(unix)]
+    use std::path::PathBuf;
 
     /// A CBE uint head (`[0x00] ++ LE`).
     fn cbe_uint(n: u64) -> Vec<u8> {
@@ -374,5 +386,79 @@ mod tests {
         let sa = transfer_signed_action(10);
         assert_eq!(kernel.submit(&sa).verdict, Verdict::Ok);
         assert_eq!(kernel.submit(&sa).verdict, Verdict::Ok);
+    }
+
+    /// A stand-in `knomosis` binary: a shell script that exits with
+    /// `hash_status` on `hash-check`, `verify_status` on `verify-check`
+    /// and 0 otherwise.
+    #[cfg(unix)]
+    fn fake_binary(dir: &std::path::Path, hash_status: i32, verify_status: i32) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("knomosis");
+        std::fs::write(
+            &path,
+            format!(
+                "#!/bin/sh\ncase \"$1\" in\n  hash-check) exit {hash_status} ;;\n  \
+                 verify-check) exit {verify_status} ;;\nesac\nexit 0\n"
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
+    #[cfg(unix)]
+    fn command_config(binary: PathBuf, dir: &std::path::Path) -> Config {
+        let mut cfg = Config::defaults();
+        cfg.tcp_listen = Some("127.0.0.1:0".parse().unwrap());
+        cfg.knomosis_binary = Some(binary);
+        cfg.knomosis_log = Some(dir.join("k.log"));
+        cfg
+    }
+
+    /// CK.3: a binary on the fallback hash (`hash-check` exits 1) is
+    /// refused at start, naming the failed gate.
+    #[cfg(unix)]
+    #[test]
+    fn build_kernel_refuses_fallback_hash() {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = command_config(fake_binary(dir.path(), 1, 0), dir.path());
+        cfg.validate().unwrap();
+        let err = build_kernel(&cfg)
+            .err()
+            .expect("fallback hash must be refused");
+        assert!(err.to_string().contains("hash-check"), "{err}");
+    }
+
+    /// CK.3: a binary on the reject-all fallback verifier
+    /// (`verify-check` exits 1) is refused at start.
+    #[cfg(unix)]
+    #[test]
+    fn build_kernel_refuses_fallback_verifier() {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = command_config(fake_binary(dir.path(), 0, 1), dir.path());
+        let err = build_kernel(&cfg)
+            .err()
+            .expect("fallback verifier must be refused");
+        assert!(err.to_string().contains("verify-check"), "{err}");
+    }
+
+    /// CK.3: a binary that passes both gates is accepted.
+    #[cfg(unix)]
+    #[test]
+    fn build_kernel_accepts_production_crypto() {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = command_config(fake_binary(dir.path(), 0, 0), dir.path());
+        assert!(build_kernel(&cfg).is_ok());
+    }
+
+    /// CK.3: the test-only flag lets a fallback binary through.
+    #[cfg(unix)]
+    #[test]
+    fn build_kernel_fallback_allowed_by_insecure_flag() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut cfg = command_config(fake_binary(dir.path(), 1, 1), dir.path());
+        cfg.allow_fallback_crypto = true;
+        assert!(build_kernel(&cfg).is_ok());
     }
 }

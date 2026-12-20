@@ -167,6 +167,12 @@ pub struct Config {
     pub persistent_connections: bool,
     /// Use the in-memory mock kernel.
     pub use_mock_kernel: bool,
+    /// `--insecure-allow-fallback-crypto` (tests and local development
+    /// only): drive a `--knomosis-binary` built against the fallback
+    /// hash or verifier.  Without it the host refuses to start unless
+    /// the binary's `hash-check` and `verify-check` both pass
+    /// ([`crate::kernel::command::CommandKernel::check_production_crypto`]).
+    pub allow_fallback_crypto: bool,
     /// Raw `--budget-policy <mode>` value (GP.6.2).  The only
     /// recognised mode is `"bounded"`; any other value is rejected
     /// by [`Config::validate`].
@@ -261,6 +267,7 @@ impl Config {
             connection_timeout: crate::listener::DEFAULT_CONNECTION_TIMEOUT,
             persistent_connections: false,
             use_mock_kernel: false,
+            allow_fallback_crypto: false,
             budget_mode: None,
             budget_free_tier: None,
             budget_action_cost: None,
@@ -696,6 +703,7 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
             "--help" | "-h" => return Err(ParseError::HelpRequested),
             "--version" | "-v" => return Err(ParseError::VersionRequested),
             "--mock" => cfg.use_mock_kernel = true,
+            "--insecure-allow-fallback-crypto" => cfg.allow_fallback_crypto = true,
             "--persistent-connections" => cfg.persistent_connections = true,
             "--listen" => {
                 let value = iter
@@ -1013,6 +1021,8 @@ pub fn help_text(program_name: &str) -> String {
          \x20 --knomosis-log <PATH>        Persistent log file shared across requests\n\
          \x20 --knomosis-work-dir <PATH>   Per-request temp work directory\n\
          \x20 --deployment-id <HEX>     32-byte deployment id (hex) passed to knomosis\n\
+         \x20 --insecure-allow-fallback-crypto  Drive a binary built on the fallback hash or\n\
+         \x20                           verifier (tests / dev only; refused at start otherwise)\n\
          \n\
          Budget gate (GP.6.2; optional):\n\
          \x20 --budget-policy bounded   Enable the per-actor epoch-budget admission gate\n\

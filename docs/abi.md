@@ -1569,7 +1569,13 @@ Five further flags complete the daemon's CLI surface
   * `--knomosis-binary <PATH>` + `--knomosis-log <PATH>` — serve
     the `CommandKernel`: shell out to the `knomosis` CLI at
     `<PATH>` against the append-only log file (both flags are
-    required together).
+    required together).  Before serving, the host runs the binary's
+    `hash-check` and `verify-check` deploy gates and exits non-zero
+    if either fails, so a binary built on the fallback hash or the
+    reject-all verifier never serves a deployment.
+  * `--insecure-allow-fallback-crypto` — skip that start-up check and
+    pass `--allow-fallback-hash` to each call (tests and local
+    development only).
   * `--knomosis-work-dir <PATH>` — the `CommandKernel`'s temp
     directory for per-request files (default:
     `<knomosis-log dir>/knomosis-host-work/`).

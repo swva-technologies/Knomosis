@@ -999,6 +999,15 @@ pub mod command {
         /// [`DEFAULT_TIMEOUT`]; configurable via
         /// [`CommandKernel::with_timeout`].
         timeout: Duration,
+        /// Whether a kernel built against the FALLBACK hash or
+        /// verifier may be driven.  `false` (the default) is the
+        /// production posture: [`CommandKernel::check_production_crypto`]
+        /// refuses a binary whose `hash-check` or `verify-check` fails,
+        /// and no `--allow-fallback-hash` is passed, so a fallback binary
+        /// that slipped past the start-up check still warns on every
+        /// call.  `true` is for tests and local development only
+        /// ([`CommandKernel::with_fallback_crypto_allowed`]).
+        allow_fallback_crypto: bool,
     }
 
     /// Errors during `CommandKernel` construction.
@@ -1014,6 +1023,24 @@ pub mod command {
             path: PathBuf,
             /// Underlying I/O error.
             source: std::io::Error,
+        },
+        /// The binary's `hash-check` or `verify-check` gate failed: it
+        /// was built against the fallback hash (FNV-1a-64) or the
+        /// reject-all fallback verifier, so it must not serve a
+        /// deployment.
+        #[error(
+            "knomosis binary {binary:?} failed `{gate}` ({detail}); it was built \
+             against a fallback crypto adaptor and must not serve a deployment \
+             (link the production adaptors, see scripts/verify_release_crypto.sh, \
+             or pass --insecure-allow-fallback-crypto for tests and local development)"
+        )]
+        FallbackCrypto {
+            /// The binary that failed the gate.
+            binary: PathBuf,
+            /// `"hash-check"` or `"verify-check"`.
+            gate: &'static str,
+            /// The exit status, or the spawn error.
+            detail: String,
         },
     }
 
@@ -1059,7 +1086,63 @@ pub mod command {
                 refund_rate: None,
                 spawn_lock: Mutex::new(()),
                 timeout: DEFAULT_TIMEOUT,
+                allow_fallback_crypto: false,
             })
+        }
+
+        /// Allow a kernel built against the fallback hash or verifier
+        /// (tests and local development only).  Skips
+        /// [`CommandKernel::check_production_crypto`] and passes
+        /// `--allow-fallback-hash` so the binary does not warn on every
+        /// call.
+        #[must_use]
+        pub fn with_fallback_crypto_allowed(mut self) -> Self {
+            self.allow_fallback_crypto = true;
+            self
+        }
+
+        /// Whether fallback crypto was allowed by
+        /// [`CommandKernel::with_fallback_crypto_allowed`].
+        #[must_use]
+        pub fn fallback_crypto_allowed(&self) -> bool {
+            self.allow_fallback_crypto
+        }
+
+        /// Refuse a binary built against a fallback crypto adaptor.
+        ///
+        /// Runs the binary's two deploy gates, `knomosis hash-check`
+        /// (exit 1 on the FNV fallback hash) and `knomosis
+        /// verify-check` (exit 1 unless secp256k1 is linked and passes
+        /// its self-test), and fails on the first that does not exit 0.
+        /// A no-op when [`CommandKernel::with_fallback_crypto_allowed`]
+        /// was called.
+        ///
+        /// # Errors
+        ///
+        /// [`CommandKernelError::FallbackCrypto`] naming the failed gate.
+        pub fn check_production_crypto(&self) -> Result<(), CommandKernelError> {
+            if self.allow_fallback_crypto {
+                return Ok(());
+            }
+            for gate in ["hash-check", "verify-check"] {
+                let detail = match Command::new(&self.knomosis_binary)
+                    .arg(gate)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status()
+                {
+                    Ok(status) if status.success() => continue,
+                    Ok(status) => status.to_string(),
+                    Err(e) => format!("spawn failed: {e}"),
+                };
+                return Err(CommandKernelError::FallbackCrypto {
+                    binary: self.knomosis_binary.clone(),
+                    gate,
+                    detail,
+                });
+            }
+            Ok(())
         }
 
         /// Set the deployment-id hex string passed via
@@ -1285,13 +1368,16 @@ pub mod command {
                 // Drop closes the file handle.
             }
 
-            // 3. Build the subprocess command.  Use `--allow-fallback-hash`
-            //    to suppress the warning the knomosis binary emits on a
-            //    non-production hash build — the host has its own
-            //    diagnostic surface and the warning would bloat
-            //    stderr capture for every request.
+            // 3. Build the subprocess command.  `--allow-fallback-hash`
+            //    (which only silences the binary's fallback-hash
+            //    warning) is passed only when fallback crypto was
+            //    explicitly allowed for tests or development; a
+            //    production kernel has passed `check_production_crypto`
+            //    and never warns.
             let mut cmd = Command::new(&self.knomosis_binary);
-            cmd.arg("--allow-fallback-hash");
+            if self.allow_fallback_crypto {
+                cmd.arg("--allow-fallback-hash");
+            }
             if !self.deployment_id_hex.is_empty() {
                 cmd.arg("--deployment-id").arg(&self.deployment_id_hex);
             }

@@ -73,6 +73,12 @@ GW_CORS_ORIGIN="${GW_CORS_ORIGIN:-}"   # e.g. http://localhost:5173 for browser-
 # emitted ONLY when an operator explicitly opts in with BUDGET_POLICY=bounded.
 # (--epoch-length alone does NOT enable a gate.)
 BUDGET_POLICY="${BUDGET_POLICY:-}"        # "" = ungated (default) · "bounded" = per-actor budgets
+
+# Fallback crypto.  knomosis-host refuses a KNOMOSIS_BIN whose `hash-check` or
+# `verify-check` fails (a plain `lake build` binary: FNV hash, reject-all
+# verifier).  Build the release binary with scripts/verify_release_crypto.sh, or
+# set ALLOW_FALLBACK_CRYPTO=1 for a local smoke run (never for a deployment).
+ALLOW_FALLBACK_CRYPTO="${ALLOW_FALLBACK_CRYPTO:-0}"
 FREE_TIER="${FREE_TIER:-1000}"            # per-epoch free budget    (bounded mode only)
 ACTION_COST="${ACTION_COST:-1}"           # per-action budget cost   (bounded mode only)
 CURRENT_EPOCH="${CURRENT_EPOCH:-0}"       # genesis epoch            (bounded mode only)
@@ -222,6 +228,10 @@ HOST_ARGS=(
     --deployment-id "${DEPLOYMENT_ID}"
     --persistent-connections
 )
+if [ "${ALLOW_FALLBACK_CRYPTO}" = "1" ]; then
+    log "WARNING: ALLOW_FALLBACK_CRYPTO=1, the host will drive a fallback-crypto kernel"
+    HOST_ARGS+=(--insecure-allow-fallback-crypto)
+fi
 if [ ${#HOST_BUDGET[@]} -gt 0 ]; then HOST_ARGS+=("${HOST_BUDGET[@]}"); fi
 spawn host "${RUST_BIN_DIR}/knomosis-host" "${HOST_ARGS[@]}"
 wait_tcp "${HOST_ADDR}" || die "host did not open ${HOST_ADDR}"
