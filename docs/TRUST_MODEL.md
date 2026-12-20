@@ -45,8 +45,7 @@ are properties of the code, not of a running system.
 | You trust | Why, today | Removed by |
 |---|---|---|
 | **Hand-written Solidity and Rust mirrors** | The L1 verifier and the Rust runtime re-implement the Lean model by hand.  `executeStepToRootMulti` is checked against Lean on twenty corpus probes; no mirror is proved equal to its Lean specification. | MX (generated differential corpus over every adjudicable kind), MV.1 (the L1 verifier path proved equal to its Lean specification; required for M4) |
-| **That hash-conditioned theorems are about keccak** | `hashBytes` is an `@[extern] def` whose Lean body is the FNV-1a-64 fallback, so every `CollisionFreeOn S hashBytes` hypothesis is formally a statement about FNV; the compiled binary links keccak-256. | HP (hash opaque everywhere; the SMT core generic over an explicit `H`) |
-| **That the host links the production hash** | `knomosis-host` passes `--allow-fallback-hash` to the kernel subprocess unconditionally. | CK.3 |
+| **That the SMT core's theorems are stated once for any hash** | `hashBytes` is opaque (HP.1), so every hash-conditioned theorem already holds for keccak-256; but the SMT walk, roots and keys are still defined over `hashBytes` itself rather than an explicit `H`, so the verifier proofs VS and EP build on are not yet stated once over an arbitrary 32-byte hash. | HP.4a (generic layer), HP.4b (generic restatement, after SP1 review) |
 | **The Lean compiler and the extern shims** | Proofs are about the Lean terms; the binary is what the Lean compiler emits plus the C/Rust adaptors behind `@[extern]` (`knomosis_verify_ecdsa`, the keccak hash).  `hash-check` / `verify-check` and `scripts/verify_release_crypto.sh` check that the production adaptors are linked; nothing proves the compiler or the adaptors correct. | Named assumption; stays (plan §15.1) |
 | **The Rust host, gateway, indexer and observer** | They are tested, not verified. | Named assumption; stays (plan §15.1) |
 
@@ -57,7 +56,23 @@ These stay; they are not formalised (plan §15.1).
 - **secp256k1 ECDSA** is EUF-CMA secure (`Authority.Crypto.Verify`,
   an `opaque`).
 - **keccak-256** is collision-resistant on the pre-images a theorem
-  hashes (`Bridge.CollisionFreeOn`).
+  hashes.  In Lean the hash is an unknown function: `hashBytes` and
+  `hashStream` are built on the `opaque` digests
+  `Runtime.hashDigest` / `Runtime.hashStreamDigest`, whose only
+  stated property is their type, a 32-byte `Digest` (so
+  `hashBytes_size` holds for every implementation).  No proof can
+  unfold them to the FNV-1a-64 fallback (a build-time pin in
+  `LegalKernel/Test/Runtime/Hash.lean` fails if one could).  A theorem
+  that needs collision resistance takes it as the hypothesis
+  `Bridge.CollisionFreeOn S hashBytes`: `hashBytes` is injective on
+  the finite list `S` of pre-images that theorem hashes, nothing
+  more.  A global injectivity hypothesis would be refutable (unboundedly
+  many inputs, 2^256 outputs) and so vacuous; `CollisionFreeOn` is
+  satisfiable, with exhibited witnesses.  At run time
+  `@[extern "knomosis_hash_bytes"]` and `"knomosis_hash_stream"`
+  route to the linked adaptor: keccak-256 in a release build
+  (`scripts/verify_release_crypto.sh`), the FNV fallback otherwise,
+  which `knomosis hash-check` and the host's start-up check refuse.
 - From DA onward: **KZG position binding**, the Ethereum trusted
   setup and the point-evaluation precompile.
 
