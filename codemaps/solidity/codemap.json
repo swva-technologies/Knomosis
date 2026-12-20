@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "7dbb98590391990bb425b7ee76f3e7c4feaab571fde9bf93232974ac8a0ed4cd"
+    "source_digest": "860bf54f5928c00a30f3855761fbd0790ac0a9f1f6aae6c6f60fe6374ae2a3d2"
   },
   "summary": {
-    "module_count": 111,
-    "declaration_count": 2279
+    "module_count": 112,
+    "declaration_count": 2281
   },
   "modules": [
     {
@@ -209,12 +209,14 @@
             "KnomosisSequencerStake",
             "KnomosisStateRootSubmission",
             "KnomosisStepVMRoot",
+            "PolicyTableChecker",
             "_deployRoleMultisig",
             "_logSummary",
             "_writeManifest",
             "attestor",
             "bridge",
             "challengerBond",
+            "commitment",
             "deploymentId",
             "disputeVerifier",
             "disputeWindowBlocks",
@@ -268,6 +270,25 @@
             "_deployAll",
             "_readConfig"
           ]
+        }
+      ]
+    },
+    {
+      "module": "PolicyTableChecker",
+      "path": "solidity/script/PolicyTableChecker.sol",
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "PolicyTableChecker",
+          "line": 9,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "commitment",
+          "line": 13,
+          "called": []
         }
       ]
     },
@@ -4891,6 +4912,7 @@
           "line": 120,
           "called": [
             "Table",
+            "commitment",
             "decode",
             "hash"
           ]
@@ -12103,7 +12125,9 @@
           "kind": "function",
           "name": "decodeAndHash",
           "line": 21,
-          "called": []
+          "called": [
+            "commitment"
+          ]
         },
         {
           "kind": "contract",
@@ -12180,7 +12204,8 @@
             "_fixture",
             "_requireKeccakLinked",
             "beginEntry",
-            "checkEq"
+            "checkEq",
+            "commitment"
           ]
         },
         {

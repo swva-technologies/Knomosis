@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "f8fef6c8b1884d3f93e9da10401f1108edccdc33aa3258ca1d9c0a7755718e77"
+    "source_digest": "04dabdf3ddd46937c3f92cf95213d3651cdeff91ccaa1f6e9a78a939e4c076a4"
   },
   "summary": {
-    "module_count": 375,
-    "declaration_count": 6318
+    "module_count": 377,
+    "declaration_count": 6329
   },
   "modules": [
     {
@@ -39753,6 +39753,85 @@
       ]
     },
     {
+      "module": "LegalKernel.Runtime.AmmReserveSidecar",
+      "path": "LegalKernel/Runtime/AmmReserveSidecar.lean",
+      "declaration_count": 8,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Runtime.AmmReserveSidecar",
+          "line": 37,
+          "called": [
+            "AmmReserveConfig",
+            "LegalKernel.Bridge"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "magic",
+          "line": 42,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "sidecarPath",
+          "line": 45,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "encode",
+          "line": 49,
+          "called": [
+            "AmmReserveConfig",
+            "magic"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "decode",
+          "line": 53,
+          "called": [
+            "AmmReserveConfig",
+            "magic"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "load",
+          "line": 62,
+          "called": [
+            "AmmReserveConfig",
+            "cfg",
+            "decode",
+            "sidecarPath"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "effective",
+          "line": 73,
+          "called": [
+            "AmmReserveConfig",
+            "cfg",
+            "load"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "writeSidecarIfAbsent",
+          "line": 81,
+          "called": [
+            "AmmReserveConfig",
+            "LegalKernel.Runtime.AmmReserveSidecar",
+            "cfg",
+            "encode",
+            "sidecarPath"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Runtime.AttestedSnapshot",
       "path": "LegalKernel/Runtime/AttestedSnapshot.lean",
       "declaration_count": 14,
@@ -67121,6 +67200,43 @@
             "fundedMap",
             "sumValues",
             "sumValues_eq_values_sum"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Runtime.AmmReserveSidecar",
+      "path": "LegalKernel/Test/Runtime/AmmReserveSidecar.lean",
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Runtime.AmmReserveSidecarTests",
+          "line": 24,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "tmpLog",
+          "line": 27,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 31,
+          "called": [
+            "LegalKernel.Test.Runtime.AmmReserveSidecarTests",
+            "TestCase",
+            "assert",
+            "decode",
+            "effective",
+            "encode",
+            "load",
+            "magic",
+            "sidecarPath",
+            "tmpLog",
+            "writeSidecarIfAbsent"
           ]
         }
       ]
