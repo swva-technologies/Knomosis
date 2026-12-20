@@ -909,6 +909,17 @@ config error rather than an opaque post-state-hash mismatch.
         post-state-hash mismatch rather than a clear config error.
         The sidecar gap is registered in
         `docs/planning/deferred_work_index.md`.
+  * `--genesis-key <ACTOR:PUBKEYHEX>` (repeatable) — register ACTOR's
+        33-byte SEC1-compressed secp256k1 key in the genesis key
+        registry.  Admission requires a registered signer, so without
+        one nothing signed is admissible.  A malformed entry or a
+        repeated actor exits 2.  Persisted to the `<LOG>.genesiskeys`
+        sidecar; a later log command must repeat the same keys or omit
+        the flag, in which case the registry is read back from the
+        sidecar (so log readers need no copy of the keys).
+        `knomosis-host --genesis-key` forwards the entries, and
+        `knomosis-l1-ingest --print-genesis-key <KEYSTORE>` prints the
+        bridge actor's entry.
 
 Argument semantics:
 
@@ -1069,7 +1080,7 @@ Output format (one or two lines):
     refund-rate sidecar fails to load or parse.  `knomosis-replay`
     takes NO config flags — it RE-DERIVES the producer's config
     from the persisted sidecars (`<LOG>.budgetcfg`,
-    `<LOG>.gaspoolcfg`, `<LOG>.refundratecfg`) — so a corrupt
+    `<LOG>.gaspoolcfg`, `<LOG>.refundratecfg`, `<LOG>.genesiskeys`) — so a corrupt
     sidecar fails loudly rather than auditing under the wrong
     config.
   * `FALLBACK_HASH_NOT_PERMITTED` (Audit-3.1) on the fallback hash
@@ -1259,45 +1270,33 @@ a budget rejection from any other `NotAdmissible` purely by the
 reason string; the verdict byte is unchanged, so `PROTOCOL_VERSION`
 is unchanged and pre-GP clients keep working.
 
-The reason string is emitted by:
+The reason string is emitted by the Lean kernel reached through
+`CommandKernel`, the only budget gate (`apply_bridge_admissible_with_budget`,
+enabled by the `--budget-policy bounded --free-tier N
+--action-cost C --current-epoch E` flags the `CommandKernel`
+forwards).  The budget gate's `none` outcome surfaces as
+`ProcessError.budgetRejected` (`LegalKernel/Runtime/Loop.lean`),
+which the `knomosis process` subcommand prints on **stderr** as a
+structured marker line
 
-  * the Lean kernel reached through `CommandKernel` — the
-    authoritative gate (`apply_bridge_admissible_with_budget`,
-    enabled by the `--budget-policy bounded --free-tier N
-    --action-cost C --current-epoch E` flags the `CommandKernel`
-    forwards).  The budget gate's `none` outcome surfaces as
-    `ProcessError.budgetRejected` (`LegalKernel/Runtime/Loop.lean`),
-    which the `knomosis process` subcommand prints on **stderr** as a
-    structured marker line
+```text
+    knomosis-reason: InsufficientBudget
+```
 
-    ```text
-        knomosis-reason: InsufficientBudget
-    ```
+`CommandKernel` lifts the first `knomosis-reason: <TOKEN>` line off
+the subprocess's stderr into the response reason, so a budget
+rejection reaches clients as the wire-stable `InsufficientBudget`
+rather than the generic `knomosis exited with status N`.  A
+non-zero exit with no marker keeps the raw-stderr / generic reason
+(the verdict byte is correct in every case).  Base-admissibility
+failures (`ProcessError.notAdmissible`) emit no marker.
 
-    `CommandKernel` lifts the first `knomosis-reason: <TOKEN>` line off
-    the subprocess's stderr into the response reason, so a budget
-    rejection reaches clients as the wire-stable `InsufficientBudget`
-    rather than the generic `knomosis exited with status N`.  A
-    non-zero exit with no marker keeps the raw-stderr / generic reason
-    (the verdict byte is correct in every case).  Base-admissibility
-    failures (`ProcessError.notAdmissible`) emit no marker; and
-  * the in-memory `MockKernel` budget gate
-    (`runtime/knomosis-host/src/budget.rs`), used by tests and dev
-    deployments.
-
-The mock gate additionally surfaces a small family of
-budget-gate-specific `NotAdmissible` reason strings for the
-signer-correlation safety conjuncts it can check without kernel
-balances (`BudgetGateBridgeActorTopUp`, `BudgetGateSelfPoolTopUp`,
-`BudgetGateZeroGasTopUp`, `BudgetGateSelfRecipientDelegatedTopUp`,
-`BudgetGateNonBridgeDepositWithFee`), plus
-`BudgetGateUnsupportedAction` when a valid-but-unmodelled action
-reaches the in-memory gate (it fails closed; the authoritative Lean
-kernel budgets every action variant).  In the mock's optional STRICT
-mode (`BudgetGate::with_strict_checks`) two further reasons surface
-the gas-balance / consent conjuncts — `BudgetGateInsufficientGas` and
-`BudgetGateDelegationNotAuthorized`.  All are `NotAdmissible` — only
-the reason string varies.
+The host keeps no budget ledger of its own and re-implements no part
+of the gate: the in-memory `MockKernel` enforces no budget.  The
+end-to-end test of this path drives a secp256k1-linked `knomosis`
+binary with a registered genesis key over raw TCP
+(`runtime/knomosis-l1-ingest/tests/lean_budget_over_wire.rs`, run by
+`scripts/verify_secp256k1_link.sh`).
 
 ### 10.2.3 Budget-config sidecar + epoch advancement (GP.6.2)
 
@@ -1569,7 +1568,13 @@ Five further flags complete the daemon's CLI surface
   * `--knomosis-binary <PATH>` + `--knomosis-log <PATH>` — serve
     the `CommandKernel`: shell out to the `knomosis` CLI at
     `<PATH>` against the append-only log file (both flags are
-    required together).
+    required together).  Before serving, the host runs the binary's
+    `hash-check` and `verify-check` deploy gates and exits non-zero
+    if either fails, so a binary built on the fallback hash or the
+    reject-all verifier never serves a deployment.
+  * `--insecure-allow-fallback-crypto` — skip that start-up check and
+    pass `--allow-fallback-hash` to each call (tests and local
+    development only).
   * `--knomosis-work-dir <PATH>` — the `CommandKernel`'s temp
     directory for per-request files (default:
     `<knomosis-log dir>/knomosis-host-work/`).

@@ -200,10 +200,10 @@ def tests : List TestCase :=
         pure ()
     }
     -- ## Action wiring (frozen index 24)
-  , { name := "Action.compileTransition maps reclaimAmmReserves to the law"
+  , { name := "Action.toTransition maps reclaimAmmReserves to the law"
     , body := do
         let _proof :
-            Action.compileTransition (.reclaimAmmReserves 0 5000 3 1) =
+            Action.toTransition (.reclaimAmmReserves 0 5000 3 1) 7 =
             reclaimAmmReserves 0 5000 3 1 := rfl
         pure ()
     }

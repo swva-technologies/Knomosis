@@ -113,8 +113,8 @@ def tests : List TestCase :=
         -- depositIds should be distinguishable as kernel transitions
         -- only by the `depositId` field — since the kernel-level
         -- effect is identical, the kernel `Transition`s are extensionally
-        -- equivalent.  The Action-layer distinction (via
-        -- `Action.compile_injective`) is what actually distinguishes them
+        -- equivalent.  The Action-layer distinction (the action encoding,
+        -- `Encoding.action_encode_injective`) is what actually distinguishes them
         -- at the bridge layer.
         let s := emptyState
         let s1 := step_impl s (deposit 1 10 25 100)

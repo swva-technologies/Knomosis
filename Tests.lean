@@ -114,9 +114,11 @@ import LegalKernel.Test.Runtime.Snapshot
 import LegalKernel.Test.Runtime.AttestedSnapshot
 import LegalKernel.Test.Runtime.Loop
 import LegalKernel.Test.Runtime.LoopHappyPath
+import LegalKernel.Test.Runtime.Step
 import LegalKernel.Test.Runtime.BudgetSidecar
 import LegalKernel.Test.Runtime.GasPoolSidecar
 import LegalKernel.Test.Runtime.RefundRateSidecar
+import LegalKernel.Test.Runtime.GenesisKeySidecar
 import LegalKernel.Test.Runtime.BridgeAdmission
 import LegalKernel.Test.Runtime.ExtractEvents
 import LegalKernel.Test.Disputes.Filing
@@ -326,12 +328,15 @@ def main : IO UInt32 := do
   failed := failed + (← runAll "runtime-loop"      Runtime.LoopTests.tests)
   failed := failed + (← runAll "runtime-loop-happy-path"
                                     Runtime.LoopHappyPath.tests)
+  failed := failed + (← runAll "runtime-step"      Runtime.StepTests.tests)
   failed := failed + (← runAll "runtime-budget-sidecar"
                                     Runtime.BudgetSidecarTests.tests)
   failed := failed + (← runAll "runtime-gas-pool-sidecar"
                                     Runtime.GasPoolSidecarTests.tests)
   failed := failed + (← runAll "runtime-refund-rate-sidecar"
                                     Runtime.RefundRateSidecarTests.tests)
+  failed := failed + (← runAll "runtime-genesis-key-sidecar"
+                                    Runtime.GenesisKeySidecarTests.tests)
   failed := failed + (← runAll "runtime-bridge-admission"
                                     Runtime.BridgeAdmission.tests)
   failed := failed + (← runAll "runtime-extract-events"

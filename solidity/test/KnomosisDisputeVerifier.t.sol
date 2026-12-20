@@ -533,6 +533,79 @@ contract KnomosisDisputeVerifierTest is Test, CbeTestEncoder {
         verifier.finalizeUpheld(uint64(0), hex"", address(0), bigSigners, bigSigs);
     }
 
+    // ---- Malleable signature in the quorum tally (audit 22, A22-37) ----
+
+    /// @dev secp256k1 group order; a signature with s > N/2 is the
+    ///      high-s twin of a valid one and OZ `ECDSA.recover` rejects
+    ///      it by reverting.
+    uint256 private constant SECP256K1_N =
+        0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141;
+
+    /// @dev A rejected double-apply dispute filed at log index 7, with
+    ///      the re-evidence blob that makes the verifier say REJECTED.
+    function _fileRejectableDispute() internal returns (uint64 id, bytes memory reEvidence) {
+        uint8 doubleApply = verifier.CLAIM_DOUBLE_APPLY();
+        vm.prank(challenger);
+        id = verifier.fileDispute(uint64(7), doubleApply, hex"00");
+        reEvidence = bytes.concat(
+            _cbeUint(8),
+            _cbeArrayHead(2),
+            _cbeBytes(_logEntryBlob(1, 5, hex"de")),
+            _cbeBytes(_logEntryBlob(2, 5, hex"ad"))
+        );
+    }
+
+    function _sigBytes(uint256 pk, bytes32 digest) internal pure returns (bytes memory) {
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(pk, digest);
+        return abi.encodePacked(r, s, v);
+    }
+
+    function _highSSigBytes(uint256 pk, bytes32 digest) internal pure returns (bytes memory) {
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(pk, digest);
+        // (r, N - s, v ^ 1) recovers the same key but has s > N/2.
+        return abi.encodePacked(r, bytes32(SECP256K1_N - uint256(s)), v == 27 ? uint8(28) : uint8(27));
+    }
+
+    /// One adjudicator submits a high-s signature beside a quorum of
+    /// valid ones: the bad entry is skipped and the dispute finalises.
+    /// Before the fix `ECDSA.recover` reverted the whole call.
+    function test_finalize_skips_high_s_signature_beside_met_quorum() public {
+        (uint64 id, bytes memory reEvidence) = _fileRejectableDispute();
+        bytes32 digest = verifier.verdictDigest(id, verifier.VERDICT_REJECTED());
+
+        address[] memory signers = new address[](3);
+        bytes[] memory sigs = new bytes[](3);
+        signers[0] = adjudicator1;
+        sigs[0] = _highSSigBytes(ADJ1_PK, digest);
+        signers[1] = adjudicator1;
+        sigs[1] = _sigBytes(ADJ1_PK, digest);
+        signers[2] = adjudicator2;
+        sigs[2] = _sigBytes(ADJ2_PK, digest);
+
+        verifier.finalizeRejected(id, reEvidence, address(0), signers, sigs);
+        (,,, uint8 status,) = verifier.disputeAt(id);
+        assertEq(status, verifier.STATUS_REJECTED());
+    }
+
+    /// A high-s signature is never counted: with it in place of one of
+    /// the two valid signatures the quorum is not met.
+    function test_finalize_does_not_count_high_s_signature() public {
+        (uint64 id, bytes memory reEvidence) = _fileRejectableDispute();
+        bytes32 digest = verifier.verdictDigest(id, verifier.VERDICT_REJECTED());
+
+        address[] memory signers = new address[](2);
+        bytes[] memory sigs = new bytes[](2);
+        signers[0] = adjudicator1;
+        sigs[0] = _highSSigBytes(ADJ1_PK, digest);
+        signers[1] = adjudicator2;
+        sigs[1] = _sigBytes(ADJ2_PK, digest);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(KnomosisDisputeVerifier.QuorumNotMet.selector, uint256(1), uint256(2))
+        );
+        verifier.finalizeRejected(id, reEvidence, address(0), signers, sigs);
+    }
+
     // ---- FIX 6: evidenceBlob bound ----
 
     function test_audit_fileDispute_reverts_on_oversized_evidence() public {

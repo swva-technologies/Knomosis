@@ -73,11 +73,23 @@ GW_CORS_ORIGIN="${GW_CORS_ORIGIN:-}"   # e.g. http://localhost:5173 for browser-
 # emitted ONLY when an operator explicitly opts in with BUDGET_POLICY=bounded.
 # (--epoch-length alone does NOT enable a gate.)
 BUDGET_POLICY="${BUDGET_POLICY:-}"        # "" = ungated (default) · "bounded" = per-actor budgets
+
+# Fallback crypto.  knomosis-host refuses a KNOMOSIS_BIN whose `hash-check` or
+# `verify-check` fails (a plain `lake build` binary: FNV hash, reject-all
+# verifier).  Build the release binary with scripts/verify_release_crypto.sh, or
+# set ALLOW_FALLBACK_CRYPTO=1 for a local smoke run (never for a deployment).
+ALLOW_FALLBACK_CRYPTO="${ALLOW_FALLBACK_CRYPTO:-0}"
 FREE_TIER="${FREE_TIER:-1000}"            # per-epoch free budget    (bounded mode only)
 ACTION_COST="${ACTION_COST:-1}"           # per-action budget cost   (bounded mode only)
 CURRENT_EPOCH="${CURRENT_EPOCH:-0}"       # genesis epoch            (bounded mode only)
 EPOCH_LENGTH="${EPOCH_LENGTH:-0}"         # action-clock epoch length (0 = no replenish)
 GAS_POOL_ACTOR="${GAS_POOL_ACTOR:-}"
+# Genesis key registry.  Admission requires a registered signer, so a
+# deployment whose genesis registers no key admits nothing.  The bridge
+# actor's key (derived from BRIDGE_ACTOR_KEYSTORE when set) is registered
+# automatically; GENESIS_KEYS adds more, space-separated ACTOR:PUBKEYHEX
+# entries (33-byte SEC1-compressed secp256k1 keys).
+GENESIS_KEYS="${GENESIS_KEYS:-}"
 
 # L1 anchoring (optional).  Set SEPOLIA_RPC_URL + BRIDGE_ACTOR_KEYSTORE to run
 # knomosis-l1-ingest; add OBSERVER_KEYSTORE to run the fault-proof observer.
@@ -222,7 +234,22 @@ HOST_ARGS=(
     --deployment-id "${DEPLOYMENT_ID}"
     --persistent-connections
 )
+if [ "${ALLOW_FALLBACK_CRYPTO}" = "1" ]; then
+    log "WARNING: ALLOW_FALLBACK_CRYPTO=1, the host will drive a fallback-crypto kernel"
+    HOST_ARGS+=(--insecure-allow-fallback-crypto)
+fi
 if [ ${#HOST_BUDGET[@]} -gt 0 ]; then HOST_ARGS+=("${HOST_BUDGET[@]}"); fi
+ALL_GENESIS_KEYS=()
+if [ -n "${BRIDGE_ACTOR_KEYSTORE}" ]; then
+    BRIDGE_GENESIS_KEY="$("${RUST_BIN_DIR}/knomosis-l1-ingest" --print-genesis-key "${BRIDGE_ACTOR_KEYSTORE}")" \
+        || die "could not derive the bridge actor's genesis key from ${BRIDGE_ACTOR_KEYSTORE}"
+    ALL_GENESIS_KEYS+=("${BRIDGE_GENESIS_KEY}")
+fi
+for k in ${GENESIS_KEYS}; do ALL_GENESIS_KEYS+=("${k}"); done
+if [ ${#ALL_GENESIS_KEYS[@]} -eq 0 ]; then
+    log "WARNING: no genesis keys (set BRIDGE_ACTOR_KEYSTORE or GENESIS_KEYS); no signed action will be admitted."
+fi
+for k in "${ALL_GENESIS_KEYS[@]}"; do HOST_ARGS+=(--genesis-key "${k}"); done
 spawn host "${RUST_BIN_DIR}/knomosis-host" "${HOST_ARGS[@]}"
 wait_tcp "${HOST_ADDR}" || die "host did not open ${HOST_ADDR}"
 

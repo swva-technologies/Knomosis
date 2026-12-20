@@ -88,7 +88,7 @@ inductive DisputeClaim
   /-- The action's compiled precondition was false at the time of
       application (a kernel violation by collusion of the runtime
       and the signer).  Verifier replays the log up to `idx-1` and
-      evaluates `Action.compile log[idx].action |>.transition.pre`
+      evaluates `(Action.toTransition log[idx].action log[idx].signer).pre`
       against the recovered pre-state. -/
   | preconditionFalse  (idx : LogIndex)
   /-- The signature on `log[idx]` did not verify under the registered

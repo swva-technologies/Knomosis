@@ -26,7 +26,7 @@ namespace Laws
     re-balanced write.
 
     `reserveActor` is a LAW parameter, not an action field: the
-    compiler (`Action.compileTransition`) pins it to the canonical
+    compiler (`Action.toTransition`) pins it to the canonical
     `Bridge.ammReserveActor`, so no admissibility conjunct is needed
     to stop a forged seed target. -/
 def depositWithFee (r : ResourceId) (recipient poolActor : ActorId)

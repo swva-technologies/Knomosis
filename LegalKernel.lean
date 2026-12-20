@@ -27,8 +27,10 @@ Phase status:
     `ConservativeLawSet` structure, the `total_supply_global`
     theorem, and the `freezeResource` / `FrozenForResource`
     immutability machinery.
-  * Phase 3: added the `Action` data layer with `CompiledAction` for
-    structural `compile_injective`; the `PublicKey` / `Signature` /
+  * Phase 3: added the `Action` data layer with its one signer-aware
+    transition function `Action.toTransition` (the signer-free
+    `compileTransition` / `CompiledAction` pair was deleted by KR.2);
+    the `PublicKey` / `Signature` /
     opaque `Verify` cryptographic interface; `Identity`,
     `KeyRegistry`, and `AuthorityPolicy` with `empty` / `union` /
     `intersect` / `singleton` operations; the `NonceState` and
@@ -231,6 +233,9 @@ import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.BudgetSidecar
 import LegalKernel.Runtime.GasPoolSidecar
 import LegalKernel.Runtime.RefundRateSidecar
+import LegalKernel.Runtime.GenesisKeySidecar
+import LegalKernel.Runtime.Decide
+import LegalKernel.Runtime.Step
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.Snapshot
@@ -346,6 +351,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.5"
+def kernelVersion : String := "0.14.6"
 
 end LegalKernel

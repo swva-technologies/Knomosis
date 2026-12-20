@@ -25,7 +25,7 @@ use knomosis_host::listener::HandlerConfig;
 use knomosis_host::server::{Server, ServerConfigBuilder};
 use knomosis_host::tls::TlsConfigBuilder;
 use knomosis_host::{HOST_IDENTIFIER, PROTOCOL_VERSION};
-use tracing::{error, info, Level};
+use tracing::{error, info, warn, Level};
 
 #[cfg(unix)]
 use knomosis_host::listener::unix::UnixListener;
@@ -180,19 +180,15 @@ fn main() -> ExitCode {
 fn build_kernel(cfg: &Config) -> Result<Box<dyn Kernel>, KernelBuildError> {
     if cfg.use_mock_kernel {
         info!("constructing MockKernel (test / dev mode)");
-        let kernel = MockKernel::new();
-        // GP.6.2: a dev-mode mock can opt into the in-memory budget
-        // gate so operators can smoke-test the InsufficientBudget
-        // path (and, with `--epoch-length`, lazy replenishment)
-        // without a Lean toolchain.
+        // Budget admission is the Lean kernel's alone: the mock keeps
+        // no budget ledger, so budget flags have no effect on it.
         if let Some(policy) = cfg.budget_policy() {
-            let epoch_length = cfg.budget_epoch_length.unwrap_or(0);
-            info!(?policy, epoch_length, "enabling MockKernel budget gate");
-            kernel.set_budget_gate(
-                knomosis_host::budget::BudgetGate::new(policy).with_epoch_length(epoch_length),
+            warn!(
+                ?policy,
+                "the MockKernel enforces no budget; use --knomosis-binary for budget admission"
             );
         }
-        Ok(Box::new(kernel))
+        Ok(Box::new(MockKernel::new()))
     } else {
         let binary = cfg
             .knomosis_binary
@@ -213,6 +209,16 @@ fn build_kernel(cfg: &Config) -> Result<Box<dyn Kernel>, KernelBuildError> {
             "constructing CommandKernel"
         );
         let mut kernel = CommandKernel::new(binary, log, work_dir)?;
+        if cfg.allow_fallback_crypto {
+            warn!(
+                "--insecure-allow-fallback-crypto: driving a kernel that may be built on the \
+                 FALLBACK hash or verifier; never use this for a deployment"
+            );
+            kernel = kernel.with_fallback_crypto_allowed();
+        }
+        // CK.3: refuse a binary that fails its own deploy gates
+        // (`hash-check`, `verify-check`) before serving anything.
+        kernel.check_production_crypto()?;
         if let Some(hex) = cfg.deployment_id.as_ref() {
             kernel = kernel.with_deployment_id(hex.clone());
         }
@@ -246,6 +252,13 @@ fn build_kernel(cfg: &Config) -> Result<Box<dyn Kernel>, KernelBuildError> {
                 bold_rate, "forwarding refund rate to CommandKernel"
             );
             kernel = kernel.with_refund_rate(eth_rate, bold_rate);
+        }
+        if !cfg.genesis_keys.is_empty() {
+            info!(
+                count = cfg.genesis_keys.len(),
+                "forwarding the genesis key registry"
+            );
+            kernel = kernel.with_genesis_keys(cfg.genesis_keys.clone());
         }
         Ok(Box::new(kernel))
     }
@@ -281,6 +294,8 @@ mod tests {
     use super::build_kernel;
     use knomosis_host::config::Config;
     use knomosis_host::verdict::Verdict;
+    #[cfg(unix)]
+    use std::path::PathBuf;
 
     /// A CBE uint head (`[0x00] ++ LE`).
     fn cbe_uint(n: u64) -> Vec<u8> {
@@ -331,33 +346,17 @@ mod tests {
         cfg
     }
 
-    /// GP.6.2: `build_kernel` actually wires the configured budget
-    /// policy into the MockKernel — a fresh actor's first action is
-    /// admitted and the second is InsufficientBudget.
+    /// Budget admission is the Lean kernel's alone: a mock daemon
+    /// given budget flags still builds, keeps no ledger, and admits
+    /// what its response sequence says (MX.5).
     #[test]
-    fn build_kernel_mock_with_budget_enforces_gate() {
-        let cfg = mock_budget_config();
-        cfg.validate().unwrap();
-        let kernel = build_kernel(&cfg).unwrap();
-        let sa = transfer_signed_action(10);
-        assert_eq!(kernel.submit(&sa).verdict, Verdict::Ok);
-        let r = kernel.submit(&sa);
-        assert_eq!(r.verdict, Verdict::NotAdmissible);
-        assert_eq!(r.reason, "InsufficientBudget");
-    }
-
-    /// GP.6.2: `--epoch-length` on a mock daemon makes the budget
-    /// gate replenish each actor's free tier, so a single actor can
-    /// act repeatedly where the fixed-epoch gate would exhaust.
-    #[test]
-    fn build_kernel_mock_epoch_advancement_replenishes() {
+    fn build_kernel_mock_with_budget_flags_keeps_no_ledger() {
         let mut cfg = mock_budget_config(); // .bounded 1 1 1
         cfg.budget_epoch_length = Some(1);
         cfg.validate().unwrap();
         let kernel = build_kernel(&cfg).unwrap();
         let sa = transfer_signed_action(10);
-        // Each admit lands in a fresh epoch; the same actor keeps going.
-        for _ in 0..4 {
+        for _ in 0..3 {
             assert_eq!(kernel.submit(&sa).verdict, Verdict::Ok);
         }
     }
@@ -374,5 +373,79 @@ mod tests {
         let sa = transfer_signed_action(10);
         assert_eq!(kernel.submit(&sa).verdict, Verdict::Ok);
         assert_eq!(kernel.submit(&sa).verdict, Verdict::Ok);
+    }
+
+    /// A stand-in `knomosis` binary: a shell script that exits with
+    /// `hash_status` on `hash-check`, `verify_status` on `verify-check`
+    /// and 0 otherwise.
+    #[cfg(unix)]
+    fn fake_binary(dir: &std::path::Path, hash_status: i32, verify_status: i32) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("knomosis");
+        std::fs::write(
+            &path,
+            format!(
+                "#!/bin/sh\ncase \"$1\" in\n  hash-check) exit {hash_status} ;;\n  \
+                 verify-check) exit {verify_status} ;;\nesac\nexit 0\n"
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
+    #[cfg(unix)]
+    fn command_config(binary: PathBuf, dir: &std::path::Path) -> Config {
+        let mut cfg = Config::defaults();
+        cfg.tcp_listen = Some("127.0.0.1:0".parse().unwrap());
+        cfg.knomosis_binary = Some(binary);
+        cfg.knomosis_log = Some(dir.join("k.log"));
+        cfg
+    }
+
+    /// CK.3: a binary on the fallback hash (`hash-check` exits 1) is
+    /// refused at start, naming the failed gate.
+    #[cfg(unix)]
+    #[test]
+    fn build_kernel_refuses_fallback_hash() {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = command_config(fake_binary(dir.path(), 1, 0), dir.path());
+        cfg.validate().unwrap();
+        let err = build_kernel(&cfg)
+            .err()
+            .expect("fallback hash must be refused");
+        assert!(err.to_string().contains("hash-check"), "{err}");
+    }
+
+    /// CK.3: a binary on the reject-all fallback verifier
+    /// (`verify-check` exits 1) is refused at start.
+    #[cfg(unix)]
+    #[test]
+    fn build_kernel_refuses_fallback_verifier() {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = command_config(fake_binary(dir.path(), 0, 1), dir.path());
+        let err = build_kernel(&cfg)
+            .err()
+            .expect("fallback verifier must be refused");
+        assert!(err.to_string().contains("verify-check"), "{err}");
+    }
+
+    /// CK.3: a binary that passes both gates is accepted.
+    #[cfg(unix)]
+    #[test]
+    fn build_kernel_accepts_production_crypto() {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = command_config(fake_binary(dir.path(), 0, 0), dir.path());
+        assert!(build_kernel(&cfg).is_ok());
+    }
+
+    /// CK.3: the test-only flag lets a fallback binary through.
+    #[cfg(unix)]
+    #[test]
+    fn build_kernel_fallback_allowed_by_insecure_flag() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut cfg = command_config(fake_binary(dir.path(), 1, 1), dir.path());
+        cfg.allow_fallback_crypto = true;
+        assert!(build_kernel(&cfg).is_ok());
     }
 }

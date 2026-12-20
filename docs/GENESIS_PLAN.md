@@ -926,53 +926,46 @@ inductive Action
   -- ... one constructor per law
   deriving Repr, DecidableEq, Hashable
 
-/-- The compilation function maps each `Action` constructor to the
-    corresponding `Transition`. The kernel never executes this; it is
-    supplied per deployment and audited as part of the law set. -/
-def Action.compile : Action → Transition
+/-- The single transition function maps each `Action` constructor to
+    the corresponding `Transition`.  It takes the signer, because some
+    laws (the budget top-ups and refund claims) debit or credit the
+    actor who signed.  Admission (`AdmissibleWith`, conjunct 5) and
+    execution (`kernelOnlyApply`) both call it, so the precondition
+    admission checks is the one execution runs. -/
+def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
+  match a with
   | .transfer r s r' a => Laws.transfer r s r' a
   | .mint r to a       => Laws.mint r to a
   | .burn r fr a       => Laws.burn r fr a
+  | .topUpActionBudget gr g b pa => Laws.topUpActionBudget signer gr g b pa
   -- ...
 ```
 
 Because `Action` is a closed inductive type with `DecidableEq`, the
 compiler generates a canonical encoding "for free" via the
-constructor index plus the field encodings (Section 8.8). And because
-`Action.compile` is a function in Lean, it is *definitionally* the
-inverse of the action constructor pattern: there is no ambiguity about
-what transition a given action denotes.
+constructor index plus the field encodings (Section 8.8).  Because
+`Action.toTransition` is a total Lean function there is no ambiguity
+about which transition a given signed action denotes.
 
-Three theorems link the layers:
+`toTransition` is deliberately *not* injective: the metadata actions
+(disputes, verdicts, local-policy declarations, fault-proof records)
+all denote the no-op `Laws.freezeResource 0`, and their effect lives
+in the extended state, not the balance map.  What distinguishes two
+actions on the wire, and so under a signature, is the encoding:
+`Encoding.action_encode_injective` and
+`Encoding.signedAction_encode_injective` (Section 8.8).  An earlier
+draft kept a second, signer-free `Action.compile` with a structural
+injectivity theorem; it sent the signer-aware actions to a placeholder,
+so admission and execution consulted different transitions, and it
+was deleted (remediation unit KR.2).
+
+The executable behaviour is the kernel's:
 
 ```lean
-/-- Compilation is total. -/
-theorem Action.compile_total (a : Action) :
-    ∃ t : Transition, Action.compile a = t := ⟨Action.compile a, rfl⟩
-
-/-- Compilation is injective on action data: distinct actions compile to
-    extensionally distinct transitions, modulo the law set's
-    well-formedness. (The proof is a case split on the `Action`
-    constructors and a check that each `Laws.*` definition produces a
-    distinguishable `Transition`.) -/
-theorem Action.compile_injective :
-    ∀ a₁ a₂ : Action,
-      Action.compile a₁ = Action.compile a₂ → a₁ = a₂ := by
-  intro a₁ a₂ h
-  cases a₁ <;> cases a₂ <;> simp_all [Action.compile]
-  -- Each case requires showing distinct law constructors produce
-  -- distinct transitions; this depends on the law definitions, hence
-  -- is discharged per-deployment.
-  all_goals first | rfl | (sorry)
-
-/-- Compiled transition's executable behaviour matches the action's
-    intended semantics. (Vacuously true given how `compile` is defined;
-    listed for documentation.) -/
-theorem Action.compile_step
-    (a : Action) (s : State) :
-    step_impl s (Action.compile a) =
-    if (Action.compile a).pre s
-    then (Action.compile a).apply_impl s
+theorem Action.toTransition_step (a : Action) (signer : ActorId) (s : State) :
+    step_impl s (Action.toTransition a signer) =
+    if (Action.toTransition a signer).pre s
+    then (Action.toTransition a signer).apply_impl s
     else s := rfl
 ```
 
@@ -1502,7 +1495,7 @@ following hold:
 | 2 | The policy permits this signer to issue this action.  | `P.authorized st.signer st.action`                  |
 | 3 | The signature verifies under the registered key.      | `Verify pk (canonicalEncode (st.action, st.signer, st.nonce)) st.sig` |
 | 4 | The nonce matches the actor's next-expected nonce.    | `st.nonce = expectsNonce es st.signer`              |
-| 5 | The compiled transition's precondition holds in `es`. | `(Action.compile st.action).pre es.base`            |
+| 5 | The compiled transition's precondition holds in `es`. | `(Action.toTransition st.action st.signer).pre es.base`            |
 
 In Lean:
 
@@ -1515,7 +1508,7 @@ def Admissible
   (∃ pk, P.registry.find? st.signer = some pk ∧
          Verify pk (canonicalEncode (st.action, st.signer, st.nonce))
                    st.sig = true) ∧
-  (Action.compile st.action).pre es.base
+  (Action.toTransition st.action st.signer).pre es.base
 ```
 
 The kernel exposes one guarded entry point:
@@ -1526,7 +1519,7 @@ def apply_admissible
     (st : SignedAction)
     (h : Admissible P es st) :
     ExtendedState :=
-  let t := Action.compile st.action
+  let t := Action.toTransition st.action st.signer
   let s' := t.apply_impl es.base
   let es' := { es with base := s' }
   advanceNonce es' st.signer
@@ -1753,7 +1746,7 @@ variant, run the corresponding verifier:
 
 | Variant              | Verifier obligation                                                 |
 |----------------------|---------------------------------------------------------------------|
-| `preconditionFalse`  | Replay log up to `idx`, recompute pre-state $s_{idx-1}$, evaluate `(Action.compile log[idx].action).pre s_{idx-1}`; the dispute holds iff this is `false`. |
+| `preconditionFalse`  | Replay log up to `idx`, recompute pre-state $s_{idx-1}$, evaluate `(Action.toTransition log[idx].action log[idx].signer).pre s_{idx-1}`; the dispute holds iff this is `false`. |
 | `signatureInvalid`   | Re-run `Verify` against the registered key for `log[idx].signer` at the time of filing. Holds iff `Verify` returns `false`. |
 | `nonceMismatch`      | Recompute `expectsNonce es_{idx-1} log[idx].signer`; compare to `log[idx].nonce`. Holds iff they differ. |
 | `oracleMisreported`  | Run a per-oracle, per-feed evidence verifier (deployment-supplied). Holds iff the verifier accepts the counter-evidence. |
@@ -3155,7 +3148,7 @@ admissibility conditions discharged before any state change.
 | WU  | Title                                                          | Est | Depends on |
 |-----|----------------------------------------------------------------|-----|-----------|
 | 3.1 | `Action` inductive + `compile` skeleton                        | 1.0 | 0.2       |
-| 3.2 | `Action.compile_injective` (per-deployment)                    | 1.0 | 3.1       |
+| 3.2 | `Action.compile_injective` (per-deployment; superseded, KR.2)  | 1.0 | 3.1       |
 | 3.3 | `Identity`, `AuthorityPolicy`, `registry` operations           | 0.5 | 3.1       |
 | 3.4 | `Verify` interface + uninterpreted-function discipline         | 0.5 | 3.3       |
 | 3.5 | `NonceState`, `expectsNonce`, `advanceNonce` + lemmas          | 1.0 | 1.1       |
@@ -3253,6 +3246,12 @@ Notable design notes:
   `transfer r s s 0` and `mint r s 0` produce extensionally equal
   compiled bodies).  The kernel TCB is unchanged — the wrapper
   lives in `LegalKernel/Authority/`, not in `LegalKernel/Kernel.lean`.
+  Superseded by remediation unit KR.2: the signer-free `compile` sent
+  the signer-aware budget actions to a placeholder, so admission and
+  execution disagreed.  It and `CompiledAction` are deleted; the one
+  transition function is `Action.toTransition a signer` (Section 4.13),
+  and action injectivity is carried by the encoding
+  (`Encoding.action_encode_injective`).
 * **WU 3.3 — registry placement.**  The Genesis-Plan §8.2 sketch
   put the `KeyRegistry` inside `AuthorityPolicy`.  Phase 3 moves
   it to `ExtendedState` (a deliberate design refinement) so that
@@ -4155,7 +4154,7 @@ invariant.
   via `freezeResource_isConservative` / `freezeResource_isMonotonic`.
 - WU 6.14: `disputableMonotonicLawSet` (6-element representative
   law list including `freezeResource 0` to cover all dispute
-  action constructors via `Action.compileTransition`).  The
+  action constructors via `Action.toTransition`).  The
   `isMonotonic` field is discharged via case-split + per-law
   `inferInstance`.  Headline theorem
   `disputable_monotonic_total_supply_nondecreasing` applies
@@ -4582,9 +4581,11 @@ seven-step procedure.
    order is part of the canonical encoding (Section 8.8.3); changing
    it would invalidate every existing signature.
 
-4. **Wire `Action.compile`.** Add a case:
+4. **Wire `Action.toTransition`.** Add a case (a signer-aware law
+   also receives `signer`):
    ```lean
-   def Action.compile : Action → Transition
+   def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
+     match a with
      | ...
      | .<name> p₁ p₂ ... => Laws.<name> p₁ p₂ ...
    ```
@@ -7504,7 +7505,7 @@ Lean-specific notation:
 | `Reachable s0 s`  | $s \in R(s_0)$                                    |
 | `Legal s t`       | proof-relevant carrier of $\pi_t(s)$              |
 | `Action`          | first-order data view of a transition (Section 4.13) |
-| `Action.compile`  | the function from `Action` to `Transition`        |
+| `Action.toTransition` | the function from `Action` and signer to `Transition` |
 | `SignedAction`    | `(Action, ActorId, Nonce, Signature)` (Section 8.2) |
 | `Admissible P es st` | the conjunction of the five authority conditions |
 | `expectsNonce es a` | next expected nonce for `a` in `es`             |

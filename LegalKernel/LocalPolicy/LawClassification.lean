@@ -15,13 +15,13 @@ constructors.
 Workstream LP work unit LP.9.  The two LP-introduced action
 constructors (`declareLocalPolicy`, `revokeLocalPolicy`) compile to
 `Laws.freezeResource 0` at the kernel level (see
-`Authority/Action.lean`'s `compileTransition` table).  Since
+`Authority/Action.lean`'s `toTransition` table).  Since
 `Laws.freezeResource _` is both `IsConservative` (Phase-2) and
 `IsMonotonic` (Phase-4-prelude R.3), the LP action constructors
 are too.
 
 This module materialises that fact as four typeclass instances
-plus two `_compileTransition_eq_freezeResource_zero` identification
+plus two `_toTransition_eq_freezeResource_zero` identification
 lemmas plus a composite summary theorem.  The instances let
 deployments include the LP pipeline alongside existing
 `ConservativeLawSet` / `MonotonicLawSet` typeclass firewalls
@@ -49,6 +49,7 @@ import LegalKernel.Authority.Action
 import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Conservation
 import LegalKernel.Laws.Freeze
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace LocalPolicy
@@ -58,20 +59,20 @@ open LegalKernel.Laws
 
 /-! ## Identification lemmas
 
-Each LP action constructor's `compileTransition` is *definitionally*
+Each LP action constructor's `toTransition` is *definitionally*
 equal to `Laws.freezeResource 0` (see `Authority/Action.lean`'s
-`compileTransition` cases).  These lemmas surface that fact as named
+`toTransition` cases).  These lemmas surface that fact as named
 identifiers so downstream proofs / instance synthesis can rewrite
 through them. -/
 
 /-- `Action.declareLocalPolicy p` compiles to `Laws.freezeResource 0`. -/
-theorem declareLocalPolicy_compileTransition_eq_freezeResource_zero
-    (p : Authority.LocalPolicy) :
-    Action.compileTransition (.declareLocalPolicy p) = Laws.freezeResource 0 := rfl
+@[api] theorem declareLocalPolicy_toTransition_eq_freezeResource_zero
+    (p : Authority.LocalPolicy) (signer : ActorId) :
+    Action.toTransition (.declareLocalPolicy p) signer = Laws.freezeResource 0 := rfl
 
 /-- `Action.revokeLocalPolicy` compiles to `Laws.freezeResource 0`. -/
-theorem revokeLocalPolicy_compileTransition_eq_freezeResource_zero :
-    Action.compileTransition .revokeLocalPolicy = Laws.freezeResource 0 := rfl
+@[api] theorem revokeLocalPolicy_toTransition_eq_freezeResource_zero (signer : ActorId) :
+    Action.toTransition .revokeLocalPolicy signer = Laws.freezeResource 0 := rfl
 
 /-! ## `IsConservative` instances
 
@@ -82,15 +83,15 @@ supply at every resource — a direct consequence of compiling to
 
 /-- The compiled transition for `.declareLocalPolicy p` is conservative. -/
 instance declareLocalPolicy_compiled_isConservative
-    (p : Authority.LocalPolicy) :
-    IsConservative (Action.compileTransition (.declareLocalPolicy p)) := by
-  rw [declareLocalPolicy_compileTransition_eq_freezeResource_zero]
+    (p : Authority.LocalPolicy) (signer : ActorId) :
+    IsConservative (Action.toTransition (.declareLocalPolicy p) signer) := by
+  rw [declareLocalPolicy_toTransition_eq_freezeResource_zero]
   exact freezeResource_isConservative 0
 
 /-- The compiled transition for `.revokeLocalPolicy` is conservative. -/
-instance revokeLocalPolicy_compiled_isConservative :
-    IsConservative (Action.compileTransition .revokeLocalPolicy) := by
-  rw [revokeLocalPolicy_compileTransition_eq_freezeResource_zero]
+instance revokeLocalPolicy_compiled_isConservative (signer : ActorId) :
+    IsConservative (Action.toTransition .revokeLocalPolicy signer) := by
+  rw [revokeLocalPolicy_toTransition_eq_freezeResource_zero]
   exact freezeResource_isConservative 0
 
 /-! ## `IsMonotonic` instances
@@ -100,15 +101,15 @@ Analogous to the conservative instances; reuses
 
 /-- The compiled transition for `.declareLocalPolicy p` is monotonic. -/
 instance declareLocalPolicy_compiled_isMonotonic
-    (p : Authority.LocalPolicy) :
-    IsMonotonic (Action.compileTransition (.declareLocalPolicy p)) := by
-  rw [declareLocalPolicy_compileTransition_eq_freezeResource_zero]
+    (p : Authority.LocalPolicy) (signer : ActorId) :
+    IsMonotonic (Action.toTransition (.declareLocalPolicy p) signer) := by
+  rw [declareLocalPolicy_toTransition_eq_freezeResource_zero]
   exact freezeResource_isMonotonic 0
 
 /-- The compiled transition for `.revokeLocalPolicy` is monotonic. -/
-instance revokeLocalPolicy_compiled_isMonotonic :
-    IsMonotonic (Action.compileTransition .revokeLocalPolicy) := by
-  rw [revokeLocalPolicy_compileTransition_eq_freezeResource_zero]
+instance revokeLocalPolicy_compiled_isMonotonic (signer : ActorId) :
+    IsMonotonic (Action.toTransition .revokeLocalPolicy signer) := by
+  rw [revokeLocalPolicy_toTransition_eq_freezeResource_zero]
   exact freezeResource_isMonotonic 0
 
 /-! ## Composite summary
@@ -122,13 +123,13 @@ exactly the fact they need without re-deriving the synthesis chain. -/
     each compiles to a conservative AND monotonic transition.
     Useful for deployment-level proofs that want to assert the
     full classification at one place. -/
-theorem local_policy_actions_classification :
+theorem local_policy_actions_classification (signer : ActorId) :
     (∀ p : Authority.LocalPolicy,
-        IsConservative (Action.compileTransition (.declareLocalPolicy p))) ∧
+        IsConservative (Action.toTransition (.declareLocalPolicy p) signer)) ∧
     (∀ p : Authority.LocalPolicy,
-        IsMonotonic (Action.compileTransition (.declareLocalPolicy p))) ∧
-    IsConservative (Action.compileTransition .revokeLocalPolicy) ∧
-    IsMonotonic (Action.compileTransition .revokeLocalPolicy) :=
+        IsMonotonic (Action.toTransition (.declareLocalPolicy p) signer)) ∧
+    IsConservative (Action.toTransition .revokeLocalPolicy signer) ∧
+    IsMonotonic (Action.toTransition .revokeLocalPolicy signer) :=
   ⟨fun _ => inferInstance,
    fun _ => inferInstance,
    inferInstance,

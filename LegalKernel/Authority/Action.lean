@@ -10,31 +10,30 @@
 /-
 LegalKernel.Authority.Action — the §4.13 Action layer.
 
-Phase 3 WU 3.1 and WU 3.2.  Defines the deployment's `Action`
-inductive (a first-order data form: one constructor per law, each
-carrying only scalars and identifiers), the `CompiledAction`
-wrapper that pairs each kernel `Transition` with the originating
-`Action`, the `Action.compile` function that produces the wrapper,
-and the `Action.compile_injective` headline lemma.
+Phase 3 WU 3.1.  Defines the deployment's `Action` inductive (a
+first-order data form: one constructor per law, each carrying only
+scalars and identifiers) and its one transition function,
+`Action.toTransition action signer`, which maps each action to the
+kernel `Transition` it runs.
 
-**Structural injectivity design.**  The Genesis-Plan §4.13 sketch
-returned `Transition` directly from `Action.compile`.  In Knomosis's
-Phase-3 implementation we instead return `CompiledAction`, a thin
-wrapper that carries the originating `Action` alongside the kernel
-`Transition`.  This makes `Action.compile_injective` a *one-line
-structural proof* (`congrArg CompiledAction.source`) rather than a
-hairy case-by-case discrimination — and it sidesteps the genuine
-non-injectivity at the bare-`Transition` level (two `freezeResource`
-constructors with different `r` values produce the same kernel
-`Transition`, by design of Phase-2's no-op-marker freeze law; and
-two vacuous actions like `transfer r s s 0` and `mint r s 0` have
-extensionally equal compiled bodies).
+**One transition function (remediation plan KR.2).**  There used to be
+two: a signer-free `compileTransition`, which sent the three
+signer-aware value movers (`topUpActionBudget`, `topUpActionBudgetFor`,
+`claimBudgetRefund`) to the no-op `Laws.freezeResource 0`, and the
+signer-aware `toTransition`, which ran their real laws.  Admission
+checked the first and execution ran the second, so for those three
+actions admission conjunct 5 (the law's precondition) was `True` and
+the kernel step could no-op while the budget grant still ran (audit 22,
+A22-41 and A22-44).  `toTransition` is now the only function, so the
+precondition admission checks is the precondition of the law that
+runs.
 
-The wrapper adds zero TCB surface: the kernel still operates on
-plain `Transition` values.  Authority-layer callers project out the
-transition via `(Action.compile a).transition`; the `source` field
-lives outside the kernel and exists purely to make compile injective
-on the nose.
+`toTransition` is not injective, by design: `Laws.freezeResource`
+ignores its resource, and every authority-level action (`replaceKey`,
+the dispute actions, identity and local-policy actions) runs the
+kernel no-op.  Distinct actions are told apart where it matters, by
+the injective canonical encoding the signature covers
+(`Encoding.action_encode_injective`).
 
 The `Action` type is the boundary between the kernel's *operational*
 representation (functions in `Transition`, which cannot be
@@ -53,10 +52,8 @@ its `decPre` field, regardless of how the `Transition` was built).
 Coverage map:
 
   * WU 3.1 — `Action` inductive enumerating the deployed laws;
-              `CompiledAction` wrapper; `Action.compile` mapping each
-              constructor to a `CompiledAction`.
-  * WU 3.2 — `Action.compile_injective`: a one-line structural proof
-              via `congrArg CompiledAction.source`.
+              `Action.toTransition` mapping each constructor and signer
+              to its kernel `Transition`.
 
 The `Action` constructors mirror the four Phase-2 laws verbatim, plus
 a Phase-3 `replaceKey` constructor for WU 3.10 (registered under the
@@ -65,7 +62,7 @@ law to a deployment requires:
 
   1. A new `Action` constructor here (with fields matching the law's
      scalar parameters).
-  2. A new branch in `Action.compileTransition`.
+  2. A new branch in `Action.toTransition`.
   3. A new `IsConservative` instance (or an explicit non-conservation
      witness, like `mint_not_conservative`).
 -/
@@ -551,29 +548,23 @@ inductive Action
   -- END LEX-GENERATED
   deriving Repr, DecidableEq
 
-/-! ## Compilation to kernel `Transition`s (§4.13 / WU 3.1) -/
+/-! ## The transition function (§4.13 / WU 3.1, KR.2) -/
 
-/-- The raw transition compiler: maps each `Action` constructor to
-    the corresponding kernel `Transition`.  Cases:
+/-- The kernel `Transition` an action runs when signed by `signer`.
+    Cases:
 
-    * `transfer`            → `Laws.transfer`
-    * `mint`                → `Laws.mint`
-    * `burn`                → `Laws.burn`
-    * `freezeResource`      → `Laws.freezeResource`
-    * `replaceKey`          → `Laws.freezeResource 0`  (kernel-level no-op;
-                               the authority-level effect happens in
-                               `apply_admissible`).
-    * `reward`              → `Laws.reward`             (positive-incentive credit)
-    * `distributeOthers`    → `Laws.distributeOthers`   (uniform reward)
-    * `proportionalDilute`  → `Laws.proportionalDilute` (proportional reward)
-
-    This function is *not injective* on its own — the `freezeResource`
-    constructor was deliberately designed in Phase 2 to ignore its
-    `r` parameter (so `Laws.freezeResource r₁ = Laws.freezeResource r₂`
-    for all `r₁`, `r₂`).  Callers that need injectivity must use the
-    `Action.compile`/`CompiledAction` wrapper below, which carries the
-    originating `Action` as a separate `source` field. -/
-def Action.compileTransition : Action → Transition
+    * `transfer`, `mint`, `burn`, `reward`, `distributeOthers`,
+      `proportionalDilute`, `deposit`, `withdraw`, `depositWithFee`,
+      `reclaimAmmReserves`, `reserveSwap` → the law of that name;
+    * `topUpActionBudget`, `topUpActionBudgetFor`, `claimBudgetRefund`
+      → the law of that name with `signer` as the payer or claimant;
+    * `freezeResource r` → `Laws.freezeResource r`;
+    * the authority-level actions (`replaceKey`, `registerIdentity`,
+      the dispute and fault-proof actions, the local-policy actions)
+      → the kernel no-op `Laws.freezeResource 0`; their effect is
+      applied outside the kernel step by the admission layer. -/
+def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
+  match a with
   | .transfer r s r' a            => Laws.transfer r s r' a
   | .mint r to a                  => Laws.mint r to a
   | .burn r fr a                  => Laws.burn r fr a
@@ -630,37 +621,19 @@ def Action.compileTransition : Action → Transition
       Laws.depositWithFee r recipient poolActor userAmount poolAmount
                             budgetGrant depositId seedAmount
                             Bridge.ammReserveActor
-  -- Workstream GP (v1.0): L2 user self-topup.  Compiles to the
-  -- kernel-level no-op `Laws.freezeResource 0`.  The signer-aware
-  -- kernel effect (debit signer's gas balance, credit poolActor)
-  -- is applied separately by `kernelOnlyApply` and by
-  -- `apply_admissible_with_budget` (GP.3.2.d) — both have the
-  -- signer in scope (from `SignedAction.signer`) and thread it
-  -- into `Laws.topUpActionBudget`'s first parameter.  This
-  -- mirrors the design used by `replaceKey` and
-  -- `registerIdentity`: kernel-level no-op, with the
-  -- authority/admission-level effect applied by a separate
-  -- helper that has the signer in scope. -/
-  | .topUpActionBudget _ _ _ _    => Laws.freezeResource 0
-  -- Workstream GP (GP.3.4): delegated top-up.  Like
-  -- `topUpActionBudget`, the kernel-level effect is signer-aware
-  -- (the signer is the payer), so the signer-unaware
-  -- `compileTransition` returns the kernel-level no-op
-  -- `Laws.freezeResource 0`.  The real signer-bound effect
-  -- (`Laws.topUpActionBudgetFor recipient signer ...`) is applied
-  -- by `Action.toTransition` / `kernelOnlyApply` /
-  -- `apply_admissible_with`, all of which have the signer in scope.
-  | .topUpActionBudgetFor _ _ _ _ _ => Laws.freezeResource 0
-  -- Workstream GP (GP.9.1): refund-on-exit.  Like the two top-up
-  -- variants, the kernel-level effect is signer-aware (the signer is
-  -- the claimant, credited from the pool), so the signer-unaware
-  -- `compileTransition` returns the kernel-level no-op
-  -- `Laws.freezeResource 0`.  The real signer-bound effect
-  -- (`Laws.claimBudgetRefund signer poolActor gasResource
-  -- (budgetUnits × weiPerBudgetUnit)`) is applied by
-  -- `Action.toTransition` / `kernelOnlyApply` /
-  -- `apply_admissible_with`, all of which have the signer in scope.
-  | .claimBudgetRefund _ _ _ _      => Laws.freezeResource 0
+  -- Workstream GP: the three signer-aware value movers.  The signer
+  -- is the payer (top-ups) or the claimant (refund), so it is a
+  -- parameter of the law; the refund amount is computed from the
+  -- action's gate-verified fields, so the step is reproducible from
+  -- the logged action alone.
+  | .topUpActionBudget gasResource gasAmount budgetIncrement poolActor =>
+      Laws.topUpActionBudget signer gasResource gasAmount budgetIncrement poolActor
+  | .topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor =>
+      Laws.topUpActionBudgetFor recipient signer gasResource gasAmount
+        budgetIncrement poolActor
+  | .claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor =>
+      Laws.claimBudgetRefund signer poolActor gasResource
+        (budgetUnits * weiPerBudgetUnit)
   -- Workstream GP (GP.11.10): post-disable reserve reclamation.  The
   -- sweep is NOT signer-aware (the amount and both actors are
   -- bridge-attested action fields), so it compiles directly to the
@@ -673,132 +646,13 @@ def Action.compileTransition : Action → Transition
   -- (`Bridge.reserveSwapUserBinding`), never through the law's
   -- parameters — so it compiles directly to the kernel law.
   | .reserveSwap fr tr user ai mao ra => Laws.reserveSwap fr tr user ai mao ra
-  -- Workstream-LX (LX.17): codegen-managed Lex `compileTransition`
+  -- Workstream-LX (LX.17): codegen-managed Lex transition
   -- arms land between the fence markers below.  Empty in M1;
   -- populated in M2 once the kernel-built-in laws are re-expressed
   -- in Lex.
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
 
-/-! ## The `CompiledAction` wrapper -/
-
-/-- An `Action` paired with its kernel `Transition`.  Carrying the
-    originating `Action` in the `source` field is what makes
-    `Action.compile_injective` a one-line structural proof: distinct
-    actions necessarily have distinct `source` projections.
-
-    The `transition` field is what the kernel actually executes; the
-    `source` field exists purely for the structural-identification
-    invariant.  At extraction time (Phase 5), the `source` field is
-    erased; only `transition` carries runtime weight. -/
-structure CompiledAction where
-  /-- The originating `Action`.  Trivially distinguishes distinct
-      compiled actions: `(a₁ : CompiledAction) = (a₂ : CompiledAction)`
-      forces `a₁.source = a₂.source`. -/
-  source     : Action
-  /-- The kernel `Transition` that the source compiles to.  This is
-      what `apply_admissible` actually executes against `State`. -/
-  transition : Transition
-
-/-- The deployment-supplied compilation function: produces the
-    `(source, transition)` pair for each action.  Phase-3 callers
-    typically project out `transition` immediately for kernel-level
-    work, while injectivity proofs read off the `source` field.
-
-    The kernel never executes this function; it is supplied per
-    deployment and audited as part of the law set. -/
-def Action.compile (a : Action) : CompiledAction where
-  source     := a
-  transition := Action.compileTransition a
-
-/-! ## Signer-aware compilation (GP.2.3 / Workstream GP §15E v1.0) -/
-
-/-- Signer-aware analogue of `Action.compileTransition`.  For most
-    actions, the kernel-level transition is signer-independent and
-    this function returns the same result as `compileTransition`.
-    For actions whose kernel-level effect depends on the signer
-    (specifically `topUpActionBudget`, whose `Laws.topUpActionBudget`
-    law takes the *payer*'s `ActorId` as its first parameter), this
-    function threads the signer (provided by the enclosing
-    `SignedAction`) into the law's parameter list.
-
-    The runtime entry points `apply_admissible_with` (kernel-only)
-    and `apply_bridge_admissible_with` (bridge-aware) use the
-    signer-aware transition for the kernel step; the dispute
-    pipeline's `kernelOnlyApply` mirrors this choice so the
-    `apply_admissible_with_eq_kernelOnlyApply` equivalence holds.
-
-    This function is **not** part of the trusted computing base:
-    bugs here produce wrong kernel-step semantics for
-    `topUpActionBudget`, but cannot violate any kernel invariant
-    (the kernel's proofs bottom out at `Transition`, which
-    `toTransition` returns).
-
-    Use this function (NOT `compileTransition`) for any runtime
-    call site that has a `SignedAction.signer` in scope.  For
-    Lex DSL callers that lack the signer, fall back to
-    `compileTransition`; the result is correct for every action
-    EXCEPT `topUpActionBudget`, where the placeholder
-    `Laws.freezeResource 0` is returned instead of the
-    signer-bound `Laws.topUpActionBudget signer ...`. -/
-def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
-  match a with
-  | .topUpActionBudget gasResource gasAmount budgetIncrement poolActor =>
-      Laws.topUpActionBudget signer gasResource gasAmount budgetIncrement poolActor
-  | .topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor =>
-      Laws.topUpActionBudgetFor recipient signer gasResource gasAmount
-        budgetIncrement poolActor
-  | .claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor =>
-      -- GP.9.1: the claimant (signer) is credited `budgetUnits ×
-      -- weiPerBudgetUnit` out of `poolActor` at `gasResource`.  The
-      -- amount is computed from the action's (gate-verified) fields, so
-      -- the kernel step is reproducible from the logged action alone.
-      Laws.claimBudgetRefund signer poolActor gasResource
-        (budgetUnits * weiPerBudgetUnit)
-  | _ => Action.compileTransition a
-
-/-- For every action that is none of the three signer-aware actions
-    (`topUpActionBudget`, `topUpActionBudgetFor`, `claimBudgetRefund`),
-    `Action.toTransition` coincides with `Action.compileTransition`
-    regardless of signer.  This is the load-bearing equation
-    downstream theorems use to reduce signer-aware reasoning to the
-    signer-unaware compile path for actions whose kernel-level
-    semantics doesn't depend on the signer. -/
-theorem Action.toTransition_eq_compileTransition_of_ne_topUp
-    (a : Action) (signer : ActorId)
-    (hne : ∀ gr ga bi pa, a ≠ .topUpActionBudget gr ga bi pa)
-    (hneFor : ∀ recipient gr ga bi pa,
-      a ≠ .topUpActionBudgetFor recipient gr ga bi pa)
-    (hneRefund : ∀ gr bu w pa, a ≠ .claimBudgetRefund gr bu w pa) :
-    Action.toTransition a signer = Action.compileTransition a := by
-  unfold Action.toTransition
-  cases hact : a with
-  | topUpActionBudget gr ga bi pa => exact absurd hact (hne gr ga bi pa)
-  | topUpActionBudgetFor recipient gr ga bi pa =>
-      exact absurd hact (hneFor recipient gr ga bi pa)
-  | claimBudgetRefund gr bu w pa => exact absurd hact (hneRefund gr bu w pa)
-  | transfer _ _ _ _              => rfl
-  | mint _ _ _                    => rfl
-  | burn _ _ _                    => rfl
-  | freezeResource _              => rfl
-  | replaceKey _ _                => rfl
-  | reward _ _ _                  => rfl
-  | distributeOthers _ _ _        => rfl
-  | proportionalDilute _ _ _      => rfl
-  | dispute _                     => rfl
-  | disputeWithdraw _             => rfl
-  | verdict _                     => rfl
-  | rollback _                    => rfl
-  | registerIdentity _ _          => rfl
-  | deposit _ _ _ _               => rfl
-  | withdraw _ _ _ _              => rfl
-  | declareLocalPolicy _          => rfl
-  | revokeLocalPolicy             => rfl
-  | faultProofChallenge _ _ _ _   => rfl
-  | faultProofResolution _ _ _ _  => rfl
-  | depositWithFee _ _ _ _ _ _ _ _ => rfl
-  | reclaimAmmReserves _ _ _ _    => rfl
-  | reserveSwap _ _ _ _ _ _       => rfl
 
 /-- For `topUpActionBudget` specifically, `toTransition` produces
     the signer-bound `Laws.topUpActionBudget` form. -/
@@ -831,177 +685,6 @@ theorem Action.toTransition_claimBudgetRefund
                           weiPerBudgetUnit poolActor) signer =
     Laws.claimBudgetRefund signer poolActor gasResource
       (budgetUnits * weiPerBudgetUnit) := rfl
-
-/-! ## Compilation injectivity (§4.13 / WU 3.2)
-
-The redesigned `Action.compile : Action → CompiledAction` makes
-injectivity a one-line structural fact.  The `source` field of
-`CompiledAction` is a faithful copy of the input `Action`, so two
-equal compiled actions necessarily have equal sources.
-
-This sidesteps the Phase-2 design choice to make `Laws.freezeResource`
-ignore its `r` parameter (which broke injectivity at the bare
-`Transition` level), and the corresponding Phase-3 design choice to
-compile `replaceKey` actions to the same identity `Transition` (the
-authority-level effect happens in `apply_admissible`, not in the
-compiled `Transition`).  Both choices remain in place — they are
-load-bearing for the kernel's invariant proofs — and the
-`CompiledAction` wrapper recovers the injectivity property at the
-authority layer where it actually matters.
-
-**Why this is sufficient for security.**  The signature is computed
-over the canonical encoding of `(action, signer, nonce)` (Genesis
-Plan §8.2 condition 3); admissibility's `authorized` predicate also
-operates on `Action` values.  So distinct actions are distinguishable
-at every authority-layer check, regardless of whether their compiled
-transitions happen to coincide.  The `compile_injective` theorem
-provides a *type-level* sanity check on top of these runtime
-distinctions. -/
-
-/-- §4.13 / WU 3.2: structural injectivity of `Action.compile`.
-    The proof is a single `congrArg` on the `source` projection of
-    `CompiledAction`.  No discrimination lemmas are needed — the
-    `source` field IS the originating action, so equal compiled
-    actions trivially have equal sources. -/
-theorem Action.compile_injective : Function.Injective Action.compile :=
-  fun _ _ h => congrArg CompiledAction.source h
-
-/-- A direct-form companion to `compile_injective`, useful at call
-    sites that work with explicit equalities rather than the
-    `Function.Injective` wrapper.  Same one-line proof. -/
-theorem Action.compile_eq_iff (a₁ a₂ : Action) :
-    Action.compile a₁ = Action.compile a₂ ↔ a₁ = a₂ :=
-  ⟨fun h => Action.compile_injective h, fun h => h ▸ rfl⟩
-
-/-- The contrapositive form: distinct actions necessarily produce
-    distinct compiled actions.  Useful for security-relevant call
-    sites that want to reason "two distinct signed actions cannot
-    share a compiled transition path" symbolically. -/
-theorem Action.compile_ne_of_ne (a₁ a₂ : Action) (h : a₁ ≠ a₂) :
-    Action.compile a₁ ≠ Action.compile a₂ :=
-  fun heq => h (Action.compile_injective heq)
-
-/-! ## Convenience accessors -/
-
-/-- Project the kernel `Transition` out of a compiled action.  Most
-    Phase-3 / Phase-5 call sites will use this rather than reading
-    `.transition` directly. -/
-@[inline] def CompiledAction.kernelTransition (ca : CompiledAction) : Transition :=
-  ca.transition
-
-/-- The kernel-level precondition of an action's compiled transition,
-    evaluated at a given state. -/
-@[inline] def Action.pre (a : Action) (s : State) : Prop :=
-  (Action.compileTransition a).pre s
-
-/-- Decidability of `Action.pre`, lifted from the underlying
-    `Transition.decPre` field. -/
-instance Action.decPre (a : Action) (s : State) : Decidable (Action.pre a s) :=
-  (Action.compileTransition a).decPre s
-
-/-- The kernel-level state transformer for an action.  Wraps the
-    underlying `Transition.apply_impl`. -/
-@[inline] def Action.apply_impl (a : Action) (s : State) : State :=
-  (Action.compileTransition a).apply_impl s
-
-/-! ## Sanity smoke checks (`example`s)
-
-The `example` declarations below are compile-time-only: if the
-`compile`/`source` agreement breaks (e.g. someone refactors
-`Action.compile` to drop the `source` field), elaboration fails and
-the build catches the regression. -/
-
-example (r : ResourceId) (s r' : ActorId) (am : Amount) :
-    (Action.compile (.transfer r s r' am)).source = .transfer r s r' am := rfl
-
-example (r : ResourceId) (to : ActorId) (am : Amount) :
-    (Action.compile (.mint r to am)).source = .mint r to am := rfl
-
-example (r : ResourceId) (fr : ActorId) (am : Amount) :
-    (Action.compile (.burn r fr am)).source = .burn r fr am := rfl
-
-example (r : ResourceId) :
-    (Action.compile (.freezeResource r)).source = .freezeResource r := rfl
-
-example (actor : ActorId) (newKey : PublicKey) :
-    (Action.compile (.replaceKey actor newKey)).source = .replaceKey actor newKey := rfl
-
-example (r : ResourceId) (to : ActorId) (am : Amount) :
-    (Action.compile (.reward r to am)).source = .reward r to am := rfl
-
-example (r : ResourceId) (e : ActorId) (am : Amount) :
-    (Action.compile (.distributeOthers r e am)).source =
-      .distributeOthers r e am := rfl
-
-example (r : ResourceId) (e : ActorId) (tr : Amount) :
-    (Action.compile (.proportionalDilute r e tr)).source =
-      .proportionalDilute r e tr := rfl
-
-example (d : Disputes.Dispute) :
-    (Action.compile (.dispute d)).source = .dispute d := rfl
-
-example (idx : Disputes.LogIndex) :
-    (Action.compile (.disputeWithdraw idx)).source = .disputeWithdraw idx := rfl
-
-example (v : Disputes.Verdict) :
-    (Action.compile (.verdict v)).source = .verdict v := rfl
-
-example (idx : Disputes.LogIndex) :
-    (Action.compile (.rollback idx)).source = .rollback idx := rfl
-
-example (actor : ActorId) (pk : PublicKey) :
-    (Action.compile (.registerIdentity actor pk)).source =
-      .registerIdentity actor pk := rfl
-
-example (r : ResourceId) (recipient : ActorId) (amount : Amount)
-    (d : Bridge.DepositId) :
-    (Action.compile (.deposit r recipient amount d)).source =
-      .deposit r recipient amount d := rfl
-
-example (r : ResourceId) (sender : ActorId) (amount : Amount)
-    (rcp : Bridge.EthAddress) :
-    (Action.compile (.withdraw r sender amount rcp)).source =
-      .withdraw r sender amount rcp := rfl
-
-example (p : LocalPolicy) :
-    (Action.compile (.declareLocalPolicy p)).source =
-      .declareLocalPolicy p := rfl
-
-example :
-    (Action.compile .revokeLocalPolicy).source = .revokeLocalPolicy := rfl
-
-example (bh : ByteArray) (s e : Disputes.LogIndex) (cc : ByteArray) :
-    (Action.compile (.faultProofChallenge bh s e cc)).source =
-      .faultProofChallenge bh s e cc := rfl
-
-example (bh : ByteArray) (gid : Nat) (w : ActorId) (rfi : Disputes.LogIndex) :
-    (Action.compile (.faultProofResolution bh gid w rfi)).source =
-      .faultProofResolution bh gid w rfi := rfl
-
-example (r : ResourceId) (recipient poolActor : ActorId)
-    (ua pa : Amount) (bg : Nat) (d : Bridge.DepositId) (sa : Amount) :
-    (Action.compile (.depositWithFee r recipient poolActor ua pa bg d sa)).source =
-      .depositWithFee r recipient poolActor ua pa bg d sa := rfl
-
-example (gr : ResourceId) (ga : Amount) (bi : Nat) (pa : ActorId) :
-    (Action.compile (.topUpActionBudget gr ga bi pa)).source =
-      .topUpActionBudget gr ga bi pa := rfl
-
-example (recipient : ActorId) (gr : ResourceId) (ga : Amount) (bi : Nat) (pa : ActorId) :
-    (Action.compile (.topUpActionBudgetFor recipient gr ga bi pa)).source =
-      .topUpActionBudgetFor recipient gr ga bi pa := rfl
-
-example (gr : ResourceId) (bu : Nat) (w : Nat) (pa : ActorId) :
-    (Action.compile (.claimBudgetRefund gr bu w pa)).source =
-      .claimBudgetRefund gr bu w pa := rfl
-
-example (r : ResourceId) (amt : Amount) (ra pa : ActorId) :
-    (Action.compile (.reclaimAmmReserves r amt ra pa)).source =
-      .reclaimAmmReserves r amt ra pa := rfl
-
-example (fr tr : ResourceId) (user : ActorId) (ai mao : Amount) (ra : ActorId) :
-    (Action.compile (.reserveSwap fr tr user ai mao ra)).source =
-      .reserveSwap fr tr user ai mao ra := rfl
 
 end Authority
 end LegalKernel

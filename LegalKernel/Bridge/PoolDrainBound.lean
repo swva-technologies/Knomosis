@@ -255,7 +255,7 @@ theorem pool_signed_step_drain_le
     getBalance es.base rLeg gasPoolActor ≤
       getBalance (apply_admissible_with verify P d es st h).base rLeg gasPoolActor
         + legCap mEth mBold rLeg := by
-  have hpre : (Action.compile st.action).transition.pre es.base := h.2.2.2.1
+  have hpre : (Action.toTransition st.action st.signer).pre es.base := h.2.2.2.1
   obtain ⟨r, sender, receiver, amount, hst, hdisj⟩ :=
     gasPoolActorAuthorized_gasPool_imp_transfer mEth mBold st.action hauth
   rw [apply_admissible_with_base, hst, hsigner]

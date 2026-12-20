@@ -18,7 +18,7 @@ design where authority-level effects live in
 `applyActionToRegistry`, not in the compiled `Transition`).
 
 This law has no hand-written `Laws.replaceKey` def — the
-`Action.compileTransition (.replaceKey ...)` arm returns
+`Action.toTransition (.replaceKey ...) signer` arm returns
 `Laws.freezeResource 0` directly.  The Lex re-expression here is
 the canonical M2 declaration for the `replaceKey` action; the
 JSON sidecar at `Lex/Inputs/legalkernel_replaceKey.json`
@@ -39,7 +39,7 @@ empty pending M3 synthesizer integration).
 The byte-equivalence regression `example` confirms that the
 emitted `legalkernel_replaceKey_transition` is definitionally
 equal to `Laws.freezeResource 0` — the value that
-`Action.compileTransition (.replaceKey ...)` returns.
+`Action.toTransition (.replaceKey ...) signer` returns.
 -/
 
 import LegalKernel.Laws.Freeze

@@ -25,6 +25,8 @@ on:
       - main
     paths:
       - 'runtime/knomosis-verify-secp256k1/**'
+      - 'runtime/knomosis-host/**'
+      - 'runtime/knomosis-l1-ingest/**'
       - 'runtime/knomosis-verify-fallback.c'
       - 'runtime/knomosis-hash-fallback.c'
       - 'runtime/Cargo.toml'
@@ -32,6 +34,8 @@ on:
       - 'runtime/rust-toolchain.toml'
       - 'LegalKernel/Bridge/VerifyAdaptor.lean'
       - 'Main.lean'
+      - 'LegalKernel/Authority/**'
+      - 'LegalKernel/Runtime/**'
       - 'lakefile.lean'
       - 'lean-toolchain'
       - 'scripts/verify_secp256k1_link.sh'
@@ -41,6 +45,8 @@ on:
       - main
     paths:
       - 'runtime/knomosis-verify-secp256k1/**'
+      - 'runtime/knomosis-host/**'
+      - 'runtime/knomosis-l1-ingest/**'
       - 'runtime/knomosis-verify-fallback.c'
       - 'runtime/knomosis-hash-fallback.c'
       - 'runtime/Cargo.toml'
@@ -48,6 +54,8 @@ on:
       - 'runtime/rust-toolchain.toml'
       - 'LegalKernel/Bridge/VerifyAdaptor.lean'
       - 'Main.lean'
+      - 'LegalKernel/Authority/**'
+      - 'LegalKernel/Runtime/**'
       - 'lakefile.lean'
       - 'lean-toolchain'
       - 'scripts/verify_secp256k1_link.sh'

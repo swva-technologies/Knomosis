@@ -43,7 +43,7 @@ open Std
 /-- The base-state advance of a `deposit` bridge step reduces to the
     kernel `step_impl` of the `deposit` law: the bridge override leaves
     `.base` untouched, and `toTransition` of a non-signer-aware action
-    is its `compileTransition`, which for `deposit` is `Laws.deposit`. -/
+    is its `toTransition`, which for `deposit` is `Laws.deposit`. -/
 theorem deposit_step_base
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}

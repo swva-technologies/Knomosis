@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "7f1aeaadb1993429b061691b2b251e4ec60c2efc5967d9dfb4395bd02caa7811"
+    "source_digest": "cad43696ae3cdf86663e46330b3e090ac3b97356d40bbda17a0ec37913f55db9"
   },
   "summary": {
     "module_count": 107,
-    "declaration_count": 2182
+    "declaration_count": 2187
   },
   "modules": [
     {
@@ -1679,7 +1679,7 @@
         {
           "kind": "function",
           "name": "_runClaimVerifier",
-          "line": 856,
+          "line": 862,
           "called": [
             "DisputeRecord",
             "InvalidClaimVariant",
@@ -1690,13 +1690,13 @@
         {
           "kind": "error",
           "name": "DoubleApplyConcatBadCount",
-          "line": 885,
+          "line": 891,
           "called": []
         },
         {
           "kind": "function",
           "name": "_runDoubleApplyFromConcat",
-          "line": 887,
+          "line": 893,
           "called": [
             "DoubleApplyConcatBadCount"
           ]
@@ -1704,7 +1704,7 @@
         {
           "kind": "function",
           "name": "checkDoubleApplyFromBytes",
-          "line": 917,
+          "line": 923,
           "called": [
             "SelfClaimInvalid",
             "_readSignerNonce"
@@ -1713,7 +1713,7 @@
         {
           "kind": "function",
           "name": "disputeAt",
-          "line": 936,
+          "line": 942,
           "called": [
             "DisputeRecord"
           ]
@@ -1721,19 +1721,19 @@
         {
           "kind": "function",
           "name": "isDisputeOpen",
-          "line": 951,
+          "line": 957,
           "called": []
         },
         {
           "kind": "function",
           "name": "isApprovedAdjudicator",
-          "line": 956,
+          "line": 962,
           "called": []
         },
         {
           "kind": "function",
           "name": "assertConsistent",
-          "line": 968,
+          "line": 974,
           "called": [
             "IKnomosisBridge",
             "bridge",
@@ -13406,7 +13406,7 @@
     {
       "module": "KnomosisDisputeVerifier.t",
       "path": "solidity/test/KnomosisDisputeVerifier.t.sol",
-      "declaration_count": 42,
+      "declaration_count": 47,
       "declarations": [
         {
           "kind": "contract",
@@ -13724,26 +13724,77 @@
         },
         {
           "kind": "function",
+          "name": "_fileRejectableDispute",
+          "line": 545,
+          "called": [
+            "_cbeArrayHead",
+            "_cbeBytes",
+            "_cbeUint",
+            "_logEntryBlob"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_sigBytes",
+          "line": 557,
+          "called": [
+            "digest"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_highSSigBytes",
+          "line": 562,
+          "called": [
+            "digest"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_finalize_skips_high_s_signature_beside_met_quorum",
+          "line": 571,
+          "called": [
+            "_fileRejectableDispute",
+            "_highSSigBytes",
+            "_sigBytes",
+            "digest",
+            "signers"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_finalize_does_not_count_high_s_signature",
+          "line": 591,
+          "called": [
+            "_fileRejectableDispute",
+            "_highSSigBytes",
+            "_sigBytes",
+            "digest",
+            "signers"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "test_audit_fileDispute_reverts_on_oversized_evidence",
-          "line": 537,
+          "line": 610,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_audit_fileDispute_accepts_evidence_at_max",
-          "line": 555,
+          "line": 628,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_audit_evidenceBlob_not_stored_in_state",
-          "line": 566,
+          "line": 639,
           "called": []
         },
         {
           "kind": "function",
           "name": "_vmAddrPubkey",
-          "line": 595,
+          "line": 668,
           "called": [
             "dummy"
           ]

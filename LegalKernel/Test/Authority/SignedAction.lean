@@ -88,7 +88,7 @@ def admissibilityTests : List TestCase :=
         -- AUTHORIZATION + NONCE + PRE conditions are decidable.
         assert (decide (Pall.authorized st.signer st.action)) "auth holds"
         assert (decide (st.nonce = expectsNonce es st.signer)) "nonce matches"
-        assert (decide ((Action.compile st.action).transition.pre es.base))
+        assert (decide ((Action.toTransition st.action st.signer).pre es.base))
           "kernel pre holds"
     }
   , { name := "Admissible: transfer fails pre at empty state (kernel pre)"
@@ -97,7 +97,7 @@ def admissibilityTests : List TestCase :=
           { action := .transfer 1 10 20 30, signer := 10, nonce := 0, sig := sig0 }
         let es : ExtendedState := ExtendedState.empty
         -- transfer.pre at emptyState = False (sender has 0 balance).
-        assert (! decide ((Action.compile st.action).transition.pre es.base))
+        assert (! decide ((Action.toTransition st.action st.signer).pre es.base))
           "kernel pre fails at empty"
     }
   , { name := "Admissible: nonce mismatch fails condition 4"
@@ -138,7 +138,7 @@ def admissibilityTests : List TestCase :=
         let es := fundedExtendedState
         let st : SignedAction :=
           { action := .transfer 1 10 20 200, signer := 10, nonce := 0, sig := sig0 }
-        assert (! decide ((Action.compile st.action).transition.pre es.base))
+        assert (! decide ((Action.toTransition st.action st.signer).pre es.base))
           "insufficient balance rejected"
     }
   ]
@@ -159,7 +159,7 @@ def mkAdmissible
     (hnonce : st.nonce = expectsNonce es st.signer)
     (hreg : ∃ pk, es.registry[st.signer]? = some pk ∧
                   Verify pk (signingInput st.action st.signer st.nonce ByteArray.empty) st.sig = true)
-    (hpre : (Action.compile st.action).transition.pre es.base)
+    (hpre : (Action.toTransition st.action st.signer).pre es.base)
     (hlp : localPolicyPermits es st.signer st.action) :
     Admissible P es st :=
   ⟨hauth, hnonce, hreg, hpre, hlp⟩
@@ -209,20 +209,13 @@ def applyTests : List TestCase :=
     }
   , { name := "apply_admissible_base: term-level check"
     , body := do
-        -- GP.2.3 / GP.3.4 / GP.9.1: the apply_admissible_base theorem
-        -- takes three exclusion hypotheses — one per signer-aware action
-        -- whose kernel step uses a different transition
-        -- (`topUpActionBudget`, `topUpActionBudgetFor`, and the GP.9.1
-        -- `claimBudgetRefund`).  See the per-action
-        -- `apply_admissible_base_*` forms for those.
+        -- KR.2: holds for every action, the three signer-aware ones
+        -- included, because admission checks the precondition of the
+        -- transition the step runs.
         let _f : (P : AuthorityPolicy) → (es : ExtendedState) →
                  (st : SignedAction) → (h : Admissible P es st) →
-                 (∀ gr ga bi pa, st.action ≠ Action.topUpActionBudget gr ga bi pa) →
-                 (∀ recipient gr ga bi pa,
-                    st.action ≠ Action.topUpActionBudgetFor recipient gr ga bi pa) →
-                 (∀ gr bu w pa, st.action ≠ Action.claimBudgetRefund gr bu w pa) →
                  (apply_admissible P es st h).base =
-                   (Action.compile st.action).transition.apply_impl es.base :=
+                   (Action.toTransition st.action st.signer).apply_impl es.base :=
           apply_admissible_base
         pure ()
     }
@@ -338,7 +331,7 @@ def applyTests : List TestCase :=
     , body := do
         let _f : {P : AuthorityPolicy} → {es : ExtendedState} → {st : SignedAction} →
                  Admissible P es st →
-                 (Action.compile st.action).transition.pre es.base :=
+                 (Action.toTransition st.action st.signer).pre es.base :=
           admissible_pre
         pure ()
     }
@@ -368,7 +361,7 @@ def applyTests : List TestCase :=
                  st.nonce = expectsNonce es st.signer →
                  (∃ pk, es.registry[st.signer]? = some pk ∧
                         Verify pk (signingInput st.action st.signer st.nonce ByteArray.empty) st.sig = true) →
-                 (Action.compile st.action).transition.pre es.base →
+                 (Action.toTransition st.action st.signer).pre es.base →
                  localPolicyPermits es st.signer st.action →
                  Admissible P es st :=
           mkAdmissible

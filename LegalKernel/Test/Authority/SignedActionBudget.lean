@@ -413,7 +413,9 @@ def topupInsufficientGasRejected : TestCase := {
         throw <| IO.userError
           "BUG: topUpActionBudget with insufficient gas accepted (budget-without-gas attack)"
     else
-      throw <| IO.userError "topup AdmissibleWith unexpectedly false"
+      -- KR.2: the signer-aware kernel precondition is admission
+      -- conjunct 5, so the underfunded top-up is refused at admission.
+      pure ()
 }
 
 /-- Zero-gas attack vector: signing `topUpActionBudget gr 0 huge pa`
@@ -614,7 +616,9 @@ def topupNonCanonicalResourceRejected : TestCase := {
         throw <| IO.userError
           "BUG: topUp at a non-canonical gas resource admitted"
     else
-      throw <| IO.userError "AdmissibleWith rejected the topup"
+      -- KR.2: the signer has no balance at resource 7, so the
+      -- signer-aware kernel precondition refuses it at admission.
+      pure ()
 }
 
 /-- Bridge-aware mirror of `topupSelfPoolRejected`. -/
@@ -1434,7 +1438,8 @@ def bridgeAdmissibleTopupInsufficientGasRejected : TestCase := {
         throw <| IO.userError
           "BUG: bridge-aware gate accepted insufficient-gas topup"
     else
-      throw <| IO.userError "bridge-aware AdmissibleWith unexpectedly false"
+      -- KR.2: refused at admission by the signer-aware precondition.
+      pure ()
 }
 
 /-- The bridge-aware gate enforces the bridgeActor exemption. -/

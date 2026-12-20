@@ -935,9 +935,13 @@ consults one, execution runs the other.  Decided 2026-12-14: delete
 `compileTransition` and make every caller use `toTransition`, so the
 mismatch is unrepresentable.  No agreement theorem is kept.  The one
 theorem stated over the deleted function, `Action.compile_injective`,
-is restated over `toTransition` at a fixed signer
-(`toTransition_injective`); TR.5 has already taken the old form out of
-the headline set.
+is deleted with it rather than restated: `toTransition` is not
+injective at a fixed signer (every metadata action denotes
+`Laws.freezeResource 0`, and vacuous actions such as `transfer r s s 0`
+coincide), so a restatement would be false.  The property it stood
+for, that distinct actions are distinct under a signature, is
+`Encoding.action_encode_injective`, which already holds.  TR.5 had
+already taken the old form out of the headline set.
 
 #### KR.4 in detail: the bridge to existing reachability
 

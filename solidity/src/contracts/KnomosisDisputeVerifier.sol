@@ -846,8 +846,14 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
             }
             if (already) continue;
 
-            address recovered = ECDSA.recover(verdictHash, sigs[i]);
-            if (recovered != s) continue;
+            // `tryRecover`, not `recover`: a malformed or high-s
+            // (malleable) signature is skipped rather than reverting
+            // the whole tally, so one adjudicator's bad signature
+            // cannot block a finalisation the other adjudicators have
+            // reached quorum on.  `KnomosisDisputeVerifierV2` counts
+            // the same way.
+            (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecover(verdictHash, sigs[i]);
+            if (err != ECDSA.RecoverError.NoError || recovered != s) continue;
 
             seen[seenLen++] = s;
         }

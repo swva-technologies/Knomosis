@@ -361,7 +361,7 @@ def tests : List TestCase :=
             assertEq (expected := (0 : Nonce)) (actual := ub.nonce) "nonce is 0"
             -- 4. The action's compiled transition is the kernel-level
             --    no-op `Laws.freezeResource 0` (verified by inspection
-            --    of `Action.compileTransition` for `.registerIdentity`).
+            --    of `Action.toTransition` for `.registerIdentity`).
             pure ()
     }
   , { name := "End-to-end: bridgePolicy authorises the action ingest emits"
