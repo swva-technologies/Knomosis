@@ -1010,11 +1010,12 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "V1 dispute verifier's quorum tally reverts on a malleable signature instead of skipping it, letting one adjudicator block finalisation"
   severity: minor
-  status: open
+  status: closed
   owner: BF.5
   evidence:
     - file: solidity/src/contracts/KnomosisDisputeVerifier.sol
-    - note: "_countVerifiedSignatures still calls ECDSA.recover directly, so one high-s signature reverts finalisation; BF.5 uses tryRecover as V2 does"
+    - test: solidity/test/KnomosisDisputeVerifier.t.sol::test_finalize_skips_high_s_signature_beside_met_quorum
+    - test: solidity/test/KnomosisDisputeVerifier.t.sol::test_finalize_does_not_count_high_s_signature
 
 - id: A22-38
   source: docs/audits/22-full-codebase-sweep.md#refuted
