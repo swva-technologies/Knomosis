@@ -100,10 +100,7 @@ theorem smtRootListAux_succ_split (d : Nat) (h : d + 1 ≤ 256) (entries : SmtEn
     rw [h_lo, h_hi, smtRootListAux_nil d (by omega), smtRootListAux_nil (d + 1) h]
     rfl
   | cons hd tl =>
-    show (if (hd :: tl).isEmpty then _ else
-            hashBytes (smtRootListAux d ((hd :: tl).filter _)
-                    ++ smtRootListAux d ((hd :: tl).filter _))) = _
-    rw [if_neg (by simp)]
+    rw [smtRootListAux_succ_eq, if_neg (by simp)]
     rfl
 
 /-! ## The walk -/
@@ -120,7 +117,7 @@ theorem smtRootListAux_succ_split (d : Nat) (h : d + 1 ≤ 256) (entries : SmtEn
     bucket holding more than one opened cell, or a wire that runs out
     of siblings.  Running out is a REFUSAL here, where the chained
     verifier substitutes `PADDING_HASH` and walks on. -/
-def multiWalk : Nat → List OpenedLeaf → List ByteArray →
+def multiWalkWith (H : ByteArray → ByteArray) : Nat → List OpenedLeaf → List ByteArray →
     Option (ByteArray × List ByteArray)
   | 0, opened, sibs =>
     match opened with
@@ -130,20 +127,30 @@ def multiWalk : Nat → List OpenedLeaf → List ByteArray →
     match (openedLow d opened), (openedHigh d opened) with
     | [],         []         => none
     | (lo :: los), []        =>
-      match multiWalk d (lo :: los) sibs with
-      | some (r, s :: rest) => some (hashBytes (r ++ s), rest)
+      match multiWalkWith H d (lo :: los) sibs with
+      | some (r, s :: rest) => some (H (r ++ s), rest)
       | _                   => none
     | [],         (hi :: his) =>
-      match multiWalk d (hi :: his) sibs with
-      | some (r, s :: rest) => some (hashBytes (s ++ r), rest)
+      match multiWalkWith H d (hi :: his) sibs with
+      | some (r, s :: rest) => some (H (s ++ r), rest)
       | _                   => none
     | (lo :: los), (hi :: his) =>
-      match multiWalk d (lo :: los) sibs with
+      match multiWalkWith H d (lo :: los) sibs with
       | some (rl, rest₁) =>
-        match multiWalk d (hi :: his) rest₁ with
-        | some (rh, rest₂) => some (hashBytes (rl ++ rh), rest₂)
+        match multiWalkWith H d (hi :: his) rest₁ with
+        | some (rh, rest₂) => some (H (rl ++ rh), rest₂)
         | none             => none
       | none => none
+
+/-- The merged walk under `hashBytes`: `multiWalkWith` at `hashBytes`. -/
+def multiWalk (d : Nat) (opened : List OpenedLeaf) (sibs : List ByteArray) :
+    Option (ByteArray × List ByteArray) :=
+  multiWalkWith hashBytes d opened sibs
+
+/-- The generic walk at `hashBytes` is `multiWalk`. -/
+@[simp, api] theorem multiWalkWith_hashBytes (d : Nat) (opened : List OpenedLeaf)
+    (sibs : List ByteArray) : multiWalkWith hashBytes d opened sibs = multiWalk d opened sibs :=
+  rfl
 
 /-- **The honest prover's gaps**, in the order the walk consumes them:
     the left sub-tree's, then the right's, then this level's if only
@@ -152,20 +159,50 @@ def multiWalk : Nat → List OpenedLeaf → List ByteArray →
     Post-order, and not by preference — it is the order the recursion's
     own `++` produces, so the wire needs no re-indexing lemma between
     what Lean builds and what the walk reads. -/
-def multiSiblings : Nat → SmtEntries → List OpenedLeaf → List ByteArray
+def multiSiblingsIn (H : ByteArray → ByteArray) (T : Array ByteArray) :
+    Nat → SmtEntries → List OpenedLeaf → List ByteArray
   | 0, _, _ => []
   | d + 1, entries, opened =>
     match (openedLow d opened), (openedHigh d opened) with
     | [],          []         => []
     | (lo :: los), []         =>
-      multiSiblings d (lowHalf d entries) (lo :: los)
-        ++ [smtRootListAux d (highHalf d entries)]
+      multiSiblingsIn H T d (lowHalf d entries) (lo :: los)
+        ++ [smtRootListAuxIn H T d (highHalf d entries)]
     | [],          (hi :: his) =>
-      multiSiblings d (highHalf d entries) (hi :: his)
-        ++ [smtRootListAux d (lowHalf d entries)]
+      multiSiblingsIn H T d (highHalf d entries) (hi :: his)
+        ++ [smtRootListAuxIn H T d (lowHalf d entries)]
     | (lo :: los), (hi :: his) =>
-      multiSiblings d (lowHalf d entries) (lo :: los)
-        ++ multiSiblings d (highHalf d entries) (hi :: his)
+      multiSiblingsIn H T d (lowHalf d entries) (lo :: los)
+        ++ multiSiblingsIn H T d (highHalf d entries) (hi :: his)
+
+/-- The honest prover's gaps under a hash `H`, over `H`'s own
+    empty-subtree table (remediation plan HP.4a). -/
+def multiSiblingsWith (H : ByteArray → ByteArray) (d : Nat) (entries : SmtEntries)
+    (opened : List OpenedLeaf) : List ByteArray :=
+  multiSiblingsIn H (emptySubtreeHashesWith H) d entries opened
+
+/-- The honest prover's gaps under `hashBytes`: `multiSiblingsWith` at
+    `hashBytes` (by `rfl`), over the table built once at initialisation. -/
+def multiSiblings (d : Nat) (entries : SmtEntries) (opened : List OpenedLeaf) :
+    List ByteArray :=
+  multiSiblingsIn hashBytes emptySubtreeHashes d entries opened
+
+/-- The table-threaded gaps over `H`'s own table are the generic gaps. -/
+@[simp, api] theorem multiSiblingsIn_emptySubtreeHashesWith (H : ByteArray → ByteArray) (d : Nat)
+    (entries : SmtEntries) (opened : List OpenedLeaf) :
+    multiSiblingsIn H (emptySubtreeHashesWith H) d entries opened =
+      multiSiblingsWith H d entries opened := rfl
+
+/-- The table-threaded gaps over the `hashBytes` table are `multiSiblings`. -/
+@[simp, api] theorem multiSiblingsIn_emptySubtreeHashes (d : Nat) (entries : SmtEntries)
+    (opened : List OpenedLeaf) :
+    multiSiblingsIn hashBytes emptySubtreeHashes d entries opened =
+      multiSiblings d entries opened := rfl
+
+/-- The generic gaps at `hashBytes` are `multiSiblings`. -/
+@[simp, api] theorem multiSiblingsWith_hashBytes (d : Nat) (entries : SmtEntries)
+    (opened : List OpenedLeaf) :
+    multiSiblingsWith hashBytes d entries opened = multiSiblings d entries opened := rfl
 
 /-! ## Completeness -/
 
@@ -282,11 +319,12 @@ theorem multiWalk_append :
                 | [], [] => _ | (_ :: _), [] => _
                 | [], (_ :: _) => _ | (_ :: _), (_ :: _) => _) = _
           rw [h_l, h_h]
+          rfl
         show (match openedLow k opened, openedHigh k opened with
               | [], [] => none | (_ :: _), [] => _
               | [], (_ :: _) => _ | (_ :: _), (_ :: _) => _) = _
         rw [h_l, h_h, h_sibs, List.append_assoc, List.cons_append, List.nil_append]
-        simp only []
+        simp only [multiWalkWith_hashBytes]
         rw [ih h_k (highHalf k entries) (hi :: his)
             (smtRootListAux k (lowHalf k entries) :: tail) (by simp)
             (h_h ▸ h_hi) (h_h ▸ h_dhi)]
@@ -301,11 +339,12 @@ theorem multiWalk_append :
                 | [], [] => _ | (_ :: _), [] => _
                 | [], (_ :: _) => _ | (_ :: _), (_ :: _) => _) = _
           rw [h_l, h_h]
+          rfl
         show (match openedLow k opened, openedHigh k opened with
               | [], [] => none | (_ :: _), [] => _
               | [], (_ :: _) => _ | (_ :: _), (_ :: _) => _) = _
         rw [h_l, h_h, h_sibs, List.append_assoc, List.cons_append, List.nil_append]
-        simp only []
+        simp only [multiWalkWith_hashBytes]
         rw [ih h_k (lowHalf k entries) (lo :: los)
             (smtRootListAux k (highHalf k entries) :: tail) (by simp)
             (h_l ▸ h_lo) (h_l ▸ h_dlo)]
@@ -318,11 +357,12 @@ theorem multiWalk_append :
                 | [], [] => _ | (_ :: _), [] => _
                 | [], (_ :: _) => _ | (_ :: _), (_ :: _) => _) = _
           rw [h_l, h_h]
+          rfl
         show (match openedLow k opened, openedHigh k opened with
               | [], [] => none | (_ :: _), [] => _
               | [], (_ :: _) => _ | (_ :: _), (_ :: _) => _) = _
         rw [h_l, h_h, h_sibs, List.append_assoc]
-        simp only []
+        simp only [multiWalkWith_hashBytes]
         rw [ih h_k (lowHalf k entries) (lo :: los)
             (multiSiblings k (highHalf k entries) (hi :: his) ++ tail) (by simp)
             (h_l ▸ h_lo) (h_l ▸ h_dlo)]
@@ -505,6 +545,7 @@ theorem multiSiblings_succ_gapLow (k : Nat) (entries : SmtEntries)
         | [], [] => _ | (_ :: _), [] => _
         | [], (_ :: _) => _ | (_ :: _), (_ :: _) => _) = _
   rw [h_l, h_h]
+  rfl
 
 /-- Only the left half holds an opened cell. -/
 theorem multiSiblings_succ_gapHigh (k : Nat) (entries : SmtEntries)
@@ -517,6 +558,7 @@ theorem multiSiblings_succ_gapHigh (k : Nat) (entries : SmtEntries)
         | [], [] => _ | (_ :: _), [] => _
         | [], (_ :: _) => _ | (_ :: _), (_ :: _) => _) = _
   rw [h_l, h_h]
+  rfl
 
 /-- Both halves hold an opened cell: a MERGE, which reads no sibling
     from the wire — the two sub-trees are each other's. -/
@@ -530,6 +572,7 @@ theorem multiSiblings_succ_merge (k : Nat) (entries : SmtEntries)
         | [], [] => _ | (_ :: _), [] => _
         | [], (_ :: _) => _ | (_ :: _), (_ :: _) => _) = _
   rw [h_l, h_h]
+  rfl
 
 /-- Neither half holds an opened cell: no gaps at all. -/
 theorem multiSiblings_succ_empty (k : Nat) (entries : SmtEntries)
@@ -705,16 +748,31 @@ once from the pre-values to check it against the submitted pre-root,
 once from the derived post-values to obtain the root it will compare —
 and both are the roots the two states actually have. -/
 
+/-- The bundle a state induces for a cell list under a hash `H`
+    (remediation plan HP.4a): each cell's key with the leaf that state
+    gives it. -/
+def openedOfWith (H : ByteArray → ByteArray) (es : ExtendedState) (ts : List CellTag) :
+    List OpenedLeaf :=
+  ts.map (fun t => (smtCellKeyWith H t, cellLeafWith H t (getCellValue es t)))
+
 /-- The bundle a state induces for a cell list: each cell's key with
     the leaf that state gives it. -/
 def openedOf (es : ExtendedState) (ts : List CellTag) : List OpenedLeaf :=
-  ts.map (fun t => (smtCellKey t, cellLeaf t (getCellValue es t)))
+  openedOfWith hashBytes es ts
+
+/-- The generic bundle at `hashBytes` is `openedOf`. -/
+@[simp, api] theorem openedOfWith_hashBytes (es : ExtendedState) (ts : List CellTag) :
+    openedOfWith hashBytes es ts = openedOf es ts := rfl
+
+/-- `openedOf` unfolded. -/
+theorem openedOf_eq (es : ExtendedState) (ts : List CellTag) :
+    openedOf es ts = ts.map (fun t => (smtCellKey t, cellLeaf t (getCellValue es t))) := rfl
 
 /-- The keys a bundle opens are the cells' keys — nothing about the
     state survives into them, which is the fact both congruences use. -/
 theorem openedOf_keys_eq (es : ExtendedState) (ts : List CellTag) :
     (openedOf es ts).map Prod.fst = ts.map smtCellKey := by
-  simp [openedOf]
+  simp [openedOf_eq]
 
 /-- Two states induce bundles with the same keys. -/
 theorem openedOf_keys (es es' : ExtendedState) (ts : List CellTag) :
@@ -780,16 +838,14 @@ theorem leavesCoherent_openedOf (es : ExtendedState) (ts : List CellTag)
       · intro p hp h_pkey
         obtain ⟨u, hu, rfl, hu_ne⟩ := stateCellEntries_spec es p hp
         exact hu_ne ((h_key t ht u hu h_pkey) ▸ h_abs)
-    rw [h_nil]
-    show emptyRootAt 0 = _
-    unfold cellLeaf
-    rw [if_pos h_abs]
+    rw [h_nil, cellLeaf_eq, if_pos h_abs, emptyRootAt_zero]
+    rfl
   · have h_tag : t ∈ stateCellTags es :=
       Classical.byContradiction fun h_c => h_abs (getCellValue_of_not_mem es t h_c)
     rw [bucketAt_eq_singleton_of_mem smtDepth _ _ _ h_bd
       (mem_stateCellEntries_of_ne_absent es t h_tag h_abs)]
     show leafHash (smtCellKey t) (getCellValue es t) = _
-    unfold cellLeaf
+    rw [cellLeaf_eq]
     rw [if_neg h_abs]
 
 /-- **Agreement away from the opened cells**, from agreement away

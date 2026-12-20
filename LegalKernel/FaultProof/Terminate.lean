@@ -397,6 +397,12 @@ def bundleNextWdId (b : MultiBundle) : Nat :=
     | .ok (n, []) => n
     | _           => 0
 
+/-- The cells a step's bundle must open under a hash `H`, in the path
+    order of `H`'s keys (remediation plan HP.4a). -/
+def multiFrontierOfWith (H : ByteArray → ByteArray) (a : Action) (signer : ActorId)
+    (nextWdIdPre : Nat) : List CellTag :=
+  frontierOfWith H (.budgetPolicy :: verifierWriteCells a signer nextWdIdPre)
+
 /-- The cells a step's bundle must open: the written ones plus the
     read-only budget policy, deduplicated and in path order.
 
@@ -406,7 +412,65 @@ def bundleNextWdId (b : MultiBundle) : Nat :=
     same value, so it is one more cell. -/
 def multiFrontierOf (a : Action) (signer : ActorId) (nextWdIdPre : Nat) :
     List CellTag :=
-  frontierOf (.budgetPolicy :: verifierWriteCells a signer nextWdIdPre)
+  multiFrontierOfWith hashBytes a signer nextWdIdPre
+
+/-- The generic frontier at `hashBytes` is `multiFrontierOf`. -/
+@[simp, api] theorem multiFrontierOfWith_hashBytes (a : Action) (signer : ActorId)
+    (nextWdIdPre : Nat) :
+    multiFrontierOfWith hashBytes a signer nextWdIdPre = multiFrontierOf a signer nextWdIdPre :=
+  rfl
+
+/-- **The multiproof post-state root under a hash `H`** (remediation
+    plan HP.4a); see `verifierPostRootMulti`. -/
+def verifierPostRootMultiWith (H : ByteArray → ByteArray) (preRoot : StateCommit) (a : Action) (signer : ActorId)
+    (l2LogIndex : Nat) (b : MultiBundle) : Option StateCommit :=
+  if ¬ FaultProofAdjudicable a then none
+  else
+    let expected := multiFrontierOfWith H a signer (bundleNextWdId b)
+    if ¬ frontierShapeOkWith H (.budgetPolicy :: verifierWriteCells a signer (bundleNextWdId b))
+           (b.cells.map Prod.fst) then none
+    else
+      match bundleValueAt b .budgetPolicy with
+      | none => none
+      | some policyValue =>
+        match plannedBalances (bundleBalanceReader b) a signer with
+        | none      => none
+        | some plan =>
+          -- The PRE side: the leaves the bundle claims, which must
+          -- reproduce the submitted pre-root.
+          let preOpened : List OpenedLeaf :=
+            expected.filterMap (fun t =>
+              (bundleValueAt b t).map (fun v => (smtCellKeyWith H t, cellLeafWith H t v)))
+          -- The POST side: the same cells, with values DERIVED rather
+          -- than submitted.  The policy cell is a read, so it keeps
+          -- its value; every other cell takes the step's result.
+          let postOpened : List OpenedLeaf :=
+            expected.filterMap (fun t =>
+              if t = .budgetPolicy then
+                (bundleValueAt b t).map (fun v => (smtCellKeyWith H t, cellLeafWith H t v))
+              else
+                (derivedCellValue (bundleValueAt b) policyValue a signer
+                  l2LogIndex plan t).map
+                  (fun v => (smtCellKeyWith H t, cellLeafWith H t v)))
+          if preOpened.length ≠ expected.length then none
+          else if postOpened.length ≠ expected.length then none
+          else
+            -- The gap levels come from the KEY SET, so the wire's
+            -- shape is known before it is read.  Both sides of the
+            -- fold share one expansion: the same siblings serve both
+            -- roots, which is the whole point of the multiproof.
+            let levels := multiGapLevels smtDepth preOpened
+            if ¬ b.proof.isWellFormedFor levels then none
+            else
+              let sibs := expandMultiProof levels b.proof
+              match multiWalkWith H smtDepth preOpened sibs with
+              | some (r, []) =>
+                if r ≠ preRoot then none
+                else
+                  match multiWalkWith H smtDepth postOpened sibs with
+                  | some (r', []) => some r'
+                  | _             => none
+              | _ => none
 
 /-- **The multiproof post-state root** — what an L1 holding a pre-root
     and ONE bundle computes.
@@ -432,53 +496,13 @@ def multiFrontierOf (a : Action) (signer : ActorId) (nextWdIdPre : Nat) :
     `if pre then apply_impl else id`. -/
 def verifierPostRootMulti (preRoot : StateCommit) (a : Action) (signer : ActorId)
     (l2LogIndex : Nat) (b : MultiBundle) : Option StateCommit :=
-  if ¬ FaultProofAdjudicable a then none
-  else
-    let expected := multiFrontierOf a signer (bundleNextWdId b)
-    if ¬ frontierShapeOk (.budgetPolicy :: verifierWriteCells a signer (bundleNextWdId b))
-           (b.cells.map Prod.fst) then none
-    else
-      match bundleValueAt b .budgetPolicy with
-      | none => none
-      | some policyValue =>
-        match plannedBalances (bundleBalanceReader b) a signer with
-        | none      => none
-        | some plan =>
-          -- The PRE side: the leaves the bundle claims, which must
-          -- reproduce the submitted pre-root.
-          let preOpened : List OpenedLeaf :=
-            expected.filterMap (fun t =>
-              (bundleValueAt b t).map (fun v => (smtCellKey t, cellLeaf t v)))
-          -- The POST side: the same cells, with values DERIVED rather
-          -- than submitted.  The policy cell is a read, so it keeps
-          -- its value; every other cell takes the step's result.
-          let postOpened : List OpenedLeaf :=
-            expected.filterMap (fun t =>
-              if t = .budgetPolicy then
-                (bundleValueAt b t).map (fun v => (smtCellKey t, cellLeaf t v))
-              else
-                (derivedCellValue (bundleValueAt b) policyValue a signer
-                  l2LogIndex plan t).map
-                  (fun v => (smtCellKey t, cellLeaf t v)))
-          if preOpened.length ≠ expected.length then none
-          else if postOpened.length ≠ expected.length then none
-          else
-            -- The gap levels come from the KEY SET, so the wire's
-            -- shape is known before it is read.  Both sides of the
-            -- fold share one expansion: the same siblings serve both
-            -- roots, which is the whole point of the multiproof.
-            let levels := multiGapLevels smtDepth preOpened
-            if ¬ b.proof.isWellFormedFor levels then none
-            else
-              let sibs := expandMultiProof levels b.proof
-              match multiWalk smtDepth preOpened sibs with
-              | some (r, []) =>
-                if r ≠ preRoot then none
-                else
-                  match multiWalk smtDepth postOpened sibs with
-                  | some (r', []) => some r'
-                  | _             => none
-              | _ => none
+  verifierPostRootMultiWith hashBytes preRoot a signer l2LogIndex b
+
+/-- The generic verifier at `hashBytes` is `verifierPostRootMulti`. -/
+@[simp, api] theorem verifierPostRootMultiWith_hashBytes (preRoot : StateCommit) (a : Action)
+    (signer : ActorId) (l2LogIndex : Nat) (b : MultiBundle) :
+    verifierPostRootMultiWith hashBytes preRoot a signer l2LogIndex b =
+      verifierPostRootMulti preRoot a signer l2LogIndex b := rfl
 
 /-! ## The honest sequencer's side
 
@@ -1167,7 +1191,7 @@ theorem postOpened_eq_openedOf (es : ExtendedState) (st : SignedAction) (idx : N
     · rw [if_neg h_bp,
         derivedCellValue_correct es st idx h_bounds h_inj t ht h_bp plan h_plan]
       rfl
-  unfold openedOf
+  rw [openedOf_eq]
   generalize multiFrontierOf st.action st.signer es.bridge.nextWdId = ts at h_each ⊢
   induction ts with
   | nil => rfl

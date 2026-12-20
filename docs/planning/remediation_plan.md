@@ -696,14 +696,16 @@ over `H`; the `hashBytes` versions are one-line instances.
 | HP.1 | M | none | `Digest`, opaque `hashDigest`, `hashBytes` and `hashStream` re-expressed over it, `Inhabited` instances | `example : hashBytes bs = hashBytesFallback bs := rfl` fails to elaborate, pinned as a negative test |
 | HP.2 | S | HP.1 | Repair proofs that unfolded the FNV body (expected to be few: the theorems take `CollisionFreeOn` as a hypothesis) | Full `lake build` clean; QG.1 sweep unchanged |
 | HP.3 | M | HP.1 | Repair tests and `#eval`s that evaluated hashes in the interpreter or by kernel reduction; they run compiled (the `Tests` executable links the fallback shim). Re-run `verify_keccak_link.sh --check` and `verify_secp256k1_link.sh --check` | `lake test` and `verify_release_crypto.sh` green; pins unchanged or re-recorded with a note |
-| HP.4a | L | none | Generic layer: `smtRootListAuxWith`, `multiWalkWith`, `multiSiblingsWith`, `smtCellKeyWith`, `cellLeafWith`, `commitExtendedStateWith` over `H`; `hashBytes` specialisations defined as abbreviations with `@[simp]` `rfl` lemmas; every existing theorem still elaborates unchanged | Full build and `lake test` green with no theorem statement changed |
+| HP.4a | L | none | Generic layer: `smtRootListAuxWith`, `multiWalkWith`, `multiSiblingsWith`, `smtCellKeyWith`, `cellLeafWith`, `commitExtendedStateWith` over `H`; `hashBytes` specialisations are plain definitions, each `rfl`-equal to its `*With hashBytes` form through an `@[simp]` fold lemma (not abbreviations: an abbreviation that `simp` unfolds and a fold lemma that folds it back loop), and read the empty-subtree table as a module-initialised constant so compiled callers do not rebuild it per call; every existing theorem still elaborates unchanged | Full build and `lake test` green with no theorem statement changed |
 | HP.4b | M | HP.4a, RX.8a, SP1 | Generic restatement of the SMT core theorems used by VS and EP.1 (`smtRootListAux_perm_of_eq_under_collision_free`, `multiWalk_eq_smtRootListAux`, `multiSiblings_congr`, `pathSorted_frontierOf`, `commitExtendedState_determines_cells`) over `H`; the `hashBytes` forms become instances. Adds `exists_uniformOutputSize_collisionFreeOn`: for any list `S`, with `S.eraseDups.length ≤ 2^256`, some `H` with 32-byte outputs is injective on `S` (the existing lemma covers only two strings; the cardinality bound is necessary, since a fixed-width `H` is injective on no set larger than its codomain, and every witness VS.10 and EP.1 build discharges it by `decide` on a short concrete list) | Each generic theorem has a witness built from the new existence lemma |
 | HP.5 | S | HP.1 | `TRUST_MODEL.md` paragraph stating the hash assumption exactly as the theorems consume it | TR.2 updated |
 
 **Risk.**  HP.4a is a wide but shallow refactor.  If an existing proof
 depends on `hashBytes` being syntactically present (a `simp` lemma
 keyed on it), the specialisation lemma is added to that `simp` set
-rather than rewriting the proof.
+rather than rewriting the proof.  (As built: proofs that `unfold`ed a
+specialised name now rewrite with its `_eq` / `_zero` / `_succ` lemma,
+since unfolding exposes the table-threaded core; no statement changed.)
 
 ### 8.2 VS: verifier soundness
 

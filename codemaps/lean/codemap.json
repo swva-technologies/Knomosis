@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "656519ded6ae45d1184e9f90765baaa973dab7aaeaac36e97602b182f36158b8"
+    "source_digest": "2dfca9b3437e4755f61ebc185a341b952beb415f35b0d2c140740e4a7c206724"
   },
   "summary": {
-    "module_count": 380,
-    "declaration_count": 6383
+    "module_count": 381,
+    "declaration_count": 6457
   },
   "modules": [
     {
@@ -24120,7 +24120,7 @@
     {
       "module": "LegalKernel.FaultProof.Frontier",
       "path": "LegalKernel/FaultProof/Frontier.lean",
-      "declaration_count": 56,
+      "declaration_count": 71,
       "declarations": [
         {
           "kind": "namespace",
@@ -24294,75 +24294,227 @@
         },
         {
           "kind": "def",
-          "name": "frontierInsert",
+          "name": "frontierInsertWith",
           "line": 418,
           "called": [
             "CellTag",
+            "H",
+            "pathLess",
+            "smtCellKeyWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "frontierInsert",
+          "line": 426,
+          "called": [
+            "CellTag",
+            "frontierInsertWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "frontierInsertWith_hashBytes",
+          "line": 430,
+          "called": [
+            "CellTag",
+            "frontierInsert",
+            "frontierInsertWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "frontierInsert_nil",
+          "line": 434,
+          "called": [
+            "CellTag",
+            "frontierInsert"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "frontierInsert_cons",
+          "line": 437,
+          "called": [
+            "CellTag",
+            "frontierInsert",
             "pathLess",
             "smtCellKey"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "frontierOfWith",
+          "line": 445,
+          "called": [
+            "CellTag",
+            "H",
+            "frontierInsertWith"
           ]
         },
         {
           "kind": "def",
           "name": "frontierOf",
-          "line": 426,
+          "line": 449,
           "called": [
             "CellTag",
-            "frontierInsert"
+            "frontierOfWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "frontierOfWith_hashBytes",
+          "line": 453,
+          "called": [
+            "CellTag",
+            "frontierOf",
+            "frontierOfWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "pathSortedWith",
+          "line": 461,
+          "called": [
+            "CellTag",
+            "H",
+            "pathLess",
+            "smtCellKeyWith"
           ]
         },
         {
           "kind": "def",
           "name": "pathSorted",
-          "line": 432,
+          "line": 468,
           "called": [
             "CellTag",
+            "pathSortedWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "pathSortedWith_hashBytes",
+          "line": 472,
+          "called": [
+            "CellTag",
+            "pathSorted",
+            "pathSortedWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "pathInsertWith",
+          "line": 481,
+          "called": [
+            "CellTag",
+            "H",
             "pathLess",
-            "smtCellKey"
+            "smtCellKeyWith"
           ]
         },
         {
           "kind": "def",
           "name": "pathInsert",
-          "line": 443,
+          "line": 488,
           "called": [
             "CellTag",
-            "pathLess",
-            "smtCellKey"
+            "pathInsertWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "pathInsertWith_hashBytes",
+          "line": 492,
+          "called": [
+            "CellTag",
+            "pathInsert",
+            "pathInsertWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "pathSortWith",
+          "line": 497,
+          "called": [
+            "CellTag",
+            "H",
+            "pathInsertWith"
           ]
         },
         {
           "kind": "def",
           "name": "pathSort",
-          "line": 450,
+          "line": 501,
           "called": [
             "CellTag",
-            "pathInsert"
+            "pathSortWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "pathSortWith_hashBytes",
+          "line": 504,
+          "called": [
+            "CellTag",
+            "pathSort",
+            "pathSortWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "frontierShapeOkWith",
+          "line": 509,
+          "called": [
+            "CellTag",
+            "H",
+            "frontierOfWith",
+            "pathSortWith"
           ]
         },
         {
           "kind": "def",
           "name": "frontierShapeOk",
-          "line": 485,
+          "line": 546,
+          "called": [
+            "CellTag",
+            "frontierShapeOkWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "frontierShapeOk_eq",
+          "line": 550,
           "called": [
             "CellTag",
             "frontierOf",
+            "frontierShapeOk",
             "pathSort"
           ]
         },
         {
           "kind": "theorem",
-          "name": "frontierInsert_ne_nil",
-          "line": 490,
+          "name": "frontierShapeOkWith_hashBytes",
+          "line": 554,
           "called": [
             "CellTag",
-            "frontierInsert"
+            "frontierShapeOk",
+            "frontierShapeOkWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "frontierInsert_ne_nil",
+          "line": 559,
+          "called": [
+            "CellTag",
+            "frontierInsert",
+            "frontierInsert_cons"
           ]
         },
         {
           "kind": "theorem",
           "name": "frontierOf_cons_ne_nil",
-          "line": 501,
+          "line": 570,
           "called": [
             "CellTag",
             "frontierInsert",
@@ -24373,19 +24525,23 @@
         {
           "kind": "theorem",
           "name": "frontierShapeOk_nil_of_cons",
-          "line": 517,
+          "line": 586,
           "called": [
             "CellTag",
             "frontierOf",
+            "frontierOfWith_hashBytes",
             "frontierOf_cons_ne_nil",
             "frontierShapeOk",
-            "pathSort"
+            "frontierShapeOkWith",
+            "pathSort",
+            "pathSortWith",
+            "pathSortWith_hashBytes"
           ]
         },
         {
           "kind": "def",
           "name": "KeysSeparated",
-          "line": 554,
+          "line": 624,
           "called": [
             "CellTag",
             "divBelow",
@@ -24396,7 +24552,7 @@
         {
           "kind": "theorem",
           "name": "keysSeparated_cellTags",
-          "line": 571,
+          "line": 641,
           "called": [
             "CellTag",
             "KeysSeparated",
@@ -24407,37 +24563,40 @@
         {
           "kind": "theorem",
           "name": "mem_frontierInsert",
-          "line": 577,
+          "line": 647,
           "called": [
             "CellTag",
-            "frontierInsert"
+            "frontierInsert",
+            "frontierInsert_cons"
           ]
         },
         {
           "kind": "theorem",
           "name": "mem_frontierOf",
-          "line": 596,
+          "line": 666,
           "called": [
             "CellTag",
             "frontierInsert",
             "frontierOf",
+            "frontierOfWith",
             "mem_frontierInsert"
           ]
         },
         {
           "kind": "theorem",
           "name": "mem_keys_frontierInsert",
-          "line": 615,
+          "line": 685,
           "called": [
             "CellTag",
             "frontierInsert",
+            "frontierInsert_cons",
             "smtCellKey"
           ]
         },
         {
           "kind": "theorem",
           "name": "mem_keys_frontierOf",
-          "line": 647,
+          "line": 717,
           "called": [
             "CellTag",
             "frontierInsert",
@@ -24449,7 +24608,7 @@
         {
           "kind": "def",
           "name": "KeyInjectiveOn",
-          "line": 665,
+          "line": 735,
           "called": [
             "CellTag",
             "smtCellKey"
@@ -24458,7 +24617,7 @@
         {
           "kind": "theorem",
           "name": "KeyInjectiveOn.mono",
-          "line": 671,
+          "line": 741,
           "called": [
             "CellTag",
             "KeyInjectiveOn"
@@ -24467,7 +24626,7 @@
         {
           "kind": "theorem",
           "name": "mem_frontierOf_of_mem",
-          "line": 683,
+          "line": 753,
           "called": [
             "CellTag",
             "KeyInjectiveOn",
@@ -24479,7 +24638,7 @@
         {
           "kind": "theorem",
           "name": "keyInjectiveOn_of_collisionFree",
-          "line": 696,
+          "line": 766,
           "called": [
             "CellTag",
             "KeyInjectiveOn",
@@ -24490,7 +24649,7 @@
         {
           "kind": "theorem",
           "name": "pathSorted_cons",
-          "line": 706,
+          "line": 776,
           "called": [
             "CellTag",
             "pathLess",
@@ -24501,7 +24660,7 @@
         {
           "kind": "theorem",
           "name": "pathSorted_tail",
-          "line": 718,
+          "line": 788,
           "called": [
             "CellTag",
             "pathLess",
@@ -24512,7 +24671,7 @@
         {
           "kind": "theorem",
           "name": "pathSorted_head_lt",
-          "line": 728,
+          "line": 798,
           "called": [
             "CellTag",
             "pathLess",
@@ -24524,11 +24683,12 @@
         {
           "kind": "theorem",
           "name": "pathSorted_frontierInsert",
-          "line": 751,
+          "line": 821,
           "called": [
             "CellTag",
             "divBelow",
             "frontierInsert",
+            "frontierInsert_cons",
             "mem_frontierInsert",
             "pathLess",
             "pathLess_total",
@@ -24544,7 +24704,7 @@
         {
           "kind": "theorem",
           "name": "pathSorted_frontierOf",
-          "line": 803,
+          "line": 873,
           "called": [
             "CellTag",
             "frontierInsert",
@@ -24557,7 +24717,7 @@
         {
           "kind": "theorem",
           "name": "pathSorted_keys_nodup",
-          "line": 816,
+          "line": 886,
           "called": [
             "CellTag",
             "pathLess_irrefl",
@@ -24569,7 +24729,7 @@
         {
           "kind": "theorem",
           "name": "frontierOf_keys_nodup",
-          "line": 827,
+          "line": 897,
           "called": [
             "CellTag",
             "frontierOf",
@@ -24582,7 +24742,7 @@
         {
           "kind": "def",
           "name": "adjacentDivs",
-          "line": 851,
+          "line": 921,
           "called": [
             "divLevel"
           ]
@@ -24590,7 +24750,7 @@
         {
           "kind": "def",
           "name": "activeAt",
-          "line": 858,
+          "line": 928,
           "called": [
             "adjacentDivs"
           ]
@@ -24598,7 +24758,7 @@
         {
           "kind": "def",
           "name": "mergesAt",
-          "line": 862,
+          "line": 932,
           "called": [
             "adjacentDivs"
           ]
@@ -24606,7 +24766,7 @@
         {
           "kind": "def",
           "name": "gapsAt",
-          "line": 868,
+          "line": 938,
           "called": [
             "activeAt",
             "mergesAt"
@@ -24615,7 +24775,7 @@
         {
           "kind": "def",
           "name": "gapCount",
-          "line": 872,
+          "line": 942,
           "called": [
             "gapsAt",
             "smtDepth"
@@ -24624,7 +24784,7 @@
         {
           "kind": "def",
           "name": "gapCountClosed",
-          "line": 879,
+          "line": 949,
           "called": [
             "adjacentDivs",
             "smtDepth"
@@ -24633,13 +24793,13 @@
         {
           "kind": "def",
           "name": "aliasConsistent",
-          "line": 898,
+          "line": 968,
           "called": []
         },
         {
           "kind": "def",
           "name": "plannedBalanceAt?",
-          "line": 903,
+          "line": 973,
           "called": [
             "ActorId",
             "ResourceId"
@@ -24648,7 +24808,7 @@
         {
           "kind": "theorem",
           "name": "aliasConsistent_elim",
-          "line": 911,
+          "line": 981,
           "called": [
             "aliasConsistent"
           ]
@@ -24656,7 +24816,7 @@
         {
           "kind": "theorem",
           "name": "plannedBalanceAt?_of_mem",
-          "line": 925,
+          "line": 995,
           "called": [
             "ActorId",
             "ResourceId",
@@ -24668,7 +24828,7 @@
         {
           "kind": "theorem",
           "name": "plannedBalanceAt?_of_aliasConsistent",
-          "line": 956,
+          "line": 1026,
           "called": [
             "ActorId",
             "LegalKernel.FaultProof",
@@ -25237,18 +25397,18 @@
     {
       "module": "LegalKernel.FaultProof.KeyDerivation",
       "path": "LegalKernel/FaultProof/KeyDerivation.lean",
-      "declaration_count": 26,
+      "declaration_count": 28,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 29,
+          "line": 30,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "FaultProof",
-          "line": 30,
+          "line": 31,
           "called": [
             "LegalKernel.Bridge"
           ]
@@ -25256,7 +25416,7 @@
         {
           "kind": "def",
           "name": "smtPathFromNat",
-          "line": 41,
+          "line": 42,
           "called": [
             "smtHeight"
           ]
@@ -25264,7 +25424,7 @@
         {
           "kind": "theorem",
           "name": "smtPathFromNat_length",
-          "line": 48,
+          "line": 49,
           "called": [
             "smtHeight",
             "smtPathFromNat"
@@ -25273,7 +25433,7 @@
         {
           "kind": "theorem",
           "name": "smtPathFromNat_eq_iff_bits_eq",
-          "line": 69,
+          "line": 70,
           "called": [
             "smtHeight",
             "smtPathFromNat"
@@ -25282,13 +25442,13 @@
         {
           "kind": "def",
           "name": "smtHeight",
-          "line": 110,
+          "line": 111,
           "called": []
         },
         {
           "kind": "def",
           "name": "smtPath",
-          "line": 113,
+          "line": 114,
           "called": [
             "smtHeight",
             "smtPathFromNat"
@@ -25297,7 +25457,7 @@
         {
           "kind": "theorem",
           "name": "smtPath_length",
-          "line": 116,
+          "line": 117,
           "called": [
             "smtPath",
             "smtPathFromNat_length"
@@ -25306,7 +25466,7 @@
         {
           "kind": "theorem",
           "name": "smtPath_bits_eq",
-          "line": 125,
+          "line": 126,
           "called": [
             "smtPath",
             "smtPathFromNat_eq_iff_bits_eq",
@@ -25316,13 +25476,13 @@
         {
           "kind": "theorem",
           "name": "nat_eq_of_testBit_below",
-          "line": 154,
+          "line": 155,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "smtPathFromNat_inj_under_bound",
-          "line": 178,
+          "line": 179,
           "called": [
             "nat_eq_of_testBit_below",
             "smtHeight",
@@ -25333,13 +25493,13 @@
         {
           "kind": "def",
           "name": "natToBytes32BE",
-          "line": 237,
+          "line": 238,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "natToBytes32BE_size",
-          "line": 241,
+          "line": 242,
           "called": [
             "natToBytes32BE"
           ]
@@ -25347,7 +25507,7 @@
         {
           "kind": "theorem",
           "name": "natToBytes32BE_injective",
-          "line": 247,
+          "line": 248,
           "called": [
             "natToBytes32BE"
           ]
@@ -25355,7 +25515,7 @@
         {
           "kind": "def",
           "name": "cellKeyPreimageOf",
-          "line": 258,
+          "line": 259,
           "called": [
             "keyA",
             "keyB",
@@ -25365,7 +25525,7 @@
         {
           "kind": "theorem",
           "name": "cellKeyPreimageOf_size",
-          "line": 263,
+          "line": 264,
           "called": [
             "cellKeyPreimageOf",
             "keyA",
@@ -25376,7 +25536,7 @@
         {
           "kind": "theorem",
           "name": "cellKeyPreimageOf_injective",
-          "line": 277,
+          "line": 278,
           "called": [
             "byteArray_append_inj_left",
             "cellKeyPreimageOf",
@@ -25387,7 +25547,7 @@
         {
           "kind": "def",
           "name": "cellKeyPreimage",
-          "line": 306,
+          "line": 307,
           "called": [
             "CellTag",
             "cellKeyPreimageOf",
@@ -25398,7 +25558,7 @@
         {
           "kind": "theorem",
           "name": "cellKeyPreimage_size",
-          "line": 311,
+          "line": 312,
           "called": [
             "CellTag",
             "cellKeyPreimage",
@@ -25408,7 +25568,7 @@
         {
           "kind": "def",
           "name": "CellTag.KeyBounded",
-          "line": 329,
+          "line": 330,
           "called": [
             "CellTag"
           ]
@@ -25416,7 +25576,7 @@
         {
           "kind": "theorem",
           "name": "CellTag.kindIndex_lt",
-          "line": 334,
+          "line": 335,
           "called": [
             "CellTag",
             "CellTag.kindIndex"
@@ -25425,7 +25585,7 @@
         {
           "kind": "theorem",
           "name": "CellTag.flatKey_injective",
-          "line": 340,
+          "line": 341,
           "called": [
             "CellTag",
             "CellTag.flatKey",
@@ -25436,7 +25596,7 @@
         {
           "kind": "theorem",
           "name": "cellKeyPreimage_injective",
-          "line": 349,
+          "line": 350,
           "called": [
             "CellTag",
             "CellTag.flatKey_injective",
@@ -25447,17 +25607,37 @@
         },
         {
           "kind": "def",
-          "name": "smtCellKey",
-          "line": 367,
+          "name": "smtCellKeyWith",
+          "line": 364,
           "called": [
             "CellTag",
+            "H",
             "cellKeyPreimage"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "smtCellKey",
+          "line": 373,
+          "called": [
+            "CellTag",
+            "smtCellKeyWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "smtCellKeyWith_hashBytes",
+          "line": 377,
+          "called": [
+            "CellTag",
+            "smtCellKey",
+            "smtCellKeyWith"
           ]
         },
         {
           "kind": "theorem",
           "name": "smtCellKey_size",
-          "line": 371,
+          "line": 381,
           "called": [
             "CellTag",
             "smtCellKey"
@@ -25466,7 +25646,7 @@
         {
           "kind": "theorem",
           "name": "smtCellKey_injective_under_collision_free",
-          "line": 384,
+          "line": 394,
           "called": [
             "CellTag",
             "FaultProof",
@@ -25667,7 +25847,7 @@
     {
       "module": "LegalKernel.FaultProof.MultiProof",
       "path": "LegalKernel/FaultProof/MultiProof.lean",
-      "declaration_count": 76,
+      "declaration_count": 86,
       "declarations": [
         {
           "kind": "namespace",
@@ -25728,16 +25908,17 @@
             "highHalf",
             "lowHalf",
             "smtRootListAux",
-            "smtRootListAux_nil"
+            "smtRootListAux_nil",
+            "smtRootListAux_succ_eq"
           ]
         },
         {
           "kind": "def",
-          "name": "multiWalk",
-          "line": 122,
+          "name": "multiWalkWith",
+          "line": 119,
           "called": [
+            "H",
             "OpenedLeaf",
-            "hashBytes",
             "opened",
             "openedHigh",
             "openedLow"
@@ -25745,9 +25926,33 @@
         },
         {
           "kind": "def",
-          "name": "multiSiblings",
-          "line": 154,
+          "name": "multiWalk",
+          "line": 145,
           "called": [
+            "OpenedLeaf",
+            "hashBytes",
+            "multiWalkWith",
+            "opened"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "multiWalkWith_hashBytes",
+          "line": 150,
+          "called": [
+            "OpenedLeaf",
+            "hashBytes",
+            "multiWalk",
+            "multiWalkWith",
+            "opened"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "multiSiblingsIn",
+          "line": 161,
+          "called": [
+            "H",
             "OpenedLeaf",
             "SmtEntries",
             "entries",
@@ -25756,13 +25961,85 @@
             "opened",
             "openedHigh",
             "openedLow",
-            "smtRootListAux"
+            "smtRootListAuxIn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "multiSiblingsWith",
+          "line": 179,
+          "called": [
+            "H",
+            "OpenedLeaf",
+            "SmtEntries",
+            "emptySubtreeHashesWith",
+            "entries",
+            "multiSiblingsIn",
+            "opened"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "multiSiblings",
+          "line": 185,
+          "called": [
+            "OpenedLeaf",
+            "SmtEntries",
+            "emptySubtreeHashes",
+            "entries",
+            "hashBytes",
+            "multiSiblingsIn",
+            "opened"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "multiSiblingsIn_emptySubtreeHashesWith",
+          "line": 190,
+          "called": [
+            "H",
+            "OpenedLeaf",
+            "SmtEntries",
+            "emptySubtreeHashesWith",
+            "entries",
+            "multiSiblingsIn",
+            "multiSiblingsWith",
+            "opened"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "multiSiblingsIn_emptySubtreeHashes",
+          "line": 196,
+          "called": [
+            "OpenedLeaf",
+            "SmtEntries",
+            "emptySubtreeHashes",
+            "entries",
+            "hashBytes",
+            "multiSiblings",
+            "multiSiblingsIn",
+            "opened"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "multiSiblingsWith_hashBytes",
+          "line": 202,
+          "called": [
+            "OpenedLeaf",
+            "SmtEntries",
+            "entries",
+            "hashBytes",
+            "multiSiblings",
+            "multiSiblingsWith",
+            "opened"
           ]
         },
         {
           "kind": "def",
           "name": "LeavesCoherent",
-          "line": 175,
+          "line": 212,
           "called": [
             "OpenedLeaf",
             "SmtEntries",
@@ -25775,7 +26052,7 @@
         {
           "kind": "theorem",
           "name": "LeavesCoherent_low",
-          "line": 180,
+          "line": 217,
           "called": [
             "LeavesCoherent",
             "OpenedLeaf",
@@ -25790,7 +26067,7 @@
         {
           "kind": "theorem",
           "name": "LeavesCoherent_high",
-          "line": 194,
+          "line": 231,
           "called": [
             "LeavesCoherent",
             "OpenedLeaf",
@@ -25805,7 +26082,7 @@
         {
           "kind": "theorem",
           "name": "multiWalk_append",
-          "line": 225,
+          "line": 262,
           "called": [
             "BitsDistinctBelow",
             "BitsDistinctBelow.filter_high",
@@ -25822,6 +26099,7 @@
             "lowHalf",
             "multiSiblings",
             "multiWalk",
+            "multiWalkWith_hashBytes",
             "opened",
             "openedHigh",
             "openedLow",
@@ -25832,7 +26110,7 @@
         {
           "kind": "theorem",
           "name": "multiWalk_eq_smtRootListAux",
-          "line": 337,
+          "line": 377,
           "called": [
             "BitsDistinctBelow",
             "LeavesCoherent",
@@ -25850,7 +26128,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_single",
-          "line": 358,
+          "line": 398,
           "called": [
             "SmtEntries",
             "canonicalSiblings",
@@ -25866,7 +26144,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_single_length",
-          "line": 404,
+          "line": 444,
           "called": [
             "SmtEntries",
             "canonicalSiblings_length",
@@ -25878,7 +26156,7 @@
         {
           "kind": "def",
           "name": "AgreeOffOpened",
-          "line": 431,
+          "line": 471,
           "called": [
             "OpenedLeaf",
             "SmtEntries",
@@ -25888,7 +26166,7 @@
         {
           "kind": "theorem",
           "name": "AgreeOffOpened_low",
-          "line": 436,
+          "line": 476,
           "called": [
             "AgreeOffOpened",
             "OpenedLeaf",
@@ -25901,7 +26179,7 @@
         {
           "kind": "theorem",
           "name": "AgreeOffOpened_high",
-          "line": 457,
+          "line": 497,
           "called": [
             "AgreeOffOpened",
             "OpenedLeaf",
@@ -25914,7 +26192,7 @@
         {
           "kind": "theorem",
           "name": "gapRoot_congr",
-          "line": 481,
+          "line": 521,
           "called": [
             "AgreeOffOpened",
             "BitsDistinctBelow",
@@ -25930,7 +26208,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_succ_gapLow",
-          "line": 497,
+          "line": 537,
           "called": [
             "OpenedLeaf",
             "SmtEntries",
@@ -25947,7 +26225,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_succ_gapHigh",
-          "line": 509,
+          "line": 550,
           "called": [
             "OpenedLeaf",
             "SmtEntries",
@@ -25964,7 +26242,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_succ_merge",
-          "line": 522,
+          "line": 564,
           "called": [
             "OpenedLeaf",
             "SmtEntries",
@@ -25980,7 +26258,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_succ_empty",
-          "line": 534,
+          "line": 577,
           "called": [
             "OpenedLeaf",
             "SmtEntries",
@@ -25994,7 +26272,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_congr",
-          "line": 550,
+          "line": 593,
           "called": [
             "AgreeOffOpened",
             "AgreeOffOpened_high",
@@ -26020,7 +26298,7 @@
         {
           "kind": "theorem",
           "name": "map_fst_filter",
-          "line": 601,
+          "line": 644,
           "called": [
             "OpenedLeaf"
           ]
@@ -26028,7 +26306,7 @@
         {
           "kind": "theorem",
           "name": "openedLow_key_congr",
-          "line": 613,
+          "line": 656,
           "called": [
             "OpenedLeaf",
             "map_fst_filter",
@@ -26038,7 +26316,7 @@
         {
           "kind": "theorem",
           "name": "openedHigh_key_congr",
-          "line": 621,
+          "line": 664,
           "called": [
             "OpenedLeaf",
             "map_fst_filter",
@@ -26048,7 +26326,7 @@
         {
           "kind": "theorem",
           "name": "nil_iff_map_fst_nil",
-          "line": 629,
+          "line": 672,
           "called": [
             "OpenedLeaf"
           ]
@@ -26056,7 +26334,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_key_congr",
-          "line": 637,
+          "line": 680,
           "called": [
             "OpenedLeaf",
             "SmtEntries",
@@ -26076,34 +26354,76 @@
         },
         {
           "kind": "def",
+          "name": "openedOfWith",
+          "line": 753,
+          "called": [
+            "CellTag",
+            "ExtendedState",
+            "H",
+            "OpenedLeaf",
+            "cellLeafWith",
+            "es",
+            "getCellValue",
+            "smtCellKeyWith"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "openedOf",
-          "line": 709,
+          "line": 759,
           "called": [
             "CellTag",
             "ExtendedState",
             "OpenedLeaf",
-            "cellLeaf",
             "es",
-            "getCellValue",
-            "smtCellKey"
+            "hashBytes",
+            "openedOfWith"
           ]
         },
         {
           "kind": "theorem",
-          "name": "openedOf_keys_eq",
-          "line": 714,
+          "name": "openedOfWith_hashBytes",
+          "line": 763,
           "called": [
             "CellTag",
             "ExtendedState",
             "es",
+            "hashBytes",
+            "openedOf",
+            "openedOfWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "openedOf_eq",
+          "line": 767,
+          "called": [
+            "CellTag",
+            "ExtendedState",
+            "cellLeaf",
+            "es",
+            "getCellValue",
             "openedOf",
             "smtCellKey"
           ]
         },
         {
           "kind": "theorem",
+          "name": "openedOf_keys_eq",
+          "line": 772,
+          "called": [
+            "CellTag",
+            "ExtendedState",
+            "es",
+            "openedOf",
+            "openedOf_eq",
+            "smtCellKey"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "openedOf_keys",
-          "line": 719,
+          "line": 777,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -26115,7 +26435,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_pre_eq_post",
-          "line": 729,
+          "line": 787,
           "called": [
             "AgreeOffOpened",
             "BitsDistinctBelow",
@@ -26134,7 +26454,7 @@
         {
           "kind": "theorem",
           "name": "leavesCoherent_openedOf",
-          "line": 763,
+          "line": 821,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -26145,7 +26465,8 @@
             "bucketAt_eq_singleton_of_mem",
             "canonicalAbsentValue",
             "cellLeaf",
-            "emptyRootAt",
+            "cellLeaf_eq",
+            "emptyRootAt_zero",
             "es",
             "getCellValue",
             "getCellValue_of_not_mem",
@@ -26164,7 +26485,7 @@
         {
           "kind": "theorem",
           "name": "agreeOffOpened_openedOf",
-          "line": 805,
+          "line": 861,
           "called": [
             "AgreeOffOpened",
             "CellTag",
@@ -26184,7 +26505,7 @@
         {
           "kind": "theorem",
           "name": "bitsDistinctBelow_openedOf",
-          "line": 837,
+          "line": 893,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -26202,7 +26523,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_post",
-          "line": 858,
+          "line": 914,
           "called": [
             "AgreeOffOpened",
             "BitsDistinctBelow",
@@ -26223,7 +26544,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_pre",
-          "line": 875,
+          "line": 931,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -26242,7 +26563,7 @@
         {
           "kind": "def",
           "name": "multiGapLevels",
-          "line": 903,
+          "line": 959,
           "called": [
             "OpenedLeaf",
             "opened",
@@ -26253,7 +26574,7 @@
         {
           "kind": "theorem",
           "name": "multiGapLevels_gapLow",
-          "line": 916,
+          "line": 972,
           "called": [
             "OpenedLeaf",
             "multiGapLevels",
@@ -26265,7 +26586,7 @@
         {
           "kind": "theorem",
           "name": "multiGapLevels_gapHigh",
-          "line": 926,
+          "line": 982,
           "called": [
             "OpenedLeaf",
             "multiGapLevels",
@@ -26277,7 +26598,7 @@
         {
           "kind": "theorem",
           "name": "multiGapLevels_merge",
-          "line": 936,
+          "line": 992,
           "called": [
             "OpenedLeaf",
             "multiGapLevels",
@@ -26289,7 +26610,7 @@
         {
           "kind": "theorem",
           "name": "multiGapLevels_empty",
-          "line": 947,
+          "line": 1003,
           "called": [
             "OpenedLeaf",
             "multiGapLevels",
@@ -26301,7 +26622,7 @@
         {
           "kind": "theorem",
           "name": "multiGapLevels_length_eq",
-          "line": 959,
+          "line": 1015,
           "called": [
             "OpenedLeaf",
             "SmtEntries",
@@ -26326,7 +26647,7 @@
         {
           "kind": "theorem",
           "name": "multiGapLevels_single",
-          "line": 997,
+          "line": 1053,
           "called": [
             "multiGapLevels",
             "multiGapLevels_gapHigh",
@@ -26338,19 +26659,19 @@
         {
           "kind": "structure",
           "name": "SmtMultiProof",
-          "line": 1025,
+          "line": 1081,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "SmtMultiProof",
-          "line": 1033,
+          "line": 1089,
           "called": []
         },
         {
           "kind": "def",
           "name": "gapBit",
-          "line": 1037,
+          "line": 1093,
           "called": [
             "SmtMultiProof"
           ]
@@ -26358,7 +26679,7 @@
         {
           "kind": "def",
           "name": "toWireBytes",
-          "line": 1044,
+          "line": 1100,
           "called": [
             "SmtMultiProof"
           ]
@@ -26366,7 +26687,7 @@
         {
           "kind": "def",
           "name": "buildMultiProof",
-          "line": 1052,
+          "line": 1108,
           "called": [
             "SmtMultiProof",
             "emptySubtreeHash",
@@ -26376,7 +26697,7 @@
         {
           "kind": "def",
           "name": "expandMultiProof",
-          "line": 1063,
+          "line": 1119,
           "called": [
             "SmtMultiProof",
             "emptySubtreeHash",
@@ -26386,7 +26707,7 @@
         {
           "kind": "def",
           "name": "SmtMultiProof.gapPopcount",
-          "line": 1085,
+          "line": 1141,
           "called": [
             "SmtMultiProof"
           ]
@@ -26394,7 +26715,7 @@
         {
           "kind": "def",
           "name": "SmtMultiProof.isWellFormedFor",
-          "line": 1099,
+          "line": 1155,
           "called": [
             "SmtMultiProof"
           ]
@@ -26402,7 +26723,7 @@
         {
           "kind": "theorem",
           "name": "SmtMultiProof.toWireBytes_size",
-          "line": 1108,
+          "line": 1164,
           "called": [
             "SmtMultiProof",
             "toWireBytes"
@@ -26411,13 +26732,13 @@
         {
           "kind": "theorem",
           "name": "byteArray_size_set",
-          "line": 1151,
+          "line": 1207,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "byteArray_getElem_set_ne",
-          "line": 1159,
+          "line": 1215,
           "called": [
             "byteArray_size_set"
           ]
@@ -26425,19 +26746,19 @@
         {
           "kind": "theorem",
           "name": "byteArray_getElem_set_self",
-          "line": 1167,
+          "line": 1223,
           "called": []
         },
         {
           "kind": "def",
           "name": "maskBit",
-          "line": 1175,
+          "line": 1231,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "gapBit_eq_maskBit",
-          "line": 1181,
+          "line": 1237,
           "called": [
             "SmtMultiProof",
             "maskBit"
@@ -26446,7 +26767,7 @@
         {
           "kind": "theorem",
           "name": "maskBit_eq_testBit",
-          "line": 1184,
+          "line": 1240,
           "called": [
             "maskBit"
           ]
@@ -26454,7 +26775,7 @@
         {
           "kind": "theorem",
           "name": "setBitmaskBit_size",
-          "line": 1189,
+          "line": 1245,
           "called": [
             "byteArray_size_set",
             "setBitmaskBit"
@@ -26463,13 +26784,13 @@
         {
           "kind": "theorem",
           "name": "testBit_or_shift",
-          "line": 1199,
+          "line": 1255,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "maskBit_setBitmaskBit",
-          "line": 1209,
+          "line": 1265,
           "called": [
             "byteArray_getElem_set_ne",
             "byteArray_getElem_set_self",
@@ -26483,7 +26804,7 @@
         {
           "kind": "theorem",
           "name": "maskBit_foldl",
-          "line": 1264,
+          "line": 1320,
           "called": [
             "maskBit",
             "maskBit_setBitmaskBit",
@@ -26494,7 +26815,7 @@
         {
           "kind": "theorem",
           "name": "maskBit_replicate",
-          "line": 1279,
+          "line": 1335,
           "called": [
             "maskBit"
           ]
@@ -26502,7 +26823,7 @@
         {
           "kind": "def",
           "name": "cursorAt",
-          "line": 1293,
+          "line": 1349,
           "called": [
             "SmtMultiProof"
           ]
@@ -26510,7 +26831,7 @@
         {
           "kind": "theorem",
           "name": "expandMultiProof_eq_map",
-          "line": 1297,
+          "line": 1353,
           "called": [
             "SmtMultiProof",
             "cursorAt",
@@ -26522,13 +26843,13 @@
         {
           "kind": "theorem",
           "name": "filter_range_getElem?",
-          "line": 1335,
+          "line": 1391,
           "called": []
         },
         {
           "kind": "def",
           "name": "keptOf",
-          "line": 1352,
+          "line": 1408,
           "called": [
             "emptySubtreeHash"
           ]
@@ -26536,7 +26857,7 @@
         {
           "kind": "theorem",
           "name": "gapBit_buildMultiProof",
-          "line": 1356,
+          "line": 1412,
           "called": [
             "buildMultiProof",
             "gapBit",
@@ -26551,7 +26872,7 @@
         {
           "kind": "theorem",
           "name": "expandMultiProof_buildMultiProof",
-          "line": 1377,
+          "line": 1433,
           "called": [
             "buildMultiProof",
             "cursorAt",
@@ -26568,7 +26889,7 @@
         {
           "kind": "theorem",
           "name": "foldl_setBitmaskBit_size",
-          "line": 1419,
+          "line": 1475,
           "called": [
             "setBitmaskBit",
             "setBitmaskBit_size"
@@ -26577,7 +26898,7 @@
         {
           "kind": "theorem",
           "name": "gapMask_size_buildMultiProof",
-          "line": 1426,
+          "line": 1482,
           "called": [
             "buildMultiProof",
             "foldl_setBitmaskBit_size",
@@ -26588,7 +26909,7 @@
         {
           "kind": "theorem",
           "name": "siblings_size_buildMultiProof",
-          "line": 1436,
+          "line": 1492,
           "called": [
             "SmtMultiProof.gapPopcount",
             "buildMultiProof",
@@ -26599,7 +26920,7 @@
         {
           "kind": "theorem",
           "name": "isWellFormedFor_buildMultiProof",
-          "line": 1450,
+          "line": 1506,
           "called": [
             "FaultProof",
             "LegalKernel",
@@ -28110,7 +28431,7 @@
     {
       "module": "LegalKernel.FaultProof.Smt",
       "path": "LegalKernel/FaultProof/Smt.lean",
-      "declaration_count": 70,
+      "declaration_count": 87,
       "declarations": [
         {
           "kind": "namespace",
@@ -28163,53 +28484,82 @@
         },
         {
           "kind": "def",
-          "name": "buildEmptyHashesAux",
+          "name": "buildEmptyHashesAuxWith",
           "line": 138,
           "called": [
-            "hashBytes"
+            "H"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "emptySubtreeHashesWith",
+          "line": 152,
+          "called": [
+            "H",
+            "buildEmptyHashesAuxWith",
+            "emptyLeafSeedBytes"
           ]
         },
         {
           "kind": "def",
           "name": "emptySubtreeHashes",
-          "line": 154,
+          "line": 165,
           "called": [
-            "buildEmptyHashesAux",
-            "emptyLeafSeedBytes",
+            "emptySubtreeHashesWith",
+            "hashBytes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "emptySubtreeHashesWith_hashBytes",
+          "line": 169,
+          "called": [
+            "emptySubtreeHashes",
+            "emptySubtreeHashesWith",
             "hashBytes"
           ]
         },
         {
           "kind": "theorem",
           "name": "buildEmptyHashesAux_size",
-          "line": 159,
+          "line": 174,
           "called": [
-            "buildEmptyHashesAux"
+            "H",
+            "buildEmptyHashesAuxWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "emptySubtreeHashesWith_size",
+          "line": 185,
+          "called": [
+            "H",
+            "buildEmptyHashesAux_size",
+            "emptySubtreeHashesWith"
           ]
         },
         {
           "kind": "theorem",
           "name": "emptySubtreeHashes_size",
-          "line": 169,
+          "line": 192,
           "called": [
-            "buildEmptyHashesAux_size",
-            "emptySubtreeHashes"
+            "emptySubtreeHashesWith_size",
+            "hashBytes"
           ]
         },
         {
           "kind": "theorem",
           "name": "buildEmptyHashesAux_all_32",
-          "line": 177,
+          "line": 198,
           "called": [
-            "buildEmptyHashesAux",
-            "hashBytes",
-            "hashBytes_size"
+            "H",
+            "buildEmptyHashesAuxWith"
           ]
         },
         {
           "kind": "theorem",
           "name": "emptySubtreeHashes_get_size",
-          "line": 199,
+          "line": 221,
           "called": [
             "buildEmptyHashesAux_all_32",
             "emptyLeafSeedBytes",
@@ -28220,17 +28570,66 @@
         },
         {
           "kind": "def",
-          "name": "emptySubtreeHash",
-          "line": 216,
+          "name": "emptyAt",
+          "line": 239,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "emptySubtreeHashWith",
+          "line": 243,
           "called": [
+            "H",
+            "emptyAt",
+            "emptySubtreeHashesWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "emptySubtreeHash",
+          "line": 251,
+          "called": [
+            "emptyAt",
             "emptySubtreeHashes"
           ]
         },
         {
           "kind": "theorem",
-          "name": "emptySubtreeHash_size",
-          "line": 221,
+          "name": "emptyAt_emptySubtreeHashesWith",
+          "line": 255,
           "called": [
+            "H",
+            "emptyAt",
+            "emptySubtreeHashWith",
+            "emptySubtreeHashesWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "emptyAt_emptySubtreeHashes",
+          "line": 259,
+          "called": [
+            "emptyAt",
+            "emptySubtreeHash",
+            "emptySubtreeHashes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "emptySubtreeHashWith_hashBytes",
+          "line": 263,
+          "called": [
+            "emptySubtreeHash",
+            "emptySubtreeHashWith",
+            "hashBytes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "emptySubtreeHash_size",
+          "line": 268,
+          "called": [
+            "emptyAt",
             "emptySubtreeHash",
             "emptySubtreeHashes_get_size",
             "emptySubtreeHashes_size"
@@ -28239,7 +28638,7 @@
         {
           "kind": "def",
           "name": "EmptyChainInv",
-          "line": 241,
+          "line": 288,
           "called": [
             "hashBytes"
           ]
@@ -28247,24 +28646,26 @@
         {
           "kind": "theorem",
           "name": "buildEmptyHashesAux_prefix",
-          "line": 247,
+          "line": 294,
           "called": [
-            "buildEmptyHashesAux"
+            "buildEmptyHashesAuxWith",
+            "hashBytes"
           ]
         },
         {
           "kind": "theorem",
           "name": "buildEmptyHashesAux_chain",
-          "line": 258,
+          "line": 305,
           "called": [
             "EmptyChainInv",
-            "buildEmptyHashesAux"
+            "buildEmptyHashesAuxWith",
+            "hashBytes"
           ]
         },
         {
           "kind": "theorem",
           "name": "emptySubtreeHashes_chain",
-          "line": 290,
+          "line": 337,
           "called": [
             "EmptyChainInv",
             "buildEmptyHashesAux_chain",
@@ -28276,20 +28677,23 @@
         {
           "kind": "theorem",
           "name": "emptySubtreeHash_zero",
-          "line": 301,
+          "line": 348,
           "called": [
             "buildEmptyHashesAux_prefix",
+            "emptyAt",
             "emptyLeafSeedBytes",
             "emptySubtreeHash",
             "emptySubtreeHashes",
+            "emptySubtreeHashesWith",
             "hashBytes"
           ]
         },
         {
           "kind": "theorem",
           "name": "emptySubtreeHash_succ",
-          "line": 311,
+          "line": 358,
           "called": [
+            "emptyAt",
             "emptySubtreeHash",
             "emptySubtreeHashes",
             "emptySubtreeHashes_chain",
@@ -28300,19 +28704,19 @@
         {
           "kind": "structure",
           "name": "SmtCellProof",
-          "line": 341,
+          "line": 388,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "SmtCellProof",
-          "line": 352,
+          "line": 399,
           "called": []
         },
         {
           "kind": "def",
           "name": "toWireBytes",
-          "line": 366,
+          "line": 413,
           "called": [
             "SmtCellProof"
           ]
@@ -28320,7 +28724,7 @@
         {
           "kind": "theorem",
           "name": "toWireBytes_size",
-          "line": 371,
+          "line": 418,
           "called": [
             "SmtCellProof",
             "toWireBytes"
@@ -28329,7 +28733,7 @@
         {
           "kind": "def",
           "name": "empty",
-          "line": 399,
+          "line": 446,
           "called": [
             "SmtCellProof"
           ]
@@ -28337,7 +28741,7 @@
         {
           "kind": "def",
           "name": "bitmaskBit",
-          "line": 405,
+          "line": 452,
           "called": [
             "SmtCellProof"
           ]
@@ -28345,7 +28749,7 @@
         {
           "kind": "def",
           "name": "isWellFormed",
-          "line": 422,
+          "line": 469,
           "called": [
             "SmtCellProof"
           ]
@@ -28353,7 +28757,7 @@
         {
           "kind": "theorem",
           "name": "isWellFormed_implies_all_siblings_32",
-          "line": 427,
+          "line": 474,
           "called": [
             "SmtCellProof",
             "isWellFormed"
@@ -28362,13 +28766,13 @@
         {
           "kind": "def",
           "name": "paddingHash",
-          "line": 456,
+          "line": 503,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "paddingHash_size",
-          "line": 460,
+          "line": 507,
           "called": [
             "paddingHash"
           ]
@@ -28376,25 +28780,35 @@
         {
           "kind": "def",
           "name": "encodeAsBytes",
-          "line": 471,
+          "line": 518,
           "called": [
             "Encodable"
           ]
         },
         {
           "kind": "def",
-          "name": "leafHash",
-          "line": 477,
+          "name": "leafHashWith",
+          "line": 523,
           "called": [
             "Encodable",
-            "encodeAsBytes",
-            "hashBytes"
+            "H",
+            "encodeAsBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "leafHash",
+          "line": 530,
+          "called": [
+            "Encodable",
+            "hashBytes",
+            "leafHashWith"
           ]
         },
         {
           "kind": "theorem",
           "name": "leafHash_size",
-          "line": 482,
+          "line": 535,
           "called": [
             "Encodable",
             "hashBytes_size",
@@ -28402,9 +28816,20 @@
           ]
         },
         {
+          "kind": "theorem",
+          "name": "leafHashWith_hashBytes",
+          "line": 541,
+          "called": [
+            "Encodable",
+            "hashBytes",
+            "leafHash",
+            "leafHashWith"
+          ]
+        },
+        {
           "kind": "def",
           "name": "smtStep",
-          "line": 497,
+          "line": 554,
           "called": [
             "hashBytes"
           ]
@@ -28412,13 +28837,13 @@
         {
           "kind": "def",
           "name": "smtStepPreimage",
-          "line": 506,
+          "line": 563,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "smtStep_eq_hash_preimage",
-          "line": 510,
+          "line": 567,
           "called": [
             "hashBytes",
             "smtStep",
@@ -28428,7 +28853,7 @@
         {
           "kind": "theorem",
           "name": "smtStep_size",
-          "line": 516,
+          "line": 573,
           "called": [
             "hashBytes_size",
             "smtStep"
@@ -28437,13 +28862,13 @@
         {
           "kind": "theorem",
           "name": "byteArray_append_inj_left",
-          "line": 526,
+          "line": 583,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "smtStep_inj_under_collision_free",
-          "line": 559,
+          "line": 616,
           "called": [
             "CollisionFreeOn",
             "byteArray_append_inj_left",
@@ -28456,7 +28881,7 @@
         {
           "kind": "def",
           "name": "stepPair",
-          "line": 588,
+          "line": 645,
           "called": [
             "smtStep"
           ]
@@ -28464,7 +28889,7 @@
         {
           "kind": "theorem",
           "name": "stepPair_size",
-          "line": 592,
+          "line": 649,
           "called": [
             "smtStep_size",
             "stepPair"
@@ -28473,7 +28898,7 @@
         {
           "kind": "def",
           "name": "stepPairBoth",
-          "line": 604,
+          "line": 661,
           "called": [
             "stepPair"
           ]
@@ -28481,7 +28906,7 @@
         {
           "kind": "theorem",
           "name": "foldl_stepPairBoth",
-          "line": 615,
+          "line": 672,
           "called": [
             "stepPair",
             "stepPairBoth"
@@ -28490,7 +28915,7 @@
         {
           "kind": "theorem",
           "name": "stepPairBoth_size",
-          "line": 624,
+          "line": 681,
           "called": [
             "stepPairBoth",
             "stepPair_size"
@@ -28499,7 +28924,7 @@
         {
           "kind": "def",
           "name": "keyBits",
-          "line": 629,
+          "line": 686,
           "called": [
             "BitsKey",
             "smtDepth"
@@ -28508,7 +28933,7 @@
         {
           "kind": "def",
           "name": "expandSiblingsAux",
-          "line": 642,
+          "line": 699,
           "called": [
             "SmtCellProof",
             "emptySubtreeHash",
@@ -28518,7 +28943,7 @@
         {
           "kind": "def",
           "name": "expandSiblings",
-          "line": 652,
+          "line": 709,
           "called": [
             "SmtCellProof",
             "expandSiblingsAux",
@@ -28528,7 +28953,7 @@
         {
           "kind": "def",
           "name": "smtWalk",
-          "line": 658,
+          "line": 715,
           "called": [
             "BitsKey",
             "Encodable",
@@ -28541,21 +28966,116 @@
         },
         {
           "kind": "def",
+          "name": "smtRootListAuxIn",
+          "line": 751,
+          "called": [
+            "BitsKey",
+            "Encodable",
+            "H",
+            "emptyAt",
+            "entries",
+            "leafHashWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "smtRootListAuxWith",
+          "line": 772,
+          "called": [
+            "BitsKey",
+            "Encodable",
+            "H",
+            "emptySubtreeHashesWith",
+            "entries",
+            "smtRootListAuxIn"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "smtRootListAux",
-          "line": 694,
+          "line": 780,
+          "called": [
+            "BitsKey",
+            "Encodable",
+            "emptySubtreeHashes",
+            "entries",
+            "hashBytes",
+            "smtRootListAuxIn"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "smtRootListAuxIn_emptySubtreeHashesWith",
+          "line": 785,
+          "called": [
+            "BitsKey",
+            "Encodable",
+            "H",
+            "emptySubtreeHashesWith",
+            "entries",
+            "smtRootListAuxIn",
+            "smtRootListAuxWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "smtRootListAuxIn_emptySubtreeHashes",
+          "line": 792,
+          "called": [
+            "BitsKey",
+            "Encodable",
+            "emptySubtreeHashes",
+            "entries",
+            "hashBytes",
+            "smtRootListAux",
+            "smtRootListAuxIn"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "smtRootListAuxWith_hashBytes",
+          "line": 797,
+          "called": [
+            "BitsKey",
+            "Encodable",
+            "entries",
+            "hashBytes",
+            "smtRootListAux",
+            "smtRootListAuxWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "smtRootListAux_zero_eq",
+          "line": 803,
+          "called": [
+            "BitsKey",
+            "Encodable",
+            "emptySubtreeHash",
+            "entries",
+            "leafHash",
+            "smtRootListAux",
+            "smtRootListAuxIn"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "smtRootListAux_succ_eq",
+          "line": 814,
           "called": [
             "BitsKey",
             "Encodable",
             "emptySubtreeHash",
             "entries",
             "hashBytes",
-            "leafHash"
+            "smtRootListAux",
+            "smtRootListAuxIn"
           ]
         },
         {
           "kind": "def",
           "name": "smtRoot",
-          "line": 722,
+          "line": 837,
           "called": [
             "BitsKey",
             "Encodable",
@@ -28567,7 +29087,7 @@
         {
           "kind": "theorem",
           "name": "smtRootListAux_size",
-          "line": 743,
+          "line": 858,
           "called": [
             "BitsKey",
             "Encodable",
@@ -28575,13 +29095,14 @@
             "entries",
             "hashBytes_size",
             "leafHash_size",
-            "smtRootListAux"
+            "smtRootListAux",
+            "smtRootListAux_succ_eq"
           ]
         },
         {
           "kind": "theorem",
           "name": "smtRoot_size",
-          "line": 772,
+          "line": 887,
           "called": [
             "BitsKey",
             "Encodable",
@@ -28594,13 +29115,13 @@
         {
           "kind": "def",
           "name": "setBitmaskBit",
-          "line": 803,
+          "line": 918,
           "called": []
         },
         {
           "kind": "def",
           "name": "buildSmtCellProofAux",
-          "line": 834,
+          "line": 949,
           "called": [
             "BitsKey",
             "Encodable",
@@ -28612,7 +29133,7 @@
         {
           "kind": "def",
           "name": "buildSmtCellProof",
-          "line": 883,
+          "line": 998,
           "called": [
             "BitsKey",
             "Encodable",
@@ -28627,7 +29148,7 @@
         {
           "kind": "def",
           "name": "verifySmtCellProof",
-          "line": 899,
+          "line": 1014,
           "called": [
             "BitsKey",
             "Encodable",
@@ -28638,7 +29159,7 @@
         {
           "kind": "theorem",
           "name": "verifySmtCellProof_walks_to_root",
-          "line": 916,
+          "line": 1031,
           "called": [
             "BitsKey",
             "Encodable",
@@ -28650,13 +29171,13 @@
         {
           "kind": "theorem",
           "name": "SmtCellProof.empty_isWellFormed",
-          "line": 929,
+          "line": 1044,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "verifySmtCellProof_empty_self_verifies",
-          "line": 944,
+          "line": 1059,
           "called": [
             "BitsKey",
             "Encodable",
@@ -28669,7 +29190,7 @@
         {
           "kind": "theorem",
           "name": "expandSiblingsAux_all_32",
-          "line": 971,
+          "line": 1086,
           "called": [
             "SmtCellProof",
             "emptySubtreeHash_size",
@@ -28681,7 +29202,7 @@
         {
           "kind": "theorem",
           "name": "expandSiblings_all_32",
-          "line": 1012,
+          "line": 1127,
           "called": [
             "SmtCellProof",
             "expandSiblings",
@@ -28692,7 +29213,7 @@
         {
           "kind": "theorem",
           "name": "expandSiblingsAux_length",
-          "line": 1023,
+          "line": 1138,
           "called": [
             "SmtCellProof",
             "expandSiblingsAux"
@@ -28701,7 +29222,7 @@
         {
           "kind": "theorem",
           "name": "expandSiblings_length",
-          "line": 1037,
+          "line": 1152,
           "called": [
             "SmtCellProof",
             "expandSiblings",
@@ -28712,7 +29233,7 @@
         {
           "kind": "theorem",
           "name": "keyBits_length",
-          "line": 1042,
+          "line": 1157,
           "called": [
             "BitsKey",
             "keyBits",
@@ -28722,7 +29243,7 @@
         {
           "kind": "def",
           "name": "walkPreimages",
-          "line": 1051,
+          "line": 1166,
           "called": [
             "smtStepPreimage",
             "stepPair"
@@ -28731,7 +29252,7 @@
         {
           "kind": "theorem",
           "name": "walk_leaf_inj_under_collision_free",
-          "line": 1068,
+          "line": 1183,
           "called": [
             "CollisionFreeOn",
             "hashBytes",
@@ -28745,7 +29266,7 @@
         {
           "kind": "def",
           "name": "smtCellProofPreimages",
-          "line": 1180,
+          "line": 1295,
           "called": [
             "BitsKey",
             "Encodable",
@@ -28760,7 +29281,7 @@
         {
           "kind": "theorem",
           "name": "smtCellProof_no_value_substitution",
-          "line": 1199,
+          "line": 1314,
           "called": [
             "BitsKey",
             "CollisionFreeOn",
@@ -28787,7 +29308,7 @@
         {
           "kind": "theorem",
           "name": "smtCellProof_sound_under_collision_free",
-          "line": 1269,
+          "line": 1384,
           "called": [
             "BitsKey",
             "CollisionFreeOn",
@@ -28807,7 +29328,7 @@
     {
       "module": "LegalKernel.FaultProof.SmtInjective",
       "path": "LegalKernel/FaultProof/SmtInjective.lean",
-      "declaration_count": 69,
+      "declaration_count": 81,
       "declarations": [
         {
           "kind": "namespace",
@@ -28832,17 +29353,54 @@
         },
         {
           "kind": "def",
-          "name": "emptyRootAt",
-          "line": 104,
+          "name": "emptyRootAtWith",
+          "line": 105,
           "called": [
-            "emptySubtreeHash",
+            "H",
+            "emptyLeafSeedBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "emptyRootAt",
+          "line": 110,
+          "called": [
+            "emptyRootAtWith",
+            "hashBytes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "emptyRootAtWith_hashBytes",
+          "line": 113,
+          "called": [
+            "emptyRootAt",
+            "emptyRootAtWith",
+            "hashBytes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "emptyRootAt_zero",
+          "line": 117,
+          "called": [
+            "emptyRootAt",
+            "emptySubtreeHash"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "emptyRootAt_succ",
+          "line": 121,
+          "called": [
+            "emptyRootAt",
             "hashBytes"
           ]
         },
         {
           "kind": "theorem",
           "name": "emptyRootAt_size",
-          "line": 109,
+          "line": 125,
           "called": [
             "emptyRootAt",
             "emptySubtreeHash_size",
@@ -28852,9 +29410,10 @@
         {
           "kind": "theorem",
           "name": "emptyRootAt_eq_table",
-          "line": 116,
+          "line": 132,
           "called": [
             "emptyRootAt",
+            "emptyRootAt_succ",
             "emptySubtreeHash",
             "emptySubtreeHash_succ"
           ]
@@ -28862,41 +29421,125 @@
         {
           "kind": "theorem",
           "name": "smtRootListAux_nil",
-          "line": 125,
+          "line": 141,
           "called": [
-            "SmtEntries",
             "emptyRootAt",
             "emptyRootAt_eq_table",
-            "emptySubtreeHash",
+            "emptyRootAt_succ",
             "emptySubtreeHash_succ",
-            "hashBytes",
-            "smtRootListAux"
+            "smtRootListAux",
+            "smtRootListAux_succ_eq"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "emptyRootPreimagesWith",
+          "line": 161,
+          "called": [
+            "H",
+            "emptyLeafSeedBytes",
+            "emptyRootAtWith"
           ]
         },
         {
           "kind": "def",
           "name": "emptyRootPreimages",
-          "line": 148,
+          "line": 167,
+          "called": [
+            "emptyRootPreimagesWith",
+            "hashBytes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "emptyRootPreimagesWith_hashBytes",
+          "line": 170,
+          "called": [
+            "emptyRootPreimages",
+            "emptyRootPreimagesWith",
+            "hashBytes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "emptyRootPreimages_zero",
+          "line": 174,
           "called": [
             "emptyLeafSeedBytes",
-            "emptyRootAt"
+            "emptyRootPreimages"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "emptyRootPreimages_succ",
+          "line": 177,
+          "called": [
+            "emptyRootAt",
+            "emptyRootPreimages"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "smtRootPreimagesWith",
+          "line": 182,
+          "called": [
+            "H",
+            "SmtEntries",
+            "encodeAsBytes",
+            "entries",
+            "smtRootListAuxWith"
           ]
         },
         {
           "kind": "def",
           "name": "smtRootPreimages",
-          "line": 153,
+          "line": 196,
+          "called": [
+            "SmtEntries",
+            "entries",
+            "hashBytes",
+            "smtRootPreimagesWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "smtRootPreimagesWith_hashBytes",
+          "line": 200,
+          "called": [
+            "SmtEntries",
+            "entries",
+            "hashBytes",
+            "smtRootPreimages",
+            "smtRootPreimagesWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "smtRootPreimages_zero",
+          "line": 204,
           "called": [
             "SmtEntries",
             "encodeAsBytes",
             "entries",
-            "smtRootListAux"
+            "smtRootPreimages"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "smtRootPreimages_succ",
+          "line": 216,
+          "called": [
+            "SmtEntries",
+            "entries",
+            "smtRootListAux",
+            "smtRootPreimages",
+            "smtRootPreimagesWith"
           ]
         },
         {
           "kind": "def",
           "name": "BitsDistinctBelow",
-          "line": 173,
+          "line": 235,
           "called": [
             "SmtEntries"
           ]
@@ -28904,7 +29547,7 @@
         {
           "kind": "def",
           "name": "EntriesEncodable",
-          "line": 178,
+          "line": 240,
           "called": [
             "SmtEntries"
           ]
@@ -28912,7 +29555,7 @@
         {
           "kind": "theorem",
           "name": "BitsDistinctBelow.sublist",
-          "line": 183,
+          "line": 245,
           "called": [
             "BitsDistinctBelow",
             "SmtEntries"
@@ -28921,7 +29564,7 @@
         {
           "kind": "theorem",
           "name": "BitsDistinctBelow.filter_low",
-          "line": 191,
+          "line": 253,
           "called": [
             "BitsDistinctBelow",
             "BitsDistinctBelow.sublist",
@@ -28931,7 +29574,7 @@
         {
           "kind": "theorem",
           "name": "BitsDistinctBelow.filter_high",
-          "line": 210,
+          "line": 272,
           "called": [
             "BitsDistinctBelow",
             "BitsDistinctBelow.sublist",
@@ -28941,7 +29584,7 @@
         {
           "kind": "theorem",
           "name": "EntriesEncodable.sublist",
-          "line": 225,
+          "line": 287,
           "called": [
             "EntriesEncodable",
             "SmtEntries"
@@ -28950,7 +29593,7 @@
         {
           "kind": "theorem",
           "name": "length_le_one_of_bitsDistinctBelow_zero",
-          "line": 232,
+          "line": 294,
           "called": [
             "BitsDistinctBelow",
             "SmtEntries"
@@ -28959,19 +29602,19 @@
         {
           "kind": "theorem",
           "name": "keyBit_byteArray_eq",
-          "line": 252,
+          "line": 314,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "testBit_eq_decide",
-          "line": 263,
+          "line": 325,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "byteArray_eq_of_keyBits_eq",
-          "line": 268,
+          "line": 330,
           "called": [
             "keyBit_byteArray_eq",
             "smtDepth",
@@ -28981,7 +29624,7 @@
         {
           "kind": "theorem",
           "name": "exists_keyBit_ne_of_ne",
-          "line": 295,
+          "line": 357,
           "called": [
             "byteArray_eq_of_keyBits_eq",
             "smtDepth"
@@ -28990,7 +29633,7 @@
         {
           "kind": "theorem",
           "name": "bitsDistinctBelow_of_keys_pairwise_ne",
-          "line": 305,
+          "line": 367,
           "called": [
             "BitsDistinctBelow",
             "SmtEntries",
@@ -29001,7 +29644,7 @@
         {
           "kind": "theorem",
           "name": "encodeAsBytes_data_toList",
-          "line": 320,
+          "line": 382,
           "called": [
             "Encodable",
             "encodeAsBytes"
@@ -29010,7 +29653,7 @@
         {
           "kind": "theorem",
           "name": "encodeAsBytes_size_ge_nine",
-          "line": 327,
+          "line": 389,
           "called": [
             "cborHeadEncode",
             "encodeAsBytes",
@@ -29021,7 +29664,7 @@
         {
           "kind": "theorem",
           "name": "leafHash_inj_under_collision_free",
-          "line": 342,
+          "line": 404,
           "called": [
             "CollisionFreeOn",
             "DecodeError",
@@ -29037,11 +29680,12 @@
         {
           "kind": "theorem",
           "name": "leafHash_ne_emptyRootAt_zero",
-          "line": 382,
+          "line": 444,
           "called": [
             "CollisionFreeOn",
             "emptyLeafSeedBytes",
             "emptyRootAt",
+            "emptyRootAt_zero",
             "emptySubtreeHash_zero",
             "encodeAsBytes",
             "encodeAsBytes_size_ge_nine",
@@ -29052,7 +29696,7 @@
         {
           "kind": "theorem",
           "name": "filter_partition_ne_nil",
-          "line": 409,
+          "line": 471,
           "called": [
             "SmtEntries"
           ]
@@ -29060,7 +29704,7 @@
         {
           "kind": "theorem",
           "name": "smtRootListAux_ne_emptyRootAt_under_collision_free",
-          "line": 429,
+          "line": 491,
           "called": [
             "BitsDistinctBelow",
             "BitsDistinctBelow.filter_high",
@@ -29072,20 +29716,26 @@
             "byteArray_append_inj_left",
             "emptyRootAt",
             "emptyRootAt_size",
+            "emptyRootAt_succ",
             "emptyRootPreimages",
+            "emptyRootPreimages_succ",
+            "emptyRootPreimages_zero",
             "filter_partition_ne_nil",
             "hashBytes",
             "leafHash_ne_emptyRootAt_zero",
             "length_le_one_of_bitsDistinctBelow_zero",
             "smtRootListAux",
             "smtRootListAux_size",
-            "smtRootPreimages"
+            "smtRootListAux_succ_eq",
+            "smtRootPreimages",
+            "smtRootPreimages_succ",
+            "smtRootPreimages_zero"
           ]
         },
         {
           "kind": "theorem",
           "name": "perm_partition",
-          "line": 515,
+          "line": 577,
           "called": [
             "SmtEntries"
           ]
@@ -29093,7 +29743,7 @@
         {
           "kind": "theorem",
           "name": "smtRootListAux_perm_of_eq_under_collision_free",
-          "line": 531,
+          "line": 593,
           "called": [
             "BitsDistinctBelow",
             "BitsDistinctBelow.filter_high",
@@ -29104,6 +29754,7 @@
             "SmtEntries",
             "byteArray_append_inj_left",
             "emptyRootPreimages",
+            "emptyRootPreimages_zero",
             "hashBytes",
             "leafHash_inj_under_collision_free",
             "leafHash_ne_emptyRootAt_zero",
@@ -29113,13 +29764,16 @@
             "smtRootListAux_ne_emptyRootAt_under_collision_free",
             "smtRootListAux_nil",
             "smtRootListAux_size",
-            "smtRootPreimages"
+            "smtRootListAux_succ_eq",
+            "smtRootPreimages",
+            "smtRootPreimages_succ",
+            "smtRootPreimages_zero"
           ]
         },
         {
           "kind": "theorem",
           "name": "walk_inj_under_collision_free",
-          "line": 709,
+          "line": 771,
           "called": [
             "CollisionFreeOn",
             "hashBytes",
@@ -29133,7 +29787,7 @@
         {
           "kind": "def",
           "name": "smtUpdateRoot",
-          "line": 788,
+          "line": 850,
           "called": [
             "BitsKey",
             "Encodable",
@@ -29144,7 +29798,7 @@
         {
           "kind": "theorem",
           "name": "smtUpdateRoot_size",
-          "line": 794,
+          "line": 856,
           "called": [
             "BitsKey",
             "Encodable",
@@ -29159,7 +29813,7 @@
         {
           "kind": "theorem",
           "name": "smtUpdateRoot_verifies",
-          "line": 813,
+          "line": 875,
           "called": [
             "BitsKey",
             "Encodable",
@@ -29172,7 +29826,7 @@
         {
           "kind": "theorem",
           "name": "smtUpdateRoot_proof_independent",
-          "line": 828,
+          "line": 890,
           "called": [
             "BitsKey",
             "CollisionFreeOn",
@@ -29197,13 +29851,13 @@
         {
           "kind": "def",
           "name": "keyBitsUpTo",
-          "line": 884,
+          "line": 946,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "keyBits_eq_keyBitsUpTo",
-          "line": 888,
+          "line": 950,
           "called": [
             "keyBits",
             "keyBitsUpTo",
@@ -29213,7 +29867,7 @@
         {
           "kind": "theorem",
           "name": "keyBitsUpTo_length",
-          "line": 892,
+          "line": 954,
           "called": [
             "keyBitsUpTo"
           ]
@@ -29221,7 +29875,7 @@
         {
           "kind": "def",
           "name": "canonicalSiblings",
-          "line": 900,
+          "line": 962,
           "called": [
             "SmtEntries",
             "entries",
@@ -29231,7 +29885,7 @@
         {
           "kind": "theorem",
           "name": "canonicalSiblings_length",
-          "line": 911,
+          "line": 973,
           "called": [
             "SmtEntries",
             "canonicalSiblings",
@@ -29242,7 +29896,7 @@
         {
           "kind": "theorem",
           "name": "canonicalSiblings_walks_to_root",
-          "line": 934,
+          "line": 996,
           "called": [
             "BitsDistinctBelow",
             "BitsDistinctBelow.filter_high",
@@ -29257,6 +29911,7 @@
             "leafHash",
             "length_le_one_of_bitsDistinctBelow_zero",
             "smtRootListAux",
+            "smtRootListAux_succ_eq",
             "smtStep",
             "stepPair"
           ]
@@ -29264,7 +29919,7 @@
         {
           "kind": "theorem",
           "name": "canonicalSiblings_verifies",
-          "line": 995,
+          "line": 1057,
           "called": [
             "BitsDistinctBelow",
             "SmtEntries",
@@ -29281,7 +29936,7 @@
         {
           "kind": "def",
           "name": "smtWalkFrom",
-          "line": 1013,
+          "line": 1075,
           "called": [
             "SmtCellProof",
             "expandSiblings",
@@ -29292,7 +29947,7 @@
         {
           "kind": "theorem",
           "name": "smtWalk_eq_smtWalkFrom",
-          "line": 1018,
+          "line": 1080,
           "called": [
             "SmtCellProof",
             "leafHash",
@@ -29303,7 +29958,7 @@
         {
           "kind": "def",
           "name": "smtWalkPairFrom",
-          "line": 1033,
+          "line": 1095,
           "called": [
             "SmtCellProof",
             "expandSiblings",
@@ -29314,7 +29969,7 @@
         {
           "kind": "theorem",
           "name": "smtWalkPairFrom_eq",
-          "line": 1039,
+          "line": 1101,
           "called": [
             "SmtCellProof",
             "foldl_stepPairBoth",
@@ -29325,7 +29980,7 @@
         {
           "kind": "def",
           "name": "bucketAt",
-          "line": 1060,
+          "line": 1122,
           "called": [
             "SmtEntries",
             "entries"
@@ -29334,19 +29989,20 @@
         {
           "kind": "theorem",
           "name": "canonicalSiblings_walks_from_bucket",
-          "line": 1072,
+          "line": 1134,
           "called": [
             "SmtEntries",
             "bucketAt",
             "canonicalSiblings",
             "canonicalSiblings_length",
-            "emptyRootAt",
+            "emptyRootAt_succ",
             "entries",
             "hashBytes",
             "keyBitsUpTo",
             "keyBitsUpTo_length",
             "smtRootListAux",
             "smtRootListAux_nil",
+            "smtRootListAux_succ_eq",
             "smtStep",
             "stepPair"
           ]
@@ -29354,7 +30010,7 @@
         {
           "kind": "theorem",
           "name": "bucketAt_subset",
-          "line": 1140,
+          "line": 1202,
           "called": [
             "SmtEntries",
             "bucketAt",
@@ -29364,7 +30020,7 @@
         {
           "kind": "theorem",
           "name": "bucketAt_bits",
-          "line": 1158,
+          "line": 1220,
           "called": [
             "SmtEntries",
             "bucketAt",
@@ -29375,7 +30031,7 @@
         {
           "kind": "theorem",
           "name": "bucketAt_eq_nil_of_not_mem",
-          "line": 1183,
+          "line": 1245,
           "called": [
             "SmtEntries",
             "bucketAt",
@@ -29389,7 +30045,7 @@
         {
           "kind": "theorem",
           "name": "canonicalSiblings_walks_to_root_absent",
-          "line": 1202,
+          "line": 1264,
           "called": [
             "SmtEntries",
             "bucketAt_eq_nil_of_not_mem",
@@ -29406,13 +30062,13 @@
         {
           "kind": "theorem",
           "name": "perm_of_nodup_of_mem_iff",
-          "line": 1231,
+          "line": 1293,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "smtRootListAux_perm",
-          "line": 1260,
+          "line": 1322,
           "called": [
             "BitsDistinctBelow",
             "BitsDistinctBelow.filter_high",
@@ -29420,13 +30076,14 @@
             "SmtEntries",
             "hashBytes",
             "length_le_one_of_bitsDistinctBelow_zero",
-            "smtRootListAux"
+            "smtRootListAux",
+            "smtRootListAux_succ_eq"
           ]
         },
         {
           "kind": "theorem",
           "name": "canonicalSiblings_perm",
-          "line": 1309,
+          "line": 1371,
           "called": [
             "BitsDistinctBelow",
             "BitsDistinctBelow.filter_high",
@@ -29440,7 +30097,7 @@
         {
           "kind": "def",
           "name": "dropKey",
-          "line": 1355,
+          "line": 1417,
           "called": [
             "SmtEntries",
             "entries"
@@ -29449,7 +30106,7 @@
         {
           "kind": "theorem",
           "name": "dropKey_filter",
-          "line": 1360,
+          "line": 1422,
           "called": [
             "SmtEntries",
             "dropKey",
@@ -29459,7 +30116,7 @@
         {
           "kind": "theorem",
           "name": "nodup_of_bitsDistinct",
-          "line": 1371,
+          "line": 1433,
           "called": [
             "BitsDistinctBelow",
             "SmtEntries"
@@ -29468,7 +30125,7 @@
         {
           "kind": "theorem",
           "name": "nodup_dropKey",
-          "line": 1378,
+          "line": 1440,
           "called": [
             "BitsDistinctBelow",
             "SmtEntries",
@@ -29479,7 +30136,7 @@
         {
           "kind": "theorem",
           "name": "dropKey_eq_self",
-          "line": 1384,
+          "line": 1446,
           "called": [
             "SmtEntries",
             "dropKey",
@@ -29489,7 +30146,7 @@
         {
           "kind": "theorem",
           "name": "canonicalSiblings_eq_of_dropKey_perm",
-          "line": 1406,
+          "line": 1468,
           "called": [
             "BitsDistinctBelow",
             "BitsDistinctBelow.filter_high",
@@ -29506,7 +30163,7 @@
         {
           "kind": "theorem",
           "name": "bucketAt_sublist",
-          "line": 1465,
+          "line": 1527,
           "called": [
             "SmtEntries",
             "bucketAt",
@@ -29516,7 +30173,7 @@
         {
           "kind": "theorem",
           "name": "length_bucketAt_le_one",
-          "line": 1484,
+          "line": 1546,
           "called": [
             "BitsDistinctBelow",
             "BitsDistinctBelow.sublist",
@@ -29530,7 +30187,7 @@
         {
           "kind": "theorem",
           "name": "mem_bucketAt_of_mem",
-          "line": 1504,
+          "line": 1566,
           "called": [
             "SmtEntries",
             "bucketAt",
@@ -29540,7 +30197,7 @@
         {
           "kind": "theorem",
           "name": "bucketAt_eq_singleton_of_mem",
-          "line": 1523,
+          "line": 1585,
           "called": [
             "BitsDistinctBelow",
             "SmtEntries",
@@ -29553,7 +30210,7 @@
         {
           "kind": "theorem",
           "name": "smtRootListAux_update_single",
-          "line": 1548,
+          "line": 1610,
           "called": [
             "BitsDistinctBelow",
             "SmtEntries",
@@ -29571,7 +30228,7 @@
         {
           "kind": "theorem",
           "name": "smtRootListAux_update_to_present",
-          "line": 1560,
+          "line": 1622,
           "called": [
             "BitsDistinctBelow",
             "SmtEntries",
@@ -29589,7 +30246,7 @@
         {
           "kind": "theorem",
           "name": "smtRootListAux_update_to_absent",
-          "line": 1576,
+          "line": 1638,
           "called": [
             "BitsDistinctBelow",
             "SmtEntries",
@@ -29608,7 +30265,7 @@
         {
           "kind": "def",
           "name": "smtWalkPairPreimages",
-          "line": 1599,
+          "line": 1661,
           "called": [
             "SmtCellProof",
             "expandSiblings",
@@ -29619,7 +30276,7 @@
         {
           "kind": "theorem",
           "name": "smtWalkFrom_proof_independent",
-          "line": 1609,
+          "line": 1671,
           "called": [
             "CollisionFreeOn",
             "FaultProof",
@@ -29642,18 +30299,18 @@
     {
       "module": "LegalKernel.FaultProof.StateCells",
       "path": "LegalKernel/FaultProof/StateCells.lean",
-      "declaration_count": 12,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 54,
+          "line": 55,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "FaultProof",
-          "line": 55,
+          "line": 56,
           "called": [
             "LegalKernel.Authority",
             "LegalKernel.Bridge"
@@ -29662,7 +30319,7 @@
         {
           "kind": "def",
           "name": "singletonCellTags",
-          "line": 64,
+          "line": 65,
           "called": [
             "CellTag"
           ]
@@ -29670,7 +30327,7 @@
         {
           "kind": "def",
           "name": "stateCellTags",
-          "line": 80,
+          "line": 81,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -29680,21 +30337,43 @@
         },
         {
           "kind": "def",
-          "name": "stateCellEntries",
-          "line": 110,
+          "name": "stateCellEntriesWith",
+          "line": 96,
           "called": [
             "ExtendedState",
+            "H",
             "canonicalAbsentValue",
             "es",
             "getCellValue",
-            "smtCellKey",
+            "smtCellKeyWith",
             "stateCellTags"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "stateCellEntries",
+          "line": 120,
+          "called": [
+            "ExtendedState",
+            "es",
+            "stateCellEntriesWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "stateCellEntriesWith_hashBytes",
+          "line": 124,
+          "called": [
+            "ExtendedState",
+            "es",
+            "stateCellEntries",
+            "stateCellEntriesWith"
           ]
         },
         {
           "kind": "theorem",
           "name": "mem_stateCellEntries_of_ne_absent",
-          "line": 116,
+          "line": 128,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -29709,21 +30388,36 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_spec",
-          "line": 129,
+          "line": 141,
           "called": [
             "ExtendedState",
             "canonicalAbsentValue",
             "es",
             "getCellValue",
             "smtCellKey",
+            "smtCellKeyWith_hashBytes",
             "stateCellEntries",
             "stateCellTags"
           ]
         },
         {
           "kind": "def",
+          "name": "commitExtendedStateWith",
+          "line": 161,
+          "called": [
+            "ExtendedState",
+            "H",
+            "StateCommit",
+            "es",
+            "smtDepth",
+            "smtRootListAuxWith",
+            "stateCellEntriesWith"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "commitExtendedState",
-          "line": 155,
+          "line": 172,
           "called": [
             "ExtendedState",
             "StateCommit",
@@ -29735,8 +30429,19 @@
         },
         {
           "kind": "theorem",
+          "name": "commitExtendedStateWith_hashBytes",
+          "line": 176,
+          "called": [
+            "ExtendedState",
+            "commitExtendedState",
+            "commitExtendedStateWith",
+            "es"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "commitExtendedState_size",
-          "line": 160,
+          "line": 181,
           "called": [
             "ExtendedState",
             "commitExtendedState",
@@ -29748,7 +30453,7 @@
         {
           "kind": "theorem",
           "name": "singleton_tags_enumerated",
-          "line": 172,
+          "line": 193,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -29760,7 +30465,7 @@
         {
           "kind": "theorem",
           "name": "balance_tag_enumerated",
-          "line": 179,
+          "line": 200,
           "called": [
             "ActorId",
             "Amount",
@@ -29774,7 +30479,7 @@
         {
           "kind": "theorem",
           "name": "epochBudget_tag_enumerated",
-          "line": 195,
+          "line": 216,
           "called": [
             "ActorBudget",
             "ActorId",
@@ -29790,7 +30495,7 @@
     {
       "module": "LegalKernel.FaultProof.StateCellsInjective",
       "path": "LegalKernel/FaultProof/StateCellsInjective.lean",
-      "declaration_count": 40,
+      "declaration_count": 45,
       "declarations": [
         {
           "kind": "namespace",
@@ -29969,22 +30674,46 @@
         },
         {
           "kind": "def",
-          "name": "stateCommitSmtPreimages",
+          "name": "stateCommitSmtPreimagesWith",
           "line": 380,
           "called": [
             "ExtendedState",
-            "emptyRootPreimages",
+            "H",
+            "emptyRootPreimagesWith",
             "es",
             "smtDepth",
-            "smtRootPreimages",
-            "stateCellEntries",
+            "smtRootPreimagesWith",
+            "stateCellEntriesWith",
             "stateCellKeyPreimages"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "stateCommitSmtPreimages",
+          "line": 388,
+          "called": [
+            "ExtendedState",
+            "es",
+            "hashBytes",
+            "stateCommitSmtPreimagesWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "stateCommitSmtPreimagesWith_hashBytes",
+          "line": 392,
+          "called": [
+            "ExtendedState",
+            "es",
+            "hashBytes",
+            "stateCommitSmtPreimages",
+            "stateCommitSmtPreimagesWith"
           ]
         },
         {
           "kind": "theorem",
           "name": "entries_key_size",
-          "line": 388,
+          "line": 397,
           "called": [
             "ExtendedState",
             "es",
@@ -29996,7 +30725,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_keys_pairwise_ne",
-          "line": 395,
+          "line": 404,
           "called": [
             "CellTag",
             "CollisionFreeOn",
@@ -30014,7 +30743,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_bitsDistinct",
-          "line": 420,
+          "line": 429,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -30039,7 +30768,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_encodable",
-          "line": 452,
+          "line": 461,
           "called": [
             "EntriesEncodable",
             "ExtendedState",
@@ -30053,7 +30782,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_perm_of_commitSmt_eq",
-          "line": 464,
+          "line": 473,
           "called": [
             "CollisionFreeOn",
             "ExtendedState",
@@ -30073,7 +30802,7 @@
         {
           "kind": "theorem",
           "name": "cell_transfer",
-          "line": 485,
+          "line": 494,
           "called": [
             "CellTag",
             "CollisionFreeOn",
@@ -30095,7 +30824,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedState_determines_cells",
-          "line": 517,
+          "line": 526,
           "called": [
             "CellTag",
             "CollisionFreeOn",
@@ -30116,11 +30845,46 @@
         },
         {
           "kind": "def",
+          "name": "cellLeafWith",
+          "line": 580,
+          "called": [
+            "CellTag",
+            "H",
+            "canonicalAbsentValue",
+            "emptyRootAtWith",
+            "leafHashWith",
+            "smtCellKeyWith"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "cellLeaf",
-          "line": 570,
+          "line": 585,
+          "called": [
+            "CellTag",
+            "cellLeafWith",
+            "hashBytes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "cellLeafWith_hashBytes",
+          "line": 589,
+          "called": [
+            "CellTag",
+            "cellLeaf",
+            "cellLeafWith",
+            "hashBytes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "cellLeaf_eq",
+          "line": 594,
           "called": [
             "CellTag",
             "canonicalAbsentValue",
+            "cellLeaf",
             "emptyRootAt",
             "leafHash",
             "smtCellKey"
@@ -30129,7 +30893,7 @@
         {
           "kind": "def",
           "name": "verifyStateCellProof",
-          "line": 575,
+          "line": 600,
           "called": [
             "CellTag",
             "SmtCellProof",
@@ -30142,7 +30906,7 @@
         {
           "kind": "def",
           "name": "buildStateCellProof",
-          "line": 581,
+          "line": 606,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -30158,7 +30922,7 @@
         {
           "kind": "theorem",
           "name": "canonicalSiblings_verifies_present",
-          "line": 590,
+          "line": 615,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -30167,6 +30931,7 @@
             "canonicalSiblings",
             "canonicalSiblings_walks_to_root",
             "cellLeaf",
+            "cellLeaf_eq",
             "commitExtendedState",
             "es",
             "getCellValue",
@@ -30182,7 +30947,7 @@
         {
           "kind": "theorem",
           "name": "canonicalSiblings_verifies_absent",
-          "line": 617,
+          "line": 642,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -30190,6 +30955,7 @@
             "canonicalSiblings",
             "canonicalSiblings_walks_to_root_absent",
             "cellLeaf",
+            "cellLeaf_eq",
             "commitExtendedState",
             "entries_key_size",
             "es",
@@ -30207,7 +30973,7 @@
         {
           "kind": "def",
           "name": "buildCellProofWithOpening",
-          "line": 647,
+          "line": 672,
           "called": [
             "CellProof",
             "CellTag",
@@ -30220,7 +30986,7 @@
         {
           "kind": "theorem",
           "name": "buildCellProofWithOpening_eq_buildCellProof_fields",
-          "line": 654,
+          "line": 679,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -30232,11 +30998,12 @@
         {
           "kind": "theorem",
           "name": "cellLeaf_size",
-          "line": 676,
+          "line": 701,
           "called": [
             "CellTag",
             "canonicalAbsentValue",
             "cellLeaf",
+            "cellLeaf_eq",
             "emptyRootAt_size",
             "leafHash_size"
           ]
@@ -30244,7 +31011,7 @@
         {
           "kind": "def",
           "name": "updateStateCellRoot",
-          "line": 686,
+          "line": 711,
           "called": [
             "CellTag",
             "SmtCellProof",
@@ -30257,7 +31024,7 @@
         {
           "kind": "theorem",
           "name": "canonicalSiblings_updates_root",
-          "line": 697,
+          "line": 722,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -30265,6 +31032,7 @@
             "canonicalAbsentValue",
             "canonicalSiblings",
             "cellLeaf",
+            "cellLeaf_eq",
             "commitExtendedState",
             "dropKey",
             "entries_key_size",
@@ -30287,7 +31055,7 @@
         {
           "kind": "theorem",
           "name": "updateStateCellRoot_eq_commit_of_canonical",
-          "line": 737,
+          "line": 762,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -30312,7 +31080,7 @@
         {
           "kind": "theorem",
           "name": "updateStateCellRoot_proof_independent",
-          "line": 762,
+          "line": 787,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -30332,7 +31100,7 @@
         {
           "kind": "theorem",
           "name": "mem_dropKey_stateCellEntries_iff",
-          "line": 803,
+          "line": 828,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -30351,7 +31119,7 @@
         {
           "kind": "theorem",
           "name": "mem_stateCellEntries_iff",
-          "line": 826,
+          "line": 851,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -30369,7 +31137,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_perm_of_cells_agree",
-          "line": 842,
+          "line": 867,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -30386,7 +31154,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedState_eq_of_cells_agree",
-          "line": 877,
+          "line": 902,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -30403,7 +31171,7 @@
         {
           "kind": "theorem",
           "name": "dropKey_stateCellEntries_perm_of_agree_off",
-          "line": 895,
+          "line": 920,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -30484,15 +31252,18 @@
             "SmtMultiProof",
             "StateCommit",
             "cells",
+            "frontierShapeOkWith_hashBytes",
             "frontierShapeOk_nil_of_cons",
             "kernelStepApply",
-            "verifierPostRootMulti"
+            "multiFrontierOfWith_hashBytes",
+            "verifierPostRootMulti",
+            "verifierPostRootMultiWith"
           ]
         },
         {
           "kind": "instance",
           "name": "instDecidableKernelStepApplySome",
-          "line": 166,
+          "line": 167,
           "called": [
             "KernelStep",
             "StateCommit",
@@ -30503,7 +31274,7 @@
         {
           "kind": "def",
           "name": "chainKernelStepApply",
-          "line": 177,
+          "line": 178,
           "called": [
             "KernelStep",
             "StateCommit",
@@ -30513,7 +31284,7 @@
         {
           "kind": "theorem",
           "name": "chainKernelStepApply_empty",
-          "line": 189,
+          "line": 190,
           "called": [
             "StateCommit",
             "chainKernelStepApply"
@@ -30522,7 +31293,7 @@
         {
           "kind": "theorem",
           "name": "chainKernelStepApply_singleton_match",
-          "line": 198,
+          "line": 199,
           "called": [
             "KernelStep",
             "StateCommit",
@@ -30533,7 +31304,7 @@
         {
           "kind": "theorem",
           "name": "chainKernelStepApply_split",
-          "line": 214,
+          "line": 215,
           "called": [
             "KernelStep",
             "StateCommit",
@@ -30545,7 +31316,7 @@
         {
           "kind": "def",
           "name": "buildKernelStep",
-          "line": 260,
+          "line": 261,
           "called": [
             "ExtendedState",
             "KernelStep",
@@ -30559,7 +31330,7 @@
         {
           "kind": "theorem",
           "name": "buildKernelStep_preStateCommit",
-          "line": 274,
+          "line": 275,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -30571,7 +31342,7 @@
         {
           "kind": "theorem",
           "name": "buildKernelStep_postStateCommit",
-          "line": 287,
+          "line": 288,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -30583,7 +31354,7 @@
         {
           "kind": "theorem",
           "name": "kernelStepApply_canonical",
-          "line": 313,
+          "line": 314,
           "called": [
             "ExtendedState",
             "FaultProof",
@@ -32060,7 +32831,7 @@
     {
       "module": "LegalKernel.FaultProof.Terminate",
       "path": "LegalKernel/FaultProof/Terminate.lean",
-      "declaration_count": 29,
+      "declaration_count": 33,
       "declarations": [
         {
           "kind": "namespace",
@@ -32277,47 +33048,100 @@
         },
         {
           "kind": "def",
-          "name": "multiFrontierOf",
-          "line": 406,
+          "name": "multiFrontierOfWith",
+          "line": 401,
           "called": [
             "Action",
             "ActorId",
             "CellTag",
-            "frontierOf",
+            "H",
+            "frontierOfWith",
             "verifierWriteCells"
           ]
         },
         {
           "kind": "def",
-          "name": "verifierPostRootMulti",
-          "line": 432,
+          "name": "multiFrontierOf",
+          "line": 412,
+          "called": [
+            "Action",
+            "ActorId",
+            "CellTag",
+            "hashBytes",
+            "multiFrontierOfWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "multiFrontierOfWith_hashBytes",
+          "line": 417,
+          "called": [
+            "Action",
+            "ActorId",
+            "hashBytes",
+            "multiFrontierOf",
+            "multiFrontierOfWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "verifierPostRootMultiWith",
+          "line": 424,
           "called": [
             "Action",
             "ActorId",
             "FaultProofAdjudicable",
+            "H",
             "MultiBundle",
             "OpenedLeaf",
             "StateCommit",
             "bundleBalanceReader",
             "bundleNextWdId",
             "bundleValueAt",
-            "cellLeaf",
+            "cellLeafWith",
             "derivedCellValue",
             "expandMultiProof",
-            "frontierShapeOk",
-            "multiFrontierOf",
+            "frontierShapeOkWith",
+            "multiFrontierOfWith",
             "multiGapLevels",
-            "multiWalk",
+            "multiWalkWith",
             "plannedBalances",
-            "smtCellKey",
+            "smtCellKeyWith",
             "smtDepth",
             "verifierWriteCells"
           ]
         },
         {
           "kind": "def",
-          "name": "stepMultiBundle",
+          "name": "verifierPostRootMulti",
+          "line": 496,
+          "called": [
+            "Action",
+            "ActorId",
+            "MultiBundle",
+            "StateCommit",
+            "hashBytes",
+            "verifierPostRootMultiWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMultiWith_hashBytes",
           "line": 501,
+          "called": [
+            "Action",
+            "ActorId",
+            "MultiBundle",
+            "StateCommit",
+            "hashBytes",
+            "verifierPostRootMulti",
+            "verifierPostRootMultiWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "stepMultiBundle",
+          "line": 525,
           "called": [
             "ExtendedState",
             "MultiBundle",
@@ -32338,7 +33162,7 @@
         {
           "kind": "theorem",
           "name": "bundleValueAt_stepMultiBundle",
-          "line": 525,
+          "line": 549,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -32353,7 +33177,7 @@
         {
           "kind": "theorem",
           "name": "mem_multiFrontierOf_of_writeCells",
-          "line": 572,
+          "line": 596,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -32368,7 +33192,7 @@
         {
           "kind": "theorem",
           "name": "budgetPolicy_mem_multiFrontierOf",
-          "line": 583,
+          "line": 607,
           "called": [
             "ExtendedState",
             "KeyInjectiveOn",
@@ -32382,7 +33206,7 @@
         {
           "kind": "theorem",
           "name": "bundleBalanceReader_stepMultiBundle",
-          "line": 598,
+          "line": 622,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -32402,7 +33226,7 @@
         {
           "kind": "theorem",
           "name": "plannedBalances_stepMultiBundle",
-          "line": 629,
+          "line": 653,
           "called": [
             "Action.writeCells",
             "ActorId",
@@ -32450,7 +33274,7 @@
         {
           "kind": "theorem",
           "name": "mem_vwc_of_mem_frontier",
-          "line": 725,
+          "line": 749,
           "called": [
             "Action",
             "ActorId",
@@ -32464,7 +33288,7 @@
         {
           "kind": "theorem",
           "name": "plannedBalanceAt_correct",
-          "line": 750,
+          "line": 774,
           "called": [
             "Action.writeCells",
             "ActorId",
@@ -32512,7 +33336,7 @@
         {
           "kind": "theorem",
           "name": "derivedCellValue_correct",
-          "line": 925,
+          "line": 949,
           "called": [
             "Action.writeCells",
             "ActorId",
@@ -32573,7 +33397,7 @@
         {
           "kind": "theorem",
           "name": "plannedBalances_stateBalanceReader_isSome",
-          "line": 1090,
+          "line": 1114,
           "called": [
             "Action",
             "ActorId",
@@ -32600,7 +33424,7 @@
         {
           "kind": "theorem",
           "name": "postOpened_eq_openedOf",
-          "line": 1129,
+          "line": 1153,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -32617,6 +33441,7 @@
             "getCellValue",
             "multiFrontierOf",
             "openedOf",
+            "openedOf_eq",
             "plannedBalances",
             "productionApplyBudget",
             "productionApplyBudget_budgetPolicy",
@@ -32629,7 +33454,7 @@
         {
           "kind": "theorem",
           "name": "stepMultiFold_eq_commit_post",
-          "line": 1200,
+          "line": 1224,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -32665,7 +33490,7 @@
         {
           "kind": "def",
           "name": "stepMultiPostRoot",
-          "line": 1247,
+          "line": 1271,
           "called": [
             "ExtendedState",
             "FaultProof",
@@ -62315,6 +63140,7 @@
             "frontierOf",
             "frontierOf_keys_nodup",
             "frontierShapeOk",
+            "frontierShapeOk_eq",
             "gapCount",
             "gapCountClosed",
             "keysSeparated_cellTags",
@@ -62417,6 +63243,105 @@
             "applyTransition_rejects_response_without_pendingMidpoint",
             "applyTransition_submitMidpoint_rejects_iff_degenerate",
             "assert"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.FaultProof.HashGeneric",
+      "path": "LegalKernel/Test/FaultProof/HashGeneric.lean",
+      "declaration_count": 5,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.FaultProof.HashGeneric",
+          "line": 39,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "otherHash",
+          "line": 42,
+          "called": [
+            "hashBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "base",
+          "line": 45,
+          "called": [
+            "BalanceMap",
+            "ExtendedState",
+            "ExtendedState.empty",
+            "ResourceId",
+            "compare"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "cellsWith",
+          "line": 52,
+          "called": [
+            "CellTag",
+            "H",
+            "frontierOfWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 56,
+          "called": [
+            "Action",
+            "ActorId",
+            "CellTag",
+            "ExtendedState",
+            "H",
+            "LegalKernel.Test.FaultProof.HashGeneric",
+            "MultiBundle",
+            "OpenedLeaf",
+            "SmtEntries",
+            "StateCommit",
+            "TestCase",
+            "assert",
+            "assertEq",
+            "base",
+            "cellLeaf",
+            "cellLeafWith",
+            "cellsWith",
+            "commitExtendedState",
+            "commitExtendedStateWith",
+            "emptyRootPreimages",
+            "emptyRootPreimagesWith",
+            "entries",
+            "es",
+            "frontierOf",
+            "frontierOfWith",
+            "hashBytes",
+            "multiSiblings",
+            "multiSiblingsWith",
+            "multiWalk",
+            "multiWalkWith",
+            "opened",
+            "openedOf",
+            "openedOfWith",
+            "otherHash",
+            "pathSorted",
+            "pathSortedWith",
+            "smtCellKey",
+            "smtCellKeyWith",
+            "smtDepth",
+            "smtRootListAux",
+            "smtRootListAuxWith",
+            "smtRootPreimages",
+            "smtRootPreimagesWith",
+            "stateCellEntries",
+            "stateCellEntriesWith",
+            "stateCommitSmtPreimages",
+            "stateCommitSmtPreimagesWith",
+            "verifierPostRootMulti",
+            "verifierPostRootMultiWith"
           ]
         }
       ]
@@ -77543,7 +78468,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 241,
+          "line": 242,
           "called": [
             "failed",
             "runAll"

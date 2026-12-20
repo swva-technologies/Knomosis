@@ -184,6 +184,7 @@ import LegalKernel.Test.FaultProof.Frontier
 import LegalKernel.Test.Bridge.CrossCheck.MultiProof
 import LegalKernel.Test.Bridge.CrossCheck.ActionsRootBatch
 import LegalKernel.Test.FaultProof.MultiProof
+import LegalKernel.Test.FaultProof.HashGeneric
 import LegalKernel.Test.FaultProof.StepWriteSets
 import LegalKernel.Test.FaultProof.Terminate
 import LegalKernel.Test.FaultProof.SubStep
@@ -468,6 +469,8 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.Frontier.tests)
   failed := failed + (← runAll "faultproof-multiproof"
                                     LegalKernel.Test.FaultProof.MultiProof.tests)
+  failed := failed + (← runAll "faultproof-hash-generic"
+                                    LegalKernel.Test.FaultProof.HashGeneric.tests)
   failed := failed + (← runAll "crosscheck-smt-multi-proof"
                         LegalKernel.Test.Bridge.CrossCheck.MultiProof.tests)
   failed := failed + (← runAll "crosscheck-actions-root-batch"
