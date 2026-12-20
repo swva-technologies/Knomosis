@@ -410,7 +410,7 @@ modifying any non-TCB property needs one reviewer.
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open; the GP.8.5 v2 receipt gate is built, not wired (AD.7) |
 | AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 69 closed, 5 superseded, 8 accepted, 44 open (15 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
-| — | Post-audit remediation (`docs/planning/remediation_plan.md`) | Phase 0 in progress; M1 to M5 ahead |
+| — | Post-audit remediation (`docs/planning/remediation_plan.md`) | Phase 0 complete; Phase 1 in progress; M1 to M5 ahead |
 | 7 | Genesis Plan phase 7: advanced capabilities | Frozen until M4 |
 
 Read `docs/planning/remediation_plan.md` before starting new work.
@@ -440,7 +440,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.5`) is the single build identifier,
+`lakefile.lean`, currently `0.14.6`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

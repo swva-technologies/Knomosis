@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "c105fac96c15f251dc03571d374a8a60a65fe00d70f21d084076d9ab5dbec978"
+    "source_digest": "30021d32cd908ef53a38edae5cf759168328483a3946094b542a3d971c15fa28"
   },
   "summary": {
-    "module_count": 195,
-    "declaration_count": 6119
+    "module_count": 196,
+    "declaration_count": 6129
   },
   "modules": [
     {
@@ -60962,6 +60962,136 @@
             "submitter",
             "test_key",
             "watcher"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-l1-ingest::tests::lean_budget_over_wire",
+      "path": "runtime/knomosis-l1-ingest/tests/lean_budget_over_wire.rs",
+      "declaration_count": 10,
+      "declarations": [
+        {
+          "kind": "const",
+          "name": "SIGNER",
+          "line": 46,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "UNREGISTERED",
+          "line": 48,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "secp_binary",
+          "line": 51,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "test_key",
+          "line": 66,
+          "called": [
+            "BridgeActorKey"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "hex",
+          "line": 71,
+          "called": [
+            "_",
+            "iter",
+            "write"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "signed_action",
+          "line": 83,
+          "called": [
+            "SignedActionForSubmit",
+            "UnsignedAction",
+            "action",
+            "encode",
+            "nonce",
+            "r",
+            "sign_keccak256",
+            "signature",
+            "signer",
+            "signing_input",
+            "test_key"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "submit",
+          "line": 100,
+          "called": [
+            "addr",
+            "body",
+            "encode_frame",
+            "head",
+            "len",
+            "read_exact",
+            "stream"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "spawn_host",
+          "line": 117,
+          "called": [
+            "CommandKernel",
+            "Kernel",
+            "addr",
+            "build",
+            "handle",
+            "kernel",
+            "listener",
+            "local_addr",
+            "parse",
+            "run",
+            "stop",
+            "tcp"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "join_host",
+          "line": 132,
+          "called": [
+            "handle",
+            "stop"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "lean_budget_rejection_over_wire",
+          "line": 143,
+          "called": [
+            "SIGNER",
+            "UNREGISTERED",
+            "addr",
+            "as_str",
+            "handle",
+            "hex",
+            "join_host",
+            "kernel",
+            "key",
+            "path",
+            "public_key_compressed",
+            "secp_binary",
+            "signed_action",
+            "spawn_host",
+            "stop",
+            "submit",
+            "test_key",
+            "with_budget_policy",
+            "with_fallback_crypto_allowed",
+            "with_genesis_keys"
           ]
         }
       ]
