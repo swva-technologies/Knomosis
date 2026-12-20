@@ -29,6 +29,8 @@
 //!     every wire byte is intentional.
 //!   * [`events`] — typed `IngestedEvent` enum: decoded from raw
 //!     Ethereum log records by the JSON-RPC layer.
+//!   * [`policy_table`] — canonical `PolicyTable` codec and hash,
+//!     mirroring Lean's `Encoding/PolicyTable.lean` (PT.3).
 //!   * [`key`] — bridge-actor keystore.  Private-key material
 //!     lives behind `zeroize::Zeroizing<Vec<u8>>` so it scrubs on
 //!     drop.
@@ -161,6 +163,7 @@ pub mod encoding;
 pub mod events;
 pub mod fixture;
 pub mod key;
+pub mod policy_table;
 pub mod receipt_verifier;
 pub mod reorg;
 pub mod sequencer_claim;

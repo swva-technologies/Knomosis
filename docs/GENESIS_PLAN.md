@@ -1618,7 +1618,15 @@ every authorised step is one a fault proof can settle;
 `FaultProof.adjudicableOnly_authorized_adjudicable`).  The shipped
 gas-pool and AMM-reserve policies are re-expressed as tables in
 `Bridge/PolicyTables.lean`, each proved equal to the hand-written
-predicate it replaces.
+predicate it replaces.  A table is committed to by
+`PolicyTable.hash = hashBytes ("knomosis/policy-table/v1" ++ bytes)`
+over its canonical encoding (`LegalKernel/Encoding/PolicyTable.lean`:
+bounded lists, rows strictly ascending by signer; the decoder accepts
+exactly the canonical tables, `PolicyTable.decode_encode` and
+`PolicyTable.encode_injective`).  The Rust
+(`knomosis-l1-ingest/src/policy_table.rs`) and Solidity
+(`solidity/src/lib/PolicyTableDecode.sol`) decoders are pinned to it by
+the `policy_table.json` cross-stack corpus.
 
 **Roadmap.** Phase 3, decomposed into work units WU 3.1 – WU 3.10
 (Section 12).

@@ -206,6 +206,7 @@ import LegalKernel.Test.Bridge.CrossCheck.StepVM
 import LegalKernel.Test.Bridge.CrossCheck.BisectionGame
 import LegalKernel.Test.Bridge.CrossCheck.FaultProofScenarios
 import LegalKernel.Test.Bridge.CrossCheck.CellKey
+import LegalKernel.Test.Bridge.CrossCheck.PolicyTable
 import LegalKernel.Test.Bridge.CrossCheck.SmtCellProof
 import LegalKernel.Test.Bridge.CrossCheck.ObserverGameTraces
 import LegalKernel.Test.Properties.FaultProof
@@ -514,6 +515,8 @@ def main : IO UInt32 := do
                                     Bridge.CrossCheck.FaultProofScenarios.tests)
   failed := failed + (← runAll "crosscheck-cell-key"
                                     Bridge.CrossCheck.CellKey.tests)
+  failed := failed + (← runAll "crosscheck-policy-table"
+                                    Bridge.CrossCheck.PolicyTableCorpus.tests)
   failed := failed + (← runAll "crosscheck-smt-cell-proof"
                                     Bridge.CrossCheck.SmtCellProof.tests)
   failed := failed + (← runAll "crosscheck-observer-game-traces"

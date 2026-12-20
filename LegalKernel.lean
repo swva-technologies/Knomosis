@@ -194,6 +194,7 @@ import LegalKernel.Encoding.SignedAction
 import LegalKernel.Encoding.State
 import LegalKernel.Encoding.StateInjective
 import LegalKernel.Encoding.LocalPolicyInjective
+import LegalKernel.Encoding.PolicyTable
 import LegalKernel.Encoding.BridgeInjective
 import LegalKernel.Encoding.SignInput
 import LegalKernel.DSL.Law

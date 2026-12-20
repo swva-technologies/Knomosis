@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "4236d8feb22412b5dabadbce26490f75c27d7c6a2bf79786fbffe6a9ab6b05d2"
+    "source_digest": "b6c1475c436d7a422f8a567d4fe118742ed45ddd47683b164c90d18ab166c25e"
   },
   "summary": {
-    "module_count": 369,
-    "declaration_count": 6199
+    "module_count": 373,
+    "declaration_count": 6235
   },
   "modules": [
     {
@@ -146,6 +146,7 @@
           "line": 66,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Runtime"
           ]
@@ -490,6 +491,7 @@
           "line": 68,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.DSL"
           ]
         },
@@ -637,13 +639,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 340,
+          "line": 341,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 356,
+          "line": 357,
           "called": [
             "LegalKernel"
           ]
@@ -2231,6 +2233,196 @@
             "es",
             "expectsNonce",
             "expectsNonce_strict_mono"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Authority.PolicyTable",
+      "path": "LegalKernel/Authority/PolicyTable.lean",
+      "declaration_count": 18,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Authority",
+          "line": 51,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "Action.resource?",
+          "line": 60,
+          "called": [
+            "Action",
+            "ResourceId",
+            "burn",
+            "deposit",
+            "distributeOthers",
+            "freezeResource",
+            "mint",
+            "proportionalDilute",
+            "reward",
+            "transfer",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "supplyCreatingTags",
+          "line": 76,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "bulkTags",
+          "line": 82,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "PolicyRow",
+          "line": 87,
+          "called": [
+            "ActorId",
+            "Amount",
+            "ResourceId"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "PolicyTable",
+          "line": 105,
+          "called": [
+            "PolicyRow"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyRow.allows",
+          "line": 117,
+          "called": [
+            "Action",
+            "ActorId",
+            "PolicyRow",
+            "receiver",
+            "sender",
+            "transfer"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyTable.permits",
+          "line": 135,
+          "called": [
+            "Action",
+            "ActorId",
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyTable.toPolicy",
+          "line": 141,
+          "called": [
+            "AuthorityPolicy",
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyTable.WellFormed",
+          "line": 146,
+          "called": [
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "PolicyTable.toPolicy_authorized_iff",
+          "line": 153,
+          "called": [
+            "Action",
+            "ActorId",
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "PolicyTable.permits_of_no_row",
+          "line": 158,
+          "called": [
+            "Action",
+            "ActorId",
+            "PolicyTable",
+            "PolicyTable.permits"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "PolicyTable.permits_kind",
+          "line": 167,
+          "called": [
+            "Action",
+            "ActorId",
+            "PolicyRow.allows",
+            "PolicyTable",
+            "PolicyTable.permits"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyRow.bridgeBacked",
+          "line": 186,
+          "called": [
+            "PolicyRow",
+            "ResourceId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "BridgeBackedPolicy",
+          "line": 196,
+          "called": [
+            "PolicyRow.bridgeBacked",
+            "PolicyTable",
+            "ResourceId"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "bridgeBacked_forbids_supply_creation",
+          "line": 208,
+          "called": [
+            "Action",
+            "ActorId",
+            "BridgeBackedPolicy",
+            "PolicyRow.allows",
+            "PolicyTable",
+            "PolicyTable.permits_kind",
+            "ResourceId",
+            "supplyCreatingTags"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "AdjudicableOnly",
+          "line": 233,
+          "called": [
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "adjudicableOnly_forbids_bulk",
+          "line": 243,
+          "called": [
+            "Action",
+            "ActorId",
+            "AdjudicableOnly",
+            "LegalKernel.Authority",
+            "PolicyTable",
+            "PolicyTable.permits_kind",
+            "bulkTags"
           ]
         }
       ]
@@ -4218,7 +4410,9 @@
           "kind": "namespace",
           "name": "Bridge",
           "line": 50,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -5431,7 +5625,9 @@
           "kind": "namespace",
           "name": "Bridge",
           "line": 88,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -5755,7 +5951,9 @@
           "kind": "namespace",
           "name": "Bridge",
           "line": 67,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -6926,7 +7124,8 @@
           "name": "Bridge",
           "line": 81,
           "called": [
-            "Encodable"
+            "Encodable",
+            "LegalKernel.Authority"
           ]
         },
         {
@@ -7511,7 +7710,9 @@
           "kind": "namespace",
           "name": "Bridge",
           "line": 115,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "theorem",
@@ -8004,7 +8205,9 @@
           "kind": "namespace",
           "name": "Bridge",
           "line": 78,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -8270,7 +8473,9 @@
           "kind": "namespace",
           "name": "Bridge",
           "line": 37,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "theorem",
@@ -8808,6 +9013,7 @@
           "name": "LegalKernel.Bridge",
           "line": 114,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -9391,7 +9597,8 @@
           "name": "Bridge",
           "line": 91,
           "called": [
-            "Encodable"
+            "Encodable",
+            "LegalKernel.Authority"
           ]
         },
         {
@@ -10452,7 +10659,9 @@
           "kind": "namespace",
           "name": "Bridge",
           "line": 85,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "inductive",
@@ -10582,6 +10791,104 @@
       ]
     },
     {
+      "module": "LegalKernel.Bridge.PolicyTables",
+      "path": "LegalKernel/Bridge/PolicyTables.lean",
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Bridge",
+          "line": 32,
+          "called": [
+            "LegalKernel.Authority"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "unrestrictedTable",
+          "line": 37,
+          "called": [
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "gasPoolTable",
+          "line": 44,
+          "called": [
+            "Amount",
+            "PolicyTable",
+            "gasPoolActor",
+            "mBold",
+            "mEth",
+            "sequencerActor"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ammReserveTable",
+          "line": 55,
+          "called": [
+            "PolicyTable",
+            "ammReserveActor"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "unrestrictedTable_agrees",
+          "line": 60,
+          "called": [
+            "Action",
+            "ActorId",
+            "AuthorityPolicy.unrestricted",
+            "PolicyTable.permits",
+            "PolicyTable.toPolicy",
+            "unrestrictedTable"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "gasPoolTable_agrees",
+          "line": 74,
+          "called": [
+            "Action",
+            "Action.resource?",
+            "Action.tag",
+            "ActorId",
+            "Amount",
+            "PolicyRow.allows",
+            "PolicyTable.permits",
+            "gasPoolActor",
+            "gasPoolActorAuthorized",
+            "gasPoolAuthorityPolicy",
+            "gasPoolTable",
+            "mBold",
+            "mEth",
+            "permits",
+            "receiver",
+            "sender",
+            "sequencerActor",
+            "transfer"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "ammReserveTable_agrees",
+          "line": 102,
+          "called": [
+            "Action",
+            "ActorId",
+            "LegalKernel.Bridge",
+            "PolicyRow.allows",
+            "PolicyTable.permits",
+            "ammReserveActor",
+            "ammReserveActorAuthorized",
+            "ammReserveTable"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Bridge.PoolDrainBound",
       "path": "LegalKernel/Bridge/PoolDrainBound.lean",
       "declaration_count": 40,
@@ -10596,7 +10903,9 @@
           "kind": "namespace",
           "name": "Bridge",
           "line": 79,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "theorem",
@@ -11353,7 +11662,9 @@
           "kind": "namespace",
           "name": "Bridge",
           "line": 50,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "inductive",
@@ -11466,7 +11777,9 @@
           "kind": "namespace",
           "name": "Bridge",
           "line": 59,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "opaque",
@@ -12271,7 +12584,9 @@
           "kind": "namespace",
           "name": "LegalKernel.Bridge",
           "line": 69,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -13586,6 +13901,7 @@
           "name": "Disputes",
           "line": 54,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -13913,6 +14229,7 @@
           "name": "Disputes",
           "line": 52,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -14108,7 +14425,9 @@
           "kind": "namespace",
           "name": "Disputes",
           "line": 50,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "theorem",
@@ -14377,6 +14696,7 @@
           "name": "Disputes",
           "line": 48,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -15055,6 +15375,7 @@
           "name": "Disputes",
           "line": 51,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -15254,7 +15575,9 @@
           "kind": "namespace",
           "name": "Disputes",
           "line": 54,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "abbrev",
@@ -15432,6 +15755,7 @@
           "name": "Disputes",
           "line": 103,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -15963,7 +16287,9 @@
           "kind": "namespace",
           "name": "Encoding",
           "line": 80,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -16258,7 +16584,9 @@
           "kind": "namespace",
           "name": "Encoding",
           "line": 76,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "theorem",
@@ -16698,7 +17026,9 @@
           "kind": "namespace",
           "name": "Encoding",
           "line": 42,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -17902,7 +18232,9 @@
           "kind": "namespace",
           "name": "Encoding",
           "line": 62,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -17984,6 +18316,7 @@
           "name": "Encoding",
           "line": 52,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.FaultProof"
           ]
         },
@@ -18122,6 +18455,7 @@
           "line": 50,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.FaultProof"
           ]
         },
@@ -18367,7 +18701,9 @@
           "kind": "namespace",
           "name": "Encoding",
           "line": 45,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -18763,7 +19099,9 @@
           "kind": "namespace",
           "name": "Encoding",
           "line": 48,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "theorem",
@@ -18850,7 +19188,9 @@
           "kind": "namespace",
           "name": "Encoding",
           "line": 50,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "abbrev",
@@ -18914,7 +19254,9 @@
           "kind": "namespace",
           "name": "Encoding",
           "line": 45,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -19028,7 +19370,9 @@
           "kind": "namespace",
           "name": "Encoding",
           "line": 85,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -19746,7 +20090,9 @@
           "kind": "namespace",
           "name": "Encoding",
           "line": 81,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "theorem",
@@ -19974,7 +20320,9 @@
           "kind": "namespace",
           "name": "Events",
           "line": 66,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -20252,7 +20600,9 @@
           "kind": "namespace",
           "name": "Events",
           "line": 52,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "inductive",
@@ -20373,7 +20723,9 @@
           "kind": "namespace",
           "name": "FaultProof",
           "line": 35,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "theorem",
@@ -20450,6 +20802,7 @@
           "name": "FaultProof",
           "line": 69,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -20774,6 +21127,7 @@
           "name": "FaultProof",
           "line": 65,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge"
           ]
         },
@@ -21077,6 +21431,7 @@
           "name": "FaultProof",
           "line": 69,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge"
           ]
         },
@@ -21218,6 +21573,7 @@
           "name": "FaultProof",
           "line": 47,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge"
           ]
         },
@@ -21627,6 +21983,7 @@
           "name": "FaultProof",
           "line": 38,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge"
           ]
         },
@@ -21789,6 +22146,7 @@
           "name": "FaultProof",
           "line": 71,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge"
           ]
         },
@@ -22043,6 +22401,7 @@
           "name": "FaultProof",
           "line": 58,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -22237,6 +22596,7 @@
           "name": "FaultProof",
           "line": 68,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Runtime"
           ]
@@ -22970,6 +23330,7 @@
           "name": "FaultProof",
           "line": 50,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -23579,7 +23940,9 @@
           "kind": "namespace",
           "name": "FaultProof",
           "line": 57,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -23959,7 +24322,9 @@
           "kind": "namespace",
           "name": "FaultProof",
           "line": 35,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "theorem",
@@ -24028,7 +24393,9 @@
           "kind": "namespace",
           "name": "FaultProof",
           "line": 35,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -24370,7 +24737,9 @@
           "kind": "namespace",
           "name": "FaultProof",
           "line": 40,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "theorem",
@@ -24473,6 +24842,7 @@
           "name": "FaultProof",
           "line": 26,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -25515,6 +25885,7 @@
           "name": "Observer",
           "line": 41,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -25587,6 +25958,7 @@
           "name": "FaultProof",
           "line": 55,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -26443,6 +26815,47 @@
       ]
     },
     {
+      "module": "LegalKernel.FaultProof.PolicyTableAdjudicable",
+      "path": "LegalKernel/FaultProof/PolicyTableAdjudicable.lean",
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.FaultProof",
+          "line": 26,
+          "called": [
+            "LegalKernel.Authority"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "faultProofAdjudicable_eq_true_iff_tag",
+          "line": 33,
+          "called": [
+            "Action",
+            "Action.tag",
+            "FaultProofAdjudicable",
+            "bulkTags"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "adjudicableOnly_authorized_adjudicable",
+          "line": 41,
+          "called": [
+            "Action",
+            "ActorId",
+            "AdjudicableOnly",
+            "FaultProofAdjudicable",
+            "LegalKernel.FaultProof",
+            "PolicyTable",
+            "adjudicableOnly_forbids_bulk",
+            "faultProofAdjudicable_eq_true_iff_tag"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.FaultProof.ProductionApply",
       "path": "LegalKernel/FaultProof/ProductionApply.lean",
       "declaration_count": 18,
@@ -26458,6 +26871,7 @@
           "name": "FaultProof",
           "line": 57,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Runtime"
           ]
@@ -26727,7 +27141,9 @@
           "kind": "namespace",
           "name": "FaultProof",
           "line": 48,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "theorem",
@@ -28484,6 +28900,7 @@
           "name": "FaultProof",
           "line": 55,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge"
           ]
         },
@@ -28631,6 +29048,7 @@
           "name": "FaultProof",
           "line": 49,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Runtime"
           ]
@@ -29265,7 +29683,9 @@
           "kind": "namespace",
           "name": "FaultProof",
           "line": 36,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "structure",
@@ -29448,6 +29868,7 @@
           "name": "StepVMCoherence",
           "line": 144,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.FaultProof",
             "LegalKernel.Runtime"
@@ -29856,6 +30277,7 @@
           "name": "FaultProof",
           "line": 49,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Runtime"
           ]
@@ -30506,6 +30928,7 @@
           "name": "FaultProof",
           "line": 32,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -30617,7 +31040,9 @@
           "kind": "namespace",
           "name": "FaultProof",
           "line": 33,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "abbrev",
@@ -30893,6 +31318,7 @@
           "name": "FaultProof",
           "line": 64,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Runtime"
           ]
@@ -31521,6 +31947,7 @@
           "name": "TerminateBundle",
           "line": 87,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.FaultProof",
             "LegalKernel.Runtime"
           ]
@@ -31800,6 +32227,7 @@
           "name": "FaultProof",
           "line": 32,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -31983,6 +32411,7 @@
           "name": "FaultProof",
           "line": 31,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -32044,7 +32473,9 @@
           "kind": "namespace",
           "name": "FaultProof",
           "line": 30,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "inductive",
@@ -32182,6 +32613,7 @@
           "name": "FaultProof",
           "line": 120,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -33673,6 +34105,7 @@
           "name": "FaultProof",
           "line": 72,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge"
           ]
         },
@@ -33927,6 +34360,7 @@
           "name": "FaultProof",
           "line": 46,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -35755,6 +36189,7 @@
           "line": 43,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LocalPolicy",
             "policy"
           ]
@@ -36425,6 +36860,7 @@
           "called": [
             "ActorId",
             "LegalKernel",
+            "LegalKernel.Authority",
             "State"
           ]
         }
@@ -36448,6 +36884,7 @@
           "called": [
             "ActorId",
             "LegalKernel",
+            "LegalKernel.Authority",
             "State"
           ]
         }
@@ -37621,7 +38058,9 @@
           "kind": "namespace",
           "name": "LocalPolicy",
           "line": 54,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "theorem",
@@ -38016,6 +38455,7 @@
           "line": 46,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.FaultProof"
           ]
@@ -38583,7 +39023,9 @@
           "kind": "namespace",
           "name": "Runtime",
           "line": 41,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "structure",
@@ -38735,7 +39177,9 @@
           "kind": "namespace",
           "name": "LegalKernel.Runtime.BudgetSidecar",
           "line": 40,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "structure",
@@ -38916,7 +39360,9 @@
           "kind": "namespace",
           "name": "Runtime",
           "line": 26,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "instance",
@@ -39055,7 +39501,9 @@
           "kind": "namespace",
           "name": "Runtime",
           "line": 53,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -39222,7 +39670,8 @@
           "name": "LegalKernel.Runtime.GenesisKeySidecar",
           "line": 48,
           "called": [
-            "LegalKernel"
+            "LegalKernel",
+            "LegalKernel.Authority"
           ]
         },
         {
@@ -39657,7 +40106,9 @@
           "kind": "namespace",
           "name": "Runtime",
           "line": 56,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -39976,6 +40427,7 @@
           "name": "Runtime",
           "line": 54,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge"
           ]
         },
@@ -40333,7 +40785,9 @@
           "kind": "namespace",
           "name": "Runtime",
           "line": 55,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "inductive",
@@ -40521,6 +40975,7 @@
           "line": 30,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -40653,7 +41108,9 @@
           "kind": "namespace",
           "name": "Runtime",
           "line": 54,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "structure",
@@ -40791,6 +41248,7 @@
           "name": "Runtime",
           "line": 48,
           "called": [
+            "LegalKernel.Authority",
             "LegalKernel.Bridge"
           ]
         },
@@ -41044,6 +41502,7 @@
           "line": 36,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Test"
           ]
@@ -42322,6 +42781,7 @@
           "line": 36,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Test"
           ]
@@ -42683,6 +43143,122 @@
       ]
     },
     {
+      "module": "LegalKernel.Test.Authority.PolicyTable",
+      "path": "LegalKernel/Test/Authority/PolicyTable.lean",
+      "declaration_count": 8,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Authority.PolicyTableTests",
+          "line": 28,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "backedTable",
+          "line": 32,
+          "called": [
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "unbackedTable",
+          "line": 38,
+          "called": [
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "adjudicableTable",
+          "line": 43,
+          "called": [
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "bulkTable",
+          "line": 49,
+          "called": [
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "sampleActions",
+          "line": 55,
+          "called": [
+            "Action",
+            "burn",
+            "distributeOthers",
+            "freezeResource",
+            "mint",
+            "proportionalDilute",
+            "transfer"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "sampleSigners",
+          "line": 61,
+          "called": [
+            "ActorId",
+            "ammReserveActor",
+            "gasPoolActor",
+            "sequencerActor"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 64,
+          "called": [
+            "Action",
+            "ActorId",
+            "AdjudicableOnly",
+            "Amount",
+            "BridgeBackedPolicy",
+            "FaultProofAdjudicable",
+            "LegalKernel.Test.Authority.PolicyTableTests",
+            "PolicyTable",
+            "PolicyTable.permits_of_no_row",
+            "PolicyTable.toPolicy_authorized_iff",
+            "ResourceId",
+            "TestCase",
+            "adjudicableOnly_authorized_adjudicable",
+            "adjudicableOnly_forbids_bulk",
+            "adjudicableTable",
+            "ammReserveTable_agrees",
+            "assert",
+            "backedTable",
+            "bridgeBacked_forbids_supply_creation",
+            "bulkTable",
+            "bulkTags",
+            "burn",
+            "faultProofAdjudicable_eq_true_iff_tag",
+            "gasPoolActor",
+            "gasPoolAuthorityPolicy",
+            "gasPoolTable",
+            "gasPoolTable_agrees",
+            "mBold",
+            "mEth",
+            "mint",
+            "permits",
+            "sampleActions",
+            "sampleSigners",
+            "sequencerActor",
+            "supplyCreatingTags",
+            "transfer",
+            "unbackedTable",
+            "unrestrictedTable",
+            "unrestrictedTable_agrees"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Test.Authority.SignedAction",
       "path": "LegalKernel/Test/Authority/SignedAction.lean",
       "declaration_count": 14,
@@ -42953,6 +43529,7 @@
           "line": 36,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Test"
           ]
         },
@@ -43945,6 +44522,7 @@
           "line": 46,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Test"
           ]
         },
@@ -44336,6 +44914,7 @@
           "line": 37,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Test"
           ]
@@ -44546,6 +45125,7 @@
           "called": [
             "Encodable",
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Test"
           ]
@@ -44698,6 +45278,7 @@
           "line": 55,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Test"
           ]
@@ -44839,6 +45420,7 @@
           "line": 40,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Test"
           ]
@@ -45619,6 +46201,7 @@
           "line": 92,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Test"
           ]
         },
@@ -46763,6 +47346,7 @@
           "line": 57,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Test"
           ]
         },
@@ -47264,6 +47848,7 @@
           "line": 52,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Test"
           ]
         },
@@ -49039,6 +49624,7 @@
           "line": 46,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.FaultProof",
             "LegalKernel.Test"
           ]
@@ -50913,6 +51499,7 @@
           "line": 47,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Runtime",
             "LegalKernel.Test"
@@ -51584,6 +52171,7 @@
           "line": 41,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Test"
           ]
@@ -52056,6 +52644,7 @@
           "line": 42,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Test"
           ]
@@ -52150,6 +52739,7 @@
           "line": 40,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Test"
           ]
@@ -52406,6 +52996,7 @@
           "line": 38,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Test"
           ]
@@ -52546,6 +53137,7 @@
           "line": 48,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Test"
           ]
@@ -53321,6 +53913,7 @@
           "called": [
             "Deployments.Examples.GasPoolExample",
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Runtime",
             "LegalKernel.Test"
@@ -55460,6 +56053,7 @@
           "line": 53,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Runtime",
             "LegalKernel.Test"
           ]
@@ -55610,7 +56204,9 @@
           "kind": "namespace",
           "name": "ActionTests",
           "line": 22,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -56735,7 +57331,9 @@
           "kind": "namespace",
           "name": "EventTests",
           "line": 26,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -56930,6 +57528,7 @@
           "line": 50,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.FaultProof"
           ]
         },
@@ -58354,7 +58953,9 @@
           "kind": "namespace",
           "name": "SignInputTests",
           "line": 21,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -58464,7 +59065,9 @@
           "kind": "namespace",
           "name": "SignedActionTests",
           "line": 18,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -58543,7 +59146,9 @@
           "kind": "namespace",
           "name": "StateTests",
           "line": 18,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -59032,7 +59637,8 @@
           "name": "ExtractTests",
           "line": 24,
           "called": [
-            "LegalKernel"
+            "LegalKernel",
+            "LegalKernel.Authority"
           ]
         },
         {
@@ -59696,7 +60302,9 @@
           "kind": "namespace",
           "name": "TypesTests",
           "line": 18,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -64530,7 +65138,9 @@
           "kind": "namespace",
           "name": "MockCrypto",
           "line": 50,
-          "called": []
+          "called": [
+            "LegalKernel.Authority"
+          ]
         },
         {
           "kind": "def",
@@ -65226,6 +65836,7 @@
           "line": 33,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Test"
           ]
         },
@@ -65570,6 +66181,7 @@
           "line": 31,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Runtime",
             "LegalKernel.Test"
           ]
@@ -65796,6 +66408,7 @@
           "line": 54,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Runtime",
             "LegalKernel.Test"
@@ -66252,6 +66865,7 @@
           "line": 32,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.Runtime",
             "LegalKernel.Test"
@@ -66968,6 +67582,7 @@
           "line": 30,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -67328,6 +67943,7 @@
           "line": 36,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -67643,6 +68259,7 @@
           "line": 33,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Runtime",
             "LegalKernel.Test"
           ]
@@ -68249,6 +68866,7 @@
           "line": 39,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -68452,6 +69070,7 @@
           "line": 32,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
         },
@@ -68644,6 +69263,7 @@
           "line": 27,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.Runtime",
             "LegalKernel.Test"
           ]
@@ -70418,6 +71038,7 @@
           "line": 33,
           "called": [
             "LegalKernel",
+            "LegalKernel.Authority",
             "LegalKernel.DSL",
             "LegalKernel.Test"
           ]
@@ -75121,7 +75742,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 238,
+          "line": 239,
           "called": [
             "failed",
             "runAll"

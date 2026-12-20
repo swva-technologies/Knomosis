@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "1e37a8dacc73618cd78a9bf3f525155923a80bf561707b52fc7a0f07153347be"
+    "source_digest": "29158da47b286910ff4a75f10e04396e53a0efe0721ec655bb259c258c081456"
   },
   "summary": {
     "module_count": 196,
-    "declaration_count": 6163
+    "declaration_count": 6144
   },
   "modules": [
     {
@@ -23134,7 +23134,6 @@
             "epoch_length",
             "fixture",
             "free_tier",
-            "gas_pool_actor",
             "ok_admission_stage",
             "parse",
             "tls"
@@ -24024,7 +24023,6 @@
             "dev",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "ok_admission_stage",
             "tls"
           ]
@@ -24032,13 +24030,13 @@
         {
           "kind": "impl",
           "name": "Config",
-          "line": 715,
+          "line": 714,
           "called": []
         },
         {
           "kind": "fn",
           "name": "parse",
-          "line": 728,
+          "line": 727,
           "called": [
             "ACTION_COST_ENV",
             "AUTH_TOKEN_FILE_ENV",
@@ -24060,7 +24058,6 @@
             "dev",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "ok",
             "ok_admission_stage",
             "parse_optional_socket_addr_flag",
@@ -24087,20 +24084,19 @@
         {
           "kind": "impl",
           "name": "Config",
-          "line": 840,
+          "line": 839,
           "called": []
         },
         {
           "kind": "fn",
           "name": "test_default",
-          "line": 846,
+          "line": 845,
           "called": [
             "DEFAULT_L2_CHAIN_ID",
             "action_cost",
             "dev",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "ok_admission_stage",
             "parse",
             "tls"
@@ -24109,7 +24105,7 @@
         {
           "kind": "fn",
           "name": "resolve_tls",
-          "line": 886,
+          "line": 885,
           "called": [
             "ConfigError",
             "Err",
@@ -24130,7 +24126,7 @@
         {
           "kind": "fn",
           "name": "resolve_host_max_inflight",
-          "line": 966,
+          "line": 965,
           "called": [
             "ConfigError",
             "Err",
@@ -24142,7 +24138,7 @@
         {
           "kind": "fn",
           "name": "resolve_request_deadline_ms",
-          "line": 983,
+          "line": 982,
           "called": [
             "ConfigError",
             "DEFAULT_REQUEST_DEADLINE_MS",
@@ -24154,7 +24150,7 @@
         {
           "kind": "fn",
           "name": "resolve_sse",
-          "line": 1001,
+          "line": 1000,
           "called": [
             "ConfigError",
             "Err",
@@ -24181,7 +24177,7 @@
         {
           "kind": "fn",
           "name": "resolve_bounded_usize",
-          "line": 1090,
+          "line": 1089,
           "called": [
             "ConfigError",
             "Err",
@@ -24196,7 +24192,7 @@
         {
           "kind": "fn",
           "name": "resolve_bounded_u64",
-          "line": 1120,
+          "line": 1119,
           "called": [
             "ConfigError",
             "Err",
@@ -24211,7 +24207,7 @@
         {
           "kind": "fn",
           "name": "resolve_tls_max_connections",
-          "line": 1148,
+          "line": 1147,
           "called": [
             "ConfigError",
             "DEFAULT_TLS_MAX_CONNECTIONS",
@@ -24224,7 +24220,7 @@
         {
           "kind": "fn",
           "name": "resolve_max_frame_size",
-          "line": 1171,
+          "line": 1170,
           "called": [
             "ConfigError",
             "DEFAULT_MAX_FRAME_SIZE",
@@ -24239,7 +24235,7 @@
         {
           "kind": "fn",
           "name": "resolve_host_pool_size",
-          "line": 1196,
+          "line": 1195,
           "called": [
             "ConfigError",
             "DEFAULT_HOST_POOL_SIZE",
@@ -24254,7 +24250,7 @@
         {
           "kind": "fn",
           "name": "parse_optional_usize_flag",
-          "line": 1221,
+          "line": 1220,
           "called": [
             "ConfigError",
             "ok",
@@ -24264,7 +24260,7 @@
         {
           "kind": "fn",
           "name": "resolve_rate_limit_rps",
-          "line": 1242,
+          "line": 1241,
           "called": [
             "ConfigError",
             "DEFAULT_RATE_LIMIT_RPS",
@@ -24276,7 +24272,7 @@
         {
           "kind": "fn",
           "name": "resolve_admission_stage",
-          "line": 1256,
+          "line": 1255,
           "called": [
             "AdmissionStage",
             "ConfigError",
@@ -24288,7 +24284,7 @@
         {
           "kind": "fn",
           "name": "resolve_l2_chain_id",
-          "line": 1272,
+          "line": 1271,
           "called": [
             "ConfigError",
             "DEFAULT_L2_CHAIN_ID",
@@ -24302,7 +24298,7 @@
         {
           "kind": "fn",
           "name": "resolve_cors_origin",
-          "line": 1295,
+          "line": 1294,
           "called": [
             "CORS_ORIGIN_ENV",
             "ConfigError",
@@ -24317,7 +24313,7 @@
         {
           "kind": "fn",
           "name": "is_valid_origin",
-          "line": 1331,
+          "line": 1330,
           "called": [
             "close",
             "contains",
@@ -24329,7 +24325,7 @@
         {
           "kind": "fn",
           "name": "resolve_log_format",
-          "line": 1373,
+          "line": 1372,
           "called": [
             "ConfigError",
             "LOG_FORMAT_ENV",
@@ -24341,7 +24337,7 @@
         {
           "kind": "fn",
           "name": "resolve_dev",
-          "line": 1388,
+          "line": 1387,
           "called": [
             "DEV_ENV",
             "Err",
@@ -24352,7 +24348,7 @@
         {
           "kind": "fn",
           "name": "resolve_upstream_subscriptions",
-          "line": 1403,
+          "line": 1402,
           "called": [
             "ConfigError",
             "DEFAULT_UPSTREAM_SUBSCRIPTIONS",
@@ -24367,7 +24363,7 @@
         {
           "kind": "fn",
           "name": "parse_optional_socket_addr_flag",
-          "line": 1428,
+          "line": 1427,
           "called": [
             "ConfigError",
             "ok",
@@ -24377,26 +24373,25 @@
         {
           "kind": "struct",
           "name": "RawArgs",
-          "line": 1452,
+          "line": 1451,
           "called": [
             "action_cost",
             "dev",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "ok_admission_stage"
           ]
         },
         {
           "kind": "impl",
           "name": "RawArgs",
-          "line": 1491,
+          "line": 1490,
           "called": []
         },
         {
           "kind": "fn",
           "name": "scan",
-          "line": 1498,
+          "line": 1497,
           "called": [
             "ConfigError",
             "Err",
@@ -24406,7 +24401,6 @@
             "dev",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "get",
             "ok_admission_stage",
             "take_value"
@@ -24415,7 +24409,7 @@
         {
           "kind": "fn",
           "name": "take_value",
-          "line": 1614,
+          "line": 1613,
           "called": [
             "ConfigError",
             "args",
@@ -24426,7 +24420,7 @@
         {
           "kind": "fn",
           "name": "resolve_max_connections",
-          "line": 1624,
+          "line": 1623,
           "called": [
             "ConfigError",
             "DEFAULT_MAX_CONNECTIONS",
@@ -24441,7 +24435,7 @@
         {
           "kind": "fn",
           "name": "parse_u128_flag",
-          "line": 1649,
+          "line": 1648,
           "called": [
             "ConfigError",
             "ok",
@@ -24451,7 +24445,7 @@
         {
           "kind": "fn",
           "name": "parse_u64_flag",
-          "line": 1666,
+          "line": 1665,
           "called": [
             "ConfigError",
             "ok",
@@ -24461,7 +24455,7 @@
         {
           "kind": "fn",
           "name": "parse_optional_u64_flag",
-          "line": 1681,
+          "line": 1680,
           "called": [
             "ConfigError",
             "ok",
@@ -24471,7 +24465,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 1700,
+          "line": 1699,
           "called": [
             "Config",
             "ConfigError",
@@ -24481,7 +24475,7 @@
         {
           "kind": "fn",
           "name": "argv",
-          "line": 1703,
+          "line": 1702,
           "called": [
             "iter"
           ]
@@ -24489,7 +24483,7 @@
         {
           "kind": "fn",
           "name": "defaults_to_loopback",
-          "line": 1711,
+          "line": 1710,
           "called": [
             "DEFAULT_LISTEN",
             "argv"
@@ -24498,7 +24492,7 @@
         {
           "kind": "fn",
           "name": "listen_flag_parsed",
-          "line": 1720,
+          "line": 1719,
           "called": [
             "argv"
           ]
@@ -24506,7 +24500,7 @@
         {
           "kind": "fn",
           "name": "help_and_version_sentinels",
-          "line": 1727,
+          "line": 1726,
           "called": [
             "Err",
             "argv"
@@ -24515,7 +24509,7 @@
         {
           "kind": "fn",
           "name": "listen_missing_value",
-          "line": 1748,
+          "line": 1747,
           "called": [
             "Err",
             "argv"
@@ -24524,7 +24518,7 @@
         {
           "kind": "fn",
           "name": "listen_invalid_value",
-          "line": 1757,
+          "line": 1756,
           "called": [
             "Err",
             "argv"
@@ -24533,7 +24527,7 @@
         {
           "kind": "fn",
           "name": "unknown_argument_rejected",
-          "line": 1766,
+          "line": 1765,
           "called": [
             "Err",
             "_",
@@ -24543,7 +24537,7 @@
         {
           "kind": "fn",
           "name": "max_connections_default_and_override",
-          "line": 1776,
+          "line": 1775,
           "called": [
             "argv"
           ]
@@ -24551,7 +24545,7 @@
         {
           "kind": "fn",
           "name": "max_connections_zero_rejected",
-          "line": 1786,
+          "line": 1785,
           "called": [
             "Err",
             "argv"
@@ -24560,7 +24554,7 @@
         {
           "kind": "fn",
           "name": "max_connections_above_ceiling_rejected",
-          "line": 1795,
+          "line": 1794,
           "called": [
             "Err",
             "argv"
@@ -24569,7 +24563,7 @@
         {
           "kind": "fn",
           "name": "max_connections_non_numeric_rejected",
-          "line": 1805,
+          "line": 1804,
           "called": [
             "Err",
             "argv"
@@ -24578,7 +24572,7 @@
         {
           "kind": "fn",
           "name": "indexer_db_optional",
-          "line": 1814,
+          "line": 1813,
           "called": [
             "argv"
           ]
@@ -24586,7 +24580,7 @@
         {
           "kind": "fn",
           "name": "budget_knobs_default_and_parse",
-          "line": 1827,
+          "line": 1826,
           "called": [
             "action_cost",
             "argv",
@@ -24597,7 +24591,7 @@
         {
           "kind": "fn",
           "name": "budget_knob_non_numeric_rejected",
-          "line": 1851,
+          "line": 1850,
           "called": [
             "Err",
             "argv"
@@ -24606,16 +24600,15 @@
         {
           "kind": "fn",
           "name": "gas_pool_actor_optional_and_parsed",
-          "line": 1861,
+          "line": 1860,
           "called": [
-            "argv",
-            "gas_pool_actor"
+            "argv"
           ]
         },
         {
           "kind": "fn",
           "name": "gas_pool_actor_non_numeric_rejected",
-          "line": 1871,
+          "line": 1870,
           "called": [
             "Err",
             "argv"
@@ -24624,7 +24617,7 @@
         {
           "kind": "fn",
           "name": "deployment_id_default_and_override",
-          "line": 1880,
+          "line": 1879,
           "called": [
             "argv"
           ]
@@ -24632,7 +24625,7 @@
         {
           "kind": "fn",
           "name": "ok_admission_stage_default_parse_and_reject",
-          "line": 1890,
+          "line": 1889,
           "called": [
             "Err",
             "argv",
@@ -24642,7 +24635,7 @@
         {
           "kind": "fn",
           "name": "upstream_addrs_optional_and_validated",
-          "line": 1908,
+          "line": 1907,
           "called": [
             "Err",
             "argv"
@@ -24651,7 +24644,7 @@
         {
           "kind": "fn",
           "name": "rate_limit_rps_default_parse_and_reject",
-          "line": 1935,
+          "line": 1934,
           "called": [
             "Err",
             "argv"
@@ -24660,7 +24653,7 @@
         {
           "kind": "fn",
           "name": "host_pool_knobs",
-          "line": 1962,
+          "line": 1961,
           "called": [
             "Err",
             "argv"
@@ -24669,7 +24662,7 @@
         {
           "kind": "fn",
           "name": "idempotency_ttl_default_and_parse",
-          "line": 2014,
+          "line": 2013,
           "called": [
             "Err",
             "argv"
@@ -24678,7 +24671,7 @@
         {
           "kind": "fn",
           "name": "auth_token_file_optional",
-          "line": 2034,
+          "line": 2033,
           "called": [
             "argv"
           ]
@@ -24686,7 +24679,7 @@
         {
           "kind": "fn",
           "name": "admission_stage_str_roundtrip",
-          "line": 2047,
+          "line": 2046,
           "called": [
             "as_str",
             "parse"
@@ -24695,13 +24688,13 @@
         {
           "kind": "fn",
           "name": "clear_tls_env",
-          "line": 2056,
+          "line": 2055,
           "called": []
         },
         {
           "kind": "fn",
           "name": "tls_disabled_by_default",
-          "line": 2071,
+          "line": 2070,
           "called": [
             "argv",
             "clear_tls_env",
@@ -24711,7 +24704,7 @@
         {
           "kind": "fn",
           "name": "tls_full_config_parsed",
-          "line": 2079,
+          "line": 2078,
           "called": [
             "argv",
             "clear_tls_env",
@@ -24722,7 +24715,7 @@
         {
           "kind": "fn",
           "name": "tls_mtls_and_max_connections_parsed",
-          "line": 2108,
+          "line": 2107,
           "called": [
             "argv",
             "clear_tls_env",
@@ -24732,7 +24725,7 @@
         {
           "kind": "fn",
           "name": "mtls_crl_requires_client_ca",
-          "line": 2134,
+          "line": 2133,
           "called": [
             "Err",
             "argv",
@@ -24742,7 +24735,7 @@
         {
           "kind": "fn",
           "name": "tls_listen_requires_cert_and_key",
-          "line": 2153,
+          "line": 2152,
           "called": [
             "Err",
             "argv",
@@ -24752,7 +24745,7 @@
         {
           "kind": "fn",
           "name": "tls_knob_without_listen_rejected",
-          "line": 2174,
+          "line": 2173,
           "called": [
             "Err",
             "argv",
@@ -24762,13 +24755,13 @@
         {
           "kind": "fn",
           "name": "clear_sse_env",
-          "line": 2194,
+          "line": 2193,
           "called": []
         },
         {
           "kind": "fn",
           "name": "sse_defaults_match_struct_default",
-          "line": 2210,
+          "line": 2209,
           "called": [
             "argv",
             "clear_sse_env"
@@ -24777,7 +24770,7 @@
         {
           "kind": "fn",
           "name": "sse_flags_override_each_field",
-          "line": 2220,
+          "line": 2219,
           "called": [
             "argv",
             "clear_sse_env"
@@ -24786,7 +24779,7 @@
         {
           "kind": "fn",
           "name": "sse_lag_invariant_enforced_and_default_auto_adjusts",
-          "line": 2246,
+          "line": 2245,
           "called": [
             "Err",
             "argv",
@@ -24796,7 +24789,7 @@
         {
           "kind": "fn",
           "name": "sse_ranges_validated",
-          "line": 2272,
+          "line": 2271,
           "called": [
             "Err",
             "argv",
@@ -24806,7 +24799,7 @@
         {
           "kind": "fn",
           "name": "tls_invalid_values_rejected",
-          "line": 2297,
+          "line": 2296,
           "called": [
             "Err",
             "argv",
@@ -24817,7 +24810,7 @@
         {
           "kind": "fn",
           "name": "sse_write_timeout_default_override_and_reject",
-          "line": 2330,
+          "line": 2329,
           "called": [
             "Err",
             "argv",
@@ -24827,7 +24820,7 @@
         {
           "kind": "fn",
           "name": "cors_origin_parsing",
-          "line": 2353,
+          "line": 2352,
           "called": [
             "Err",
             "argv"
@@ -24836,7 +24829,7 @@
         {
           "kind": "fn",
           "name": "valid_origin_predicate",
-          "line": 2399,
+          "line": 2398,
           "called": [
             "ok"
           ]
@@ -24844,7 +24837,7 @@
         {
           "kind": "fn",
           "name": "log_format_parsing",
-          "line": 2426,
+          "line": 2425,
           "called": [
             "Err",
             "argv"
@@ -24853,7 +24846,7 @@
         {
           "kind": "fn",
           "name": "dev_flag_parsing",
-          "line": 2453,
+          "line": 2452,
           "called": [
             "argv",
             "dev"
@@ -24862,7 +24855,7 @@
         {
           "kind": "fn",
           "name": "upstream_subscriptions_parsing",
-          "line": 2462,
+          "line": 2461,
           "called": [
             "Err",
             "argv"
@@ -25165,7 +25158,6 @@
             "config",
             "dev_salt",
             "events",
-            "gas_pool_actor",
             "seed_indexer_db",
             "spawn_mock_event_subscribe",
             "spawn_mock_host",
@@ -25390,7 +25382,6 @@
             "config",
             "events_backfill",
             "free_tier",
-            "gas_pool_actor",
             "into_outcome",
             "path",
             "pool",
@@ -25476,7 +25467,6 @@
             "dev",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "ok_admission_stage",
             "parse",
             "tls"
@@ -25588,7 +25578,6 @@
             "ensure_identifier",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "ok_admission_stage",
             "parse",
             "path",
@@ -30582,7 +30571,6 @@
             "dev",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "ok_admission_stage",
             "parse",
             "tls",
@@ -32326,7 +32314,6 @@
             "dev",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "ok_admission_stage",
             "parse",
             "tls"
@@ -33740,8 +33727,7 @@
           "called": [
             "action_cost",
             "epoch_length",
-            "free_tier",
-            "gas_pool_actor"
+            "free_tier"
           ]
         },
         {
@@ -33764,7 +33750,6 @@
             "config",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "ok_admission_stage",
             "read_cursor",
             "read_failed",
@@ -33919,7 +33904,6 @@
             "dev",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "ok_admission_stage",
             "parse",
             "tls"
@@ -33952,7 +33936,6 @@
             "drop",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "info_view",
             "ok_admission_stage",
             "path",
@@ -34287,7 +34270,6 @@
             "ensure_identifier",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "ok_admission_stage",
             "parse",
             "path",
@@ -34845,7 +34827,6 @@
             "epoch_length",
             "fanout",
             "free_tier",
-            "gas_pool_actor",
             "mux",
             "ok_admission_stage",
             "parse",
@@ -35079,7 +35060,6 @@
             "dev",
             "epoch_length",
             "free_tier",
-            "gas_pool_actor",
             "ok_admission_stage",
             "parse",
             "path",
@@ -46255,30 +46235,30 @@
     {
       "module": "runtime::knomosis-indexer::src::budget_view",
       "path": "runtime/knomosis-indexer/src/budget_view.rs",
-      "declaration_count": 49,
+      "declaration_count": 46,
       "declarations": [
         {
           "kind": "const",
           "name": "CURRENT_EPOCH_KEY",
-          "line": 82,
+          "line": 86,
           "called": []
         },
         {
           "kind": "const",
           "name": "CURRENT_EPOCH_VALUE_LEN",
-          "line": 85,
+          "line": 89,
           "called": []
         },
         {
           "kind": "const",
           "name": "EPOCH_LENGTH_KEY",
-          "line": 92,
+          "line": 96,
           "called": []
         },
         {
           "kind": "type",
           "name": "BudgetDispatchError",
-          "line": 96,
+          "line": 100,
           "called": [
             "CombinedTransactionError"
           ]
@@ -46286,7 +46266,7 @@
         {
           "kind": "fn",
           "name": "read_current_epoch",
-          "line": 107,
+          "line": 111,
           "called": [
             "BudgetDispatchError",
             "CURRENT_EPOCH_KEY",
@@ -46301,7 +46281,7 @@
         {
           "kind": "fn",
           "name": "write_current_epoch",
-          "line": 131,
+          "line": 135,
           "called": [
             "BudgetDispatchError",
             "CURRENT_EPOCH_KEY",
@@ -46313,7 +46293,7 @@
         {
           "kind": "fn",
           "name": "epoch_for_seq",
-          "line": 185,
+          "line": 189,
           "called": [
             "epoch_length",
             "saturating_sub"
@@ -46322,7 +46302,7 @@
         {
           "kind": "fn",
           "name": "dispatch_epoch_if_crossed",
-          "line": 213,
+          "line": 217,
           "called": [
             "BudgetDispatchError",
             "CombinedTransactionOps",
@@ -46336,9 +46316,8 @@
         {
           "kind": "fn",
           "name": "dispatch_event",
-          "line": 250,
+          "line": 255,
           "called": [
-            "ActorId",
             "BudgetDispatchError",
             "CombinedTransactionOps",
             "Event",
@@ -46349,9 +46328,7 @@
             "credit_actor_budget_current_epoch_consumed",
             "credit_actor_budget_current_epoch_grants",
             "credit_pool_inflow",
-            "drain_pool",
             "event",
-            "gas_pool_actor",
             "resource",
             "signer"
           ]
@@ -46359,7 +46336,7 @@
         {
           "kind": "fn",
           "name": "credit_pool_inflow",
-          "line": 343,
+          "line": 335,
           "called": [
             "ActorId",
             "Amount",
@@ -46375,27 +46352,9 @@
           ]
         },
         {
-          "kind": "fn",
-          "name": "drain_pool",
-          "line": 370,
-          "called": [
-            "ActorId",
-            "Amount",
-            "BudgetDispatchError",
-            "CombinedTransactionOps",
-            "RESOURCE_ID_BOLD",
-            "RESOURCE_ID_ETH",
-            "ResourceId",
-            "amount",
-            "debit_pool_bold",
-            "debit_pool_eth",
-            "resource"
-          ]
-        },
-        {
           "kind": "struct",
           "name": "BudgetReadView",
-          "line": 399,
+          "line": 364,
           "called": [
             "SqliteStorage",
             "storage"
@@ -46404,7 +46363,7 @@
         {
           "kind": "impl",
           "name": "BudgetReadView<'a>",
-          "line": 403,
+          "line": 368,
           "called": [
             "BudgetReadView"
           ]
@@ -46412,7 +46371,7 @@
         {
           "kind": "fn",
           "name": "new",
-          "line": 406,
+          "line": 371,
           "called": [
             "SqliteStorage",
             "storage"
@@ -46421,7 +46380,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget",
-          "line": 415,
+          "line": 380,
           "called": [
             "ActorId",
             "CounterValue",
@@ -46432,7 +46391,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_grants",
-          "line": 428,
+          "line": 393,
           "called": [
             "ActorId",
             "CounterValue",
@@ -46443,7 +46402,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_consumed",
-          "line": 441,
+          "line": 406,
           "called": [
             "ActorId",
             "CounterValue",
@@ -46454,7 +46413,7 @@
         {
           "kind": "fn",
           "name": "get_pool_eth",
-          "line": 454,
+          "line": 419,
           "called": [
             "ActorId",
             "Amount",
@@ -46464,7 +46423,7 @@
         {
           "kind": "fn",
           "name": "get_pool_bold",
-          "line": 467,
+          "line": 432,
           "called": [
             "ActorId",
             "Amount",
@@ -46474,7 +46433,7 @@
         {
           "kind": "fn",
           "name": "remaining_this_epoch",
-          "line": 536,
+          "line": 501,
           "called": [
             "ActorId",
             "BudgetUnits",
@@ -46495,7 +46454,7 @@
         {
           "kind": "fn",
           "name": "combined_to_budget_err",
-          "line": 566,
+          "line": 531,
           "called": [
             "CombinedTransactionError"
           ]
@@ -46503,7 +46462,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 577,
+          "line": 542,
           "called": [
             "BudgetReadView",
             "CURRENT_EPOCH_KEY",
@@ -46521,7 +46480,7 @@
         {
           "kind": "fn",
           "name": "constants_stable",
-          "line": 589,
+          "line": 554,
           "called": [
             "CURRENT_EPOCH_KEY",
             "CURRENT_EPOCH_VALUE_LEN"
@@ -46530,7 +46489,7 @@
         {
           "kind": "fn",
           "name": "epoch_for_seq_disabled",
-          "line": 596,
+          "line": 561,
           "called": [
             "epoch_for_seq"
           ]
@@ -46538,7 +46497,7 @@
         {
           "kind": "fn",
           "name": "epoch_for_seq_enabled",
-          "line": 609,
+          "line": 574,
           "called": [
             "epoch_for_seq"
           ]
@@ -46546,13 +46505,13 @@
         {
           "kind": "fn",
           "name": "epoch_for_seq_matches_kernel_logindex_formula",
-          "line": 629,
+          "line": 594,
           "called": []
         },
         {
           "kind": "const",
           "name": "EPOCH_LENGTH",
-          "line": 630,
+          "line": 595,
           "called": [
             "epoch_for_seq"
           ]
@@ -46560,7 +46519,7 @@
         {
           "kind": "fn",
           "name": "fresh_db_epoch_is_zero",
-          "line": 644,
+          "line": 609,
           "called": [
             "begin_combined_tx",
             "read_current_epoch"
@@ -46569,7 +46528,7 @@
         {
           "kind": "fn",
           "name": "write_then_read_current_epoch",
-          "line": 652,
+          "line": 617,
           "called": [
             "begin_combined_tx",
             "commit",
@@ -46580,7 +46539,7 @@
         {
           "kind": "fn",
           "name": "no_crossing_returns_false",
-          "line": 664,
+          "line": 629,
           "called": [
             "begin_combined_tx",
             "commit",
@@ -46592,7 +46551,7 @@
         {
           "kind": "fn",
           "name": "crossing_resets_per_epoch_tables",
-          "line": 678,
+          "line": 643,
           "called": [
             "begin_combined_tx",
             "commit",
@@ -46609,7 +46568,7 @@
         {
           "kind": "fn",
           "name": "no_epoch_length_never_crosses",
-          "line": 707,
+          "line": 672,
           "called": [
             "begin_combined_tx",
             "commit",
@@ -46619,7 +46578,7 @@
         {
           "kind": "fn",
           "name": "dispatch_deposit_with_fee_credits_both_lifetime_and_current_epoch",
-          "line": 720,
+          "line": 685,
           "called": [
             "RESOURCE_ID_ETH",
             "begin_combined_tx",
@@ -46634,7 +46593,7 @@
         {
           "kind": "fn",
           "name": "dispatch_action_budget_top_up_credits_signer",
-          "line": 750,
+          "line": 714,
           "called": [
             "RESOURCE_ID_ETH",
             "begin_combined_tx",
@@ -46649,7 +46608,7 @@
         {
           "kind": "fn",
           "name": "dispatch_delegated_top_up_credits_recipient_not_signer",
-          "line": 778,
+          "line": 741,
           "called": [
             "RESOURCE_ID_ETH",
             "begin_combined_tx",
@@ -46663,7 +46622,7 @@
         {
           "kind": "fn",
           "name": "dispatch_budget_consumed_credits_current_epoch_consumed",
-          "line": 807,
+          "line": 769,
           "called": [
             "actor",
             "amount",
@@ -46677,7 +46636,7 @@
         {
           "kind": "fn",
           "name": "dispatch_budget_consumed_widened_refund_amount",
-          "line": 837,
+          "line": 798,
           "called": [
             "actor",
             "amount",
@@ -46690,8 +46649,8 @@
         },
         {
           "kind": "fn",
-          "name": "gas_pool_claim_no_actor_is_noop",
-          "line": 861,
+          "name": "gas_pool_claim_leaves_inflow_table_alone",
+          "line": 823,
           "called": [
             "RESOURCE_ID_ETH",
             "amount",
@@ -46701,43 +46660,12 @@
             "dispatch_event",
             "get_pool_eth",
             "resource"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "gas_pool_claim_with_actor_drains",
-          "line": 884,
-          "called": [
-            "RESOURCE_ID_ETH",
-            "amount",
-            "begin_combined_tx",
-            "commit",
-            "credit_pool_eth",
-            "dispatch_event",
-            "get_pool_eth",
-            "resource"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "gas_pool_claim_drain_underflow_halts",
-          "line": 907,
-          "called": [
-            "RESOURCE_ID_ETH",
-            "amount",
-            "begin_combined_tx",
-            "commit",
-            "credit_pool_eth",
-            "dispatch_event",
-            "get_pool_eth",
-            "resource",
-            "rollback"
           ]
         },
         {
           "kind": "fn",
           "name": "non_gp_event_noop",
-          "line": 930,
+          "line": 845,
           "called": [
             "actor",
             "begin_combined_tx",
@@ -46750,7 +46678,7 @@
         {
           "kind": "fn",
           "name": "bold_resource_credits_bold_pool",
-          "line": 951,
+          "line": 865,
           "called": [
             "RESOURCE_ID_BOLD",
             "begin_combined_tx",
@@ -46764,7 +46692,7 @@
         {
           "kind": "fn",
           "name": "unknown_resource_pool_inflow_silently_skipped",
-          "line": 977,
+          "line": 890,
           "called": [
             "begin_combined_tx",
             "commit",
@@ -46778,7 +46706,7 @@
         {
           "kind": "fn",
           "name": "remaining_this_epoch_arithmetic",
-          "line": 1003,
+          "line": 915,
           "called": [
             "begin_combined_tx",
             "commit",
@@ -46790,7 +46718,7 @@
         {
           "kind": "fn",
           "name": "remaining_this_epoch_saturates_at_zero",
-          "line": 1021,
+          "line": 933,
           "called": [
             "begin_combined_tx",
             "commit",
@@ -46801,7 +46729,7 @@
         {
           "kind": "fn",
           "name": "remaining_this_epoch_saturates_at_max_on_overflow",
-          "line": 1042,
+          "line": 954,
           "called": [
             "begin_combined_tx",
             "checked_sub",
@@ -46813,7 +46741,7 @@
         {
           "kind": "fn",
           "name": "remaining_this_epoch_exact_for_free_tier_zero",
-          "line": 1062,
+          "line": 974,
           "called": [
             "begin_combined_tx",
             "commit",
@@ -46825,7 +46753,7 @@
         {
           "kind": "fn",
           "name": "remaining_this_epoch_is_lower_bound_formula",
-          "line": 1090,
+          "line": 1002,
           "called": [
             "begin_combined_tx",
             "commit",
@@ -46837,7 +46765,7 @@
         {
           "kind": "fn",
           "name": "dispatch_event_total_on_all_tags",
-          "line": 1119,
+          "line": 1031,
           "called": [
             "Event",
             "_",
@@ -47165,14 +47093,13 @@
           "name": "DaemonConfig",
           "line": 62,
           "called": [
-            "epoch_length",
-            "gas_pool_actor"
+            "epoch_length"
           ]
         },
         {
           "kind": "struct",
           "name": "QueryConfig",
-          "line": 102,
+          "line": 96,
           "called": [
             "actor",
             "resource"
@@ -47181,7 +47108,7 @@
         {
           "kind": "struct",
           "name": "QueryBudgetConfig",
-          "line": 116,
+          "line": 110,
           "called": [
             "actor",
             "free_tier"
@@ -47190,7 +47117,7 @@
         {
           "kind": "struct",
           "name": "QueryPoolConfig",
-          "line": 130,
+          "line": 124,
           "called": [
             "actor"
           ]
@@ -47198,7 +47125,7 @@
         {
           "kind": "enum",
           "name": "ConfigError",
-          "line": 139,
+          "line": 133,
           "called": [
             "error"
           ]
@@ -47206,7 +47133,7 @@
         {
           "kind": "fn",
           "name": "parse_args",
-          "line": 174,
+          "line": 168,
           "called": [
             "ConfigError",
             "Err",
@@ -47225,7 +47152,7 @@
         {
           "kind": "fn",
           "name": "parse_daemon",
-          "line": 226,
+          "line": 220,
           "called": [
             "ConfigError",
             "DEFAULT_MAX_FRAME_SIZE",
@@ -47239,7 +47166,6 @@
             "as_str",
             "clone",
             "epoch_length",
-            "gas_pool_actor",
             "iter",
             "next",
             "parse_u32",
@@ -47250,7 +47176,7 @@
         {
           "kind": "fn",
           "name": "parse_query_budget",
-          "line": 314,
+          "line": 300,
           "called": [
             "ConfigError",
             "Err",
@@ -47269,7 +47195,7 @@
         {
           "kind": "fn",
           "name": "parse_query_pool",
-          "line": 355,
+          "line": 341,
           "called": [
             "ConfigError",
             "Err",
@@ -47286,7 +47212,7 @@
         {
           "kind": "fn",
           "name": "parse_u128",
-          "line": 392,
+          "line": 378,
           "called": [
             "ConfigError",
             "parse"
@@ -47295,7 +47221,7 @@
         {
           "kind": "fn",
           "name": "parse_query",
-          "line": 402,
+          "line": 388,
           "called": [
             "ConfigError",
             "Err",
@@ -47314,7 +47240,7 @@
         {
           "kind": "fn",
           "name": "parse_usize",
-          "line": 446,
+          "line": 432,
           "called": [
             "ConfigError",
             "parse"
@@ -47323,7 +47249,7 @@
         {
           "kind": "fn",
           "name": "parse_u64",
-          "line": 456,
+          "line": 442,
           "called": [
             "ConfigError",
             "parse"
@@ -47332,7 +47258,7 @@
         {
           "kind": "fn",
           "name": "parse_u32",
-          "line": 464,
+          "line": 450,
           "called": [
             "ConfigError",
             "parse"
@@ -47341,13 +47267,13 @@
         {
           "kind": "const",
           "name": "HELP_TEXT",
-          "line": 474,
+          "line": 460,
           "called": []
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 540,
+          "line": 524,
           "called": [
             "ConfigError",
             "DEFAULT_MAX_FRAME_SIZE",
@@ -47364,7 +47290,7 @@
         {
           "kind": "fn",
           "name": "args",
-          "line": 548,
+          "line": 532,
           "called": [
             "iter"
           ]
@@ -47372,7 +47298,7 @@
         {
           "kind": "fn",
           "name": "defaults_stable",
-          "line": 554,
+          "line": 538,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "DEFAULT_MAX_RECONNECTS",
@@ -47383,7 +47309,7 @@
         {
           "kind": "fn",
           "name": "help_text_prefix",
-          "line": 563,
+          "line": 547,
           "called": [
             "HELP_TEXT"
           ]
@@ -47391,7 +47317,7 @@
         {
           "kind": "fn",
           "name": "implicit_daemon_requires_storage",
-          "line": 569,
+          "line": 553,
           "called": [
             "Err",
             "args",
@@ -47401,7 +47327,7 @@
         {
           "kind": "fn",
           "name": "daemon_defaults",
-          "line": 578,
+          "line": 562,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "DEFAULT_MAX_RECONNECTS",
@@ -47415,7 +47341,7 @@
         {
           "kind": "fn",
           "name": "daemon_all_flags",
-          "line": 601,
+          "line": 585,
           "called": [
             "_",
             "args",
@@ -47425,7 +47351,7 @@
         {
           "kind": "fn",
           "name": "query_positional_args",
-          "line": 637,
+          "line": 621,
           "called": [
             "QueryConfig",
             "_",
@@ -47438,7 +47364,7 @@
         {
           "kind": "fn",
           "name": "query_missing_actor",
-          "line": 663,
+          "line": 647,
           "called": [
             "Err",
             "args",
@@ -47448,7 +47374,7 @@
         {
           "kind": "fn",
           "name": "query_missing_resource",
-          "line": 676,
+          "line": 660,
           "called": [
             "Err",
             "args",
@@ -47458,7 +47384,7 @@
         {
           "kind": "fn",
           "name": "invalid_integer",
-          "line": 691,
+          "line": 675,
           "called": [
             "Err",
             "args",
@@ -47468,7 +47394,7 @@
         {
           "kind": "fn",
           "name": "help_requested",
-          "line": 710,
+          "line": 694,
           "called": [
             "Err",
             "args",
@@ -47478,7 +47404,7 @@
         {
           "kind": "fn",
           "name": "version_requested",
-          "line": 721,
+          "line": 705,
           "called": [
             "Err",
             "args",
@@ -47488,7 +47414,7 @@
         {
           "kind": "fn",
           "name": "unknown_subcommand",
-          "line": 732,
+          "line": 716,
           "called": [
             "Err",
             "args",
@@ -47498,7 +47424,7 @@
         {
           "kind": "fn",
           "name": "unknown_flag",
-          "line": 741,
+          "line": 725,
           "called": [
             "Err",
             "args",
@@ -47508,45 +47434,42 @@
         {
           "kind": "fn",
           "name": "config_traits",
-          "line": 750,
+          "line": 734,
           "called": [
             "DaemonConfig",
             "QueryConfig",
             "actor",
             "clone",
             "epoch_length",
-            "gas_pool_actor",
             "resource"
           ]
         },
         {
           "kind": "fn",
           "name": "daemon_gp_6_4_flags",
-          "line": 776,
+          "line": 759,
           "called": [
             "_",
             "args",
             "epoch_length",
-            "gas_pool_actor",
             "parse_args"
           ]
         },
         {
           "kind": "fn",
           "name": "daemon_gp_6_4_flag_defaults",
-          "line": 806,
+          "line": 785,
           "called": [
             "_",
             "args",
             "epoch_length",
-            "gas_pool_actor",
             "parse_args"
           ]
         },
         {
           "kind": "fn",
           "name": "query_budget_parses",
-          "line": 826,
+          "line": 804,
           "called": [
             "_",
             "actor",
@@ -47558,7 +47481,7 @@
         {
           "kind": "fn",
           "name": "query_budget_with_free_tier_parses",
-          "line": 847,
+          "line": 825,
           "called": [
             "_",
             "actor",
@@ -47570,7 +47493,7 @@
         {
           "kind": "fn",
           "name": "query_budget_missing_actor",
-          "line": 869,
+          "line": 847,
           "called": [
             "Err",
             "args",
@@ -47580,7 +47503,7 @@
         {
           "kind": "fn",
           "name": "query_pool_eth_parses",
-          "line": 883,
+          "line": 861,
           "called": [
             "_",
             "actor",
@@ -47591,7 +47514,7 @@
         {
           "kind": "fn",
           "name": "query_pool_bold_parses",
-          "line": 903,
+          "line": 881,
           "called": [
             "_",
             "actor",
@@ -47602,7 +47525,7 @@
         {
           "kind": "fn",
           "name": "help_text_lists_gp_6_4_surfaces",
-          "line": 922,
+          "line": 900,
           "called": [
             "HELP_TEXT",
             "contains"
@@ -49230,7 +49153,7 @@
     {
       "module": "runtime::knomosis-indexer::src::indexer",
       "path": "runtime/knomosis-indexer/src/indexer.rs",
-      "declaration_count": 49,
+      "declaration_count": 48,
       "declarations": [
         {
           "kind": "const",
@@ -49286,18 +49209,16 @@
           "name": "Indexer",
           "line": 216,
           "called": [
-            "ActorId",
             "IndexerStorage",
             "cursor",
             "epoch_length",
-            "gas_pool_actor",
             "storage"
           ]
         },
         {
           "kind": "impl",
           "name": "std::fmt::Debug for Indexer<'_, S>",
-          "line": 234,
+          "line": 229,
           "called": [
             "Indexer",
             "IndexerStorage",
@@ -49307,18 +49228,17 @@
         {
           "kind": "fn",
           "name": "fmt",
-          "line": 235,
+          "line": 230,
           "called": [
             "_",
             "cursor",
-            "epoch_length",
-            "gas_pool_actor"
+            "epoch_length"
           ]
         },
         {
           "kind": "impl",
           "name": "Indexer<'a, S>",
-          "line": 245,
+          "line": 239,
           "called": [
             "Indexer",
             "IndexerStorage"
@@ -49327,7 +49247,7 @@
         {
           "kind": "fn",
           "name": "open",
-          "line": 254,
+          "line": 248,
           "called": [
             "IndexerError",
             "storage"
@@ -49336,16 +49256,14 @@
         {
           "kind": "fn",
           "name": "open_with_config",
-          "line": 269,
+          "line": 259,
           "called": [
-            "ActorId",
             "INDEXER_IDENTIFIER",
             "IndexerError",
             "cursor",
             "ensure_epoch_length",
             "ensure_identifier",
             "epoch_length",
-            "gas_pool_actor",
             "identifier",
             "read_cursor",
             "storage"
@@ -49354,33 +49272,25 @@
         {
           "kind": "fn",
           "name": "is_poisoned",
-          "line": 295,
+          "line": 279,
           "called": []
         },
         {
           "kind": "fn",
           "name": "cursor",
-          "line": 301,
+          "line": 285,
           "called": []
         },
         {
           "kind": "fn",
-          "name": "gas_pool_actor",
-          "line": 308,
-          "called": [
-            "ActorId"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "epoch_length",
-          "line": 315,
+          "line": 292,
           "called": []
         },
         {
           "kind": "fn",
           "name": "apply_batch",
-          "line": 326,
+          "line": 303,
           "called": [
             "ActorId",
             "Err",
@@ -49401,7 +49311,6 @@
             "epoch_length",
             "event",
             "events",
-            "gas_pool_actor",
             "is_empty",
             "iter",
             "len",
@@ -49415,7 +49324,7 @@
         {
           "kind": "fn",
           "name": "reload_cursor",
-          "line": 436,
+          "line": 414,
           "called": [
             "IndexerError",
             "cursor",
@@ -49426,7 +49335,7 @@
         {
           "kind": "fn",
           "name": "apply_balance_semantic_event",
-          "line": 446,
+          "line": 424,
           "called": [
             "ActorId",
             "CombinedTransactionOps",
@@ -49445,7 +49354,7 @@
         {
           "kind": "fn",
           "name": "balance_key_bytes",
-          "line": 487,
+          "line": 465,
           "called": [
             "ActorId",
             "BALANCE_KEY_LEN",
@@ -49459,7 +49368,7 @@
         {
           "kind": "fn",
           "name": "balance_get",
-          "line": 496,
+          "line": 474,
           "called": [
             "ActorId",
             "Amount",
@@ -49481,7 +49390,7 @@
         {
           "kind": "fn",
           "name": "balance_set",
-          "line": 520,
+          "line": 498,
           "called": [
             "ActorId",
             "Amount",
@@ -49500,7 +49409,7 @@
         {
           "kind": "fn",
           "name": "balance_credit",
-          "line": 535,
+          "line": 513,
           "called": [
             "ActorId",
             "Amount",
@@ -49518,7 +49427,7 @@
         {
           "kind": "fn",
           "name": "balance_debit",
-          "line": 559,
+          "line": 537,
           "called": [
             "ActorId",
             "Amount",
@@ -49536,7 +49445,7 @@
         {
           "kind": "fn",
           "name": "advance_cursor_via_combined",
-          "line": 588,
+          "line": 566,
           "called": [
             "CURSOR_KEY",
             "CURSOR_VALUE_LEN",
@@ -49554,7 +49463,7 @@
         {
           "kind": "fn",
           "name": "map_combined_err",
-          "line": 642,
+          "line": 620,
           "called": [
             "CombinedTransactionError",
             "IndexerError"
@@ -49563,7 +49472,7 @@
         {
           "kind": "fn",
           "name": "ensure_epoch_length",
-          "line": 660,
+          "line": 638,
           "called": [
             "EPOCH_LENGTH_KEY",
             "Err",
@@ -49580,7 +49489,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 685,
+          "line": 663,
           "called": [
             "Event",
             "Indexer",
@@ -49592,7 +49501,7 @@
         {
           "kind": "fn",
           "name": "open_indexer",
-          "line": 695,
+          "line": 673,
           "called": [
             "SqliteStorage"
           ]
@@ -49600,27 +49509,25 @@
         {
           "kind": "fn",
           "name": "open_fresh_db",
-          "line": 702,
+          "line": 680,
           "called": [
             "cursor",
             "epoch_length",
-            "gas_pool_actor",
             "is_poisoned"
           ]
         },
         {
           "kind": "fn",
           "name": "open_with_config_records_settings",
-          "line": 713,
+          "line": 690,
           "called": [
-            "epoch_length",
-            "gas_pool_actor"
+            "epoch_length"
           ]
         },
         {
           "kind": "fn",
           "name": "reopen_under_another_epoch_length_refuses_to_start",
-          "line": 724,
+          "line": 700,
           "called": [
             "Err",
             "put"
@@ -49629,7 +49536,7 @@
         {
           "kind": "fn",
           "name": "corrupt_current_epoch_cell_halts_the_batch",
-          "line": 747,
+          "line": 723,
           "called": [
             "_",
             "actor",
@@ -49642,7 +49549,7 @@
         {
           "kind": "fn",
           "name": "reopen_preserves_cursor",
-          "line": 767,
+          "line": 743,
           "called": [
             "actor",
             "apply_batch",
@@ -49655,7 +49562,7 @@
         {
           "kind": "fn",
           "name": "dispatch_balance_changed_combined_tx",
-          "line": 790,
+          "line": 766,
           "called": [
             "actor",
             "apply_batch",
@@ -49666,7 +49573,7 @@
         {
           "kind": "fn",
           "name": "dispatch_reward_issued_combined_tx",
-          "line": 809,
+          "line": 785,
           "called": [
             "amount",
             "apply_batch",
@@ -49677,7 +49584,7 @@
         {
           "kind": "fn",
           "name": "dispatch_withdrawal_underflow_halts",
-          "line": 827,
+          "line": 803,
           "called": [
             "Err",
             "_",
@@ -49692,7 +49599,7 @@
         {
           "kind": "fn",
           "name": "empty_batch_rejected",
-          "line": 861,
+          "line": 837,
           "called": [
             "Err",
             "apply_batch"
@@ -49701,7 +49608,7 @@
         {
           "kind": "fn",
           "name": "stale_seq_rejected",
-          "line": 872,
+          "line": 848,
           "called": [
             "Err",
             "actor",
@@ -49713,7 +49620,7 @@
         {
           "kind": "fn",
           "name": "batch_at_an_externally_committed_seq_is_rejected",
-          "line": 909,
+          "line": 885,
           "called": [
             "actor",
             "amount",
@@ -49725,7 +49632,7 @@
         {
           "kind": "fn",
           "name": "transfer_shaped_batch_atomic",
-          "line": 956,
+          "line": 932,
           "called": [
             "actor",
             "apply_batch",
@@ -49736,7 +49643,7 @@
         {
           "kind": "fn",
           "name": "deposit_with_fee_credits_both_views_atomically",
-          "line": 995,
+          "line": 971,
           "called": [
             "RESOURCE_ID_ETH",
             "actor",
@@ -49752,7 +49659,7 @@
         {
           "kind": "fn",
           "name": "budget_consumed_credits_current_epoch_consumed",
-          "line": 1040,
+          "line": 1016,
           "called": [
             "actor",
             "amount",
@@ -49763,22 +49670,24 @@
         },
         {
           "kind": "fn",
-          "name": "gas_pool_claim_drains_with_config",
-          "line": 1061,
+          "name": "gas_pool_claim_from_transfer_funded_pool_advances",
+          "line": 1038,
           "called": [
             "RESOURCE_ID_ETH",
+            "actor",
             "amount",
             "apply_batch",
             "budget",
+            "cursor",
+            "get",
             "get_pool_eth",
-            "resource",
-            "signer"
+            "resource"
           ]
         },
         {
           "kind": "fn",
           "name": "epoch_advancement_resets_per_epoch_tables",
-          "line": 1094,
+          "line": 1085,
           "called": [
             "RESOURCE_ID_ETH",
             "apply_batch",
@@ -49791,7 +49700,7 @@
         {
           "kind": "fn",
           "name": "budget_overflow_rolls_back_kv",
-          "line": 1145,
+          "line": 1136,
           "called": [
             "Err",
             "RESOURCE_ID_ETH",
@@ -49811,13 +49720,13 @@
         {
           "kind": "fn",
           "name": "sqlite_storage_implements_indexer_storage",
-          "line": 1188,
+          "line": 1179,
           "called": []
         },
         {
           "kind": "fn",
           "name": "assert_indexer_storage",
-          "line": 1189,
+          "line": 1180,
           "called": [
             "IndexerStorage",
             "SqliteStorage"
@@ -49826,7 +49735,7 @@
         {
           "kind": "fn",
           "name": "identifier_mismatch_on_reopen",
-          "line": 1195,
+          "line": 1186,
           "called": [
             "Err",
             "path",
@@ -49836,7 +49745,7 @@
         {
           "kind": "fn",
           "name": "cursor_updates_on_commit_success",
-          "line": 1215,
+          "line": 1206,
           "called": [
             "actor",
             "apply_batch",
@@ -49855,79 +49764,79 @@
         {
           "kind": "mod",
           "name": "balance",
-          "line": 152,
-          "called": []
-        },
-        {
-          "kind": "mod",
-          "name": "budget_view",
-          "line": 153,
-          "called": []
-        },
-        {
-          "kind": "mod",
-          "name": "client",
           "line": 154,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "config",
+          "name": "budget_view",
           "line": 155,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "cursor",
+          "name": "client",
           "line": 156,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "daemon",
+          "name": "config",
           "line": 157,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "decoder",
+          "name": "cursor",
           "line": 158,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "event",
+          "name": "daemon",
           "line": 159,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "indexer",
+          "name": "decoder",
           "line": 160,
+          "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "event",
+          "line": 161,
+          "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "indexer",
+          "line": 162,
           "called": []
         },
         {
           "kind": "const",
           "name": "CRATE_NAME",
-          "line": 163,
+          "line": 165,
           "called": []
         },
         {
           "kind": "const",
           "name": "VERSION",
-          "line": 167,
+          "line": 169,
           "called": []
         },
         {
           "kind": "const",
           "name": "INDEXER_IDENTIFIER",
-          "line": 172,
+          "line": 174,
           "called": []
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 175,
+          "line": 177,
           "called": [
             "CRATE_NAME",
             "INDEXER_IDENTIFIER",
@@ -49937,7 +49846,7 @@
         {
           "kind": "fn",
           "name": "crate_name_constant",
-          "line": 180,
+          "line": 182,
           "called": [
             "CRATE_NAME"
           ]
@@ -49945,7 +49854,7 @@
         {
           "kind": "fn",
           "name": "identifier_constant",
-          "line": 186,
+          "line": 188,
           "called": [
             "INDEXER_IDENTIFIER"
           ]
@@ -49953,7 +49862,7 @@
         {
           "kind": "fn",
           "name": "version_constant_non_empty",
-          "line": 192,
+          "line": 194,
           "called": [
             "VERSION",
             "next"
@@ -49964,7 +49873,7 @@
     {
       "module": "runtime::knomosis-indexer::src::main",
       "path": "runtime/knomosis-indexer/src/main.rs",
-      "declaration_count": 6,
+      "declaration_count": 7,
       "declarations": [
         {
           "kind": "fn",
@@ -49999,7 +49908,6 @@
             "cursor",
             "epoch_length",
             "error",
-            "gas_pool_actor",
             "identifier",
             "indexer",
             "oldest_seq",
@@ -50011,7 +49919,7 @@
         {
           "kind": "fn",
           "name": "run_query",
-          "line": 216,
+          "line": 214,
           "called": [
             "Err",
             "OperatorExitCode",
@@ -50027,7 +49935,7 @@
         {
           "kind": "fn",
           "name": "run_query_budget",
-          "line": 252,
+          "line": 250,
           "called": [
             "Err",
             "OperatorExitCode",
@@ -50046,28 +49954,38 @@
         {
           "kind": "fn",
           "name": "run_query_pool_eth",
-          "line": 320,
+          "line": 319,
           "called": [
-            "Err",
             "OperatorExitCode",
             "QueryPoolConfig",
-            "actor",
-            "error",
-            "get_pool_eth",
-            "storage"
+            "run_query_pool"
           ]
         },
         {
           "kind": "fn",
           "name": "run_query_pool_bold",
-          "line": 345,
+          "line": 327,
+          "called": [
+            "OperatorExitCode",
+            "QueryPoolConfig",
+            "run_query_pool"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "run_query_pool",
+          "line": 332,
           "called": [
             "Err",
             "OperatorExitCode",
             "QueryPoolConfig",
             "actor",
+            "balance",
             "error",
+            "get",
             "get_pool_bold",
+            "get_pool_eth",
+            "resource",
             "storage"
           ]
         }
@@ -50167,38 +50085,36 @@
     {
       "module": "runtime::knomosis-indexer::tests::budget_property",
       "path": "runtime/knomosis-indexer/tests/budget_property.rs",
-      "declaration_count": 20,
+      "declaration_count": 19,
       "declarations": [
         {
           "kind": "struct",
           "name": "Model",
-          "line": 55,
+          "line": 56,
           "called": [
             "Amount",
             "current_epoch",
-            "epoch_length",
-            "gas_pool_actor"
+            "epoch_length"
           ]
         },
         {
           "kind": "impl",
           "name": "Model",
-          "line": 77,
+          "line": 75,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 78,
+          "line": 76,
           "called": [
-            "epoch_length",
-            "gas_pool_actor"
+            "epoch_length"
           ]
         },
         {
           "kind": "fn",
           "name": "epoch_for_seq",
-          "line": 90,
+          "line": 87,
           "called": [
             "epoch_length",
             "saturating_sub"
@@ -50207,7 +50123,7 @@
         {
           "kind": "fn",
           "name": "cross_epoch_if_needed",
-          "line": 98,
+          "line": 95,
           "called": [
             "clear",
             "current_epoch",
@@ -50217,7 +50133,7 @@
         {
           "kind": "fn",
           "name": "credit_grant",
-          "line": 113,
+          "line": 110,
           "called": [
             "Amount",
             "actor",
@@ -50227,7 +50143,7 @@
         {
           "kind": "fn",
           "name": "credit_consumed",
-          "line": 121,
+          "line": 118,
           "called": [
             "Amount",
             "actor",
@@ -50237,7 +50153,7 @@
         {
           "kind": "fn",
           "name": "credit_pool",
-          "line": 127,
+          "line": 124,
           "called": [
             "Amount",
             "RESOURCE_ID_BOLD",
@@ -50250,22 +50166,8 @@
         },
         {
           "kind": "fn",
-          "name": "debit_pool",
-          "line": 142,
-          "called": [
-            "Amount",
-            "RESOURCE_ID_BOLD",
-            "RESOURCE_ID_ETH",
-            "_",
-            "amount",
-            "checked_sub",
-            "resource"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "apply",
-          "line": 161,
+          "line": 143,
           "called": [
             "Event",
             "_",
@@ -50274,9 +50176,7 @@
             "credit_consumed",
             "credit_grant",
             "credit_pool",
-            "debit_pool",
             "event",
-            "gas_pool_actor",
             "resource",
             "signer"
           ]
@@ -50284,7 +50184,7 @@
         {
           "kind": "fn",
           "name": "actor_strategy",
-          "line": 215,
+          "line": 191,
           "called": [
             "Value"
           ]
@@ -50292,7 +50192,7 @@
         {
           "kind": "fn",
           "name": "resource_strategy",
-          "line": 219,
+          "line": 195,
           "called": [
             "RESOURCE_ID_BOLD",
             "RESOURCE_ID_ETH",
@@ -50302,7 +50202,7 @@
         {
           "kind": "fn",
           "name": "amount_strategy",
-          "line": 224,
+          "line": 200,
           "called": [
             "Value"
           ]
@@ -50310,7 +50210,7 @@
         {
           "kind": "fn",
           "name": "gp_event_strategy",
-          "line": 229,
+          "line": 205,
           "called": [
             "Event",
             "Value",
@@ -50328,7 +50228,7 @@
         {
           "kind": "fn",
           "name": "batch_strategy",
-          "line": 303,
+          "line": 279,
           "called": [
             "Event",
             "Value",
@@ -50338,7 +50238,7 @@
         {
           "kind": "fn",
           "name": "assert_model_matches",
-          "line": 311,
+          "line": 287,
           "called": [
             "Event",
             "Indexer",
@@ -50363,7 +50263,7 @@
         {
           "kind": "fn",
           "name": "single_batch_matches_model_no_drain_no_epoch",
-          "line": 412,
+          "line": 388,
           "called": [
             "assert_model_matches",
             "batch_strategy"
@@ -50372,7 +50272,7 @@
         {
           "kind": "fn",
           "name": "multi_batch_matches_model_no_drain_no_epoch",
-          "line": 425,
+          "line": 401,
           "called": [
             "assert_model_matches",
             "batch_strategy"
@@ -50380,11 +50280,10 @@
         },
         {
           "kind": "fn",
-          "name": "multi_batch_matches_model_with_drain",
-          "line": 446,
+          "name": "claims_never_halt_the_indexer",
+          "line": 417,
           "called": [
             "Err",
-            "_",
             "apply",
             "apply_batch",
             "batch_strategy",
@@ -50397,7 +50296,7 @@
         {
           "kind": "fn",
           "name": "epoch_advancement_matches_model",
-          "line": 485,
+          "line": 446,
           "called": [
             "assert_model_matches",
             "batch_strategy"
@@ -50808,7 +50707,7 @@
     {
       "module": "runtime::knomosis-indexer::tests::fault_injection",
       "path": "runtime/knomosis-indexer/tests/fault_injection.rs",
-      "declaration_count": 46,
+      "declaration_count": 44,
       "declarations": [
         {
           "kind": "struct",
@@ -51155,26 +51054,8 @@
         },
         {
           "kind": "fn",
-          "name": "debit_pool_eth",
-          "line": 277,
-          "called": [
-            "CombinedTransactionError",
-            "CounterValue"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "debit_pool_bold",
-          "line": 285,
-          "called": [
-            "CombinedTransactionError",
-            "CounterValue"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "reset_current_epoch",
-          "line": 293,
+          "line": 277,
           "called": [
             "CombinedTransactionError"
           ]
@@ -51182,7 +51063,7 @@
         {
           "kind": "fn",
           "name": "commit",
-          "line": 297,
+          "line": 281,
           "called": [
             "CombinedTransactionError",
             "Err",
@@ -51194,7 +51075,7 @@
         {
           "kind": "fn",
           "name": "rollback",
-          "line": 311,
+          "line": 295,
           "called": [
             "CombinedTransactionError",
             "take"
@@ -51203,7 +51084,7 @@
         {
           "kind": "fn",
           "name": "commit_failure_truly_rolled_back_returns_storage_error",
-          "line": 328,
+          "line": 312,
           "called": [
             "Err",
             "_",
@@ -51219,7 +51100,7 @@
         {
           "kind": "fn",
           "name": "cascading_failure_poisons_indexer",
-          "line": 371,
+          "line": 355,
           "called": [
             "Err",
             "actor",
@@ -51235,7 +51116,7 @@
         {
           "kind": "fn",
           "name": "batch_too_large_rejected",
-          "line": 420,
+          "line": 404,
           "called": [
             "Err",
             "Event",
@@ -51254,7 +51135,7 @@
         {
           "kind": "fn",
           "name": "max_batch_constant_pinned",
-          "line": 461,
+          "line": 445,
           "called": [
             "INDEXER_MAX_BATCH_EVENTS"
           ]
@@ -55068,114 +54949,120 @@
     {
       "module": "runtime::knomosis-l1-ingest::src::lib",
       "path": "runtime/knomosis-l1-ingest/src/lib.rs",
-      "declaration_count": 21,
+      "declaration_count": 22,
       "declarations": [
         {
           "kind": "mod",
           "name": "action",
-          "line": 157,
-          "called": []
-        },
-        {
-          "kind": "mod",
-          "name": "address_book",
-          "line": 158,
-          "called": []
-        },
-        {
-          "kind": "mod",
-          "name": "encoding",
           "line": 159,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "events",
+          "name": "address_book",
           "line": 160,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "fixture",
+          "name": "encoding",
           "line": 161,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "key",
+          "name": "events",
           "line": 162,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "receipt_verifier",
+          "name": "fixture",
           "line": 163,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "reorg",
+          "name": "key",
           "line": 164,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "sequencer_claim",
+          "name": "policy_table",
           "line": 165,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "source",
+          "name": "receipt_verifier",
           "line": 166,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "state",
+          "name": "reorg",
           "line": 167,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "submitter",
+          "name": "sequencer_claim",
           "line": 168,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "translation",
+          "name": "source",
           "line": 169,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "watcher",
+          "name": "state",
           "line": 170,
           "called": []
         },
         {
-          "kind": "const",
-          "name": "CRATE_NAME",
+          "kind": "mod",
+          "name": "submitter",
+          "line": 171,
+          "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "translation",
+          "line": 172,
+          "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "watcher",
           "line": 173,
           "called": []
         },
         {
           "kind": "const",
+          "name": "CRATE_NAME",
+          "line": 176,
+          "called": []
+        },
+        {
+          "kind": "const",
           "name": "INGEST_IDENTIFIER",
-          "line": 179,
+          "line": 182,
           "called": []
         },
         {
           "kind": "const",
           "name": "PROTOCOL_VERSION",
-          "line": 185,
+          "line": 188,
           "called": []
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 188,
+          "line": 191,
           "called": [
             "CRATE_NAME",
             "INGEST_IDENTIFIER",
@@ -55185,7 +55072,7 @@
         {
           "kind": "fn",
           "name": "crate_name_constant",
-          "line": 193,
+          "line": 196,
           "called": [
             "CRATE_NAME"
           ]
@@ -55193,7 +55080,7 @@
         {
           "kind": "fn",
           "name": "identifier_constant",
-          "line": 199,
+          "line": 202,
           "called": [
             "INGEST_IDENTIFIER"
           ]
@@ -55201,7 +55088,7 @@
         {
           "kind": "fn",
           "name": "protocol_version_constant",
-          "line": 205,
+          "line": 208,
           "called": [
             "PROTOCOL_VERSION"
           ]
@@ -62188,36 +62075,36 @@
     {
       "module": "runtime::knomosis-storage::src::budget_storage",
       "path": "runtime/knomosis-storage/src/budget_storage.rs",
-      "declaration_count": 96,
+      "declaration_count": 89,
       "declarations": [
         {
           "kind": "type",
           "name": "ActorId",
-          "line": 73,
+          "line": 70,
           "called": []
         },
         {
           "kind": "type",
           "name": "CounterValue",
-          "line": 78,
+          "line": 75,
           "called": []
         },
         {
           "kind": "const",
           "name": "ACTOR_KEY_LEN",
-          "line": 81,
+          "line": 78,
           "called": []
         },
         {
           "kind": "const",
           "name": "COUNTER_VALUE_LEN",
-          "line": 84,
+          "line": 81,
           "called": []
         },
         {
           "kind": "enum",
           "name": "BudgetStorageError",
-          "line": 88,
+          "line": 85,
           "called": [
             "ActorId",
             "CounterValue",
@@ -62231,7 +62118,7 @@
         {
           "kind": "fn",
           "name": "actor_key",
-          "line": 138,
+          "line": 122,
           "called": [
             "ACTOR_KEY_LEN",
             "ActorId",
@@ -62242,7 +62129,7 @@
         {
           "kind": "fn",
           "name": "parse_actor_key",
-          "line": 145,
+          "line": 129,
           "called": [
             "ACTOR_KEY_LEN",
             "ActorId",
@@ -62253,7 +62140,7 @@
         {
           "kind": "fn",
           "name": "encode_counter",
-          "line": 156,
+          "line": 140,
           "called": [
             "COUNTER_VALUE_LEN",
             "CounterValue",
@@ -62263,7 +62150,7 @@
         {
           "kind": "fn",
           "name": "decode_counter",
-          "line": 168,
+          "line": 152,
           "called": [
             "CounterValue",
             "ok"
@@ -62272,43 +62159,43 @@
         {
           "kind": "const",
           "name": "TABLE_ACTOR_BUDGETS",
-          "line": 176,
+          "line": 160,
           "called": []
         },
         {
           "kind": "const",
           "name": "TABLE_ACTOR_BUDGETS_CURRENT_EPOCH_GRANTS",
-          "line": 178,
+          "line": 162,
           "called": []
         },
         {
           "kind": "const",
           "name": "TABLE_ACTOR_BUDGETS_CURRENT_EPOCH_CONSUMED",
-          "line": 180,
+          "line": 164,
           "called": []
         },
         {
           "kind": "const",
           "name": "TABLE_POOL_BALANCES_ETH",
-          "line": 182,
+          "line": 166,
           "called": []
         },
         {
           "kind": "const",
           "name": "TABLE_POOL_BALANCES_BOLD",
-          "line": 184,
+          "line": 168,
           "called": []
         },
         {
           "kind": "trait",
           "name": "BudgetStorage",
-          "line": 187,
+          "line": 171,
           "called": []
         },
         {
           "kind": "fn",
           "name": "get_actor_budget",
-          "line": 195,
+          "line": 179,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62319,7 +62206,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_grants",
-          "line": 202,
+          "line": 186,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62330,7 +62217,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_consumed",
-          "line": 212,
+          "line": 196,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62341,7 +62228,7 @@
         {
           "kind": "fn",
           "name": "get_pool_eth",
-          "line": 222,
+          "line": 206,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62351,7 +62238,7 @@
         {
           "kind": "fn",
           "name": "get_pool_bold",
-          "line": 229,
+          "line": 213,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62361,7 +62248,7 @@
         {
           "kind": "fn",
           "name": "scan_actor_budgets",
-          "line": 237,
+          "line": 221,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62371,7 +62258,7 @@
         {
           "kind": "fn",
           "name": "scan_pool_eth",
-          "line": 244,
+          "line": 228,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62381,7 +62268,7 @@
         {
           "kind": "fn",
           "name": "scan_pool_bold",
-          "line": 251,
+          "line": 235,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62391,7 +62278,7 @@
         {
           "kind": "fn",
           "name": "budget_transaction",
-          "line": 262,
+          "line": 246,
           "called": [
             "BudgetStorageError",
             "BudgetStorageTransaction",
@@ -62401,13 +62288,13 @@
         {
           "kind": "trait",
           "name": "BudgetStorageTransaction",
-          "line": 274,
+          "line": 258,
           "called": []
         },
         {
           "kind": "fn",
           "name": "get_actor_budget",
-          "line": 281,
+          "line": 265,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62418,7 +62305,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_grants",
-          "line": 288,
+          "line": 272,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62429,7 +62316,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_consumed",
-          "line": 298,
+          "line": 282,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62440,7 +62327,7 @@
         {
           "kind": "fn",
           "name": "get_pool_eth",
-          "line": 308,
+          "line": 292,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62450,7 +62337,7 @@
         {
           "kind": "fn",
           "name": "get_pool_bold",
-          "line": 315,
+          "line": 299,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62460,7 +62347,7 @@
         {
           "kind": "fn",
           "name": "credit_actor_budget",
-          "line": 324,
+          "line": 308,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62471,7 +62358,7 @@
         {
           "kind": "fn",
           "name": "credit_actor_budget_current_epoch_grants",
-          "line": 335,
+          "line": 319,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62482,7 +62369,7 @@
         {
           "kind": "fn",
           "name": "credit_actor_budget_current_epoch_consumed",
-          "line": 348,
+          "line": 332,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62493,7 +62380,7 @@
         {
           "kind": "fn",
           "name": "credit_pool_eth",
-          "line": 359,
+          "line": 343,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62503,27 +62390,7 @@
         {
           "kind": "fn",
           "name": "credit_pool_bold",
-          "line": 370,
-          "called": [
-            "ActorId",
-            "BudgetStorageError",
-            "CounterValue"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "debit_pool_eth",
-          "line": 384,
-          "called": [
-            "ActorId",
-            "BudgetStorageError",
-            "CounterValue"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "debit_pool_bold",
-          "line": 395,
+          "line": 354,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62533,7 +62400,7 @@
         {
           "kind": "fn",
           "name": "reset_current_epoch",
-          "line": 410,
+          "line": 369,
           "called": [
             "BudgetStorageError"
           ]
@@ -62541,7 +62408,7 @@
         {
           "kind": "fn",
           "name": "commit",
-          "line": 418,
+          "line": 377,
           "called": [
             "BudgetStorageError"
           ]
@@ -62549,7 +62416,7 @@
         {
           "kind": "fn",
           "name": "rollback",
-          "line": 426,
+          "line": 385,
           "called": [
             "BudgetStorageError"
           ]
@@ -62557,7 +62424,7 @@
         {
           "kind": "fn",
           "name": "read_counter_cell",
-          "line": 436,
+          "line": 395,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62577,7 +62444,7 @@
         {
           "kind": "fn",
           "name": "scan_counter_table",
-          "line": 466,
+          "line": 425,
           "called": [
             "ACTOR_KEY_LEN",
             "ActorId",
@@ -62598,7 +62465,7 @@
         {
           "kind": "impl",
           "name": "BudgetStorage for SqliteStorage",
-          "line": 504,
+          "line": 463,
           "called": [
             "BudgetStorage",
             "SqliteStorage"
@@ -62607,7 +62474,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget",
-          "line": 505,
+          "line": 464,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62622,7 +62489,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_grants",
-          "line": 510,
+          "line": 469,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62637,7 +62504,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_consumed",
-          "line": 518,
+          "line": 477,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62652,7 +62519,7 @@
         {
           "kind": "fn",
           "name": "get_pool_eth",
-          "line": 526,
+          "line": 485,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62666,7 +62533,7 @@
         {
           "kind": "fn",
           "name": "get_pool_bold",
-          "line": 531,
+          "line": 490,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62680,7 +62547,7 @@
         {
           "kind": "fn",
           "name": "scan_actor_budgets",
-          "line": 536,
+          "line": 495,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62694,7 +62561,7 @@
         {
           "kind": "fn",
           "name": "scan_pool_eth",
-          "line": 541,
+          "line": 500,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62708,7 +62575,7 @@
         {
           "kind": "fn",
           "name": "scan_pool_bold",
-          "line": 546,
+          "line": 505,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62722,7 +62589,7 @@
         {
           "kind": "fn",
           "name": "budget_transaction",
-          "line": 551,
+          "line": 510,
           "called": [
             "BudgetStorageError",
             "BudgetStorageTransaction",
@@ -62734,13 +62601,13 @@
         {
           "kind": "struct",
           "name": "SqliteBudgetTransaction",
-          "line": 575,
+          "line": 534,
           "called": []
         },
         {
           "kind": "impl",
           "name": "SqliteBudgetTransaction<'_>",
-          "line": 586,
+          "line": 545,
           "called": [
             "SqliteBudgetTransaction",
             "_"
@@ -62749,7 +62616,7 @@
         {
           "kind": "fn",
           "name": "credit_table",
-          "line": 589,
+          "line": 548,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62765,25 +62632,8 @@
         },
         {
           "kind": "fn",
-          "name": "debit_table",
-          "line": 622,
-          "called": [
-            "ActorId",
-            "BudgetStorageError",
-            "CounterValue",
-            "actor",
-            "actor_key",
-            "checked_sub",
-            "conn",
-            "encode_counter",
-            "key",
-            "read_counter_cell"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "read_table",
-          "line": 654,
+          "line": 580,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62796,7 +62646,7 @@
         {
           "kind": "impl",
           "name": "BudgetStorageTransaction for SqliteBudgetTransaction<'_>",
-          "line": 668,
+          "line": 594,
           "called": [
             "BudgetStorageTransaction",
             "SqliteBudgetTransaction",
@@ -62806,7 +62656,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget",
-          "line": 669,
+          "line": 595,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62819,7 +62669,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_grants",
-          "line": 673,
+          "line": 599,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62832,7 +62682,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_consumed",
-          "line": 680,
+          "line": 606,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62845,7 +62695,7 @@
         {
           "kind": "fn",
           "name": "get_pool_eth",
-          "line": 687,
+          "line": 613,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62857,7 +62707,7 @@
         {
           "kind": "fn",
           "name": "get_pool_bold",
-          "line": 691,
+          "line": 617,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62869,7 +62719,7 @@
         {
           "kind": "fn",
           "name": "credit_actor_budget",
-          "line": 695,
+          "line": 621,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62882,7 +62732,7 @@
         {
           "kind": "fn",
           "name": "credit_actor_budget_current_epoch_grants",
-          "line": 703,
+          "line": 629,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62895,7 +62745,7 @@
         {
           "kind": "fn",
           "name": "credit_actor_budget_current_epoch_consumed",
-          "line": 711,
+          "line": 637,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62908,7 +62758,7 @@
         {
           "kind": "fn",
           "name": "credit_pool_eth",
-          "line": 719,
+          "line": 645,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62920,7 +62770,7 @@
         {
           "kind": "fn",
           "name": "credit_pool_bold",
-          "line": 727,
+          "line": 653,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -62931,32 +62781,8 @@
         },
         {
           "kind": "fn",
-          "name": "debit_pool_eth",
-          "line": 735,
-          "called": [
-            "ActorId",
-            "BudgetStorageError",
-            "CounterValue",
-            "TABLE_POOL_BALANCES_ETH",
-            "debit_table"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "debit_pool_bold",
-          "line": 743,
-          "called": [
-            "ActorId",
-            "BudgetStorageError",
-            "CounterValue",
-            "TABLE_POOL_BALANCES_BOLD",
-            "debit_table"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "reset_current_epoch",
-          "line": 751,
+          "line": 661,
           "called": [
             "BudgetStorageError",
             "conn"
@@ -62965,7 +62791,7 @@
         {
           "kind": "fn",
           "name": "commit",
-          "line": 770,
+          "line": 680,
           "called": [
             "BudgetStorageError",
             "conn",
@@ -62976,7 +62802,7 @@
         {
           "kind": "fn",
           "name": "rollback",
-          "line": 786,
+          "line": 696,
           "called": [
             "BudgetStorageError",
             "conn",
@@ -62987,7 +62813,7 @@
         {
           "kind": "impl",
           "name": "Drop for SqliteBudgetTransaction<'_>",
-          "line": 800,
+          "line": 710,
           "called": [
             "SqliteBudgetTransaction",
             "_"
@@ -62996,7 +62822,7 @@
         {
           "kind": "fn",
           "name": "drop",
-          "line": 801,
+          "line": 711,
           "called": [
             "_",
             "conn"
@@ -63005,7 +62831,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 815,
+          "line": 725,
           "called": [
             "ACTOR_KEY_LEN",
             "BudgetStorage",
@@ -63025,7 +62851,7 @@
         {
           "kind": "fn",
           "name": "constants_stable",
-          "line": 827,
+          "line": 737,
           "called": [
             "ACTOR_KEY_LEN",
             "COUNTER_VALUE_LEN",
@@ -63039,7 +62865,7 @@
         {
           "kind": "fn",
           "name": "actor_key_round_trip",
-          "line": 845,
+          "line": 755,
           "called": [
             "actor_key",
             "parse_actor_key"
@@ -63048,7 +62874,7 @@
         {
           "kind": "fn",
           "name": "parse_actor_key_rejects_malformed",
-          "line": 854,
+          "line": 764,
           "called": [
             "parse_actor_key"
           ]
@@ -63056,7 +62882,7 @@
         {
           "kind": "fn",
           "name": "counter_round_trip",
-          "line": 862,
+          "line": 772,
           "called": [
             "decode_counter",
             "encode_counter"
@@ -63065,7 +62891,7 @@
         {
           "kind": "fn",
           "name": "decode_counter_rejects_malformed",
-          "line": 871,
+          "line": 781,
           "called": [
             "decode_counter"
           ]
@@ -63073,7 +62899,7 @@
         {
           "kind": "fn",
           "name": "fresh_db_reads_zero",
-          "line": 879,
+          "line": 789,
           "called": [
             "get_actor_budget",
             "get_actor_budget_current_epoch_consumed",
@@ -63085,7 +62911,7 @@
         {
           "kind": "fn",
           "name": "credit_and_read",
-          "line": 896,
+          "line": 806,
           "called": [
             "budget_transaction",
             "commit",
@@ -63096,7 +62922,7 @@
         {
           "kind": "fn",
           "name": "credits_to_different_tables_independent",
-          "line": 906,
+          "line": 816,
           "called": [
             "budget_transaction",
             "commit",
@@ -63115,7 +62941,7 @@
         {
           "kind": "fn",
           "name": "credits_accumulate",
-          "line": 932,
+          "line": 842,
           "called": [
             "budget_transaction",
             "commit",
@@ -63126,7 +62952,7 @@
         {
           "kind": "fn",
           "name": "credit_overflow_halts",
-          "line": 944,
+          "line": 854,
           "called": [
             "Err",
             "actor",
@@ -63140,35 +62966,8 @@
         },
         {
           "kind": "fn",
-          "name": "debit_pool_eth_drain_succeeds",
-          "line": 978,
-          "called": [
-            "budget_transaction",
-            "commit",
-            "credit_pool_eth",
-            "debit_pool_eth",
-            "get_pool_eth"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "debit_underflow_halts",
-          "line": 992,
-          "called": [
-            "Err",
-            "actor",
-            "budget_transaction",
-            "commit",
-            "credit_pool_eth",
-            "debit_pool_eth",
-            "get_pool_eth",
-            "rollback"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "scan_actor_budgets_ascending_order",
-          "line": 1020,
+          "line": 889,
           "called": [
             "budget_transaction",
             "commit",
@@ -63179,7 +62978,7 @@
         {
           "kind": "fn",
           "name": "scan_pool_views_independent",
-          "line": 1040,
+          "line": 909,
           "called": [
             "budget_transaction",
             "commit",
@@ -63192,7 +62991,7 @@
         {
           "kind": "fn",
           "name": "rollback_discards_mutations",
-          "line": 1055,
+          "line": 924,
           "called": [
             "budget_transaction",
             "credit_actor_budget",
@@ -63205,7 +63004,7 @@
         {
           "kind": "fn",
           "name": "drop_without_commit_rollbacks",
-          "line": 1068,
+          "line": 937,
           "called": [
             "budget_transaction",
             "credit_actor_budget",
@@ -63215,7 +63014,7 @@
         {
           "kind": "fn",
           "name": "reset_current_epoch_truncates_grants_and_consumed_only",
-          "line": 1082,
+          "line": 951,
           "called": [
             "budget_transaction",
             "commit",
@@ -63233,7 +63032,7 @@
         {
           "kind": "fn",
           "name": "tx_read_your_writes",
-          "line": 1113,
+          "line": 982,
           "called": [
             "budget_transaction",
             "commit",
@@ -63244,7 +63043,7 @@
         {
           "kind": "fn",
           "name": "u64_max_actor_handled",
-          "line": 1126,
+          "line": 995,
           "called": [
             "budget_transaction",
             "commit",
@@ -63256,7 +63055,7 @@
         {
           "kind": "fn",
           "name": "zero_credit_creates_cell",
-          "line": 1141,
+          "line": 1010,
           "called": [
             "budget_transaction",
             "commit",
@@ -63269,7 +63068,7 @@
     {
       "module": "runtime::knomosis-storage::src::combined_transaction",
       "path": "runtime/knomosis-storage/src/combined_transaction.rs",
-      "declaration_count": 91,
+      "declaration_count": 84,
       "declarations": [
         {
           "kind": "trait",
@@ -63421,28 +63220,8 @@
         },
         {
           "kind": "fn",
-          "name": "debit_pool_eth",
-          "line": 203,
-          "called": [
-            "ActorId",
-            "CombinedTransactionError",
-            "CounterValue"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "debit_pool_bold",
-          "line": 214,
-          "called": [
-            "ActorId",
-            "CombinedTransactionError",
-            "CounterValue"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "reset_current_epoch",
-          "line": 225,
+          "line": 203,
           "called": [
             "CombinedTransactionError"
           ]
@@ -63450,7 +63229,7 @@
         {
           "kind": "fn",
           "name": "commit",
-          "line": 232,
+          "line": 210,
           "called": [
             "CombinedTransactionError"
           ]
@@ -63458,7 +63237,7 @@
         {
           "kind": "fn",
           "name": "rollback",
-          "line": 239,
+          "line": 217,
           "called": [
             "CombinedTransactionError"
           ]
@@ -63466,13 +63245,13 @@
         {
           "kind": "trait",
           "name": "CombinedStorage",
-          "line": 255,
+          "line": 233,
           "called": []
         },
         {
           "kind": "fn",
           "name": "begin_combined_tx",
-          "line": 263,
+          "line": 241,
           "called": [
             "CombinedTransactionError",
             "CombinedTransactionOps",
@@ -63482,7 +63261,7 @@
         {
           "kind": "fn",
           "name": "begin_combined_read_tx",
-          "line": 285,
+          "line": 263,
           "called": [
             "CombinedTransactionError",
             "CombinedTransactionOps",
@@ -63493,7 +63272,7 @@
         {
           "kind": "struct",
           "name": "SqliteCombinedTransaction",
-          "line": 299,
+          "line": 277,
           "called": [
             "Connection"
           ]
@@ -63501,7 +63280,7 @@
         {
           "kind": "enum",
           "name": "CombinedTransactionError",
-          "line": 312,
+          "line": 290,
           "called": [
             "BudgetStorageError",
             "Storage",
@@ -63513,7 +63292,7 @@
         {
           "kind": "impl",
           "name": "SqliteCombinedTransaction<'a>",
-          "line": 322,
+          "line": 300,
           "called": [
             "SqliteCombinedTransaction"
           ]
@@ -63521,7 +63300,7 @@
         {
           "kind": "fn",
           "name": "begin",
-          "line": 328,
+          "line": 306,
           "called": [
             "CombinedTransactionError",
             "Connection"
@@ -63530,7 +63309,7 @@
         {
           "kind": "fn",
           "name": "begin_deferred",
-          "line": 349,
+          "line": 327,
           "called": [
             "CombinedTransactionError",
             "Connection"
@@ -63539,7 +63318,7 @@
         {
           "kind": "fn",
           "name": "begin_with",
-          "line": 358,
+          "line": 336,
           "called": [
             "CombinedTransactionError",
             "Connection",
@@ -63549,7 +63328,7 @@
         {
           "kind": "fn",
           "name": "conn",
-          "line": 377,
+          "line": 355,
           "called": [
             "CombinedTransactionError",
             "Connection"
@@ -63558,7 +63337,7 @@
         {
           "kind": "fn",
           "name": "kv_get",
-          "line": 394,
+          "line": 372,
           "called": [
             "CombinedTransactionError",
             "_",
@@ -63570,7 +63349,7 @@
         {
           "kind": "fn",
           "name": "kv_put",
-          "line": 410,
+          "line": 388,
           "called": [
             "CombinedTransactionError",
             "conn",
@@ -63580,7 +63359,7 @@
         {
           "kind": "fn",
           "name": "kv_delete",
-          "line": 426,
+          "line": 404,
           "called": [
             "CombinedTransactionError",
             "conn",
@@ -63590,7 +63369,7 @@
         {
           "kind": "fn",
           "name": "kv_scan",
-          "line": 439,
+          "line": 417,
           "called": [
             "CombinedTransactionError",
             "KeyValuePairs",
@@ -63605,7 +63384,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget",
-          "line": 525,
+          "line": 503,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63619,7 +63398,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_grants",
-          "line": 537,
+          "line": 515,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63633,7 +63412,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_consumed",
-          "line": 553,
+          "line": 531,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63647,7 +63426,7 @@
         {
           "kind": "fn",
           "name": "get_pool_eth",
-          "line": 569,
+          "line": 547,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63660,7 +63439,7 @@
         {
           "kind": "fn",
           "name": "get_pool_bold",
-          "line": 585,
+          "line": 563,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63673,7 +63452,7 @@
         {
           "kind": "fn",
           "name": "credit_actor_budget",
-          "line": 603,
+          "line": 581,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63687,7 +63466,7 @@
         {
           "kind": "fn",
           "name": "credit_actor_budget_current_epoch_grants",
-          "line": 621,
+          "line": 599,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63701,7 +63480,7 @@
         {
           "kind": "fn",
           "name": "credit_actor_budget_current_epoch_consumed",
-          "line": 639,
+          "line": 617,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63715,7 +63494,7 @@
         {
           "kind": "fn",
           "name": "credit_pool_eth",
-          "line": 657,
+          "line": 635,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63728,7 +63507,7 @@
         {
           "kind": "fn",
           "name": "credit_pool_bold",
-          "line": 675,
+          "line": 653,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63740,34 +63519,8 @@
         },
         {
           "kind": "fn",
-          "name": "debit_pool_eth",
-          "line": 694,
-          "called": [
-            "ActorId",
-            "CombinedTransactionError",
-            "CounterValue",
-            "TABLE_POOL_BALANCES_ETH",
-            "checked_debit",
-            "conn"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "debit_pool_bold",
-          "line": 712,
-          "called": [
-            "ActorId",
-            "CombinedTransactionError",
-            "CounterValue",
-            "TABLE_POOL_BALANCES_BOLD",
-            "checked_debit",
-            "conn"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "reset_current_epoch",
-          "line": 731,
+          "line": 672,
           "called": [
             "CombinedTransactionError",
             "conn"
@@ -63776,7 +63529,7 @@
         {
           "kind": "fn",
           "name": "finalise",
-          "line": 753,
+          "line": 694,
           "called": [
             "CombinedTransactionError",
             "conn",
@@ -63787,7 +63540,7 @@
         {
           "kind": "fn",
           "name": "commit",
-          "line": 772,
+          "line": 713,
           "called": [
             "CombinedTransactionError",
             "finalise"
@@ -63796,7 +63549,7 @@
         {
           "kind": "fn",
           "name": "rollback",
-          "line": 782,
+          "line": 723,
           "called": [
             "CombinedTransactionError",
             "finalise"
@@ -63805,7 +63558,7 @@
         {
           "kind": "impl",
           "name": "CombinedTransactionOps for SqliteCombinedTransaction<'_>",
-          "line": 787,
+          "line": 728,
           "called": [
             "CombinedTransactionOps",
             "SqliteCombinedTransaction",
@@ -63815,7 +63568,7 @@
         {
           "kind": "fn",
           "name": "kv_get",
-          "line": 788,
+          "line": 729,
           "called": [
             "CombinedTransactionError",
             "key"
@@ -63824,7 +63577,7 @@
         {
           "kind": "fn",
           "name": "kv_put",
-          "line": 792,
+          "line": 733,
           "called": [
             "CombinedTransactionError",
             "key"
@@ -63833,7 +63586,7 @@
         {
           "kind": "fn",
           "name": "kv_delete",
-          "line": 796,
+          "line": 737,
           "called": [
             "CombinedTransactionError",
             "key"
@@ -63842,7 +63595,7 @@
         {
           "kind": "fn",
           "name": "kv_scan",
-          "line": 800,
+          "line": 741,
           "called": [
             "CombinedTransactionError",
             "KeyValuePairs"
@@ -63851,7 +63604,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget",
-          "line": 804,
+          "line": 745,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63862,7 +63615,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_grants",
-          "line": 808,
+          "line": 749,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63873,7 +63626,7 @@
         {
           "kind": "fn",
           "name": "get_actor_budget_current_epoch_consumed",
-          "line": 815,
+          "line": 756,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63884,7 +63637,7 @@
         {
           "kind": "fn",
           "name": "get_pool_eth",
-          "line": 822,
+          "line": 763,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63894,7 +63647,7 @@
         {
           "kind": "fn",
           "name": "get_pool_bold",
-          "line": 826,
+          "line": 767,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63904,7 +63657,7 @@
         {
           "kind": "fn",
           "name": "credit_actor_budget",
-          "line": 830,
+          "line": 771,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63915,7 +63668,7 @@
         {
           "kind": "fn",
           "name": "credit_actor_budget_current_epoch_grants",
-          "line": 838,
+          "line": 779,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63926,7 +63679,7 @@
         {
           "kind": "fn",
           "name": "credit_actor_budget_current_epoch_consumed",
-          "line": 846,
+          "line": 787,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63937,7 +63690,7 @@
         {
           "kind": "fn",
           "name": "credit_pool_eth",
-          "line": 854,
+          "line": 795,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63947,27 +63700,7 @@
         {
           "kind": "fn",
           "name": "credit_pool_bold",
-          "line": 862,
-          "called": [
-            "ActorId",
-            "CombinedTransactionError",
-            "CounterValue"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "debit_pool_eth",
-          "line": 870,
-          "called": [
-            "ActorId",
-            "CombinedTransactionError",
-            "CounterValue"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "debit_pool_bold",
-          "line": 878,
+          "line": 803,
           "called": [
             "ActorId",
             "CombinedTransactionError",
@@ -63977,7 +63710,7 @@
         {
           "kind": "fn",
           "name": "reset_current_epoch",
-          "line": 886,
+          "line": 811,
           "called": [
             "CombinedTransactionError"
           ]
@@ -63985,7 +63718,7 @@
         {
           "kind": "fn",
           "name": "commit",
-          "line": 890,
+          "line": 815,
           "called": [
             "CombinedTransactionError",
             "finalise"
@@ -63994,7 +63727,7 @@
         {
           "kind": "fn",
           "name": "rollback",
-          "line": 894,
+          "line": 819,
           "called": [
             "CombinedTransactionError",
             "finalise"
@@ -64003,7 +63736,7 @@
         {
           "kind": "impl",
           "name": "CombinedStorage for crate::sqlite::SqliteStorage",
-          "line": 899,
+          "line": 824,
           "called": [
             "CombinedStorage"
           ]
@@ -64011,7 +63744,7 @@
         {
           "kind": "fn",
           "name": "begin_combined_tx",
-          "line": 900,
+          "line": 825,
           "called": [
             "CombinedTransactionError",
             "CombinedTransactionOps",
@@ -64022,7 +63755,7 @@
         {
           "kind": "fn",
           "name": "begin_combined_read_tx",
-          "line": 907,
+          "line": 832,
           "called": [
             "CombinedTransactionError",
             "CombinedTransactionOps",
@@ -64033,7 +63766,7 @@
         {
           "kind": "impl",
           "name": "Drop for SqliteCombinedTransaction<'_>",
-          "line": 915,
+          "line": 840,
           "called": [
             "SqliteCombinedTransaction",
             "_"
@@ -64042,7 +63775,7 @@
         {
           "kind": "fn",
           "name": "drop",
-          "line": 916,
+          "line": 841,
           "called": [
             "_",
             "conn"
@@ -64051,7 +63784,7 @@
         {
           "kind": "fn",
           "name": "next_prefix_upper_bound",
-          "line": 930,
+          "line": 855,
           "called": [
             "to_vec"
           ]
@@ -64059,7 +63792,7 @@
         {
           "kind": "fn",
           "name": "read_cell",
-          "line": 945,
+          "line": 870,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -64079,7 +63812,7 @@
         {
           "kind": "fn",
           "name": "checked_credit",
-          "line": 968,
+          "line": 893,
           "called": [
             "ActorId",
             "BudgetStorageError",
@@ -64095,27 +63828,9 @@
           ]
         },
         {
-          "kind": "fn",
-          "name": "checked_debit",
-          "line": 995,
-          "called": [
-            "ActorId",
-            "BudgetStorageError",
-            "Connection",
-            "CounterValue",
-            "actor",
-            "actor_key",
-            "checked_sub",
-            "conn",
-            "encode_counter",
-            "key",
-            "read_cell"
-          ]
-        },
-        {
           "kind": "mod",
           "name": "tests",
-          "line": 1022,
+          "line": 920,
           "called": [
             "SqliteCombinedTransaction",
             "next_prefix_upper_bound"
@@ -64124,7 +63839,7 @@
         {
           "kind": "fn",
           "name": "next_prefix_upper_bound_basic",
-          "line": 1030,
+          "line": 928,
           "called": [
             "next_prefix_upper_bound",
             "to_vec"
@@ -64133,7 +63848,7 @@
         {
           "kind": "fn",
           "name": "combined_tx_atomic_commit",
-          "line": 1042,
+          "line": 940,
           "called": [
             "combined_transaction",
             "commit",
@@ -64147,7 +63862,7 @@
         {
           "kind": "fn",
           "name": "combined_tx_atomic_rollback",
-          "line": 1058,
+          "line": 956,
           "called": [
             "combined_transaction",
             "credit_actor_budget",
@@ -64160,7 +63875,7 @@
         {
           "kind": "fn",
           "name": "combined_tx_drop_rollbacks",
-          "line": 1072,
+          "line": 970,
           "called": [
             "combined_transaction",
             "credit_actor_budget",
@@ -64172,7 +63887,7 @@
         {
           "kind": "fn",
           "name": "credit_overflow_rolls_back_kv",
-          "line": 1089,
+          "line": 987,
           "called": [
             "checked_sub",
             "combined_transaction",
@@ -64186,7 +63901,7 @@
         {
           "kind": "fn",
           "name": "kv_scan_basic",
-          "line": 1109,
+          "line": 1007,
           "called": [
             "combined_transaction",
             "commit",
@@ -64198,7 +63913,7 @@
         {
           "kind": "fn",
           "name": "kv_scan_empty_prefix",
-          "line": 1125,
+          "line": 1023,
           "called": [
             "combined_transaction",
             "commit",
@@ -64210,7 +63925,7 @@
         {
           "kind": "fn",
           "name": "reset_current_epoch_in_combined_tx",
-          "line": 1139,
+          "line": 1037,
           "called": [
             "combined_transaction",
             "commit",
@@ -64226,13 +63941,13 @@
         {
           "kind": "fn",
           "name": "combined_tx_is_returnable_by_value",
-          "line": 1167,
+          "line": 1065,
           "called": []
         },
         {
           "kind": "fn",
           "name": "assert_sized",
-          "line": 1168,
+          "line": 1066,
           "called": [
             "SqliteCombinedTransaction",
             "_"
@@ -64241,7 +63956,7 @@
         {
           "kind": "fn",
           "name": "combined_read_tx_reads_committed_state",
-          "line": 1180,
+          "line": 1078,
           "called": [
             "begin_combined_read_tx",
             "combined_read_transaction",
