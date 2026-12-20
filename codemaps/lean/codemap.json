@@ -15,7 +15,7 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "bfa4219efcc2feac80dd0ca0039e5b296fe1feded3c3dda145d06ee20013d04b"
+    "source_digest": "4236d8feb22412b5dabadbce26490f75c27d7c6a2bf79786fbffe6a9ab6b05d2"
   },
   "summary": {
     "module_count": 369,
@@ -637,13 +637,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 337,
+          "line": 340,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 353,
+          "line": 356,
           "called": [
             "LegalKernel"
           ]
@@ -75121,7 +75121,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 237,
+          "line": 238,
           "called": [
             "failed",
             "runAll"

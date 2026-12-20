@@ -174,6 +174,7 @@ import LegalKernel.Authority.ActorBudget
 import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Authority.Nonce
 import LegalKernel.Authority.SignedAction
+import LegalKernel.Authority.PolicyTable
 import LegalKernel.Disputes.Types
 import LegalKernel.Disputes.Filing
 import LegalKernel.Disputes.Evidence
@@ -264,6 +265,7 @@ import LegalKernel.Bridge.GasPoolPolicy
 -- Workstream GP.11.6 — the canonical `LocalPolicy` + `AuthorityPolicy`
 -- governing `ammReserveActor` outflow (`ammSwap`-only).  Non-TCB.
 import LegalKernel.Bridge.AmmReservePolicy
+import LegalKernel.Bridge.PolicyTables
 -- Workstream GP.7.3 — the inductive pool-drain bound: across any
 -- contiguous trace of `n` admitted SignedActions respecting the
 -- GP.7.2 gas-pool authority discipline, `gasPoolActor`'s ETH-leg
@@ -303,6 +305,7 @@ import LegalKernel.FaultProof.StepVariants
 import LegalKernel.FaultProof.StepWriteSets
 import LegalKernel.FaultProof.Terminate
 import LegalKernel.FaultProof.VerifierWrites
+import LegalKernel.FaultProof.PolicyTableAdjudicable
 import LegalKernel.FaultProof.Verify
 import LegalKernel.FaultProof.Step
 import LegalKernel.FaultProof.Game

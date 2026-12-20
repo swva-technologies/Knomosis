@@ -1602,6 +1602,24 @@ The union deliberately gives precedence to $P_1$ on key conflicts;
 deployments that need a different conflict-resolution rule supply
 their own combinator.
 
+**Policy as data.** A predicate cannot be hashed, pinned on L1,
+encoded for another stack or inspected, so a deployment states its
+authority as a `PolicyTable` (`LegalKernel/Authority/PolicyTable.lean`):
+one row per restricted signer listing the permitted action kinds
+(`Action.tag`), an optional resource scope and, for `transfer`, a
+sender-is-signer flag, a receiver list and per-resource amount caps,
+plus a default for every signer without a row.
+`PolicyTable.toPolicy` turns the table into the `AuthorityPolicy` the
+kernel consults.  Two properties are decidable by evaluation:
+`BridgeBackedPolicy bridged t` (no signer may create supply on a
+bridged resource; `bridgeBacked_forbids_supply_creation`) and
+`AdjudicableOnly t` (a `faultProofOnly` table admits no bulk action, so
+every authorised step is one a fault proof can settle;
+`FaultProof.adjudicableOnly_authorized_adjudicable`).  The shipped
+gas-pool and AMM-reserve policies are re-expressed as tables in
+`Bridge/PolicyTables.lean`, each proved equal to the hand-written
+predicate it replaces.
+
 **Roadmap.** Phase 3, decomposed into work units WU 3.1 – WU 3.10
 (Section 12).
 
