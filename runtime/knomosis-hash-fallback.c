@@ -34,7 +34,10 @@
  *        x_3 = fnv1a64Stream(x_2);  lean_dec(x_2);
  *        return x_3;
  *      i.e. the Fallback consumes x_1 transitively via
- *      `ByteArray.toList`.  Same applies to hashStreamFallback
+ *      `ByteArray.toList`.  The forwarders call the `...FallbackDigest`
+ *      wrappers, which return the same object: `Digest` carries one
+ *      runtime field (its `size_eq` proof is erased), so it is
+ *      represented as that `ByteArray`.  Same applies to hashStreamFallback
  *      (consumes its `List UInt8` while folding) and to
  *      hashImplementationIdentifierFallback (which returns a closed
  *      constant — Unit's box(0) is rc-irrelevant).
@@ -53,10 +56,10 @@
  * matching the `@[extern]` calling convention these forwarders
  * stand in for. */
 extern LEAN_EXPORT lean_object *
-    lp_knomosis_LegalKernel_Runtime_hashBytesFallback(lean_object *bs);
+    lp_knomosis_LegalKernel_Runtime_hashBytesFallbackDigest(lean_object *bs);
 
 extern LEAN_EXPORT lean_object *
-    lp_knomosis_LegalKernel_Runtime_hashStreamFallback(lean_object *bs);
+    lp_knomosis_LegalKernel_Runtime_hashStreamFallbackDigest(lean_object *bs);
 
 extern LEAN_EXPORT lean_object *
     lp_knomosis_LegalKernel_Runtime_hashImplementationIdentifierFallback(
@@ -66,13 +69,13 @@ extern LEAN_EXPORT lean_object *
  * override this with a BLAKE3-256 / keccak256 binding linked ahead of
  * this object file. */
 LEAN_EXPORT lean_object *knomosis_hash_bytes(lean_object *bs) {
-    return lp_knomosis_LegalKernel_Runtime_hashBytesFallback(bs);
+    return lp_knomosis_LegalKernel_Runtime_hashBytesFallbackDigest(bs);
 }
 
 /* knomosis_hash_stream(bs) — default forwarder.  `bs` is a `List UInt8`
  * value (boxed); the Lean fallback walks the list applying FNV-1a-64. */
 LEAN_EXPORT lean_object *knomosis_hash_stream(lean_object *bs) {
-    return lp_knomosis_LegalKernel_Runtime_hashStreamFallback(bs);
+    return lp_knomosis_LegalKernel_Runtime_hashStreamFallbackDigest(bs);
 }
 
 /* knomosis_hash_identifier(u) — default forwarder.  Always returns the

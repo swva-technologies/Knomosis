@@ -31,6 +31,38 @@ namespace HashTests
 open LegalKernel.Runtime
 open LegalKernel.Encoding
 
+/-! ## The hash is opaque (HP.1)
+
+`hashBytes` and `hashStream` are built on the `opaque` digests
+`hashDigest` / `hashStreamDigest`, so no proof can unfold them to the
+FNV fallback: a theorem about `hashBytes` holds for every 32-byte
+implementation, and collision resistance must be a hypothesis.  The
+pins below elaborate only while that stays true: if `hashBytes` ever
+reduces to `hashBytesFallback` again, `rfl` succeeds, the expected
+error disappears, and `#guard_msgs` fails the build. -/
+
+/--
+error: Type mismatch
+  rfl
+has type
+  ?m.3 = ?m.3
+but is expected to have type
+  hashBytes bs = hashBytesFallback bs
+-/
+#guard_msgs in
+example (bs : ByteArray) : hashBytes bs = hashBytesFallback bs := rfl
+
+/--
+error: Type mismatch
+  rfl
+has type
+  ?m.3 = ?m.3
+but is expected to have type
+  hashStream bs = hashStreamFallback bs
+-/
+#guard_msgs in
+example (bs : Stream) : hashStream bs = hashStreamFallback bs := rfl
+
 /-- The FNV-1a-64 hash of the empty stream is the offset basis. -/
 def fnvEmpty : TestCase := {
   name := "fnv1a64Stream of empty stream is offset basis"

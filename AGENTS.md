@@ -181,8 +181,10 @@ so `#print axioms` stays within `propext`, `Classical.choice`,
 1. `Authority.Crypto.Verify` is `opaque` (EUF-CMA assumed);
    `@[extern "knomosis_verify_ecdsa"]` routes the compiled call to the
    secp256k1 adaptor, with a fail-closed reject-all fallback.
-2. `Runtime.Hash.hashBytes` has a real body (`hashBytes_size`: always 32
-   bytes); collision resistance is the explicit hypothesis
+2. `Runtime.Hash.hashBytes` is built on the `opaque` digest
+   `Runtime.hashDigest` (`hashBytes_size`: always 32 bytes, from the
+   `Digest` type; `@[extern "knomosis_hash_bytes"]` routes the compiled
+   call to keccak-256 or the FNV fallback); collision resistance is the explicit hypothesis
    `Bridge.CollisionFreeOn S hashBytes` on the finite set the theorem
    hashes.  A global-injectivity hypothesis would be refutable in Lean
    (infinitely many inputs, finitely many outputs) and so vacuous;

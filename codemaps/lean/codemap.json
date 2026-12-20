@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "b3d0ba46a2823a03db827f78199028a33f1864e2a6e7e853549c663008a8274a"
+    "source_digest": "fd838f186ab454c302b9ab03a1082f82484a747da0711a1265d22ac59c59b412"
   },
   "summary": {
     "module_count": 369,
-    "declaration_count": 6190
+    "declaration_count": 6195
   },
   "modules": [
     {
@@ -39403,18 +39403,18 @@
     {
       "module": "LegalKernel.Runtime.Hash",
       "path": "LegalKernel/Runtime/Hash.lean",
-      "declaration_count": 23,
+      "declaration_count": 28,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 78,
+          "line": 81,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Runtime",
-          "line": 79,
+          "line": 82,
           "called": [
             "Encoding"
           ]
@@ -39422,19 +39422,19 @@
         {
           "kind": "def",
           "name": "fnvOffsetBasis",
-          "line": 93,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "fnvPrime",
           "line": 96,
           "called": []
         },
         {
           "kind": "def",
+          "name": "fnvPrime",
+          "line": 99,
+          "called": []
+        },
+        {
+          "kind": "def",
           "name": "fnv1a64Stream",
-          "line": 112,
+          "line": 115,
           "called": [
             "Stream",
             "fnvOffsetBasis",
@@ -39444,7 +39444,7 @@
         {
           "kind": "def",
           "name": "fnv1a64Bytes",
-          "line": 117,
+          "line": 120,
           "called": [
             "fnv1a64Stream"
           ]
@@ -39452,13 +39452,13 @@
         {
           "kind": "abbrev",
           "name": "ContentHash",
-          "line": 133,
+          "line": 136,
           "called": []
         },
         {
           "kind": "def",
           "name": "uint64ToBytesLE",
-          "line": 137,
+          "line": 140,
           "called": [
             "natToBytesLE"
           ]
@@ -39466,7 +39466,7 @@
         {
           "kind": "def",
           "name": "padTo32",
-          "line": 145,
+          "line": 148,
           "called": [
             "uint64ToBytesLE"
           ]
@@ -39493,28 +39493,51 @@
           ]
         },
         {
+          "kind": "structure",
+          "name": "Digest",
+          "line": 188,
+          "called": []
+        },
+        {
+          "kind": "opaque",
+          "name": "hashStreamDigest",
+          "line": 210,
+          "called": [
+            "Digest",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "opaque",
+          "name": "hashDigest",
+          "line": 215,
+          "called": [
+            "Digest"
+          ]
+        },
+        {
           "kind": "def",
           "name": "hashStream",
-          "line": 203,
+          "line": 220,
           "called": [
             "ContentHash",
             "Stream",
-            "hashStreamFallback"
+            "hashStreamDigest"
           ]
         },
         {
           "kind": "def",
           "name": "hashBytes",
-          "line": 214,
+          "line": 224,
           "called": [
             "ContentHash",
-            "hashBytesFallback"
+            "hashDigest"
           ]
         },
         {
           "kind": "def",
           "name": "hashEncodable",
-          "line": 222,
+          "line": 232,
           "called": [
             "ContentHash",
             "Encodable",
@@ -39524,7 +39547,7 @@
         {
           "kind": "def",
           "name": "zeroHash",
-          "line": 235,
+          "line": 245,
           "called": [
             "ContentHash"
           ]
@@ -39532,7 +39555,7 @@
         {
           "kind": "theorem",
           "name": "padTo32_size",
-          "line": 255,
+          "line": 265,
           "called": [
             "natToBytesLE",
             "natToBytesLE_length",
@@ -39541,40 +39564,61 @@
           ]
         },
         {
+          "kind": "def",
+          "name": "hashBytesFallbackDigest",
+          "line": 281,
+          "called": [
+            "Digest",
+            "hashBytesFallback",
+            "padTo32_size"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "hashStreamFallbackDigest",
+          "line": 286,
+          "called": [
+            "Digest",
+            "Stream",
+            "hashStreamFallback",
+            "padTo32_size"
+          ]
+        },
+        {
           "kind": "theorem",
           "name": "hashBytes_size",
-          "line": 266,
+          "line": 290,
           "called": [
             "hashBytes",
-            "padTo32_size"
+            "hashDigest"
           ]
         },
         {
           "kind": "theorem",
           "name": "hashStream_size",
-          "line": 270,
+          "line": 294,
           "called": [
             "Stream",
             "hashStream",
-            "padTo32_size"
+            "hashStreamDigest"
           ]
         },
         {
           "kind": "theorem",
           "name": "zeroHash_size",
-          "line": 275,
+          "line": 299,
           "called": []
         },
         {
           "kind": "def",
           "name": "hashImplementationIdentifierFallback",
-          "line": 294,
+          "line": 318,
           "called": []
         },
         {
           "kind": "def",
           "name": "hashImplementationIdentifier",
-          "line": 311,
+          "line": 335,
           "called": [
             "hashImplementationIdentifierFallback"
           ]
@@ -39582,13 +39626,13 @@
         {
           "kind": "def",
           "name": "fallbackHashIdentifier",
-          "line": 316,
+          "line": 340,
           "called": []
         },
         {
           "kind": "def",
           "name": "isProductionHash",
-          "line": 321,
+          "line": 345,
           "called": [
             "LegalKernel",
             "Runtime",
@@ -66689,13 +66733,18 @@
           "name": "HashTests",
           "line": 28,
           "called": [
-            "LegalKernel.Runtime"
+            "LegalKernel.Runtime",
+            "Stream",
+            "hashBytes",
+            "hashBytesFallback",
+            "hashStream",
+            "hashStreamFallback"
           ]
         },
         {
           "kind": "def",
           "name": "fnvEmpty",
-          "line": 34,
+          "line": 66,
           "called": [
             "TestCase",
             "assertEq",
@@ -66706,7 +66755,7 @@
         {
           "kind": "def",
           "name": "fnvSingleZero",
-          "line": 42,
+          "line": 74,
           "called": [
             "TestCase",
             "assertEq",
@@ -66718,7 +66767,7 @@
         {
           "kind": "def",
           "name": "determinism",
-          "line": 51,
+          "line": 83,
           "called": [
             "Stream",
             "TestCase",
@@ -66728,7 +66777,7 @@
         {
           "kind": "def",
           "name": "hashSize",
-          "line": 63,
+          "line": 95,
           "called": [
             "TestCase",
             "assertEq",
@@ -66738,7 +66787,7 @@
         {
           "kind": "def",
           "name": "fallbackPaddingZero",
-          "line": 72,
+          "line": 104,
           "called": [
             "TestCase",
             "hashBytes",
@@ -66748,7 +66797,7 @@
         {
           "kind": "def",
           "name": "zeroHashSize",
-          "line": 87,
+          "line": 119,
           "called": [
             "TestCase",
             "assertEq"
@@ -66757,7 +66806,7 @@
         {
           "kind": "def",
           "name": "fallbackIdentifier",
-          "line": 96,
+          "line": 128,
           "called": [
             "TestCase",
             "assertEq",
@@ -66769,7 +66818,7 @@
         {
           "kind": "def",
           "name": "fallbackNotProduction",
-          "line": 121,
+          "line": 153,
           "called": [
             "TestCase",
             "hashImplementationIdentifier",
@@ -66779,7 +66828,7 @@
         {
           "kind": "def",
           "name": "avalanche",
-          "line": 134,
+          "line": 166,
           "called": [
             "TestCase",
             "hashStream"
@@ -66788,7 +66837,7 @@
         {
           "kind": "def",
           "name": "emptyVsSingle",
-          "line": 144,
+          "line": 176,
           "called": [
             "TestCase",
             "hashStream"
@@ -66797,7 +66846,7 @@
         {
           "kind": "def",
           "name": "hashBytesSizeAPI",
-          "line": 154,
+          "line": 186,
           "called": [
             "TestCase",
             "hashBytes",
@@ -66807,7 +66856,7 @@
         {
           "kind": "def",
           "name": "hashStreamSizeAPI",
-          "line": 163,
+          "line": 195,
           "called": [
             "Stream",
             "TestCase",
@@ -66818,7 +66867,7 @@
         {
           "kind": "def",
           "name": "padTo32SizeAPI",
-          "line": 172,
+          "line": 204,
           "called": [
             "TestCase",
             "padTo32",
@@ -66828,7 +66877,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 181,
+          "line": 213,
           "called": [
             "HashTests",
             "LegalKernel.Test.Runtime",
