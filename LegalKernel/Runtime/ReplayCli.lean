@@ -35,9 +35,6 @@ open LegalKernel.Authority
 open LegalKernel.Runtime
 open LegalKernel.Encoding
 
-/-- The `unrestricted` policy: every signer can issue every action. -/
-def replayPolicy : AuthorityPolicy := AuthorityPolicy.unrestricted
-
 /-- The empty genesis state used when no snapshot is provided. -/
 def replayGenesis : ExtendedState := ExtendedState.empty
 
@@ -135,9 +132,9 @@ def runReplay (logPath : System.FilePath)
   -- only cross-checks the sidecars).  It must instead RE-DERIVE the
   -- producer's config from the persisted sidecars: the budget policy +
   -- epoch length (`<LOG>.budgetcfg`), the gas-pool policy
-  -- (`<LOG>.gaspoolcfg`), the refund rate (`<LOG>.refundratecfg`) and the
-  -- genesis key registry (`<LOG>.genesiskeys`).
-  -- All three participate in the log's post-state hashes (the refund
+  -- (`<LOG>.gaspoolcfg`), the AMM-reserve setting (`<LOG>.ammreservecfg`),
+  -- the refund rate (`<LOG>.refundratecfg`) and the genesis key registry
+  -- (`<LOG>.genesiskeys`).  All of them participate in the log's post-state hashes (the refund
   -- rate additionally gates which `claimBudgetRefund` actions are
   -- admissible), so without reconstructing them a config-bearing log
   -- would be rejected or would replay to a divergent hash.  A corrupt
@@ -155,26 +152,33 @@ def runReplay (logPath : System.FilePath)
   let genesisKeys ← match ← GenesisKeySidecar.load logPath with
     | .error msg => IO.println s!"CONFIG_ERROR {msg}"; return 1
     | .ok keys => pure keys
+  let ammCfg? ← match ← AmmReserveSidecar.load logPath with
+    | .error msg => IO.println s!"CONFIG_ERROR {msg}"; return 1
+    | .ok c => pure c
   -- Replay PARAMS (applied regardless of snapshot, since they are not
   -- captured in the snapshot's state): epoch length, refund rate, and the
-  -- gas-pool-intersected AuthorityPolicy.
+  -- deployment's policy table (PT.2: the same `Bridge.deploymentTable`
+  -- the producer admitted against, rebuilt from the persisted gas-pool and
+  -- AMM-reserve settings).
   let epochLength : Nat := (budgetCfg?.map (·.epochLength)).getD 0
   let refundRate : ResourceId → Nat :=
     (refundCfg?.map (·.toRefundRate)).getD (fun _ => 0)
   let auditorPolicy : AuthorityPolicy :=
-    Bridge.gasPoolGenesisPolicyOfConfig replayPolicy gasPoolCfg?
+    (Bridge.deploymentTable gasPoolCfg? ammCfg?).toPolicy
   -- The from-genesis seed STATE must carry the producer's budget policy +
-  -- gas-pool localPolicies; a snapshot already captures both in its
+  -- gas-pool and AMM-reserve localPolicies; a snapshot already captures both in its
   -- restored state (and its budget policy's `currentEpoch` may have
   -- advanced past genesis), so the snapshot path below uses its state
   -- as-is and only this from-genesis seed is reconstructed.
   let reconstructedGenesis :=
     GenesisKeySidecar.withGenesisKeys
-      (Bridge.gasPoolGenesisStateOfConfig
-        ((budgetCfg?.map (fun bc =>
-            { replayGenesis with budgetPolicy := BudgetSidecar.toPolicy bc })).getD
-          replayGenesis)
-        gasPoolCfg?)
+      (Bridge.ammReserveGenesisStateOfConfig
+        (Bridge.gasPoolGenesisStateOfConfig
+          ((budgetCfg?.map (fun bc =>
+              { replayGenesis with budgetPolicy := BudgetSidecar.toPolicy bc })).getD
+            replayGenesis)
+          gasPoolCfg?)
+        ammCfg?)
       genesisKeys
   -- Step 1: optionally load the snapshot.  Fail fast on error.
   -- The seed triple is (seedHash, seedState, snapLogIndex); snapLogIndex
@@ -242,7 +246,7 @@ def runReplay (logPath : System.FilePath)
       -- is threaded into the parameterised `replayFromSeedWith` so
       -- cross-deployment-replay rejection is observable in the
       -- auditor binary.  GP.9.1 auditor fix: the reconstructed
-      -- `auditorPolicy` (gas-pool-intersected) and the persisted
+      -- `auditorPolicy` (the deployment table) and the persisted
       -- `epochLength` / `refundRate` are threaded so a config-bearing
       -- log audits to the same state hash `knomosis replay` produces;
       -- `snapLogIndex` is the absolute start index, so a snapshot

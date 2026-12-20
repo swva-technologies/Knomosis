@@ -51,7 +51,9 @@ them.
 - [ ] **Env filled.** `cp solidity/deploy.sepolia.env.example
       solidity/deploy.sepolia.env` and fill every `SET-THIS…` — including
       `KNOMOSIS_GENESIS_STATE_COMMIT` (the genesis extended-state commit;
-      required, no default — the deploy script hard-reverts without it)
+      required, no default — the deploy script hard-reverts without it),
+      `KNOMOSIS_POLICY_TABLE` (the `encoding` line of `knomosis
+      policy-table` with the host's genesis flags; required)
       and `KNOMOSIS_SUBMISSION_BREAKER_SIGNERS` (the signers of the
       submission-breaker role multisig; a real broadcast refuses the
       derived placeholders). The filled copy is

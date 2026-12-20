@@ -20,6 +20,7 @@ import {KnomosisStateRootSubmission} from "src/contracts/KnomosisStateRootSubmis
 import {KnomosisDisputeVerifierV2} from "src/contracts/KnomosisDisputeVerifierV2.sol";
 import {KnomosisFaultProofGame} from "src/contracts/KnomosisFaultProofGame.sol";
 import {KnomosisChainId} from "src/lib/KnomosisChainId.sol";
+import {PolicyTableChecker} from "./PolicyTableChecker.sol";
 
 /// @title DeploySepolia
 /// @notice Unified, production-shaped deployment of the FULL Knomosis L1
@@ -149,6 +150,10 @@ contract DeploySepolia is Script {
         // Manifest output path.
         string outPath;
         string network;
+        // PT.2: the L2 deployment's authority policy as its canonical
+        // `PolicyTable` encoding, and that table's commitment.
+        bytes policyTable;
+        bytes32 policyTableHash;
     }
 
     /// @notice The signer set and threshold of one role multisig.
@@ -342,6 +347,15 @@ contract DeploySepolia is Script {
         cfg.verifierChallengerBond = vm.envOr(
             "KNOMOSIS_VERIFIER_CHALLENGER_BOND", uint256(cfg.minChallengeBond)
         );
+
+        // PT.2: the L2's authority policy, REQUIRED like the genesis
+        // commit (a deployment must say what it admits).  Print it with
+        // `knomosis policy-table` under the same genesis flags the L2
+        // host runs with.  `_deployAll` decodes it before broadcasting,
+        // so a malformed or non-canonical table fails before anything is
+        // deployed, and its commitment goes in the manifest the L2 stack
+        // checks at start.
+        cfg.policyTable = vm.envBytes("KNOMOSIS_POLICY_TABLE");
 
         cfg.network = _networkName(block.chainid);
         cfg.outPath = vm.envOr(
@@ -695,6 +709,11 @@ contract DeploySepolia is Script {
     ///         emit the manifest.  Shared by `run()` and the local-devnet
     ///         wrapper `DeploySepoliaLocal`.
     function _deployAll(DeployConfig memory cfg) internal returns (Deployed memory d) {
+        // PT.2: decode the policy table (reverting on a malformed or
+        // non-canonical one) and commit to it, in simulation, before any
+        // broadcast.
+        cfg.policyTableHash = new PolicyTableChecker().commitment(cfg.policyTable);
+
         // A FUNCTIONAL AMM requires BOTH a BOLD leg and a non-zero seed ratio;
         // only then is the disaster-recovery multisig deployed + wired.
         bool functionalAmm = cfg.boldToken != address(0) && cfg.ammSeedRatioBps > 0;
@@ -1024,6 +1043,8 @@ contract DeploySepolia is Script {
         vm.serializeAddress(root, "deployer", msg.sender);
         vm.serializeBool(root, "boldEnabled", d.boldEnabled);
         vm.serializeAddress(root, "boldToken", cfg.boldToken);
+        vm.serializeBytes(root, "policyTable", cfg.policyTable);
+        vm.serializeBytes32(root, "policyTableHash", cfg.policyTableHash);
         vm.serializeString(root, "contracts", contractsJson);
         string memory finalJson = vm.serializeString(root, "actors", actorsJson);
 

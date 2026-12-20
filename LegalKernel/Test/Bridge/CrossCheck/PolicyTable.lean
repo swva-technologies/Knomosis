@@ -64,7 +64,11 @@ def corpusTables : List (String × PolicyTable) :=
   , ("gasPoolWideCaps", gasPoolTable (2 ^ 255) (2 ^ 256 - 1))
   , ("ammReserve", ammReserveTable)
   , ("full", fullTable)
-  , ("emptyDeny", { rows := [], default := .deny }) ]
+  , ("emptyDeny", { rows := [], default := .deny })
+  , ("deploymentAmm", deploymentTable none (some {}))
+  , ("deploymentGasPoolAmm",
+      deploymentTable (some { maxDrainPerActionEth := 1000000000000000000
+                            , maxDrainPerActionBold := 25 }) (some {})) ]
 
 /-- The bytes of a table with arbitrary rows and default. -/
 def rawTable (rows : List PolicyRow) (default : PolicyRule := .allowAll)

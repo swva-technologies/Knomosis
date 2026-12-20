@@ -26,8 +26,14 @@ exactly what the hand-written policy authorises:
 * `ammReserveTable` ↔ `ammReserveAuthorityPolicy` (GP.11.6: the AMM
   reserve actor signs nothing).
 
-PT.2 then builds each deployment's genesis from tables, so the policy a
-deployment runs is the data its manifest hashes.  Genesis Plan §8.2.
+* `deploymentTable gas amm` ↔ `deploymentPolicy gas amm` (PT.2): the
+  policy the `knomosis` binary and the `knomosis-replay` auditor admit
+  against, the composition of the two above with the AMM swap binding
+  (`reserveSwapBindingPolicy`), which constrains every signer and so
+  sits in the table's default rule.
+
+So the policy a deployment runs is data, and its manifest records
+`PolicyTable.hash` of it (`knomosis policy-table`).  Genesis Plan §8.2.
 -/
 
 namespace LegalKernel.Bridge
@@ -121,5 +127,135 @@ def ammReserveTable : PolicyTable where
       simpa [beq_iff_eq] using fun e => h e.symm
     simp [PolicyTable.permits, PolicyTable.ruleFor, ammReserveTable, List.find?, hne, h,
       PolicyRule.allows, PolicyRule.grantFor, PolicyRule.allowAll]
+
+/-! ## The binary's deployment policy (PT.2) -/
+
+/-- The deployment policy the `knomosis` binary composes from its
+    genesis flags: the unrestricted base narrowed by the gas-pool
+    restriction when the gas pool is on, and by the AMM-reserve
+    restriction and the swap binding when the AMM reserve is on. -/
+def deploymentPolicy (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig) :
+    AuthorityPolicy :=
+  let base := gasPoolGenesisPolicyOfConfig AuthorityPolicy.unrestricted gas
+  match amm with
+  | none => base
+  | some cfg => (ammReserveGenesisPolicyOfConfig base (some cfg)).intersect
+      reserveSwapBindingPolicy
+
+/-- The swap binding as a grant: a `reserveSwap` (kind 25) must name its
+    signer as the user and `ammReserveActor` as the reserve. -/
+def reserveSwapBindingGrant : KindGrant where
+  kind := 25
+  selfBound := true
+  counterparties := some [ammReserveActor]
+
+/-- The default rule of an AMM deployment: every kind, with
+    `reserveSwap` bound. -/
+def reserveSwapBindingRule : PolicyRule where
+  grants := [reserveSwapBindingGrant]
+  otherKinds := true
+
+/-- The gas-pool actor's row. -/
+def gasPoolRow (cfg : GasPoolConfig) : PolicyRow where
+  signer := gasPoolActor
+  rule := { grants := [gasPoolGrant cfg.maxDrainPerActionEth cfg.maxDrainPerActionBold]
+          , otherKinds := false }
+
+/-- **The binary's deployment policy as a table.**  Rows ascend by
+    signer (`gasPoolActor = 1 < ammReserveActor = 3`). -/
+def deploymentTable (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig) :
+    PolicyTable where
+  rows := (match gas with | some cfg => [gasPoolRow cfg] | none => []) ++
+          (match amm with | some _ => [{ signer := ammReserveActor, rule := .deny }] | none => [])
+  default := match amm with | some _ => reserveSwapBindingRule | none => .allowAll
+
+/-- The binding rule allows exactly what the swap binding authorises. -/
+theorem reserveSwapBindingRule_allows (a : ActorId) (act : Action) :
+    reserveSwapBindingRule.allows a act = true ↔ reserveSwapUserBinding a act := by
+  cases act with
+  | reserveSwap fr tr user amountIn minOut ra =>
+    simp only [reserveSwapBindingRule, reserveSwapBindingGrant, reserveSwapUserBinding,
+      PolicyRule.allows, PolicyRule.grantFor, Action.tag, List.find?, KindGrant.allows,
+      Action.resource?, Action.principal?, Action.counterparty?, Action.amount?]
+    have h25 : ((25 : Nat) == 25) = true := rfl
+    rw [h25]
+    simp only [List.contains_cons, List.contains_nil, Bool.or_false, Bool.and_true,
+      Bool.true_and, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq]
+  | _ =>
+    simp [reserveSwapBindingRule, reserveSwapBindingGrant, reserveSwapUserBinding,
+      PolicyRule.allows, PolicyRule.grantFor, Action.tag]
+
+/-- **`deploymentTable` is `deploymentPolicy`.**  Strategy: split on the
+    two options and on the signer (the pool actor, the reserve actor,
+    anyone else).  The pool actor's row decides exactly as in
+    `gasPoolTable` (`gasPoolTable_agrees`), and the swap binding adds
+    nothing there since that row grants only transfers; the reserve
+    actor's row denies, as `ammReserveAuthorityPolicy` does; for anyone
+    else the default rule decides, `allowAll` or the binding rule
+    (`reserveSwapBindingRule_allows`). -/
+@[api] theorem deploymentTable_agrees (gas : Option GasPoolConfig)
+    (amm : Option AmmReserveConfig) (a : ActorId) (act : Action) :
+    (deploymentTable gas amm).toPolicy.authorized a act ↔
+      (deploymentPolicy gas amm).authorized a act := by
+  show (deploymentTable gas amm).permits a act = true ↔ _
+  have hgas := fun (cfg : GasPoolConfig) =>
+    gasPoolTable_agrees cfg.maxDrainPerActionEth cfg.maxDrainPerActionBold a act
+  simp only [PolicyTable.toPolicy] at hgas
+  cases gas with
+  | none =>
+    cases amm with
+    | none =>
+      simp [deploymentTable, deploymentPolicy, gasPoolGenesisPolicyOfConfig,
+        AuthorityPolicy.unrestricted, PolicyTable.permits, PolicyTable.ruleFor,
+        PolicyRule.allows, PolicyRule.grantFor, PolicyRule.allowAll]
+    | some c =>
+      show _ ↔ (True ∧ ammReserveActorAuthorized a act) ∧ reserveSwapUserBinding a act
+      unfold ammReserveActorAuthorized
+      by_cases h : a = ammReserveActor
+      · subst h
+        simp [deploymentTable, PolicyTable.permits, PolicyTable.ruleFor, PolicyRule.allows,
+          PolicyRule.grantFor, PolicyRule.deny]
+      · have hne : (ammReserveActor == a) = false := by
+          simpa [beq_iff_eq] using fun e => h e.symm
+        simp only [h, if_false, true_and]
+        rw [← reserveSwapBindingRule_allows]
+        simp [deploymentTable, PolicyTable.permits, PolicyTable.ruleFor, List.find?, hne]
+  | some cfg =>
+    cases amm with
+    | none =>
+      show _ ↔ True ∧ gasPoolActorAuthorized cfg.maxDrainPerActionEth
+        cfg.maxDrainPerActionBold a act
+      rw [true_and]
+      exact hgas cfg
+    | some c =>
+      show _ ↔ ((True ∧ gasPoolActorAuthorized cfg.maxDrainPerActionEth
+          cfg.maxDrainPerActionBold a act) ∧ ammReserveActorAuthorized a act) ∧
+          reserveSwapUserBinding a act
+      by_cases h1 : a = gasPoolActor
+      · subst h1
+        have heq : (deploymentTable (some cfg) (some c)).permits gasPoolActor act =
+            (gasPoolTable cfg.maxDrainPerActionEth cfg.maxDrainPerActionBold).permits
+              gasPoolActor act := rfl
+        rw [heq, hgas cfg]
+        show gasPoolActorAuthorized _ _ gasPoolActor act ↔ _
+        constructor
+        · intro hg
+          refine ⟨⟨⟨trivial, hg⟩, by simp [ammReserveActorAuthorized, gasPoolActor,
+            ammReserveActor]⟩, ?_⟩
+          cases act <;> simp_all [gasPoolActorAuthorized, reserveSwapUserBinding]
+        · exact fun h => h.1.1.2
+      · have hne1 : (gasPoolActor == a) = false := by
+          simpa [beq_iff_eq] using fun e => h1 e.symm
+        unfold gasPoolActorAuthorized ammReserveActorAuthorized
+        by_cases h3 : a = ammReserveActor
+        · subst h3
+          simp [deploymentTable, gasPoolRow, PolicyTable.permits, PolicyTable.ruleFor,
+            List.find?, hne1, PolicyRule.allows, PolicyRule.grantFor, PolicyRule.deny]
+        · have hne3 : (ammReserveActor == a) = false := by
+            simpa [beq_iff_eq] using fun e => h3 e.symm
+          simp only [h1, h3, if_false, true_and]
+          rw [← reserveSwapBindingRule_allows]
+          simp [deploymentTable, gasPoolRow, PolicyTable.permits, PolicyTable.ruleFor,
+            List.find?, hne1, hne3]
 
 end LegalKernel.Bridge

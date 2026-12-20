@@ -1632,6 +1632,21 @@ exactly the canonical tables, `PolicyTable.decode_encode` and
 (`solidity/src/lib/PolicyTableDecode.sol`) decoders are pinned to it by
 the `policy_table.json` cross-stack corpus.
 
+Every shipped deployment runs a table.  The `knomosis` binary and the
+`knomosis-replay` auditor admit against `Bridge.deploymentTable gas amm`
+(rows for the gas-pool and AMM-reserve actors, and a default rule that
+binds every signer's `reserveSwap`), which `deploymentTable_agrees`
+proves equal to the hand-composed policy; `knomosis policy-table`
+prints its encoding and hash.  The AMM-reserve setting is persisted next
+to the log (`<log>.ammreservecfg`) like the gas-pool config, so replay
+rebuilds the same genesis and table.  `DeploySepolia` takes the table as
+`KNOMOSIS_POLICY_TABLE`, decodes it (refusing a non-canonical one) and
+records the encoding and `policyTableHash` in the deployment manifest;
+`knomosis_l2_sepolia_stack.sh` refuses to start a host whose table hash
+differs.  From DG.1 the hash is also an L1 immutable.  The example
+deployments (`GasPoolExample`, `UsdClearing`) state their slots as
+tables too.
+
 **Roadmap.** Phase 3, decomposed into work units WU 3.1 – WU 3.10
 (Section 12).
 

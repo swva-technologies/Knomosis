@@ -76,6 +76,8 @@ python3 scripts/check_audit_register.py  # audit register + the generated AR roa
 .lake/build/bin/knomosis hash-check   # deploy gate: exit 1 on the FNV fallback hash
 .lake/build/bin/knomosis verify-check # deploy gate: exit 1 unless secp256k1 is linked
                                       #   and passes its functional self-test
+.lake/build/bin/knomosis policy-table # the deployment's policy table and hash
+                                      #   (the deploy manifest's KNOMOSIS_POLICY_TABLE)
 .lake/build/bin/knomosis bootstrap /tmp/test.log
 .lake/build/bin/knomosis-replay /tmp/test.log
 

@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "02ba523c655976f6f77305e64fa52a5d94d9b20719eaf8a2c4c01d12ffbc757b"
+    "source_digest": "7dbb98590391990bb425b7ee76f3e7c4feaab571fde9bf93232974ac8a0ed4cd"
   },
   "summary": {
     "module_count": 111,
@@ -77,13 +77,13 @@
         {
           "kind": "contract",
           "name": "DeploySepolia",
-          "line": 77,
+          "line": 78,
           "called": []
         },
         {
           "kind": "struct",
           "name": "DeployConfig",
-          "line": 96,
+          "line": 97,
           "called": [
             "RoleQuorum",
             "attestor",
@@ -95,7 +95,7 @@
         {
           "kind": "struct",
           "name": "RoleQuorum",
-          "line": 154,
+          "line": 159,
           "called": [
             "signers"
           ]
@@ -103,7 +103,7 @@
         {
           "kind": "struct",
           "name": "Deployed",
-          "line": 163,
+          "line": 168,
           "called": [
             "bridge",
             "deploymentId",
@@ -114,7 +114,7 @@
         {
           "kind": "function",
           "name": "run",
-          "line": 181,
+          "line": 186,
           "called": [
             "_deployAll",
             "_readConfig"
@@ -123,7 +123,7 @@
         {
           "kind": "function",
           "name": "_readConfig",
-          "line": 193,
+          "line": 198,
           "called": [
             "DeployConfig",
             "_deriveSet",
@@ -138,31 +138,31 @@
         {
           "kind": "function",
           "name": "_requireManifestUnderDeployments",
-          "line": 560,
+          "line": 574,
           "called": []
         },
         {
           "kind": "function",
           "name": "_requireEnvFits",
-          "line": 588,
+          "line": 602,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deriveSet",
-          "line": 603,
+          "line": 617,
           "called": []
         },
         {
           "kind": "function",
           "name": "_requireDistinctNonZero",
-          "line": 626,
+          "line": 640,
           "called": []
         },
         {
           "kind": "function",
           "name": "_readRoleQuorum",
-          "line": 643,
+          "line": 657,
           "called": [
             "RoleQuorum",
             "_deriveSet",
@@ -172,7 +172,7 @@
         {
           "kind": "function",
           "name": "_requireRoleQuorumForBroadcast",
-          "line": 660,
+          "line": 674,
           "called": [
             "RoleQuorum"
           ]
@@ -180,7 +180,7 @@
         {
           "kind": "function",
           "name": "_deployRoleMultisig",
-          "line": 669,
+          "line": 683,
           "called": [
             "KnomosisRoleMultisig",
             "RoleQuorum",
@@ -190,13 +190,13 @@
         {
           "kind": "function",
           "name": "_networkName",
-          "line": 681,
+          "line": 695,
           "called": []
         },
         {
           "kind": "function",
           "name": "_deployAll",
-          "line": 696,
+          "line": 710,
           "called": [
             "DeployConfig",
             "Deployed",
@@ -227,7 +227,7 @@
         {
           "kind": "function",
           "name": "_logSummary",
-          "line": 948,
+          "line": 967,
           "called": [
             "Deployed"
           ]
@@ -235,7 +235,7 @@
         {
           "kind": "function",
           "name": "_writeManifest",
-          "line": 969,
+          "line": 988,
           "called": [
             "DeployConfig",
             "Deployed",

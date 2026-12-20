@@ -255,16 +255,19 @@ def tests : List TestCase :=
         -- (strictly stronger than the LocalPolicy).
         let _sender : ¬ examplePolicy.authorized gasPoolActor
             (.transfer 0 userActor sequencerActor 100) :=
-          gasPoolGenesisPolicy_rejects_non_pool_sender AuthorityPolicy.unrestricted
+          fun h => gasPoolGenesisPolicy_rejects_non_pool_sender AuthorityPolicy.unrestricted
             maxDrainPerActionEth maxDrainPerActionBold 0 userActor sequencerActor 100 (by decide)
+            ((examplePolicy_iff_genesis _ _).mp h)
         let _capA : ¬ examplePolicy.authorized gasPoolActor
             (.transfer 0 gasPoolActor sequencerActor 1001) :=
-          gasPoolGenesisPolicy_rejects_over_cap_eth AuthorityPolicy.unrestricted
+          fun h => gasPoolGenesisPolicy_rejects_over_cap_eth AuthorityPolicy.unrestricted
             maxDrainPerActionEth maxDrainPerActionBold gasPoolActor sequencerActor 1001 (by decide)
+            ((examplePolicy_iff_genesis _ _).mp h)
         let _bold : ¬ examplePolicy.authorized gasPoolActor
             (.transfer 1 gasPoolActor sequencerActor 3001) :=
-          gasPoolGenesisPolicy_rejects_over_cap_bold AuthorityPolicy.unrestricted
+          fun h => gasPoolGenesisPolicy_rejects_over_cap_bold AuthorityPolicy.unrestricted
             maxDrainPerActionEth maxDrainPerActionBold gasPoolActor sequencerActor 3001 (by decide)
+            ((examplePolicy_iff_genesis _ _).mp h)
         pure ()
     }
   , -- ## Composition with a genuinely-restrictive base policy (B3):

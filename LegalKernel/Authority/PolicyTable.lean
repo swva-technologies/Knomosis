@@ -74,12 +74,14 @@ def Action.resource? : Action → Option ResourceId
   | .withdraw r _ _ _          => some r
   | _                          => none
 
-/-- The party whose balance the action debits, for the kinds that have
-    one: a `transfer`'s sender, a `burn`'s holder, a `withdraw`'s sender
-    and a `reserveSwap`'s user.  A grant that binds the principal to the
-    signer refuses a kind with none. -/
+/-- The party the action acts for, for the kinds that have one: the
+    party whose balance it debits (a `transfer`'s sender, a `burn`'s
+    holder, a `withdraw`'s sender, a `reserveSwap`'s user) or whose key
+    it replaces (a `replaceKey`'s actor).  A grant that binds the
+    principal to the signer refuses a kind with none. -/
 def Action.principal? : Action → Option ActorId
   | .transfer _ sender _ _          => some sender
+  | .replaceKey actor _             => some actor
   | .burn _ holder _                => some holder
   | .withdraw _ sender _ _          => some sender
   | .reserveSwap _ _ user _ _ _     => some user

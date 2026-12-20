@@ -142,6 +142,23 @@ def cmdInfo : IO UInt32 := do
     IO.println s!"  hash-grade:  fallback (FNV-1a-64 padded to 32, NOT FOR PRODUCTION)"
   pure 0
 
+/-- `knomosis policy-table [genesis flags]`: print the deployment's
+    policy table (PT.2) as its canonical encoding and its
+    `PolicyTable.hash`, the value a deployment manifest records.  The
+    hash is keccak-256 only on a keccak-linked binary; on the FNV
+    fallback the command refuses unless `--allow-fallback-hash` is given
+    (tests), and then marks the hash as not for a manifest. -/
+def cmdPolicyTable (t : PolicyTable) (allowFallbackHash : Bool) : IO UInt32 := do
+  if !Bridge.isKeccak256Linked then
+    if allowFallbackHash then
+      IO.eprintln "warning: FNV fallback hash; this policy-table hash must not go in a manifest"
+    else
+      IO.eprintln "error: policy-table needs the keccak-256 hash adaptor; this binary runs the FNV fallback (--allow-fallback-hash to print anyway)"
+      return 1
+  IO.println s!"encoding 0x{LegalKernel.Runtime.CellProofJson.bytesHex (Encoding.PolicyTable.encodeAsBytes t)}"
+  IO.println s!"hash 0x{LegalKernel.Runtime.CellProofJson.bytesHex (Encoding.PolicyTable.hash t)}"
+  return 0
+
 /-- Subcommand: `knomosis hash-check`.  The **deployment gate** for
     security-review finding F-1
     (`docs/audits/20-production-security-review-and-external-audit-scope.md`).
@@ -261,7 +278,8 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
     (refundRateCfg : RefundRateSidecar.RefundRateConfig :=
       RefundRateSidecar.RefundRateConfig.disabled)
-    (genesisKeys : List GenesisKeySidecar.GenesisKey := []) : IO UInt32 := do
+    (genesisKeys : List GenesisKeySidecar.GenesisKey := [])
+    (ammCfg : Option Bridge.AmmReserveConfig := none) : IO UInt32 := do
   -- GP.6.2 / GP.7.4 / GP.9.1: cross-check the budget + gas-pool + refund-rate
   -- configs against the persisted sidecars BEFORE bootstrap, so a config
   -- mismatch yields a clear error rather than an opaque post-state-hash
@@ -302,6 +320,7 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     GasPoolSidecar.writeSidecarIfAbsent logPath gasPoolCfg
     RefundRateSidecar.writeSidecarIfAbsent logPath refundRateCfg
     GenesisKeySidecar.writeSidecarIfAbsent logPath genesisKeys
+    AmmReserveSidecar.writeSidecarIfAbsent logPath ammCfg
     -- 2. Read the input SignedAction stream.
     match (← readSignedActionsFromFile inputPath) with
     | .error e =>
@@ -900,7 +919,9 @@ def cmdWithdrawalProof (snapPath : System.FilePath) (idStr : String) :
         IO.println s!"root    : {formatHashHex snap.bridgeWithdrawalRoot}"
         pure 0
 
-/-- Print the CLI help text. -/
+set_option maxRecDepth 2048 in
+/-- Print the CLI help text.  One `do` block of `println`s; it outgrew
+    the default elaboration depth, hence the raised limit. -/
 def cmdHelp : IO UInt32 := do
   IO.println "knomosis — Phase-5 runtime CLI"
   IO.println ""
@@ -913,6 +934,10 @@ def cmdHelp : IO UInt32 := do
   IO.println "        (deployment gate: exit 0 iff a production-grade"
   IO.println "         signature verifier is linked; exit 1 on the"
   IO.println "         Lean-opaque fallback — F-2)"
+  IO.println "  knomosis [GLOBAL_FLAGS] policy-table"
+  IO.println "        (print the deployment policy table the genesis flags select:"
+  IO.println "         its canonical encoding and PolicyTable.hash, the value a"
+  IO.println "         deployment manifest records; keccak-linked binary only)"
   IO.println "  knomosis [GLOBAL_FLAGS] process          LOG IN [OUT]"
   IO.println "  knomosis [GLOBAL_FLAGS] replay           LOG"
   IO.println "  knomosis [GLOBAL_FLAGS] bootstrap        LOG"
@@ -1001,6 +1026,8 @@ def cmdHelp : IO UInt32 := do
   IO.println "        name its own"
   IO.println "        signer as `user` and the canonical reserve as its"
   IO.println "        counterparty.  Off by default (genesis unchanged)."
+  IO.println "        Persisted to <LOG>.ammreservecfg; a later command on the"
+  IO.println "        log without the flag reads the setting back."
   IO.println "  --genesis-key ACTOR:PUBKEYHEX"
   IO.println "        Register ACTOR's 33-byte SEC1-compressed secp256k1 key in"
   IO.println "        the genesis key registry (repeat once per actor).  With"
@@ -1327,22 +1354,24 @@ def genesis (g : GlobalFlags) : ExtendedState :=
       g.ammReserveConfig?)
     g.genesisKeyList
 
-/-- The deployment `AuthorityPolicy` to admit against: the demo
-    (`unrestricted`) policy, narrowed by `gasPoolAuthorityPolicy` when
-    the deployment opts into the gas pool (GP.7.4), and — when it opts
-    into the AMM reserve (Workstream SB / GP.11.6) — further narrowed
-    by `ammReserveAuthorityPolicy` (the reserve key may sign only
-    self-targeted `ammSwap`s) AND `reserveSwapBindingPolicy` (a
-    `reserveSwap` must name its SIGNER as the user and the canonical
-    `ammReserveActor` as the counterparty).  A no-op when the flags are
-    absent (the plain `demoPolicy`). -/
+/-- The deployment `AuthorityPolicy` to admit against, as data: the
+    `Bridge.deploymentTable` of the genesis flags (PT.2).  Without flags
+    it allows everything (the demo deployment); the gas pool adds the
+    pool actor's row (a capped transfer of its own funds to the
+    sequencer only), and the AMM reserve adds the reserve actor's row
+    (nothing) and binds every signer's `reserveSwap` to name the signer
+    as its user and `ammReserveActor` as its reserve.
+    `Bridge.deploymentTable_agrees` proves the table authorises exactly
+    what the hand-composed `Bridge.deploymentPolicy` does, and
+    `knomosis policy-table` prints its encoding and the hash a
+    deployment manifest records. -/
+def policyTable (g : GlobalFlags) : PolicyTable :=
+  Bridge.deploymentTable g.gasPoolConfig? g.ammReserveConfig?
+
+/-- The deployment policy: `policyTable` as the kernel's
+    `AuthorityPolicy`. -/
 def policy (g : GlobalFlags) : AuthorityPolicy :=
-  let base := Bridge.gasPoolGenesisPolicyOfConfig demoPolicy g.gasPoolConfig?
-  match g.ammReserveConfig? with
-  | none => base
-  | some cfg =>
-    (Bridge.ammReserveGenesisPolicyOfConfig base (some cfg)).intersect
-      Bridge.reserveSwapBindingPolicy
+  g.policyTable.toPolicy
 
 /-- `true` iff a `--budget-policy` value other than `"bounded"` was
     supplied (used to emit an operator warning). -/
@@ -1482,6 +1511,18 @@ def main (args : List String) : IO UInt32 := do
           IO.eprintln s!"genesis-key error: {msg}"
           return 2
         | .ok () => pure genesisKeys
+  -- `--amm-reserve` changes the genesis state and the policy, so on a
+  -- log-touching subcommand without the flag the setting is read back
+  -- from the log's sidecar (PT.2), as the auditor does.
+  let flags ← match logPathOf? flags.rest with
+    | none => pure flags
+    | some log =>
+      match (← AmmReserveSidecar.effective (System.FilePath.mk log)
+                flags.ammReserveConfig?) with
+      | .error msg =>
+        IO.eprintln s!"amm-reserve error: {msg}"
+        return 2
+      | .ok cfg => pure { flags with ammReserveEnabled := cfg.isSome }
   let allowFallbackHash := flags.allowFallbackHash
   let depId? := flags.deploymentId
   let depId : ByteArray := depId?.getD ByteArray.empty
@@ -1506,6 +1547,7 @@ def main (args : List String) : IO UInt32 := do
   match flags.rest with
   | [] => cmdHelp
   | ["info"] => cmdInfo
+  | ["policy-table"] => cmdPolicyTable flags.policyTable allowFallbackHash
   | ["hash-check"] => cmdHashCheck
   | ["verify-check"] => cmdVerifyCheck
   | ["help"] => cmdHelp
@@ -1524,7 +1566,7 @@ def main (args : List String) : IO UInt32 := do
       | []      => none
       | o :: _  => some (System.FilePath.mk o)
     cmdProcess (System.FilePath.mk log) (System.FilePath.mk inp) out depId genesis epochLength policy gasPoolCfg refundRateCfg
-      genesisKeys
+      genesisKeys flags.ammReserveConfig?
   | ["replay", log]   => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?

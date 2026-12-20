@@ -163,6 +163,12 @@ export KNOMOSIS_GENESIS_STATE_COMMIT=0x...  # REQUIRED, no default (the script
                                       # hard-reverts without it): the ratified
                                       # L2 genesis anchor — `knomosis
                                       # export-batch` emits it (§4.4).
+export KNOMOSIS_POLICY_TABLE=0x...    # REQUIRED: the L2 authority policy,
+                                      # the `encoding` line of `knomosis
+                                      # policy-table` (release binary, the
+                                      # host's genesis flags); the manifest
+                                      # records it and its hash, and the L2
+                                      # stack refuses a host whose table differs
 make deploy-sepolia                   # broadcasts + verifies on Etherscan
 ```
 
@@ -228,6 +234,7 @@ real BOLD token, use `make deploy-local` (a live anvil node) or
 | `KNOMOSIS_STATE_ROOT_BOND` / `_STATE_ROOT_DISPUTE_WINDOW` / `_WITHDRAWAL_WINDOW_BLOCKS` | 1e / 216 000 / 216 000 | state-root submission |
 | `KNOMOSIS_MIN_SUBMISSION_INTERVAL` / `_MAX_OUTSTANDING_ROOTS` | 100 / 100 | submission cadence + cap |
 | `KNOMOSIS_GENESIS_STATE_COMMIT` | **required** (no default on a real deploy) | the registry's genesis anchor (SB ruling R5): `commitExtendedState` of the ratified L2 genesis — `knomosis export-batch` emits it; a mismatch makes the first honest batch indefensible |
+| `KNOMOSIS_POLICY_TABLE` | **required** | the L2 authority policy as its canonical `PolicyTable` encoding (PT.2): `knomosis policy-table` under the host's genesis flags prints it; the script decodes it (refusing a non-canonical table) and writes `policyTable` and `policyTableHash` to the manifest, which `knomosis_l2_sepolia_stack.sh` checks before starting the host |
 | `KNOMOSIS_MAX_ACTIONS_PER_BATCH` | 65 536 | operational ceiling on one batch's span (SB ruling R10; see `deployment_parameters.md` §3) |
 | `KNOMOSIS_BISECTION_TIMEOUT_BLOCKS` / `_MIN_CHALLENGE_BOND` / `_MIN_BISECTION_STEP_INTERVAL` | 21 600 / 0.05e / 5 | fault-proof game (`bond > 0`, `timeout > stepInterval`) |
 | `KNOMOSIS_VERIFIER_CHALLENGER_BOND` | `= minChallengeBond` | wei a challenger posts to `KnomosisDisputeVerifier.fileDispute` — refunded on UPHELD, forfeited to the sequencer on REJECTED |

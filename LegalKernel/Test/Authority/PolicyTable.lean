@@ -149,6 +149,26 @@ def tests : List TestCase :=
             assert (ammReserveTable.permits a act ==
                 decide (ammReserveAuthorityPolicy.authorized a act)) "AMM reserve"
     }
+  , { name := "the deployment table agrees with the composed policy on the sample"
+    , body := do
+        let gasCfg : GasPoolConfig := { maxDrainPerActionEth := 100, maxDrainPerActionBold := 50 }
+        for gas in [none, some gasCfg] do
+          for amm in [none, some ({} : AmmReserveConfig)] do
+            for a in sampleSigners do
+              for act in sampleActions do
+                assert ((deploymentTable gas amm).permits a act ==
+                    decide ((deploymentPolicy gas amm).authorized a act))
+                  s!"deployment table, signer {a}"
+    }
+  , { name := "the AMM deployment binds swaps and silences the reserve"
+    , body := do
+        let t := deploymentTable none (some {})
+        assert (t.permits 7 (.reserveSwap 0 1 7 5 1 ammReserveActor)) "own swap"
+        assert (!t.permits 7 (.reserveSwap 0 1 8 5 1 ammReserveActor)) "someone else's swap"
+        assert (!t.permits 7 (.reserveSwap 0 1 7 5 1 4)) "a non-canonical reserve"
+        assert (!t.permits ammReserveActor (.transfer 0 ammReserveActor 7 1)) "reserve signs"
+        assert (t.permits 7 (.transfer 0 7 8 1)) "other kinds pass"
+    }
   , { name := "API pins"
     , body := do
         let _ : ∀ (t : PolicyTable) (a : ActorId) (act : Action),
@@ -184,6 +204,11 @@ def tests : List TestCase :=
             ammReserveTable.toPolicy.authorized a act ↔
               ammReserveAuthorityPolicy.authorized a act :=
           @ammReserveTable_agrees
+        let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig)
+            (a : ActorId) (act : Action),
+            (deploymentTable gas amm).toPolicy.authorized a act ↔
+              (deploymentPolicy gas amm).authorized a act :=
+          @deploymentTable_agrees
         pure ()
     }
   ]

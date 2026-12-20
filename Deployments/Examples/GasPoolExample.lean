@@ -34,6 +34,9 @@ mBold)` — an otherwise-permissive base narrowed solely on
 `gasPoolPolicy mEth mBold` for `gasPoolActor`.  Both halves are wired
 by the single `gasPoolGenesis` constructor, so the GP.7.4 "wire BOTH"
 contract holds by construction (`gasPoolGenesis_wires_both_halves`).
+The policy the example runs is that wiring as data: `exampleTable`,
+the binary's `deploymentTable` for this gas-pool config, which
+`examplePolicy_iff_genesis` proves equal to it (PT.2).
 
 `runGasPoolExamplePure` runs the four-step sequence through the
 SAME bridge-aware admission gate the `knomosis` runtime uses
@@ -63,6 +66,7 @@ example and cannot violate any kernel invariant.
 
 import LegalKernel
 import LegalKernel.Bridge.GasPoolPolicy
+import LegalKernel.Bridge.PolicyTables
 
 namespace Deployments.Examples.GasPoolExample
 
@@ -158,9 +162,25 @@ def exampleGenesis : GasPoolGenesis :=
     declared for `gasPoolActor`). -/
 def exampleState : ExtendedState := exampleGenesis.state
 
-/-- The deployment's `AuthorityPolicy` (the unrestricted base narrowed
-    by `gasPoolAuthorityPolicy`). -/
-def examplePolicy : AuthorityPolicy := exampleGenesis.policy
+/-- The deployment's policy as data (PT.2): the binary's
+    `deploymentTable` with this example's gas pool and no AMM reserve,
+    so the example runs exactly the table `knomosis policy-table
+    --gas-pool-eth-cap 1000 --gas-pool-bold-cap 3000` prints. -/
+def exampleTable : PolicyTable :=
+  deploymentTable
+    (some { maxDrainPerActionEth := maxDrainPerActionEth
+          , maxDrainPerActionBold := maxDrainPerActionBold }) none
+
+/-- The deployment's `AuthorityPolicy`: `exampleTable` as the kernel's
+    policy, which `deploymentTable_agrees` makes the unrestricted base
+    narrowed by `gasPoolAuthorityPolicy` (`exampleGenesis.policy`). -/
+def examplePolicy : AuthorityPolicy := exampleTable.toPolicy
+
+/-- The table authorises exactly what the hand-wired genesis policy
+    does. -/
+@[api] theorem examplePolicy_iff_genesis (a : ActorId) (act : Action) :
+    examplePolicy.authorized a act ↔ exampleGenesis.policy.authorized a act :=
+  deploymentTable_agrees _ none a act
 
 /-! ## The worked action sequence -/
 
@@ -263,21 +283,21 @@ theorem example_declares_gas_pool_policy :
     a capped pool→sequencer transfer of the pool's own funds). -/
 theorem example_eth_claim_authorized :
     examplePolicy.authorized gasPoolActor ethClaimAction :=
-  gasPoolGenesisPolicy_authorizes_sequencer_eth AuthorityPolicy.unrestricted
+  (examplePolicy_iff_genesis _ _).mpr <| gasPoolGenesisPolicy_authorizes_sequencer_eth AuthorityPolicy.unrestricted
     maxDrainPerActionEth maxDrainPerActionBold 800 trivial (by decide)
 
 /-- The deployment policy authorises the BOLD-leg sequencer claim. -/
 theorem example_bold_claim_authorized :
     examplePolicy.authorized gasPoolActor boldClaimAction :=
-  gasPoolGenesisPolicy_authorizes_sequencer_bold AuthorityPolicy.unrestricted
+  (examplePolicy_iff_genesis _ _).mpr <| gasPoolGenesisPolicy_authorizes_sequencer_bold AuthorityPolicy.unrestricted
     maxDrainPerActionEth maxDrainPerActionBold 2500 trivial (by decide)
 
 /-- The deployment policy bars `gasPoolActor` meta-actions (the GP.7.4
     headline: a held pool key cannot revoke its own `gasPoolPolicy`). -/
 theorem example_rejects_pool_meta :
     ¬ examplePolicy.authorized gasPoolActor .revokeLocalPolicy :=
-  (gasPoolGenesisPolicy_rejects_meta AuthorityPolicy.unrestricted
-    maxDrainPerActionEth maxDrainPerActionBold).1
+  fun h => (gasPoolGenesisPolicy_rejects_meta AuthorityPolicy.unrestricted
+    maxDrainPerActionEth maxDrainPerActionBold).1 ((examplePolicy_iff_genesis _ _).mp h)
 
 /-! ## IO runner (the `knomosis gas-pool-demo` entry point)
 
