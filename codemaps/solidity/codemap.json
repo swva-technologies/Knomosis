@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "bc7108307c9ac7efe46b84f9d9e7adaf279da84a702a32087d3896e22f8fc54a"
+    "source_digest": "1bccc6bc6506fd4d5b486e7900255e9d1a2399b2cedee669c7b3ba069d55245b"
   },
   "summary": {
-    "module_count": 107,
-    "declaration_count": 2192
+    "module_count": 109,
+    "declaration_count": 2241
   },
   "modules": [
     {
@@ -59,6 +59,7 @@
           "called": [
             "KnomosisDisputeVerifierV2",
             "KnomosisFaultProofGame",
+            "KnomosisRoleMultisig",
             "KnomosisStateRootSubmission",
             "KnomosisStepVMRoot",
             "bridge",
@@ -181,7 +182,9 @@
           "name": "_deployRoleMultisig",
           "line": 669,
           "called": [
-            "RoleQuorum"
+            "KnomosisRoleMultisig",
+            "RoleQuorum",
+            "selectors"
           ]
         },
         {
@@ -305,6 +308,7 @@
           "line": 48,
           "called": [
             "IKnomosisAmmDisasterRecovery",
+            "_signers",
             "bridge"
           ]
         },
@@ -394,13 +398,17 @@
           "kind": "event",
           "name": "DisableConfirmed",
           "line": 176,
-          "called": []
+          "called": [
+            "confirmations"
+          ]
         },
         {
           "kind": "event",
           "name": "DisableConfirmationRevoked",
           "line": 180,
-          "called": []
+          "called": [
+            "confirmations"
+          ]
         },
         {
           "kind": "event",
@@ -429,6 +437,7 @@
             "TooManySigners",
             "ZeroBridge",
             "ZeroSigner",
+            "_signers",
             "bridge"
           ]
         },
@@ -468,7 +477,9 @@
           "kind": "function",
           "name": "signers",
           "line": 300,
-          "called": []
+          "called": [
+            "_signers"
+          ]
         },
         {
           "kind": "function",
@@ -2853,6 +2864,249 @@
             "graceWindowBlocks",
             "migrationStateRoot",
             "migrationStateRootLogIdx"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "KnomosisRoleMultisig",
+      "path": "solidity/src/contracts/KnomosisRoleMultisig.sol",
+      "declaration_count": 32,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "KnomosisRoleMultisig",
+          "line": 43,
+          "called": [
+            "_signers"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Round",
+          "line": 92,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "ZeroTarget",
+          "line": 113,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "TargetHasNoCode",
+          "line": 116,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "ThresholdBelowMinimum",
+          "line": 118,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "ThresholdExceedsSignerCount",
+          "line": 120,
+          "called": [
+            "signerCount"
+          ]
+        },
+        {
+          "kind": "error",
+          "name": "TooManySigners",
+          "line": 122,
+          "called": [
+            "signerCount"
+          ]
+        },
+        {
+          "kind": "error",
+          "name": "ZeroSigner",
+          "line": 124,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "DuplicateSigner",
+          "line": 127,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "SignerCannotConfirm",
+          "line": 130,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "BadSelectorCount",
+          "line": 133,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "DuplicateSelector",
+          "line": 135,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "NotSigner",
+          "line": 137,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "SelectorNotAllowed",
+          "line": 140,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "AlreadyConfirmed",
+          "line": 142,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "NothingToRevoke",
+          "line": 144,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "CallFailed",
+          "line": 146,
+          "called": []
+        },
+        {
+          "kind": "event",
+          "name": "Confirmed",
+          "line": 154,
+          "called": [
+            "confirmations"
+          ]
+        },
+        {
+          "kind": "event",
+          "name": "Revoked",
+          "line": 158,
+          "called": [
+            "confirmations"
+          ]
+        },
+        {
+          "kind": "event",
+          "name": "RoundExpired",
+          "line": 161,
+          "called": []
+        },
+        {
+          "kind": "event",
+          "name": "Executed",
+          "line": 164,
+          "called": []
+        },
+        {
+          "kind": "constructor",
+          "name": "constructor",
+          "line": 177,
+          "called": [
+            "BadSelectorCount",
+            "DuplicateSelector",
+            "DuplicateSigner",
+            "SignerCannotConfirm",
+            "TargetHasNoCode",
+            "ThresholdBelowMinimum",
+            "ThresholdExceedsSignerCount",
+            "TooManySigners",
+            "ZeroSigner",
+            "ZeroTarget",
+            "_signers"
+          ]
+        },
+        {
+          "kind": "modifier",
+          "name": "onlySigner",
+          "line": 216,
+          "called": [
+            "NotSigner"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "confirm",
+          "line": 229,
+          "called": [
+            "AlreadyConfirmed",
+            "CallFailed",
+            "Confirmed",
+            "Executed",
+            "Round",
+            "RoundExpired",
+            "_requireAllowed",
+            "onlySigner"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "revoke",
+          "line": 260,
+          "called": [
+            "NothingToRevoke",
+            "Revoked",
+            "Round",
+            "onlySigner"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "signers",
+          "line": 276,
+          "called": [
+            "_signers"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "signerCount",
+          "line": 281,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "selectors",
+          "line": 286,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "confirmations",
+          "line": 292,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "hasConfirmed",
+          "line": 297,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "roundExpired",
+          "line": 304,
+          "called": [
+            "Round"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_requireAllowed",
+          "line": 311,
+          "called": [
+            "SelectorNotAllowed"
           ]
         }
       ]
@@ -7566,6 +7820,7 @@
           "line": 572,
           "called": [
             "KnomosisBridge",
+            "KnomosisRoleMultisig",
             "_deployRaw",
             "bridge",
             "setCap",
@@ -12653,13 +12908,17 @@
           "kind": "event",
           "name": "DisableConfirmed",
           "line": 23,
-          "called": []
+          "called": [
+            "confirmations"
+          ]
         },
         {
           "kind": "event",
           "name": "DisableConfirmationRevoked",
           "line": 24,
-          "called": []
+          "called": [
+            "confirmations"
+          ]
         },
         {
           "kind": "event",
@@ -15485,6 +15744,142 @@
             "deploymentId",
             "digest"
           ]
+        }
+      ]
+    },
+    {
+      "module": "KnomosisRoleMultisig.t",
+      "path": "solidity/test/KnomosisRoleMultisig.t.sol",
+      "declaration_count": 17,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "KnomosisRoleMultisigTest",
+          "line": 14,
+          "called": [
+            "KnomosisRoleMultisig",
+            "KnomosisStateRootSubmission"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setUp",
+          "line": 29,
+          "called": [
+            "KnomosisRoleMultisig",
+            "KnomosisStateRootSubmission",
+            "_breakerSelectors",
+            "_signers"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_signers",
+          "line": 54,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_breakerSelectors",
+          "line": 61,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_quorumHaltsAndResumes",
+          "line": 73,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_signerCannotCallTargetDirectly",
+          "line": 100,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_targetRevertRollsBackTheConfirmation",
+          "line": 108,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_proposalsAreIndependent",
+          "line": 128,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_staleConfirmationsExpire",
+          "line": 140,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_revokeWithdrawsAConfirmation",
+          "line": 156,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_refusals",
+          "line": 171,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_constructor_refusesOneOfN",
+          "line": 201,
+          "called": [
+            "KnomosisRoleMultisig",
+            "_breakerSelectors",
+            "_signers"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_constructor_refusesUnreachableQuorum",
+          "line": 208,
+          "called": [
+            "KnomosisRoleMultisig",
+            "_breakerSelectors",
+            "_signers"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_constructor_refusesCodelessOrZeroTarget",
+          "line": 215,
+          "called": [
+            "KnomosisRoleMultisig",
+            "_breakerSelectors",
+            "_signers"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_constructor_refusesBadSigners",
+          "line": 222,
+          "called": [
+            "KnomosisRoleMultisig",
+            "_breakerSelectors",
+            "_signers"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_constructor_refusesBadSelectors",
+          "line": 243,
+          "called": [
+            "KnomosisRoleMultisig",
+            "_signers"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_views",
+          "line": 256,
+          "called": []
         }
       ]
     },
