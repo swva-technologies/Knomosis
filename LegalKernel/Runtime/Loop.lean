@@ -49,6 +49,7 @@ import LegalKernel.Runtime.Hash
 import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.Snapshot
+import LegalKernel.Runtime.Step
 
 namespace LegalKernel
 namespace Runtime
@@ -125,34 +126,19 @@ structure RuntimeState where
       fault-proof remain deterministic regardless of this rate. -/
   refundRate : ResourceId → Nat := fun _ => 0
 
-/-! ## Errors
+/-- The step configuration this runtime state carries, with the
+    signature verifier `verify` (RX.1). -/
+def RuntimeState.config (rs : RuntimeState)
+    (verify : PublicKey → ByteArray → Signature → Bool) : RuntimeConfig :=
+  { verify, policy := rs.policy, deploymentId := rs.deploymentId,
+    epochLength := rs.epochLength, refundRate := rs.refundRate }
 
-`ProcessError` enumerates the ways `processSignedAction` can refuse
-a submission.  Each variant maps directly to a Genesis-Plan §8.2
-admissibility clause; together they form the runtime's "rejection
-log" vocabulary (Phase 6 will persist these alongside the
-transition log). -/
-
-/-- Errors that `processSignedAction` can produce.  Each variant
-    corresponds to an admissibility-clause failure. -/
-inductive ProcessError where
-  /-- The submitted `SignedAction` failed the base
-      `BridgeAdmissibleWith` check (signature, nonce, authority, or a
-      bridge conjunct).  The specific clause is not distinguished
-      here; a deployment can compute the failing clause via the
-      per-clause extractors in `Authority/SignedAction.lean`. -/
-  | notAdmissible
-  /-- GP.6.2: the action was base-admissible but the GP.3.2 per-actor
-      budget gate refused it (`apply_bridge_admissible_with_budget`
-      returned `none`): an exhausted epoch budget, or one of the
-      named safety-gate rejections (`topUpActionBudget_gasCheck`,
-      `depositWithFee_signerCheck`, `topUpActionBudgetFor_gate`).
-      Distinguished from `notAdmissible` so the runtime can surface
-      the wire-stable `"InsufficientBudget"` reason (OQ-GP-3) across
-      the `knomosis-host` `CommandKernel` boundary instead of a
-      generic exit-status string. -/
-  | budgetRejected
-  deriving Repr
+/-- The runtime state after `st` was accepted into `newState` and
+    logged as `entry`. -/
+def RuntimeState.advance (rs : RuntimeState) (newState : ExtendedState)
+    (entry : LogEntry) : RuntimeState :=
+  { rs with state := newState, prevHash := LogEntry.hash entry,
+            logIndex := rs.logIndex + 1 }
 
 /-! ## processSignedAction
 
@@ -212,37 +198,19 @@ def processSignedActionWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray) (rs : RuntimeState) (st : SignedAction) :
     IO (Except ProcessError ProcessResult) := do
-  -- GP.6.2: advance the budget epoch for THIS action's log index
-  -- before the gate (identity when `epochLength = 0`).  The gate,
-  -- its theorems, and every non-budget sub-state are untouched.
-  let esEff := rs.state.withAdvancedEpoch rs.epochLength rs.logIndex
-  if h : BridgeAdmissibleWith verify rs.policy d esEff st then
-    match apply_bridge_admissible_with_budget verify rs.policy d esEff st
-            rs.logIndex h rs.refundRate with
-    | some newState =>
-      let postHash := hashEncodable newState
-      let entry : LogEntry :=
-        { prevHash      := rs.prevHash
-        , signedAction  := st
-        , postStateHash := postHash }
-      appendEntry rs.logPath entry
-      let events := extractEvents esEff newState st
-      let entryHash := LogEntry.hash entry
-      let rs' : RuntimeState :=
-        { policy       := rs.policy
-        , state        := newState
-        , prevHash     := entryHash
-        , logIndex     := rs.logIndex + 1
-        , logPath      := rs.logPath
-        , deploymentId := rs.deploymentId
-        , epochLength  := rs.epochLength
-        , refundRate   := rs.refundRate }
-      pure (.ok { state := rs', entry := entry, events := events })
-    | none =>
-      -- GP.6.2: base-admissible but the budget gate refused.
-      pure (.error .budgetRejected)
-  else
-    pure (.error .notAdmissible)
+  -- RX.1: the whole state transition is the pure `runtimeStep`; this
+  -- function adds only the log append and the event extraction.
+  match runtimeStep { rs.config verify with deploymentId := d } rs.state rs.logIndex st with
+  | .ok newState =>
+    let entry : LogEntry :=
+      { prevHash      := rs.prevHash
+      , signedAction  := st
+      , postStateHash := hashEncodable newState }
+    appendEntry rs.logPath entry
+    let esEff := rs.state.withAdvancedEpoch rs.epochLength rs.logIndex
+    let events := extractEvents esEff newState st
+    pure (.ok { state := rs.advance newState entry, entry := entry, events := events })
+  | .error e => pure (.error e)
 
 /-- Process one `SignedAction` against the runtime's current state.
     Returns the new state + log entry + events on success, or a
@@ -551,33 +519,17 @@ the runtime's state hash byte-for-byte). -/
     `processSignedAction`'s back-compat alias exactly. -/
 def processPure (rs : RuntimeState) (st : SignedAction) :
     Except ProcessError (RuntimeState × LogEntry × List Event) :=
-  -- GP.6.2: advance the budget epoch for this action's log index
-  -- (identity when `epochLength = 0`); mirrors `processSignedActionWith`.
-  let esEff := rs.state.withAdvancedEpoch rs.epochLength rs.logIndex
-  if h : BridgeAdmissibleWith Verify rs.policy rs.deploymentId esEff st then
-    match apply_bridge_admissible_with_budget Verify rs.policy rs.deploymentId
-            esEff st rs.logIndex h rs.refundRate with
-    | some newState =>
-      let entry : LogEntry :=
-        { prevHash      := rs.prevHash
-        , signedAction  := st
-        , postStateHash := hashEncodable newState }
-      let events := extractEvents esEff newState st
-      let rs' : RuntimeState :=
-        { policy       := rs.policy
-        , state        := newState
-        , prevHash     := LogEntry.hash entry
-        , logIndex     := rs.logIndex + 1
-        , logPath      := rs.logPath
-        , deploymentId := rs.deploymentId
-        , epochLength  := rs.epochLength
-        , refundRate   := rs.refundRate }
-      .ok (rs', entry, events)
-    | none =>
-      -- GP.6.2: base-admissible but the budget gate refused.
-      .error .budgetRejected
-  else
-    .error .notAdmissible
+  -- RX.1: the same `runtimeStep` as `processSignedActionWith`, without
+  -- the file append.
+  match runtimeStep (rs.config Verify) rs.state rs.logIndex st with
+  | .ok newState =>
+    let entry : LogEntry :=
+      { prevHash      := rs.prevHash
+      , signedAction  := st
+      , postStateHash := hashEncodable newState }
+    let esEff := rs.state.withAdvancedEpoch rs.epochLength rs.logIndex
+    .ok (rs.advance newState entry, entry, extractEvents esEff newState st)
+  | .error e => .error e
 
 end Runtime
 end LegalKernel

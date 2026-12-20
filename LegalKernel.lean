@@ -231,6 +231,8 @@ import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.BudgetSidecar
 import LegalKernel.Runtime.GasPoolSidecar
 import LegalKernel.Runtime.RefundRateSidecar
+import LegalKernel.Runtime.Decide
+import LegalKernel.Runtime.Step
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.Snapshot

@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "6535768dc7f47ea3a3a3f2bb9648401266e7e84f074b3cf12912c5e4ce810e04"
+    "source_digest": "cf10352b729809f1adacf8e41d15d868f75a4e02edda08ca8a811d2ce34b5b52"
   },
   "summary": {
     "module_count": 364,
-    "declaration_count": 6143
+    "declaration_count": 6135
   },
   "modules": [
     {
@@ -637,13 +637,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 332,
+          "line": 334,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 348,
+          "line": 350,
           "called": [
             "LegalKernel"
           ]
@@ -39721,18 +39721,18 @@
     {
       "module": "LegalKernel.Runtime.Loop",
       "path": "LegalKernel/Runtime/Loop.lean",
-      "declaration_count": 14,
+      "declaration_count": 15,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 52,
+          "line": 53,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Runtime",
-          "line": 53,
+          "line": 54,
           "called": [
             "LegalKernel.Bridge"
           ]
@@ -39740,7 +39740,7 @@
         {
           "kind": "structure",
           "name": "RuntimeState",
-          "line": 70,
+          "line": 71,
           "called": [
             "AuthorityPolicy",
             "ContentHash",
@@ -39752,15 +39752,33 @@
           ]
         },
         {
-          "kind": "inductive",
-          "name": "ProcessError",
+          "kind": "def",
+          "name": "RuntimeState.config",
+          "line": 130,
+          "called": [
+            "PublicKey",
+            "RuntimeState",
+            "Signature",
+            "deploymentId",
+            "policy",
+            "refundRate"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "RuntimeState.advance",
           "line": 137,
-          "called": []
+          "called": [
+            "ExtendedState",
+            "LogEntry",
+            "LogEntry.hash",
+            "RuntimeState"
+          ]
         },
         {
           "kind": "structure",
           "name": "ProcessResult",
-          "line": 179,
+          "line": 165,
           "called": [
             "Event",
             "LogEntry",
@@ -39770,32 +39788,25 @@
         {
           "kind": "def",
           "name": "processSignedActionWith",
-          "line": 210,
+          "line": 196,
           "called": [
-            "BridgeAdmissibleWith",
             "LogEntry",
-            "LogEntry.hash",
-            "ProcessError",
             "ProcessResult",
             "PublicKey",
             "RuntimeState",
             "Signature",
             "SignedAction",
             "appendEntry",
-            "apply_bridge_admissible_with_budget",
             "deploymentId",
             "extractEvents",
-            "hashEncodable",
-            "policy",
-            "refundRate"
+            "hashEncodable"
           ]
         },
         {
           "kind": "def",
           "name": "processSignedAction",
-          "line": 259,
+          "line": 227,
           "called": [
-            "ProcessError",
             "ProcessResult",
             "RuntimeState",
             "SignedAction",
@@ -39806,7 +39817,7 @@
         {
           "kind": "inductive",
           "name": "BootstrapError",
-          "line": 279,
+          "line": 247,
           "called": [
             "FrameError",
             "ReplayError",
@@ -39817,7 +39828,7 @@
         {
           "kind": "def",
           "name": "bootstrapWith",
-          "line": 331,
+          "line": 299,
           "called": [
             "AuthorityPolicy",
             "BootstrapError",
@@ -39842,7 +39853,7 @@
         {
           "kind": "def",
           "name": "bootstrap",
-          "line": 376,
+          "line": 344,
           "called": [
             "AuthorityPolicy",
             "BootstrapError",
@@ -39861,7 +39872,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshotWith",
-          "line": 410,
+          "line": 378,
           "called": [
             "AuthorityPolicy",
             "BootstrapError",
@@ -39885,7 +39896,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshot",
-          "line": 481,
+          "line": 449,
           "called": [
             "AuthorityPolicy",
             "BootstrapError",
@@ -39903,9 +39914,8 @@
         {
           "kind": "def",
           "name": "processBatch",
-          "line": 504,
+          "line": 472,
           "called": [
-            "ProcessError",
             "ProcessResult",
             "RuntimeState",
             "SignedAction",
@@ -39915,24 +39925,17 @@
         {
           "kind": "def",
           "name": "processPure",
-          "line": 551,
+          "line": 519,
           "called": [
-            "BridgeAdmissibleWith",
             "Event",
             "LegalKernel",
             "LogEntry",
-            "LogEntry.hash",
-            "ProcessError",
             "Runtime",
             "RuntimeState",
             "SignedAction",
             "Verify",
-            "apply_bridge_admissible_with_budget",
-            "deploymentId",
             "extractEvents",
-            "hashEncodable",
-            "policy",
-            "refundRate"
+            "hashEncodable"
           ]
         }
       ]
@@ -40068,153 +40071,34 @@
     {
       "module": "LegalKernel.Runtime.Replay",
       "path": "LegalKernel/Runtime/Replay.lean",
-      "declaration_count": 22,
+      "declaration_count": 13,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 53,
+          "line": 54,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Runtime",
-          "line": 54,
+          "line": 55,
           "called": []
         },
         {
           "kind": "inductive",
           "name": "ReplayError",
-          "line": 70,
+          "line": 71,
           "called": [
             "chainBroken"
           ]
         },
         {
-          "kind": "instance",
-          "name": "AdmissibleWith.decRegisteredAndSigned",
-          "line": 103,
-          "called": [
-            "ExtendedState",
-            "PublicKey",
-            "Signature",
-            "SignedAction",
-            "es",
-            "signingInput"
-          ]
-        },
-        {
-          "kind": "instance",
-          "name": "AdmissibleWith.decidable",
-          "line": 132,
-          "called": [
-            "Action.compile",
-            "AdmissibleWith",
-            "AdmissibleWith.decRegisteredAndSigned",
-            "AuthorityPolicy",
-            "ExtendedState",
-            "PublicKey",
-            "Signature",
-            "SignedAction",
-            "es"
-          ]
-        },
-        {
-          "kind": "instance",
-          "name": "Admissible.decidable",
-          "line": 146,
-          "called": [
-            "Admissible",
-            "AdmissibleWith.decidable",
-            "AuthorityPolicy",
-            "ExtendedState",
-            "LegalKernel.Bridge",
-            "SignedAction",
-            "Verify",
-            "es"
-          ]
-        },
-        {
-          "kind": "instance",
-          "name": "BridgeAdmissibleWith.dec_depositIdFresh",
-          "line": 181,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "deposit",
-            "es"
-          ]
-        },
-        {
-          "kind": "instance",
-          "name": "BridgeAdmissibleWith.dec_depositWithFeeIdFresh",
-          "line": 207,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "budgetGrant",
-            "depositWithFee",
-            "es",
-            "poolActor"
-          ]
-        },
-        {
-          "kind": "instance",
-          "name": "BridgeAdmissibleWith.dec_registrationFresh",
-          "line": 236,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "es"
-          ]
-        },
-        {
-          "kind": "instance",
-          "name": "BridgeAdmissibleWith.dec_reclaimGate",
-          "line": 262,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "ammReserveActor",
-            "es",
-            "gasPoolActor",
-            "poolActor",
-            "reclaimAmmReserves"
-          ]
-        },
-        {
-          "kind": "instance",
-          "name": "BridgeAdmissibleWith.dec_reserveSwapGate",
-          "line": 290,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "es",
-            "reserveSwap"
-          ]
-        },
-        {
-          "kind": "instance",
-          "name": "BridgeAdmissibleWith.decidable",
-          "line": 316,
-          "called": [
-            "AdmissibleWith.decidable",
-            "AuthorityPolicy",
-            "BridgeAdmissibleWith",
-            "ExtendedState",
-            "PublicKey",
-            "Signature",
-            "SignedAction",
-            "es"
-          ]
-        },
-        {
           "kind": "def",
           "name": "replayStepWith",
-          "line": 368,
+          "line": 135,
           "called": [
             "AuthorityPolicy",
-            "BridgeAdmissibleWith",
             "ContentHash",
             "ExtendedState",
             "LogEntry",
@@ -40222,16 +40106,17 @@
             "ReplayError",
             "ResourceId",
             "Signature",
-            "apply_bridge_admissible_with_budget",
             "chainBroken",
+            "deploymentId",
             "hashEncodable",
+            "policy",
             "refundRate"
           ]
         },
         {
           "kind": "def",
           "name": "replayStep",
-          "line": 417,
+          "line": 173,
           "called": [
             "AuthorityPolicy",
             "ContentHash",
@@ -40245,7 +40130,7 @@
         {
           "kind": "def",
           "name": "replayLoopWith",
-          "line": 427,
+          "line": 183,
           "called": [
             "AuthorityPolicy",
             "ContentHash",
@@ -40263,7 +40148,7 @@
         {
           "kind": "def",
           "name": "replayLoop",
-          "line": 446,
+          "line": 202,
           "called": [
             "AuthorityPolicy",
             "ContentHash",
@@ -40277,7 +40162,7 @@
         {
           "kind": "def",
           "name": "replayWith",
-          "line": 463,
+          "line": 219,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -40296,7 +40181,7 @@
         {
           "kind": "def",
           "name": "replay",
-          "line": 486,
+          "line": 242,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -40313,7 +40198,7 @@
         {
           "kind": "def",
           "name": "replayFromSeedWith",
-          "line": 496,
+          "line": 252,
           "called": [
             "AuthorityPolicy",
             "ContentHash",
@@ -40331,7 +40216,7 @@
         {
           "kind": "def",
           "name": "replayFromSeed",
-          "line": 514,
+          "line": 270,
           "called": [
             "AuthorityPolicy",
             "ContentHash",
@@ -40346,7 +40231,7 @@
         {
           "kind": "def",
           "name": "replayHash",
-          "line": 531,
+          "line": 287,
           "called": [
             "AuthorityPolicy",
             "ContentHash",
@@ -40362,7 +40247,7 @@
         {
           "kind": "theorem",
           "name": "replay_empty",
-          "line": 547,
+          "line": 303,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -67140,7 +67025,6 @@
           "line": 467,
           "called": [
             "LogEntry",
-            "ProcessError",
             "RuntimeState",
             "SignedAction",
             "TestCase",
@@ -67573,7 +67457,6 @@
           "name": "processSignedActionWithAPI",
           "line": 525,
           "called": [
-            "ProcessError",
             "ProcessResult",
             "PublicKey",
             "RuntimeState",
@@ -74488,7 +74371,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 235,
+          "line": 236,
           "called": [
             "runAll"
           ]
