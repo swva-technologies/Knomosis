@@ -406,9 +406,17 @@ impl<'a> BalanceTxView<'a> {
     }
 }
 
-/// Decode a cell value to an `Amount`.  Internal helper shared
-/// between [`BalanceView`] and [`BalanceTxView`].
-fn decode_cell(
+/// Decode a balance cell value to an `Amount`: an absent cell is
+/// zero, a `BALANCE_VALUE_LEN`-byte cell is its big-endian amount, and
+/// any other length is [`BalanceError::CorruptCell`].  Shared between
+/// [`BalanceView`], [`BalanceTxView`] and readers that fetch the cell
+/// under their own transaction (the gateway's net pool view).
+///
+/// # Errors
+///
+/// [`BalanceError::CorruptCell`] when the cell is present but not
+/// `BALANCE_VALUE_LEN` bytes long.
+pub fn decode_cell(
     actor: ActorId,
     resource: ResourceId,
     cell: Option<&[u8]>,

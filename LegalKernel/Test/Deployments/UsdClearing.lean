@@ -33,6 +33,8 @@ namespace UsdClearingTests
 
 open LegalKernel.Test
 open Deployments.Examples.UsdClearing
+open LegalKernel
+open LegalKernel.Authority
 
 /-! ## Manifest record acceptance -/
 
@@ -214,6 +216,23 @@ def burnNotMonotonicRegression : TestCase := {
     pure ()
 }
 
+/-- The authority slots are real tables (PT.2): only the central bank
+    mints, transfers move the signer's own funds, and a key is replaced
+    by its owner or the central bank.  The manifest intersects them. -/
+def authoritySlotsEnforce : TestCase := {
+  name := "PT.2: usd_clearing authority slots are enforcing tables"
+  body := do
+    let p := usd_clearing_authority_policy
+    let ok (a : ActorId) (act : Action) : Bool := decide (p.authorized a act)
+    assert (ok centralBankActor (.mint 0 7 5)) "the central bank mints"
+    assert (!ok 7 (.mint 0 7 5)) "nobody else mints"
+    assert (ok 7 (.transfer 0 7 8 5)) "a transfer of one's own funds"
+    assert (!ok 7 (.transfer 0 8 7 5)) "a transfer of someone else's funds"
+    assert (ok 7 (.replaceKey 7 ByteArray.empty)) "one's own key"
+    assert (!ok 7 (.replaceKey 8 ByteArray.empty)) "someone else's key"
+    assert (ok centralBankActor (.replaceKey 8 ByteArray.empty)) "central-bank recovery"
+}
+
 /-- The complete LX.37 test suite. -/
 def tests : List TestCase :=
   [ manifestElaborates,
@@ -226,7 +245,8 @@ def tests : List TestCase :=
     admissiblePredicateTypeSig,
     m3AcceptanceGate,
     wildcardDemoElaborates,
-    burnNotMonotonicRegression ]
+    burnNotMonotonicRegression,
+    authoritySlotsEnforce ]
 
 end UsdClearingTests
 end LegalKernel.Test.Deployments

@@ -163,6 +163,12 @@ export KNOMOSIS_GENESIS_STATE_COMMIT=0x...  # REQUIRED, no default (the script
                                       # hard-reverts without it): the ratified
                                       # L2 genesis anchor — `knomosis
                                       # export-batch` emits it (§4.4).
+export KNOMOSIS_POLICY_TABLE=0x...    # REQUIRED: the L2 authority policy,
+                                      # the `encoding` line of `knomosis
+                                      # policy-table` (release binary, the
+                                      # host's genesis flags); the manifest
+                                      # records it and its hash, and the L2
+                                      # stack refuses a host whose table differs
 make deploy-sepolia                   # broadcasts + verifies on Etherscan
 ```
 
@@ -187,8 +193,8 @@ Sepolia BOLD test token and set:
 
 ```bash
 export KNOMOSIS_BOLD_TOKEN=0x...            # a Sepolia ERC-20 with symbol() == "BOLD"
-export KNOMOSIS_BOLD_CIRCUIT_BREAKER=0x...  # hot pause role (multisig recommended)
-export KNOMOSIS_BOLD_ADMIN=0x...            # cold cap-tuning role (distinct address)
+export KNOMOSIS_BOLD_BREAKER_SIGNERS=0x...,0x...,0x...  # pause-role multisig signers
+export KNOMOSIS_BOLD_ADMIN_SIGNERS=0x...,0x...,0x...    # cap-tuning multisig signers
 export KNOMOSIS_AMM_SEED_RATIO_BPS=1000     # >0 makes the AMM functional (10%)
 export KNOMOSIS_AMM_MULTISIG_SIGNERS=0x...,0x...,0x...  # explicit, DISTINCT,
                                       # custodied 3-of-N recovery signer set.
@@ -219,7 +225,7 @@ real BOLD token, use `make deploy-local` (a live anvil node) or
 | `KNOMOSIS_DISPUTE_WINDOW` / `_MAX_REDEMPTION` / `_ATTEST_STALE` / `_COOLDOWN` | 50 400 / 36 000 / 7 200 / 7 200 | bridge block windows (`disputeWindow ≥ maxRedemption`, both `> 0`) |
 | `KNOMOSIS_TVL_CAP` / `_MIN_FEE_BPS` / `_MAX_FEE_BPS` / `_WEI_PER_BUDGET_UNIT_ETH` | 100 000e / 0 / 5000 / 1e9 | bridge economics |
 | `KNOMOSIS_BOLD_TOKEN` / `_WEI_PER_BUDGET_UNIT_BOLD` / `_BOLD_TVL_CAP` | 0 / 1e9 / =tvlCap | BOLD leg (0 ⇒ ETH-only) |
-| `KNOMOSIS_BOLD_CIRCUIT_BREAKER` / `_BOLD_ADMIN` | placeholders | BOLD safety roles (required + distinct when BOLD-enabled) |
+| `KNOMOSIS_BOLD_BREAKER_SIGNERS` / `_THRESHOLD`, `KNOMOSIS_BOLD_ADMIN_SIGNERS` / `_THRESHOLD` | derived placeholders / 2 | the signers of the two BOLD role multisigs (`KnomosisRoleMultisig`, BF.3): the breaker may only `closeBoldCircuit` / `openBoldCircuit`, the admin only `setBoldTvlCap`.  Required explicit on a real BOLD broadcast; threshold floor 2 |
 | `KNOMOSIS_ENABLE_LIQUITY_AUTOTRIGGER` | `false` | Liquity auto-circuit-trigger (mainnet-only TroveManager oracles; forced OFF on any non-mainnet chain) |
 | `KNOMOSIS_AMM_SEED_RATIO_BPS` | 0 | AMM seed fraction (`>0` ⇒ functional AMM ⇒ multisig deployed) |
 | `KNOMOSIS_AMM_MULTISIG_SIGNERS` | unset | explicit comma-separated signer list — takes precedence over the base+`_COUNT` derivation; REQUIRED on a real functional-AMM broadcast (and by `scripts/deploy_sepolia_launch.sh`) |
@@ -228,10 +234,11 @@ real BOLD token, use `make deploy-local` (a live anvil node) or
 | `KNOMOSIS_STATE_ROOT_BOND` / `_STATE_ROOT_DISPUTE_WINDOW` / `_WITHDRAWAL_WINDOW_BLOCKS` | 1e / 216 000 / 216 000 | state-root submission |
 | `KNOMOSIS_MIN_SUBMISSION_INTERVAL` / `_MAX_OUTSTANDING_ROOTS` | 100 / 100 | submission cadence + cap |
 | `KNOMOSIS_GENESIS_STATE_COMMIT` | **required** (no default on a real deploy) | the registry's genesis anchor (SB ruling R5): `commitExtendedState` of the ratified L2 genesis — `knomosis export-batch` emits it; a mismatch makes the first honest batch indefensible |
+| `KNOMOSIS_POLICY_TABLE` | **required** | the L2 authority policy as its canonical `PolicyTable` encoding (PT.2): `knomosis policy-table` under the host's genesis flags prints it; the script decodes it (refusing a non-canonical table) and writes `policyTable` and `policyTableHash` to the manifest, which `knomosis_l2_sepolia_stack.sh` checks before starting the host |
 | `KNOMOSIS_MAX_ACTIONS_PER_BATCH` | 65 536 | operational ceiling on one batch's span (SB ruling R10; see `deployment_parameters.md` §3) |
 | `KNOMOSIS_BISECTION_TIMEOUT_BLOCKS` / `_MIN_CHALLENGE_BOND` / `_MIN_BISECTION_STEP_INTERVAL` | 21 600 / 0.05e / 5 | fault-proof game (`bond > 0`, `timeout > stepInterval`) |
 | `KNOMOSIS_VERIFIER_CHALLENGER_BOND` | `= minChallengeBond` | wei a challenger posts to `KnomosisDisputeVerifier.fileDispute` — refunded on UPHELD, forfeited to the sequencer on REJECTED |
-| `KNOMOSIS_SUBMISSION_BREAKER_ADDRESS` | the broadcaster | the address that may halt / resume state-root submission.  **Set it explicitly on a real deploy.**  Required non-zero and required DISTINCT from `KNOMOSIS_SEQUENCER` — the constructor reverts `BreakerIsSequencer` otherwise, because a halt is reached on suspicion of the sequencer at least as often as for its benefit, so that sequencer must not be able to clear its own halt |
+| `KNOMOSIS_SUBMISSION_BREAKER_SIGNERS` / `_THRESHOLD` | derived placeholders / 2 | the signers of the submission-breaker role multisig (`KnomosisRoleMultisig`, BF.3), which may only `haltSubmissions` / `resumeSubmissions`.  Required explicit on a real broadcast; threshold floor 2.  The multisig is never the sequencer (the constructor reverts `BreakerIsSequencer`), because a halt is reached on suspicion of the sequencer at least as often as for its benefit |
 | `KNOMOSIS_MANIFEST_OUT` | `deployments/<network>.json` | manifest output path |
 | `KNOMOSIS_DEPLOYER_ACCOUNT` | unset | forge keystore account name for the broadcast signer (read by `solidity/Makefile`; preferred over a raw `PRIVATE_KEY` — §4.2) |
 | `KNOMOSIS_DEPLOYER_ADDRESS` | unset | the deployer's public address — lets `scripts/deploy_sepolia_launch.sh` pin the forked dry-run's `--sender` without a keystore unlock |

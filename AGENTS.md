@@ -76,6 +76,8 @@ python3 scripts/check_audit_register.py  # audit register + the generated AR roa
 .lake/build/bin/knomosis hash-check   # deploy gate: exit 1 on the FNV fallback hash
 .lake/build/bin/knomosis verify-check # deploy gate: exit 1 unless secp256k1 is linked
                                       #   and passes its functional self-test
+.lake/build/bin/knomosis policy-table # the deployment's policy table and hash
+                                      #   (the deploy manifest's KNOMOSIS_POLICY_TABLE)
 .lake/build/bin/knomosis bootstrap /tmp/test.log
 .lake/build/bin/knomosis-replay /tmp/test.log
 
@@ -181,8 +183,10 @@ so `#print axioms` stays within `propext`, `Classical.choice`,
 1. `Authority.Crypto.Verify` is `opaque` (EUF-CMA assumed);
    `@[extern "knomosis_verify_ecdsa"]` routes the compiled call to the
    secp256k1 adaptor, with a fail-closed reject-all fallback.
-2. `Runtime.Hash.hashBytes` has a real body (`hashBytes_size`: always 32
-   bytes); collision resistance is the explicit hypothesis
+2. `Runtime.Hash.hashBytes` is built on the `opaque` digest
+   `Runtime.hashDigest` (`hashBytes_size`: always 32 bytes, from the
+   `Digest` type; `@[extern "knomosis_hash_bytes"]` routes the compiled
+   call to keccak-256 or the FNV fallback); collision resistance is the explicit hypothesis
    `Bridge.CollisionFreeOn S hashBytes` on the finite set the theorem
    hashes.  A global-injectivity hypothesis would be refutable in Lean
    (infinitely many inputs, finitely many outputs) and so vacuous;
@@ -287,7 +291,9 @@ closure target, never a weaker claim.
   lockstep: `lakefile.lean` `version`, `LegalKernel.lean`
   `kernelVersion`, `runtime/Cargo.toml` `[workspace.package] version`
   (commit the regenerated `Cargo.lock` and `runtime/fuzz/Cargo.lock`), `solidity/foundry.toml` if it
-  has one, and the `README.md` badge and version row.  Standalone
+  has one, the gateway contract's `info.version` in
+  `docs/api/gateway.openapi.yaml`, and the `README.md` badge and
+  version row.  Standalone
   doc-only PRs bump too; doc edits inside a workstream PR do not.
 
 
@@ -409,7 +415,7 @@ modifying any non-TCB property needs one reviewer.
 | SB, AX | Batched submission; L1-AMM excision (the L2 pool is the one venue; `Action` 23 / `Event` 21 are permanent holes) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open; the GP.8.5 v2 receipt gate is built, not wired (AD.7) |
-| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 69 closed, 5 superseded, 8 accepted, 44 open (15 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
+| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 81 closed, 5 superseded, 8 accepted, 32 open (14 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
 | — | Post-audit remediation (`docs/planning/remediation_plan.md`) | Phase 0 complete; Phase 1 in progress; M1 to M5 ahead |
 | 7 | Genesis Plan phase 7: advanced capabilities | Frozen until M4 |
 
@@ -440,7 +446,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.6`) is the single build identifier,
+`lakefile.lean`, currently `0.14.7`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

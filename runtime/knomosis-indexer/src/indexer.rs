@@ -39,9 +39,9 @@
 //!
 //! See [`crate::budget_view`]'s docstring for the per-tag
 //! dispatch.  Briefly: tags 16/17/19 credit budget grants
-//! (lifetime + current-epoch); tag 18 drains the pool view if
-//! `--gas-pool-actor` is configured; tag 20 (GP.6.4) credits
-//! current-epoch consumption.
+//! (lifetime + current-epoch) and the pool's fee-inflow total;
+//! tag 18 changes no table (the pool's balance is its ledger cell);
+//! tag 20 (GP.6.4) credits current-epoch consumption.
 //!
 //! ## Atomicity
 //!
@@ -72,7 +72,9 @@ use knomosis_storage::combined_transaction::{
 use knomosis_storage::storage::Storage;
 
 use crate::balance::{BalanceError, BALANCE_KEY_LEN, BALANCE_KEY_PREFIX, BALANCE_VALUE_LEN};
-use crate::budget_view::{dispatch_epoch_if_crossed, dispatch_event, BudgetDispatchError};
+use crate::budget_view::{
+    dispatch_epoch_if_crossed, dispatch_event, BudgetDispatchError, EPOCH_LENGTH_KEY,
+};
 use crate::cursor::{ensure_identifier, read_cursor, CursorError, CURSOR_KEY, CURSOR_VALUE_LEN};
 use crate::decoder::{amount_from_be_bytes, amount_to_be_bytes, DecodeError};
 use crate::event::{ActorId, Amount, Event, ResourceId};
@@ -149,6 +151,26 @@ pub enum IndexerError {
         /// The offending seq.
         offending_seq: u64,
     },
+    /// The database was built under another `--epoch-length`.  The epoch
+    /// tables are scoped by it, so the indexer refuses to start rather
+    /// than mis-scope them (A22-54); rebuild from an empty database to
+    /// change it.
+    #[error(
+        "--epoch-length {configured} differs from the {stored} this database was built under; \
+         rebuild it from an empty database to change the epoch length"
+    )]
+    EpochLengthMismatch {
+        /// The value persisted on first open.
+        stored: u64,
+        /// The value this process was started with.
+        configured: u64,
+    },
+    /// The persisted epoch-length cell has the wrong width (corrupt).
+    #[error("corrupt epoch-length cell: expected 8 bytes, got {actual}")]
+    CorruptEpochLength {
+        /// The cell's length on disk.
+        actual: usize,
+    },
     /// `tx.commit()` reported an error but the SQLite-level state
     /// may have partially succeeded; the in-memory cursor was
     /// reloaded from disk.  Recoverable.
@@ -190,7 +212,7 @@ impl<T: Storage + CombinedStorage + ?Sized> IndexerStorage for T {}
 /// is `SqliteStorage`; tests can use fault-injecting adaptors.
 ///
 /// Construct via [`Indexer::open`] (default config: no
-/// `--gas-pool-actor`, no `--epoch-length`) or
+/// `--epoch-length`) or
 /// [`Indexer::open_with_config`] (explicit config).
 pub struct Indexer<'a, S: IndexerStorage + ?Sized> {
     storage: &'a S,
@@ -199,11 +221,6 @@ pub struct Indexer<'a, S: IndexerStorage + ?Sized> {
     /// Poisoned by a previous `CursorRecoveryFailed`; subsequent
     /// `apply_batch` calls reject with [`IndexerError::Poisoned`].
     poisoned: bool,
-    /// GP.6.4: `--gas-pool-actor` config.  When `Some(p)`,
-    /// `Event.gasPoolClaim` debits `pool_balances_{eth,bold}[p]`.
-    /// When `None`, GasPoolClaim is a no-op (gross-inflow pool
-    /// view).
-    gas_pool_actor: Option<ActorId>,
     /// GP.6.4: `--epoch-length` config.  When > 0, the indexer
     /// resets the per-epoch tables every `epoch_length` seqs.
     /// When 0, epoch advancement is disabled.
@@ -215,7 +232,6 @@ impl<S: IndexerStorage + ?Sized> std::fmt::Debug for Indexer<'_, S> {
         f.debug_struct("Indexer")
             .field("cursor", &self.cursor)
             .field("poisoned", &self.poisoned)
-            .field("gas_pool_actor", &self.gas_pool_actor)
             .field("epoch_length", &self.epoch_length)
             .finish_non_exhaustive()
     }
@@ -223,7 +239,7 @@ impl<S: IndexerStorage + ?Sized> std::fmt::Debug for Indexer<'_, S> {
 
 impl<'a, S: IndexerStorage + ?Sized> Indexer<'a, S> {
     /// Open an indexer over `storage` with default GP.6.4
-    /// config (no `--gas-pool-actor`, no `--epoch-length`).
+    /// config (no `--epoch-length`).
     /// See [`Self::open_with_config`] for explicit-config
     /// construction.
     ///
@@ -231,31 +247,23 @@ impl<'a, S: IndexerStorage + ?Sized> Indexer<'a, S> {
     ///
     /// See [`IndexerError`].
     pub fn open(storage: &'a S) -> Result<Self, IndexerError> {
-        Self::open_with_config(storage, None, 0)
+        Self::open_with_config(storage, 0)
     }
 
     /// Open an indexer with explicit GP.6.4 configuration:
-    ///   * `gas_pool_actor`: `Some(p)` enables drain wiring on
-    ///     `Event.gasPoolClaim` (decrements
-    ///     `pool_balances_{eth,bold}[p]`); `None` preserves
-    ///     gross-inflow pool semantics.
     ///   * `epoch_length`: `> 0` triggers per-epoch table resets
     ///     every `epoch_length` seqs; `0` disables.
     ///
     /// # Errors
     ///
     /// See [`IndexerError`].
-    pub fn open_with_config(
-        storage: &'a S,
-        gas_pool_actor: Option<ActorId>,
-        epoch_length: u64,
-    ) -> Result<Self, IndexerError> {
+    pub fn open_with_config(storage: &'a S, epoch_length: u64) -> Result<Self, IndexerError> {
         ensure_identifier(storage, INDEXER_IDENTIFIER)?;
+        ensure_epoch_length(storage, epoch_length)?;
         let cursor = read_cursor(storage)?;
         tracing::info!(
             cursor,
             identifier = INDEXER_IDENTIFIER,
-            ?gas_pool_actor,
             epoch_length,
             "indexer opened (GP.6.4 v2.0)"
         );
@@ -263,7 +271,6 @@ impl<'a, S: IndexerStorage + ?Sized> Indexer<'a, S> {
             storage,
             cursor,
             poisoned: false,
-            gas_pool_actor,
             epoch_length,
         })
     }
@@ -278,13 +285,6 @@ impl<'a, S: IndexerStorage + ?Sized> Indexer<'a, S> {
     #[must_use]
     pub fn cursor(&self) -> u64 {
         self.cursor
-    }
-
-    /// Configured `--gas-pool-actor`.  See
-    /// [`Self::open_with_config`].
-    #[must_use]
-    pub fn gas_pool_actor(&self) -> Option<ActorId> {
-        self.gas_pool_actor
     }
 
     /// Configured `--epoch-length`.  See
@@ -367,9 +367,10 @@ impl<'a, S: IndexerStorage + ?Sized> Indexer<'a, S> {
 
         // ----- Pass 3 (GP.6.4 budget / pool dispatch) -----
         // Dispatch GP-family events (tags 16/17/19/20) to the
-        // budget tables; tag 18 drains the pool if configured.
+        // budget tables; tag 18 changes no table (the ledger cells
+        // carry the claim).
         for event in events {
-            dispatch_event(&mut *tx, event, self.gas_pool_actor)?;
+            dispatch_event(&mut *tx, event)?;
         }
 
         // ----- Pass 4 (cursor advance) -----
@@ -626,6 +627,39 @@ fn map_combined_err(e: CombinedTransactionError) -> IndexerError {
     }
 }
 
+/// Persist `--epoch-length` on a database's first open and refuse any
+/// later open under a different value (A22-54).  A database written before
+/// the value was persisted adopts the configured one.
+///
+/// # Errors
+///
+/// [`IndexerError::EpochLengthMismatch`] on a different stored value,
+/// [`IndexerError::CorruptEpochLength`] on a cell of the wrong width, or a
+/// storage error.
+pub fn ensure_epoch_length<S: Storage + ?Sized>(
+    storage: &S,
+    configured: u64,
+) -> Result<(), IndexerError> {
+    match storage.get(EPOCH_LENGTH_KEY)? {
+        None => {
+            storage.put(EPOCH_LENGTH_KEY, &configured.to_be_bytes())?;
+            Ok(())
+        }
+        Some(bytes) => {
+            let stored = u64::from_be_bytes(bytes.as_slice().try_into().map_err(|_| {
+                IndexerError::CorruptEpochLength {
+                    actual: bytes.len(),
+                }
+            })?);
+            if stored == configured {
+                Ok(())
+            } else {
+                Err(IndexerError::EpochLengthMismatch { stored, configured })
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Indexer, IndexerError, IndexerStorage};
@@ -649,17 +683,60 @@ mod tests {
         let ix = Indexer::open(&s).unwrap();
         assert_eq!(ix.cursor(), 0);
         assert!(!ix.is_poisoned());
-        assert_eq!(ix.gas_pool_actor(), None);
         assert_eq!(ix.epoch_length(), 0);
     }
 
-    /// `open_with_config` records the gas_pool_actor + epoch_length.
+    /// `open_with_config` records the epoch_length.
     #[test]
     fn open_with_config_records_settings() {
         let s = SqliteStorage::open_in_memory().unwrap();
-        let ix = Indexer::open_with_config(&s, Some(42), 100).unwrap();
-        assert_eq!(ix.gas_pool_actor(), Some(42));
+        let ix = Indexer::open_with_config(&s, 100).unwrap();
         assert_eq!(ix.epoch_length(), 100);
+    }
+
+    /// A22-54: the epoch length is persisted on first open, a reopen under
+    /// the same value succeeds, and one under another value refuses to
+    /// start instead of mis-scoping the epoch tables.
+    #[test]
+    fn reopen_under_another_epoch_length_refuses_to_start() {
+        let s = SqliteStorage::open_in_memory().unwrap();
+        Indexer::open_with_config(&s, 100).unwrap();
+        assert!(Indexer::open_with_config(&s, 100).is_ok());
+        assert!(matches!(
+            Indexer::open_with_config(&s, 200),
+            Err(IndexerError::EpochLengthMismatch {
+                stored: 100,
+                configured: 200
+            })
+        ));
+        // A corrupt cell is refused too.
+        s.put(crate::budget_view::EPOCH_LENGTH_KEY, &[1, 2, 3])
+            .unwrap();
+        assert!(matches!(
+            Indexer::open_with_config(&s, 100),
+            Err(IndexerError::CorruptEpochLength { actual: 3 })
+        ));
+    }
+
+    /// A22-53: a corrupt current-epoch cell halts the batch (fails closed)
+    /// rather than reading as epoch 0 and resetting a live epoch's tables.
+    #[test]
+    fn corrupt_current_epoch_cell_halts_the_batch() {
+        let s = SqliteStorage::open_in_memory().unwrap();
+        let mut ix = Indexer::open_with_config(&s, 10).unwrap();
+        s.put(crate::budget_view::CURRENT_EPOCH_KEY, &[0xff; 3])
+            .unwrap();
+        let err = ix
+            .apply_batch(
+                1,
+                &[Event::BudgetConsumed {
+                    actor: 42,
+                    amount: 1,
+                }],
+            )
+            .unwrap_err();
+        assert!(matches!(err, IndexerError::BudgetView(_)), "{err}");
+        assert_eq!(ix.cursor(), 0, "the batch did not commit");
     }
 
     /// Reopen preserves the cursor across indexer instances.
@@ -955,37 +1032,52 @@ mod tests {
         );
     }
 
-    /// GP.6.4: GasPoolClaim with --gas-pool-actor set drains the
-    /// pool view atomically with the cursor advance.
+    /// A pool funded by a plain transfer (no fee event) can be claimed
+    /// from without halting the indexer: the claim moves the ledger
+    /// cells, and the fee-inflow table is not consulted.
     #[test]
-    fn gas_pool_claim_drains_with_config() {
+    fn gas_pool_claim_from_transfer_funded_pool_advances() {
         let s = SqliteStorage::open_in_memory().unwrap();
-        // Pre-credit pool ETH for actor 1.
-        let mut ix = Indexer::open_with_config(&s, Some(1), 0).unwrap();
+        let mut ix = Indexer::open(&s).unwrap();
         ix.apply_batch(
             1,
-            &[Event::ActionBudgetTopUp {
-                signer: 99,
-                gas_resource: RESOURCE_ID_ETH,
-                gas_amount: Amount::from_u64(1000),
-                budget_increment: 100,
-                pool_actor: 1,
+            &[Event::BalanceChanged {
+                resource: RESOURCE_ID_ETH,
+                actor: 1,
+                old_value: Amount::from_u64(0),
+                new_value: Amount::from_u64(300),
             }],
         )
         .unwrap();
-        // Drain 300 via GasPoolClaim.
         ix.apply_batch(
             2,
-            &[Event::GasPoolClaim {
-                resource: RESOURCE_ID_ETH,
-                sequencer: 2,
-                amount: Amount::from_u64(300),
-            }],
+            &[
+                Event::GasPoolClaim {
+                    resource: RESOURCE_ID_ETH,
+                    sequencer: 2,
+                    amount: Amount::from_u64(300),
+                },
+                Event::BalanceChanged {
+                    resource: RESOURCE_ID_ETH,
+                    actor: 1,
+                    old_value: Amount::from_u64(300),
+                    new_value: Amount::from_u64(0),
+                },
+                Event::BalanceChanged {
+                    resource: RESOURCE_ID_ETH,
+                    actor: 2,
+                    old_value: Amount::from_u64(0),
+                    new_value: Amount::from_u64(300),
+                },
+            ],
         )
         .unwrap();
+        assert_eq!(ix.cursor(), 2);
+        let bv = BalanceView::new(&s);
+        assert_eq!(bv.get(1, RESOURCE_ID_ETH).unwrap(), Amount::from_u64(0));
+        assert_eq!(bv.get(2, RESOURCE_ID_ETH).unwrap(), Amount::from_u64(300));
         let budget = BudgetReadView::new(&s);
-        // Pool ETH: 1000 - 300 = 700.
-        assert_eq!(budget.get_pool_eth(1).unwrap(), Amount::from_u64(700));
+        assert_eq!(budget.get_pool_eth(1).unwrap(), Amount::from_u64(0));
     }
 
     /// GP.6.4: epoch advancement resets per-epoch tables but
@@ -994,7 +1086,7 @@ mod tests {
     fn epoch_advancement_resets_per_epoch_tables() {
         let s = SqliteStorage::open_in_memory().unwrap();
         // epoch_length = 10 → epoch crosses every 10 seqs.
-        let mut ix = Indexer::open_with_config(&s, None, 10).unwrap();
+        let mut ix = Indexer::open_with_config(&s, 10).unwrap();
         // Apply in epoch 0 (seq 1).
         ix.apply_batch(
             1,

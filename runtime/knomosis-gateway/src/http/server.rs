@@ -115,7 +115,8 @@ pub fn serve(config: &Config) -> Result<(), ServeError> {
     if state.auth.token_count() == 0 {
         tracing::warn!(
             "no --auth-token-file configured: the bearer auth gate is fail-closed, so \
-             every request except /healthz and /readyz will be rejected (401/403)"
+             every request except {} will be rejected (401/403)",
+            crate::auth::exempt_paths_display()
         );
     } else {
         tracing::info!(

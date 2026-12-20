@@ -174,6 +174,7 @@ import LegalKernel.Authority.ActorBudget
 import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Authority.Nonce
 import LegalKernel.Authority.SignedAction
+import LegalKernel.Authority.PolicyTable
 import LegalKernel.Disputes.Types
 import LegalKernel.Disputes.Filing
 import LegalKernel.Disputes.Evidence
@@ -193,6 +194,7 @@ import LegalKernel.Encoding.SignedAction
 import LegalKernel.Encoding.State
 import LegalKernel.Encoding.StateInjective
 import LegalKernel.Encoding.LocalPolicyInjective
+import LegalKernel.Encoding.PolicyTable
 import LegalKernel.Encoding.BridgeInjective
 import LegalKernel.Encoding.SignInput
 import LegalKernel.DSL.Law
@@ -232,6 +234,7 @@ import LegalKernel.Runtime.Hash
 import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.BudgetSidecar
 import LegalKernel.Runtime.GasPoolSidecar
+import LegalKernel.Runtime.AmmReserveSidecar
 import LegalKernel.Runtime.RefundRateSidecar
 import LegalKernel.Runtime.GenesisKeySidecar
 import LegalKernel.Runtime.Decide
@@ -264,6 +267,7 @@ import LegalKernel.Bridge.GasPoolPolicy
 -- Workstream GP.11.6 — the canonical `LocalPolicy` + `AuthorityPolicy`
 -- governing `ammReserveActor` outflow (`ammSwap`-only).  Non-TCB.
 import LegalKernel.Bridge.AmmReservePolicy
+import LegalKernel.Bridge.PolicyTables
 -- Workstream GP.7.3 — the inductive pool-drain bound: across any
 -- contiguous trace of `n` admitted SignedActions respecting the
 -- GP.7.2 gas-pool authority discipline, `gasPoolActor`'s ETH-leg
@@ -303,6 +307,7 @@ import LegalKernel.FaultProof.StepVariants
 import LegalKernel.FaultProof.StepWriteSets
 import LegalKernel.FaultProof.Terminate
 import LegalKernel.FaultProof.VerifierWrites
+import LegalKernel.FaultProof.PolicyTableAdjudicable
 import LegalKernel.FaultProof.Verify
 import LegalKernel.FaultProof.Step
 import LegalKernel.FaultProof.Game
@@ -351,6 +356,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.6"
+def kernelVersion : String := "0.14.7"
 
 end LegalKernel

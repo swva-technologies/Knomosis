@@ -23,7 +23,34 @@ are properties of the code, not of a running system.
 |---|---|---|
 | **One sequencer** | A single key orders and submits every batch (`KnomosisStateRootSubmission.sequencer`, immutable).  It can censor and it can halt. | Not removed: sequencer decentralisation is out of scope (plan §15.1).  Its power is bounded by forced inclusion (DA.6a–c) and exit mode (DA.7a–b) |
 | **One attestor key on the withdrawal path** | `KnomosisBridge` pays `withdrawWithProof` against roots signed by the immutable `attestor` (`KnomosisBridge.sol`), not against roots the fault proof has confirmed.  The fault proof is not on the funds path. | BF.1 (withdrawals read the confirmed root), BF.2 (attestor, `submitStateRoot`, `revertToPriorRoot` and the rollback authority removed) |
-| **Immutable single-key emergency roles** | `boldAdmin`, `boldCircuitBreaker`, `submissionBreaker`, `faultProofRollbackAuthority` and the migration roles are single addresses fixed at deployment; a lost or stolen key cannot be rotated.  The AMM disaster-recovery role is the one 3-of-N multisig. | BF.3 (inventory; single keys replaced by the multisig pattern or justified), BF.2 (rollback authority) |
+
+### Privileged roles (inventory)
+
+Every address with a power the public does not have, as `main`
+constructs it.  No role is upgradable or rotatable: replacing a holder
+means a migration (`KnomosisMigration`, with its 30-day grace window).
+
+| Role | Contract | Can do | Cannot do | Held by |
+|---|---|---|---|---|
+| `boldCircuitBreaker` | `KnomosisBridge` | `closeBoldCircuit` / `openBoldCircuit`: pause and resume BOLD deposits | move funds, change roots or immutables, touch the ETH leg or withdrawals | an M-of-N `KnomosisRoleMultisig` (floor 2) confined to those two functions |
+| `boldAdmin` | `KnomosisBridge` | `setBoldTvlCap` within `[0, tvlCap]` | everything else | its own M-of-N `KnomosisRoleMultisig` confined to `setBoldTvlCap` |
+| `submissionBreaker` | `KnomosisStateRootSubmission` | `haltSubmissions` / `resumeSubmissions` | revert or finalise a root, slash a bond, touch the game; never the sequencer (`BreakerIsSequencer`) | an M-of-N `KnomosisRoleMultisig` confined to those two functions |
+| `ammDisasterRecovery` | `KnomosisBridge` | `emergencyDisableAmm`, one way | anything else | `KnomosisAmmDisasterRecoveryMultisig`, 3-of-N floor |
+| `approvedAdjudicators` | `KnomosisDisputeVerifier`, `KnomosisDisputeVerifierV2` | sign dispute verdicts | act below the quorum | a committee with an explicit quorum |
+| `sequencer` | `KnomosisStateRootSubmission`, `KnomosisSequencerStake` | order and submit batches; censor and halt (see above) | finalise a root the fault proof rejects | one key (above) |
+| `attestor` | `KnomosisBridge`, and through `predecessor.attestor()` the `KnomosisMigration` record | sign the roots `withdrawWithProof` pays against; sign a migration | activate a migration before its 30-day grace window | one key (above) |
+| `faultProofRollbackAuthority` | `KnomosisBridge` | roll back a root the fault proof overturned | act without an upheld fault-proof verdict | a contract (`KnomosisDisputeVerifierV2`), not a key |
+
+`DeploySepolia` and `DeployFaultProof` deploy the role multisigs and
+check that each target pins its multisig; a real broadcast refuses
+derived placeholder signers and the retired single-address variables.
+The contracts themselves accept any address for these roles (as for the
+AMM multisig), so a deployment made with another script must keep the
+same discipline.
+
+| You trust | Why, today | Removed by |
+|---|---|---|
+| **A quorum of each emergency role** | The three reversible emergency roles are M-of-N multisigs, so one stolen key can no longer pause BOLD deposits, move the BOLD cap or halt submission; a colluding quorum can, and no role can be rotated without a migration. | A named assumption that stays: the emergency roles exist by design.  The migration path's dependence on the attestor goes with BF.2 |
 
 ## Data availability and censorship
 
@@ -45,8 +72,7 @@ are properties of the code, not of a running system.
 | You trust | Why, today | Removed by |
 |---|---|---|
 | **Hand-written Solidity and Rust mirrors** | The L1 verifier and the Rust runtime re-implement the Lean model by hand.  `executeStepToRootMulti` is checked against Lean on twenty corpus probes; no mirror is proved equal to its Lean specification. | MX (generated differential corpus over every adjudicable kind), MV.1 (the L1 verifier path proved equal to its Lean specification; required for M4) |
-| **That hash-conditioned theorems are about keccak** | `hashBytes` is an `@[extern] def` whose Lean body is the FNV-1a-64 fallback, so every `CollisionFreeOn S hashBytes` hypothesis is formally a statement about FNV; the compiled binary links keccak-256. | HP (hash opaque everywhere; the SMT core generic over an explicit `H`) |
-| **That the host links the production hash** | `knomosis-host` passes `--allow-fallback-hash` to the kernel subprocess unconditionally. | CK.3 |
+| **That the SMT core's theorems are stated once for any hash** | `hashBytes` is opaque (HP.1), so every hash-conditioned theorem already holds for keccak-256; but the SMT walk, roots and keys are still defined over `hashBytes` itself rather than an explicit `H`, so the verifier proofs VS and EP build on are not yet stated once over an arbitrary 32-byte hash. | HP.4a (generic layer), HP.4b (generic restatement, after SP1 review) |
 | **The Lean compiler and the extern shims** | Proofs are about the Lean terms; the binary is what the Lean compiler emits plus the C/Rust adaptors behind `@[extern]` (`knomosis_verify_ecdsa`, the keccak hash).  `hash-check` / `verify-check` and `scripts/verify_release_crypto.sh` check that the production adaptors are linked; nothing proves the compiler or the adaptors correct. | Named assumption; stays (plan §15.1) |
 | **The Rust host, gateway, indexer and observer** | They are tested, not verified. | Named assumption; stays (plan §15.1) |
 
@@ -57,7 +83,23 @@ These stay; they are not formalised (plan §15.1).
 - **secp256k1 ECDSA** is EUF-CMA secure (`Authority.Crypto.Verify`,
   an `opaque`).
 - **keccak-256** is collision-resistant on the pre-images a theorem
-  hashes (`Bridge.CollisionFreeOn`).
+  hashes.  In Lean the hash is an unknown function: `hashBytes` and
+  `hashStream` are built on the `opaque` digests
+  `Runtime.hashDigest` / `Runtime.hashStreamDigest`, whose only
+  stated property is their type, a 32-byte `Digest` (so
+  `hashBytes_size` holds for every implementation).  No proof can
+  unfold them to the FNV-1a-64 fallback (a build-time pin in
+  `LegalKernel/Test/Runtime/Hash.lean` fails if one could).  A theorem
+  that needs collision resistance takes it as the hypothesis
+  `Bridge.CollisionFreeOn S hashBytes`: `hashBytes` is injective on
+  the finite list `S` of pre-images that theorem hashes, nothing
+  more.  A global injectivity hypothesis would be refutable (unboundedly
+  many inputs, 2^256 outputs) and so vacuous; `CollisionFreeOn` is
+  satisfiable, with exhibited witnesses.  At run time
+  `@[extern "knomosis_hash_bytes"]` and `"knomosis_hash_stream"`
+  route to the linked adaptor: keccak-256 in a release build
+  (`scripts/verify_release_crypto.sh`), the FNV fallback otherwise,
+  which `knomosis hash-check` and the host's start-up check refuse.
 - From DA onward: **KZG position binding**, the Ethereum trusted
   setup and the point-evaluation precompile.
 

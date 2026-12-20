@@ -45,18 +45,63 @@ def postTransfer : ExtendedState :=
   { base := s'', nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 },
     registry := KeyRegistry.empty }
 
-/-- A transfer of 30 from actor 1 to actor 2 should emit two
+/-- A transfer of 30 from actor 1 to actor 2 emits two
     balanceChanged events plus a nonceAdvanced plus (post-GP.6.4)
-    a `budgetConsumed` event for the non-bridge signer. -/
+    a `budgetConsumed` event for the non-bridge signer.  Actors 1 and
+    2 are `Bridge.gasPoolActor` and `Bridge.sequencerActor`, so this is
+    the sequencer's gas claim and also emits `gasPoolClaim` (tag 18),
+    the event the indexer's pool view drains on (A22-30). -/
 def transferEmitsThreeEvents : TestCase := {
-  name := "transfer emits sender + receiver + nonce + budgetConsumed events"
+  name := "gas-pool to sequencer transfer emits balances + gasPoolClaim + nonce + budgetConsumed"
   body := do
     let st : SignedAction := ⟨.transfer 1 1 2 30, 1, 0, dummySig⟩
     let evs := extractEvents preStateOneHundred postTransfer st
-    -- 4 = 2 balanceChanged + 1 budgetConsumed + 1 nonceAdvanced
-    -- (the genesis budget policy `.bounded 0 1 0` has actionCost=1,
-    -- so non-bridge signer=1 emits `budgetConsumed 1 1`).
-    assertEq (4 : Nat) evs.length "event count"
+    -- 5 = 2 balanceChanged + 1 gasPoolClaim + 1 budgetConsumed +
+    -- 1 nonceAdvanced (the genesis budget policy `.bounded 0 1 0` has
+    -- actionCost=1, so non-bridge signer=1 emits `budgetConsumed 1 1`).
+    let expected : List Event :=
+      [.balanceChanged 1 1 100 70, .balanceChanged 1 2 0 30,
+       .gasPoolClaim 1 2 30, .budgetConsumed 1 1, .nonceAdvanced 1 0 1]
+    if evs == expected then pure ()
+    else throw <| IO.userError s!"unexpected events: {repr evs}"
+}
+
+/-- Pre-state for an ordinary transfer: actor 5 holds 100 of resource 1. -/
+def preStateActorFive : ExtendedState :=
+  { base    := setBalance ({ balances := ∅ }) 1 5 100
+  , nonces  := { next := ∅ }
+  , registry := KeyRegistry.empty }
+
+/-- Post-state for "transfer 30 from 5 to 6". -/
+def postTransferFiveToSix : ExtendedState :=
+  let s' := setBalance preStateActorFive.base 1 5 70
+  let s'' := setBalance s' 1 6 30
+  { base := s'', nonces := { next := (∅ : Std.TreeMap _ _ _).insert 5 1 },
+    registry := KeyRegistry.empty }
+
+/-- A transfer between two ordinary actors emits no `gasPoolClaim`:
+    only the two balance events, the budget debit and the nonce. -/
+def ordinaryTransferEmitsNoPoolClaim : TestCase := {
+  name := "transfer between ordinary actors emits no gasPoolClaim"
+  body := do
+    let st : SignedAction := ⟨.transfer 1 5 6 30, 5, 0, dummySig⟩
+    let evs := extractEvents preStateActorFive postTransferFiveToSix st
+    let expected : List Event :=
+      [.balanceChanged 1 5 100 70, .balanceChanged 1 6 0 30,
+       .budgetConsumed 5 1, .nonceAdvanced 5 0 1]
+    if evs == expected then pure ()
+    else throw <| IO.userError s!"unexpected events: {repr evs}"
+}
+
+/-- A refused gas-pool transfer (a no-op step: the pre-state equals the
+    post-state) emits no `gasPoolClaim`, because nothing left the pool. -/
+def refusedPoolTransferEmitsNoClaim : TestCase := {
+  name := "a no-op gas-pool to sequencer transfer emits no gasPoolClaim"
+  body := do
+    let st : SignedAction := ⟨.transfer 1 1 2 30, 1, 0, dummySig⟩
+    let evs := extractEvents preStateOneHundred preStateOneHundred st
+    if evs.any (fun e => match e with | .gasPoolClaim .. => true | _ => false) then
+      throw <| IO.userError s!"unexpected gasPoolClaim: {repr evs}"
 }
 
 /-- `freezeResource` emits only the nonce event + (post-GP.6.4) a
@@ -670,7 +715,8 @@ def rejectedReserveSwapEmitsNoBalanceLegs : TestCase := {
 
 /-- All tests. -/
 def tests : List TestCase :=
-  [transferEmitsThreeEvents, freezeOneEvent, replaceKeyTwoEvents,
+  [transferEmitsThreeEvents, ordinaryTransferEmitsNoPoolClaim,
+   refusedPoolTransferEmitsNoClaim, freezeOneEvent, replaceKeyTwoEvents,
    mintTwoEvents, burnTwoEvents, rewardThreeEvents,
    rewardZeroAmountEmitsRewardIssued, transferNoRewardIssued,
    selfTransferOneEvent,

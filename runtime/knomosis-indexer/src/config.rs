@@ -84,12 +84,6 @@ pub struct DaemonConfig {
     /// NotImplemented exit when set (until the knomosis-host
     /// budget endpoint lands).
     pub verify_budget_against_knomosis: Option<String>,
-    /// GP.6.4: `--gas-pool-actor <id>` — when set, the daemon's
-    /// apply_batch decrements `pool_balances_{eth,bold}[id]` on
-    /// every `Event.gasPoolClaim` (matching its resource); when
-    /// unset, GasPoolClaim is a no-op and the pool views track
-    /// only gross inflows.
-    pub gas_pool_actor: Option<u64>,
     /// GP.6.4: `--epoch-length <N>` — when `> 0`, the daemon's
     /// apply_batch resets the per-epoch tables at every
     /// `epoch_length` seqs (mirroring the Lean runtime's
@@ -232,7 +226,6 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
     let mut max_reconnects = DEFAULT_MAX_RECONNECTS;
     let mut verify_against_knomosis: Option<String> = None;
     let mut verify_budget_against_knomosis: Option<String> = None;
-    let mut gas_pool_actor: Option<u64> = None;
     let mut epoch_length: u64 = 0;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
@@ -279,12 +272,6 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
                 })?;
                 verify_budget_against_knomosis = Some(v.clone());
             }
-            "--gas-pool-actor" => {
-                let v = iter
-                    .next()
-                    .ok_or_else(|| ConfigError::MissingFlag("gas-pool-actor".to_string()))?;
-                gas_pool_actor = Some(parse_u64(v, "gas-pool-actor")?);
-            }
             "--epoch-length" => {
                 let v = iter
                     .next()
@@ -306,7 +293,6 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
         max_reconnects,
         verify_against_knomosis,
         verify_budget_against_knomosis,
-        gas_pool_actor,
         epoch_length,
     }))
 }
@@ -488,9 +474,11 @@ SUBCOMMANDS:
                        current-epoch grants + current-epoch consumed;
                        optionally `remaining_this_epoch` if --free-tier set).
     query-pool-eth <actor>
-                       GP.6.4: per-pool-actor ETH (resource 0) balance.
+                       GP.6.4: pool actor's ETH (resource 0) ledger balance
+                       and cumulative fee inflow.
     query-pool-bold <actor>
-                       GP.6.4: per-pool-actor BOLD (resource 1) balance.
+                       GP.6.4: pool actor's BOLD (resource 1) ledger balance
+                       and cumulative fee inflow.
 
 DAEMON OPTIONS:
     --storage <PATH>                       SQLite database path (required).
@@ -504,10 +492,6 @@ DAEMON OPTIONS:
                                            against knomosis-host (not yet wired).
     --verify-budget-against-knomosis <URL> GP.6.4: same, for the budget view (not
                                            yet wired).
-    --gas-pool-actor <ID>                  GP.6.4: actor id whose pool view is
-                                           DECREMENTED on Event.gasPoolClaim.
-                                           Unset = gross-inflow semantics (no
-                                           drain wiring).
     --epoch-length <N>                     GP.6.4: per-epoch table reset every N
                                            seqs.  0 (default) = epoch
                                            advancement disabled.
@@ -757,7 +741,6 @@ mod tests {
             max_reconnects: 10,
             verify_against_knomosis: None,
             verify_budget_against_knomosis: None,
-            gas_pool_actor: None,
             epoch_length: 0,
         };
         let b = a.clone();
@@ -780,8 +763,6 @@ mod tests {
             "daemon",
             "--storage",
             "/tmp/i.db",
-            "--gas-pool-actor",
-            "1",
             "--epoch-length",
             "1000",
             "--verify-budget-against-knomosis",
@@ -790,7 +771,6 @@ mod tests {
         .unwrap();
         match parsed {
             Subcommand::Daemon(cfg) => {
-                assert_eq!(cfg.gas_pool_actor, Some(1));
                 assert_eq!(cfg.epoch_length, 1000);
                 assert_eq!(
                     cfg.verify_budget_against_knomosis.as_deref(),
@@ -801,8 +781,7 @@ mod tests {
         }
     }
 
-    /// GP.6.4: daemon defaults — gas_pool_actor None,
-    /// epoch_length 0, verify_budget None.
+    /// GP.6.4: daemon defaults — epoch_length 0, verify_budget None.
     #[test]
     fn daemon_gp_6_4_flag_defaults() {
         let parsed = parse_args(&args(&[
@@ -814,7 +793,6 @@ mod tests {
         .unwrap();
         match parsed {
             Subcommand::Daemon(cfg) => {
-                assert_eq!(cfg.gas_pool_actor, None);
                 assert_eq!(cfg.epoch_length, 0);
                 assert_eq!(cfg.verify_budget_against_knomosis, None);
             }
@@ -924,7 +902,7 @@ mod tests {
         assert!(HELP_TEXT.contains("query-budget"));
         assert!(HELP_TEXT.contains("query-pool-eth"));
         assert!(HELP_TEXT.contains("query-pool-bold"));
-        assert!(HELP_TEXT.contains("--gas-pool-actor"));
+        assert!(!HELP_TEXT.contains("--gas-pool-actor"));
         assert!(HELP_TEXT.contains("--epoch-length"));
         assert!(HELP_TEXT.contains("--free-tier"));
         assert!(HELP_TEXT.contains("--verify-budget-against-knomosis"));

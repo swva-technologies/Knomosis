@@ -66,6 +66,7 @@ import LegalKernel.Test.Authority.SignedAction
 import LegalKernel.Test.Authority.SignedActionHappyPath
 import LegalKernel.Test.Authority.SignedActionBudget
 import LegalKernel.Test.Authority.DelegatedTopup
+import LegalKernel.Test.Authority.PolicyTable
 import LegalKernel.Test.MockCrypto
 import LegalKernel.Test.Property
 import LegalKernel.Test.Properties.Encoding
@@ -117,6 +118,7 @@ import LegalKernel.Test.Runtime.LoopHappyPath
 import LegalKernel.Test.Runtime.Step
 import LegalKernel.Test.Runtime.BudgetSidecar
 import LegalKernel.Test.Runtime.GasPoolSidecar
+import LegalKernel.Test.Runtime.AmmReserveSidecar
 import LegalKernel.Test.Runtime.RefundRateSidecar
 import LegalKernel.Test.Runtime.GenesisKeySidecar
 import LegalKernel.Test.Runtime.BridgeAdmission
@@ -205,6 +207,7 @@ import LegalKernel.Test.Bridge.CrossCheck.StepVM
 import LegalKernel.Test.Bridge.CrossCheck.BisectionGame
 import LegalKernel.Test.Bridge.CrossCheck.FaultProofScenarios
 import LegalKernel.Test.Bridge.CrossCheck.CellKey
+import LegalKernel.Test.Bridge.CrossCheck.PolicyTable
 import LegalKernel.Test.Bridge.CrossCheck.SmtCellProof
 import LegalKernel.Test.Bridge.CrossCheck.ObserverGameTraces
 import LegalKernel.Test.Properties.FaultProof
@@ -267,6 +270,8 @@ def main : IO UInt32 := do
                                     Authority.SignedActionBudget.tests)
   failed := failed + (← runAll "authority-delegated-topup"
                                     Authority.DelegatedTopup.tests)
+  failed := failed + (← runAll "authority-policy-table"
+                                    Authority.PolicyTableTests.tests)
   failed := failed + (← runAll "encoding-cbor"      Encoding.CBORTests.tests)
   failed := failed + (← runAll "encoding-encodable" Encoding.EncodableTests.tests)
   failed := failed + (← runAll "encoding-action"    Encoding.ActionTests.tests)
@@ -333,6 +338,8 @@ def main : IO UInt32 := do
                                     Runtime.BudgetSidecarTests.tests)
   failed := failed + (← runAll "runtime-gas-pool-sidecar"
                                     Runtime.GasPoolSidecarTests.tests)
+  failed := failed + (← runAll "runtime-amm-reserve-sidecar"
+                                    Runtime.AmmReserveSidecarTests.tests)
   failed := failed + (← runAll "runtime-refund-rate-sidecar"
                                     Runtime.RefundRateSidecarTests.tests)
   failed := failed + (← runAll "runtime-genesis-key-sidecar"
@@ -511,6 +518,8 @@ def main : IO UInt32 := do
                                     Bridge.CrossCheck.FaultProofScenarios.tests)
   failed := failed + (← runAll "crosscheck-cell-key"
                                     Bridge.CrossCheck.CellKey.tests)
+  failed := failed + (← runAll "crosscheck-policy-table"
+                                    Bridge.CrossCheck.PolicyTableCorpus.tests)
   failed := failed + (← runAll "crosscheck-smt-cell-proof"
                                     Bridge.CrossCheck.SmtCellProof.tests)
   failed := failed + (← runAll "crosscheck-observer-game-traces"

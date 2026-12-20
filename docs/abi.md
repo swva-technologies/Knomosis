@@ -2353,19 +2353,21 @@ checked subtraction and HALT on underflow.
   * `actor_budgets_current_epoch_consumed[a]` = per-actor budget
     consumption within the current epoch, sourced from tag 20
     (`budgetConsumed.amount` → `actor`).
-  * `pool_balances_eth[p]` = per-pool-actor NET ETH (resource 0)
-    balance: gross inflows (tags 16/17/19 `pool_amount` /
-    `gas_amount` when resource = 0) MINUS drains (tag 18
-    `gasPoolClaim.amount` when resource = 0 AND `p` equals the
-    operator-configured `--gas-pool-actor`).
+  * `pool_balances_eth[p]` = per-pool-actor cumulative ETH
+    (resource 0) FEE INFLOW: tags 16/17/19 `pool_amount` /
+    `gas_amount` when resource = 0.  Never debited.
   * `pool_balances_bold[p]` = symmetric, for BOLD (resource 1).
 
-**`gasPoolClaim` (tag 18) drain wiring.**  When the daemon runs
-WITHOUT `--gas-pool-actor`, tag 18 is a no-op and the pool
-tables track GROSS inflows.  When `--gas-pool-actor <id>` is
-set, tag 18 with `resource ∈ {0, 1}` DECREMENTS
-`pool_balances_{eth,bold}[id]` (halting on underflow), so the
-pool tables track the NET live balance.
+**`gasPoolClaim` (tag 18) and the pool's balance.**  Tag 18
+changes no table.  A pool's balance is its ledger cell
+(`balance_key(pool, resource)`), which the balance view keeps
+exact from `BalanceChanged`: it is net of every inflow and outflow
+(fees, plain transfers in, the sequencer's claims, budget refunds,
+AMM reclaims).  The gateway's `net: true` pool view and the
+indexer's `query-pool-*` commands read that cell.  The fee-inflow
+tables cannot serve as a balance: a pool funded by a plain transfer
+has no fee event, so a drain checked against them could underflow on
+a valid claim and halt the indexer.
 
 **Epoch resets ("N actions remaining this epoch").**  The
 indexer persists a `c/current_epoch` cell.  On each batch, the
@@ -2408,7 +2410,7 @@ ALL inside ONE `SqliteCombinedTransaction` (§11A.6).
 |-----|--------------------------------|-------------------------------------------------|------------------------------------------------|
 | 16  | `depositWithFeeCredited`       | `actor_budgets[recipient]` AND `…_current_epoch_grants[recipient]` += `budgetGrant` | if `r ∈ {0,1}`: `pool_balances_{eth,bold}[poolActor]` += `poolAmount` |
 | 17  | `actionBudgetTopUp`            | both `[signer]` += `budgetIncrement`            | if `gr ∈ {0,1}`: `[poolActor]` += `gasAmount`  |
-| 18  | `gasPoolClaim`                 | no-op                                           | if `--gas-pool-actor` set AND `r ∈ {0,1}`: `[gasPoolActor]` −= `amount` (halt on underflow); else no-op |
+| 18  | `gasPoolClaim`                 | no-op                                           | no-op (the claim moves the ledger cells) |
 | 19  | `delegatedActionBudgetTopUp`   | both `[recipient]` += `budgetIncrement` (NOT signer) | if `gr ∈ {0,1}`: `[poolActor]` += `gasAmount` |
 | 20  | `budgetConsumed`               | `…_current_epoch_consumed[actor]` += `amount`   | no-op                                          |
 | 21  | RETIRED (`ammSwapExecuted`)    | (a permanent hole — decodes as an unknown tag)  | no-op |
@@ -2458,8 +2460,8 @@ that single transaction:
      applied as authoritative `set`s (overrides the semantic
      pass for the same `(actor, resource)`).
   3. **GP.6.4 budget / pool dispatch** — `dispatch_event`
-     routes tags 16/17/19/20 to the budget tables and tag 18
-     to the pool drain (when `--gas-pool-actor` is set).
+     routes tags 16/17/19/20 to the budget tables (tag 18
+     changes no table).
   4. **Cursor advance** — `advance_cursor_via_combined`
      writes `c/cursor` last.
 
@@ -2479,11 +2481,9 @@ indexer with `CursorRecoveryFailed` (restart required).
 
 The balance view's credits are SATURATING (clamp at
 `u128::MAX`), matching the kernel's `Nat`-saturation default.
-The GP.6.4 budget / pool tables instead use CHECKED arithmetic
-(per the `--gas-pool-actor` design decision): a credit that
-would overflow `u128`, or a pool drain that would underflow
-below zero, returns a typed `BudgetDispatchError` and rolls the
-WHOLE batch back rather than silently wrapping or clamping.  A
+The GP.6.4 budget / pool tables instead use CHECKED arithmetic:
+a credit that would overflow returns a typed
+`BudgetDispatchError` and rolls the WHOLE batch back rather than silently wrapping or clamping.  A
 `u128` budget counter cannot realistically overflow under any
 honest workload (it would take ≈ 3.4 × 10³⁸ lifetime grants), so
 the halt is a corruption tripwire, not an expected control-flow

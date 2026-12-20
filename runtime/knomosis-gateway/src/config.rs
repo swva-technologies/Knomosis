@@ -185,6 +185,14 @@ pub const MAX_TLS_MAX_CONNECTIONS: usize = 65_536;
 
 /// Environment variable mirroring `--sse-ring-capacity`.
 pub const SSE_RING_CAPACITY_ENV: &str = "KNX_GW_SSE_RING_CAPACITY";
+/// Environment variable mirroring `--sse-ring-max-bytes`.
+pub const SSE_RING_MAX_BYTES_ENV: &str = "KNX_GW_SSE_RING_MAX_BYTES";
+/// Floor on `--sse-ring-max-bytes` (1 MiB): below it a handful of ordinary
+/// records would already exceed the budget.
+pub const MIN_SSE_RING_MAX_BYTES: usize = 1024 * 1024;
+/// Ceiling on `--sse-ring-max-bytes` (4 GiB - 1, representable on every
+/// target).
+pub const MAX_SSE_RING_MAX_BYTES: usize = u32::MAX as usize;
 
 /// Environment variable mirroring `--sse-max-streams`.
 pub const SSE_MAX_STREAMS_ENV: &str = "KNX_GW_SSE_MAX_STREAMS";
@@ -273,11 +281,10 @@ OPTIONS:
                        the indexer's --epoch-length
                        (env KNX_GW_EPOCH_LENGTH) [default: 0]
     --gas-pool-actor <ID>
-                       Gas-pool actor id (GP.6.4) whose pool view the
-                       indexer drains; MUST match the indexer's
-                       --gas-pool-actor.  A pool view for THIS id is
-                       reported net of drains (net=true); any other id
-                       is gross inflows (net=false)
+                       Gas-pool actor id (GP.6.4).  A pool view for
+                       THIS id is the pool actor's ledger balance, net
+                       of every outflow (net=true); any other id is
+                       the gross inflow table (net=false)
                        (env KNX_GW_GAS_POOL_ACTOR) [default: unset]
     --deployment-id <ID>
                        Deployment identifier echoed in /v1/info
@@ -301,8 +308,8 @@ OPTIONS:
     --auth-token-file <PATH>
                        File of bearer service tokens (one per line) for
                        the fail-closed auth gate; when unset, every
-                       non-exempt request is denied (/healthz + /readyz
-                       stay open).  MUST NOT be readable by 'other'
+                       non-exempt request is denied (/healthz, /readyz
+                       and /rpc stay open).  MUST NOT be readable by 'other'
                        (the gateway refuses a world-accessible token file)
                        (env KNX_GW_AUTH_TOKEN_FILE) [default: unset]
     --rate-limit-rps <N>
@@ -354,6 +361,11 @@ OPTIONS:
     --sse-ring-capacity <N>
                        SSE fan-out ring depth (records retained for replay /
                        resume) (env KNX_GW_SSE_RING_CAPACITY) [default: 4096]
+    --sse-ring-max-bytes <N>
+                       SSE fan-out ring byte budget: older records are also
+                       evicted while the ring holds more than N bytes
+                       (1 MiB..4 GiB) (env KNX_GW_SSE_RING_MAX_BYTES)
+                       [default: 67108864]
     --sse-max-streams <N>
                        Max concurrent SSE streams; an over-cap connect is 503
                        (env KNX_GW_SSE_MAX_STREAMS) [default: 256]
@@ -512,6 +524,11 @@ impl std::str::FromStr for LogFormat {
 pub struct SseConfig {
     /// Shared fan-out ring capacity (records retained for replay / resume).
     pub ring_capacity: usize,
+    /// Shared fan-out ring byte budget: records are also evicted while the
+    /// retained ones hold more than this many resident bytes (the newest is
+    /// always kept).  A record's size is bounded only by the frame size, so
+    /// the record count alone does not bound the ring's memory (A22-50).
+    pub ring_max_bytes: usize,
     /// Maximum concurrent SSE streams; an over-cap connect is `503`.
     pub max_streams: usize,
     /// Per-client lag bound in records before a `lag_exceeded` eviction
@@ -534,6 +551,7 @@ impl Default for SseConfig {
     fn default() -> Self {
         Self {
             ring_capacity: 4096,
+            ring_max_bytes: 64 * 1024 * 1024,
             max_streams: 256,
             max_client_lag: 2048,
             heartbeat_secs: 15,
@@ -599,14 +617,12 @@ pub struct Config {
     /// indexer's `--epoch-length` (drift observability; the gateway does
     /// not itself reset epochs — the indexer does).  Default `0`.
     pub epoch_length: u64,
-    /// The gas-pool actor id whose pool view the indexer drains
-    /// (GP.6.4); `Some(id)` makes `GET /v1/pools/{id}` report `net =
-    /// true` (net of drains) and every other pool id `net = false`
-    /// (gross inflows).  MUST match the indexer's `--gas-pool-actor`:
-    /// the indexer does not persist this in the database, so the
-    /// gateway cannot self-verify the match (an operator obligation,
-    /// §9.2, exactly as for the budget echo).  `None` (the default)
-    /// reports every pool view as `net = false`.
+    /// The gas-pool actor id (GP.6.4); `Some(id)` makes `GET
+    /// /v1/pools/{id}` serve that actor's ledger balance, net of every
+    /// outflow, as `net = true`, and every other pool id the gross
+    /// inflow table as `net = false`.  The net value is the kernel's
+    /// balance cell.  `None` (the default) reports
+    /// every pool view as `net = false`.
     pub gas_pool_actor: Option<u64>,
     /// The deployment identifier echoed in `/v1/info` (`--deployment-id`).
     /// Operator-supplied metadata; defaults to the empty string.
@@ -636,7 +652,7 @@ pub struct Config {
     /// Path to the bearer-token file (`--auth-token-file`), one service
     /// token per line.  `None` (the default) configures **no** tokens,
     /// which is **fail-closed**: every non-exempt request is then denied
-    /// (`/healthz` + `/readyz` stay open).  The token *values* are never
+    /// (`auth::EXEMPT_PATHS`: `/healthz`, `/readyz` and `/rpc` stay open).  The token *values* are never
     /// read from argv / an env value, only from this file (§8.1 / §9.2).
     pub auth_token_file: Option<PathBuf>,
     /// Per-credential request-rate cap in requests/second
@@ -778,6 +794,7 @@ impl Config {
         )?;
         let sse = resolve_sse(
             raw.sse_ring_capacity,
+            raw.sse_ring_max_bytes,
             raw.sse_max_streams,
             raw.sse_max_client_lag,
             raw.sse_heartbeat_secs,
@@ -983,6 +1000,7 @@ fn resolve_request_deadline_ms(raw: Option<String>) -> Result<u64, ConfigError> 
 /// smaller-than-default ring; an explicit value at/above the ring is rejected.
 fn resolve_sse(
     ring_raw: Option<String>,
+    ring_bytes_raw: Option<String>,
     streams_raw: Option<String>,
     lag_raw: Option<String>,
     heartbeat_raw: Option<String>,
@@ -997,6 +1015,14 @@ fn resolve_sse(
         d.ring_capacity,
         2,
         MAX_SSE_RING_CAPACITY,
+    )?;
+    let ring_max_bytes = resolve_bounded_usize(
+        "--sse-ring-max-bytes",
+        ring_bytes_raw,
+        SSE_RING_MAX_BYTES_ENV,
+        d.ring_max_bytes,
+        MIN_SSE_RING_MAX_BYTES,
+        MAX_SSE_RING_MAX_BYTES,
     )?;
     let max_streams = resolve_bounded_usize(
         "--sse-max-streams",
@@ -1050,6 +1076,7 @@ fn resolve_sse(
     )?;
     Ok(SseConfig {
         ring_capacity,
+        ring_max_bytes,
         max_streams,
         max_client_lag,
         heartbeat_secs,
@@ -1449,6 +1476,7 @@ struct RawArgs {
     mtls_crl: Option<String>,
     tls_max_connections: Option<String>,
     sse_ring_capacity: Option<String>,
+    sse_ring_max_bytes: Option<String>,
     sse_max_streams: Option<String>,
     sse_max_client_lag: Option<String>,
     sse_heartbeat_secs: Option<String>,
@@ -1537,6 +1565,10 @@ impl RawArgs {
                 "--tls-max-connections" => {
                     raw.tls_max_connections =
                         Some(take_value(args, &mut i, "--tls-max-connections")?);
+                }
+                "--sse-ring-max-bytes" => {
+                    raw.sse_ring_max_bytes =
+                        Some(take_value(args, &mut i, "--sse-ring-max-bytes")?);
                 }
                 "--sse-ring-capacity" => {
                     raw.sse_ring_capacity = Some(take_value(args, &mut i, "--sse-ring-capacity")?);
@@ -2162,6 +2194,7 @@ mod tests {
     fn clear_sse_env() {
         for var in [
             super::SSE_RING_CAPACITY_ENV,
+            super::SSE_RING_MAX_BYTES_ENV,
             super::SSE_MAX_STREAMS_ENV,
             super::SSE_MAX_CLIENT_LAG_ENV,
             super::SSE_HEARTBEAT_SECS_ENV,
@@ -2227,6 +2260,10 @@ mod tests {
         let cfg = Config::parse(&argv(&["--sse-ring-capacity", "100"])).unwrap();
         assert_eq!(cfg.sse.ring_capacity, 100);
         assert_eq!(cfg.sse.max_client_lag, 99);
+        // The ring's byte budget (A22-50): 64 MiB by default, overridable.
+        assert_eq!(cfg.sse.ring_max_bytes, 64 * 1024 * 1024);
+        let cfg = Config::parse(&argv(&["--sse-ring-max-bytes", "2097152"])).unwrap();
+        assert_eq!(cfg.sse.ring_max_bytes, 2_097_152);
     }
 
     /// SSE-flag ranges are validated: ring `< 2`, an over-ceiling value, and a
@@ -2241,6 +2278,8 @@ mod tests {
             vec!["--sse-heartbeat-secs", "0"],
             vec!["--sse-stale-secs", "0"],
             vec!["--sse-ring-capacity", "lots"],
+            vec!["--sse-ring-max-bytes", "1024"],
+            vec!["--sse-ring-max-bytes", "8589934592"],
         ] {
             assert!(
                 matches!(

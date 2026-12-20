@@ -10,7 +10,11 @@
 openapi: 3.1.0
 info:
   title: Knomosis Gateway API
-  version: 0.1.0
+  # The contract is published with each Knomosis release: this is the
+  # release version, served as `contractVersion` on /v1/info and pinned
+  # by consumers (Licio's `gateway_contract_version`).  The gateway test
+  # `contract_version_matches_openapi_document` keeps the two equal.
+  version: 0.14.7
   summary: >-
     HTTP/JSON + SSE gateway fronting the Knomosis binary host, event-subscribe,
     and indexer surfaces for browser-facing consumers (first consumer: Licio BFF).
@@ -232,11 +236,11 @@ paths:
         matching the balance endpoints.
 
         The `net` field is `true` only when this `poolId` is the gateway's
-        configured `--gas-pool-actor` (the one actor whose pool the indexer
-        nets of drains); every other pool reports gross inflows
-        (`net = false`). The gateway's `--gas-pool-actor` MUST match the
-        indexer's — the indexer does not persist it, so the gateway cannot
-        self-verify the match (an operator obligation, §9.2).
+        configured `--gas-pool-actor`; that pool's `balance` is then the
+        pool actor's own ledger balance, which is net of every outflow
+        (the sequencer's tag-18 claims, budget refunds, AMM reclaims and
+        any other transfer). Every other pool reports the gross inflow
+        table (fees paid in by tags 16/17/19, `net = false`).
       parameters:
         - $ref: '#/components/parameters/PoolId'
         - $ref: '#/components/parameters/PoolResource'
@@ -811,8 +815,9 @@ components:
       required: [poolId, resource, balance, net, seq]
       description: >-
         Per-(pool-actor, resource) gas-pool ledger (abi.md §11A.4). `resource`
-        is "0" (ETH) or "1" (BOLD). `balance` is net of drains when this pool
-        is the configured gas-pool actor, else gross inflows; `net` says which.
+        is "0" (ETH) or "1" (BOLD). `balance` is the pool actor's ledger balance
+        (net of every outflow) when this pool is the configured gas-pool actor,
+        else gross inflows; `net` says which.
       properties:
         poolId:
           type: string
@@ -824,7 +829,8 @@ components:
           type: boolean
           description: >-
             True when poolId is the gateway's configured --gas-pool-actor (so
-            the balance is net of drains); false for any other pool (gross).
+            the balance is its ledger balance, net of every outflow); false for
+            any other pool (gross fee inflow).
         seq: { $ref: '#/components/schemas/Cursor' }
 
     Event:
@@ -845,7 +851,7 @@ components:
             consumer can dedup on `(seq, index)` independently of transport).
         type:
           type: string
-          description: Event-type name from the abi.md §11A.5 registry (tags 0..22).
+          description: Event-type name from the abi.md §11A.5 registry (frozen tags 0..24; tag 21 is a permanent hole, never emitted).
           examples: ["balanceChanged"]
         actor:
           type: [string, "null"]
@@ -896,9 +902,17 @@ components:
     Info:
       type: object
       required:
-        [deploymentId, l2ChainId, okAdmissionStage, submitProtocolVersion,
+        [contractVersion, deploymentId, l2ChainId, okAdmissionStage, submitProtocolVersion,
          eventsProtocolVersion, indexerSeq, indexerSchemaVersion, budgetPolicy]
       properties:
+        contractVersion:
+          type: string
+          description: >-
+            The version of this API contract the gateway serves (this
+            document's info.version, which is the Knomosis release version).
+            A consumer compares it with its pin and refuses to run on a
+            mismatch.
+          examples: ["0.14.7"]
         deploymentId: { type: string }
         l2ChainId:
           type: integer

@@ -11,6 +11,7 @@ import {KnomosisFaultProofGame}        from "../src/contracts/KnomosisFaultProof
 import {KnomosisStateRootSubmission}   from "../src/contracts/KnomosisStateRootSubmission.sol";
 import {KnomosisDisputeVerifierV2}     from "../src/contracts/KnomosisDisputeVerifierV2.sol";
 import {KnomosisFaultProofMigration}   from "../src/contracts/KnomosisFaultProofMigration.sol";
+import {KnomosisRoleMultisig}          from "../src/contracts/KnomosisRoleMultisig.sol";
 
 /// @title DeployFaultProof
 /// @notice Workstream-H deployment script (WU H.9.3).  Deploys
@@ -48,14 +49,13 @@ contract DeployFaultProof is Script {
                    uint256(5)));
         address sequencer = vm.envAddress("KNOMOSIS_SEQUENCER_ADDRESS");
         // The submission breaker (EG.2): may halt / resume state-root
-        // submission.  Defaults to the broadcaster so devnet and
-        // dry-run flows need no extra configuration; a production
-        // deploy sets it explicitly.  The constructor refuses a
-        // breaker equal to the sequencer, so deploying with the
-        // sequencer key fails loudly rather than silently handing
-        // the halt to the party it exists to restrain.
-        address submissionBreaker =
-            vm.envOr("KNOMOSIS_SUBMISSION_BREAKER_ADDRESS", msg.sender);
+        // submission.  BF.3: it is an M-of-N `KnomosisRoleMultisig`
+        // (never one key), deployed after the game against the
+        // submission; the submission pins its predicted address.
+        address[] memory breakerSigners =
+            vm.envAddress("KNOMOSIS_SUBMISSION_BREAKER_SIGNERS", ",");
+        uint256 breakerThreshold =
+            vm.envOr("KNOMOSIS_SUBMISSION_BREAKER_THRESHOLD", uint256(2));
         address treasury  = vm.envAddress("KNOMOSIS_TREASURY_ADDRESS");
         address bridge    = vm.envAddress("KNOMOSIS_BRIDGE_ADDRESS");
         bytes32 deploymentId = vm.envBytes32("KNOMOSIS_DEPLOYMENT_ID");
@@ -117,6 +117,7 @@ contract DeployFaultProof is Script {
         address predictedSubmission = vm.computeCreateAddress(broadcaster, nonce);
         address predictedVerifier   = vm.computeCreateAddress(broadcaster, nonce + 1);
         address predictedGame       = vm.computeCreateAddress(broadcaster, nonce + 2);
+        address predictedBreaker    = vm.computeCreateAddress(broadcaster, nonce + 3);
 
         // Step 5: deploy state-root-sub with predicted game addr.
         // The state-root-sub's constructor checks `_faultProofGame
@@ -134,7 +135,7 @@ contract DeployFaultProof is Script {
             withdrawalFinalisationWindow,
             genesisStateCommit,
             maxActionsPerBatch,
-            submissionBreaker);
+            predictedBreaker);
         require(address(submission) == predictedSubmission, "AddressMismatch");
 
         // Step 6: deploy verifier.  Same discipline.
@@ -166,6 +167,16 @@ contract DeployFaultProof is Script {
         );
         require(address(game) == predictedGame, "AddressMismatch");
         require(game.disputeVerifier() == address(verifier), "VerifierMismatch");
+
+        // Step 8: the submission-breaker role multisig.
+        bytes4[] memory breakerSelectors = new bytes4[](2);
+        breakerSelectors[0] = KnomosisStateRootSubmission.haltSubmissions.selector;
+        breakerSelectors[1] = KnomosisStateRootSubmission.resumeSubmissions.selector;
+        KnomosisRoleMultisig breaker = new KnomosisRoleMultisig(
+            address(submission), breakerSelectors, breakerSigners, breakerThreshold
+        );
+        require(address(breaker) == predictedBreaker, "AddressMismatch");
+        require(submission.submissionBreaker() == address(breaker), "BreakerMismatch");
 
         // Post-deploy assert.  Defence-in-depth on every contract's
         // structural invariants.

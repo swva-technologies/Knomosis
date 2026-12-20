@@ -1749,7 +1749,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         `Bridge.PendingWithdrawal.encode`.  Layout:
     ///           CBE uint    resourceId   (9 bytes)
     ///           CBE bytes   recipientL1  (29 bytes; 1 tag + 8 length + 20 payload)
-    ///           CBE amount  amount       (17 bytes; 1 tag + 16 LE)
+    ///           CBE amount  amount       (33 bytes; 1 tag + 32 LE)
     ///           CBE uint    l2LogIndex   (9 bytes)
     ///           CBE uint    wdId         (9 bytes)
     ///         The audit-2 lossless 20-byte address encoding, plus the

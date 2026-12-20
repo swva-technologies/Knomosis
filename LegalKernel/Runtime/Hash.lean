@@ -20,8 +20,7 @@ Genesis Plan §8.8.4 (post-Audit-3 amendment) calls for **BLAKE3**
 library.  This module ships a **deterministic Lean-native fallback**
 — FNV-1a-64 zero-padded to 32 bytes — so that the runtime, replay
 tool, and snapshot machinery can compose end-to-end without an
-external dependency, and so that every chain-related theorem
-(`hashBytes_size`, `hashStream_size`) is provable inside Lean.
+external dependency.
 
 Audit-3.1 unifies the on-disk hash width to a fixed 32 bytes
 (matching BLAKE3-256), eliminates the variable-width chain
@@ -35,16 +34,20 @@ decide whether to emit the fallback warning, and `Replay.lean`
 reads it to fail-fast on the auditor binary unless the operator
 explicitly opts in via `--allow-fallback-hash`.
 
-The link-time ABI contract (AR.10):
+The link-time ABI contract (AR.10, HP.1):
 
-  @[extern "knomosis_hash_bytes"]       def hashBytes
-  @[extern "knomosis_hash_stream"]      def hashStream
+  @[extern "knomosis_hash_bytes"]       opaque hashDigest
+  @[extern "knomosis_hash_stream"]      opaque hashStreamDigest
   @[extern "knomosis_hash_identifier"]  def hashImplementationIdentifier
 
-Production deployments supply C functions matching these symbol
-names with the documented argument / return shapes; the Lean
-compiler emits calls to the linked symbol in compiled native
-code while keeping the Lean body as the in-proof reduction.
+`hashBytes` / `hashStream` return the bytes of those digests.  The
+two hash constants are `opaque`, like `Authority.Crypto.Verify`: no
+proof can unfold them to the fallback, so a theorem about `hashBytes`
+holds for every 32-byte implementation (the width is in the `Digest`
+type), and collision resistance is always an explicit hypothesis
+(`Bridge.CollisionFreeOn S hashBytes`).  Production deployments
+supply C functions matching these symbol names; the shipped
+production adaptor is keccak-256 (`runtime/knomosis-hash-keccak256`).
 
 The fallback's collision-resistance is **64 bits** (vs BLAKE3's 256).
 This is sufficient for:
@@ -158,14 +161,11 @@ link a real BLAKE3 implementation under the same C ABI symbol names
 *ahead of* the stub object file, which overrides the forwarders
 and routes the runtime to the production hash.
 
-The public-facing entry points (`hashBytes`, `hashStream`,
-`hashImplementationIdentifier`) carry `@[extern]` annotations so
-the deployment swap-point is materialised at the Lean level rather
-than buried in a comment.  Their Lean bodies are kept as
-`hashBytesFallback bs` / `hashStreamFallback bs` / the constant
-fallback identifier — these are what Lean uses for proof-time
-reduction (e.g. in `decide`, `rfl`), so every theorem in this file
-remains provable by structural induction on the fallback chain. -/
+The deployment-facing constants (`hashDigest`, `hashStreamDigest`,
+`hashImplementationIdentifier`) carry the `@[extern]` annotations, so
+the swap-point is materialised at the Lean level.  The two hash
+constants are `opaque`: the fallback bodies below are what runs when
+the fallback stub is linked, never what a proof reduces. -/
 
 /-- AR.10 Lean fallback for `hashStream`.  Compiles to a regular C
     function (`lp_knomosis_LegalKernel_Runtime_hashStreamFallback`)
@@ -181,39 +181,49 @@ def hashStreamFallback (bs : Stream) : ContentHash :=
 def hashBytesFallback (bs : ByteArray) : ContentHash :=
   padTo32 (fnv1a64Bytes bs)
 
+/-- A 32-byte digest: the output type of the opaque hash.  The size
+    is part of the type, so `hashBytes_size` / `hashStream_size` hold
+    for every implementation, not only the fallback.  `size_eq` is a
+    proof, erased at run time, so a `Digest` is represented as its
+    `ByteArray` and the C ABI of the `@[extern]` symbols is unchanged. -/
+structure Digest where
+  /-- The digest bytes. -/
+  bytes : ByteArray
+  /-- Every digest is 32 bytes. -/
+  size_eq : bytes.size = 32
+
+/-- The all-zero digest; needed so the opaque constants below have a
+    witness that their type is inhabited. -/
+instance : Inhabited Digest :=
+  ⟨⟨ByteArray.mk (Array.replicate 32 0), rfl⟩⟩
+
+/-- The hash of a byte stream, as an UNKNOWN 32-byte function (HP.1).
+
+    `opaque`, like `Authority.Crypto.Verify`: no theorem can unfold it,
+    so a theorem about `hashStream` holds for every implementation of
+    the right width, and a hash assumption must be stated as a
+    hypothesis (`Bridge.CollisionFreeOn S hashBytes`).  At run time
+    `@[extern "knomosis_hash_stream"]` routes the call to the linked
+    adaptor: `runtime/knomosis-hash-fallback.c` forwards to
+    `hashStreamFallback` by default, and a production build links the
+    keccak adaptor ahead of it (`scripts/verify_keccak_link.sh`). -/
+@[extern "knomosis_hash_stream"]
+opaque hashStreamDigest (bs : Stream) : Digest
+
+/-- The hash of a byte array, as an unknown 32-byte function.  See
+    `hashStreamDigest`; the C symbol is `knomosis_hash_bytes`. -/
+@[extern "knomosis_hash_bytes"]
+opaque hashDigest (bs : ByteArray) : Digest
+
 /-- Hash a byte stream and return the 32-byte `ContentHash`.
     Top-level entry point used by `Runtime/LogFile.lean`,
-    `Runtime/Replay.lean`, and `Runtime/Snapshot.lean`.
-
-    Audit-3.1 swap-point contract (AR.10): `@[extern
-    "knomosis_hash_stream"]` makes the link contract explicit.  When
-    the binary is linked against the default
-    `runtime/knomosis-hash-fallback.c` stub (the research-repo case),
-    `knomosis_hash_stream` forwards to `hashStreamFallback` so the
-    Lean fallback runs at runtime.  Production deployments link a
-    BLAKE3-256 implementation that exports `knomosis_hash_stream`
-    ahead of the stub, overriding the forwarder.
-
-    The annotation does not affect Lean's logical model: theorems
-    about `hashStream` reason about the Lean body
-    (`hashStreamFallback bs`); the size + determinism contracts
-    hold for any production implementation respecting the same
-    width / purity contract.  See `docs/extraction_notes.md` for
-    the full swap-point discipline. -/
-@[extern "knomosis_hash_stream"]
+    `Runtime/Replay.lean`, and `Runtime/Snapshot.lean`. -/
 def hashStream (bs : Stream) : ContentHash :=
-  hashStreamFallback bs
+  (hashStreamDigest bs).bytes
 
-/-- Hash a `ByteArray` and return the 32-byte `ContentHash`.
-
-    Audit-3.1 swap-point contract (AR.10): production C ABI symbol
-    name is `knomosis_hash_bytes`.  See `hashStream` docstring for the
-    swap-point discipline; the `@[extern]` annotation here makes
-    the link contract explicit, with `runtime/knomosis-hash-fallback.c`
-    supplying the default forwarder to `hashBytesFallback`. -/
-@[extern "knomosis_hash_bytes"]
+/-- Hash a `ByteArray` and return the 32-byte `ContentHash`. -/
 def hashBytes (bs : ByteArray) : ContentHash :=
-  hashBytesFallback bs
+  (hashDigest bs).bytes
 
 /-- Hash an `Encodable` value via its CBE bytes.  Convenience wrapper
     that composes `Encodable.encode` with `hashStream`.  Avoids the
@@ -263,13 +273,27 @@ theorem padTo32_size (n : UInt64) : (padTo32 n).size = 32 := by
       List.size_toArray, natToBytesLE_length]
   rfl
 
+/-- The fallback hash as a `Digest`: the value the default C stub
+    `runtime/knomosis-hash-fallback.c` returns for `knomosis_hash_bytes`.
+    Going through this constructor makes the stub meet the 32-byte
+    contract of `hashDigest` by proof (`padTo32_size`), not by
+    convention; at run time a `Digest` is its `ByteArray`, so the
+    compiled function is the same object-in, object-out call. -/
+def hashBytesFallbackDigest (bs : ByteArray) : Digest :=
+  ⟨hashBytesFallback bs, padTo32_size _⟩
+
+/-- The fallback stream hash as a `Digest`, returned by the default
+    stub for `knomosis_hash_stream`.  See `hashBytesFallbackDigest`. -/
+def hashStreamFallbackDigest (bs : Stream) : Digest :=
+  ⟨hashStreamFallback bs, padTo32_size _⟩
+
 /-- The hash output is exactly 32 bytes. -/
 theorem hashBytes_size (bs : ByteArray) : (hashBytes bs).size = 32 :=
-  padTo32_size _
+  (hashDigest bs).size_eq
 
 /-- Same shape lemma for `hashStream`. -/
 theorem hashStream_size (bs : Stream) : (hashStream bs).size = 32 :=
-  padTo32_size _
+  (hashStreamDigest bs).size_eq
 
 /-- The zero hash has the documented shape (32 bytes — matching the
     unified hash width). -/

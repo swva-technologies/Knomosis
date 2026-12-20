@@ -215,9 +215,11 @@ inductive Event
                             (gasAmount : Amount) (budgetIncrement : Nat)
                             (poolActor : ActorId)
   /-- The gas pool was drained by `amount` units of `resource` to
-      `sequencerActor` (Workstream GP §15E v1.0).  Reserved for
-      future GP.7 work — the gas-pool actor's transfer policy
-      authorises this drain via `gasPoolPolicy`.  Frozen index 18. -/
+      `sequencerActor` (Workstream GP §15E v1.0).  `extractEvents`
+      emits it, after the two `balanceChanged` events, for every
+      `transfer` from `Bridge.gasPoolActor` to `Bridge.sequencerActor`
+      that moved a positive amount (the drain `gasPoolPolicy` permits);
+      the indexer's pool view drains on it.  Frozen index 18. -/
   | gasPoolClaim          (resource : ResourceId) (sequencer : ActorId)
                             (amount : Amount)
   /-- A delegate topped up *another* actor's action budget

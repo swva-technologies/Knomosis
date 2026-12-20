@@ -26,6 +26,7 @@
 //! [`crate::state::AppState`].  An origin is echoed back verbatim only when it
 //! is on the allowlist (or the policy is `*`), so a non-allowlisted origin
 //! receives **no** `Access-Control-Allow-Origin` and the browser blocks it.
+//! Every response under a policy carries `Vary: Origin`, allowed or not.
 
 use crate::http::RouteOutcome;
 
@@ -110,16 +111,20 @@ impl CorsPolicy {
 
 /// The CORS headers to add to a **real** response given the request `origin`
 /// (if any): `Access-Control-Allow-Origin` (the echoed origin or `*`), a `Vary:
-/// Origin` so a shared cache keys on it, and — for an explicit allowlist —
-/// `Access-Control-Allow-Credentials: true`.  Empty when the origin is absent
-/// or not allowed (the browser then blocks the cross-origin read).
+/// Origin` so a cache keys on it, and — for an explicit allowlist —
+/// `Access-Control-Allow-Credentials: true`.  When the origin is absent or not
+/// allowed only `Vary: Origin` is sent (the browser then blocks the
+/// cross-origin read): under a policy the response varies on `Origin` whether
+/// or not this request's origin is allowed, so a cache must key on it either
+/// way, or it could replay a header-less answer to an allowed origin.
 #[must_use]
 pub fn response_headers(policy: &CorsPolicy, origin: Option<&str>) -> Vec<(&'static str, String)> {
+    let vary_only = || vec![("Vary", "Origin".to_string())];
     let Some(origin) = origin else {
-        return Vec::new();
+        return vary_only();
     };
     let Some(allow) = policy.allow_origin_value(origin) else {
-        return Vec::new();
+        return vary_only();
     };
     let mut headers = vec![
         ("Access-Control-Allow-Origin", allow),
@@ -231,22 +236,31 @@ mod tests {
             Some("https://app.example.com")
         );
         assert_eq!(has(&h, "Access-Control-Allow-Credentials"), Some("true"));
-        // A non-allowlisted origin gets nothing (the browser blocks it).
-        assert!(response_headers(&policy, Some("https://evil.example.com")).is_empty());
-        // No Origin header at all → no CORS headers.
-        assert!(response_headers(&policy, None).is_empty());
+        // A non-allowlisted origin, or no Origin at all, gets no
+        // Access-Control-* header (the browser blocks the read) but still
+        // `Vary: Origin`, because the answer depends on the Origin.
+        let vary_only = vec![("Vary", "Origin".to_string())];
+        assert_eq!(
+            response_headers(&policy, Some("https://evil.example.com")),
+            vary_only
+        );
+        assert_eq!(response_headers(&policy, None), vary_only);
     }
 
     #[test]
-    fn decorate_is_noop_without_policy_or_origin() {
+    fn decorate_without_policy_is_noop_and_without_origin_varies() {
         let base = crate::http::RouteOutcome::json(200, "{}".to_string());
         // No policy → unchanged.
         assert!(decorate(base.clone(), None, Some("https://x"))
             .headers
             .is_empty());
-        // Policy but no origin → unchanged.
+        // Policy but no origin → only `Vary: Origin` (A22-47): a cache must
+        // not replay this header-less answer to a request that has one.
         let policy = CorsPolicy::Any;
-        assert!(decorate(base, Some(&policy), None).headers.is_empty());
+        assert_eq!(
+            decorate(base, Some(&policy), None).headers,
+            vec![("Vary", "Origin".to_string())]
+        );
     }
 
     #[test]
@@ -270,5 +284,6 @@ mod tests {
         assert_eq!(o.status, 204);
         assert!(has(&o.headers, "Access-Control-Allow-Origin").is_none());
         assert!(has(&o.headers, "Access-Control-Allow-Methods").is_none());
+        assert_eq!(has(&o.headers, "Vary"), Some("Origin"));
     }
 }

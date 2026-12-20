@@ -14,20 +14,31 @@
 //! concurrent indexer writer (§3.6) — the same discipline as the budget
 //! view.
 //!
-//! **`net` semantics.**  The indexer applies pool drains (tag 18
-//! `GasPoolClaim`) ONLY to its configured `--gas-pool-actor`; every other
-//! pool actor's cell holds gross inflows (tags 16/17/19).  The gateway
-//! cannot introspect the indexer's choice (it is not persisted in the
-//! database), so the caller passes `net` computed from the gateway's own
-//! `--gas-pool-actor` echo: `net = (configured gas-pool-actor == pool)`.
-//! A configuration mismatch between the gateway and the indexer is an
-//! operator obligation (§9.2), identical to the budget-policy echo.
+//! **`net` semantics.**  Two views exist for a pool actor:
+//!
+//! * the **net** view is the pool actor's own ledger cell
+//!   (`balance_key(pool, resource)`), maintained from the kernel's
+//!   `BalanceChanged` events.  It is the kernel's balance of the pool,
+//!   so it already reflects every outflow: the sequencer's claims (tag
+//!   18 `GasPoolClaim`, which the kernel emits on each gas-pool →
+//!   sequencer transfer), budget refunds, AMM reclaims and any other
+//!   transfer into or out of the pool;
+//! * the **gross** view is the per-pool fee-inflow table (tags
+//!   16/17/19), the accounting of fees paid INTO the pool; it is never
+//!   debited.
+//!
+//! The dispatcher passes `net = (configured --gas-pool-actor == pool)`,
+//! so the configured gas pool is served from the ledger cell and
+//! labelled `net: true` (a value that is net of every outflow, never a
+//! gross figure under that label), and any other pool actor is served
+//! from the inflow table labelled `net: false`.
 //!
 //! **`resource` domain.**  Pools carry exactly resource `0` (ETH) and
 //! `1` (BOLD); any other selector is a `400` (the router has already
 //! parsed it as a `u64`, so the domain check lands here, next to the
 //! `get_pool_eth` / `get_pool_bold` getters it guards).
 
+use knomosis_indexer::balance::{balance_key, decode_cell};
 use knomosis_indexer::cursor::CURSOR_KEY;
 use serde::Serialize;
 
@@ -50,10 +61,12 @@ struct PoolViewDto {
 
 /// `GET /v1/pools/{pool}?resource={0|1}`.
 ///
-/// `resource` selects the ledger: `0` → `get_pool_eth`, `1` →
-/// `get_pool_bold`; any other value is rejected as a `400` before any
-/// database work.  `net` is supplied by the dispatcher from the
-/// `--gas-pool-actor` echo.  An absent cell reads as `"0"`.
+/// `resource` selects the resource: `0` (ETH) or `1` (BOLD); any other
+/// value is rejected as a `400` before any database work.  `net` is
+/// supplied by the dispatcher from the `--gas-pool-actor` echo: when
+/// true the balance is the pool actor's ledger cell (net of every
+/// outflow), otherwise the gross inflow table (`get_pool_eth` /
+/// `get_pool_bold`).  An absent cell reads as `"0"`.
 #[must_use]
 pub fn pool_view(reads: &ReadState, pool: u64, resource: u64, net: bool) -> RouteOutcome {
     // Reject an unsupported resource selector up front (no DB work for a
@@ -73,15 +86,25 @@ pub fn pool_view(reads: &ReadState, pool: u64, resource: u64, net: bool) -> Rout
         Ok(t) => t,
         Err(e) => return read_failed("pool read transaction failed", &e.to_string()),
     };
-    let balance = if resource == 0 {
-        tx.get_pool_eth(pool)
+    let balance = if net {
+        match tx.kv_get(&balance_key(pool, resource)) {
+            Ok(cell) => match decode_cell(pool, resource, cell.as_deref()) {
+                Ok(b) => b,
+                Err(e) => return read_failed("corrupt pool balance cell", &e.to_string()),
+            },
+            Err(e) => return read_failed("pool balance read failed", &e.to_string()),
+        }
     } else {
-        // resource == 1 (the `> 1` case returned above).
-        tx.get_pool_bold(pool)
-    };
-    let balance = match balance {
-        Ok(b) => b,
-        Err(e) => return read_failed("pool balance read failed", &e.to_string()),
+        let gross = if resource == 0 {
+            tx.get_pool_eth(pool)
+        } else {
+            // resource == 1 (the `> 1` case returned above).
+            tx.get_pool_bold(pool)
+        };
+        match gross {
+            Ok(b) => b,
+            Err(e) => return read_failed("pool balance read failed", &e.to_string()),
+        }
     };
     let cursor_cell = match tx.kv_get(CURSOR_KEY) {
         Ok(c) => c,
@@ -118,12 +141,15 @@ mod tests {
     use super::pool_view;
     use crate::state::ReadState;
     use knomosis_amount::Amount;
+    use knomosis_indexer::balance::balance_key;
     use knomosis_indexer::cursor::CURSOR_KEY;
     use knomosis_storage::sqlite::{ReadOnlyOpenOptions, SqliteStorage};
     use knomosis_storage::storage::Storage;
 
-    /// Seed pool actor 161 with ETH 1000 / BOLD 200 and cursor 42;
-    /// return the tempdir, the LIVE writer, and a read-only `ReadState`.
+    /// Seed pool actor 161 with gross inflows ETH 1000 / BOLD 200, a
+    /// ledger (net) balance of ETH 650 / BOLD 120 after claims and
+    /// refunds, and cursor 42; return the tempdir, the LIVE writer,
+    /// and a read-only `ReadState`.
     fn seeded() -> (tempfile::TempDir, SqliteStorage, ReadState) {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("index.db");
@@ -133,6 +159,12 @@ mod tests {
         tx.credit_pool_bold(161, Amount::from_u64(200)).unwrap();
         tx.commit().unwrap();
         writer.put(CURSOR_KEY, &42u64.to_be_bytes()).unwrap();
+        writer
+            .put(&balance_key(161, 0), &Amount::from_u64(650).to_be_bytes())
+            .unwrap();
+        writer
+            .put(&balance_key(161, 1), &Amount::from_u64(120).to_be_bytes())
+            .unwrap();
         let storage = SqliteStorage::open_read_only(&path, &ReadOnlyOpenOptions::new()).unwrap();
         (dir, writer, ReadState { storage })
     }
@@ -140,14 +172,15 @@ mod tests {
     #[test]
     fn eth_pool_renders_contract_shape_with_net() {
         let (_dir, writer, reads) = seeded();
-        // resource 0 (ETH), net = true (this is the configured pool).
+        // resource 0 (ETH), net = true (this is the configured pool):
+        // the ledger cell, not the 1000 gross inflow.
         let o = pool_view(&reads, 161, 0, true);
         assert_eq!(o.status, 200);
         assert_eq!(o.content_type, "application/json");
         let v: serde_json::Value = serde_json::from_str(&o.body).unwrap();
         assert_eq!(v["poolId"], "161");
         assert_eq!(v["resource"], "0");
-        assert_eq!(v["balance"], "1000");
+        assert_eq!(v["balance"], "650");
         assert_eq!(v["net"], true); // JSON boolean, not a string
         assert_eq!(v["seq"], "42");
         assert!(o
@@ -189,6 +222,31 @@ mod tests {
         assert_eq!(o.status, 400);
         assert_eq!(o.content_type, "application/problem+json");
         assert!(o.body.contains("unsupported pool resource 2"));
+        drop(writer);
+    }
+
+    #[test]
+    fn net_view_reads_the_ledger_cell_for_both_resources() {
+        let (_dir, writer, reads) = seeded();
+        let o = pool_view(&reads, 161, 1, true);
+        let v: serde_json::Value = serde_json::from_str(&o.body).unwrap();
+        assert_eq!(v["balance"], "120");
+        assert_eq!(v["net"], true);
+        // The same pool, gross: the inflow table.
+        let o = pool_view(&reads, 161, 0, false);
+        let v: serde_json::Value = serde_json::from_str(&o.body).unwrap();
+        assert_eq!(v["balance"], "1000");
+        assert_eq!(v["net"], false);
+        drop(writer);
+    }
+
+    #[test]
+    fn corrupt_net_cell_is_a_read_failure() {
+        let (_dir, writer, reads) = seeded();
+        writer.put(&balance_key(161, 0), &[1, 2, 3]).unwrap();
+        let o = pool_view(&reads, 161, 0, true);
+        assert_eq!(o.status, 500);
+        assert!(o.body.contains("corrupt pool balance cell"));
         drop(writer);
     }
 }

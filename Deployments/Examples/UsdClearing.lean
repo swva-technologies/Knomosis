@@ -65,6 +65,7 @@ import Lex.DSL.Deployment
 import LegalKernel.Laws.Transfer
 import LegalKernel.Laws.Mint
 import LegalKernel.Laws.Freeze
+import LegalKernel.Authority.PolicyTable
 
 namespace Deployments.Examples.UsdClearing
 
@@ -104,27 +105,45 @@ def replaceKeyWrapper : Transition := Laws.freezeResource 0
 instance replaceKeyWrapper_isMonotonic : IsMonotonic replaceKeyWrapper :=
   freezeResource_isMonotonic 0
 
-/-! ## Per-slot authority policies (mirror §7.2) -/
+/-! ## Per-slot authority policies (mirror §7.2)
 
-/-- The federated transfer policy.  Currently set to
-    `AuthorityPolicy.unrestricted` as a placeholder; in production
-    this would be a keyed-policy union over federation members'
-    public keys (the suffix names the *current* content — an
-    unrestricted policy — not a versioning marker; AR.8 rename of
-    the former `federation_transfer_policy_v2`, which used a
-    forbidden temporal-marker token now blocked by
-    `naming_audit`). -/
-def federation_transfer_policy_unrestricted : AuthorityPolicy :=
-  AuthorityPolicy.unrestricted
+Each slot is a `PolicyTable` (PT.2), so the deployment's authority is
+data a manifest can hash; the manifest intersects the three. -/
 
-/-- The central-bank-only mint policy.  V1 placeholder. -/
-def central_bank_only : AuthorityPolicy :=
-  AuthorityPolicy.unrestricted
+/-- The example's central bank: the only minter, and the recovery key
+    for every identity. -/
+def centralBankActor : ActorId := 100
 
-/-- The self-only-with-central-bank-recovery identity policy.
-    V1 placeholder. -/
+/-- Transfers move the signer's own funds: a `transfer` (kind 0) must
+    name its signer as the sender.  Every other kind passes this slot. -/
+def federationTransferTable : PolicyTable where
+  rows := []
+  default := { grants := [{ kind := 0, selfBound := true }], otherKinds := true }
+
+/-- Only the central bank mints: its row allows everything, and for
+    every other signer a `mint` (kind 1) gets an empty resource scope,
+    which refuses it. -/
+def centralBankOnlyTable : PolicyTable where
+  rows := [{ signer := centralBankActor, rule := .allowAll }]
+  default := { grants := [{ kind := 1, resources := some [] }], otherKinds := true }
+
+/-- A key is replaced by its owner, or by the central bank: a
+    `replaceKey` (kind 4) must name its signer as the actor, except when
+    the central bank signs. -/
+def selfOnlyWithCentralBankRecoveryTable : PolicyTable where
+  rows := [{ signer := centralBankActor, rule := .allowAll }]
+  default := { grants := [{ kind := 4, selfBound := true }], otherKinds := true }
+
+/-- The federated transfer policy (`federationTransferTable`). -/
+def federation_transfer_policy : AuthorityPolicy := federationTransferTable.toPolicy
+
+/-- The central-bank-only mint policy (`centralBankOnlyTable`). -/
+def central_bank_only : AuthorityPolicy := centralBankOnlyTable.toPolicy
+
+/-- The self-only identity policy with central-bank recovery
+    (`selfOnlyWithCentralBankRecoveryTable`). -/
 def self_only_with_central_bank_recovery : AuthorityPolicy :=
-  AuthorityPolicy.unrestricted
+  selfOnlyWithCentralBankRecoveryTable.toPolicy
 
 /-! ## The USD-clearing deployment manifest
 
@@ -163,7 +182,7 @@ deployment usd_clearing where
   -- binding is folded via `AuthorityPolicy.intersect` to produce
   -- the deployment's `_authority_policy`.
   deploy_authority       := [
-    transfer_policy = federation_transfer_policy_unrestricted,
+    transfer_policy = federation_transfer_policy,
     mint_policy     = central_bank_only,
     identity_policy = self_only_with_central_bank_recovery
   ]

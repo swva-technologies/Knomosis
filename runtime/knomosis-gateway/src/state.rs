@@ -199,9 +199,9 @@ impl AppState {
             IdempotencyCache::new(config.idempotency_ttl_secs, IDEMPOTENCY_MAX_ENTRIES);
         // The fan-out ring exists iff an event-subscribe upstream is
         // configured; `serve` spawns the mux that feeds it.
-        let fanout = config
-            .event_subscribe_addr
-            .map(|_| FanoutState::new(config.sse.ring_capacity));
+        let fanout = config.event_subscribe_addr.map(|_| {
+            FanoutState::with_byte_budget(config.sse.ring_capacity, config.sse.ring_max_bytes)
+        });
         // The browser-CORS policy is parsed once from the validated config.
         let cors = crate::cors::CorsPolicy::from_config(&config);
         Ok(Self {

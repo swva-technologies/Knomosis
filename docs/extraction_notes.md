@@ -76,9 +76,12 @@ placeholder body.  Two such declarations exist in the Phase-5 build:
 ### 2.4 Hash-implementation extern discipline (Audit-3.1)
 
 The runtime's content-hash function (`Runtime.Hash.hashBytes` /
-`hashStream`) is declared as a regular `def` with documented C
-ABI symbol names: `knomosis_hash_bytes`, `knomosis_hash_stream`, and
-`knomosis_hash_identifier`.  See `docs/abi.md §11`.
+`hashStream`) is built on the `opaque` digests `hashDigest` /
+`hashStreamDigest` (remediation unit HP.1), which carry documented C
+ABI symbol names: `knomosis_hash_bytes` and `knomosis_hash_stream`
+(plus `knomosis_hash_identifier`).  See `docs/abi.md §11`.  Their
+result type `Digest` pairs the bytes with a proof that there are 32
+of them; the proof is erased, so the ABI is a plain `ByteArray`.
 
 The Lean fallback (FNV-1a-64 zero-padded to 32 bytes) is the
 test-build default.  Production deployments substitute a vetted
@@ -96,10 +99,12 @@ production targets are recognised:
 
 The substitution discipline is identical to `Verify`'s:
 
-  * Theorems about hash determinism + output width hold for the
-    Lean fallback; production implementations must respect the
-    same contract (`size = 32`; deterministic across invocations;
-    no IO side effects).
+  * No theorem can unfold the hash: it is `opaque`, like `Verify`,
+    so a theorem about `hashBytes` holds for every implementation of
+    the type.  The output width (`size = 32`) is in the type;
+    determinism is Lean's purity; collision resistance is the
+    hypothesis `Bridge.CollisionFreeOn S hashBytes`.  An implementation
+    must be pure and return 32 bytes.
   * The CLI binaries (`knomosis`, `knomosis-replay`) read
     `hashImplementationIdentifier ()` at startup to determine
     whether the production swap occurred.  The fallback returns
@@ -166,8 +171,8 @@ name the precise swap-points and consuming theorems.
   * **Statement.**  It is computationally infeasible to find
     `x ≠ y` with `keccak256(x) = keccak256(y)`.  This is the
     standard collision-resistance hypothesis.
-  * **Lean swap-point.**  `LegalKernel.Runtime.Hash.hashBytes`
-    (`def` with `@[extern "knomosis_hash_bytes"]`) — linked via
+  * **Lean swap-point.**  `LegalKernel.Runtime.hashDigest`
+    (`opaque` with `@[extern "knomosis_hash_bytes"]`) — linked via
     `@[extern]` to the production keccak256 binding.  The
     fallback FNV-1a-64 implementation is the test-build default
     (per §2.4); production deployments override at link time.

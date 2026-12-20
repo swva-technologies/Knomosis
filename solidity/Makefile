@@ -193,7 +193,10 @@ deploy-sepolia-dryrun:
 	# deployment must name its anchor; a silent default would let a
 	# broadcast anchor to garbage).  The dry-run supplies an explicit,
 	# obviously-synthetic placeholder.
+	# The policy table is REQUIRED too; the dry-run uses the unrestricted
+	# table (`knomosis policy-table` with no genesis flags).
 	KNOMOSIS_GENESIS_STATE_COMMIT=$$(cast keccak "knomosis.dryrun.genesis") \
+	KNOMOSIS_POLICY_TABLE=0x040000000000000000040000000000000000000100000000000000000000000000000000 \
 		forge script script/DeploySepolia.s.sol
 
 # Signer selection keeps the funded key OUT of argv / `ps` / `/proc`:
@@ -221,6 +224,8 @@ deploy-sepolia:
 .PHONY: deploy-local
 deploy-local:
 	mkdir -p deployments
+	KNOMOSIS_GENESIS_STATE_COMMIT=$$(cast keccak "knomosis.local.genesis") \
+	KNOMOSIS_POLICY_TABLE=0x040000000000000000040000000000000000000100000000000000000000000000000000 \
 	forge script script/DeploySepoliaLocal.s.sol \
 		--rpc-url anvil --broadcast \
 		--private-key 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80

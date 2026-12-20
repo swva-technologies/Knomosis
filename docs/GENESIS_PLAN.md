@@ -1602,6 +1602,51 @@ The union deliberately gives precedence to $P_1$ on key conflicts;
 deployments that need a different conflict-resolution rule supply
 their own combinator.
 
+**Policy as data.** A predicate cannot be hashed, pinned on L1,
+encoded for another stack or inspected, so a deployment states its
+authority as a `PolicyTable` (`LegalKernel/Authority/PolicyTable.lean`):
+one row per restricted signer and a default rule for every signer
+without a row.  A rule is a list of per-kind grants (`Action.tag`), each
+with an optional resource scope, a self-bound flag (the action's
+principal, such as a transfer's sender or a swap's user, must be the
+signer), an optional counterparty list (a transfer's receiver, a swap's
+reserve) and per-resource amount caps, plus whether kinds with no grant
+are allowed; so the default rule can bind every signer, such as the AMM
+swap binding does.
+`PolicyTable.toPolicy` turns the table into the `AuthorityPolicy` the
+kernel consults.  Two properties are decidable by evaluation:
+`BridgeBackedPolicy bridged t` (no signer may create supply on a
+bridged resource; `bridgeBacked_forbids_supply_creation`) and
+`AdjudicableOnly t` (a `faultProofOnly` table admits no bulk action, so
+every authorised step is one a fault proof can settle;
+`FaultProof.adjudicableOnly_authorized_adjudicable`).  The shipped
+gas-pool and AMM-reserve policies are re-expressed as tables in
+`Bridge/PolicyTables.lean`, each proved equal to the hand-written
+predicate it replaces.  A table is committed to by
+`PolicyTable.hash = hashBytes ("knomosis/policy-table/v1" ++ bytes)`
+over its canonical encoding (`LegalKernel/Encoding/PolicyTable.lean`:
+bounded lists, each strictly ascending by its key; the decoder accepts
+exactly the canonical tables, `PolicyTable.decode_encode` and
+`PolicyTable.encode_injective`).  The Rust
+(`knomosis-l1-ingest/src/policy_table.rs`) and Solidity
+(`solidity/src/lib/PolicyTableDecode.sol`) decoders are pinned to it by
+the `policy_table.json` cross-stack corpus.
+
+Every shipped deployment runs a table.  The `knomosis` binary and the
+`knomosis-replay` auditor admit against `Bridge.deploymentTable gas amm`
+(rows for the gas-pool and AMM-reserve actors, and a default rule that
+binds every signer's `reserveSwap`), which `deploymentTable_agrees`
+proves equal to the hand-composed policy; `knomosis policy-table`
+prints its encoding and hash.  The AMM-reserve setting is persisted next
+to the log (`<log>.ammreservecfg`) like the gas-pool config, so replay
+rebuilds the same genesis and table.  `DeploySepolia` takes the table as
+`KNOMOSIS_POLICY_TABLE`, decodes it (refusing a non-canonical one) and
+records the encoding and `policyTableHash` in the deployment manifest;
+`knomosis_l2_sepolia_stack.sh` refuses to start a host whose table hash
+differs.  From DG.1 the hash is also an L1 immutable.  The example
+deployments (`GasPoolExample`, `UsdClearing`) state their slots as
+tables too.
+
 **Roadmap.** Phase 3, decomposed into work units WU 3.1 – WU 3.10
 (Section 12).
 
@@ -6495,7 +6540,9 @@ full per-contract inventory lives in `solidity/README.md` and
     the ETH leg, or halt withdrawals (the "deposits halted,
     withdrawals continue" posture for a BOLD depeg).  The two roles
     MUST be distinct addresses and neither may be the bridge itself
-    (constructor-enforced).
+    (constructor-enforced).  The deployment gives each to its own
+    M-of-N `KnomosisRoleMultisig` confined to that role's functions,
+    never a single key (BF.3; `docs/TRUST_MODEL.md`).
   * `KnomosisDisputeVerifier.sol` (E.2, v1) — Three-variant
     dispute pipeline (`signatureInvalid`, `nonceMismatch`,
     `doubleApply`).  Upheld verdicts trigger
@@ -7016,7 +7063,8 @@ on `KnomosisBridge` — `boldCircuitBreaker` (pause / resume the BOLD
 deposit leg) and `boldAdmin` (tune the per-BOLD TVL cap within
 `[0, tvlCap]`).  Their authority is deliberately minimal: they cannot
 move funds, alter state roots, change any immutable, touch the ETH leg,
-or halt withdrawals, so a compromised role key degrades availability of
+or halt withdrawals, and each is held by an M-of-N `KnomosisRoleMultisig`
+(BF.3), so a compromised quorum degrades availability of
 *new BOLD deposits* at worst — it cannot cause loss of escrowed value
 or affect L2 kernel guarantees.  The optional Liquity-V2 branch-shutdown
 auto-trigger is permissionless and can only *close* the circuit when

@@ -1172,8 +1172,13 @@ pub(crate) fn write_response<W: Write>(
     write!(w, "Content-Type: {}\r\n", outcome.content_type)?;
     // The `Content-Length` is always that of the GET body — for a HEAD the
     // header set is identical to GET (RFC 9110 §9.3.2), only the body is
-    // omitted, so a client can read the size without the payload.
-    write!(w, "Content-Length: {}\r\n", outcome.body.len())?;
+    // omitted, so a client can read the size without the payload.  A `204`
+    // must not carry one (RFC 9110 §8.6), and a `304` may carry one only if
+    // it equals the `200`'s length, which this bodiless outcome does not
+    // know; both are bodiless by definition, so framing needs none.
+    if !status_forbids_content_length(outcome.status) {
+        write!(w, "Content-Length: {}\r\n", outcome.body.len())?;
+    }
     for (name, value) in &outcome.headers {
         if header_is_safe(name, value) {
             write!(w, "{name}: {value}\r\n")?;
@@ -1188,6 +1193,16 @@ pub(crate) fn write_response<W: Write>(
         w.write_all(outcome.body.as_bytes())?;
     }
     w.flush()
+}
+
+/// Whether a response with `status` is sent without `Content-Length`:
+/// `204 No Content` (RFC 9110 §8.6 forbids it) and `304 Not Modified`
+/// (where it would have to be the length of the `200` representation the
+/// client already holds, not the empty body written here).  Both statuses
+/// are bodiless by definition (RFC 9112 §6.3), so keep-alive framing stays
+/// exact.
+fn status_forbids_content_length(status: u16) -> bool {
+    matches!(status, 204 | 304)
 }
 
 /// Build + write a framing-time problem (`503` events / over-cap) as a raw
@@ -1619,6 +1634,27 @@ mod tests {
         assert!(text.contains("ETag: W/\"7-42\"\r\n"));
         assert!(text.contains("Connection: keep-alive\r\n"));
         assert!(text.ends_with("\r\n\r\n{\"ok\":true}"));
+    }
+
+    #[test]
+    fn no_content_and_not_modified_carry_no_content_length() {
+        // A22-59: RFC 9110 §8.6 forbids Content-Length on a 204, and on a
+        // 304 it would misstate the 200's length.
+        for outcome in [
+            RouteOutcome::no_content(),
+            RouteOutcome {
+                status: 304,
+                content_type: "application/json",
+                body: String::new(),
+                headers: vec![("ETag", "W/\"7-42\"".to_string())],
+            },
+        ] {
+            let mut buf = Vec::new();
+            write_response(&mut buf, &outcome, true, false).unwrap();
+            let text = String::from_utf8(buf).unwrap();
+            assert!(!text.contains("Content-Length"), "{text}");
+            assert!(text.ends_with("Connection: keep-alive\r\n\r\n"));
+        }
     }
 
     #[test]

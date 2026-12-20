@@ -159,7 +159,7 @@ pub fn start(mut config: Config) -> Result<(Config, DevProfile), DevError> {
         spawn_mock_event_subscribe(&event_log, &stop, &mut threads).map_err(DevError::Events)?;
     config.event_subscribe_addr = Some(event_addr);
 
-    // A pool view for the demo actor reads net-of-drains when the operator did
+    // A pool view for the demo actor reads its ledger balance when the operator did
     // not override `--gas-pool-actor`.
     if config.gas_pool_actor.is_none() {
         config.gas_pool_actor = Some(DEV_GAS_POOL_ACTOR);

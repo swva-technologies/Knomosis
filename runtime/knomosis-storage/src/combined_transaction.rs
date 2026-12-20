@@ -196,28 +196,6 @@ pub trait CombinedTransactionOps {
         delta: CounterValue,
     ) -> Result<CounterValue, CombinedTransactionError>;
 
-    /// Debit ETH pool (halts on underflow).
-    ///
-    /// # Errors
-    ///
-    /// See [`CombinedTransactionError`].
-    fn debit_pool_eth(
-        &mut self,
-        pool_actor: ActorId,
-        delta: CounterValue,
-    ) -> Result<CounterValue, CombinedTransactionError>;
-
-    /// Debit BOLD pool.
-    ///
-    /// # Errors
-    ///
-    /// See [`CombinedTransactionError`].
-    fn debit_pool_bold(
-        &mut self,
-        pool_actor: ActorId,
-        delta: CounterValue,
-    ) -> Result<CounterValue, CombinedTransactionError>;
-
     /// Reset per-epoch tables (DELETE all rows).
     ///
     /// # Errors
@@ -686,43 +664,6 @@ impl<'a> SqliteCombinedTransaction<'a> {
         )?)
     }
 
-    /// Debit the ETH pool view (e.g., `Event.gasPoolClaim`
-    /// drain wiring).  Halts on underflow.
-    ///
-    /// # Errors
-    ///
-    /// See [`CombinedTransactionError`].
-    pub fn debit_pool_eth(
-        &mut self,
-        pool_actor: ActorId,
-        delta: CounterValue,
-    ) -> Result<CounterValue, CombinedTransactionError> {
-        Ok(checked_debit(
-            self.conn()?,
-            TABLE_POOL_BALANCES_ETH,
-            pool_actor,
-            delta,
-        )?)
-    }
-
-    /// Debit the BOLD pool view.
-    ///
-    /// # Errors
-    ///
-    /// See [`CombinedTransactionError`].
-    pub fn debit_pool_bold(
-        &mut self,
-        pool_actor: ActorId,
-        delta: CounterValue,
-    ) -> Result<CounterValue, CombinedTransactionError> {
-        Ok(checked_debit(
-            self.conn()?,
-            TABLE_POOL_BALANCES_BOLD,
-            pool_actor,
-            delta,
-        )?)
-    }
-
     /// Reset both current-epoch tables (DELETE all rows).  Called
     /// at every epoch boundary crossing.
     ///
@@ -868,22 +809,6 @@ impl CombinedTransactionOps for SqliteCombinedTransaction<'_> {
         Self::credit_pool_bold(self, pool_actor, delta)
     }
 
-    fn debit_pool_eth(
-        &mut self,
-        pool_actor: ActorId,
-        delta: CounterValue,
-    ) -> Result<CounterValue, CombinedTransactionError> {
-        Self::debit_pool_eth(self, pool_actor, delta)
-    }
-
-    fn debit_pool_bold(
-        &mut self,
-        pool_actor: ActorId,
-        delta: CounterValue,
-    ) -> Result<CounterValue, CombinedTransactionError> {
-        Self::debit_pool_bold(self, pool_actor, delta)
-    }
-
     fn reset_current_epoch(&mut self) -> Result<(), CombinedTransactionError> {
         Self::reset_current_epoch(self)
     }
@@ -976,33 +901,6 @@ fn checked_credit(
     let new_value = current
         .checked_add(delta)
         .ok_or(BudgetStorageError::CreditOverflow {
-            table,
-            actor,
-            current,
-            delta,
-        })?;
-    let key = actor_key(actor);
-    let value = encode_counter(new_value);
-    let sql = format!(
-        "INSERT INTO {table}(actor, value) VALUES (?1, ?2) \
-         ON CONFLICT(actor) DO UPDATE SET value = excluded.value"
-    );
-    conn.execute(&sql, params![&key as &[u8], &value as &[u8]])
-        .map_err(|e| BudgetStorageError::Storage(StorageError::Backend(e.to_string())))?;
-    Ok(new_value)
-}
-
-/// Apply a checked debit (drain) to the named table.
-fn checked_debit(
-    conn: &Connection,
-    table: &'static str,
-    actor: ActorId,
-    delta: CounterValue,
-) -> Result<CounterValue, BudgetStorageError> {
-    let current = read_cell(conn, table, actor)?;
-    let new_value = current
-        .checked_sub(delta)
-        .ok_or(BudgetStorageError::DrainUnderflow {
             table,
             actor,
             current,

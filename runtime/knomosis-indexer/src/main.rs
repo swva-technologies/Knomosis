@@ -80,7 +80,6 @@ fn run_daemon(cfg: DaemonConfig) -> OperatorExitCode {
         version = VERSION,
         storage = %cfg.storage_path.display(),
         subscribe = %cfg.subscribe_endpoint,
-        gas_pool_actor = ?cfg.gas_pool_actor,
         epoch_length = cfg.epoch_length,
         "knomosis-indexer daemon starting"
     );
@@ -109,14 +108,13 @@ fn run_daemon(cfg: DaemonConfig) -> OperatorExitCode {
         }
     };
 
-    let mut indexer =
-        match Indexer::open_with_config(&storage, cfg.gas_pool_actor, cfg.epoch_length) {
-            Ok(i) => i,
-            Err(e) => {
-                tracing::error!(error = %e, "failed to open indexer");
-                return OperatorExitCode::OperatorAction;
-            }
-        };
+    let mut indexer = match Indexer::open_with_config(&storage, cfg.epoch_length) {
+        Ok(i) => i,
+        Err(e) => {
+            tracing::error!(error = %e, "failed to open indexer");
+            return OperatorExitCode::OperatorAction;
+        }
+    };
 
     let mut reconnects: u32 = 0;
     loop {
@@ -314,36 +312,25 @@ fn run_query_budget(cfg: QueryBudgetConfig) -> OperatorExitCode {
     OperatorExitCode::Success
 }
 
-/// GP.6.4: `query-pool-eth <actor>` — prints the per-pool-actor
-/// ETH balance (resource 0).
+/// GP.6.4: `query-pool-eth <actor>` — prints the pool actor's ETH
+/// balance (resource 0): its ledger cell, net of every inflow and
+/// outflow, and its cumulative fee inflow.
 ///
-/// Output format: `<actor> pool_eth=<N>`
+/// Output format: `<actor> pool_eth=<balance> fee_inflow_eth=<N>`
 fn run_query_pool_eth(cfg: QueryPoolConfig) -> OperatorExitCode {
-    let storage = match SqliteStorage::open(&cfg.storage_path) {
-        Ok(s) => s,
-        Err(e) => {
-            tracing::error!(error = %e, "failed to open storage");
-            return OperatorExitCode::OperatorAction;
-        }
-    };
-    let view = BudgetReadView::new(&storage);
-    match view.get_pool_eth(cfg.actor) {
-        Ok(v) => {
-            println!("{} pool_eth={v}", cfg.actor);
-            OperatorExitCode::Success
-        }
-        Err(e) => {
-            tracing::error!(actor = cfg.actor, error = %e, "pool-ETH lookup failed");
-            OperatorExitCode::OperatorAction
-        }
-    }
+    run_query_pool(&cfg, 0, "eth")
 }
 
-/// GP.6.4: `query-pool-bold <actor>` — prints the per-pool-actor
-/// BOLD balance (resource 1).
+/// GP.6.4: `query-pool-bold <actor>` — the BOLD (resource 1) twin of
+/// `query-pool-eth`.
 ///
-/// Output format: `<actor> pool_bold=<N>`
+/// Output format: `<actor> pool_bold=<balance> fee_inflow_bold=<N>`
 fn run_query_pool_bold(cfg: QueryPoolConfig) -> OperatorExitCode {
+    run_query_pool(&cfg, 1, "bold")
+}
+
+/// Shared body of the two `query-pool-*` subcommands.
+fn run_query_pool(cfg: &QueryPoolConfig, resource: u64, label: &str) -> OperatorExitCode {
     let storage = match SqliteStorage::open(&cfg.storage_path) {
         Ok(s) => s,
         Err(e) => {
@@ -351,14 +338,29 @@ fn run_query_pool_bold(cfg: QueryPoolConfig) -> OperatorExitCode {
             return OperatorExitCode::OperatorAction;
         }
     };
+    let balance = match BalanceView::new(&storage).get(cfg.actor, resource) {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(actor = cfg.actor, error = %e, "pool balance lookup failed");
+            return OperatorExitCode::OperatorAction;
+        }
+    };
     let view = BudgetReadView::new(&storage);
-    match view.get_pool_bold(cfg.actor) {
+    let inflow = if resource == 0 {
+        view.get_pool_eth(cfg.actor)
+    } else {
+        view.get_pool_bold(cfg.actor)
+    };
+    match inflow {
         Ok(v) => {
-            println!("{} pool_bold={v}", cfg.actor);
+            println!(
+                "{} pool_{label}={balance} fee_inflow_{label}={v}",
+                cfg.actor
+            );
             OperatorExitCode::Success
         }
         Err(e) => {
-            tracing::error!(actor = cfg.actor, error = %e, "pool-BOLD lookup failed");
+            tracing::error!(actor = cfg.actor, error = %e, "pool fee-inflow lookup failed");
             OperatorExitCode::OperatorAction
         }
     }

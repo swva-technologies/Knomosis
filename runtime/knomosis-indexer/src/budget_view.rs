@@ -20,9 +20,13 @@
 //!   3. **`actor_budgets_current_epoch_consumed`** — per-actor
 //!      consumption in the current epoch (sourced from the GP.6.4
 //!      `Event.budgetConsumed` event, tag 20).
-//!   4. **`pool_balances_eth`** — per-pool-actor NET ETH balance
-//!      (gross inflows minus drains when `--gas-pool-actor`
-//!      matches).
+//!   4. **`pool_balances_eth`** — per-pool-actor cumulative ETH FEE
+//!      INFLOW: the pool legs of tags 16, 17 and 19.  It is never
+//!      debited.  A pool's actual balance is its ledger cell
+//!      (`balance_key(pool, resource)`), which the balance view keeps
+//!      net of every inflow and outflow (fees, plain transfers in,
+//!      sequencer claims, refunds, AMM reclaims); the gateway's
+//!      `net: true` pool view and `query-pool-*` read that cell.
 //!   5. **`pool_balances_bold`** — symmetric for BOLD.
 //!
 //! ## Semantics — "N actions remaining this epoch"
@@ -56,7 +60,7 @@
 //! |-----|--------------------------------|---------------------------|------------------------------|----------------------------|----------------------------|
 //! | 16  | `DepositWithFeeCredited`       | `recipient += budget_grant`| `recipient += budget_grant` | —                          | `pool_actor += pool_amount` if r ∈ {0,1} |
 //! | 17  | `ActionBudgetTopUp`            | `signer += budget_increment`| `signer += budget_increment`| —                         | `pool_actor += gas_amount` if gr ∈ {0,1} |
-//! | 18  | `GasPoolClaim`                 | —                         | —                            | —                          | `gas_pool_actor -= amount` if gr ∈ {0,1} AND configured |
+//! | 18  | `GasPoolClaim`                 | —                         | —                            | —                          | — (the claim is in the ledger cell) |
 //! | 19  | `DelegatedActionBudgetTopUp`   | `recipient += budget_increment`| `recipient += budget_increment`| —                     | `pool_actor += gas_amount` if gr ∈ {0,1} |
 //! | 20  | `BudgetConsumed`               | —                         | —                            | `actor += amount`          | —                          |
 //! | Other tags                          | —                         | —                            | —                          | —                          |
@@ -69,7 +73,7 @@
 //! via `?` propagation; the combined transaction rolls back the
 //! entire batch atomically.
 
-use knomosis_storage::budget_storage::CounterValue;
+use knomosis_storage::budget_storage::{BudgetStorageError, CounterValue};
 use knomosis_storage::combined_transaction::{CombinedTransactionError, CombinedTransactionOps};
 use knomosis_storage::sqlite::SqliteStorage;
 
@@ -85,6 +89,13 @@ pub const CURRENT_EPOCH_KEY: &[u8] = b"c/current_epoch";
 /// Fixed width of the current-epoch cell.
 pub const CURRENT_EPOCH_VALUE_LEN: usize = 8;
 
+/// Key in the kv table for the `--epoch-length` the database was built
+/// under.  8-byte BE u64 value, written on first open and checked on every
+/// later one ([`crate::indexer::Indexer::open_with_config`]): the epoch
+/// tables are scoped by `epoch_for_seq(seq, epoch_length)`, so a restart
+/// under another value would silently mis-scope them (A22-54).
+pub const EPOCH_LENGTH_KEY: &[u8] = b"c/epoch_length";
+
 /// Errors surfaced by GP.6.4 dispatch — re-export of the
 /// combined-transaction error type for uniform propagation.
 pub type BudgetDispatchError = CombinedTransactionError;
@@ -94,7 +105,10 @@ pub type BudgetDispatchError = CombinedTransactionError;
 ///
 /// # Errors
 ///
-/// See [`BudgetDispatchError`].
+/// See [`BudgetDispatchError`].  A cell of the wrong width is corruption
+/// and FAILS CLOSED (`CorruptCell`), halting the batch: reading it as
+/// epoch 0 would make the next batch look like an epoch crossing and wipe
+/// a live epoch's grant and consumption counters (A22-53).
 pub fn read_current_epoch(tx: &dyn CombinedTransactionOps) -> Result<u64, BudgetDispatchError> {
     let cell = tx.kv_get(CURRENT_EPOCH_KEY)?;
     match cell {
@@ -104,14 +118,13 @@ pub fn read_current_epoch(tx: &dyn CombinedTransactionOps) -> Result<u64, Budget
             buf.copy_from_slice(&bytes);
             Ok(u64::from_be_bytes(buf))
         }
-        Some(bytes) => {
-            tracing::warn!(
-                actual_len = bytes.len(),
-                expected_len = CURRENT_EPOCH_VALUE_LEN,
-                "corrupt current_epoch cell: treating as 0; restart indexer to recover"
-            );
-            Ok(0)
+        Some(bytes) => Err(BudgetStorageError::CorruptCell {
+            table: "current_epoch",
+            actor: 0,
+            expected: CURRENT_EPOCH_VALUE_LEN,
+            actual: bytes.len(),
         }
+        .into()),
     }
 }
 
@@ -227,22 +240,22 @@ pub fn dispatch_epoch_if_crossed(
 /// Dispatch a single event to the GP.6.4 budget / pool tables.
 /// No-op for non-GP events.
 ///
-/// `gas_pool_actor` is the operator-configured pool actor whose
-/// pool view should be DECREMENTED on `Event.gasPoolClaim`.  When
-/// `None`, GasPoolClaim is a no-op (gross-inflow semantics
-/// preserved); when `Some(p)`, GasPoolClaim with `resource ∈
-/// {0, 1}` decrements `pool_balances_{eth,bold}[p]`.
+/// The pool tables are fee-inflow totals; `Event.gasPoolClaim` does not
+/// touch them.  A drain here would be checked against an incomplete
+/// inflow record (a pool can also be funded by a plain transfer, which
+/// carries no fee event), so a valid claim could underflow it and halt
+/// the indexer.  The pool's balance is its ledger cell, which the
+/// balance view already keeps exact.
 ///
 /// **Math.**  See the module docstring's dispatch table.
 ///
 /// # Errors
 ///
 /// See [`BudgetDispatchError`].  Credit overflow halts the
-/// batch; drain underflow halts; corrupt cells halt.
+/// batch; corrupt cells halt.
 pub fn dispatch_event(
     tx: &mut dyn CombinedTransactionOps,
     event: &Event,
-    gas_pool_actor: Option<ActorId>,
 ) -> Result<(), BudgetDispatchError> {
     match event {
         Event::DepositWithFeeCredited {
@@ -298,26 +311,14 @@ pub fn dispatch_event(
             sequencer,
             amount,
         } => {
-            // Drain wiring.  If operator configured a
-            // gas_pool_actor, decrement that actor's pool view;
-            // else no-op (preserves gross-inflow semantics).
-            if let Some(pool_actor) = gas_pool_actor {
-                drain_pool(tx, *resource, pool_actor, *amount)?;
-                tracing::debug!(
-                    sequencer,
-                    resource,
-                    amount = %amount,
-                    pool_actor,
-                    "GP.6.4: drained pool actor on gasPoolClaim"
-                );
-            } else {
-                tracing::debug!(
-                    sequencer,
-                    resource,
-                    amount = %amount,
-                    "GP.6.4: gasPoolClaim received but --gas-pool-actor unset; pool view shows gross inflow"
-                );
-            }
+            // The ledger cell carries the outflow; the fee-inflow
+            // tables are gross by definition.
+            tracing::debug!(
+                sequencer,
+                resource,
+                amount = %amount,
+                "GP.6.4: gasPoolClaim observed; pool balance is the ledger cell"
+            );
         }
         Event::BudgetConsumed { actor, amount } => {
             // GP.6.4: track current-epoch consumption.
@@ -351,33 +352,6 @@ fn credit_pool_inflow(
                 pool_actor,
                 amount = %amount,
                 "GP.6.4: pool inflow on unknown resource (not ETH=0 or BOLD=1); silently skipped"
-            );
-        }
-    }
-    Ok(())
-}
-
-/// Drain a pool view, routing to ETH or BOLD based on resource.
-/// Halts on underflow.
-fn drain_pool(
-    tx: &mut dyn CombinedTransactionOps,
-    resource: ResourceId,
-    pool_actor: ActorId,
-    amount: Amount,
-) -> Result<(), BudgetDispatchError> {
-    match resource {
-        RESOURCE_ID_ETH => {
-            tx.debit_pool_eth(pool_actor, amount)?;
-        }
-        RESOURCE_ID_BOLD => {
-            tx.debit_pool_bold(pool_actor, amount)?;
-        }
-        other => {
-            tracing::warn!(
-                resource = other,
-                pool_actor,
-                amount = %amount,
-                "GP.6.4: drain on unknown resource (not ETH=0 or BOLD=1); silently skipped"
             );
         }
     }
@@ -723,7 +697,6 @@ mod tests {
                 budget_grant: 50,
                 deposit_id: 7,
             },
-            None,
         )
         .unwrap();
         tx.commit().unwrap();
@@ -751,7 +724,6 @@ mod tests {
                 budget_increment: 100,
                 pool_actor: 1,
             },
-            None,
         )
         .unwrap();
         tx.commit().unwrap();
@@ -780,7 +752,6 @@ mod tests {
                 budget_increment: 100,
                 pool_actor: 1,
             },
-            None,
         )
         .unwrap();
         tx.commit().unwrap();
@@ -805,7 +776,6 @@ mod tests {
                 actor: 42,
                 amount: 1,
             },
-            None,
         )
         .unwrap();
         tx.commit().unwrap();
@@ -836,7 +806,6 @@ mod tests {
                 actor: 42,
                 amount: 90,
             },
-            None,
         )
         .unwrap();
         tx.commit().unwrap();
@@ -848,71 +817,26 @@ mod tests {
         );
     }
 
-    /// GasPoolClaim with no gas_pool_actor configured: no-op.
+    /// GasPoolClaim leaves the fee-inflow table alone, even one it
+    /// exceeds (a pool funded by a plain transfer): a valid claim must
+    /// never halt the indexer.
     #[test]
-    fn gas_pool_claim_no_actor_is_noop() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut tx = s.begin_combined_tx().unwrap();
-        tx.credit_pool_eth(1, Amount::from_u64(1000)).unwrap();
-        tx.commit().unwrap();
-        let mut tx = s.begin_combined_tx().unwrap();
-        dispatch_event(
-            &mut *tx,
-            &Event::GasPoolClaim {
-                resource: RESOURCE_ID_ETH,
-                sequencer: 2,
-                amount: Amount::from_u64(100),
-            },
-            None,
-        )
-        .unwrap();
-        tx.commit().unwrap();
-        let view = BudgetReadView::new(&s);
-        assert_eq!(view.get_pool_eth(1).unwrap(), Amount::from_u64(1000));
-    }
-
-    /// GasPoolClaim WITH gas_pool_actor configured: drains.
-    #[test]
-    fn gas_pool_claim_with_actor_drains() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut tx = s.begin_combined_tx().unwrap();
-        tx.credit_pool_eth(1, Amount::from_u64(1000)).unwrap();
-        tx.commit().unwrap();
-        let mut tx = s.begin_combined_tx().unwrap();
-        dispatch_event(
-            &mut *tx,
-            &Event::GasPoolClaim {
-                resource: RESOURCE_ID_ETH,
-                sequencer: 2,
-                amount: Amount::from_u64(300),
-            },
-            Some(1),
-        )
-        .unwrap();
-        tx.commit().unwrap();
-        let view = BudgetReadView::new(&s);
-        assert_eq!(view.get_pool_eth(1).unwrap(), Amount::from_u64(700));
-    }
-
-    /// GasPoolClaim drain underflow halts.
-    #[test]
-    fn gas_pool_claim_drain_underflow_halts() {
+    fn gas_pool_claim_leaves_inflow_table_alone() {
         let s = SqliteStorage::open_in_memory().unwrap();
         let mut tx = s.begin_combined_tx().unwrap();
         tx.credit_pool_eth(1, Amount::from_u64(50)).unwrap();
         tx.commit().unwrap();
         let mut tx = s.begin_combined_tx().unwrap();
-        let result = dispatch_event(
+        dispatch_event(
             &mut *tx,
             &Event::GasPoolClaim {
                 resource: RESOURCE_ID_ETH,
                 sequencer: 2,
                 amount: Amount::from_u64(500),
             },
-            Some(1),
-        );
-        assert!(result.is_err());
-        tx.rollback().unwrap();
+        )
+        .unwrap();
+        tx.commit().unwrap();
         let view = BudgetReadView::new(&s);
         assert_eq!(view.get_pool_eth(1).unwrap(), Amount::from_u64(50));
     }
@@ -930,7 +854,6 @@ mod tests {
                 old_value: Amount::from_u64(0),
                 new_value: Amount::from_u64(100),
             },
-            None,
         )
         .unwrap();
         tx.commit().unwrap();
@@ -954,7 +877,6 @@ mod tests {
                 budget_grant: 75,
                 deposit_id: 8,
             },
-            None,
         )
         .unwrap();
         tx.commit().unwrap();
@@ -980,7 +902,6 @@ mod tests {
                 budget_grant: 50,
                 deposit_id: 7,
             },
-            None,
         )
         .unwrap();
         tx.commit().unwrap();
@@ -1220,7 +1141,7 @@ mod tests {
         tags.sort_unstable();
         assert_eq!(tags, (0..=20u8).collect::<Vec<_>>());
         for event in &events {
-            dispatch_event(&mut *tx, event, None).unwrap();
+            dispatch_event(&mut *tx, event).unwrap();
         }
         tx.commit().unwrap();
     }

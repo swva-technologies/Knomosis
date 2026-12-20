@@ -535,7 +535,6 @@ LegalKernel.Encoding.amountValue_roundtrip_empty
 LegalKernel.Encoding.amount_encode_injective
 LegalKernel.Encoding.balanceMap_encode_deterministic_of_equiv
 LegalKernel.Encoding.bool_encode_injective
-LegalKernel.Encoding.bool_roundtrip
 LegalKernel.Encoding.bool_roundtrip_empty
 LegalKernel.Encoding.boundedNat_encode_injective
 LegalKernel.Encoding.boundedNat_roundtrip

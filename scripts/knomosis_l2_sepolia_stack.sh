@@ -145,6 +145,23 @@ log "network:       $(mf '.network') (chainId ${CHAIN_ID})"
 log "deploymentId:  ${DEPLOYMENT_ID}"
 log "bridge:        ${BRIDGE_ADDR}"
 
+# PT.2: the host must admit against the policy table the deployment committed
+# to.  The host runs the kernel with no gas-pool or AMM-reserve genesis flags,
+# so its table is `knomosis policy-table` with none; a manifest naming another
+# table means this stack would admit a different policy than the one deployed.
+# The hash is keccak-256, so a fallback-crypto smoke run cannot check it.
+if [ "${ALLOW_FALLBACK_CRYPTO}" = "1" ]; then
+    log "WARNING: ALLOW_FALLBACK_CRYPTO=1, the policy table is not checked against the manifest"
+else
+    MANIFEST_POLICY_HASH="$(mf '.policyTableHash')" \
+        || die "manifest missing .policyTableHash: redeploy with KNOMOSIS_POLICY_TABLE set (make deploy-sepolia)"
+    HOST_POLICY_HASH="$("${KNOMOSIS_BIN}" policy-table | sed -n 's/^hash //p')"
+    [ -n "${HOST_POLICY_HASH}" ] || die "could not compute the policy-table hash with ${KNOMOSIS_BIN} (a keccak-linked release binary is required)"
+    [ "${HOST_POLICY_HASH}" = "${MANIFEST_POLICY_HASH}" ] \
+        || die "policy table mismatch: the manifest commits to ${MANIFEST_POLICY_HASH}, this host would admit against ${HOST_POLICY_HASH}"
+    log "policy table:  ${HOST_POLICY_HASH} (matches the manifest)"
+fi
+
 # ---------------------------------------------------------------------------
 # Run directory + gateway token
 # ---------------------------------------------------------------------------
@@ -264,7 +281,6 @@ spawn event-subscribe "${RUST_BIN_DIR}/knomosis-event-subscribe" "${SUB_ARGS[@]}
 wait_tcp "${SUBSCRIBE_ADDR}" || die "event-subscribe did not open ${SUBSCRIBE_ADDR}"
 
 INDEXER_ARGS=(--subscribe "${SUBSCRIBE_ADDR}" --storage "${INDEXER_DB}" --epoch-length "${EPOCH_LENGTH}")
-[ -n "${GAS_POOL_ACTOR}" ] && INDEXER_ARGS+=(--gas-pool-actor "${GAS_POOL_ACTOR}")
 spawn indexer "${RUST_BIN_DIR}/knomosis-indexer" "${INDEXER_ARGS[@]}"
 # The gateway opens the indexer SQLite in READ-ONLY mode, which fails if the
 # file does not exist yet — wait for the indexer to create it before starting
