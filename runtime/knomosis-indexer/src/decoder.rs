@@ -217,11 +217,11 @@ impl<'a> Cursor<'a> {
 
     /// Read a CBE amount head (tag 0x06 + 32-byte LE value).
     ///
-    /// The head is 32 bytes because Lean's is: the width is the EVM
-    /// word, so no value the L1 can hold is one the head cannot carry.
-    /// `Amount` is `u128` here and `Nat` on Lean's side, so the top 16
-    /// bytes are REQUIRED to be zero and an over-wide value is a
-    /// decode error, never a truncation.
+    /// The head is 33 bytes (1 tag + 32 LE) because Lean's is: the
+    /// width is the EVM word, so no value the L1 can hold is one the
+    /// head cannot carry.  `Amount` is the 256-bit `knomosis-amount`
+    /// type here and `Nat < 2^256` on Lean's side, so every payload
+    /// decodes losslessly.
     ///
     /// Rejects the uint tag rather than accepting either width — one
     /// logical value must have exactly one byte form, or the state
@@ -258,8 +258,8 @@ impl<'a> Cursor<'a> {
 
     /// Read a CBE uint as a `Nonce` (= `u128`).  A nonce is a
     /// per-actor COUNTER, not a value, so it stays on the 8-byte
-    /// `CBE_TAG_UINT` head even as amounts widen to the 16-byte
-    /// `CBE_TAG_AMOUNT` head.  Previously these fields went through
+    /// `CBE_TAG_UINT` head even as amounts widen to the 33-byte
+    /// (1 tag + 32 LE) `CBE_TAG_AMOUNT` head.  Previously these fields went through
     /// `read_amount`, which would have silently widened them along
     /// with real amounts and desynchronised this decoder from Lean's
     /// `Encoding/Event.lean` (which encodes `oldN`/`newN` as plain
@@ -520,9 +520,10 @@ pub enum EncodeError {
     /// silently truncates such values; the Rust checked path rejects
     /// them so callers can surface the error to the operator.
     ///
-    /// Amounts no longer reach this error: they ride the 16-byte
-    /// amount head, whose range is the full `u128` the Rust type
-    /// already carries, so the checked encoder cannot reject one.
+    /// Amounts no longer reach this error: they ride the 33-byte
+    /// (1 tag + 32 LE) amount head, whose range is the full 256-bit
+    /// `Amount` the Rust type carries, so the checked encoder cannot
+    /// reject one.
     #[error("amount field {value} exceeds 2^64 CBE encoding bound")]
     AmountExceedsBound {
         /// The offending field's value.
@@ -530,9 +531,10 @@ pub enum EncodeError {
     },
 }
 
-/// Encode an `Amount` into `out` on the 16-byte amount head.
+/// Encode an `Amount` into `out` on the 33-byte (1 tag + 32 LE)
+/// amount head.
 ///
-/// Lossless for every `u128`.  The earlier form narrowed to `u64`
+/// Lossless for every 256-bit `Amount`.  The earlier form narrowed to `u64`
 /// and silently dropped the high 64 bits, which is what made two
 /// states differing by `2^64` encode identically.
 fn write_amount(out: &mut Vec<u8>, amount: Amount) {
@@ -1062,7 +1064,7 @@ pub fn encode_event_checked(event: &Event) -> Result<Vec<u8>, EncodeError> {
     Ok(out)
 }
 
-/// Convenience: an Amount value as a fixed-length 16-byte BE u128
+/// Convenience: an Amount value as a fixed-length 32-byte big-endian
 /// byte string suitable for storage as a balance value.  Used by
 /// the balance store and the indexer.  Not part of the CBE wire
 /// format; this is a stable on-disk representation of an Amount

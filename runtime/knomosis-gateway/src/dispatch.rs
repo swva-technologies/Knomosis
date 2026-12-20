@@ -90,9 +90,9 @@ pub fn dispatch(route: &Route, state: &AppState, payload: &RequestPayload) -> Ro
             })
         }
         Route::Pool { pool, resource } => {
-            // The pool view is net of drains iff this is the configured
-            // gas-pool actor (the indexer drains only that one actor; see
-            // `reads::pools` for the operator-echo rationale).
+            // The configured gas-pool actor is served from its ledger
+            // cell (net of every outflow); any other pool from the gross
+            // inflow table (see `reads::pools`).
             let net = state.config.gas_pool_actor == Some(*pool);
             with_reads(state, |reads| {
                 crate::reads::pools::pool_view(reads, *pool, *resource, net)
@@ -369,6 +369,14 @@ mod tests {
             .expect("credit eth");
         tx.commit().expect("commit");
         writer.put(CURSOR_KEY, &7u64.to_be_bytes()).expect("cursor");
+        // The pool's ledger balance after the sequencer's claims: the
+        // net view serves this, not the 500 gross inflow.
+        writer
+            .put(
+                &knomosis_indexer::balance::balance_key(161, 0),
+                &Amount::from_u64(420).to_be_bytes(),
+            )
+            .expect("ledger cell");
 
         // Gateway configured with --gas-pool-actor 161.
         let state = AppState::new(Config {
@@ -411,7 +419,7 @@ mod tests {
         assert_eq!(o.status, 200);
         let v: serde_json::Value = serde_json::from_str(&o.body).expect("json");
         assert_eq!(v["poolId"], "161");
-        assert_eq!(v["balance"], "500");
+        assert_eq!(v["balance"], "420");
         assert_eq!(v["net"], true);
 
         // A different pool → net = false (gross inflows).

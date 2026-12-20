@@ -72,7 +72,9 @@ use knomosis_storage::combined_transaction::{
 use knomosis_storage::storage::Storage;
 
 use crate::balance::{BalanceError, BALANCE_KEY_LEN, BALANCE_KEY_PREFIX, BALANCE_VALUE_LEN};
-use crate::budget_view::{dispatch_epoch_if_crossed, dispatch_event, BudgetDispatchError};
+use crate::budget_view::{
+    dispatch_epoch_if_crossed, dispatch_event, BudgetDispatchError, EPOCH_LENGTH_KEY,
+};
 use crate::cursor::{ensure_identifier, read_cursor, CursorError, CURSOR_KEY, CURSOR_VALUE_LEN};
 use crate::decoder::{amount_from_be_bytes, amount_to_be_bytes, DecodeError};
 use crate::event::{ActorId, Amount, Event, ResourceId};
@@ -148,6 +150,26 @@ pub enum IndexerError {
         current_seq: u64,
         /// The offending seq.
         offending_seq: u64,
+    },
+    /// The database was built under another `--epoch-length`.  The epoch
+    /// tables are scoped by it, so the indexer refuses to start rather
+    /// than mis-scope them (A22-54); rebuild from an empty database to
+    /// change it.
+    #[error(
+        "--epoch-length {configured} differs from the {stored} this database was built under; \
+         rebuild it from an empty database to change the epoch length"
+    )]
+    EpochLengthMismatch {
+        /// The value persisted on first open.
+        stored: u64,
+        /// The value this process was started with.
+        configured: u64,
+    },
+    /// The persisted epoch-length cell has the wrong width (corrupt).
+    #[error("corrupt epoch-length cell: expected 8 bytes, got {actual}")]
+    CorruptEpochLength {
+        /// The cell's length on disk.
+        actual: usize,
     },
     /// `tx.commit()` reported an error but the SQLite-level state
     /// may have partially succeeded; the in-memory cursor was
@@ -251,6 +273,7 @@ impl<'a, S: IndexerStorage + ?Sized> Indexer<'a, S> {
         epoch_length: u64,
     ) -> Result<Self, IndexerError> {
         ensure_identifier(storage, INDEXER_IDENTIFIER)?;
+        ensure_epoch_length(storage, epoch_length)?;
         let cursor = read_cursor(storage)?;
         tracing::info!(
             cursor,
@@ -626,6 +649,39 @@ fn map_combined_err(e: CombinedTransactionError) -> IndexerError {
     }
 }
 
+/// Persist `--epoch-length` on a database's first open and refuse any
+/// later open under a different value (A22-54).  A database written before
+/// the value was persisted adopts the configured one.
+///
+/// # Errors
+///
+/// [`IndexerError::EpochLengthMismatch`] on a different stored value,
+/// [`IndexerError::CorruptEpochLength`] on a cell of the wrong width, or a
+/// storage error.
+pub fn ensure_epoch_length<S: Storage + ?Sized>(
+    storage: &S,
+    configured: u64,
+) -> Result<(), IndexerError> {
+    match storage.get(EPOCH_LENGTH_KEY)? {
+        None => {
+            storage.put(EPOCH_LENGTH_KEY, &configured.to_be_bytes())?;
+            Ok(())
+        }
+        Some(bytes) => {
+            let stored = u64::from_be_bytes(bytes.as_slice().try_into().map_err(|_| {
+                IndexerError::CorruptEpochLength {
+                    actual: bytes.len(),
+                }
+            })?);
+            if stored == configured {
+                Ok(())
+            } else {
+                Err(IndexerError::EpochLengthMismatch { stored, configured })
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Indexer, IndexerError, IndexerStorage};
@@ -660,6 +716,51 @@ mod tests {
         let ix = Indexer::open_with_config(&s, Some(42), 100).unwrap();
         assert_eq!(ix.gas_pool_actor(), Some(42));
         assert_eq!(ix.epoch_length(), 100);
+    }
+
+    /// A22-54: the epoch length is persisted on first open, a reopen under
+    /// the same value succeeds, and one under another value refuses to
+    /// start instead of mis-scoping the epoch tables.
+    #[test]
+    fn reopen_under_another_epoch_length_refuses_to_start() {
+        let s = SqliteStorage::open_in_memory().unwrap();
+        Indexer::open_with_config(&s, None, 100).unwrap();
+        assert!(Indexer::open_with_config(&s, None, 100).is_ok());
+        assert!(matches!(
+            Indexer::open_with_config(&s, None, 200),
+            Err(IndexerError::EpochLengthMismatch {
+                stored: 100,
+                configured: 200
+            })
+        ));
+        // A corrupt cell is refused too.
+        s.put(crate::budget_view::EPOCH_LENGTH_KEY, &[1, 2, 3])
+            .unwrap();
+        assert!(matches!(
+            Indexer::open_with_config(&s, None, 100),
+            Err(IndexerError::CorruptEpochLength { actual: 3 })
+        ));
+    }
+
+    /// A22-53: a corrupt current-epoch cell halts the batch (fails closed)
+    /// rather than reading as epoch 0 and resetting a live epoch's tables.
+    #[test]
+    fn corrupt_current_epoch_cell_halts_the_batch() {
+        let s = SqliteStorage::open_in_memory().unwrap();
+        let mut ix = Indexer::open_with_config(&s, None, 10).unwrap();
+        s.put(crate::budget_view::CURRENT_EPOCH_KEY, &[0xff; 3])
+            .unwrap();
+        let err = ix
+            .apply_batch(
+                1,
+                &[Event::BudgetConsumed {
+                    actor: 42,
+                    amount: 1,
+                }],
+            )
+            .unwrap_err();
+        assert!(matches!(err, IndexerError::BudgetView(_)), "{err}");
+        assert_eq!(ix.cursor(), 0, "the batch did not commit");
     }
 
     /// Reopen preserves the cursor across indexer instances.

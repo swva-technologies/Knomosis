@@ -281,11 +281,10 @@ OPTIONS:
                        the indexer's --epoch-length
                        (env KNX_GW_EPOCH_LENGTH) [default: 0]
     --gas-pool-actor <ID>
-                       Gas-pool actor id (GP.6.4) whose pool view the
-                       indexer drains; MUST match the indexer's
-                       --gas-pool-actor.  A pool view for THIS id is
-                       reported net of drains (net=true); any other id
-                       is gross inflows (net=false)
+                       Gas-pool actor id (GP.6.4).  A pool view for
+                       THIS id is the pool actor's ledger balance, net
+                       of every outflow (net=true); any other id is
+                       the gross inflow table (net=false)
                        (env KNX_GW_GAS_POOL_ACTOR) [default: unset]
     --deployment-id <ID>
                        Deployment identifier echoed in /v1/info
@@ -618,14 +617,13 @@ pub struct Config {
     /// indexer's `--epoch-length` (drift observability; the gateway does
     /// not itself reset epochs — the indexer does).  Default `0`.
     pub epoch_length: u64,
-    /// The gas-pool actor id whose pool view the indexer drains
-    /// (GP.6.4); `Some(id)` makes `GET /v1/pools/{id}` report `net =
-    /// true` (net of drains) and every other pool id `net = false`
-    /// (gross inflows).  MUST match the indexer's `--gas-pool-actor`:
-    /// the indexer does not persist this in the database, so the
-    /// gateway cannot self-verify the match (an operator obligation,
-    /// §9.2, exactly as for the budget echo).  `None` (the default)
-    /// reports every pool view as `net = false`.
+    /// The gas-pool actor id (GP.6.4); `Some(id)` makes `GET
+    /// /v1/pools/{id}` serve that actor's ledger balance, net of every
+    /// outflow, as `net = true`, and every other pool id the gross
+    /// inflow table as `net = false`.  The net value is the kernel's
+    /// balance cell, so it does not depend on the indexer's own
+    /// `--gas-pool-actor` drain setting.  `None` (the default) reports
+    /// every pool view as `net = false`.
     pub gas_pool_actor: Option<u64>,
     /// The deployment identifier echoed in `/v1/info` (`--deployment-id`).
     /// Operator-supplied metadata; defaults to the empty string.

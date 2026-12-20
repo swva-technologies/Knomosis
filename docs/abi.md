@@ -2365,7 +2365,13 @@ WITHOUT `--gas-pool-actor`, tag 18 is a no-op and the pool
 tables track GROSS inflows.  When `--gas-pool-actor <id>` is
 set, tag 18 with `resource ∈ {0, 1}` DECREMENTS
 `pool_balances_{eth,bold}[id]` (halting on underflow), so the
-pool tables track the NET live balance.
+table is fees paid in minus the sequencer's claims.  The kernel
+emits tag 18 on every gas-pool → sequencer transfer
+(`Events.extractEvents`).  Other outflows (budget refunds, AMM
+reclaims, arbitrary transfers) move only the pool actor's
+balance cell, so the gateway's `net: true` pool view reads that
+cell (`balance_key(pool, resource)`), the kernel's own balance
+of the pool.
 
 **Epoch resets ("N actions remaining this epoch").**  The
 indexer persists a `c/current_epoch` cell.  On each batch, the

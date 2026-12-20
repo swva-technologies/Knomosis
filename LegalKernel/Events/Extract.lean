@@ -27,7 +27,7 @@ preserving the actor's balance) emits no balance events, and a
 
 | Action constructor      | Events emitted (when balance changed)                                          |
 |-------------------------|--------------------------------------------------------------------------------|
-| `transfer r s r' a`     | `balanceChanged r s` (if s changed) + `balanceChanged r r'` (if r' changed)    |
+| `transfer r s r' a`     | `balanceChanged r s` (if s changed) + `balanceChanged r r'` (if r' changed); from `gasPoolActor` to `sequencerActor` also `gasPoolClaim r r' δ` (δ = what left the pool, if > 0) |
 | `mint r to a`           | `balanceChanged r to` (if to's balance changed)                                |
 | `burn r fr a`           | `balanceChanged r fr` (if fr's balance changed)                                |
 | `freezeResource r`      | (no event — kernel-level no-op)                                                |
@@ -57,6 +57,7 @@ bug.
 -/
 
 import LegalKernel.Authority.SignedAction
+import LegalKernel.Bridge.AddressBook
 import LegalKernel.Disputes.Types
 import LegalKernel.Events.Types
 
@@ -144,7 +145,16 @@ def actionEvents
     -- nonceAdvanced event.
     let evS := if s_old != s_new then [.balanceChanged r s s_old s_new] else []
     let evR := if r_old != r_new then [.balanceChanged r r' r_old r_new] else []
-    evS ++ evR
+    -- The gas-pool drain (GP.7): the sequencer claiming accrued gas from
+    -- the pool is an ordinary transfer that `gasPoolPolicy` permits, and
+    -- it is the event the indexer's pool view drains on (tag 18).
+    -- Emitted for exactly what left the pool, so a refused transfer (a
+    -- no-op step) emits nothing.
+    let evClaim :=
+      if s == Bridge.gasPoolActor && r' == Bridge.sequencerActor && s_new < s_old then
+        [.gasPoolClaim r r' (s_old - s_new)]
+      else []
+    evS ++ evR ++ evClaim
   | .mint r to _a =>
     let oldV := LegalKernel.getBalance preState  r to
     let newV := LegalKernel.getBalance postState r to

@@ -236,11 +236,11 @@ paths:
         matching the balance endpoints.
 
         The `net` field is `true` only when this `poolId` is the gateway's
-        configured `--gas-pool-actor` (the one actor whose pool the indexer
-        nets of drains); every other pool reports gross inflows
-        (`net = false`). The gateway's `--gas-pool-actor` MUST match the
-        indexer's — the indexer does not persist it, so the gateway cannot
-        self-verify the match (an operator obligation, §9.2).
+        configured `--gas-pool-actor`; that pool's `balance` is then the
+        pool actor's own ledger balance, which is net of every outflow
+        (the sequencer's tag-18 claims, budget refunds, AMM reclaims and
+        any other transfer). Every other pool reports the gross inflow
+        table (fees paid in by tags 16/17/19, `net = false`).
       parameters:
         - $ref: '#/components/parameters/PoolId'
         - $ref: '#/components/parameters/PoolResource'
@@ -815,8 +815,9 @@ components:
       required: [poolId, resource, balance, net, seq]
       description: >-
         Per-(pool-actor, resource) gas-pool ledger (abi.md §11A.4). `resource`
-        is "0" (ETH) or "1" (BOLD). `balance` is net of drains when this pool
-        is the configured gas-pool actor, else gross inflows; `net` says which.
+        is "0" (ETH) or "1" (BOLD). `balance` is the pool actor's ledger balance
+        (net of every outflow) when this pool is the configured gas-pool actor,
+        else gross inflows; `net` says which.
       properties:
         poolId:
           type: string

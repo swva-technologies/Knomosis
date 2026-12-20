@@ -69,7 +69,7 @@
 //! via `?` propagation; the combined transaction rolls back the
 //! entire batch atomically.
 
-use knomosis_storage::budget_storage::CounterValue;
+use knomosis_storage::budget_storage::{BudgetStorageError, CounterValue};
 use knomosis_storage::combined_transaction::{CombinedTransactionError, CombinedTransactionOps};
 use knomosis_storage::sqlite::SqliteStorage;
 
@@ -85,6 +85,13 @@ pub const CURRENT_EPOCH_KEY: &[u8] = b"c/current_epoch";
 /// Fixed width of the current-epoch cell.
 pub const CURRENT_EPOCH_VALUE_LEN: usize = 8;
 
+/// Key in the kv table for the `--epoch-length` the database was built
+/// under.  8-byte BE u64 value, written on first open and checked on every
+/// later one ([`crate::indexer::Indexer::open_with_config`]): the epoch
+/// tables are scoped by `epoch_for_seq(seq, epoch_length)`, so a restart
+/// under another value would silently mis-scope them (A22-54).
+pub const EPOCH_LENGTH_KEY: &[u8] = b"c/epoch_length";
+
 /// Errors surfaced by GP.6.4 dispatch — re-export of the
 /// combined-transaction error type for uniform propagation.
 pub type BudgetDispatchError = CombinedTransactionError;
@@ -94,7 +101,10 @@ pub type BudgetDispatchError = CombinedTransactionError;
 ///
 /// # Errors
 ///
-/// See [`BudgetDispatchError`].
+/// See [`BudgetDispatchError`].  A cell of the wrong width is corruption
+/// and FAILS CLOSED (`CorruptCell`), halting the batch: reading it as
+/// epoch 0 would make the next batch look like an epoch crossing and wipe
+/// a live epoch's grant and consumption counters (A22-53).
 pub fn read_current_epoch(tx: &dyn CombinedTransactionOps) -> Result<u64, BudgetDispatchError> {
     let cell = tx.kv_get(CURRENT_EPOCH_KEY)?;
     match cell {
@@ -104,14 +114,13 @@ pub fn read_current_epoch(tx: &dyn CombinedTransactionOps) -> Result<u64, Budget
             buf.copy_from_slice(&bytes);
             Ok(u64::from_be_bytes(buf))
         }
-        Some(bytes) => {
-            tracing::warn!(
-                actual_len = bytes.len(),
-                expected_len = CURRENT_EPOCH_VALUE_LEN,
-                "corrupt current_epoch cell: treating as 0; restart indexer to recover"
-            );
-            Ok(0)
+        Some(bytes) => Err(BudgetStorageError::CorruptCell {
+            table: "current_epoch",
+            actor: 0,
+            expected: CURRENT_EPOCH_VALUE_LEN,
+            actual: bytes.len(),
         }
+        .into()),
     }
 }
 

@@ -135,10 +135,14 @@ fn start_harness_cfg(
         .unwrap();
     tx.commit().unwrap();
     writer.put(CURRENT_EPOCH_KEY, &3u64.to_be_bytes()).unwrap();
-    // Pool 161: ETH 1000.
+    // Pool 161: ETH 1000 gross inflow; its ledger balance after the
+    // sequencer's claims is 640 (what the net view serves).
     let mut tx = writer.combined_transaction().unwrap();
     tx.credit_pool_eth(161, Amount::from_u64(1000)).unwrap();
     tx.commit().unwrap();
+    writer
+        .put(&balance_key(161, 0), &Amount::from_u64(640).to_be_bytes())
+        .unwrap();
     // Cursor.
     writer.put(CURSOR_KEY, &42u64.to_be_bytes()).unwrap();
 
@@ -380,7 +384,7 @@ fn single_balance_and_budget_and_pool_endpoints() {
     assert_eq!(r.status, 200);
     let v = r.json();
     assert_eq!(v["poolId"], "161");
-    assert_eq!(v["balance"], "1000");
+    assert_eq!(v["balance"], "640");
     assert_eq!(v["net"], true);
 
     // A different pool → net = false (gross).

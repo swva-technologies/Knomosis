@@ -935,11 +935,15 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "The gas-pool drain event (tag 18) is never emitted, so `pool_balances_*` are monotone-increasing gross inflows and the gateway serves them as `net: true`"
   severity: major
-  status: open
+  status: closed
   owner: CK.7
   evidence:
-    - file: LegalKernel/Events/Types.lean
-    - note: "extractEvents still never emits gasPoolClaim (tag 18) and the indexer's pool view is gross inflow; CK.7 emits it and drains the view"
+    - file: LegalKernel/Events/Extract.lean
+    - file: runtime/knomosis-gateway/src/reads/pools.rs
+    - test: LegalKernel/Test/Events/Extract.lean::transferEmitsThreeEvents
+    - test: LegalKernel/Test/Events/Extract.lean::ordinaryTransferEmitsNoPoolClaim
+    - test: runtime/knomosis-gateway/src/reads/pools.rs::net_view_reads_the_ledger_cell_for_both_resources
+    - note: "extractEvents emits gasPoolClaim on every gas-pool to sequencer transfer, and the net:true pool view is the pool actor's ledger cell, net of every outflow"
 
 - id: A22-31
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1182,21 +1186,21 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "`read_current_epoch` fails open on a corrupt cell, silently wiping a live epoch's grant/consumption counters"
   severity: minor
-  status: open
+  status: closed
   owner: CK.7
   evidence:
     - file: runtime/knomosis-indexer/src/budget_view.rs
-    - note: "read_current_epoch still treats a corrupt cell as epoch 0 with a warning instead of failing closed"
+    - test: runtime/knomosis-indexer/src/indexer.rs::corrupt_current_epoch_cell_halts_the_batch
 
 - id: A22-54
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "`--epoch-length` is neither persisted nor validated, so a restart under a different value silently mis-scopes the per-epoch budget tables"
   severity: minor
-  status: open
+  status: closed
   owner: CK.7
   evidence:
-    - file: runtime/knomosis-indexer/src/budget_view.rs
-    - note: "--epoch-length is neither persisted nor checked against the stored value on restart"
+    - file: runtime/knomosis-indexer/src/indexer.rs
+    - test: runtime/knomosis-indexer/src/indexer.rs::reopen_under_another_epoch_length_refuses_to_start
 
 - id: A22-55
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1272,11 +1276,12 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "CBE amount-head constants are documented at 17 bytes while the code and the Lean authority use 33"
   severity: informational
-  status: open
+  status: closed
   owner: CK.7
   evidence:
     - file: runtime/knomosis-indexer/src/decoder.rs
-    - note: "AMOUNT_HEAD_LEN's doc is fixed (1 + 32); write_amount still says '16-byte amount head' and 'lossless for every u128', and KnomosisBridge.sol's leaf layout comment still says 17 bytes"
+    - file: solidity/src/contracts/KnomosisBridge.sol
+    - note: "Every amount-head comment now says 33 bytes (1 tag + 32 LE) and a 256-bit range"
 
 - id: A22-63
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder

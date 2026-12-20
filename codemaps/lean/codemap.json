@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "fd838f186ab454c302b9ab03a1082f82484a747da0711a1265d22ac59c59b412"
+    "source_digest": "09de6094a205c06b07a94118ed525e83addd41f67cdd0aed25a82a358786ea5f"
   },
   "summary": {
     "module_count": 369,
-    "declaration_count": 6195
+    "declaration_count": 6199
   },
   "modules": [
     {
@@ -19967,19 +19967,19 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 64,
+          "line": 65,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Events",
-          "line": 65,
+          "line": 66,
           "called": []
         },
         {
           "kind": "def",
           "name": "balanceChangeEvents",
-          "line": 89,
+          "line": 90,
           "called": [
             "ActorId",
             "Event",
@@ -19989,7 +19989,7 @@
         {
           "kind": "def",
           "name": "affectedActors",
-          "line": 124,
+          "line": 125,
           "called": [
             "ActorId",
             "ResourceId"
@@ -19998,7 +19998,7 @@
         {
           "kind": "def",
           "name": "actionEvents",
-          "line": 131,
+          "line": 132,
           "called": [
             "Action",
             "Event",
@@ -20027,7 +20027,7 @@
         {
           "kind": "def",
           "name": "extractEvents",
-          "line": 387,
+          "line": 397,
           "called": [
             "Event",
             "ExtendedState",
@@ -20052,7 +20052,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_nonempty",
-          "line": 587,
+          "line": 597,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -20062,7 +20062,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_freeze_only_nonce",
-          "line": 607,
+          "line": 617,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -20078,7 +20078,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_replaceKey_emits_registration",
-          "line": 621,
+          "line": 631,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -20093,7 +20093,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_deposit_emits_credited",
-          "line": 648,
+          "line": 658,
           "called": [
             "ActorId",
             "Amount",
@@ -20108,7 +20108,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_withdraw_emits_requested",
-          "line": 671,
+          "line": 681,
           "called": [
             "ActorId",
             "Amount",
@@ -20124,7 +20124,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_declareLocalPolicy_emits_localPolicyDeclared",
-          "line": 701,
+          "line": 711,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -20136,7 +20136,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_revokeLocalPolicy_emits_localPolicyRevoked",
-          "line": 721,
+          "line": 731,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -20148,7 +20148,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_faultProofChallenge_emits_gameOpened",
-          "line": 748,
+          "line": 758,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -20160,7 +20160,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_faultProofResolution_emits_gameSettled",
-          "line": 771,
+          "line": 781,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -20172,7 +20172,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_depositWithFee_emits_credited",
-          "line": 802,
+          "line": 812,
           "called": [
             "ActorId",
             "Amount",
@@ -20189,7 +20189,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_depositWithFee_emits_reserveSeeded",
-          "line": 832,
+          "line": 842,
           "called": [
             "ActorId",
             "Amount",
@@ -20206,7 +20206,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_topUpActionBudget_emits_topUp",
-          "line": 858,
+          "line": 868,
           "called": [
             "ActorId",
             "Amount",
@@ -20223,7 +20223,7 @@
         {
           "kind": "theorem",
           "name": "extractEvents_emits_budgetConsumed_for_non_bridge_signer",
-          "line": 895,
+          "line": 905,
           "called": [
             "Events",
             "ExtendedState",
@@ -20275,7 +20275,7 @@
         {
           "kind": "def",
           "name": "Event.tag",
-          "line": 342,
+          "line": 344,
           "called": [
             "Event"
           ]
@@ -20283,7 +20283,7 @@
         {
           "kind": "def",
           "name": "Event.isBalanceChange",
-          "line": 373,
+          "line": 375,
           "called": [
             "Event"
           ]
@@ -20291,7 +20291,7 @@
         {
           "kind": "def",
           "name": "Event.isRegistryChange",
-          "line": 379,
+          "line": 381,
           "called": [
             "Event"
           ]
@@ -20299,7 +20299,7 @@
         {
           "kind": "def",
           "name": "Event.actor",
-          "line": 386,
+          "line": 388,
           "called": [
             "ActorId",
             "Event"
@@ -20308,7 +20308,7 @@
         {
           "kind": "def",
           "name": "Event.resource",
-          "line": 422,
+          "line": 424,
           "called": [
             "Event",
             "ResourceId"
@@ -20317,7 +20317,7 @@
         {
           "kind": "def",
           "name": "Event.isDisputeEvent",
-          "line": 438,
+          "line": 440,
           "called": [
             "Event"
           ]
@@ -20325,7 +20325,7 @@
         {
           "kind": "def",
           "name": "Event.isRewardIssued",
-          "line": 450,
+          "line": 452,
           "called": [
             "Event"
           ]
@@ -20333,7 +20333,7 @@
         {
           "kind": "def",
           "name": "Event.isBridgeEvent",
-          "line": 457,
+          "line": 459,
           "called": [
             "Event"
           ]
@@ -20341,7 +20341,7 @@
         {
           "kind": "def",
           "name": "Event.isLocalPolicyEvent",
-          "line": 466,
+          "line": 468,
           "called": [
             "Event"
           ]
@@ -20349,7 +20349,7 @@
         {
           "kind": "def",
           "name": "Event.isFaultProofEvent",
-          "line": 474,
+          "line": 476,
           "called": [
             "Event",
             "Events",
@@ -59019,7 +59019,7 @@
     {
       "module": "LegalKernel.Test.Events.Extract",
       "path": "LegalKernel/Test/Events/Extract.lean",
-      "declaration_count": 39,
+      "declaration_count": 43,
       "declarations": [
         {
           "kind": "namespace",
@@ -59068,11 +59068,11 @@
         {
           "kind": "def",
           "name": "transferEmitsThreeEvents",
-          "line": 50,
+          "line": 53,
           "called": [
+            "Event",
             "SignedAction",
             "TestCase",
-            "assertEq",
             "dummySig",
             "extractEvents",
             "postTransfer",
@@ -59082,8 +59082,58 @@
         },
         {
           "kind": "def",
+          "name": "preStateActorFive",
+          "line": 69,
+          "called": [
+            "ExtendedState",
+            "KeyRegistry.empty",
+            "base",
+            "setBalance"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "postTransferFiveToSix",
+          "line": 75,
+          "called": [
+            "ExtendedState",
+            "KeyRegistry.empty",
+            "base",
+            "setBalance"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ordinaryTransferEmitsNoPoolClaim",
+          "line": 83,
+          "called": [
+            "Event",
+            "SignedAction",
+            "TestCase",
+            "dummySig",
+            "extractEvents",
+            "postTransferFiveToSix",
+            "preStateActorFive",
+            "transfer"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "refusedPoolTransferEmitsNoClaim",
+          "line": 97,
+          "called": [
+            "SignedAction",
+            "TestCase",
+            "dummySig",
+            "extractEvents",
+            "preStateOneHundred",
+            "transfer"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "freezeOneEvent",
-          "line": 63,
+          "line": 108,
           "called": [
             "Event",
             "ExtendedState",
@@ -59099,7 +59149,7 @@
         {
           "kind": "def",
           "name": "bridgeActorEmitsNoBudgetConsumed",
-          "line": 88,
+          "line": 133,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59114,7 +59164,7 @@
         {
           "kind": "def",
           "name": "zeroActionCostEmitsNoBudgetConsumed",
-          "line": 111,
+          "line": 156,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59129,7 +59179,7 @@
         {
           "kind": "def",
           "name": "emitsBudgetConsumedAPI",
-          "line": 133,
+          "line": 178,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59144,7 +59194,7 @@
         {
           "kind": "def",
           "name": "replaceKeyTwoEvents",
-          "line": 149,
+          "line": 194,
           "called": [
             "ExtendedState",
             "PublicKey",
@@ -59159,7 +59209,7 @@
         {
           "kind": "def",
           "name": "mintTwoEvents",
-          "line": 165,
+          "line": 210,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59177,7 +59227,7 @@
         {
           "kind": "def",
           "name": "burnTwoEvents",
-          "line": 180,
+          "line": 225,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59195,7 +59245,7 @@
         {
           "kind": "def",
           "name": "rewardThreeEvents",
-          "line": 197,
+          "line": 242,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59213,7 +59263,7 @@
         {
           "kind": "def",
           "name": "rewardZeroAmountEmitsRewardIssued",
-          "line": 215,
+          "line": 260,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59230,7 +59280,7 @@
         {
           "kind": "def",
           "name": "transferNoRewardIssued",
-          "line": 230,
+          "line": 275,
           "called": [
             "Event.isRewardIssued",
             "ExtendedState",
@@ -59248,7 +59298,7 @@
         {
           "kind": "def",
           "name": "selfTransferOneEvent",
-          "line": 248,
+          "line": 293,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59263,7 +59313,7 @@
         {
           "kind": "def",
           "name": "determinism",
-          "line": 263,
+          "line": 308,
           "called": [
             "SignedAction",
             "TestCase",
@@ -59277,7 +59327,7 @@
         {
           "kind": "def",
           "name": "nonemptyAPI",
-          "line": 274,
+          "line": 319,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59289,7 +59339,7 @@
         {
           "kind": "def",
           "name": "depositEmitsCredited",
-          "line": 286,
+          "line": 331,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59307,7 +59357,7 @@
         {
           "kind": "def",
           "name": "withdrawEmitsRequested",
-          "line": 302,
+          "line": 347,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59325,7 +59375,7 @@
         {
           "kind": "def",
           "name": "depositZeroAmountEmitsCredited",
-          "line": 318,
+          "line": 363,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59340,7 +59390,7 @@
         {
           "kind": "def",
           "name": "depositEmitsCreditedAPI",
-          "line": 331,
+          "line": 376,
           "called": [
             "ActorId",
             "Amount",
@@ -59357,7 +59407,7 @@
         {
           "kind": "def",
           "name": "withdrawEmitsRequestedAPI",
-          "line": 346,
+          "line": 391,
           "called": [
             "ActorId",
             "Amount",
@@ -59375,7 +59425,7 @@
         {
           "kind": "def",
           "name": "declareEmitsLocalPolicyDeclared",
-          "line": 363,
+          "line": 408,
           "called": [
             "ExtendedState",
             "LocalPolicy",
@@ -59390,7 +59440,7 @@
         {
           "kind": "def",
           "name": "revokeEmitsLocalPolicyRevoked",
-          "line": 377,
+          "line": 422,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59404,7 +59454,7 @@
         {
           "kind": "def",
           "name": "declareTwoEvents",
-          "line": 391,
+          "line": 436,
           "called": [
             "ExtendedState",
             "LocalPolicy",
@@ -59419,7 +59469,7 @@
         {
           "kind": "def",
           "name": "revokeTwoEvents",
-          "line": 406,
+          "line": 451,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59433,7 +59483,7 @@
         {
           "kind": "def",
           "name": "lpEventCarriesSigner",
-          "line": 420,
+          "line": 465,
           "called": [
             "ExtendedState",
             "LocalPolicy",
@@ -59447,7 +59497,7 @@
         {
           "kind": "def",
           "name": "lpEventDeterministic",
-          "line": 437,
+          "line": 482,
           "called": [
             "ExtendedState",
             "LocalPolicy",
@@ -59461,7 +59511,7 @@
         {
           "kind": "def",
           "name": "declareEmitsAPI",
-          "line": 452,
+          "line": 497,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -59476,7 +59526,7 @@
         {
           "kind": "def",
           "name": "revokeEmitsAPI",
-          "line": 465,
+          "line": 510,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -59490,7 +59540,7 @@
         {
           "kind": "def",
           "name": "preBulkWithLiveZero",
-          "line": 495,
+          "line": 540,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59501,7 +59551,7 @@
         {
           "kind": "def",
           "name": "distributeOthersEmitsPerRecipient",
-          "line": 511,
+          "line": 556,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -59519,7 +59569,7 @@
         {
           "kind": "def",
           "name": "affectedActorsIsTheRecipientList",
-          "line": 544,
+          "line": 589,
           "called": [
             "ResourceId",
             "TestCase",
@@ -59532,7 +59582,7 @@
         {
           "kind": "def",
           "name": "proportionalDiluteEmitsPerChangedRecipient",
-          "line": 563,
+          "line": 608,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59551,7 +59601,7 @@
         {
           "kind": "def",
           "name": "reserveSwapEmitsFourLegsAndSemantic",
-          "line": 604,
+          "line": 649,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59570,7 +59620,7 @@
         {
           "kind": "def",
           "name": "rejectedReserveSwapEmitsNoBalanceLegs",
-          "line": 651,
+          "line": 696,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -59588,7 +59638,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 671,
+          "line": 716,
           "called": [
             "ExtractTests",
             "LegalKernel.Test.Events",
@@ -59610,7 +59660,9 @@
             "lpEventDeterministic",
             "mintTwoEvents",
             "nonemptyAPI",
+            "ordinaryTransferEmitsNoPoolClaim",
             "proportionalDiluteEmitsPerChangedRecipient",
+            "refusedPoolTransferEmitsNoClaim",
             "rejectedReserveSwapEmitsNoBalanceLegs",
             "replaceKeyTwoEvents",
             "reserveSwapEmitsFourLegsAndSemantic",
