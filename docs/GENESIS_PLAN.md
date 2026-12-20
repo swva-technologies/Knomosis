@@ -1605,10 +1605,14 @@ their own combinator.
 **Policy as data.** A predicate cannot be hashed, pinned on L1,
 encoded for another stack or inspected, so a deployment states its
 authority as a `PolicyTable` (`LegalKernel/Authority/PolicyTable.lean`):
-one row per restricted signer listing the permitted action kinds
-(`Action.tag`), an optional resource scope and, for `transfer`, a
-sender-is-signer flag, a receiver list and per-resource amount caps,
-plus a default for every signer without a row.
+one row per restricted signer and a default rule for every signer
+without a row.  A rule is a list of per-kind grants (`Action.tag`), each
+with an optional resource scope, a self-bound flag (the action's
+principal, such as a transfer's sender or a swap's user, must be the
+signer), an optional counterparty list (a transfer's receiver, a swap's
+reserve) and per-resource amount caps, plus whether kinds with no grant
+are allowed; so the default rule can bind every signer, such as the AMM
+swap binding does.
 `PolicyTable.toPolicy` turns the table into the `AuthorityPolicy` the
 kernel consults.  Two properties are decidable by evaluation:
 `BridgeBackedPolicy bridged t` (no signer may create supply on a
@@ -1621,7 +1625,7 @@ gas-pool and AMM-reserve policies are re-expressed as tables in
 predicate it replaces.  A table is committed to by
 `PolicyTable.hash = hashBytes ("knomosis/policy-table/v1" ++ bytes)`
 over its canonical encoding (`LegalKernel/Encoding/PolicyTable.lean`:
-bounded lists, rows strictly ascending by signer; the decoder accepts
+bounded lists, each strictly ascending by its key; the decoder accepts
 exactly the canonical tables, `PolicyTable.decode_encode` and
 `PolicyTable.encode_injective`).  The Rust
 (`knomosis-l1-ingest/src/policy_table.rs`) and Solidity

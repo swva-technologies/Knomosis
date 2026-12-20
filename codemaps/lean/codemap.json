@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "b6c1475c436d7a422f8a567d4fe118742ed45ddd47683b164c90d18ab166c25e"
+    "source_digest": "223d3d86128429bcdb8b59a237828ecd9b293285aad933aefbc52d615da8134e"
   },
   "summary": {
-    "module_count": 373,
-    "declaration_count": 6235
+    "module_count": 375,
+    "declaration_count": 6303
   },
   "modules": [
     {
@@ -2240,18 +2240,18 @@
     {
       "module": "LegalKernel.Authority.PolicyTable",
       "path": "LegalKernel/Authority/PolicyTable.lean",
-      "declaration_count": 18,
+      "declaration_count": 31,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Authority",
-          "line": 51,
+          "line": 55,
           "called": []
         },
         {
           "kind": "def",
           "name": "Action.resource?",
-          "line": 60,
+          "line": 64,
           "called": [
             "Action",
             "ResourceId",
@@ -2268,20 +2268,60 @@
         },
         {
           "kind": "def",
+          "name": "Action.principal?",
+          "line": 80,
+          "called": [
+            "Action",
+            "ActorId",
+            "burn",
+            "reserveSwap",
+            "sender",
+            "transfer",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Action.counterparty?",
+          "line": 90,
+          "called": [
+            "Action",
+            "ActorId",
+            "receiver",
+            "reserveSwap",
+            "transfer"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Action.amount?",
+          "line": 97,
+          "called": [
+            "Action",
+            "Amount",
+            "burn",
+            "mint",
+            "reward",
+            "transfer",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "supplyCreatingTags",
-          "line": 76,
+          "line": 109,
           "called": []
         },
         {
           "kind": "def",
           "name": "bulkTags",
-          "line": 82,
+          "line": 115,
           "called": []
         },
         {
           "kind": "structure",
-          "name": "PolicyRow",
-          "line": 87,
+          "name": "KindGrant",
+          "line": 120,
           "called": [
             "ActorId",
             "Amount",
@@ -2290,29 +2330,98 @@
         },
         {
           "kind": "structure",
-          "name": "PolicyTable",
-          "line": 105,
+          "name": "PolicyRule",
+          "line": 139,
           "called": [
-            "PolicyRow"
+            "KindGrant"
           ]
         },
         {
           "kind": "def",
-          "name": "PolicyRow.allows",
-          "line": 117,
+          "name": "PolicyRule.allowAll",
+          "line": 147,
+          "called": [
+            "PolicyRule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyRule.deny",
+          "line": 150,
+          "called": [
+            "PolicyRule"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "PolicyRow",
+          "line": 153,
+          "called": [
+            "ActorId",
+            "PolicyRule"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "PolicyTable",
+          "line": 161,
+          "called": [
+            "PolicyRow",
+            "PolicyRule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "KindGrant.allows",
+          "line": 173,
           "called": [
             "Action",
             "ActorId",
-            "PolicyRow",
-            "receiver",
-            "sender",
-            "transfer"
+            "KindGrant"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyRule.grantFor",
+          "line": 193,
+          "called": [
+            "KindGrant",
+            "PolicyRule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyRule.allows",
+          "line": 197,
+          "called": [
+            "Action",
+            "ActorId",
+            "PolicyRule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyTable.ruleFor",
+          "line": 203,
+          "called": [
+            "ActorId",
+            "PolicyRule",
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyTable.rules",
+          "line": 209,
+          "called": [
+            "PolicyRule",
+            "PolicyTable"
           ]
         },
         {
           "kind": "def",
           "name": "PolicyTable.permits",
-          "line": 135,
+          "line": 213,
           "called": [
             "Action",
             "ActorId",
@@ -2322,7 +2431,7 @@
         {
           "kind": "def",
           "name": "PolicyTable.toPolicy",
-          "line": 141,
+          "line": 217,
           "called": [
             "AuthorityPolicy",
             "PolicyTable"
@@ -2331,7 +2440,7 @@
         {
           "kind": "def",
           "name": "PolicyTable.WellFormed",
-          "line": 146,
+          "line": 222,
           "called": [
             "PolicyTable"
           ]
@@ -2339,7 +2448,7 @@
         {
           "kind": "theorem",
           "name": "PolicyTable.toPolicy_authorized_iff",
-          "line": 153,
+          "line": 229,
           "called": [
             "Action",
             "ActorId",
@@ -2348,42 +2457,53 @@
         },
         {
           "kind": "theorem",
-          "name": "PolicyTable.permits_of_no_row",
-          "line": 158,
+          "name": "PolicyTable.ruleFor_mem",
+          "line": 234,
           "called": [
-            "Action",
             "ActorId",
             "PolicyTable",
-            "PolicyTable.permits"
+            "PolicyTable.ruleFor",
+            "PolicyTable.rules"
           ]
         },
         {
           "kind": "theorem",
-          "name": "PolicyTable.permits_kind",
-          "line": 167,
+          "name": "PolicyTable.permits_of_no_row",
+          "line": 242,
           "called": [
             "Action",
             "ActorId",
-            "PolicyRow.allows",
             "PolicyTable",
-            "PolicyTable.permits"
+            "PolicyTable.permits",
+            "PolicyTable.ruleFor"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "PolicyRule.allows_cases",
+          "line": 251,
+          "called": [
+            "Action",
+            "ActorId",
+            "PolicyRule",
+            "PolicyRule.allows"
           ]
         },
         {
           "kind": "def",
-          "name": "PolicyRow.bridgeBacked",
-          "line": 186,
+          "name": "PolicyRule.bridgeBacked",
+          "line": 266,
           "called": [
-            "PolicyRow",
+            "PolicyRule",
             "ResourceId"
           ]
         },
         {
           "kind": "def",
           "name": "BridgeBackedPolicy",
-          "line": 196,
+          "line": 277,
           "called": [
-            "PolicyRow.bridgeBacked",
+            "PolicyRule.bridgeBacked",
             "PolicyTable",
             "ResourceId"
           ]
@@ -2391,37 +2511,47 @@
         {
           "kind": "theorem",
           "name": "bridgeBacked_forbids_supply_creation",
-          "line": 208,
+          "line": 290,
           "called": [
             "Action",
             "ActorId",
             "BridgeBackedPolicy",
-            "PolicyRow.allows",
+            "KindGrant.allows",
+            "PolicyRule.allows_cases",
             "PolicyTable",
-            "PolicyTable.permits_kind",
             "ResourceId",
             "supplyCreatingTags"
           ]
         },
         {
           "kind": "def",
-          "name": "AdjudicableOnly",
-          "line": 233,
+          "name": "PolicyRule.adjudicableOnly",
+          "line": 317,
           "called": [
+            "PolicyRule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "AdjudicableOnly",
+          "line": 322,
+          "called": [
+            "PolicyRule.adjudicableOnly",
             "PolicyTable"
           ]
         },
         {
           "kind": "theorem",
           "name": "adjudicableOnly_forbids_bulk",
-          "line": 243,
+          "line": 331,
           "called": [
             "Action",
             "ActorId",
             "AdjudicableOnly",
             "LegalKernel.Authority",
+            "PolicyRule.adjudicableOnly",
+            "PolicyRule.allows_cases",
             "PolicyTable",
-            "PolicyTable.permits_kind",
             "bulkTags"
           ]
         }
@@ -10793,7 +10923,7 @@
     {
       "module": "LegalKernel.Bridge.PolicyTables",
       "path": "LegalKernel/Bridge/PolicyTables.lean",
-      "declaration_count": 7,
+      "declaration_count": 8,
       "declarations": [
         {
           "kind": "namespace",
@@ -10813,12 +10943,11 @@
         },
         {
           "kind": "def",
-          "name": "gasPoolTable",
-          "line": 44,
+          "name": "gasPoolGrant",
+          "line": 43,
           "called": [
             "Amount",
-            "PolicyTable",
-            "gasPoolActor",
+            "KindGrant",
             "mBold",
             "mEth",
             "sequencerActor"
@@ -10826,8 +10955,21 @@
         },
         {
           "kind": "def",
+          "name": "gasPoolTable",
+          "line": 52,
+          "called": [
+            "Amount",
+            "PolicyTable",
+            "gasPoolActor",
+            "gasPoolGrant",
+            "mBold",
+            "mEth"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "ammReserveTable",
-          "line": 55,
+          "line": 59,
           "called": [
             "PolicyTable",
             "ammReserveActor"
@@ -10836,12 +10978,16 @@
         {
           "kind": "theorem",
           "name": "unrestrictedTable_agrees",
-          "line": 60,
+          "line": 64,
           "called": [
             "Action",
             "ActorId",
             "AuthorityPolicy.unrestricted",
+            "PolicyRule.allowAll",
+            "PolicyRule.allows",
+            "PolicyRule.grantFor",
             "PolicyTable.permits",
+            "PolicyTable.ruleFor",
             "PolicyTable.toPolicy",
             "unrestrictedTable"
           ]
@@ -10849,18 +10995,26 @@
         {
           "kind": "theorem",
           "name": "gasPoolTable_agrees",
-          "line": 74,
+          "line": 78,
           "called": [
             "Action",
+            "Action.amount?",
+            "Action.counterparty?",
+            "Action.principal?",
             "Action.resource?",
             "Action.tag",
             "ActorId",
             "Amount",
-            "PolicyRow.allows",
+            "KindGrant.allows",
+            "PolicyRule.allowAll",
+            "PolicyRule.allows",
+            "PolicyRule.grantFor",
             "PolicyTable.permits",
+            "PolicyTable.ruleFor",
             "gasPoolActor",
             "gasPoolActorAuthorized",
             "gasPoolAuthorityPolicy",
+            "gasPoolGrant",
             "gasPoolTable",
             "mBold",
             "mEth",
@@ -10874,13 +11028,17 @@
         {
           "kind": "theorem",
           "name": "ammReserveTable_agrees",
-          "line": 102,
+          "line": 110,
           "called": [
             "Action",
             "ActorId",
             "LegalKernel.Bridge",
-            "PolicyRow.allows",
+            "PolicyRule.allowAll",
+            "PolicyRule.allows",
+            "PolicyRule.deny",
+            "PolicyRule.grantFor",
             "PolicyTable.permits",
+            "PolicyTable.ruleFor",
             "ammReserveActor",
             "ammReserveActorAuthorized",
             "ammReserveTable"
@@ -19169,6 +19327,421 @@
             "LocalPolicy.encodeAsBytes",
             "LocalPolicy.fieldsBounded",
             "lookup"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Encoding.PolicyTable",
+      "path": "LegalKernel/Encoding/PolicyTable.lean",
+      "declaration_count": 37,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 53,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Encoding",
+          "line": 54,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.Runtime"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "MAX_POLICY_ROWS",
+          "line": 62,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "MAX_POLICY_KINDS",
+          "line": 65,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "MAX_POLICY_SCOPE",
+          "line": 68,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "MAX_POLICY_CAPS",
+          "line": 71,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "scopeCanonical",
+          "line": 75,
+          "called": [
+            "MAX_POLICY_SCOPE"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "KindGrant.isCanonical",
+          "line": 81,
+          "called": [
+            "KindGrant",
+            "MAX_POLICY_CAPS",
+            "scopeCanonical"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyRule.isCanonical",
+          "line": 91,
+          "called": [
+            "KindGrant.isCanonical",
+            "MAX_POLICY_KINDS",
+            "PolicyRule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyTable.isCanonical",
+          "line": 98,
+          "called": [
+            "MAX_POLICY_ROWS",
+            "PolicyRule.isCanonical",
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "PolicyTable.wellFormed_of_isCanonical",
+          "line": 105,
+          "called": [
+            "PolicyTable",
+            "PolicyTable.isCanonical"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "encodeCap",
+          "line": 114,
+          "called": [
+            "Amount",
+            "ResourceId",
+            "Stream",
+            "encodeAmount"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "decodeCap",
+          "line": 118,
+          "called": [
+            "Amount",
+            "DecodeError",
+            "ResourceId",
+            "Stream",
+            "decodeAmount"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "capEncodable",
+          "line": 128,
+          "called": [
+            "Amount",
+            "Encodable",
+            "ResourceId",
+            "decode",
+            "decodeCap",
+            "encode",
+            "encodeCap"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "KindGrant.encode",
+          "line": 135,
+          "called": [
+            "Amount",
+            "KindGrant",
+            "ResourceId",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "KindGrant.decode",
+          "line": 144,
+          "called": [
+            "Amount",
+            "DecodeError",
+            "KindGrant",
+            "ResourceId",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "instEncodableKindGrant",
+          "line": 162,
+          "called": [
+            "Encodable",
+            "KindGrant",
+            "KindGrant.decode",
+            "KindGrant.encode",
+            "decode",
+            "encode"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyRule.encode",
+          "line": 167,
+          "called": [
+            "KindGrant",
+            "PolicyRule",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyRule.decode",
+          "line": 172,
+          "called": [
+            "DecodeError",
+            "KindGrant",
+            "PolicyRule",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "instEncodablePolicyRule",
+          "line": 180,
+          "called": [
+            "Encodable",
+            "PolicyRule",
+            "PolicyRule.decode",
+            "PolicyRule.encode",
+            "decode",
+            "encode"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyRow.encode",
+          "line": 185,
+          "called": [
+            "PolicyRow",
+            "PolicyRule",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyRow.decode",
+          "line": 190,
+          "called": [
+            "DecodeError",
+            "PolicyRow",
+            "PolicyRule",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "instEncodablePolicyRow",
+          "line": 198,
+          "called": [
+            "Encodable",
+            "PolicyRow",
+            "PolicyRow.decode",
+            "PolicyRow.encode",
+            "decode",
+            "encode"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyTable.encode",
+          "line": 203,
+          "called": [
+            "PolicyRow",
+            "PolicyRule",
+            "PolicyTable",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyTable.decode",
+          "line": 209,
+          "called": [
+            "DecodeError",
+            "PolicyRow",
+            "PolicyRule",
+            "PolicyTable",
+            "PolicyTable.isCanonical",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "instEncodablePolicyTable",
+          "line": 223,
+          "called": [
+            "Encodable",
+            "PolicyTable",
+            "PolicyTable.decode",
+            "PolicyTable.encode",
+            "decode",
+            "encode"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "pow8_lt_bound",
+          "line": 229,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "optionUInt64List_roundtrip",
+          "line": 234,
+          "called": [
+            "Stream",
+            "cbeTagArray",
+            "cborHeadRoundtrip_append",
+            "list_roundtrip",
+            "pow8_lt_bound",
+            "scopeCanonical",
+            "uInt64_roundtrip"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "KindGrant.decode_encode",
+          "line": 253,
+          "called": [
+            "ElemRoundtripIn",
+            "KindGrant",
+            "KindGrant.decode",
+            "KindGrant.encode",
+            "KindGrant.isCanonical",
+            "Stream",
+            "amount_roundtrip",
+            "bool_roundtrip",
+            "decodeCap",
+            "encodeCap",
+            "list_roundtrip_bounded",
+            "nat_roundtrip",
+            "optionUInt64List_roundtrip",
+            "pow8_lt_bound",
+            "uInt64_roundtrip"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "PolicyRule.decode_encode",
+          "line": 276,
+          "called": [
+            "ElemRoundtripIn",
+            "KindGrant.decode_encode",
+            "PolicyRule",
+            "PolicyRule.decode",
+            "PolicyRule.encode",
+            "PolicyRule.isCanonical",
+            "Stream",
+            "bool_roundtrip",
+            "list_roundtrip_bounded",
+            "pow8_lt_bound"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "PolicyRow.decode_encode",
+          "line": 291,
+          "called": [
+            "PolicyRow",
+            "PolicyRow.decode",
+            "PolicyRow.encode",
+            "PolicyRule",
+            "PolicyRule.decode_encode",
+            "PolicyRule.isCanonical",
+            "Stream",
+            "uInt64_roundtrip"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "PolicyTable.decode_encode",
+          "line": 302,
+          "called": [
+            "ElemRoundtripIn",
+            "PolicyRow.decode_encode",
+            "PolicyRule",
+            "PolicyRule.decode_encode",
+            "PolicyTable",
+            "PolicyTable.decode",
+            "PolicyTable.encode",
+            "PolicyTable.isCanonical",
+            "Stream",
+            "bool_roundtrip",
+            "list_roundtrip_bounded",
+            "pow8_lt_bound"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "PolicyTable.encode_injective",
+          "line": 324,
+          "called": [
+            "PolicyTable",
+            "PolicyTable.decode_encode",
+            "PolicyTable.encode",
+            "PolicyTable.isCanonical"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "PolicyTable.isCanonical_of_decode",
+          "line": 335,
+          "called": [
+            "PolicyTable",
+            "PolicyTable.decode",
+            "PolicyTable.isCanonical",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "policyTableDomain",
+          "line": 354,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "PolicyTable.encodeAsBytes",
+          "line": 357,
+          "called": [
+            "PolicyTable",
+            "PolicyTable.encode"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PolicyTable.hash",
+          "line": 361,
+          "called": [
+            "ContentHash",
+            "Encoding",
+            "LegalKernel",
+            "PolicyTable",
+            "PolicyTable.encodeAsBytes",
+            "hashBytes",
+            "policyTableDomain"
           ]
         }
       ]
@@ -43145,7 +43718,7 @@
     {
       "module": "LegalKernel.Test.Authority.PolicyTable",
       "path": "LegalKernel/Test/Authority/PolicyTable.lean",
-      "declaration_count": 8,
+      "declaration_count": 9,
       "declarations": [
         {
           "kind": "namespace",
@@ -43164,7 +43737,7 @@
         {
           "kind": "def",
           "name": "unbackedTable",
-          "line": 38,
+          "line": 39,
           "called": [
             "PolicyTable"
           ]
@@ -43172,7 +43745,7 @@
         {
           "kind": "def",
           "name": "adjudicableTable",
-          "line": 43,
+          "line": 44,
           "called": [
             "PolicyTable"
           ]
@@ -43180,7 +43753,15 @@
         {
           "kind": "def",
           "name": "bulkTable",
-          "line": 49,
+          "line": 51,
+          "called": [
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "boundSwapTable",
+          "line": 59,
           "called": [
             "PolicyTable"
           ]
@@ -43188,7 +43769,7 @@
         {
           "kind": "def",
           "name": "sampleActions",
-          "line": 55,
+          "line": 65,
           "called": [
             "Action",
             "burn",
@@ -43196,13 +43777,14 @@
             "freezeResource",
             "mint",
             "proportionalDilute",
+            "reserveSwap",
             "transfer"
           ]
         },
         {
           "kind": "def",
           "name": "sampleSigners",
-          "line": 61,
+          "line": 72,
           "called": [
             "ActorId",
             "ammReserveActor",
@@ -43213,7 +43795,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 64,
+          "line": 75,
           "called": [
             "Action",
             "ActorId",
@@ -43246,6 +43828,7 @@
             "mEth",
             "mint",
             "permits",
+            "reserveSwap",
             "sampleActions",
             "sampleSigners",
             "sequencerActor",
@@ -49609,6 +50192,193 @@
             "applyTransition",
             "corpus",
             "writeCorpus"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Bridge.CrossCheck.PolicyTable",
+      "path": "LegalKernel/Test/Bridge/CrossCheck/PolicyTable.lean",
+      "declaration_count": 16,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Bridge.CrossCheck",
+          "line": 33,
+          "called": [
+            "LegalKernel",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.Test"
+          ]
+        },
+        {
+          "kind": "namespace",
+          "name": "PolicyTableCorpus",
+          "line": 41,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "fullTable",
+          "line": 44,
+          "called": [
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "corpusTables",
+          "line": 60,
+          "called": [
+            "PolicyTable",
+            "ammReserveTable",
+            "fullTable",
+            "gasPoolTable",
+            "unrestrictedTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "rawTable",
+          "line": 69,
+          "called": [
+            "PolicyRow",
+            "PolicyRule",
+            "PolicyTable.encode"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "rawGrants",
+          "line": 74,
+          "called": [
+            "KindGrant",
+            "rawTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "rejects",
+          "line": 78,
+          "called": [
+            "MAX_POLICY_CAPS",
+            "MAX_POLICY_KINDS",
+            "MAX_POLICY_SCOPE",
+            "PolicyRow",
+            "PolicyTable.encode",
+            "cbeTagArray",
+            "cbeTagUint",
+            "cborHeadEncode",
+            "fullTable",
+            "rawGrants",
+            "rawTable",
+            "unrestrictedTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "decodeAll",
+          "line": 127,
+          "called": [
+            "DecodeError",
+            "PolicyTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "idsJson",
+          "line": 131,
+          "called": [
+            "Json"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "optIdsJson",
+          "line": 134,
+          "called": [
+            "Json",
+            "idsJson"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "grantJson",
+          "line": 139,
+          "called": [
+            "Json",
+            "KindGrant",
+            "optIdsJson"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ruleJson",
+          "line": 150,
+          "called": [
+            "Json",
+            "PolicyRule",
+            "grantJson"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tableJson",
+          "line": 154,
+          "called": [
+            "Json",
+            "PolicyTable",
+            "PolicyTable.encodeAsBytes",
+            "PolicyTable.hash",
+            "hexFromBytes",
+            "ruleJson"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "encodeFixture",
+          "line": 166,
+          "called": [
+            "Json",
+            "hexFromBytes",
+            "isKeccak256Linked",
+            "policyTableDomain",
+            "tableJson"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "fixtureName",
+          "line": 179,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 182,
+          "called": [
+            "LegalKernel.Test.Bridge.CrossCheck",
+            "PolicyTable",
+            "PolicyTable.decode",
+            "PolicyTable.decode_encode",
+            "PolicyTable.encode",
+            "PolicyTable.encodeAsBytes",
+            "PolicyTable.encode_injective",
+            "PolicyTable.hash",
+            "PolicyTable.isCanonical",
+            "PolicyTable.isCanonical_of_decode",
+            "PolicyTable.wellFormed_of_isCanonical",
+            "PolicyTableCorpus",
+            "Stream",
+            "TestCase",
+            "assert",
+            "assertEq",
+            "corpusTables",
+            "decodeAll",
+            "fixtureName",
+            "rejects",
+            "writeHashDependentFixture"
           ]
         }
       ]

@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "1bccc6bc6506fd4d5b486e7900255e9d1a2399b2cedee669c7b3ba069d55245b"
+    "source_digest": "02ba523c655976f6f77305e64fa52a5d94d9b20719eaf8a2c4c01d12ffbc757b"
   },
   "summary": {
-    "module_count": 109,
-    "declaration_count": 2241
+    "module_count": 111,
+    "declaration_count": 2279
   },
   "modules": [
     {
@@ -4797,6 +4797,154 @@
           "name": "nextEntryHash",
           "line": 97,
           "called": []
+        }
+      ]
+    },
+    {
+      "module": "PolicyTableDecode",
+      "path": "solidity/src/lib/PolicyTableDecode.sol",
+      "declaration_count": 17,
+      "declarations": [
+        {
+          "kind": "library",
+          "name": "PolicyTableDecode",
+          "line": 38,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Grant",
+          "line": 52,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Rule",
+          "line": 64,
+          "called": [
+            "Grant"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Row",
+          "line": 70,
+          "called": [
+            "Rule"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Table",
+          "line": 76,
+          "called": [
+            "Row",
+            "Rule"
+          ]
+        },
+        {
+          "kind": "error",
+          "name": "PolicyTableBadBool",
+          "line": 83,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "PolicyTableBadOption",
+          "line": 85,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "PolicyTableTooLong",
+          "line": 87,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "PolicyTableNotAscending",
+          "line": 89,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "decode",
+          "line": 96,
+          "called": [
+            "PolicyTableNotAscending",
+            "Row",
+            "Table",
+            "_bool",
+            "_count",
+            "_rule"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "hash",
+          "line": 115,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "decodeAndHash",
+          "line": 120,
+          "called": [
+            "Table",
+            "decode",
+            "hash"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_rule",
+          "line": 129,
+          "called": [
+            "Grant",
+            "PolicyTableNotAscending",
+            "Rule",
+            "_bool",
+            "_count",
+            "_grant"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_grant",
+          "line": 146,
+          "called": [
+            "Grant",
+            "PolicyTableNotAscending",
+            "_bool",
+            "_count",
+            "_optionUints"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_count",
+          "line": 169,
+          "called": [
+            "PolicyTableTooLong"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_optionUints",
+          "line": 180,
+          "called": [
+            "PolicyTableBadOption",
+            "PolicyTableNotAscending",
+            "_count"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_bool",
+          "line": 199,
+          "called": [
+            "PolicyTableBadBool"
+          ]
         }
       ]
     },
@@ -9605,7 +9753,8 @@
           "name": "test_readBytes32Exact_round_trip",
           "line": 238,
           "called": [
-            "_cborBytes"
+            "_cborBytes",
+            "hash"
           ]
         },
         {
@@ -11923,6 +12072,187 @@
           "line": 583,
           "called": [
             "assertEveryDeclaredErrorIsDescribed"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "PolicyTable.t",
+      "path": "solidity/test/CrossCheck/PolicyTable.t.sol",
+      "declaration_count": 21,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "PolicyTableProxy",
+          "line": 12,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "decode",
+          "line": 13,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "hash",
+          "line": 17,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "decodeAndHash",
+          "line": 21,
+          "called": []
+        },
+        {
+          "kind": "contract",
+          "name": "PolicyTableCrossCheck",
+          "line": 44,
+          "called": [
+            "CrossCheckFramework",
+            "PolicyTableProxy"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setUp",
+          "line": 54,
+          "called": [
+            "PolicyTableProxy"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_fixture",
+          "line": 58,
+          "called": [
+            "_requireIdentifier"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_bytesAt",
+          "line": 65,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_domain_matches_lean",
+          "line": 69,
+          "called": [
+            "_bytesAt",
+            "_fixture"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_canonical_tables_decode_and_round_trip",
+          "line": 74,
+          "called": [
+            "_bytesAt",
+            "_checkRule",
+            "_encode",
+            "_fixture",
+            "beginEntry",
+            "checkEq",
+            "describeRevert",
+            "recordFailure"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_every_lean_reject_is_refused",
+          "line": 110,
+          "called": [
+            "_bytesAt",
+            "_fixture",
+            "beginEntry",
+            "recordFailure"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_commitment_matches_lean",
+          "line": 124,
+          "called": [
+            "_bytesAt",
+            "_fixture",
+            "_requireKeccakLinked",
+            "beginEntry",
+            "checkEq"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_checkRule",
+          "line": 143,
+          "called": [
+            "checkEq"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_unsorted_grants_revert",
+          "line": 166,
+          "called": [
+            "_head"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_hostile_row_count_reverts_on_the_cap",
+          "line": 197,
+          "called": [
+            "_head"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_head",
+          "line": 211,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_amount",
+          "line": 220,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_uints",
+          "line": 229,
+          "called": [
+            "_head"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_option",
+          "line": 236,
+          "called": [
+            "_head",
+            "_uints"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_encodeRule",
+          "line": 241,
+          "called": [
+            "_amount",
+            "_head",
+            "_option"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_encode",
+          "line": 264,
+          "called": [
+            "_encodeRule",
+            "_head"
           ]
         }
       ]
@@ -14288,6 +14618,7 @@
             "_digest",
             "_sign",
             "digest",
+            "hash",
             "signers"
           ]
         },
@@ -14299,6 +14630,7 @@
             "_digest",
             "_sign",
             "digest",
+            "hash",
             "signers"
           ]
         },
@@ -14310,6 +14642,7 @@
             "_digest",
             "_sign",
             "digest",
+            "hash",
             "signers"
           ]
         },
@@ -14318,6 +14651,7 @@
           "name": "test_finaliseFromQuorum_unsigned_listing_rejected",
           "line": 254,
           "called": [
+            "hash",
             "signers"
           ]
         },
@@ -14326,6 +14660,7 @@
           "name": "test_finaliseFromQuorum_garbage_signatures_rejected",
           "line": 274,
           "called": [
+            "hash",
             "signers"
           ]
         },
@@ -14337,6 +14672,7 @@
             "_digest",
             "_sign",
             "digest",
+            "hash",
             "signers"
           ]
         },
@@ -14348,6 +14684,7 @@
             "_digest",
             "_sign",
             "digest",
+            "hash",
             "signers"
           ]
         },
@@ -14358,6 +14695,7 @@
           "called": [
             "_digest",
             "_sign",
+            "hash",
             "signers"
           ]
         },
@@ -14388,6 +14726,7 @@
             "_digest",
             "_sign",
             "digest",
+            "hash",
             "signers"
           ]
         },
@@ -14399,6 +14738,7 @@
             "_digest",
             "_sign",
             "digest",
+            "hash",
             "signers"
           ]
         },
@@ -14410,6 +14750,7 @@
             "_digest",
             "_sign",
             "digest",
+            "hash",
             "signers"
           ]
         },
@@ -14418,6 +14759,7 @@
           "name": "test_finaliseFromQuorum_mismatched_lengths_rejected",
           "line": 444,
           "called": [
+            "hash",
             "signers"
           ]
         },
@@ -14426,6 +14768,7 @@
           "name": "test_finaliseFromQuorum_too_many_signers_rejected",
           "line": 459,
           "called": [
+            "hash",
             "signers"
           ]
         },

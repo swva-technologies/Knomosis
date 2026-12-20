@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "29158da47b286910ff4a75f10e04396e53a0efe0721ec655bb259c258c081456"
+    "source_digest": "1a7d7ab5b41050cf8103727c42e71eaa5d4e7d873509ee16109945999ab654e4"
   },
   "summary": {
-    "module_count": 196,
-    "declaration_count": 6144
+    "module_count": 198,
+    "declaration_count": 6212
   },
   "modules": [
     {
@@ -16691,6 +16691,7 @@
             "_",
             "game_id",
             "games",
+            "ids",
             "iter",
             "len",
             "list_games",
@@ -46275,7 +46276,8 @@
             "Err",
             "actor",
             "kv_get",
-            "len"
+            "len",
+            "table"
           ]
         },
         {
@@ -55359,6 +55361,564 @@
       ]
     },
     {
+      "module": "runtime::knomosis-l1-ingest::src::policy_table",
+      "path": "runtime/knomosis-l1-ingest/src/policy_table.rs",
+      "declaration_count": 52,
+      "declarations": [
+        {
+          "kind": "const",
+          "name": "CBE_TAG_ARRAY",
+          "line": 42,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "MAX_POLICY_ROWS",
+          "line": 45,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "MAX_POLICY_KINDS",
+          "line": 47,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "MAX_POLICY_SCOPE",
+          "line": 49,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "MAX_POLICY_CAPS",
+          "line": 51,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "POLICY_TABLE_DOMAIN",
+          "line": 54,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "KindGrant",
+          "line": 58,
+          "called": [
+            "Amount",
+            "kind"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "PolicyRule",
+          "line": 73,
+          "called": [
+            "KindGrant"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "PolicyRow",
+          "line": 82,
+          "called": [
+            "PolicyRule",
+            "rule",
+            "signer"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "PolicyTable",
+          "line": 91,
+          "called": [
+            "PolicyRow",
+            "PolicyRule",
+            "default"
+          ]
+        },
+        {
+          "kind": "enum",
+          "name": "PolicyTableError",
+          "line": 102,
+          "called": [
+            "error",
+            "len",
+            "max"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Reader",
+          "line": 138,
+          "called": []
+        },
+        {
+          "kind": "impl",
+          "name": "Reader<'a>",
+          "line": 143,
+          "called": [
+            "Reader"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "take",
+          "line": 144,
+          "called": [
+            "PolicyTableError",
+            "checked_add",
+            "end",
+            "get"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "head",
+          "line": 157,
+          "called": [
+            "Err",
+            "HEAD_LEN",
+            "PolicyTableError",
+            "tag",
+            "take"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "uint",
+          "line": 170,
+          "called": [
+            "CBE_TAG_UINT",
+            "PolicyTableError",
+            "head"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "amount",
+          "line": 174,
+          "called": [
+            "AMOUNT_HEAD_LEN",
+            "Amount",
+            "CBE_TAG_AMOUNT",
+            "Err",
+            "PolicyTableError",
+            "take"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "boolean",
+          "line": 187,
+          "called": [
+            "Err",
+            "PolicyTableError",
+            "uint"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "count",
+          "line": 195,
+          "called": [
+            "CBE_TAG_ARRAY",
+            "Err",
+            "PolicyTableError",
+            "_",
+            "head",
+            "len",
+            "max"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "uints",
+          "line": 203,
+          "called": [
+            "PolicyTableError",
+            "_",
+            "count",
+            "max",
+            "uint"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "option_uints",
+          "line": 208,
+          "called": [
+            "CBE_TAG_ARRAY",
+            "Err",
+            "PolicyTableError",
+            "head",
+            "max",
+            "uints"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "grant",
+          "line": 220,
+          "called": [
+            "KindGrant",
+            "MAX_POLICY_CAPS",
+            "MAX_POLICY_SCOPE",
+            "PolicyTableError",
+            "_",
+            "amount",
+            "boolean",
+            "count",
+            "kind",
+            "option_uints",
+            "push",
+            "r",
+            "uint"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "rule",
+          "line": 241,
+          "called": [
+            "MAX_POLICY_KINDS",
+            "PolicyRule",
+            "PolicyTableError",
+            "_",
+            "boolean",
+            "count",
+            "grant",
+            "push"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "decode",
+          "line": 261,
+          "called": [
+            "Err",
+            "MAX_POLICY_ROWS",
+            "PolicyRow",
+            "PolicyTable",
+            "PolicyTableError",
+            "Reader",
+            "_",
+            "boolean",
+            "check_ascending",
+            "count",
+            "default",
+            "len",
+            "push",
+            "r",
+            "rule",
+            "signer",
+            "table",
+            "uint"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "write_head",
+          "line": 284,
+          "called": [
+            "push",
+            "tag",
+            "to_le_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "write_len",
+          "line": 289,
+          "called": [
+            "CBE_TAG_ARRAY",
+            "write_head"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "write_uints",
+          "line": 294,
+          "called": [
+            "CBE_TAG_UINT",
+            "len",
+            "write_head",
+            "write_len"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "write_option_uints",
+          "line": 301,
+          "called": [
+            "write_len",
+            "write_uints"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "ascending",
+          "line": 311,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "option_ascending",
+          "line": 316,
+          "called": [
+            "ascending",
+            "iter"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "KindGrant",
+          "line": 320,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "check_ascending",
+          "line": 321,
+          "called": [
+            "Err",
+            "PolicyTableError",
+            "ascending",
+            "iter",
+            "option_ascending"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "within_caps",
+          "line": 334,
+          "called": [
+            "MAX_POLICY_CAPS",
+            "MAX_POLICY_SCOPE",
+            "len"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "write",
+          "line": 342,
+          "called": [
+            "CBE_TAG_AMOUNT",
+            "CBE_TAG_UINT",
+            "kind",
+            "len",
+            "push",
+            "r",
+            "to_le_bytes",
+            "write_head",
+            "write_len",
+            "write_option_uints"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "PolicyRule",
+          "line": 356,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "check_ascending",
+          "line": 357,
+          "called": [
+            "Err",
+            "PolicyTableError",
+            "ascending",
+            "iter",
+            "kind"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "within_caps",
+          "line": 364,
+          "called": [
+            "MAX_POLICY_KINDS",
+            "iter",
+            "len"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "write",
+          "line": 368,
+          "called": [
+            "CBE_TAG_UINT",
+            "len",
+            "write_head",
+            "write_len"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "PolicyTable",
+          "line": 377,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "check_ascending",
+          "line": 384,
+          "called": [
+            "Err",
+            "PolicyTableError",
+            "ascending",
+            "default",
+            "iter",
+            "r",
+            "rule",
+            "signer"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "is_canonical",
+          "line": 396,
+          "called": [
+            "MAX_POLICY_ROWS",
+            "check_ascending",
+            "default",
+            "iter",
+            "len",
+            "rule",
+            "within_caps"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "encode",
+          "line": 405,
+          "called": [
+            "CBE_TAG_UINT",
+            "default",
+            "len",
+            "rule",
+            "signer",
+            "write",
+            "write_head",
+            "write_len"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "hash",
+          "line": 420,
+          "called": [
+            "encode",
+            "hash_encoding"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "hash_encoding",
+          "line": 428,
+          "called": [
+            "POLICY_TABLE_DOMAIN",
+            "finalize"
+          ]
+        },
+        {
+          "kind": "mod",
+          "name": "tests",
+          "line": 436,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "sample",
+          "line": 439,
+          "called": [
+            "KindGrant",
+            "PolicyRow",
+            "PolicyRule",
+            "PolicyTable",
+            "default",
+            "kind",
+            "rule",
+            "signer"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "encode_then_decode_round_trips",
+          "line": 474,
+          "called": [
+            "decode",
+            "encode",
+            "is_canonical",
+            "sample"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "descending_rows_are_refused",
+          "line": 481,
+          "called": [
+            "Err",
+            "decode",
+            "encode",
+            "sample"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "unsorted_grants_and_caps_are_refused",
+          "line": 491,
+          "called": [
+            "Err",
+            "KindGrant",
+            "decode",
+            "default",
+            "encode",
+            "kind",
+            "push",
+            "rule",
+            "sample"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "a_hostile_row_count_is_refused_before_reading_rows",
+          "line": 516,
+          "called": [
+            "CBE_TAG_ARRAY",
+            "Err",
+            "decode",
+            "to_le_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "trailing_bytes_are_refused",
+          "line": 526,
+          "called": [
+            "Err",
+            "decode",
+            "encode",
+            "push",
+            "sample"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "hash_is_domain_separated",
+          "line": 533,
+          "called": [
+            "encode",
+            "hash_encoding",
+            "plain",
+            "sample"
+          ]
+        }
+      ]
+    },
+    {
       "module": "runtime::knomosis-l1-ingest::src::receipt_verifier",
       "path": "runtime/knomosis-l1-ingest/src/receipt_verifier.rs",
       "declaration_count": 62,
@@ -61193,6 +61753,178 @@
       ]
     },
     {
+      "module": "runtime::knomosis-l1-ingest::tests::cross_stack_policy_table",
+      "path": "runtime/knomosis-l1-ingest/tests/cross_stack_policy_table.rs",
+      "declaration_count": 16,
+      "declarations": [
+        {
+          "kind": "const",
+          "name": "EXPECTED_IDENTIFIER",
+          "line": 29,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Fixture",
+          "line": 33,
+          "called": [
+            "RejectEntry",
+            "TableEntry",
+            "identifier"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "TableEntry",
+          "line": 47,
+          "called": [
+            "RowEntry",
+            "RuleEntry",
+            "default",
+            "name"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "RowEntry",
+          "line": 58,
+          "called": [
+            "RuleEntry",
+            "rule",
+            "signer"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "RuleEntry",
+          "line": 65,
+          "called": [
+            "GrantEntry"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "GrantEntry",
+          "line": 72,
+          "called": [
+            "CapEntry",
+            "kind"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "CapEntry",
+          "line": 82,
+          "called": [
+            "resource"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "RejectEntry",
+          "line": 89,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "load_fixture",
+          "line": 94,
+          "called": [
+            "Fixture",
+            "path"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "hex",
+          "line": 112,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "id",
+          "line": 116,
+          "called": [
+            "parse"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "ids",
+          "line": 120,
+          "called": [
+            "id",
+            "iter"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "rule",
+          "line": 124,
+          "called": [
+            "KindGrant",
+            "PolicyRule",
+            "RuleEntry",
+            "id",
+            "ids",
+            "iter",
+            "kind",
+            "resource"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "table",
+          "line": 150,
+          "called": [
+            "PolicyRow",
+            "PolicyTable",
+            "TableEntry",
+            "default",
+            "id",
+            "iter",
+            "r",
+            "rule",
+            "signer"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "rust_matches_lean_on_every_canonical_table",
+          "line": 166,
+          "called": [
+            "EXPECTED_IDENTIFIER",
+            "POLICY_TABLE_DOMAIN",
+            "decode",
+            "encode",
+            "hash_encoding",
+            "hex",
+            "identifier",
+            "is_canonical",
+            "is_empty",
+            "len",
+            "load_fixture",
+            "name",
+            "table",
+            "to_vec"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "rust_refuses_everything_lean_refuses",
+          "line": 190,
+          "called": [
+            "decode",
+            "hex",
+            "is_empty",
+            "len",
+            "load_fixture",
+            "r"
+          ]
+        }
+      ]
+    },
+    {
       "module": "runtime::knomosis-l1-ingest::tests::integration",
       "path": "runtime/knomosis-l1-ingest/tests/integration.rs",
       "declaration_count": 12,
@@ -62112,7 +62844,8 @@
             "StorageError",
             "actor",
             "error",
-            "from"
+            "from",
+            "table"
           ]
         },
         {
@@ -62438,7 +63171,8 @@
             "decode_counter",
             "get",
             "key",
-            "len"
+            "len",
+            "table"
           ]
         },
         {
@@ -62459,7 +63193,8 @@
             "len",
             "parse_actor_key",
             "push",
-            "r"
+            "r",
+            "table"
           ]
         },
         {
@@ -62627,7 +63362,8 @@
             "conn",
             "encode_counter",
             "key",
-            "read_counter_cell"
+            "read_counter_cell",
+            "table"
           ]
         },
         {
@@ -62640,7 +63376,8 @@
             "CounterValue",
             "actor",
             "conn",
-            "read_counter_cell"
+            "read_counter_cell",
+            "table"
           ]
         },
         {
@@ -62961,7 +63698,8 @@
             "commit",
             "credit_actor_budget",
             "get_actor_budget",
-            "rollback"
+            "rollback",
+            "table"
           ]
         },
         {
@@ -63806,7 +64544,8 @@
             "decode_counter",
             "get",
             "key",
-            "len"
+            "len",
+            "table"
           ]
         },
         {
@@ -63824,7 +64563,8 @@
             "conn",
             "encode_counter",
             "key",
-            "read_cell"
+            "read_cell",
+            "table"
           ]
         },
         {
@@ -64199,6 +64939,7 @@
           "called": [
             "Connection",
             "conn",
+            "table",
             "widen_rows"
           ]
         },
@@ -64268,7 +65009,8 @@
             "apply_migrations",
             "conn",
             "count",
-            "get"
+            "get",
+            "table"
           ]
         },
         {
@@ -64279,7 +65021,8 @@
             "apply_migrations",
             "conn",
             "contains",
-            "get"
+            "get",
+            "table"
           ]
         },
         {

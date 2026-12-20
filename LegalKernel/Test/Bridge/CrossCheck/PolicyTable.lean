@@ -41,13 +41,20 @@ open LegalKernel.Test
 
 namespace PolicyTableCorpus
 
-/-- A table using every row feature, rows ascending. -/
+/-- A table using every grant feature, rows ascending. -/
 def fullTable : PolicyTable where
-  rows := [ { signer := 1, kinds := [0], resources := some [0, 1], senderIsSigner := true
-            , receivers := some [2], amountCaps := [(0, 100), (1, 50)] }
-          , { signer := 7, kinds := [1, 2], resources := some [9] }
-          , { signer := 0xFFFFFFFFFFFFFFFF, kinds := [], receivers := some [] } ]
-  defaultAllow := false
+  rows := [ { signer := 1
+            , rule := { grants := [ { kind := 0, resources := some [0, 1], selfBound := true
+                                    , counterparties := some [2]
+                                    , amountCaps := [(0, 100), (1, 50)] }
+                                  , { kind := 25, counterparties := some [] } ]
+                      , otherKinds := false } }
+          , { signer := 7
+            , rule := { grants := [{ kind := 1, resources := some [9] }, { kind := 2 }]
+                      , otherKinds := false } }
+          , { signer := 0xFFFFFFFFFFFFFFFF, rule := .deny } ]
+  default := { grants := [{ kind := 25, selfBound := true, counterparties := some [3] }]
+             , otherKinds := true }
   faultProofOnly := true
 
 /-- The canonical corpus tables, with names. -/
@@ -57,42 +64,61 @@ def corpusTables : List (String × PolicyTable) :=
   , ("gasPoolWideCaps", gasPoolTable (2 ^ 255) (2 ^ 256 - 1))
   , ("ammReserve", ammReserveTable)
   , ("full", fullTable)
-  , ("emptyDeny", { rows := [], defaultAllow := false }) ]
+  , ("emptyDeny", { rows := [], default := .deny }) ]
 
-/-- The bytes of a table with an arbitrary row list. -/
-def rawTable (rows : List PolicyRow) (defaultAllow faultProofOnly : Bool) : ByteArray :=
-  ⟨(PolicyTable.encode { rows, defaultAllow, faultProofOnly }).toArray⟩
+/-- The bytes of a table with arbitrary rows and default. -/
+def rawTable (rows : List PolicyRow) (default : PolicyRule := .allowAll)
+    (faultProofOnly : Bool := false) : ByteArray :=
+  ⟨(PolicyTable.encode { rows, default, faultProofOnly }).toArray⟩
+
+/-- A one-row table whose row holds the given grants. -/
+def rawGrants (grants : List KindGrant) : ByteArray :=
+  rawTable [{ signer := 1, rule := { grants, otherKinds := false } }]
 
 /-- Byte strings every decoder must refuse, with the reason. -/
 def rejects : List (String × ByteArray) :=
   [ ("rows not ascending",
-      rawTable [{ signer := 2, kinds := [] }, { signer := 1, kinds := [] }] true false)
+      rawTable [{ signer := 2, rule := .deny }, { signer := 1, rule := .deny }])
   , ("duplicate signer",
-      rawTable [{ signer := 1, kinds := [] }, { signer := 1, kinds := [0] }] true false)
-  , ("too many kinds",
-      rawTable [{ signer := 1, kinds := List.replicate (MAX_POLICY_KINDS + 1) 0 }] true false)
+      rawTable [{ signer := 1, rule := .deny }, { signer := 1, rule := .allowAll }])
+  , ("grants not ascending", rawGrants [{ kind := 1 }, { kind := 0 }])
+  , ("duplicate kind", rawGrants [{ kind := 0 }, { kind := 0, selfBound := true }])
+  , ("too many grants",
+      rawGrants ((List.range (MAX_POLICY_KINDS + 1)).map fun k => { kind := k }))
+  , ("default grants not ascending",
+      rawTable [] { grants := [{ kind := 3 }, { kind := 2 }], otherKinds := true })
   , ("scope too long",
-      rawTable [{ signer := 1, kinds := [0],
-                  resources := some (List.replicate (MAX_POLICY_SCOPE + 1) 0) }] true false)
+      rawGrants [{ kind := 0,
+                   resources := some ((List.range (MAX_POLICY_SCOPE + 1)).map Nat.toUInt64) }])
+  , ("resources not ascending", rawGrants [{ kind := 0, resources := some [1, 0] }])
+  , ("counterparties not ascending",
+      rawGrants [{ kind := 0, counterparties := some [5, 5] }])
   , ("too many caps",
-      rawTable [{ signer := 1, kinds := [0],
-                  amountCaps := List.replicate (MAX_POLICY_CAPS + 1) (0, 1) }] true false)
+      rawGrants [{ kind := 0,
+                   amountCaps := (List.range (MAX_POLICY_CAPS + 1)).map fun r => (r.toUInt64, 1) }])
+  , ("caps not ascending", rawGrants [{ kind := 0, amountCaps := [(1, 1), (0, 1)] }])
   , ("bool out of range",
-      ⟨(Encodable.encode (T := List PolicyRow) [] ++ cborHeadEncode cbeTagUint 2 ++
-        Encodable.encode (T := Bool) false).toArray⟩)
+      ⟨(Encodable.encode (T := List PolicyRow) [] ++ cborHeadEncode cbeTagArray 0 ++
+        cborHeadEncode cbeTagUint 2 ++ Encodable.encode (T := Bool) false).toArray⟩)
   , ("option of length two",
       ⟨(cborHeadEncode cbeTagArray 1 ++ Encodable.encode (T := UInt64) 1 ++
-        Encodable.encode (T := List Nat) [] ++ cborHeadEncode cbeTagArray 2 ++
-        Encodable.encode (T := Bool) false ++ cborHeadEncode cbeTagArray 0 ++
+        cborHeadEncode cbeTagArray 1 ++ Encodable.encode (T := Nat) 0 ++
+        cborHeadEncode cbeTagArray 2 ++ cborHeadEncode cbeTagArray 0 ++
+        cborHeadEncode cbeTagArray 0 ++ Encodable.encode (T := Bool) false ++
+        cborHeadEncode cbeTagArray 0 ++ cborHeadEncode cbeTagArray 0 ++
+        Encodable.encode (T := Bool) false ++
         cborHeadEncode cbeTagArray 0 ++ Encodable.encode (T := Bool) true ++
         Encodable.encode (T := Bool) false).toArray⟩)
   , ("cap in a uint head",
       ⟨(cborHeadEncode cbeTagArray 1 ++ Encodable.encode (T := UInt64) 1 ++
-        Encodable.encode (T := List Nat) [0] ++ cborHeadEncode cbeTagArray 0 ++
-        Encodable.encode (T := Bool) false ++ cborHeadEncode cbeTagArray 0 ++
+        cborHeadEncode cbeTagArray 1 ++ Encodable.encode (T := Nat) 0 ++
+        cborHeadEncode cbeTagArray 0 ++ Encodable.encode (T := Bool) false ++
+        cborHeadEncode cbeTagArray 0 ++
         cborHeadEncode cbeTagArray 1 ++ Encodable.encode (T := UInt64) 0 ++
         Encodable.encode (T := Nat) 5 ++
-        Encodable.encode (T := Bool) true ++ Encodable.encode (T := Bool) false).toArray⟩)
+        Encodable.encode (T := Bool) false ++
+        cborHeadEncode cbeTagArray 0 ++ Encodable.encode (T := Bool) true ++
+        Encodable.encode (T := Bool) false).toArray⟩)
   , ("trailing byte",
       ⟨(PolicyTable.encode unrestrictedTable ++ [0]).toArray⟩)
   , ("truncated",
@@ -105,24 +131,34 @@ def decodeAll (bs : ByteArray) : Except DecodeError PolicyTable :=
 /-- A JSON list of resource or actor ids. -/
 def idsJson (xs : List UInt64) : Json := .arr (xs.map fun x => .str (toString x))
 
-/-- One row as JSON. -/
-def rowJson (row : PolicyRow) : Json :=
+/-- An optional id list as JSON (`null` for `none`). -/
+def optIdsJson : Option (List UInt64) → Json
+  | some xs => idsJson xs
+  | none => .null
+
+/-- One grant as JSON. -/
+def grantJson (g : KindGrant) : Json :=
   .obj
-    [ ("signer",         .str (toString row.signer))
-    , ("kinds",          .arr (row.kinds.map fun k => .num k))
-    , ("resources",      match row.resources with | some xs => idsJson xs | none => .null)
-    , ("senderIsSigner", .bool row.senderIsSigner)
-    , ("receivers",      match row.receivers with | some xs => idsJson xs | none => .null)
-    , ("amountCaps",     .arr (row.amountCaps.map fun c =>
+    [ ("kind",           .num g.kind)
+    , ("resources",      optIdsJson g.resources)
+    , ("selfBound",      .bool g.selfBound)
+    , ("counterparties", optIdsJson g.counterparties)
+    , ("amountCaps",     .arr (g.amountCaps.map fun c =>
                             .obj [("resource", .str (toString c.1)),
                                   ("cap", .str (toString c.2))])) ]
+
+/-- One rule as JSON. -/
+def ruleJson (rule : PolicyRule) : Json :=
+  .obj [("grants", .arr (rule.grants.map grantJson)), ("otherKinds", .bool rule.otherKinds)]
 
 /-- One canonical table as JSON. -/
 def tableJson (name : String) (t : PolicyTable) : Json :=
   .obj
     [ ("name",           .str name)
-    , ("rows",           .arr (t.rows.map rowJson))
-    , ("defaultAllow",   .bool t.defaultAllow)
+    , ("rows",           .arr (t.rows.map fun row =>
+                            .obj [("signer", .str (toString row.signer)),
+                                  ("rule", ruleJson row.rule)]))
+    , ("default",        ruleJson t.default)
     , ("faultProofOnly", .bool t.faultProofOnly)
     , ("encodingHex",    .str (hexFromBytes (PolicyTable.encodeAsBytes t)))
     , ("hashHex",        .str (hexFromBytes (PolicyTable.hash t))) ]

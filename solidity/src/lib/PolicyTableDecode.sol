@@ -9,58 +9,74 @@ import {CBEDecode} from "./CBEDecode.sol";
 ///         `LegalKernel/Encoding/PolicyTable.lean`.
 ///
 /// @dev    A deployment states its authority as a table: one row per
-///         restricted signer (the action kinds it may sign, an optional
-///         resource scope and, for a transfer, a sender-is-signer flag,
-///         a receiver list and per-resource amount caps) and a default
-///         for every other signer.  The table's hash is pinned in the
-///         genesis manifest and, from DG.1, as an L1 immutable, and the
-///         one-step proof checks admissions against the decoded table
-///         (AD.6).  This library accepts exactly the byte strings Lean's
-///         `PolicyTable.decode` accepts (the canonical tables): the
-///         `policy_table.json` corpus pins that, and the hash, in
+///         restricted signer and a default rule for every other signer.
+///         A rule is a list of per-kind grants (an optional resource
+///         scope, a self-bound flag requiring the action's principal to
+///         be the signer, an optional counterparty list and per-resource
+///         amount caps) and whether kinds with no grant are allowed.
+///         The table's hash is pinned in the genesis manifest and, from
+///         DG.1, as an L1 immutable, and the one-step proof checks
+///         admissions against the decoded table (AD.6).  This library
+///         accepts exactly the byte strings Lean's `PolicyTable.decode`
+///         accepts (the canonical tables): the `policy_table.json`
+///         corpus pins that, and the hash, in
 ///         `test/CrossCheck/PolicyTable.t.sol`.
 ///
 ///         Layout (fixed-width CBE heads):
 ///
-///             table := array(rows) ++ bool defaultAllow ++ bool faultProofOnly
-///             row   := uint signer ++ array(uint kind)
-///                      ++ option(array(uint resource)) ++ bool senderIsSigner
-///                      ++ option(array(uint receiver))
+///             table := array(rows) ++ rule default ++ bool faultProofOnly
+///             row   := uint signer ++ rule
+///             rule  := array(grants) ++ bool otherKinds
+///             grant := uint kind ++ option(array(uint resource))
+///                      ++ bool selfBound ++ option(array(uint counterparty))
 ///                      ++ array(uint resource ++ amount cap)
 ///
 ///         `option` is an array of length 0 or 1; a bool is a uint 0 or
 ///         1.  Every list count is checked against its cap before any
-///         element is read, so a hostile count costs one head.
+///         element is read, so a hostile count costs one head, and every
+///         list must be strictly ascending by its key (rows by signer,
+///         grants by kind, id lists by value, caps by resource).
 library PolicyTableDecode {
     /// Most rows a canonical table holds (Lean `MAX_POLICY_ROWS`).
     uint256 internal constant MAX_POLICY_ROWS = 256;
-    /// Most kinds one row lists (Lean `MAX_POLICY_KINDS`).
+    /// Most grants one rule holds (Lean `MAX_POLICY_KINDS`).
     uint256 internal constant MAX_POLICY_KINDS = 32;
-    /// Most entries in a scope or receiver list (Lean `MAX_POLICY_SCOPE`).
+    /// Most entries in a scope or counterparty list (Lean `MAX_POLICY_SCOPE`).
     uint256 internal constant MAX_POLICY_SCOPE = 64;
-    /// Most amount caps one row carries (Lean `MAX_POLICY_CAPS`).
+    /// Most amount caps one grant carries (Lean `MAX_POLICY_CAPS`).
     uint256 internal constant MAX_POLICY_CAPS = 16;
 
     /// Domain prefix of the hash pre-image (Lean `policyTableDomain`).
     bytes internal constant DOMAIN = "knomosis/policy-table/v1";
 
-    /// What one signer may sign.
-    struct Row {
-        uint64 signer;
-        uint64[] kinds;
+    /// What a rule allows for one action kind.
+    struct Grant {
+        uint64 kind;
         bool hasResources;
         uint64[] resources;
-        bool senderIsSigner;
-        bool hasReceivers;
-        uint64[] receivers;
+        bool selfBound;
+        bool hasCounterparties;
+        uint64[] counterparties;
         uint64[] capResources;
         uint256[] caps;
+    }
+
+    /// What a signer may sign.
+    struct Rule {
+        Grant[] grants;
+        bool otherKinds;
+    }
+
+    /// One restricted signer.
+    struct Row {
+        uint64 signer;
+        Rule rule;
     }
 
     /// A deployment's authority as data.
     struct Table {
         Row[] rows;
-        bool defaultAllow;
+        Rule defaultRule;
         bool faultProofOnly;
     }
 
@@ -70,24 +86,25 @@ library PolicyTableDecode {
     error PolicyTableBadOption(uint64 length);
     /// A list count exceeded its cap.
     error PolicyTableTooLong(uint64 length, uint256 max);
-    /// The rows are not strictly ascending by signer.
-    error PolicyTableRowsNotAscending();
+    /// A list is not strictly ascending by its key.
+    error PolicyTableNotAscending();
 
     /// @notice Decode a complete canonical policy table.
     /// @dev    Reverts on anything Lean's `decodeAll` refuses: a wrong
     ///         tag, a short buffer, a bool or option out of range, a
-    ///         list over its cap, rows not strictly ascending, or
-    ///         trailing bytes.
+    ///         list over its cap or not strictly ascending, or trailing
+    ///         bytes.
     function decode(bytes calldata buf) internal pure returns (Table memory t) {
         (uint256 n, uint256 off) = _count(buf, 0, MAX_POLICY_ROWS);
         t.rows = new Row[](n);
         for (uint256 i = 0; i < n; ++i) {
-            (t.rows[i], off) = _row(buf, off);
+            (t.rows[i].signer, off) = CBEDecode.readUint(buf, off);
             if (i > 0 && t.rows[i - 1].signer >= t.rows[i].signer) {
-                revert PolicyTableRowsNotAscending();
+                revert PolicyTableNotAscending();
             }
+            (t.rows[i].rule, off) = _rule(buf, off);
         }
-        (t.defaultAllow, off) = _bool(buf, off);
+        (t.defaultRule, off) = _rule(buf, off);
         (t.faultProofOnly, off) = _bool(buf, off);
         CBEDecode.assertFullyConsumed(buf, off);
     }
@@ -110,23 +127,42 @@ library PolicyTableDecode {
         commitment = hash(buf);
     }
 
-    function _row(bytes calldata buf, uint256 off)
+    function _rule(bytes calldata buf, uint256 off)
         private
         pure
-        returns (Row memory row, uint256 next)
+        returns (Rule memory rule, uint256 next)
     {
-        (row.signer, off) = CBEDecode.readUint(buf, off);
-        (row.kinds, off) = _uints(buf, off, MAX_POLICY_KINDS);
-        (row.hasResources, row.resources, off) = _optionUints(buf, off);
-        (row.senderIsSigner, off) = _bool(buf, off);
-        (row.hasReceivers, row.receivers, off) = _optionUints(buf, off);
+        uint256 n;
+        (n, off) = _count(buf, off, MAX_POLICY_KINDS);
+        rule.grants = new Grant[](n);
+        for (uint256 i = 0; i < n; ++i) {
+            (rule.grants[i], off) = _grant(buf, off);
+            if (i > 0 && rule.grants[i - 1].kind >= rule.grants[i].kind) {
+                revert PolicyTableNotAscending();
+            }
+        }
+        (rule.otherKinds, next) = _bool(buf, off);
+    }
+
+    function _grant(bytes calldata buf, uint256 off)
+        private
+        pure
+        returns (Grant memory g, uint256 next)
+    {
+        (g.kind, off) = CBEDecode.readUint(buf, off);
+        (g.hasResources, g.resources, off) = _optionUints(buf, off);
+        (g.selfBound, off) = _bool(buf, off);
+        (g.hasCounterparties, g.counterparties, off) = _optionUints(buf, off);
         uint256 n;
         (n, off) = _count(buf, off, MAX_POLICY_CAPS);
-        row.capResources = new uint64[](n);
-        row.caps = new uint256[](n);
+        g.capResources = new uint64[](n);
+        g.caps = new uint256[](n);
         for (uint256 i = 0; i < n; ++i) {
-            (row.capResources[i], off) = CBEDecode.readUint(buf, off);
-            (row.caps[i], off) = CBEDecode.readAmount(buf, off);
+            (g.capResources[i], off) = CBEDecode.readUint(buf, off);
+            if (i > 0 && g.capResources[i - 1] >= g.capResources[i]) {
+                revert PolicyTableNotAscending();
+            }
+            (g.caps[i], off) = CBEDecode.readAmount(buf, off);
         }
         next = off;
     }
@@ -142,20 +178,6 @@ library PolicyTableDecode {
         n = len;
     }
 
-    function _uints(bytes calldata buf, uint256 off, uint256 max)
-        private
-        pure
-        returns (uint64[] memory xs, uint256 next)
-    {
-        uint256 n;
-        (n, off) = _count(buf, off, max);
-        xs = new uint64[](n);
-        for (uint256 i = 0; i < n; ++i) {
-            (xs[i], off) = CBEDecode.readUint(buf, off);
-        }
-        next = off;
-    }
-
     function _optionUints(bytes calldata buf, uint256 off)
         private
         pure
@@ -165,8 +187,14 @@ library PolicyTableDecode {
         (len, off) = CBEDecode.readArrayHead(buf, off);
         if (len == 0) return (false, new uint64[](0), off);
         if (len != 1) revert PolicyTableBadOption(len);
-        (xs, next) = _uints(buf, off, MAX_POLICY_SCOPE);
-        present = true;
+        uint256 n;
+        (n, off) = _count(buf, off, MAX_POLICY_SCOPE);
+        xs = new uint64[](n);
+        for (uint256 i = 0; i < n; ++i) {
+            (xs[i], off) = CBEDecode.readUint(buf, off);
+            if (i > 0 && xs[i - 1] >= xs[i]) revert PolicyTableNotAscending();
+        }
+        (present, next) = (true, off);
     }
 
     function _bool(bytes calldata buf, uint256 off) private pure returns (bool b, uint256 next) {

@@ -23,7 +23,7 @@ use std::str::FromStr;
 
 use knomosis_amount::Amount;
 use knomosis_l1_ingest::policy_table::{
-    decode, hash_encoding, PolicyRow, PolicyTable, POLICY_TABLE_DOMAIN,
+    decode, hash_encoding, KindGrant, PolicyRow, PolicyRule, PolicyTable, POLICY_TABLE_DOMAIN,
 };
 use serde::Deserialize;
 
@@ -48,20 +48,33 @@ struct Fixture {
 struct TableEntry {
     name: String,
     rows: Vec<RowEntry>,
-    default_allow: bool,
+    default: RuleEntry,
     fault_proof_only: bool,
     encoding_hex: String,
     hash_hex: String,
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 struct RowEntry {
     signer: String,
-    kinds: Vec<u64>,
+    rule: RuleEntry,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct RuleEntry {
+    grants: Vec<GrantEntry>,
+    other_kinds: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct GrantEntry {
+    kind: u64,
     resources: Option<Vec<String>>,
-    sender_is_signer: bool,
-    receivers: Option<Vec<String>>,
+    self_bound: bool,
+    counterparties: Option<Vec<String>>,
     amount_caps: Vec<CapEntry>,
 }
 
@@ -109,18 +122,17 @@ fn ids(xs: Option<&Vec<String>>) -> Option<Vec<u64>> {
     xs.map(|xs| xs.iter().map(|x| id(x)).collect())
 }
 
-fn table(e: &TableEntry) -> PolicyTable {
-    PolicyTable {
-        rows: e
-            .rows
+fn rule(e: &RuleEntry) -> PolicyRule {
+    PolicyRule {
+        grants: e
+            .grants
             .iter()
-            .map(|r| PolicyRow {
-                signer: id(&r.signer),
-                kinds: r.kinds.clone(),
-                resources: ids(r.resources.as_ref()),
-                sender_is_signer: r.sender_is_signer,
-                receivers: ids(r.receivers.as_ref()),
-                amount_caps: r
+            .map(|g| KindGrant {
+                kind: g.kind,
+                resources: ids(g.resources.as_ref()),
+                self_bound: g.self_bound,
+                counterparties: ids(g.counterparties.as_ref()),
+                amount_caps: g
                     .amount_caps
                     .iter()
                     .map(|c| {
@@ -132,7 +144,21 @@ fn table(e: &TableEntry) -> PolicyTable {
                     .collect(),
             })
             .collect(),
-        default_allow: e.default_allow,
+        other_kinds: e.other_kinds,
+    }
+}
+
+fn table(e: &TableEntry) -> PolicyTable {
+    PolicyTable {
+        rows: e
+            .rows
+            .iter()
+            .map(|r| PolicyRow {
+                signer: id(&r.signer),
+                rule: rule(&r.rule),
+            })
+            .collect(),
+        default: rule(&e.default),
         fault_proof_only: e.fault_proof_only,
     }
 }

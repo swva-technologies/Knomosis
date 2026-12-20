@@ -24,19 +24,23 @@ resource".  `PolicyTable` is the same authority expressed as data, and
 kernel consults.
 
 **Shape.**  A table is a list of rows, one per restricted signer, and a
-default for every signer without a row.  A row lists the action kinds
-(`Action.tag`) its signer may sign and, optionally, the resources they
-may touch; for a `transfer` it can also bind the sender to the signer,
-limit the receivers, and cap the amount per resource.  The first row
-whose `signer` matches decides; `WellFormed` asks for distinct signers
-so the order never matters.
+default rule for every signer without a row.  A rule is a list of
+per-kind grants plus whether kinds with no grant are allowed.  A grant
+for kind `k` (an `Action.tag`) may scope the resource, bind the
+action's principal (the party whose balance it debits) to the signer,
+limit its counterparty, and cap its amount per resource.  So the
+default rule can carry a constraint that binds every signer, such as
+the AMM's "a `reserveSwap` names its own signer as the user and the
+canonical reserve as the counterparty".  The first row whose `signer`
+matches decides, and within a rule the first grant for the kind;
+`WellFormed` asks for distinct signers so the order never matters.
 
 **Properties.**  Two predicates on tables are decidable by evaluation:
 
-* `BridgeBackedPolicy bridged t`: nobody may sign an action that creates
-  supply (`mint`, `reward`, `distributeOthers`, `proportionalDilute`)
-  on a bridged resource, so every unit of a bridged resource on L2 came
-  in through the bridge (plan CB.2).
+* `BridgeBackedPolicy bridged t`: no rule lets anyone sign an action
+  that creates supply (`mint`, `reward`, `distributeOthers`,
+  `proportionalDilute`) on a bridged resource, so every unit of a
+  bridged resource on L2 came in through the bridge (plan CB.2).
   `bridgeBacked_forbids_supply_creation` is what it buys.
 * `AdjudicableOnly t`: when the table sets `faultProofOnly`, nobody may
   sign one of the two bulk actions the fault proof cannot adjudicate
@@ -70,6 +74,35 @@ def Action.resource? : Action → Option ResourceId
   | .withdraw r _ _ _          => some r
   | _                          => none
 
+/-- The party whose balance the action debits, for the kinds that have
+    one: a `transfer`'s sender, a `burn`'s holder, a `withdraw`'s sender
+    and a `reserveSwap`'s user.  A grant that binds the principal to the
+    signer refuses a kind with none. -/
+def Action.principal? : Action → Option ActorId
+  | .transfer _ sender _ _          => some sender
+  | .burn _ holder _                => some holder
+  | .withdraw _ sender _ _          => some sender
+  | .reserveSwap _ _ user _ _ _     => some user
+  | _                               => none
+
+/-- The other party of a two-party kind: a `transfer`'s receiver and a
+    `reserveSwap`'s reserve.  A grant that limits counterparties refuses
+    a kind with none. -/
+def Action.counterparty? : Action → Option ActorId
+  | .transfer _ _ receiver _        => some receiver
+  | .reserveSwap _ _ _ _ _ reserve  => some reserve
+  | _                               => none
+
+/-- The amount an action moves on its one resource (`Action.resource?`),
+    for the kinds an amount cap applies to. -/
+def Action.amount? : Action → Option Amount
+  | .transfer _ _ _ amount          => some amount
+  | .mint _ _ amount                => some amount
+  | .burn _ _ amount                => some amount
+  | .reward _ _ amount              => some amount
+  | .withdraw _ _ amount _          => some amount
+  | _                               => none
+
 /-- The action kinds that create supply on their resource with no
     matching inflow: `mint` (1), `reward` (5), `distributeOthers` (6)
     and `proportionalDilute` (7).  A `deposit` (13) also credits supply,
@@ -82,61 +115,104 @@ def supplyCreatingTags : List Nat := [1, 5, 6, 7]
     list to `FaultProof.FaultProofAdjudicable`. -/
 def bulkTags : List Nat := [6, 7]
 
-/-! ## Rows and tables -/
+/-! ## Grants, rules, rows and tables -/
 
-/-- What one signer may sign. -/
+/-- What a rule allows for one action kind. -/
+structure KindGrant where
+  /-- The kind (`Action.tag`) granted. -/
+  kind : Nat
+  /-- The resources the kind may touch (`Action.resource?`); `none`
+      places no limit, and a kind naming no single resource is not
+      constrained by it. -/
+  resources : Option (List ResourceId) := none
+  /-- The action's principal (`Action.principal?`) must be the signer. -/
+  selfBound : Bool := false
+  /-- The allowed counterparties (`Action.counterparty?`); `none` places
+      no limit. -/
+  counterparties : Option (List ActorId) := none
+  /-- A per-resource cap on the amount (`Action.amount?`); a resource
+      with no entry is uncapped. -/
+  amountCaps : List (ResourceId × Amount) := []
+  deriving Repr
+
+/-- What a signer may sign: grants per kind, and whether a kind with no
+    grant is allowed. -/
+structure PolicyRule where
+  /-- One grant per allowed (and constrained) kind. -/
+  grants : List KindGrant
+  /-- Whether a kind with no grant is allowed. -/
+  otherKinds : Bool
+  deriving Repr
+
+/-- The rule that allows everything. -/
+def PolicyRule.allowAll : PolicyRule := { grants := [], otherKinds := true }
+
+/-- The rule that allows nothing. -/
+def PolicyRule.deny : PolicyRule := { grants := [], otherKinds := false }
+
+/-- One restricted signer. -/
 structure PolicyRow where
   /-- The signer this row restricts. -/
   signer : ActorId
-  /-- The action kinds (`Action.tag`) the signer may sign. -/
-  kinds : List Nat
-  /-- The resources the signer may touch, for kinds that name one
-      (`Action.resource?`); `none` places no limit. -/
-  resources : Option (List ResourceId) := none
-  /-- For a `transfer`: the sender must be the signer itself. -/
-  senderIsSigner : Bool := false
-  /-- For a `transfer`: the allowed receivers; `none` places no limit. -/
-  receivers : Option (List ActorId) := none
-  /-- For a `transfer`: a per-resource cap on the amount; a resource
-      with no entry is uncapped. -/
-  amountCaps : List (ResourceId × Amount) := []
+  /-- What the signer may sign. -/
+  rule : PolicyRule
   deriving Repr
 
 /-- A deployment's authority as data. -/
 structure PolicyTable where
   /-- One row per restricted signer. -/
   rows : List PolicyRow
-  /-- Whether a signer with no row may sign anything. -/
-  defaultAllow : Bool
+  /-- The rule for every signer without a row. -/
+  default : PolicyRule
   /-- Whether the deployment admits only fault-proof-adjudicable actions
       (plan AD.5; `AdjudicableOnly`). -/
   faultProofOnly : Bool := false
   deriving Repr
 
-/-- Whether `row` lets `signer` sign `act`.  Every check is a `Bool`, so
-    the table's decisions evaluate by `decide`. -/
-def PolicyRow.allows (row : PolicyRow) (signer : ActorId) (act : Action) : Bool :=
-  row.kinds.contains act.tag &&
-  (match row.resources, act.resource? with
+/-- Whether `g` allows `signer` to sign `act` (whose kind is `g.kind`).
+    Every check is a `Bool`, so decisions evaluate by `decide`. -/
+def KindGrant.allows (g : KindGrant) (signer : ActorId) (act : Action) : Bool :=
+  (match g.resources, act.resource? with
    | some rs, some r => rs.contains r
    | _, _ => true) &&
-  (match act with
-   | .transfer r sender receiver amount =>
-       (!row.senderIsSigner || sender == signer) &&
-       (match row.receivers with
-        | some rs => rs.contains receiver
-        | none => true) &&
-       (match row.amountCaps.lookup r with
-        | some cap => decide (amount ≤ cap)
-        | none => true)
-   | _ => true)
+  (!g.selfBound ||
+    (match act.principal? with
+     | some p => p == signer
+     | none => false)) &&
+  (match g.counterparties, act.counterparty? with
+   | some cs, some c => cs.contains c
+   | some _, none => false
+   | none, _ => true) &&
+  (match act.resource?, act.amount? with
+   | some r, some a =>
+     (match g.amountCaps.lookup r with
+      | some cap => decide (a ≤ cap)
+      | none => true)
+   | _, _ => true)
 
-/-- The table's decision: the first row for `signer` decides, else the
-    default. -/
-def PolicyTable.permits (t : PolicyTable) (signer : ActorId) (act : Action) : Bool :=
+/-- The grant a rule holds for a kind: the first one naming it. -/
+def PolicyRule.grantFor (rule : PolicyRule) (kind : Nat) : Option KindGrant :=
+  rule.grants.find? (fun g => g.kind == kind)
+
+/-- Whether `rule` lets `signer` sign `act`. -/
+def PolicyRule.allows (rule : PolicyRule) (signer : ActorId) (act : Action) : Bool :=
+  match rule.grantFor act.tag with
+  | some g => g.allows signer act
+  | none => rule.otherKinds
+
+/-- The rule that decides for `signer`: its row's, else the default. -/
+def PolicyTable.ruleFor (t : PolicyTable) (signer : ActorId) : PolicyRule :=
   match t.rows.find? (fun row => row.signer == signer) with
-  | some row => row.allows signer act
-  | none => t.defaultAllow
+  | some row => row.rule
+  | none => t.default
+
+/-- Every rule in the table: the default and each row's. -/
+def PolicyTable.rules (t : PolicyTable) : List PolicyRule :=
+  t.default :: t.rows.map PolicyRow.rule
+
+/-- The table's decision. -/
+def PolicyTable.permits (t : PolicyTable) (signer : ActorId) (act : Action) : Bool :=
+  (t.ruleFor signer).allows signer act
 
 /-- The table as the kernel's `AuthorityPolicy`. -/
 def PolicyTable.toPolicy (t : PolicyTable) : AuthorityPolicy where
@@ -155,101 +231,119 @@ instance (t : PolicyTable) : Decidable t.WellFormed := by
     (act : Action) : t.toPolicy.authorized a act ↔ t.permits a act = true :=
   Iff.rfl
 
-/-- A signer with no row gets the default. -/
+/-- The deciding rule is one of the table's rules. -/
+theorem PolicyTable.ruleFor_mem (t : PolicyTable) (a : ActorId) : t.ruleFor a ∈ t.rules := by
+  unfold PolicyTable.ruleFor PolicyTable.rules
+  cases hfind : t.rows.find? (fun row => row.signer == a) with
+  | none => exact List.mem_cons_self
+  | some row =>
+    exact List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_of_find?_eq_some hfind))
+
+/-- A signer with no row gets the default rule. -/
 @[api] theorem PolicyTable.permits_of_no_row (t : PolicyTable) (a : ActorId) (act : Action)
-    (h : ∀ row ∈ t.rows, row.signer ≠ a) : t.permits a act = t.defaultAllow := by
-  unfold PolicyTable.permits
+    (h : ∀ row ∈ t.rows, row.signer ≠ a) : t.permits a act = t.default.allows a act := by
+  unfold PolicyTable.permits PolicyTable.ruleFor
   rw [List.find?_eq_none.mpr]
   intro row hrow
   simpa using h row hrow
 
-/-- Whatever a table permits, some row (or the default) permits it, and a
-    row permits only its listed kinds. -/
-theorem PolicyTable.permits_kind (t : PolicyTable) (a : ActorId) (act : Action)
-    (h : t.permits a act = true) :
-    (∃ row ∈ t.rows, act.tag ∈ row.kinds ∧ row.allows a act = true) ∨
-      t.defaultAllow = true := by
-  unfold PolicyTable.permits at h
-  cases hfind : t.rows.find? (fun row => row.signer == a) with
-  | none => rw [hfind] at h; exact Or.inr h
-  | some row =>
-    rw [hfind] at h
-    refine Or.inl ⟨row, List.mem_of_find?_eq_some hfind, ?_, h⟩
-    unfold PolicyRow.allows at h
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at h
-    exact h.1.1
+/-- A rule allows an action only through a grant for its kind, or
+    through `otherKinds` when it holds none. -/
+theorem PolicyRule.allows_cases (rule : PolicyRule) (a : ActorId) (act : Action)
+    (h : rule.allows a act = true) :
+    (∃ g, rule.grantFor act.tag = some g ∧ g.allows a act = true) ∨
+      (rule.grantFor act.tag = none ∧ rule.otherKinds = true) := by
+  unfold PolicyRule.allows at h
+  cases hg : rule.grantFor act.tag with
+  | none => rw [hg] at h; exact Or.inr ⟨rfl, h⟩
+  | some g => rw [hg] at h; exact Or.inl ⟨g, rfl, h⟩
 
 /-! ## `BridgeBackedPolicy` -/
 
-/-- Whether `row` keeps every supply-creating kind it allows off the
-    bridged resources: it must scope such a kind to an explicit resource
-    list that names no bridged resource. -/
-def PolicyRow.bridgeBacked (bridged : List ResourceId) (row : PolicyRow) : Bool :=
+/-- Whether `rule` keeps every supply-creating kind off the bridged
+    resources: such a kind needs a grant scoped to an explicit resource
+    list naming no bridged resource, or, with no grant, `otherKinds`
+    off. -/
+def PolicyRule.bridgeBacked (bridged : List ResourceId) (rule : PolicyRule) : Bool :=
   supplyCreatingTags.all fun k =>
-    !row.kinds.contains k ||
-    (match row.resources with
-     | some rs => bridged.all fun r => !rs.contains r
-     | none => false)
+    match rule.grantFor k with
+    | some g =>
+      (match g.resources with
+       | some rs => bridged.all fun r => !rs.contains r
+       | none => false)
+    | none => !rule.otherKinds
 
 /-- **No unbacked supply creation on a bridged resource** (plan CB.2):
-    the default denies, and every row keeps the supply-creating kinds off
-    the bridged resources. -/
+    every rule of the table, the default included, is bridge-backed. -/
 def BridgeBackedPolicy (bridged : List ResourceId) (t : PolicyTable) : Prop :=
-  t.defaultAllow = false ∧ t.rows.all (PolicyRow.bridgeBacked bridged) = true
+  t.rules.all (PolicyRule.bridgeBacked bridged) = true
 
 instance (bridged : List ResourceId) (t : PolicyTable) :
     Decidable (BridgeBackedPolicy bridged t) := by
   unfold BridgeBackedPolicy; infer_instance
 
 /-- **A bridge-backed table authorises no supply creation on a bridged
-    resource.**  Strategy: the permitting row lists the action's kind,
-    which is supply-creating, so the row's resource scope is explicit and
-    excludes every bridged resource; the action's own resource is bridged
-    and named by `Action.resource?`, so the scope check fails. -/
+    resource.**  Strategy: the deciding rule is bridge-backed.  If it
+    holds a grant for the action's (supply-creating) kind, the grant's
+    scope is explicit and excludes every bridged resource, and the
+    action's own resource is bridged, so the scope check fails; if it
+    holds none, `otherKinds` is off. -/
 @[api] theorem bridgeBacked_forbids_supply_creation (bridged : List ResourceId)
     (t : PolicyTable) (hb : BridgeBackedPolicy bridged t) (a : ActorId) (act : Action)
     (r : ResourceId) (hr : r ∈ bridged) (hres : act.resource? = some r)
     (htag : act.tag ∈ supplyCreatingTags) : ¬ t.toPolicy.authorized a act := by
   intro hauth
-  rcases PolicyTable.permits_kind t a act hauth with ⟨row, hrow, hkind, hallow⟩ | hdef
-  · have hrowb : row.bridgeBacked bridged = true := List.all_eq_true.mp hb.2 row hrow
-    have hk := List.all_eq_true.mp hrowb act.tag htag
-    have hkc : row.kinds.contains act.tag = true := List.contains_iff_mem.mpr hkind
-    rw [hkc] at hk
-    unfold PolicyRow.allows at hallow
+  have hrule : (t.ruleFor a).bridgeBacked bridged = true :=
+    List.all_eq_true.mp hb _ (t.ruleFor_mem a)
+  have hk := List.all_eq_true.mp hrule act.tag htag
+  rcases PolicyRule.allows_cases _ a act hauth with ⟨g, hg, hallow⟩ | ⟨hg, hother⟩
+  · rw [hg] at hk
+    dsimp only at hk
+    unfold KindGrant.allows at hallow
     rw [hres] at hallow
-    cases hscope : row.resources with
+    cases hscope : g.resources with
     | none => rw [hscope] at hk; simp at hk
     | some rs =>
       rw [hscope] at hk hallow
       have hnot : r ∉ rs := by simp at hk; exact hk r hr
       simp only [Bool.and_eq_true, List.contains_iff_mem] at hallow
-      exact hnot hallow.1.2
-  · rw [hb.1] at hdef; exact Bool.false_ne_true hdef
+      exact hnot hallow.1.1.1
+  · rw [hg, hother] at hk
+    exact Bool.false_ne_true hk
 
 /-! ## `AdjudicableOnly` -/
 
+/-- Whether `rule` allows no bulk kind: `otherKinds` off and no grant
+    for a bulk kind. -/
+def PolicyRule.adjudicableOnly (rule : PolicyRule) : Bool :=
+  !rule.otherKinds && rule.grants.all (fun g => !bulkTags.contains g.kind)
+
 /-- **Only adjudicable actions** (plan AD.5): a table that sets
-    `faultProofOnly` denies by default and lists no bulk kind in any row. -/
+    `faultProofOnly` allows no bulk kind in any rule. -/
 def AdjudicableOnly (t : PolicyTable) : Prop :=
-  t.faultProofOnly = true →
-    t.defaultAllow = false ∧ t.rows.all (fun row => bulkTags.all fun k => !row.kinds.contains k) = true
+  t.faultProofOnly = true → t.rules.all PolicyRule.adjudicableOnly = true
 
 instance (t : PolicyTable) : Decidable (AdjudicableOnly t) := by
   unfold AdjudicableOnly; infer_instance
 
 /-- **An adjudicable-only table authorises no bulk action.**  Strategy:
-    the permitting row lists the action's kind, and no row lists a bulk
-    kind. -/
+    the deciding rule has `otherKinds` off, so the action needs a grant
+    for its kind, and no grant names a bulk kind. -/
 @[api] theorem adjudicableOnly_forbids_bulk (t : PolicyTable) (ht : AdjudicableOnly t)
     (hfp : t.faultProofOnly = true) (a : ActorId) (act : Action)
     (htag : act.tag ∈ bulkTags) : ¬ t.toPolicy.authorized a act := by
   intro hauth
-  obtain ⟨hdefault, hrows⟩ := ht hfp
-  rcases PolicyTable.permits_kind t a act hauth with ⟨row, hrow, hkind, _⟩ | hdef
-  · have hk := List.all_eq_true.mp (List.all_eq_true.mp hrows row hrow) act.tag htag
-    rw [List.contains_iff_mem.mpr hkind] at hk
+  have hrule : (t.ruleFor a).adjudicableOnly = true :=
+    List.all_eq_true.mp (ht hfp) _ (t.ruleFor_mem a)
+  simp only [PolicyRule.adjudicableOnly, Bool.and_eq_true, Bool.not_eq_true'] at hrule
+  rcases PolicyRule.allows_cases _ a act hauth with ⟨g, hg, _⟩ | ⟨_, hother⟩
+  · have hmem : g ∈ (t.ruleFor a).grants := List.mem_of_find?_eq_some hg
+    have hkind : g.kind = act.tag := by
+      have := List.find?_some hg
+      simpa using this
+    have hk := List.all_eq_true.mp hrule.2 g hmem
+    rw [hkind, List.contains_iff_mem.mpr htag] at hk
     simp at hk
-  · rw [hdefault] at hdef; exact Bool.false_ne_true hdef
+  · rw [hrule.1] at hother; exact Bool.false_ne_true hother
 
 end LegalKernel.Authority

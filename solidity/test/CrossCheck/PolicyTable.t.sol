@@ -83,9 +83,9 @@ contract PolicyTableCrossCheck is CrossCheckFramework {
             try proxy.decode(enc) returns (PolicyTableDecode.Table memory t) {
                 checkEq(_encode(t), enc, "re-encoding differs from Lean's bytes");
                 checkEq(
-                    t.defaultAllow,
-                    vm.parseJsonBool(json, string.concat(base, ".defaultAllow")),
-                    "defaultAllow"
+                    t.defaultRule.otherKinds,
+                    vm.parseJsonBool(json, string.concat(base, ".default.otherKinds")),
+                    "default otherKinds"
                 );
                 checkEq(
                     t.faultProofOnly,
@@ -99,7 +99,9 @@ contract PolicyTableCrossCheck is CrossCheckFramework {
                         vm.parseUint(vm.parseJsonString(json, string.concat(rb, ".signer"))),
                         "row signer"
                     );
+                    _checkRule(json, string.concat(rb, ".rule"), t.rows[r].rule);
                 }
+                _checkRule(json, string.concat(base, ".default"), t.defaultRule);
             } catch (bytes memory err) {
                 recordFailure(string.concat("decode reverted ", describeRevert(err)));
             }
@@ -135,6 +137,62 @@ contract PolicyTableCrossCheck is CrossCheckFramework {
                 "commitment diverges from Lean's PolicyTable.hash"
             );
         }
+    }
+
+    /// Each grant's kind and flags against Lean's JSON (the lists are
+    /// covered by the byte-level re-encoding check).
+    function _checkRule(string memory json, string memory path, PolicyTableDecode.Rule memory rule)
+        internal
+    {
+        checkEq(
+            rule.otherKinds,
+            vm.parseJsonBool(json, string.concat(path, ".otherKinds")),
+            "otherKinds"
+        );
+        for (uint256 g = 0; g < rule.grants.length; ++g) {
+            string memory gb = string.concat(path, ".grants[", vm.toString(g), "]");
+            checkEq(
+                uint256(rule.grants[g].kind),
+                vm.parseJsonUint(json, string.concat(gb, ".kind")),
+                "grant kind"
+            );
+            checkEq(
+                rule.grants[g].selfBound,
+                vm.parseJsonBool(json, string.concat(gb, ".selfBound")),
+                "grant selfBound"
+            );
+        }
+    }
+
+    function test_unsorted_grants_revert() public {
+        // One row (signer 1) whose rule grants kind 1 then kind 0.
+        bytes memory grant1 = bytes.concat(
+            _head(TAG_UINT, 1),
+            _head(TAG_ARRAY, 0),
+            _head(TAG_UINT, 0),
+            _head(TAG_ARRAY, 0),
+            _head(TAG_ARRAY, 0)
+        );
+        bytes memory grant0 = bytes.concat(
+            _head(TAG_UINT, 0),
+            _head(TAG_ARRAY, 0),
+            _head(TAG_UINT, 0),
+            _head(TAG_ARRAY, 0),
+            _head(TAG_ARRAY, 0)
+        );
+        bytes memory buf = bytes.concat(
+            _head(TAG_ARRAY, 1),
+            _head(TAG_UINT, 1),
+            _head(TAG_ARRAY, 2),
+            grant1,
+            grant0,
+            _head(TAG_UINT, 0),
+            _head(TAG_ARRAY, 0),
+            _head(TAG_UINT, 1),
+            _head(TAG_UINT, 0)
+        );
+        vm.expectRevert(PolicyTableDecode.PolicyTableNotAscending.selector);
+        proxy.decode(buf);
     }
 
     function test_hostile_row_count_reverts_on_the_cap() public {
@@ -181,25 +239,36 @@ contract PolicyTableCrossCheck is CrossCheckFramework {
         return bytes.concat(_head(TAG_ARRAY, 1), _uints(xs));
     }
 
+    function _encodeRule(PolicyTableDecode.Rule memory rule)
+        internal
+        pure
+        returns (bytes memory out)
+    {
+        out = _head(TAG_ARRAY, rule.grants.length);
+        for (uint256 i = 0; i < rule.grants.length; ++i) {
+            PolicyTableDecode.Grant memory g = rule.grants[i];
+            out = bytes.concat(
+                out,
+                _head(TAG_UINT, g.kind),
+                _option(g.hasResources, g.resources),
+                _head(TAG_UINT, g.selfBound ? 1 : 0),
+                _option(g.hasCounterparties, g.counterparties),
+                _head(TAG_ARRAY, g.caps.length)
+            );
+            for (uint256 c = 0; c < g.caps.length; ++c) {
+                out = bytes.concat(out, _head(TAG_UINT, g.capResources[c]), _amount(g.caps[c]));
+            }
+        }
+        out = bytes.concat(out, _head(TAG_UINT, rule.otherKinds ? 1 : 0));
+    }
+
     function _encode(PolicyTableDecode.Table memory t) internal pure returns (bytes memory out) {
         out = _head(TAG_ARRAY, t.rows.length);
         for (uint256 r = 0; r < t.rows.length; ++r) {
-            PolicyTableDecode.Row memory row = t.rows[r];
-            out = bytes.concat(
-                out,
-                _head(TAG_UINT, row.signer),
-                _uints(row.kinds),
-                _option(row.hasResources, row.resources),
-                _head(TAG_UINT, row.senderIsSigner ? 1 : 0),
-                _option(row.hasReceivers, row.receivers),
-                _head(TAG_ARRAY, row.caps.length)
-            );
-            for (uint256 c = 0; c < row.caps.length; ++c) {
-                out = bytes.concat(out, _head(TAG_UINT, row.capResources[c]), _amount(row.caps[c]));
-            }
+            out = bytes.concat(out, _head(TAG_UINT, t.rows[r].signer), _encodeRule(t.rows[r].rule));
         }
         out = bytes.concat(
-            out, _head(TAG_UINT, t.defaultAllow ? 1 : 0), _head(TAG_UINT, t.faultProofOnly ? 1 : 0)
+            out, _encodeRule(t.defaultRule), _head(TAG_UINT, t.faultProofOnly ? 1 : 0)
         );
     }
 }

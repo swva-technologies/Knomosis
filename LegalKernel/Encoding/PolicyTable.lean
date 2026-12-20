@@ -26,9 +26,11 @@ decoder (`solidity/src/lib/PolicyTableDecode.sol`) mirror it, and the
 value is unique):
 
 ```
-PolicyTable := array(rows) ++ bool defaultAllow ++ bool faultProofOnly
-PolicyRow   := uint signer ++ array(uint kind) ++ option(array(uint resource))
-               ++ bool senderIsSigner ++ option(array(uint receiver))
+PolicyTable := array(rows) ++ rule default ++ bool faultProofOnly
+PolicyRow   := uint signer ++ rule
+rule        := array(grants) ++ bool otherKinds
+grant       := uint kind ++ option(array(uint resource)) ++ bool selfBound
+               ++ option(array(uint counterparty))
                ++ array(uint resource ++ amount cap)
 ```
 
@@ -37,11 +39,13 @@ head.
 
 **Canonical form.**  `PolicyTable.isCanonical` bounds every list (DoS
 caps for the L1 decoder), every kind below `2^64` and every cap below
-`2^256`, and asks the rows to be strictly ascending by signer, so one
-table has one encoding and one hash, and a canonical table is
-`WellFormed` (`PolicyTable.wellFormed_of_isCanonical`).  The decoder
-accepts exactly the canonical tables: `PolicyTable.decode_encode`
-round-trips them and `PolicyTable.encode_injective` follows.
+`2^256`, and asks every list to be strictly ascending by its key: rows
+by signer, grants by kind, resource and counterparty lists by value,
+caps by resource.  So one table has one encoding and one hash, no row or
+grant shadows another, and a canonical table is `WellFormed`
+(`PolicyTable.wellFormed_of_isCanonical`).  The decoder accepts exactly
+the canonical tables: `PolicyTable.decode_encode` round-trips them and
+`PolicyTable.encode_injective` follows.
 
 **Hash.**  `PolicyTable.hash t = hashBytes (policyTableDomain ++ bytes)`,
 the domain separating it from every other hashed pre-image.
@@ -58,34 +62,44 @@ open LegalKernel.Runtime
 /-- Most rows a canonical table holds. -/
 def MAX_POLICY_ROWS : Nat := 256
 
-/-- Most kinds one row lists. -/
+/-- Most grants one rule holds. -/
 def MAX_POLICY_KINDS : Nat := 32
 
-/-- Most entries in a row's resource scope or receiver list. -/
+/-- Most entries in a grant's resource scope or counterparty list. -/
 def MAX_POLICY_SCOPE : Nat := 64
 
-/-- Most amount caps one row carries. -/
+/-- Most amount caps one grant carries. -/
 def MAX_POLICY_CAPS : Nat := 16
 
-/-- Whether an optional list is within `MAX_POLICY_SCOPE`. -/
-def scopeBounded : Option (List UInt64) → Bool
-  | some xs => decide (xs.length ≤ MAX_POLICY_SCOPE)
+/-- Whether an optional list is within `MAX_POLICY_SCOPE` and strictly
+    ascending. -/
+def scopeCanonical : Option (List UInt64) → Bool
+  | some xs => decide (xs.length ≤ MAX_POLICY_SCOPE) && decide (xs.Pairwise (· < ·))
   | none => true
 
-/-- Whether a row is within every bound. -/
-def PolicyRow.isCanonical (row : PolicyRow) : Bool :=
-  decide (row.kinds.length ≤ MAX_POLICY_KINDS) &&
-  row.kinds.all (fun k => decide (k < 256 ^ 8)) &&
-  scopeBounded row.resources &&
-  scopeBounded row.receivers &&
-  decide (row.amountCaps.length ≤ MAX_POLICY_CAPS) &&
-  row.amountCaps.all (fun c => decide (c.2 < 256 ^ 32))
+/-- Whether a grant is canonical: bounded, and its lists strictly
+    ascending. -/
+def KindGrant.isCanonical (g : KindGrant) : Bool :=
+  decide (g.kind < 256 ^ 8) &&
+  scopeCanonical g.resources &&
+  scopeCanonical g.counterparties &&
+  decide (g.amountCaps.length ≤ MAX_POLICY_CAPS) &&
+  g.amountCaps.all (fun c => decide (c.2 < 256 ^ 32)) &&
+  decide ((g.amountCaps.map Prod.fst).Pairwise (· < ·))
 
-/-- Whether a table is canonical: bounded, every row bounded, and rows
-    strictly ascending by signer. -/
+/-- Whether a rule is canonical: bounded, every grant canonical, and
+    grants strictly ascending by kind. -/
+def PolicyRule.isCanonical (rule : PolicyRule) : Bool :=
+  decide (rule.grants.length ≤ MAX_POLICY_KINDS) &&
+  rule.grants.all KindGrant.isCanonical &&
+  decide ((rule.grants.map KindGrant.kind).Pairwise (· < ·))
+
+/-- Whether a table is canonical: bounded, every rule canonical, and
+    rows strictly ascending by signer. -/
 def PolicyTable.isCanonical (t : PolicyTable) : Bool :=
   decide (t.rows.length ≤ MAX_POLICY_ROWS) &&
-  t.rows.all PolicyRow.isCanonical &&
+  t.rows.all (fun row => PolicyRule.isCanonical row.rule) &&
+  PolicyRule.isCanonical t.default &&
   decide ((t.rows.map PolicyRow.signer).Pairwise (· < ·))
 
 /-- A canonical table names each signer once. -/
@@ -118,36 +132,69 @@ def decodeCap (s : Stream) : Except DecodeError ((ResourceId × Amount) × Strea
 
 attribute [local instance] capEncodable
 
+/-- Encode a grant. -/
+def KindGrant.encode (g : KindGrant) : Stream :=
+  Encodable.encode (T := Nat) g.kind ++
+  Encodable.encode (T := Option (List UInt64)) g.resources ++
+  Encodable.encode (T := Bool) g.selfBound ++
+  Encodable.encode (T := Option (List UInt64)) g.counterparties ++
+  Encodable.encode (T := List (ResourceId × Amount)) g.amountCaps
+
+/-- Decode a grant (structure only; canonical form is checked on the
+    table). -/
+def KindGrant.decode (s : Stream) : Except DecodeError (KindGrant × Stream) :=
+  match Encodable.decode (T := Nat) s with
+  | .error e => .error e
+  | .ok (kind, s₁) =>
+  match Encodable.decode (T := Option (List UInt64)) s₁ with
+  | .error e => .error e
+  | .ok (resources, s₂) =>
+  match Encodable.decode (T := Bool) s₂ with
+  | .error e => .error e
+  | .ok (selfBound, s₃) =>
+  match Encodable.decode (T := Option (List UInt64)) s₃ with
+  | .error e => .error e
+  | .ok (counterparties, s₄) =>
+  match Encodable.decode (T := List (ResourceId × Amount)) s₄ with
+  | .error e => .error e
+  | .ok (amountCaps, s₅) =>
+    .ok ({ kind, resources, selfBound, counterparties, amountCaps }, s₅)
+
+instance instEncodableKindGrant : Encodable KindGrant where
+  encode := KindGrant.encode
+  decode := KindGrant.decode
+
+/-- Encode a rule. -/
+def PolicyRule.encode (rule : PolicyRule) : Stream :=
+  Encodable.encode (T := List KindGrant) rule.grants ++
+  Encodable.encode (T := Bool) rule.otherKinds
+
+/-- Decode a rule (structure only). -/
+def PolicyRule.decode (s : Stream) : Except DecodeError (PolicyRule × Stream) :=
+  match Encodable.decode (T := List KindGrant) s with
+  | .error e => .error e
+  | .ok (grants, s₁) =>
+  match Encodable.decode (T := Bool) s₁ with
+  | .error e => .error e
+  | .ok (otherKinds, s₂) => .ok ({ grants, otherKinds }, s₂)
+
+instance instEncodablePolicyRule : Encodable PolicyRule where
+  encode := PolicyRule.encode
+  decode := PolicyRule.decode
+
 /-- Encode a row. -/
 def PolicyRow.encode (row : PolicyRow) : Stream :=
   Encodable.encode (T := UInt64) row.signer ++
-  Encodable.encode (T := List Nat) row.kinds ++
-  Encodable.encode (T := Option (List UInt64)) row.resources ++
-  Encodable.encode (T := Bool) row.senderIsSigner ++
-  Encodable.encode (T := Option (List UInt64)) row.receivers ++
-  Encodable.encode (T := List (ResourceId × Amount)) row.amountCaps
+  Encodable.encode (T := PolicyRule) row.rule
 
-/-- Decode a row (structure only; bounds are checked on the table). -/
+/-- Decode a row (structure only). -/
 def PolicyRow.decode (s : Stream) : Except DecodeError (PolicyRow × Stream) :=
   match Encodable.decode (T := UInt64) s with
   | .error e => .error e
   | .ok (signer, s₁) =>
-  match Encodable.decode (T := List Nat) s₁ with
+  match Encodable.decode (T := PolicyRule) s₁ with
   | .error e => .error e
-  | .ok (kinds, s₂) =>
-  match Encodable.decode (T := Option (List UInt64)) s₂ with
-  | .error e => .error e
-  | .ok (resources, s₃) =>
-  match Encodable.decode (T := Bool) s₃ with
-  | .error e => .error e
-  | .ok (senderIsSigner, s₄) =>
-  match Encodable.decode (T := Option (List UInt64)) s₄ with
-  | .error e => .error e
-  | .ok (receivers, s₅) =>
-  match Encodable.decode (T := List (ResourceId × Amount)) s₅ with
-  | .error e => .error e
-  | .ok (amountCaps, s₆) =>
-    .ok ({ signer, kinds, resources, senderIsSigner, receivers, amountCaps }, s₆)
+  | .ok (rule, s₂) => .ok ({ signer, rule }, s₂)
 
 instance instEncodablePolicyRow : Encodable PolicyRow where
   encode := PolicyRow.encode
@@ -156,7 +203,7 @@ instance instEncodablePolicyRow : Encodable PolicyRow where
 /-- Encode a table. -/
 def PolicyTable.encode (t : PolicyTable) : Stream :=
   Encodable.encode (T := List PolicyRow) t.rows ++
-  Encodable.encode (T := Bool) t.defaultAllow ++
+  Encodable.encode (T := PolicyRule) t.default ++
   Encodable.encode (T := Bool) t.faultProofOnly
 
 /-- Decode a table, accepting only a canonical one. -/
@@ -164,13 +211,13 @@ def PolicyTable.decode (s : Stream) : Except DecodeError (PolicyTable × Stream)
   match Encodable.decode (T := List PolicyRow) s with
   | .error e => .error e
   | .ok (rows, s₁) =>
-  match Encodable.decode (T := Bool) s₁ with
+  match Encodable.decode (T := PolicyRule) s₁ with
   | .error e => .error e
-  | .ok (defaultAllow, s₂) =>
+  | .ok (default, s₂) =>
   match Encodable.decode (T := Bool) s₂ with
   | .error e => .error e
   | .ok (faultProofOnly, s₃) =>
-    let t : PolicyTable := { rows, defaultAllow, faultProofOnly }
+    let t : PolicyTable := { rows, default, faultProofOnly }
     if PolicyTable.isCanonical t then .ok (t, s₃)
     else .error (.invalidLength "policy table is not canonical")
 
@@ -186,7 +233,7 @@ private theorem pow8_lt_bound {n m : Nat} (h : n ≤ m) (hm : m < 256 ^ 8) : n <
 /-- `Option (List UInt64)` round-trips when the list is short enough for
     its head. -/
 theorem optionUInt64List_roundtrip (o : Option (List UInt64)) (rest : Stream)
-    (h : scopeBounded o = true) :
+    (h : scopeCanonical o = true) :
     Encodable.decode (T := Option (List UInt64))
       (Encodable.encode (T := Option (List UInt64)) o ++ rest) = .ok (o, rest) := by
   cases o with
@@ -195,24 +242,21 @@ theorem optionUInt64List_roundtrip (o : Option (List UInt64)) (rest : Stream)
     rw [cborHeadRoundtrip_append cbeTagArray 0 rest (by decide)]
   | some xs =>
     have hlen : xs.length < 256 ^ 8 := by
-      simp only [scopeBounded, decide_eq_true_eq] at h
-      exact pow8_lt_bound h (by decide)
+      simp only [scopeCanonical, Bool.and_eq_true, decide_eq_true_eq] at h
+      exact pow8_lt_bound h.1 (by decide)
     have hl := list_roundtrip (fun a r => uInt64_roundtrip a r) xs rest hlen
     simp only [Encodable.encode, Encodable.decode] at hl ⊢
     rw [List.append_assoc, cborHeadRoundtrip_append cbeTagArray 1 _ (by decide)]
     dsimp only
     rw [hl]
 
-/-- A row within its bounds round-trips. -/
-theorem PolicyRow.decode_encode (row : PolicyRow) (rest : Stream)
-    (h : PolicyRow.isCanonical row = true) :
-    PolicyRow.decode (PolicyRow.encode row ++ rest) = .ok (row, rest) := by
-  obtain ⟨signer, kinds, resources, senderIsSigner, receivers, amountCaps⟩ := row
-  simp only [PolicyRow.isCanonical, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨⟨⟨hkl, hka⟩, hres⟩, hrcv⟩, hcl⟩, hca⟩ := h
-  have hkinds : ElemRoundtripIn kinds := by
-    intro x hx r
-    exact nat_roundtrip x r (by simpa using (List.all_eq_true.mp hka) x hx)
+/-- A canonical grant round-trips. -/
+theorem KindGrant.decode_encode (g : KindGrant) (rest : Stream)
+    (h : KindGrant.isCanonical g = true) :
+    KindGrant.decode (KindGrant.encode g ++ rest) = .ok (g, rest) := by
+  obtain ⟨kind, resources, selfBound, counterparties, amountCaps⟩ := g
+  simp only [KindGrant.isCanonical, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨⟨hk, hres⟩, hcp⟩, hcl⟩, hca⟩, _⟩ := h
   have hcaps : ElemRoundtripIn amountCaps := by
     intro c hc r
     have hc' : c.2 < 256 ^ 32 := by simpa using (List.all_eq_true.mp hca) c hc
@@ -221,14 +265,39 @@ theorem PolicyRow.decode_encode (row : PolicyRow) (rest : Stream)
     rw [List.append_assoc, uInt64_roundtrip]
     dsimp only
     rw [amount_roundtrip c.2 r hc']
+  unfold KindGrant.encode KindGrant.decode
+  simp only [List.append_assoc]
+  rw [nat_roundtrip kind _ hk]; dsimp only
+  rw [optionUInt64List_roundtrip resources _ hres]; dsimp only
+  rw [bool_roundtrip]; dsimp only
+  rw [optionUInt64List_roundtrip counterparties _ hcp]; dsimp only
+  rw [list_roundtrip_bounded amountCaps hcaps _ (pow8_lt_bound hcl (by decide))]
+
+/-- A canonical rule round-trips. -/
+theorem PolicyRule.decode_encode (rule : PolicyRule) (rest : Stream)
+    (h : PolicyRule.isCanonical rule = true) :
+    PolicyRule.decode (PolicyRule.encode rule ++ rest) = .ok (rule, rest) := by
+  obtain ⟨grants, otherKinds⟩ := rule
+  simp only [PolicyRule.isCanonical, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨hgl, hga⟩, _⟩ := h
+  have hgrants : ElemRoundtripIn grants := by
+    intro g hg r
+    exact KindGrant.decode_encode g r (List.all_eq_true.mp hga g hg)
+  unfold PolicyRule.encode PolicyRule.decode
+  simp only [List.append_assoc]
+  rw [list_roundtrip_bounded grants hgrants _ (pow8_lt_bound hgl (by decide))]; dsimp only
+  rw [bool_roundtrip]
+
+/-- A row with a canonical rule round-trips. -/
+theorem PolicyRow.decode_encode (row : PolicyRow) (rest : Stream)
+    (h : PolicyRule.isCanonical row.rule = true) :
+    PolicyRow.decode (PolicyRow.encode row ++ rest) = .ok (row, rest) := by
+  obtain ⟨signer, rule⟩ := row
   unfold PolicyRow.encode PolicyRow.decode
   simp only [List.append_assoc]
   rw [uInt64_roundtrip]; dsimp only
-  rw [list_roundtrip_bounded kinds hkinds _ (pow8_lt_bound hkl (by decide))]; dsimp only
-  rw [optionUInt64List_roundtrip resources _ hres]; dsimp only
-  rw [bool_roundtrip]; dsimp only
-  rw [optionUInt64List_roundtrip receivers _ hrcv]; dsimp only
-  rw [list_roundtrip_bounded amountCaps hcaps _ (pow8_lt_bound hcl (by decide))]
+  rw [show Encodable.decode (T := PolicyRule) (Encodable.encode (T := PolicyRule) rule ++ rest)
+      = .ok (rule, rest) from PolicyRule.decode_encode rule rest h]
 
 /-- **A canonical table round-trips.** -/
 @[api] theorem PolicyTable.decode_encode (t : PolicyTable) (rest : Stream)
@@ -236,15 +305,18 @@ theorem PolicyRow.decode_encode (row : PolicyRow) (rest : Stream)
     PolicyTable.decode (PolicyTable.encode t ++ rest) = .ok (t, rest) := by
   have h' := h
   simp only [PolicyTable.isCanonical, Bool.and_eq_true, decide_eq_true_eq] at h'
-  obtain ⟨⟨hlen, hrows⟩, _⟩ := h'
+  obtain ⟨⟨⟨hlen, hrows⟩, hdef⟩, _⟩ := h'
   have hrt : ElemRoundtripIn t.rows := by
     intro row hrow r
     exact PolicyRow.decode_encode row r (List.all_eq_true.mp hrows row hrow)
-  obtain ⟨rows, defaultAllow, faultProofOnly⟩ := t
+  obtain ⟨rows, default, faultProofOnly⟩ := t
   unfold PolicyTable.encode PolicyTable.decode
   simp only [List.append_assoc]
   rw [list_roundtrip_bounded rows hrt _ (pow8_lt_bound hlen (by decide))]; dsimp only
-  rw [bool_roundtrip]; dsimp only
+  rw [show Encodable.decode (T := PolicyRule)
+      (Encodable.encode (T := PolicyRule) default ++ (Encodable.encode (T := Bool) faultProofOnly ++ rest))
+      = .ok (default, Encodable.encode (T := Bool) faultProofOnly ++ rest)
+      from PolicyRule.decode_encode default _ hdef]; dsimp only
   rw [bool_roundtrip]; dsimp only
   rw [if_pos h]
 

@@ -31,32 +31,43 @@ namespace LegalKernel.Test.Authority.PolicyTableTests
 /-- A bridge-backed table: actor 7 may mint resource 9 only (not bridged
     resources 0 and 1), actor 8 may transfer anything; nobody else signs. -/
 def backedTable : PolicyTable where
-  rows := [ { signer := 7, kinds := [1], resources := some [9] }
-          , { signer := 8, kinds := [0] } ]
-  defaultAllow := false
+  rows := [ { signer := 7, rule := { grants := [{ kind := 1, resources := some [9] }]
+                                   , otherKinds := false } }
+          , { signer := 8, rule := { grants := [{ kind := 0 }], otherKinds := false } } ]
+  default := .deny
 
 /-- A table that would let actor 7 mint a bridged resource. -/
 def unbackedTable : PolicyTable where
-  rows := [ { signer := 7, kinds := [1] } ]
-  defaultAllow := false
+  rows := [ { signer := 7, rule := { grants := [{ kind := 1 }], otherKinds := false } } ]
+  default := .deny
 
 /-- A fault-proof-only table that admits transfers and burns. -/
 def adjudicableTable : PolicyTable where
-  rows := [ { signer := 7, kinds := [0, 2] } ]
-  defaultAllow := false
+  rows := [ { signer := 7, rule := { grants := [{ kind := 0 }, { kind := 2 }]
+                                   , otherKinds := false } } ]
+  default := .deny
   faultProofOnly := true
 
-/-- A fault-proof-only table that wrongly lists `distributeOthers`. -/
+/-- A fault-proof-only table that wrongly grants `distributeOthers`. -/
 def bulkTable : PolicyTable where
-  rows := [ { signer := 7, kinds := [0, 6] } ]
-  defaultAllow := false
+  rows := [ { signer := 7, rule := { grants := [{ kind := 0 }, { kind := 6 }]
+                                   , otherKinds := false } } ]
+  default := .deny
   faultProofOnly := true
+
+/-- A default rule that binds every signer's `reserveSwap` to itself and
+    the canonical reserve, and allows everything else. -/
+def boundSwapTable : PolicyTable where
+  rows := []
+  default := { grants := [{ kind := 25, selfBound := true, counterparties := some [3] }]
+             , otherKinds := true }
 
 /-- A sample of actions covering every restriction a row can express. -/
 def sampleActions : List Action :=
   [ .transfer 0 1 2 5, .transfer 0 1 2 500, .transfer 1 1 2 5, .transfer 2 1 2 5
   , .transfer 0 2 2 5, .transfer 0 1 3 5, .mint 0 1 5, .mint 9 1 5, .burn 0 1 5
-  , .distributeOthers 0 1 5, .proportionalDilute 0 1 5, .freezeResource 0 ]
+  , .distributeOthers 0 1 5, .proportionalDilute 0 1 5, .freezeResource 0
+  , .reserveSwap 0 1 7 5 1 3, .reserveSwap 0 1 8 5 1 3, .reserveSwap 0 1 7 5 1 4 ]
 
 /-- Signers covering the restricted actors and an unrestricted one. -/
 def sampleSigners : List ActorId := [gasPoolActor, sequencerActor, ammReserveActor, 7, 8, 99]
@@ -93,8 +104,8 @@ def tests : List TestCase :=
     , body := do
         assert (decide backedTable.WellFormed) "distinct signers"
         let dup : PolicyTable :=
-          { rows := [{ signer := 7, kinds := [] }, { signer := 7, kinds := [0] }]
-          , defaultAllow := false }
+          { rows := [{ signer := 7, rule := .deny }, { signer := 7, rule := .allowAll }]
+          , default := .deny }
         assert (!decide dup.WellFormed) "duplicate signer"
     }
   , { name := "BridgeBackedPolicy evaluates"
@@ -116,6 +127,17 @@ def tests : List TestCase :=
           assert (FaultProofAdjudicable act == !bulkTags.contains act.tag)
             s!"tag {act.tag}"
     }
+  , { name := "a default grant binds every signer's reserveSwap"
+    , body := do
+        assert (boundSwapTable.permits 7 (.reserveSwap 0 1 7 5 1 3)) "own swap against the reserve"
+        assert (!boundSwapTable.permits 7 (.reserveSwap 0 1 8 5 1 3)) "someone else's swap"
+        assert (!boundSwapTable.permits 7 (.reserveSwap 0 1 7 5 1 4)) "a non-reserve counterparty"
+        assert (boundSwapTable.permits 7 (.transfer 0 8 2 5)) "other kinds stay open"
+        for a in sampleSigners do
+          for act in sampleActions do
+            assert (boundSwapTable.permits a act ==
+                decide (Bridge.reserveSwapBindingPolicy.authorized a act)) "binding agrees"
+    }
   , { name := "shipped tables agree with the hand-written policies on the sample"
     , body := do
         for a in sampleSigners do
@@ -133,7 +155,7 @@ def tests : List TestCase :=
             t.toPolicy.authorized a act ↔ t.permits a act = true :=
           @PolicyTable.toPolicy_authorized_iff
         let _ : ∀ (t : PolicyTable) (a : ActorId) (act : Action),
-            (∀ row ∈ t.rows, row.signer ≠ a) → t.permits a act = t.defaultAllow :=
+            (∀ row ∈ t.rows, row.signer ≠ a) → t.permits a act = t.default.allows a act :=
           @PolicyTable.permits_of_no_row
         let _ : ∀ (bridged : List ResourceId) (t : PolicyTable),
             BridgeBackedPolicy bridged t → ∀ (a : ActorId) (act : Action) (r : ResourceId),
