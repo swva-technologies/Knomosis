@@ -1052,11 +1052,12 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "The C-3 AmountBounded conjunct is absent from the three signer-aware admission gates, so the budget grant can run when the kernel step no-ops"
   severity: minor
-  status: open
+  status: closed
   owner: KR.2
   evidence:
-    - decl: topUpActionBudget_gasCheck
-    - note: "The three signer-aware gates omit the AmountBounded conjunct; KR.2's single transition function makes the law's pre the gate"
+    - decl: apply_admissible_base
+    - test: "LegalKernel/Test/Authority/Action.lean::toTransition: a top-up whose pool credit overflows is refused"
+    - note: "KR.2: admission conjunct 5 is the signer-aware law's own precondition, AmountBounded included, so the budget grant cannot run when the kernel step would no-op"
 
 - id: A22-42
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1083,11 +1084,14 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "Admissibility conjunct 5 is `True` for the three signer-aware value-moving actions, so the documented `apply_admissible` entry point moves funds with no gate at all"
   severity: minor
-  status: open
+  status: closed
   owner: KR.2
   evidence:
-    - file: LegalKernel/Authority/Action.lean
-    - note: "compileTransition maps the three signer-aware value movers to freezeResource 0, so AdmissibleWith conjunct 5 is True for them; KR.2 deletes compileTransition (2026-12-14 decision)"
+    - decl: apply_admissible_base
+    - test: "LegalKernel/Test/Authority/Action.lean::toTransition: a top-up's precondition is the payer's gas balance"
+    - test: "LegalKernel/Test/Authority/Action.lean::toTransition: a refund's precondition is the pool's balance"
+    - test: "LegalKernel/Test/Authority/DelegatedTopup.lean::GP.3.4 admit: insufficient gas rejected"
+    - note: "KR.2 deleted compileTransition: AdmissibleWith conjunct 5 is (Action.toTransition st.action st.signer).pre, the transition execution runs"
 
 - id: A22-45
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder

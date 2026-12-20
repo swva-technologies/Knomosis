@@ -41,42 +41,42 @@ def tests : List TestCase :=
     , body := do
         let _proof :
           ∀ (p : Authority.LocalPolicy),
-            Action.compileTransition (.declareLocalPolicy p) =
+            Action.toTransition (.declareLocalPolicy p) 10 =
             Laws.freezeResource 0 :=
-          declareLocalPolicy_compileTransition_eq_freezeResource_zero
+          fun p => declareLocalPolicy_toTransition_eq_freezeResource_zero p 10
         pure ()
     }
   , { name := "revokeLocalPolicy compiles to freezeResource 0"
     , body := do
         let _proof :
-          Action.compileTransition .revokeLocalPolicy =
+          Action.toTransition .revokeLocalPolicy 10 =
           Laws.freezeResource 0 :=
-          revokeLocalPolicy_compileTransition_eq_freezeResource_zero
+          revokeLocalPolicy_toTransition_eq_freezeResource_zero 10
         pure ()
     }
   , -- Instance synthesis: IsConservative.
     { name := "declareLocalPolicy compiled is IsConservative (instance)"
     , body := do
-        let _i : IsConservative (Action.compileTransition (.declareLocalPolicy samplePolicy)) :=
+        let _i : IsConservative (Action.toTransition (.declareLocalPolicy samplePolicy) 10) :=
           inferInstance
         pure ()
     }
   , { name := "revokeLocalPolicy compiled is IsConservative (instance)"
     , body := do
-        let _i : IsConservative (Action.compileTransition .revokeLocalPolicy) :=
+        let _i : IsConservative (Action.toTransition .revokeLocalPolicy 10) :=
           inferInstance
         pure ()
     }
   , -- Instance synthesis: IsMonotonic.
     { name := "declareLocalPolicy compiled is IsMonotonic (instance)"
     , body := do
-        let _i : IsMonotonic (Action.compileTransition (.declareLocalPolicy samplePolicy)) :=
+        let _i : IsMonotonic (Action.toTransition (.declareLocalPolicy samplePolicy) 10) :=
           inferInstance
         pure ()
     }
   , { name := "revokeLocalPolicy compiled is IsMonotonic (instance)"
     , body := do
-        let _i : IsMonotonic (Action.compileTransition .revokeLocalPolicy) :=
+        let _i : IsMonotonic (Action.toTransition .revokeLocalPolicy 10) :=
           inferInstance
         pure ()
     }
@@ -85,12 +85,12 @@ def tests : List TestCase :=
     , body := do
         let _proof :
           (∀ p : Authority.LocalPolicy,
-              IsConservative (Action.compileTransition (.declareLocalPolicy p))) ∧
+              IsConservative (Action.toTransition (.declareLocalPolicy p) 10)) ∧
           (∀ p : Authority.LocalPolicy,
-              IsMonotonic (Action.compileTransition (.declareLocalPolicy p))) ∧
-          IsConservative (Action.compileTransition .revokeLocalPolicy) ∧
-          IsMonotonic (Action.compileTransition .revokeLocalPolicy) :=
-          local_policy_actions_classification
+              IsMonotonic (Action.toTransition (.declareLocalPolicy p) 10)) ∧
+          IsConservative (Action.toTransition .revokeLocalPolicy 10) ∧
+          IsMonotonic (Action.toTransition .revokeLocalPolicy 10) :=
+          local_policy_actions_classification 10
         pure ()
     }
   , -- MonotonicLawSet constructibility check: a deployment-level law set
@@ -98,8 +98,8 @@ def tests : List TestCase :=
     { name := "MonotonicLawSet admits LP actions"
     , body := do
         let _ms : MonotonicLawSet :=
-          { laws := [Action.compileTransition (.declareLocalPolicy samplePolicy),
-                     Action.compileTransition .revokeLocalPolicy,
+          { laws := [Action.toTransition (.declareLocalPolicy samplePolicy) 10,
+                     Action.toTransition .revokeLocalPolicy 10,
                      Laws.transfer 1 1 2 50],
             isMonotonic := by
               intro t ht
@@ -116,14 +116,14 @@ def tests : List TestCase :=
     { name := "declareLocalPolicy is balance-preserving"
     , body := do
         let s : LegalKernel.State := setBalance emptyState 1 1 100
-        let s' := (Action.compileTransition (.declareLocalPolicy samplePolicy)).apply_impl s
+        let s' := (Action.toTransition (.declareLocalPolicy samplePolicy) 10).apply_impl s
         -- Probe a balance: 100 was at (1, 1); should still be 100 post-apply.
         assertEq (expected := (100 : Amount)) (actual := getBalance s' 1 1)
     }
   , { name := "revokeLocalPolicy is balance-preserving"
     , body := do
         let s : LegalKernel.State := setBalance emptyState 1 1 100
-        let s' := (Action.compileTransition .revokeLocalPolicy).apply_impl s
+        let s' := (Action.toTransition .revokeLocalPolicy 10).apply_impl s
         assertEq (expected := (100 : Amount)) (actual := getBalance s' 1 1)
     }
   ]

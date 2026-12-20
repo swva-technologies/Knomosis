@@ -27,8 +27,10 @@ Phase status:
     `ConservativeLawSet` structure, the `total_supply_global`
     theorem, and the `freezeResource` / `FrozenForResource`
     immutability machinery.
-  * Phase 3: added the `Action` data layer with `CompiledAction` for
-    structural `compile_injective`; the `PublicKey` / `Signature` /
+  * Phase 3: added the `Action` data layer with its one signer-aware
+    transition function `Action.toTransition` (the signer-free
+    `compileTransition` / `CompiledAction` pair was deleted by KR.2);
+    the `PublicKey` / `Signature` /
     opaque `Verify` cryptographic interface; `Identity`,
     `KeyRegistry`, and `AuthorityPolicy` with `empty` / `union` /
     `intersect` / `singleton` operations; the `NonceState` and

@@ -16,7 +16,7 @@ Phase-6 incentive-integration amendment.  Constructs an explicit
 laws (`transfer`, `mint`, `reward`, `distributeOthers`,
 `proportionalDilute`) plus `freezeResource 0` (which covers all
 four dispute-pipeline action constructors via
-`Action.compileTransition`).  Demonstrates that a deployment can
+`Action.toTransition`).  Demonstrates that a deployment can
 admit the dispute pipeline alongside `MonotonicLawSet` without
 breaking the kernel-level monotonicity firewall.
 
@@ -68,7 +68,7 @@ Six representative monotonic transitions:
   * `Laws.freezeResource 0`           — freeze marker (covers all four
                                           dispute-pipeline action
                                           constructors via their
-                                          shared `compileTransition`
+                                          shared `toTransition`
                                           target)
 
 A real deployment would parametrise each law over the actual

@@ -15,7 +15,7 @@ Phase 6 WU 6.4 / WU 6.5 / WU 6.6 / WU 6.7 / WU 6.8.  Implements the
 five `checkEvidence` variants:
 
   * **`preconditionFalse`** (WU 6.4): replay the log up to `idx-1`,
-    recompute `(Action.compile log[idx].action).pre s_{idx-1}`, and
+    recompute `(Action.toTransition log[idx].action log[idx].signer).pre s_{idx-1}`, and
     return `upheld` iff the precondition is false.
   * **`signatureInvalid`** (WU 6.5): re-run `Verify` against the
     registered key for `log[idx].signer` at the time of filing.
@@ -60,14 +60,14 @@ open LegalKernel.Runtime
 /-! ## checkPreconditionFalse (WU 6.4)
 
 Replay the log up to (and including) idx-1, recovering the pre-
-state for `log[idx]`.  Then evaluate `Action.compile log[idx].action
-|>.transition.pre` against that pre-state.  Return `upheld` iff
+state for `log[idx]`.  Then evaluate `(Action.toTransition log[idx].action log[idx].signer).pre`
+against that pre-state.  Return `upheld` iff
 the precondition is `false`.
 
 Edge cases:
 
   * If `idx = 0`, the pre-state is `genesis`; we evaluate
-    `(compile log[0].action).transition.pre genesis.base`.
+    `(toTransition log[0].action log[0].signer).pre genesis.base`.
   * If `idx ≥ log.length`, the claim is structurally invalid (the
     Stage 1 in-range check should have caught it).  We return
     `inconclusive` for safety: the caller is expected to ensure
@@ -176,7 +176,7 @@ def kernelOnlyApply (es : ExtendedState) (entry : LogEntry) : ExtendedState :=
   -- that `kernelOnlyApply` deliberately doesn't model).
   | .claimBudgetRefund _ _ _ _     => es''
   -- Workstream GP (GP.11.10): post-disable reserve sweep.  The sweep
-  -- is NOT signer-aware; `Action.compileTransition`
+  -- is NOT signer-aware; `Action.toTransition`
   -- maps it directly to `Laws.reclaimAmmReserves` (handled by the
   -- kernel step above).  No registry / local-policy mutation; the
   -- kill-switch admission gate (`BridgeAdmissibleWith` conjunct 9) is
@@ -266,7 +266,8 @@ def checkPreconditionFalse
     match replayPrefix P genesis log idx with
     | none => .inconclusive
     | some preState =>
-      if (Action.compile entry.signedAction.action).transition.pre preState.base then
+      if (Action.toTransition entry.signedAction.action entry.signedAction.signer).pre
+          preState.base then
         .rejected
       else
         .upheld
@@ -580,21 +581,10 @@ theorem apply_admissible_with_eq_kernelOnlyApply
     (h : AdmissibleWith verify P d es entry.signedAction) :
     apply_admissible_with verify P d es entry.signedAction h
       = kernelOnlyApply es entry := by
-  -- The admissibility witness's 4th conjunct gives us
-  -- `(Action.compile entry.signedAction.action).transition.pre es.base`.
-  -- LP.7 robustness: use `obtain` rather than chained-tuple projection
-  -- (the conjunct chain shifted with LP.7's local-policy addition).
-  have hPre : (Action.compile entry.signedAction.action).transition.pre es.base := by
-    obtain ⟨_, _, _, hPre, _⟩ := h
-    exact hPre
-  -- Unfold both sides.  Post-GP.2.3 both `apply_admissible_with`
-  -- and `kernelOnlyApply` use the same shape (signer-aware match
-  -- + `step_impl`); they agree by construction in every arm.  The
-  -- `hPre` witness ensures `step_impl` collapses to `apply_impl`
-  -- for non-topUpActionBudget actions, which is needed only for
-  -- the term-level downstream consumers; the structural equality
-  -- here doesn't depend on it.
-  let _ := hPre  -- mark consumed (proof obligation discharged via match below)
+  -- Both sides run `Action.toTransition` under `step_impl` with the
+  -- same signer; they agree by construction in every arm, without the
+  -- witness's precondition.
+  let _ := h
   unfold apply_admissible_with applyActionToRegistry kernelOnlyApply
   -- Now both sides match modulo per-constructor registry handling.  Case
   -- split on the action constructor to settle the registry field.
@@ -618,18 +608,7 @@ theorem apply_admissible_with_eq_kernelOnlyApply
   | revokeLocalPolicy             => rfl
   | faultProofChallenge _ _ _ _   => rfl
   | faultProofResolution _ _ _ _  => rfl
-  -- Workstream GP (v1.0): depositWithFee compiles to
-  -- `Laws.depositWithFee` (signer-independent kernel effect);
-  -- both `apply_admissible_with` and `kernelOnlyApply` use the
-  -- same `(Action.compile st.action).transition`, so they agree
-  -- by `rfl`.
   | depositWithFee _ _ _ _ _ _ _ _  => rfl
-  -- topUpActionBudget compiles to `Laws.freezeResource 0` at the
-  -- signer-unaware level, but both `apply_admissible_with` and
-  -- `kernelOnlyApply` post-GP.2.3 dispatch on the action and use
-  -- the signer-aware `Laws.topUpActionBudget signer ...`.  Both
-  -- paths wrap the transition in `step_impl` (same body), so
-  -- they remain byte-identical for this action variant too.
   | topUpActionBudget _ _ _ _     => rfl
   -- GP.3.4: same signer-aware shape for the delegated top-up; both
   -- paths use `Laws.topUpActionBudgetFor recipient signer …` via

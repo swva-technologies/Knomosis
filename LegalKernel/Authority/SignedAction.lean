@@ -197,7 +197,8 @@ The five conditions of §8.2:
      (`P.authorized signer action`).
   3. The signature verifies under the registered key.
   4. The nonce matches the actor's next-expected nonce.
-  5. The compiled transition's precondition holds in the base state.
+  5. The precondition of the law the action runs (`Action.toTransition`,
+     signer included) holds in the base state.
 
 LP.7 adds a sixth condition (top-level conjunct):
 
@@ -306,8 +307,9 @@ def AdmissibleWith
   --        key, not an attacker-chosen one.
   (∃ pk, es.registry[st.signer]? = some pk ∧
          verify pk (signingInput st.action st.signer st.nonce deploymentId) st.sig = true) ∧
-  -- 5. Compiled transition's precondition.
-  (Action.compile st.action).transition.pre es.base ∧
+  -- 5. The precondition of the law the action runs (KR.2: the same
+  --    `toTransition` the step executes, signer included).
+  (Action.toTransition st.action st.signer).pre es.base ∧
   -- 6. (LP.7) Local-policy permits the action.
   --    Meta-actions (`declareLocalPolicy` / `revokeLocalPolicy`) are
   --    structurally exempt; non-meta actions must satisfy the signer's
@@ -437,14 +439,14 @@ theorem admissibleWith_nonce
   obtain ⟨_, hNonce, _, _, _⟩ := h
   exact hNonce
 
-/-- Extract condition 5: the compiled transition's precondition holds
-    in the base state.
+/-- Extract condition 5: the precondition of the law the action runs
+    holds in the base state.
 
     LP.6 robustness: rewritten using `obtain`. -/
 theorem admissible_pre
     {P : AuthorityPolicy} {es : ExtendedState} {st : SignedAction}
     (h : Admissible P es st) :
-    (Action.compile st.action).transition.pre es.base := by
+    (Action.toTransition st.action st.signer).pre es.base := by
   obtain ⟨_, _, _, hPre, _⟩ := h
   exact hPre
 
@@ -583,12 +585,9 @@ mirror the §8.2 / §8.5 spec's structure. -/
     `mockVerify` can construct value-level admissibility witnesses
     and exercise the post-state.
 
-    GP.2.3 (signer-aware transition for `topUpActionBudget`): the
-    kernel step uses the signer-aware `Laws.topUpActionBudget
-    signer gr ga bi pa` for `topUpActionBudget`, since the law's
-    first parameter (the payer) MUST be the signer to produce the
-    correct kernel-level balance debit/credit.  Every other action
-    falls back to the signer-unaware `Action.compile a |>.transition`.
+    The kernel step runs `Action.toTransition st.action st.signer`,
+    the same transition whose precondition admission conjunct 5
+    checks (KR.2), so under the witness `step_impl` applies the law.
     Mirrored exactly by `kernelOnlyApply` (Disputes/Evidence.lean) so
     that the §8.4 dispute pipeline's prefix-replay remains
     byte-identical to the runtime path. -/
@@ -597,29 +596,13 @@ def apply_admissible_with
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (_h : AdmissibleWith verify P d es st) :
     ExtendedState :=
-  -- GP.2.3: thread the signer through the kernel step via
-  -- `Action.toTransition`.  For all actions except
-  -- `topUpActionBudget`, this is identical to
-  -- `(Action.compile st.action).transition`.  For
-  -- `topUpActionBudget`, it threads `st.signer` into the law's
-  -- payer parameter so the kernel-level balance debit targets
-  -- the actual signer (rather than the placeholder bridgeActor).
+  -- KR.2: the one transition function, with the signer threaded into
+  -- the payer / claimant parameter of the signer-aware laws.  The
+  -- witness's conjunct 5 is `t.pre es.base`, so `step_impl` applies
+  -- `t`; `step_impl` (rather than `t.apply_impl`) keeps the step a
+  -- no-op for any caller that reaches this point without the witness's
+  -- precondition in hand.
   let t   := Action.toTransition st.action st.signer
-  -- GP.2.3 safety: use `step_impl` (which gates on `t.pre`) rather
-  -- than `t.apply_impl` directly.  For non-topUpActionBudget actions
-  -- under the witness, the witness's precondition gives
-  -- `t.pre es.base = True`, so `step_impl es.base t = t.apply_impl
-  -- es.base` (the old behaviour).  For topUpActionBudget, the
-  -- witness's precondition is vacuous (compile.transition is
-  -- `Laws.freezeResource 0`, precondition `True`) but the signer-
-  -- aware `Laws.topUpActionBudget signer ...`'s precondition
-  -- (signer has ≥ gasAmount of gasResource) may NOT hold.  Using
-  -- `step_impl` keeps the kernel-level effect a no-op on
-  -- insufficient gas, preventing the `Nat`-subtraction-underflow
-  -- non-conservation hazard.  The admission gate
-  -- (`apply_admissible_with_budget`, GP.3.2) rejects the action
-  -- earlier when the gas precondition fails, so the no-op branch
-  -- is reachable only by callers that bypass the budget gate.
   let s'  := step_impl es.base t
   let es' := { es with base := s' }
   let es'' := advanceNonce es' st.signer
@@ -729,18 +712,15 @@ def MAX_TOPUP_BUDGET_PER_ACTION : Nat := 1000000
         budget by `huge`.
       - `getBalance ≥ ga` defends against the **insufficient-gas
         attack**: signing `topUpActionBudget gr (balance + 1) bi
-        pa` would otherwise pass an old-style `AdmissibleWith`
-        (whose compile-transition precondition is the vacuous
-        `Laws.freezeResource 0`'s `True`), no-op the kernel step
-        (via `step_impl`'s underflow guard), and STILL credit
-        `bi` to the signer.
+        pa` would otherwise no-op the kernel step and STILL credit
+        `bi` to the signer.  Since KR.2 `AdmissibleWith` conjunct 5
+        is `Laws.topUpActionBudget`'s own precondition, so this
+        conjunct is implied by admission; it stays here so the gate
+        is self-contained.
 
-    * For every other action constructor: vacuously `true`.  The
-      signer-aware transition coincides with the signer-unaware
-      compile-transition (via
-      `Action.toTransition_eq_compileTransition_of_ne_topUp`), and
-      the `AdmissibleWith` witness's precondition establishes the
-      check structurally.
+    * For every other action constructor: vacuously `true`; the
+      `AdmissibleWith` witness's precondition establishes the law's
+      precondition structurally.
 
     Defined as a named `def` (rather than an inline `let`) so the
     GP.3.2 admission theorems can `by_cases` on it cleanly via the
@@ -1251,83 +1231,25 @@ These are mechanical observations that downstream theorems
 (`nonce_uniqueness`, `replay_impossible`) consume. -/
 
 /-- The post-application `base` state equals the kernel transition's
-    `apply_impl` applied to the pre-state's `base`.  Holds for every
-    non-topUpActionBudget action: the witness's precondition makes
-    `step_impl` collapse to `apply_impl`.
-
-    GP.2.3 note: for `topUpActionBudget`, the kernel step uses
-    `Laws.topUpActionBudget signer ...` (signer-aware) rather than
-    `Action.compile`'s signer-unaware result.  The precondition
-    gate's `if` may collapse to either branch depending on the
-    signer's gas balance; in production the admission gate
-    (`apply_admissible_with_budget`) rejects insufficient-gas
-    cases, so the no-op branch is unreachable when the gate is in
-    use.  Use `apply_admissible_base_topUpActionBudget` below for
-    the topUpActionBudget-specific form. -/
+    `apply_impl` applied to the pre-state's `base`, for every action:
+    admission conjunct 5 is the precondition of exactly the transition
+    the step runs (KR.2), so `step_impl` collapses to `apply_impl`.
+    Before KR.2 this held only off the three signer-aware actions,
+    whose admitted precondition was the no-op's `True`. -/
 theorem apply_admissible_base
     (P : AuthorityPolicy) (es : ExtendedState)
-    (st : SignedAction) (h : Admissible P es st)
-    (hne : ∀ gr ga bi pa, st.action ≠ .topUpActionBudget gr ga bi pa)
-    (hneFor : ∀ recipient gr ga bi pa,
-      st.action ≠ .topUpActionBudgetFor recipient gr ga bi pa)
-    (hneRefund : ∀ gr bu w pa, st.action ≠ .claimBudgetRefund gr bu w pa) :
+    (st : SignedAction) (h : Admissible P es st) :
     (apply_admissible P es st h).base =
-    (Action.compile st.action).transition.apply_impl es.base := by
-  have hPre : (Action.compile st.action).transition.pre es.base := by
+    (Action.toTransition st.action st.signer).apply_impl es.base := by
+  have hPre : (Action.toTransition st.action st.signer).pre es.base := by
     obtain ⟨_, _, _, hPre, _⟩ := h
     exact hPre
-  -- Unfold apply_admissible to the underlying step_impl expression.
-  show step_impl es.base
-        (match st.action with
-         | .topUpActionBudget gr ga bi pa =>
-             Laws.topUpActionBudget st.signer gr ga bi pa
-         | .topUpActionBudgetFor recipient gr ga bi pa =>
-             Laws.topUpActionBudgetFor recipient st.signer gr ga bi pa
-         | .claimBudgetRefund gr bu w pa =>
-             Laws.claimBudgetRefund st.signer pa gr (bu * w)
-         | _ => (Action.compile st.action).transition) =
-       (Action.compile st.action).transition.apply_impl es.base
-  -- For non-signer-aware actions, the match selects the `_` arm,
-  -- giving `step_impl es.base (Action.compile st.action).transition`.
-  -- Under hPre, this equals `(Action.compile st.action).transition.apply_impl es.base`.
-  cases hact : st.action with
-  | topUpActionBudget gr ga bi pa => exact absurd hact (hne gr ga bi pa)
-  | topUpActionBudgetFor recipient gr ga bi pa =>
-      exact absurd hact (hneFor recipient gr ga bi pa)
-  | claimBudgetRefund gr bu w pa => exact absurd hact (hneRefund gr bu w pa)
-  | transfer _ _ _ _              => simp_all [step_impl]
-  | mint _ _ _                    => simp_all [step_impl]
-  | burn _ _ _                    => simp_all [step_impl]
-  | freezeResource _              => simp_all [step_impl]
-  | replaceKey _ _                => simp_all [step_impl]
-  | reward _ _ _                  => simp_all [step_impl]
-  | distributeOthers _ _ _        => simp_all [step_impl]
-  | proportionalDilute _ _ _      => simp_all [step_impl]
-  | dispute _                     => simp_all [step_impl]
-  | disputeWithdraw _             => simp_all [step_impl]
-  | verdict _                     => simp_all [step_impl]
-  | rollback _                    => simp_all [step_impl]
-  | registerIdentity _ _          => simp_all [step_impl]
-  | deposit _ _ _ _               => simp_all [step_impl]
-  | withdraw _ _ _ _              => simp_all [step_impl]
-  | declareLocalPolicy _          => simp_all [step_impl]
-  | revokeLocalPolicy             => simp_all [step_impl]
-  | faultProofChallenge _ _ _ _   => simp_all [step_impl]
-  | faultProofResolution _ _ _ _  => simp_all [step_impl]
-  | depositWithFee _ _ _ _ _ _ _ _  => simp_all [step_impl]
-  | reclaimAmmReserves _ _ _ _    => simp_all [step_impl]
-  | reserveSwap _ _ _ _ _ _       => simp_all [step_impl]
+  show step_impl es.base (Action.toTransition st.action st.signer) = _
+  simp [step_impl, hPre]
 
 /-- The post-application `base` state for `topUpActionBudget`
-    actions specifically.  The kernel step is signer-aware
-    (uses `Laws.topUpActionBudget signer gasResource gasAmount
-    budgetIncrement poolActor` rather than the signer-unaware
-    `Action.compile (.topUpActionBudget …)` shape, which is the
-    kernel-level no-op `Laws.freezeResource 0`).
-
-    Wraps `step_impl` so the kernel-level effect is a no-op when
-    the signer's gas balance is insufficient (insufficient-gas
-    safety, GP.2.3). -/
+    actions specifically: the signer-bound
+    `Laws.topUpActionBudget signer …` step. -/
 theorem apply_admissible_base_topUpActionBudget
     (P : AuthorityPolicy) (es : ExtendedState)
     (gr : ResourceId) (ga : Amount) (bi : Nat) (pa : ActorId)

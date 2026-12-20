@@ -273,7 +273,7 @@ def tests : List TestCase :=
         -- excluded actor's does not move.
         let es := stateOf 4
         let action : Authority.Action := .distributeOthers 1 3 7
-        let post := step_impl es.base (Authority.Action.compileTransition action)
+        let post := step_impl es.base (Authority.Action.toTransition action 0)
         for ss in LegalKernel.FaultProof.Action.subSteps es action do
           assertEq (expected := ss.postBalance)
             (actual := LegalKernel.getBalance post 1 ss.affectedActor)
@@ -301,7 +301,7 @@ def tests : List TestCase :=
         let action : Authority.Action := .distributeOthers 1 3 7
         assert (maxRecipientsPerBulkAction < (bulkRecipients es 1 3).length)
           "the fixture really is over the bound"
-        let post := step_impl es.base (Authority.Action.compileTransition action)
+        let post := step_impl es.base (Authority.Action.toTransition action 0)
         -- Every recipient — including the ones past the cap — is
         -- untouched, which is what makes the truncation harmless.
         for p in bulkRecipients es 1 3 do

@@ -258,18 +258,13 @@ def tests : List TestCase :=
         assert (decide (kBefore ≤ kAfter)) "k is non-decreasing"
     }
   , -- ## The Action layer (frozen index 25)
-    { name := "Action 25: tag, compile arm, toTransition passthrough"
+    { name := "Action 25: tag and toTransition arm"
     , body := do
         assertEq (expected := (25 : Nat))
           (actual := Authority.Action.tag (.reserveSwap 0 1 9 1000 900 3))
           "Action.tag = 25"
-        -- The compile arm routes to the kernel law with the fields in
-        -- order (elaboration-time rfl pin).
-        let _compile :
-            Authority.Action.compileTransition (.reserveSwap 0 1 9 1000 900 3)
-              = Laws.reserveSwap 0 1 9 1000 900 3 := rfl
-        -- Not signer-aware: `toTransition` coincides with the compile
-        -- for any signer.
+        -- The arm routes to the kernel law with the fields in order,
+        -- whatever the signer (elaboration-time rfl pin).
         let _toTransition :
             Authority.Action.toTransition (.reserveSwap 0 1 9 1000 900 3) 42
               = Laws.reserveSwap 0 1 9 1000 900 3 := rfl

@@ -33,21 +33,21 @@ def tests : List TestCase :=
   [ { name := "Action.faultProofChallenge compiles to freezeResource 0"
     , body := do
         let _ :
-            Action.compileTransition
-              (.faultProofChallenge ByteArray.empty 0 0 ByteArray.empty)
+            Action.toTransition
+              (.faultProofChallenge ByteArray.empty 0 0 ByteArray.empty) 10
             = Laws.freezeResource 0 :=
-          faultProofChallenge_compileTransition_eq_freezeResource_zero
-            ByteArray.empty 0 0 ByteArray.empty
+          faultProofChallenge_toTransition_eq_freezeResource_zero
+            ByteArray.empty 0 0 ByteArray.empty 10
         pure ()
     }
   , { name := "Action.faultProofResolution compiles to freezeResource 0"
     , body := do
         let _ :
-            Action.compileTransition
-              (.faultProofResolution ByteArray.empty 1 1 0)
+            Action.toTransition
+              (.faultProofResolution ByteArray.empty 1 1 0) 10
             = Laws.freezeResource 0 :=
-          faultProofResolution_compileTransition_eq_freezeResource_zero
-            ByteArray.empty 1 1 0
+          faultProofResolution_toTransition_eq_freezeResource_zero
+            ByteArray.empty 1 1 0 10
         pure ()
     }
   , { name := "faultProofChallenge_compiled_isConservative resolves"
@@ -55,8 +55,8 @@ def tests : List TestCase :=
         -- Force typeclass resolution at the value level.
         let _ :
             IsConservative
-              (Action.compileTransition
-                (.faultProofChallenge ByteArray.empty 0 0 ByteArray.empty)) :=
+              (Action.toTransition
+                (.faultProofChallenge ByteArray.empty 0 0 ByteArray.empty) 10) :=
           inferInstance
         pure ()
     }
@@ -64,8 +64,8 @@ def tests : List TestCase :=
     , body := do
         let _ :
             IsConservative
-              (Action.compileTransition
-                (.faultProofResolution ByteArray.empty 1 1 0)) :=
+              (Action.toTransition
+                (.faultProofResolution ByteArray.empty 1 1 0) 10) :=
           inferInstance
         pure ()
     }
@@ -73,8 +73,8 @@ def tests : List TestCase :=
     , body := do
         let _ :
             IsMonotonic
-              (Action.compileTransition
-                (.faultProofChallenge ByteArray.empty 0 0 ByteArray.empty)) :=
+              (Action.toTransition
+                (.faultProofChallenge ByteArray.empty 0 0 ByteArray.empty) 10) :=
           inferInstance
         pure ()
     }
@@ -82,8 +82,8 @@ def tests : List TestCase :=
     , body := do
         let _ :
             IsMonotonic
-              (Action.compileTransition
-                (.faultProofResolution ByteArray.empty 1 1 0)) :=
+              (Action.toTransition
+                (.faultProofResolution ByteArray.empty 1 1 0) 10) :=
           inferInstance
         pure ()
     }

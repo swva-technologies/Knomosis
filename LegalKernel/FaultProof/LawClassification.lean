@@ -35,6 +35,7 @@ import LegalKernel.Authority.Action
 import LegalKernel.Conservation
 import LegalKernel.Disputes.Types
 import LegalKernel.Laws.Freeze
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -49,18 +50,18 @@ open LegalKernel.Laws
     `disputedStartIdx` / `disputedEndIdx` / `challengerCommit`
     fields are payload only; they don't affect the kernel-level
     transition. -/
-theorem faultProofChallenge_compileTransition_eq_freezeResource_zero
+@[api] theorem faultProofChallenge_toTransition_eq_freezeResource_zero
     (bh : ByteArray) (sIdx eIdx : Disputes.LogIndex)
-    (cc : ByteArray) :
-    Action.compileTransition (.faultProofChallenge bh sIdx eIdx cc) =
+    (cc : ByteArray) (signer : ActorId) :
+    Action.toTransition (.faultProofChallenge bh sIdx eIdx cc) signer =
       Laws.freezeResource 0 := rfl
 
 /-- Workstream H: `Action.faultProofResolution` compiles to
     `Laws.freezeResource 0`. -/
-theorem faultProofResolution_compileTransition_eq_freezeResource_zero
+@[api] theorem faultProofResolution_toTransition_eq_freezeResource_zero
     (bh : ByteArray) (gid : Nat) (winner : ActorId)
-    (rfi : Disputes.LogIndex) :
-    Action.compileTransition (.faultProofResolution bh gid winner rfi) =
+    (rfi : Disputes.LogIndex) (signer : ActorId) :
+    Action.toTransition (.faultProofResolution bh gid winner rfi) signer =
       Laws.freezeResource 0 := rfl
 
 /-! ## `IsConservative` instances -/
@@ -70,20 +71,20 @@ theorem faultProofResolution_compileTransition_eq_freezeResource_zero
     resource's total supply changes. -/
 instance faultProofChallenge_compiled_isConservative
     (bh : ByteArray) (sIdx eIdx : Disputes.LogIndex)
-    (cc : ByteArray) :
-    IsConservative (Action.compileTransition
-                      (.faultProofChallenge bh sIdx eIdx cc)) := by
-  rw [faultProofChallenge_compileTransition_eq_freezeResource_zero]
+    (cc : ByteArray) (signer : ActorId) :
+    IsConservative (Action.toTransition
+                      (.faultProofChallenge bh sIdx eIdx cc) signer) := by
+  rw [faultProofChallenge_toTransition_eq_freezeResource_zero]
   exact freezeResource_isConservative 0
 
 /-- The compiled transition for `.faultProofResolution` is
     conservative. -/
 instance faultProofResolution_compiled_isConservative
     (bh : ByteArray) (gid : Nat) (winner : ActorId)
-    (rfi : Disputes.LogIndex) :
-    IsConservative (Action.compileTransition
-                      (.faultProofResolution bh gid winner rfi)) := by
-  rw [faultProofResolution_compileTransition_eq_freezeResource_zero]
+    (rfi : Disputes.LogIndex) (signer : ActorId) :
+    IsConservative (Action.toTransition
+                      (.faultProofResolution bh gid winner rfi) signer) := by
+  rw [faultProofResolution_toTransition_eq_freezeResource_zero]
   exact freezeResource_isConservative 0
 
 /-! ## `IsMonotonic` instances -/
@@ -91,19 +92,19 @@ instance faultProofResolution_compiled_isConservative
 /-- The compiled transition for `.faultProofChallenge` is monotonic. -/
 instance faultProofChallenge_compiled_isMonotonic
     (bh : ByteArray) (sIdx eIdx : Disputes.LogIndex)
-    (cc : ByteArray) :
-    IsMonotonic (Action.compileTransition
-                   (.faultProofChallenge bh sIdx eIdx cc)) := by
-  rw [faultProofChallenge_compileTransition_eq_freezeResource_zero]
+    (cc : ByteArray) (signer : ActorId) :
+    IsMonotonic (Action.toTransition
+                   (.faultProofChallenge bh sIdx eIdx cc) signer) := by
+  rw [faultProofChallenge_toTransition_eq_freezeResource_zero]
   exact freezeResource_isMonotonic 0
 
 /-- The compiled transition for `.faultProofResolution` is monotonic. -/
 instance faultProofResolution_compiled_isMonotonic
     (bh : ByteArray) (gid : Nat) (winner : ActorId)
-    (rfi : Disputes.LogIndex) :
-    IsMonotonic (Action.compileTransition
-                   (.faultProofResolution bh gid winner rfi)) := by
-  rw [faultProofResolution_compileTransition_eq_freezeResource_zero]
+    (rfi : Disputes.LogIndex) (signer : ActorId) :
+    IsMonotonic (Action.toTransition
+                   (.faultProofResolution bh gid winner rfi) signer) := by
+  rw [faultProofResolution_toTransition_eq_freezeResource_zero]
   exact freezeResource_isMonotonic 0
 
 /-! ## Composite summary -/
@@ -114,27 +115,27 @@ instance faultProofResolution_compiled_isMonotonic
     the `instance` declarations above); this theorem packages them
     for use in deployment-level proofs that want to assert "the
     fault-proof pipeline doesn't break my law-set's classification". -/
-theorem fault_proof_pipeline_actions_classification :
+theorem fault_proof_pipeline_actions_classification (signer : ActorId) :
     (∀ bh sIdx eIdx cc,
-        IsConservative (Action.compileTransition
-                          (.faultProofChallenge bh sIdx eIdx cc))) ∧
+        IsConservative (Action.toTransition
+                          (.faultProofChallenge bh sIdx eIdx cc) signer)) ∧
     (∀ bh gid winner rfi,
-        IsConservative (Action.compileTransition
-                          (.faultProofResolution bh gid winner rfi))) ∧
+        IsConservative (Action.toTransition
+                          (.faultProofResolution bh gid winner rfi) signer)) ∧
     (∀ bh sIdx eIdx cc,
-        IsMonotonic (Action.compileTransition
-                       (.faultProofChallenge bh sIdx eIdx cc))) ∧
+        IsMonotonic (Action.toTransition
+                       (.faultProofChallenge bh sIdx eIdx cc) signer)) ∧
     (∀ bh gid winner rfi,
-        IsMonotonic (Action.compileTransition
-                       (.faultProofResolution bh gid winner rfi))) :=
+        IsMonotonic (Action.toTransition
+                       (.faultProofResolution bh gid winner rfi) signer)) :=
   ⟨fun bh sIdx eIdx cc =>
-      faultProofChallenge_compiled_isConservative bh sIdx eIdx cc,
+      faultProofChallenge_compiled_isConservative bh sIdx eIdx cc signer,
    fun bh gid w rfi =>
-      faultProofResolution_compiled_isConservative bh gid w rfi,
+      faultProofResolution_compiled_isConservative bh gid w rfi signer,
    fun bh sIdx eIdx cc =>
-      faultProofChallenge_compiled_isMonotonic bh sIdx eIdx cc,
+      faultProofChallenge_compiled_isMonotonic bh sIdx eIdx cc signer,
    fun bh gid w rfi =>
-      faultProofResolution_compiled_isMonotonic bh gid w rfi⟩
+      faultProofResolution_compiled_isMonotonic bh gid w rfi signer⟩
 
 end FaultProof
 end LegalKernel

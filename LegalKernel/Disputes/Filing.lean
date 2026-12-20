@@ -176,7 +176,7 @@ def fileDispute
 /-! ## disputeWithdraw idempotency (WU 6.11)
 
 The `Action.disputeWithdraw idx` action records a withdrawal in the
-log.  Its kernel-level effect is identity (compileTransition is the
+log.  Its kernel-level effect is identity (toTransition is the
 freezeResource no-op).  Its *semantic* effect is to mark the
 dispute at index `idx` as withdrawn — but only if that dispute is
 currently `open`.  Withdraw of an already-decided or already-

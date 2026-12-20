@@ -111,6 +111,15 @@ def admit (es : ExtendedState) (st : SignedAction) : IO (Option ExtendedState) :
   | .isFalse _ =>
       throw <| IO.userError "AdmissibleWith mockVerify rejected (test-setup error)"
 
+/-- Expect a refusal AT ADMISSION: since KR.2 the signer-aware kernel
+    precondition (`recipient ≠ signer`, the signer's gas balance) is
+    conjunct 5 of `AdmissibleWith`, so these attempts never reach the
+    budget gate. -/
+def expectInadmissible (es : ExtendedState) (st : SignedAction) (what : String) : IO Unit := do
+  match (inferInstance : Decidable (AdmissibleWith mockVerify policy testDeploymentId es st)) with
+  | .isTrue _ => throw <| IO.userError s!"{what} unexpectedly admissible"
+  | .isFalse _ => pure ()
+
 /-- A `topUpActionBudgetFor recipient gasRes gasAmount budgetIncrement
     poolActor` signed action. -/
 def delegatedTopupAction (recipient : ActorId) (gasAmount budgetIncrement : Nat) : Action :=
@@ -313,9 +322,7 @@ def admitSelfDelegationRejected : TestCase := {
     -- delegateA whitelists itself; still rejected (recipient ≠ signer).
     let es := withConsent (mkBase 5 1 1) delegateA [delegateA]
     let st := mkSignedAction (delegatedTopupAction delegateA 40 9) delegateA es
-    match ← admit es st with
-    | none => pure ()
-    | some _ => throw <| IO.userError "self-delegation unexpectedly admitted"
+    expectInadmissible es st "self-delegation"
 }
 
 /-- Insufficient gas balance is rejected by the gate. -/
@@ -325,9 +332,7 @@ def admitInsufficientGasRejected : TestCase := {
     let es := withConsent (mkBase 5 1 1) recipientR [delegateA]
     -- delegateA holds 1000; request 2000 > balance.
     let st := mkSignedAction (delegatedTopupAction recipientR 2000 9) delegateA es
-    match ← admit es st with
-    | none => pure ()
-    | some _ => throw <| IO.userError "insufficient-gas delegated top-up unexpectedly admitted"
+    expectInadmissible es st "insufficient-gas delegated top-up"
 }
 
 /-- Zero gas is rejected by the gate (defends free-budget). -/

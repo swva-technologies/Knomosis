@@ -90,7 +90,7 @@ to compress what is currently 7 mechanical edits per law into a
 single declaration:
 
   1. add a constructor to `Action` (Genesis Plan §4.13);
-  2. add a `compileTransition` branch (`Authority/Action.lean`);
+  2. add a `toTransition` branch (`Authority/Action.lean`);
   3. add CBE encode / decode branches (`Encoding/Action.lean`);
   4. add a `fieldsBounded` branch (`Encoding/Action.lean`);
   5. add an `extractEvents` branch (`Events/Extract.lean`);
@@ -427,7 +427,7 @@ where
 
 This declaration is the *complete* source of truth for the
 `transfer` law.  The current 7-edit hand-written form
-(`Authority/Action.lean`'s `transfer` constructor + `compileTransition`
+(`Authority/Action.lean`'s `transfer` constructor + `toTransition`
 case + `Encoding/Action.lean` encode / decode / fieldsBounded cases
 + `Events/Extract.lean` event case + `Conservation.lean` /
 `Laws/Transfer.lean`'s `IsConservative` and `IsMonotonic` instances)
@@ -539,7 +539,7 @@ A `law` declaration elaborates to **eight** Lean artefacts:
 
   1. a `def` of type `Transition` (the §4.4 record);
   2. an `Action` constructor at the declared `action_index`;
-  3. a `compileTransition` branch (`Authority/Action.lean`);
+  3. a `toTransition` branch (`Authority/Action.lean`);
   4. an `Action.encode` / `decode` branch pair
      (`Encoding/Action.lean`);
   5. a `fieldsBounded` branch (`Encoding/Action.lean`);
@@ -1728,7 +1728,7 @@ the seven artefacts, passes `lex_lint`, and `lake test` passes.
     `registerIdentity`, `deposit`, `withdraw` to Lex declarations.
   * `lex_codegen` flips to **canonical regeneration** mode for the
     files it now owns:
-    * `Authority/Action.lean` (constructors + `compileTransition`);
+    * `Authority/Action.lean` (constructors + `toTransition`);
     * `Encoding/Action.lean` (encode / decode / fieldsBounded);
     * `Events/Extract.lean` (event branches);
     * `Authority/SignedAction.lean`'s
@@ -2127,8 +2127,8 @@ where
     -- the kernel level; the dispute's effects are observed via the
     -- `disputeStatus` log walk and the `applyVerdict` flow.
     freeze_resource 0    -- marker no-op (matches the existing
-                         -- `Action.dispute` compileTransition at
-                         -- `Authority/Action.lean` line 224)
+                         -- `Action.dispute` toTransition arm in
+                         -- `Authority/Action.lean`)
 
   satisfies := [
     conservative,

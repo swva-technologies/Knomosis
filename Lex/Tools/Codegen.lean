@@ -30,7 +30,7 @@ constructors / branches inside `-- BEGIN LEX-GENERATED` /
     updates?  M1 rule: `false` for any law whose impl is identity
     AND has no params (the example law fits).  M2 will adopt
     "every Lex law extends `Action`" once kernel-built-ins migrate.
-  * `renderActionInductive` / `renderCompileTransition`
+  * `renderActionInductive` / `renderTransitionArms`
     / `renderActionFieldsBounded` / `renderActionEncode`
     / `renderActionDecode` / `renderActionEvents`
     / `renderApplyActionToRegistry` / `renderNonRegistryMutating`
@@ -111,7 +111,7 @@ open System (FilePath)
 /-- Per-target output paths.  Mirrors the implementation plan
     §12.1 `Outputs` record. -/
 structure Outputs where
-  /-- The `Action` inductive + `compileTransition` host. -/
+  /-- The `Action` inductive + `toTransition` host. -/
   actionFile        : FilePath := "LegalKernel/Authority/Action.lean"
   /-- The CBE encoder/decoder for `Action`. -/
   encodingFile      : FilePath := "LegalKernel/Encoding/Action.lean"
@@ -239,7 +239,7 @@ def locateFence (contents : String) :
 /-- Locate ALL `(BEGIN, END)` fence pairs in a file's contents.
 
     Files with multiple managed regions (e.g. both `Action`
-    inductive and `compileTransition`) need this multi-fence
+    inductive and `toTransition`) need this multi-fence
     locator.  Pairs are returned in document order; if any
     `BEGIN` is unpaired the function returns `.error .noEnd`,
     if any `END` precedes its `BEGIN` the function returns
@@ -413,10 +413,10 @@ def renderActionInductive (decls : List LawDecl) : String :=
   let lines := emitted.map (fun d => s!"  | {ctorOf d.identifier}")
   String.intercalate "\n" lines
 
-/-- Render the body of the `compileTransition` fence.  For each
+/-- Render the body of the `toTransition` fence.  For each
     emission-required Lex law, emits one line of the form
     `  | .<ctorName> => <transitionDefName>`. -/
-def renderCompileTransition (decls : List LawDecl) : String :=
+def renderTransitionArms (decls : List LawDecl) : String :=
   let emitted := emittedDecls decls
   let lines := emitted.map (fun d =>
     s!"  | .{ctorOf d.identifier} => {transitionDefName d.identifier}")
@@ -546,7 +546,7 @@ def validateAgainstRegistry
 
 The fence in each target file is identified by *position* (the
 `locateFence` walker visits them in document order), not by name.
-The action-file has TWO fences (Action inductive + compileTransition);
+The action-file has TWO fences (Action inductive + toTransition);
 the encoding-file has THREE (fieldsBounded + encode + decode);
 the events-file has ONE (actionEvents); the signed-action-file has
 TWO (applyActionToRegistry + non_registry_mutating).
@@ -562,7 +562,7 @@ abbrev FenceBodies := List String
 
 /-- Compute the fence bodies for the action-file (2 fences). -/
 def actionFileFences (decls : List LawDecl) : FenceBodies :=
-  [renderActionInductive decls, renderCompileTransition decls]
+  [renderActionInductive decls, renderTransitionArms decls]
 
 /-- Compute the fence bodies for the encoding-file (3 fences). -/
 def encodingFileFences (decls : List LawDecl) : FenceBodies :=

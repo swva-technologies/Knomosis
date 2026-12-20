@@ -82,7 +82,7 @@ instance AdmissibleWith.decidable
     Decidable (AdmissibleWith verify P d es st) := by
   unfold AdmissibleWith
   haveI := P.decAuth st.signer st.action
-  haveI := (Action.compile st.action).transition.decPre es.base
+  haveI := (Action.toTransition st.action st.signer).decPre es.base
   haveI := AdmissibleWith.decRegisteredAndSigned verify d es st
   exact inferInstance
 

@@ -150,10 +150,10 @@ def tests : List TestCase :=
         let a2 := renderActionInductive [fixtureLaw]
         assertEq (expected := a1) (actual := a2) "deterministic"
     }
-  , { name := "renderCompileTransition is deterministic on equal input"
+  , { name := "renderTransitionArms is deterministic on equal input"
     , body := do
-        let a1 := renderCompileTransition [fixtureLaw]
-        let a2 := renderCompileTransition [fixtureLaw]
+        let a1 := renderTransitionArms [fixtureLaw]
+        let a2 := renderTransitionArms [fixtureLaw]
         assertEq (expected := a1) (actual := a2) "deterministic"
     }
   , { name := "renderActionFieldsBounded is deterministic on equal input"
@@ -199,7 +199,7 @@ def tests : List TestCase :=
         -- `requiresEmission` returns `false` for every Lex law,
         -- so every renderer returns the empty string.
         assertEq (expected := "") (actual := renderActionInductive [fixtureLaw]) "actionInductive empty"
-        assertEq (expected := "") (actual := renderCompileTransition [fixtureLaw]) "compileTransition empty"
+        assertEq (expected := "") (actual := renderTransitionArms [fixtureLaw]) "toTransition arms empty"
         assertEq (expected := "") (actual := renderActionFieldsBounded [fixtureLaw]) "fieldsBounded empty"
         assertEq (expected := "") (actual := renderActionEncode [fixtureLaw]) "encode empty"
         assertEq (expected := "") (actual := renderActionDecode [fixtureLaw]) "decode empty"
