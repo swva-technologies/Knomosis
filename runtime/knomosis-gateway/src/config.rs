@@ -621,8 +621,7 @@ pub struct Config {
     /// /v1/pools/{id}` serve that actor's ledger balance, net of every
     /// outflow, as `net = true`, and every other pool id the gross
     /// inflow table as `net = false`.  The net value is the kernel's
-    /// balance cell, so it does not depend on the indexer's own
-    /// `--gas-pool-actor` drain setting.  `None` (the default) reports
+    /// balance cell.  `None` (the default) reports
     /// every pool view as `net = false`.
     pub gas_pool_actor: Option<u64>,
     /// The deployment identifier echoed in `/v1/info` (`--deployment-id`).

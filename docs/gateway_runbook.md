@@ -87,7 +87,7 @@ Secrets (the auth token file) are passed **by path, never argv/env value**.
 | `--max-connections` (`…_MAX_CONNECTIONS`) | `1024` | Cap on simultaneously-active **plaintext** connections; the gateway serves each on its own thread (the spawn-storm DoS bound + concurrency governor). |
 | `--indexer-db` (`…_INDEXER_DB`) | unset → reads `503` | Indexer SQLite path, opened **read-only**. |
 | `--free-tier` / `--action-cost` / `--epoch-length` | `0` | Budget-view rendering + `/v1/info` echo (**must match the deployment policy**, §10). |
-| `--gas-pool-actor` (`…_GAS_POOL_ACTOR`) | unset | Sets the pool-view `net` flag (**must match the indexer's**, §10). |
+| `--gas-pool-actor` (`…_GAS_POOL_ACTOR`) | unset | The gas-pool actor: its pool view is its ledger balance, `net: true` (§10). |
 | `--deployment-id` / `--ok-admission-stage` | `""` / `Finalized` | `/v1/info` metadata echo. |
 | `--l2-chain-id` (`…_L2_CHAIN_ID`) | `83572` (test) | EIP-155 chain id served by the `/rpc` shim and echoed by `/v1/info` (`8357` = production). |
 | `--host-addr` (`…_HOST_ADDR`) | unset → submit `503` | Host upstream (loopback plaintext); probed by `/readyz`. |
@@ -277,8 +277,8 @@ silently renders the wrong numbers.  Keep them in lockstep and verify via
 
   * `--free-tier` / `--action-cost` / `--epoch-length` == the deployment's
     budget policy.
-  * `--gas-pool-actor` == the indexer's `--gas-pool-actor` (drives the
-    pool-view `net` flag).
+  * `--gas-pool-actor` == the deployment's gas-pool actor (its pool view
+    is served from the ledger cell as `net: true`).
   * `--indexer-db` points at the **same** indexer the host/upstreams feed,
     on the **same host** (WAL is host-local), with the **writer live**.
 

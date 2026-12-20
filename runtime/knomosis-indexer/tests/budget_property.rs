@@ -15,8 +15,8 @@
 //! The reference model implements the SAME semantics documented in
 //! `budget_view.rs`'s module docstring (lifetime cumulative grants
 //! per actor; per-epoch grants reset on epoch boundary; per-epoch
-//! consumed reset on epoch boundary; pool view net of GasPoolClaim
-//! drains when `--gas-pool-actor` matches; saturating overflow).
+//! consumed reset on epoch boundary; pool tables are cumulative fee
+//! inflow that GasPoolClaim never touches; saturating overflow).
 //!
 //! What this catches:
 //!   * Dispatch arm drift (a hand-written test pinning one event
@@ -24,10 +24,11 @@
 //!   * Epoch-boundary off-by-one (the reference resets only at
 //!     the FIRST event in a new epoch; the indexer must agree).
 //!   * Pool-routing bugs (a future PR rewiring the
-//!     `credit_pool_inflow` / `drain_pool` helpers must preserve
-//!     the `resource ∈ {ETH, BOLD}` matching).
-//!   * GasPoolClaim no-op vs. drain semantics depending on
-//!     `--gas-pool-actor`.
+//!     `credit_pool_inflow` helper must preserve the
+//!     `resource ∈ {ETH, BOLD}` matching).
+//!   * A GasPoolClaim halting the indexer (a claim larger than the
+//!     recorded fee inflow is valid: the pool may have been funded by
+//!     a plain transfer).
 //!
 //! What this does NOT catch:
 //!   * Bugs that AFFECT BOTH the model and the impl (e.g. if both
@@ -67,18 +68,14 @@ struct Model {
     /// Persisted current epoch (resets per-epoch tables when seq
     /// crosses an epoch boundary).
     current_epoch: u64,
-    /// Operator config: `--gas-pool-actor` (None ⇒ GasPoolClaim
-    /// is a no-op).
-    gas_pool_actor: Option<u64>,
     /// Operator config: `--epoch-length` (0 ⇒ epoch advancement
     /// disabled).
     epoch_length: u64,
 }
 
 impl Model {
-    fn new(gas_pool_actor: Option<u64>, epoch_length: u64) -> Self {
+    fn new(epoch_length: u64) -> Self {
         Self {
-            gas_pool_actor,
             epoch_length,
             ..Default::default()
         }
@@ -140,21 +137,6 @@ impl Model {
         Ok(())
     }
 
-    fn debit_pool(&mut self, resource: u64, pool_actor: u64, amount: Amount) -> Result<(), ()> {
-        match resource {
-            RESOURCE_ID_ETH => {
-                let v = self.pool_eth.entry(pool_actor).or_insert(Amount::ZERO);
-                *v = v.checked_sub(amount).ok_or(())?;
-            }
-            RESOURCE_ID_BOLD => {
-                let v = self.pool_bold.entry(pool_actor).or_insert(Amount::ZERO);
-                *v = v.checked_sub(amount).ok_or(())?;
-            }
-            _ => { /* unknown resource: silently ignored */ }
-        }
-        Ok(())
-    }
-
     /// Apply a single event, mirroring `dispatch_event` in
     /// `budget_view.rs`.  Returns `Err(())` on overflow/underflow
     /// (the impl halts the batch; the model rejects so the test
@@ -193,16 +175,10 @@ impl Model {
                 self.credit_grant(*recipient, Amount::from(*budget_increment))?;
                 self.credit_pool(*gas_resource, *pool_actor, *gas_amount)?;
             }
-            Event::GasPoolClaim {
-                resource, amount, ..
-            } => {
-                if let Some(p) = self.gas_pool_actor {
-                    self.debit_pool(*resource, p, *amount)?;
-                }
-            }
             Event::BudgetConsumed { actor, amount } => {
                 self.credit_consumed(*actor, Amount::from(*amount))?;
             }
+            // Including tag 18: the fee-inflow tables never see a claim.
             _ => {}
         }
         Ok(())
@@ -265,7 +241,7 @@ fn gp_event_strategy() -> impl Strategy<Value = Event> {
                 budget_increment: bi,
                 pool_actor: pa,
             }),
-        // tag 18 (no drain unless gas_pool_actor configured)
+        // tag 18 (never touches the fee-inflow tables)
         (resource_strategy(), actor_strategy(), amount_strategy()).prop_map(|(r, seq, amt)| {
             Event::GasPoolClaim {
                 resource: r,
@@ -415,7 +391,7 @@ proptest! {
     ) {
         let s = SqliteStorage::open_in_memory().unwrap();
         let mut ix = Indexer::open(&s).unwrap();
-        let mut model = Model::new(None, 0);
+        let mut model = Model::new(0);
         assert_model_matches(&mut ix, &mut model, 1, batch, &s)?;
     }
 
@@ -428,54 +404,39 @@ proptest! {
     ) {
         let s = SqliteStorage::open_in_memory().unwrap();
         let mut ix = Indexer::open(&s).unwrap();
-        let mut model = Model::new(None, 0);
+        let mut model = Model::new(0);
         for (i, batch) in batches.into_iter().enumerate() {
             let seq = (i as u64) + 1;
             assert_model_matches(&mut ix, &mut model, seq, batch, &s)?;
         }
     }
 
-    /// Drain-wired property: `--gas-pool-actor = 1`, sequence of
-    /// 1..=5 batches at strictly-increasing seq.  GasPoolClaim
-    /// events with `resource ∈ {0, 1}` decrement
-    /// `pool_balances_{eth,bold}[1]`.
-    ///
-    /// The generator's amount_strategy bounds amounts so cumulative
-    /// drain shouldn't underflow within the test's batch limit;
-    /// rare hits use `proptest::test_runner` rejection.
+    /// Claims never halt: every batch, however its claims compare with
+    /// the recorded fee inflow, applies, and the pool tables still equal
+    /// the model's (fee inflow only).
     #[test]
-    fn multi_batch_matches_model_with_drain(
+    fn claims_never_halt_the_indexer(
         batches in prop::collection::vec(batch_strategy(), 1..=5),
     ) {
         let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open_with_config(&s, Some(1), 0).unwrap();
-        let mut model = Model::new(Some(1), 0);
+        let mut ix = Indexer::open(&s).unwrap();
+        let mut model = Model::new(0);
         for (i, batch) in batches.into_iter().enumerate() {
             let seq = (i as u64) + 1;
-            // Drain underflow: skip the test case.
             if let Err(e) = ix.apply_batch(seq, &batch) {
-                match e {
-                    knomosis_indexer::indexer::IndexerError::BudgetView(_) => {
-                        // The indexer halted on underflow; reject.
-                        return Err(TestCaseError::reject("drain underflow"));
-                    }
-                    _ => return Err(TestCaseError::fail(format!("unexpected: {e:?}"))),
-                }
+                return Err(TestCaseError::fail(format!("batch {seq} halted: {e:?}")));
             }
             model.cross_epoch_if_needed(seq);
             for ev in &batch {
                 if model.apply(ev).is_err() {
-                    return Err(TestCaseError::reject("model underflow"));
+                    return Err(TestCaseError::reject("model overflow"));
                 }
             }
-            // Spot-check the pool actor (id 1) for both legs.
             let view = BudgetReadView::new(&s);
             let want_eth = model.pool_eth.get(&1).copied().unwrap_or(Amount::from_u64(0));
-            let got_eth = view.get_pool_eth(1).unwrap();
-            prop_assert_eq!(want_eth, got_eth, "pool_eth[1]");
+            prop_assert_eq!(want_eth, view.get_pool_eth(1).unwrap(), "pool_eth[1]");
             let want_bold = model.pool_bold.get(&1).copied().unwrap_or(Amount::from_u64(0));
-            let got_bold = view.get_pool_bold(1).unwrap();
-            prop_assert_eq!(want_bold, got_bold, "pool_bold[1]");
+            prop_assert_eq!(want_bold, view.get_pool_bold(1).unwrap(), "pool_bold[1]");
         }
     }
 
@@ -487,8 +448,8 @@ proptest! {
         batches in prop::collection::vec(batch_strategy(), 1..=5),
     ) {
         let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open_with_config(&s, None, 10).unwrap();
-        let mut model = Model::new(None, 10);
+        let mut ix = Indexer::open_with_config(&s, 10).unwrap();
+        let mut model = Model::new(10);
         // Seqs: 1, 12, 23, 34, 45 (each in a different epoch).
         for (i, batch) in batches.into_iter().enumerate() {
             let seq = 1 + (i as u64) * 11;

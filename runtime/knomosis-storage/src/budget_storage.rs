@@ -20,9 +20,10 @@
 //!     cumulative consumption; reset at every epoch
 //!     boundary.
 //!   * `pool_balances_eth` — per-pool-actor ETH (resource 0)
-//!     NET balance (gross inflows minus drains).
+//!     cumulative fee inflow (never debited; the pool's balance is
+//!     its ledger cell in the balance view).
 //!   * `pool_balances_bold` — per-pool-actor BOLD (resource 1)
-//!     NET balance.
+//!     cumulative fee inflow.
 //!
 //! ## Wire shape
 //!
@@ -42,8 +43,6 @@
 //!     in `E` whose seq is in epoch `ep`'s window.
 //!   * `inflow(p, r)` = sum of all pool credits to actor `p` at
 //!     resource `r` (from tags 16 / 17 / 19).
-//!   * `drain(p, r)` = sum of all `gasPoolClaim r _ _` events in
-//!     `E` matched against the configured `--gas-pool-actor` `p`.
 //!
 //! Then:
 //!   * `actor_budgets[a]` = `saturating_sum(grants(a))`.
@@ -51,14 +50,12 @@
 //!     `saturating_sum(grants(a) restricted to current epoch)`.
 //!   * `actor_budgets_current_epoch_consumed[a]` =
 //!     `saturating_sum(consumed(a, current_epoch))`.
-//!   * `pool_balances_eth[p]` = `inflow(p, 0) - drain(p, 0)` if
-//!     `p == configured gas_pool_actor`; else `inflow(p, 0)`.
+//!   * `pool_balances_eth[p]` = `inflow(p, 0)`.
 //!   * `pool_balances_bold[p]` = symmetric for resource 1.
 //!
 //! Overflow on credit halts the indexer (matches
 //! `BalanceView::credit`'s discipline; the transaction rolls back
-//! via `?` propagation).  Underflow on drain rejects the batch
-//! similarly.
+//! via `?` propagation).
 //!
 //! ## Security posture
 //!
@@ -117,19 +114,6 @@ pub enum BudgetStorageError {
         /// Pre-overflow counter value.
         current: CounterValue,
         /// Delta that caused the overflow.
-        delta: CounterValue,
-    },
-    /// A drain (debit) underflowed (pre-drain counter < drain
-    /// amount).  Halts the caller's batch via `?`.
-    #[error("drain underflow on {table} for actor {actor}: current {current} < delta {delta}")]
-    DrainUnderflow {
-        /// Which table underflowed.
-        table: &'static str,
-        /// Actor key whose counter underflowed.
-        actor: ActorId,
-        /// Pre-drain counter value.
-        current: CounterValue,
-        /// Delta that caused the underflow.
         delta: CounterValue,
     },
 }
@@ -270,8 +254,8 @@ pub trait BudgetStorage: Send + Sync {
 /// All mutations checked: credit operations propagate
 /// [`BudgetStorageError::CreditOverflow`] on overflow past `2^256 - 1`
 /// (consistent with `BalanceView::credit`'s halt-on-overflow
-/// discipline); drain operations propagate
-/// [`BudgetStorageError::DrainUnderflow`].
+/// discipline).  Nothing debits these tables: the pool tables are
+/// cumulative fee inflow, and a pool's balance is its ledger cell.
 pub trait BudgetStorageTransaction {
     /// Read the lifetime cumulative budget grant for `actor`
     /// inside the transaction's view (sees staged mutations).
@@ -369,31 +353,6 @@ pub trait BudgetStorageTransaction {
     ///
     /// See [`BudgetStorageError`].
     fn credit_pool_bold(
-        &mut self,
-        pool_actor: ActorId,
-        delta: CounterValue,
-    ) -> Result<CounterValue, BudgetStorageError>;
-
-    /// Debit `delta` from `pool_balances_eth[pool_actor]`.  Halts
-    /// on underflow.  Used for the GP.6.4 `Event.gasPoolClaim`
-    /// drain wiring when `pool_actor` matches the configured
-    /// `--gas-pool-actor` flag.
-    ///
-    /// # Errors
-    ///
-    /// See [`BudgetStorageError`].
-    fn debit_pool_eth(
-        &mut self,
-        pool_actor: ActorId,
-        delta: CounterValue,
-    ) -> Result<CounterValue, BudgetStorageError>;
-
-    /// Debit `delta` from `pool_balances_bold[pool_actor]`.
-    ///
-    /// # Errors
-    ///
-    /// See [`BudgetStorageError`].
-    fn debit_pool_bold(
         &mut self,
         pool_actor: ActorId,
         delta: CounterValue,
@@ -618,39 +577,6 @@ impl SqliteBudgetTransaction<'_> {
         Ok(new_value)
     }
 
-    /// Apply a checked drain (debit) to the named table.  Reads
-    /// current value, halts on underflow, writes back.
-    fn debit_table(
-        &mut self,
-        table: &'static str,
-        actor: ActorId,
-        delta: CounterValue,
-    ) -> Result<CounterValue, BudgetStorageError> {
-        let conn = self.guard.as_ref().ok_or_else(|| {
-            BudgetStorageError::Storage(StorageError::Invalidated {
-                reason: "budget transaction handle drained".to_string(),
-            })
-        })?;
-        let current = read_counter_cell(conn, table, actor)?;
-        let new_value = current
-            .checked_sub(delta)
-            .ok_or(BudgetStorageError::DrainUnderflow {
-                table,
-                actor,
-                current,
-                delta,
-            })?;
-        let key = actor_key(actor);
-        let value = encode_counter(new_value);
-        let sql = format!(
-            "INSERT INTO {table}(actor, value) VALUES (?1, ?2) \
-             ON CONFLICT(actor) DO UPDATE SET value = excluded.value"
-        );
-        conn.execute(&sql, params![&key as &[u8], &value as &[u8]])
-            .map_err(|e| BudgetStorageError::Storage(StorageError::Backend(e.to_string())))?;
-        Ok(new_value)
-    }
-
     /// Look up a counter under the transaction's view.
     fn read_table(
         &self,
@@ -731,22 +657,6 @@ impl BudgetStorageTransaction for SqliteBudgetTransaction<'_> {
         delta: CounterValue,
     ) -> Result<CounterValue, BudgetStorageError> {
         self.credit_table(TABLE_POOL_BALANCES_BOLD, pool_actor, delta)
-    }
-
-    fn debit_pool_eth(
-        &mut self,
-        pool_actor: ActorId,
-        delta: CounterValue,
-    ) -> Result<CounterValue, BudgetStorageError> {
-        self.debit_table(TABLE_POOL_BALANCES_ETH, pool_actor, delta)
-    }
-
-    fn debit_pool_bold(
-        &mut self,
-        pool_actor: ActorId,
-        delta: CounterValue,
-    ) -> Result<CounterValue, BudgetStorageError> {
-        self.debit_table(TABLE_POOL_BALANCES_BOLD, pool_actor, delta)
     }
 
     fn reset_current_epoch(&mut self) -> Result<(), BudgetStorageError> {
@@ -972,47 +882,6 @@ mod tests {
         tx.rollback().unwrap();
         // Value unchanged.
         assert_eq!(s.get_actor_budget(42).unwrap(), near_max);
-    }
-
-    /// Debit drain on pool view succeeds when there's enough.
-    #[test]
-    fn debit_pool_eth_drain_succeeds() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut tx = s.budget_transaction().unwrap();
-        tx.credit_pool_eth(1, Amount::from_u64(1000)).unwrap();
-        tx.commit().unwrap();
-        let mut tx = s.budget_transaction().unwrap();
-        let new_v = tx.debit_pool_eth(1, Amount::from_u64(300)).unwrap();
-        assert_eq!(new_v, Amount::from_u64(700));
-        tx.commit().unwrap();
-        assert_eq!(s.get_pool_eth(1).unwrap(), Amount::from_u64(700));
-    }
-
-    /// Debit underflow halts with a typed error.
-    #[test]
-    fn debit_underflow_halts() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut tx = s.budget_transaction().unwrap();
-        tx.credit_pool_eth(1, Amount::from_u64(100)).unwrap();
-        tx.commit().unwrap();
-        let mut tx = s.budget_transaction().unwrap();
-        match tx.debit_pool_eth(1, Amount::from_u64(500)) {
-            Err(BudgetStorageError::DrainUnderflow {
-                table,
-                actor,
-                current,
-                delta,
-            }) => {
-                assert_eq!(table, "pool_balances_eth");
-                assert_eq!(actor, 1);
-                assert_eq!(current, Amount::from_u64(100));
-                assert_eq!(delta, Amount::from_u64(500));
-            }
-            other => panic!("expected DrainUnderflow, got {other:?}"),
-        }
-        tx.rollback().unwrap();
-        // Cell unchanged.
-        assert_eq!(s.get_pool_eth(1).unwrap(), Amount::from_u64(100));
     }
 
     /// `scan_actor_budgets` returns entries in ascending actor

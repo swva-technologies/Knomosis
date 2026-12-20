@@ -91,8 +91,8 @@
 //!   * `rewardIssued(r, a, amount)` (tag 8) → increment
 //!     `balance[(a, r)] += amount`.
 //!
-//! **Budget / pool view (tags 16/17/19; tag 18 is a future
-//! drain event):**
+//! **Budget / pool view (tags 16/17/19 credit; tag 18 changes no
+//! table):**
 //!
 //!   * `depositWithFeeCredited(r, recipient, p, _, pa, bg, _)`
 //!     (tag 16) → `actor_budgets[recipient] += bg`; and if
@@ -104,8 +104,10 @@
 //!     (tag 19) → `actor_budgets[recipient] += bi`
 //!     (NOT the signer); and if `gr ∈ {0, 1}` then
 //!     `pool_balances_{eth|bold}[p] += ga`.
-//!   * `gasPoolClaim(_, _, _)` (tag 18) → no-op at this WU.
-//!     Drain semantics deferred to GP.7.
+//!   * `gasPoolClaim(_, _, _)` (tag 18) → no table change: the
+//!     `pool_balances_*` tables are cumulative fee inflow, and a pool's
+//!     balance is its ledger cell (`balance_key(pool, resource)`),
+//!     which the balance view keeps net of every inflow and outflow.
 //!
 //! Other tags (`nonceAdvanced`, `identityRegistered`, dispute /
 //! verdict / fault-proof / local-policy events) are no-ops at

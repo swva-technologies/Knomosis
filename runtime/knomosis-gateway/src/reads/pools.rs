@@ -23,13 +23,13 @@
 //!   18 `GasPoolClaim`, which the kernel emits on each gas-pool →
 //!   sequencer transfer), budget refunds, AMM reclaims and any other
 //!   transfer into or out of the pool;
-//! * the **gross** view is the per-pool inflow table (tags 16/17/19,
-//!   minus tag-18 drains when the indexer's `--gas-pool-actor` names
-//!   this pool), the accounting of fees paid INTO the pool.
+//! * the **gross** view is the per-pool fee-inflow table (tags
+//!   16/17/19), the accounting of fees paid INTO the pool; it is never
+//!   debited.
 //!
 //! The dispatcher passes `net = (configured --gas-pool-actor == pool)`,
 //! so the configured gas pool is served from the ledger cell and
-//! labelled `net: true` (a value that is net of every drain, never a
+//! labelled `net: true` (a value that is net of every outflow, never a
 //! gross figure under that label), and any other pool actor is served
 //! from the inflow table labelled `net: false`.
 //!

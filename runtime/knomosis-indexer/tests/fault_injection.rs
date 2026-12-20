@@ -275,22 +275,6 @@ impl CombinedTransactionOps for FaultyCombinedTransaction<'_> {
         self.inner.as_mut().unwrap().credit_pool_bold(p, delta)
     }
 
-    fn debit_pool_eth(
-        &mut self,
-        p: u64,
-        delta: CounterValue,
-    ) -> Result<CounterValue, CombinedTransactionError> {
-        self.inner.as_mut().unwrap().debit_pool_eth(p, delta)
-    }
-
-    fn debit_pool_bold(
-        &mut self,
-        p: u64,
-        delta: CounterValue,
-    ) -> Result<CounterValue, CombinedTransactionError> {
-        self.inner.as_mut().unwrap().debit_pool_bold(p, delta)
-    }
-
     fn reset_current_epoch(&mut self) -> Result<(), CombinedTransactionError> {
         self.inner.as_mut().unwrap().reset_current_epoch()
     }

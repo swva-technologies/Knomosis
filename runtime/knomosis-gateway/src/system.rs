@@ -109,7 +109,7 @@ struct InfoDto {
 
 /// The gateway's echoed budget / gas-pool configuration, surfaced in
 /// `/v1/info` so an operator can diff it against the deployment's actual
-/// policy and the indexer's `--gas-pool-actor` (these are operator
+/// policy and the indexer's `--epoch-length` (these are operator
 /// obligations the gateway cannot self-verify, §9.2; surfacing them
 /// makes a config drift observable).
 #[derive(Serialize)]
