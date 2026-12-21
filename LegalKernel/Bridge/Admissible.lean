@@ -60,6 +60,7 @@ Coverage map:
 -/
 
 import LegalKernel.Authority.SignedAction
+import LegalKernel.Authority.PolicyTable
 import LegalKernel.Bridge.State
 import LegalKernel.Bridge.BridgeActor
 import LegalKernel.Meta.Attributes
@@ -267,16 +268,23 @@ Each new conjunct fires only on the relevant action variant:
   * Conjunct 8 (bridge-only signer) only restricts the
     `isBridgeOnly` action variants
     (`.registerIdentity`, `.deposit`, `.depositWithFee`).
+  * Conjuncts 9 and 10 gate the AMM reclaim sweep and the user swap
+    on the L2 kill-switch mirror.
+  * Conjunct 11 (fault-proof-only exclusion, plan AD.5) refuses the
+    two bulk actions (`distributeOthers`, `proportionalDilute`, the
+    `Authority.bulkTags`) when the deployment policy sets
+    `faultProofOnly`; it is vacuous otherwise.
 
 For non-bridge actions, `BridgeAdmissibleWith` collapses to the
 underlying `AdmissibleWith` (via vacuous truth on each new
 conjunct). -/
 
 /-- The bridge-aware admissibility predicate.  Strengthens the
-    Phase-3 `AdmissibleWith` with four bridge-specific obligations
-    (§7.0 + Workstream GP).  Non-bridge actions discharge each new
-    conjunct vacuously, so this predicate is strictly equivalent to
-    `AdmissibleWith` outside the bridge surface. -/
+    Phase-3 `AdmissibleWith` with the bridge-specific obligations
+    (§7.0 + Workstream GP) and the fault-proof-only exclusion (AD.5).
+    Non-bridge actions discharge each bridge conjunct vacuously, so
+    outside the bridge surface this predicate is `AdmissibleWith` plus,
+    on a fault-proof-only policy, the refusal of the bulk kinds. -/
 def BridgeAdmissibleWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (deploymentId : ByteArray)
@@ -341,7 +349,18 @@ def BridgeAdmissibleWith
   (∀ fromResource toResource user amountIn minAmountOut reserveActor,
     st.action = .reserveSwap fromResource toResource user amountIn
                   minAmountOut reserveActor →
-    es.bridge.ammDisabled = false)
+    es.bridge.ammDisabled = false) ∧
+  -- (11) fault-proof-only exclusion (plan AD.5).  A deployment that
+  -- settles every step by the one-step fault proof must never log an
+  -- action that proof cannot adjudicate: the bulk pair's write set
+  -- grows with the state, so no bounded bundle opens it and an honest
+  -- responder would lose the game over a valid step.  Unlike
+  -- conjuncts 9 and 10 the exclusion is not a matter of sequencer
+  -- discretion: an admitted bulk step is one the game cannot settle,
+  -- so it is refused at admission, on every policy that carries the
+  -- flag (a `PolicyTable` with `faultProofOnly`, or any composition
+  -- with one).
+  (P.faultProofOnly = true → st.action.tag ∉ bulkTags)
 
 /-- Projection: bridge admissibility implies kernel admissibility.
     Direct consequence of `BridgeAdmissibleWith`'s definition: the
@@ -429,8 +448,20 @@ theorem BridgeAdmissibleWith.reserveSwapGate
     (heq : st.action = .reserveSwap fromResource toResource user amountIn
                           minAmountOut reserveActor) :
     es.bridge.ammDisabled = false :=
-  h.2.2.2.2.2.2 fromResource toResource user amountIn minAmountOut
+  h.2.2.2.2.2.2.1 fromResource toResource user amountIn minAmountOut
     reserveActor heq
+
+/-- **A fault-proof-only deployment admits no bulk action** (plan AD.5):
+    projection of conjunct 11.  `FaultProof.bridgeAdmissible_adjudicable`
+    restates it as `FaultProofAdjudicable`. -/
+@[api] theorem BridgeAdmissibleWith.not_bulk_of_faultProofOnly
+    {verify : PublicKey → ByteArray → Signature → Bool}
+    {P : AuthorityPolicy} {d : ByteArray}
+    {es : ExtendedState} {st : SignedAction}
+    (h : BridgeAdmissibleWith verify P d es st)
+    (hfp : P.faultProofOnly = true) :
+    st.action.tag ∉ bulkTags :=
+  h.2.2.2.2.2.2.2 hfp
 
 /-- GP.11.10 headline (admission half): while the L2 kill-switch
     mirror is UNSET (`ammDisabled = false`), no `.reclaimAmmReserves`
@@ -552,7 +583,7 @@ def apply_bridge_admissible_with_budget
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (l2LogIndex : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
-    (refundRate : ResourceId → Nat := fun _ => 0) :
+    (pricing : BudgetPricing := {}) :
     Option ExtendedState :=
   match es.budgetPolicy with
   | .bounded freeTier actionCost currentEpoch =>
@@ -571,9 +602,9 @@ def apply_bridge_admissible_with_budget
         none
       else if ! topUpActionBudgetFor_gate st.action st.signer es then
         none
-      else if ! topUpRoundTripCheck st.action refundRate then
+      else if ! topUpPriceCheck st.action pricing then
         none
-      else if ! claimBudgetRefund_gate st.action st.signer es refundRate then
+      else if ! claimBudgetRefund_gate st.action st.signer es pricing then
         none
       else
       let applyGrant (ebs : EpochBudgetState) : EpochBudgetState :=
@@ -701,9 +732,9 @@ theorem apply_bridge_admissible_with_budget_preserves_amm_mirrors
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
-    (refundRate : ResourceId → Nat)
+    (pricing : BudgetPricing)
     (es' : ExtendedState)
-    (happly : apply_bridge_admissible_with_budget verify P d es st idx h refundRate
+    (happly : apply_bridge_admissible_with_budget verify P d es st idx h pricing
               = some es') :
     BridgeState.AmmMirrorsEq es'.bridge es.bridge := by
   unfold apply_bridge_admissible_with_budget at happly
@@ -1014,11 +1045,11 @@ theorem apply_bridge_admissible_with_budget_epochBudgets_eq
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
-    (refundRate : ResourceId → Nat := fun _ => 0) :
+    (pricing : BudgetPricing := {}) :
     Option.map (fun e => e.epochBudgets)
-      (apply_bridge_admissible_with_budget verify P d es st idx h refundRate) =
+      (apply_bridge_admissible_with_budget verify P d es st idx h pricing) =
     Option.map (fun e => e.epochBudgets)
-      (apply_admissible_with_budget verify P d es st h.toAdmissibleWith refundRate) := by
+      (apply_admissible_with_budget verify P d es st h.toAdmissibleWith pricing) := by
   -- Deliberately do NOT unfold `apply_bridge_admissible_with`: in every
   -- success leaf the `epochBudgets` field is OVERWRITTEN by the shared
   -- `applyGrant`, so the differing base record (`apply_bridge_admissible_with`
@@ -1041,13 +1072,13 @@ theorem apply_bridge_admissible_with_budget_epochBudgets_eq
           -- byte-identical on both sides at every rate (not just the
           -- default) — the agreement lifts the round-trip seal to the
           -- production path along with every other budget property.
-          cases hgRT : topUpRoundTripCheck st.action refundRate with
+          cases hgRT : topUpPriceCheck st.action pricing with
           | false => simp
           | true =>
             -- GP.9.1: both gates also carry the same refund gate, both
             -- consulting the SAME `refundRate`, so it too is byte-identical
             -- on both sides at every rate.
-            cases hg4 : claimBudgetRefund_gate st.action st.signer es refundRate with
+            cases hg4 : claimBudgetRefund_gate st.action st.signer es pricing with
             | false => simp
             | true =>
               by_cases hbr : st.signer = Bridge.bridgeActor
@@ -1071,19 +1102,19 @@ theorem apply_bridge_admissible_with_budget_none_iff
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
-    (refundRate : ResourceId → Nat := fun _ => 0) :
-    apply_bridge_admissible_with_budget verify P d es st idx h refundRate = none ↔
-    apply_admissible_with_budget verify P d es st h.toAdmissibleWith refundRate = none := by
-  have hmap := apply_bridge_admissible_with_budget_epochBudgets_eq verify P d es st idx h refundRate
+    (pricing : BudgetPricing := {}) :
+    apply_bridge_admissible_with_budget verify P d es st idx h pricing = none ↔
+    apply_admissible_with_budget verify P d es st h.toAdmissibleWith pricing = none := by
+  have hmap := apply_bridge_admissible_with_budget_epochBudgets_eq verify P d es st idx h pricing
   constructor
   · intro hb
     rw [hb] at hmap
-    cases hk : apply_admissible_with_budget verify P d es st h.toAdmissibleWith refundRate with
+    cases hk : apply_admissible_with_budget verify P d es st h.toAdmissibleWith pricing with
     | none => rfl
     | some _ => rw [hk] at hmap; simp at hmap
   · intro hk
     rw [hk] at hmap
-    cases hb : apply_bridge_admissible_with_budget verify P d es st idx h refundRate with
+    cases hb : apply_bridge_admissible_with_budget verify P d es st idx h pricing with
     | none => rfl
     | some _ => rw [hb] at hmap; simp at hmap
 
@@ -1099,14 +1130,14 @@ theorem apply_bridge_admissible_with_budget_kernel_epochBudgets
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
-    {refundRate : ResourceId → Nat}
+    {pricing : BudgetPricing}
     {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h refundRate = some es') :
-    ∃ esK, apply_admissible_with_budget verify P d es st h.toAdmissibleWith refundRate = some esK ∧
+    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es') :
+    ∃ esK, apply_admissible_with_budget verify P d es st h.toAdmissibleWith pricing = some esK ∧
            esK.epochBudgets = es'.epochBudgets := by
-  have hmap := apply_bridge_admissible_with_budget_epochBudgets_eq verify P d es st idx h refundRate
+  have hmap := apply_bridge_admissible_with_budget_epochBudgets_eq verify P d es st idx h pricing
   rw [hsuc] at hmap
-  cases hk : apply_admissible_with_budget verify P d es st h.toAdmissibleWith refundRate with
+  cases hk : apply_admissible_with_budget verify P d es st h.toAdmissibleWith pricing with
   | none => rw [hk] at hmap; simp at hmap
   | some esK =>
       refine ⟨esK, rfl, ?_⟩
@@ -1131,9 +1162,9 @@ theorem apply_bridge_admissible_with_budget_base_bridge_eq
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
-    {refundRate : ResourceId → Nat}
+    {pricing : BudgetPricing}
     {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h refundRate = some es') :
+    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es') :
     es'.base = (apply_bridge_admissible_with verify P d es st idx h).base ∧
     es'.bridge = (apply_bridge_admissible_with verify P d es st idx h).bridge := by
   unfold apply_bridge_admissible_with_budget at hsuc
@@ -1331,7 +1362,7 @@ theorem topUpActionBudget_net_budget_change_bridge
     admitted through `apply_bridge_admissible_with_budget` at an ARBITRARY
     deployment refund rate proves `budgetIncrement × refundRate gasResource
     ≤ gasAmount`.  The bridge and kernel budget gates carry the identical
-    round-trip gate consulting the same `refundRate`
+    price gate consulting the same price list
     (`apply_bridge_admissible_with_budget_kernel_epochBudgets`), so the
     economic seal holds on the runtime entry exactly as on the kernel
     entry. -/
@@ -1344,16 +1375,16 @@ theorem topUpActionBudget_roundtrip_not_profitable_bridge
     (h : BridgeAdmissibleWith verify P d es
             ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
               signer, nonce, sig⟩)
-    (refundRate : ResourceId → Nat)
+    (pricing : BudgetPricing)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es
               ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
-                signer, nonce, sig⟩ idx h refundRate = some es') :
-    budgetIncrement * refundRate gasResource ≤ gasAmount := by
+                signer, nonce, sig⟩ idx h pricing = some es') :
+    budgetIncrement * pricing.refundRate gasResource ≤ gasAmount := by
   obtain ⟨_, hk, _⟩ :=
     apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
   exact topUpActionBudget_roundtrip_not_profitable verify P d es gasResource gasAmount
-    budgetIncrement poolActor signer nonce sig h.toAdmissibleWith refundRate hk
+    budgetIncrement poolActor signer nonce sig h.toAdmissibleWith pricing hk
 
 /-- **GP.9.1 round-trip non-profitability (bridge mirror, delegated).**
     The production-path counterpart of
@@ -1371,16 +1402,64 @@ theorem topUpActionBudgetFor_roundtrip_not_profitable_bridge
     (h : BridgeAdmissibleWith verify P d es
             ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
               signer, nonce, sig⟩)
-    (refundRate : ResourceId → Nat)
+    (pricing : BudgetPricing)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es
               ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
-                signer, nonce, sig⟩ idx h refundRate = some es') :
-    budgetIncrement * refundRate gasResource ≤ gasAmount := by
+                signer, nonce, sig⟩ idx h pricing = some es') :
+    budgetIncrement * pricing.refundRate gasResource ≤ gasAmount := by
   obtain ⟨_, hk, _⟩ :=
     apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
   exact topUpActionBudgetFor_roundtrip_not_profitable verify P d es recipient gasResource gasAmount
-    budgetIncrement poolActor signer nonce sig h.toAdmissibleWith refundRate hk
+    budgetIncrement poolActor signer nonce sig h.toAdmissibleWith pricing hk
+
+/-- **CB.6 mint price floor (bridge mirror, self-funded).**  A
+    `topUpActionBudget` admitted on the production path paid at least
+    `pricing.mintPrice gasResource` per budget unit it minted (audit 22,
+    A22-08 / A22-10), whatever the refund configuration. -/
+@[api] theorem topUpActionBudget_mint_priced_bridge
+    (verify : PublicKey → ByteArray → Signature → Bool)
+    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
+    (gasResource : ResourceId) (gasAmount : Amount)
+    (budgetIncrement : Nat) (poolActor : ActorId)
+    (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
+    (h : BridgeAdmissibleWith verify P d es
+            ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
+              signer, nonce, sig⟩)
+    (pricing : BudgetPricing)
+    {es' : ExtendedState}
+    (hsuc : apply_bridge_admissible_with_budget verify P d es
+              ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
+                signer, nonce, sig⟩ idx h pricing = some es') :
+    budgetIncrement * pricing.mintPrice gasResource ≤ gasAmount := by
+  obtain ⟨_, hk, _⟩ :=
+    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
+  exact topUpActionBudget_mint_priced verify P d es gasResource gasAmount
+    budgetIncrement poolActor signer nonce sig h.toAdmissibleWith pricing hk
+
+/-- **CB.6 mint price floor (bridge mirror, delegated).**  A
+    `topUpActionBudgetFor` admitted on the production path paid at least
+    `pricing.mintPrice gasResource` per budget unit it minted (audit 22,
+    A22-08 / A22-10), whatever the refund configuration. -/
+@[api] theorem topUpActionBudgetFor_mint_priced_bridge
+    (verify : PublicKey → ByteArray → Signature → Bool)
+    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
+    (recipient : ActorId) (gasResource : ResourceId) (gasAmount : Amount)
+    (budgetIncrement : Nat) (poolActor : ActorId)
+    (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
+    (h : BridgeAdmissibleWith verify P d es
+            ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
+              signer, nonce, sig⟩)
+    (pricing : BudgetPricing)
+    {es' : ExtendedState}
+    (hsuc : apply_bridge_admissible_with_budget verify P d es
+              ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
+                signer, nonce, sig⟩ idx h pricing = some es') :
+    budgetIncrement * pricing.mintPrice gasResource ≤ gasAmount := by
+  obtain ⟨_, hk, _⟩ :=
+    apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
+  exact topUpActionBudgetFor_mint_priced verify P d es recipient gasResource gasAmount
+    budgetIncrement poolActor signer nonce sig h.toAdmissibleWith pricing hk
 
 /-- GP.3.2.i (bridge mirror) — a non-deposit, non-topup, non-bridge
     admission on the production path mutates only the signer's budget. -/
@@ -1504,16 +1583,16 @@ theorem delegatedTopUp_budget_locality_bridge
 /-! ### GP.9.1 refund-on-exit — bridge (production-path) mirrors
 
 The runtime (`Runtime/Loop.lean`, `Runtime/Replay.lean`) admits a
-`claimBudgetRefund` through `apply_bridge_admissible_with_budget … rs.refundRate`
-with a *deployment-supplied* `refundRate`.  The kernel-only refund
+`claimBudgetRefund` through `apply_bridge_admissible_with_budget … rs.pricing`
+with a *deployment-supplied* price list.  The kernel-only refund
 guarantees (`admission_refund_consumes_budget`,
 `admission_refund_preserves_free_tier` in `Authority/SignedAction.lean`)
 are stated for an ARBITRARY `refundRate`; the two mirrors below lift
 them to the production path for the SAME arbitrary rate — so the
 "retire exactly the remaining purchased budget" ledger guarantee and
 the free-tier anti-drain guarantee hold on the actual runtime entry at
-every configuration in which refunds function (not only the disabled
-default `fun _ => 0`).  Both lift uniformly through the (now
+every configuration in which refunds function (not only the
+refunds-off default).  Both lift uniformly through the (now
 rate-generic) `apply_bridge_admissible_with_budget_kernel_epochBudgets`
 agreement corollary, so there is still exactly one proof of the gate
 structure. -/
@@ -1530,17 +1609,17 @@ theorem admission_refund_consumes_budget_bridge
     (h : BridgeAdmissibleWith verify P d es
             ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
               signer, nonce, sig⟩)
-    (refundRate : ResourceId → Nat)
+    (pricing : BudgetPricing)
     (freeTier actionCost currentEpoch : Nat)
     (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
     (hsigner : signer ≠ Bridge.bridgeActor)
     (hgate : claimBudgetRefund_gate
               (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-              signer es refundRate = true)
+              signer es pricing = true)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es
               ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
-                signer, nonce, sig⟩ idx h refundRate = some es') :
+                signer, nonce, sig⟩ idx h pricing = some es') :
     EpochBudgetState.currentBudget es'.epochBudgets signer currentEpoch freeTier =
     EpochBudgetState.currentBudget es.epochBudgets signer currentEpoch freeTier
       - (actionCost + budgetUnits) := by
@@ -1548,7 +1627,7 @@ theorem admission_refund_consumes_budget_bridge
     apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
   rw [← heb]
   exact admission_refund_consumes_budget verify P d es gasResource budgetUnits
-    weiPerBudgetUnit poolActor signer nonce sig h.toAdmissibleWith refundRate
+    weiPerBudgetUnit poolActor signer nonce sig h.toAdmissibleWith pricing
     freeTier actionCost currentEpoch hpolicy hsigner hgate hk
 
 /-- GP.9.1 (bridge mirror) — a `claimBudgetRefund` admitted on the
@@ -1563,23 +1642,23 @@ theorem admission_refund_preserves_free_tier_bridge
     (h : BridgeAdmissibleWith verify P d es
             ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
               signer, nonce, sig⟩)
-    (refundRate : ResourceId → Nat)
+    (pricing : BudgetPricing)
     (freeTier actionCost currentEpoch : Nat)
     (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
     (hsigner : signer ≠ Bridge.bridgeActor)
     (hgate : claimBudgetRefund_gate
               (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-              signer es refundRate = true)
+              signer es pricing = true)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es
               ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
-                signer, nonce, sig⟩ idx h refundRate = some es') :
+                signer, nonce, sig⟩ idx h pricing = some es') :
     freeTier ≤ EpochBudgetState.currentBudget es'.epochBudgets signer currentEpoch freeTier := by
   obtain ⟨_, hk, heb⟩ :=
     apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
   rw [← heb]
   exact admission_refund_preserves_free_tier verify P d es gasResource budgetUnits
-    weiPerBudgetUnit poolActor signer nonce sig h.toAdmissibleWith refundRate
+    weiPerBudgetUnit poolActor signer nonce sig h.toAdmissibleWith pricing
     freeTier actionCost currentEpoch hpolicy hsigner hgate hk
 
 end Bridge

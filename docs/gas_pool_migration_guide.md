@@ -85,8 +85,10 @@ GP runs in **bounded-budget** mode; the deny-by-default genesis
 
   * `freeTier ≥ 1` and `currentEpoch ≥ 1` (per-actor per-epoch headroom);
   * `weiPerBudgetUnit{Eth,Bold} ≥ 1` (budget→gas exchange rate);
-  * for refund-on-exit (GP.9.1): `--wei-per-budget-unit-{eth,bold}`
-    (the `<LOG>.refundratecfg` sidecar pins these; `abi.md` §10.2.5).
+  * the budget price list (GP.9.1, CB.6): `--budget-unit-price-{eth,bold}`
+    (mint price floor, default 1) and, for refund-on-exit on ONE leg,
+    `--wei-per-budget-unit-{eth,bold}` with `--max-refund-per-action-{eth,bold}`
+    (the `<LOG>.budgetpricingcfg` sidecar pins all six; `abi.md` §10.2.5).
 
 Size these per `docs/economic_incentive_analysis.md` (IC‑4…IC‑6 for the
 stake/budget envelope).  All three configs (budget / gas-pool /
@@ -110,7 +112,7 @@ refund-rate) are sidecar-pinned and cross-checked before every replay.
    production binary (a non-production fallback hash is unsafe for the
    state commitment — `docs/audits/20-…` F‑1).
 2. **Config sidecars:** bootstrap the migrated log once; confirm the
-   `.budgetcfg` / `.gaspoolcfg` / `.refundratecfg` sidecars are written
+   `.budgetcfg` / `.gaspoolcfg` / `.budgetpricingcfg` sidecars are written
    and that a restart with the same flags cross-checks clean.
 3. **Replay round-trip:** `knomosis-replay <LOG>` must reproduce the
    final state hash (the canonical audit check).

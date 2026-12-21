@@ -78,12 +78,12 @@ def extractEventsStepWith
     (d : ByteArray)
     (P : AuthorityPolicy) (state : ExtendedState) (prevHash : ContentHash)
     (e : LogEntry) (idx : Nat) (epochLength : Nat := 0)
-    (refundRate : ResourceId → Nat := fun _ => 0) :
+    (pricing : BudgetPricing := {}) :
     Except ReplayError (ExtendedState × List Event) :=
-  -- GP.9.1: thread `refundRate` so extraction re-replays a refund under
+  -- GP.9.1 / CB.6: thread `pricing` so extraction re-replays a refund under
   -- the producing rate (else a logged `claimBudgetRefund` is rejected
   -- here and its events are silently dropped).
-  match replayStepWith verify d P state prevHash e idx epochLength refundRate with
+  match replayStepWith verify d P state prevHash e idx epochLength pricing with
   | .error err => .error err
   | .ok nextState =>
     -- `replayStepWith` validated the entry and produced `nextState`
@@ -101,11 +101,11 @@ theorem extractEventsStepWith_state_eq_replayStepWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray) (P : AuthorityPolicy) (state : ExtendedState)
     (prevHash : ContentHash) (e : LogEntry) (idx : Nat) (epochLength : Nat)
-    (refundRate : ResourceId → Nat := fun _ => 0) :
-    (extractEventsStepWith verify d P state prevHash e idx epochLength refundRate).map Prod.fst =
-    replayStepWith verify d P state prevHash e idx epochLength refundRate := by
+    (pricing : BudgetPricing := {}) :
+    (extractEventsStepWith verify d P state prevHash e idx epochLength pricing).map Prod.fst =
+    replayStepWith verify d P state prevHash e idx epochLength pricing := by
   unfold extractEventsStepWith
-  cases replayStepWith verify d P state prevHash e idx epochLength refundRate <;> rfl
+  cases replayStepWith verify d P state prevHash e idx epochLength pricing <;> rfl
 
 /-! ## `extract-events` wire framing (RH-D / GP.6.3)
 

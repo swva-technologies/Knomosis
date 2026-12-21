@@ -706,8 +706,8 @@ theorem apply_bridge_admissible_with_budget_base_eq_apply
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
+    {pricing : BudgetPricing} {es' : ExtendedState}
+    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es') :
     es'.base = (apply_admissible_with verify P d es st h.toAdmissibleWith).base := by
   rw [(apply_bridge_admissible_with_budget_base_bridge_eq verify P d es st idx h hsuc).1]
   exact apply_bridge_admissible_with_base_agrees verify P d es st idx h
@@ -722,8 +722,8 @@ theorem pool_signed_step_drain_le_budget
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (mEth mBold : Amount) (rLeg : ResourceId) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es')
+    {pricing : BudgetPricing} {es' : ExtendedState}
+    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es')
     (hsigner : st.signer = gasPoolActor)
     (hauth : gasPoolActorAuthorized mEth mBold gasPoolActor st.action) :
     getBalance es.base rLeg gasPoolActor ≤
@@ -741,8 +741,8 @@ theorem pool_nondecreasing_of_does_not_debit_budget
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (rLeg : ResourceId) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
-    {es' : ExtendedState}
-    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es')
+    {pricing : BudgetPricing} {es' : ExtendedState}
+    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es')
     (hsafe : Action.doesNotDebitPoolAt rLeg st.signer st.action) :
     getBalance es.base rLeg gasPoolActor ≤ getBalance es'.base rLeg gasPoolActor := by
   rw [apply_bridge_admissible_with_budget_base_eq_apply verify P d es st idx h hsuc]

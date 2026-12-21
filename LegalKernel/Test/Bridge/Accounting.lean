@@ -900,9 +900,9 @@ def tests : List TestCase :=
               (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
               (st : SignedAction) (idx : Nat)
               (h : BridgeAdmissibleWith verify P d es st)
-              {refundRate : ResourceId → Nat}
+              {pricing : BudgetPricing}
               {es' : ExtendedState}
-              (_hsuc : apply_bridge_admissible_with_budget verify P d es st idx h refundRate = some es'),
+              (_hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es'),
               es'.base = (apply_bridge_admissible_with verify P d es st idx h).base ∧
               es'.bridge = (apply_bridge_admissible_with verify P d es st idx h).bridge :=
           apply_bridge_admissible_with_budget_base_bridge_eq

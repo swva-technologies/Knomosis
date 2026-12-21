@@ -466,7 +466,8 @@ def esRefund : ExtendedState :=
 
 /-- The deployment's active ETH-leg refund rate (5 wei / budget unit;
     refunds disabled at every other resource). -/
-def refundRateActive : ResourceId → Nat := fun r => if r = 0 then 5 else 0
+def refundRateActive : BudgetPricing :=
+  { refundRateEth := 5, mintPriceEth := 5, refundCapEth := 1000000 }
 
 /-- GP.9.1: a signed `claimBudgetRefund` is admitted through the runtime
     entry when `RuntimeState.refundRate` carries the active rate; the
@@ -479,7 +480,7 @@ def refundThroughRuntimeAdmitted : TestCase := {
     let rs0 : RuntimeState :=
       { policy := policy, state := esRefund, prevHash := zeroHash, logIndex := 0
       , logPath := System.FilePath.mk tmp, deploymentId := testDeploymentId
-      , refundRate := refundRateActive }
+      , pricing := refundRateActive }
     let st := mkSignedAction (.claimBudgetRefund 0 89 5 Bridge.gasPoolActor) refundClaimant esRefund
     let result ← processSignedActionWith mockVerify testDeploymentId rs0 st
     match result with
@@ -494,7 +495,7 @@ def refundThroughRuntimeAdmitted : TestCase := {
       assertEq (expected := 1) (actual := pr.state.logIndex) "logIndex advanced"
       -- The rate is preserved into the next runtime state, so a
       -- multi-step refund chain stays enabled.
-      assert (decide (pr.state.refundRate 0 = 5)) "refundRate preserved into rs'"
+      assert (decide (pr.state.pricing.refundRate 0 = 5)) "refundRate preserved into rs'"
     | .error e =>
       throw <| IO.userError s!"refund should be admitted under the active rate; got: {repr e}"
     IO.FS.removeFile tmp

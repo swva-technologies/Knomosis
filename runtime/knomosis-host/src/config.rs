@@ -56,7 +56,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::Duration;
 
-use crate::budget::BudgetPolicy;
+use crate::budget::{BudgetPolicy, BudgetPricing};
 use crate::fair::drr::{
     Caps, DEFAULT_MAX_FLOWS, DEFAULT_MAX_SIGNERS_PER_CONN, DEFAULT_PER_FLOW_CAP, HARD_MAX_FLOWS,
     HARD_MAX_SIGNERS_PER_CONN,
@@ -210,6 +210,16 @@ pub struct Config {
     /// `--wei-per-budget-unit-bold <N>` value (GP.9.1): the BOLD-leg
     /// refund-on-exit rate.  See `refund_rate_eth`.
     pub refund_rate_bold: Option<u64>,
+    /// `--budget-unit-price-eth <N>` value (CB.6): the ETH-leg mint price
+    /// per budget unit (default 1; 0 is refused at parse time).
+    pub mint_price_eth: Option<u64>,
+    /// `--budget-unit-price-bold <N>` value (CB.6): the BOLD-leg mint price.
+    pub mint_price_bold: Option<u64>,
+    /// `--max-refund-per-action-eth <N>` value (CB.6): the ETH-leg cap on
+    /// one refund's payout (default 0, which admits no refund).
+    pub refund_cap_eth: Option<u64>,
+    /// `--max-refund-per-action-bold <N>` value (CB.6): the BOLD-leg cap.
+    pub refund_cap_bold: Option<u64>,
     /// `--scheduler {fifo|drr}` (FQ Rung 0): the resolved worker
     /// scheduler.  Default [`Scheduler::Fifo`] preserves the historical
     /// behaviour byte-for-byte.  An unrecognised value leaves this at
@@ -285,6 +295,10 @@ impl Config {
             gas_pool_bold_cap: None,
             refund_rate_eth: None,
             refund_rate_bold: None,
+            mint_price_eth: None,
+            mint_price_bold: None,
+            refund_cap_eth: None,
+            refund_cap_bold: None,
             scheduler: Scheduler::Fifo,
             scheduler_unrecognized: None,
             per_flow_cap: DEFAULT_PER_FLOW_CAP,
@@ -349,20 +363,35 @@ impl Config {
         }
     }
 
-    /// The configured GP.9.1 refund-on-exit rate `(eth_rate, bold_rate)`,
-    /// if refunds are enabled.  `Some((eth, bold))` when EITHER
-    /// `--wei-per-budget-unit-eth` or `--wei-per-budget-unit-bold` is
-    /// supplied (a missing rate defaults to `0`, i.e. refunds disabled at
-    /// that leg); `None` when neither is supplied (refunds fully
-    /// disabled).  Forwarded to the `CommandKernel` via
-    /// `with_refund_rate`, which passes the two rates to the `knomosis`
-    /// binary's `claimBudgetRefund` admission gate.
+    /// The configured budget price list (GP.9.1 / CB.6), if any pricing
+    /// flag was supplied: `Some` with the binary's defaults for every
+    /// flag left out (refund rate 0, price 1, cap 0), `None` when none
+    /// was (the binary then runs its own identical defaults).  Forwarded
+    /// to the `CommandKernel` via `with_budget_pricing`.
     #[must_use]
-    pub fn refund_rate(&self) -> Option<(u64, u64)> {
-        match (self.refund_rate_eth, self.refund_rate_bold) {
-            (None, None) => None,
-            (eth, bold) => Some((eth.unwrap_or(0), bold.unwrap_or(0))),
+    pub fn budget_pricing(&self) -> Option<BudgetPricing> {
+        let any = [
+            self.refund_rate_eth,
+            self.refund_rate_bold,
+            self.mint_price_eth,
+            self.mint_price_bold,
+            self.refund_cap_eth,
+            self.refund_cap_bold,
+        ]
+        .iter()
+        .any(Option::is_some);
+        if !any {
+            return None;
         }
+        let d = BudgetPricing::default();
+        Some(BudgetPricing {
+            refund_rate_eth: self.refund_rate_eth.unwrap_or(d.refund_rate_eth),
+            refund_rate_bold: self.refund_rate_bold.unwrap_or(d.refund_rate_bold),
+            mint_price_eth: self.mint_price_eth.unwrap_or(d.mint_price_eth),
+            mint_price_bold: self.mint_price_bold.unwrap_or(d.mint_price_bold),
+            refund_cap_eth: self.refund_cap_eth.unwrap_or(d.refund_cap_eth),
+            refund_cap_bold: self.refund_cap_bold.unwrap_or(d.refund_cap_bold),
+        })
     }
 
     /// The DRR capacity caps (FQ.5 / FQ.12 / Rung 1.5), built from the
@@ -428,6 +457,9 @@ impl Config {
         // Bounds check on numeric flags.
         if self.max_queue_depth == 0 {
             return Err(ConfigError::QueueDepthZero);
+        }
+        if self.refund_rate_eth.unwrap_or(0) > 0 && self.refund_rate_bold.unwrap_or(0) > 0 {
+            return Err(ConfigError::RefundsOnBothLegs);
         }
         if self.max_queue_depth > crate::queue::HARD_MAX_QUEUE_DEPTH {
             return Err(ConfigError::QueueDepthTooLarge(self.max_queue_depth));
@@ -629,6 +661,13 @@ pub enum ConfigError {
     /// `--max-queue-depth 0` rejected (would always return Busy).
     #[error("--max-queue-depth cannot be zero")]
     QueueDepthZero,
+    /// Refund rates on both gas legs (CB.6: refunds are paid on one leg
+    /// only; the `knomosis` binary refuses the same configuration).
+    #[error(
+        "refunds may be enabled on one leg only: set at most one of \
+         --wei-per-budget-unit-eth and --wei-per-budget-unit-bold"
+    )]
+    RefundsOnBothLegs,
     /// `--max-queue-depth` above the hard ceiling.
     #[error("--max-queue-depth {0} exceeds hard ceiling")]
     QueueDepthTooLarge(usize),
@@ -924,6 +963,64 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
                 })?;
                 cfg.refund_rate_bold = Some(n);
             }
+            "--budget-unit-price-eth" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| ParseError::MissingValue("--budget-unit-price-eth".into()))?;
+                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
+                    flag: "--budget-unit-price-eth".into(),
+                    value: value.clone(),
+                    reason: e.to_string(),
+                })?;
+                if n == 0 {
+                    return Err(ParseError::InvalidValue {
+                        flag: "--budget-unit-price-eth".into(),
+                        value: value.clone(),
+                        reason: "the mint price must be at least 1".into(),
+                    });
+                }
+                cfg.mint_price_eth = Some(n);
+            }
+            "--budget-unit-price-bold" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| ParseError::MissingValue("--budget-unit-price-bold".into()))?;
+                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
+                    flag: "--budget-unit-price-bold".into(),
+                    value: value.clone(),
+                    reason: e.to_string(),
+                })?;
+                if n == 0 {
+                    return Err(ParseError::InvalidValue {
+                        flag: "--budget-unit-price-bold".into(),
+                        value: value.clone(),
+                        reason: "the mint price must be at least 1".into(),
+                    });
+                }
+                cfg.mint_price_bold = Some(n);
+            }
+            "--max-refund-per-action-eth" => {
+                let value = iter.next().ok_or_else(|| {
+                    ParseError::MissingValue("--max-refund-per-action-eth".into())
+                })?;
+                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
+                    flag: "--max-refund-per-action-eth".into(),
+                    value: value.clone(),
+                    reason: e.to_string(),
+                })?;
+                cfg.refund_cap_eth = Some(n);
+            }
+            "--max-refund-per-action-bold" => {
+                let value = iter.next().ok_or_else(|| {
+                    ParseError::MissingValue("--max-refund-per-action-bold".into())
+                })?;
+                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
+                    flag: "--max-refund-per-action-bold".into(),
+                    value: value.clone(),
+                    reason: e.to_string(),
+                })?;
+                cfg.refund_cap_bold = Some(n);
+            }
             "--scheduler" => {
                 let value = iter
                     .next()
@@ -1093,6 +1190,10 @@ pub fn help_text(program_name: &str) -> String {
          \x20 --gas-pool-bold-cap <N>   Gas-pool BOLD-leg per-action cap (enables if either is set)\n\
          \x20 --wei-per-budget-unit-eth <N>  Enable GP.9.1 refund-on-exit (ETH-leg rate; 0 = off)\n\
          \x20 --wei-per-budget-unit-bold <N> Refund-on-exit BOLD-leg rate (enables if either is set)\n\
+         \x20 --budget-unit-price-eth <N>   CB.6 mint price per budget unit, ETH leg (default 1)\n\
+         \x20 --budget-unit-price-bold <N>  CB.6 mint price per budget unit, BOLD leg (default 1)\n\
+         \x20 --max-refund-per-action-eth <N>  CB.6 cap on one refund's payout, ETH leg (default 0)\n\
+         \x20 --max-refund-per-action-bold <N> CB.6 cap on one refund's payout, BOLD leg (default 0)\n\
          \n\
          Fair sequencing (FQ Rung 0/1; optional, default off):\n\
          \x20 --scheduler <fifo|drr>    Worker scheduler (default fifo; drr = two-tier DRR)\n\
@@ -1680,11 +1781,28 @@ mod tests {
             "--wei-per-budget-unit-eth",
             "1000",
             "--wei-per-budget-unit-bold",
-            "3000",
+            "0",
         ]))
         .unwrap();
         cfg.validate().unwrap();
-        assert_eq!(cfg.refund_rate(), Some((1000, 3000)));
+        let p = cfg.budget_pricing().unwrap();
+        assert_eq!((p.refund_rate_eth, p.refund_rate_bold), (1000, 0));
+        // CB.6: refunds on both legs are refused.
+        let both = parse_args(&args(&[
+            "--listen",
+            "127.0.0.1:7654",
+            "--mock",
+            "--wei-per-budget-unit-eth",
+            "1000",
+            "--wei-per-budget-unit-bold",
+            "3000",
+        ]))
+        .unwrap();
+        assert!(matches!(
+            both.validate(),
+            Err(ConfigError::RefundsOnBothLegs)
+        ));
+        assert_eq!((p.mint_price_eth, p.mint_price_bold), (1, 1));
     }
 
     /// `--genesis-key` is repeatable, normalised to lowercase, and
@@ -1744,7 +1862,7 @@ mod tests {
     #[test]
     fn no_refund_rate_flags_disabled() {
         let cfg = parse_args(&args(&["--listen", "127.0.0.1:7654", "--mock"])).unwrap();
-        assert!(cfg.refund_rate().is_none());
+        assert!(cfg.budget_pricing().is_none());
         cfg.validate().unwrap();
     }
 
@@ -1761,7 +1879,8 @@ mod tests {
         ]))
         .unwrap();
         cfg.validate().unwrap();
-        assert_eq!(cfg.refund_rate(), Some((0, 3000)));
+        let p = cfg.budget_pricing().unwrap();
+        assert_eq!((p.refund_rate_eth, p.refund_rate_bold), (0, 3000));
     }
 
     /// GP.9.1: a non-numeric refund rate is a parse error.
@@ -1779,6 +1898,40 @@ mod tests {
             }
             other => panic!("expected InvalidValue, got {other:?}"),
         }
+    }
+
+    /// CB.6: the mint price and refund cap flags parse into the price
+    /// list, and a zero mint price is refused at parse time.
+    #[test]
+    fn budget_pricing_flags_parse_and_zero_price_refused() {
+        let cfg = parse_args(&args(&[
+            "--listen",
+            "127.0.0.1:7654",
+            "--mock",
+            "--budget-unit-price-eth",
+            "7",
+            "--budget-unit-price-bold",
+            "9",
+            "--max-refund-per-action-eth",
+            "70",
+            "--max-refund-per-action-bold",
+            "90",
+        ]))
+        .unwrap();
+        cfg.validate().unwrap();
+        let p = cfg.budget_pricing().unwrap();
+        assert_eq!((p.mint_price_eth, p.mint_price_bold), (7, 9));
+        assert_eq!((p.refund_cap_eth, p.refund_cap_bold), (70, 90));
+        assert_eq!((p.refund_rate_eth, p.refund_rate_bold), (0, 0));
+        for flag in ["--budget-unit-price-eth", "--budget-unit-price-bold"] {
+            match parse_args(&args(&["--listen", "127.0.0.1:7654", "--mock", flag, "0"])) {
+                Err(ParseError::InvalidValue { flag: f, .. }) => assert_eq!(f, flag),
+                other => panic!("{flag} 0: expected InvalidValue, got {other:?}"),
+            }
+        }
+        let text = super::help_text("knomosis-host");
+        assert!(text.contains("--budget-unit-price-eth"));
+        assert!(text.contains("--max-refund-per-action-bold"));
     }
 
     /// GP.7.4: both gas-pool caps parse and assemble into

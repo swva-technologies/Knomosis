@@ -653,11 +653,15 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "An honest responder loses the game outright on any step over `distributeOthers` / `proportionalDilute`, and nothing enforces the deployment-level exclusion the design relies on"
   severity: critical
-  status: open
+  status: closed
   owner: AD.5
   evidence:
     - decl: faultProofAdjudicable_eq_false_iff
-    - note: "The exclusion is a decidable predicate but no admission gate enforces it; AD.5 makes it a BridgeAdmissibleWith conjunct under faultProofOnly (A19 H-entry accepted the exclusion; the enforcement is still owed)"
+    - decl: BridgeAdmissibleWith.not_bulk_of_faultProofOnly
+    - decl: runtimeFoldLogged_adjudicable
+    - decl: deploymentTableFor_agrees
+    - test: LegalKernel/Test/Runtime/Step.lean::faultProofOnlyExcludesBulk
+    - note: "BridgeAdmissibleWith conjunct 11 refuses the bulk kinds when the policy sets faultProofOnly (AuthorityPolicy field, carried by PolicyTable.toPolicy, kept through union/intersect); every action a fault-proof-only runtime logs is adjudicable. The knomosis binary's table is fault-proof-only by default; --allow-bulk-actions opts out (persisted to <log>.bulkactionscfg)"
 
 - id: A22-03
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -716,31 +720,37 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "MAX_TOPUP_BUDGET_PER_ACTION lets 1 wei buy 1,000,000 budget units, defeating the L2's only spam-admission control"
   severity: major
-  status: open
+  status: closed
   owner: CB.6
   evidence:
-    - decl: topUpActionBudget_gasCheck
-    - note: "Budget minting is still bound to payment only through topUpRoundTripCheck, which is vacuous at the default refundRate = 0"
+    - decl: topUpActionBudget_mint_priced
+    - decl: topUpPriceCheck_budget_le_gas
+    - test: "LegalKernel/Test/Bridge/BudgetRefund.lean::price gate: rejects cheap mint, accepts fair price, floor binds at the default price list"
+    - note: "CB.6: topUpPriceCheck carries the mint price floor budgetIncrement * mintPrice <= gasAmount, mintPrice >= 1 structurally (BudgetPricing), so 1 wei mints at most 1 unit under every configuration"
 
 - id: A22-09
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "Cross-resource budget arbitrage: budget is minted at the buy leg's refund rate and redeemed at the sell leg's rate, draining the gas pool"
   severity: major
-  status: open
+  status: closed
   owner: CB.6
   evidence:
-    - decl: topUpActionBudget_gasCheck
-    - note: "Mint and refund are priced per leg; no resource-invariant price link exists"
+    - decl: topUp_leg_eq_refund_leg
+    - decl: BudgetPricing.refundRate_pos_unique
+    - test: "LegalKernel/Test/Bridge/BudgetRefund.lean::CB.6: one refund leg — a top-up on the other leg is refused (A22-09)"
+    - note: "CB.6 (decision 2026-12-21): at most one leg carries a refund rate and, while refunds are on, top-ups pay on that leg only, so a refunded unit was bought on the leg that refunds it"
 
 - id: A22-10
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "No gas-price floor on budget minting: with refunds disabled (the default) 1 wei mints 10^6 budget units, defeating the per-actor admission gate"
   severity: major
-  status: open
+  status: closed
   owner: CB.6
   evidence:
-    - decl: topUpActionBudget_gasCheck
-    - note: "No deployment-configured minimum price per budget unit in the top-up gates"
+    - decl: topUpActionBudget_mint_priced_bridge
+    - decl: topUpActionBudgetFor_mint_priced_bridge
+    - test: "LegalKernel/Test/Bridge/BudgetRefund.lean::END-TO-END: the SAME top-up is REJECTED under the default price list (CB.6 floor)"
+    - note: "CB.6: deployment-configured mint price per leg (--budget-unit-price-eth/-bold, default 1), threaded alongside the refund rate and pinned per log by the budget-pricing sidecar"
 
 - id: A22-11
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -756,11 +766,14 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "GP.7.3 pool-drain bound excludes the refund outflow by hypothesis, so the 'per-resource pool drain bound' does not bound total pool outflow"
   severity: major
-  status: open
+  status: closed
   owner: CB.6
   evidence:
-    - decl: pool_drain_bounded_by_action_count_per_resource
-    - note: "PoolBoundedTrace still excludes the refund outflow; CB.6 adds the refund arm or a per-action refund cap with its own drain bound"
+    - decl: pool_drain_bounded_with_refunds
+    - decl: refund_drain_bounded_by_action_count
+    - decl: refund_rejected_over_cap
+    - test: "LegalKernel/Test/Bridge/BudgetRefund.lean::CB.6: a refund on the production path is a priced-trace step within the cap"
+    - note: "CB.6: per-action refund cap in claimBudgetRefund_gate; PricedPoolTrace bounds both outflows over the production entry with no assumed step effect. Promoting it to the GP.7.3 headline is a statement change for SP2"
 
 - id: A22-13
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first

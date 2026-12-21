@@ -47,7 +47,6 @@ before it starts (§3.3).
 |------|-------|--------|
 | GP.10 — two-reviewer ratification of the gas-pool laws | remediation plan §16 (waits on the external reader, QG.7) | Open |
 | GP.8.5 v2 receipt gating wired into admission; `ConsumedReceipts` given a cell | remediation plan AD.7 | Open |
-| AmmReserveSidecar — persist the `--amm-reserve` genesis flag as `<LOG>.ammreservecfg`, loaded by `knomosis replay` and `knomosis-replay` per `docs/abi.md` §8 | not yet a remediation-plan unit | Open; runtime-only, no kernel touch.  A log produced under `--amm-reserve` replays only if the flag is re-supplied, and the flagless auditor cannot reconstruct it |
 | LX.30 — `lex_codegen --canonical` full-body regeneration of `Authority/Action.lean`, `Encoding/Action.lean`, `Events/Extract.lean`, `Authority/SignedAction.lean` (`docs/dev_history/lex_implementation_plan.md` LX.30).  Planned for Lex M2 and never delivered: `--canonical` emits only `Lex/Inputs/canonical_manifest.txt` | not yet a remediation-plan unit | Open; Lex v1 work, so not covered by the Lex v2/v3 freeze |
 | Open design questions | [`open_questions.md`](open_questions.md) | Living registry |
 

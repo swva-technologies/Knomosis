@@ -31,6 +31,11 @@ exactly what the hand-written policy authorises:
   against, the composition of the two above with the AMM swap binding
   (`reserveSwapBindingPolicy`), which constrains every signer and so
   sits in the table's default rule.
+* `deploymentTableFor gas amm allowBulk` (AD.5): the table the binary
+  actually runs, `deploymentTable` with `faultProofOnly` set unless the
+  deployment opts out with `--allow-bulk-actions`;
+  `deploymentTableFor_agrees` is `deploymentPolicy` minus the two bulk
+  kinds.
 
 So the policy a deployment runs is data, and its manifest records
 `PolicyTable.hash` of it (`knomosis policy-table`).  Genesis Plan §8.2.
@@ -71,7 +76,7 @@ def ammReserveTable : PolicyTable where
 @[api] theorem unrestrictedTable_agrees (a : ActorId) (act : Action) :
     unrestrictedTable.toPolicy.authorized a act ↔
       AuthorityPolicy.unrestricted.authorized a act := by
-  simp [PolicyTable.toPolicy, PolicyTable.permits, PolicyTable.ruleFor, unrestrictedTable,
+  simp [PolicyTable.toPolicy, PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor, unrestrictedTable,
     PolicyRule.allows, PolicyRule.grantFor, PolicyRule.allowAll, AuthorityPolicy.unrestricted]
 
 /-- **`gasPoolTable` is `gasPoolAuthorityPolicy`.**  Strategy: off the
@@ -92,7 +97,7 @@ def ammReserveTable : PolicyTable where
     simp only [if_true]
     cases act with
     | transfer r sender receiver amount =>
-      simp only [PolicyTable.permits, PolicyTable.ruleFor, gasPoolTable, List.find?,
+      simp only [PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor, gasPoolTable, List.find?,
         beq_self_eq_true, PolicyRule.allows, PolicyRule.grantFor, Action.tag, gasPoolGrant,
         KindGrant.allows, Action.resource?, Action.principal?, Action.counterparty?,
         Action.amount?]
@@ -104,13 +109,13 @@ def ammReserveTable : PolicyTable where
           simp [List.lookup, sequencerActor, gasPoolActor, and_assoc]
         · simp [h0, h1]
     | _ =>
-      simp [PolicyTable.permits, PolicyTable.ruleFor, gasPoolTable, PolicyRule.allows,
+      simp [PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor, gasPoolTable, PolicyRule.allows,
         PolicyRule.grantFor, gasPoolGrant, Action.tag]
   · unfold gasPoolActorAuthorized
     simp only [h, if_false, iff_true]
     have hne : (gasPoolActor == a) = false := by
       simpa [beq_iff_eq] using fun e => h e.symm
-    simp [PolicyTable.permits, PolicyTable.ruleFor, gasPoolTable, List.find?, hne,
+    simp [PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor, gasPoolTable, List.find?, hne,
       PolicyRule.allows, PolicyRule.grantFor, PolicyRule.allowAll]
 
 /-- **`ammReserveTable` is `ammReserveAuthorityPolicy`.** -/
@@ -121,11 +126,11 @@ def ammReserveTable : PolicyTable where
   unfold ammReserveActorAuthorized
   by_cases h : a = ammReserveActor
   · subst h
-    simp [PolicyTable.permits, PolicyTable.ruleFor, ammReserveTable, PolicyRule.allows,
+    simp [PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor, ammReserveTable, PolicyRule.allows,
       PolicyRule.grantFor, PolicyRule.deny]
   · have hne : (ammReserveActor == a) = false := by
       simpa [beq_iff_eq] using fun e => h e.symm
-    simp [PolicyTable.permits, PolicyTable.ruleFor, ammReserveTable, List.find?, hne, h,
+    simp [PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor, ammReserveTable, List.find?, hne, h,
       PolicyRule.allows, PolicyRule.grantFor, PolicyRule.allowAll]
 
 /-! ## The binary's deployment policy (PT.2) -/
@@ -206,20 +211,20 @@ theorem reserveSwapBindingRule_allows (a : ActorId) (act : Action) :
     cases amm with
     | none =>
       simp [deploymentTable, deploymentPolicy, gasPoolGenesisPolicyOfConfig,
-        AuthorityPolicy.unrestricted, PolicyTable.permits, PolicyTable.ruleFor,
+        AuthorityPolicy.unrestricted, PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor,
         PolicyRule.allows, PolicyRule.grantFor, PolicyRule.allowAll]
     | some c =>
       show _ ↔ (True ∧ ammReserveActorAuthorized a act) ∧ reserveSwapUserBinding a act
       unfold ammReserveActorAuthorized
       by_cases h : a = ammReserveActor
       · subst h
-        simp [deploymentTable, PolicyTable.permits, PolicyTable.ruleFor, PolicyRule.allows,
+        simp [deploymentTable, PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor, PolicyRule.allows,
           PolicyRule.grantFor, PolicyRule.deny]
       · have hne : (ammReserveActor == a) = false := by
           simpa [beq_iff_eq] using fun e => h e.symm
         simp only [h, if_false, true_and]
         rw [← reserveSwapBindingRule_allows]
-        simp [deploymentTable, PolicyTable.permits, PolicyTable.ruleFor, List.find?, hne]
+        simp [deploymentTable, PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor, List.find?, hne]
   | some cfg =>
     cases amm with
     | none =>
@@ -249,13 +254,50 @@ theorem reserveSwapBindingRule_allows (a : ActorId) (act : Action) :
         unfold gasPoolActorAuthorized ammReserveActorAuthorized
         by_cases h3 : a = ammReserveActor
         · subst h3
-          simp [deploymentTable, gasPoolRow, PolicyTable.permits, PolicyTable.ruleFor,
+          simp [deploymentTable, gasPoolRow, PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor,
             List.find?, hne1, PolicyRule.allows, PolicyRule.grantFor, PolicyRule.deny]
         · have hne3 : (ammReserveActor == a) = false := by
             simpa [beq_iff_eq] using fun e => h3 e.symm
           simp only [h1, h3, if_false, true_and]
           rw [← reserveSwapBindingRule_allows]
-          simp [deploymentTable, gasPoolRow, PolicyTable.permits, PolicyTable.ruleFor,
+          simp [deploymentTable, gasPoolRow, PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor,
             List.find?, hne1, hne3]
+
+/-! ## The binary's fault-proof-only table (AD.5) -/
+
+/-- **The table the `knomosis` binary runs.**  `deploymentTable` with
+    `faultProofOnly` set, so neither bulk action the one-step fault proof
+    cannot adjudicate is ever admitted, unless the deployment opts out
+    (`allowBulk`, the `--allow-bulk-actions` flag, for a deployment that
+    does not settle by fault proof). -/
+def deploymentTableFor (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig)
+    (allowBulk : Bool) : PolicyTable :=
+  { deploymentTable gas amm with faultProofOnly := !allowBulk }
+
+/-- **`deploymentTableFor` is `deploymentPolicy` without the bulk kinds**
+    (unless opted out).  Strategy: the table differs from
+    `deploymentTable` only in `faultProofOnly`, which `permits` reads
+    first; the rest is `deploymentTable_agrees`. -/
+@[api] theorem deploymentTableFor_agrees (gas : Option GasPoolConfig)
+    (amm : Option AmmReserveConfig) (allowBulk : Bool) (a : ActorId) (act : Action) :
+    (deploymentTableFor gas amm allowBulk).toPolicy.authorized a act ↔
+      (deploymentPolicy gas amm).authorized a act ∧
+        (allowBulk = false → act.tag ∉ bulkTags) := by
+  rw [← deploymentTable_agrees]
+  show (deploymentTableFor gas amm allowBulk).permits a act = true ↔
+    (deploymentTable gas amm).permits a act = true ∧ _
+  have hbase : (deploymentTable gas amm).faultProofOnly = false := rfl
+  have hrule : (deploymentTableFor gas amm allowBulk).ruleFor a =
+      (deploymentTable gas amm).ruleFor a := rfl
+  rw [PolicyTable.permits_eq_true_iff, hrule,
+    PolicyTable.permits_of_not_faultProofOnly _ hbase]
+  cases allowBulk <;>
+    simp [PolicyTable.kindAdmitted, deploymentTableFor, and_comm]
+
+/-- The binary's table carries the fault-proof-only setting to the
+    admission gate exactly when the deployment has not opted out. -/
+@[api] theorem deploymentTableFor_faultProofOnly (gas : Option GasPoolConfig)
+    (amm : Option AmmReserveConfig) (allowBulk : Bool) :
+    (deploymentTableFor gas amm allowBulk).toPolicy.faultProofOnly = !allowBulk := rfl
 
 end LegalKernel.Bridge

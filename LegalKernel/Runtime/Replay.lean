@@ -138,7 +138,7 @@ def replayStepWith
     (d : ByteArray)
     (P : AuthorityPolicy) (state : ExtendedState) (prevHash : ContentHash)
     (e : LogEntry) (idx : Nat) (epochLength : Nat := 0)
-    (refundRate : ResourceId → Nat := fun _ => 0) :
+    (pricing : BudgetPricing := {}) :
     Except ReplayError ExtendedState :=
   -- 1. Chain check.
   if e.prevHash.toList ≠ prevHash.toList then
@@ -147,7 +147,7 @@ def replayStepWith
     -- 2. The runtime's own step (RX.1): epoch advance for entry `idx`,
     --    bridge-aware admission, budget gate and bridge-state advance,
     --    exactly as the producing runtime ran it.
-    match runtimeStep { verify, policy := P, deploymentId := d, epochLength, refundRate }
+    match runtimeStep { verify, policy := P, deploymentId := d, epochLength, pricing }
             state idx e.signedAction with
     | .ok nextState =>
       -- 3. Post-state hash check.
@@ -185,17 +185,17 @@ def replayLoopWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray)
     (P : AuthorityPolicy) (epochLength : Nat)
-    (refundRate : ResourceId → Nat := fun _ => 0) :
+    (pricing : BudgetPricing := {}) :
     Nat → ContentHash → ExtendedState → List LogEntry →
     Except ReplayError ExtendedState
   | _idx, _prevHash, state, []      => .ok state
   | idx,  prevHash,  state, e :: rest =>
-    -- GP.9.1: thread `refundRate` (the producer's trusted budget→gas
+    -- GP.9.1 / CB.6: thread `pricing` (the producer's trusted budget→gas
     -- rate) into every step so a refund-containing log admits/rejects
     -- identically on replay.
-    match replayStepWith verify d P state prevHash e idx epochLength refundRate with
+    match replayStepWith verify d P state prevHash e idx epochLength pricing with
     | .ok state'  =>
-      replayLoopWith verify d P epochLength refundRate (idx + 1) (LogEntry.hash e) state' rest
+      replayLoopWith verify d P epochLength pricing (idx + 1) (LogEntry.hash e) state' rest
     | .error err  => .error err
 
 /-- Internal recursive replay: walk through the entries in order,
@@ -221,9 +221,9 @@ def replayWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray)
     (P : AuthorityPolicy) (genesis : ExtendedState) (entries : List LogEntry)
-    (epochLength : Nat := 0) (refundRate : ResourceId → Nat := fun _ => 0) :
+    (epochLength : Nat := 0) (pricing : BudgetPricing := {}) :
     Except ReplayError ExtendedState :=
-  replayLoopWith verify d P epochLength refundRate 0 zeroHash genesis entries
+  replayLoopWith verify d P epochLength pricing 0 zeroHash genesis entries
 
 /-- Replay the log against the genesis state under policy `P`.
 
@@ -242,9 +242,9 @@ def replayWith
     uses `replayWith` directly. -/
 def replay
     (P : AuthorityPolicy) (genesis : ExtendedState) (entries : List LogEntry)
-    (epochLength : Nat := 0) (refundRate : ResourceId → Nat := fun _ => 0) :
+    (epochLength : Nat := 0) (pricing : BudgetPricing := {}) :
     Except ReplayError ExtendedState :=
-  replayWith Verify ByteArray.empty P genesis entries epochLength refundRate
+  replayWith Verify ByteArray.empty P genesis entries epochLength pricing
 
 /-- AR.2.4 — parameterised seed-replay.  Like `replayWith` but
     starts from a non-genesis `(seedHash, seedState)`.  Used by
@@ -255,14 +255,14 @@ def replayFromSeedWith
     (d : ByteArray)
     (P : AuthorityPolicy) (seedHash : ContentHash) (seedState : ExtendedState)
     (entries : List LogEntry) (startIdx : Nat := 0) (epochLength : Nat := 0)
-    (refundRate : ResourceId → Nat := fun _ => 0) :
+    (pricing : BudgetPricing := {}) :
     Except ReplayError ExtendedState :=
   -- GP.6.2: `startIdx` is the ABSOLUTE log index of the first tail
   -- entry (the snapshot's `baseIdx`).  The budget epoch advances on
   -- absolute indices, so a snapshot-restored replica computes the
-  -- same effective epochs as a from-genesis replay.  GP.9.1: `refundRate`
+  -- same effective epochs as a from-genesis replay.  GP.9.1 / CB.6: `pricing`
   -- is threaded identically so refund admission is replay-deterministic.
-  replayLoopWith verify d P epochLength refundRate startIdx seedHash seedState entries
+  replayLoopWith verify d P epochLength pricing startIdx seedHash seedState entries
 
 /-- Like `replay`, but starts from a non-genesis seed hash and state.
     Used by the snapshot tool (WU 5.12): a replica restored from a

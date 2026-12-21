@@ -631,7 +631,7 @@ def tests : List TestCase :=
         -- stays put, which is why the epoch is 1 here: `normalise`
         -- refreshes the balance to the free tier first.
         let after := productionApplyBudget es st 0
-        assert (budgetGateAdmits es st (fun _ => 0)) "the action is admitted"
+        assert (budgetGateAdmits es st {}) "the action is admitted"
         assert ((getCellValue es (.epochBudget signer)).toList
                   != (getCellValue after (.epochBudget signer)).toList)
           "but the production advance moves the cell"
@@ -708,10 +708,10 @@ def tests : List TestCase :=
             (P : Authority.AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
             (st : SignedAction) (l2LogIndex : Nat)
             (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-            (refundRate : ResourceId → Nat),
+            (pricing : BudgetPricing),
             LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st
-                l2LogIndex h refundRate
-              = (if budgetGateAdmits es st refundRate then
+                l2LogIndex h pricing
+              = (if budgetGateAdmits es st pricing then
                    some (productionApplyBudget es st l2LogIndex) else none) :=
           apply_bridge_admissible_with_budget_eq
         pure ()

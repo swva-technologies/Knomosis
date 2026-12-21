@@ -57,6 +57,7 @@ import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Authority.Nonce
 import LegalKernel.Authority.ActorBudget
+import LegalKernel.Authority.BudgetPricing
 import LegalKernel.Bridge.BridgeActor
 import LegalKernel.Bridge.BudgetRefund
 import LegalKernel.Encoding.Action
@@ -638,31 +639,14 @@ theorem apply_admissible_with_base
 /-- The per-action ceiling on how much action budget one
     `topUpActionBudget` / `topUpActionBudgetFor` may mint.
 
-    **Why an unconditional ceiling is required.**  The GP.9.1
-    `topUpRoundTripCheck` ties `budgetIncrement` to `gasAmount` through
-    the deployment's `refundRate` — but that rate defaults to `fun _ =>
-    0` on every production path (`apply_admissible_with_budget`,
-    `apply_bridge_admissible_with_budget`, and every log-touching
-    subcommand in `Main.lean`), and at rate zero the conjunct reduces to
-    `budgetIncrement * 0 ≤ gasAmount`, i.e. `0 ≤ gasAmount` — true for
-    every input.  `topUpRoundTripCheck_true_of_zero_rate` proves exactly
-    that.  So on a refunds-disabled deployment the round-trip seal
-    bounded nothing, and an actor holding one unit of a gas resource
-    could mint arbitrarily much budget: the per-actor budget gate is the
-    L2's only spam/DoS admission control, and it was bypassable for
-    1 wei.
-
-    This bound is rate- and balance-INDEPENDENT, which is what makes it
-    the right shape: it holds whatever the deployment configures.  The
-    value mirrors the L1 deposit leg's `MAX_BUDGET_PER_DEPOSIT`, so the
-    two ways of acquiring budget are capped alike.
-
-    Repetition is still possible — but with `poolActor` pinned to
-    `Bridge.gasPoolActor` (see `topUpActionBudget_gasCheck`) each
-    repetition permanently moves `gasAmount > 0` out of the signer's
-    balance into the real pool, and costs a budget unit to admit.  The
-    mint is therefore paid for, which is the property the gate exists to
-    establish. -/
+    Since CB.6 the primary price link is `topUpPriceCheck`'s mint price
+    floor (`budgetIncrement × pricing.mintPrice gasResource ≤
+    gasAmount`, with the price at least `1`), so a mint is always
+    proportional to the gas paid.  This ceiling is the secondary,
+    configuration-independent bound: one action mints at most this
+    much whatever the price list says.  The value mirrors the L1
+    deposit leg's `MAX_BUDGET_PER_DEPOSIT`, so the two ways of
+    acquiring budget are capped alike. -/
 def MAX_TOPUP_BUDGET_PER_ACTION : Nat := 1000000
 
 /-- GP.3.2 signer-aware kernel precondition gate.
@@ -900,86 +884,81 @@ theorem topUpActionBudgetFor_gate_true_of_ne
       exact absurd hact (hne recipient gr ga bi pa)
   | _ => rfl
 
-/-- GP.9.1 round-trip non-profitability gate for the budget-top-up
-    actions.  Returns `true` iff acquiring `budgetIncrement` units of
-    action budget costs at least as much gas as refunding them would
-    later pay out — i.e. `budgetIncrement × refundRate gasResource ≤
-    gasAmount`.
+/-- CB.6 price gate for the budget-top-up actions.  Returns `true` iff
+    the gas paid covers the budget minted at BOTH of the deployment's
+    per-unit prices on the paying leg:
 
-    This is the economic seal on the top-up → refund round-trip
-    introduced by GP.9.1's `claimBudgetRefund`.  WITHOUT it, a claimant
-    could `topUpActionBudget gr ga huge pa` — minting a large
-    `budgetIncrement` for a tiny `gasAmount` — and then
-    `claimBudgetRefund gr huge (refundRate gr) gasPoolActor`, retiring
-    that budget at the deployment's trusted refund rate for FAR more
-    pool gas than they paid in, draining the gas pool (other users'
-    deposited funds).  The `claimBudgetRefund_gate` already pins the
-    payout RATE to `refundRate gasResource`, but the rate pin alone is
-    insufficient: it controls the price of a retired unit, not how
-    cheaply that unit was acquired.  Pinning `budgetIncrement ×
-    refundRate gasResource ≤ gasAmount` at top-up time closes the loop —
-    any later refund pays out `budgetUnits × refundRate ≤ budgetIncrement
-    × refundRate ≤ gasAmount`, never exceeding the gas paid in, so the
-    round-trip is non-profitable for EVERY caller (modulo the documented
-    cross-resource rate-calibration sharp-edge, GP.9.1 §deployment
-    notes — a single shared budget bought at the cheapest blessed leg
-    and refunded at the richest; deployments calibrate per-resource
-    rates to equal value).
+    * `budgetIncrement × pricing.mintPrice gasResource ≤ gasAmount` —
+      the **mint price floor**.  `mintPrice` is at least `1` on every
+      leg (`BudgetPricing.mintPrice_pos`), so the budget minted is at
+      most the gas paid, under every configuration.  Before CB.6 the
+      only price link was the refund round-trip conjunct below, which
+      is `budgetIncrement × 0 ≤ gasAmount` at the default refund rate
+      `0`: one wei minted the per-action maximum of 10^6 units, and the
+      per-actor budget gate (the L2's spam-admission control) cost
+      nothing to defeat (audit 22, A22-08 / A22-10).
+    * `budgetIncrement × pricing.refundRate gasResource ≤ gasAmount` —
+      the GP.9.1 **round-trip seal**: refunding the minted units on the
+      same leg pays out at most the gas paid in.
+    * `pricing.topUpLegAllowed gasResource` — the CB.6 **one-refund-leg
+      rule**: while refunds are on, a top-up pays on the refund leg only.
+      A budget unit is one scalar, so without this a unit bought on one
+      leg could be refunded on the other, where the round-trip seal
+      (priced per leg, in that leg's units) says nothing (audit 22,
+      A22-09).  With at most one refund leg (`BudgetPricing`'s
+      `refund_single_leg`), every refunded top-up unit was paid for on
+      the leg that refunds it (`topUp_leg_eq_refund_leg`).
 
-    Applies to BOTH the self-funded `topUpActionBudget` (signer pays,
-    signer's budget credited) and the delegated `topUpActionBudgetFor`
-    (signer pays, recipient's budget credited): the same drain vector
-    exists via the recipient's later refund, so both top-up variants
-    carry the constraint.  For every other action constructor:
-    vacuously `true`.
+    Applies to BOTH the self-funded `topUpActionBudget` and the
+    delegated `topUpActionBudgetFor` (the drain vector is the same via
+    the recipient's later refund).  For every other action
+    constructor: vacuously `true`.
 
-    **Backward compatibility.**  When refunds are disabled (`refundRate
-    = fun _ => 0`, the genesis default), the conjunct reduces to
-    `budgetIncrement × 0 = 0 ≤ gasAmount`, which is unconditionally
-    true — so the gate is byte-for-byte the pre-GP.9.1 behaviour for
-    every deployment that has not enabled refunds, and every GP.3.2 /
-    GP.3.4 budget theorem stated at the default rate is unaffected.
-
-    Defined as a named `def` (rather than an inline check, like the
-    sibling gas / signer / consent / refund gates) so the GP.3.2
-    admission theorems can discharge it cleanly via the `Decidable`
-    instance for `Bool`. -/
-def topUpRoundTripCheck (action : Action) (refundRate : ResourceId → Nat) : Bool :=
+    Defined as a named `def` so the admission theorems can discharge it
+    via the `Decidable` instance for `Bool`. -/
+def topUpPriceCheck (action : Action) (pricing : BudgetPricing) : Bool :=
   match action with
   | .topUpActionBudget gasResource gasAmount budgetIncrement _ =>
-      decide (budgetIncrement * refundRate gasResource ≤ gasAmount)
+      decide (budgetIncrement * pricing.mintPrice gasResource ≤ gasAmount ∧
+              budgetIncrement * pricing.refundRate gasResource ≤ gasAmount ∧
+              pricing.topUpLegAllowed gasResource)
   | .topUpActionBudgetFor _ gasResource gasAmount budgetIncrement _ =>
-      decide (budgetIncrement * refundRate gasResource ≤ gasAmount)
+      decide (budgetIncrement * pricing.mintPrice gasResource ≤ gasAmount ∧
+              budgetIncrement * pricing.refundRate gasResource ≤ gasAmount ∧
+              pricing.topUpLegAllowed gasResource)
   | _ => true
 
-/-- For every non-top-up action, the GP.9.1 round-trip gate is trivially
-    `true` at ANY refund rate.  Used by the budget-gate proofs to
-    discharge the gate on every non-top-up dispatch path (the gate only
-    constrains the two budget-top-up constructors). -/
-theorem topUpRoundTripCheck_true_of_ne
-    (action : Action) (refundRate : ResourceId → Nat)
+/-- For every non-top-up action, the price gate is trivially `true`
+    under ANY price list.  Used by the budget-gate proofs to discharge
+    the gate on every non-top-up dispatch path. -/
+theorem topUpPriceCheck_true_of_ne
+    (action : Action) (pricing : BudgetPricing)
     (hne_topup : ∀ gr ga bi pa, action ≠ .topUpActionBudget gr ga bi pa)
     (hne_topupFor : ∀ recipient gr ga bi pa,
       action ≠ .topUpActionBudgetFor recipient gr ga bi pa) :
-    topUpRoundTripCheck action refundRate = true := by
-  unfold topUpRoundTripCheck
+    topUpPriceCheck action pricing = true := by
+  unfold topUpPriceCheck
   cases hact : action with
   | topUpActionBudget gr ga bi pa => exact absurd hact (hne_topup gr ga bi pa)
   | topUpActionBudgetFor recipient gr ga bi pa =>
       exact absurd hact (hne_topupFor recipient gr ga bi pa)
   | _ => rfl
 
-/-- When refunds are disabled (`refundRate = fun _ => 0`, the genesis
-    default), the GP.9.1 round-trip gate is trivially `true` for EVERY
-    action: the top-up arms' `budgetIncrement × 0 ≤ gasAmount` conjunct
-    collapses to `0 ≤ gasAmount`.  This is the backward-compatibility
-    lemma — the pre-GP.9.1 admission behaviour and every GP.3.2 / GP.3.4
-    budget theorem stated at the default rate are unaffected by the
-    new gate. -/
-theorem topUpRoundTripCheck_true_of_zero_rate (action : Action) :
-    topUpRoundTripCheck action (fun _ => 0) = true := by
-  unfold topUpRoundTripCheck
-  cases action <;> simp
+/-- A top-up passing the price gate mints at most the gas it pays:
+    `budgetIncrement ≤ gasAmount`, whatever the price list (the floor
+    is at least `1`).  The rate-independent form of A22-08 / A22-10's
+    closure. -/
+@[api] theorem topUpPriceCheck_budget_le_gas
+    (gasResource : ResourceId) (gasAmount : Amount) (budgetIncrement : Nat)
+    (poolActor : ActorId) (pricing : BudgetPricing)
+    (h : topUpPriceCheck (.topUpActionBudget gasResource gasAmount budgetIncrement poolActor)
+      pricing = true) :
+    budgetIncrement ≤ gasAmount := by
+  simp only [topUpPriceCheck, decide_eq_true_eq] at h
+  calc budgetIncrement = budgetIncrement * 1 := (Nat.mul_one _).symm
+    _ ≤ budgetIncrement * pricing.mintPrice gasResource :=
+        Nat.mul_le_mul_left _ (pricing.mintPrice_pos gasResource)
+    _ ≤ gasAmount := h.1
 
 /-- GP.9.1 refund-extra consume.  The extra action-budget a
     `claimBudgetRefund` retires BEYOND the standard per-action cost: the
@@ -1010,7 +989,7 @@ theorem refundConsumeExtra_eq_zero_of_ne_refund (action : Action)
     Returns `true` iff the refund can safely proceed.  For a
     `claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor`
     signed by `S` under a `bounded freeTier actionCost currentEpoch`
-    policy, the gate enforces NINE conjuncts — the union of the
+    policy, the gate enforces TEN conjuncts — the union of the
     standard gas-pool defences (mirroring `topUpActionBudgetFor_gate`)
     and the refund-specific economic-soundness checks:
 
@@ -1033,12 +1012,10 @@ theorem refundConsumeExtra_eq_zero_of_ne_refund (action : Action)
         `1` (BOLD); the kernel leg debits `gasPoolActor` at the action's
         `gasResource`, so without this a claimant could name an off-leg
         resource at which an accidental pool balance had accrued and
-        drain it via a custom `refundRate` that blesses that resource
-        (`RefundRateConfig.toRefundRate` zeroes off-leg rates for CLI
-        deployments, but a caller supplying a raw `refundRate` function
-        is not bound by that — so the pin is enforced here at the gate,
-        not deferred to the rate function).
-      * `weiPerBudgetUnit = refundRate gasResource` — the **rate pin**.
+        drain it (`BudgetPricing.refundRate` is `0` off the two legs, so
+        the rate pin would also refuse it; the pin keeps the gate
+        self-contained).
+      * `weiPerBudgetUnit = pricing.refundRate gasResource` — the **rate pin**.
         The exchange rate is the deployment's trusted per-resource
         constant (the same rate the GP.5.1 / GP.5.4 deposit grant uses),
         NOT a value the claimant may choose.  Without this, a claimant
@@ -1046,9 +1023,9 @@ theorem refundConsumeExtra_eq_zero_of_ne_refund (action : Action)
         budget unit than they paid in — breaking round-trip
         non-profitability.
       * `1 ≤ weiPerBudgetUnit` — the **refund-enabled check**.  Because
-        the rate is pinned to `refundRate gasResource`, this rejects a
-        refund on any resource whose rate is `0` (the default
-        `refundRate = fun _ => 0` therefore genuinely DISABLES refunds,
+        the rate is pinned to `pricing.refundRate gasResource`, this
+        rejects a refund on any resource whose rate is `0` (the default
+        price list therefore genuinely DISABLES refunds,
         rather than admitting them as a budget-burning zero-payout
         no-op).  It also guarantees the payout is positive
         (`budgetUnits × weiPerBudgetUnit ≥ 1`), so a claimant never
@@ -1066,10 +1043,18 @@ theorem refundConsumeExtra_eq_zero_of_ne_refund (action : Action)
         would silently no-op on an insolvent pool; the gate rejects
         upfront so the claimant never loses budget without receiving
         gas).
+      * `budgetUnits × weiPerBudgetUnit ≤ pricing.refundCap gasResource`
+        — the CB.6 **per-action refund cap**: one refund pays out at
+        most the deployment's cap on that leg, so the gas pool's
+        refund outflow is bounded per admitted action exactly as the
+        gas-pool authority caps bound its other outflow
+        (`Bridge.pool_drain_bounded_with_refunds`).  The cap defaults
+        to `0`, which admits no refund: enabling refunds takes an
+        explicit cap.
 
     For every other action constructor: vacuously `true`. -/
 def claimBudgetRefund_gate (action : Action) (signer : ActorId)
-    (es : ExtendedState) (refundRate : ResourceId → Nat) : Bool :=
+    (es : ExtendedState) (pricing : BudgetPricing) : Bool :=
   match action with
   | .claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor =>
       match es.budgetPolicy with
@@ -1078,12 +1063,13 @@ def claimBudgetRefund_gate (action : Action) (signer : ActorId)
                 signer ≠ poolActor ∧
                 poolActor = Bridge.gasPoolActor ∧
                 (gasResource = 0 ∨ gasResource = 1) ∧
-                weiPerBudgetUnit = refundRate gasResource ∧
+                weiPerBudgetUnit = pricing.refundRate gasResource ∧
                 1 ≤ weiPerBudgetUnit ∧
                 1 ≤ budgetUnits ∧
                 budgetUnits ≤ Bridge.refundableBudget es.epochBudgets signer
                   currentEpoch freeTier actionCost ∧
-                getBalance es.base gasResource poolActor ≥ budgetUnits * weiPerBudgetUnit)
+                getBalance es.base gasResource poolActor ≥ budgetUnits * weiPerBudgetUnit ∧
+                budgetUnits * weiPerBudgetUnit ≤ pricing.refundCap gasResource)
   | _ => true
 
 /-- For every non-`claimBudgetRefund` action, the GP.9.1 refund gate is
@@ -1091,13 +1077,52 @@ def claimBudgetRefund_gate (action : Action) (signer : ActorId)
     gate on every non-refund dispatch path. -/
 theorem claimBudgetRefund_gate_true_of_ne
     (action : Action) (signer : ActorId) (es : ExtendedState)
-    (refundRate : ResourceId → Nat)
+    (pricing : BudgetPricing)
     (hne : ∀ gr bu w pa, action ≠ .claimBudgetRefund gr bu w pa) :
-    claimBudgetRefund_gate action signer es refundRate = true := by
+    claimBudgetRefund_gate action signer es pricing = true := by
   unfold claimBudgetRefund_gate
   cases hact : action with
   | claimBudgetRefund gr bu w pa => exact absurd hact (hne gr bu w pa)
   | _ => rfl
+
+/-- **CB.6: a refund is paid on the leg its top-ups paid on.**  If a
+    top-up on leg `a` passes the price gate and a refund on leg `b`
+    passes the refund gate under the same price list, then `a = b`.
+    The refund gate needs a positive refund rate on `b` (refunds are on),
+    so the price gate's one-refund-leg rule needs a positive rate on `a`,
+    and at most one leg has one (audit 22, A22-09). -/
+@[api] theorem topUp_leg_eq_refund_leg
+    (a : ResourceId) (gasAmount : Amount) (budgetIncrement : Nat) (poolActor : ActorId)
+    (b : ResourceId) (budgetUnits weiPerBudgetUnit : Nat) (refundPool signer : ActorId)
+    (es : ExtendedState) (pricing : BudgetPricing)
+    (htop : topUpPriceCheck (.topUpActionBudget a gasAmount budgetIncrement poolActor)
+      pricing = true)
+    (href : claimBudgetRefund_gate (.claimBudgetRefund b budgetUnits weiPerBudgetUnit refundPool)
+      signer es pricing = true) :
+    a = b := by
+  have hb : 1 ≤ pricing.refundRate b := by
+    unfold claimBudgetRefund_gate at href
+    cases hpol : es.budgetPolicy with
+    | bounded freeTier actionCost currentEpoch =>
+        rw [hpol] at href
+        have hc := of_decide_eq_true href
+        obtain ⟨_, _, _, _, hrate, hpos, _⟩ := hc
+        rw [hrate] at hpos
+        exact hpos
+  have hon : pricing.refundsOn := by
+    unfold BudgetPricing.refundRate BudgetPricing.atLeg at hb
+    unfold BudgetPricing.refundsOn
+    split at hb
+    · exact Or.inl hb
+    · split at hb
+      · exact Or.inr hb
+      · exact absurd hb (by decide)
+  have ha : 1 ≤ pricing.refundRate a := by
+    simp only [topUpPriceCheck, decide_eq_true_eq] at htop
+    obtain ⟨_, _, hleg⟩ := htop
+    unfold BudgetPricing.topUpLegAllowed at hleg
+    exact hleg.resolve_left (fun h => h hon)
+  exact pricing.refundRate_pos_unique ha hb
 
 /-- GP.3.2 admission entry-point with budget-policy integration.
 
@@ -1144,7 +1169,7 @@ def apply_admissible_with_budget
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (h : AdmissibleWith verify P d es st)
-    (refundRate : ResourceId → Nat := fun _ => 0) :
+    (pricing : BudgetPricing := {}) :
     Option ExtendedState :=
   match es.budgetPolicy with
   | .bounded freeTier actionCost currentEpoch =>
@@ -1163,9 +1188,9 @@ def apply_admissible_with_budget
         none
       else if ! topUpActionBudgetFor_gate st.action st.signer es then
         none
-      else if ! topUpRoundTripCheck st.action refundRate then
+      else if ! topUpPriceCheck st.action pricing then
         none
-      else if ! claimBudgetRefund_gate st.action st.signer es refundRate then
+      else if ! claimBudgetRefund_gate st.action st.signer es pricing then
         none
       else
       -- Per-action budget-grant helper (inlined `let`).  Captures
@@ -1429,8 +1454,8 @@ private theorem consume_some_of_admit_non_bridge
     depositWithFee_signerCheck_true_of_ne_depositWithFee st.action st.signer hne_dep
   have hForGate : topUpActionBudgetFor_gate st.action st.signer es = true :=
     topUpActionBudgetFor_gate_true_of_ne st.action st.signer es hne_topupFor
-  have hRefGate : claimBudgetRefund_gate st.action st.signer es (fun _ => 0) = true :=
-    claimBudgetRefund_gate_true_of_ne st.action st.signer es (fun _ => 0) hne_refund
+  have hRefGate : claimBudgetRefund_gate st.action st.signer es ({} : BudgetPricing) = true :=
+    claimBudgetRefund_gate_true_of_ne st.action st.signer es ({} : BudgetPricing) hne_refund
   -- GP.9.1: off the refund path the refund-extra consume is 0, so the
   -- refund-aware consume amount `actionCost + refundConsumeExtra` is
   -- exactly `actionCost` (the pre-GP.9.1 amount).
@@ -1439,7 +1464,7 @@ private theorem consume_some_of_admit_non_bridge
   unfold apply_admissible_with_budget at hsuc
   rw [hpolicy] at hsuc
   simp [hgas, hdep, hForGate, hRefGate, hExtra, hne_bridge,
-    topUpRoundTripCheck_true_of_ne st.action (fun _ => 0) hne_topup hne_topupFor] at hsuc
+    topUpPriceCheck_true_of_ne st.action ({} : BudgetPricing) hne_topup hne_topupFor] at hsuc
   cases hopt : EpochBudgetState.consume es.epochBudgets st.signer
                   currentEpoch freeTier actionCost with
   | none =>
@@ -1489,15 +1514,15 @@ theorem admission_consumes_budget_on_success
     depositWithFee_signerCheck_true_of_ne_depositWithFee st.action st.signer hne_dep
   have hForGate : topUpActionBudgetFor_gate st.action st.signer es = true :=
     topUpActionBudgetFor_gate_true_of_ne st.action st.signer es hne_topupFor
-  have hRefGate : claimBudgetRefund_gate st.action st.signer es (fun _ => 0) = true :=
-    claimBudgetRefund_gate_true_of_ne st.action st.signer es (fun _ => 0) hne_refund
+  have hRefGate : claimBudgetRefund_gate st.action st.signer es ({} : BudgetPricing) = true :=
+    claimBudgetRefund_gate_true_of_ne st.action st.signer es ({} : BudgetPricing) hne_refund
   have hExtra : refundConsumeExtra st.action = 0 :=
     refundConsumeExtra_eq_zero_of_ne_refund st.action hne_refund
   have hgrant : es'.epochBudgets = ebs' := by
     unfold apply_admissible_with_budget at hsuc
     rw [hpolicy] at hsuc
     simp [hgas, hdep, hForGate, hRefGate, hExtra, hne_bridge, hconsume,
-      topUpRoundTripCheck_true_of_ne st.action (fun _ => 0) hne_topup hne_topupFor] at hsuc
+      topUpPriceCheck_true_of_ne st.action ({} : BudgetPricing) hne_topup hne_topupFor] at hsuc
     -- hsuc : { applied... epochBudgets := <match on st.action> } = es'
     cases hact : st.action with
     | depositWithFee r recipient poolActor ua pa bg dep sa =>
@@ -1573,12 +1598,12 @@ theorem admission_rejected_when_budget_zero
               -- GP.9.1: then case-split on the round-trip non-profitability
               -- gate (vacuously `true` at the default rate, but cased here so
               -- every gate in the chain is reduced before the consume).
-              cases hrtp : topUpRoundTripCheck st.action (fun _ => 0) with
+              cases hrtp : topUpPriceCheck st.action ({} : BudgetPricing) with
               | false =>
                   simp
               | true =>
                   -- GP.9.1: then case-split on the refund gate.
-                  cases hrfp : claimBudgetRefund_gate st.action st.signer es (fun _ => 0) with
+                  cases hrfp : claimBudgetRefund_gate st.action st.signer es ({} : BudgetPricing) with
                   | false =>
                       simp
                   | true =>
@@ -1654,8 +1679,8 @@ theorem bridgeActor_budget_exempt
   -- GP.9.1 refund gate is vacuously `true` for non-refund actions (a
   -- refund signed by bridgeActor would fail its `signer ≠ bridgeActor`
   -- conjunct, so it never reaches the bridgeActor exemption branch).
-  have hRefGate : claimBudgetRefund_gate st.action Bridge.bridgeActor es (fun _ => 0) = true :=
-    claimBudgetRefund_gate_true_of_ne st.action Bridge.bridgeActor es (fun _ => 0) hne_refund
+  have hRefGate : claimBudgetRefund_gate st.action Bridge.bridgeActor es ({} : BudgetPricing) = true :=
+    claimBudgetRefund_gate_true_of_ne st.action Bridge.bridgeActor es ({} : BudgetPricing) hne_refund
   have h_eb : es'.epochBudgets = match st.action with
     | .depositWithFee _ recipient _ _ _ budgetGrant _ _ =>
         es.epochBudgets.topUp recipient currentEpoch freeTier budgetGrant
@@ -1667,7 +1692,7 @@ theorem bridgeActor_budget_exempt
     unfold apply_admissible_with_budget at hsuc
     rw [hpolicy] at hsuc
     simp [hgas, hdep, hForGate, hRefGate, hbridge,
-      topUpRoundTripCheck_true_of_ne st.action (fun _ => 0) hne_topup hne_topupFor] at hsuc
+      topUpPriceCheck_true_of_ne st.action ({} : BudgetPricing) hne_topup hne_topupFor] at hsuc
     rw [← hsuc]
   rw [h_eb]
   -- Now case-split on st.action; in every branch except depositWithFee,
@@ -1744,7 +1769,7 @@ theorem depositWithFee_grants_budget
   -- `depositWithFee_signerCheck` requires `signer = bridgeActor`.
   -- Non-bridge case is rejected at the signer-check gate.
   unfold topUpActionBudget_gasCheck depositWithFee_signerCheck
-    topUpActionBudgetFor_gate topUpRoundTripCheck claimBudgetRefund_gate
+    topUpActionBudgetFor_gate topUpPriceCheck claimBudgetRefund_gate
     refundConsumeExtra at hsuc
   by_cases hb : signer = Bridge.bridgeActor
   · simp [hb] at hsuc
@@ -1796,7 +1821,7 @@ theorem depositWithFee_budget_locality
   -- `refundConsumeExtra = 0`), and the signer check requires
   -- `signer = bridgeActor`.
   unfold topUpActionBudget_gasCheck depositWithFee_signerCheck
-    topUpActionBudgetFor_gate topUpRoundTripCheck claimBudgetRefund_gate
+    topUpActionBudgetFor_gate topUpPriceCheck claimBudgetRefund_gate
     refundConsumeExtra at hsuc
   by_cases hb : signer = Bridge.bridgeActor
   · simp [hb] at hsuc
@@ -1865,11 +1890,10 @@ theorem topUpActionBudget_net_budget_change
                   getBalance es.base gasResource signer ≥ gasAmount
   · -- gas check passes.  After simp, hsuc may be a conjunction
     -- `(remaining-conjuncts) ∧ (body = es')` — destructure to get
-    -- the body equation.  GP.9.1: the round-trip gate is `true` at the
-    -- default rate (`topUpRoundTripCheck_true_of_zero_rate`),
-    -- `claimBudgetRefund_gate` is vacuously `true`, and
+    -- the body equation (the remaining conjunct is the CB.6 price
+    -- check), `claimBudgetRefund_gate` is vacuously `true`, and
     -- `refundConsumeExtra = 0` for `.topUpActionBudget`.
-    simp [hne_bridge, hdep, hForGate, topUpRoundTripCheck_true_of_zero_rate,
+    simp [hne_bridge, hdep, hForGate, topUpPriceCheck,
       claimBudgetRefund_gate, refundConsumeExtra] at hsuc
     obtain ⟨_, hsuc⟩ := hsuc
     cases hopt : EpochBudgetState.consume es.epochBudgets signer
@@ -1880,7 +1904,7 @@ theorem topUpActionBudget_net_budget_change
         simp at hsuc
         have heq : es'.epochBudgets =
             ebs'.topUp signer currentEpoch freeTier budgetIncrement := by
-          rw [← hsuc]
+          rw [← hsuc.2]
         rw [heq]
         rw [EpochBudgetState.currentBudget_after_topUp_self
               ebs' signer currentEpoch freeTier budgetIncrement]
@@ -1896,6 +1920,68 @@ theorem topUpActionBudget_net_budget_change
           getBalance es.base gasResource signer ≥ gasAmount) = false := by
       simp [hgas]
     simp [hgas_eq] at hsuc
+
+/-- **CB.6 top-up pricing, self-funded.**  An admitted
+    `topUpActionBudget` paid at least the deployment's mint price AND its refund
+    rate for every unit it minted, on the leg it paid with.  Extracted
+    from the admission gate's `topUpPriceCheck` conjunct. -/
+@[api] theorem topUpActionBudget_priced
+    (verify : PublicKey → ByteArray → Signature → Bool)
+    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
+    (gasResource : ResourceId) (gasAmount : Amount)
+    (budgetIncrement : Nat) (poolActor : ActorId)
+    (signer : ActorId) (nonce : Nonce) (sig : Signature)
+    (h : AdmissibleWith verify P d es
+            ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
+              signer, nonce, sig⟩)
+    (pricing : BudgetPricing)
+    {es' : ExtendedState}
+    (hsuc : apply_admissible_with_budget verify P d es
+              ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
+                signer, nonce, sig⟩ h pricing = some es') :
+    budgetIncrement * pricing.mintPrice gasResource ≤ gasAmount ∧
+      budgetIncrement * pricing.refundRate gasResource ≤ gasAmount := by
+  -- A passing admission forces the price gate `true`; extract the
+  -- bound from its `decide`.  (Lean-core proof: case-split on the gate's
+  -- Bool value rather than the Mathlib `by_contra`.)
+  cases hrt : topUpPriceCheck
+      (.topUpActionBudget gasResource gasAmount budgetIncrement poolActor) pricing with
+  | true =>
+      unfold topUpPriceCheck at hrt
+      have hc := of_decide_eq_true hrt
+      exact ⟨hc.1, hc.2.1⟩
+  | false =>
+      -- Gate `false` ⇒ the admission chain returns `none`, contradicting
+      -- `hsuc = some es'`.  Gates 2-3 are vacuous-true for a top-up; the
+      -- symbolic gas check (gate 1) closes by `ite_self` (both branches
+      -- reach `none` once the price gate has fired).
+      exfalso
+      unfold apply_admissible_with_budget at hsuc
+      cases hpol : es.budgetPolicy with
+      | bounded freeTier actionCost currentEpoch =>
+          rw [hpol] at hsuc
+          simp [depositWithFee_signerCheck, topUpActionBudgetFor_gate, hrt] at hsuc
+
+/-- **CB.6 mint price floor, self-funded.**  An admitted
+    `topUpActionBudget` paid at least `pricing.mintPrice gasResource` per budget
+    unit minted (at least one unit of gas per unit, `mintPrice_pos`),
+    whatever the refund configuration: audit 22's A22-08 / A22-10. -/
+@[api] theorem topUpActionBudget_mint_priced
+    (verify : PublicKey → ByteArray → Signature → Bool)
+    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
+    (gasResource : ResourceId) (gasAmount : Amount)
+    (budgetIncrement : Nat) (poolActor : ActorId)
+    (signer : ActorId) (nonce : Nonce) (sig : Signature)
+    (h : AdmissibleWith verify P d es
+            ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
+              signer, nonce, sig⟩)
+    (pricing : BudgetPricing)
+    {es' : ExtendedState}
+    (hsuc : apply_admissible_with_budget verify P d es
+              ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
+                signer, nonce, sig⟩ h pricing = some es') :
+    budgetIncrement * pricing.mintPrice gasResource ≤ gasAmount :=
+  (topUpActionBudget_priced verify P d es gasResource gasAmount budgetIncrement poolActor signer nonce sig h pricing hsuc).1
 
 /-- **GP.9.1 round-trip non-profitability (the economic seal), self-funded
     top-up.**  A `topUpActionBudget` admitted under deployment refund rate
@@ -1913,13 +1999,13 @@ theorem topUpActionBudget_net_budget_change
     top-up → refund round-trip is therefore non-profitable for EVERY caller,
     so a claimant cannot mint cheap budget and drain the gas pool (other
     users' deposited funds).  Extracted directly from the admission gate's
-    `topUpRoundTripCheck` conjunct: a passing admission witnesses the bound.
+    `topUpPriceCheck` conjunct: a passing admission witnesses the bound.
 
-    (Cross-resource caveat: deployments calibrate per-resource refund rates
-    to equal value — see the GP.9.1 deployment notes — so a single shared
-    budget bought at the cheapest blessed leg and refunded at the richest
-    cannot net a profit either.) -/
-theorem topUpActionBudget_roundtrip_not_profitable
+    This bound is per leg: a budget unit is one scalar, so a unit bought
+    on one blessed leg can be refunded on the other.  Closing that
+    cross-leg route is the open part of remediation unit CB.6 (audit 22,
+    A22-09, in `docs/audits/register.yaml`). -/
+@[api] theorem topUpActionBudget_roundtrip_not_profitable
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (gasResource : ResourceId) (gasAmount : Amount)
@@ -1928,41 +2014,19 @@ theorem topUpActionBudget_roundtrip_not_profitable
     (h : AdmissibleWith verify P d es
             ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
               signer, nonce, sig⟩)
-    (refundRate : ResourceId → Nat)
+    (pricing : BudgetPricing)
     {es' : ExtendedState}
     (hsuc : apply_admissible_with_budget verify P d es
               ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
-                signer, nonce, sig⟩ h refundRate = some es') :
-    budgetIncrement * refundRate gasResource ≤ gasAmount := by
-  -- A passing admission forces the round-trip gate `true`; extract the
-  -- bound from its `decide`.  (Lean-core proof: case-split on the gate's
-  -- Bool value rather than the Mathlib `by_contra`.)
-  cases hrt : topUpRoundTripCheck
-      (.topUpActionBudget gasResource gasAmount budgetIncrement poolActor) refundRate with
-  | true =>
-      unfold topUpRoundTripCheck at hrt
-      exact of_decide_eq_true hrt
-  | false =>
-      -- Gate `false` ⇒ the admission chain returns `none`, contradicting
-      -- `hsuc = some es'`.  Gates 2-3 are vacuous-true for a top-up; the
-      -- symbolic gas check (gate 1) closes by `ite_self` (both branches
-      -- reach `none` once the round-trip gate has fired).
-      exfalso
-      unfold apply_admissible_with_budget at hsuc
-      cases hpol : es.budgetPolicy with
-      | bounded freeTier actionCost currentEpoch =>
-          rw [hpol] at hsuc
-          simp [depositWithFee_signerCheck, topUpActionBudgetFor_gate, hrt] at hsuc
+                signer, nonce, sig⟩ h pricing = some es') :
+    budgetIncrement * pricing.refundRate gasResource ≤ gasAmount :=
+  (topUpActionBudget_priced verify P d es gasResource gasAmount budgetIncrement poolActor signer nonce sig h pricing hsuc).2
 
-/-- **GP.9.1 round-trip non-profitability (the economic seal), delegated
-    top-up.**  The `topUpActionBudgetFor` analogue of
-    `topUpActionBudget_roundtrip_not_profitable`: a delegated top-up
-    admitted under refund rate `refundRate` proves `budgetIncrement ×
-    refundRate gasResource ≤ gasAmount`.  The delegate pays gas for the
-    recipient's budget, but the recipient's later `claimBudgetRefund` is
-    bounded by the SAME inequality, so the delegated path is equally
-    non-profitable — closing the drain vector for BOTH top-up variants. -/
-theorem topUpActionBudgetFor_roundtrip_not_profitable
+/-- **CB.6 top-up pricing, delegated.**  An admitted
+    `topUpActionBudgetFor` paid at least the deployment's mint price AND its refund
+    rate for every unit it minted, on the leg it paid with.  Extracted
+    from the admission gate's `topUpPriceCheck` conjunct. -/
+@[api] theorem topUpActionBudgetFor_priced
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (recipient : ActorId) (gasResource : ResourceId) (gasAmount : Amount)
@@ -1971,18 +2035,20 @@ theorem topUpActionBudgetFor_roundtrip_not_profitable
     (h : AdmissibleWith verify P d es
             ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
               signer, nonce, sig⟩)
-    (refundRate : ResourceId → Nat)
+    (pricing : BudgetPricing)
     {es' : ExtendedState}
     (hsuc : apply_admissible_with_budget verify P d es
               ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
-                signer, nonce, sig⟩ h refundRate = some es') :
-    budgetIncrement * refundRate gasResource ≤ gasAmount := by
-  cases hrt : topUpRoundTripCheck
+                signer, nonce, sig⟩ h pricing = some es') :
+    budgetIncrement * pricing.mintPrice gasResource ≤ gasAmount ∧
+      budgetIncrement * pricing.refundRate gasResource ≤ gasAmount := by
+  cases hrt : topUpPriceCheck
       (.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor)
-      refundRate with
+      pricing with
   | true =>
-      unfold topUpRoundTripCheck at hrt
-      exact of_decide_eq_true hrt
+      unfold topUpPriceCheck at hrt
+      have hc := of_decide_eq_true hrt
+      exact ⟨hc.1, hc.2.1⟩
   | false =>
       -- Gate `false` ⇒ `none`; gate 1 (gas check) is vacuous-true for a
       -- delegated top-up, gate 2 (deposit) too, and the symbolic delegated
@@ -1993,6 +2059,52 @@ theorem topUpActionBudgetFor_roundtrip_not_profitable
       | bounded freeTier actionCost currentEpoch =>
           rw [hpol] at hsuc
           simp [topUpActionBudget_gasCheck, depositWithFee_signerCheck, hrt] at hsuc
+
+/-- **CB.6 mint price floor, delegated.**  An admitted
+    `topUpActionBudgetFor` paid at least `pricing.mintPrice gasResource` per budget
+    unit minted (at least one unit of gas per unit, `mintPrice_pos`),
+    whatever the refund configuration: audit 22's A22-08 / A22-10. -/
+@[api] theorem topUpActionBudgetFor_mint_priced
+    (verify : PublicKey → ByteArray → Signature → Bool)
+    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
+    (recipient : ActorId) (gasResource : ResourceId) (gasAmount : Amount)
+    (budgetIncrement : Nat) (poolActor : ActorId)
+    (signer : ActorId) (nonce : Nonce) (sig : Signature)
+    (h : AdmissibleWith verify P d es
+            ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
+              signer, nonce, sig⟩)
+    (pricing : BudgetPricing)
+    {es' : ExtendedState}
+    (hsuc : apply_admissible_with_budget verify P d es
+              ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
+                signer, nonce, sig⟩ h pricing = some es') :
+    budgetIncrement * pricing.mintPrice gasResource ≤ gasAmount :=
+  (topUpActionBudgetFor_priced verify P d es recipient gasResource gasAmount budgetIncrement poolActor signer nonce sig h pricing hsuc).1
+
+/-- **GP.9.1 round-trip non-profitability (the economic seal), delegated
+    top-up.**  The `topUpActionBudgetFor` analogue of
+    `topUpActionBudget_roundtrip_not_profitable`: a delegated top-up
+    admitted under refund rate `refundRate` proves `budgetIncrement ×
+    refundRate gasResource ≤ gasAmount`.  The delegate pays gas for the
+    recipient's budget, but the recipient's later `claimBudgetRefund` is
+    bounded by the SAME inequality, so the delegated path is equally
+    non-profitable — closing the drain vector for BOTH top-up variants. -/
+@[api] theorem topUpActionBudgetFor_roundtrip_not_profitable
+    (verify : PublicKey → ByteArray → Signature → Bool)
+    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
+    (recipient : ActorId) (gasResource : ResourceId) (gasAmount : Amount)
+    (budgetIncrement : Nat) (poolActor : ActorId)
+    (signer : ActorId) (nonce : Nonce) (sig : Signature)
+    (h : AdmissibleWith verify P d es
+            ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
+              signer, nonce, sig⟩)
+    (pricing : BudgetPricing)
+    {es' : ExtendedState}
+    (hsuc : apply_admissible_with_budget verify P d es
+              ⟨.topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor,
+                signer, nonce, sig⟩ h pricing = some es') :
+    budgetIncrement * pricing.refundRate gasResource ≤ gasAmount :=
+  (topUpActionBudgetFor_priced verify P d es recipient gasResource gasAmount budgetIncrement poolActor signer nonce sig h pricing hsuc).2
 
 /-- §15E (v1.0) / GP.3.2.i — `admission_locality_in_budget`.
 
@@ -2027,8 +2139,8 @@ theorem admission_locality_in_budget
     depositWithFee_signerCheck_true_of_ne_depositWithFee st.action st.signer hne_dep
   have hForGate : topUpActionBudgetFor_gate st.action st.signer es = true :=
     topUpActionBudgetFor_gate_true_of_ne st.action st.signer es hne_topupFor
-  have hRefGate : claimBudgetRefund_gate st.action st.signer es (fun _ => 0) = true :=
-    claimBudgetRefund_gate_true_of_ne st.action st.signer es (fun _ => 0) hne_refund
+  have hRefGate : claimBudgetRefund_gate st.action st.signer es ({} : BudgetPricing) = true :=
+    claimBudgetRefund_gate_true_of_ne st.action st.signer es ({} : BudgetPricing) hne_refund
   have hExtra : refundConsumeExtra st.action = 0 :=
     refundConsumeExtra_eq_zero_of_ne_refund st.action hne_refund
   -- For non-deposit non-topup non-delegated-top-up non-refund,
@@ -2037,7 +2149,7 @@ theorem admission_locality_in_budget
     unfold apply_admissible_with_budget at hsuc
     rw [hpolicy] at hsuc
     simp [hgas, hdep, hForGate, hRefGate, hExtra, hne_bridge, hconsume,
-      topUpRoundTripCheck_true_of_ne st.action (fun _ => 0) hne_topup hne_topupFor] at hsuc
+      topUpPriceCheck_true_of_ne st.action ({} : BudgetPricing) hne_topup hne_topupFor] at hsuc
     cases hact : st.action with
     | depositWithFee r recipient poolActor ua pa bg dep sa =>
         exact absurd hact (hne_dep r recipient poolActor ua pa bg dep sa)
@@ -2166,14 +2278,14 @@ theorem replay_impossible_preserved
                     simp [hfgp] at hsuc
                 | true =>
                     simp [hfgp] at hsuc
-                    -- GP.9.1 safety gate: case-split on the round-trip gate.
-                    cases hrtp : topUpRoundTripCheck st.action (fun _ => 0) with
+                    -- GP.9.1 / CB.6 safety gate: case-split on the price gate.
+                    cases hrtp : topUpPriceCheck st.action ({} : BudgetPricing) with
                     | false =>
                         simp [hrtp] at hsuc
                     | true =>
                         simp [hrtp] at hsuc
                         -- GP.9.1 safety gate: case-split on the refund gate.
-                        cases hrfp : claimBudgetRefund_gate st.action st.signer es (fun _ => 0) with
+                        cases hrfp : claimBudgetRefund_gate st.action st.signer es ({} : BudgetPricing) with
                         | false =>
                             simp [hrfp] at hsuc
                         | true =>
@@ -2316,7 +2428,7 @@ theorem delegatedTopUp_grants_budget_to_recipient
       obtain ⟨hbridge, _hpool, hrec, _hpos, _hbal, _hconsent⟩ :=
         topUpActionBudgetFor_gate_true_facts recipient gr ga bi pa signer es hg3
       -- non-bridge signer (from the gate): take the consume branch.
-      simp [hgas, hdep, hg3, hbridge, topUpRoundTripCheck_true_of_zero_rate,
+      simp [hgas, hdep, hg3, hbridge, topUpPriceCheck,
         claimBudgetRefund_gate, refundConsumeExtra] at hsuc
       cases hopt : EpochBudgetState.consume es.epochBudgets signer
                       currentEpoch freeTier actionCost with
@@ -2325,7 +2437,7 @@ theorem delegatedTopUp_grants_budget_to_recipient
           rw [hopt] at hsuc
           simp at hsuc
           have heq : es'.epochBudgets =
-              ebs'.topUp recipient currentEpoch freeTier bi := by rw [← hsuc]
+              ebs'.topUp recipient currentEpoch freeTier bi := by rw [← hsuc.2]
           rw [heq]
           rw [EpochBudgetState.currentBudget_after_topUp_self
                 ebs' recipient currentEpoch freeTier bi]
@@ -2392,7 +2504,7 @@ theorem delegatedTopUp_signer_budget_consumed
   | true =>
       obtain ⟨hbridge, _hpool, hrec, _hpos, _hbal, _hconsent⟩ :=
         topUpActionBudgetFor_gate_true_facts recipient gr ga bi pa signer es hg3
-      simp [hgas, hdep, hg3, hbridge, topUpRoundTripCheck_true_of_zero_rate,
+      simp [hgas, hdep, hg3, hbridge, topUpPriceCheck,
         claimBudgetRefund_gate, refundConsumeExtra] at hsuc
       cases hopt : EpochBudgetState.consume es.epochBudgets signer
                       currentEpoch freeTier actionCost with
@@ -2401,7 +2513,7 @@ theorem delegatedTopUp_signer_budget_consumed
           rw [hopt] at hsuc
           simp at hsuc
           have heq : es'.epochBudgets =
-              ebs'.topUp recipient currentEpoch freeTier bi := by rw [← hsuc]
+              ebs'.topUp recipient currentEpoch freeTier bi := by rw [← hsuc.2]
           rw [heq]
           -- The grant targets recipient ≠ signer, so the signer's slot
           -- only reflects the consume.
@@ -2445,7 +2557,7 @@ theorem delegatedTopUp_budget_locality
   | true =>
       obtain ⟨hbridge, _hpool, _hrec, _hpos, _hbal, _hconsent⟩ :=
         topUpActionBudgetFor_gate_true_facts recipient gr ga bi pa signer es hg3
-      simp [hgas, hdep, hg3, hbridge, topUpRoundTripCheck_true_of_zero_rate,
+      simp [hgas, hdep, hg3, hbridge, topUpPriceCheck,
         claimBudgetRefund_gate, refundConsumeExtra] at hsuc
       cases hopt : EpochBudgetState.consume es.epochBudgets signer
                       currentEpoch freeTier actionCost with
@@ -2454,7 +2566,7 @@ theorem delegatedTopUp_budget_locality
           rw [hopt] at hsuc
           simp at hsuc
           have heq : es'.epochBudgets =
-              ebs'.topUp recipient currentEpoch freeTier bi := by rw [← hsuc]
+              ebs'.topUp recipient currentEpoch freeTier bi := by rw [← hsuc.2]
           rw [heq]
           rw [EpochBudgetState.currentBudget_after_topUp_other
                 ebs' recipient other currentEpoch freeTier bi (Ne.symm hne_recipient)]
@@ -2476,29 +2588,31 @@ EXACTLY their remaining purchased budget for a gas payout the gate
 proves is bounded, rate-pinned, pool-pinned, and solvent. -/
 
 /-- **GP.9.1 gate characterisation (single source of truth).**  The
-    refund gate passes for a `claimBudgetRefund` iff all nine
+    refund gate passes for a `claimBudgetRefund` iff all ten
     conjuncts hold: the consume-exempt / self-pool defences, the
     victim-drain pool pin (`poolActor = gasPoolActor`), the
     canonical-gas-leg pin (`gasResource ∈ {0, 1}`), the rate pin
     (`weiPerBudgetUnit = refundRate gasResource`), the positive +
-    free-tier-excluding budget bound, and pool solvency. -/
+    free-tier-excluding budget bound, pool solvency, and the CB.6
+    per-action payout cap. -/
 theorem claimBudgetRefund_gate_characterization
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
-    (poolActor signer : ActorId) (es : ExtendedState) (refundRate : ResourceId → Nat)
+    (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
     (freeTier actionCost currentEpoch : Nat)
     (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-        signer es refundRate = true ↔
+        signer es pricing = true ↔
       (signer ≠ Bridge.bridgeActor ∧ signer ≠ poolActor ∧
        poolActor = Bridge.gasPoolActor ∧
        (gasResource = 0 ∨ gasResource = 1) ∧
-       weiPerBudgetUnit = refundRate gasResource ∧
+       weiPerBudgetUnit = pricing.refundRate gasResource ∧
        1 ≤ weiPerBudgetUnit ∧
        1 ≤ budgetUnits ∧
        budgetUnits ≤ Bridge.refundableBudget es.epochBudgets signer currentEpoch
          freeTier actionCost ∧
-       getBalance es.base gasResource poolActor ≥ budgetUnits * weiPerBudgetUnit) := by
+       getBalance es.base gasResource poolActor ≥ budgetUnits * weiPerBudgetUnit ∧
+       budgetUnits * weiPerBudgetUnit ≤ pricing.refundCap gasResource) := by
   unfold claimBudgetRefund_gate
   rw [hpolicy]
   simp only [decide_eq_true_eq]
@@ -2517,17 +2631,17 @@ theorem admission_refund_consumes_budget
     (h : AdmissibleWith verify P d es
             ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
               signer, nonce, sig⟩)
-    (refundRate : ResourceId → Nat)
+    (pricing : BudgetPricing)
     (freeTier actionCost currentEpoch : Nat)
     (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
     (hsigner : signer ≠ Bridge.bridgeActor)
     (hgate : claimBudgetRefund_gate
               (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-              signer es refundRate = true)
+              signer es pricing = true)
     {es' : ExtendedState}
     (hsuc : apply_admissible_with_budget verify P d es
               ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
-                signer, nonce, sig⟩ h refundRate = some es') :
+                signer, nonce, sig⟩ h pricing = some es') :
     EpochBudgetState.currentBudget es'.epochBudgets signer currentEpoch freeTier =
     EpochBudgetState.currentBudget es.epochBudgets signer currentEpoch freeTier
       - (actionCost + budgetUnits) := by
@@ -2540,7 +2654,7 @@ theorem admission_refund_consumes_budget
   unfold apply_admissible_with_budget at hsuc
   rw [hpolicy] at hsuc
   simp only [topUpActionBudget_gasCheck, depositWithFee_signerCheck,
-    topUpActionBudgetFor_gate, topUpRoundTripCheck, hgate, hextra, hsigner] at hsuc
+    topUpActionBudgetFor_gate, topUpPriceCheck, hgate, hextra, hsigner] at hsuc
   cases hopt : EpochBudgetState.consume es.epochBudgets signer currentEpoch freeTier
                   (actionCost + budgetUnits) with
   | none => rw [hopt] at hsuc; simp at hsuc
@@ -2567,23 +2681,23 @@ theorem admission_refund_preserves_free_tier
     (h : AdmissibleWith verify P d es
             ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
               signer, nonce, sig⟩)
-    (refundRate : ResourceId → Nat)
+    (pricing : BudgetPricing)
     (freeTier actionCost currentEpoch : Nat)
     (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
     (hsigner : signer ≠ Bridge.bridgeActor)
     (hgate : claimBudgetRefund_gate
               (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-              signer es refundRate = true)
+              signer es pricing = true)
     {es' : ExtendedState}
     (hsuc : apply_admissible_with_budget verify P d es
               ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
-                signer, nonce, sig⟩ h refundRate = some es') :
+                signer, nonce, sig⟩ h pricing = some es') :
     freeTier ≤ EpochBudgetState.currentBudget es'.epochBudgets signer currentEpoch freeTier := by
   have hchar := (claimBudgetRefund_gate_characterization gasResource budgetUnits
-    weiPerBudgetUnit poolActor signer es refundRate freeTier actionCost currentEpoch hpolicy).mp hgate
+    weiPerBudgetUnit poolActor signer es pricing freeTier actionCost currentEpoch hpolicy).mp hgate
   obtain ⟨_, _, _, _, _, _, _hpos, hbound, _⟩ := hchar
   rw [admission_refund_consumes_budget verify P d es gasResource budgetUnits weiPerBudgetUnit
-    poolActor signer nonce sig h refundRate freeTier actionCost currentEpoch hpolicy hsigner
+    poolActor signer nonce sig h pricing freeTier actionCost currentEpoch hpolicy hsigner
     hgate hsuc]
   unfold Bridge.refundableBudget at hbound
   omega
@@ -2600,39 +2714,38 @@ free-tier-excluding bound, and pool solvency. -/
     an arbitrary actor by naming them as the pool). -/
 theorem refund_rejected_when_pool_not_canonical
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
-    (poolActor signer : ActorId) (es : ExtendedState) (refundRate : ResourceId → Nat)
+    (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
     (freeTier actionCost currentEpoch : Nat)
     (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
     (h : poolActor ≠ Bridge.gasPoolActor) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-        signer es refundRate ≠ true := by
+        signer es pricing ≠ true := by
   intro hg
   obtain ⟨_, _, hpin, _, _, _, _, _, _⟩ := (claimBudgetRefund_gate_characterization gasResource
-    budgetUnits weiPerBudgetUnit poolActor signer es refundRate freeTier actionCost
+    budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
     currentEpoch hpolicy).mp hg
   exact h hpin
 
 /-- **Canonical-resource pin (GP.9.1 hardening, review fix).**  A refund
     whose `gasResource` is neither the ETH leg (0) nor the BOLD leg (1)
-    fails the gate — so even a deployment whose trusted `refundRate`
-    blesses a non-gas resource (a custom `refundRate` function, not the
-    CLI's `toRefundRate` which is `0` off-leg) cannot drain the pool's
-    balance at that resource.  The gas pool operates only at resources
+    fails the gate, so the pool's balance at any other resource is never
+    refundable (the price list's off-leg rate is `0` as well; the pin
+    keeps the gate self-contained).  The gas pool operates only at resources
     0 / 1 (GP.7.1 / GP.7.2), so the kernel hard-restricts refunds to
     those legs regardless of the deployment's rate function. -/
 theorem refund_rejected_when_non_canonical_resource
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
-    (poolActor signer : ActorId) (es : ExtendedState) (refundRate : ResourceId → Nat)
+    (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
     (freeTier actionCost currentEpoch : Nat)
     (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
     (h : gasResource ≠ 0 ∧ gasResource ≠ 1) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-        signer es refundRate ≠ true := by
+        signer es pricing ≠ true := by
   intro hg
   obtain ⟨_, _, _, hres, _, _, _, _, _⟩ := (claimBudgetRefund_gate_characterization gasResource
-    budgetUnits weiPerBudgetUnit poolActor signer es refundRate freeTier actionCost
+    budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
     currentEpoch hpolicy).mp hg
   rcases hres with h0 | h1
   · exact h.1 h0
@@ -2643,16 +2756,16 @@ theorem refund_rejected_when_non_canonical_resource
     cannot inflate their payout per retired budget unit). -/
 theorem refund_rejected_when_rate_mismatch
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
-    (poolActor signer : ActorId) (es : ExtendedState) (refundRate : ResourceId → Nat)
+    (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
     (freeTier actionCost currentEpoch : Nat)
     (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
-    (h : weiPerBudgetUnit ≠ refundRate gasResource) :
+    (h : weiPerBudgetUnit ≠ pricing.refundRate gasResource) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-        signer es refundRate ≠ true := by
+        signer es pricing ≠ true := by
   intro hg
   obtain ⟨_, _, _, _, hrate, _, _, _, _⟩ := (claimBudgetRefund_gate_characterization gasResource
-    budgetUnits weiPerBudgetUnit poolActor signer es refundRate freeTier actionCost
+    budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
     currentEpoch hpolicy).mp hg
   exact h hrate
 
@@ -2661,17 +2774,17 @@ theorem refund_rejected_when_rate_mismatch
     tier, net of this action's cost) fails the gate. -/
 theorem refund_rejected_when_over_refundable
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
-    (poolActor signer : ActorId) (es : ExtendedState) (refundRate : ResourceId → Nat)
+    (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
     (freeTier actionCost currentEpoch : Nat)
     (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
     (h : budgetUnits > Bridge.refundableBudget es.epochBudgets signer currentEpoch
           freeTier actionCost) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-        signer es refundRate ≠ true := by
+        signer es pricing ≠ true := by
   intro hg
   obtain ⟨_, _, _, _, _, _, _, hbound, _⟩ := (claimBudgetRefund_gate_characterization gasResource
-    budgetUnits weiPerBudgetUnit poolActor signer es refundRate freeTier actionCost
+    budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
     currentEpoch hpolicy).mp hg
   exact Nat.not_le_of_gt h hbound
 
@@ -2680,38 +2793,57 @@ theorem refund_rejected_when_over_refundable
     receiving gas). -/
 theorem refund_rejected_when_pool_insolvent
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
-    (poolActor signer : ActorId) (es : ExtendedState) (refundRate : ResourceId → Nat)
+    (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
     (freeTier actionCost currentEpoch : Nat)
     (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
     (h : getBalance es.base gasResource poolActor < budgetUnits * weiPerBudgetUnit) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-        signer es refundRate ≠ true := by
+        signer es pricing ≠ true := by
   intro hg
-  obtain ⟨_, _, _, _, _, _, _, _, hsolv⟩ := (claimBudgetRefund_gate_characterization gasResource
-    budgetUnits weiPerBudgetUnit poolActor signer es refundRate freeTier actionCost
+  obtain ⟨_, _, _, _, _, _, _, _, hsolv, _⟩ := (claimBudgetRefund_gate_characterization gasResource
+    budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
     currentEpoch hpolicy).mp hg
   exact Nat.not_le_of_gt h hsolv
+
+/-- **CB.6 per-action refund cap.**  A refund whose payout exceeds the
+    deployment's per-action cap on its leg fails the gate, so one
+    refund action never moves more than `pricing.refundCap gasResource`
+    out of the gas pool (audit 22, A22-12). -/
+@[api] theorem refund_rejected_over_cap
+    (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
+    (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
+    (freeTier actionCost currentEpoch : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (h : pricing.refundCap gasResource < budgetUnits * weiPerBudgetUnit) :
+    claimBudgetRefund_gate
+        (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
+        signer es pricing ≠ true := by
+  intro hg
+  obtain ⟨_, _, _, _, _, _, _, _, _, hcap⟩ := (claimBudgetRefund_gate_characterization gasResource
+    budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
+    currentEpoch hpolicy).mp hg
+  exact Nat.not_le_of_gt h hcap
 
 /-- **Refunds disabled ⇒ rejected.**  A refund on a resource whose
     `refundRate` is `0` fails the gate: the rate pin forces
     `weiPerBudgetUnit = 0`, but the refund-enabled conjunct requires
     `1 ≤ weiPerBudgetUnit`.  In particular the default
-    `refundRate = fun _ => 0` rejects EVERY refund — refunds are
+    price list (`{}`) rejects EVERY refund — refunds are
     genuinely off until a deployment supplies a positive rate, rather
     than being admitted as a budget-burning zero-payout no-op. -/
 theorem refund_rejected_when_rate_disabled
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
-    (poolActor signer : ActorId) (es : ExtendedState) (refundRate : ResourceId → Nat)
+    (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
     (freeTier actionCost currentEpoch : Nat)
     (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
-    (h : refundRate gasResource = 0) :
+    (h : pricing.refundRate gasResource = 0) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-        signer es refundRate ≠ true := by
+        signer es pricing ≠ true := by
   intro hg
   obtain ⟨_, _, _, _, hrate, hpos, _, _, _⟩ := (claimBudgetRefund_gate_characterization gasResource
-    budgetUnits weiPerBudgetUnit poolActor signer es refundRate freeTier actionCost
+    budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
     currentEpoch hpolicy).mp hg
   rw [hrate, h] at hpos
   exact absurd hpos (by decide)

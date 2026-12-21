@@ -150,7 +150,8 @@ theorem kernelStepApply_empty_bundle_refused
         { preStateCommit := pre, signedAction := sa,
           postStateCommit := claim, l2LogIndex := idx,
           bundle := { cells := [], proof := wire } } = none := by
-  unfold kernelStepApply verifierPostRootMulti
+  unfold kernelStepApply verifierPostRootMulti verifierPostRootMultiWith
+  simp only [multiFrontierOfWith_hashBytes, frontierShapeOkWith_hashBytes]
   -- The frontier leads with the read-only budget-policy cell on every
   -- variant, so it is never empty and an empty submission fails the
   -- shape check before the wire is read.  No per-variant case split:

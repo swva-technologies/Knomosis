@@ -374,15 +374,24 @@ def StateCellsWellFormed (es : ExtendedState) : Prop :=
 def stateCellKeyPreimages (es₁ es₂ : ExtendedState) : List ByteArray :=
   (stateCellTags es₁ ++ stateCellTags es₂).map cellKeyPreimage
 
-/-- Every `hashBytes` pre-image the determination argument consumes:
-    the two roots' recursions, the empty-sub-tree chain, and the cell
-    keys.  `CollisionFreeOn` is scoped to a finite list, so this is
+/-- Every pre-image of `H` the determination argument consumes (the
+    two roots' recursions, the empty-sub-tree chain, and the cell
+    keys).  `CollisionFreeOn` is scoped to a finite list, so this is
     the list. -/
-def stateCommitSmtPreimages (es₁ es₂ : ExtendedState) : List ByteArray :=
-  smtRootPreimages smtDepth (stateCellEntries es₁) ++
-    smtRootPreimages smtDepth (stateCellEntries es₂) ++
-    emptyRootPreimages smtDepth ++
+def stateCommitSmtPreimagesWith (H : ByteArray → ByteArray) (es₁ es₂ : ExtendedState) :
+    List ByteArray :=
+  smtRootPreimagesWith H smtDepth (stateCellEntriesWith H es₁) ++
+    smtRootPreimagesWith H smtDepth (stateCellEntriesWith H es₂) ++
+    emptyRootPreimagesWith H smtDepth ++
     stateCellKeyPreimages es₁ es₂
+
+/-- Every `hashBytes` pre-image the determination argument consumes. -/
+def stateCommitSmtPreimages (es₁ es₂ : ExtendedState) : List ByteArray :=
+  stateCommitSmtPreimagesWith hashBytes es₁ es₂
+
+/-- The generic pre-images at `hashBytes` are `stateCommitSmtPreimages`. -/
+@[simp, api] theorem stateCommitSmtPreimagesWith_hashBytes (es₁ es₂ : ExtendedState) :
+    stateCommitSmtPreimagesWith hashBytes es₁ es₂ = stateCommitSmtPreimages es₁ es₂ := rfl
 
 /-- Cell keys are 32 bytes, so they index a depth-256 SMT and fit the
     CBE length head with room to spare. -/
@@ -566,11 +575,27 @@ tree" the same condition.
 Crediting a receiver who holds no balance yet is the common case,
 so this is not an edge case the step VM can decline to handle. -/
 
-/-- The leaf a cell occupies in the state root: its leaf hash when
-    present, the canonical empty leaf when canonically absent. -/
+/-- The leaf a cell occupies in the state root under a hash `H`
+    (remediation plan HP.4a): its leaf hash when present, the
+    canonical empty leaf when canonically absent. -/
+def cellLeafWith (H : ByteArray → ByteArray) (t : CellTag) (value : ByteArray) : ByteArray :=
+  if value = canonicalAbsentValue t then emptyRootAtWith H 0
+  else leafHashWith H (smtCellKeyWith H t) value
+
+/-- The leaf a cell occupies in the state root under `hashBytes`. -/
 def cellLeaf (t : CellTag) (value : ByteArray) : ByteArray :=
-  if value = canonicalAbsentValue t then emptyRootAt 0
-  else leafHash (smtCellKey t) value
+  cellLeafWith hashBytes t value
+
+/-- The generic cell leaf at `hashBytes` is `cellLeaf`. -/
+@[simp, api] theorem cellLeafWith_hashBytes (t : CellTag) (value : ByteArray) :
+    cellLeafWith hashBytes t value = cellLeaf t value := rfl
+
+/-- `cellLeaf` unfolded: the empty leaf when canonically absent, the
+    leaf hash otherwise. -/
+theorem cellLeaf_eq (t : CellTag) (value : ByteArray) :
+    cellLeaf t value =
+      if value = canonicalAbsentValue t then emptyRootAt 0
+      else leafHash (smtCellKey t) value := rfl
 
 /-- Verify a cell opening against a published state root. -/
 def verifyStateCellProof (root : StateCommit) (t : CellTag)
@@ -595,7 +620,7 @@ theorem canonicalSiblings_verifies_present (es : ExtendedState) (t : CellTag)
     ((canonicalSiblings smtDepth (stateCellEntries es) (smtCellKey t)).zip
         (keyBits (smtCellKey t))).foldl stepPair (cellLeaf t (getCellValue es t))
       = commitExtendedState es := by
-  unfold cellLeaf
+  rw [cellLeaf_eq]
   rw [if_neg h_ne]
   exact canonicalSiblings_walks_to_root smtDepth (stateCellEntries es)
     (smtCellKey t) (getCellValue es t)
@@ -623,7 +648,7 @@ theorem canonicalSiblings_verifies_absent (es : ExtendedState) (t : CellTag)
     ((canonicalSiblings smtDepth (stateCellEntries es) (smtCellKey t)).zip
         (keyBits (smtCellKey t))).foldl stepPair (cellLeaf t (getCellValue es t))
       = commitExtendedState es := by
-  unfold cellLeaf
+  rw [cellLeaf_eq]
   rw [if_pos h_abs]
   refine canonicalSiblings_walks_to_root_absent (stateCellEntries es) (smtCellKey t)
     (entries_key_size es) (smtCellKey_size t) ?_
@@ -676,7 +701,7 @@ sweeps a balance to zero and `revokeLocalPolicy` clears a policy. -/
     next write in a multi-cell step. -/
 theorem cellLeaf_size (t : CellTag) (value : ByteArray) :
     (cellLeaf t value).size = 32 := by
-  unfold cellLeaf
+  rw [cellLeaf_eq]
   by_cases h : value = canonicalAbsentValue t
   · rw [if_pos h]; exact emptyRootAt_size 0
   · rw [if_neg h]; exact leafHash_size _ _
@@ -707,7 +732,7 @@ theorem canonicalSiblings_updates_root
     ((canonicalSiblings smtDepth (stateCellEntries es) (smtCellKey t)).zip
         (keyBits (smtCellKey t))).foldl stepPair (cellLeaf t (getCellValue es' t))
       = commitExtendedState es' := by
-  unfold cellLeaf
+  rw [cellLeaf_eq]
   by_cases h_abs : getCellValue es' t = canonicalAbsentValue t
   · rw [if_pos h_abs]
     refine smtRootListAux_update_to_absent _ _ _ h_off h_wf (entries_key_size es')

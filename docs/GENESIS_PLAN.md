@@ -1617,9 +1617,17 @@ swap binding does.
 kernel consults.  Two properties are decidable by evaluation:
 `BridgeBackedPolicy bridged t` (no signer may create supply on a
 bridged resource; `bridgeBacked_forbids_supply_creation`) and
-`AdjudicableOnly t` (a `faultProofOnly` table admits no bulk action, so
-every authorised step is one a fault proof can settle;
-`FaultProof.adjudicableOnly_authorized_adjudicable`).  The shipped
+the table's `faultProofOnly` setting, which refuses the bulk kinds for
+every signer whatever the rules grant (`faultProofOnly_forbids_bulk`), so
+every authorised step is one a fault proof can settle
+(`FaultProof.faultProofOnly_authorized_adjudicable`).  `toPolicy` carries
+the setting to `AuthorityPolicy.faultProofOnly`, and bridge-aware
+admission (`BridgeAdmissibleWith` conjunct 11) refuses the bulk kinds on
+any policy that carries it, composed policies included, so every action a
+fault-proof-only runtime logs is adjudicable
+(`FaultProof.runtimeFoldLogged_adjudicable`).  The `knomosis` binary's
+table is fault-proof-only unless the deployment passes
+`--allow-bulk-actions`.  The shipped
 gas-pool and AMM-reserve policies are re-expressed as tables in
 `Bridge/PolicyTables.lean`, each proved equal to the hand-written
 predicate it replaces.  A table is committed to by
@@ -5232,9 +5240,10 @@ resolved, each pinned as a test rather than left as prose:
   * **The bulk pair is resolved by exclusion.**
     `FaultProof.FaultProofAdjudicable` is decidable and false on
     exactly `distributeOthers` / `proportionalDilute`
-    (`faultProofAdjudicable_eq_false_iff`); a deployment leaning on
-    the fault proof must not authorise them, and the contract
-    refuses them before verifying any opening.
+    (`faultProofAdjudicable_eq_false_iff`); a fault-proof-only
+    deployment refuses them at admission (`BridgeAdmissibleWith`
+    conjunct 11, plan AD.5), so they never reach its log, and the
+    contract refuses them before verifying any opening.
   * **A failing precondition is a no-op, not a revert.**  Every
     derivation EVALUATES its law's precondition and returns the
     pre-values when it fails, so the fold lands on the unchanged
@@ -5441,9 +5450,10 @@ deployment routing its deterministic claims to the fault-proof path
 holds the 1-honest-challenger assumption.  The carve-out is the
 bulk pair: `distributeOthers` / `proportionalDilute` are not
 fault-proof-adjudicable (`FaultProofAdjudicable` is false on
-exactly those two), so a deployment that authorises them keeps the
-M-of-N adjudicator-quorum backstop for those actions — or does not
-authorise them at all.
+exactly those two), so a deployment that authorises them (`--allow-bulk-actions`) keeps
+the M-of-N adjudicator-quorum backstop for those actions; a
+fault-proof-only deployment, the binary's default, refuses them at
+admission.
 
 ### 15B.9 Deviation block
 

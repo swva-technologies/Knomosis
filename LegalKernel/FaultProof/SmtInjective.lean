@@ -101,10 +101,26 @@ only stores depths 0–255).  `emptyRootAt` is the single recursive
 characterisation both agree with, which is the form the induction
 needs. -/
 
-/-- The canonical empty-sub-tree root at depth `d`, recursively. -/
-def emptyRootAt : Nat → ByteArray
-  | 0     => emptySubtreeHash 0
-  | d + 1 => hashBytes (emptyRootAt d ++ emptyRootAt d)
+/-- The canonical empty-sub-tree root at depth `d` under a hash `H`,
+    recursively (remediation plan HP.4a). -/
+def emptyRootAtWith (H : ByteArray → ByteArray) : Nat → ByteArray
+  | 0     => H emptyLeafSeedBytes
+  | d + 1 => H (emptyRootAtWith H d ++ emptyRootAtWith H d)
+
+/-- The canonical empty-sub-tree root at depth `d` under `hashBytes`. -/
+def emptyRootAt (d : Nat) : ByteArray := emptyRootAtWith hashBytes d
+
+/-- The generic empty root at `hashBytes` is `emptyRootAt`. -/
+@[simp, api] theorem emptyRootAtWith_hashBytes (d : Nat) :
+    emptyRootAtWith hashBytes d = emptyRootAt d := rfl
+
+/-- `emptyRootAt 0` is the depth-0 empty-subtree hash. -/
+theorem emptyRootAt_zero : emptyRootAt 0 = emptySubtreeHash 0 :=
+  emptySubtreeHash_zero.symm
+
+/-- `emptyRootAt (d + 1)` hashes two copies of the level below. -/
+theorem emptyRootAt_succ (d : Nat) :
+    emptyRootAt (d + 1) = hashBytes (emptyRootAt d ++ emptyRootAt d) := rfl
 
 /-- The canonical empty root is a 32-byte hash at every depth. -/
 theorem emptyRootAt_size (d : Nat) : (emptyRootAt d).size = 32 := by
@@ -119,7 +135,7 @@ theorem emptyRootAt_eq_table (d : Nat) (h : d < 256) :
   induction d with
   | zero => rfl
   | succ k ih =>
-    rw [emptyRootAt, ih (by omega), emptySubtreeHash_succ k h]
+    rw [emptyRootAt_succ, ih (by omega), emptySubtreeHash_succ k h]
 
 /-- An empty bucket hashes to the canonical empty root, at every
     depth the SMT actually uses. -/
@@ -128,15 +144,12 @@ theorem smtRootListAux_nil (d : Nat) (h : d ≤ 256) :
   cases d with
   | zero => rfl
   | succ k =>
-    show (if ([] : SmtEntries).isEmpty then
-            if k + 1 < 256 then emptySubtreeHash (k + 1)
-            else hashBytes (emptySubtreeHash k ++ emptySubtreeHash k)
-          else _) = _
+    rw [smtRootListAux_succ_eq]
     rw [if_pos (by rfl)]
     by_cases h_lt : k + 1 < 256
-    · rw [if_pos h_lt, emptyRootAt, emptyRootAt_eq_table k (by omega),
+    · rw [if_pos h_lt, emptyRootAt_succ, emptyRootAt_eq_table k (by omega),
         ← emptySubtreeHash_succ k h_lt]
-    · rw [if_neg h_lt, emptyRootAt, emptyRootAt_eq_table k (by omega)]
+    · rw [if_neg h_lt, emptyRootAt_succ, emptyRootAt_eq_table k (by omega)]
 
 /-! ## Pre-image enumeration
 
@@ -144,14 +157,30 @@ theorem smtRootListAux_nil (d : Nat) (h : d ≤ 256) :
 call the recursion makes has to appear in it.  Two families: the
 empty-sub-tree chain, and the roots the entries themselves produce. -/
 
+/-- The pre-images the empty-sub-tree chain consumes up to depth `d`
+    under a hash `H`. -/
+def emptyRootPreimagesWith (H : ByteArray → ByteArray) : Nat → List ByteArray
+  | 0     => [emptyLeafSeedBytes]
+  | d + 1 => (emptyRootAtWith H d ++ emptyRootAtWith H d) :: emptyRootPreimagesWith H d
+
 /-- The `hashBytes` pre-images the empty-sub-tree chain consumes up
     to depth `d`. -/
-def emptyRootPreimages : Nat → List ByteArray
-  | 0     => [emptyLeafSeedBytes]
-  | d + 1 => (emptyRootAt d ++ emptyRootAt d) :: emptyRootPreimages d
+def emptyRootPreimages (d : Nat) : List ByteArray := emptyRootPreimagesWith hashBytes d
 
-/-- The `hashBytes` pre-images `smtRootListAux d entries` consumes. -/
-def smtRootPreimages : Nat → SmtEntries → List ByteArray
+/-- The generic chain pre-images at `hashBytes` are `emptyRootPreimages`. -/
+@[simp, api] theorem emptyRootPreimagesWith_hashBytes (d : Nat) :
+    emptyRootPreimagesWith hashBytes d = emptyRootPreimages d := rfl
+
+/-- The depth-0 chain pre-images: the seed alone. -/
+@[api] theorem emptyRootPreimages_zero : emptyRootPreimages 0 = [emptyLeafSeedBytes] := rfl
+
+/-- The depth-`d + 1` chain pre-images: this level's, then the rest. -/
+@[api] theorem emptyRootPreimages_succ (d : Nat) :
+    emptyRootPreimages (d + 1) = (emptyRootAt d ++ emptyRootAt d) :: emptyRootPreimages d :=
+  rfl
+
+/-- The pre-images `smtRootListAuxWith H d entries` consumes. -/
+def smtRootPreimagesWith (H : ByteArray → ByteArray) : Nat → SmtEntries → List ByteArray
   | 0, entries =>
     match entries with
     | [(k, v)] => [encodeAsBytes k ++ encodeAsBytes v]
@@ -159,10 +188,43 @@ def smtRootPreimages : Nat → SmtEntries → List ByteArray
   | d + 1, entries =>
     if entries.isEmpty then []
     else
-      (smtRootListAux d (entries.filter (fun e => ! BitsKey.keyBit e.1 d)) ++
-        smtRootListAux d (entries.filter (fun e => BitsKey.keyBit e.1 d))) ::
-        (smtRootPreimages d (entries.filter (fun e => ! BitsKey.keyBit e.1 d)) ++
-          smtRootPreimages d (entries.filter (fun e => BitsKey.keyBit e.1 d)))
+      (smtRootListAuxWith H d (entries.filter (fun e => ! BitsKey.keyBit e.1 d)) ++
+        smtRootListAuxWith H d (entries.filter (fun e => BitsKey.keyBit e.1 d))) ::
+        (smtRootPreimagesWith H d (entries.filter (fun e => ! BitsKey.keyBit e.1 d)) ++
+          smtRootPreimagesWith H d (entries.filter (fun e => BitsKey.keyBit e.1 d)))
+
+/-- The `hashBytes` pre-images `smtRootListAux d entries` consumes. -/
+def smtRootPreimages (d : Nat) (entries : SmtEntries) : List ByteArray :=
+  smtRootPreimagesWith hashBytes d entries
+
+/-- The generic root pre-images at `hashBytes` are `smtRootPreimages`. -/
+@[simp, api] theorem smtRootPreimagesWith_hashBytes (d : Nat) (entries : SmtEntries) :
+    smtRootPreimagesWith hashBytes d entries = smtRootPreimages d entries := rfl
+
+/-- `smtRootPreimages` at depth 0: a singleton bucket's leaf pre-image. -/
+theorem smtRootPreimages_zero (entries : SmtEntries) :
+    smtRootPreimages 0 entries =
+      match entries with
+      | [(k, v)] => [encodeAsBytes k ++ encodeAsBytes v]
+      | _        => [] := by
+  match entries with
+  | [] => rfl
+  | [_] => rfl
+  | _ :: _ :: _ => rfl
+
+/-- `smtRootPreimages` at depth `d + 1`: nothing for an empty bucket,
+    otherwise this level's pre-image and both halves'. -/
+theorem smtRootPreimages_succ (d : Nat) (entries : SmtEntries) :
+    smtRootPreimages (d + 1) entries =
+      if entries.isEmpty then []
+      else
+        (smtRootListAux d (entries.filter (fun e => ! BitsKey.keyBit e.1 d)) ++
+          smtRootListAux d (entries.filter (fun e => BitsKey.keyBit e.1 d))) ::
+          (smtRootPreimages d (entries.filter (fun e => ! BitsKey.keyBit e.1 d)) ++
+            smtRootPreimages d (entries.filter (fun e => BitsKey.keyBit e.1 d))) := by
+  unfold smtRootPreimages
+  rw [smtRootPreimagesWith]
+  rfl
 
 /-! ## Well-formedness of a bucket -/
 
@@ -390,7 +452,7 @@ theorem leafHash_ne_emptyRootAt_zero (k v : ByteArray)
     show leafHash k v = hashBytes emptyLeafSeedBytes
     rw [h_eq]
     show emptyRootAt 0 = hashBytes emptyLeafSeedBytes
-    rw [emptyRootAt, emptySubtreeHash_zero]
+    rw [emptyRootAt_zero, emptySubtreeHash_zero]
   have h_size : (encodeAsBytes k ++ encodeAsBytes v).size = emptyLeafSeedBytes.size := by
     rw [h_pre]
   rw [ByteArray.size_append, show emptyLeafSeedBytes.size = 10 from rfl] at h_size
@@ -443,9 +505,9 @@ theorem smtRootListAux_ne_emptyRootAt_under_collision_free :
       intro x hx
       -- Both pre-images are in the enumerated list, one per half.
       rcases List.mem_cons.mp hx with rfl | hx'
-      · exact List.mem_append_left _ (by simp [smtRootPreimages])
+      · exact List.mem_append_left _ (by simp [smtRootPreimages_zero])
       · rw [List.mem_singleton.mp hx']
-        exact List.mem_append_right _ (by simp [emptyRootPreimages])
+        exact List.mem_append_right _ (by simp [emptyRootPreimages_zero])
   | d + 1, h_d, e, h_wf, h_enc, h_ne, h_cf => by
     -- Depth d+1: undo the outer hash, then one of the two halves is
     -- non-empty and contradicts the induction hypothesis.
@@ -457,26 +519,26 @@ theorem smtRootListAux_ne_emptyRootAt_under_collision_free :
                 = hashBytes
                     (smtRootListAux d (e.filter (fun p => ! BitsKey.keyBit p.1 d)) ++
                       smtRootListAux d (e.filter (fun p => BitsKey.keyBit p.1 d))) := by
-      show (if e.isEmpty then _ else _) = _
+      rw [smtRootListAux_succ_eq]
       rw [if_neg (by simp [h_isEmpty])]
     have h_pre_mem :
         (smtRootListAux d (e.filter (fun p => ! BitsKey.keyBit p.1 d)) ++
           smtRootListAux d (e.filter (fun p => BitsKey.keyBit p.1 d))) ∈
         smtRootPreimages (d + 1) e ++ emptyRootPreimages (d + 1) := by
       refine List.mem_append_left _ ?_
-      show _ ∈ (if e.isEmpty then [] else _)
+      rw [smtRootPreimages_succ]
       rw [if_neg (by simp [h_isEmpty])]
       exact List.mem_cons_self
     have h_empty_mem : (emptyRootAt d ++ emptyRootAt d) ∈
         smtRootPreimages (d + 1) e ++ emptyRootPreimages (d + 1) :=
-      List.mem_append_right _ (by simp [emptyRootPreimages])
+      List.mem_append_right _ (by simp [emptyRootPreimages_succ])
     intro h_eq
     have h_split :
         smtRootListAux d (e.filter (fun p => ! BitsKey.keyBit p.1 d)) ++
             smtRootListAux d (e.filter (fun p => BitsKey.keyBit p.1 d))
           = emptyRootAt d ++ emptyRootAt d := by
       refine h_cf.apply h_pre_mem h_empty_mem ?_
-      rw [← h_root, h_eq, emptyRootAt]
+      rw [← h_root, h_eq, emptyRootAt_succ]
     obtain ⟨h_lo_eq, h_hi_eq⟩ :=
       byteArray_append_inj_left _ _ _ _ h_split
         (by rw [smtRootListAux_size, emptyRootAt_size])
@@ -492,7 +554,7 @@ theorem smtRootListAux_ne_emptyRootAt_under_collision_free :
       intro x hx
       rcases List.mem_append.mp hx with hx' | hx'
       · refine List.mem_append_left _ ?_
-        show _ ∈ (if e.isEmpty then [] else _)
+        rw [smtRootPreimages_succ]
         rw [if_neg (by simp [h_isEmpty])]
         refine List.mem_cons_of_mem _ ?_
         cases b with
@@ -551,17 +613,17 @@ theorem smtRootListAux_perm_of_eq_under_collision_free :
         intro x hx
         rcases List.mem_cons.mp hx with rfl | hx'
         · exact List.mem_append_left _
-            (List.mem_append_right _ (by simp [smtRootPreimages]))
+            (List.mem_append_right _ (by simp [smtRootPreimages_zero]))
         · rw [List.mem_singleton.mp hx']
-          exact List.mem_append_right _ (by simp [emptyRootPreimages]))))
+          exact List.mem_append_right _ (by simp [emptyRootPreimages_zero]))))
     | [(k, v)], _, [], _ =>
       exact absurd h_eq (leafHash_ne_emptyRootAt_zero k v (h_cf.mono (by
         intro x hx
         rcases List.mem_cons.mp hx with rfl | hx'
         · exact List.mem_append_left _
-            (List.mem_append_left _ (by simp [smtRootPreimages]))
+            (List.mem_append_left _ (by simp [smtRootPreimages_zero]))
         · rw [List.mem_singleton.mp hx']
-          exact List.mem_append_right _ (by simp [emptyRootPreimages]))))
+          exact List.mem_append_right _ (by simp [emptyRootPreimages_zero]))))
     | [(k₁, v₁)], _, [(k₂, v₂)], _ =>
       have hb₁ := h_enc₁ (k₁, v₁) (by simp)
       have hb₂ := h_enc₂ (k₂, v₂) (by simp)
@@ -570,10 +632,10 @@ theorem smtRootListAux_perm_of_eq_under_collision_free :
           intro x hx
           rcases List.mem_cons.mp hx with rfl | hx'
           · exact List.mem_append_left _
-              (List.mem_append_left _ (by simp [smtRootPreimages]))
+              (List.mem_append_left _ (by simp [smtRootPreimages_zero]))
           · rw [List.mem_singleton.mp hx']
             exact List.mem_append_left _
-              (List.mem_append_right _ (by simp [smtRootPreimages]))))
+              (List.mem_append_right _ (by simp [smtRootPreimages_zero]))))
         hb₁.1 hb₁.2 hb₂.1 hb₂.2 h_eq
       rw [hk, hv]
   | d + 1, h_d, e₁, e₂, h_wf₁, h_wf₂, h_enc₁, h_enc₂, h_cf, h_eq => by
@@ -619,14 +681,14 @@ theorem smtRootListAux_perm_of_eq_under_collision_free :
               = hashBytes (smtRootListAux d (e.filter (fun p => ! BitsKey.keyBit p.1 d)) ++
                   smtRootListAux d (e.filter (fun p => BitsKey.keyBit p.1 d))) := by
           intro e h_e
-          show (if e.isEmpty then _ else _) = _
+          rw [smtRootListAux_succ_eq]
           rw [if_neg (by simp [h_e])]
         have h_mem : ∀ e : SmtEntries, e.isEmpty = false →
             (smtRootListAux d (e.filter (fun p => ! BitsKey.keyBit p.1 d)) ++
               smtRootListAux d (e.filter (fun p => BitsKey.keyBit p.1 d))) ∈
               smtRootPreimages (d + 1) e := by
           intro e h_e
-          show _ ∈ (if e.isEmpty then [] else _)
+          rw [smtRootPreimages_succ]
           rw [if_neg (by simp [h_e])]
           exact List.mem_cons_self
         have h_split : smtRootListAux d (e₁.filter (fun p => ! BitsKey.keyBit p.1 d)) ++
@@ -658,7 +720,7 @@ theorem smtRootListAux_perm_of_eq_under_collision_free :
                   if b then BitsKey.keyBit p.1 d else ! BitsKey.keyBit p.1 d)),
                 y ∈ smtRootPreimages (d + 1) e := by
             intro e h_e y hy
-            show _ ∈ (if e.isEmpty then [] else _)
+            rw [smtRootPreimages_succ]
             rw [if_neg (by simp [h_e])]
             refine List.mem_cons_of_mem _ ?_
             cases b with
@@ -962,7 +1024,7 @@ theorem canonicalSiblings_walks_to_root :
                 = hashBytes
                     (smtRootListAux k (entries.filter (fun e => ! BitsKey.keyBit e.1 k)) ++
                       smtRootListAux k (entries.filter (fun e => BitsKey.keyBit e.1 k))) := by
-      show (if entries.isEmpty then _ else _) = _
+      rw [smtRootListAux_succ_eq]
       rw [if_neg (by simp [h_ne])]
     have h_zip_len : ∀ (f : SmtEntries),
         (canonicalSiblings k f key).length = (keyBitsUpTo k key).length := by
@@ -1114,11 +1176,11 @@ theorem canonicalSiblings_walks_from_bucket :
         simp only [List.filter_nil]
         show hashBytes (smtRootListAux k [] ++ smtRootListAux k []) = _
         rw [smtRootListAux_nil (k + 1) (by omega), smtRootListAux_nil k (by omega),
-          emptyRootAt]
+          emptyRootAt_succ]
       · show smtStep _ _ (BitsKey.keyBit key k) = _
         rw [h_bit]
-        show hashBytes _ = (if entries.isEmpty then _ else _)
-        rw [if_neg (by simp [h_empty])]
+        rw [smtRootListAux_succ_eq, if_neg (by simp [h_empty])]
+        rfl
     · rw [if_neg h_bit, if_neg h_bit, List.zip_append (h_zip_len _), List.foldl_append,
         ih (by omega) (entries.filter (fun e => ! BitsKey.keyBit e.1 k)) key]
       by_cases h_empty : entries.isEmpty
@@ -1130,11 +1192,11 @@ theorem canonicalSiblings_walks_from_bucket :
         simp only [List.filter_nil]
         show hashBytes (smtRootListAux k [] ++ smtRootListAux k []) = _
         rw [smtRootListAux_nil (k + 1) (by omega), smtRootListAux_nil k (by omega),
-          emptyRootAt]
+          emptyRootAt_succ]
       · show smtStep _ _ (BitsKey.keyBit key k) = _
         rw [show BitsKey.keyBit key k = false from by simpa using h_bit]
-        show hashBytes _ = (if entries.isEmpty then _ else _)
-        rw [if_neg (by simp [h_empty])]
+        rw [smtRootListAux_succ_eq, if_neg (by simp [h_empty])]
+        rfl
 
 /-- The bucket only ever shrinks: its members came from the
     entries. -/
@@ -1298,7 +1360,7 @@ theorem smtRootListAux_perm :
             = hashBytes (smtRootListAux k (l.filter (fun p => ! BitsKey.keyBit p.1 k)) ++
                           smtRootListAux k (l.filter (fun p => BitsKey.keyBit p.1 k))) := by
         intro l hl
-        show (if l.isEmpty then _ else _) = _
+        rw [smtRootListAux_succ_eq]
         rw [if_neg hl]
       rw [h_root e h, h_root e' he',
         ih _ _ (hp.filter _) (BitsDistinctBelow.filter_low hwf),

@@ -134,13 +134,24 @@ def emptyLeafSeedBytes : ByteArray :=
   "EMPTY_LEAF".toUTF8
 
 /-- Tail-recursive builder for the canonical empty-subtree
-    hashes.  Starting from a singleton `#[H_0]`, appends `H_{d+1}
-    = hashBytes (H_d ++ H_d)` `n` times. -/
-private def buildEmptyHashesAux : Nat → Array ByteArray → Array ByteArray
+    hashes under a hash `H`.  Starting from a singleton `#[H_0]`,
+    appends `H_{d+1} = H (H_d ++ H_d)` `n` times. -/
+def buildEmptyHashesAuxWith (H : ByteArray → ByteArray) :
+    Nat → Array ByteArray → Array ByteArray
   | 0,     acc => acc
   | n + 1, acc =>
     let prev := acc.back?.getD ByteArray.empty
-    buildEmptyHashesAux n (acc.push (hashBytes (prev ++ prev)))
+    buildEmptyHashesAuxWith H n (acc.push (H (prev ++ prev)))
+
+/-- The 256 canonical empty-subtree hashes under a hash `H`:
+    `H_0 = H emptyLeafSeedBytes`, `H_{d+1} = H (H_d ++ H_d)`.
+
+    The hash-generic layer (remediation plan HP.4a): every SMT
+    definition the verifier soundness work rests on exists over an
+    explicit `H`, and the `hashBytes` names are these at
+    `H := hashBytes`, by `rfl`. -/
+def emptySubtreeHashesWith (H : ByteArray → ByteArray) : Array ByteArray :=
+  buildEmptyHashesAuxWith H 255 #[H emptyLeafSeedBytes]
 
 /-- The 256 canonical empty-subtree hashes `[H_0, H_1, …, H_255]`.
 
@@ -153,47 +164,58 @@ private def buildEmptyHashesAux : Nat → Array ByteArray → Array ByteArray
     the SMT spec is implementation-agnostic — it relies only on
     `hashBytes_size` and `CollisionFreeOn`. -/
 def emptySubtreeHashes : Array ByteArray :=
-  buildEmptyHashesAux 255 #[hashBytes emptyLeafSeedBytes]
+  emptySubtreeHashesWith hashBytes
 
-/-- Helper lemma: `buildEmptyHashesAux n acc` produces an array
-    whose size is `acc.size + n`. -/
-private theorem buildEmptyHashesAux_size (n : Nat) (acc : Array ByteArray) :
-    (buildEmptyHashesAux n acc).size = acc.size + n := by
+/-- The generic table at `hashBytes` is `emptySubtreeHashes`. -/
+@[simp, api] theorem emptySubtreeHashesWith_hashBytes :
+    emptySubtreeHashesWith hashBytes = emptySubtreeHashes := rfl
+
+/-- Helper lemma: `buildEmptyHashesAuxWith H n acc` produces an
+    array whose size is `acc.size + n`. -/
+private theorem buildEmptyHashesAux_size (H : ByteArray → ByteArray)
+    (n : Nat) (acc : Array ByteArray) :
+    (buildEmptyHashesAuxWith H n acc).size = acc.size + n := by
   induction n generalizing acc with
-  | zero => simp [buildEmptyHashesAux]
+  | zero => simp [buildEmptyHashesAuxWith]
   | succ k ih =>
-    unfold buildEmptyHashesAux
+    unfold buildEmptyHashesAuxWith
     rw [ih, Array.size_push]
     omega
 
-/-- The empty-subtree-hash array has size exactly 256. -/
-theorem emptySubtreeHashes_size : emptySubtreeHashes.size = 256 := by
-  unfold emptySubtreeHashes
+/-- The generic empty-subtree-hash array has size exactly 256. -/
+theorem emptySubtreeHashesWith_size (H : ByteArray → ByteArray) :
+    (emptySubtreeHashesWith H).size = 256 := by
+  unfold emptySubtreeHashesWith
   rw [buildEmptyHashesAux_size]
   rfl
+
+/-- The empty-subtree-hash array has size exactly 256. -/
+theorem emptySubtreeHashes_size : emptySubtreeHashes.size = 256 :=
+  emptySubtreeHashesWith_size hashBytes
 
 /-- Every element of the array produced by `buildEmptyHashesAux`,
     assuming every element of the seed is 32 bytes, is itself 32
     bytes. -/
-private theorem buildEmptyHashesAux_all_32 :
+private theorem buildEmptyHashesAux_all_32 (H : ByteArray → ByteArray)
+    (hH : ∀ b, (H b).size = 32) :
     ∀ (n : Nat) (acc : Array ByteArray),
       (∀ b ∈ acc, ByteArray.size b = 32) →
-      ∀ b ∈ buildEmptyHashesAux n acc, ByteArray.size b = 32
+      ∀ b ∈ buildEmptyHashesAuxWith H n acc, ByteArray.size b = 32
   | 0,     acc, h_acc => by
     intro b hb
-    unfold buildEmptyHashesAux at hb
+    unfold buildEmptyHashesAuxWith at hb
     exact h_acc b hb
   | n + 1, acc, h_acc => by
     intro b hb
-    unfold buildEmptyHashesAux at hb
-    apply buildEmptyHashesAux_all_32 n
-        (acc.push (hashBytes ((acc.back?.getD ByteArray.empty) ++
-                              (acc.back?.getD ByteArray.empty))))
+    unfold buildEmptyHashesAuxWith at hb
+    apply buildEmptyHashesAux_all_32 H hH n
+        (acc.push (H ((acc.back?.getD ByteArray.empty) ++
+                      (acc.back?.getD ByteArray.empty))))
     · intro b' hb'
       rcases Array.mem_push.mp hb' with hb_mem | hb_eq
       · exact h_acc b' hb_mem
       · rw [hb_eq]
-        exact hashBytes_size _
+        exact hH _
     · exact hb
 
 /-- Every entry of `emptySubtreeHashes` is exactly 32 bytes. -/
@@ -207,21 +229,46 @@ theorem emptySubtreeHashes_get_size
       simp at hb; exact hb
     rw [h_eq]
     exact hashBytes_size _
-  have h_all := buildEmptyHashesAux_all_32 255
+  have h_all := buildEmptyHashesAux_all_32 hashBytes hashBytes_size 255
                   (#[hashBytes emptyLeafSeedBytes]) h_seed
   exact h_all _ (Array.getElem_mem h)
 
+/-- Indexed access into an empty-subtree table, `ByteArray.empty`
+    out of range.  The SMT definitions take the table as an argument
+    so it is built once per call rather than once per empty sub-tree
+    the recursion meets. -/
+def emptyAt (T : Array ByteArray) (d : Nat) : ByteArray :=
+  T[d]?.getD ByteArray.empty
+
+/-- The depth-`d` canonical empty-subtree hash under a hash `H`. -/
+def emptySubtreeHashWith (H : ByteArray → ByteArray) (d : Nat) : ByteArray :=
+  emptyAt (emptySubtreeHashesWith H) d
+
 /-- Indexed access into `emptySubtreeHashes` with a fallback for
-    out-of-range indices.  Callers that know `d < 256` can omit
+    out-of-range indices.  Equal to `emptySubtreeHashWith hashBytes d`
+    by `rfl`; written over the table itself so compiled code reads the
+    table built once at initialisation.  Callers that know `d < 256` can omit
     the fallback case via `emptySubtreeHashes_size`. -/
 def emptySubtreeHash (d : Nat) : ByteArray :=
-  emptySubtreeHashes[d]?.getD ByteArray.empty
+  emptyAt emptySubtreeHashes d
+
+/-- A lookup in the generic table is the generic empty hash. -/
+@[simp, api] theorem emptyAt_emptySubtreeHashesWith (H : ByteArray → ByteArray) (d : Nat) :
+    emptyAt (emptySubtreeHashesWith H) d = emptySubtreeHashWith H d := rfl
+
+/-- A lookup in the `hashBytes` table is `emptySubtreeHash`. -/
+@[simp, api] theorem emptyAt_emptySubtreeHashes (d : Nat) :
+    emptyAt emptySubtreeHashes d = emptySubtreeHash d := rfl
+
+/-- The generic empty hash at `hashBytes` is `emptySubtreeHash`. -/
+@[simp, api] theorem emptySubtreeHashWith_hashBytes (d : Nat) :
+    emptySubtreeHashWith hashBytes d = emptySubtreeHash d := rfl
 
 /-- Convenience corollary: `emptySubtreeHash d` returns a
     32-byte hash for any `d < 256`. -/
 theorem emptySubtreeHash_size (d : Nat) (h : d < 256) :
     (emptySubtreeHash d).size = 32 := by
-  unfold emptySubtreeHash
+  unfold emptySubtreeHash emptyAt
   have hd : d < emptySubtreeHashes.size := by
     rw [emptySubtreeHashes_size]; exact h
   rw [Array.getElem?_eq_getElem hd]
@@ -243,25 +290,25 @@ private def EmptyChainInv (acc : Array ByteArray) : Prop :=
   0 < acc.size ∧
     ∀ i x y, acc[i]? = some x → acc[i + 1]? = some y → y = hashBytes (x ++ x)
 
-/-- `buildEmptyHashesAux` never rewrites an index the accumulator
+/-- `buildEmptyHashesAuxWith` never rewrites an index the accumulator
     already holds. -/
 private theorem buildEmptyHashesAux_prefix (n : Nat) (acc : Array ByteArray)
     (i : Nat) (h : i < acc.size) :
-    (buildEmptyHashesAux n acc)[i]? = acc[i]? := by
+    (buildEmptyHashesAuxWith hashBytes n acc)[i]? = acc[i]? := by
   induction n generalizing acc with
   | zero => rfl
   | succ k ih =>
-    unfold buildEmptyHashesAux
+    unfold buildEmptyHashesAuxWith
     rw [ih _ (by rw [Array.size_push]; omega), Array.getElem?_push,
       if_neg (by omega)]
 
-/-- `buildEmptyHashesAux` preserves the chain invariant. -/
+/-- `buildEmptyHashesAuxWith` preserves the chain invariant. -/
 private theorem buildEmptyHashesAux_chain (n : Nat) (acc : Array ByteArray)
-    (h : EmptyChainInv acc) : EmptyChainInv (buildEmptyHashesAux n acc) := by
+    (h : EmptyChainInv acc) : EmptyChainInv (buildEmptyHashesAuxWith hashBytes n acc) := by
   induction n generalizing acc with
   | zero => exact h
   | succ k ih =>
-    unfold buildEmptyHashesAux
+    unfold buildEmptyHashesAuxWith
     refine ih _ ⟨by rw [Array.size_push]; omega, ?_⟩
     obtain ⟨h_pos, h_chain⟩ := h
     intro i x y hx hy
@@ -301,7 +348,7 @@ private theorem emptySubtreeHashes_chain : EmptyChainInv emptySubtreeHashes := b
 /-- The depth-0 empty-subtree hash is the seed hash. -/
 theorem emptySubtreeHash_zero :
     emptySubtreeHash 0 = hashBytes emptyLeafSeedBytes := by
-  unfold emptySubtreeHash emptySubtreeHashes
+  unfold emptySubtreeHash emptyAt emptySubtreeHashes emptySubtreeHashesWith
   rw [buildEmptyHashesAux_prefix 255 _ 0 (by decide)]
   rfl
 
@@ -316,11 +363,11 @@ theorem emptySubtreeHash_succ (d : Nat) (h : d + 1 < 256) :
   have hd : d < emptySubtreeHashes.size := by omega
   have hd1 : d + 1 < emptySubtreeHashes.size := by omega
   have hx : emptySubtreeHashes[d]? = some (emptySubtreeHash d) := by
-    unfold emptySubtreeHash
+    unfold emptySubtreeHash emptyAt
     rw [Array.getElem?_eq_getElem hd]
     rfl
   have hy : emptySubtreeHashes[d + 1]? = some (emptySubtreeHash (d + 1)) := by
-    unfold emptySubtreeHash
+    unfold emptySubtreeHash emptyAt
     rw [Array.getElem?_eq_getElem hd1]
     rfl
   exact emptySubtreeHashes_chain.2 d _ _ hx hy
@@ -472,18 +519,28 @@ theorem paddingHash_size : paddingHash.size = 32 := by
 def encodeAsBytes {T : Type} [Encodable T] (v : T) : ByteArray :=
   ByteArray.mk (Encodable.encode v).toArray
 
+/-- The leaf hash for cell `(key, value)` under a hash `H`:
+    `H (encode key ++ encode value)`. -/
+def leafHashWith {K V : Type} [Encodable K] [Encodable V]
+    (H : ByteArray → ByteArray) (key : K) (value : V) : ByteArray :=
+  H (encodeAsBytes key ++ encodeAsBytes value)
+
 /-- The leaf hash for cell `(key, value)`: `hashBytes (encode
     key ++ encode value)`.  This is what `verifySmtCellProof`
     starts from. -/
 def leafHash {K V : Type} [Encodable K] [Encodable V]
     (key : K) (value : V) : ByteArray :=
-  hashBytes (encodeAsBytes key ++ encodeAsBytes value)
+  leafHashWith hashBytes key value
 
 /-- The leaf hash is always exactly 32 bytes. -/
 theorem leafHash_size {K V : Type} [Encodable K] [Encodable V]
     (key : K) (value : V) :
     (leafHash key value).size = 32 :=
   hashBytes_size _
+
+/-- The generic leaf hash at `hashBytes` is `leafHash`. -/
+@[simp, api] theorem leafHashWith_hashBytes {K V : Type} [Encodable K] [Encodable V]
+    (key : K) (value : V) : leafHashWith hashBytes key value = leafHash key value := rfl
 
 /-! ## SMT step -/
 
@@ -692,23 +749,81 @@ and routes through `m.toList`. -/
     is empty, the result is `hashBytes (H_255 ++ H_255)` (the
     canonical "depth-256 empty sub-tree"), computed on the fly
     since `emptySubtreeHashes` only stores depths 0..255. -/
-def smtRootListAux {K V : Type} [BitsKey K] [Encodable K] [Encodable V] :
+def smtRootListAuxIn {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
+    (H : ByteArray → ByteArray) (T : Array ByteArray) :
     Nat → List (K × V) → ByteArray
   | 0, entries =>
     match entries with
-    | [(k, v)] => leafHash k v
-    | _        => emptySubtreeHash 0
+    | [(k, v)] => leafHashWith H k v
+    | _        => emptyAt T 0
   | d + 1, entries =>
     if entries.isEmpty then
       if d + 1 < 256 then
-        emptySubtreeHash (d + 1)
+        emptyAt T (d + 1)
       else
         -- d + 1 ≥ 256: compute the empty sub-tree root on the fly.
-        hashBytes (emptySubtreeHash d ++ emptySubtreeHash d)
+        H (emptyAt T d ++ emptyAt T d)
     else
       let leftEntries  := entries.filter (fun e => ! BitsKey.keyBit e.1 d)
       let rightEntries := entries.filter (fun e => BitsKey.keyBit e.1 d)
-      hashBytes (smtRootListAux d leftEntries ++ smtRootListAux d rightEntries)
+      H (smtRootListAuxIn H T d leftEntries ++ smtRootListAuxIn H T d rightEntries)
+
+/-- The reference SMT root under a hash `H` (remediation plan HP.4a):
+    `smtRootListAuxIn` over `H`'s own empty-subtree table. -/
+def smtRootListAuxWith {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
+    (H : ByteArray → ByteArray) (d : Nat) (entries : List (K × V)) : ByteArray :=
+  smtRootListAuxIn H (emptySubtreeHashesWith H) d entries
+
+/-- The reference SMT root function on a sorted list of
+    `(key, value)` entries: `smtRootListAuxWith` at `hashBytes` (by
+    `rfl`), threaded through the table built once at initialisation.
+    See `smtRootListAuxIn` for the recursion. -/
+def smtRootListAux {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
+    (d : Nat) (entries : List (K × V)) : ByteArray :=
+  smtRootListAuxIn hashBytes emptySubtreeHashes d entries
+
+/-- The table-threaded root over `H`'s own table is the generic root. -/
+@[simp, api] theorem smtRootListAuxIn_emptySubtreeHashesWith {K V : Type} [BitsKey K]
+    [Encodable K] [Encodable V] (H : ByteArray → ByteArray) (d : Nat)
+    (entries : List (K × V)) :
+    smtRootListAuxIn H (emptySubtreeHashesWith H) d entries =
+      smtRootListAuxWith H d entries := rfl
+
+/-- The table-threaded root over the `hashBytes` table is `smtRootListAux`. -/
+@[simp, api] theorem smtRootListAuxIn_emptySubtreeHashes {K V : Type} [BitsKey K]
+    [Encodable K] [Encodable V] (d : Nat) (entries : List (K × V)) :
+    smtRootListAuxIn hashBytes emptySubtreeHashes d entries = smtRootListAux d entries := rfl
+
+/-- The generic root at `hashBytes` is `smtRootListAux`. -/
+@[simp, api] theorem smtRootListAuxWith_hashBytes {K V : Type} [BitsKey K]
+    [Encodable K] [Encodable V] (d : Nat) (entries : List (K × V)) :
+    smtRootListAuxWith hashBytes d entries = smtRootListAux d entries := rfl
+
+/-- `smtRootListAux` at depth 0: a singleton bucket is its leaf, any
+    other bucket the depth-0 empty hash. -/
+@[api] theorem smtRootListAux_zero_eq {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
+    (entries : List (K × V)) :
+    smtRootListAux 0 entries =
+      match entries with
+      | [(k, v)] => leafHash k v
+      | _        => emptySubtreeHash 0 := by
+  unfold smtRootListAux smtRootListAuxIn
+  rfl
+
+/-- `smtRootListAux` at depth `d + 1`: an empty bucket is the
+    canonical empty hash, otherwise the hash of the two halves. -/
+theorem smtRootListAux_succ_eq {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
+    (d : Nat) (entries : List (K × V)) :
+    smtRootListAux (d + 1) entries =
+      if entries.isEmpty then
+        if d + 1 < 256 then emptySubtreeHash (d + 1)
+        else hashBytes (emptySubtreeHash d ++ emptySubtreeHash d)
+      else
+        hashBytes (smtRootListAux d (entries.filter (fun e => ! BitsKey.keyBit e.1 d)) ++
+                   smtRootListAux d (entries.filter (fun e => BitsKey.keyBit e.1 d))) := by
+  unfold smtRootListAux
+  rw [smtRootListAuxIn]
+  rfl
 
 /-- The reference SMT root of a `Std.TreeMap`.  Routes through
     `m.toList` (which produces a list sorted by `compare`) and
@@ -758,7 +873,7 @@ theorem smtRootListAux_size {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
       simp
       exact emptySubtreeHash_size 0 (by decide)
   | succ k _ih =>
-    unfold smtRootListAux
+    rw [smtRootListAux_succ_eq]
     by_cases h_empty : entries.isEmpty
     · simp [h_empty]
       by_cases h_lt : k + 1 < 256

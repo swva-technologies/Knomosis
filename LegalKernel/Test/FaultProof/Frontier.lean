@@ -288,7 +288,7 @@ def tests : List TestCase :=
         let _faithful : ∀ (derived submitted : List CellTag),
             frontierShapeOk derived submitted = true →
             pathSort submitted = frontierOf derived :=
-          fun _ _ h => by simpa [frontierShapeOk] using h
+          fun _ _ h => by simpa [frontierShapeOk_eq] using h
         pure ()
     }
   , { name := "the separation theorem agrees with computation on real keys"

@@ -26,6 +26,7 @@ This module is **not** part of the trusted computing base.
 
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.FaultProof.Cell
+import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
 namespace FaultProof
@@ -359,6 +360,11 @@ theorem cellKeyPreimage_injective (t₁ t₂ : CellTag)
      = (t₂.kindIndex, t₂.keyParts.1, t₂.keyParts.2)
   rw [h_kind, h_a, h_b]
 
+/-- The SMT key for a cell under a hash `H` (remediation plan HP.4a):
+    `H` of the cell's identity pre-image. -/
+def smtCellKeyWith (H : ByteArray → ByteArray) (t : CellTag) : ByteArray :=
+  H (cellKeyPreimage t)
+
 /-- The canonical SMT key for a cell.
 
     `KnomosisStepVM` computes
@@ -366,7 +372,11 @@ theorem cellKeyPreimage_injective (t₁ t₂ : CellTag)
     uint256(keyB)))`, which is this function under the production
     keccak256 binding. -/
 def smtCellKey (t : CellTag) : ByteArray :=
-  LegalKernel.Runtime.hashBytes (cellKeyPreimage t)
+  smtCellKeyWith LegalKernel.Runtime.hashBytes t
+
+/-- The generic cell key at `hashBytes` is `smtCellKey`. -/
+@[simp, api] theorem smtCellKeyWith_hashBytes (t : CellTag) :
+    smtCellKeyWith LegalKernel.Runtime.hashBytes t = smtCellKey t := rfl
 
 /-- The cell key is a 32-byte hash, so it indexes a depth-256 SMT. -/
 theorem smtCellKey_size (t : CellTag) : (smtCellKey t).size = 32 :=

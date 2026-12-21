@@ -119,7 +119,10 @@ import LegalKernel.Test.Runtime.Step
 import LegalKernel.Test.Runtime.BudgetSidecar
 import LegalKernel.Test.Runtime.GasPoolSidecar
 import LegalKernel.Test.Runtime.AmmReserveSidecar
-import LegalKernel.Test.Runtime.RefundRateSidecar
+import LegalKernel.Test.Gen.Case
+import LegalKernel.Test.Gen.Distribution
+import LegalKernel.Test.Gen.Rng
+import LegalKernel.Test.Runtime.BudgetPricingSidecar
 import LegalKernel.Test.Runtime.GenesisKeySidecar
 import LegalKernel.Test.Runtime.BridgeAdmission
 import LegalKernel.Test.Runtime.ExtractEvents
@@ -183,6 +186,7 @@ import LegalKernel.Test.FaultProof.Frontier
 import LegalKernel.Test.Bridge.CrossCheck.MultiProof
 import LegalKernel.Test.Bridge.CrossCheck.ActionsRootBatch
 import LegalKernel.Test.FaultProof.MultiProof
+import LegalKernel.Test.FaultProof.HashGeneric
 import LegalKernel.Test.FaultProof.StepWriteSets
 import LegalKernel.Test.FaultProof.Terminate
 import LegalKernel.Test.FaultProof.SubStep
@@ -340,8 +344,9 @@ def main : IO UInt32 := do
                                     Runtime.GasPoolSidecarTests.tests)
   failed := failed + (← runAll "runtime-amm-reserve-sidecar"
                                     Runtime.AmmReserveSidecarTests.tests)
-  failed := failed + (← runAll "runtime-refund-rate-sidecar"
-                                    Runtime.RefundRateSidecarTests.tests)
+  failed := failed + (← runAll "gen-distribution"  Gen.DistributionTests.tests)
+  failed := failed + (← runAll "runtime-budget-pricing-sidecar"
+                                    Runtime.BudgetPricingSidecarTests.tests)
   failed := failed + (← runAll "runtime-genesis-key-sidecar"
                                     Runtime.GenesisKeySidecarTests.tests)
   failed := failed + (← runAll "runtime-bridge-admission"
@@ -466,6 +471,8 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.Frontier.tests)
   failed := failed + (← runAll "faultproof-multiproof"
                                     LegalKernel.Test.FaultProof.MultiProof.tests)
+  failed := failed + (← runAll "faultproof-hash-generic"
+                                    LegalKernel.Test.FaultProof.HashGeneric.tests)
   failed := failed + (← runAll "crosscheck-smt-multi-proof"
                         LegalKernel.Test.Bridge.CrossCheck.MultiProof.tests)
   failed := failed + (← runAll "crosscheck-actions-root-batch"

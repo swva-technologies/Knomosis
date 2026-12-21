@@ -176,14 +176,14 @@ def budgetGrant (signer : ActorId) (action : Action)
     advance produces, not whether admission would have allowed it —
     admission already happened on L2. -/
 def budgetGateAdmits (es : ExtendedState) (st : SignedAction)
-    (refundRate : ResourceId → Nat) : Bool :=
+    (pricing : BudgetPricing) : Bool :=
   match es.budgetPolicy with
   | .bounded freeTier actionCost currentEpoch =>
       topUpActionBudget_gasCheck st.action st.signer es &&
       depositWithFee_signerCheck st.action st.signer &&
       topUpActionBudgetFor_gate st.action st.signer es &&
-      topUpRoundTripCheck st.action refundRate &&
-      claimBudgetRefund_gate st.action st.signer es refundRate &&
+      topUpPriceCheck st.action pricing &&
+      claimBudgetRefund_gate st.action st.signer es pricing &&
       (st.signer = bridgeActor ||
         (EpochBudgetState.consume es.epochBudgets st.signer currentEpoch freeTier
           (actionCost + refundConsumeExtra st.action)).isSome)
@@ -222,9 +222,9 @@ theorem apply_bridge_admissible_with_budget_eq
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (l2LogIndex : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
-    (refundRate : ResourceId → Nat) :
-    apply_bridge_admissible_with_budget verify P d es st l2LogIndex h refundRate =
-      (if budgetGateAdmits es st refundRate then
+    (pricing : BudgetPricing) :
+    apply_bridge_admissible_with_budget verify P d es st l2LogIndex h pricing =
+      (if budgetGateAdmits es st pricing then
          some (productionApplyBudget es st l2LogIndex)
        else none) := by
   unfold apply_bridge_admissible_with_budget budgetGateAdmits productionApplyBudget
@@ -239,9 +239,9 @@ theorem apply_bridge_admissible_with_budget_eq
     case neg => simp [g₁, g₂]
     by_cases g₃ : topUpActionBudgetFor_gate st.action st.signer es
     case neg => simp [g₁, g₂, g₃]
-    by_cases g₄ : topUpRoundTripCheck st.action refundRate
+    by_cases g₄ : topUpPriceCheck st.action pricing
     case neg => simp [g₁, g₂, g₃, g₄]
-    by_cases g₅ : claimBudgetRefund_gate st.action st.signer es refundRate
+    by_cases g₅ : claimBudgetRefund_gate st.action st.signer es pricing
     case neg => simp [g₁, g₂, g₃, g₄, g₅]
     simp only [g₁, g₂, g₃, g₄, g₅, Bool.true_and, Bool.and_true]
     by_cases hb : st.signer = bridgeActor

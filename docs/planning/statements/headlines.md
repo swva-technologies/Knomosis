@@ -354,6 +354,15 @@ status: baseline
       (x2 ≠ 1 ∨ x4 = LegalKernel.Bridge.sequencerActor ∧ x5 ≤ x1)
 ```
 
+## LegalKernel.Bridge.ammReservePolicy_permits_iff
+status: baseline
+```lean
+∀ (x0 : LegalKernel.Authority.Action),
+  LegalKernel.Authority.LocalPolicy.permits LegalKernel.Bridge.ammReserveActor x0
+      LegalKernel.Bridge.ammReservePolicy ↔
+    False
+```
+
 ## LegalKernel.Bridge.eip712Wrap_injective
 status: baseline
 ```lean
@@ -394,15 +403,6 @@ status: baseline
     ∀ (x5 : LegalKernel.ResourceId),
       LegalKernel.Bridge.totalDeposited x3 x5 =
         LegalKernel.Bridge.totalWithdrawn x3 x5 + LegalKernel.Bridge.bridgeEscrowBalance x3 x5
-```
-
-## LegalKernel.Bridge.ammReservePolicy_permits_iff
-status: baseline
-```lean
-∀ (x0 : LegalKernel.Authority.Action),
-  LegalKernel.Authority.LocalPolicy.permits LegalKernel.Bridge.ammReserveActor x0
-      LegalKernel.Bridge.ammReservePolicy ↔
-    False
 ```
 
 ## LegalKernel.Bridge.pool_drain_bounded_by_action_count_per_resource
@@ -750,12 +750,13 @@ status: baseline
 ```
 
 ## LegalKernel.FaultProof.apply_bridge_admissible_with_budget_eq
-status: baseline
+status: proposed
 ```lean
 ∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
   (x1 : LegalKernel.Authority.AuthorityPolicy) (x2 : ByteArray)
   (x3 : LegalKernel.Authority.ExtendedState) (x4 : LegalKernel.Authority.SignedAction) (x5 : Nat)
-  (x6 : LegalKernel.Bridge.BridgeAdmissibleWith x0 x1 x2 x3 x4) (x7 : LegalKernel.ResourceId → Nat),
+  (x6 : LegalKernel.Bridge.BridgeAdmissibleWith x0 x1 x2 x3 x4)
+  (x7 : LegalKernel.Authority.BudgetPricing),
   LegalKernel.Bridge.apply_bridge_admissible_with_budget x0 x1 x2 x3 x4 x5 x6 x7 =
     if LegalKernel.FaultProof.budgetGateAdmits x3 x4 x7 = Bool.true then
       Option.some (LegalKernel.FaultProof.productionApplyBudget x3 x4 x5)

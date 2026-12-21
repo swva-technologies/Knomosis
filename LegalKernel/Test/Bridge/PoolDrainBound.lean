@@ -875,8 +875,10 @@ def tests : List TestCase :=
               (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount)
               (rLeg : LegalKernel.ResourceId) (idx : Nat)
               (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h =
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
+                    pricing =
                   Option.some es' →
                 st.signer = LegalKernel.Bridge.gasPoolActor →
                   LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
@@ -894,8 +896,10 @@ def tests : List TestCase :=
               (es : LegalKernel.Authority.ExtendedState)
               (st : LegalKernel.Authority.SignedAction) (rLeg : LegalKernel.ResourceId)
               (idx : Nat) (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h =
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
+                    pricing =
                   Option.some es' →
                 LegalKernel.Bridge.Action.doesNotDebitPoolAt rLeg st.signer st.action →
                   LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
@@ -910,8 +914,10 @@ def tests : List TestCase :=
               (es : LegalKernel.Authority.ExtendedState)
               (st : LegalKernel.Authority.SignedAction) (idx : Nat)
               (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h =
+              LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
+                    pricing =
                   Option.some es' →
                 es'.base =
                   (LegalKernel.Authority.apply_admissible_with verify P d es st

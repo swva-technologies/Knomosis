@@ -79,9 +79,73 @@ impl BudgetPolicy {
     }
 }
 
+/// The deployment's budget price list (GP.9.1 refunds, CB.6 pricing),
+/// mirroring Lean's `Authority.BudgetPricing`.  Per gas leg (ETH at
+/// resource 0, BOLD at resource 1): the refund rate a
+/// `claimBudgetRefund` is pinned to (`0` = refunds off), the mint price
+/// floor every top-up pays per budget unit (at least `1`), and the cap
+/// on one refund's payout (`0` admits no refund).  The host forwards it
+/// to the `knomosis` binary, which does the authoritative gating and
+/// pins it per log in the `<log>.budgetpricingcfg` sidecar.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BudgetPricing {
+    /// `--wei-per-budget-unit-eth`: ETH-leg refund rate.
+    pub refund_rate_eth: u64,
+    /// `--wei-per-budget-unit-bold`: BOLD-leg refund rate.
+    pub refund_rate_bold: u64,
+    /// `--budget-unit-price-eth`: ETH-leg mint price per budget unit.
+    pub mint_price_eth: u64,
+    /// `--budget-unit-price-bold`: BOLD-leg mint price per budget unit.
+    pub mint_price_bold: u64,
+    /// `--max-refund-per-action-eth`: ETH-leg cap on one refund's payout.
+    pub refund_cap_eth: u64,
+    /// `--max-refund-per-action-bold`: BOLD-leg cap on one refund's payout.
+    pub refund_cap_bold: u64,
+}
+
+impl Default for BudgetPricing {
+    /// The binary's default: refunds off, price 1 on both legs, no cap.
+    fn default() -> Self {
+        Self {
+            refund_rate_eth: 0,
+            refund_rate_bold: 0,
+            mint_price_eth: 1,
+            mint_price_bold: 1,
+            refund_cap_eth: 0,
+            refund_cap_bold: 0,
+        }
+    }
+}
+
+impl BudgetPricing {
+    /// The `knomosis` CLI flags carrying this price list, in order.
+    #[must_use]
+    pub fn flags(&self) -> [(&'static str, u64); 6] {
+        [
+            ("--wei-per-budget-unit-eth", self.refund_rate_eth),
+            ("--wei-per-budget-unit-bold", self.refund_rate_bold),
+            ("--budget-unit-price-eth", self.mint_price_eth),
+            ("--budget-unit-price-bold", self.mint_price_bold),
+            ("--max-refund-per-action-eth", self.refund_cap_eth),
+            ("--max-refund-per-action-bold", self.refund_cap_bold),
+        ]
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::BudgetPolicy;
+    use super::{BudgetPolicy, BudgetPricing};
+
+    /// The default price list matches the binary's: refunds off, price 1.
+    #[test]
+    fn budget_pricing_default_matches_binary() {
+        let p = BudgetPricing::default();
+        assert_eq!(p.mint_price_eth, 1);
+        assert_eq!(p.mint_price_bold, 1);
+        assert_eq!(p.refund_rate_eth + p.refund_rate_bold, 0);
+        assert_eq!(p.refund_cap_eth + p.refund_cap_bold, 0);
+        assert_eq!(p.flags().len(), 6);
+    }
 
     /// `mk_bounded` clamps a zero action cost to 1 and keeps the rest.
     #[test]

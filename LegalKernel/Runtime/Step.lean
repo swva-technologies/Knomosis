@@ -68,7 +68,7 @@ structure RuntimeConfig where
   /-- Admitted log entries per budget epoch; `0` disables advancement. -/
   epochLength  : Nat := 0
   /-- The trusted per-resource budget-to-gas refund rate (GP.9.1). -/
-  refundRate   : ResourceId → Nat := fun _ => 0
+  pricing : BudgetPricing := {}
 
 /-! ## Errors -/
 
@@ -110,7 +110,7 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
   let esEff := cfg.effectiveState es idx
   if h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId esEff st then
     match apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
-            esEff st idx h cfg.refundRate with
+            esEff st idx h cfg.pricing with
     | some es' => .ok es'
     | none     => .error .budgetRejected
   else
@@ -126,7 +126,7 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
       ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
               (cfg.effectiveState es idx) st,
         apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
-          (cfg.effectiveState es idx) st idx h cfg.refundRate = some es' := by
+          (cfg.effectiveState es idx) st idx h cfg.pricing = some es' := by
   unfold runtimeStep
   by_cases hAdm : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
                     (cfg.effectiveState es idx) st
@@ -136,7 +136,7 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
       refine ⟨hAdm, ?_⟩
       revert hok
       cases apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
-              (cfg.effectiveState es idx) st idx hAdm cfg.refundRate with
+              (cfg.effectiveState es idx) st idx hAdm cfg.pricing with
       | none => intro hok; cases hok
       | some x => intro hok; cases hok; rfl
     · rintro ⟨_, happ⟩
@@ -164,6 +164,48 @@ def runtimeFold (cfg : RuntimeConfig) : ReplayPoint → List SignedAction → Re
     match runtimeStep cfg p.state p.idx st with
     | .ok es'  => runtimeFold cfg ⟨p.idx + 1, es'⟩ rest
     | .error _ => runtimeFold cfg p rest
+
+/-- The submissions `runtimeFold` accepts, in order: exactly what the
+    runtime appends to its log (`Runtime.Loop.processSignedActionWith`
+    writes an entry on `.ok` only). -/
+def runtimeFoldLogged (cfg : RuntimeConfig) : ReplayPoint → List SignedAction → List SignedAction
+  | _, [] => []
+  | p, st :: rest =>
+    match runtimeStep cfg p.state p.idx st with
+    | .ok es'  => st :: runtimeFoldLogged cfg ⟨p.idx + 1, es'⟩ rest
+    | .error _ => runtimeFoldLogged cfg p rest
+
+/-- The log index the fold reaches is its starting index plus the
+    number of logged submissions.  Strategy: induction on the
+    submissions, generalising the starting point. -/
+@[api] theorem runtimeFold_idx_eq (cfg : RuntimeConfig) (p : ReplayPoint)
+    (l : List SignedAction) :
+    (runtimeFold cfg p l).idx = p.idx + (runtimeFoldLogged cfg p l).length := by
+  induction l generalizing p with
+  | nil => rfl
+  | cons st rest ih =>
+    simp only [runtimeFold, runtimeFoldLogged]
+    split
+    · rw [ih]; simp only [List.length_cons]; omega
+    · exact ih p
+
+/-- Every logged submission was accepted by `runtimeStep` at some point
+    of the fold.  Strategy: induction on the submissions; a logged
+    entry is either the head (accepted at `p`) or logged by the rest. -/
+@[api] theorem runtimeFoldLogged_accepted (cfg : RuntimeConfig) (p : ReplayPoint)
+    (l : List SignedAction) (st : SignedAction) (hmem : st ∈ runtimeFoldLogged cfg p l) :
+    ∃ (es : ExtendedState) (idx : Nat) (es' : ExtendedState),
+      runtimeStep cfg es idx st = .ok es' := by
+  induction l generalizing p with
+  | nil => simp [runtimeFoldLogged] at hmem
+  | cons hd rest ih =>
+    simp only [runtimeFoldLogged] at hmem
+    split at hmem
+    · rename_i es' hok
+      rcases List.mem_cons.mp hmem with heq | hrest
+      · subst heq; exact ⟨p.state, p.idx, es', hok⟩
+      · exact ih _ hrest
+    · exact ih p hmem
 
 /-- The state a runtime reaches from `genesis` after the submissions
     `log`, starting at log index 0. -/

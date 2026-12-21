@@ -458,7 +458,8 @@ def mkBridgeWitness
    fun _ _ heq => by simp at heq,
    fun hbo => by simp [Action.isBridgeOnly] at hbo,
    fun _ _ _ _ heq => by simp at heq,
-   fun _ _ _ _ _ _ heq => by simp at heq⟩
+   fun _ _ _ _ _ _ heq => by simp at heq,
+   fun _ => by simp [Action.tag, bulkTags]⟩
 
 /-- Admit through the bridge-aware budget gate, throwing on a
     test-setup `AdmissibleWith` failure. -/
@@ -1205,13 +1206,13 @@ def bridgeAgreementApi : TestCase := {
           (es : LegalKernel.Authority.ExtendedState)
           (st : LegalKernel.Authority.SignedAction) (idx : Nat)
           (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-          (refundRate : optParam (LegalKernel.ResourceId → Nat) fun _ => 0),
+          (pricing : optParam LegalKernel.Authority.BudgetPricing {}),
           Option.map (fun e => e.epochBudgets)
               (LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
-                refundRate) =
+                pricing) =
             Option.map (fun e => e.epochBudgets)
               (LegalKernel.Authority.apply_admissible_with_budget verify P d es st
-                (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h) refundRate) :=
+                (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h) pricing) :=
       @LegalKernel.Bridge.apply_bridge_admissible_with_budget_epochBudgets_eq
     let _ :
         ∀
@@ -1222,12 +1223,12 @@ def bridgeAgreementApi : TestCase := {
           (es : LegalKernel.Authority.ExtendedState)
           (st : LegalKernel.Authority.SignedAction) (idx : Nat)
           (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-          (refundRate : optParam (LegalKernel.ResourceId → Nat) fun _ => 0),
+          (pricing : optParam LegalKernel.Authority.BudgetPricing {}),
           LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
-                refundRate =
+                pricing =
               Option.none ↔
             LegalKernel.Authority.apply_admissible_with_budget verify P d es st
-                (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h) refundRate =
+                (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h) pricing =
               Option.none :=
       @LegalKernel.Bridge.apply_bridge_admissible_with_budget_none_iff
     let _ :
@@ -1239,15 +1240,15 @@ def bridgeAgreementApi : TestCase := {
           (es : LegalKernel.Authority.ExtendedState)
           (st : LegalKernel.Authority.SignedAction) (idx : Nat)
           (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-          (refundRate : LegalKernel.ResourceId → Nat)
+          (pricing : LegalKernel.Authority.BudgetPricing)
           (es' : LegalKernel.Authority.ExtendedState),
           LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
-                refundRate =
+                pricing =
               Option.some es' →
             ∃ esK,
               LegalKernel.Authority.apply_admissible_with_budget verify P d es st
                     (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h)
-                    refundRate =
+                    pricing =
                   Option.some esK ∧
                 esK.epochBudgets = es'.epochBudgets :=
       @LegalKernel.Bridge.apply_bridge_admissible_with_budget_kernel_epochBudgets
