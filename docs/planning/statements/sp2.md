@@ -44,6 +44,9 @@ and `statement_check` holds it there.
 | `BridgeBackedPolicy bridged t` | PT.1, CB.2 | As merged (`Authority/PolicyTable.lean`), now covering `burn` (question 3) |
 | `PoolPricedPolicy P rLeg` | CB.5 | No signer other than `gasPoolActor` is authorised an action that debits the pool on `rLeg` except a refund (question 5) |
 | `SignedAction.depositId?` | CB.5 | The deposit id of a `deposit` or `depositWithFee`, `none` otherwise |
+| `BridgeGenesisOk bridged es` | CB.3 | `WithdrawalsMonotonic es` and, for every `r ∈ bridged`, `totalWithdrawn es r + TotalSupply es.base r = totalDeposited es r` |
+| `genesisWithKeys keys` | CB.3 | `genesisExtended` with the registry seeded from `keys`, as the binary's `--genesis-key` does; the empty registry of `genesisExtended` admits nothing |
+| `HeadRoom es k` | BD.3 | Every 8-byte head of `es` (each signer's expected nonce, `nextWdId`, the budget epoch) is at most `2^64 - 1 - k`, so `k` more steps cannot overflow one |
 
 ## Questions for the reviewer
 
@@ -412,6 +415,7 @@ theorem bridgeConserves_step_of_bridgeBacked
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState) (st : SignedAction)
     (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
     (hc : st.action.supplyClass = .bridgeBacked) (r : ResourceId)
+    (hmono : WithdrawalsMonotonic es)
     (hcons : totalWithdrawn es r + TotalSupply es.base r = totalDeposited es r) :
     let es' := apply_bridge_admissible_with verify P d es st idx h
     totalWithdrawn es' r + TotalSupply es'.base r = totalDeposited es' r
@@ -426,6 +430,10 @@ theorem bridgeConserves_step_of_bridgeBacked
   fault-proof metadata actions, top-ups and refunds; the backed class
   is deposit, depositWithFee and withdraw.  `supplyClass_unbacked_iff`
   ties the class to the table check so CB.2 and CB.3 speak of one set.
+  `hmono` is needed: without it a withdrawal can overwrite a pending
+  entry whose id equals `nextWdId`, and recorded withdrawals fall
+  while supply falls too (`bridgeConserves_step` carries the same
+  hypothesis); `withdrawalsMonotonic_step` keeps it along the trace.
 
 ### `chain_conserves`
 status: proposed · unit: CB.3
@@ -435,17 +443,18 @@ theorem chain_conserves (cfg : RuntimeConfig) (bridged : List ResourceId)
     (t : PolicyTable) (hpol : cfg.policy = t.toPolicy)
     (hbb : BridgeBackedPolicy bridged t)
     (p q : ReplayPoint) (h : RuntimeReachable cfg p q)
-    (r : ResourceId) (hr : r ∈ bridged)
-    (hgen : totalWithdrawn p.state r + TotalSupply p.state.base r = totalDeposited p.state r) :
-    totalWithdrawn q.state r + TotalSupply q.state.base r = totalDeposited q.state r
+    (hgen : BridgeGenesisOk bridged p.state) :
+    BridgeGenesisOk bridged q.state
 ```
 
-- **Witness.**  A trace from `genesisExtended` mixing a deposit, a
-  transfer, a swap, a top-up and a withdrawal under a bridge-backed
-  table.
+- **Witness.**  A trace from `genesisWithKeys` (the bridge actor and
+  one user registered) mixing a deposit, a transfer, a swap, a top-up
+  and a withdrawal under a bridge-backed table.
 - **Consumer.**  CB.4; replaces `bridge_chain_conserves` as the CA
   headline.
-- **Notes.**  The genesis hypothesis is per resource, so a genesis
+- **Notes.**  The conclusion carries `WithdrawalsMonotonic` along
+  with the equation, so the statement is its own induction invariant.
+  The equation is required only for bridged resources, so a genesis
   that pre-mints an unbridged resource is allowed.  Conservation is
   per bridged resource only: an unbridged resource may be minted by
   policy.
@@ -456,22 +465,32 @@ status: proposed · unit: CB.4
 ```lean
 theorem chain_solvent (cfg : RuntimeConfig) (bridged : List ResourceId)
     (t : PolicyTable) (hpol : cfg.policy = t.toPolicy)
-    (hbb : BridgeBackedPolicy bridged t) (log : List SignedAction)
+    (hbb : BridgeBackedPolicy bridged t) (genesis : ExtendedState)
+    (hgen : BridgeGenesisOk bridged genesis) (log : List SignedAction)
     (r : ResourceId) (hr : r ∈ bridged) :
-    totalWithdrawn (runtimeReplay cfg genesisExtended log) r ≤
-      totalDeposited (runtimeReplay cfg genesisExtended log) r
+    totalWithdrawn (runtimeReplay cfg genesis log) r ≤
+      totalDeposited (runtimeReplay cfg genesis log) r
 
 theorem chain_accounting_equation (cfg : RuntimeConfig) (bridged : List ResourceId)
     (t : PolicyTable) (hpol : cfg.policy = t.toPolicy)
-    (hbb : BridgeBackedPolicy bridged t) (log : List SignedAction)
+    (hbb : BridgeBackedPolicy bridged t) (genesis : ExtendedState)
+    (hgen : BridgeGenesisOk bridged genesis) (log : List SignedAction)
     (r : ResourceId) (hr : r ∈ bridged) :
-    let es := runtimeReplay cfg genesisExtended log
+    let es := runtimeReplay cfg genesis log
     totalDeposited es r = totalWithdrawn es r + bridgeEscrowBalance es r
 ```
 
-- **Witness.**  The trace of `chain_conserves`.
+- **Witness.**  The trace of `chain_conserves`, from
+  `genesisWithKeys`, where every entry is accepted (the witness checks
+  `runtimeFoldLogged` returns the whole log, so the result is not the
+  empty replay).
 - **Consumer.**  Replace `bridgeReachable_solvent` and
   `bridge_chain_accounting_equation` as headlines; `TRUST_MODEL.md`.
+- **Notes.**  Stated over a genesis parameter, not `genesisExtended`:
+  its registry is empty and `AdmissibleWith` needs a registered
+  signer, so from it every submission is rejected and the statements
+  would hold only of the empty state.  `genesisWithKeys keys`
+  satisfies `BridgeGenesisOk` for every `bridged`.
 
 ### `nonce_never_reused`
 status: proposed · unit: CB.5
@@ -544,17 +563,22 @@ status: proposed · unit: BD.3
 ```lean
 theorem canonicalBounds_of_runtimeReachable (cfg : RuntimeConfig)
     (p q : ReplayPoint) (hgen : p.state.CanonicalBounds)
-    (h : RuntimeReachable cfg p q) (hlen : q.idx < 2 ^ 64) :
+    (hroom : HeadRoom p.state (q.idx - p.idx))
+    (h : RuntimeReachable cfg p q) :
     q.state.CanonicalBounds
 ```
 
-- **Witness.**  The trace of `chain_conserves` from `genesisExtended`.
+- **Witness.**  The trace of `chain_conserves` from `genesisWithKeys`.
 - **Consumer.**  `commitExtendedState_determines_cells` and VS.6 lose
   their `CanonicalBounds` hypothesis for reachable states; GM.3's
   restatement over `runtimeReplay`.
-- **Notes.**  `hlen` is the trace-length bound the 8-byte heads need
-  (nonces and indices are bounded by the number of logged steps);
-  BD.2a adds the admission conjuncts for the fields nothing else
+- **Notes.**  `hroom` is the trace-length bound the 8-byte heads
+  need, measured from the starting state: each step raises a head by
+  at most one (`expectsNonce_le_of_reachableIn` bounds a nonce by its
+  initial value plus the step count), so a canonical start whose nonce
+  is already `2^64 - 1` is excluded rather than overflowing.  From a
+  genesis whose heads are zero, `HeadRoom` is `q.idx < 2^64`.  BD.2a
+  adds the admission conjuncts for the fields nothing else
   bounds, so no other hypothesis appears.
 
 ### `stateCellsWellFormed_of_runtimeReachable`
