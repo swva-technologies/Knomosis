@@ -112,26 +112,23 @@ structure RuntimeState where
       via `ExtendedState.withAdvancedEpoch`; deterministic on replay
       because it is a pure function of the log index. -/
   epochLength : Nat := 0
-  /-- GP.9.1: the deployment's TRUSTED per-resource budget→gas refund
-      exchange rate (`weiPerBudgetUnit` per `ResourceId`).  The
-      `claimBudgetRefund` admission gate pins a refund's
-      `weiPerBudgetUnit` field to this rate, so a claimant cannot
-      inflate their own payout.  Defaults to `fun _ => 0` — refunds
-      DISABLED (a refund must then carry `weiPerBudgetUnit = 0`,
-      yielding a zero payout); a deployment that offers refunds supplies
-      the calibrated ETH / BOLD rate (the same rate its GP.5.1 / GP.5.4
-      deposit grant used).  This is admission CONFIG (like `policy` /
-      `deploymentId`), NOT persisted state: the kernel refund step uses
-      the action's logged `weiPerBudgetUnit` field, so replay /
-      fault-proof remain deterministic regardless of this rate. -/
-  refundRate : ResourceId → Nat := fun _ => 0
+  /-- GP.9.1 / CB.6: the deployment's TRUSTED budget price list
+      (`Authority.BudgetPricing`): per gas leg, the refund rate a
+      `claimBudgetRefund` is pinned to, the mint price floor every
+      top-up pays per budget unit, and the per-action refund cap.
+      Defaults to refunds off and price `1`.  This is admission CONFIG
+      (like `policy` / `deploymentId`), NOT persisted state: the kernel
+      steps use the actions' logged amounts, so replay and fault proofs
+      are deterministic; the `<log>.budgetpricingcfg` sidecar pins it per
+      log. -/
+  pricing : BudgetPricing := {}
 
 /-- The step configuration this runtime state carries, with the
     signature verifier `verify` (RX.1). -/
 def RuntimeState.config (rs : RuntimeState)
     (verify : PublicKey → ByteArray → Signature → Bool) : RuntimeConfig :=
   { verify, policy := rs.policy, deploymentId := rs.deploymentId,
-    epochLength := rs.epochLength, refundRate := rs.refundRate }
+    epochLength := rs.epochLength, pricing := rs.pricing }
 
 /-- The runtime state after `st` was accepted into `newState` and
     logged as `entry`. -/
@@ -303,7 +300,7 @@ def bootstrapWith
     (logPath : System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
     (epochLength : Nat := 0)
-    (refundRate : ResourceId → Nat := fun _ => 0) :
+    (pricing : BudgetPricing := {}) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) := do
   let (entries, frameErr) ← loadAndTruncate logPath
   -- GP.6.2: replay under the same epoch schedule the runtime used so
@@ -320,7 +317,7 @@ def bootstrapWith
   -- verified them against the wrong domain — the flag was accepted,
   -- stored in the returned `RuntimeState`, and then ignored for the
   -- one operation that consumes it.
-  match replayWith verify deploymentId policy genesis entries epochLength refundRate with
+  match replayWith verify deploymentId policy genesis entries epochLength pricing with
   | .ok finalState =>
     let prevHash :=
       match entries.reverse with
@@ -334,7 +331,7 @@ def bootstrapWith
       , logPath      := logPath
       , deploymentId := deploymentId
       , epochLength  := epochLength
-      , refundRate   := refundRate }
+      , pricing   := pricing }
     pure (.ok (rs, frameErr))
   | .error e =>
     pure (.error (.replay e))
@@ -347,9 +344,9 @@ def bootstrap
     (logPath : System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
     (epochLength : Nat := 0)
-    (refundRate : ResourceId → Nat := fun _ => 0) :
+    (pricing : BudgetPricing := {}) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) :=
-  bootstrapWith Verify policy genesis logPath deploymentId epochLength refundRate
+  bootstrapWith Verify policy genesis logPath deploymentId epochLength pricing
 
 /-- Bootstrap a replica from a snapshot plus the runtime's full log
     file at `logPath`.  Like `bootstrap`, but starts from the
@@ -382,7 +379,7 @@ def bootstrapFromSnapshotWith
     (logPath : System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
     (epochLength : Nat := 0)
-    (refundRate : ResourceId → Nat := fun _ => 0) :
+    (pricing : BudgetPricing := {}) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) := do
   match restoreSnapshot snap with
   | .ok (state, seedHash, baseIdx) =>
@@ -418,7 +415,7 @@ def bootstrapFromSnapshotWith
         -- admitted `claimBudgetRefund` actions would be re-verified at
         -- rate 0 and rejected.  `replayFromSeedWith` takes both.
         match replayFromSeedWith verify deploymentId policy seedHash state tail
-                baseIdx epochLength refundRate with
+                baseIdx epochLength pricing with
         | .ok finalState =>
           let prevHash :=
             match tail.reverse with
@@ -435,7 +432,7 @@ def bootstrapFromSnapshotWith
               -- Set explicitly rather than defaulted: the returned
               -- state must carry the rate the tail was replayed under,
               -- or the next `step` would admit at a different one.
-            , refundRate   := refundRate }
+            , pricing   := pricing }
           pure (.ok (rs, frameErr))
         | .error e =>
           pure (.error (.replay e))
@@ -452,10 +449,10 @@ def bootstrapFromSnapshot
     (logPath : System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
     (epochLength : Nat := 0)
-    (refundRate : ResourceId → Nat := fun _ => 0) :
+    (pricing : BudgetPricing := {}) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) :=
   bootstrapFromSnapshotWith Verify policy snap logPath deploymentId
-    epochLength refundRate
+    epochLength pricing
 
 /-! ## Convenience: process a list of signed actions in sequence
 

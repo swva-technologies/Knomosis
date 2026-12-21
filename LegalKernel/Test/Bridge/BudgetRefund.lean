@@ -34,6 +34,7 @@ and its accounting layer (`LegalKernel/Bridge/BudgetRefund.lean`).  Coverage:
 import LegalKernel.Bridge.BudgetRefund
 import LegalKernel.Authority.SignedAction
 import LegalKernel.Bridge.Admissible
+import LegalKernel.Bridge.RefundDrainBound
 import LegalKernel.Test.Framework
 import LegalKernel.Test.MockCrypto
 
@@ -79,7 +80,7 @@ def emptyPool : State :=
 
 /-- The deployment's trusted refund rate: `1` wei per budget unit on
     the ETH leg, `0` (refunds disabled) elsewhere. -/
-def trustedRate : ResourceId → Nat := fun r => if r = 0 then 1 else 0
+def trustedRate : BudgetPricing := { refundRateEth := 1, refundCapEth := 1000000 }
 
 /-- The genesis budget policy used by the admission-gate fixtures:
     free tier `10`, action cost `1`, epoch `0` — so an actor with
@@ -100,7 +101,8 @@ def deploymentId : ByteArray := ByteArray.mk #[0x9A, 0x50]
 
 /-- An ACTIVE refund rate: 5 wei per budget unit on the ETH leg
     (resource 0), 0 (disabled) elsewhere. -/
-def refundRateActive : ResourceId → Nat := fun r => if r = 0 then 5 else 0
+def refundRateActive : BudgetPricing :=
+  { refundRateEth := 5, mintPriceEth := 5, refundCapEth := 1000000 }
 
 /-- The end-to-end admission fixture: like `es`, but with the claimant
     REGISTERED (so `AdmissibleWith` holds and a signed refund can be
@@ -247,12 +249,11 @@ def tests : List TestCase :=
     }
   , { name := "refund gate REJECTS a non-canonical gas resource (review-fix pin)"
     , body := do
-        -- A CUSTOM refundRate blessing resource 2 (rate 1) would, absent
-        -- the canonical-resource pin, admit a refund there (the rate
-        -- matches and is ≥ 1) and let the pool's resource-2 balance be
-        -- drained.  The kernel pin rejects it regardless of the rate
-        -- function (the gas pool operates only at resources 0 / 1).
-        let blessAll : ResourceId → Nat := fun _ => 1
+        -- A refund at resource 2 is refused even with refunds on: the
+        -- gas pool operates only at resources 0 / 1, and the price list
+        -- has no rate off those legs.
+        let blessAll : BudgetPricing :=
+          { refundRateEth := 1, refundCapEth := 1000000, refundCapBold := 1000000 }
         assert (! claimBudgetRefund_gate (.claimBudgetRefund 2 89 1 gasPoolActor)
           claimant es blessAll) "non-canonical resource 2 rejected despite a blessing rate"
     }
@@ -280,7 +281,24 @@ def tests : List TestCase :=
         -- rate must match for the solvency conjunct to be the binding one;
         -- use a 2-wei rate (and a matching refundRate) so 89 × 2 = 178 > 100.
         assert (! claimBudgetRefund_gate (.claimBudgetRefund gasResource 89 2 gasPoolActor)
-          claimant esThin (fun r => if r = 0 then 2 else 0)) "insolvent pool rejected"
+          claimant esThin ({ refundRateEth := 2, refundCapEth := 1000000 } : BudgetPricing)) "insolvent pool rejected"
+    }
+  , { name := "refund gate REJECTS a payout over the per-action cap (CB.6, A22-12)"
+    , body := do
+        -- 89 units at 1 wei = 89 > cap 88: rejected.  The same refund under
+        -- cap 89 (every other conjunct unchanged) is admitted, so the cap
+        -- conjunct is the one that binds.
+        let capped : BudgetPricing := { refundRateEth := 1, refundCapEth := 88 }
+        let atCap : BudgetPricing := { refundRateEth := 1, refundCapEth := 89 }
+        assert (! claimBudgetRefund_gate (.claimBudgetRefund gasResource 89 1 gasPoolActor)
+          claimant es capped) "payout over the cap rejected"
+        assert (claimBudgetRefund_gate (.claimBudgetRefund gasResource 89 1 gasPoolActor)
+          claimant es atCap) "payout at the cap admitted"
+        -- With refunds on but no cap configured (the default 0), nothing
+        -- is refundable: enabling refunds takes an explicit cap.
+        let noCap : BudgetPricing := { refundRateEth := 1 }
+        assert (! claimBudgetRefund_gate (.claimBudgetRefund gasResource 1 1 gasPoolActor)
+          claimant es noCap) "no cap configured: no refund"
     }
   , { name := "refund gate REJECTS a zero-unit refund and a bridge / self-pool signer"
     , body := do
@@ -306,7 +324,7 @@ def tests : List TestCase :=
         -- requires ≥ 1 — so the refund is REJECTED, not admitted as a
         -- budget-burning zero-payout no-op.
         assert (! claimBudgetRefund_gate (.claimBudgetRefund gasResource 89 0 gasPoolActor)
-          claimant es (fun _ => 0)) "rate-0 refund rejected (not budget-burned)"
+          claimant es ({} : BudgetPricing)) "rate-0 refund rejected (not budget-burned)"
         -- A BOLD-leg refund under an ETH-only active rate (BOLD rate 0).
         assert (! claimBudgetRefund_gate (.claimBudgetRefund 1 89 0 gasPoolActor)
           claimant es refundRateActive) "BOLD-leg refund rejected when BOLD rate is 0"
@@ -350,7 +368,7 @@ def tests : List TestCase :=
             -- ⇒ rate pin forces weiPerBudgetUnit = 5 ≠ 0 ⇒ gate rejects;
             -- the budget is NOT consumed (admission returns none).
             match apply_admissible_with_budget mockVerify AuthorityPolicy.unrestricted
-                    deploymentId esAdmit st h (fun _ => 0) with
+                    deploymentId esAdmit st h ({} : BudgetPricing) with
             | some _ => assert false "refund must be rejected when refunds are disabled"
             | none => pure ()
         | .isFalse _ => assert false "AdmissibleWith should hold (claimant registered + signed)"
@@ -417,34 +435,42 @@ def tests : List TestCase :=
               esAdmit st)) with
         | .isTrue hb =>
             match apply_bridge_admissible_with_budget mockVerify AuthorityPolicy.unrestricted
-                    deploymentId esAdmit st 0 hb (fun _ => 0) with
+                    deploymentId esAdmit st 0 hb ({} : BudgetPricing) with
             | some _ => assert false "bridge refund must be rejected when refunds are disabled"
             | none => pure ()
         | .isFalse _ =>
             assert false "BridgeAdmissibleWith should hold (refund is not bridge-only; claimant registered)"
     }
   , -- ## Round-trip non-profitability seal (the topUp → refund economic gate)
-    { name := "round-trip gate: rejects cheap mint, accepts fair price, vacuous at the disabled rate"
+    { name := "price gate: rejects cheap mint, accepts fair price, floor binds at the default price list"
     , body := do
-        let rate : ResourceId → Nat := fun r => if r = 0 then 30 else 0
+        let rate : BudgetPricing := { refundRateEth := 30, mintPriceEth := 30, refundCapEth := 1000000 }
         -- Minting 5 budget units for 100 gas: at rate 30 those units would
         -- refund for 5 × 30 = 150 > 100 — a pool-drain.  Rejected.
-        assert (! Authority.topUpRoundTripCheck (.topUpActionBudget 0 100 5 gasPoolActor) rate)
+        assert (! Authority.topUpPriceCheck (.topUpActionBudget 0 100 5 gasPoolActor) rate)
           "cheap mint rejected (5 × 30 = 150 > 100)"
         -- Minting 3 units for 100 gas: 3 × 30 = 90 ≤ 100 — non-profitable.
-        assert (Authority.topUpRoundTripCheck (.topUpActionBudget 0 100 3 gasPoolActor) rate)
+        assert (Authority.topUpPriceCheck (.topUpActionBudget 0 100 3 gasPoolActor) rate)
           "fair price accepted (3 × 30 = 90 ≤ 100)"
-        -- At the disabled default rate the gate is vacuous, even for a huge
-        -- mint — the pre-GP.9.1 behaviour (backward compatibility).
-        assert (Authority.topUpRoundTripCheck
-            (.topUpActionBudget 0 1 1000000 gasPoolActor) (fun _ => 0))
-          "vacuous at the disabled default rate (huge mint admitted)"
+        -- CB.6 (A22-08 / A22-10): at the default price list (refunds off,
+        -- price 1) one wei no longer mints the per-action maximum.
+        assert (! Authority.topUpPriceCheck
+            (.topUpActionBudget 0 1 1000000 gasPoolActor) ({} : BudgetPricing))
+          "1 wei cannot mint 10^6 units at the default price list"
+        -- Negative control: the round-trip conjunct ALONE (the whole
+        -- pre-CB.6 gate) admits that mint, so the floor is what stops it.
+        assert (decide (1000000 * ({} : BudgetPricing).refundRate 0 ≤ 1))
+          "without the floor the cheap mint passes"
+        -- At the default price the mint is one unit per wei.
+        assert (Authority.topUpPriceCheck
+            (.topUpActionBudget 0 1000000 1000000 gasPoolActor) ({} : BudgetPricing))
+          "10^6 wei mints 10^6 units at price 1"
         -- The delegated top-up carries the SAME constraint.
-        assert (! Authority.topUpRoundTripCheck
+        assert (! Authority.topUpPriceCheck
             (.topUpActionBudgetFor other 0 100 5 gasPoolActor) rate)
           "delegated cheap mint rejected"
         -- Non-top-up actions are vacuously true at any rate.
-        assert (Authority.topUpRoundTripCheck (.transfer 0 claimant other 1) rate)
+        assert (Authority.topUpPriceCheck (.transfer 0 claimant other 1) rate)
           "non-top-up action vacuously admitted"
     }
   , { name := "END-TO-END: a top-up minting budget cheaper than the refund rate is REJECTED (round-trip seal)"
@@ -464,7 +490,7 @@ def tests : List TestCase :=
             | none => pure ()
         | .isFalse _ => assert false "AdmissibleWith should hold (claimant registered + signed)"
     }
-  , { name := "END-TO-END: the SAME top-up is ADMITTED under the disabled default rate (backward compat)"
+  , { name := "END-TO-END: the SAME top-up is REJECTED under the default price list (CB.6 floor)"
     , body := do
         let action : Action := .topUpActionBudget gasResource 50 100 gasPoolActor
         let st := mkSigned action claimant
@@ -473,9 +499,9 @@ def tests : List TestCase :=
               esAdmit st)) with
         | .isTrue h =>
             match apply_admissible_with_budget mockVerify AuthorityPolicy.unrestricted
-                    deploymentId esAdmit st h (fun _ => 0) with
-            | some _ => pure ()
-            | none => assert false "top-up must be admitted when refunds are disabled (gate vacuous)"
+                    deploymentId esAdmit st h ({} : BudgetPricing) with
+            | some _ => assert false "50 gas must not mint 100 units at price 1"
+            | none => pure ()
         | .isFalse _ => assert false "AdmissibleWith should hold (claimant registered + signed)"
     }
   , { name := "END-TO-END: a top-up priced at the refund rate is ADMITTED at an active rate"
@@ -493,6 +519,100 @@ def tests : List TestCase :=
             | some _ => pure ()
             | none => assert false "fairly-priced top-up should be admitted at an active rate"
         | .isFalse _ => assert false "AdmissibleWith should hold (claimant registered + signed)"
+    }
+  , -- ## CB.6: the gas-pool drain bound covers the refund outflow
+    { name := "CB.6: a refund on the production path is a priced-trace step within the cap"
+    , body := do
+        -- 89 units at 5 wei pay 445 out of the pool; the cap is 445, so the
+        -- step is admitted and drains exactly the cap.  A one-step
+        -- `PricedPoolTrace` is built from the real step, so the drain
+        -- bound's hypotheses are met by an actual refund (non-vacuity).
+        let pricing : BudgetPricing :=
+          { refundRateEth := 5, mintPriceEth := 5, refundCapEth := 445 }
+        let st := mkSigned (.claimBudgetRefund gasResource 89 5 gasPoolActor) claimant
+        match (inferInstance :
+            Decidable (BridgeAdmissibleWith mockVerify AuthorityPolicy.unrestricted deploymentId
+              esAdmit st)) with
+        | .isTrue hb =>
+            match hsuc : apply_bridge_admissible_with_budget mockVerify
+                AuthorityPolicy.unrestricted deploymentId esAdmit st 0 hb pricing with
+            | some es' =>
+                have hsigner : st.signer ≠ gasPoolActor := by decide
+                let _trace : PricedPoolTrace 0 0 gasResource pricing mockVerify
+                    AuthorityPolicy.unrestricted deploymentId esAdmit 1 es' :=
+                  PricedPoolTrace.step st 0 PricedPoolTrace.refl hb hsuc
+                    (fun h => absurd h hsigner) (fun _ => trivial)
+                let before := getBalance esAdmit.base gasResource gasPoolActor
+                let after := getBalance es'.base gasResource gasPoolActor
+                assertEq (expected := (445 : Nat)) (actual := before - after)
+                  "the pool paid exactly the capped payout"
+                assert (decide (before ≤ after + pricing.refundCap gasResource))
+                  "the drain is within the per-action cap"
+            | none => assert false "a refund at the cap should be admitted"
+            -- The same refund one wei over a 444 cap is refused.
+            match apply_bridge_admissible_with_budget mockVerify AuthorityPolicy.unrestricted
+                deploymentId esAdmit st 0 hb { pricing with refundCapEth := 444 } with
+            | some _ => assert false "a refund over the cap must be refused"
+            | none => pure ()
+        | .isFalse _ => assert false "BridgeAdmissibleWith should hold"
+    }
+  , { name := "CB.6: one refund leg — a top-up on the other leg is refused (A22-09)"
+    , body := do
+        -- The audit's scenario: refunds on BOLD only (3000 per unit).  An
+        -- ETH top-up that meets the ETH price would mint budget the BOLD
+        -- leg then refunds at 3000; the one-refund-leg rule refuses it.
+        let boldRefunds : BudgetPricing :=
+          { refundRateBold := 3000, mintPriceBold := 3000, refundCapBold := 3000000 }
+        let ethTopUp : Action := .topUpActionBudget 0 1000 1000 gasPoolActor
+        assert (! Authority.topUpPriceCheck ethTopUp boldRefunds)
+          "ETH top-up refused while BOLD is the refund leg"
+        -- Negative control: the price and round-trip conjuncts alone admit it.
+        assert (decide (1000 * boldRefunds.mintPrice 0 ≤ 1000 ∧
+            1000 * boldRefunds.refundRate 0 ≤ 1000))
+          "without the leg rule the cross-leg mint passes"
+        -- On the refund leg the same budget, paid at the refund rate, is admitted.
+        assert (Authority.topUpPriceCheck (.topUpActionBudget 1 3000000 1000 gasPoolActor)
+            boldRefunds) "BOLD top-up at the refund rate admitted"
+        -- With refunds off, either leg tops up.
+        assert (Authority.topUpPriceCheck ethTopUp {}) "refunds off: ETH top-up admitted"
+        -- A price list with refunds on both legs is unrepresentable.
+        assert ((BudgetPricing.ofFlags 5 3000 5 3000 10 10) matches .error _)
+          "refunds on both legs refused"
+    }
+  , { name := "CB.6: term-level API stability (pricing and the drain bound)"
+    , body := do
+        let _p1 :
+            ∀ (rLeg : LegalKernel.ResourceId) (pricing : LegalKernel.Authority.BudgetPricing)
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.PricedPoolTrace 0 0 rLeg pricing verify P d es0 n es' →
+                LegalKernel.getBalance es0.base rLeg LegalKernel.Bridge.gasPoolActor ≤
+                  LegalKernel.getBalance es'.base rLeg LegalKernel.Bridge.gasPoolActor +
+                    n * pricing.refundCap rLeg :=
+          @refund_drain_bounded_by_action_count
+        let _p2 :
+            ∀ (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId)
+              (pricing : LegalKernel.Authority.BudgetPricing)
+              (verify :
+                LegalKernel.Authority.PublicKey →
+                  ByteArray → LegalKernel.Authority.Signature → Bool)
+              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
+              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
+              (es' : LegalKernel.Authority.ExtendedState),
+              LegalKernel.Bridge.PricedPoolTrace mEth mBold rLeg pricing verify P d es0 n es' →
+                LegalKernel.getBalance es0.base rLeg LegalKernel.Bridge.gasPoolActor ≤
+                  LegalKernel.getBalance es'.base rLeg LegalKernel.Bridge.gasPoolActor +
+                    n * LegalKernel.Bridge.pricedDrainCap mEth mBold pricing rLeg :=
+          @pool_drain_bounded_with_refunds
+        let _p3 :
+            ∀ (p : LegalKernel.Authority.BudgetPricing) (r : LegalKernel.ResourceId),
+              1 ≤ p.mintPrice r :=
+          @BudgetPricing.mintPrice_pos
+        pure ()
     }
   , -- ## Term-level API stability
     { name := "GP.9.1: term-level API stability (law + accounting)"
@@ -829,7 +949,7 @@ def tests : List TestCase :=
         let _t1 :
             LegalKernel.Authority.Action →
               LegalKernel.ActorId →
-                LegalKernel.Authority.ExtendedState → (LegalKernel.ResourceId → Nat) → Bool :=
+                LegalKernel.Authority.ExtendedState → LegalKernel.Authority.BudgetPricing → Bool :=
           @Authority.claimBudgetRefund_gate
         let _t2 :
             LegalKernel.Authority.Action → Nat :=
@@ -841,37 +961,38 @@ def tests : List TestCase :=
                 LegalKernel.Authority.refundConsumeExtra action = 0 :=
           @Authority.refundConsumeExtra_eq_zero_of_ne_refund
         let _t4 : ∀ (action : Action) (signer : ActorId) (es : ExtendedState)
-            (refundRate : ResourceId → Nat),
+            (pricing : BudgetPricing),
             (∀ (gr : ResourceId) (bu w : Nat) (pa : ActorId),
               action ≠ Action.claimBudgetRefund gr bu w pa) →
-            Authority.claimBudgetRefund_gate action signer es refundRate = true :=
+            Authority.claimBudgetRefund_gate action signer es pricing = true :=
           Authority.claimBudgetRefund_gate_true_of_ne
         -- Admission-gate soundness theorems (kernel).
         let _t5 :
             ∀ (gasResource : LegalKernel.ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
               (poolActor signer : LegalKernel.ActorId)
               (es : LegalKernel.Authority.ExtendedState)
-              (refundRate : LegalKernel.ResourceId → Nat)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (freeTier actionCost currentEpoch : Nat),
               es.budgetPolicy =
                   LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
                 (LegalKernel.Authority.claimBudgetRefund_gate
                       (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
                         weiPerBudgetUnit poolActor)
-                      signer es refundRate =
+                      signer es pricing =
                     Bool.true ↔
                   signer ≠ LegalKernel.Bridge.bridgeActor ∧
                     signer ≠ poolActor ∧
                       poolActor = LegalKernel.Bridge.gasPoolActor ∧
                         (gasResource = 0 ∨ gasResource = 1) ∧
-                          weiPerBudgetUnit = refundRate gasResource ∧
+                          weiPerBudgetUnit = pricing.refundRate gasResource ∧
                             1 ≤ weiPerBudgetUnit ∧
                               1 ≤ budgetUnits ∧
                                 budgetUnits ≤
                                     LegalKernel.Bridge.refundableBudget es.epochBudgets signer
                                       currentEpoch freeTier actionCost ∧
                                   LegalKernel.getBalance es.base gasResource poolActor ≥
-                                    budgetUnits * weiPerBudgetUnit) :=
+                                      budgetUnits * weiPerBudgetUnit ∧
+                                    budgetUnits * weiPerBudgetUnit ≤ pricing.refundCap gasResource) :=
           @Authority.claimBudgetRefund_gate_characterization
         let _t6 :
             ∀
@@ -889,7 +1010,7 @@ def tests : List TestCase :=
                       LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
                         weiPerBudgetUnit poolActor,
                     signer := signer, nonce := nonce, sig := sig })
-              (refundRate : LegalKernel.ResourceId → Nat)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (freeTier actionCost currentEpoch : Nat),
               es.budgetPolicy =
                   LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
@@ -897,7 +1018,7 @@ def tests : List TestCase :=
                   LegalKernel.Authority.claimBudgetRefund_gate
                         (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
                           weiPerBudgetUnit poolActor)
-                        signer es refundRate =
+                        signer es pricing =
                       Bool.true →
                     ∀ (es' : LegalKernel.Authority.ExtendedState),
                       LegalKernel.Authority.apply_admissible_with_budget verify P d es
@@ -906,7 +1027,7 @@ def tests : List TestCase :=
                                 LegalKernel.Authority.Action.claimBudgetRefund gasResource
                                   budgetUnits weiPerBudgetUnit poolActor,
                               signer := signer, nonce := nonce, sig := sig }
-                            h refundRate =
+                            h pricing =
                           Option.some es' →
                         LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
                             signer currentEpoch freeTier =
@@ -930,7 +1051,7 @@ def tests : List TestCase :=
                       LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
                         weiPerBudgetUnit poolActor,
                     signer := signer, nonce := nonce, sig := sig })
-              (refundRate : LegalKernel.ResourceId → Nat)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (freeTier actionCost currentEpoch : Nat),
               es.budgetPolicy =
                   LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
@@ -938,7 +1059,7 @@ def tests : List TestCase :=
                   LegalKernel.Authority.claimBudgetRefund_gate
                         (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
                           weiPerBudgetUnit poolActor)
-                        signer es refundRate =
+                        signer es pricing =
                       Bool.true →
                     ∀ (es' : LegalKernel.Authority.ExtendedState),
                       LegalKernel.Authority.apply_admissible_with_budget verify P d es
@@ -947,7 +1068,7 @@ def tests : List TestCase :=
                                 LegalKernel.Authority.Action.claimBudgetRefund gasResource
                                   budgetUnits weiPerBudgetUnit poolActor,
                               signer := signer, nonce := nonce, sig := sig }
-                            h refundRate =
+                            h pricing =
                           Option.some es' →
                         freeTier ≤
                           LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
@@ -957,7 +1078,7 @@ def tests : List TestCase :=
             ∀ (gasResource : LegalKernel.ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
               (poolActor signer : LegalKernel.ActorId)
               (es : LegalKernel.Authority.ExtendedState)
-              (refundRate : LegalKernel.ResourceId → Nat)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (freeTier actionCost currentEpoch : Nat),
               es.budgetPolicy =
                   LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
@@ -965,14 +1086,14 @@ def tests : List TestCase :=
                   LegalKernel.Authority.claimBudgetRefund_gate
                       (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
                         weiPerBudgetUnit poolActor)
-                      signer es refundRate ≠
+                      signer es pricing ≠
                     Bool.true :=
           @Authority.refund_rejected_when_pool_not_canonical
         let _t8b :
             ∀ (gasResource : LegalKernel.ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
               (poolActor signer : LegalKernel.ActorId)
               (es : LegalKernel.Authority.ExtendedState)
-              (refundRate : LegalKernel.ResourceId → Nat)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (freeTier actionCost currentEpoch : Nat),
               es.budgetPolicy =
                   LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
@@ -980,29 +1101,29 @@ def tests : List TestCase :=
                   LegalKernel.Authority.claimBudgetRefund_gate
                       (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
                         weiPerBudgetUnit poolActor)
-                      signer es refundRate ≠
+                      signer es pricing ≠
                     Bool.true :=
           @Authority.refund_rejected_when_non_canonical_resource
         let _t9 :
             ∀ (gasResource : LegalKernel.ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
               (poolActor signer : LegalKernel.ActorId)
               (es : LegalKernel.Authority.ExtendedState)
-              (refundRate : LegalKernel.ResourceId → Nat)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (freeTier actionCost currentEpoch : Nat),
               es.budgetPolicy =
                   LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
-                weiPerBudgetUnit ≠ refundRate gasResource →
+                weiPerBudgetUnit ≠ pricing.refundRate gasResource →
                   LegalKernel.Authority.claimBudgetRefund_gate
                       (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
                         weiPerBudgetUnit poolActor)
-                      signer es refundRate ≠
+                      signer es pricing ≠
                     Bool.true :=
           @Authority.refund_rejected_when_rate_mismatch
         let _t10 :
             ∀ (gasResource : LegalKernel.ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
               (poolActor signer : LegalKernel.ActorId)
               (es : LegalKernel.Authority.ExtendedState)
-              (refundRate : LegalKernel.ResourceId → Nat)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (freeTier actionCost currentEpoch : Nat),
               es.budgetPolicy =
                   LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
@@ -1012,14 +1133,14 @@ def tests : List TestCase :=
                   LegalKernel.Authority.claimBudgetRefund_gate
                       (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
                         weiPerBudgetUnit poolActor)
-                      signer es refundRate ≠
+                      signer es pricing ≠
                     Bool.true :=
           @Authority.refund_rejected_when_over_refundable
         let _t11 :
             ∀ (gasResource : LegalKernel.ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
               (poolActor signer : LegalKernel.ActorId)
               (es : LegalKernel.Authority.ExtendedState)
-              (refundRate : LegalKernel.ResourceId → Nat)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (freeTier actionCost currentEpoch : Nat),
               es.budgetPolicy =
                   LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
@@ -1028,18 +1149,18 @@ def tests : List TestCase :=
                   LegalKernel.Authority.claimBudgetRefund_gate
                       (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
                         weiPerBudgetUnit poolActor)
-                      signer es refundRate ≠
+                      signer es pricing ≠
                     Bool.true :=
           @Authority.refund_rejected_when_pool_insolvent
         let _t11b : ∀ (gasResource : ResourceId)
             (budgetUnits weiPerBudgetUnit : Nat) (poolActor signer : ActorId)
-            (es : ExtendedState) (refundRate : ResourceId → Nat)
+            (es : ExtendedState) (pricing : BudgetPricing)
             (freeTier actionCost currentEpoch : Nat),
             es.budgetPolicy = BudgetPolicy.bounded freeTier actionCost currentEpoch →
-            refundRate gasResource = 0 →
+            pricing.refundRate gasResource = 0 →
             Authority.claimBudgetRefund_gate
                 (Action.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-                signer es refundRate ≠ true :=
+                signer es pricing ≠ true :=
           Authority.refund_rejected_when_rate_disabled
         -- Production-path (bridge-aware) admission mirrors.  The two
         -- refund-specific mirrors close the GP.9.1 soundness gap: the
@@ -1105,7 +1226,7 @@ def tests : List TestCase :=
                       LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
                         weiPerBudgetUnit poolActor,
                     signer := signer, nonce := nonce, sig := sig })
-              (refundRate : LegalKernel.ResourceId → Nat)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (freeTier actionCost currentEpoch : Nat),
               es.budgetPolicy =
                   LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
@@ -1113,7 +1234,7 @@ def tests : List TestCase :=
                   LegalKernel.Authority.claimBudgetRefund_gate
                         (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
                           weiPerBudgetUnit poolActor)
-                        signer es refundRate =
+                        signer es pricing =
                       Bool.true →
                     ∀ (es' : LegalKernel.Authority.ExtendedState),
                       LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
@@ -1122,7 +1243,7 @@ def tests : List TestCase :=
                                 LegalKernel.Authority.Action.claimBudgetRefund gasResource
                                   budgetUnits weiPerBudgetUnit poolActor,
                               signer := signer, nonce := nonce, sig := sig }
-                            idx h refundRate =
+                            idx h pricing =
                           Option.some es' →
                         LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
                             signer currentEpoch freeTier =
@@ -1139,19 +1260,19 @@ def tests : List TestCase :=
               { action := Action.claimBudgetRefund gasResource budgetUnits
                             weiPerBudgetUnit poolActor,
                 signer := signer, nonce := nonce, sig := sig })
-            (refundRate : ResourceId → Nat)
+            (pricing : BudgetPricing)
             (freeTier actionCost currentEpoch : Nat),
             es.budgetPolicy = BudgetPolicy.bounded freeTier actionCost currentEpoch →
             signer ≠ bridgeActor →
             Authority.claimBudgetRefund_gate
                 (Action.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
-                signer es refundRate = true →
+                signer es pricing = true →
             ∀ {es' : ExtendedState},
               apply_bridge_admissible_with_budget verify P d es
                   { action := Action.claimBudgetRefund gasResource budgetUnits
                                 weiPerBudgetUnit poolActor,
                     signer := signer, nonce := nonce, sig := sig }
-                  idx h refundRate = some es' →
+                  idx h pricing = some es' →
               freeTier ≤ es'.epochBudgets.currentBudget signer currentEpoch freeTier :=
           admission_refund_preserves_free_tier_bridge
         -- The four rate-generic agreement corollaries the mirrors rest on
@@ -1165,13 +1286,13 @@ def tests : List TestCase :=
               (es : LegalKernel.Authority.ExtendedState)
               (st : LegalKernel.Authority.SignedAction) (idx : Nat)
               (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-              (refundRate : optParam (LegalKernel.ResourceId → Nat) fun _ => 0),
+              (pricing : optParam LegalKernel.Authority.BudgetPricing {}),
               Option.map (fun e => e.epochBudgets)
                   (LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
-                    refundRate) =
+                    pricing) =
                 Option.map (fun e => e.epochBudgets)
                   (LegalKernel.Authority.apply_admissible_with_budget verify P d es st
-                    (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h) refundRate) :=
+                    (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h) pricing) :=
           @apply_bridge_admissible_with_budget_epochBudgets_eq
         let _t16 :
             ∀
@@ -1182,24 +1303,24 @@ def tests : List TestCase :=
               (es : LegalKernel.Authority.ExtendedState)
               (st : LegalKernel.Authority.SignedAction) (idx : Nat)
               (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-              (refundRate : optParam (LegalKernel.ResourceId → Nat) fun _ => 0),
+              (pricing : optParam LegalKernel.Authority.BudgetPricing {}),
               LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h
-                    refundRate =
+                    pricing =
                   Option.none ↔
                 LegalKernel.Authority.apply_admissible_with_budget verify P d es st
-                    (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h) refundRate =
+                    (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h) pricing =
                   Option.none :=
           @apply_bridge_admissible_with_budget_none_iff
         let _t17 : ∀ (verify : PublicKey → ByteArray → Signature → Bool)
             (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
             (st : SignedAction) (idx : Nat)
             (h : BridgeAdmissibleWith verify P d es st)
-            {refundRate : ResourceId → Nat} {es' : ExtendedState},
-            apply_bridge_admissible_with_budget verify P d es st idx h refundRate
+            {pricing : BudgetPricing} {es' : ExtendedState},
+            apply_bridge_admissible_with_budget verify P d es st idx h pricing
                 = some es' →
             ∃ esK,
               apply_admissible_with_budget verify P d es st
-                  (BridgeAdmissibleWith.toAdmissibleWith h) refundRate = some esK
+                  (BridgeAdmissibleWith.toAdmissibleWith h) pricing = some esK
                 ∧ esK.epochBudgets = es'.epochBudgets :=
           apply_bridge_admissible_with_budget_kernel_epochBudgets
         -- GP.9.1 round-trip non-profitability seal — the economic gate
@@ -1207,11 +1328,11 @@ def tests : List TestCase :=
         -- the refund mechanism: the rate pin alone could not bound how
         -- cheaply budget was acquired).
         let _t18 :
-            LegalKernel.Authority.Action → (LegalKernel.ResourceId → Nat) → Bool :=
-          @Authority.topUpRoundTripCheck
+            LegalKernel.Authority.Action → LegalKernel.Authority.BudgetPricing → Bool :=
+          @Authority.topUpPriceCheck
         let _t19 :
             ∀ (action : LegalKernel.Authority.Action)
-              (refundRate : LegalKernel.ResourceId → Nat),
+              (pricing : LegalKernel.Authority.BudgetPricing),
               (∀ (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
                   (pa : LegalKernel.ActorId),
                   action ≠ LegalKernel.Authority.Action.topUpActionBudget gr ga bi pa) →
@@ -1219,12 +1340,17 @@ def tests : List TestCase :=
                     (ga : LegalKernel.Amount) (bi : Nat) (pa : LegalKernel.ActorId),
                     action ≠
                       LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa) →
-                  LegalKernel.Authority.topUpRoundTripCheck action refundRate = Bool.true :=
-          @Authority.topUpRoundTripCheck_true_of_ne
+                  LegalKernel.Authority.topUpPriceCheck action pricing = Bool.true :=
+          @Authority.topUpPriceCheck_true_of_ne
         let _t20 :
-            ∀ (action : LegalKernel.Authority.Action),
-              (LegalKernel.Authority.topUpRoundTripCheck action fun _ => 0) = Bool.true :=
-          @Authority.topUpRoundTripCheck_true_of_zero_rate
+            ∀ (gasResource : LegalKernel.ResourceId) (gasAmount : LegalKernel.Amount)
+              (budgetIncrement : Nat) (poolActor : LegalKernel.ActorId)
+              (pricing : LegalKernel.Authority.BudgetPricing),
+              LegalKernel.Authority.topUpPriceCheck
+                  (.topUpActionBudget gasResource gasAmount budgetIncrement poolActor) pricing =
+                Bool.true →
+                budgetIncrement ≤ gasAmount :=
+          @Authority.topUpPriceCheck_budget_le_gas
         let _t21 :
             ∀
               (verify :
@@ -1242,7 +1368,7 @@ def tests : List TestCase :=
                       LegalKernel.Authority.Action.topUpActionBudget gasResource gasAmount
                         budgetIncrement poolActor,
                     signer := signer, nonce := nonce, sig := sig })
-              (refundRate : LegalKernel.ResourceId → Nat)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (es' : LegalKernel.Authority.ExtendedState),
               LegalKernel.Authority.apply_admissible_with_budget verify P d es
                     {
@@ -1250,9 +1376,9 @@ def tests : List TestCase :=
                         LegalKernel.Authority.Action.topUpActionBudget gasResource gasAmount
                           budgetIncrement poolActor,
                       signer := signer, nonce := nonce, sig := sig }
-                    h refundRate =
+                    h pricing =
                   Option.some es' →
-                budgetIncrement * refundRate gasResource ≤ gasAmount :=
+                budgetIncrement * pricing.refundRate gasResource ≤ gasAmount :=
           @Authority.topUpActionBudget_roundtrip_not_profitable
         let _t22 :
             ∀
@@ -1271,7 +1397,7 @@ def tests : List TestCase :=
                       LegalKernel.Authority.Action.topUpActionBudgetFor recipient gasResource
                         gasAmount budgetIncrement poolActor,
                     signer := signer, nonce := nonce, sig := sig })
-              (refundRate : LegalKernel.ResourceId → Nat)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (es' : LegalKernel.Authority.ExtendedState),
               LegalKernel.Authority.apply_admissible_with_budget verify P d es
                     {
@@ -1279,9 +1405,9 @@ def tests : List TestCase :=
                         LegalKernel.Authority.Action.topUpActionBudgetFor recipient gasResource
                           gasAmount budgetIncrement poolActor,
                       signer := signer, nonce := nonce, sig := sig }
-                    h refundRate =
+                    h pricing =
                   Option.some es' →
-                budgetIncrement * refundRate gasResource ≤ gasAmount :=
+                budgetIncrement * pricing.refundRate gasResource ≤ gasAmount :=
           @Authority.topUpActionBudgetFor_roundtrip_not_profitable
         let _t23 :
             ∀
@@ -1300,7 +1426,7 @@ def tests : List TestCase :=
                       LegalKernel.Authority.Action.topUpActionBudget gasResource gasAmount
                         budgetIncrement poolActor,
                     signer := signer, nonce := nonce, sig := sig })
-              (refundRate : LegalKernel.ResourceId → Nat)
+              (pricing : LegalKernel.Authority.BudgetPricing)
               (es' : LegalKernel.Authority.ExtendedState),
               LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
                     {
@@ -1308,9 +1434,9 @@ def tests : List TestCase :=
                         LegalKernel.Authority.Action.topUpActionBudget gasResource gasAmount
                           budgetIncrement poolActor,
                       signer := signer, nonce := nonce, sig := sig }
-                    idx h refundRate =
+                    idx h pricing =
                   Option.some es' →
-                budgetIncrement * refundRate gasResource ≤ gasAmount :=
+                budgetIncrement * pricing.refundRate gasResource ≤ gasAmount :=
           @topUpActionBudget_roundtrip_not_profitable_bridge
         -- The economic seal, ascribed: the whole content is the final
         -- inequality, and a name-only pin would not notice it flipping.
@@ -1323,13 +1449,13 @@ def tests : List TestCase :=
               { action := Action.topUpActionBudgetFor recipient gasResource
                             gasAmount budgetIncrement poolActor,
                 signer := signer, nonce := nonce, sig := sig })
-            (refundRate : ResourceId → Nat) {es' : ExtendedState},
+            (pricing : BudgetPricing) {es' : ExtendedState},
             apply_bridge_admissible_with_budget verify P d es
                 { action := Action.topUpActionBudgetFor recipient gasResource
                               gasAmount budgetIncrement poolActor,
                   signer := signer, nonce := nonce, sig := sig }
-                idx h refundRate = some es' →
-            budgetIncrement * refundRate gasResource ≤ gasAmount :=
+                idx h pricing = some es' →
+            budgetIncrement * pricing.refundRate gasResource ≤ gasAmount :=
           topUpActionBudgetFor_roundtrip_not_profitable_bridge
         pure ()
     }

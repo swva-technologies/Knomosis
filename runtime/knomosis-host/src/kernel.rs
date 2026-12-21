@@ -654,7 +654,7 @@ pub mod command {
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
-    use crate::budget::BudgetPolicy;
+    use crate::budget::{BudgetPolicy, BudgetPricing};
     use crate::verdict::Verdict;
 
     use super::{Kernel, KernelResponse};
@@ -788,18 +788,15 @@ pub mod command {
         /// gas-pool genesis `localPolicies` declaration participates in
         /// the per-log-entry post-state hash.
         gas_pool: Option<(u64, u64)>,
-        /// Optional GP.9.1 refund-on-exit rate: `Some((eth_rate,
-        /// bold_rate))` forwards `--wei-per-budget-unit-eth <eth_rate>
-        /// --wei-per-budget-unit-bold <bold_rate>` to the `knomosis`
-        /// binary, enabling `claimBudgetRefund` admission at those
-        /// per-resource rates (the binary does the authoritative refund
-        /// gating).  `None` (the default) passes no flag, leaving
-        /// refunds DISABLED (rate 0).  The rate is admission config (NOT
-        /// committed state — the kernel step uses the action's logged
-        /// `weiPerBudgetUnit`), persisted by the binary to a
-        /// `<log>.refundratecfg` sidecar and subject to the same
-        /// restart-consistency discipline.
-        refund_rate: Option<(u64, u64)>,
+        /// Optional budget price list (GP.9.1 refunds, CB.6 pricing):
+        /// `Some(p)` forwards all six pricing flags to the `knomosis`
+        /// binary, which prices every top-up and refund against them (the
+        /// authoritative gating).  `None` (the default) passes no flag and
+        /// the binary runs its defaults (refunds off, price 1).  Admission
+        /// config, NOT committed state; the binary pins it per log in the
+        /// `<log>.budgetpricingcfg` sidecar and refuses a restart under a
+        /// different price list.
+        budget_pricing: Option<BudgetPricing>,
         /// The genesis key registry, as canonical `actor:hex` entries
         /// ([`crate::config::parse_genesis_key`]), forwarded as one
         /// `--genesis-key` flag each.  The binary persists them to the
@@ -899,7 +896,7 @@ pub mod command {
                 budget_policy: None,
                 epoch_length: None,
                 gas_pool: None,
-                refund_rate: None,
+                budget_pricing: None,
                 genesis_keys: Vec::new(),
                 spawn_lock: Mutex::new(()),
                 timeout: DEFAULT_TIMEOUT,
@@ -1040,17 +1037,13 @@ pub mod command {
             self.gas_pool
         }
 
-        /// GP.9.1: enable refund-on-exit by forwarding
-        /// `--wei-per-budget-unit-eth <eth_rate>
-        /// --wei-per-budget-unit-bold <bold_rate>` to the `knomosis`
-        /// binary, so its admission gate accepts `claimBudgetRefund` at
-        /// those trusted per-resource rates.  The binary does the
-        /// authoritative refund gating (rate-pin / refundable-bound /
-        /// pool-solvency).  See the `refund_rate` field
-        /// docstring for the sidecar / restart-consistency discipline.
+        /// GP.9.1 / CB.6: forward the deployment's budget price list
+        /// (refund rates, mint price floor, per-action refund cap) to the
+        /// `knomosis` binary.  See the `budget_pricing` field docstring
+        /// for the sidecar / restart-consistency discipline.
         #[must_use]
-        pub fn with_refund_rate(mut self, eth_rate: u64, bold_rate: u64) -> Self {
-            self.refund_rate = Some((eth_rate, bold_rate));
+        pub fn with_budget_pricing(mut self, pricing: BudgetPricing) -> Self {
+            self.budget_pricing = Some(pricing);
             self
         }
 
@@ -1068,11 +1061,11 @@ pub mod command {
             &self.genesis_keys
         }
 
-        /// The configured refund rate `(eth_rate, bold_rate)`, if
-        /// refunds are enabled.  Diagnostic only.
+        /// The configured budget price list, if one was set.
+        /// Diagnostic only.
         #[must_use]
-        pub fn refund_rate(&self) -> Option<(u64, u64)> {
-            self.refund_rate
+        pub fn budget_pricing(&self) -> Option<BudgetPricing> {
+            self.budget_pricing
         }
 
         /// Override the default per-request timeout.
@@ -1249,15 +1242,14 @@ pub mod command {
                     .arg("--gas-pool-bold-cap")
                     .arg(bold_cap.to_string());
             }
-            // GP.9.1: forward the refund-on-exit rate so the `knomosis`
-            // admission gate accepts `claimBudgetRefund` at the trusted
-            // per-resource rate (persisted by the binary to the
-            // `<log>.refundratecfg` sidecar).
-            if let Some((eth_rate, bold_rate)) = self.refund_rate {
-                cmd.arg("--wei-per-budget-unit-eth")
-                    .arg(eth_rate.to_string())
-                    .arg("--wei-per-budget-unit-bold")
-                    .arg(bold_rate.to_string());
+            // GP.9.1 / CB.6: forward the budget price list so the
+            // `knomosis` admission gate prices top-ups and refunds the
+            // way this deployment does (persisted by the binary to the
+            // `<log>.budgetpricingcfg` sidecar).
+            if let Some(pricing) = self.budget_pricing {
+                for (flag, value) in pricing.flags() {
+                    cmd.arg(flag).arg(value.to_string());
+                }
             }
             cmd.arg("process").arg(&self.log_path).arg(&temp_path);
             cmd.stdin(Stdio::null())
@@ -1421,6 +1413,7 @@ pub mod command {
     #[cfg(test)]
     mod tests {
         use super::{CommandKernel, CommandKernelError, MAX_SUBPROCESS_OUTPUT};
+        use crate::budget::BudgetPricing;
         use crate::kernel::{Kernel, KernelResponse};
         use crate::verdict::Verdict;
         use std::path::PathBuf;
@@ -1785,21 +1778,29 @@ pub mod command {
             );
         }
 
-        /// GP.9.1: `with_refund_rate(eth, bold)` forwards
-        /// `--wei-per-budget-unit-eth eth --wei-per-budget-unit-bold bold`
-        /// ahead of the `process` subcommand with the exact rate values.
+        /// GP.9.1 / CB.6: `with_budget_pricing(p)` forwards all six
+        /// pricing flags ahead of the `process` subcommand with the exact
+        /// values.
         #[cfg(unix)]
         #[test]
-        fn refund_rate_flags_passed_to_subprocess() {
+        fn budget_pricing_flags_passed_to_subprocess() {
             let temp = tempfile::tempdir().unwrap();
             let argv_out = temp.path().join("argv.txt");
             let script = write_argv_capture_script(temp.path(), &argv_out);
             let log = temp.path().join("log");
             let work = temp.path().join("work");
+            let pricing = BudgetPricing {
+                refund_rate_eth: 1000,
+                refund_rate_bold: 0,
+                mint_price_eth: 1001,
+                mint_price_bold: 3001,
+                refund_cap_eth: 7000,
+                refund_cap_bold: 9000,
+            };
             let kernel = CommandKernel::new(script, log, work)
                 .unwrap()
-                .with_refund_rate(1000, 3000);
-            assert_eq!(kernel.refund_rate(), Some((1000, 3000)));
+                .with_budget_pricing(pricing);
+            assert_eq!(kernel.budget_pricing(), Some(pricing));
             assert_eq!(submit_retrying_spawn(&kernel, b"x").verdict, Verdict::Ok);
             let argv = std::fs::read_to_string(&argv_out).unwrap();
             let lines: Vec<&str> = argv.lines().collect();
@@ -1808,8 +1809,17 @@ pub mod command {
                 lines.contains(&"--wei-per-budget-unit-bold"),
                 "argv: {argv}"
             );
-            assert!(lines.contains(&"1000"), "eth rate value missing: {argv}");
-            assert!(lines.contains(&"3000"), "bold rate value missing: {argv}");
+            for (flag, value) in pricing.flags() {
+                let i = lines
+                    .iter()
+                    .position(|&l| l == flag)
+                    .unwrap_or_else(|| panic!("{flag} missing: {argv}"));
+                assert_eq!(
+                    lines.get(i + 1),
+                    Some(&value.to_string().as_str()),
+                    "argv: {argv}"
+                );
+            }
             // Refund-rate flags precede the `process` subcommand.
             let rr_idx = lines
                 .iter()
@@ -1849,22 +1859,27 @@ pub mod command {
             assert!(a_idx < process_idx && b_idx < process_idx, "argv: {argv}");
         }
 
-        /// GP.9.1: without `with_refund_rate`, NO refund-rate flags are
-        /// passed (back-compat / refunds disabled by default).
+        /// GP.9.1 / CB.6: without `with_budget_pricing`, NO pricing flags
+        /// are passed (the binary runs its defaults).
         #[cfg(unix)]
         #[test]
-        fn no_refund_rate_passes_no_flags() {
+        fn no_budget_pricing_passes_no_flags() {
             let temp = tempfile::tempdir().unwrap();
             let argv_out = temp.path().join("argv.txt");
             let script = write_argv_capture_script(temp.path(), &argv_out);
             let log = temp.path().join("log");
             let work = temp.path().join("work");
             let kernel = CommandKernel::new(script, log, work).unwrap();
-            assert_eq!(kernel.refund_rate(), None);
+            assert_eq!(kernel.budget_pricing(), None);
             submit_retrying_spawn(&kernel, b"x");
             let argv = std::fs::read_to_string(&argv_out).unwrap();
             assert!(!argv.contains("--wei-per-budget-unit-eth"), "argv: {argv}");
             assert!(!argv.contains("--wei-per-budget-unit-bold"), "argv: {argv}");
+            assert!(!argv.contains("--budget-unit-price-eth"), "argv: {argv}");
+            assert!(
+                !argv.contains("--max-refund-per-action-eth"),
+                "argv: {argv}"
+            );
         }
 
         /// GP.7.4: without `with_gas_pool_policy`, NO gas-pool flags are

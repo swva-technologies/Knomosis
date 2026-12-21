@@ -276,8 +276,7 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     (epochLength : Nat := 0)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (refundRateCfg : RefundRateSidecar.RefundRateConfig :=
-      RefundRateSidecar.RefundRateConfig.disabled)
+    (pricing : BudgetPricing := {})
     (genesisKeys : List GenesisKeySidecar.GenesisKey := [])
     (ammCfg : Option Bridge.AmmReserveConfig := none) : IO UInt32 := do
   -- GP.6.2 / GP.7.4 / GP.9.1: cross-check the budget + gas-pool + refund-rate
@@ -296,15 +295,15 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     IO.eprintln s!"gas-pool-config error: {msg}"
     return 2
   | .ok () => pure ()
-  match (← RefundRateSidecar.checkConsistent logPath refundRateCfg) with
+  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
   | .error msg =>
-    IO.eprintln s!"refund-rate error: {msg}"
+    IO.eprintln s!"budget-pricing error: {msg}"
     return 2
   | .ok () => pure ()
   -- 1. Bootstrap: load existing log (if any), truncate partial tail.
   IO.println s!"bootstrapping from log {logPath}"
   match (← bootstrap policy genesis logPath deploymentId epochLength
-            refundRateCfg.toRefundRate) with
+            pricing) with
   | .error e =>
     IO.eprintln s!"bootstrap failed: {repr e}"
     pure 1
@@ -318,7 +317,7 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     -- or a pre-existing sidecar).
     BudgetSidecar.writeSidecarIfAbsent logPath cfg
     GasPoolSidecar.writeSidecarIfAbsent logPath gasPoolCfg
-    RefundRateSidecar.writeSidecarIfAbsent logPath refundRateCfg
+    BudgetPricingSidecar.writeSidecarIfAbsent logPath pricing
     GenesisKeySidecar.writeSidecarIfAbsent logPath genesisKeys
     AmmReserveSidecar.writeSidecarIfAbsent logPath ammCfg
     -- 2. Read the input SignedAction stream.
@@ -370,8 +369,7 @@ def cmdReplay (logPath : System.FilePath)
     (epochLength : Nat := 0)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (refundRateCfg : RefundRateSidecar.RefundRateConfig :=
-      RefundRateSidecar.RefundRateConfig.disabled) : IO UInt32 := do
+    (pricing : BudgetPricing := {}) : IO UInt32 := do
   match (← BudgetSidecar.checkConsistent logPath
             (BudgetSidecar.ofPolicy genesis.budgetPolicy epochLength)) with
   | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
@@ -379,8 +377,8 @@ def cmdReplay (logPath : System.FilePath)
   match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
   | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
   | .ok () => pure ()
-  match (← RefundRateSidecar.checkConsistent logPath refundRateCfg) with
-  | .error msg => IO.eprintln s!"refund-rate error: {msg}"; return 2
+  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
+  | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
   | .ok () => pure ()
   IO.println s!"replaying log {logPath}"
   let (entries, _, frameErr?) ← readAllEntries logPath
@@ -392,7 +390,7 @@ def cmdReplay (logPath : System.FilePath)
   -- to the legacy path.  GP.9.1: thread the refund rate so a
   -- refund-containing log replays under the producing rate.
   match replayWith Verify deploymentId policy genesis entries epochLength
-          refundRateCfg.toRefundRate with
+          pricing with
   | .ok finalState =>
     IO.println s!"  final state hash: {formatHashHex (hashEncodable finalState)}"
     pure 0
@@ -409,8 +407,7 @@ def cmdBootstrap (logPath : System.FilePath)
     (epochLength : Nat := 0)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (refundRateCfg : RefundRateSidecar.RefundRateConfig :=
-      RefundRateSidecar.RefundRateConfig.disabled) : IO UInt32 := do
+    (pricing : BudgetPricing := {}) : IO UInt32 := do
   match (← BudgetSidecar.checkConsistent logPath
             (BudgetSidecar.ofPolicy genesis.budgetPolicy epochLength)) with
   | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
@@ -418,12 +415,12 @@ def cmdBootstrap (logPath : System.FilePath)
   match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
   | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
   | .ok () => pure ()
-  match (← RefundRateSidecar.checkConsistent logPath refundRateCfg) with
-  | .error msg => IO.eprintln s!"refund-rate error: {msg}"; return 2
+  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
+  | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
   | .ok () => pure ()
   IO.println s!"bootstrapping from log {logPath}"
   match (← bootstrap policy genesis logPath deploymentId epochLength
-            refundRateCfg.toRefundRate) with
+            pricing) with
   | .error e =>
     IO.eprintln s!"bootstrap failed: {repr e}"
     pure 1
@@ -445,8 +442,7 @@ def cmdSnapshot (logPath : System.FilePath) (snapPath : System.FilePath)
     (epochLength : Nat := 0)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (refundRateCfg : RefundRateSidecar.RefundRateConfig :=
-      RefundRateSidecar.RefundRateConfig.disabled) : IO UInt32 := do
+    (pricing : BudgetPricing := {}) : IO UInt32 := do
   match (← BudgetSidecar.checkConsistent logPath
             (BudgetSidecar.ofPolicy genesis.budgetPolicy epochLength)) with
   | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
@@ -454,12 +450,12 @@ def cmdSnapshot (logPath : System.FilePath) (snapPath : System.FilePath)
   match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
   | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
   | .ok () => pure ()
-  match (← RefundRateSidecar.checkConsistent logPath refundRateCfg) with
-  | .error msg => IO.eprintln s!"refund-rate error: {msg}"; return 2
+  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
+  | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
   | .ok () => pure ()
   IO.println s!"taking snapshot from log {logPath}"
   match (← bootstrap policy genesis logPath deploymentId epochLength
-            refundRateCfg.toRefundRate) with
+            pricing) with
   | .error e =>
     IO.eprintln s!"bootstrap failed: {repr e}"
     pure 1
@@ -499,8 +495,7 @@ def cmdReplayUpTo (logPath : System.FilePath) (idxStr : String)
     (epochLength : Nat := 0)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (refundRateCfg : RefundRateSidecar.RefundRateConfig :=
-      RefundRateSidecar.RefundRateConfig.disabled) : IO UInt32 := do
+    (pricing : BudgetPricing := {}) : IO UInt32 := do
   -- GP.6.2 / GP.7.4 / GP.9.1: the observer's truth oracle relies on this
   -- subcommand to compute the CANONICAL state commit.  A budget-, gas-pool-,
   -- or refund-rate mismatch would silently yield a WRONG commit (the
@@ -515,8 +510,8 @@ def cmdReplayUpTo (logPath : System.FilePath) (idxStr : String)
   match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
   | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
   | .ok () => pure ()
-  match (← RefundRateSidecar.checkConsistent logPath refundRateCfg) with
-  | .error msg => IO.eprintln s!"refund-rate error: {msg}"; return 2
+  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
+  | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
   | .ok () => pure ()
   match idxStr.toNat? with
   | none =>
@@ -533,7 +528,7 @@ def cmdReplayUpTo (logPath : System.FilePath) (idxStr : String)
     else
       let prefix_ := entries.take idx
       match replayWith Verify deploymentId policy genesis prefix_ epochLength
-              refundRateCfg.toRefundRate with
+              pricing with
       | .error e =>
         IO.eprintln s!"replay-up-to failed: {repr e}"
         pure 1
@@ -574,8 +569,7 @@ def cmdExportCellProofs (logPath : System.FilePath) (idxStr : String)
     (epochLength : Nat := 0)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (refundRateCfg : RefundRateSidecar.RefundRateConfig :=
-      RefundRateSidecar.RefundRateConfig.disabled) :
+    (pricing : BudgetPricing := {}) :
     IO UInt32 := do
   -- GP.6.2 / GP.7.4 / GP.9.1: like `replay-up-to`, the cell-proof bundle is
   -- computed from a config-gated prefix replay, so a budget-, gas-pool-, or
@@ -588,8 +582,8 @@ def cmdExportCellProofs (logPath : System.FilePath) (idxStr : String)
   match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
   | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
   | .ok () => pure ()
-  match (← RefundRateSidecar.checkConsistent logPath refundRateCfg) with
-  | .error msg => IO.eprintln s!"refund-rate error: {msg}"; return 2
+  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
+  | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
   | .ok () => pure ()
   match idxStr.toNat?, signerStr.toNat? with
   | none, _ =>
@@ -609,7 +603,7 @@ def cmdExportCellProofs (logPath : System.FilePath) (idxStr : String)
     else
       let prefix_ := entries.take idx
       match replayWith Verify deploymentId policy genesis prefix_ epochLength
-              refundRateCfg.toRefundRate with
+              pricing with
       | .error e =>
         IO.eprintln
           s!"knomosis export-cell-proofs: prefix replay failed at idx {idx} ({repr e})"
@@ -1007,15 +1001,22 @@ def cmdHelp : IO UInt32 := do
   IO.println "        default — a refund must then carry rate 0, a zero payout the"
   IO.println "        gate rejects)."
   IO.println "  --wei-per-budget-unit-bold <N>"
-  IO.println "        The BOLD-leg (resource 1) refund rate.  Supplying EITHER"
-  IO.println "        refund-rate flag enables refunds at that leg; a missing rate"
-  IO.println "        defaults to 0 (refunds disabled there).  A non-default rate"
-  IO.println "        is persisted to a `<LOG>.refundratecfg` sidecar and"
-  IO.println "        cross-checked on every log-touching command (the rate"
-  IO.println "        decides which refunds are admissible, so a refund-containing"
-  IO.println "        log replays correctly only under the producing rate), so a"
-  IO.println "        forgotten/changed flag fails with a clear `refund-rate"
-  IO.println "        error` rather than a silently-rejected refund."
+  IO.println "        The BOLD-leg (resource 1) refund rate (default 0: refunds"
+  IO.println "        disabled there)."
+  IO.println "  --budget-unit-price-eth <N>"
+  IO.println "  --budget-unit-price-bold <N>"
+  IO.println "        CB.6 mint price floor: the least gas a top-up pays per"
+  IO.println "        budget unit minted on that leg (default 1; 0 is refused)."
+  IO.println "  --max-refund-per-action-eth <N>"
+  IO.println "  --max-refund-per-action-bold <N>"
+  IO.println "        CB.6 cap on one claimBudgetRefund's payout on that leg"
+  IO.println "        (default 0, which admits no refund: enabling refunds"
+  IO.println "        takes a cap)."
+  IO.println "        The six pricing values are persisted to a"
+  IO.println "        `<LOG>.budgetpricingcfg` sidecar and cross-checked on every"
+  IO.println "        log-touching command (they decide which top-ups and refunds"
+  IO.println "        are admissible), so a forgotten or changed flag fails with a"
+  IO.println "        clear `budget-pricing error`."
   IO.println "  --amm-reserve"
   IO.println "        Enable the Workstream-SB AMM-reserve genesis wiring:"
   IO.println "        declares ammReservePolicy for ammReserveActor (ActorId 3)"
@@ -1132,7 +1133,7 @@ partial def readExactOrEof (h : IO.FS.Stream) (need : Nat)
     idx)` across stdin frames; returns the process exit code. -/
 partial def extractEventsLoop
     (stdin stdout : IO.FS.Stream) (deploymentId : ByteArray) (epochLength : Nat)
-    (policy : AuthorityPolicy) (refundRate : ResourceId → Nat)
+    (policy : AuthorityPolicy) (pricing : BudgetPricing)
     (state : ExtendedState) (prevHash : ContentHash) (idx : Nat) : IO UInt32 := do
   match (← readExactOrEof stdin 12) with
   | none => return 0   -- clean EOF at a frame boundary: done.
@@ -1157,7 +1158,7 @@ partial def extractEventsLoop
           return 1
         else
           match extractEventsStepWith Verify deploymentId policy state prevHash entry idx
-                  epochLength refundRate with
+                  epochLength pricing with
           | .error err =>
             IO.eprintln s!"extract-events: replay failed at idx {idx} (seq {seq}): {repr err}"
             return 1
@@ -1165,7 +1166,7 @@ partial def extractEventsLoop
             -- Pure, unit-tested wire encoding (see EventStream).
             stdout.write (encodeExtractResponse seq events)
             stdout.flush
-            extractEventsLoop stdin stdout deploymentId epochLength policy refundRate
+            extractEventsLoop stdin stdout deploymentId epochLength policy pricing
               newState (LogEntry.hash entry) (idx + 1)
 
 /-- Subcommand: `knomosis extract-events --log LOG`.  Streams the
@@ -1194,8 +1195,7 @@ def cmdExtractEvents (logPath : System.FilePath)
     (genesis : ExtendedState := demoGenesis) (epochLength : Nat := 0)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (refundRateCfg : RefundRateSidecar.RefundRateConfig :=
-      RefundRateSidecar.RefundRateConfig.disabled) : IO UInt32 := do
+    (pricing : BudgetPricing := {}) : IO UInt32 := do
   match (← BudgetSidecar.checkConsistent logPath
             (BudgetSidecar.ofPolicy genesis.budgetPolicy epochLength)) with
   | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
@@ -1203,13 +1203,13 @@ def cmdExtractEvents (logPath : System.FilePath)
   match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
   | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
   | .ok () => pure ()
-  match (← RefundRateSidecar.checkConsistent logPath refundRateCfg) with
-  | .error msg => IO.eprintln s!"refund-rate error: {msg}"; return 2
+  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
+  | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
   | .ok () => pure ()
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
   extractEventsLoop stdin stdout deploymentId epochLength policy
-    refundRateCfg.toRefundRate genesis zeroHash 0
+    pricing genesis zeroHash 0
 
 /-- Parsed global-flag bundle.  Carries the boolean / optional flag
     values plus the residual argument list (with recognised global
@@ -1261,6 +1261,20 @@ structure GlobalFlags where
   /-- `--wei-per-budget-unit-bold <n>` value (GP.9.1): the BOLD-leg
       (resource 1) refund exchange rate.  See `refundRateEth`. -/
   refundRateBold : Option Nat := none
+  /-- `--budget-unit-price-eth <n>` value (CB.6): the least wei a
+      top-up pays per budget unit minted on the ETH leg.  Default `1`;
+      `0` is refused. -/
+  mintPriceEth : Option Nat := none
+  /-- `--budget-unit-price-bold <n>` value (CB.6): the BOLD-leg mint
+      price.  See `mintPriceEth`. -/
+  mintPriceBold : Option Nat := none
+  /-- `--max-refund-per-action-eth <n>` value (CB.6): the most one
+      `claimBudgetRefund` may pay out on the ETH leg.  Default `0`,
+      which admits no refund, so enabling refunds takes a cap. -/
+  refundCapEth : Option Nat := none
+  /-- `--max-refund-per-action-bold <n>` value (CB.6): the BOLD-leg
+      per-action refund cap.  See `refundCapEth`. -/
+  refundCapBold : Option Nat := none
   /-- `--amm-reserve` presence (Workstream SB / GP.11.6): opt the
       deployment into the AMM-reserve genesis wiring — declare
       `ammReservePolicy` for `ammReserveActor`, intersect
@@ -1385,18 +1399,14 @@ def hasUnknownBudgetMode (g : GlobalFlags) : Bool :=
 def epochLengthValue (g : GlobalFlags) : Nat :=
   g.epochLength.getD 0
 
-/-- GP.9.1: the persisted refund-rate config implied by the flags
-    (`RefundRateConfig.ofFlags`, defaulting each missing leg to `0` —
-    refunds disabled at that resource). -/
-def refundRateConfig (g : GlobalFlags) : RefundRateSidecar.RefundRateConfig :=
-  RefundRateSidecar.RefundRateConfig.ofFlags
+/-- GP.9.1 / CB.6: the deployment's budget price list implied by the
+    flags.  A missing refund rate or cap is `0` (refunds off on that
+    leg), a missing mint price is `1`; a zero mint price is an error. -/
+def pricing (g : GlobalFlags) : Except String BudgetPricing :=
+  BudgetPricing.ofFlags
     (g.refundRateEth.getD 0) (g.refundRateBold.getD 0)
-
-/-- GP.9.1: the trusted per-resource refund rate to thread into the
-    runtime (`RuntimeState.refundRate`).  `fun _ => 0` (refunds disabled)
-    when neither rate flag is supplied. -/
-def refundRate (g : GlobalFlags) : ResourceId → Nat :=
-  g.refundRateConfig.toRefundRate
+    (g.mintPriceEth.getD 1) (g.mintPriceBold.getD 1)
+    (g.refundCapEth.getD 0) (g.refundCapBold.getD 0)
 
 end GlobalFlags
 
@@ -1437,6 +1447,10 @@ def parseGlobalFlags (args : List String) : GlobalFlags :=
     | "--gas-pool-bold-cap" :: n :: rest => recordNatFlag (go rest) "--gas-pool-bold-cap" n (fun g v => { g with gasPoolBoldCap := some v })
     | "--wei-per-budget-unit-eth" :: n :: rest => recordNatFlag (go rest) "--wei-per-budget-unit-eth" n (fun g v => { g with refundRateEth := some v })
     | "--wei-per-budget-unit-bold" :: n :: rest => recordNatFlag (go rest) "--wei-per-budget-unit-bold" n (fun g v => { g with refundRateBold := some v })
+    | "--budget-unit-price-eth" :: n :: rest => recordNatFlag (go rest) "--budget-unit-price-eth" n (fun g v => { g with mintPriceEth := some v })
+    | "--budget-unit-price-bold" :: n :: rest => recordNatFlag (go rest) "--budget-unit-price-bold" n (fun g v => { g with mintPriceBold := some v })
+    | "--max-refund-per-action-eth" :: n :: rest => recordNatFlag (go rest) "--max-refund-per-action-eth" n (fun g v => { g with refundCapEth := some v })
+    | "--max-refund-per-action-bold" :: n :: rest => recordNatFlag (go rest) "--max-refund-per-action-bold" n (fun g v => { g with refundCapBold := some v })
     | "--amm-reserve" :: rest => { go rest with ammReserveEnabled := true }
     | "--genesis-key" :: spec :: rest =>
       let g := go rest
@@ -1537,10 +1551,14 @@ def main (args : List String) : IO UInt32 := do
   let policy := flags.policy
   let gasPoolCfg := flags.gasPoolConfig?
   let epochLength := flags.epochLengthValue
-  -- GP.9.1: the trusted per-resource refund rate (refunds disabled
-  -- unless `--wei-per-budget-unit-eth/bold` is supplied), threaded into
-  -- the runtime + persisted to the `<log>.refundratecfg` sidecar.
-  let refundRateCfg := flags.refundRateConfig
+  -- GP.9.1 / CB.6: the deployment's budget price list (refund rates,
+  -- mint price floor, per-action refund cap), threaded into the runtime
+  -- and persisted to the `<log>.budgetpricingcfg` sidecar.
+  let pricing ← match flags.pricing with
+    | .ok p => pure p
+    | .error msg =>
+      IO.eprintln s!"budget-pricing error: {msg}"
+      return 2
   if flags.hasUnknownBudgetMode then
     IO.eprintln
       "warning: --budget-policy accepts only 'bounded'; ignoring unrecognised value (using genesis default budget policy)"
@@ -1565,31 +1583,31 @@ def main (args : List String) : IO UInt32 := do
     let out := match tail with
       | []      => none
       | o :: _  => some (System.FilePath.mk o)
-    cmdProcess (System.FilePath.mk log) (System.FilePath.mk inp) out depId genesis epochLength policy gasPoolCfg refundRateCfg
+    cmdProcess (System.FilePath.mk log) (System.FilePath.mk inp) out depId genesis epochLength policy gasPoolCfg pricing
       genesisKeys flags.ammReserveConfig?
   | ["replay", log]   => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdReplay (System.FilePath.mk log) depId genesis epochLength policy gasPoolCfg refundRateCfg
+    cmdReplay (System.FilePath.mk log) depId genesis epochLength policy gasPoolCfg pricing
   | ["bootstrap", log] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdBootstrap (System.FilePath.mk log) depId genesis epochLength policy gasPoolCfg refundRateCfg
+    cmdBootstrap (System.FilePath.mk log) depId genesis epochLength policy gasPoolCfg pricing
   | ["snapshot", log, snap] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdSnapshot (System.FilePath.mk log) (System.FilePath.mk snap) depId genesis epochLength policy gasPoolCfg refundRateCfg
+    cmdSnapshot (System.FilePath.mk log) (System.FilePath.mk snap) depId genesis epochLength policy gasPoolCfg pricing
   | ["withdrawal-proof", snap, idStr] => do
     warnIfFallbackHash allowFallbackHash
     cmdWithdrawalProof (System.FilePath.mk snap) idStr
   | ["replay-up-to", log, idxStr] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdReplayUpTo (System.FilePath.mk log) idxStr depId genesis epochLength policy gasPoolCfg refundRateCfg
+    cmdReplayUpTo (System.FilePath.mk log) idxStr depId genesis epochLength policy gasPoolCfg pricing
   | ["export-cell-proofs", log, idxStr, signerStr] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdExportCellProofs (System.FilePath.mk log) idxStr signerStr depId genesis epochLength policy gasPoolCfg refundRateCfg
+    cmdExportCellProofs (System.FilePath.mk log) idxStr signerStr depId genesis epochLength policy gasPoolCfg pricing
   | ["export-terminate-bundle", log, idxStr] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
@@ -1609,7 +1627,7 @@ def main (args : List String) : IO UInt32 := do
   | ["extract-events", "--log", log] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdExtractEvents (System.FilePath.mk log) depId genesis epochLength policy gasPoolCfg refundRateCfg
+    cmdExtractEvents (System.FilePath.mk log) depId genesis epochLength policy gasPoolCfg pricing
   | _ => do
     IO.eprintln "knomosis: unrecognised arguments; try `knomosis help`."
     pure 2

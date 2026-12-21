@@ -886,13 +886,18 @@ config error rather than an opaque post-state-hash mismatch.
         drain cap.  Supplying either gas-pool flag enables the wiring;
         a missing cap defaults to 0 (that leg cannot drain).  Persisted
         to the `<LOG>.gaspoolcfg` sidecar.
-  * `--wei-per-budget-unit-eth <N>` (GP.9.1) — the trusted
-        `weiPerBudgetUnit` an ETH-leg `claimBudgetRefund` is pinned to.
-        Omitting it keeps refunds DISABLED at the ETH leg.
-  * `--wei-per-budget-unit-bold <N>` — the BOLD-leg refund rate.
-        Supplying either refund-rate flag enables refunds at that leg;
-        a missing rate defaults to 0.  Persisted to the
-        `<LOG>.refundratecfg` sidecar.
+  * `--wei-per-budget-unit-eth <N>` / `--wei-per-budget-unit-bold <N>`
+        (GP.9.1) — the refund rate a `claimBudgetRefund` on that leg is
+        pinned to (default 0: refunds off).  At most one leg may be
+        non-zero (CB.6, one refund leg).
+  * `--budget-unit-price-eth <N>` / `--budget-unit-price-bold <N>` (CB.6)
+        — the mint price floor: the least gas a top-up pays per budget
+        unit on that leg (default 1; 0 is refused).
+  * `--max-refund-per-action-eth <N>` / `--max-refund-per-action-bold
+        <N>` (CB.6) — the cap on one refund's payout on that leg
+        (default 0, which admits no refund).
+        The six pricing values are persisted to the
+        `<LOG>.budgetpricingcfg` sidecar (§10.2.5).
   * `--amm-reserve` (Workstream SB / GP.11.6) — enable the
         AMM-reserve genesis wiring: declares `ammReservePolicy` for
         `ammReserveActor` (ActorId 3) in the genesis `localPolicies`
@@ -1080,7 +1085,7 @@ Output format (one or two lines):
     refund-rate sidecar fails to load or parse.  `knomosis-replay`
     takes NO config flags — it RE-DERIVES the producer's config
     from the persisted sidecars (`<LOG>.budgetcfg`,
-    `<LOG>.gaspoolcfg`, `<LOG>.refundratecfg`, `<LOG>.genesiskeys`) — so a corrupt
+    `<LOG>.gaspoolcfg`, `<LOG>.budgetpricingcfg`, `<LOG>.genesiskeys`) — so a corrupt
     sidecar fails loudly rather than auditing under the wrong
     config.
   * `FALLBACK_HASH_NOT_PERMITTED` (Audit-3.1) on the fallback hash
@@ -1362,32 +1367,43 @@ life of a log:
     rejected the same way.  Gas-pool-disabled deployments write no
     sidecar (the pre-GP.7.4 on-disk footprint is unchanged).
 
-### 10.2.5 Refund-rate config + sidecar (GP.9.1)
+### 10.2.5 Budget price list + sidecar (GP.9.1, CB.6)
 
-GP.9.1 adds refund-on-exit (`claimBudgetRefund`, Action tag 22).  The
-trusted per-resource `weiPerBudgetUnit` rate a refund is pinned to is
-a deployment parameter, threaded into the runtime and persisted exactly
-like the budget and gas-pool configs (see `Runtime/RefundRateSidecar.lean`):
+The admission gate prices every budget top-up and every
+`claimBudgetRefund` (Action tag 22) against the deployment's budget
+price list (`Authority/BudgetPricing.lean`), per gas leg (ETH at
+resource 0, BOLD at resource 1):
 
-  * **Flags (`--wei-per-budget-unit-eth N` / `--wei-per-budget-unit-bold M`).**
-    Supplying EITHER enables refunds at that leg (a missing rate defaults
-    to `0`, i.e. refunds DISABLED there — the fail-safe default, since a
-    refund carrying rate 0 is a zero payout the admission gate rejects).
-    The flags are threaded through every log-touching subcommand.
-  * **`<LOG>.refundratecfg` sidecar.**  When a non-default rate is
-    configured, the `knomosis` binary writes a one-line sidecar next to
-    the log:
+  * **Refund rate** (`--wei-per-budget-unit-eth/bold`): the
+    `weiPerBudgetUnit` a refund is pinned to; `0` disables refunds on
+    that leg.  At most one leg may be non-zero (the one-refund-leg
+    rule): a budget unit is one scalar, so with two refund legs a unit
+    bought on the cheaper leg could be refunded on the dearer one.
+    While refunds are on, top-ups are accepted on the refund leg only.
+  * **Mint price** (`--budget-unit-price-eth/bold`, default 1): every
+    top-up pays at least `budgetIncrement × price` (and at least
+    `budgetIncrement × refundRate`) on its leg.
+  * **Refund cap** (`--max-refund-per-action-eth/bold`, default 0): one
+    refund pays out at most this much, which with the gas-pool authority
+    caps bounds the pool's outflow per admitted action
+    (`Bridge.pool_drain_bounded_with_refunds`).
 
-    ```text
-    knomosis-refund-rate/v1 <ethRate> <boldRate>
-    ```
+The flags are threaded through every log-touching subcommand and the
+Rust host forwards them (`knomosis-host` accepts the same six flags).
+The `knomosis` binary writes a one-line sidecar next to the log, the
+default price list included:
 
-    Every log-touching subcommand cross-checks the current rate against
-    this sidecar before replay; the rate decides which refunds are
-    admissible, so a refund-bearing log replays correctly only under the
-    producing rate.  A forgotten / changed flag fails with a clear
-    `refund-rate error` rather than a silently-rejected refund.  The
-    `knomosis-replay` auditor re-derives the same rate from the sidecar.
+```text
+knomosis-budget-pricing/v1 <refundEth> <refundBold> <priceEth> <priceBold> <capEth> <capBold>
+```
+
+Every log-touching subcommand cross-checks the current price list
+against it before replay; the price list decides which top-ups and
+refunds are admissible, so a forgotten or changed flag fails with a
+clear `budget-pricing error`.  The `knomosis-replay` auditor re-derives
+the price list from the sidecar.  A log carrying the retired pre-CB.6
+`<LOG>.refundratecfg` sidecar is refused: it was admitted without the
+mint price floor and would diverge on replay.
 
 ### 10.2.6 Sequencer reimbursement claim (GP.8 Track B)
 

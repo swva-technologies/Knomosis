@@ -120,7 +120,7 @@ import LegalKernel.Test.Runtime.BudgetSidecar
 import LegalKernel.Test.Runtime.GasPoolSidecar
 import LegalKernel.Test.Runtime.AmmReserveSidecar
 import LegalKernel.Test.Gen.Distribution
-import LegalKernel.Test.Runtime.RefundRateSidecar
+import LegalKernel.Test.Runtime.BudgetPricingSidecar
 import LegalKernel.Test.Runtime.GenesisKeySidecar
 import LegalKernel.Test.Runtime.BridgeAdmission
 import LegalKernel.Test.Runtime.ExtractEvents
@@ -343,8 +343,8 @@ def main : IO UInt32 := do
   failed := failed + (← runAll "runtime-amm-reserve-sidecar"
                                     Runtime.AmmReserveSidecarTests.tests)
   failed := failed + (← runAll "gen-distribution"  Gen.DistributionTests.tests)
-  failed := failed + (← runAll "runtime-refund-rate-sidecar"
-                                    Runtime.RefundRateSidecarTests.tests)
+  failed := failed + (← runAll "runtime-budget-pricing-sidecar"
+                                    Runtime.BudgetPricingSidecarTests.tests)
   failed := failed + (← runAll "runtime-genesis-key-sidecar"
                                     Runtime.GenesisKeySidecarTests.tests)
   failed := failed + (← runAll "runtime-bridge-admission"

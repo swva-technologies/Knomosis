@@ -157,7 +157,7 @@ def apiPins : TestCase := {
           ∃ h : Bridge.BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
                   (cfg.effectiveState es idx) st,
             Bridge.apply_bridge_admissible_with_budget cfg.verify cfg.policy
-              cfg.deploymentId (cfg.effectiveState es idx) st idx h cfg.refundRate =
+              cfg.deploymentId (cfg.effectiveState es idx) st idx h cfg.pricing =
               some es' := @runtimeStep_ok_iff
     let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l₁ l₂ : List SignedAction),
         runtimeFold cfg p (l₁ ++ l₂) = runtimeFold cfg (runtimeFold cfg p l₁) l₂ :=

@@ -174,6 +174,7 @@ import LegalKernel.Authority.ActorBudget
 import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Authority.Nonce
 import LegalKernel.Authority.SignedAction
+import LegalKernel.Authority.BudgetPricing
 import LegalKernel.Authority.PolicyTable
 import LegalKernel.Disputes.Types
 import LegalKernel.Disputes.Filing
@@ -235,7 +236,7 @@ import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.BudgetSidecar
 import LegalKernel.Runtime.GasPoolSidecar
 import LegalKernel.Runtime.AmmReserveSidecar
-import LegalKernel.Runtime.RefundRateSidecar
+import LegalKernel.Runtime.BudgetPricingSidecar
 import LegalKernel.Runtime.GenesisKeySidecar
 import LegalKernel.Runtime.Decide
 import LegalKernel.Runtime.Step
@@ -273,6 +274,7 @@ import LegalKernel.Bridge.PolicyTables
 -- GP.7.2 gas-pool authority discipline, `gasPoolActor`'s ETH-leg
 -- balance cannot have decreased by more than `n × maxDrainPerActionEth`.
 import LegalKernel.Bridge.PoolDrainBound
+import LegalKernel.Bridge.RefundDrainBound
 -- Workstream GP.8.5 (Track B v2) — the receipt-verified sequencer-
 -- reimbursement gate: an L1 gas-receipt witness binds the claimed
 -- amount to a real, verified L1 expenditure, so an admitted claim is

@@ -75,9 +75,12 @@ def genDeploymentId : ByteArray := ByteArray.mk (Array.replicate 32 0x5A)
 /-- The gas-pool caps of the generated deployment. -/
 def genGasPoolConfig : GasPoolConfig := { maxDrainPerActionEth := 5, maxDrainPerActionBold := 5 }
 
-/-- The generated deployment's trusted refund rate: positive on the two
-    mirrored legs, zero elsewhere. -/
-def genRefundRate (r : ResourceId) : Nat := if r = 0 then 2 else if r = 1 then 3 else 0
+/-- The generated deployment's budget price list: refunds on the ETH
+    leg (the one refund leg), mint prices on both legs, and a per-action
+    refund cap a large draw can exceed.  BOLD top-ups and refunds are
+    therefore refused, which the distribution suite counts as refusals. -/
+def genPricing : BudgetPricing :=
+  { refundRateEth := 2, mintPriceEth := 2, mintPriceBold := 3, refundCapEth := 20 }
 
 /-- The generated deployment's authority policy: the binary's table with
     the gas pool and the AMM reserve both enabled. -/
@@ -191,7 +194,8 @@ def wellFormed (es : ExtendedState) : Bool :=
 def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen Action := do
   let bal (r : ResourceId) (a : ActorId) : Amount := getBalance es.base r a
   let r ← genResource
-  let gasR ← weighted genResource [(4, pick 0 [0, 1]), (1, pure 2)]
+  -- ETH is the generated refund leg, so it is drawn most often.
+  let gasR ← weighted genResource [(5, pure 0), (2, pure 1), (1, pure 2)]
   let a ← weighted genActor [(3, pure signer), (1, genActor)]
   let b ← weighted genActor [(1, pure a), (4, genActor)]
   match kind with
@@ -229,9 +233,9 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
   | 20 | 21 => do
       let pool ← weighted genActor [(3, pure gasPoolActor), (1, genActor)]
       let inc ← genSmall
-      -- Usually priced to pass the round-trip check, sometimes not.
+      -- Usually priced to pass the price check, sometimes not.
       let gas ← weighted (genAmountFor (bal gasR signer))
-        [ (3, do pure (max (inc * genRefundRate gasR) 1 + (← below 3))),
+        [ (3, do pure (max (inc * genPricing.mintPrice gasR) 1 + (← below 3))),
           (1, genAmountFor (bal gasR signer)) ]
       -- A delegated top-up usually names a recipient that consented.
       let consenting := actors.filter fun x => x ≠ signer && delegatedTopUpConsentBool es x signer
@@ -240,7 +244,7 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
       else pure (.topUpActionBudgetFor recipient gasR gas inc pool)
   | 22 => do
       let pool ← weighted genActor [(3, pure gasPoolActor), (1, genActor)]
-      let rate ← weighted genSmall [(4, pure (genRefundRate gasR)), (1, genSmall)]
+      let rate ← weighted genSmall [(4, pure (genPricing.refundRate gasR)), (1, genSmall)]
       let units ← weighted genSmall [(3, pure 1), (1, genSmall)]
       pure (.claimBudgetRefund gasR units rate pool)
   | 24 => do
@@ -276,7 +280,7 @@ structure GenCase where
 /-- The runtime configuration a case runs under. -/
 def GenCase.config (c : GenCase) : RuntimeConfig :=
   { verify := mockVerify, policy := genPolicy, deploymentId := genDeploymentId,
-    epochLength := c.epochLength, refundRate := genRefundRate }
+    epochLength := c.epochLength, pricing := genPricing }
 
 /-- The signer a kind is usually submitted by: the bridge actor for the
     bridge-only kinds (`Action.isBridgeOnly`), a user for the budget

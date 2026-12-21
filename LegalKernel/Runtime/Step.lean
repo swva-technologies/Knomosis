@@ -68,7 +68,7 @@ structure RuntimeConfig where
   /-- Admitted log entries per budget epoch; `0` disables advancement. -/
   epochLength  : Nat := 0
   /-- The trusted per-resource budget-to-gas refund rate (GP.9.1). -/
-  refundRate   : ResourceId → Nat := fun _ => 0
+  pricing : BudgetPricing := {}
 
 /-! ## Errors -/
 
@@ -110,7 +110,7 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
   let esEff := cfg.effectiveState es idx
   if h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId esEff st then
     match apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
-            esEff st idx h cfg.refundRate with
+            esEff st idx h cfg.pricing with
     | some es' => .ok es'
     | none     => .error .budgetRejected
   else
@@ -126,7 +126,7 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
       ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
               (cfg.effectiveState es idx) st,
         apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
-          (cfg.effectiveState es idx) st idx h cfg.refundRate = some es' := by
+          (cfg.effectiveState es idx) st idx h cfg.pricing = some es' := by
   unfold runtimeStep
   by_cases hAdm : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
                     (cfg.effectiveState es idx) st
@@ -136,7 +136,7 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
       refine ⟨hAdm, ?_⟩
       revert hok
       cases apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
-              (cfg.effectiveState es idx) st idx hAdm cfg.refundRate with
+              (cfg.effectiveState es idx) st idx hAdm cfg.pricing with
       | none => intro hok; cases hok
       | some x => intro hok; cases hok; rfl
     · rintro ⟨_, happ⟩

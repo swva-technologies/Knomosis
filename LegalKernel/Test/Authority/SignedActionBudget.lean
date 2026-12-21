@@ -164,9 +164,10 @@ def topUpActionBudgetNetChange : TestCase := {
   body := do
     let es := mkExtendedState (freeTier := 5) (actionCost := 1) (currentEpoch := 1)
     -- Actor 10 has 100 gas (resource 1).  topUpActionBudget converts
-    -- 5 gas to 100 budget; actor 10 also pays 1 budget for the action itself.
+    -- 100 gas to 100 budget at the default price of 1 (CB.6); actor 10
+    -- also pays 1 budget for the action itself.
     let preBudget := EpochBudgetState.currentBudget es.epochBudgets 10 1 5
-    let st := mkSignedAction (.topUpActionBudget 1 5 100 Bridge.gasPoolActor) 10 es
+    let st := mkSignedAction (.topUpActionBudget 1 100 100 Bridge.gasPoolActor) 10 es
     if h : AdmissibleWith mockVerify policy testDeploymentId es st then
       match apply_admissible_with_budget mockVerify policy testDeploymentId es st h with
       | some es' =>
@@ -549,9 +550,14 @@ def topupUnboundedMintRejected : TestCase := {
 def topupCeilingBoundary : TestCase := {
   name := "GP.3.2: the per-action budget ceiling is exact"
   body := do
-    let es := mkExtendedState (freeTier := 5) (actionCost := 1) (currentEpoch := 1)
+    -- At the CB.6 default price of 1 the ceiling costs 10^6 gas, so the
+    -- actor is funded for it.
+    let es0 := mkExtendedState (freeTier := 5) (actionCost := 1) (currentEpoch := 1)
+    let es : ExtendedState :=
+      { es0 with base := setBalance es0.base 1 10 (2 * MAX_TOPUP_BUDGET_PER_ACTION) }
     let atCeiling := mkSignedAction
-      (.topUpActionBudget 1 100 MAX_TOPUP_BUDGET_PER_ACTION Bridge.gasPoolActor) 10 es
+      (.topUpActionBudget 1 MAX_TOPUP_BUDGET_PER_ACTION MAX_TOPUP_BUDGET_PER_ACTION
+        Bridge.gasPoolActor) 10 es
     if h : AdmissibleWith mockVerify policy testDeploymentId es atCeiling then
       match apply_admissible_with_budget mockVerify policy testDeploymentId es atCeiling h with
       | some _ => pure ()  -- expected: exactly at the ceiling is fine.
@@ -560,7 +566,8 @@ def topupCeilingBoundary : TestCase := {
     else
       throw <| IO.userError "AdmissibleWith rejected the at-ceiling topup"
     let overCeiling := mkSignedAction
-      (.topUpActionBudget 1 100 (MAX_TOPUP_BUDGET_PER_ACTION + 1) Bridge.gasPoolActor) 10 es
+      (.topUpActionBudget 1 (MAX_TOPUP_BUDGET_PER_ACTION + 1) (MAX_TOPUP_BUDGET_PER_ACTION + 1)
+        Bridge.gasPoolActor) 10 es
     if h : AdmissibleWith mockVerify policy testDeploymentId es overCeiling then
       match apply_admissible_with_budget mockVerify policy testDeploymentId es overCeiling h with
       | none => pure ()  -- expected: one past the ceiling is rejected.
