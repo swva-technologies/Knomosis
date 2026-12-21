@@ -42,10 +42,12 @@ matches decides, and within a rule the first grant for the kind;
   `proportionalDilute`) on a bridged resource, so every unit of a
   bridged resource on L2 came in through the bridge (plan CB.2).
   `bridgeBacked_forbids_supply_creation` is what it buys.
-* `AdjudicableOnly t`: when the table sets `faultProofOnly`, nobody may
-  sign one of the two bulk actions the fault proof cannot adjudicate
-  (`distributeOthers`, `proportionalDilute`; plan AD.5).
-  `adjudicableOnly_forbids_bulk` is what it buys.
+* `faultProofOnly`: a table that sets it refuses the two bulk actions
+  the fault proof cannot adjudicate (`distributeOthers`,
+  `proportionalDilute`; plan AD.5) for every signer, whatever its rules
+  grant (`faultProofOnly_forbids_bulk`), and `toPolicy` carries the
+  flag to `AuthorityPolicy.faultProofOnly`, which bridge-aware admission
+  enforces on any policy composed from it.
 
 The shipped hand-written policies are re-expressed as tables in
 `Bridge/PolicyTables.lean`, which proves each table's `toPolicy` agrees
@@ -166,8 +168,9 @@ structure PolicyTable where
   rows : List PolicyRow
   /-- The rule for every signer without a row. -/
   default : PolicyRule
-  /-- Whether the deployment admits only fault-proof-adjudicable actions
-      (plan AD.5; `AdjudicableOnly`). -/
+  /-- Whether the deployment settles every step by the one-step fault
+      proof, and so admits no bulk action (plan AD.5;
+      `faultProofOnly_forbids_bulk`). -/
   faultProofOnly : Bool := false
   deriving Repr
 
@@ -212,14 +215,40 @@ def PolicyTable.ruleFor (t : PolicyTable) (signer : ActorId) : PolicyRule :=
 def PolicyTable.rules (t : PolicyTable) : List PolicyRule :=
   t.default :: t.rows.map PolicyRow.rule
 
+/-- Whether the table's kind-level setting admits `act`: a
+    fault-proof-only table refuses the bulk kinds for every signer. -/
+def PolicyTable.kindAdmitted (t : PolicyTable) (act : Action) : Bool :=
+  !(t.faultProofOnly && bulkTags.contains act.tag)
+
 /-- The table's decision. -/
 def PolicyTable.permits (t : PolicyTable) (signer : ActorId) (act : Action) : Bool :=
-  (t.ruleFor signer).allows signer act
+  t.kindAdmitted act && (t.ruleFor signer).allows signer act
 
-/-- The table as the kernel's `AuthorityPolicy`. -/
+/-- The table as the kernel's `AuthorityPolicy`, carrying the
+    `faultProofOnly` setting to the admission gate. -/
 def PolicyTable.toPolicy (t : PolicyTable) : AuthorityPolicy where
   authorized := fun a act => t.permits a act = true
   decAuth    := fun _ _ => inferInstance
+  faultProofOnly := t.faultProofOnly
+
+/-- `toPolicy` keeps the table's fault-proof-only setting. -/
+@[simp, api] theorem PolicyTable.toPolicy_faultProofOnly (t : PolicyTable) :
+    t.toPolicy.faultProofOnly = t.faultProofOnly := rfl
+
+/-- Without the fault-proof-only setting, the table decides by its rules
+    alone. -/
+@[simp, api] theorem PolicyTable.permits_of_not_faultProofOnly (t : PolicyTable)
+    (h : t.faultProofOnly = false) (signer : ActorId) (act : Action) :
+    t.permits signer act = (t.ruleFor signer).allows signer act := by
+  simp [PolicyTable.permits, PolicyTable.kindAdmitted, h]
+
+/-- A permitted action passes the kind-level setting and the deciding
+    rule. -/
+@[api] theorem PolicyTable.permits_eq_true_iff (t : PolicyTable) (signer : ActorId)
+    (act : Action) :
+    t.permits signer act = true ↔
+      t.kindAdmitted act = true ∧ (t.ruleFor signer).allows signer act = true := by
+  simp [PolicyTable.permits]
 
 /-- A table whose rows name distinct signers, so no row shadows another. -/
 def PolicyTable.WellFormed (t : PolicyTable) : Prop :=
@@ -243,7 +272,8 @@ theorem PolicyTable.ruleFor_mem (t : PolicyTable) (a : ActorId) : t.ruleFor a �
 
 /-- A signer with no row gets the default rule. -/
 @[api] theorem PolicyTable.permits_of_no_row (t : PolicyTable) (a : ActorId) (act : Action)
-    (h : ∀ row ∈ t.rows, row.signer ≠ a) : t.permits a act = t.default.allows a act := by
+    (h : ∀ row ∈ t.rows, row.signer ≠ a) :
+    t.permits a act = (t.kindAdmitted act && t.default.allows a act) := by
   unfold PolicyTable.permits PolicyTable.ruleFor
   rw [List.find?_eq_none.mpr]
   intro row hrow
@@ -298,7 +328,8 @@ instance (bridged : List ResourceId) (t : PolicyTable) :
   have hrule : (t.ruleFor a).bridgeBacked bridged = true :=
     List.all_eq_true.mp hb _ (t.ruleFor_mem a)
   have hk := List.all_eq_true.mp hrule act.tag htag
-  rcases PolicyRule.allows_cases _ a act hauth with ⟨g, hg, hallow⟩ | ⟨hg, hother⟩
+  have hallow' := ((t.permits_eq_true_iff a act).mp hauth).2
+  rcases PolicyRule.allows_cases _ a act hallow' with ⟨g, hg, hallow⟩ | ⟨hg, hother⟩
   · rw [hg] at hk
     dsimp only at hk
     unfold KindGrant.allows at hallow
@@ -313,39 +344,18 @@ instance (bridged : List ResourceId) (t : PolicyTable) :
   · rw [hg, hother] at hk
     exact Bool.false_ne_true hk
 
-/-! ## `AdjudicableOnly` -/
+/-! ## Fault-proof-only tables -/
 
-/-- Whether `rule` allows no bulk kind: `otherKinds` off and no grant
-    for a bulk kind. -/
-def PolicyRule.adjudicableOnly (rule : PolicyRule) : Bool :=
-  !rule.otherKinds && rule.grants.all (fun g => !bulkTags.contains g.kind)
-
-/-- **Only adjudicable actions** (plan AD.5): a table that sets
-    `faultProofOnly` allows no bulk kind in any rule. -/
-def AdjudicableOnly (t : PolicyTable) : Prop :=
-  t.faultProofOnly = true → t.rules.all PolicyRule.adjudicableOnly = true
-
-instance (t : PolicyTable) : Decidable (AdjudicableOnly t) := by
-  unfold AdjudicableOnly; infer_instance
-
-/-- **An adjudicable-only table authorises no bulk action.**  Strategy:
-    the deciding rule has `otherKinds` off, so the action needs a grant
-    for its kind, and no grant names a bulk kind. -/
-@[api] theorem adjudicableOnly_forbids_bulk (t : PolicyTable) (ht : AdjudicableOnly t)
+/-- **A fault-proof-only table authorises no bulk action** (plan AD.5),
+    whatever its rules grant.  Strategy: `permits` opens with the
+    fault-proof-only refusal, which a bulk tag trips. -/
+@[api] theorem faultProofOnly_forbids_bulk (t : PolicyTable)
     (hfp : t.faultProofOnly = true) (a : ActorId) (act : Action)
     (htag : act.tag ∈ bulkTags) : ¬ t.toPolicy.authorized a act := by
-  intro hauth
-  have hrule : (t.ruleFor a).adjudicableOnly = true :=
-    List.all_eq_true.mp (ht hfp) _ (t.ruleFor_mem a)
-  simp only [PolicyRule.adjudicableOnly, Bool.and_eq_true, Bool.not_eq_true'] at hrule
-  rcases PolicyRule.allows_cases _ a act hauth with ⟨g, hg, _⟩ | ⟨_, hother⟩
-  · have hmem : g ∈ (t.ruleFor a).grants := List.mem_of_find?_eq_some hg
-    have hkind : g.kind = act.tag := by
-      have := List.find?_some hg
-      simpa using this
-    have hk := List.all_eq_true.mp hrule.2 g hmem
-    rw [hkind, List.contains_iff_mem.mpr htag] at hk
-    simp at hk
-  · rw [hrule.1] at hother; exact Bool.false_ne_true hother
+  show ¬ t.permits a act = true
+  rw [t.permits_eq_true_iff]
+  rintro ⟨hk, _⟩
+  simp [PolicyTable.kindAdmitted, hfp] at hk
+  exact hk htag
 
 end LegalKernel.Authority

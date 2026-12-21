@@ -236,6 +236,7 @@ import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.BudgetSidecar
 import LegalKernel.Runtime.GasPoolSidecar
 import LegalKernel.Runtime.AmmReserveSidecar
+import LegalKernel.Runtime.BulkActionsSidecar
 import LegalKernel.Runtime.BudgetPricingSidecar
 import LegalKernel.Runtime.GenesisKeySidecar
 import LegalKernel.Runtime.Decide

@@ -165,6 +165,48 @@ def runtimeFold (cfg : RuntimeConfig) : ReplayPoint → List SignedAction → Re
     | .ok es'  => runtimeFold cfg ⟨p.idx + 1, es'⟩ rest
     | .error _ => runtimeFold cfg p rest
 
+/-- The submissions `runtimeFold` accepts, in order: exactly what the
+    runtime appends to its log (`Runtime.Loop.processSignedActionWith`
+    writes an entry on `.ok` only). -/
+def runtimeFoldLogged (cfg : RuntimeConfig) : ReplayPoint → List SignedAction → List SignedAction
+  | _, [] => []
+  | p, st :: rest =>
+    match runtimeStep cfg p.state p.idx st with
+    | .ok es'  => st :: runtimeFoldLogged cfg ⟨p.idx + 1, es'⟩ rest
+    | .error _ => runtimeFoldLogged cfg p rest
+
+/-- The log index the fold reaches is its starting index plus the
+    number of logged submissions.  Strategy: induction on the
+    submissions, generalising the starting point. -/
+@[api] theorem runtimeFold_idx_eq (cfg : RuntimeConfig) (p : ReplayPoint)
+    (l : List SignedAction) :
+    (runtimeFold cfg p l).idx = p.idx + (runtimeFoldLogged cfg p l).length := by
+  induction l generalizing p with
+  | nil => rfl
+  | cons st rest ih =>
+    simp only [runtimeFold, runtimeFoldLogged]
+    split
+    · rw [ih]; simp only [List.length_cons]; omega
+    · exact ih p
+
+/-- Every logged submission was accepted by `runtimeStep` at some point
+    of the fold.  Strategy: induction on the submissions; a logged
+    entry is either the head (accepted at `p`) or logged by the rest. -/
+@[api] theorem runtimeFoldLogged_accepted (cfg : RuntimeConfig) (p : ReplayPoint)
+    (l : List SignedAction) (st : SignedAction) (hmem : st ∈ runtimeFoldLogged cfg p l) :
+    ∃ (es : ExtendedState) (idx : Nat) (es' : ExtendedState),
+      runtimeStep cfg es idx st = .ok es' := by
+  induction l generalizing p with
+  | nil => simp [runtimeFoldLogged] at hmem
+  | cons hd rest ih =>
+    simp only [runtimeFoldLogged] at hmem
+    split at hmem
+    · rename_i es' hok
+      rcases List.mem_cons.mp hmem with heq | hrest
+      · subst heq; exact ⟨p.state, p.idx, es', hok⟩
+      · exact ih _ hrest
+    · exact ih p hmem
+
 /-- The state a runtime reaches from `genesis` after the submissions
     `log`, starting at log index 0. -/
 def runtimeReplay (cfg : RuntimeConfig) (genesis : ExtendedState)

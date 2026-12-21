@@ -21,6 +21,9 @@ import LegalKernel.Test.Runtime.LoopHappyPath
   `LoopHappyPath`, including across budget-epoch boundaries.
 * A rejected submission is skipped without consuming a log index.
 * The two rejection kinds are distinguished.
+* A fault-proof-only policy refuses a bulk action the same policy
+  without the flag admits, and the log the fold writes holds only the
+  accepted submissions (AD.5).
 * API pins with full type ascriptions.
 -/
 
@@ -143,6 +146,47 @@ def rejectionKinds : TestCase := {
     | .ok _ => throw <| IO.userError "BUG: a wrong nonce was admitted"
 }
 
+/-- AD.5: a fault-proof-only deployment refuses a bulk action at
+    admission, and only the accepted submissions are logged. -/
+def faultProofOnlyExcludesBulk : TestCase := {
+  name := "AD.5: a fault-proof-only policy refuses bulk actions; the log holds only accepted ones"
+  body := do
+    let bulk := mkSignedAction (.distributeOthers 1 10 1) 10 es0
+    let xfer := mkSignedAction (.transfer 1 10 20 1) 10 es0
+    let fpCfg : RuntimeConfig := { cfg 0 with policy := { policy with faultProofOnly := true } }
+    -- Negative control: without the flag the bulk action is admitted.
+    match runtimeStep (cfg 0) es0 0 bulk with
+    | .ok _ => pure ()
+    | .error e => throw <| IO.userError s!"control: bulk action rejected: {repr e}"
+    match runtimeStep fpCfg es0 0 bulk with
+    | .error .notAdmissible => pure ()
+    | .error e => throw <| IO.userError s!"expected notAdmissible, got {repr e}"
+    | .ok _ => throw <| IO.userError "BUG: a fault-proof-only policy admitted distributeOthers"
+    -- The bulk submission is skipped; the transfer (same nonce) is logged.
+    let logged := runtimeFoldLogged fpCfg ⟨0, es0⟩ [bulk, xfer]
+    assertEq 1 logged.length "one submission logged"
+    assert (logged.all (fun st => FaultProof.FaultProofAdjudicable st.action))
+      "every logged action is adjudicable"
+    assertEq (runtimeFold fpCfg ⟨0, es0⟩ [bulk, xfer]).idx logged.length
+      "the fold's index counts the logged submissions"
+    -- Without the flag the bulk action is logged, which spends the
+    -- nonce, so the transfer behind it is stale and skipped.
+    assertEq [6] ((runtimeFoldLogged (cfg 0) ⟨0, es0⟩ [bulk, xfer]).map (·.action.tag))
+      "without the flag the bulk action is the logged one"
+    -- The binary's table: fault-proof-only unless opted out.
+    let binCfg (allow : Bool) : RuntimeConfig :=
+      { cfg 0 with policy := (Bridge.deploymentTableFor none none allow).toPolicy }
+    match runtimeStep (binCfg false) es0 0 bulk with
+    | .error .notAdmissible => pure ()
+    | _ => throw <| IO.userError "BUG: the binary's default table admitted distributeOthers"
+    match runtimeStep (binCfg true) es0 0 bulk with
+    | .ok _ => pure ()
+    | .error e => throw <| IO.userError s!"--allow-bulk-actions table rejected it: {repr e}"
+    match runtimeStep (binCfg false) es0 0 xfer with
+    | .ok _ => pure ()
+    | .error e => throw <| IO.userError s!"the default table rejected a transfer: {repr e}"
+}
+
 /-- Term-level API pins. -/
 def apiPins : TestCase := {
   name := "RX.1/RX.2: API stability"
@@ -171,12 +215,22 @@ def apiPins : TestCase := {
         runtimeStep cfg (runtimeReplay cfg genesis log)
           (runtimeFold cfg ⟨0, genesis⟩ log).idx st = .ok es' →
         runtimeReplay cfg genesis (log ++ [st]) = es' := @runtimeReplay_snoc_ok
+    let _ : RuntimeConfig → ReplayPoint → List SignedAction → List SignedAction :=
+      @runtimeFoldLogged
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l : List SignedAction),
+        (runtimeFold cfg p l).idx = p.idx + (runtimeFoldLogged cfg p l).length :=
+      @runtimeFold_idx_eq
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l : List SignedAction)
+        (st : SignedAction), st ∈ runtimeFoldLogged cfg p l →
+        ∃ (es : ExtendedState) (idx : Nat) (es' : ExtendedState),
+          runtimeStep cfg es idx st = .ok es' := @runtimeFoldLogged_accepted
     pure ()
 }
 
 /-- All tests in this suite. -/
 def tests : List TestCase :=
-  [ loopFoldReplayAgree, rejectionsAreSkipped, rejectionKinds, apiPins ]
+  [ loopFoldReplayAgree, rejectionsAreSkipped, rejectionKinds, faultProofOnlyExcludesBulk,
+    apiPins ]
 
 end StepTests
 end LegalKernel.Test.Runtime

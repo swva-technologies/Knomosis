@@ -10,7 +10,7 @@
 /-
 LegalKernel.Test.Authority.PolicyTable — tests for policy as data
 (remediation plan PT.1): `PolicyTable` decisions, the decidable
-`BridgeBackedPolicy` / `AdjudicableOnly` checks, the shipped tables'
+`BridgeBackedPolicy` check, the `faultProofOnly` setting, the shipped tables'
 agreement with the hand-written policies they re-express, and API pins
 for every theorem.
 -/
@@ -48,7 +48,8 @@ def adjudicableTable : PolicyTable where
   default := .deny
   faultProofOnly := true
 
-/-- A fault-proof-only table that wrongly grants `distributeOthers`. -/
+/-- A fault-proof-only table that grants `distributeOthers` anyway: the
+    setting overrides the grant. -/
 def bulkTable : PolicyTable where
   rows := [ { signer := 7, rule := { grants := [{ kind := 0 }, { kind := 6 }]
                                    , otherKinds := false } } ]
@@ -115,11 +116,20 @@ def tests : List TestCase :=
         assert (!decide (BridgeBackedPolicy [0, 1] unrestrictedTable)) "default allow fails"
         assert (!decide (BridgeBackedPolicy [9] backedTable)) "minting a bridged resource fails"
     }
-  , { name := "AdjudicableOnly evaluates"
+  , { name := "faultProofOnly refuses the bulk kinds whatever the rules grant (AD.5)"
     , body := do
-        assert (decide (AdjudicableOnly adjudicableTable)) "no bulk kind passes"
-        assert (!decide (AdjudicableOnly bulkTable)) "a bulk kind fails"
-        assert (decide (AdjudicableOnly unrestrictedTable)) "vacuous without the flag"
+        assert (adjudicableTable.permits 7 (.transfer 0 7 8 1)) "a granted kind passes"
+        assert (bulkTable.permits 7 (.transfer 0 7 8 1)) "the flag leaves other grants alone"
+        assert (!bulkTable.permits 7 (.distributeOthers 0 7 1)) "a granted bulk kind is refused"
+        -- Negative control: the same grants without the flag admit it.
+        assert ({ bulkTable with faultProofOnly := false }.permits 7 (.distributeOthers 0 7 1))
+          "without the flag the grant decides"
+        assert (unrestrictedTable.permits 7 (.proportionalDilute 0 7 1))
+          "the unrestricted table admits bulk kinds"
+        assert (!{ unrestrictedTable with faultProofOnly := true }.permits 7
+          (.proportionalDilute 0 7 1)) "the flag refuses them on an allow-all table"
+        assert (bulkTable.toPolicy.faultProofOnly) "toPolicy carries the flag"
+        assert (!unrestrictedTable.toPolicy.faultProofOnly) "and its absence"
     }
   , { name := "bulkTags is the complement of FaultProofAdjudicable on the sample"
     , body := do
@@ -175,23 +185,60 @@ def tests : List TestCase :=
             t.toPolicy.authorized a act ↔ t.permits a act = true :=
           @PolicyTable.toPolicy_authorized_iff
         let _ : ∀ (t : PolicyTable) (a : ActorId) (act : Action),
-            (∀ row ∈ t.rows, row.signer ≠ a) → t.permits a act = t.default.allows a act :=
+            (∀ row ∈ t.rows, row.signer ≠ a) →
+              t.permits a act = (t.kindAdmitted act && t.default.allows a act) :=
           @PolicyTable.permits_of_no_row
         let _ : ∀ (bridged : List ResourceId) (t : PolicyTable),
             BridgeBackedPolicy bridged t → ∀ (a : ActorId) (act : Action) (r : ResourceId),
             r ∈ bridged → act.resource? = some r → act.tag ∈ supplyCreatingTags →
             ¬ t.toPolicy.authorized a act :=
           @bridgeBacked_forbids_supply_creation
-        let _ : ∀ (t : PolicyTable), AdjudicableOnly t → t.faultProofOnly = true →
+        let _ : ∀ (t : PolicyTable), t.faultProofOnly = true →
             ∀ (a : ActorId) (act : Action), act.tag ∈ bulkTags →
             ¬ t.toPolicy.authorized a act :=
-          @adjudicableOnly_forbids_bulk
+          @faultProofOnly_forbids_bulk
         let _ : ∀ (a : Action), FaultProofAdjudicable a = true ↔ a.tag ∉ bulkTags :=
           @faultProofAdjudicable_eq_true_iff_tag
-        let _ : ∀ (t : PolicyTable), AdjudicableOnly t → t.faultProofOnly = true →
+        let _ : ∀ (t : PolicyTable), t.faultProofOnly = true →
             ∀ (a : ActorId) (act : Action), t.toPolicy.authorized a act →
             FaultProofAdjudicable act = true :=
-          @adjudicableOnly_authorized_adjudicable
+          @faultProofOnly_authorized_adjudicable
+        let _ : ∀ (t : PolicyTable), t.toPolicy.faultProofOnly = t.faultProofOnly :=
+          @PolicyTable.toPolicy_faultProofOnly
+        let _ : ∀ (t : PolicyTable), t.faultProofOnly = false → ∀ (signer : ActorId) (act : Action),
+            t.permits signer act = (t.ruleFor signer).allows signer act :=
+          @PolicyTable.permits_of_not_faultProofOnly
+        let _ : ∀ (t : PolicyTable) (signer : ActorId) (act : Action),
+            t.permits signer act = true ↔
+              t.kindAdmitted act = true ∧ (t.ruleFor signer).allows signer act = true :=
+          @PolicyTable.permits_eq_true_iff
+        let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
+            {d : ByteArray} {es : ExtendedState} {st : SignedAction},
+            Bridge.BridgeAdmissibleWith verify P d es st → P.faultProofOnly = true →
+            st.action.tag ∉ bulkTags :=
+          @Bridge.BridgeAdmissibleWith.not_bulk_of_faultProofOnly
+        let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
+            {d : ByteArray} {es : ExtendedState} {st : SignedAction},
+            Bridge.BridgeAdmissibleWith verify P d es st → P.faultProofOnly = true →
+            FaultProofAdjudicable st.action = true :=
+          @bridgeAdmissible_adjudicable
+        let _ : ∀ (cfg : Runtime.RuntimeConfig), cfg.policy.faultProofOnly = true →
+            ∀ (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
+            Runtime.runtimeStep cfg es idx st = .ok es' → FaultProofAdjudicable st.action = true :=
+          @runtimeStep_ok_adjudicable
+        let _ : ∀ (cfg : Runtime.RuntimeConfig), cfg.policy.faultProofOnly = true →
+            ∀ (p : Runtime.ReplayPoint) (log : List SignedAction) (st : SignedAction),
+            st ∈ Runtime.runtimeFoldLogged cfg p log → FaultProofAdjudicable st.action = true :=
+          @runtimeFoldLogged_adjudicable
+        let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig) (allowBulk : Bool)
+            (a : ActorId) (act : Action),
+            (deploymentTableFor gas amm allowBulk).toPolicy.authorized a act ↔
+              (deploymentPolicy gas amm).authorized a act ∧
+                (allowBulk = false → act.tag ∉ bulkTags) :=
+          @deploymentTableFor_agrees
+        let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig) (allowBulk : Bool),
+            (deploymentTableFor gas amm allowBulk).toPolicy.faultProofOnly = !allowBulk :=
+          @deploymentTableFor_faultProofOnly
         let _ : ∀ (a : ActorId) (act : Action),
             unrestrictedTable.toPolicy.authorized a act ↔
               AuthorityPolicy.unrestricted.authorized a act :=

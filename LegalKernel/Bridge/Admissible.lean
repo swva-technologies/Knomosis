@@ -60,6 +60,7 @@ Coverage map:
 -/
 
 import LegalKernel.Authority.SignedAction
+import LegalKernel.Authority.PolicyTable
 import LegalKernel.Bridge.State
 import LegalKernel.Bridge.BridgeActor
 import LegalKernel.Meta.Attributes
@@ -267,16 +268,23 @@ Each new conjunct fires only on the relevant action variant:
   * Conjunct 8 (bridge-only signer) only restricts the
     `isBridgeOnly` action variants
     (`.registerIdentity`, `.deposit`, `.depositWithFee`).
+  * Conjuncts 9 and 10 gate the AMM reclaim sweep and the user swap
+    on the L2 kill-switch mirror.
+  * Conjunct 11 (fault-proof-only exclusion, plan AD.5) refuses the
+    two bulk actions (`distributeOthers`, `proportionalDilute`, the
+    `Authority.bulkTags`) when the deployment policy sets
+    `faultProofOnly`; it is vacuous otherwise.
 
 For non-bridge actions, `BridgeAdmissibleWith` collapses to the
 underlying `AdmissibleWith` (via vacuous truth on each new
 conjunct). -/
 
 /-- The bridge-aware admissibility predicate.  Strengthens the
-    Phase-3 `AdmissibleWith` with four bridge-specific obligations
-    (§7.0 + Workstream GP).  Non-bridge actions discharge each new
-    conjunct vacuously, so this predicate is strictly equivalent to
-    `AdmissibleWith` outside the bridge surface. -/
+    Phase-3 `AdmissibleWith` with the bridge-specific obligations
+    (§7.0 + Workstream GP) and the fault-proof-only exclusion (AD.5).
+    Non-bridge actions discharge each bridge conjunct vacuously, so
+    outside the bridge surface this predicate is `AdmissibleWith` plus,
+    on a fault-proof-only policy, the refusal of the bulk kinds. -/
 def BridgeAdmissibleWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (deploymentId : ByteArray)
@@ -341,7 +349,18 @@ def BridgeAdmissibleWith
   (∀ fromResource toResource user amountIn minAmountOut reserveActor,
     st.action = .reserveSwap fromResource toResource user amountIn
                   minAmountOut reserveActor →
-    es.bridge.ammDisabled = false)
+    es.bridge.ammDisabled = false) ∧
+  -- (11) fault-proof-only exclusion (plan AD.5).  A deployment that
+  -- settles every step by the one-step fault proof must never log an
+  -- action that proof cannot adjudicate: the bulk pair's write set
+  -- grows with the state, so no bounded bundle opens it and an honest
+  -- responder would lose the game over a valid step.  Unlike
+  -- conjuncts 9 and 10 the exclusion is not a matter of sequencer
+  -- discretion: an admitted bulk step is one the game cannot settle,
+  -- so it is refused at admission, on every policy that carries the
+  -- flag (a `PolicyTable` with `faultProofOnly`, or any composition
+  -- with one).
+  (P.faultProofOnly = true → st.action.tag ∉ bulkTags)
 
 /-- Projection: bridge admissibility implies kernel admissibility.
     Direct consequence of `BridgeAdmissibleWith`'s definition: the
@@ -429,8 +448,20 @@ theorem BridgeAdmissibleWith.reserveSwapGate
     (heq : st.action = .reserveSwap fromResource toResource user amountIn
                           minAmountOut reserveActor) :
     es.bridge.ammDisabled = false :=
-  h.2.2.2.2.2.2 fromResource toResource user amountIn minAmountOut
+  h.2.2.2.2.2.2.1 fromResource toResource user amountIn minAmountOut
     reserveActor heq
+
+/-- **A fault-proof-only deployment admits no bulk action** (plan AD.5):
+    projection of conjunct 11.  `FaultProof.bridgeAdmissible_adjudicable`
+    restates it as `FaultProofAdjudicable`. -/
+@[api] theorem BridgeAdmissibleWith.not_bulk_of_faultProofOnly
+    {verify : PublicKey → ByteArray → Signature → Bool}
+    {P : AuthorityPolicy} {d : ByteArray}
+    {es : ExtendedState} {st : SignedAction}
+    (h : BridgeAdmissibleWith verify P d es st)
+    (hfp : P.faultProofOnly = true) :
+    st.action.tag ∉ bulkTags :=
+  h.2.2.2.2.2.2.2 hfp
 
 /-- GP.11.10 headline (admission half): while the L2 kill-switch
     mirror is UNSET (`ammDisabled = false`), no `.reclaimAmmReserves`

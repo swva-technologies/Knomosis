@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "640b254b38ef14ad1689708ef878961c6861e4e7a52a0b58192a2bb22e6b7a9c"
+    "source_digest": "968071430e84d4f7f753ecec7b93ce58650361bf2931c43e7fd1378ed02dc113"
   },
   "summary": {
     "module_count": 198,
-    "declaration_count": 6219
+    "declaration_count": 6220
   },
   "modules": [
     {
@@ -10873,7 +10873,7 @@
     {
       "module": "runtime::knomosis-event-subscribe::tests::real_knomosis_extract_events",
       "path": "runtime/knomosis-event-subscribe/tests/real_knomosis_extract_events.rs",
-      "declaration_count": 3,
+      "declaration_count": 4,
       "declarations": [
         {
           "kind": "fn",
@@ -10902,6 +10902,21 @@
           "called": [
             "locate_knomosis_binary",
             "path",
+            "spawn",
+            "take"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "extract_events_reads_budget_pricing_back_from_the_sidecar",
+          "line": 133,
+          "called": [
+            "args",
+            "drop",
+            "locate_knomosis_binary",
+            "path",
+            "push",
+            "run",
             "spawn",
             "take"
           ]

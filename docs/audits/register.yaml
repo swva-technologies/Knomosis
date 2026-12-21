@@ -653,11 +653,15 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "An honest responder loses the game outright on any step over `distributeOthers` / `proportionalDilute`, and nothing enforces the deployment-level exclusion the design relies on"
   severity: critical
-  status: open
+  status: closed
   owner: AD.5
   evidence:
     - decl: faultProofAdjudicable_eq_false_iff
-    - note: "The exclusion is a decidable predicate but no admission gate enforces it; AD.5 makes it a BridgeAdmissibleWith conjunct under faultProofOnly (A19 H-entry accepted the exclusion; the enforcement is still owed)"
+    - decl: BridgeAdmissibleWith.not_bulk_of_faultProofOnly
+    - decl: runtimeFoldLogged_adjudicable
+    - decl: deploymentTableFor_agrees
+    - test: LegalKernel/Test/Runtime/Step.lean::faultProofOnlyExcludesBulk
+    - note: "BridgeAdmissibleWith conjunct 11 refuses the bulk kinds when the policy sets faultProofOnly (AuthorityPolicy field, carried by PolicyTable.toPolicy, kept through union/intersect); every action a fault-proof-only runtime logs is adjudicable. The knomosis binary's table is fault-proof-only by default; --allow-bulk-actions opts out (persisted to <log>.bulkactionscfg)"
 
 - id: A22-03
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first

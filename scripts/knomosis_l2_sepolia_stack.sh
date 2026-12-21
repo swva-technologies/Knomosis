@@ -147,7 +147,9 @@ log "bridge:        ${BRIDGE_ADDR}"
 
 # PT.2: the host must admit against the policy table the deployment committed
 # to.  The host runs the kernel with no gas-pool or AMM-reserve genesis flags,
-# so its table is `knomosis policy-table` with none; a manifest naming another
+# so its table is `knomosis policy-table` with none (fault-proof-only: the
+# stack settles by the fault proof, so no bulk action is admitted; AD.5);
+# a manifest naming another
 # table means this stack would admit a different policy than the one deployed.
 # The hash is keccak-256, so a fallback-crypto smoke run cannot check it.
 if [ "${ALLOW_FALLBACK_CRYPTO}" = "1" ]; then

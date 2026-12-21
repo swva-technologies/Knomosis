@@ -155,15 +155,18 @@ def runReplay (logPath : System.FilePath)
   let ammCfg? ← match ← AmmReserveSidecar.load logPath with
     | .error msg => IO.println s!"CONFIG_ERROR {msg}"; return 1
     | .ok c => pure c
+  let allowBulk ← match ← BulkActionsSidecar.load logPath with
+    | .error msg => IO.println s!"CONFIG_ERROR {msg}"; return 1
+    | .ok b => pure b
   -- Replay PARAMS (applied regardless of snapshot, since they are not
   -- captured in the snapshot's state): epoch length, budget price list, and the
-  -- deployment's policy table (PT.2: the same `Bridge.deploymentTable`
-  -- the producer admitted against, rebuilt from the persisted gas-pool and
-  -- AMM-reserve settings).
+  -- deployment's policy table (PT.2, AD.5: the same
+  -- `Bridge.deploymentTableFor` the producer admitted against, rebuilt
+  -- from the persisted gas-pool, AMM-reserve and bulk-action settings).
   let epochLength : Nat := (budgetCfg?.map (·.epochLength)).getD 0
   let pricing : Authority.BudgetPricing := pricing?.getD {}
   let auditorPolicy : AuthorityPolicy :=
-    (Bridge.deploymentTable gasPoolCfg? ammCfg?).toPolicy
+    (Bridge.deploymentTableFor gasPoolCfg? ammCfg? allowBulk).toPolicy
   -- The from-genesis seed STATE must carry the producer's budget policy +
   -- gas-pool and AMM-reserve localPolicies; a snapshot already captures both in its
   -- restored state (and its budget policy's `currentEpoch` may have

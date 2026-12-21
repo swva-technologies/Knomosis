@@ -278,7 +278,8 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
     (pricing : BudgetPricing := {})
     (genesisKeys : List GenesisKeySidecar.GenesisKey := [])
-    (ammCfg : Option Bridge.AmmReserveConfig := none) : IO UInt32 := do
+    (ammCfg : Option Bridge.AmmReserveConfig := none)
+    (allowBulk : Bool := false) : IO UInt32 := do
   -- GP.6.2 / GP.7.4 / GP.9.1: cross-check the budget + gas-pool + refund-rate
   -- configs against the persisted sidecars BEFORE bootstrap, so a config
   -- mismatch yields a clear error rather than an opaque post-state-hash
@@ -320,6 +321,7 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     BudgetPricingSidecar.writeSidecarIfAbsent logPath pricing
     GenesisKeySidecar.writeSidecarIfAbsent logPath genesisKeys
     AmmReserveSidecar.writeSidecarIfAbsent logPath ammCfg
+    BulkActionsSidecar.writeSidecarIfAbsent logPath allowBulk
     -- 2. Read the input SignedAction stream.
     match (← readSignedActionsFromFile inputPath) with
     | .error e =>
@@ -1030,6 +1032,17 @@ def cmdHelp : IO UInt32 := do
   IO.println "        counterparty.  Off by default (genesis unchanged)."
   IO.println "        Persisted to <LOG>.ammreservecfg; a later command on the"
   IO.println "        log without the flag reads the setting back."
+  IO.println "  --allow-bulk-actions"
+  IO.println "        AD.5 opt-out.  By default the deployment policy table is"
+  IO.println "        fault-proof-only: distributeOthers (6) and"
+  IO.println "        proportionalDilute (7), whose write sets grow with the"
+  IO.println "        state, are never admitted, because the one-step fault"
+  IO.println "        proof cannot adjudicate them and an honest responder"
+  IO.println "        would lose the game over a valid step.  Pass this flag"
+  IO.println "        ONLY for a deployment that does not settle by fault"
+  IO.println "        proof.  It changes the policy table and its hash."
+  IO.println "        Persisted to <LOG>.bulkactionscfg; a later command on the"
+  IO.println "        log without the flag reads the setting back."
   IO.println "  --genesis-key ACTOR:PUBKEYHEX"
   IO.println "        Register ACTOR's 33-byte SEC1-compressed secp256k1 key in"
   IO.println "        the genesis key registry (repeat once per actor).  With"
@@ -1283,6 +1296,11 @@ structure GlobalFlags where
       the deployment policy.  Off by default (the genesis stays
       byte-identical to the pre-SB one). -/
   ammReserveEnabled : Bool := false
+  /-- `--allow-bulk-actions` presence (plan AD.5): opt the deployment
+      out of the fault-proof-only default, so the two bulk actions the
+      one-step fault proof cannot adjudicate are admissible.  Off by
+      default. -/
+  allowBulkActions : Bool := false
   /-- `--genesis-key ACTOR:PUBKEYHEX` values, in command-line order:
       the genesis key registry (`GenesisKeySidecar`).  Without one, no
       signer is registered and no signed action is admissible. -/
@@ -1370,18 +1388,20 @@ def genesis (g : GlobalFlags) : ExtendedState :=
     g.genesisKeyList
 
 /-- The deployment `AuthorityPolicy` to admit against, as data: the
-    `Bridge.deploymentTable` of the genesis flags (PT.2).  Without flags
-    it allows everything (the demo deployment); the gas pool adds the
+    `Bridge.deploymentTableFor` of the genesis flags (PT.2, AD.5).
+    Without flags it is fault-proof-only (every kind but the two bulk
+    actions the one-step fault proof cannot adjudicate;
+    `--allow-bulk-actions` lifts that); the gas pool adds the
     pool actor's row (a capped transfer of its own funds to the
     sequencer only), and the AMM reserve adds the reserve actor's row
     (nothing) and binds every signer's `reserveSwap` to name the signer
     as its user and `ammReserveActor` as its reserve.
-    `Bridge.deploymentTable_agrees` proves the table authorises exactly
-    what the hand-composed `Bridge.deploymentPolicy` does, and
-    `knomosis policy-table` prints its encoding and the hash a
+    `Bridge.deploymentTableFor_agrees` proves the table authorises
+    exactly what the hand-composed `Bridge.deploymentPolicy` does, minus
+    the bulk kinds unless opted out, and `knomosis policy-table` prints its encoding and the hash a
     deployment manifest records. -/
 def policyTable (g : GlobalFlags) : PolicyTable :=
-  Bridge.deploymentTable g.gasPoolConfig? g.ammReserveConfig?
+  Bridge.deploymentTableFor g.gasPoolConfig? g.ammReserveConfig? g.allowBulkActions
 
 /-- The deployment policy: `policyTable` as the kernel's
     `AuthorityPolicy`. -/
@@ -1460,6 +1480,7 @@ def parseGlobalFlags (args : List String) : GlobalFlags :=
     | "--max-refund-per-action-eth" :: n :: rest => recordNatFlag (go rest) "--max-refund-per-action-eth" n (fun g v => { g with refundCapEth := some v })
     | "--max-refund-per-action-bold" :: n :: rest => recordNatFlag (go rest) "--max-refund-per-action-bold" n (fun g v => { g with refundCapBold := some v })
     | "--amm-reserve" :: rest => { go rest with ammReserveEnabled := true }
+    | "--allow-bulk-actions" :: rest => { go rest with allowBulkActions := true }
     | "--genesis-key" :: spec :: rest =>
       let g := go rest
       { g with genesisKeySpecs := spec :: g.genesisKeySpecs }
@@ -1545,6 +1566,17 @@ def main (args : List String) : IO UInt32 := do
         IO.eprintln s!"amm-reserve error: {msg}"
         return 2
       | .ok cfg => pure { flags with ammReserveEnabled := cfg.isSome }
+  -- `--allow-bulk-actions` changes the policy (AD.5), so it is read
+  -- back from the log's sidecar the same way.
+  let flags ← match logPathOf? flags.rest with
+    | none => pure flags
+    | some log =>
+      match (← BulkActionsSidecar.effective (System.FilePath.mk log)
+                flags.allowBulkActions) with
+      | .error msg =>
+        IO.eprintln s!"bulk-actions error: {msg}"
+        return 2
+      | .ok allow => pure { flags with allowBulkActions := allow }
   let allowFallbackHash := flags.allowFallbackHash
   let depId? := flags.deploymentId
   let depId : ByteArray := depId?.getD ByteArray.empty
@@ -1608,7 +1640,7 @@ def main (args : List String) : IO UInt32 := do
       | []      => none
       | o :: _  => some (System.FilePath.mk o)
     cmdProcess (System.FilePath.mk log) (System.FilePath.mk inp) out depId genesis epochLength policy gasPoolCfg pricing
-      genesisKeys flags.ammReserveConfig?
+      genesisKeys flags.ammReserveConfig? flags.allowBulkActions
   | ["replay", log]   => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
