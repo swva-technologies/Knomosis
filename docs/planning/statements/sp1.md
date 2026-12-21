@@ -24,7 +24,8 @@ hypothesis or conclusion changes.  When a theorem lands tagged
 `@[headline]`, its elaborated form moves into `headlines.md` and
 `statement_check` holds it there.
 
-`status:` is `proposed` for every entry until review.
+`status:` is `approved` for every entry: a statement reviewer signed
+off the whole packet on 2026-12-21 (review record below).
 
 ## Vocabulary
 
@@ -86,12 +87,31 @@ relies on (each a deliverable of the unit named):
    conclusion was `False` (TR.4).  It needs a reviewer's confirmation
    that it says what the multiproof's gap count uses.
 
+## Review record (2026-12-21)
+
+The statement reviewer's answers, relayed by the project owner:
+
+1. Approved: `stepFunction` takes no `RuntimeConfig`; RX.3a's text
+   follows.
+2. Approved: the GM.3 corollaries carry `h_admitted`, register debt
+   owned by AD.4.
+3. Approved, with BD.3's scope grown: BD.3 discharges both
+   `CanonicalBounds` and `StateCellsWellFormed` for reachable states,
+   so GM.3's restatement over `runtimeReplay` drops both (SP2).
+4. Approved as written: `bundleShapeOkWith`.
+5. Approved: the signature-check agreement is carried as hypotheses
+   (`verify = cfg.verifier`, matching deployment ids, a sound registry
+   opening).
+6. Confirmed: `adjacent_divBelow_ne` says what the gap count uses.
+
+Every other entry is approved as written.
+
 ---
 
 ## HP.4b: the hash-generic SMT core
 
 ### `smtRootListAuxWith_perm_of_eq_under_collision_free`
-status: proposed · unit: HP.4b
+status: approved · unit: HP.4b
 
 ```lean
 theorem smtRootListAuxWith_perm_of_eq_under_collision_free
@@ -116,7 +136,7 @@ theorem smtRootListAuxWith_perm_of_eq_under_collision_free
   path-compressed; the statement is unchanged, which is RX.8a's exit.
 
 ### `multiWalkWith_eq_smtRootListAuxWith`
-status: proposed · unit: HP.4b
+status: approved · unit: HP.4b
 
 ```lean
 theorem multiWalkWith_eq_smtRootListAuxWith
@@ -137,7 +157,7 @@ theorem multiWalkWith_eq_smtRootListAuxWith
   linter removes it and the entry is updated without re-review.
 
 ### `multiSiblingsWith_congr`
-status: proposed · unit: HP.4b
+status: approved · unit: HP.4b
 
 ```lean
 theorem multiSiblingsWith_congr
@@ -152,7 +172,7 @@ theorem multiSiblingsWith_congr
 - **Consumer.**  VS.4, `stepMultiFold_eq_commit_post`.
 
 ### `pathSortedWith_frontierOfWith`
-status: proposed · unit: HP.4b
+status: approved · unit: HP.4b
 
 ```lean
 theorem pathSortedWith_frontierOfWith
@@ -164,7 +184,7 @@ theorem pathSortedWith_frontierOfWith
 - **Consumer.**  VS.1b.
 
 ### `commitExtendedStateWith_determines_cells`
-status: proposed · unit: HP.4b
+status: approved · unit: HP.4b
 
 ```lean
 theorem commitExtendedStateWith_determines_cells
@@ -182,7 +202,7 @@ theorem commitExtendedStateWith_determines_cells
 - **Consumer.**  VS.1a, EP.1.
 
 ### `exists_uniformOutputSize_collisionFreeOn`
-status: proposed · unit: HP.4b
+status: approved · unit: HP.4b
 
 ```lean
 theorem exists_uniformOutputSize_collisionFreeOn
@@ -205,7 +225,7 @@ theorem exists_uniformOutputSize_collisionFreeOn
 ## VS: verifier soundness and completeness
 
 ### `multiWalkWith_sound_single`
-status: proposed · unit: VS.1a
+status: approved · unit: VS.1a
 
 ```lean
 theorem multiWalkWith_sound_single
@@ -234,7 +254,7 @@ theorem multiWalkWith_sound_single
   hypothesis would not exclude.
 
 ### `multiWalkWith_sound`
-status: proposed · unit: VS.1b
+status: approved · unit: VS.1b
 
 ```lean
 theorem multiWalkWith_sound
@@ -263,7 +283,7 @@ theorem multiWalkWith_sound
   needs.
 
 ### `multiWalkWith_siblings_canonical`
-status: proposed · unit: VS.2
+status: approved · unit: VS.2
 
 ```lean
 theorem multiWalkWith_siblings_canonical
@@ -291,7 +311,7 @@ theorem multiWalkWith_siblings_canonical
   requires the walk to consume the wire exactly.
 
 ### `bundleValueAt_of_accepted`
-status: proposed · unit: VS.3
+status: approved · unit: VS.3
 
 ```lean
 theorem bundleValueAt_of_accepted
@@ -318,7 +338,7 @@ theorem bundleValueAt_of_accepted
   values are decoded.
 
 ### `plannedBalances_of_accepted`
-status: proposed · unit: VS.4
+status: approved · unit: VS.4
 
 ```lean
 theorem plannedBalances_of_accepted
@@ -337,7 +357,7 @@ theorem plannedBalances_of_accepted
 - **Consumer.**  `derivedCellValue_of_accepted`.
 
 ### `derivedCellValue_of_accepted`
-status: proposed · unit: VS.4
+status: approved · unit: VS.4
 
 ```lean
 theorem derivedCellValue_of_accepted
@@ -364,7 +384,7 @@ theorem derivedCellValue_of_accepted
   waits for RX.3a.
 
 ### `frontier_covers_writes`
-status: proposed · unit: VS.5
+status: approved · unit: VS.5
 
 ```lean
 theorem frontier_covers_writes
@@ -394,7 +414,7 @@ theorem frontier_covers_writes
   post-state's other cells are the pre-state's (second conjunct).
 
 ### `verifierPostRootMulti_sound`
-status: proposed · unit: VS.6 · headline
+status: approved · unit: VS.6 · headline
 
 ```lean
 theorem verifierPostRootMulti_sound
@@ -423,7 +443,7 @@ theorem verifierPostRootMulti_sound
   (plan §8, M1 exit).
 
 ### `verifierPostRootMulti_complete`
-status: proposed · unit: VS.7 · headline
+status: approved · unit: VS.7 · headline
 
 ```lean
 theorem verifierPostRootMulti_complete
@@ -447,7 +467,7 @@ theorem verifierPostRootMulti_complete
   side conditions; the walk itself is complete for every `H`.
 
 ### `verifierPostRootMulti_eq_none_iff`
-status: proposed · unit: VS.8
+status: approved · unit: VS.8
 
 ```lean
 theorem verifierPostRootMulti_eq_none_iff
@@ -469,7 +489,7 @@ theorem verifierPostRootMulti_eq_none_iff
   and exact-consumption checks, in the order the verifier makes them.
 
 ### `honest_bundle_accepted`
-status: proposed · unit: VS.8
+status: approved · unit: VS.8
 
 ```lean
 theorem honest_bundle_accepted
@@ -490,7 +510,7 @@ theorem honest_bundle_accepted
   only existence and should not depend on the bundle's form.
 
 ### `gapCount_eq_gapCountClosed`
-status: proposed · unit: VS.11
+status: approved · unit: VS.11
 
 ```lean
 theorem gapCount_eq_gapCountClosed
@@ -520,7 +540,7 @@ The two existing theorems lose `h_truthful` / `h_kernel_truthful`;
 because the game is; the collision hypothesis is on `hashBytes`.
 
 ### `kernelStepApply_eq_truthRoot`
-status: proposed · unit: GM.3
+status: approved · unit: GM.3
 
 ```lean
 theorem kernelStepApply_eq_truthRoot
@@ -548,7 +568,7 @@ theorem kernelStepApply_eq_truthRoot
   follows RX.2 (`SignedAction` or the log entry that carries one).
 
 ### `honest_challenger_wins_against_invalid_state_root` (restated)
-status: proposed · unit: GM.3 · headline (currently `@[headline_owed … "GM.3"]`)
+status: approved · unit: GM.3 · headline (currently `@[headline_owed … "GM.3"]`)
 
 ```lean
 theorem honest_challenger_wins_against_invalid_state_root
@@ -602,7 +622,7 @@ theorem honest_challenger_wins_against_invalid_state_root
   below derives the action from the batch's action root instead.
 
 ### `anchored_challenger_wins` (restated)
-status: proposed · unit: GM.3 · headline (currently `@[headline_owed … "GM.3"]`)
+status: approved · unit: GM.3 · headline (currently `@[headline_owed … "GM.3"]`)
 
 ```lean
 theorem anchored_challenger_wins
@@ -652,7 +672,7 @@ theorem anchored_challenger_wins
   pre-state on the true action.
 
 ### `terminate_ok_requires_authentication`
-status: proposed · unit: GM.3 · headline (currently `@[headline_owed … "GM.3"]`)
+status: approved · unit: GM.3 · headline (currently `@[headline_owed … "GM.3"]`)
 
 Statement unchanged (see `headlines.md`); GM.3 owes it a witness: a
 game state and terminate that settle, so the inversion's hypothesis is
@@ -663,7 +683,7 @@ inhabited.
 ## Carried from TR.4
 
 ### `adjacent_divBelow_ne`
-status: proposed · unit: TR.4 (review only; already merged as a headline)
+status: approved · unit: TR.4 (review only; already merged as a headline)
 
 ```lean
 theorem adjacent_divBelow_ne (k₁ k₂ k₃ : ByteArray) (d : Nat)

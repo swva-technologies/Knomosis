@@ -23,9 +23,9 @@ review after the fact.  A reviewer who wants one changed sends it back
 as a one-statement packet and the unit reopens.
 
 Each entry gives the Lean signature as source text, the witness it
-will carry, its consumer, and review notes.  `status:` is `proposed`
-for every entry until review, `landed` for an entry whose theorem is
-already merged and awaits review after the fact.  When a theorem lands
+will carry, its consumer, and review notes.  `status:` is `approved`
+for every entry: a statement reviewer signed off the packet on
+2026-12-21 (review record below).  When a theorem lands
 tagged `@[headline]`, its elaborated form moves into `headlines.md`
 and `statement_check` holds it there.
 
@@ -93,12 +93,32 @@ and `statement_check` holds it there.
    discharges `StateCellsWellFormed`, its second entry below is in
    scope; otherwise it is withdrawn.
 
+
+## Review record (2026-12-21)
+
+The statement reviewer's answers to the questions, relayed by the
+project owner.  The packet as a whole was then approved as written,
+so every entry below, including those that landed before review, is
+`approved`:
+
+1. Approved: `RuntimeReachable` relates `ReplayPoint`s; KR.4's text
+   follows.
+2. Accepted: the budget leg leaves the kernel state alone.
+3. Refuse: a deployment that burns a bridged asset is refused by
+   `BridgeBackedPolicy`, as merged; no burned-supply term.
+4. Accepted: `PolicyTable.faultProofOnly` replaces `AdjudicableOnly`.
+5. Approved: `pool_drain_bounded_on_runtime_trace` becomes the GP.7.3
+   headline and the old `pool_drain_bounded_by_action_count_per_resource`
+   is deleted with its witness debt.
+6. In scope: BD.3 discharges `StateCellsWellFormed` too (SP1
+   question 3), so its second entry stays.
+
 ---
 
 ## RX.2: replay
 
 ### `runtimeReplay_append`
-status: landed · unit: RX.2
+status: approved · unit: RX.2
 
 ```lean
 theorem runtimeReplay_append (cfg : RuntimeConfig) (genesis : ExtendedState)
@@ -111,7 +131,7 @@ theorem runtimeReplay_append (cfg : RuntimeConfig) (genesis : ExtendedState)
 - **Consumer.**  `Replay.lean`, the exporter's incremental replay, KR.4.
 
 ### `runtimeReplay_snoc_ok`
-status: landed · unit: RX.2
+status: approved · unit: RX.2
 
 ```lean
 theorem runtimeReplay_snoc_ok (cfg : RuntimeConfig) (genesis : ExtendedState)
@@ -126,7 +146,7 @@ theorem runtimeReplay_snoc_ok (cfg : RuntimeConfig) (genesis : ExtendedState)
 - **Consumer.**  GM.3's `truthRoot` induction; KR.4.
 
 ### `runtimeFold_idx_eq`
-status: landed · unit: RX.2 (added by AD.5)
+status: approved · unit: RX.2 (added by AD.5)
 
 ```lean
 theorem runtimeFold_idx_eq (cfg : RuntimeConfig) (p : ReplayPoint)
@@ -142,7 +162,7 @@ theorem runtimeFold_idx_eq (cfg : RuntimeConfig) (p : ReplayPoint)
 ## RX.3a: the epoch advance is part of the step
 
 ### `runtimeStep_ok_eq`
-status: proposed · unit: RX.3a
+status: approved · unit: RX.3a
 
 ```lean
 theorem runtimeStep_ok_eq (cfg : RuntimeConfig) (es es' : ExtendedState)
@@ -161,7 +181,7 @@ theorem runtimeStep_ok_eq (cfg : RuntimeConfig) (es es' : ExtendedState)
   question 1).
 
 ### `writeSetComplete_stepFunction`
-status: proposed · unit: RX.3a
+status: approved · unit: RX.3a
 
 ```lean
 theorem writeSetComplete_stepFunction (es : ExtendedState) (st : SignedAction)
@@ -181,7 +201,7 @@ theorem writeSetComplete_stepFunction (es : ExtendedState) (st : SignedAction)
 ## KR.1, KR.3: certificates
 
 ### `SignedAction.certify` and `SignedAction.certify_t`
-status: proposed · unit: KR.1
+status: approved · unit: KR.1
 
 ```lean
 def SignedAction.certify
@@ -204,7 +224,7 @@ theorem SignedAction.certify_t
   certificate is a projection.
 
 ### `runtimeStep_base_eq_apply_certified`
-status: proposed · unit: KR.3
+status: approved · unit: KR.3
 
 ```lean
 theorem runtimeStep_base_eq_apply_certified (cfg : RuntimeConfig)
@@ -226,7 +246,7 @@ theorem runtimeStep_base_eq_apply_certified (cfg : RuntimeConfig)
 ## KR.4 to KR.6: the runtime is the kernel's relation
 
 ### `RuntimeReachable`
-status: proposed · unit: KR.4
+status: approved · unit: KR.4
 
 ```lean
 inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint → Prop
@@ -241,7 +261,7 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint �
   runtime never logs it.
 
 ### `runtime_trace_reachable`
-status: proposed · unit: KR.4
+status: approved · unit: KR.4
 
 ```lean
 theorem runtime_trace_reachable (cfg : RuntimeConfig) (p : ReplayPoint)
@@ -253,7 +273,7 @@ theorem runtime_trace_reachable (cfg : RuntimeConfig) (p : ReplayPoint)
 - **Consumer.**  Every runtime-trace corollary below.
 
 ### `runtimeStep_agreeOffBudget`
-status: proposed · unit: KR.4
+status: approved · unit: KR.4
 
 ```lean
 theorem runtimeStep_agreeOffBudget (cfg : RuntimeConfig)
@@ -274,7 +294,7 @@ theorem runtimeStep_agreeOffBudget (cfg : RuntimeConfig)
   default.  Rests on question 2.
 
 ### `admissibleReachable_of_runtimeReachable`
-status: proposed · unit: KR.4
+status: approved · unit: KR.4
 
 ```lean
 theorem admissibleReachable_of_runtimeReachable (cfg : RuntimeConfig)
@@ -291,7 +311,7 @@ theorem admissibleReachable_of_runtimeReachable (cfg : RuntimeConfig)
   is part of the unit, not a separate statement.
 
 ### `balancesBounded_of_runtimeReachable`
-status: proposed · unit: KR.5
+status: approved · unit: KR.5
 
 ```lean
 theorem balancesBounded_of_runtimeReachable (cfg : RuntimeConfig)
@@ -310,7 +330,7 @@ theorem balancesBounded_of_runtimeReachable (cfg : RuntimeConfig)
   theorem is used about the binary's state function.
 
 ### `ExtTransition` and its kernel theorems
-status: proposed · unit: KR.6
+status: approved · unit: KR.6
 
 ```lean
 structure ExtTransition where
@@ -348,7 +368,7 @@ theorem runtimeStep_ext (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Na
 ## PT.1: policy tables (landed)
 
 ### `deploymentTable_agrees`
-status: landed · unit: PT.1, PT.2
+status: approved · unit: PT.1, PT.2
 
 ```lean
 theorem deploymentTable_agrees (gas : Option GasPoolConfig)
@@ -364,7 +384,7 @@ theorem deploymentTable_agrees (gas : Option GasPoolConfig)
   `ammReserveTable_agrees` are its parts and are reviewed with it.
 
 ### `bridgeBacked_forbids_unbacked_mover`
-status: landed · unit: PT.1 (revised with this packet)
+status: approved · unit: PT.1 (revised with this packet)
 
 ```lean
 theorem bridgeBacked_forbids_unbacked_mover (bridged : List ResourceId)
@@ -379,7 +399,7 @@ theorem bridgeBacked_forbids_unbacked_mover (bridged : List ResourceId)
 - **Notes.**  Question 3.
 
 ### `faultProofOnly_forbids_bulk`
-status: landed · unit: PT.1, AD.5
+status: approved · unit: PT.1, AD.5
 
 ```lean
 theorem faultProofOnly_forbids_bulk (t : PolicyTable)
@@ -396,7 +416,7 @@ theorem faultProofOnly_forbids_bulk (t : PolicyTable)
 ## CB.1, CB.3 to CB.5: chain accounting over every action
 
 ### `Action.supplyClass` and the per-class step lemmas
-status: proposed · unit: CB.1
+status: approved · unit: CB.1
 
 ```lean
 inductive SupplyClass | neutral | bridgeBacked | unbacked
@@ -436,7 +456,7 @@ theorem bridgeConserves_step_of_bridgeBacked
   hypothesis); `withdrawalsMonotonic_step` keeps it along the trace.
 
 ### `chain_conserves`
-status: proposed · unit: CB.3
+status: approved · unit: CB.3
 
 ```lean
 theorem chain_conserves (cfg : RuntimeConfig) (bridged : List ResourceId)
@@ -460,7 +480,7 @@ theorem chain_conserves (cfg : RuntimeConfig) (bridged : List ResourceId)
   policy.
 
 ### `chain_solvent` and `chain_accounting_equation`
-status: proposed · unit: CB.4
+status: approved · unit: CB.4
 
 ```lean
 theorem chain_solvent (cfg : RuntimeConfig) (bridged : List ResourceId)
@@ -493,7 +513,7 @@ theorem chain_accounting_equation (cfg : RuntimeConfig) (bridged : List Resource
   satisfies `BridgeGenesisOk` for every `bridged`.
 
 ### `nonce_never_reused`
-status: proposed · unit: CB.5
+status: approved · unit: CB.5
 
 ```lean
 theorem nonce_never_reused (cfg : RuntimeConfig) (p : ReplayPoint)
@@ -511,7 +531,7 @@ theorem nonce_never_reused (cfg : RuntimeConfig) (p : ReplayPoint)
   any trace.
 
 ### `deposit_never_reapplied`
-status: proposed · unit: CB.5
+status: approved · unit: CB.5
 
 ```lean
 theorem deposit_never_reapplied (cfg : RuntimeConfig) (p : ReplayPoint)
@@ -530,7 +550,7 @@ theorem deposit_never_reapplied (cfg : RuntimeConfig) (p : ReplayPoint)
   across `runtimeReplay_append`.
 
 ### `pool_drain_bounded_on_runtime_trace`
-status: proposed · unit: CB.5
+status: approved · unit: CB.5
 
 ```lean
 theorem pool_drain_bounded_on_runtime_trace (cfg : RuntimeConfig)
@@ -558,7 +578,7 @@ theorem pool_drain_bounded_on_runtime_trace (cfg : RuntimeConfig)
 ## BD.3: canonical bounds of reachable states
 
 ### `canonicalBounds_of_runtimeReachable`
-status: proposed · unit: BD.3
+status: approved · unit: BD.3
 
 ```lean
 theorem canonicalBounds_of_runtimeReachable (cfg : RuntimeConfig)
@@ -582,7 +602,7 @@ theorem canonicalBounds_of_runtimeReachable (cfg : RuntimeConfig)
   bounds, so no other hypothesis appears.
 
 ### `stateCellsWellFormed_of_runtimeReachable`
-status: proposed · unit: BD.3 (if SP1 question 3 is accepted)
+status: approved · unit: BD.3
 
 ```lean
 theorem stateCellsWellFormed_of_runtimeReachable (cfg : RuntimeConfig)
