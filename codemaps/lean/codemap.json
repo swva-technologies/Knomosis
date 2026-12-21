@@ -15,7 +15,7 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "e9cb8472d6751973432db13c51fa0bf37755eb9b52234653280faa2eec3b4a67"
+    "source_digest": "22137cc59cdf4610f3d136248c9aeb892c954c7c1d712a87e2eea9ebe0523c83"
   },
   "summary": {
     "module_count": 384,
@@ -2453,13 +2453,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel.Authority",
-          "line": 57,
+          "line": 58,
           "called": []
         },
         {
           "kind": "def",
           "name": "Action.resource?",
-          "line": 66,
+          "line": 67,
           "called": [
             "Action",
             "ResourceId",
@@ -2477,7 +2477,7 @@
         {
           "kind": "def",
           "name": "Action.principal?",
-          "line": 83,
+          "line": 84,
           "called": [
             "Action",
             "ActorId",
@@ -2491,7 +2491,7 @@
         {
           "kind": "def",
           "name": "Action.counterparty?",
-          "line": 94,
+          "line": 95,
           "called": [
             "Action",
             "ActorId",
@@ -2503,7 +2503,7 @@
         {
           "kind": "def",
           "name": "Action.amount?",
-          "line": 101,
+          "line": 102,
           "called": [
             "Action",
             "Amount",
@@ -2516,20 +2516,20 @@
         },
         {
           "kind": "def",
-          "name": "supplyCreatingTags",
-          "line": 113,
+          "name": "unbackedMoverTags",
+          "line": 119,
           "called": []
         },
         {
           "kind": "def",
           "name": "bulkTags",
-          "line": 119,
+          "line": 125,
           "called": []
         },
         {
           "kind": "structure",
           "name": "KindGrant",
-          "line": 124,
+          "line": 130,
           "called": [
             "ActorId",
             "Amount",
@@ -2540,7 +2540,7 @@
         {
           "kind": "structure",
           "name": "PolicyRule",
-          "line": 143,
+          "line": 149,
           "called": [
             "KindGrant"
           ]
@@ -2548,7 +2548,7 @@
         {
           "kind": "def",
           "name": "PolicyRule.allowAll",
-          "line": 151,
+          "line": 157,
           "called": [
             "PolicyRule"
           ]
@@ -2556,7 +2556,7 @@
         {
           "kind": "def",
           "name": "PolicyRule.deny",
-          "line": 154,
+          "line": 160,
           "called": [
             "PolicyRule"
           ]
@@ -2564,7 +2564,7 @@
         {
           "kind": "structure",
           "name": "PolicyRow",
-          "line": 157,
+          "line": 163,
           "called": [
             "ActorId",
             "PolicyRule"
@@ -2573,7 +2573,7 @@
         {
           "kind": "structure",
           "name": "PolicyTable",
-          "line": 165,
+          "line": 171,
           "called": [
             "PolicyRow",
             "PolicyRule"
@@ -2582,7 +2582,7 @@
         {
           "kind": "def",
           "name": "KindGrant.allows",
-          "line": 178,
+          "line": 184,
           "called": [
             "Action",
             "ActorId",
@@ -2592,7 +2592,7 @@
         {
           "kind": "def",
           "name": "PolicyRule.grantFor",
-          "line": 198,
+          "line": 204,
           "called": [
             "KindGrant",
             "PolicyRule"
@@ -2601,7 +2601,7 @@
         {
           "kind": "def",
           "name": "PolicyRule.allows",
-          "line": 202,
+          "line": 208,
           "called": [
             "Action",
             "ActorId",
@@ -2611,7 +2611,7 @@
         {
           "kind": "def",
           "name": "PolicyTable.ruleFor",
-          "line": 208,
+          "line": 214,
           "called": [
             "ActorId",
             "PolicyRule",
@@ -2621,7 +2621,7 @@
         {
           "kind": "def",
           "name": "PolicyTable.rules",
-          "line": 214,
+          "line": 220,
           "called": [
             "PolicyRule",
             "PolicyTable"
@@ -2630,7 +2630,7 @@
         {
           "kind": "def",
           "name": "PolicyTable.kindAdmitted",
-          "line": 219,
+          "line": 225,
           "called": [
             "Action",
             "PolicyTable"
@@ -2639,7 +2639,7 @@
         {
           "kind": "def",
           "name": "PolicyTable.permits",
-          "line": 223,
+          "line": 229,
           "called": [
             "Action",
             "ActorId",
@@ -2649,7 +2649,7 @@
         {
           "kind": "def",
           "name": "PolicyTable.toPolicy",
-          "line": 228,
+          "line": 234,
           "called": [
             "AuthorityPolicy",
             "PolicyTable"
@@ -2658,7 +2658,7 @@
         {
           "kind": "theorem",
           "name": "PolicyTable.toPolicy_faultProofOnly",
-          "line": 234,
+          "line": 240,
           "called": [
             "PolicyTable"
           ]
@@ -2666,7 +2666,7 @@
         {
           "kind": "theorem",
           "name": "PolicyTable.permits_of_not_faultProofOnly",
-          "line": 239,
+          "line": 245,
           "called": [
             "Action",
             "ActorId",
@@ -2678,7 +2678,7 @@
         {
           "kind": "theorem",
           "name": "PolicyTable.permits_eq_true_iff",
-          "line": 246,
+          "line": 252,
           "called": [
             "Action",
             "ActorId",
@@ -2689,7 +2689,7 @@
         {
           "kind": "def",
           "name": "PolicyTable.WellFormed",
-          "line": 253,
+          "line": 259,
           "called": [
             "PolicyTable"
           ]
@@ -2697,7 +2697,7 @@
         {
           "kind": "theorem",
           "name": "PolicyTable.toPolicy_authorized_iff",
-          "line": 260,
+          "line": 266,
           "called": [
             "Action",
             "ActorId",
@@ -2707,7 +2707,7 @@
         {
           "kind": "theorem",
           "name": "PolicyTable.ruleFor_mem",
-          "line": 265,
+          "line": 271,
           "called": [
             "ActorId",
             "PolicyTable",
@@ -2718,7 +2718,7 @@
         {
           "kind": "theorem",
           "name": "PolicyTable.permits_of_no_row",
-          "line": 273,
+          "line": 279,
           "called": [
             "Action",
             "ActorId",
@@ -2730,7 +2730,7 @@
         {
           "kind": "theorem",
           "name": "PolicyRule.allows_cases",
-          "line": 283,
+          "line": 289,
           "called": [
             "Action",
             "ActorId",
@@ -2741,7 +2741,7 @@
         {
           "kind": "def",
           "name": "PolicyRule.bridgeBacked",
-          "line": 298,
+          "line": 304,
           "called": [
             "PolicyRule",
             "ResourceId"
@@ -2750,7 +2750,7 @@
         {
           "kind": "def",
           "name": "BridgeBackedPolicy",
-          "line": 309,
+          "line": 315,
           "called": [
             "PolicyRule.bridgeBacked",
             "PolicyTable",
@@ -2759,8 +2759,8 @@
         },
         {
           "kind": "theorem",
-          "name": "bridgeBacked_forbids_supply_creation",
-          "line": 322,
+          "name": "bridgeBacked_forbids_unbacked_mover",
+          "line": 328,
           "called": [
             "Action",
             "ActorId",
@@ -2769,13 +2769,13 @@
             "PolicyRule.allows_cases",
             "PolicyTable",
             "ResourceId",
-            "supplyCreatingTags"
+            "unbackedMoverTags"
           ]
         },
         {
           "kind": "theorem",
           "name": "faultProofOnly_forbids_bulk",
-          "line": 351,
+          "line": 357,
           "called": [
             "Action",
             "ActorId",
@@ -45912,7 +45912,7 @@
             "assert",
             "backedTable",
             "bridgeAdmissible_adjudicable",
-            "bridgeBacked_forbids_supply_creation",
+            "bridgeBacked_forbids_unbacked_mover",
             "bulkTable",
             "bulkTags",
             "burn",
@@ -45940,13 +45940,14 @@
             "permits",
             "proportionalDilute",
             "reserveSwap",
+            "resources",
             "runtimeFoldLogged_adjudicable",
             "runtimeStep_ok_adjudicable",
             "sampleActions",
             "sampleSigners",
             "sequencerActor",
-            "supplyCreatingTags",
             "transfer",
+            "unbackedMoverTags",
             "unbackedTable",
             "unrestrictedTable",
             "unrestrictedTable_agrees"
