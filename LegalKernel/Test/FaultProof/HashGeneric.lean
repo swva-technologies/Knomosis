@@ -25,8 +25,9 @@ halves:
   later edit that makes one a separate definition fails to elaborate);
 * the layer is genuinely parametric: under a second 32-byte hash the
   state root changes, yet the merged walk over that hash's honest
-  gaps still reaches that hash's root, and the verifier over it
-  accepts the honest bundle.  A definition that still called
+  gaps still reaches that hash's root, the wire compressed against
+  that hash's empty sub-trees expands back under it, and the verifier
+  over it accepts the honest compressed bundle.  A definition that still called
   `hashBytes` somewhere inside would break the second check, since its
   walk and root would mix two hashes.
 -/
@@ -113,6 +114,55 @@ def tests : List TestCase :=
           assertEq (expected := (commitExtendedStateWith H base).toList) (actual := root.toList)
             "walk = root under H"
         | _ => throw <| IO.userError "the walk under H did not complete exactly"
+    }
+  , { name := "HP.4a: under a second hash the compressed wire round-trips and the verifier accepts"
+    , body := do
+        let H := otherHash
+        let opened := openedOfWith H base (cellsWith H)
+        let levels := multiGapLevels smtDepth opened
+        let gaps := multiSiblingsWith H smtDepth (stateCellEntriesWith H base) opened
+        let wire := buildMultiProofWith H levels gaps
+        -- The wire is compressed: some gap is `H`'s canonical empty
+        -- sub-tree, so the wire carries fewer siblings than gaps.
+        assert (wire.siblings.size < gaps.length) "the wire under H is compressed"
+        assertEq (expected := gaps.map ByteArray.toList)
+          (actual := (expandMultiProofWith H levels wire).map ByteArray.toList)
+          "expansion under H recovers the gaps"
+        -- Negative control: expanding against `hashBytes`'s empty
+        -- sub-trees does not.
+        assert ((expandMultiProof levels wire).map ByteArray.toList
+                  != gaps.map ByteArray.toList) "the hashBytes expansion differs"
+        -- The verifier under H accepts the honest bundle under H and
+        -- lands on the post-state's root under H.
+        let st : SignedAction := ⟨.transfer 1 7 8 5, 7, 0, ByteArray.empty⟩
+        let b := stepMultiBundleWith H base st
+        assert (b.proof.siblings.size < (multiGapLevels smtDepth
+          (openedOfWith H base (multiFrontierOfWith H st.action st.signer
+            base.bridge.nextWdId))).length) "the step bundle is compressed"
+        let post := productionApplyBudget base st 0
+        match verifierPostRootMultiWith H (commitExtendedStateWith H base) st.action st.signer 0 b with
+        | some r =>
+          assertEq (expected := (commitExtendedStateWith H post).toList) (actual := r.toList)
+            "verifier under H = the post-state root under H"
+        | none => throw <| IO.userError "the verifier under H refused the honest bundle under H"
+    }
+  , { name := "HP.4a: proof-wire specialisations are definitional"
+    , body := do
+        let _ : ∀ (l : List Nat) (g : List ByteArray),
+            buildMultiProof l g = buildMultiProofWith hashBytes l g := fun _ _ => rfl
+        let _ : ∀ (l : List Nat) (p : SmtMultiProof),
+            expandMultiProof l p = expandMultiProofWith hashBytes l p := fun _ _ => rfl
+        let _ : ∀ (es : ExtendedState) (st : SignedAction),
+            stepMultiBundle es st = stepMultiBundleWith hashBytes es st := fun _ _ => rfl
+        let _ : ∀ (H : ByteArray → ByteArray) (levels : List Nat) (gaps : List ByteArray),
+            gaps.length = levels.length →
+            expandMultiProofWith H levels (buildMultiProofWith H levels gaps) = gaps :=
+          @expandMultiProofWith_buildMultiProofWith
+        let _ : ∀ (H : ByteArray → ByteArray) (levels : List Nat) (gaps : List ByteArray),
+            (∀ g < levels.length, (gaps[g]!).size = 32) →
+            (buildMultiProofWith H levels gaps).isWellFormedFor levels = true :=
+          @isWellFormedFor_buildMultiProofWith
+        pure ()
     }
   ]
 

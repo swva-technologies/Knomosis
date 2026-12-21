@@ -1126,6 +1126,41 @@ def expandMultiProof (levels : List Nat) (p : SmtMultiProof) : List ByteArray :=
         (acc.1 ++ [emptySubtreeHash (levels[g]!)], acc.2))
     ([], 0)).1
 
+/-- The kept-gap predicate `buildMultiProofWith H` filters on. -/
+def keptOfWith (H : ByteArray → ByteArray) (levels : List Nat) (gaps : List ByteArray) (g : Nat) : Bool :=
+  gaps[g]! != emptySubtreeHashWith H (levels[g]!)
+
+/-- `buildMultiProof` under a hash `H`: a gap whose sibling is `H`'s
+    canonical empty sub-tree at its level costs a cleared bit. -/
+def buildMultiProofWith (H : ByteArray → ByteArray) (levels : List Nat)
+    (gaps : List ByteArray) : SmtMultiProof :=
+  let n := levels.length
+  let kept := (List.range n).filter (keptOfWith H levels gaps)
+  { gapMask   := kept.foldl setBitmaskBit
+                   (ByteArray.mk (Array.replicate ((n + 7) / 8) (0 : UInt8)))
+  , siblings  := (kept.map (fun g => gaps[g]!)).toArray }
+
+/-- `expandMultiProof` under a hash `H`: a cleared bit stands for `H`'s
+    canonical empty sub-tree at the gap's level, so the expansion agrees
+    with the walk `multiWalkWith H` that consumes it. -/
+def expandMultiProofWith (H : ByteArray → ByteArray) (levels : List Nat)
+    (p : SmtMultiProof) : List ByteArray :=
+  ((List.range levels.length).foldl
+    (fun (acc : List ByteArray × Nat) g =>
+      if p.gapBit g then
+        (acc.1 ++ [p.siblings[acc.2]?.getD paddingHash], acc.2 + 1)
+      else
+        (acc.1 ++ [emptySubtreeHashWith H (levels[g]!)], acc.2))
+    ([], 0)).1
+
+/-- The generic build at `hashBytes` is `buildMultiProof`. -/
+@[simp, api] theorem buildMultiProofWith_hashBytes (levels : List Nat) (gaps : List ByteArray) :
+    buildMultiProofWith hashBytes levels gaps = buildMultiProof levels gaps := rfl
+
+/-- The generic expansion at `hashBytes` is `expandMultiProof`. -/
+@[simp, api] theorem expandMultiProofWith_hashBytes (levels : List Nat) (p : SmtMultiProof) :
+    expandMultiProofWith hashBytes levels p = expandMultiProof levels p := rfl
+
 /-! ## The wire's exact shape
 
 The property the whole design turns on.  A single-cell verifier that
@@ -1350,22 +1385,55 @@ theorem maskBit_replicate (n g : Nat) :
 def cursorAt (p : SmtMultiProof) (g : Nat) : Nat :=
   ((List.range g).filter (fun i => p.gapBit i)).length
 
-/-- `expandMultiProof`'s fold, as a `map`. -/
-theorem expandMultiProof_eq_map (levels : List Nat) (p : SmtMultiProof) :
-    expandMultiProof levels p
+/-- A filtered `range`'s entry at the count of earlier survivors is
+    the element itself. -/
+theorem filter_range_getElem? (q : Nat → Bool) (n g : Nat) (hg : g < n) (hq : q g = true) :
+    ((List.range n).filter q)[((List.range g).filter q).length]? = some g := by
+  induction n with
+  | zero => omega
+  | succ k ih =>
+    rw [List.range_succ, List.filter_append]
+    by_cases h : g = k
+    · subst h
+      rw [List.getElem?_append_right (by simp)]
+      simp [hq]
+    · have hgk : g < k := by omega
+      have hsome := ih hgk
+      obtain ⟨hlt, _⟩ := List.getElem?_eq_some_iff.mp hsome
+      rw [List.getElem?_append_left hlt]
+      exact hsome
+
+/-- Folding `setBitmaskBit` preserves the mask's size. -/
+theorem foldl_setBitmaskBit_size (l : List Nat) (m : ByteArray) :
+    (l.foldl setBitmaskBit m).size = m.size := by
+  induction l generalizing m with
+  | nil => rfl
+  | cons d rest ih => rw [List.foldl_cons, ih, setBitmaskBit_size]
+
+
+section HashGenericWire
+
+/- The empty-subtree table under a variable hash is a 256-step
+   construction; nothing below needs to look inside it, and letting the
+   unifier try is what makes these proofs slow. -/
+attribute [local irreducible] emptySubtreeHashWith
+
+/-- `expandMultiProofWith`'s fold, as a `map`. -/
+theorem expandMultiProofWith_eq_map (H : ByteArray → ByteArray) (levels : List Nat) (p : SmtMultiProof) :
+    expandMultiProofWith H levels p
       = (List.range levels.length).map (fun g =>
           if p.gapBit g then p.siblings[cursorAt p g]?.getD paddingHash
-          else emptySubtreeHash (levels[g]!)) := by
-  unfold expandMultiProof
+          else emptySubtreeHashWith H (levels[g]!)) := by
+  unfold expandMultiProofWith
   suffices h : ∀ n : Nat,
       ((List.range n).foldl
         (fun (acc : List ByteArray × Nat) g =>
           if p.gapBit g then (acc.1 ++ [p.siblings[acc.2]?.getD paddingHash], acc.2 + 1)
-          else (acc.1 ++ [emptySubtreeHash (levels[g]!)], acc.2))
+          else (acc.1 ++ [emptySubtreeHashWith H (levels[g]!)], acc.2))
         ([], 0))
       = ((List.range n).map (fun g =>
           if p.gapBit g then p.siblings[cursorAt p g]?.getD paddingHash
-          else emptySubtreeHash (levels[g]!)), cursorAt p n) from by
+          else emptySubtreeHashWith H (levels[g]!)), cursorAt p n) from by
     rw [h levels.length]
   intro n
   induction n with
@@ -1387,34 +1455,12 @@ theorem expandMultiProof_eq_map (levels : List Nat) (p : SmtMultiProof) :
       rw [List.range_succ, List.filter_append]
       simp [hb]
 
-/-- A filtered `range`'s entry at the count of earlier survivors is
-    the element itself. -/
-theorem filter_range_getElem? (q : Nat → Bool) (n g : Nat) (hg : g < n) (hq : q g = true) :
-    ((List.range n).filter q)[((List.range g).filter q).length]? = some g := by
-  induction n with
-  | zero => omega
-  | succ k ih =>
-    rw [List.range_succ, List.filter_append]
-    by_cases h : g = k
-    · subst h
-      rw [List.getElem?_append_right (by simp)]
-      simp [hq]
-    · have hgk : g < k := by omega
-      have hsome := ih hgk
-      obtain ⟨hlt, _⟩ := List.getElem?_eq_some_iff.mp hsome
-      rw [List.getElem?_append_left hlt]
-      exact hsome
-
-/-- The kept-gap predicate `buildMultiProof` filters on. -/
-def keptOf (levels : List Nat) (gaps : List ByteArray) (g : Nat) : Bool :=
-  gaps[g]! != emptySubtreeHash (levels[g]!)
-
 /-- **The mask marks exactly the gaps worth sending.** -/
-theorem gapBit_buildMultiProof (levels : List Nat) (gaps : List ByteArray) (g : Nat)
+theorem gapBit_buildMultiProofWith (H : ByteArray → ByteArray) (levels : List Nat) (gaps : List ByteArray) (g : Nat)
     (hg : g < levels.length) :
-    (buildMultiProof levels gaps).gapBit g = keptOf levels gaps g := by
+    (buildMultiProofWith H levels gaps).gapBit g = keptOfWith H levels gaps g := by
   rw [gapBit_eq_maskBit]
-  show maskBit (((List.range levels.length).filter (keptOf levels gaps)).foldl
+  show maskBit (((List.range levels.length).filter (keptOfWith H levels gaps)).foldl
     setBitmaskBit (ByteArray.mk (Array.replicate ((levels.length + 7) / 8) (0 : UInt8)))) g = _
   rw [maskBit_foldl _ _ _ (fun d hd => by
         have : d < levels.length := List.mem_range.mp (List.mem_filter.mp hd).1
@@ -1423,47 +1469,47 @@ theorem gapBit_buildMultiProof (levels : List Nat) (gaps : List ByteArray) (g : 
         rw [Array.size_replicate]
         omega),
       maskBit_replicate, Bool.or_false]
-  by_cases hk : keptOf levels gaps g
+  by_cases hk : keptOfWith H levels gaps g
   · simp [List.mem_filter, List.mem_range, hg, hk]
   · simp [List.mem_filter, hk]
 
 set_option maxRecDepth 8000 in
 /-- **The wire round-trips.**  Expanding a built wire recovers the
     gap list it was built from. -/
-@[headline "M" "The wire round-trips"]
-theorem expandMultiProof_buildMultiProof (levels : List Nat) (gaps : List ByteArray)
+@[api]
+theorem expandMultiProofWith_buildMultiProofWith (H : ByteArray → ByteArray) (levels : List Nat) (gaps : List ByteArray)
     (h_len : gaps.length = levels.length) :
-    expandMultiProof levels (buildMultiProof levels gaps) = gaps := by
-  rw [expandMultiProof_eq_map]
+    expandMultiProofWith H levels (buildMultiProofWith H levels gaps) = gaps := by
+  rw [expandMultiProofWith_eq_map]
   have h_each : ∀ g ∈ List.range levels.length,
-      (if (buildMultiProof levels gaps).gapBit g then
-          (buildMultiProof levels gaps).siblings[cursorAt (buildMultiProof levels gaps) g]?.getD
+      (if (buildMultiProofWith H levels gaps).gapBit g then
+          (buildMultiProofWith H levels gaps).siblings[cursorAt (buildMultiProofWith H levels gaps) g]?.getD
             paddingHash
-        else emptySubtreeHash (levels[g]!)) = gaps[g]! := by
+        else emptySubtreeHashWith H (levels[g]!)) = gaps[g]! := by
     intro g hg_mem
     have hg : g < levels.length := List.mem_range.mp hg_mem
     -- The bit is set iff the gap is worth sending.
     have hbit : ∀ i, i < levels.length →
-        (buildMultiProof levels gaps).gapBit i = keptOf levels gaps i :=
-      fun i hi => gapBit_buildMultiProof levels gaps i hi
-    by_cases hk : keptOf levels gaps g
+        (buildMultiProofWith H levels gaps).gapBit i = keptOfWith H levels gaps i :=
+      fun i hi => gapBit_buildMultiProofWith H levels gaps i hi
+    by_cases hk : keptOfWith H levels gaps g
     · rw [if_pos (by rw [hbit g hg]; exact hk)]
       -- The cursor counts kept gaps below `g`, and the sibling list is
       -- the kept gaps' values in order.
-      have hcur : cursorAt (buildMultiProof levels gaps) g
-          = ((List.range g).filter (keptOf levels gaps)).length := by
+      have hcur : cursorAt (buildMultiProofWith H levels gaps) g
+          = ((List.range g).filter (keptOfWith H levels gaps)).length := by
         unfold cursorAt
         congr 1
         refine List.filter_congr (fun i hi => ?_)
         exact hbit i (Nat.lt_trans (List.mem_range.mp hi) hg)
       rw [hcur]
-      show ((((List.range levels.length).filter (keptOf levels gaps)).map
+      show ((((List.range levels.length).filter (keptOfWith H levels gaps)).map
         (fun i => gaps[i]!)).toArray)[_]?.getD paddingHash = _
       rw [List.getElem?_toArray, List.getElem?_map,
-        filter_range_getElem? (keptOf levels gaps) levels.length g hg hk]
+        filter_range_getElem? (keptOfWith H levels gaps) levels.length g hg hk]
       rfl
     · rw [if_neg (by rw [hbit g hg]; simpa using hk)]
-      exact (by simpa [keptOf] using hk : gaps[g]! = emptySubtreeHash (levels[g]!)).symm
+      exact (by simpa [keptOfWith] using hk : gaps[g]! = emptySubtreeHashWith H (levels[g]!)).symm
   -- Pointwise agreement plus equal length is list equality.
   have hmap : (List.range levels.length).map (fun g => gaps[g]!) = gaps := by
     rw [← h_len]
@@ -1472,17 +1518,10 @@ theorem expandMultiProof_buildMultiProof (levels : List Nat) (gaps : List ByteAr
       List.getElem?_eq_getElem h2]
   exact (List.map_congr_left h_each).trans hmap
 
-/-- Folding `setBitmaskBit` preserves the mask's size. -/
-theorem foldl_setBitmaskBit_size (l : List Nat) (m : ByteArray) :
-    (l.foldl setBitmaskBit m).size = m.size := by
-  induction l generalizing m with
-  | nil => rfl
-  | cons d rest ih => rw [List.foldl_cons, ih, setBitmaskBit_size]
-
 /-- The built mask is exactly `ceil(G/8)` bytes. -/
-theorem gapMask_size_buildMultiProof (levels : List Nat) (gaps : List ByteArray) :
-    (buildMultiProof levels gaps).gapMask.size = (levels.length + 7) / 8 := by
-  show (((List.range levels.length).filter (keptOf levels gaps)).foldl setBitmaskBit
+theorem gapMask_size_buildMultiProofWith (H : ByteArray → ByteArray) (levels : List Nat) (gaps : List ByteArray) :
+    (buildMultiProofWith H levels gaps).gapMask.size = (levels.length + 7) / 8 := by
+  show (((List.range levels.length).filter (keptOfWith H levels gaps)).foldl setBitmaskBit
     (ByteArray.mk (Array.replicate ((levels.length + 7) / 8) (0 : UInt8)))).size = _
   rw [foldl_setBitmaskBit_size]
   show (Array.replicate ((levels.length + 7) / 8) (0 : UInt8)).size = _
@@ -1490,35 +1529,35 @@ theorem gapMask_size_buildMultiProof (levels : List Nat) (gaps : List ByteArray)
 
 set_option maxRecDepth 8000 in
 /-- The sibling count is exactly the mask's popcount. -/
-theorem siblings_size_buildMultiProof (levels : List Nat) (gaps : List ByteArray) :
-    (buildMultiProof levels gaps).siblings.size
-      = (buildMultiProof levels gaps).gapPopcount levels.length := by
-  show (((List.range levels.length).filter (keptOf levels gaps)).map
+theorem siblings_size_buildMultiProofWith (H : ByteArray → ByteArray) (levels : List Nat) (gaps : List ByteArray) :
+    (buildMultiProofWith H levels gaps).siblings.size
+      = (buildMultiProofWith H levels gaps).gapPopcount levels.length := by
+  show (((List.range levels.length).filter (keptOfWith H levels gaps)).map
     (fun g => gaps[g]!)).toArray.size = _
   rw [List.size_toArray, List.length_map]
   unfold SmtMultiProof.gapPopcount
   congr 1
   refine List.filter_congr (fun i hi => ?_)
-  exact (gapBit_buildMultiProof levels gaps i (List.mem_range.mp hi)).symm
+  exact (gapBit_buildMultiProofWith H levels gaps i (List.mem_range.mp hi)).symm
 
 set_option maxRecDepth 8000 in
 /-- **The built wire passes the shape check.**  All four conditions. -/
-@[headline "M" "An honest wire passes the shape check"]
-theorem isWellFormedFor_buildMultiProof (levels : List Nat) (gaps : List ByteArray)
+@[api]
+theorem isWellFormedFor_buildMultiProofWith (H : ByteArray → ByteArray) (levels : List Nat) (gaps : List ByteArray)
     (h_size : ∀ g < levels.length, (gaps[g]!).size = 32) :
-    (buildMultiProof levels gaps).isWellFormedFor levels = true := by
+    (buildMultiProofWith H levels gaps).isWellFormedFor levels = true := by
   unfold SmtMultiProof.isWellFormedFor
   simp only [Bool.and_eq_true, beq_iff_eq]
-  refine ⟨⟨⟨gapMask_size_buildMultiProof levels gaps, ?_⟩,
-    siblings_size_buildMultiProof levels gaps⟩, ?_⟩
+  refine ⟨⟨⟨gapMask_size_buildMultiProofWith H levels gaps, ?_⟩,
+    siblings_size_buildMultiProofWith H levels gaps⟩, ?_⟩
   · -- No padding bit past `G`: `buildMultiProof` only ever sets bits
     -- drawn from `range n`.
     refine List.all_eq_true.mpr (fun g _ => ?_)
     by_cases hg : g < levels.length
     · simp [hg]
-    · have : (buildMultiProof levels gaps).gapBit g = false := by
+    · have : (buildMultiProofWith H levels gaps).gapBit g = false := by
         rw [gapBit_eq_maskBit]
-        show maskBit (((List.range levels.length).filter (keptOf levels gaps)).foldl
+        show maskBit (((List.range levels.length).filter (keptOfWith H levels gaps)).foldl
           setBitmaskBit (ByteArray.mk (Array.replicate ((levels.length + 7) / 8) (0:UInt8)))) g
           = false
         rw [maskBit_foldl _ _ _ (fun d hd => by
@@ -1530,7 +1569,7 @@ theorem isWellFormedFor_buildMultiProof (levels : List Nat) (gaps : List ByteArr
         simp [List.mem_filter, List.mem_range, hg]
       simp [this]
   · -- Every sibling is 32 bytes: they are drawn from `gaps`.
-    show (((List.range levels.length).filter (keptOf levels gaps)).map
+    show (((List.range levels.length).filter (keptOfWith H levels gaps)).map
       (fun g => gaps[g]!)).toArray.all (fun s => s.size == 32) = true
     rw [List.all_toArray]
     refine List.all_eq_true.mpr (fun s hs => ?_)
@@ -1539,6 +1578,59 @@ theorem isWellFormedFor_buildMultiProof (levels : List Nat) (gaps : List ByteArr
     show ((gaps[g]!).size == 32) = true
     rw [hsz]
     rfl
+
+
+
+end HashGenericWire
+
+/-! ### The `hashBytes` specialisations
+
+The statements every consumer reads, each the generic theorem at
+`hashBytes` through the `rfl` fold lemmas. -/
+
+/-- `expandMultiProof`'s fold, as a `map`. -/
+@[api] theorem expandMultiProof_eq_map (levels : List Nat) (p : SmtMultiProof) :
+    expandMultiProof levels p
+      = (List.range levels.length).map (fun g =>
+          if p.gapBit g then p.siblings[cursorAt p g]?.getD paddingHash
+          else emptySubtreeHash (levels[g]!)) :=
+  expandMultiProofWith_eq_map hashBytes levels p
+
+/-- The kept-gap predicate `buildMultiProof` filters on. -/
+def keptOf (levels : List Nat) (gaps : List ByteArray) (g : Nat) : Bool :=
+  gaps[g]! != emptySubtreeHash (levels[g]!)
+
+/-- **The mask marks exactly the gaps worth sending.** -/
+@[api] theorem gapBit_buildMultiProof (levels : List Nat) (gaps : List ByteArray) (g : Nat)
+    (hg : g < levels.length) :
+    (buildMultiProof levels gaps).gapBit g = keptOf levels gaps g :=
+  gapBit_buildMultiProofWith hashBytes levels gaps g hg
+
+/-- **The wire round-trips.**  Expanding a built wire recovers the
+    gap list it was built from. -/
+@[headline "M" "The wire round-trips"]
+theorem expandMultiProof_buildMultiProof (levels : List Nat) (gaps : List ByteArray)
+    (h_len : gaps.length = levels.length) :
+    expandMultiProof levels (buildMultiProof levels gaps) = gaps :=
+  expandMultiProofWith_buildMultiProofWith hashBytes levels gaps h_len
+
+/-- The built mask is exactly `ceil(G/8)` bytes. -/
+@[api] theorem gapMask_size_buildMultiProof (levels : List Nat) (gaps : List ByteArray) :
+    (buildMultiProof levels gaps).gapMask.size = (levels.length + 7) / 8 :=
+  gapMask_size_buildMultiProofWith hashBytes levels gaps
+
+/-- The sibling count is exactly the mask's popcount. -/
+@[api] theorem siblings_size_buildMultiProof (levels : List Nat) (gaps : List ByteArray) :
+    (buildMultiProof levels gaps).siblings.size
+      = (buildMultiProof levels gaps).gapPopcount levels.length :=
+  siblings_size_buildMultiProofWith hashBytes levels gaps
+
+/-- **The built wire passes the shape check.**  All four conditions. -/
+@[headline "M" "An honest wire passes the shape check"]
+theorem isWellFormedFor_buildMultiProof (levels : List Nat) (gaps : List ByteArray)
+    (h_size : ∀ g < levels.length, (gaps[g]!).size = 32) :
+    (buildMultiProof levels gaps).isWellFormedFor levels = true :=
+  isWellFormedFor_buildMultiProofWith hashBytes levels gaps h_size
 
 end FaultProof
 end LegalKernel

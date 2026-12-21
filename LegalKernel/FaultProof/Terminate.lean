@@ -462,7 +462,7 @@ def verifierPostRootMultiWith (H : ByteArray → ByteArray) (preRoot : StateComm
             let levels := multiGapLevels smtDepth preOpened
             if ¬ b.proof.isWellFormedFor levels then none
             else
-              let sibs := expandMultiProof levels b.proof
+              let sibs := expandMultiProofWith H levels b.proof
               match multiWalkWith H smtDepth preOpened sibs with
               | some (r, []) =>
                 if r ≠ preRoot then none
@@ -529,6 +529,22 @@ def stepMultiBundle (es : ExtendedState) (st : SignedAction) : MultiBundle :=
   { cells := ts.map (fun t => (t, getCellValue es t))
   , proof := buildMultiProof (multiGapLevels smtDepth opened)
                (multiSiblings smtDepth (stateCellEntries es) opened) }
+
+/-- `stepMultiBundle` under a hash `H`: the frontier in `H`'s path
+    order, the openings against `H`'s tree, and the wire compressed
+    against `H`'s canonical empty sub-trees, so
+    `verifierPostRootMultiWith H` accepts it. -/
+def stepMultiBundleWith (H : ByteArray → ByteArray) (es : ExtendedState) (st : SignedAction) :
+    MultiBundle :=
+  let ts := multiFrontierOfWith H st.action st.signer es.bridge.nextWdId
+  let opened := openedOfWith H es ts
+  { cells := ts.map (fun t => (t, getCellValue es t))
+  , proof := buildMultiProofWith H (multiGapLevels smtDepth opened)
+               (multiSiblingsWith H smtDepth (stateCellEntriesWith H es) opened) }
+
+/-- The generic bundle at `hashBytes` is `stepMultiBundle`. -/
+@[simp, api] theorem stepMultiBundleWith_hashBytes (es : ExtendedState) (st : SignedAction) :
+    stepMultiBundleWith hashBytes es st = stepMultiBundle es st := rfl
 
 /-- **The honest bundle reads back what the state holds**, at every
     cell the frontier opens.
