@@ -241,6 +241,7 @@ import LegalKernel.Runtime.BudgetPricingSidecar
 import LegalKernel.Runtime.GenesisKeySidecar
 import LegalKernel.Runtime.Decide
 import LegalKernel.Runtime.Step
+import LegalKernel.Runtime.Reachable
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.Snapshot

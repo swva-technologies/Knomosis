@@ -1425,12 +1425,13 @@
   source: CLAUDE.md#type-level-design-properties
   title: "2 headline(s) owe a non-vacuity witness to KR.5"
   severity: medium
-  status: open
+  status: closed
   owner: KR.5
   evidence:
-    - decl: balancesBounded_apply_impl
-    - decl: canonicalBounds_base_amt_of_reachable
-    - note: "Witness blocked until KR.5: KR.5 lifts the bound through invariant_preservation on the runtime trace, which supplies the witness trace"
+    - decl: balancesBounded_apply_impl_witness
+    - decl: canonicalBounds_base_amt_of_reachable_witness
+    - decl: balancesBounded_of_runtimeReachable
+    - note: "Both headlines are @[headline] with witnesses in Meta/Witnesses.lean; KR.5 lifts the bound to the runtime trace"
 
 - id: DEBT-witness-AD.2b
   source: CLAUDE.md#type-level-design-properties

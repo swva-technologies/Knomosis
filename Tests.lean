@@ -116,6 +116,7 @@ import LegalKernel.Test.Runtime.AttestedSnapshot
 import LegalKernel.Test.Runtime.Loop
 import LegalKernel.Test.Runtime.LoopHappyPath
 import LegalKernel.Test.Runtime.Step
+import LegalKernel.Test.Runtime.Reachable
 import LegalKernel.Test.Runtime.BudgetSidecar
 import LegalKernel.Test.Runtime.GasPoolSidecar
 import LegalKernel.Test.Runtime.AmmReserveSidecar
@@ -338,6 +339,7 @@ def main : IO UInt32 := do
   failed := failed + (← runAll "runtime-loop-happy-path"
                                     Runtime.LoopHappyPath.tests)
   failed := failed + (← runAll "runtime-step"      Runtime.StepTests.tests)
+  failed := failed + (← runAll "runtime-reachable" Runtime.ReachableTests.tests)
   failed := failed + (← runAll "runtime-budget-sidecar"
                                     Runtime.BudgetSidecarTests.tests)
   failed := failed + (← runAll "runtime-gas-pool-sidecar"
