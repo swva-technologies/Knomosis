@@ -115,6 +115,15 @@ def tests : List TestCase :=
         assert (!decide (BridgeBackedPolicy [0, 1] unbackedTable)) "unscoped mint fails"
         assert (!decide (BridgeBackedPolicy [0, 1] unrestrictedTable)) "default allow fails"
         assert (!decide (BridgeBackedPolicy [9] backedTable)) "minting a bridged resource fails"
+        -- A burn destroys bridged supply as surely as a mint creates it.
+        let burnTable : PolicyTable :=
+          { rows := [{ signer := 7, rule := { grants := [{ kind := 2 }], otherKinds := false } }]
+          , default := .deny }
+        assert (!decide (BridgeBackedPolicy [0, 1] burnTable)) "unscoped burn fails"
+        assert (decide (BridgeBackedPolicy [0, 1]
+          { burnTable with rows := [{ signer := 7, rule :=
+              { grants := [{ kind := 2, resources := some [9] }], otherKinds := false } }] }))
+          "a burn scoped off the bridged resources passes"
     }
   , { name := "faultProofOnly refuses the bulk kinds whatever the rules grant (AD.5)"
     , body := do
@@ -190,9 +199,9 @@ def tests : List TestCase :=
           @PolicyTable.permits_of_no_row
         let _ : ∀ (bridged : List ResourceId) (t : PolicyTable),
             BridgeBackedPolicy bridged t → ∀ (a : ActorId) (act : Action) (r : ResourceId),
-            r ∈ bridged → act.resource? = some r → act.tag ∈ supplyCreatingTags →
+            r ∈ bridged → act.resource? = some r → act.tag ∈ unbackedMoverTags →
             ¬ t.toPolicy.authorized a act :=
-          @bridgeBacked_forbids_supply_creation
+          @bridgeBacked_forbids_unbacked_mover
         let _ : ∀ (t : PolicyTable), t.faultProofOnly = true →
             ∀ (a : ActorId) (act : Action), act.tag ∈ bulkTags →
             ¬ t.toPolicy.authorized a act :=
