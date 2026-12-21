@@ -1397,11 +1397,14 @@ default price list included:
 knomosis-budget-pricing/v1 <refundEth> <refundBold> <priceEth> <priceBold> <capEth> <capBold>
 ```
 
-Every log-touching subcommand cross-checks the current price list
-against it before replay; the price list decides which top-ups and
-refunds are admissible, so a forgotten or changed flag fails with a
-clear `budget-pricing error`.  The `knomosis-replay` auditor re-derives
-the price list from the sidecar.  A log carrying the retired pre-CB.6
+A log-touching subcommand given none of the six flags runs under the
+sidecar's price list, so a reader that does not carry the producer's
+flags (event extraction, the exporters, `knomosis-event-subscribe`)
+agrees with the producer.  One given any of them cross-checks the
+resulting price list against the sidecar before replay; the price list
+decides which top-ups and refunds are admissible, so a changed flag
+fails with a clear `budget-pricing error`.  The `knomosis-replay`
+auditor re-derives the price list from the sidecar.  A log carrying the retired pre-CB.6
 `<LOG>.refundratecfg` sidecar is refused: it was admitted without the
 mint price floor and would diverge on replay.
 

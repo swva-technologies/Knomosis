@@ -1013,9 +1013,10 @@ def cmdHelp : IO UInt32 := do
   IO.println "        (default 0, which admits no refund: enabling refunds"
   IO.println "        takes a cap)."
   IO.println "        The six pricing values are persisted to a"
-  IO.println "        `<LOG>.budgetpricingcfg` sidecar and cross-checked on every"
-  IO.println "        log-touching command (they decide which top-ups and refunds"
-  IO.println "        are admissible), so a forgotten or changed flag fails with a"
+  IO.println "        `<LOG>.budgetpricingcfg` sidecar.  A log-touching command"
+  IO.println "        with none of the six flags reads the price list back from"
+  IO.println "        it; one with any of them must match it (they decide which"
+  IO.println "        top-ups and refunds are admissible), else it fails with a"
   IO.println "        clear `budget-pricing error`."
   IO.println "  --amm-reserve"
   IO.println "        Enable the Workstream-SB AMM-reserve genesis wiring:"
@@ -1399,6 +1400,13 @@ def hasUnknownBudgetMode (g : GlobalFlags) : Bool :=
 def epochLengthValue (g : GlobalFlags) : Nat :=
   g.epochLength.getD 0
 
+/-- Whether any of the six budget-pricing flags was given.  Without
+    one, a log-touching command reads the price list back from the log's
+    sidecar. -/
+def pricingFlagsGiven (g : GlobalFlags) : Bool :=
+  g.refundRateEth.isSome || g.refundRateBold.isSome || g.mintPriceEth.isSome ||
+    g.mintPriceBold.isSome || g.refundCapEth.isSome || g.refundCapBold.isSome
+
 /-- GP.9.1 / CB.6: the deployment's budget price list implied by the
     flags.  A missing refund rate or cap is `0` (refunds off on that
     leg), a missing mint price is `1`; a zero mint price is an error. -/
@@ -1559,6 +1567,22 @@ def main (args : List String) : IO UInt32 := do
     | .error msg =>
       IO.eprintln s!"budget-pricing error: {msg}"
       return 2
+  -- With no pricing flag, a log-touching command runs under the price
+  -- list the log was produced with, read back from its sidecar, so a
+  -- reader that does not carry the producer's flags (event extraction,
+  -- the exporters, the event-subscribe daemon) agrees with it.  With a
+  -- flag, the per-command consistency check still refuses a mismatch.
+  let pricing ← match logPathOf? flags.rest with
+    | some log =>
+      if flags.pricingFlagsGiven then pure pricing
+      else
+        match (← BudgetPricingSidecar.load (System.FilePath.mk log)) with
+        | .error msg =>
+          IO.eprintln s!"budget-pricing error: {msg}"
+          return 2
+        | .ok none => pure pricing
+        | .ok (some p) => pure p
+    | none => pure pricing
   if flags.hasUnknownBudgetMode then
     IO.eprintln
       "warning: --budget-policy accepts only 'bounded'; ignoring unrecognised value (using genesis default budget policy)"

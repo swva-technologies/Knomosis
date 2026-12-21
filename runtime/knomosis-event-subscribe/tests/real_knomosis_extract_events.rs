@@ -123,3 +123,55 @@ fn extract_events_truncated_header_exits_nonzero() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+/// CB.6: a log produced under a non-default budget price list is
+/// readable by `extract-events` with no pricing flags, the way the
+/// event-subscribe daemon spawns it (it forwards no pricing flags): the
+/// price list is read back from the log's `<LOG>.budgetpricingcfg`
+/// sidecar.  With a pricing flag that contradicts the sidecar, the run
+/// is refused (negative control).
+#[test]
+fn extract_events_reads_budget_pricing_back_from_the_sidecar() {
+    let Some(bin) = locate_knomosis_binary() else {
+        eprintln!("[SKIP] knomosis binary not found; run `lake build` to enable this test.");
+        return;
+    };
+    let dir = tempfile::tempdir().expect("temp dir");
+    let log = dir.path().join("events.log");
+    std::fs::write(&log, b"").expect("empty log");
+    let mut sidecar = log.as_os_str().to_owned();
+    sidecar.push(".budgetpricingcfg");
+    std::fs::write(&sidecar, "knomosis-budget-pricing/v1 0 0 2 1 0 0\n").expect("sidecar");
+
+    let run = |extra: &[&str]| {
+        let mut child = Command::new(&bin)
+            .args(extra)
+            .arg("extract-events")
+            .arg("--log")
+            .arg(&log)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn knomosis extract-events");
+        drop(child.stdin.take());
+        child
+            .wait_with_output()
+            .expect("wait for knomosis extract-events")
+    };
+
+    let output = run(&[]);
+    assert!(
+        output.status.success(),
+        "extract-events without pricing flags should read the sidecar back; status={:?}, stderr={}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let mismatched = run(&["--budget-unit-price-eth", "3"]);
+    assert!(
+        !mismatched.status.success(),
+        "a pricing flag that contradicts the sidecar must be refused; stderr={}",
+        String::from_utf8_lossy(&mismatched.stderr)
+    );
+}
