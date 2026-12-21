@@ -1615,8 +1615,8 @@ are allowed; so the default rule can bind every signer, such as the AMM
 swap binding does.
 `PolicyTable.toPolicy` turns the table into the `AuthorityPolicy` the
 kernel consults.  Two properties are decidable by evaluation:
-`BridgeBackedPolicy bridged t` (no signer may create supply on a
-bridged resource; `bridgeBacked_forbids_supply_creation`) and
+`BridgeBackedPolicy bridged t` (no signer may create or destroy supply
+on a bridged resource outside the bridge; `bridgeBacked_forbids_unbacked_mover`) and
 the table's `faultProofOnly` setting, which refuses the bulk kinds for
 every signer whatever the rules grant (`faultProofOnly_forbids_bulk`), so
 every authorised step is one a fault proof can settle

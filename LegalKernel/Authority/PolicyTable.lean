@@ -38,10 +38,11 @@ matches decides, and within a rule the first grant for the kind;
 **Properties.**  Two predicates on tables are decidable by evaluation:
 
 * `BridgeBackedPolicy bridged t`: no rule lets anyone sign an action
-  that creates supply (`mint`, `reward`, `distributeOthers`,
-  `proportionalDilute`) on a bridged resource, so every unit of a
-  bridged resource on L2 came in through the bridge (plan CB.2).
-  `bridgeBacked_forbids_supply_creation` is what it buys.
+  that creates or destroys supply outside the bridge (`mint`, `burn`,
+  `reward`, `distributeOthers`, `proportionalDilute`) on a bridged
+  resource, so every unit of a bridged resource on L2 came in through
+  the bridge and leaves only through it (plan CB.2).
+  `bridgeBacked_forbids_unbacked_mover` is what it buys.
 * `faultProofOnly`: a table that sets it refuses the two bulk actions
   the fault proof cannot adjudicate (`distributeOthers`,
   `proportionalDilute`; plan AD.5) for every signer, whatever its rules
@@ -107,11 +108,16 @@ def Action.amount? : Action → Option Amount
   | .withdraw _ _ amount _          => some amount
   | _                               => none
 
-/-- The action kinds that create supply on their resource with no
-    matching inflow: `mint` (1), `reward` (5), `distributeOthers` (6)
-    and `proportionalDilute` (7).  A `deposit` (13) also credits supply,
-    but against an L1 deposit, which is what "backed" means. -/
-def supplyCreatingTags : List Nat := [1, 5, 6, 7]
+/-- The action kinds that move supply on their resource with no
+    matching bridge flow (plan CB.1's unbacked supply movers): `mint`
+    (1), `reward` (5), `distributeOthers` (6) and `proportionalDilute`
+    (7) create it, and `burn` (2) destroys it.  A `deposit` (13) also
+    credits supply, but against an L1 deposit, and a `withdraw` debits
+    it against an L1 release, which is what "backed" means.  A burn on
+    a bridged resource would leave escrow the L2 supply no longer
+    claims, so `totalWithdrawn + TotalSupply = totalDeposited` fails as
+    surely as after a mint. -/
+def unbackedMoverTags : List Nat := [1, 2, 5, 6, 7]
 
 /-- The two bulk kinds the fault proof cannot adjudicate, `distributeOthers`
     (6) and `proportionalDilute` (7): their write set grows with the
@@ -292,12 +298,12 @@ theorem PolicyRule.allows_cases (rule : PolicyRule) (a : ActorId) (act : Action)
 
 /-! ## `BridgeBackedPolicy` -/
 
-/-- Whether `rule` keeps every supply-creating kind off the bridged
+/-- Whether `rule` keeps every unbacked supply mover off the bridged
     resources: such a kind needs a grant scoped to an explicit resource
     list naming no bridged resource, or, with no grant, `otherKinds`
     off. -/
 def PolicyRule.bridgeBacked (bridged : List ResourceId) (rule : PolicyRule) : Bool :=
-  supplyCreatingTags.all fun k =>
+  unbackedMoverTags.all fun k =>
     match rule.grantFor k with
     | some g =>
       (match g.resources with
@@ -305,7 +311,7 @@ def PolicyRule.bridgeBacked (bridged : List ResourceId) (rule : PolicyRule) : Bo
        | none => false)
     | none => !rule.otherKinds
 
-/-- **No unbacked supply creation on a bridged resource** (plan CB.2):
+/-- **No unbacked supply mover on a bridged resource** (plan CB.2):
     every rule of the table, the default included, is bridge-backed. -/
 def BridgeBackedPolicy (bridged : List ResourceId) (t : PolicyTable) : Prop :=
   t.rules.all (PolicyRule.bridgeBacked bridged) = true
@@ -314,16 +320,16 @@ instance (bridged : List ResourceId) (t : PolicyTable) :
     Decidable (BridgeBackedPolicy bridged t) := by
   unfold BridgeBackedPolicy; infer_instance
 
-/-- **A bridge-backed table authorises no supply creation on a bridged
-    resource.**  Strategy: the deciding rule is bridge-backed.  If it
-    holds a grant for the action's (supply-creating) kind, the grant's
+/-- **A bridge-backed table authorises no unbacked supply mover on a
+    bridged resource.**  Strategy: the deciding rule is bridge-backed.  If it
+    holds a grant for the action's (unbacked-mover) kind, the grant's
     scope is explicit and excludes every bridged resource, and the
     action's own resource is bridged, so the scope check fails; if it
     holds none, `otherKinds` is off. -/
-@[api] theorem bridgeBacked_forbids_supply_creation (bridged : List ResourceId)
+@[api] theorem bridgeBacked_forbids_unbacked_mover (bridged : List ResourceId)
     (t : PolicyTable) (hb : BridgeBackedPolicy bridged t) (a : ActorId) (act : Action)
     (r : ResourceId) (hr : r ∈ bridged) (hres : act.resource? = some r)
-    (htag : act.tag ∈ supplyCreatingTags) : ¬ t.toPolicy.authorized a act := by
+    (htag : act.tag ∈ unbackedMoverTags) : ¬ t.toPolicy.authorized a act := by
   intro hauth
   have hrule : (t.ruleFor a).bridgeBacked bridged = true :=
     List.all_eq_true.mp hb _ (t.ruleFor_mem a)
