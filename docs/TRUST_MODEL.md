@@ -110,6 +110,13 @@ not depend on any operator: a transition whose precondition fails
 leaves the state unchanged (`impl_noop_if_not_pre`), invariants are
 preserved inductively (`invariant_preservation`), execution is
 deterministic, and a signed action cannot be replayed
-(`replay_impossible`).  Out of scope: compromise of the host operating
+(`replay_impossible`).  Bridge accounting holds over every runtime trace
+(`chain_conserves`, `chain_solvent`, `chain_accounting_equation`) under
+one deployment obligation, `BridgeBackedPolicy`: the policy table
+authorises no unbacked supply mover (mint, burn, reward, the bulk pair)
+on a bridged resource.  The `knomosis` binary's table meets it for ETH
+and BOLD by proof (`Bridge.binaryTable_bridgeBacked`); a deployment
+that ratifies any other table must show the same, and
+`decide (BridgeBackedPolicy bridged t)` checks it.  Out of scope: compromise of the host operating
 system or hardware, a soundness bug in Lean's type checker, and
 liveness of the network that carries transactions to the sequencer.

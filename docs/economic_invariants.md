@@ -442,21 +442,6 @@ rollback (`applyVerdict`) replaces state OUTSIDE
 supply is non-decreasing; rollbacks introduce a sawtooth into the
 cumulative supply trace.
 
-### Bug-bounty + adjudicator-compensation rewards
-
-`DisputeRewardPolicy` (`LegalKernel/Disputes/Rewards.lean`) is a
-deployment-supplied structure with two pure deterministic fields
-returning `Option (ResourceId × Amount)`.  Atomic constructors
-(`empty`, `flatChallengerReward`, `flatAdjudicatorReward`,
-`union`), graduated constructors (`byClaimVariant`,
-`proportionalChallengerReward`), and stake-weighted distribution
-(`stakeWeightedAdjudicatorRewards`) compose via
-`disputeRewardActionsMulti` for cross-resource bundles.
-
-All emitted actions use `Action.reward` (positive-incentive,
-monotonic) — never `Action.burn`.  Kernel-level monotonicity is
-preserved.
-
 ### Anti-fraud staking (WU 6.19)
 
 `StakingPolicy` (`LegalKernel/Disputes/Staking.lean`) provides

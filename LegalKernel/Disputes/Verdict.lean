@@ -494,16 +494,9 @@ within the dispute pipeline. -/
     **Visibility contract (AR.18 / per-area audit `07-disputes.md`).**
     This `def` is `protected`: it cannot be reached by the bare short
     name even under `open LegalKernel.Disputes`, so every caller must
-    spell out the qualified `Disputes.applyVerdictUnchecked`.  That
-    makes each use of the Stage-4 bypass explicit and greppable.
-    `private` is not available because the legitimate composing
-    callers `applyVerdictWithRewardsUnchecked` and
-    `applyVerdictWithRewardsMultiUnchecked` live in the sibling
-    `Disputes/Rewards.lean`; `protected` is the strongest visibility
-    that keeps the Verdict → Rewards layering intact.  Any production
-    call site outside the `LegalKernel.Disputes` namespace remains a
-    design defect; the "UNCHECKED — TESTING ONLY" header plus the
-    mandatory qualification are the mechanical enforcement. -/
+    spell out the qualified `Disputes.applyVerdictUnchecked`, which
+    makes each use of the Stage-4 bypass explicit and greppable.  It is
+    not `private` because the dispute test suites drive it directly. -/
 protected def applyVerdictUnchecked
     (P : AuthorityPolicy) (currentEs : ExtendedState) (genesis : ExtendedState)
     (log : List LogEntry) (v : Verdict) :

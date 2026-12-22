@@ -24,6 +24,7 @@ import LegalKernel.FaultProof.Game
 import LegalKernel.FaultProof.CellWrites
 import LegalKernel.FaultProof.Terminate
 import LegalKernel.FaultProof.BoundsReachable
+import LegalKernel.Bridge.RuntimeAccounting
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.Disputes.Filing
 import LegalKernel.Runtime.LogFile
@@ -335,5 +336,44 @@ theorem canonicalBounds_base_amt_of_reachable_witness :
   ⟨fun _ _ _ => true, AuthorityPolicy.unrestricted, ByteArray.empty, mintedState,
     mintedState, mintedBalancesBounded, .refl _, _, List.mem_cons_self, _, List.mem_cons_self,
     trivial⟩
+
+/-! ## CA: chain accounting over the runtime -/
+
+/-- A table that grants nothing: bridge-backed for every resource list. -/
+def denyAllTable : PolicyTable := { rows := [], default := .deny }
+
+/-- A runtime configuration under `denyAllTable`. -/
+def denyAllCfg : Runtime.RuntimeConfig :=
+  { verify := fun _ _ _ => true, policy := denyAllTable.toPolicy, deploymentId := ByteArray.empty }
+
+/-- The empty state is a bridge genesis for resource `0`. -/
+theorem emptyBridgeGenesisOk : Bridge.BridgeGenesisOk [0] ExtendedState.empty :=
+  ⟨fun k hk => by simp [ExtendedState.empty, Bridge.BridgeState.empty] at hk, by intro r _; rfl⟩
+
+/-- A log mixing a deposit, a transfer, a reserve swap and a withdrawal. -/
+def chainWitnessLog : List SignedAction :=
+  [ { action := .deposit 0 1 5 0, signer := 1, nonce := 0, sig := default },
+    { action := .transfer 0 1 2 3, signer := 1, nonce := 1, sig := default },
+    { action := .reserveSwap 0 4 1 1 1 3, signer := 1, nonce := 2, sig := default },
+    { action := .withdraw 0 1 2 Bridge.EthAddress.zero, signer := 1, nonce := 3, sig := default } ]
+
+/-- The empty state run through `chainWitnessLog`. -/
+@[witness_for Bridge.chain_conserves]
+theorem chain_conserves_witness : witness_type% Bridge.chain_conserves :=
+  ⟨denyAllCfg, [0], denyAllTable, rfl, by decide, ⟨0, ExtendedState.empty⟩, _,
+    Runtime.runtime_trace_reachable denyAllCfg ⟨0, ExtendedState.empty⟩ chainWitnessLog,
+    emptyBridgeGenesisOk, trivial⟩
+
+/-- Solvency at resource `0` after `chainWitnessLog`. -/
+@[witness_for Bridge.chain_solvent]
+theorem chain_solvent_witness : witness_type% Bridge.chain_solvent :=
+  ⟨denyAllCfg, [0], denyAllTable, rfl, by decide, ExtendedState.empty, emptyBridgeGenesisOk,
+    chainWitnessLog, 0, List.mem_cons_self, trivial⟩
+
+/-- The escrow identity at resource `0` after `chainWitnessLog`. -/
+@[witness_for Bridge.chain_accounting_equation]
+theorem chain_accounting_equation_witness : witness_type% Bridge.chain_accounting_equation :=
+  ⟨denyAllCfg, [0], denyAllTable, rfl, by decide, ExtendedState.empty, emptyBridgeGenesisOk,
+    chainWitnessLog, 0, List.mem_cons_self, trivial⟩
 
 end LegalKernel.Meta.Witnesses

@@ -363,6 +363,43 @@ status: baseline
     False
 ```
 
+## LegalKernel.FaultProof.balancesBounded_apply_impl
+status: baseline
+```lean
+∀ (x0 : LegalKernel.Authority.Action) (x1 : LegalKernel.ActorId) (x2 : LegalKernel.State),
+  (∀ (x3 : LegalKernel.ResourceId) (x4 : LegalKernel.ActorId),
+      LegalKernel.getBalance x2 x3 x4 < LegalKernel.Laws.maxAmount) →
+    (x0.toTransition x1).pre x2 →
+      ∀ (x5 : LegalKernel.ResourceId) (x6 : LegalKernel.ActorId),
+        LegalKernel.getBalance ((x0.toTransition x1).apply_impl x2) x5 x6 <
+          LegalKernel.Laws.maxAmount
+```
+
+## LegalKernel.FaultProof.expectsNonce_le_of_reachableIn
+status: baseline
+```lean
+∀ {x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
+  {x1 : LegalKernel.Authority.AuthorityPolicy} {x2 : ByteArray} {x3 : Nat}
+  {x4 x5 : LegalKernel.Authority.ExtendedState},
+  LegalKernel.FaultProof.AdmissibleReachableIn x0 x1 x2 x3 x4 x5 →
+    ∀ (x7 : LegalKernel.ActorId),
+      LegalKernel.Authority.expectsNonce x5 x7 ≤ LegalKernel.Authority.expectsNonce x4 x7 + x3
+```
+
+## LegalKernel.FaultProof.canonicalBounds_base_amt_of_reachable
+status: baseline
+```lean
+∀ {x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
+  {x1 : LegalKernel.Authority.AuthorityPolicy} {x2 : ByteArray}
+  {x3 x4 : LegalKernel.Authority.ExtendedState},
+  LegalKernel.FaultProof.BalancesBounded x3 →
+    LegalKernel.FaultProof.AdmissibleReachable x0 x1 x2 x3 x4 →
+      ∀ (x7 : LegalKernel.ResourceId × LegalKernel.BalanceMap),
+        x7 ∈ x4.base.balances.toList →
+          ∀ (x9 : LegalKernel.ActorId × LegalKernel.Amount),
+            x9 ∈ Std.TreeMap.toList x7.snd → x9.snd < 256 ^ 32
+```
+
 ## LegalKernel.Bridge.eip712Wrap_injective
 status: baseline
 ```lean
@@ -373,36 +410,49 @@ status: baseline
       x0.signInput = x1.signInput
 ```
 
-## LegalKernel.Bridge.bridge_chain_conserves
-status: baseline
+## LegalKernel.Bridge.chain_conserves
+status: approved
 ```lean
-∀ {x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
-  {x1 : LegalKernel.Authority.AuthorityPolicy} {x2 : ByteArray}
-  {x3 : LegalKernel.Authority.ExtendedState},
-  LegalKernel.Bridge.BridgeReachable x0 x1 x2 LegalKernel.Bridge.genesisExtended x3 →
-    LegalKernel.Bridge.BridgeConserves x3
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
+  (x2 : LegalKernel.Authority.PolicyTable),
+  x0.policy = x2.toPolicy →
+    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
+      ∀ (x5 x6 : LegalKernel.Runtime.ReplayPoint),
+        LegalKernel.Runtime.RuntimeReachable x0 x5 x6 →
+          LegalKernel.Bridge.BridgeGenesisOk x1 x5.state →
+            LegalKernel.Bridge.BridgeGenesisOk x1 x6.state
 ```
 
-## LegalKernel.Bridge.bridgeReachable_solvent
-status: baseline
+## LegalKernel.Bridge.chain_solvent
+status: approved
 ```lean
-∀ {x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
-  {x1 : LegalKernel.Authority.AuthorityPolicy} {x2 : ByteArray}
-  {x3 : LegalKernel.Authority.ExtendedState},
-  LegalKernel.Bridge.BridgeReachable x0 x1 x2 LegalKernel.Bridge.genesisExtended x3 →
-    LegalKernel.Bridge.BridgeSolvent x3
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
+  (x2 : LegalKernel.Authority.PolicyTable),
+  x0.policy = x2.toPolicy →
+    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
+      ∀ (x5 : LegalKernel.Authority.ExtendedState),
+        LegalKernel.Bridge.BridgeGenesisOk x1 x5 →
+          ∀ (x7 : List LegalKernel.Authority.SignedAction) (x8 : LegalKernel.ResourceId),
+            x8 ∈ x1 →
+              LegalKernel.Bridge.totalWithdrawn (LegalKernel.Runtime.runtimeReplay x0 x5 x7) x8 ≤
+                LegalKernel.Bridge.totalDeposited (LegalKernel.Runtime.runtimeReplay x0 x5 x7) x8
 ```
 
-## LegalKernel.Bridge.bridge_chain_accounting_equation
-status: baseline
+## LegalKernel.Bridge.chain_accounting_equation
+status: approved
 ```lean
-∀ {x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
-  {x1 : LegalKernel.Authority.AuthorityPolicy} {x2 : ByteArray}
-  {x3 : LegalKernel.Authority.ExtendedState},
-  LegalKernel.Bridge.BridgeReachable x0 x1 x2 LegalKernel.Bridge.genesisExtended x3 →
-    ∀ (x5 : LegalKernel.ResourceId),
-      LegalKernel.Bridge.totalDeposited x3 x5 =
-        LegalKernel.Bridge.totalWithdrawn x3 x5 + LegalKernel.Bridge.bridgeEscrowBalance x3 x5
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
+  (x2 : LegalKernel.Authority.PolicyTable),
+  x0.policy = x2.toPolicy →
+    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
+      ∀ (x5 : LegalKernel.Authority.ExtendedState),
+        LegalKernel.Bridge.BridgeGenesisOk x1 x5 →
+          ∀ (x7 : List LegalKernel.Authority.SignedAction) (x8 : LegalKernel.ResourceId),
+            x8 ∈ x1 →
+              have x10 := LegalKernel.Runtime.runtimeReplay x0 x5 x7;
+              LegalKernel.Bridge.totalDeposited x10 x8 =
+                LegalKernel.Bridge.totalWithdrawn x10 x8 +
+                  LegalKernel.Bridge.bridgeEscrowBalance x10 x8
 ```
 
 ## LegalKernel.Bridge.pool_drain_bounded_by_action_count_per_resource
@@ -710,43 +760,6 @@ status: baseline
       LegalKernel.FaultProof.getCellValue
           (LegalKernel.FaultProof.setCell x0 x2 (LegalKernel.FaultProof.getCellValue x1 x2)) x2 =
         LegalKernel.FaultProof.getCellValue x1 x2
-```
-
-## LegalKernel.FaultProof.balancesBounded_apply_impl
-status: baseline
-```lean
-∀ (x0 : LegalKernel.Authority.Action) (x1 : LegalKernel.ActorId) (x2 : LegalKernel.State),
-  (∀ (x3 : LegalKernel.ResourceId) (x4 : LegalKernel.ActorId),
-      LegalKernel.getBalance x2 x3 x4 < LegalKernel.Laws.maxAmount) →
-    (x0.toTransition x1).pre x2 →
-      ∀ (x5 : LegalKernel.ResourceId) (x6 : LegalKernel.ActorId),
-        LegalKernel.getBalance ((x0.toTransition x1).apply_impl x2) x5 x6 <
-          LegalKernel.Laws.maxAmount
-```
-
-## LegalKernel.FaultProof.expectsNonce_le_of_reachableIn
-status: baseline
-```lean
-∀ {x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
-  {x1 : LegalKernel.Authority.AuthorityPolicy} {x2 : ByteArray} {x3 : Nat}
-  {x4 x5 : LegalKernel.Authority.ExtendedState},
-  LegalKernel.FaultProof.AdmissibleReachableIn x0 x1 x2 x3 x4 x5 →
-    ∀ (x7 : LegalKernel.ActorId),
-      LegalKernel.Authority.expectsNonce x5 x7 ≤ LegalKernel.Authority.expectsNonce x4 x7 + x3
-```
-
-## LegalKernel.FaultProof.canonicalBounds_base_amt_of_reachable
-status: baseline
-```lean
-∀ {x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
-  {x1 : LegalKernel.Authority.AuthorityPolicy} {x2 : ByteArray}
-  {x3 x4 : LegalKernel.Authority.ExtendedState},
-  LegalKernel.FaultProof.BalancesBounded x3 →
-    LegalKernel.FaultProof.AdmissibleReachable x0 x1 x2 x3 x4 →
-      ∀ (x7 : LegalKernel.ResourceId × LegalKernel.BalanceMap),
-        x7 ∈ x4.base.balances.toList →
-          ∀ (x9 : LegalKernel.ActorId × LegalKernel.Amount),
-            x9 ∈ Std.TreeMap.toList x7.snd → x9.snd < 256 ^ 32
 ```
 
 ## LegalKernel.FaultProof.apply_bridge_admissible_with_budget_eq

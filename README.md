@@ -38,7 +38,7 @@
   <a href="https://github.com/swva-technologies/Knomosis/actions/workflows/ci-solidity.yml">
     <img alt="Solidity CI" src="https://img.shields.io/github/actions/workflow/status/swva-technologies/Knomosis/ci-solidity.yml?branch=main&label=Solidity%20CI" />
   </a>
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.14.10-blue" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.14.11-blue" />
   <img alt="Lean" src="https://img.shields.io/badge/Lean-4.29.1-10b981" />
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-informational" />
 </p>
@@ -56,7 +56,7 @@ Each guarantee below cites the theorem or test suite that backs it.  Where the c
 - **Signed actions cannot be replayed.**  `replay_impossible` and `nonce_uniqueness` (`LegalKernel/Authority/SignedAction.lean`).
 - **Tiny trusted core.**  Only `LegalKernel/Kernel.lean` and `LegalKernel/RBMapLemmas.lean` are trusted kernel files; `lake exe tcb_audit` fails on any import outside `tcb_allowlist.txt`.
 - **No custom axioms.**  The headline theorems depend only on `propext`, `Classical.choice` and `Quot.sound`, checked at build time by `#assert_canonical_axioms` (`LegalKernel/Test/AxiomFootprint.lean`).
-- **Supply is conserved by every conservative law** (`total_supply_global`, `LegalKernel/Conservation.lean`).  **Bridge accounting** holds over bridge-reachable traces (`bridge_chain_conserves`, `bridge_chain_accounting_equation`, `LegalKernel/Bridge/ChainAccounting.lean`); the project's claim that it holds *unconditionally*, over every runtime trace and every action, is open debt `debt-unconditional-accounting`, closed by CB.3 and CB.4.
+- **Supply is conserved by every conservative law** (`total_supply_global`, `LegalKernel/Conservation.lean`).  **Bridge accounting** holds over every runtime trace and every action from a balanced genesis, provided the deployment's policy table authorises no unbacked supply mover on a bridged resource (`BridgeBackedPolicy`): withdrawals plus supply equal deposits, the bridge stays solvent, and the §7.6.4 escrow identity holds (`chain_conserves`, `chain_solvent`, `chain_accounting_equation`, `LegalKernel/Bridge/RuntimeAccounting.lean`).
 - **The state root determines the state.**  Two states behind one published root read identically through every cell (`commitExtendedState_determines_cells`, `LegalKernel/FaultProof/StateCellsInjective.lean`), and the honest one-step bundle reaches the published post-state root (`stepMultiFold_eq_commit_post`, `LegalKernel/FaultProof/Terminate.lean`).  These theorems take collision resistance of the hash as a hypothesis; the production hash is keccak-256.
 - **Mechanically mirrored Solidity and Rust.**  Today the mirrors are hand-written and checked against Lean on fixture corpora (`crosscheck-step-vm`, `crosscheck-smt-multi-proof`, `solidity/test/CrossCheck/`, `./scripts/verify_keccak_crossstack.sh`); no mirror is yet proved equal to its Lean specification.  The claim is open debt `debt-mechanical-mirroring`, closed by MV.1 with target M4, and M4 is not tagged until it closes.
 
@@ -66,7 +66,7 @@ The canonical design specification is [`docs/GENESIS_PLAN.md`](docs/GENESIS_PLAN
 
 | Attribute | Value |
 |---|---|
-| Version | `v0.14.10` |
+| Version | `v0.14.11` |
 | L2 chain id (EIP-155) | `8357` production · `83572` test (add-network via the gateway `/rpc` shim; wallets sign L2 actions against it) |
 | Lean toolchain | `v4.29.1` (pinned in `lean-toolchain`) |
 | TCB core | `LegalKernel/Kernel.lean`, `LegalKernel/RBMapLemmas.lean` |

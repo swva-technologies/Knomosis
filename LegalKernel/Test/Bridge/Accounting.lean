@@ -55,14 +55,14 @@ def es (bs : BridgeState) : ExtendedState :=
 
 /-- Tests for the bridge accounting functionals. -/
 def tests : List TestCase :=
-  [ { name := "totalDeposited_genesis: 0 at every resource"
+  [ { name := "totalDeposited: 0 on the empty state"
     , body := do
         assertEq (expected := (0 : Nat))
                  (actual := totalDeposited ExtendedState.empty 1) "r=1"
         assertEq (expected := (0 : Nat))
                  (actual := totalDeposited ExtendedState.empty 2) "r=2"
     }
-  , { name := "totalWithdrawn_genesis: 0 at every resource"
+  , { name := "totalWithdrawn: 0 on the empty state"
     , body := do
         assertEq (expected := (0 : Nat))
                  (actual := totalWithdrawn ExtendedState.empty 1) "r=1"

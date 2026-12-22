@@ -566,18 +566,9 @@ full 0..24 tag space (`KNOWN_EVENT_TAG_COUNT = 25`).
 
 ### 5.5 Phase-6 Incentive-Integration Amendment Runtime Structures
 
-The amendment introduces three deployment-runtime structures
-that are NOT serialised to disk but DO emit `Action`s the runtime
+The amendment introduces a deployment-runtime structure
+that is NOT serialised to disk but DOES emit `Action`s the runtime
 must sign and append to the log via `apply_admissible`:
-
-  * **`DisputeRewardPolicy`** — a deployment-supplied policy
-    that returns `Option (ResourceId × Amount)` for the
-    challenger and per-adjudicator rewards.  Atomic
-    constructors: `empty`, `flatChallengerReward`,
-    `flatAdjudicatorReward`, `union` (left-biased fallthrough).
-    Graduated constructors: `byClaimVariant`,
-    `proportionalChallengerReward`.  Emits a list of
-    `Action.reward` records via `disputeRewardActions`.
 
   * **`StakingPolicy`** — a deployment-supplied anti-fraud
     staking policy with `(stakeResource, stakeAmount,
@@ -591,15 +582,9 @@ must sign and append to the log via `apply_admissible`:
     `log[0..impugnedIdx-1]` implicitly returns the stake by
     replaying to a state BEFORE the staking transfer.
 
-  * **List `DisputeRewardPolicy`** — a multi-policy bundle
-    supporting cross-resource rewards.  `disputeRewardActionsMulti
-    policies log d v` returns the foldr-concatenation of
-    `disputeRewardActions p log d v` over each `p` in
-    `policies`.
-
 External implementers reproducing a Knomosis-compatible client
-must respect these emission semantics: rewards via
-`Action.reward`, staking via `Action.transfer`, never `burn`
+must respect these emission semantics: staking via
+`Action.transfer`, never `burn`
 (which would break the kernel-level monotonicity firewall).
 
 ### 5.6 Workstream-LP `LocalPolicy` CBE Encoding
@@ -910,19 +895,6 @@ config error rather than an opaque post-state-hash mismatch.
         `<LOG>.ammreservecfg` sidecar (PT.2); a later log command
         without the flag reads the setting back, as `knomosis-replay`
         does.
-  * `--allow-bulk-actions` (plan AD.5) — opt out of the fault-proof-only
-        default.  Without it the deployment policy table sets
-        `faultProofOnly`, so `distributeOthers` (6) and
-        `proportionalDilute` (7) are refused at admission
-        (`BridgeAdmissibleWith` conjunct 11): their write sets grow with
-        the state, the one-step fault proof cannot adjudicate them, and
-        an honest responder would lose the game over a valid step.  Use
-        the flag only for a deployment that does not settle by fault
-        proof.  It changes the policy table and its hash.  Persisted to
-        the `<LOG>.bulkactionscfg` sidecar (one line,
-        `knomosis-bulk-actions/v1`; its presence is the opt-out); a
-        later log command without the flag reads it back, as
-        `knomosis-replay` does.
   * `--genesis-key <ACTOR:PUBKEYHEX>` (repeatable) — register ACTOR's
         33-byte SEC1-compressed secp256k1 key in the genesis key
         registry.  Admission requires a registered signer, so without

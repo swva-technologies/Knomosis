@@ -9,33 +9,28 @@
 
 /-
 LegalKernel.Test.Disputes.IncentivizedEndToEnd — Phase-6
-incentive-integration amendment acceptance test.
+incentive-integration acceptance test.
 
-WU 6.17.  Verifies the full integrated pipeline (planted illegal
-tx → file with stake → check evidence → upheld verdict → rollback
-+ reward emission) preserves all kernel-level invariants and
-produces correct value-level balance changes.
+WU 6.17.  Verifies the integrated pipeline (planted illegal tx →
+file with stake → check evidence → verdict → rollback or stake
+forfeit) preserves the kernel-level invariants and produces correct
+balance changes.
 
 Test scenarios:
 
-  1. Planted illegal tx → upheld → flat challenger reward + flat
-     adjudicator reward.  Verify per-actor balance assertions.
-  2. Planted illegal tx → rejected → stake forfeit, no rewards.
+  1. Planted illegal tx → upheld → rollback.
+  2. Planted illegal tx → rejected → stake forfeit.
   3. `StakingPolicy.disabled` short-circuit.
-  4. Multi-adjudicator stake-weighted distribution.
-  5. Cross-resource bundle.
-  6. `Event.rewardIssued` event emission verification.
-  7. Determinism: equal inputs produce equal action lists.
-  8. Frivolous-dispute deterrence: rejected dispute forfeits stake.
+  4. `Event.rewardIssued` emission for a `reward` action.
+  5. Frivolous-dispute deterrence: rejected dispute forfeits stake.
+  6. `proposeAndApplyVerdict` on the same fixtures.
 
-Note on `Verify`-opaque caveat: tests focus on the reward / staking
-*emission* logic, which is independent of the `Verify` opaque.  The
-`applyVerdict` and `disputeRewardActions` paths are exercised
-directly without going through the runtime layer's signature
+Note on the `Verify`-opaque caveat: `applyVerdict` and the staking
+helpers are exercised directly, without the runtime layer's signature
 chain.
 -/
 
-import LegalKernel.Disputes.Rewards
+import LegalKernel.Disputes.Verdict
 import LegalKernel.Disputes.Staking
 import LegalKernel.Events.Extract
 import LegalKernel.Test.Framework
@@ -140,32 +135,11 @@ def rejectedVerdict : Verdict :=
 /-- An unrestricted authority policy for the test. -/
 def Pall : AuthorityPolicy := AuthorityPolicy.unrestricted
 
-/-! ## Test 1: planted illegal tx → upheld → flat rewards -/
+/-! ## Test 1: planted illegal tx → upheld → rollback -/
 
-/-- Sub-suite: upheld + flat rewards. -/
-def upheldFlatRewardsTests : List TestCase :=
-  [ { name := "E2E: upheld → 1 challenger reward + 3 adjudicator rewards"
-    , body := do
-        let policy := DisputeRewardPolicy.union
-                        (DisputeRewardPolicy.flatChallengerReward 0 100)
-                        (DisputeRewardPolicy.flatAdjudicatorReward 0 50)
-        let actions := disputeRewardActions policy plantedLog plantedDispute upheldVerdict
-        -- 1 challenger + 3 adjudicators = 4
-        assertEq (4 : Nat) actions.length "4 reward actions"
-    }
-  , { name := "E2E: upheld → all emitted actions are .reward"
-    , body := do
-        let policy := DisputeRewardPolicy.union
-                        (DisputeRewardPolicy.flatChallengerReward 0 100)
-                        (DisputeRewardPolicy.flatAdjudicatorReward 0 50)
-        let actions := disputeRewardActions policy plantedLog plantedDispute upheldVerdict
-        -- Verify each is a `.reward` constructor.
-        for a in actions do
-          match a with
-          | .reward _ _ _ => pure ()
-          | _ => throw <| IO.userError s!"non-reward action: {repr a}"
-    }
-  , { name := "E2E: applyVerdict (.upheld) computes the rollback target"
+/-- Sub-suite: upheld verdict. -/
+def upheldRollbackTests : List TestCase :=
+  [ { name := "E2E: applyVerdict (.upheld) computes the rollback target"
     , body := do
         match Disputes.applyVerdictUnchecked Pall fundedGenesis fundedGenesis plantedLog upheldVerdict with
         | .ok rolledBack =>
@@ -180,30 +154,13 @@ def upheldFlatRewardsTests : List TestCase :=
         | .error e =>
           throw <| IO.userError s!"applyVerdict should succeed, got {repr e}"
     }
-  , { name := "E2E: applyVerdictWithRewardsUnchecked (.upheld) returns state + reward list"
-    , body := do
-        let policy := DisputeRewardPolicy.flatChallengerReward 0 100
-        match applyVerdictWithRewardsUnchecked Pall policy fundedGenesis fundedGenesis
-                                                plantedLog upheldVerdict with
-        | .ok (rolledBack, rewards) =>
-          assertEq (50 : Amount) (getBalance rolledBack.base 0 sender) "sender 50"
-          assertEq (1 : Nat) rewards.length "1 challenger reward"
-        | .error e =>
-          throw <| IO.userError s!"unexpected error {repr e}"
-    }
   ]
 
 /-! ## Test 2: rejected verdict → stake forfeit -/
 
 /-- Sub-suite: rejected + staking. -/
 def rejectedStakingTests : List TestCase :=
-  [ { name := "E2E: rejected → no reward actions"
-    , body := do
-        let policy := DisputeRewardPolicy.flatChallengerReward 0 100
-        let actions := disputeRewardActions policy plantedLog plantedDispute rejectedVerdict
-        assertEq (0 : Nat) actions.length "rejected → no rewards"
-    }
-  , { name := "E2E: rejected → stake forfeit transfer emitted"
+  [ { name := "E2E: rejected → stake forfeit transfer emitted"
     , body := do
         let sp : StakingPolicy :=
           { stakeResource := 0, stakeAmount := 30
@@ -252,62 +209,7 @@ def disabledStakingTests : List TestCase :=
     }
   ]
 
-/-! ## Test 4: stake-weighted adjudicator distribution -/
-
-/-- Sub-suite: stake-weighted distribution. -/
-def stakeWeightedDistributionTests : List TestCase :=
-  [ { name := "E2E: stake-weighted distribution: 3 adjudicators, 100 pool"
-    , body := do
-        -- Stakes: adj1=30, adj2=40, adj3=50; total 120; pool 100.
-        -- Expected per-adjudicator rewards: 25, 33, 41.  Sum 99 ≤ 100, dust 1.
-        let signers := [adjudicator1, adjudicator2, adjudicator3]
-        let actions := stakeWeightedAdjudicatorRewards fundedGenesis 0 0 100 signers
-        assertEq (3 : Nat) actions.length "3 reward actions"
-    }
-  , { name := "E2E: stake-weighted: each reward ≤ pool (per-element bound)"
-    , body := do
-        let signers := [adjudicator1, adjudicator2, adjudicator3]
-        let actions := stakeWeightedAdjudicatorRewards fundedGenesis 0 0 100 signers
-        for a in actions do
-          match a with
-          | .reward _ _ amt =>
-            assert (amt ≤ 100) s!"reward amount {amt} exceeds pool 100"
-          | _ => throw <| IO.userError s!"non-reward: {repr a}"
-    }
-  , { name := "E2E: stake-weighted: zero-stake adjudicators get nothing"
-    , body := do
-        -- ExtendedState.empty: all balances = 0.
-        let signers := [adjudicator1, adjudicator2, adjudicator3]
-        let actions := stakeWeightedAdjudicatorRewards ExtendedState.empty 0 0 100 signers
-        assertEq (0 : Nat) actions.length "zero stake → no rewards"
-    }
-  ]
-
-/-! ## Test 5: cross-resource bundle -/
-
-/-- Sub-suite: cross-resource bundle. -/
-def crossResourceBundleTests : List TestCase :=
-  [ { name := "E2E: cross-resource bundle: r=0 challenger + r=1 adjudicator"
-    , body := do
-        let policies := [
-          DisputeRewardPolicy.flatChallengerReward 0 100,
-          DisputeRewardPolicy.flatAdjudicatorReward 1 50
-        ]
-        let actions := disputeRewardActionsMulti policies plantedLog plantedDispute upheldVerdict
-        -- 1 challenger (r=0) + 3 adjudicators (r=1) = 4
-        assertEq (4 : Nat) actions.length "4 actions in bundle"
-        -- Verify resource diversity (action 0 in r=0; rest in r=1).
-        match actions with
-        | (.reward 0 _ _) :: rest =>
-          for a in rest do
-            match a with
-            | .reward 1 _ _ => pure ()
-            | _ => throw <| IO.userError s!"unexpected resource: {repr a}"
-        | _ => throw <| IO.userError s!"unexpected first action: {repr actions}"
-    }
-  ]
-
-/-! ## Test 6: Event.rewardIssued emission -/
+/-! ## Test 4: Event.rewardIssued emission -/
 
 /-- Sub-suite: rewardIssued event verification. -/
 def eventEmissionTests : List TestCase :=
@@ -332,27 +234,7 @@ def eventEmissionTests : List TestCase :=
     }
   ]
 
-/-! ## Test 7: determinism -/
-
-/-- Sub-suite: determinism. -/
-def determinismTests : List TestCase :=
-  [ { name := "E2E: two runs of disputeRewardActions produce identical output"
-    , body := do
-        let policy := DisputeRewardPolicy.flatChallengerReward 0 100
-        let r1 := disputeRewardActions policy plantedLog plantedDispute upheldVerdict
-        let r2 := disputeRewardActions policy plantedLog plantedDispute upheldVerdict
-        assertEq r1.length r2.length "identical lengths"
-    }
-  , { name := "E2E: two runs of stakeWeightedAdjudicatorRewards identical"
-    , body := do
-        let signers := [adjudicator1, adjudicator2, adjudicator3]
-        let r1 := stakeWeightedAdjudicatorRewards fundedGenesis 0 0 100 signers
-        let r2 := stakeWeightedAdjudicatorRewards fundedGenesis 0 0 100 signers
-        assertEq r1.length r2.length "identical lengths"
-    }
-  ]
-
-/-! ## Test 8: frivolous-dispute deterrence -/
+/-! ## Test 5: frivolous-dispute deterrence -/
 
 /-- Sub-suite: frivolous-dispute deterrence. -/
 def frivolousDisputeTests : List TestCase :=
@@ -379,11 +261,10 @@ def frivolousDisputeTests : List TestCase :=
     }
   ]
 
-/-! ## Layer 3 (C.10): proposeAndApplyVerdict + reward parallel tests
+/-! ## Layer 3 (C.10): proposeAndApplyVerdict
 
-These tests exercise the default-safe combined entry points
-(`proposeAndApplyVerdict` and
-`proposeAndApplyVerdictWithRewards`) on the same fixtures.  The
+These tests exercise the default-safe combined entry point
+`proposeAndApplyVerdict` on the same fixtures.  The
 quorum check is satisfied by `qpZero` (`required = 0`); the
 opaque `Verify` is never invoked. -/
 
@@ -402,7 +283,7 @@ def oracleDispute : Dispute :=
     nonce      := 0
     sig        := ⟨#[]⟩ }
 
-/-- Sub-suite: proposeAndApply + rewards parallel tests. -/
+/-- Sub-suite: proposeAndApply on the same fixtures. -/
 def proposeAndApplyIncentivizedTests : List TestCase :=
   [ { name := "E2E: proposeAndApplyVerdict (.upheld) returns rolled-back state"
     , body := do
@@ -417,41 +298,13 @@ def proposeAndApplyIncentivizedTests : List TestCase :=
         | .error e =>
           throw <| IO.userError s!"proposeAndApplyVerdict should succeed, got {repr e}"
     }
-  , { name := "E2E: proposeAndApplyVerdictWithRewards (.upheld) returns state + rewards"
-    , body := do
-        let policy := DisputeRewardPolicy.flatChallengerReward 0 100
-        match proposeAndApplyVerdictWithRewards Pall OraclePolicy.alwaysRejects qpZero
-                                                 policy fundedGenesis fundedGenesis
-                                                 plantedLog upheldVerdict with
-        | .ok (rolledBack, rewards) =>
-          assertEq (50 : Amount) (getBalance rolledBack.base 0 sender) "sender 50"
-          assertEq (1 : Nat) rewards.length "1 challenger reward"
-        | .error e =>
-          throw <| IO.userError s!"unexpected error {repr e}"
-    }
-  , { name := "E2E: proposeAndApplyVerdictWithRewardsMulti emits actions from all policies"
-    , body := do
-        let p1 := DisputeRewardPolicy.flatChallengerReward 0 100
-        let p2 := DisputeRewardPolicy.flatAdjudicatorReward 0 50
-        match proposeAndApplyVerdictWithRewardsMulti Pall OraclePolicy.alwaysRejects qpZero
-                                                      [p1, p2] fundedGenesis fundedGenesis
-                                                      plantedLog upheldVerdict with
-        | .ok (rolledBack, rewards) =>
-          assertEq (50 : Amount) (getBalance rolledBack.base 0 sender) "sender 50"
-          -- 1 challenger + 3 adjudicators = 4 reward actions
-          assertEq (4 : Nat) rewards.length "4 reward actions"
-        | .error e =>
-          throw <| IO.userError s!"unexpected error {repr e}"
-    }
   ]
 
 /-! ## Aggregate -/
 
 /-- All Phase-6 incentive-integration end-to-end tests. -/
 def tests : List TestCase :=
-  upheldFlatRewardsTests ++ rejectedStakingTests ++ disabledStakingTests ++
-  stakeWeightedDistributionTests ++ crossResourceBundleTests ++
-  eventEmissionTests ++ determinismTests ++ frivolousDisputeTests ++
-  proposeAndApplyIncentivizedTests
+  upheldRollbackTests ++ rejectedStakingTests ++ disabledStakingTests ++
+  eventEmissionTests ++ frivolousDisputeTests ++ proposeAndApplyIncentivizedTests
 
 end LegalKernel.Test.Disputes.IncentivizedEndToEndTests

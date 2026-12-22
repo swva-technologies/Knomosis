@@ -182,7 +182,6 @@ import LegalKernel.Disputes.Evidence
 import LegalKernel.Disputes.Verdict
 import LegalKernel.Disputes.LawClassification
 import LegalKernel.Disputes.MonotonicDeployment
-import LegalKernel.Disputes.Rewards
 import LegalKernel.Disputes.Staking
 import LegalKernel.Encoding.LocalPolicy
 import LegalKernel.LocalPolicy.LawClassification
@@ -236,7 +235,6 @@ import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.BudgetSidecar
 import LegalKernel.Runtime.GasPoolSidecar
 import LegalKernel.Runtime.AmmReserveSidecar
-import LegalKernel.Runtime.BulkActionsSidecar
 import LegalKernel.Runtime.BudgetPricingSidecar
 import LegalKernel.Runtime.GenesisKeySidecar
 import LegalKernel.Runtime.Decide
@@ -257,12 +255,14 @@ import LegalKernel.Bridge.Ingest
 import LegalKernel.Bridge.State
 import LegalKernel.Bridge.Admissible
 import LegalKernel.Bridge.Accounting
--- Workstream CA — chain-level bridge accounting (§7.6.4 / §7.6.5):
--- `BridgeReachable` + `BridgeAction`, the substrate over which the
--- per-action accounting deltas compose into the chain-level identities,
--- and `ChainAccounting` (the conservation / solvency lift itself).
+-- Chain-level bridge accounting (§7.6.4 / §7.6.5): `BridgeAction` and
+-- the per-step ledger deltas (`ChainAccounting`), every action's supply
+-- class (`SupplyClass`), and conservation, solvency and the escrow
+-- identity over the runtime trace (`RuntimeAccounting`).
 import LegalKernel.Bridge.Reachable
 import LegalKernel.Bridge.ChainAccounting
+import LegalKernel.Bridge.SupplyClass
+import LegalKernel.Bridge.RuntimeAccounting
 -- Workstream GP.7.2 — the canonical `gasPoolPolicy` LocalPolicy
 -- governing `gasPoolActor` outflow (capped `transfer`-to-sequencer
 -- only).  Non-TCB; consumed by the GP.7.3 pool-drain bound.
@@ -360,6 +360,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.10"
+def kernelVersion : String := "0.14.11"
 
 end LegalKernel

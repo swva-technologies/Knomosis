@@ -8,24 +8,19 @@
 -/
 
 /-
-LegalKernel.Bridge.ChainAccounting — Workstream CA (chain-level bridge
-accounting; GENESIS_PLAN §7.6.4 / §7.6.5; audit finding m-16).
+# LegalKernel.Bridge.ChainAccounting — per-step bridge ledger deltas
 
-`Accounting.lean` ships the per-action accounting deltas at the unit-step
-level and notes that the chain closure "just lifts what is already
-proved here" over "a custom `BridgeReachable` predicate [that] Phase-3 /
-Phase-4-prelude / Phase-6 do not currently expose."  `Bridge/Reachable.lean`
-now exposes that predicate; this module performs the lift.
+GENESIS_PLAN §7.6.4 / §7.6.5 (chain-level bridge accounting; audit
+finding m-16).
 
-The conservation invariant `BridgeConserves` states, at every resource,
-that the L2 escrow backing (deposits minus withdrawals) is mirrored by
-the L2 circulating supply — written additively to avoid `Nat`
-truncation: `totalWithdrawn + TotalSupply = totalDeposited`.  Each bridge
-transition moves the deposit/withdrawal ledger and the L2 supply in
-lockstep (deposit mints, withdrawal burns), so the invariant is preserved
-along any `BridgeReachable` chain; from a genesis base case it yields
-solvency (`totalWithdrawn ≤ totalDeposited`), which makes the §7.6.4
-accounting equation hold unconditionally along bridge chains.
+For each of the three bridge actions this module proves how one step
+moves total supply (`*_step_supply`), recorded withdrawals
+(`*_step_withdrawn`) and recorded deposits (`*_step_deposited`), and
+composes them: `bridgeConserves_step_at` keeps
+`totalWithdrawn + TotalSupply = totalDeposited` at a resource, and
+`withdrawalsMonotonic_step` keeps withdrawal ids below `nextWdId`.
+`Bridge/RuntimeAccounting.lean` lifts both along the runtime trace,
+over every action.
 
 This module is **not** part of the kernel TCB.
 -/
@@ -74,7 +69,7 @@ theorem deposit_step_supply
   rw [deposit_step_base haction h]
   -- The law's precondition comes from admissibility rather than from a
   -- new hypothesis: `AdmissibleWith` already carries it, which is what
-  -- keeps the escrow identity UNCONDITIONAL now that `deposit.pre` is
+  -- keeps this step hypothesis-free now that `deposit.pre` is
   -- the C-3 ceiling instead of `True`.  Were it not carried, an
   -- over-ceiling deposit would no-op the credit while
   -- `applyActionToBridgeState` still recorded the ledger entry, and
@@ -473,35 +468,6 @@ theorem withdraw_step_deposited
   have hSplit2 := totalUserDeposited_plus_pool_eq_totalDeposited es r
   omega
 
-/-! ## Chain-level conservation (§7.6.4 / §7.6.5) -/
-
-/-- The chain conservation invariant: at every resource, withdrawals plus
-    the L2 circulating supply equal deposits.  Additive (no `Nat`
-    truncation); `BridgeSolvent` (`totalWithdrawn ≤ totalDeposited`) and
-    the §7.6.4 accounting equation are immediate corollaries. -/
-def BridgeConserves (es : ExtendedState) : Prop :=
-  ∀ r : ResourceId, totalWithdrawn es r + TotalSupply es.base r = totalDeposited es r
-
-/-- The genesis L2 state: empty balances, nonces, registry, and bridge
-    ledger.  The base case of every chain-level induction. -/
-def genesisExtended : ExtendedState :=
-  { base := genesisState, nonces := NonceState.empty,
-    registry := KeyRegistry.empty, bridge := BridgeState.empty }
-
-/-- Genesis conserves: all three ledgers are empty (0 + 0 = 0). -/
-theorem genesis_conserves : BridgeConserves genesisExtended := by
-  intro r
-  have hw : totalWithdrawn genesisExtended r = 0 := totalWithdrawn_genesis r
-  have hd : totalDeposited genesisExtended r = 0 := totalDeposited_genesis r
-  have hs : TotalSupply genesisExtended.base r = 0 := totalSupply_genesis_eq_zero r
-  omega
-
-/-- Genesis withdrawal ids are monotonic (vacuously: `pending` is empty). -/
-theorem genesis_monotonic : WithdrawalsMonotonic genesisExtended := by
-  intro k hmem
-  rw [TreeMap.mem_iff_contains] at hmem
-  simp [genesisExtended, BridgeState.empty] at hmem
-
 /-- One bridge step preserves `WithdrawalsMonotonic`.  Deposits leave
     `pending` / `nextWdId` untouched; a withdrawal inserts at `nextWdId`
     and bumps the counter, so every prior id (`< nextWdId`) and the new
@@ -550,92 +516,40 @@ theorem withdrawalsMonotonic_step
         exact Nat.lt_succ_self _
       · exact Nat.lt_succ_of_lt (hmono k hmem')
 
-/-- One bridge step preserves `BridgeConserves`.  Each case combines the
-    matching `*_step_withdrawn` (W), `*_step_supply` (S), and
-    `*_step_deposited` (D) deltas with the inductive hypothesis: deposits
-    mint and withdrawals burn exactly in lockstep with the ledger. -/
-theorem bridgeConserves_step
+/-- One bridge step preserves the conservation equation at a resource.
+    Each case combines the matching `*_step_withdrawn` (W),
+    `*_step_supply` (S), and `*_step_deposited` (D) deltas with the
+    equation before the step: deposits mint and withdrawals burn
+    exactly in lockstep with the ledger. -/
+@[api] theorem bridgeConserves_step_at
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
     {st : SignedAction} {idx : Nat} {ba : BridgeAction}
     (haction : st.action = ba.toAction)
     (h : BridgeAdmissibleWith verify P dep es st)
-    (hmono : WithdrawalsMonotonic es)
-    (hconv : BridgeConserves es) :
-    BridgeConserves (apply_bridge_admissible_with verify P dep es st idx h) := by
-  intro r
-  have hIH := hconv r
+    (hmono : WithdrawalsMonotonic es) (r : ResourceId)
+    (hIH : totalWithdrawn es r + TotalSupply es.base r = totalDeposited es r) :
+    let es' := apply_bridge_admissible_with verify P dep es st idx h
+    totalWithdrawn es' r + TotalSupply es'.base r = totalDeposited es' r := by
   cases ba with
   | deposit r₀ recip amt dpid =>
       have hW := deposit_step_withdrawn (idx := idx) haction h r
       have hS := deposit_step_supply (idx := idx) haction h r
       have hD := deposit_step_deposited (idx := idx) haction h r
+      show _ + _ = _
       omega
   | depositWithFee r₀ recip pool ua pa bg dpid =>
       have hW := depositWithFee_step_withdrawn (idx := idx) haction h r
       have hS := depositWithFee_step_supply (idx := idx) haction h r
       have hD := depositWithFee_step_deposited (idx := idx) haction h r
+      show _ + _ = _
       omega
   | withdraw r₀ sender amt rcp =>
       have hW := withdraw_step_withdrawn (idx := idx) haction h hmono r
       have hS := withdraw_step_supply (idx := idx) haction h r
       have hD := withdraw_step_deposited (idx := idx) haction h r
+      show _ + _ = _
       omega
-
-/-- **Chain-level conservation (§7.6.4 / §7.6.5).**  Every state
-    bridge-reachable from genesis conserves: `totalWithdrawn +
-    TotalSupply = totalDeposited` at every resource, and withdrawal ids
-    remain monotonic.  Proved by induction on `BridgeReachable`, carrying
-    both invariants from the empty genesis ledgers. -/
-theorem bridgeReachable_preserves
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {dep : ByteArray} {es es' : ExtendedState}
-    (hreach : BridgeReachable verify P dep es es') :
-    WithdrawalsMonotonic es → BridgeConserves es →
-    WithdrawalsMonotonic es' ∧ BridgeConserves es' := by
-  induction hreach with
-  | refl _ => exact fun hm hc => ⟨hm, hc⟩
-  | step ba st idx haction h _hnext ih =>
-      exact fun hmono hconv =>
-        ih (withdrawalsMonotonic_step haction h hmono)
-           (bridgeConserves_step haction h hmono hconv)
-
-/-- Conservation holds at every state bridge-reachable from genesis. -/
-@[headline_owed "CA" "Chain bridge conservation" "CB.4"]
-theorem bridge_chain_conserves
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {dep : ByteArray} {es' : ExtendedState}
-    (hreach : BridgeReachable verify P dep genesisExtended es') :
-    BridgeConserves es' :=
-  (bridgeReachable_preserves hreach genesis_monotonic genesis_conserves).2
-
-/-- **Solvency.**  Every state bridge-reachable from genesis is solvent:
-    no resource has more withdrawn than deposited.  Immediate from
-    conservation (`TotalSupply ≥ 0`). -/
-@[headline_owed "CA" "Chain bridge solvency" "CB.4"]
-theorem bridgeReachable_solvent
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {dep : ByteArray} {es' : ExtendedState}
-    (hreach : BridgeReachable verify P dep genesisExtended es') :
-    BridgeSolvent es' := by
-  intro r
-  have := bridge_chain_conserves hreach r
-  omega
-
-/-- **§7.6.4 accounting equation, unconditional along bridge chains.**
-    For every state bridge-reachable from genesis, total deposits equal
-    total withdrawals plus the (now solvency-backed, non-truncating)
-    escrow balance.  This closes audit finding m-16: the escrow term
-    `bridge_accounting_equation_balanced_iff` left abstract is now the
-    concrete `bridgeEscrowBalance`, and solvency is proved rather than
-    assumed. -/
-@[headline_owed "CA" "§7.6.4 escrow identity" "CB.4"]
-theorem bridge_chain_accounting_equation
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {dep : ByteArray} {es' : ExtendedState}
-    (hreach : BridgeReachable verify P dep genesisExtended es') (r : ResourceId) :
-    totalDeposited es' r = totalWithdrawn es' r + bridgeEscrowBalance es' r :=
-  bridge_accounting_equation es' r (bridgeReachable_solvent hreach r)
 
 end Bridge
 end LegalKernel

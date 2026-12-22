@@ -68,7 +68,11 @@ def corpusTables : List (String × PolicyTable) :=
   , ("deploymentAmm", deploymentTable none (some {}))
   , ("deploymentGasPoolAmm",
       deploymentTable (some { maxDrainPerActionEth := 1000000000000000000
-                            , maxDrainPerActionBold := 25 }) (some {})) ]
+                            , maxDrainPerActionBold := 25 }) (some {}))
+  , ("binary", Bridge.binaryTable none none)
+  , ("binaryGasPoolAmm",
+      Bridge.binaryTable (some { maxDrainPerActionEth := 1000000000000000000
+                               , maxDrainPerActionBold := 25 }) (some {})) ]
 
 /-- The bytes of a table with arbitrary rows and default. -/
 def rawTable (rows : List PolicyRow) (default : PolicyRule := .allowAll)

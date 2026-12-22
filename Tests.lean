@@ -117,6 +117,7 @@ import LegalKernel.Test.Runtime.Loop
 import LegalKernel.Test.Runtime.LoopHappyPath
 import LegalKernel.Test.Runtime.Step
 import LegalKernel.Test.Runtime.Reachable
+import LegalKernel.Test.Bridge.RuntimeAccounting
 import LegalKernel.Test.Runtime.BudgetSidecar
 import LegalKernel.Test.Runtime.GasPoolSidecar
 import LegalKernel.Test.Runtime.AmmReserveSidecar
@@ -133,7 +134,6 @@ import LegalKernel.Test.Disputes.Verdict
 import LegalKernel.Test.Disputes.EndToEnd
 import LegalKernel.Test.Disputes.LawClassification
 import LegalKernel.Test.Disputes.MonotonicDeployment
-import LegalKernel.Test.Disputes.Rewards
 import LegalKernel.Test.Disputes.Staking
 import LegalKernel.Test.Disputes.IncentivizedEndToEnd
 import LegalKernel.Test.Disputes.WitnessHelpers
@@ -340,6 +340,7 @@ def main : IO UInt32 := do
                                     Runtime.LoopHappyPath.tests)
   failed := failed + (← runAll "runtime-step"      Runtime.StepTests.tests)
   failed := failed + (← runAll "runtime-reachable" Runtime.ReachableTests.tests)
+  failed := failed + (← runAll "bridge-runtime-accounting" Bridge.RuntimeAccountingTests.tests)
   failed := failed + (← runAll "runtime-budget-sidecar"
                                     Runtime.BudgetSidecarTests.tests)
   failed := failed + (← runAll "runtime-gas-pool-sidecar"
@@ -362,7 +363,6 @@ def main : IO UInt32 := do
   failed := failed + (← runAll "disputes-e2e"      Disputes.EndToEndTests.tests)
   failed := failed + (← runAll "disputes-lawclass" Disputes.LawClassificationTests.tests)
   failed := failed + (← runAll "disputes-monodepl" Disputes.MonotonicDeploymentTests.tests)
-  failed := failed + (← runAll "disputes-rewards"  Disputes.RewardsTests.tests)
   failed := failed + (← runAll "disputes-staking"  Disputes.StakingTests.tests)
   failed := failed + (← runAll "disputes-incentivized-e2e"
                                     Disputes.IncentivizedEndToEndTests.tests)
