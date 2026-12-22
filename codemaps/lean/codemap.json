@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "bba68198545bc8ce374d1ac4ae6203e9ce23af7c9d99785ccd25057fea75d962"
+    "source_digest": "7d1b73ec847e9f9879cb575b09bc7bab162881421aff6e91741a7d52b993843e"
   },
   "summary": {
-    "module_count": 386,
-    "declaration_count": 6295
+    "module_count": 387,
+    "declaration_count": 6308
   },
   "modules": [
     {
@@ -485,6 +485,7 @@
           "name": "runGasPoolExample",
           "line": 341,
           "called": [
+            "CommittedState.of",
             "Deployments.Examples.GasPoolExample",
             "RuntimeState",
             "deploymentId",
@@ -495,7 +496,6 @@
             "exampleSteps",
             "exampleVerify",
             "formatExampleReport",
-            "hashEncodable",
             "policy",
             "processExampleSteps",
             "readAllEntries",
@@ -696,13 +696,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 350,
+          "line": 351,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 366,
+          "line": 367,
           "called": [
             "LegalKernel"
           ]
@@ -29012,7 +29012,7 @@
     {
       "module": "LegalKernel.FaultProof.StateTree",
       "path": "LegalKernel/FaultProof/StateTree.lean",
-      "declaration_count": 13,
+      "declaration_count": 14,
       "declarations": [
         {
           "kind": "namespace",
@@ -29097,7 +29097,6 @@
             "SignedAction",
             "SmtTree",
             "es",
-            "stepFunction",
             "tree"
           ]
         },
@@ -29194,8 +29193,27 @@
         },
         {
           "kind": "theorem",
+          "name": "stepTree_stateTree",
+          "line": 157,
+          "called": [
+            "ExtendedState",
+            "H",
+            "Hash32",
+            "KeyInjectiveOn",
+            "SignedAction",
+            "es",
+            "refresh_stateTree",
+            "stateCellTags",
+            "stateTree",
+            "stepFunction",
+            "stepTree",
+            "writeSetComplete_stepFunction"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "incrementalRoot_eq_commitExtendedState",
-          "line": 159,
+          "line": 166,
           "called": [
             "ExtendedState",
             "FaultProof",
@@ -29208,12 +29226,11 @@
             "es",
             "hash",
             "hash_stateTree",
-            "refresh_stateTree",
             "stateCellTags",
             "stateTree",
             "stepFunction",
             "stepTree",
-            "writeSetComplete_stepFunction"
+            "stepTree_stateTree"
           ]
         }
       ]
@@ -40320,6 +40337,114 @@
       ]
     },
     {
+      "module": "LegalKernel.Runtime.CommittedState",
+      "path": "LegalKernel/Runtime/CommittedState.lean",
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 24,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Runtime",
+          "line": 25,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.FaultProof"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "CommittedState",
+          "line": 33,
+          "called": [
+            "ExtendedState",
+            "SmtTree",
+            "tree"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "CommittedState.of",
+          "line": 40,
+          "called": [
+            "CommittedState",
+            "ExtendedState",
+            "es",
+            "hashBytes",
+            "stateTree"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "CommittedState.root",
+          "line": 44,
+          "called": [
+            "CommittedState",
+            "ContentHash"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "CommittedState.advance",
+          "line": 48,
+          "called": [
+            "CommittedState",
+            "ExtendedState",
+            "SignedAction",
+            "hashBytes",
+            "stepTree"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "CommittedState.root_of",
+          "line": 53,
+          "called": [
+            "CommittedState.of",
+            "ExtendedState",
+            "commitExtendedState",
+            "es",
+            "hashBytes_size",
+            "hash_stateTree"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "StepKeysDistinct",
+          "line": 59,
+          "called": [
+            "ExtendedState",
+            "KeyInjectiveOn",
+            "SignedAction",
+            "es",
+            "hashBytes",
+            "stateCellTags"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "CommittedState.advance_of",
+          "line": 63,
+          "called": [
+            "CommittedState.of",
+            "ExtendedState",
+            "LegalKernel",
+            "Runtime",
+            "SignedAction",
+            "StepKeysDistinct",
+            "es",
+            "hashBytes_size",
+            "stepFunction",
+            "stepTree_stateTree"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Runtime.Decide",
       "path": "LegalKernel/Runtime/Decide.lean",
       "declaration_count": 11,
@@ -40486,9 +40611,9 @@
           "called": [
             "AuthorityPolicy",
             "BudgetPricing",
+            "CommittedState",
             "ContentHash",
             "Event",
-            "ExtendedState",
             "LogEntry",
             "PublicKey",
             "ReplayError",
@@ -40504,8 +40629,8 @@
           "called": [
             "AuthorityPolicy",
             "BudgetPricing",
+            "CommittedState",
             "ContentHash",
-            "ExtendedState",
             "LogEntry",
             "PublicKey",
             "Signature",
@@ -40940,7 +41065,7 @@
     {
       "module": "LegalKernel.Runtime.Hash",
       "path": "LegalKernel/Runtime/Hash.lean",
-      "declaration_count": 28,
+      "declaration_count": 27,
       "declarations": [
         {
           "kind": "namespace",
@@ -41057,7 +41182,7 @@
         {
           "kind": "def",
           "name": "hashStream",
-          "line": 220,
+          "line": 219,
           "called": [
             "ContentHash",
             "Stream",
@@ -41068,7 +41193,7 @@
         {
           "kind": "def",
           "name": "hashBytes",
-          "line": 224,
+          "line": 223,
           "called": [
             "ContentHash",
             "bytes",
@@ -41077,18 +41202,8 @@
         },
         {
           "kind": "def",
-          "name": "hashEncodable",
-          "line": 232,
-          "called": [
-            "ContentHash",
-            "Encodable",
-            "hashStream"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "zeroHash",
-          "line": 245,
+          "line": 236,
           "called": [
             "ContentHash"
           ]
@@ -41096,7 +41211,7 @@
         {
           "kind": "theorem",
           "name": "padTo32_size",
-          "line": 265,
+          "line": 256,
           "called": [
             "natToBytesLE",
             "natToBytesLE_length",
@@ -41107,7 +41222,7 @@
         {
           "kind": "def",
           "name": "hashBytesFallbackDigest",
-          "line": 281,
+          "line": 272,
           "called": [
             "Digest",
             "hashBytesFallback",
@@ -41117,7 +41232,7 @@
         {
           "kind": "def",
           "name": "hashStreamFallbackDigest",
-          "line": 286,
+          "line": 277,
           "called": [
             "Digest",
             "Stream",
@@ -41128,7 +41243,7 @@
         {
           "kind": "theorem",
           "name": "hashBytes_size",
-          "line": 290,
+          "line": 281,
           "called": [
             "hashBytes",
             "hashDigest"
@@ -41137,7 +41252,7 @@
         {
           "kind": "theorem",
           "name": "hashStream_size",
-          "line": 294,
+          "line": 285,
           "called": [
             "Stream",
             "hashStream",
@@ -41147,19 +41262,19 @@
         {
           "kind": "theorem",
           "name": "zeroHash_size",
-          "line": 299,
+          "line": 290,
           "called": []
         },
         {
           "kind": "def",
           "name": "hashImplementationIdentifierFallback",
-          "line": 318,
+          "line": 309,
           "called": []
         },
         {
           "kind": "def",
           "name": "hashImplementationIdentifier",
-          "line": 335,
+          "line": 326,
           "called": [
             "hashImplementationIdentifierFallback"
           ]
@@ -41167,13 +41282,13 @@
         {
           "kind": "def",
           "name": "fallbackHashIdentifier",
-          "line": 340,
+          "line": 331,
           "called": []
         },
         {
           "kind": "def",
           "name": "isProductionHash",
-          "line": 345,
+          "line": 336,
           "called": [
             "LegalKernel",
             "Runtime",
@@ -41665,12 +41780,12 @@
         {
           "kind": "structure",
           "name": "RuntimeState",
-          "line": 71,
+          "line": 73,
           "called": [
             "AuthorityPolicy",
             "BudgetPricing",
+            "CommittedState",
             "ContentHash",
-            "ExtendedState",
             "deploymentId",
             "policy"
           ]
@@ -41678,7 +41793,7 @@
         {
           "kind": "def",
           "name": "RuntimeState.config",
-          "line": 116,
+          "line": 115,
           "called": [
             "PublicKey",
             "RuntimeConfig",
@@ -41691,9 +41806,9 @@
         {
           "kind": "def",
           "name": "RuntimeState.advance",
-          "line": 122,
+          "line": 121,
           "called": [
-            "ExtendedState",
+            "CommittedState",
             "LogEntry",
             "LogEntry.hash",
             "RuntimeState",
@@ -41703,7 +41818,7 @@
         {
           "kind": "structure",
           "name": "ProcessResult",
-          "line": 150,
+          "line": 149,
           "called": [
             "Event",
             "LogEntry",
@@ -41714,7 +41829,7 @@
         {
           "kind": "def",
           "name": "processSignedActionWith",
-          "line": 181,
+          "line": 180,
           "called": [
             "ProcessError",
             "ProcessResult",
@@ -41816,7 +41931,8 @@
             "policy",
             "replay",
             "replayFromSeedWith",
-            "restoreSnapshot"
+            "restoreSnapshot",
+            "seed"
           ]
         },
         {
@@ -42205,26 +42321,27 @@
     {
       "module": "LegalKernel.Runtime.Replay",
       "path": "LegalKernel/Runtime/Replay.lean",
-      "declaration_count": 14,
+      "declaration_count": 17,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 54,
+          "line": 55,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Runtime",
-          "line": 55,
+          "line": 56,
           "called": [
-            "LegalKernel.Authority"
+            "LegalKernel.Authority",
+            "LegalKernel.FaultProof"
           ]
         },
         {
           "kind": "inductive",
           "name": "ReplayError",
-          "line": 71,
+          "line": 73,
           "called": [
             "chainBroken"
           ]
@@ -42232,19 +42349,18 @@
         {
           "kind": "def",
           "name": "replayStepWith",
-          "line": 119,
+          "line": 122,
           "called": [
             "AuthorityPolicy",
             "BudgetPricing",
+            "CommittedState",
             "ContentHash",
-            "ExtendedState",
             "LogEntry",
             "PublicKey",
             "ReplayError",
             "Signature",
             "chainBroken",
             "deploymentId",
-            "hashEncodable",
             "policy",
             "runtimeStep"
           ]
@@ -42252,12 +42368,12 @@
         {
           "kind": "def",
           "name": "replayLoopWith",
-          "line": 145,
+          "line": 149,
           "called": [
             "AuthorityPolicy",
             "BudgetPricing",
+            "CommittedState",
             "ContentHash",
-            "ExtendedState",
             "LogEntry",
             "LogEntry.hash",
             "PublicKey",
@@ -42269,10 +42385,11 @@
         {
           "kind": "def",
           "name": "replayWith",
-          "line": 173,
+          "line": 177,
           "called": [
             "AuthorityPolicy",
             "BudgetPricing",
+            "CommittedState",
             "ExtendedState",
             "LogEntry",
             "PublicKey",
@@ -42287,43 +42404,59 @@
         {
           "kind": "def",
           "name": "replayFromSeedWith",
-          "line": 185,
+          "line": 189,
           "called": [
             "AuthorityPolicy",
             "BudgetPricing",
+            "CommittedState",
             "ContentHash",
-            "ExtendedState",
             "LogEntry",
             "PublicKey",
             "ReplayError",
             "Signature",
             "entries",
-            "replayLoopWith"
+            "replayLoopWith",
+            "seed"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "replayStepWith_ok",
+          "line": 212,
+          "called": [
+            "CommittedState",
+            "ContentHash",
+            "LogEntry",
+            "RuntimeConfig",
+            "cfg",
+            "replayStepWith",
+            "runtimeStep"
           ]
         },
         {
           "kind": "theorem",
           "name": "replayLoopWith_ok_eq_runtimeFold",
-          "line": 210,
+          "line": 232,
           "called": [
+            "CommittedState",
             "ContentHash",
-            "ExtendedState",
             "LogEntry",
             "RuntimeConfig",
             "cfg",
             "entries",
             "es",
             "replayLoopWith",
-            "replayStepWith",
-            "runtimeFold",
-            "runtimeStep"
+            "replayStepWith_ok",
+            "runtimeFold"
           ]
         },
         {
           "kind": "theorem",
           "name": "replayWith_ok_eq_runtimeReplay",
-          "line": 238,
+          "line": 252,
           "called": [
+            "CommittedState",
+            "CommittedState.of",
             "ExtendedState",
             "LogEntry",
             "RuntimeConfig",
@@ -42337,26 +42470,70 @@
           ]
         },
         {
-          "kind": "def",
-          "name": "acceptedEntry",
-          "line": 254,
+          "kind": "theorem",
+          "name": "replayLoopWith_ok_committed",
+          "line": 269,
           "called": [
+            "CommittedState",
+            "CommittedState.advance_of",
+            "CommittedState.root_of",
             "ContentHash",
             "ExtendedState",
             "LogEntry",
-            "SignedAction",
-            "hashEncodable"
+            "RuntimeConfig",
+            "StepKeysDistinct",
+            "cfg",
+            "commitExtendedState",
+            "entries",
+            "es",
+            "replayLoopWith",
+            "replayStepWith_ok",
+            "runtimeFold",
+            "runtimeStep",
+            "runtimeStep_ok_eq"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "replayWith_ok_postStateHash",
+          "line": 310,
+          "called": [
+            "CommittedState",
+            "CommittedState.root_of",
+            "ExtendedState",
+            "LogEntry",
+            "RuntimeConfig",
+            "StepKeysDistinct",
+            "cfg",
+            "commitExtendedState",
+            "entries",
+            "genesis",
+            "replayLoopWith_ok_committed",
+            "replayWith",
+            "runtimeReplay",
+            "zeroHash"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "acceptedEntry",
+          "line": 331,
+          "called": [
+            "CommittedState",
+            "ContentHash",
+            "LogEntry",
+            "SignedAction"
           ]
         },
         {
           "kind": "def",
           "name": "runtimeLog",
-          "line": 260,
+          "line": 337,
           "called": [
+            "CommittedState",
             "ContentHash",
             "LogEntry",
             "LogEntry.hash",
-            "ReplayPoint",
             "RuntimeConfig",
             "SignedAction",
             "acceptedEntry",
@@ -42368,10 +42545,10 @@
         {
           "kind": "theorem",
           "name": "replayLoopWith_runtimeLog",
-          "line": 273,
+          "line": 351,
           "called": [
+            "CommittedState",
             "ContentHash",
-            "ReplayPoint",
             "RuntimeConfig",
             "SignedAction",
             "acceptedEntry",
@@ -42386,11 +42563,11 @@
         {
           "kind": "theorem",
           "name": "runtimeLog_length",
-          "line": 289,
+          "line": 368,
           "called": [
+            "CommittedState",
             "ContentHash",
             "LogEntry.hash",
-            "ReplayPoint",
             "RuntimeConfig",
             "SignedAction",
             "acceptedEntry",
@@ -42403,7 +42580,7 @@
         {
           "kind": "theorem",
           "name": "restart_resumes",
-          "line": 308,
+          "line": 388,
           "called": [
             "ExtendedState",
             "LegalKernel",
@@ -42411,7 +42588,6 @@
             "RuntimeConfig",
             "SignedAction",
             "cfg",
-            "es",
             "genesis",
             "replayLoopWith_runtimeLog",
             "replayWith",
@@ -42452,8 +42628,8 @@
           "name": "runReplay",
           "line": 108,
           "called": [
+            "CommittedState",
             "ContentHash",
-            "ExtendedState",
             "KeyRegistry",
             "PublicKey",
             "Verify",
@@ -42461,12 +42637,12 @@
             "cfg",
             "deploymentId",
             "entries",
-            "hashEncodable",
             "loadAttestedSnapshot",
             "loadSnapshot",
             "readAllEntries",
             "replayFromSeedWith",
             "restoreSnapshot",
+            "seed",
             "verifyAttestationWith",
             "zeroHash"
           ]
@@ -42474,7 +42650,7 @@
         {
           "kind": "def",
           "name": "checkHashGrade",
-          "line": 199,
+          "line": 198,
           "called": [
             "isProductionHash"
           ]
@@ -42482,13 +42658,13 @@
         {
           "kind": "def",
           "name": "hexCharToNibble",
-          "line": 216,
+          "line": 215,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeHexString",
-          "line": 223,
+          "line": 222,
           "called": [
             "bytes",
             "hexCharToNibble"
@@ -42497,7 +42673,7 @@
         {
           "kind": "structure",
           "name": "GlobalFlags",
-          "line": 247,
+          "line": 246,
           "called": [
             "PublicKey",
             "deploymentId"
@@ -42506,7 +42682,7 @@
         {
           "kind": "def",
           "name": "GlobalFlags.withError",
-          "line": 263,
+          "line": 262,
           "called": [
             "GlobalFlags"
           ]
@@ -42514,7 +42690,7 @@
         {
           "kind": "def",
           "name": "parseGlobalFlags",
-          "line": 274,
+          "line": 273,
           "called": [
             "GlobalFlags",
             "GlobalFlags.withError",
@@ -42690,13 +42866,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 50,
+          "line": 51,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Runtime",
-          "line": 51,
+          "line": 52,
           "called": [
             "LegalKernel.Authority"
           ]
@@ -42704,7 +42880,7 @@
         {
           "kind": "structure",
           "name": "Snapshot",
-          "line": 83,
+          "line": 86,
           "called": [
             "ContentHash"
           ]
@@ -42712,7 +42888,7 @@
         {
           "kind": "def",
           "name": "Snapshot.encode",
-          "line": 102,
+          "line": 105,
           "called": [
             "Snapshot",
             "Stream"
@@ -42721,7 +42897,7 @@
         {
           "kind": "def",
           "name": "Snapshot.decode",
-          "line": 109,
+          "line": 112,
           "called": [
             "DecodeError",
             "Snapshot",
@@ -42731,7 +42907,7 @@
         {
           "kind": "instance",
           "name": "instEncodableSnapshot",
-          "line": 124,
+          "line": 127,
           "called": [
             "Encodable",
             "Snapshot",
@@ -42744,18 +42920,18 @@
         {
           "kind": "def",
           "name": "takeSnapshot",
-          "line": 133,
+          "line": 136,
           "called": [
+            "CommittedState",
             "ContentHash",
             "ExtendedState",
-            "Snapshot",
-            "hashEncodable"
+            "Snapshot"
           ]
         },
         {
           "kind": "inductive",
           "name": "SnapshotError",
-          "line": 149,
+          "line": 152,
           "called": [
             "DecodeError",
             "decode"
@@ -42764,20 +42940,21 @@
         {
           "kind": "def",
           "name": "restoreSnapshot",
-          "line": 163,
+          "line": 167,
           "called": [
+            "CommittedState",
+            "CommittedState.of",
             "ContentHash",
             "ExtendedState",
             "Snapshot",
             "SnapshotError",
-            "decode",
-            "hashEncodable"
+            "decode"
           ]
         },
         {
           "kind": "def",
           "name": "saveSnapshot",
-          "line": 181,
+          "line": 186,
           "called": [
             "Snapshot",
             "Snapshot.encode",
@@ -42787,7 +42964,7 @@
         {
           "kind": "def",
           "name": "loadSnapshot",
-          "line": 194,
+          "line": 199,
           "called": [
             "DecodeError",
             "LegalKernel",
@@ -63643,36 +63820,42 @@
     {
       "module": "LegalKernel.Test.Framework",
       "path": "LegalKernel/Test/Framework.lean",
-      "declaration_count": 8,
+      "declaration_count": 9,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test",
-          "line": 29,
+          "line": 30,
           "called": []
         },
         {
           "kind": "def",
           "name": "emptyState",
-          "line": 33,
+          "line": 34,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "hashEncodable",
+          "line": 38,
           "called": []
         },
         {
           "kind": "structure",
           "name": "TestCase",
-          "line": 38,
+          "line": 45,
           "called": []
         },
         {
           "kind": "inductive",
           "name": "Outcome",
-          "line": 46,
+          "line": 53,
           "called": []
         },
         {
           "kind": "def",
           "name": "runOne",
-          "line": 53,
+          "line": 60,
           "called": [
             "Outcome",
             "TestCase"
@@ -63681,7 +63864,7 @@
         {
           "kind": "def",
           "name": "runAll",
-          "line": 66,
+          "line": 73,
           "called": [
             "TestCase",
             "runOne"
@@ -63690,13 +63873,13 @@
         {
           "kind": "def",
           "name": "assert",
-          "line": 80,
+          "line": 87,
           "called": []
         },
         {
           "kind": "def",
           "name": "assertEq",
-          "line": 87,
+          "line": 94,
           "called": [
             "LegalKernel.Test"
           ]
@@ -64362,7 +64545,6 @@
             "ExtendedState",
             "ExtendedState.empty",
             "Snapshot",
-            "hashEncodable",
             "zeroHash"
           ]
         },
@@ -64584,6 +64766,7 @@
           "called": [
             "Action",
             "AuthorityPolicy.unrestricted",
+            "CommittedState.of",
             "ExtendedState",
             "ExtendedState.empty",
             "PublicKey",
@@ -64614,6 +64797,7 @@
           "line": 209,
           "called": [
             "AuthorityPolicy",
+            "CommittedState",
             "ExtendedState",
             "LogEntry",
             "PublicKey",
@@ -65065,7 +65249,6 @@
             "Snapshot",
             "TestCase",
             "bootstrapFromSnapshot",
-            "hashEncodable",
             "other",
             "wrongSeedHash"
           ]
@@ -65082,7 +65265,6 @@
             "Snapshot",
             "TestCase",
             "bootstrapFromSnapshot",
-            "hashEncodable",
             "zeroHash"
           ]
         },
@@ -67505,6 +67687,7 @@
           "name": "mkRuntimeState",
           "line": 116,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "deploymentId",
             "es0",
@@ -68246,6 +68429,7 @@
           "name": "mkRuntimeState",
           "line": 63,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "deploymentId",
             "es0",
@@ -68356,8 +68540,8 @@
           "name": "extractStepApiStable",
           "line": 198,
           "called": [
+            "CommittedState",
             "Event",
-            "ExtendedState",
             "LogEntry",
             "ReplayError",
             "TestCase",
@@ -68378,8 +68562,8 @@
           "called": [
             "AuthorityPolicy",
             "BudgetPricing",
+            "CommittedState",
             "ContentHash",
-            "ExtendedState",
             "LogEntry",
             "PublicKey",
             "Signature",
@@ -69006,7 +69190,6 @@
             "assertEq",
             "cfg",
             "cleanup",
-            "es",
             "full",
             "genesis",
             "hashEncodable",
@@ -69459,6 +69642,7 @@
           "name": "processInadmissible",
           "line": 78,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "TestCase",
             "deploymentId",
@@ -69472,8 +69656,9 @@
         {
           "kind": "def",
           "name": "processBatchAllReject",
-          "line": 103,
+          "line": 104,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "TestCase",
             "assertEq",
@@ -69488,8 +69673,9 @@
         {
           "kind": "def",
           "name": "processPureDeterministic",
-          "line": 128,
+          "line": 130,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "TestCase",
             "deploymentId",
@@ -69503,8 +69689,9 @@
         {
           "kind": "def",
           "name": "processPureRejection",
-          "line": 146,
+          "line": 149,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "TestCase",
             "deploymentId",
@@ -69518,7 +69705,7 @@
         {
           "kind": "def",
           "name": "bootstrapTwiceIdempotent",
-          "line": 165,
+          "line": 169,
           "called": [
             "TestCase",
             "assertEq",
@@ -69531,7 +69718,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshotSurfacesSnapshotError",
-          "line": 190,
+          "line": 194,
           "called": [
             "TestCase",
             "bootstrapFromSnapshot",
@@ -69546,7 +69733,7 @@
         {
           "kind": "def",
           "name": "bootstrapErrorRepr",
-          "line": 211,
+          "line": 215,
           "called": [
             "TestCase",
             "chainBroken"
@@ -69555,7 +69742,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshotIndexOverrun",
-          "line": 235,
+          "line": 239,
           "called": [
             "TestCase",
             "assertEq",
@@ -69570,13 +69757,12 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshotEmptyTail",
-          "line": 257,
+          "line": 261,
           "called": [
             "TestCase",
             "assertEq",
             "bootstrapFromSnapshot",
             "genesis",
-            "hashEncodable",
             "policy",
             "takeSnapshot",
             "zeroHash"
@@ -69585,7 +69771,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshotDropsPreSnapEntries",
-          "line": 284,
+          "line": 288,
           "called": [
             "LogEntry",
             "LogEntry.hash",
@@ -69595,7 +69781,6 @@
             "bootstrapFromSnapshot",
             "chainBroken",
             "genesis",
-            "hashEncodable",
             "hashStream",
             "policy",
             "replay",
@@ -69607,7 +69792,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshotPartialSlice",
-          "line": 326,
+          "line": 330,
           "called": [
             "LogEntry",
             "LogEntry.hash",
@@ -69627,8 +69812,9 @@
         {
           "kind": "def",
           "name": "processSignedActionReadsDeploymentIdField",
-          "line": 367,
+          "line": 371,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "TestCase",
             "deploymentId",
@@ -69642,7 +69828,7 @@
         {
           "kind": "def",
           "name": "bootstrapWithDeploymentId",
-          "line": 394,
+          "line": 399,
           "called": [
             "TestCase",
             "bootstrap",
@@ -69654,8 +69840,9 @@
         {
           "kind": "def",
           "name": "processPureMirrorsProcessSignedAction",
-          "line": 431,
+          "line": 436,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "TestCase",
             "deploymentId",
@@ -69670,7 +69857,7 @@
         {
           "kind": "def",
           "name": "processPureBudgetGatedAPI",
-          "line": 467,
+          "line": 474,
           "called": [
             "LogEntry",
             "ProcessError",
@@ -69683,7 +69870,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 478,
+          "line": 485,
           "called": [
             "LegalKernel.Test.Runtime",
             "LoopTests",
@@ -69890,6 +70077,7 @@
           "name": "processSignedActionWithHappyPath",
           "line": 179,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "TestCase",
             "assertEq",
@@ -69910,6 +70098,7 @@
           "name": "genesisDefaultDeniesAdmission",
           "line": 225,
           "called": [
+            "CommittedState.of",
             "ExtendedState",
             "NonceState.empty",
             "RuntimeState",
@@ -69944,6 +70133,7 @@
           "name": "budgetGateFirstActionSucceeds",
           "line": 273,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "TestCase",
             "assertEq",
@@ -69964,6 +70154,7 @@
           "name": "budgetGateExhaustionRejects",
           "line": 298,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "TestCase",
             "assertEq",
@@ -69983,6 +70174,7 @@
           "name": "budgetGateOtherActorUnaffected",
           "line": 336,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "TestCase",
             "assertEq",
@@ -70020,6 +70212,7 @@
           "name": "epochAdvanceReplenishesAndReplays",
           "line": 394,
           "called": [
+            "CommittedState.of",
             "LogEntry",
             "RuntimeState",
             "TestCase",
@@ -70074,6 +70267,7 @@
           "name": "refundThroughRuntimeAdmitted",
           "line": 464,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "TestCase",
             "assert",
@@ -70095,8 +70289,9 @@
         {
           "kind": "def",
           "name": "refundThroughRuntimeRejectedByDefault",
-          "line": 496,
+          "line": 497,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "TestCase",
             "claimBudgetRefund",
@@ -70114,7 +70309,7 @@
         {
           "kind": "def",
           "name": "processSignedActionWithAPI",
-          "line": 515,
+          "line": 517,
           "called": [
             "ProcessError",
             "ProcessResult",
@@ -70129,7 +70324,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 527,
+          "line": 529,
           "called": [
             "LegalKernel.Test.Runtime",
             "LoopHappyPath",
@@ -70683,7 +70878,6 @@
           "called": [
             "TestCase",
             "assertEq",
-            "hashEncodable",
             "populatedGenesis",
             "takeSnapshot",
             "zeroHash"
@@ -70867,6 +71061,7 @@
           "name": "loopFoldReplayAgree",
           "line": 85,
           "called": [
+            "CommittedState.of",
             "RuntimeState",
             "TestCase",
             "assert",
@@ -70890,8 +71085,9 @@
         {
           "kind": "def",
           "name": "exportsMatchRuntime",
-          "line": 114,
+          "line": 115,
           "called": [
+            "CommittedState.of",
             "LogEntry",
             "RuntimeState",
             "TestCase",
@@ -70902,7 +71098,6 @@
             "entry",
             "fixtures",
             "genesis",
-            "hashEncodable",
             "mk",
             "mockVerify",
             "policy",
@@ -70915,7 +71110,7 @@
         {
           "kind": "def",
           "name": "rejectionsAreSkipped",
-          "line": 158,
+          "line": 167,
           "called": [
             "TestCase",
             "assertEq",
@@ -70931,7 +71126,7 @@
         {
           "kind": "def",
           "name": "rejectionKinds",
-          "line": 181,
+          "line": 190,
           "called": [
             "ExtendedState",
             "TestCase",
@@ -70945,7 +71140,7 @@
         {
           "kind": "def",
           "name": "faultProofOnlyExcludesBulk",
-          "line": 201,
+          "line": 210,
           "called": [
             "RuntimeConfig",
             "TestCase",
@@ -70965,14 +71160,16 @@
         {
           "kind": "def",
           "name": "apiPins",
-          "line": 238,
+          "line": 247,
           "called": [
+            "CommittedState",
             "ExtendedState",
             "LogEntry",
             "ProcessError",
             "ReplayPoint",
             "RuntimeConfig",
             "SignedAction",
+            "StepKeysDistinct",
             "TestCase",
             "cfg",
             "entries",
@@ -70980,6 +71177,7 @@
             "genesis",
             "replayWith",
             "replayWith_ok_eq_runtimeReplay",
+            "replayWith_ok_postStateHash",
             "runtimeFold",
             "runtimeFoldLogged",
             "runtimeFoldLogged_accepted",
@@ -70995,7 +71193,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 283,
+          "line": 305,
           "called": [
             "LegalKernel.Test.Runtime",
             "StepTests",
@@ -77096,7 +77294,6 @@
             "bootstrap",
             "cfg",
             "deploymentId",
-            "hashEncodable",
             "processBatch",
             "readSignedActionsFromFile"
           ]
@@ -77144,7 +77341,7 @@
           "name": "withReplayedPrefix",
           "line": 380,
           "called": [
-            "ExtendedState",
+            "CommittedState",
             "LogConfig",
             "LogEntry",
             "cfg",
@@ -77182,7 +77379,7 @@
         {
           "kind": "def",
           "name": "cmdExportBatch",
-          "line": 518,
+          "line": 519,
           "called": [
             "LogConfig",
             "cfg",
@@ -77194,7 +77391,7 @@
         {
           "kind": "def",
           "name": "cmdExportActionProof",
-          "line": 556,
+          "line": 557,
           "called": [
             "entries",
             "entry",
@@ -77204,7 +77401,7 @@
         {
           "kind": "def",
           "name": "formatWithdrawalProof",
-          "line": 587,
+          "line": 588,
           "called": [
             "bytesHex"
           ]
@@ -77212,7 +77409,7 @@
         {
           "kind": "def",
           "name": "cmdWithdrawalProof",
-          "line": 602,
+          "line": 603,
           "called": [
             "formatWithdrawalProof",
             "loadSnapshot",
@@ -77222,19 +77419,19 @@
         {
           "kind": "def",
           "name": "cmdHelp",
-          "line": 626,
+          "line": 627,
           "called": []
         },
         {
           "kind": "def",
           "name": "hexCharToNibble",
-          "line": 763,
+          "line": 764,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeHexString",
-          "line": 772,
+          "line": 773,
           "called": [
             "bytes",
             "hexCharToNibble"
@@ -77243,24 +77440,24 @@
         {
           "kind": "def",
           "name": "maxExtractFrameBytes",
-          "line": 811,
+          "line": 812,
           "called": []
         },
         {
           "kind": "def",
           "name": "readExactOrEof",
-          "line": 822,
+          "line": 823,
           "called": []
         },
         {
           "kind": "def",
           "name": "extractEventsLoop",
-          "line": 837,
+          "line": 838,
           "called": [
             "AuthorityPolicy",
             "BudgetPricing",
+            "CommittedState",
             "ContentHash",
-            "ExtendedState",
             "LogEntry.decode",
             "LogEntry.hash",
             "Verify",
@@ -77277,7 +77474,7 @@
         {
           "kind": "def",
           "name": "cmdExtractEvents",
-          "line": 894,
+          "line": 895,
           "called": [
             "LogConfig",
             "cfg",
@@ -77289,7 +77486,7 @@
         {
           "kind": "structure",
           "name": "GlobalFlags",
-          "line": 912,
+          "line": 913,
           "called": [
             "actionCost",
             "deploymentId",
@@ -77299,13 +77496,13 @@
         {
           "kind": "namespace",
           "name": "GlobalFlags",
-          "line": 986,
+          "line": 987,
           "called": []
         },
         {
           "kind": "def",
           "name": "budgetPolicy?",
-          "line": 997,
+          "line": 998,
           "called": [
             "BudgetPolicy",
             "GlobalFlags"
@@ -77314,7 +77511,7 @@
         {
           "kind": "def",
           "name": "gasPoolConfig?",
-          "line": 1016,
+          "line": 1017,
           "called": [
             "GlobalFlags",
             "maxDrainPerActionBold",
@@ -77324,7 +77521,7 @@
         {
           "kind": "def",
           "name": "hasUnknownBudgetMode",
-          "line": 1025,
+          "line": 1026,
           "called": [
             "GlobalFlags"
           ]
@@ -77332,7 +77529,7 @@
         {
           "kind": "def",
           "name": "pricing?",
-          "line": 1034,
+          "line": 1035,
           "called": [
             "BudgetPricing",
             "GlobalFlags"
@@ -77341,7 +77538,7 @@
         {
           "kind": "def",
           "name": "logConfig",
-          "line": 1048,
+          "line": 1049,
           "called": [
             "GlobalFlags",
             "LogConfig"
@@ -77350,7 +77547,7 @@
         {
           "kind": "def",
           "name": "recordNatFlag",
-          "line": 1063,
+          "line": 1064,
           "called": [
             "GlobalFlags"
           ]
@@ -77358,7 +77555,7 @@
         {
           "kind": "def",
           "name": "parseGlobalFlags",
-          "line": 1079,
+          "line": 1080,
           "called": [
             "GlobalFlags",
             "actionCost",
@@ -77371,19 +77568,19 @@
         {
           "kind": "def",
           "name": "warnIfNoDeploymentId",
-          "line": 1111,
+          "line": 1112,
           "called": []
         },
         {
           "kind": "def",
           "name": "logPathOf?",
-          "line": 1120,
+          "line": 1121,
           "called": []
         },
         {
           "kind": "def",
           "name": "main",
-          "line": 1133,
+          "line": 1134,
           "called": [
             "cfg",
             "cmdBootstrap",

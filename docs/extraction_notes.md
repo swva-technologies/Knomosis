@@ -425,8 +425,6 @@ binaries, but all touched modules that are shipped to production:
     action ++ prev.toList` (raw bytes) to `encoded action ++
     encoded prev` (CBE-encoded), matching Genesis Plan §8.8.4
     `BLAKE3(encode signedAction || encode previousLogEntryHash)`.
-  * **`hashEncodable` optimisation** — `hashStream (encode v)`
-    directly, avoiding the `Stream → ByteArray → List` round-trip.
   * **Frame layout doc** — `"15 + N"` corrected to `"20 + N"`.
   * **Fuel-exhaustion handling** in multi-frame loaders — clarified
     that fuel-exhaustion (vs stream-exhaustion) is a programming

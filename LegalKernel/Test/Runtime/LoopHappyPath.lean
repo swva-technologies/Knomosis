@@ -182,8 +182,8 @@ def processSignedActionWithHappyPath : TestCase := {
   body := do
     let tmp := s!"/tmp/knomosis-audit3-loophappy-{(← IO.monoNanosNow)}.log"
     let rs0 : RuntimeState :=
-      { policy       := policy
-      , state        := es0
+      { CommittedState.of es0 with
+        policy       := policy
       , prevHash     := zeroHash
       , logIndex     := 0
       , logPath      := System.FilePath.mk tmp
@@ -241,8 +241,8 @@ def genesisDefaultDeniesAdmission : TestCase := {
     -- action.  The budget gate must reject.
     let tmp := s!"/tmp/knomosis-gp32-genesisdeny-{(← IO.monoNanosNow)}.log"
     let rs0 : RuntimeState :=
-      { policy       := policy
-      , state        := esGenesisDefault
+      { CommittedState.of esGenesisDefault with
+        policy       := policy
       , prevHash     := zeroHash
       , logIndex     := 0
       , logPath      := System.FilePath.mk tmp
@@ -276,8 +276,8 @@ def budgetGateFirstActionSucceeds : TestCase := {
   body := do
     let tmp := s!"/tmp/knomosis-gp32-firstsuccess-{(← IO.monoNanosNow)}.log"
     let rs0 : RuntimeState :=
-      { policy       := policy
-      , state        := es0_oneShot
+      { CommittedState.of es0_oneShot with
+        policy       := policy
       , prevHash     := zeroHash
       , logIndex     := 0
       , logPath      := System.FilePath.mk tmp
@@ -301,8 +301,8 @@ def budgetGateExhaustionRejects : TestCase := {
   body := do
     let tmp := s!"/tmp/knomosis-gp32-exhausted-{(← IO.monoNanosNow)}.log"
     let rs0 : RuntimeState :=
-      { policy       := policy
-      , state        := es0_oneShot
+      { CommittedState.of es0_oneShot with
+        policy       := policy
       , prevHash     := zeroHash
       , logIndex     := 0
       , logPath      := System.FilePath.mk tmp
@@ -339,8 +339,8 @@ def budgetGateOtherActorUnaffected : TestCase := {
   body := do
     let tmp := s!"/tmp/knomosis-gp32-isolation-{(← IO.monoNanosNow)}.log"
     let rs0 : RuntimeState :=
-      { policy       := policy
-      , state        := es0_oneShot
+      { CommittedState.of es0_oneShot with
+        policy       := policy
       , prevHash     := zeroHash
       , logIndex     := 0
       , logPath      := System.FilePath.mk tmp
@@ -397,8 +397,8 @@ def epochAdvanceReplenishesAndReplays : TestCase := {
   body := do
     let tmp := s!"/tmp/knomosis-gp62-epoch-{(← IO.monoNanosNow)}.log"
     let mut rs : RuntimeState :=
-      { policy       := policy
-      , state        := es0_ticking
+      { CommittedState.of es0_ticking with
+        policy       := policy
       , prevHash     := zeroHash
       , logIndex     := 0
       , logPath      := System.FilePath.mk tmp
@@ -418,7 +418,7 @@ def epochAdvanceReplenishesAndReplays : TestCase := {
     match replayWith mockVerify testDeploymentId policy es0_ticking entries with
     | .error e => throw <| IO.userError s!"replay failed: {repr e}"
     | .ok st =>
-      assertEq (hashEncodable rs.state).toList (hashEncodable st).toList
+      assertEq (hashEncodable rs.state).toList (hashEncodable st.state).toList
         "replay reproduces the runtime final state"
     match replayWith mockVerify testDeploymentId policy es0_oneShot entries with
     | .ok _ =>
@@ -467,7 +467,8 @@ def refundThroughRuntimeAdmitted : TestCase := {
   body := do
     let tmp := s!"/tmp/knomosis-gp91-refund-{(← IO.monoNanosNow)}.log"
     let rs0 : RuntimeState :=
-      { policy := policy, state := esRefund, prevHash := zeroHash, logIndex := 0
+      { CommittedState.of esRefund with
+        policy := policy, prevHash := zeroHash, logIndex := 0
       , logPath := System.FilePath.mk tmp, deploymentId := testDeploymentId
       , pricing := refundRateActive }
     let st := mkSignedAction (.claimBudgetRefund 0 89 5 Bridge.gasPoolActor) refundClaimant esRefund
@@ -500,7 +501,8 @@ def refundThroughRuntimeRejectedByDefault : TestCase := {
     let tmp := s!"/tmp/knomosis-gp91-refund-off-{(← IO.monoNanosNow)}.log"
     -- rs0 OMITS refundRate ⇒ defaults to `fun _ => 0` (refunds disabled).
     let rs0 : RuntimeState :=
-      { policy := policy, state := esRefund, prevHash := zeroHash, logIndex := 0
+      { CommittedState.of esRefund with
+        policy := policy, prevHash := zeroHash, logIndex := 0
       , logPath := System.FilePath.mk tmp, deploymentId := testDeploymentId }
     let st := mkSignedAction (.claimBudgetRefund 0 89 5 Bridge.gasPoolActor) refundClaimant esRefund
     match (← processSignedActionWith mockVerify testDeploymentId rs0 st) with

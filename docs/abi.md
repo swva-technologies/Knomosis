@@ -211,8 +211,9 @@ Encoded as the concatenation of:
      `0x02 :: <8 LE bytes length=32> :: <32 hash bytes>`.
   2. **signedAction** (CBE structure): the `SignedAction` encoding
      from §4 below.
-  3. **postStateHash** (CBE bytestring): the 32-byte hash of the
-     post-application `ExtendedState`'s CBE encoding.  Same
+  3. **postStateHash** (CBE bytestring): the 32-byte state root of
+     the post-application `ExtendedState` (`commitExtendedState`, the
+     root submitted to L1).  A replay recomputes and checks it.  Same
      fixed-width contract as `prevHash`.
 
 ## 4. The `SignedAction` CBE Encoding
@@ -720,8 +721,8 @@ Snapshot := [stateHash, encodedState, logIndex, seedHash]
 
 Encoded as the concatenation of:
 
-  1. **stateHash** (CBE bytestring, 32 bytes payload after
-     Audit-3.1).
+  1. **stateHash** (CBE bytestring, 32 bytes payload): the state
+     root (`commitExtendedState`) of the encoded state.
   2. **encodedState** (CBE bytestring, variable length): the CBE
      encoding of the `ExtendedState`, length-prefixed as a
      bytestring (so a snapshot reader can skip past it without
@@ -942,10 +943,8 @@ Output format (stdout):
   * `knomosis replay-up-to` — replays only the first `IDX` log
     entries and prints the **fault-proof extended-state commitment**
     (`FaultProof.commitExtendedState`, 64 hex chars) of that prefix —
-    the canonical commit the observer's truth oracle defends.  This is
-    NOT the same value as `replay`'s final-state hash (`hashEncodable`);
-    an ABI consumer computing `IDX`-prefix commits must use
-    `commitExtendedState`, not the plain state hash.
+    the canonical commit the observer's truth oracle defends, and the
+    `postStateHash` of entry `IDX - 1`.
   * `knomosis export-terminate-bundle` (Workstream H) — emits the
     fault-proof terminate bundle at log index `IDX`.
   * `knomosis extract-events` (RH-D / GP.6.3) — reads `LogEntry`
@@ -957,15 +956,15 @@ Output format (stdout):
     gas-pool deployment end-to-end and prints its trace.
   * `knomosis process` — bootstrap diagnostic, then one line per
     processed action (`[idx] OK (n events)` or `[idx] FAIL
-    (<error>)`), then `final state hash: <hex>`, then optionally
+    (<error>)`), then `final state root: <hex>`, then optionally
     a confirmation line if `OUT` was provided.
   * `knomosis replay` — one line `parsed N entries`, then either
-    `final state hash: <hex>` on success or `replay failed:
+    `final state root: <hex>` on success or `replay failed:
     <repr>` on stderr with exit 1.
   * `knomosis bootstrap` — diagnostic block including log index,
-    prev hash, state hash; optionally a `warning: truncated
+    prev hash, state root; optionally a `warning: truncated
     partial tail` line on stderr when the log was torn.
-  * `knomosis snapshot` — diagnostic block including state hash, log
+  * `knomosis snapshot` — diagnostic block including state root, log
     index, and confirmation of the snapshot file write.
   * `knomosis withdrawal-proof` (Workstream D.2) — `leaf : <hex>`,
     `index : <decimal>`, `siblings:` followed by 64 indented
@@ -1070,7 +1069,7 @@ Output format (one or two lines):
   * `REPLAY_ERROR <repr>` on a replay-time failure.
   * `SNAPSHOT_ERROR <repr>` when a requested snapshot fails to
     restore (decoded but `stateHash` did not match the recomputed
-    hash, etc.).
+    root, etc.).
   * `SNAPSHOT_DECODE_ERROR <repr>` when the snapshot bytes don't
     parse (corrupt / truncated / wrong type / missing file).
   * `SNAPSHOT_INDEX_OVERRUN snap_index=N log_entries=M` when the

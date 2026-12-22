@@ -38,7 +38,7 @@ namespace LegalKernel.Test.Bridge.FinalisationTests
 
 /-- A minimal fixture: empty snapshot wrapped as finalisable. -/
 def emptyFsnap : FinalisableSnapshot :=
-  { snapshot := takeSnapshot ExtendedState.empty zeroHash 0
+  { snapshot := takeSnapshot (.of ExtendedState.empty) zeroHash 0
     submitL1Block := 1000
     logIndexLow := 0
     logIndexHigh := 0 }
@@ -65,7 +65,7 @@ def tests : List TestCase :=
   , { name := "isFinalised: zero dispute window finalises immediately"
     , body := do
         let fsnap : FinalisableSnapshot :=
-          { snapshot := takeSnapshot ExtendedState.empty zeroHash 0
+          { snapshot := takeSnapshot (.of ExtendedState.empty) zeroHash 0
             submitL1Block := 0
             logIndexLow := 0
             logIndexHigh := 0 }

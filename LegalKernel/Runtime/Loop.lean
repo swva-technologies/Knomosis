@@ -68,14 +68,13 @@ treats the in-memory state as untrusted between runs; the only
 durable state is the log. -/
 
 /-- The runtime's mutable state record.  Carries everything
-    `processSignedAction` needs to dispatch the next action. -/
-structure RuntimeState where
+    `processSignedAction` needs to dispatch the next action; `state`
+    (kernel state, nonce ledger, key registry and the rest) and the tree
+    of its cells come from `CommittedState`. -/
+structure RuntimeState extends CommittedState where
   /-- The deployment's `AuthorityPolicy` (static, but carried here
       for convenience). -/
   policy   : AuthorityPolicy
-  /-- The current `ExtendedState`: kernel state + nonce ledger +
-      key registry. -/
-  state    : ExtendedState
   /-- The `LogEntry.hash` of the most recent log entry, or
       `zeroHash` for a fresh deployment. -/
   prevHash : ContentHash
@@ -118,11 +117,11 @@ def RuntimeState.config (rs : RuntimeState)
     (verify : PublicKey → ByteArray → Signature → Bool) : RuntimeConfig :=
   { verify, policy := rs.policy, deploymentId := rs.deploymentId, pricing := rs.pricing }
 
-/-- The runtime state after `st` was accepted into `newState` and
+/-- The runtime state after a submission was accepted into `next` and
     logged as `entry`. -/
-def RuntimeState.advance (rs : RuntimeState) (newState : ExtendedState)
+def RuntimeState.advance (rs : RuntimeState) (next : CommittedState)
     (entry : LogEntry) : RuntimeState :=
-  { rs with state := newState, prevHash := LogEntry.hash entry,
+  { rs with toCommittedState := next, prevHash := LogEntry.hash entry,
             logIndex := rs.logIndex + 1 }
 
 /-! ## processSignedAction
@@ -134,8 +133,8 @@ Sequence:
      deployment's policy.
   2. If inadmissible, return `notAdmissible` without mutation.
   3. If admissible, compute the new state via `apply_admissible`.
-  4. Hash the new state, build a `LogEntry`, append to the log
-     file.
+  4. Update the state's tree in the cells the action wrote, build a
+     `LogEntry` with its root, append to the log file.
   5. Update `prevHash` and `logIndex` in the returned
      `RuntimeState`.
   6. Compute the events via `extractEvents` and return them
@@ -187,11 +186,12 @@ def processSignedActionWith
   -- function adds only the log append and the event extraction.
   match runtimeStep { rs.config verify with deploymentId := d } rs.state rs.logIndex st with
   | .ok newState =>
-    let entry := acceptedEntry rs.prevHash st newState
+    let next := rs.toCommittedState.advance newState st
+    let entry := acceptedEntry rs.prevHash st next
     appendEntry rs.logPath entry
     let esEff := rs.state.withAdvancedEpoch rs.logIndex
     let events := extractEvents esEff newState st
-    pure (.ok { state := rs.advance newState entry, entry := entry, events := events })
+    pure (.ok { state := rs.advance next entry, entry := entry, events := events })
   | .error e => pure (.error e)
 
 /-- Process one `SignedAction` against the runtime's current state.
@@ -295,8 +295,8 @@ def bootstrapWith
       | [] => zeroHash
       | last :: _ => LogEntry.hash last
     let rs : RuntimeState :=
-      { policy       := policy
-      , state        := finalState
+      { finalState with
+        policy       := policy
       , prevHash     := prevHash
       , logIndex     := entries.length
       , logPath      := logPath
@@ -336,7 +336,7 @@ def bootstrap
     Returns precise diagnostics for the three failure modes:
       * `.snapshot e` — the snapshot itself failed to restore
         (decode error, or recorded stateHash didn't match the
-        decoded state's hash).
+        decoded state's root).
       * `.logIndexOverrun snapIdx logEntries` — the snapshot is
         coherent on its own, but doesn't fit on top of the
         available log file.
@@ -350,7 +350,7 @@ def bootstrapFromSnapshotWith
     (pricing : BudgetPricing := {}) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) := do
   match restoreSnapshot snap with
-  | .ok (state, seedHash, baseIdx) =>
+  | .ok (seed, seedHash, baseIdx) =>
     let (entries, frameErr) ← loadAndTruncate logPath
     if baseIdx > entries.length then
       pure (.error (.logIndexOverrun baseIdx entries.length))
@@ -377,7 +377,7 @@ def bootstrapFromSnapshotWith
         -- GP.6.2: resume epoch advancement at the ABSOLUTE `baseIdx`
         -- so a snapshot-restored replica's epochs match a
         -- from-genesis replay byte-for-byte.
-        match replayFromSeedWith verify deploymentId policy seedHash state tail
+        match replayFromSeedWith verify deploymentId policy seedHash seed tail
                 baseIdx pricing with
         | .ok finalState =>
           let prevHash :=
@@ -385,8 +385,8 @@ def bootstrapFromSnapshotWith
             | [] => seedHash
             | last :: _ => LogEntry.hash last
           let rs : RuntimeState :=
-            { policy       := policy
-            , state        := finalState
+            { finalState with
+              policy       := policy
             , prevHash     := prevHash
             , logIndex     := baseIdx + tail.length
             , logPath      := logPath
@@ -448,7 +448,7 @@ Since the IO is just "write these bytes" (no read-modify-write,
 no shared state), two runtime instances given the same
 `(genesis, signedActionStream)` produce identical post-state
 hashes.  This is the §8.7 acceptance criterion (replay reproduces
-the runtime's state hash byte-for-byte). -/
+the runtime's state root byte-for-byte). -/
 
 /-- Pure form of `processSignedAction` (no IO).  For testing the
     state-transition logic without involving the file system.
@@ -481,9 +481,10 @@ def processPure (rs : RuntimeState) (st : SignedAction) :
   -- the file append.
   match runtimeStep (rs.config Verify) rs.state rs.logIndex st with
   | .ok newState =>
-    let entry := acceptedEntry rs.prevHash st newState
+    let next := rs.toCommittedState.advance newState st
+    let entry := acceptedEntry rs.prevHash st next
     let esEff := rs.state.withAdvancedEpoch rs.logIndex
-    .ok (rs.advance newState entry, entry, extractEvents esEff newState st)
+    .ok (rs.advance next entry, entry, extractEvents esEff newState st)
   | .error e => .error e
 
 end Runtime

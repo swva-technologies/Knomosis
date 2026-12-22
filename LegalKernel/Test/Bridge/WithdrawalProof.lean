@@ -44,13 +44,13 @@ def fixtureExtendedState : ExtendedState :=
 
 /-- A `Snapshot` of `fixtureExtendedState` at log index 0. -/
 def fixtureSnapshot : Snapshot :=
-  takeSnapshot fixtureExtendedState zeroHash 0
+  takeSnapshot (.of fixtureExtendedState) zeroHash 0
 
 /-- An empty bridge `ExtendedState` (no withdrawals). -/
 def emptyBridgeES : ExtendedState := ExtendedState.empty
 
 /-- A snapshot of the empty bridge state. -/
-def emptySnapshot : Snapshot := takeSnapshot emptyBridgeES zeroHash 0
+def emptySnapshot : Snapshot := takeSnapshot (.of emptyBridgeES) zeroHash 0
 
 /-- Tests for `WithdrawalProof`. -/
 def tests : List TestCase :=

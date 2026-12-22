@@ -52,7 +52,7 @@ def attestorRegistry : KeyRegistry :=
 
 /-- A small snapshot from an empty extended state. -/
 def baseSnap : Snapshot :=
-  takeSnapshot ExtendedState.empty zeroHash 0
+  takeSnapshot (.of ExtendedState.empty) zeroHash 0
 
 /-- Build a properly-attested snapshot using `mockSign`. -/
 def mkAttested : AttestedSnapshot :=

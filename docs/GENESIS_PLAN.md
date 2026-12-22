@@ -2252,7 +2252,10 @@ Each entity has a derived identifier:
 
 - `ActionHash := BLAKE3(encode action)`
 - `LogEntryHash := BLAKE3(encode signedAction || encode previousLogEntryHash)`
-- `StateHash := BLAKE3(encode state)`
+- `StateHash := commitExtendedState state`, the sparse Merkle root of the
+  state's cells (§15).  A log entry's `postStateHash` and a snapshot's
+  `stateHash` are this root, the one submitted to L1, so there is one
+  commitment to a state and not two.
 - `GenesisHash := StateHash(genesis)`
 
 `LogEntryHash` chains entries together (Merkle-list style), so the
@@ -5211,11 +5214,14 @@ conclusion is behavioural rather than equality of maps, deliberately —
 map from a resource absent entirely, and no cell read, hence no
 step, can tell those apart.
 
-A runtime need not rebuild that tree per action.  It can keep the tree in
-memory and set the cells the action writes (`stepTree`,
-`FaultProof/StateTree.lean`), which rehashes only their paths;
-`incrementalRoot_eq_commitExtendedState` proves the hash is the published
-root of the post-state.
+The runtime does not rebuild that tree per action.  It keeps the tree in
+memory (`Runtime.CommittedState`) and sets the cells the action writes
+(`stepTree`, `FaultProof/StateTree.lean`), which rehashes only their
+paths; `incrementalRoot_eq_commitExtendedState` proves the hash is the
+published root of the post-state.  Each log entry records that root and
+a replay checks it the same way: `replayWith_ok_postStateHash` proves
+that every entry of an accepted log holds the published root of the
+state it reached.
 
 The step VM HAS been rewritten to exploit it
 (`KnomosisStepVMRoot.executeStepToRootMulti`; see §15B.2 — the
@@ -7665,7 +7671,7 @@ section reference.
 | `sign_input`               | 8.8.5   | domain-separated signing-input function        |
 | `ActionHash`               | 8.8.4   | `BLAKE3(encode action)`                        |
 | `LogEntryHash`             | 8.8.4   | hash chain over log entries                    |
-| `StateHash`                | 8.8.4   | `BLAKE3(encode state)`                         |
+| `StateHash`                | 8.8.4   | `commitExtendedState state`, the state root    |
 | `GenesisHash`              | 8.8.4   | `StateHash(genesis)` — also the deployment ID  |
 | `Event`                    | 8.9.2   | `inductive` (per-deployment extensible)        |
 | `extractEvents`            | 8.9.1   | `def LogEntry → List Event`                    |
@@ -7693,6 +7699,7 @@ section reference.
 | `deposit_never_reapplied`           | 8.5.2   | no L1 deposit id is credited twice on a runtime trace     | proved (CB.5)         |
 | `runtimeStep_ok_eq`                 | 8.7     | an accepted runtime step is the adjudicated `stepFunction`, epoch advance included | proved (RX.3a) |
 | `writeSetComplete_stepFunction`     | 15B.2   | a step's declared write set, led by the budget policy, covers every cell it changes | proved (RX.3a) |
+| `replayWith_ok_postStateHash`       | 8.7     | every entry of an accepted log records the published state root | proved (RX.5a) |
 | `runtimeStep_base_eq_apply_certified` | 8.7   | a runtime step's base state is `apply_certified` of its certificate | proved (KR.1, KR.3) |
 | `ext_impl_noop_if_not_pre`, `ext_impl_refines_spec`, `ext_invariant_preservation` | 8.7 | the kernel's no-silent-illegality, refinement and invariant theorems over `ExtendedState` | proved (KR.6) |
 | `runtimeStep_ext`                   | 8.7     | every accepted runtime step is a guarded `ExtTransition` step | proved (KR.6) |

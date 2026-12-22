@@ -72,22 +72,22 @@ open LegalKernel.Events
 def extractEventsStepWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray)
-    (P : AuthorityPolicy) (state : ExtendedState) (prevHash : ContentHash)
+    (P : AuthorityPolicy) (cs : CommittedState) (prevHash : ContentHash)
     (e : LogEntry) (idx : Nat)
     (pricing : BudgetPricing := {}) :
-    Except ReplayError (ExtendedState × List Event) :=
+    Except ReplayError (CommittedState × List Event) :=
   -- GP.9.1 / CB.6: thread `pricing` so extraction re-replays a refund under
   -- the producing rate (else a logged `claimBudgetRefund` is rejected
   -- here and its events are silently dropped).
-  match replayStepWith verify d P state prevHash e idx pricing with
+  match replayStepWith verify d P cs prevHash e idx pricing with
   | .error err => .error err
-  | .ok nextState =>
-    -- `replayStepWith` validated the entry and produced `nextState`
+  | .ok next =>
+    -- `replayStepWith` validated the entry and produced `next`
     -- from the epoch-advanced pre-state below; recompute that exact
     -- pre-state so the extracted events match `Loop.processPure`'s
     -- `extractEvents esEff newState st` byte-for-byte.
-    let esEff := state.withAdvancedEpoch idx
-    .ok (nextState, extractEvents esEff nextState e.signedAction)
+    let esEff := cs.state.withAdvancedEpoch idx
+    .ok (next, extractEvents esEff next.state e.signedAction)
 
 /-- `extractEventsStepWith` agrees with `replayStepWith` on the
     post-state: the state component it returns is exactly the state
@@ -95,13 +95,13 @@ def extractEventsStepWith
     Pins the "extraction does not perturb replay" contract. -/
 theorem extractEventsStepWith_state_eq_replayStepWith
     (verify : PublicKey → ByteArray → Signature → Bool)
-    (d : ByteArray) (P : AuthorityPolicy) (state : ExtendedState)
+    (d : ByteArray) (P : AuthorityPolicy) (cs : CommittedState)
     (prevHash : ContentHash) (e : LogEntry) (idx : Nat)
     (pricing : BudgetPricing := {}) :
-    (extractEventsStepWith verify d P state prevHash e idx pricing).map Prod.fst =
-    replayStepWith verify d P state prevHash e idx pricing := by
+    (extractEventsStepWith verify d P cs prevHash e idx pricing).map Prod.fst =
+    replayStepWith verify d P cs prevHash e idx pricing := by
   unfold extractEventsStepWith
-  cases replayStepWith verify d P state prevHash e idx pricing <;> rfl
+  cases replayStepWith verify d P cs prevHash e idx pricing <;> rfl
 
 /-! ## `extract-events` wire framing (RH-D / GP.6.3)
 

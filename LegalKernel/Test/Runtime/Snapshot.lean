@@ -14,7 +14,7 @@ state snapshots and replica bootstrap.
 We exercise:
 
   * `takeSnapshot` produces a record whose `stateHash` matches the
-    state's `hashEncodable` value.
+    state's state root.
   * `restoreSnapshot` round-trips: a snapshot encoding the genesis
     state restores to a state with the same balances and the
     correct seed hash + log index.
@@ -50,10 +50,10 @@ def populatedGenesis : ExtendedState :=
 def takeSnapshotShape : TestCase := {
   name := "takeSnapshot populates fields correctly"
   body := do
-    let snap := takeSnapshot populatedGenesis zeroHash 5
+    let snap := takeSnapshot (.of populatedGenesis) zeroHash 5
     assertEq (5 : Nat) snap.logIndex "logIndex"
     assertEq (zeroHash.toList) (snap.seedHash.toList) "seedHash"
-    let expectedStateHash := hashEncodable populatedGenesis
+    let expectedStateHash := FaultProof.commitExtendedState populatedGenesis
     assertEq (expectedStateHash.toList) (snap.stateHash.toList) "stateHash"
 }
 
@@ -61,7 +61,7 @@ def takeSnapshotShape : TestCase := {
 def snapshotRoundtrip : TestCase := {
   name := "Snapshot encode / decode preserves all fields"
   body := do
-    let snap := takeSnapshot populatedGenesis zeroHash 5
+    let snap := takeSnapshot (.of populatedGenesis) zeroHash 5
     let bytes := Snapshot.encode snap
     match Snapshot.decode bytes with
     | .ok (snap', []) =>
@@ -78,13 +78,13 @@ def snapshotRoundtrip : TestCase := {
 def restoreSnapshotState : TestCase := {
   name := "restoreSnapshot recovers state at every probed cell"
   body := do
-    let snap := takeSnapshot populatedGenesis zeroHash 0
+    let snap := takeSnapshot (.of populatedGenesis) zeroHash 0
     match restoreSnapshot snap with
     | .ok (state, seedHash, idx) =>
       assertEq (LegalKernel.getBalance populatedGenesis.base 1 1)
-        (LegalKernel.getBalance state.base 1 1) "balance for (1, 1)"
+        (LegalKernel.getBalance state.state.base 1 1) "balance for (1, 1)"
       assertEq (LegalKernel.getBalance populatedGenesis.base 5 5)
-        (LegalKernel.getBalance state.base 5 5) "balance for (5, 5)"
+        (LegalKernel.getBalance state.state.base 5 5) "balance for (5, 5)"
       assertEq (zeroHash.toList) (seedHash.toList) "seedHash"
       assertEq (0 : Nat) idx "logIndex"
     | .error e => throw <| IO.userError s!"restore failed: {repr e}"
@@ -94,7 +94,7 @@ def restoreSnapshotState : TestCase := {
 def restoreSnapshotTampered : TestCase := {
   name := "restoreSnapshot rejects tampered stateHash"
   body := do
-    let snap := takeSnapshot populatedGenesis zeroHash 0
+    let snap := takeSnapshot (.of populatedGenesis) zeroHash 0
     let tampered := { snap with stateHash := hashStream [0xDE, 0xAD] }
     match restoreSnapshot tampered with
     | .ok _ =>
@@ -111,7 +111,7 @@ def snapshotFileRoundtrip : TestCase := {
     let path := System.FilePath.mk "/tmp/knomosis-test-snapshot.bin"
     if (← path.pathExists) then
       IO.FS.removeFile path
-    let snap := takeSnapshot populatedGenesis zeroHash 7
+    let snap := takeSnapshot (.of populatedGenesis) zeroHash 7
     saveSnapshot path snap
     match (← loadSnapshot path) with
     | .ok snap' =>
@@ -125,7 +125,7 @@ def snapshotFileRoundtrip : TestCase := {
 def encodeDeterministic : TestCase := {
   name := "Snapshot.encode is byte-deterministic"
   body := do
-    let snap := takeSnapshot populatedGenesis zeroHash 5
+    let snap := takeSnapshot (.of populatedGenesis) zeroHash 5
     let bytes1 := Snapshot.encode snap
     let bytes2 := Snapshot.encode snap
     if bytes1 == bytes2 then pure ()
@@ -141,7 +141,7 @@ def truncatedSnapshotFile : TestCase := {
     let path := System.FilePath.mk "/tmp/knomosis-test-snap-truncated.bin"
     if (← path.pathExists) then
       IO.FS.removeFile path
-    let snap := takeSnapshot populatedGenesis zeroHash 0
+    let snap := takeSnapshot (.of populatedGenesis) zeroHash 0
     let fullBytes := Snapshot.encode snap
     -- Truncate to half size — definitely incomplete.
     let truncated := fullBytes.take (fullBytes.length / 2)

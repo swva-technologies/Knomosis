@@ -53,11 +53,11 @@ def SmtTree.refresh (H : ByteArray → ByteArray) (es : ExtendedState) (cells : 
     (tree : SmtTree) : SmtTree :=
   cells.foldl (fun tree t => tree.set H (smtCellKey H t) (presentValue es t) smtDepth) tree
 
-/-- **The post-state's tree**, from the pre-state's and the cells the
-    action writes. -/
-def stepTree (H : ByteArray → ByteArray) (es : ExtendedState) (st : SignedAction) (idx : Nat)
+/-- **The post-state's tree**, from the pre-state's (`tree`): the cells
+    `st` writes in `es`, set to their values in `es'`. -/
+def stepTree (H : ByteArray → ByteArray) (es es' : ExtendedState) (st : SignedAction)
     (tree : SmtTree) : SmtTree :=
-  tree.refresh H (stepFunction es st idx) (st.action.writeCellsAt es st.signer)
+  tree.refresh H es' (st.action.writeCellsAt es st.signer)
 
 /-- A present value is the cell's own, and not the absent one. -/
 private theorem presentValue_eq_some {es : ExtendedState} {t : CellTag} {v : ByteArray} :
@@ -154,16 +154,22 @@ theorem refresh_stateTree (hH : Hash32 H) (es es' : ExtendedState) (cells : List
   · rfl
   · next ht => simp only [presentValue, h_off t ht]
 
-/-- **The incremental root is the published one.**  `h_cf` is on the keys
-    of the cells the step writes and the state holds. -/
+/-- The tree of the pre-state steps to the tree of the post-state. -/
+theorem stepTree_stateTree (hH : Hash32 H) (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (h_inj : KeyInjectiveOn H (st.action.writeCellsAt es st.signer ++ stateCellTags es)) :
+    stepTree H es (stepFunction es st idx) st (stateTree H es) =
+      stateTree H (stepFunction es st idx) :=
+  refresh_stateTree hH es _ _ (writeSetComplete_stepFunction es st idx) h_inj
+
+/-- **The incremental root is the published one.**  `h_inj` is on the
+    keys of the cells the step writes and the state holds. -/
 @[headline "CK.5" "The incremental root is the published root"]
 theorem incrementalRoot_eq_commitExtendedState (hH : Hash32 H) (es : ExtendedState)
     (st : SignedAction) (idx : Nat)
     (h_inj : KeyInjectiveOn H (st.action.writeCellsAt es st.signer ++ stateCellTags es)) :
-    (stepTree H es st idx (stateTree H es)).hash =
+    (stepTree H es (stepFunction es st idx) st (stateTree H es)).hash =
       commitExtendedStateWith H (stepFunction es st idx) := by
-  rw [stepTree, refresh_stateTree hH es _ _ (writeSetComplete_stepFunction es st idx) h_inj,
-    hash_stateTree hH]
+  rw [stepTree_stateTree hH es st idx h_inj, hash_stateTree hH]
 
 end FaultProof
 end LegalKernel

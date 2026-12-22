@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "5f9d0458ad5682148af40166ad5e222b49394feafd26ca45c449b7cb699a10d4"
+    "source_digest": "e1acf3ddb38e2ff3352eafbd5ec22c17a2ab8a3dfd9246da909e4d59abeb26cb"
   },
   "summary": {
     "module_count": 197,

@@ -74,7 +74,7 @@ def genesisSnap : Snapshot :=
     ByteArray.mk
       (Encodable.encode (T := ExtendedState) ExtendedState.empty).toArray
   { encodedState := encodedState
-  , stateHash    := hashEncodable ExtendedState.empty
+  , stateHash    := FaultProof.commitExtendedState ExtendedState.empty
   , seedHash     := zeroHash
   , logIndex     := 0 }
 

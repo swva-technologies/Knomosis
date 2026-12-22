@@ -152,6 +152,287 @@ status: proposed
     else Option.none
 ```
 
+## LegalKernel.Bridge.eip712Wrap_injective
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 x3 : LegalKernel.Bridge.Eip712Message) (x4 : ByteArray),
+      LegalKernel.Bridge.CollisionFreeOn (LegalKernel.Bridge.eip712WrapPreimages x0 x2 x3) x0 →
+        LegalKernel.Bridge.eip712Wrap x0 x2 x4 = LegalKernel.Bridge.eip712Wrap x0 x3 x4 →
+          x2.signInput = x3.signInput
+```
+
+## LegalKernel.Bridge.verifyProof_complete
+status: baseline
+```lean
+∀ (x0 : ByteArray → ByteArray) (x1 : LegalKernel.Bridge.BridgeState)
+  (x2 : LegalKernel.Bridge.WithdrawalId) (x3 : LegalKernel.Bridge.PendingWithdrawal),
+  x1.pending[x2]? = Option.some x3 →
+    LegalKernel.Bridge.verifyProof x0 (LegalKernel.Bridge.constructProof x0 x1 x2)
+        (LegalKernel.Bridge.withdrawalRoot x0 x1) =
+      Bool.true
+```
+
+## LegalKernel.Bridge.verifyProof_sound
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Bridge.BridgeState) (x3 : LegalKernel.Bridge.WithdrawalProof),
+      LegalKernel.Bridge.CollisionFreeOn
+          (LegalKernel.Bridge.verifyProofPreimages x0 x3.index x3.leaf x3.siblings.toList
+              LegalKernel.Bridge.smtHeight ++
+            LegalKernel.Bridge.verifyProofPreimages x0 x3.index
+              (LegalKernel.Bridge.constructProof x0 x2 x3.index).leaf
+              (LegalKernel.Bridge.constructProof x0 x2 x3.index).siblings.toList
+              LegalKernel.Bridge.smtHeight)
+          x0 →
+        x3.leaf.size = (LegalKernel.Bridge.constructProof x0 x2 x3.index).leaf.size →
+          LegalKernel.Bridge.siblingsHaveMatchingSizes x3.siblings.toList
+              (LegalKernel.Bridge.constructProof x0 x2 x3.index).siblings.toList →
+            LegalKernel.Bridge.verifyProof x0 x3 (LegalKernel.Bridge.withdrawalRoot x0 x2) =
+                Bool.true →
+              x3.leaf = (LegalKernel.Bridge.constructProof x0 x2 x3.index).leaf ∧
+                x3.siblings = (LegalKernel.Bridge.constructProof x0 x2 x3.index).siblings
+```
+
+## LegalKernel.FaultProof.smtRoot_perm
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : Nat) (x3 x4 : LegalKernel.FaultProof.SmtEntries),
+      List.Perm x3 x4 →
+        LegalKernel.FaultProof.BitsDistinctBelow x2 x3 →
+          LegalKernel.FaultProof.smtRoot x0 x2 x3 = LegalKernel.FaultProof.smtRoot x0 x2 x4
+```
+
+## LegalKernel.FaultProof.adjacent_divBelow_ne
+status: approved
+```lean
+∀ (x0 x1 x2 : ByteArray) (x3 : Nat),
+  LegalKernel.FaultProof.pathLess x0 x1 = Bool.true →
+    LegalKernel.FaultProof.pathLess x1 x2 = Bool.true →
+      LegalKernel.FaultProof.divBelow LegalKernel.FaultProof.smtDepth x0 x1 = Option.some x3 →
+        LegalKernel.FaultProof.divBelow LegalKernel.FaultProof.smtDepth x1 x2 ≠ Option.some x3
+```
+
+## LegalKernel.FaultProof.pathLess_total
+status: baseline
+```lean
+∀ (x0 x1 : ByteArray),
+  LegalKernel.FaultProof.divBelow LegalKernel.FaultProof.smtDepth x0 x1 ≠ Option.none →
+    LegalKernel.FaultProof.pathLess x0 x1 = Bool.false →
+      LegalKernel.FaultProof.pathLess x1 x0 = Bool.true
+```
+
+## LegalKernel.FaultProof.pathLess_trans
+status: baseline
+```lean
+∀ (x0 x1 x2 : ByteArray),
+  LegalKernel.FaultProof.pathLess x0 x1 = Bool.true →
+    LegalKernel.FaultProof.pathLess x1 x2 = Bool.true →
+      LegalKernel.FaultProof.pathLess x0 x2 = Bool.true
+```
+
+## LegalKernel.FaultProof.frontierShapeOk_nil_of_cons
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray} (x1 : LegalKernel.FaultProof.CellTag)
+  (x2 : List LegalKernel.FaultProof.CellTag),
+  LegalKernel.FaultProof.frontierShapeOk x0 (x1 :: x2) [] = Bool.false
+```
+
+## LegalKernel.FaultProof.keysSeparated_cellTags
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : List LegalKernel.FaultProof.CellTag), LegalKernel.FaultProof.KeysSeparated x0 x2
+```
+
+## LegalKernel.FaultProof.pathSorted_frontierOf
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : List LegalKernel.FaultProof.CellTag),
+      LegalKernel.FaultProof.pathSorted x0 (LegalKernel.FaultProof.frontierOf x0 x2) = Bool.true
+```
+
+## LegalKernel.FaultProof.frontierOf_keys_nodup
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : List LegalKernel.FaultProof.CellTag),
+      (List.map (LegalKernel.FaultProof.smtCellKey x0)
+          (LegalKernel.FaultProof.frontierOf x0 x2)).Nodup
+```
+
+## LegalKernel.FaultProof.smtRoot_perm_of_eq_under_collision_free
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : Nat) (x3 x4 : LegalKernel.FaultProof.SmtEntries),
+      LegalKernel.FaultProof.BitsDistinctBelow x2 x3 →
+        LegalKernel.FaultProof.BitsDistinctBelow x2 x4 →
+          (∀ (x7 : ByteArray × ByteArray), x7 ∈ x3 → x7.fst.size = 32) →
+            (∀ (x8 : ByteArray × ByteArray), x8 ∈ x4 → x8.fst.size = 32) →
+              LegalKernel.Bridge.CollisionFreeOn
+                  (LegalKernel.FaultProof.smtPreimages x0 x2 x3 ++
+                    LegalKernel.FaultProof.smtPreimages x0 x2 x4)
+                  (LegalKernel.FaultProof.cutHash x0) →
+                LegalKernel.FaultProof.smtRoot x0 x2 x3 = LegalKernel.FaultProof.smtRoot x0 x2 x4 →
+                  List.Perm x3 x4
+```
+
+## LegalKernel.FaultProof.multiSiblings_congr
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ {x2 : Type} (x3 : Nat) (x4 x5 : LegalKernel.FaultProof.SmtEntries)
+      (x6 : List (ByteArray × x2)),
+      LegalKernel.FaultProof.AgreeOffOpened x6 x4 x5 →
+        LegalKernel.FaultProof.BitsDistinctBelow x3 x4 →
+          LegalKernel.FaultProof.BitsDistinctBelow x3 x5 →
+            LegalKernel.FaultProof.multiSiblings x0 x3 x4 x6 =
+              LegalKernel.FaultProof.multiSiblings x0 x3 x5 x6
+```
+
+## LegalKernel.FaultProof.multiSiblings_key_congr
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray} {x1 x2 : Type} (x3 : Nat) (x4 : LegalKernel.FaultProof.SmtEntries)
+  (x5 : List (ByteArray × x1)) (x6 : List (ByteArray × x2)),
+  List.map Prod.fst x5 = List.map Prod.fst x6 →
+    LegalKernel.FaultProof.multiSiblings x0 x3 x4 x5 =
+      LegalKernel.FaultProof.multiSiblings x0 x3 x4 x6
+```
+
+## LegalKernel.FaultProof.commitExtendedStateWith_determines_cells
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 x3 : LegalKernel.Authority.ExtendedState),
+      LegalKernel.FaultProof.StateCellsWellFormed x2 →
+        LegalKernel.FaultProof.StateCellsWellFormed x3 →
+          LegalKernel.Bridge.CollisionFreeOn
+              (LegalKernel.FaultProof.stateCommitSmtPreimages x0 x2 x3)
+              (LegalKernel.FaultProof.cutHash x0) →
+            LegalKernel.FaultProof.commitExtendedStateWith x0 x2 =
+                LegalKernel.FaultProof.commitExtendedStateWith x0 x3 →
+              ∀ (x8 : LegalKernel.FaultProof.CellTag),
+                LegalKernel.FaultProof.getCellValue x2 x8 =
+                  LegalKernel.FaultProof.getCellValue x3 x8
+```
+
+## LegalKernel.FaultProof.commitExtendedStateWith_eq_of_cells_agree
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 x3 : LegalKernel.Authority.ExtendedState),
+      LegalKernel.FaultProof.BitsDistinctBelow LegalKernel.FaultProof.smtDepth
+          (LegalKernel.FaultProof.stateCellEntries x0 x2) →
+        LegalKernel.FaultProof.BitsDistinctBelow LegalKernel.FaultProof.smtDepth
+            (LegalKernel.FaultProof.stateCellEntries x0 x3) →
+          (∀ (x6 : LegalKernel.FaultProof.CellTag),
+              LegalKernel.FaultProof.getCellValue x2 x6 =
+                LegalKernel.FaultProof.getCellValue x3 x6) →
+            LegalKernel.FaultProof.commitExtendedStateWith x0 x2 =
+              LegalKernel.FaultProof.commitExtendedStateWith x0 x3
+```
+
+## LegalKernel.FaultProof.getCellValue_setCell_ne
+status: baseline
+```lean
+∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 x2 : LegalKernel.FaultProof.CellTag)
+  (x3 : ByteArray),
+  x1 ≠ x2 →
+    LegalKernel.FaultProof.getCellValue (LegalKernel.FaultProof.setCell x0 x2 x3) x1 =
+      LegalKernel.FaultProof.getCellValue x0 x1
+```
+
+## LegalKernel.FaultProof.getCellValue_setCell_getCellValue
+status: baseline
+```lean
+∀ (x0 x1 : LegalKernel.Authority.ExtendedState) (x2 : LegalKernel.FaultProof.CellTag),
+  LegalKernel.FaultProof.ExtendedState.CanonicalBounds x1 →
+    (x2.appendOnly = Bool.true →
+        LegalKernel.FaultProof.getCellValue x1 x2 = LegalKernel.FaultProof.canonicalAbsentValue x2 →
+          LegalKernel.FaultProof.getCellValue x0 x2 =
+            LegalKernel.FaultProof.canonicalAbsentValue x2) →
+      LegalKernel.FaultProof.getCellValue
+          (LegalKernel.FaultProof.setCell x0 x2 (LegalKernel.FaultProof.getCellValue x1 x2)) x2 =
+        LegalKernel.FaultProof.getCellValue x1 x2
+```
+
+## LegalKernel.FaultProof.writeSetComplete_stepFunction
+status: approved
+```lean
+∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 : LegalKernel.Authority.SignedAction) (x2 : Nat),
+  LegalKernel.FaultProof.WriteSetComplete x0 (LegalKernel.FaultProof.stepFunction x0 x1 x2)
+    x1.action x1.signer
+```
+
+## LegalKernel.FaultProof.incrementalRoot_eq_commitExtendedState
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Authority.ExtendedState) (x3 : LegalKernel.Authority.SignedAction)
+      (x4 : Nat),
+      LegalKernel.FaultProof.KeyInjectiveOn x0
+          (LegalKernel.Authority.Action.writeCellsAt x2 x3.action x3.signer ++
+            LegalKernel.FaultProof.stateCellTags x2) →
+        (LegalKernel.FaultProof.stepTree x0 x2 (LegalKernel.FaultProof.stepFunction x2 x3 x4) x3
+              (LegalKernel.FaultProof.stateTree x0 x2)).hash =
+          LegalKernel.FaultProof.commitExtendedStateWith x0
+            (LegalKernel.FaultProof.stepFunction x2 x3 x4)
+```
+
+## LegalKernel.FaultProof.balancesBounded_apply_impl
+status: baseline
+```lean
+∀ (x0 : LegalKernel.Authority.Action) (x1 : LegalKernel.ActorId) (x2 : LegalKernel.State),
+  (∀ (x3 : LegalKernel.ResourceId) (x4 : LegalKernel.ActorId),
+      LegalKernel.getBalance x2 x3 x4 < LegalKernel.Laws.maxAmount) →
+    (x0.toTransition x1).pre x2 →
+      ∀ (x5 : LegalKernel.ResourceId) (x6 : LegalKernel.ActorId),
+        LegalKernel.getBalance ((x0.toTransition x1).apply_impl x2) x5 x6 <
+          LegalKernel.Laws.maxAmount
+```
+
+## LegalKernel.FaultProof.expectsNonce_le_of_reachableIn
+status: baseline
+```lean
+∀ {x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
+  {x1 : LegalKernel.Authority.AuthorityPolicy} {x2 : ByteArray} {x3 : Nat}
+  {x4 x5 : LegalKernel.Authority.ExtendedState},
+  LegalKernel.FaultProof.AdmissibleReachableIn x0 x1 x2 x3 x4 x5 →
+    ∀ (x7 : LegalKernel.ActorId),
+      LegalKernel.Authority.expectsNonce x5 x7 ≤ LegalKernel.Authority.expectsNonce x4 x7 + x3
+```
+
+## LegalKernel.FaultProof.canonicalBounds_base_amt_of_reachable
+status: baseline
+```lean
+∀ {x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
+  {x1 : LegalKernel.Authority.AuthorityPolicy} {x2 : ByteArray}
+  {x3 x4 : LegalKernel.Authority.ExtendedState},
+  LegalKernel.FaultProof.BalancesBounded x3 →
+    LegalKernel.FaultProof.AdmissibleReachable x0 x1 x2 x3 x4 →
+      ∀ (x7 : LegalKernel.ResourceId × LegalKernel.BalanceMap),
+        x7 ∈ x4.base.balances.toList →
+          ∀ (x9 : LegalKernel.ActorId × LegalKernel.Amount),
+            x9 ∈ Std.TreeMap.toList x7.snd → x9.snd < 256 ^ 32
+```
+
 ## LegalKernel.Encoding.BalanceMap.encode_injective
 status: baseline
 ```lean
@@ -346,43 +627,6 @@ status: baseline
     False
 ```
 
-## LegalKernel.FaultProof.balancesBounded_apply_impl
-status: baseline
-```lean
-∀ (x0 : LegalKernel.Authority.Action) (x1 : LegalKernel.ActorId) (x2 : LegalKernel.State),
-  (∀ (x3 : LegalKernel.ResourceId) (x4 : LegalKernel.ActorId),
-      LegalKernel.getBalance x2 x3 x4 < LegalKernel.Laws.maxAmount) →
-    (x0.toTransition x1).pre x2 →
-      ∀ (x5 : LegalKernel.ResourceId) (x6 : LegalKernel.ActorId),
-        LegalKernel.getBalance ((x0.toTransition x1).apply_impl x2) x5 x6 <
-          LegalKernel.Laws.maxAmount
-```
-
-## LegalKernel.FaultProof.expectsNonce_le_of_reachableIn
-status: baseline
-```lean
-∀ {x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
-  {x1 : LegalKernel.Authority.AuthorityPolicy} {x2 : ByteArray} {x3 : Nat}
-  {x4 x5 : LegalKernel.Authority.ExtendedState},
-  LegalKernel.FaultProof.AdmissibleReachableIn x0 x1 x2 x3 x4 x5 →
-    ∀ (x7 : LegalKernel.ActorId),
-      LegalKernel.Authority.expectsNonce x5 x7 ≤ LegalKernel.Authority.expectsNonce x4 x7 + x3
-```
-
-## LegalKernel.FaultProof.canonicalBounds_base_amt_of_reachable
-status: baseline
-```lean
-∀ {x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
-  {x1 : LegalKernel.Authority.AuthorityPolicy} {x2 : ByteArray}
-  {x3 x4 : LegalKernel.Authority.ExtendedState},
-  LegalKernel.FaultProof.BalancesBounded x3 →
-    LegalKernel.FaultProof.AdmissibleReachable x0 x1 x2 x3 x4 →
-      ∀ (x7 : LegalKernel.ResourceId × LegalKernel.BalanceMap),
-        x7 ∈ x4.base.balances.toList →
-          ∀ (x9 : LegalKernel.ActorId × LegalKernel.Amount),
-            x9 ∈ Std.TreeMap.toList x7.snd → x9.snd < 256 ^ 32
-```
-
 ## LegalKernel.Runtime.ext_impl_noop_if_not_pre
 status: approved
 ```lean
@@ -418,147 +662,6 @@ status: proposed
     ∃ x6,
       x6.pre (x1.withAdvancedEpoch x3) ∧
         x2 = LegalKernel.Runtime.ext_step_impl (x1.withAdvancedEpoch x3) x6
-```
-
-## LegalKernel.Bridge.eip712Wrap_injective
-status: proposed
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 x3 : LegalKernel.Bridge.Eip712Message) (x4 : ByteArray),
-      LegalKernel.Bridge.CollisionFreeOn (LegalKernel.Bridge.eip712WrapPreimages x0 x2 x3) x0 →
-        LegalKernel.Bridge.eip712Wrap x0 x2 x4 = LegalKernel.Bridge.eip712Wrap x0 x3 x4 →
-          x2.signInput = x3.signInput
-```
-
-## LegalKernel.FaultProof.smtRoot_perm
-status: proposed
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 : Nat) (x3 x4 : LegalKernel.FaultProof.SmtEntries),
-      List.Perm x3 x4 →
-        LegalKernel.FaultProof.BitsDistinctBelow x2 x3 →
-          LegalKernel.FaultProof.smtRoot x0 x2 x3 = LegalKernel.FaultProof.smtRoot x0 x2 x4
-```
-
-## LegalKernel.FaultProof.smtRoot_perm_of_eq_under_collision_free
-status: proposed
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 : Nat) (x3 x4 : LegalKernel.FaultProof.SmtEntries),
-      LegalKernel.FaultProof.BitsDistinctBelow x2 x3 →
-        LegalKernel.FaultProof.BitsDistinctBelow x2 x4 →
-          (∀ (x7 : ByteArray × ByteArray), x7 ∈ x3 → x7.fst.size = 32) →
-            (∀ (x8 : ByteArray × ByteArray), x8 ∈ x4 → x8.fst.size = 32) →
-              LegalKernel.Bridge.CollisionFreeOn
-                  (LegalKernel.FaultProof.smtPreimages x0 x2 x3 ++
-                    LegalKernel.FaultProof.smtPreimages x0 x2 x4)
-                  (LegalKernel.FaultProof.cutHash x0) →
-                LegalKernel.FaultProof.smtRoot x0 x2 x3 = LegalKernel.FaultProof.smtRoot x0 x2 x4 →
-                  List.Perm x3 x4
-```
-
-## LegalKernel.Bridge.verifyProof_complete
-status: baseline
-```lean
-∀ (x0 : ByteArray → ByteArray) (x1 : LegalKernel.Bridge.BridgeState)
-  (x2 : LegalKernel.Bridge.WithdrawalId) (x3 : LegalKernel.Bridge.PendingWithdrawal),
-  x1.pending[x2]? = Option.some x3 →
-    LegalKernel.Bridge.verifyProof x0 (LegalKernel.Bridge.constructProof x0 x1 x2)
-        (LegalKernel.Bridge.withdrawalRoot x0 x1) =
-      Bool.true
-```
-
-## LegalKernel.Bridge.verifyProof_sound
-status: proposed
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 : LegalKernel.Bridge.BridgeState) (x3 : LegalKernel.Bridge.WithdrawalProof),
-      LegalKernel.Bridge.CollisionFreeOn
-          (LegalKernel.Bridge.verifyProofPreimages x0 x3.index x3.leaf x3.siblings.toList
-              LegalKernel.Bridge.smtHeight ++
-            LegalKernel.Bridge.verifyProofPreimages x0 x3.index
-              (LegalKernel.Bridge.constructProof x0 x2 x3.index).leaf
-              (LegalKernel.Bridge.constructProof x0 x2 x3.index).siblings.toList
-              LegalKernel.Bridge.smtHeight)
-          x0 →
-        x3.leaf.size = (LegalKernel.Bridge.constructProof x0 x2 x3.index).leaf.size →
-          LegalKernel.Bridge.siblingsHaveMatchingSizes x3.siblings.toList
-              (LegalKernel.Bridge.constructProof x0 x2 x3.index).siblings.toList →
-            LegalKernel.Bridge.verifyProof x0 x3 (LegalKernel.Bridge.withdrawalRoot x0 x2) =
-                Bool.true →
-              x3.leaf = (LegalKernel.Bridge.constructProof x0 x2 x3.index).leaf ∧
-                x3.siblings = (LegalKernel.Bridge.constructProof x0 x2 x3.index).siblings
-```
-
-## LegalKernel.FaultProof.commitExtendedStateWith_determines_cells
-status: proposed
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 x3 : LegalKernel.Authority.ExtendedState),
-      LegalKernel.FaultProof.StateCellsWellFormed x2 →
-        LegalKernel.FaultProof.StateCellsWellFormed x3 →
-          LegalKernel.Bridge.CollisionFreeOn
-              (LegalKernel.FaultProof.stateCommitSmtPreimages x0 x2 x3)
-              (LegalKernel.FaultProof.cutHash x0) →
-            LegalKernel.FaultProof.commitExtendedStateWith x0 x2 =
-                LegalKernel.FaultProof.commitExtendedStateWith x0 x3 →
-              ∀ (x8 : LegalKernel.FaultProof.CellTag),
-                LegalKernel.FaultProof.getCellValue x2 x8 =
-                  LegalKernel.FaultProof.getCellValue x3 x8
-```
-
-## LegalKernel.FaultProof.commitExtendedStateWith_eq_of_cells_agree
-status: proposed
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 x3 : LegalKernel.Authority.ExtendedState),
-      LegalKernel.FaultProof.BitsDistinctBelow LegalKernel.FaultProof.smtDepth
-          (LegalKernel.FaultProof.stateCellEntries x0 x2) →
-        LegalKernel.FaultProof.BitsDistinctBelow LegalKernel.FaultProof.smtDepth
-            (LegalKernel.FaultProof.stateCellEntries x0 x3) →
-          (∀ (x6 : LegalKernel.FaultProof.CellTag),
-              LegalKernel.FaultProof.getCellValue x2 x6 =
-                LegalKernel.FaultProof.getCellValue x3 x6) →
-            LegalKernel.FaultProof.commitExtendedStateWith x0 x2 =
-              LegalKernel.FaultProof.commitExtendedStateWith x0 x3
-```
-
-## LegalKernel.FaultProof.getCellValue_setCell_ne
-status: baseline
-```lean
-∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 x2 : LegalKernel.FaultProof.CellTag)
-  (x3 : ByteArray),
-  x1 ≠ x2 →
-    LegalKernel.FaultProof.getCellValue (LegalKernel.FaultProof.setCell x0 x2 x3) x1 =
-      LegalKernel.FaultProof.getCellValue x0 x1
-```
-
-## LegalKernel.FaultProof.getCellValue_setCell_getCellValue
-status: baseline
-```lean
-∀ (x0 x1 : LegalKernel.Authority.ExtendedState) (x2 : LegalKernel.FaultProof.CellTag),
-  LegalKernel.FaultProof.ExtendedState.CanonicalBounds x1 →
-    (x2.appendOnly = Bool.true →
-        LegalKernel.FaultProof.getCellValue x1 x2 = LegalKernel.FaultProof.canonicalAbsentValue x2 →
-          LegalKernel.FaultProof.getCellValue x0 x2 =
-            LegalKernel.FaultProof.canonicalAbsentValue x2) →
-      LegalKernel.FaultProof.getCellValue
-          (LegalKernel.FaultProof.setCell x0 x2 (LegalKernel.FaultProof.getCellValue x1 x2)) x2 =
-        LegalKernel.FaultProof.getCellValue x1 x2
-```
-
-## LegalKernel.FaultProof.writeSetComplete_stepFunction
-status: approved
-```lean
-∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 : LegalKernel.Authority.SignedAction) (x2 : Nat),
-  LegalKernel.FaultProof.WriteSetComplete x0 (LegalKernel.FaultProof.stepFunction x0 x1 x2)
-    x1.action x1.signer
 ```
 
 ## LegalKernel.Runtime.stateCellsWellFormed_of_runtimeReachable
@@ -662,30 +765,6 @@ status: approved
           LegalKernel.getBalance x6.state.base x3 LegalKernel.Bridge.gasPoolActor ≤
             LegalKernel.getBalance x7.state.base x3 LegalKernel.Bridge.gasPoolActor +
               (x7.idx - x6.idx) * LegalKernel.Bridge.pricedDrainCap x1 x2 x0.pricing x3
-```
-
-## LegalKernel.FaultProof.multiSiblings_congr
-status: proposed
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ {x2 : Type} (x3 : Nat) (x4 x5 : LegalKernel.FaultProof.SmtEntries)
-      (x6 : List (ByteArray × x2)),
-      LegalKernel.FaultProof.AgreeOffOpened x6 x4 x5 →
-        LegalKernel.FaultProof.BitsDistinctBelow x3 x4 →
-          LegalKernel.FaultProof.BitsDistinctBelow x3 x5 →
-            LegalKernel.FaultProof.multiSiblings x0 x3 x4 x6 =
-              LegalKernel.FaultProof.multiSiblings x0 x3 x5 x6
-```
-
-## LegalKernel.FaultProof.multiSiblings_key_congr
-status: proposed
-```lean
-∀ {x0 : ByteArray → ByteArray} {x1 x2 : Type} (x3 : Nat) (x4 : LegalKernel.FaultProof.SmtEntries)
-  (x5 : List (ByteArray × x1)) (x6 : List (ByteArray × x2)),
-  List.map Prod.fst x5 = List.map Prod.fst x6 →
-    LegalKernel.FaultProof.multiSiblings x0 x3 x4 x5 =
-      LegalKernel.FaultProof.multiSiblings x0 x3 x4 x6
 ```
 
 ## LegalKernel.FaultProof.expandMultiProof_buildMultiProof
@@ -798,69 +877,6 @@ status: proposed
                               Option.some
                                 (LegalKernel.FaultProof.smtRoot x0 LegalKernel.FaultProof.smtDepth
                                   x4)
-```
-
-## LegalKernel.FaultProof.adjacent_divBelow_ne
-status: approved
-```lean
-∀ (x0 x1 x2 : ByteArray) (x3 : Nat),
-  LegalKernel.FaultProof.pathLess x0 x1 = Bool.true →
-    LegalKernel.FaultProof.pathLess x1 x2 = Bool.true →
-      LegalKernel.FaultProof.divBelow LegalKernel.FaultProof.smtDepth x0 x1 = Option.some x3 →
-        LegalKernel.FaultProof.divBelow LegalKernel.FaultProof.smtDepth x1 x2 ≠ Option.some x3
-```
-
-## LegalKernel.FaultProof.pathLess_total
-status: baseline
-```lean
-∀ (x0 x1 : ByteArray),
-  LegalKernel.FaultProof.divBelow LegalKernel.FaultProof.smtDepth x0 x1 ≠ Option.none →
-    LegalKernel.FaultProof.pathLess x0 x1 = Bool.false →
-      LegalKernel.FaultProof.pathLess x1 x0 = Bool.true
-```
-
-## LegalKernel.FaultProof.pathLess_trans
-status: baseline
-```lean
-∀ (x0 x1 x2 : ByteArray),
-  LegalKernel.FaultProof.pathLess x0 x1 = Bool.true →
-    LegalKernel.FaultProof.pathLess x1 x2 = Bool.true →
-      LegalKernel.FaultProof.pathLess x0 x2 = Bool.true
-```
-
-## LegalKernel.FaultProof.frontierShapeOk_nil_of_cons
-status: proposed
-```lean
-∀ {x0 : ByteArray → ByteArray} (x1 : LegalKernel.FaultProof.CellTag)
-  (x2 : List LegalKernel.FaultProof.CellTag),
-  LegalKernel.FaultProof.frontierShapeOk x0 (x1 :: x2) [] = Bool.false
-```
-
-## LegalKernel.FaultProof.keysSeparated_cellTags
-status: proposed
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 : List LegalKernel.FaultProof.CellTag), LegalKernel.FaultProof.KeysSeparated x0 x2
-```
-
-## LegalKernel.FaultProof.pathSorted_frontierOf
-status: proposed
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 : List LegalKernel.FaultProof.CellTag),
-      LegalKernel.FaultProof.pathSorted x0 (LegalKernel.FaultProof.frontierOf x0 x2) = Bool.true
-```
-
-## LegalKernel.FaultProof.frontierOf_keys_nodup
-status: proposed
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 : List LegalKernel.FaultProof.CellTag),
-      (List.map (LegalKernel.FaultProof.smtCellKey x0)
-          (LegalKernel.FaultProof.frontierOf x0 x2)).Nodup
 ```
 
 ## LegalKernel.FaultProof.multiFold_eq_commit_pre
@@ -1178,22 +1194,6 @@ status: proposed
                                           status := LegalKernel.FaultProof.GameStatus.sequencerWon,
                                           deploymentId := x6.deploymentId,
                                           actionsRoot := x6.actionsRoot }
-```
-
-## LegalKernel.FaultProof.incrementalRoot_eq_commitExtendedState
-status: proposed
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 : LegalKernel.Authority.ExtendedState) (x3 : LegalKernel.Authority.SignedAction)
-      (x4 : Nat),
-      LegalKernel.FaultProof.KeyInjectiveOn x0
-          (LegalKernel.Authority.Action.writeCellsAt x2 x3.action x3.signer ++
-            LegalKernel.FaultProof.stateCellTags x2) →
-        (LegalKernel.FaultProof.stepTree x0 x2 x3 x4
-              (LegalKernel.FaultProof.stateTree x0 x2)).hash =
-          LegalKernel.FaultProof.commitExtendedStateWith x0
-            (LegalKernel.FaultProof.stepFunction x2 x3 x4)
 ```
 
 ## LegalKernel.impl_refines_spec

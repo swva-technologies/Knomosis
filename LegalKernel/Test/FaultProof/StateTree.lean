@@ -39,7 +39,7 @@ def tests : List TestCase :=
           "the corpus reaches every live action kind"
         for c in cases do
           let post := stepFunction c.es c.st c.idx
-          let tree := stepTree hashBytes c.es c.st c.idx (stateTree hashBytes c.es)
+          let tree := stepTree hashBytes c.es post c.st (stateTree hashBytes c.es)
           assert (tree.hash == commitExtendedState post)
             s!"kind {c.st.action.tag}: the incremental root is the published one"
           assert (shape tree == shape (stateTree hashBytes post))

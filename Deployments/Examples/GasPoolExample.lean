@@ -347,8 +347,8 @@ def runGasPoolExample : IO UInt32 := do
   let tmp := s!"/tmp/knomosis-gas-pool-demo-{(← IO.monoNanosNow)}.log"
   let logPath := System.FilePath.mk tmp
   let rs0 : RuntimeState :=
-    { policy       := examplePolicy
-    , state        := exampleState
+    { CommittedState.of exampleState with
+      policy       := examplePolicy
     , prevHash     := zeroHash
     , logIndex     := 0
     , logPath      := logPath
@@ -366,14 +366,14 @@ def runGasPoolExample : IO UInt32 := do
     let (entries, _, _) ← readAllEntries logPath
     match replayWith exampleVerify exampleDeploymentId examplePolicy exampleState entries with
     | .ok replayed =>
-      let hashesAgree := (hashEncodable replayed).toList = (hashEncodable fs).toList
+      let rootsAgree := replayed.root = rsFinal.root
       (try IO.FS.removeFile logPath catch _ => pure ())
-      if hashesAgree then
-        IO.println "  replay round-trip: state hash matches ✓"
+      if rootsAgree then
+        IO.println "  replay round-trip: state root matches ✓"
         IO.println "gas-pool-demo: PASS"
         return 0
       else
-        IO.eprintln "gas-pool-demo: replay state-hash MISMATCH"
+        IO.eprintln "gas-pool-demo: replay state-root MISMATCH"
         return 1
     | .error e =>
       (try IO.FS.removeFile logPath catch _ => pure ())

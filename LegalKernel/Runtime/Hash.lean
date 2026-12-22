@@ -57,12 +57,12 @@ This is sufficient for:
     pre-image, not a collision, and torn-write detection only needs
     to distinguish the truncation point from a complete frame.
   * **Replay verification.**  WU 5.5 compares the runtime's
-    on-the-fly state hash with the replay tool's recomputed hash;
+    on-the-fly state root with the replay tool's recomputed root;
     both call into the same Lean function, so any discrepancy
     indicates a non-deterministic computation (a kernel bug), not a
     hash collision.
   * **Snapshot identification.**  WU 5.12's snapshots are identified
-    by their state hash; the same in-Lean-only verification applies.
+    by their state root; the same in-Lean-only verification applies.
 
 The fallback is **NOT** sufficient for adversarial settings (an
 attacker could construct two `LogEntry`s with the same `LogEntryHash`
@@ -216,22 +216,13 @@ opaque hashStreamDigest (bs : Stream) : Digest
 opaque hashDigest (bs : ByteArray) : Digest
 
 /-- Hash a byte stream and return the 32-byte `ContentHash`.
-    Top-level entry point used by `Runtime/LogFile.lean`,
-    `Runtime/Replay.lean`, and `Runtime/Snapshot.lean`. -/
+    `LogEntry.hash` (`Runtime/LogFile.lean`) chains the log with it. -/
 def hashStream (bs : Stream) : ContentHash :=
   (hashStreamDigest bs).bytes
 
 /-- Hash a `ByteArray` and return the 32-byte `ContentHash`. -/
 def hashBytes (bs : ByteArray) : ContentHash :=
   (hashDigest bs).bytes
-
-/-- Hash an `Encodable` value via its CBE bytes.  Convenience wrapper
-    that composes `Encodable.encode` with `hashStream`.  Avoids the
-    `Stream → ByteArray → List` round-trip that `hashBytes` would
-    require (`hashStream` operates directly on the encoder's
-    `List UInt8` output). -/
-def hashEncodable {T : Type} [Encodable T] (v : T) : ContentHash :=
-  hashStream (Encodable.encode v)
 
 /-! ## The empty / "zero" content hash
 

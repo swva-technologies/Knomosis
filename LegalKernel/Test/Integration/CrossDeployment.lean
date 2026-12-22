@@ -156,8 +156,8 @@ def bootstrapVerifiesNonEmptyLogUnderItsDeploymentId : TestCase := {
         -- policy admits nothing.
       , budgetPolicy := .bounded 5 1 1 0 }
     let rs0 : RuntimeState :=
-      { policy       := AuthorityPolicy.unrestricted
-      , state        := genesis
+      { CommittedState.of genesis with
+        policy       := AuthorityPolicy.unrestricted
       , prevHash     := zeroHash
       , logIndex     := 0
       , logPath      := path
@@ -212,7 +212,7 @@ def replayWithAPI : TestCase := {
   body := do
     let _proof : (PublicKey → ByteArray → Signature → Bool) → ByteArray →
                  AuthorityPolicy → ExtendedState → List LogEntry →
-                 Except ReplayError ExtendedState :=
+                 Except ReplayError CommittedState :=
       replayWith
     pure ()
 }

@@ -155,7 +155,7 @@ fn gas_pool_process_sidecar_and_replay_cross_check() {
 }
 
 /// The gas-pool genesis (with the `gasPoolPolicy` declaration) yields a
-/// DIFFERENT bootstrap state hash than the plain genesis — confirming
+/// DIFFERENT bootstrap state root than the plain genesis — confirming
 /// the CLI flags actually wire the genesis (not a no-op).
 #[test]
 fn gas_pool_genesis_distinct_from_plain() {
@@ -189,23 +189,23 @@ fn gas_pool_genesis_distinct_from_plain() {
         .expect("spawn knomosis bootstrap (plain)");
     assert!(gp_out.status.success() && plain_out.status.success());
 
-    // The "state hash:" line differs between the two genesis shapes.
+    // The "state root:" line differs between the two genesis shapes.
     let gp = String::from_utf8_lossy(&gp_out.stdout);
     let plain = String::from_utf8_lossy(&plain_out.stdout);
     let line = |s: &str| -> String {
         s.lines()
-            .find(|l| l.contains("state hash:"))
+            .find(|l| l.contains("state root:"))
             .unwrap_or("")
             .to_string()
     };
-    let gp_hash = line(&gp);
-    let plain_hash = line(&plain);
+    let gp_root = line(&gp);
+    let plain_root = line(&plain);
     assert!(
-        !gp_hash.is_empty(),
-        "gas-pool bootstrap printed no state hash"
+        !gp_root.is_empty(),
+        "gas-pool bootstrap printed no state root"
     );
     assert_ne!(
-        gp_hash, plain_hash,
+        gp_root, plain_root,
         "gas-pool genesis must differ from the plain genesis (wiring is not a no-op)"
     );
 }

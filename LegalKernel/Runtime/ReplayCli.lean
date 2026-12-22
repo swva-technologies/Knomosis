@@ -46,7 +46,7 @@ def usage : IO UInt32 := do
   IO.println ""
   IO.println "Replays LOG (an append-only Knomosis log file) against the empty"
   IO.println "genesis state (or, if SNAPSHOT is given, against the snapshot's"
-  IO.println "starting state) and prints the final state hash."
+  IO.println "starting state) and prints the final state root."
   IO.println ""
   IO.println "Audit-3.1: by default, knomosis-replay refuses to run with the"
   IO.println "Lean fallback hash (FNV-1a-64 padded to 32) because the"
@@ -119,12 +119,12 @@ def runReplay (logPath : System.FilePath)
     | .ok c => pure c
   let run := cfg.runtimeConfig deploymentId
   -- Step 1: optionally load the snapshot.  Fail fast on error.
-  -- The seed triple is (seedHash, seedState, snapLogIndex); snapLogIndex
+  -- The seed triple is (seedHash, seed, snapLogIndex); snapLogIndex
   -- is 0 when no snapshot is provided, otherwise the snapshot's
   -- recorded `logIndex` (used to slice the log to post-snapshot entries).
-  let seedResult : Except String (ContentHash × ExtendedState × Nat) ←
+  let seedResult : Except String (ContentHash × CommittedState × Nat) ←
     match snapshotPath with
-    | none => pure (Except.ok (zeroHash, cfg.genesis, 0))
+    | none => pure (Except.ok (zeroHash, .of cfg.genesis, 0))
     | some p => do
       match requiredAttestor with
       -- AR.3.2 / M-2: `--require-attestation <pk-hex>` was documented in
@@ -168,7 +168,7 @@ def runReplay (logPath : System.FilePath)
   | Except.error msg =>
     IO.println msg
     pure 1
-  | Except.ok (seedHash, seedState, snapLogIndex) =>
+  | Except.ok (seedHash, seed, snapLogIndex) =>
     -- Step 2: read the log.
     let (entries, _, frameErr?) ← readAllEntries logPath
     if let some _ := frameErr? then
@@ -185,10 +185,9 @@ def runReplay (logPath : System.FilePath)
       -- only the policy and price list apply; `snapLogIndex` is the
       -- absolute start index, so epochs advance from the right base.
       match replayFromSeedWith run.verify run.deploymentId run.policy seedHash
-              seedState tail snapLogIndex run.pricing with
+              seed tail snapLogIndex run.pricing with
       | .ok finalState =>
-        let h := hashEncodable finalState
-        IO.println s!"OK {bytesHex h} via={hashImplementationIdentifier ()}"
+        IO.println s!"OK {bytesHex finalState.root} via={hashImplementationIdentifier ()}"
         pure 0
       | .error e =>
         IO.println s!"REPLAY_ERROR {repr e}"

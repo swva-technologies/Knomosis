@@ -83,7 +83,8 @@ def processInadmissible : TestCase := {
     if (← path.pathExists) then
       IO.FS.removeFile path
     let rs : RuntimeState :=
-      { policy := policy, state := genesis, prevHash := zeroHash
+      { CommittedState.of genesis with
+        policy := policy, prevHash := zeroHash
       , logIndex := 0, logPath := path
       , deploymentId := ByteArray.empty }
     match (← processSignedAction rs transferAction) with
@@ -108,7 +109,8 @@ def processBatchAllReject : TestCase := {
     if (← path.pathExists) then
       IO.FS.removeFile path
     let rs : RuntimeState :=
-      { policy := policy, state := genesis, prevHash := zeroHash
+      { CommittedState.of genesis with
+        policy := policy, prevHash := zeroHash
       , logIndex := 0, logPath := path
       , deploymentId := ByteArray.empty }
     let actions := [transferAction, transferAction, transferAction]
@@ -131,7 +133,8 @@ def processPureDeterministic : TestCase := {
   body := do
     let path := System.FilePath.mk "/tmp/knomosis-test-loop-pure.bin"
     let rs : RuntimeState :=
-      { policy := policy, state := genesis, prevHash := zeroHash
+      { CommittedState.of genesis with
+        policy := policy, prevHash := zeroHash
       , logIndex := 0, logPath := path
       , deploymentId := ByteArray.empty }
     let r1 := processPure rs transferAction
@@ -149,7 +152,8 @@ def processPureRejection : TestCase := {
   body := do
     let path := System.FilePath.mk "/tmp/knomosis-test-loop-pure-rej.bin"
     let rs : RuntimeState :=
-      { policy := policy, state := genesis, prevHash := zeroHash
+      { CommittedState.of genesis with
+        policy := policy, prevHash := zeroHash
       , logIndex := 0, logPath := path
       , deploymentId := ByteArray.empty }
     match processPure rs transferAction with
@@ -195,7 +199,7 @@ def bootstrapFromSnapshotSurfacesSnapshotError : TestCase := {
     if (← path.pathExists) then
       IO.FS.removeFile path
     -- Build a tampered snapshot.
-    let snap := takeSnapshot genesis zeroHash 0
+    let snap := takeSnapshot (.of genesis) zeroHash 0
     let tampered := { snap with stateHash := hashStream [0xCC, 0xCC] }
     -- Bootstrapping from the tampered snapshot should report a
     -- `.snapshot .hashMismatch`, not a generic replay error.
@@ -240,7 +244,7 @@ def bootstrapFromSnapshotIndexOverrun : TestCase := {
     if (← path.pathExists) then
       IO.FS.removeFile path
     -- Empty log file (zero entries), but snapshot claims index 5.
-    let snap := takeSnapshot genesis zeroHash 5
+    let snap := takeSnapshot (.of genesis) zeroHash 5
     match (← bootstrapFromSnapshot policy snap path) with
     | .ok _ =>
       throw <| IO.userError "BUG: accepted overrunning snapshot"
@@ -262,12 +266,12 @@ def bootstrapFromSnapshotEmptyTail : TestCase := {
     if (← path.pathExists) then
       IO.FS.removeFile path
     -- Empty log + snap.logIndex = 0 → tail is empty, no replay needed.
-    let snap := takeSnapshot genesis zeroHash 0
+    let snap := takeSnapshot (.of genesis) zeroHash 0
     match (← bootstrapFromSnapshot policy snap path) with
     | .ok (rs, _) =>
       -- The resulting state should match the snapshot's state.
       let snapStateHash := snap.stateHash
-      let rsStateHash := hashEncodable rs.state
+      let rsStateHash := rs.root
       assertEq snapStateHash.toList rsStateHash.toList "state hash match"
       assertEq (0 : Nat) rs.logIndex "logIndex"
     | .error e =>
@@ -301,12 +305,12 @@ def bootstrapFromSnapshotDropsPreSnapEntries : TestCase := {
     appendEntry path entry2
     -- Snapshot at index 2 (after both entries), seedHash = hash of
     -- the last entry.
-    let snap := takeSnapshot genesis (LogEntry.hash entry2) 2
+    let snap := takeSnapshot (.of genesis) (LogEntry.hash entry2) 2
     match (← bootstrapFromSnapshot policy snap path) with
     | .ok (rs, _) =>
       -- Correct slicing → empty tail, snapshot state preserved.
       assertEq (2 : Nat) rs.logIndex "logIndex preserved"
-      assertEq snap.stateHash.toList (hashEncodable rs.state).toList "state matches snapshot"
+      assertEq snap.stateHash.toList rs.root.toList "state matches snapshot"
       assertEq snap.seedHash.toList rs.prevHash.toList "prevHash = snap seedHash"
     | .error (.replay (.chainBroken _)) =>
       -- This is the bug we're guarding against: pre-snapshot entries
@@ -341,7 +345,7 @@ def bootstrapFromSnapshotPartialSlice : TestCase := {
     appendEntry path entry1
     appendEntry path entry2
     -- Snapshot at index 1 (after entry1), seedHash = hash of entry1.
-    let snap := takeSnapshot genesis (LogEntry.hash entry1) 1
+    let snap := takeSnapshot (.of genesis) (LogEntry.hash entry1) 1
     match (← bootstrapFromSnapshot policy snap path) with
     | .ok _ =>
       throw <| IO.userError "BUG: replay accepted inadmissible entry2 (Verify=false)"
@@ -372,7 +376,8 @@ def processSignedActionReadsDeploymentIdField : TestCase := {
     if (← path.pathExists) then
       IO.FS.removeFile path
     let rs : RuntimeState :=
-      { policy := policy, state := genesis, prevHash := zeroHash
+      { CommittedState.of genesis with
+        policy := policy, prevHash := zeroHash
       , logIndex := 0, logPath := path
       , deploymentId := ByteArray.empty }
     -- Confirm the field is what we set it to (no surprise default).
@@ -446,7 +451,8 @@ def processPureMirrorsProcessSignedAction : TestCase := {
     let path1 := System.FilePath.mk "/tmp/knomosis-test-loop-gp3-mirror-empty.bin"
     if (← path1.pathExists) then IO.FS.removeFile path1
     runOnce
-      { policy := policy, state := genesis, prevHash := zeroHash
+      { CommittedState.of genesis with
+        policy := policy, prevHash := zeroHash
       , logIndex := 0, logPath := path1
       , deploymentId := ByteArray.empty }
     if (← path1.pathExists) then IO.FS.removeFile path1
@@ -455,7 +461,8 @@ def processPureMirrorsProcessSignedAction : TestCase := {
     let path2 := System.FilePath.mk "/tmp/knomosis-test-loop-gp3-mirror-bound.bin"
     if (← path2.pathExists) then IO.FS.removeFile path2
     runOnce
-      { policy := policy, state := genesis, prevHash := zeroHash
+      { CommittedState.of genesis with
+        policy := policy, prevHash := zeroHash
       , logIndex := 0, logPath := path2
       , deploymentId := ⟨#[0xCA, 0xFE, 0xBA, 0xBE]⟩ }
     if (← path2.pathExists) then IO.FS.removeFile path2

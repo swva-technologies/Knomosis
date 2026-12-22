@@ -58,7 +58,7 @@ def wrongAnchorRejection : TestCase := {
     -- compares against `zeroHash`.
     let encodedState : ByteArray :=
       ByteArray.mk (Encodable.encode (T := ExtendedState) ExtendedState.empty).toArray
-    let stateHash : ContentHash := hashEncodable ExtendedState.empty
+    let stateHash : ContentHash := FaultProof.commitExtendedState ExtendedState.empty
     let snap : Snapshot :=
       { encodedState := encodedState
       , stateHash    := stateHash
@@ -90,7 +90,7 @@ def correctAnchorAcceptance : TestCase := {
     -- `seedHash = zeroHash` (the correct genesis anchor).
     let encodedState : ByteArray :=
       ByteArray.mk (Encodable.encode (T := ExtendedState) ExtendedState.empty).toArray
-    let stateHash : ContentHash := hashEncodable ExtendedState.empty
+    let stateHash : ContentHash := FaultProof.commitExtendedState ExtendedState.empty
     let snap : Snapshot :=
       { encodedState := encodedState
       , stateHash    := stateHash
@@ -100,8 +100,8 @@ def correctAnchorAcceptance : TestCase := {
     | .ok (rs, _) =>
       -- The bootstrapped RuntimeState's state has the same state
       -- hash as a fresh genesis bootstrap.
-      let expectedHash := hashEncodable ExtendedState.empty
-      if (hashEncodable rs.state).data == expectedHash.data then pure ()
+      let expectedHash := FaultProof.commitExtendedState ExtendedState.empty
+      if rs.root.data == expectedHash.data then pure ()
       else throw <| IO.userError "bootstrap state hash diverged from genesis"
     | .error e =>
       throw <| IO.userError s!"correct-anchor bootstrap rejected: {repr e}"
@@ -129,7 +129,7 @@ def finalStateEqualsGenesis : TestCase := {
       ByteArray.mk (Encodable.encode (T := ExtendedState) ExtendedState.empty).toArray
     let snap : Snapshot :=
       { encodedState := encodedState
-      , stateHash    := hashEncodable ExtendedState.empty
+      , stateHash    := FaultProof.commitExtendedState ExtendedState.empty
       , seedHash     := zeroHash
       , logIndex     := 0 }
     let result2 ← bootstrapFromSnapshot AuthorityPolicy.unrestricted snap logPath
