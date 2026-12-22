@@ -1408,6 +1408,18 @@
     - file: LegalKernel/FaultProof/Game.lean
     - note: "Found while composing the verifier's soundness with the runtime's replay (GM.3). The contract and the Lean model both pass `low.idx`, the index the entry's leaf opens at"
 
+- id: REM-05
+  source: docs/planning/remediation_plan.md
+  title: "Startup cut the log at the first bad frame of any kind, so one damaged byte in the middle deleted every accepted entry after it, and the replay tools answered for the entries before it"
+  severity: major
+  status: closed
+  owner: RX.5b
+  evidence:
+    - decl: isTornAppend
+    - decl: loadAndTruncate
+    - suite: runtime-logfile
+    - note: "Found while versioning the log format. Only a torn append at the end of the file is dropped; every other bad frame refuses the log and leaves the file as it is"
+
 # ---------------------------------------------------------------- owed witnesses (TR.4)
 #
 # Headlines tagged @[headline_owed]: stated, not yet witnessed by the vacuity

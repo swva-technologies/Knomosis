@@ -97,7 +97,8 @@ def loopFoldReplayAgree : TestCase := {
       assertEq (hashEncodable rs.state).toList (hashEncodable folded.state).toList
         s!"{label}: runtimeReplay = IO loop"
       assertEq rs.logIndex folded.idx s!"{label}: fold index = log length"
-      let (entries, _, err?) ← readAllEntries (System.FilePath.mk tmp)
+      let .ok (entries, _, err?) ← readAllEntries (System.FilePath.mk tmp)
+        | throw <| IO.userError s!"{label}: the log is refused"
       assert err?.isNone s!"{label}: the log decodes cleanly"
       assertEq rs.logIndex entries.length s!"{label}: one log entry per acceptance"
       match replayWith mockVerify testDeploymentId policy genesis entries with

@@ -363,7 +363,8 @@ def runGasPoolExample : IO UInt32 := do
     IO.print (formatExampleReport fs)
     -- Replay the persisted log to confirm the genesis wiring is
     -- deterministic across the process → log → replay round-trip.
-    let (entries, _, _) ← readAllEntries logPath
+    let .ok (entries, _, _) ← readAllEntries logPath
+      | throw <| IO.userError "gas-pool-demo: the log does not read back"
     match replayWith exampleVerify exampleDeploymentId examplePolicy exampleState entries with
     | .ok replayed =>
       let rootsAgree := replayed.root = rsFinal.root

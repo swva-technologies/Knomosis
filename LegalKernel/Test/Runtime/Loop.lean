@@ -218,7 +218,7 @@ def bootstrapErrorRepr : TestCase := {
   body := do
     let r1 := repr (BootstrapError.replay (.chainBroken 0))
     let r2 := repr (BootstrapError.snapshot .hashMismatch)
-    let r3 := repr (BootstrapError.truncated .truncated)
+    let r3 := repr (BootstrapError.logCorrupt ⟨0, .badTrailer⟩)
     let r4 := repr (BootstrapError.logIndexOverrun 5 0)
     -- All four reprs should be pretty-printer distinct.
     let s1 := r1.pretty

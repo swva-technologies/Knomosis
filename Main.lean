@@ -310,6 +310,20 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
         IO.println s!"wrote final hash to {out}"
       if failures = 0 then pure 0 else pure 1
 
+/-- Read the log and hand its entries to `k`.  Warns about a torn append
+    at its end, which is not part of the log; refuses a log with any other
+    bad frame (exit 1). -/
+def withLogEntries (cmd : String) (logPath : System.FilePath)
+    (k : List LogEntry → IO UInt32) : IO UInt32 := do
+  match ← readAllEntries logPath with
+  | .error c =>
+    IO.eprintln s!"knomosis {cmd}: log refused at byte {c.offset}: {repr c.error}"
+    return 1
+  | .ok (entries, _, torn?) =>
+    if let some err := torn? then
+      IO.eprintln s!"warning: log has partial tail ({repr err})"
+    k entries
+
 /-- Subcommand: `knomosis replay LOG`.  Replays `LOG` and prints the
     final state root.  AR.2.6: `deploymentId` is threaded so the
     replay's admissibility check uses the same domain-separated
@@ -318,9 +332,7 @@ def cmdReplay (logPath : System.FilePath)
     (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
   let run := cfg.runtimeConfig deploymentId
   IO.println s!"replaying log {logPath}"
-  let (entries, _, frameErr?) ← readAllEntries logPath
-  if let some err := frameErr? then
-    IO.eprintln s!"warning: log has partial tail ({repr err})"
+  withLogEntries "replay" logPath fun entries => do
   IO.println s!"  parsed {entries.length} entries"
   match replayWith run.verify run.deploymentId run.policy cfg.genesis entries
           run.pricing with
@@ -382,9 +394,7 @@ def withReplayedPrefix (cmd : String) (logPath : System.FilePath) (idx : Nat)
     (cfg : LogConfig) (deploymentId : ByteArray)
     (k : List LogEntry → CommittedState → IO UInt32) : IO UInt32 := do
   let run := cfg.runtimeConfig deploymentId
-  let (entries, _, frameErr?) ← readAllEntries logPath
-  if let some err := frameErr? then
-    IO.eprintln s!"warning: log has partial tail ({repr err})"
+  withLogEntries cmd logPath fun entries => do
   if idx > entries.length then
     IO.eprintln s!"knomosis {cmd}: idx {idx} > log length {entries.length}"
     return 2
@@ -559,9 +569,7 @@ def cmdExportActionProof (logPath : System.FilePath)
     (prevEndStr endStr idxStr : String) : IO UInt32 := do
   match prevEndStr.toNat?, endStr.toNat?, idxStr.toNat? with
   | some prevEnd, some endIdx, some idx =>
-    let (entries, _, frameErr?) ← readAllEntries logPath
-    if let some err := frameErr? then
-      IO.eprintln s!"warning: log has partial tail ({repr err})"
+    withLogEntries "export-action-proof" logPath fun entries => do
     match LegalKernel.FaultProof.TerminateBundle.buildBatchBinding
         entries prevEnd endIdx idx with
     | none =>

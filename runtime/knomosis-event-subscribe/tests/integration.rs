@@ -36,19 +36,7 @@ use knomosis_event_subscribe::frame::{
 };
 use knomosis_event_subscribe::server::{Server, ServerConfig};
 use knomosis_event_subscribe::subscription::SubscriberRegistry;
-use knomosis_event_subscribe::tail::{
-    fnv1a64, TailReader, FRAME_MAGIC_0, FRAME_MAGIC_1, FRAME_MAGIC_2, FRAME_MAGIC_3,
-};
-
-/// Encode a single Lean-format log frame.
-fn encode_log_frame(payload: &[u8]) -> Vec<u8> {
-    let mut out = Vec::new();
-    out.extend_from_slice(&[FRAME_MAGIC_0, FRAME_MAGIC_1, FRAME_MAGIC_2, FRAME_MAGIC_3]);
-    out.extend_from_slice(&(payload.len() as u64).to_le_bytes());
-    out.extend_from_slice(payload);
-    out.extend_from_slice(&fnv1a64(payload).to_le_bytes());
-    out
-}
+use knomosis_event_subscribe::tail::{encode_frame, TailReader};
 
 /// Helper: append a log frame to the given file.
 fn append_log_frame(log_path: &std::path::Path, payload: &[u8]) {
@@ -56,8 +44,7 @@ fn append_log_frame(log_path: &std::path::Path, payload: &[u8]) {
         .append(true)
         .open(log_path)
         .expect("open log for append");
-    f.write_all(&encode_log_frame(payload))
-        .expect("write frame");
+    f.write_all(&encode_frame(payload)).expect("write frame");
     f.sync_data().expect("sync");
 }
 

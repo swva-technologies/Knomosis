@@ -43,7 +43,7 @@ use knomosis_event_subscribe::event_cache::EventCache;
 use knomosis_event_subscribe::extract::mock::{MockExtractor, MockResponse};
 use knomosis_event_subscribe::server::{Server as EventServer, ServerConfig as EventServerConfig};
 use knomosis_event_subscribe::subscription::SubscriberRegistry;
-use knomosis_event_subscribe::tail::TailReader;
+use knomosis_event_subscribe::tail::{encode_frame, TailReader};
 use knomosis_host::kernel::mock::MockKernel;
 use knomosis_host::listener::tcp::TcpListener as HostTcpListener;
 use knomosis_host::server::{Server as HostServer, ServerConfigBuilder};
@@ -318,50 +318,15 @@ fn write_seeded_log(path: &std::path::Path, frame_count: usize) -> std::io::Resu
     let mut bytes = Vec::new();
     for i in 0..frame_count {
         // A distinct 1-byte payload per frame (content is irrelevant to the mock).
-        bytes.extend_from_slice(&encode_log_frame(&[u8::try_from(i & 0xff).unwrap_or(0)]));
+        bytes.extend_from_slice(&encode_frame(&[u8::try_from(i & 0xff).unwrap_or(0)]));
     }
     std::fs::write(path, bytes)
 }
 
-/// Encode one event-log frame in the `knomosis-event-subscribe` tail format:
-/// `"KNOM"` magic, an 8-byte little-endian payload length, the payload, then an
-/// 8-byte little-endian FNV-1a-64 trailer over the payload (mirrors the private
-/// encoder the tail reader validates against).
-fn encode_log_frame(payload: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(12 + payload.len() + 8);
-    out.extend_from_slice(b"KNOM");
-    out.extend_from_slice(&(payload.len() as u64).to_le_bytes());
-    out.extend_from_slice(payload);
-    out.extend_from_slice(&fnv1a64(payload).to_le_bytes());
-    out
-}
-
-/// FNV-1a-64 over `bytes` (the tail frame trailer hash).
-fn fnv1a64(bytes: &[u8]) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for &b in bytes {
-        hash ^= u64::from(b);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{demo_event_responses, encode_log_frame, fnv1a64, start};
+    use super::{demo_event_responses, start};
     use crate::config::Config;
-
-    /// The seeded log frame round-trips the documented format: `KNOM` magic, a
-    /// little-endian length, the payload, and a little-endian FNV-1a-64 trailer.
-    #[test]
-    fn log_frame_format() {
-        let frame = encode_log_frame(b"hi");
-        assert_eq!(&frame[0..4], b"KNOM");
-        assert_eq!(u64::from_le_bytes(frame[4..12].try_into().unwrap()), 2);
-        assert_eq!(&frame[12..14], b"hi");
-        let trailer = u64::from_le_bytes(frame[14..22].try_into().unwrap());
-        assert_eq!(trailer, fnv1a64(b"hi"));
-    }
 
     /// The demo generator emits one multi-event seq-group (2 events) then two
     /// single events — three frames total.

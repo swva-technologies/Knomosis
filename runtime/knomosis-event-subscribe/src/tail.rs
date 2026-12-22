@@ -16,7 +16,7 @@
 //! ```text
 //! offset  size  field
 //! ------  ----  --------------------------------------------
-//!     0    4    MAGIC ASCII "KNOM" (0x4B 0x4E 0x4F 0x4D)
+//!     0    4    MAGIC ASCII "KNO", then the format version (0x02)
 //!     4    8    PAYLOAD length N (little-endian u64)
 //!    12    N    PAYLOAD (CBE-encoded LogEntry)
 //!  12+N    8    TRAILER (FNV-1a-64 of PAYLOAD, little-endian u64)
@@ -72,17 +72,11 @@ const FNV1A_64_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 /// `LegalKernel/Runtime/Hash.lean::fnv1a64Prime`.
 const FNV1A_64_PRIME: u64 = 0x0000_0100_0000_01b3;
 
-/// Frame magic byte 1: 'K' (0x4B).
-pub const FRAME_MAGIC_0: u8 = 0x4B;
-
-/// Frame magic byte 2: 'N' (0x4E).
-pub const FRAME_MAGIC_1: u8 = 0x4E;
-
-/// Frame magic byte 3: 'O' (0x4F).
-pub const FRAME_MAGIC_2: u8 = 0x4F;
-
-/// Frame magic byte 4: 'M' (0x4D).
-pub const FRAME_MAGIC_3: u8 = 0x4D;
+/// The first four bytes of a frame: ASCII `KNO`, then the log format
+/// version.  Version 2 records the state root as each entry's
+/// `postStateHash`; a log of another version is refused.  Mirrors Lean's
+/// `LegalKernel/Runtime/LogFile.lean::frameMagicBytes`.
+pub const FRAME_MAGIC: [u8; 4] = *b"KNO\x02";
 
 /// Length of the frame header (magic + length): 4 + 8 = 12 bytes.
 pub const FRAME_HEADER_LEN: usize = 12;
@@ -139,10 +133,10 @@ pub enum TailError {
         /// New (smaller) file length.
         new_len: u64,
     },
-    /// The frame's magic header bytes did not match the expected
-    /// `"KNOM"`.  Indicates either a corrupt log file or an
-    /// attempt to tail a file that isn't a Knomosis log.
-    #[error("bad magic at offset {offset}: got {got:02x?}, expected [4b 4e 4f 4d]")]
+    /// The frame's magic header bytes did not match
+    /// [`FRAME_MAGIC`].  Indicates a log of another format version, a
+    /// corrupt log file, or a file that isn't a Knomosis log.
+    #[error("bad magic at offset {offset}: got {got:02x?}, expected {FRAME_MAGIC:02x?}")]
     BadMagic {
         /// Byte offset of the frame's first magic byte.
         offset: u64,
@@ -390,7 +384,7 @@ impl TailReader {
         let mut header = [0u8; FRAME_HEADER_LEN];
         self.read_exact_or_io(&mut header, self.offset)?;
         let got_magic = [header[0], header[1], header[2], header[3]];
-        if got_magic != [FRAME_MAGIC_0, FRAME_MAGIC_1, FRAME_MAGIC_2, FRAME_MAGIC_3] {
+        if got_magic != FRAME_MAGIC {
             return Err(TailError::BadMagic {
                 offset: self.offset,
                 got: got_magic,
@@ -563,16 +557,14 @@ pub fn fnv1a64(bytes: &[u8]) -> u64 {
     h
 }
 
-/// Encode one frame for testing.  Produces the same byte layout
-/// `LegalKernel/Runtime/LogFile.lean::encodeFrame` produces.
-#[cfg(test)]
+/// Encode one frame: the byte layout of
+/// `LegalKernel/Runtime/LogFile.lean::encodeFrame`.  Every log this
+/// workspace writes (the gateway's dev demo and the test logs) is built
+/// with it.
 #[must_use]
-fn encode_frame(payload: &[u8]) -> Vec<u8> {
+pub fn encode_frame(payload: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(FRAME_HEADER_LEN + payload.len() + FRAME_TRAILER_LEN);
-    out.push(FRAME_MAGIC_0);
-    out.push(FRAME_MAGIC_1);
-    out.push(FRAME_MAGIC_2);
-    out.push(FRAME_MAGIC_3);
+    out.extend_from_slice(&FRAME_MAGIC);
     let len_u64 = payload.len() as u64;
     out.extend_from_slice(&len_u64.to_le_bytes());
     out.extend_from_slice(payload);
@@ -692,17 +684,7 @@ mod tests {
     fn partial_header_pending() {
         let mut file = NamedTempFile::new().unwrap();
         // Write only the magic + 4 bytes of the length field.
-        file.write_all(&[
-            super::FRAME_MAGIC_0,
-            super::FRAME_MAGIC_1,
-            super::FRAME_MAGIC_2,
-            super::FRAME_MAGIC_3,
-            0x05,
-            0x00,
-            0x00,
-            0x00,
-        ])
-        .unwrap();
+        file.write_all(b"KNO\x02\x05\x00\x00\x00").unwrap();
         file.flush().unwrap();
         let mut tail = TailReader::open(file.path()).unwrap();
         match tail.poll().unwrap() {
@@ -719,12 +701,7 @@ mod tests {
     fn partial_payload_pending() {
         let mut file = NamedTempFile::new().unwrap();
         // Header claims 10 bytes; write only 3.
-        let mut hdr = vec![
-            super::FRAME_MAGIC_0,
-            super::FRAME_MAGIC_1,
-            super::FRAME_MAGIC_2,
-            super::FRAME_MAGIC_3,
-        ];
+        let mut hdr = super::FRAME_MAGIC.to_vec();
         hdr.extend_from_slice(&10u64.to_le_bytes());
         hdr.extend_from_slice(&[0x01, 0x02, 0x03]); // partial payload
         file.write_all(&hdr).unwrap();
@@ -742,12 +719,7 @@ mod tests {
     #[test]
     fn missing_trailer_pending() {
         let mut file = NamedTempFile::new().unwrap();
-        let mut bytes = vec![
-            super::FRAME_MAGIC_0,
-            super::FRAME_MAGIC_1,
-            super::FRAME_MAGIC_2,
-            super::FRAME_MAGIC_3,
-        ];
+        let mut bytes = super::FRAME_MAGIC.to_vec();
         bytes.extend_from_slice(&5u64.to_le_bytes());
         bytes.extend_from_slice(b"abcde");
         // No trailer written.
@@ -780,17 +752,27 @@ mod tests {
         }
     }
 
+    /// A frame of the format before version 2 (magic `KNOM`) is refused.
+    #[test]
+    fn other_format_version_returns_error() {
+        let mut file = NamedTempFile::new().unwrap();
+        let mut bytes = encode_frame(b"entry");
+        bytes[3] = b'M';
+        file.write_all(&bytes).unwrap();
+        file.flush().unwrap();
+        let mut tail = TailReader::open(file.path()).unwrap();
+        match tail.poll() {
+            Err(TailError::BadMagic { got, .. }) => assert_eq!(&got, b"KNOM"),
+            other => panic!("expected BadMagic, got {other:?}"),
+        }
+    }
+
     /// Bad trailer: BadTrailer error.
     #[test]
     fn bad_trailer_returns_error() {
         let mut file = NamedTempFile::new().unwrap();
         let payload = b"hello".to_vec();
-        let mut bytes = vec![
-            super::FRAME_MAGIC_0,
-            super::FRAME_MAGIC_1,
-            super::FRAME_MAGIC_2,
-            super::FRAME_MAGIC_3,
-        ];
+        let mut bytes = super::FRAME_MAGIC.to_vec();
         bytes.extend_from_slice(&(payload.len() as u64).to_le_bytes());
         bytes.extend_from_slice(&payload);
         // Write a wrong trailer.
@@ -816,12 +798,7 @@ mod tests {
     #[test]
     fn oversize_frame_returns_error() {
         let mut file = NamedTempFile::new().unwrap();
-        let mut bytes = vec![
-            super::FRAME_MAGIC_0,
-            super::FRAME_MAGIC_1,
-            super::FRAME_MAGIC_2,
-            super::FRAME_MAGIC_3,
-        ];
+        let mut bytes = super::FRAME_MAGIC.to_vec();
         // Claim 2 MiB payload; reader caps at 1 MiB via with_payload_max.
         bytes.extend_from_slice(&(2u64 * 1024 * 1024).to_le_bytes());
         file.write_all(&bytes).unwrap();

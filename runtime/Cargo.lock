@@ -516,6 +516,7 @@ dependencies = [
  "k256",
  "knomosis-cli-common",
  "knomosis-cross-stack",
+ "knomosis-event-subscribe",
  "knomosis-l1-ingest",
  "knomosis-storage",
  "proptest",

@@ -30,6 +30,17 @@ the cited Lean / Solidity / Rust code; this document tracks it.
 > bootstrap fresh"; for research-stage software this is acceptable
 > and was the explicit choice in the audit-3 plan.
 
+> **Log format version 2 (remediation plan RX.5).**  The fourth byte of a
+> frame's magic is the log format version, and it is `0x02`.  An entry's
+> `postStateHash` and a snapshot's `stateHash` are the state root
+> (`commitExtendedState`), where they were a hash of the state's
+> encoding.  Logs of the earlier format start each frame with `"KNOM"`.
+> Every reader refuses them without changing the file (Lean:
+> `FrameError.version`; Rust: `TailError::BadMagic`).  Migration: no
+> deployment exists, so discard the old log and its sidecars and
+> bootstrap fresh; an old snapshot fails to restore
+> (`hashMismatch`) and is discarded too.
+
 > **256-bit amount ABI break (finding C-3).**  Value-carrying fields
 > — balances, transfer / mint / burn / reward amounts, deposit and
 > withdrawal amounts, fee splits, gas amounts and the budget→gas rate
@@ -129,8 +140,9 @@ A Knomosis log file is a sequence of **frames**, each containing one
 
 Field details:
 
-  * **MAGIC** (4 bytes): the ASCII string `"KNOM"`.  Byte values:
-    `0x4B 0x4E 0x4F 0x4D`.  Exact match required.
+  * **MAGIC** (4 bytes): the ASCII string `"KNO"` and the log format
+    version, `2`.  Byte values: `0x4B 0x4E 0x4F 0x02`.  Exact match
+    required.
   * **LENGTH** (8 LE bytes): the byte count of the PAYLOAD, encoded
     as an unsigned little-endian 64-bit integer.
   * **PAYLOAD**: the canonical CBE encoding of one `LogEntry` (see
@@ -159,8 +171,8 @@ implementation (`knomosis` / `knomosis-replay`) uses FNV-1a-64.
 
 A reader MUST validate frames in this order:
 
-  1. **MAGIC check.**  Reject with `badMagic` if the first 4 bytes
-     don't match `"KNOM"`.
+  1. **MAGIC check.**  Reject with `badMagic` if the first 3 bytes
+     are not `"KNO"`, and with `version` if the fourth is not `0x02`.
   2. **LENGTH bound.**  Reject with `truncated` if fewer than
      `LENGTH + 8` bytes remain after the length field (need
      enough for payload + trailer).
@@ -185,9 +197,15 @@ The frame layout's design intent is *atomic-or-detectable*:
     won't match), or TRAILER (if the crash was inside the
     trailer).
 
-The Phase-5 reader's `loadAndTruncate` operation walks the file
-frame-by-frame, stopping at the first failure and truncating the
-file to the byte offset of that frame.  Crash-consistency
+The runtime's startup reader, `loadAndTruncate`, walks the file
+frame-by-frame and stops at the first failure.  If the failure is a torn
+append (a frame cut short by the end of the file, or a file whose last 8
+bytes are zero because the filesystem extended it and never wrote the
+data), it truncates the file to the byte offset of that frame.  Any
+other bad frame is corruption, or a log of another version, and may have
+accepted entries after it: the log is refused and the file is left as it
+is (`BootstrapError.logCorrupt`, with the offset).  The commands that
+only read a log apply the same rule without truncating.  Crash-consistency
 acceptance: 1000 randomized crash points → 1000 successful
 recoveries.
 
@@ -1076,6 +1094,8 @@ Output format (one or two lines):
     snapshot's `logIndex` exceeds the log file's entry count
     (deployment-level inconsistency: snapshot taken at a point
     the log no longer covers).
+  * `LOG_CORRUPT offset=<byte> <repr>` (exit 1) when a frame that is
+    not a torn append is bad (§2.4).
   * `LOG_TRUNCATED entries=<count>` (info line, written before
     the success / error line) when the log file had a partial
     tail; replay still proceeds against the recovered prefix.

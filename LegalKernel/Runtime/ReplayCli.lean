@@ -68,6 +68,7 @@ def usage : IO UInt32 := do
   IO.println "  SNAPSHOT_DECODE_ERROR <repr> (snapshot bytes invalid, exit 1)"
   IO.println "  SNAPSHOT_INDEX_OVERRUN ...  (snapshot logIndex > log size, exit 1)"
   IO.println "  LOG_TRUNCATED <count>       (info; replay still proceeds)"
+  IO.println "  LOG_CORRUPT offset=<n> <repr>  (exit 1; a bad frame before the log's end)"
   IO.println "  FLAG_ERROR                  (malformed / unrecognised flag, exit 1)"
   IO.println "  USAGE_ERROR                 (wrong positional-argument count, exit 1)"
   IO.println "  ATTESTATION_INVALID         (--require-attestation, bad signature, exit 1)"
@@ -89,8 +90,10 @@ def usage : IO UInt32 := do
       snapshot's recorded `logIndex` exceeds the log file's entry
       count — exit 1 (the snapshot doesn't fit on top of the log).
     * `LOG_TRUNCATED <count>` (info, not failure) when the log file
-      had a partial tail; replay still proceeds against the
-      recovered prefix.
+      ends in a torn append; replay still proceeds against the
+      entries before it.
+    * `LOG_CORRUPT offset=<n> <repr>` on any other bad frame, including
+      one of another log format version — exit 1.
 
     Snapshot+log semantics (Genesis Plan §13.2): when a snapshot is
     provided, the log file is expected to be the *full* log (the
@@ -170,7 +173,11 @@ def runReplay (logPath : System.FilePath)
     pure 1
   | Except.ok (seedHash, seed, snapLogIndex) =>
     -- Step 2: read the log.
-    let (entries, _, frameErr?) ← readAllEntries logPath
+    let (entries, _, frameErr?) ← match ← readAllEntries logPath with
+      | .ok result => pure result
+      | .error c =>
+        IO.println s!"LOG_CORRUPT offset={c.offset} {repr c.error}"
+        return 1
     if let some _ := frameErr? then
       IO.println s!"LOG_TRUNCATED entries={entries.length}"
     -- Step 3: slice to post-snapshot entries.  Genesis Plan §13.2

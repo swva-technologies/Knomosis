@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "e1acf3ddb38e2ff3352eafbd5ec22c17a2ab8a3dfd9246da909e4d59abeb26cb"
+    "source_digest": "d15c168746755bd6f019c0c4a9da66bb63d2f9bdf11827cdee36a46005097fdc"
   },
   "summary": {
     "module_count": 197,
-    "declaration_count": 6192
+    "declaration_count": 6183
   },
   "modules": [
     {
@@ -8093,7 +8093,7 @@
     {
       "module": "runtime::knomosis-event-subscribe::src::server",
       "path": "runtime/knomosis-event-subscribe/src/server.rs",
-      "declaration_count": 56,
+      "declaration_count": 55,
       "declarations": [
         {
           "kind": "const",
@@ -8682,7 +8682,6 @@
             "append",
             "empty_log",
             "encode_inbound",
-            "encode_test_frame",
             "handle",
             "listener",
             "log_path",
@@ -8708,7 +8707,6 @@
             "addr",
             "empty_log",
             "encode_inbound",
-            "encode_test_frame",
             "handle",
             "listener",
             "make_server_config",
@@ -8727,12 +8725,11 @@
         {
           "kind": "fn",
           "name": "resume_before_cache_returns_truncated",
-          "line": 1692,
+          "line": 1693,
           "called": [
             "addr",
             "empty_log",
             "encode_inbound",
-            "encode_test_frame",
             "handle",
             "listener",
             "make_server_config",
@@ -8751,7 +8748,7 @@
         {
           "kind": "fn",
           "name": "invalid_handshake_returns_invalid_request",
-          "line": 1735,
+          "line": 1737,
           "called": [
             "addr",
             "empty_log",
@@ -8770,13 +8767,12 @@
         {
           "kind": "fn",
           "name": "multiple_subscribers_receive_events",
-          "line": 1758,
+          "line": 1760,
           "called": [
             "addr",
             "append",
             "empty_log",
             "encode_inbound",
-            "encode_test_frame",
             "handle",
             "listener",
             "log_path",
@@ -8796,7 +8792,7 @@
         {
           "kind": "fn",
           "name": "shutdown_delivers_shutdown_frame",
-          "line": 1801,
+          "line": 1803,
           "called": [
             "addr",
             "empty_log",
@@ -8812,15 +8808,6 @@
             "stop",
             "stop_server",
             "stream"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "encode_test_frame",
-          "line": 1827,
-          "called": [
-            "len",
-            "to_le_bytes"
           ]
         }
       ]
@@ -9490,7 +9477,7 @@
     {
       "module": "runtime::knomosis-event-subscribe::src::tail",
       "path": "runtime/knomosis-event-subscribe/src/tail.rs",
-      "declaration_count": 49,
+      "declaration_count": 47,
       "declarations": [
         {
           "kind": "const",
@@ -9506,62 +9493,44 @@
         },
         {
           "kind": "const",
-          "name": "FRAME_MAGIC_0",
-          "line": 75,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "FRAME_MAGIC_1",
+          "name": "FRAME_MAGIC",
           "line": 78,
           "called": []
         },
         {
           "kind": "const",
-          "name": "FRAME_MAGIC_2",
+          "name": "FRAME_HEADER_LEN",
           "line": 81,
           "called": []
         },
         {
           "kind": "const",
-          "name": "FRAME_MAGIC_3",
+          "name": "FRAME_TRAILER_LEN",
           "line": 84,
           "called": []
         },
         {
           "kind": "const",
-          "name": "FRAME_HEADER_LEN",
-          "line": 87,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "FRAME_TRAILER_LEN",
+          "name": "FRAME_PAYLOAD_MAX",
           "line": 90,
           "called": []
         },
         {
           "kind": "const",
-          "name": "FRAME_PAYLOAD_MAX",
-          "line": 96,
-          "called": []
-        },
-        {
-          "kind": "const",
           "name": "DEFAULT_POLL_INTERVAL",
-          "line": 101,
+          "line": 95,
           "called": []
         },
         {
           "kind": "struct",
           "name": "LogFrame",
-          "line": 105,
+          "line": 99,
           "called": []
         },
         {
           "kind": "enum",
           "name": "TailError",
-          "line": 120,
+          "line": 114,
           "called": [
             "cursor",
             "error",
@@ -9573,7 +9542,7 @@
         {
           "kind": "enum",
           "name": "PollOutcome",
-          "line": 182,
+          "line": 176,
           "called": [
             "Frame",
             "LogFrame"
@@ -9582,7 +9551,7 @@
         {
           "kind": "struct",
           "name": "TailReader",
-          "line": 226,
+          "line": 220,
           "called": [
             "next_seq",
             "offset",
@@ -9592,13 +9561,13 @@
         {
           "kind": "impl",
           "name": "TailReader",
-          "line": 237,
+          "line": 231,
           "called": []
         },
         {
           "kind": "fn",
           "name": "open",
-          "line": 267,
+          "line": 261,
           "called": [
             "Err",
             "FRAME_PAYLOAD_MAX",
@@ -9614,7 +9583,7 @@
         {
           "kind": "fn",
           "name": "with_payload_max",
-          "line": 319,
+          "line": 313,
           "called": [
             "FRAME_PAYLOAD_MAX",
             "min"
@@ -9623,32 +9592,29 @@
         {
           "kind": "fn",
           "name": "path",
-          "line": 327,
+          "line": 321,
           "called": []
         },
         {
           "kind": "fn",
           "name": "offset",
-          "line": 333,
+          "line": 327,
           "called": []
         },
         {
           "kind": "fn",
           "name": "next_seq",
-          "line": 339,
+          "line": 333,
           "called": []
         },
         {
           "kind": "fn",
           "name": "poll",
-          "line": 362,
+          "line": 356,
           "called": [
             "Err",
             "FRAME_HEADER_LEN",
-            "FRAME_MAGIC_0",
-            "FRAME_MAGIC_1",
-            "FRAME_MAGIC_2",
-            "FRAME_MAGIC_3",
+            "FRAME_MAGIC",
             "FRAME_TRAILER_LEN",
             "LogFrame",
             "PollOutcome",
@@ -9669,7 +9635,7 @@
         {
           "kind": "fn",
           "name": "file_len",
-          "line": 461,
+          "line": 455,
           "called": [
             "TailError",
             "len",
@@ -9680,7 +9646,7 @@
         {
           "kind": "fn",
           "name": "seek_to",
-          "line": 473,
+          "line": 467,
           "called": [
             "TailError",
             "_",
@@ -9691,7 +9657,7 @@
         {
           "kind": "fn",
           "name": "read_exact_or_io",
-          "line": 487,
+          "line": 481,
           "called": [
             "TailError",
             "offset",
@@ -9702,7 +9668,7 @@
         {
           "kind": "fn",
           "name": "reopen",
-          "line": 506,
+          "line": 500,
           "called": [
             "TailError",
             "next_seq",
@@ -9714,7 +9680,7 @@
         {
           "kind": "fn",
           "name": "verify_inode_match",
-          "line": 524,
+          "line": 518,
           "called": [
             "Err",
             "TailError",
@@ -9727,7 +9693,7 @@
         {
           "kind": "fn",
           "name": "fnv1a64",
-          "line": 555,
+          "line": 549,
           "called": [
             "FNV1A_64_OFFSET_BASIS",
             "FNV1A_64_PRIME",
@@ -9737,24 +9703,20 @@
         {
           "kind": "fn",
           "name": "encode_frame",
-          "line": 569,
+          "line": 564,
           "called": [
             "FRAME_HEADER_LEN",
-            "FRAME_MAGIC_0",
-            "FRAME_MAGIC_1",
-            "FRAME_MAGIC_2",
-            "FRAME_MAGIC_3",
+            "FRAME_MAGIC",
             "FRAME_TRAILER_LEN",
             "fnv1a64",
             "len",
-            "push",
             "to_le_bytes"
           ]
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 583,
+          "line": 575,
           "called": [
             "FRAME_HEADER_LEN",
             "FRAME_TRAILER_LEN",
@@ -9769,7 +9731,7 @@
         {
           "kind": "fn",
           "name": "empty_file_is_pending",
-          "line": 593,
+          "line": 585,
           "called": [
             "_",
             "path",
@@ -9780,7 +9742,7 @@
         {
           "kind": "fn",
           "name": "single_frame_returns_seq_1",
-          "line": 604,
+          "line": 596,
           "called": [
             "LogFrame",
             "_",
@@ -9796,7 +9758,7 @@
         {
           "kind": "fn",
           "name": "multiple_frames_monotonic_seq",
-          "line": 627,
+          "line": 619,
           "called": [
             "_",
             "encode_frame",
@@ -9810,7 +9772,7 @@
         {
           "kind": "fn",
           "name": "appends_picked_up_on_subsequent_poll",
-          "line": 659,
+          "line": 651,
           "called": [
             "_",
             "encode_frame",
@@ -9824,7 +9786,7 @@
         {
           "kind": "fn",
           "name": "partial_header_pending",
-          "line": 691,
+          "line": 683,
           "called": [
             "flush",
             "path",
@@ -9835,33 +9797,35 @@
         {
           "kind": "fn",
           "name": "partial_payload_pending",
-          "line": 718,
+          "line": 700,
           "called": [
             "flush",
             "len",
             "path",
             "poll",
             "tail",
-            "to_le_bytes"
+            "to_le_bytes",
+            "to_vec"
           ]
         },
         {
           "kind": "fn",
           "name": "missing_trailer_pending",
-          "line": 742,
+          "line": 719,
           "called": [
             "bytes",
             "flush",
             "path",
             "poll",
             "tail",
-            "to_le_bytes"
+            "to_le_bytes",
+            "to_vec"
           ]
         },
         {
           "kind": "fn",
           "name": "bad_magic_returns_error",
-          "line": 764,
+          "line": 736,
           "called": [
             "Err",
             "bytes",
@@ -9875,8 +9839,22 @@
         },
         {
           "kind": "fn",
+          "name": "other_format_version_returns_error",
+          "line": 756,
+          "called": [
+            "Err",
+            "bytes",
+            "encode_frame",
+            "flush",
+            "path",
+            "poll",
+            "tail"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "bad_trailer_returns_error",
-          "line": 784,
+          "line": 771,
           "called": [
             "Err",
             "bytes",
@@ -9894,7 +9872,7 @@
         {
           "kind": "fn",
           "name": "oversize_frame_returns_error",
-          "line": 816,
+          "line": 798,
           "called": [
             "Err",
             "bytes",
@@ -9904,13 +9882,14 @@
             "poll",
             "tail",
             "to_le_bytes",
+            "to_vec",
             "with_payload_max"
           ]
         },
         {
           "kind": "fn",
           "name": "payload_max_clamped",
-          "line": 846,
+          "line": 823,
           "called": [
             "path",
             "tail",
@@ -9920,7 +9899,7 @@
         {
           "kind": "fn",
           "name": "empty_payload_frame",
-          "line": 857,
+          "line": 834,
           "called": [
             "FRAME_HEADER_LEN",
             "FRAME_TRAILER_LEN",
@@ -9937,7 +9916,7 @@
         {
           "kind": "fn",
           "name": "reopen_resets_cursor",
-          "line": 876,
+          "line": 853,
           "called": [
             "_",
             "encode_frame",
@@ -9954,7 +9933,7 @@
         {
           "kind": "fn",
           "name": "fnv1a64_well_known_vectors",
-          "line": 902,
+          "line": 879,
           "called": [
             "fnv1a64"
           ]
@@ -9962,13 +9941,13 @@
         {
           "kind": "fn",
           "name": "tail_error_is_send_sync",
-          "line": 914,
+          "line": 891,
           "called": []
         },
         {
           "kind": "fn",
           "name": "assert_send_sync",
-          "line": 915,
+          "line": 892,
           "called": [
             "TailError"
           ]
@@ -9976,13 +9955,13 @@
         {
           "kind": "fn",
           "name": "log_frame_is_send_sync",
-          "line": 921,
+          "line": 898,
           "called": []
         },
         {
           "kind": "fn",
           "name": "assert_send_sync",
-          "line": 922,
+          "line": 899,
           "called": [
             "LogFrame"
           ]
@@ -9990,7 +9969,7 @@
         {
           "kind": "fn",
           "name": "next_seq_advances_with_polls",
-          "line": 928,
+          "line": 905,
           "called": [
             "_",
             "encode_frame",
@@ -10004,7 +9983,7 @@
         {
           "kind": "fn",
           "name": "missing_file_returns_io_error",
-          "line": 948,
+          "line": 925,
           "called": [
             "Err",
             "path"
@@ -10147,29 +10126,15 @@
     {
       "module": "runtime::knomosis-event-subscribe::tests::integration",
       "path": "runtime/knomosis-event-subscribe/tests/integration.rs",
-      "declaration_count": 31,
+      "declaration_count": 30,
       "declarations": [
         {
           "kind": "fn",
-          "name": "encode_log_frame",
-          "line": 43,
-          "called": [
-            "FRAME_MAGIC_0",
-            "FRAME_MAGIC_1",
-            "FRAME_MAGIC_2",
-            "FRAME_MAGIC_3",
-            "fnv1a64",
-            "len",
-            "to_le_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "append_log_frame",
-          "line": 53,
+          "line": 41,
           "called": [
             "append",
-            "encode_log_frame",
+            "encode_frame",
             "log_path",
             "open"
           ]
@@ -10177,7 +10142,7 @@
         {
           "kind": "fn",
           "name": "make_server",
-          "line": 66,
+          "line": 53,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Extractor",
@@ -10192,7 +10157,7 @@
         {
           "kind": "fn",
           "name": "start_server",
-          "line": 90,
+          "line": 77,
           "called": [
             "ServerConfig",
             "addr",
@@ -10204,7 +10169,7 @@
         {
           "kind": "fn",
           "name": "stop_server",
-          "line": 107,
+          "line": 94,
           "called": [
             "handle",
             "stop"
@@ -10213,7 +10178,7 @@
         {
           "kind": "fn",
           "name": "connect_subscribe",
-          "line": 120,
+          "line": 107,
           "called": [
             "addr",
             "encode_inbound",
@@ -10223,7 +10188,7 @@
         {
           "kind": "fn",
           "name": "read_n_events",
-          "line": 130,
+          "line": 117,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "OutboundFrame",
@@ -10237,7 +10202,7 @@
         {
           "kind": "fn",
           "name": "single_subscriber_happy_path",
-          "line": 145,
+          "line": 132,
           "called": [
             "_",
             "addr",
@@ -10261,7 +10226,7 @@
         {
           "kind": "fn",
           "name": "slow_subscriber_lag_evicted",
-          "line": 192,
+          "line": 179,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
@@ -10286,7 +10251,7 @@
         {
           "kind": "fn",
           "name": "resume_across_reconnect_delivers_missing_range",
-          "line": 261,
+          "line": 248,
           "called": [
             "_",
             "addr",
@@ -10309,7 +10274,7 @@
         {
           "kind": "fn",
           "name": "backfill_from_genesis_delivers_all",
-          "line": 327,
+          "line": 314,
           "called": [
             "_",
             "addr",
@@ -10331,7 +10296,7 @@
         {
           "kind": "fn",
           "name": "truncation_rejection",
-          "line": 365,
+          "line": 352,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "addr",
@@ -10353,7 +10318,7 @@
         {
           "kind": "fn",
           "name": "invalid_handshake_rejected",
-          "line": 404,
+          "line": 391,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "addr",
@@ -10370,7 +10335,7 @@
         {
           "kind": "fn",
           "name": "zero_length_event_payload_delivered",
-          "line": 427,
+          "line": 414,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "addr",
@@ -10391,7 +10356,7 @@
         {
           "kind": "fn",
           "name": "shutdown_emits_shutdown_frame_to_all_subscribers",
-          "line": 460,
+          "line": 447,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
@@ -10410,7 +10375,7 @@
         {
           "kind": "fn",
           "name": "laggy_subscriber_receives_shutdown_not_lag_exceeded",
-          "line": 503,
+          "line": 490,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
@@ -10435,7 +10400,7 @@
         {
           "kind": "fn",
           "name": "event_order_preserved_across_subscribers",
-          "line": 569,
+          "line": 556,
           "called": [
             "OutboundFrame",
             "_",
@@ -10459,7 +10424,7 @@
         {
           "kind": "fn",
           "name": "many_sequential_events_delivered",
-          "line": 614,
+          "line": 601,
           "called": [
             "MockResponse",
             "_",
@@ -10483,7 +10448,7 @@
         {
           "kind": "fn",
           "name": "subscriber_capacity_cap_enforced",
-          "line": 647,
+          "line": 634,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "_",
@@ -10504,7 +10469,7 @@
         {
           "kind": "fn",
           "name": "multi_event_per_frame_all_delivered",
-          "line": 683,
+          "line": 670,
           "called": [
             "_",
             "addr",
@@ -10527,7 +10492,7 @@
         {
           "kind": "fn",
           "name": "multi_event_per_frame_backfill_includes_all",
-          "line": 732,
+          "line": 719,
           "called": [
             "_",
             "addr",
@@ -10550,7 +10515,7 @@
         {
           "kind": "fn",
           "name": "no_duplicate_delivery_under_load",
-          "line": 793,
+          "line": 780,
           "called": [
             "MockResponse",
             "_",
@@ -10574,7 +10539,7 @@
         {
           "kind": "fn",
           "name": "multi_event_per_frame_no_silent_drops_under_load",
-          "line": 853,
+          "line": 840,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
@@ -10601,7 +10566,7 @@
         {
           "kind": "fn",
           "name": "multi_event_per_frame_atomic_under_concurrent_subscribe",
-          "line": 927,
+          "line": 914,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
@@ -10635,7 +10600,7 @@
         {
           "kind": "fn",
           "name": "symlinked_log_path_rejected",
-          "line": 1094,
+          "line": 1081,
           "called": [
             "EventClass",
             "EventStreamStats",
@@ -10647,7 +10612,7 @@
         {
           "kind": "fn",
           "name": "cbe_uint",
-          "line": 1124,
+          "line": 1111,
           "called": [
             "push",
             "to_le_bytes"
@@ -10656,7 +10621,7 @@
         {
           "kind": "fn",
           "name": "cbe_event",
-          "line": 1135,
+          "line": 1122,
           "called": [
             "cbe_uint",
             "tag"
@@ -10665,7 +10630,7 @@
         {
           "kind": "fn",
           "name": "gas_pool_family_events_stream_verbatim",
-          "line": 1152,
+          "line": 1139,
           "called": [
             "EventType",
             "_",
@@ -10693,7 +10658,7 @@
         {
           "kind": "fn",
           "name": "future_unknown_event_tag_streams_verbatim",
-          "line": 1232,
+          "line": 1219,
           "called": [
             "addr",
             "append_log_frame",
@@ -10716,7 +10681,7 @@
         {
           "kind": "fn",
           "name": "mixed_legacy_and_gas_pool_batch_streams_in_order",
-          "line": 1276,
+          "line": 1263,
           "called": [
             "addr",
             "append_log_frame",
@@ -10740,7 +10705,7 @@
         {
           "kind": "fn",
           "name": "extractor_records_event_type_stats",
-          "line": 1329,
+          "line": 1316,
           "called": [
             "_",
             "addr",
@@ -21645,26 +21610,18 @@
     {
       "module": "runtime::knomosis-faultproof-observer::tests::real_knomosis_export_terminate_bundle",
       "path": "runtime/knomosis-faultproof-observer/tests/real_knomosis_export_terminate_bundle.rs",
-      "declaration_count": 14,
+      "declaration_count": 12,
       "declarations": [
         {
           "kind": "fn",
           "name": "locate_knomosis_binary",
-          "line": 47,
+          "line": 48,
           "called": []
         },
         {
           "kind": "fn",
-          "name": "fnv1a64",
-          "line": 68,
-          "called": [
-            "bytes"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "u64_le",
-          "line": 77,
+          "line": 68,
           "called": [
             "to_le_bytes"
           ]
@@ -21672,7 +21629,7 @@
         {
           "kind": "fn",
           "name": "cbe_bytes",
-          "line": 82,
+          "line": 73,
           "called": [
             "len",
             "push",
@@ -21681,31 +21638,21 @@
         },
         {
           "kind": "fn",
-          "name": "wrap_frame",
-          "line": 91,
-          "called": [
-            "fnv1a64",
-            "len",
-            "u64_le"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "build_log_with_action",
-          "line": 101,
+          "line": 82,
           "called": [
             "Action",
             "action",
             "cbe_bytes",
+            "encode_frame",
             "encode_signed_action",
-            "signer",
-            "wrap_frame"
+            "signer"
           ]
         },
         {
           "kind": "fn",
           "name": "run_export_terminate_bundle",
-          "line": 112,
+          "line": 93,
           "called": [
             "log_path"
           ]
@@ -21713,7 +21660,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_transfer_round_trip",
-          "line": 136,
+          "line": 117,
           "called": [
             "action",
             "amount",
@@ -21733,7 +21680,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_deterministic",
-          "line": 212,
+          "line": 193,
           "called": [
             "action",
             "amount",
@@ -21748,7 +21695,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_mint_variant",
-          "line": 241,
+          "line": 222,
           "called": [
             "action",
             "amount",
@@ -21766,7 +21713,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_withdraw_variant",
-          "line": 288,
+          "line": 269,
           "called": [
             "action",
             "amount",
@@ -21784,7 +21731,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_out_of_range_exits_2",
-          "line": 350,
+          "line": 331,
           "called": [
             "contains",
             "locate_knomosis_binary",
@@ -21795,7 +21742,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_non_nat_idx_exits_2",
-          "line": 388,
+          "line": 369,
           "called": [
             "locate_knomosis_binary",
             "log_path",
@@ -21805,7 +21752,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_json_is_single_line_object",
-          "line": 420,
+          "line": 401,
           "called": [
             "action",
             "amount",
@@ -24956,7 +24903,7 @@
     {
       "module": "runtime::knomosis-gateway::src::dev",
       "path": "runtime/knomosis-gateway/src/dev.rs",
-      "declaration_count": 24,
+      "declaration_count": 21,
       "declarations": [
         {
           "kind": "const",
@@ -25152,54 +25099,23 @@
           "line": 316,
           "called": [
             "bytes",
-            "encode_log_frame",
+            "encode_frame",
             "path"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "encode_log_frame",
-          "line": 329,
-          "called": [
-            "fnv1a64",
-            "len",
-            "to_le_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fnv1a64",
-          "line": 339,
-          "called": [
-            "bytes",
-            "hash"
           ]
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 349,
+          "line": 326,
           "called": [
             "demo_event_responses",
-            "encode_log_frame",
-            "fnv1a64",
             "start"
           ]
         },
         {
           "kind": "fn",
-          "name": "log_frame_format",
-          "line": 356,
-          "called": [
-            "encode_log_frame",
-            "fnv1a64",
-            "frame"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "demo_events_have_a_multi_event_group",
-          "line": 368,
+          "line": 333,
           "called": [
             "demo_event_responses",
             "len"
@@ -25208,7 +25124,7 @@
         {
           "kind": "fn",
           "name": "start_rewrites_config_and_seeds",
-          "line": 380,
+          "line": 345,
           "called": [
             "base",
             "clone",

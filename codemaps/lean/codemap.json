@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "7d1b73ec847e9f9879cb575b09bc7bab162881421aff6e91741a7d52b993843e"
+    "source_digest": "b50309ac95309c737962c8a58385a1e4cf49a4c82d4f19bd1ed22c7e478a7793"
   },
   "summary": {
     "module_count": 387,
-    "declaration_count": 6308
+    "declaration_count": 6315
   },
   "modules": [
     {
@@ -41433,7 +41433,7 @@
     {
       "module": "LegalKernel.Runtime.LogFile",
       "path": "LegalKernel/Runtime/LogFile.lean",
-      "declaration_count": 32,
+      "declaration_count": 36,
       "declarations": [
         {
           "kind": "namespace",
@@ -41469,26 +41469,26 @@
         },
         {
           "kind": "def",
-          "name": "frameMagic3",
-          "line": 78,
+          "name": "logFormatVersion",
+          "line": 81,
           "called": []
         },
         {
           "kind": "def",
           "name": "frameMagicBytes",
-          "line": 82,
+          "line": 85,
           "called": [
             "Stream",
             "frameMagic0",
             "frameMagic1",
             "frameMagic2",
-            "frameMagic3"
+            "logFormatVersion"
           ]
         },
         {
           "kind": "structure",
           "name": "LogEntry",
-          "line": 123,
+          "line": 126,
           "called": [
             "ContentHash",
             "SignedAction"
@@ -41497,7 +41497,7 @@
         {
           "kind": "def",
           "name": "LogEntry.encode",
-          "line": 140,
+          "line": 143,
           "called": [
             "LogEntry",
             "SignedAction",
@@ -41507,7 +41507,7 @@
         {
           "kind": "def",
           "name": "LogEntry.decode",
-          "line": 146,
+          "line": 149,
           "called": [
             "DecodeError",
             "LogEntry",
@@ -41518,7 +41518,7 @@
         {
           "kind": "instance",
           "name": "instEncodableLogEntry",
-          "line": 158,
+          "line": 161,
           "called": [
             "Encodable",
             "LogEntry",
@@ -41531,7 +41531,7 @@
         {
           "kind": "def",
           "name": "LogEntry.hash",
-          "line": 172,
+          "line": 175,
           "called": [
             "ContentHash",
             "LogEntry",
@@ -41542,7 +41542,7 @@
         {
           "kind": "def",
           "name": "frameTrailer",
-          "line": 186,
+          "line": 189,
           "called": [
             "Stream",
             "fnv1a64Stream",
@@ -41552,7 +41552,7 @@
         {
           "kind": "def",
           "name": "encodeFrame",
-          "line": 190,
+          "line": 193,
           "called": [
             "LogEntry",
             "LogEntry.encode",
@@ -41565,30 +41565,39 @@
         {
           "kind": "def",
           "name": "frameWidth",
-          "line": 200,
+          "line": 203,
           "called": []
         },
         {
           "kind": "inductive",
           "name": "FrameError",
-          "line": 216,
+          "line": 213,
           "called": [
             "DecodeError"
           ]
         },
         {
           "kind": "def",
+          "name": "checkFrameMagic",
+          "line": 234,
+          "called": [
+            "FrameError",
+            "frameMagic0",
+            "frameMagic1",
+            "frameMagic2",
+            "logFormatVersion"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "decodeFrame",
-          "line": 246,
+          "line": 253,
           "called": [
             "FrameError",
             "LogEntry",
             "LogEntry.decode",
             "Stream",
-            "frameMagic0",
-            "frameMagic1",
-            "frameMagic2",
-            "frameMagic3",
+            "checkFrameMagic",
             "frameTrailer",
             "natFromBytesLE"
           ]
@@ -41596,7 +41605,7 @@
         {
           "kind": "def",
           "name": "natAtLE",
-          "line": 274,
+          "line": 280,
           "called": [
             "bytes"
           ]
@@ -41604,16 +41613,13 @@
         {
           "kind": "def",
           "name": "decodeFrameAt",
-          "line": 288,
+          "line": 294,
           "called": [
             "FrameError",
             "LogEntry",
             "LogEntry.decode",
             "bytes",
-            "frameMagic0",
-            "frameMagic1",
-            "frameMagic2",
-            "frameMagic3",
+            "checkFrameMagic",
             "frameTrailer",
             "natAtLE"
           ]
@@ -41621,7 +41627,7 @@
         {
           "kind": "def",
           "name": "decodeAllFramesFrom'",
-          "line": 327,
+          "line": 329,
           "called": [
             "FrameError",
             "LogEntry",
@@ -41632,7 +41638,7 @@
         {
           "kind": "def",
           "name": "decodeAllFramesFrom",
-          "line": 348,
+          "line": 350,
           "called": [
             "FrameError",
             "LogEntry",
@@ -41643,7 +41649,7 @@
         {
           "kind": "def",
           "name": "decodeAllFrames'",
-          "line": 404,
+          "line": 406,
           "called": [
             "FrameError",
             "LogEntry",
@@ -41654,7 +41660,7 @@
         {
           "kind": "def",
           "name": "decodeAllFrames",
-          "line": 427,
+          "line": 429,
           "called": [
             "FrameError",
             "LogEntry",
@@ -41665,7 +41671,7 @@
         {
           "kind": "def",
           "name": "encodeAllFrames",
-          "line": 438,
+          "line": 440,
           "called": [
             "LogEntry",
             "Stream",
@@ -41674,9 +41680,40 @@
           ]
         },
         {
+          "kind": "structure",
+          "name": "LogCorruption",
+          "line": 452,
+          "called": [
+            "FrameError"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "isTornAppend",
+          "line": 463,
+          "called": [
+            "FrameError",
+            "bytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "decodeLog",
+          "line": 469,
+          "called": [
+            "FrameError",
+            "LogCorruption",
+            "LogEntry",
+            "bytes",
+            "decodeAllFramesFrom",
+            "entries",
+            "isTornAppend"
+          ]
+        },
+        {
           "kind": "def",
           "name": "appendEntry",
-          "line": 460,
+          "line": 483,
           "called": [
             "LogEntry",
             "bytes",
@@ -41686,26 +41723,28 @@
         {
           "kind": "def",
           "name": "readAllEntries",
-          "line": 472,
+          "line": 492,
           "called": [
             "FrameError",
+            "LogCorruption",
             "LogEntry",
             "bytes",
-            "decodeAllFramesFrom"
+            "decodeLog"
           ]
         },
         {
           "kind": "def",
           "name": "truncateFile",
-          "line": 497,
+          "line": 517,
           "called": []
         },
         {
           "kind": "def",
           "name": "loadAndTruncate",
-          "line": 525,
+          "line": 541,
           "called": [
             "FrameError",
+            "LogCorruption",
             "LogEntry",
             "entries",
             "readAllEntries",
@@ -41715,7 +41754,7 @@
         {
           "kind": "def",
           "name": "verifyChain",
-          "line": 553,
+          "line": 566,
           "called": [
             "ContentHash",
             "LogEntry",
@@ -41726,13 +41765,13 @@
         {
           "kind": "theorem",
           "name": "frameMagicBytes_length",
-          "line": 572,
+          "line": 585,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "frameTrailer_length",
-          "line": 575,
+          "line": 588,
           "called": [
             "Stream",
             "frameTrailer",
@@ -41742,7 +41781,7 @@
         {
           "kind": "theorem",
           "name": "encodeFrame_length",
-          "line": 583,
+          "line": 596,
           "called": [
             "LegalKernel",
             "LogEntry",
@@ -41863,7 +41902,7 @@
           "name": "BootstrapError",
           "line": 227,
           "called": [
-            "FrameError",
+            "LogCorruption",
             "ReplayError",
             "SnapshotError",
             "replay"
@@ -41872,7 +41911,7 @@
         {
           "kind": "def",
           "name": "bootstrapWith",
-          "line": 279,
+          "line": 277,
           "called": [
             "AuthorityPolicy",
             "BootstrapError",
@@ -41914,7 +41953,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshotWith",
-          "line": 344,
+          "line": 346,
           "called": [
             "AuthorityPolicy",
             "BootstrapError",
@@ -41938,7 +41977,7 @@
         {
           "kind": "def",
           "name": "bootstrapFromSnapshot",
-          "line": 408,
+          "line": 412,
           "called": [
             "AuthorityPolicy",
             "BootstrapError",
@@ -41955,7 +41994,7 @@
         {
           "kind": "def",
           "name": "processBatch",
-          "line": 430,
+          "line": 434,
           "called": [
             "ProcessError",
             "ProcessResult",
@@ -41967,7 +42006,7 @@
         {
           "kind": "def",
           "name": "processPure",
-          "line": 477,
+          "line": 481,
           "called": [
             "Event",
             "LegalKernel",
@@ -42626,7 +42665,7 @@
         {
           "kind": "def",
           "name": "runReplay",
-          "line": 108,
+          "line": 111,
           "called": [
             "CommittedState",
             "ContentHash",
@@ -42650,7 +42689,7 @@
         {
           "kind": "def",
           "name": "checkHashGrade",
-          "line": 198,
+          "line": 205,
           "called": [
             "isProductionHash"
           ]
@@ -42658,13 +42697,13 @@
         {
           "kind": "def",
           "name": "hexCharToNibble",
-          "line": 215,
+          "line": 222,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeHexString",
-          "line": 222,
+          "line": 229,
           "called": [
             "bytes",
             "hexCharToNibble"
@@ -42673,7 +42712,7 @@
         {
           "kind": "structure",
           "name": "GlobalFlags",
-          "line": 246,
+          "line": 253,
           "called": [
             "PublicKey",
             "deploymentId"
@@ -42682,7 +42721,7 @@
         {
           "kind": "def",
           "name": "GlobalFlags.withError",
-          "line": 262,
+          "line": 269,
           "called": [
             "GlobalFlags"
           ]
@@ -42690,7 +42729,7 @@
         {
           "kind": "def",
           "name": "parseGlobalFlags",
-          "line": 273,
+          "line": 280,
           "called": [
             "GlobalFlags",
             "GlobalFlags.withError",
@@ -50747,14 +50786,17 @@
           "kind": "inductive",
           "name": "ExpectedOutcome",
           "line": 104,
-          "called": []
+          "called": [
+            "accepted"
+          ]
         },
         {
           "kind": "def",
           "name": "ExpectedOutcome.toString",
           "line": 114,
           "called": [
-            "ExpectedOutcome"
+            "ExpectedOutcome",
+            "accepted"
           ]
         },
         {
@@ -50853,6 +50895,7 @@
           "called": [
             "Entry",
             "Gen",
+            "accepted",
             "genBytes",
             "genNat",
             "genUInt64Wide",
@@ -50881,6 +50924,7 @@
             "ExpectedOutcome",
             "Gen",
             "GenState",
+            "accepted",
             "entries",
             "genBytes",
             "minGraceWindowBlocks",
@@ -50896,6 +50940,7 @@
             "Entry",
             "Gen",
             "GenState",
+            "accepted",
             "entries",
             "genBytes",
             "minGraceWindowBlocks",
@@ -50912,6 +50957,7 @@
             "ExpectedOutcome",
             "Gen",
             "GenState",
+            "accepted",
             "entries",
             "genBytes",
             "minGraceWindowBlocks",
@@ -50972,6 +51018,7 @@
             "LegalKernel.Test.Bridge.CrossCheck",
             "MigrationAttestation",
             "TestCase",
+            "accepted",
             "auditDirectionEntries",
             "boundaryEntries",
             "buildFixture",
@@ -64219,7 +64266,9 @@
           "kind": "inductive",
           "name": "StepVerdict",
           "line": 317,
-          "called": []
+          "called": [
+            "accepted"
+          ]
         },
         {
           "kind": "def",
@@ -64228,6 +64277,7 @@
           "called": [
             "GenCase",
             "StepVerdict",
+            "accepted",
             "genConfig",
             "runtimeStep"
           ]
@@ -64354,6 +64404,7 @@
             "GenCase",
             "LegalKernel.Test.Gen.DistributionTests",
             "TestCase",
+            "accepted",
             "assert",
             "corpus",
             "fingerprint",
@@ -69215,7 +69266,7 @@
     {
       "module": "LegalKernel.Test.Runtime.LogFile",
       "path": "LegalKernel/Test/Runtime/LogFile.lean",
-      "declaration_count": 26,
+      "declaration_count": 28,
       "declarations": [
         {
           "kind": "namespace",
@@ -69309,8 +69360,16 @@
         },
         {
           "kind": "def",
+          "name": "accepted",
+          "line": 112,
+          "called": [
+            "LogCorruption"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "badMagicFrame",
-          "line": 113,
+          "line": 118,
           "called": [
             "Stream",
             "TestCase",
@@ -69323,7 +69382,7 @@
         {
           "kind": "def",
           "name": "badTrailerFrame",
-          "line": 130,
+          "line": 135,
           "called": [
             "TestCase",
             "decodeFrame",
@@ -69335,7 +69394,7 @@
         {
           "kind": "def",
           "name": "partialTailRecovery",
-          "line": 151,
+          "line": 156,
           "called": [
             "LogEntry",
             "LogEntry.hash",
@@ -69353,7 +69412,7 @@
         {
           "kind": "def",
           "name": "chainValid",
-          "line": 174,
+          "line": 179,
           "called": [
             "LogEntry",
             "LogEntry.hash",
@@ -69368,7 +69427,7 @@
         {
           "kind": "def",
           "name": "chainBroken",
-          "line": 188,
+          "line": 193,
           "called": [
             "LogEntry",
             "TestCase",
@@ -69382,7 +69441,7 @@
         {
           "kind": "def",
           "name": "hashDeterminism",
-          "line": 201,
+          "line": 206,
           "called": [
             "LogEntry.hash",
             "TestCase",
@@ -69392,9 +69451,10 @@
         {
           "kind": "def",
           "name": "fileRoundtrip",
-          "line": 211,
+          "line": 216,
           "called": [
             "TestCase",
+            "accepted",
             "appendEntry",
             "assertEq",
             "dummyEntry",
@@ -69405,11 +69465,12 @@
         {
           "kind": "def",
           "name": "fileTwoEntries",
-          "line": 230,
+          "line": 235,
           "called": [
             "LogEntry",
             "LogEntry.hash",
             "TestCase",
+            "accepted",
             "appendEntry",
             "assertEq",
             "dummyAction",
@@ -69422,11 +69483,12 @@
         {
           "kind": "def",
           "name": "crashConsistencyTruncation",
-          "line": 251,
+          "line": 256,
           "called": [
             "LogEntry",
             "LogEntry.hash",
             "TestCase",
+            "accepted",
             "appendEntry",
             "assertEq",
             "dummyAction",
@@ -69441,11 +69503,12 @@
         {
           "kind": "def",
           "name": "crashConsistencySweep",
-          "line": 285,
+          "line": 290,
           "called": [
             "LogEntry",
             "LogEntry.hash",
             "TestCase",
+            "accepted",
             "appendEntry",
             "dummyAction",
             "dummyEntry",
@@ -69458,9 +69521,10 @@
         {
           "kind": "def",
           "name": "emptyLog",
-          "line": 314,
+          "line": 319,
           "called": [
             "TestCase",
+            "accepted",
             "assertEq",
             "entries",
             "readAllEntries"
@@ -69469,9 +69533,10 @@
         {
           "kind": "def",
           "name": "truncationProducesCleanFile",
-          "line": 328,
+          "line": 333,
           "called": [
             "TestCase",
+            "accepted",
             "appendEntry",
             "assertEq",
             "dummyEntry",
@@ -69481,8 +69546,26 @@
         },
         {
           "kind": "def",
+          "name": "onlyATornAppendIsDropped",
+          "line": 356,
+          "called": [
+            "FrameError",
+            "Stream",
+            "TestCase",
+            "accepted",
+            "assert",
+            "assertEq",
+            "dummyEntry",
+            "encodeFrame",
+            "entries",
+            "load",
+            "loadAndTruncate"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "emptyStreamDecode",
-          "line": 350,
+          "line": 392,
           "called": [
             "TestCase",
             "assertEq",
@@ -69493,7 +69576,7 @@
         {
           "kind": "def",
           "name": "partialTailConsumedIsExact",
-          "line": 365,
+          "line": 407,
           "called": [
             "TestCase",
             "assertEq",
@@ -69506,7 +69589,7 @@
         {
           "kind": "def",
           "name": "trailerLengthAPI",
-          "line": 378,
+          "line": 420,
           "called": [
             "Stream",
             "TestCase",
@@ -69517,7 +69600,7 @@
         {
           "kind": "def",
           "name": "offsetLoaderAgreesWithStreamLoader",
-          "line": 397,
+          "line": 439,
           "called": [
             "LogEntry",
             "LogEntry.hash",
@@ -69535,7 +69618,7 @@
         {
           "kind": "def",
           "name": "truncatePreservesTheRetainedPrefix",
-          "line": 441,
+          "line": 484,
           "called": [
             "TestCase",
             "assertEq",
@@ -69545,7 +69628,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 466,
+          "line": 509,
           "called": [
             "LegalKernel.Test.Runtime",
             "LogFileTests",
@@ -69564,6 +69647,7 @@
             "frameRoundtrip",
             "hashDeterminism",
             "offsetLoaderAgreesWithStreamLoader",
+            "onlyATornAppendIsDropped",
             "partialTailConsumedIsExact",
             "partialTailRecovery",
             "trailerLengthAPI",
@@ -71085,7 +71169,7 @@
         {
           "kind": "def",
           "name": "exportsMatchRuntime",
-          "line": 115,
+          "line": 116,
           "called": [
             "CommittedState.of",
             "LogEntry",
@@ -71110,7 +71194,7 @@
         {
           "kind": "def",
           "name": "rejectionsAreSkipped",
-          "line": 167,
+          "line": 168,
           "called": [
             "TestCase",
             "assertEq",
@@ -71126,7 +71210,7 @@
         {
           "kind": "def",
           "name": "rejectionKinds",
-          "line": 190,
+          "line": 191,
           "called": [
             "ExtendedState",
             "TestCase",
@@ -71140,7 +71224,7 @@
         {
           "kind": "def",
           "name": "faultProofOnlyExcludesBulk",
-          "line": 210,
+          "line": 211,
           "called": [
             "RuntimeConfig",
             "TestCase",
@@ -71160,7 +71244,7 @@
         {
           "kind": "def",
           "name": "apiPins",
-          "line": 247,
+          "line": 248,
           "called": [
             "CommittedState",
             "ExtendedState",
@@ -71193,7 +71277,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 305,
+          "line": 306,
           "called": [
             "LegalKernel.Test.Runtime",
             "StepTests",
@@ -77194,7 +77278,7 @@
     {
       "module": "Main",
       "path": "Main.lean",
-      "declaration_count": 41,
+      "declaration_count": 42,
       "declarations": [
         {
           "kind": "def",
@@ -77300,21 +77384,31 @@
         },
         {
           "kind": "def",
+          "name": "withLogEntries",
+          "line": 315,
+          "called": [
+            "LogEntry",
+            "entries",
+            "readAllEntries"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "cmdReplay",
-          "line": 316,
+          "line": 330,
           "called": [
             "LogConfig",
             "cfg",
             "deploymentId",
             "entries",
-            "readAllEntries",
-            "replayWith"
+            "replayWith",
+            "withLogEntries"
           ]
         },
         {
           "kind": "def",
           "name": "cmdBootstrap",
-          "line": 336,
+          "line": 348,
           "called": [
             "LogConfig",
             "bootstrap",
@@ -77325,7 +77419,7 @@
         {
           "kind": "def",
           "name": "cmdSnapshot",
-          "line": 357,
+          "line": 369,
           "called": [
             "LogConfig",
             "bootstrap",
@@ -77339,7 +77433,7 @@
         {
           "kind": "def",
           "name": "withReplayedPrefix",
-          "line": 380,
+          "line": 392,
           "called": [
             "CommittedState",
             "LogConfig",
@@ -77347,14 +77441,14 @@
             "cfg",
             "deploymentId",
             "entries",
-            "readAllEntries",
-            "replayWith"
+            "replayWith",
+            "withLogEntries"
           ]
         },
         {
           "kind": "def",
           "name": "cmdReplayUpTo",
-          "line": 419,
+          "line": 429,
           "called": [
             "LogConfig",
             "bytesHex",
@@ -77366,7 +77460,7 @@
         {
           "kind": "def",
           "name": "cmdExportTerminateBundle",
-          "line": 459,
+          "line": 469,
           "called": [
             "LogConfig",
             "cfg",
@@ -77379,7 +77473,7 @@
         {
           "kind": "def",
           "name": "cmdExportBatch",
-          "line": 519,
+          "line": 529,
           "called": [
             "LogConfig",
             "cfg",
@@ -77391,17 +77485,17 @@
         {
           "kind": "def",
           "name": "cmdExportActionProof",
-          "line": 557,
+          "line": 567,
           "called": [
             "entries",
             "entry",
-            "readAllEntries"
+            "withLogEntries"
           ]
         },
         {
           "kind": "def",
           "name": "formatWithdrawalProof",
-          "line": 588,
+          "line": 596,
           "called": [
             "bytesHex"
           ]
@@ -77409,7 +77503,7 @@
         {
           "kind": "def",
           "name": "cmdWithdrawalProof",
-          "line": 603,
+          "line": 611,
           "called": [
             "formatWithdrawalProof",
             "loadSnapshot",
@@ -77419,19 +77513,19 @@
         {
           "kind": "def",
           "name": "cmdHelp",
-          "line": 627,
+          "line": 635,
           "called": []
         },
         {
           "kind": "def",
           "name": "hexCharToNibble",
-          "line": 764,
+          "line": 772,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeHexString",
-          "line": 773,
+          "line": 781,
           "called": [
             "bytes",
             "hexCharToNibble"
@@ -77440,19 +77534,19 @@
         {
           "kind": "def",
           "name": "maxExtractFrameBytes",
-          "line": 812,
+          "line": 820,
           "called": []
         },
         {
           "kind": "def",
           "name": "readExactOrEof",
-          "line": 823,
+          "line": 831,
           "called": []
         },
         {
           "kind": "def",
           "name": "extractEventsLoop",
-          "line": 838,
+          "line": 846,
           "called": [
             "AuthorityPolicy",
             "BudgetPricing",
@@ -77474,7 +77568,7 @@
         {
           "kind": "def",
           "name": "cmdExtractEvents",
-          "line": 895,
+          "line": 903,
           "called": [
             "LogConfig",
             "cfg",
@@ -77486,7 +77580,7 @@
         {
           "kind": "structure",
           "name": "GlobalFlags",
-          "line": 913,
+          "line": 921,
           "called": [
             "actionCost",
             "deploymentId",
@@ -77496,13 +77590,13 @@
         {
           "kind": "namespace",
           "name": "GlobalFlags",
-          "line": 987,
+          "line": 995,
           "called": []
         },
         {
           "kind": "def",
           "name": "budgetPolicy?",
-          "line": 998,
+          "line": 1006,
           "called": [
             "BudgetPolicy",
             "GlobalFlags"
@@ -77511,7 +77605,7 @@
         {
           "kind": "def",
           "name": "gasPoolConfig?",
-          "line": 1017,
+          "line": 1025,
           "called": [
             "GlobalFlags",
             "maxDrainPerActionBold",
@@ -77521,7 +77615,7 @@
         {
           "kind": "def",
           "name": "hasUnknownBudgetMode",
-          "line": 1026,
+          "line": 1034,
           "called": [
             "GlobalFlags"
           ]
@@ -77529,7 +77623,7 @@
         {
           "kind": "def",
           "name": "pricing?",
-          "line": 1035,
+          "line": 1043,
           "called": [
             "BudgetPricing",
             "GlobalFlags"
@@ -77538,7 +77632,7 @@
         {
           "kind": "def",
           "name": "logConfig",
-          "line": 1049,
+          "line": 1057,
           "called": [
             "GlobalFlags",
             "LogConfig"
@@ -77547,7 +77641,7 @@
         {
           "kind": "def",
           "name": "recordNatFlag",
-          "line": 1064,
+          "line": 1072,
           "called": [
             "GlobalFlags"
           ]
@@ -77555,7 +77649,7 @@
         {
           "kind": "def",
           "name": "parseGlobalFlags",
-          "line": 1080,
+          "line": 1088,
           "called": [
             "GlobalFlags",
             "actionCost",
@@ -77568,19 +77662,19 @@
         {
           "kind": "def",
           "name": "warnIfNoDeploymentId",
-          "line": 1112,
+          "line": 1120,
           "called": []
         },
         {
           "kind": "def",
           "name": "logPathOf?",
-          "line": 1121,
+          "line": 1129,
           "called": []
         },
         {
           "kind": "def",
           "name": "main",
-          "line": 1134,
+          "line": 1142,
           "called": [
             "cfg",
             "cmdBootstrap",

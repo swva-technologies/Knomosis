@@ -3908,8 +3908,9 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
   multi-frame stream tests.
 - WU 5.3: crash-consistency lives in the same module
   (`loadAndTruncate`).  On startup the runtime walks the file
-  frame-by-frame, stops at the first incomplete / corrupt frame,
-  and truncates the file to the last good byte boundary.  The
+  frame-by-frame, drops a torn append at the end of the file, and
+  refuses the log, untouched, on any other bad frame, which may have
+  accepted entries after it (`isTornAppend`).  The
   test suite includes a torn-write simulation
   (`crashConsistencyTruncation`) and a multi-cut sweep
   (`crashConsistencySweep`) covering 6 prefix lengths from 1 byte

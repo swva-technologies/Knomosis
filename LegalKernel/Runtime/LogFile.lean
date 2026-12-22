@@ -24,9 +24,10 @@ Frame layout (20 + N bytes per record):
   +---------+-------------+-------------------+-----------+
   ```
 
-  * `magic` — the 4-byte ASCII string `"KNOM"` (0x4B 0x4E 0x4F 0x4D).
-    Marks the start of every record; mismatch on decode signals a
-    corrupt or truncated stream.
+  * `magic` — the ASCII bytes `"KNO"` and the format version
+    `logFormatVersion`.  Marks the start of every record; a mismatch
+    signals a corrupt file, and another version a log this build does
+    not read.
   * `length` — 8-byte little-endian payload byte count.
   * `payload` — the `LogEntry`'s canonical CBE encoding (see
     `LogEntry.encode` below).
@@ -35,12 +36,11 @@ Frame layout (20 + N bytes per record):
     that completes the magic + length but truncates inside the
     payload (or omits the trailer) fails the hash check on read.
 
-Crash-consistency (WU 5.3): on startup, the runtime reads as many
-complete frames as it can, truncating the file at the byte offset
-where the first incomplete frame began.  This invariant — "the file
-on disk is always a prefix-closed sequence of complete frames" — is
-maintained by the `loadAndTruncate` entry point, which is called
-exactly once at runtime startup.
+Crash-consistency (WU 5.3): on startup, `loadAndTruncate` drops the
+partial frame a crashed append left at the end of the file, so the
+runtime appends after a sequence of complete frames.  Only a torn append
+is dropped (`isTornAppend`).  Any other bad frame may have accepted
+entries after it, so the log is refused and the file left as it is.
 
 This module is **not** part of the trusted computing base.  Bugs
 here can lose log entries (a denial-of-service from the deployment's
@@ -61,7 +61,7 @@ open LegalKernel.Encoding
 
 /-! ## Frame magic
 
-`"KNOM"` in ASCII.  Distinct from any UTF-8 prefix the Lean default
+`"KNO"` in ASCII, then the format version.  Distinct from any UTF-8 prefix the Lean default
 runtime emits, distinct from any CBE type tag (which are 0x00..0x05
 and 0x80..0xFF in Phase 4).  The collision space is small but the
 trailer hash provides defense-in-depth against accidental matches. -/
@@ -75,13 +75,16 @@ def frameMagic1 : UInt8 := 0x4E
 /-- Frame magic byte 3: 'O' (0x4F). -/
 def frameMagic2 : UInt8 := 0x4F
 
-/-- Frame magic byte 4: 'M' (0x4D). -/
-def frameMagic3 : UInt8 := 0x4D
+/-- The version of the log format, the fourth byte of every frame.
+    Version 2 records the state root as `postStateHash`.  The format
+    before it had the letter `'M'` (0x4D) here and recorded a hash of the
+    state's encoding. -/
+def logFormatVersion : UInt8 := 2
 
 /-- The 4-byte frame magic header as a `Stream`.  Prefixes every
     encoded `LogEntry` frame on disk. -/
 def frameMagicBytes : Stream :=
-  [frameMagic0, frameMagic1, frameMagic2, frameMagic3]
+  [frameMagic0, frameMagic1, frameMagic2, logFormatVersion]
 
 /-! ## LogEntry — the on-disk record
 
@@ -203,15 +206,9 @@ def frameWidth (payloadLen : Nat) : Nat :=
 
 /-! ## Frame parsing
 
-The decoder is structured for *defence in depth*: it returns
-detailed errors for diagnostics, but the runtime's startup path
-treats every error the same way (truncate to last good frame).
-
-`FrameError`'s `truncated` constructor distinguishes "incomplete
-input" (legitimate torn write) from "valid header but corrupt
-payload" (`badTrailer` — possibly a hardware fault or filesystem
-bug).  Both cases trigger the same recovery, but the runtime can
-log them differently for ops visibility. -/
+`truncated` is incomplete input, which is what a crashed append leaves.
+The other errors are frames that are there and wrong: another format, or
+corruption. -/
 
 /-- Errors a single-frame decode can produce. -/
 inductive FrameError where
@@ -219,10 +216,12 @@ inductive FrameError where
       the "torn write" case: the writer crashed before flushing.
       Recovery: truncate to the byte offset before this frame. -/
   | truncated
-  /-- Magic header bytes did not match the expected `"KNOM"`.
+  /-- The frame does not start with `"KNO"`.
       Indicates either a corrupt log file or an attempt to load a
       file that was not a Knomosis log. -/
   | badMagic (got : List UInt8)
+  /-- The frame is of another log format version. -/
+  | version (got : UInt8)
   /-- The payload's recorded FNV-1a-64 trailer did not match the
       computed hash of the bytes between magic+length and the
       trailer.  Indicates a non-truncation corruption. -/
@@ -232,12 +231,20 @@ inductive FrameError where
   | payload (e : DecodeError)
   deriving Repr
 
+/-- Check a frame's first four bytes. -/
+def checkFrameMagic (b0 b1 b2 b3 : UInt8) : Except FrameError Unit :=
+  if b0 = frameMagic0 ∧ b1 = frameMagic1 ∧ b2 = frameMagic2 then
+    if b3 = logFormatVersion then .ok () else .error (.version b3)
+  else
+    .error (.badMagic [b0, b1, b2, b3])
+
 /-- Decode one frame from the front of `s`, returning the parsed
     `LogEntry` and the residual stream.  Errors cleanly distinguish
     truncation (legitimate torn-write) from genuine corruption.
 
     Pipeline:
-      1. Consume the 4-byte magic header (`badMagic` on mismatch).
+      1. Consume the 4-byte magic header (`badMagic` or `version` on
+         mismatch).
       2. Consume the 8-byte LE length (`truncated` on EOF).
       3. Split off `plen` payload + 8 trailer bytes (`truncated`
          if the input is shorter than required).
@@ -247,8 +254,9 @@ inductive FrameError where
 def decodeFrame (s : Stream) : Except FrameError (LogEntry × Stream) :=
   match s with
   | b0 :: b1 :: b2 :: b3 :: rest =>
-    if b0 = frameMagic0 ∧ b1 = frameMagic1 ∧
-       b2 = frameMagic2 ∧ b3 = frameMagic3 then
+    match checkFrameMagic b0 b1 b2 b3 with
+    | .error e => .error e
+    | .ok () =>
       match natFromBytesLE rest 8 with
       | .ok (plen, rest₁) =>
         if plen ≤ rest₁.length ∧ 8 ≤ rest₁.length - plen then
@@ -266,8 +274,6 @@ def decodeFrame (s : Stream) : Except FrameError (LogEntry × Stream) :=
         else
           .error .truncated
       | .error _ => .error .truncated
-    else
-      .error (.badMagic [b0, b1, b2, b3])
   | _ => .error .truncated
 
 /-- Read a little-endian `Nat` of `width` bytes at `off`.  `none` if
@@ -291,12 +297,10 @@ def decodeFrameAt (bytes : ByteArray) (off : Nat) :
   if off + 4 > bytes.size then
     .error .truncated
   else
-    let b0 := bytes.get! off
-    let b1 := bytes.get! (off + 1)
-    let b2 := bytes.get! (off + 2)
-    let b3 := bytes.get! (off + 3)
-    if b0 = frameMagic0 ∧ b1 = frameMagic1 ∧
-       b2 = frameMagic2 ∧ b3 = frameMagic3 then
+    match checkFrameMagic (bytes.get! off) (bytes.get! (off + 1)) (bytes.get! (off + 2))
+        (bytes.get! (off + 3)) with
+    | .error e => .error e
+    | .ok () =>
       match natAtLE bytes (off + 4) 8 with
       | none => .error .truncated
       | some plen =>
@@ -317,8 +321,6 @@ def decodeFrameAt (bytes : ByteArray) (off : Nat) :
             | .error de       => .error (.payload de)
           else
             .error .badTrailer
-      else
-        .error (.badMagic [b0, b1, b2, b3])
 
 /-- Internal offset-based loader.  Fuel bounds the iteration count;
     each successful frame consumes at least 20 bytes (4 magic + 8
@@ -441,16 +443,37 @@ def encodeAllFrames (entries : List LogEntry) : Stream :=
 
 /-! ## File-level operations (IO)
 
-Three primitives:
-
   * `appendEntry` — append one entry to an existing file.
-  * `readAllEntries` — read the whole file, returning the parsed
-    entries and the truncation offset.
-  * `loadAndTruncate` — the runtime startup path: read, recover,
-    truncate, return the recovered prefix.
+  * `readAllEntries` — read the whole file: the entries, and whether a
+    torn append follows them.
+  * `loadAndTruncate` — the runtime startup path: read, drop the torn
+    append, return the entries. -/
 
-All operate via the standard Lean IO API; the `IO.FS.Handle` calls
-are wrapped to return `IO`-typed values, never throwing. -/
+/-- A log with a bad frame that is not a torn append. -/
+structure LogCorruption where
+  /-- The byte offset of the frame. -/
+  offset : Nat
+  /-- What is wrong with it. -/
+  error  : FrameError
+  deriving Repr
+
+/-- Whether the frame error that stopped the loader is what a crashed
+    append leaves: a frame cut short, or a file the filesystem extended
+    without writing its last bytes, which then read as zero.  A complete
+    log ends in the trailer hash of its last frame. -/
+def isTornAppend (bytes : ByteArray) : FrameError → Bool
+  | .truncated => true
+  | _          => (List.range 8).all fun i => bytes.get! (bytes.size - 1 - i) == 0
+
+/-- Decode a log file's bytes: the entries, the length of the file they
+    take, and the error of the torn append after them, if any. -/
+def decodeLog (bytes : ByteArray) :
+    Except LogCorruption (List LogEntry × Nat × Option FrameError) :=
+  match decodeAllFramesFrom bytes with
+  | (entries, consumed, some err) =>
+    if isTornAppend bytes err then .ok (entries, consumed, some err)
+    else .error ⟨consumed, err⟩
+  | result => .ok result
 
 /-- Append one `LogEntry` (as a complete frame) to the file at
     `path`.  Creates the file if it does not exist.  Atomic at the
@@ -463,15 +486,12 @@ def appendEntry (path : System.FilePath) (e : LogEntry) : IO Unit := do
   let h ← IO.FS.Handle.mk path .append
   h.write bytes
 
-/-- Read the entire log file at `path` and decode every frame.
-    Returns the parsed entries, the byte offset where reading
-    stopped, and (if non-empty) the error that stopped parsing.
+/-- Read the entire log file at `path` and decode it (`decodeLog`).
 
-    A non-existent file is treated as an empty log (returns
-    `([], 0, none)`).  The runtime startup path uses this to
+    A non-existent file is treated as an empty log.  The runtime startup path uses this to
     initialise an empty deployment. -/
 def readAllEntries (path : System.FilePath) :
-    IO (List LogEntry × Nat × Option FrameError) := do
+    IO (Except LogCorruption (List LogEntry × Nat × Option FrameError)) := do
   let present ← path.pathExists
   if present then
     let bytes ← IO.FS.readBinFile path
@@ -479,9 +499,9 @@ def readAllEntries (path : System.FilePath) :
     -- remaining stream several times per frame, which is O(N x F) on
     -- a file whose framing an untrusted peer controls.  See the
     -- offset-loader section above.
-    pure (decodeAllFramesFrom bytes)
+    pure (decodeLog bytes)
   else
-    pure ([], 0, none)
+    pure (.ok ([], 0, none))
 
 /-- Truncate the log file at `path` to the first `len` bytes.
     Used by `loadAndTruncate` to discard the partial tail of a
@@ -511,29 +531,22 @@ def truncateFile (path : System.FilePath) (len : Nat) : IO Unit := do
   else
     handle.truncate
 
-/-- The runtime startup path: read the log, truncate the partial
-    tail (if any), and return the recovered prefix of entries.
+/-- The runtime startup path: read the log and drop the torn append at
+    its end, if there is one.  Returns the entries, and the torn frame's
+    error when one was dropped.
 
     Crash-consistency invariant (WU 5.3): after `loadAndTruncate`
-    returns, the file on disk is exactly the byte sequence of the
-    returned entries' frames — no partial frame remains.  The
-    runtime can then `appendEntry` safely; new entries land at the
-    canonical end-of-log position.
-
-    Returns the entries plus the recovery diagnostic
-    (`(entries, none)` for a clean shutdown / first start;
-    `(entries, some err)` when truncation occurred). -/
+    returns entries, the file on disk is exactly the byte sequence of
+    their frames, so `appendEntry` adds the next one after them.  On a
+    `LogCorruption` the file is untouched. -/
 def loadAndTruncate (path : System.FilePath) :
-    IO (List LogEntry × Option FrameError) := do
-  let (entries, consumed, err) ← readAllEntries path
-  match err with
-  | none =>
-    -- Clean stream; nothing to truncate.
-    pure (entries, none)
-  | some _ =>
-    -- Partial tail detected: truncate to the last good byte boundary.
-    truncateFile path consumed
-    pure (entries, err)
+    IO (Except LogCorruption (List LogEntry × Option FrameError)) := do
+  match ← readAllEntries path with
+  | .error c => pure (.error c)
+  | .ok (entries, consumed, torn?) =>
+    if torn?.isSome then
+      truncateFile path consumed
+    pure (.ok (entries, torn?))
 
 /-! ## Chain integrity helpers
 

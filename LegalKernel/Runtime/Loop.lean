@@ -234,10 +234,9 @@ inductive BootstrapError where
       diagnostic so the runtime can distinguish "log corrupt" from
       "snapshot corrupt" without inspecting the inner enum. -/
   | snapshot (e : SnapshotError)
-  /-- The log file was truncated to recover from a partial-write.
-      Diagnostic only — bootstrap continues with the recovered
-      prefix. -/
-  | truncated (frameError : FrameError)
+  /-- The log file has a bad frame that is not a torn append: another
+      format version, or corruption.  The file is left as it is. -/
+  | logCorrupt (c : LogCorruption)
   /-- The snapshot's `logIndex` exceeds the log file's entry
       count.  Indicates a deployment-level inconsistency: the
       snapshot was taken at a point the log file no longer covers
@@ -273,10 +272,9 @@ inductive BootstrapError where
     binaries supply the value via the `--deployment-id <hex>`
     CLI flag (AR.2.6).
 
-    Returns the bootstrapped `RuntimeState` on success.  Returns
-    `truncated` as a *non-fatal* diagnostic when a partial tail
-    was discarded — the caller may want to log this for ops
-    visibility, but bootstrap itself succeeds. -/
+    Returns the bootstrapped `RuntimeState`, and the frame error of the
+    torn append when one was dropped.  A log that is bad in any other way
+    is refused (`.logCorrupt`). -/
 def bootstrapWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (policy : AuthorityPolicy) (genesis : ExtendedState)
@@ -284,7 +282,9 @@ def bootstrapWith
     (deploymentId : ByteArray := ByteArray.empty)
     (pricing : BudgetPricing := {}) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) := do
-  let (entries, frameErr) ← loadAndTruncate logPath
+  let (entries, frameErr) ← match ← loadAndTruncate logPath with
+    | .ok result => pure result
+    | .error c => return .error (.logCorrupt c)
   -- GP.9.1: thread `refundRate` so a log that already contains admitted
   -- `claimBudgetRefund` actions reconstructs under the producing rate
   -- (a divergent rate would reject those entries during reconstruction).
@@ -333,10 +333,12 @@ def bootstrap
     inconsistency).  We surface this as `.logIndexOverrun snapIdx
     logEntries` so the operator can investigate.
 
-    Returns precise diagnostics for the three failure modes:
+    Returns precise diagnostics for the failure modes:
       * `.snapshot e` — the snapshot itself failed to restore
         (decode error, or recorded stateHash didn't match the
         decoded state's root).
+      * `.logCorrupt c` — the log has a bad frame that is not a torn
+        append.
       * `.logIndexOverrun snapIdx logEntries` — the snapshot is
         coherent on its own, but doesn't fit on top of the
         available log file.
@@ -351,7 +353,9 @@ def bootstrapFromSnapshotWith
     IO (Except BootstrapError (RuntimeState × Option FrameError)) := do
   match restoreSnapshot snap with
   | .ok (seed, seedHash, baseIdx) =>
-    let (entries, frameErr) ← loadAndTruncate logPath
+    let (entries, frameErr) ← match ← loadAndTruncate logPath with
+      | .ok result => pure result
+      | .error c => return .error (.logCorrupt c)
     if baseIdx > entries.length then
       pure (.error (.logIndexOverrun baseIdx entries.length))
     else
