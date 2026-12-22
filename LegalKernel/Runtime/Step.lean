@@ -189,6 +189,19 @@ def runtimeFoldLogged (cfg : RuntimeConfig) : ReplayPoint → List SignedAction 
     · rw [ih]; simp only [List.length_cons]; omega
     · exact ih p
 
+/-- The fold advances the log index by at most one per submission.
+    Strategy: induction on the submissions, generalising the starting
+    point. -/
+@[api] theorem runtimeFold_idx_le (cfg : RuntimeConfig) (p : ReplayPoint)
+    (l : List SignedAction) : (runtimeFold cfg p l).idx ≤ p.idx + l.length := by
+  induction l generalizing p with
+  | nil => exact Nat.le_refl _
+  | cons st rest ih =>
+    simp only [runtimeFold, List.length_cons]
+    split
+    · next es' _ => have := ih ⟨p.idx + 1, es'⟩; dsimp only at this; omega
+    · have := ih p; omega
+
 /-- Every logged submission was accepted by `runtimeStep` at some point
     of the fold.  Strategy: induction on the submissions; a logged
     entry is either the head (accepted at `p`) or logged by the rest. -/

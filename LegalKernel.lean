@@ -241,6 +241,7 @@ import LegalKernel.Runtime.Step
 import LegalKernel.Runtime.Reachable
 import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.WidthGate
+import LegalKernel.Runtime.CanonicalReachable
 import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream

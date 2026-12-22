@@ -406,27 +406,18 @@ status: approved
         x2 = LegalKernel.Runtime.ext_step_impl (x0.effectiveState x1 x3) x6
 ```
 
-## LegalKernel.Runtime.nonce_never_reused
-status: approved
+## LegalKernel.FaultProof.apply_bridge_admissible_with_budget_eq
+status: proposed
 ```lean
-∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
-  (x2 : List LegalKernel.Authority.SignedAction),
-  (List.map (fun x3 => (x3.signer, x3.nonce))
-      (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).Nodup
-```
-
-## LegalKernel.Runtime.deposit_never_reapplied
-status: approved
-```lean
-∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
-  (x2 : List LegalKernel.Authority.SignedAction),
-  (List.filterMap LegalKernel.Authority.SignedAction.depositId?
-        (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).Nodup ∧
-    ∀ (x3 : LegalKernel.Bridge.DepositId),
-      x3 ∈
-          List.filterMap LegalKernel.Authority.SignedAction.depositId?
-            (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2) →
-        x1.state.bridge.consumed.contains x3 = Bool.false
+∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
+  (x1 : LegalKernel.Authority.AuthorityPolicy) (x2 : ByteArray)
+  (x3 : LegalKernel.Authority.ExtendedState) (x4 : LegalKernel.Authority.SignedAction) (x5 : Nat)
+  (x6 : LegalKernel.Bridge.BridgeAdmissibleWith x0 x1 x2 x3 x4)
+  (x7 : LegalKernel.Authority.BudgetPricing),
+  LegalKernel.Bridge.apply_bridge_admissible_with_budget x0 x1 x2 x3 x4 x5 x6 x7 =
+    if LegalKernel.FaultProof.budgetGateAdmits x3 x4 x7 = Bool.true then
+      Option.some (LegalKernel.FaultProof.productionApplyBudget x3 x4 x5)
+    else Option.none
 ```
 
 ## LegalKernel.Bridge.eip712Wrap_injective
@@ -439,65 +430,18 @@ status: baseline
       x0.signInput = x1.signInput
 ```
 
-## LegalKernel.Bridge.chain_conserves
-status: approved
+## LegalKernel.FaultProof.smtCellProof_sound_under_collision_free
+status: baseline
 ```lean
-∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
-  (x2 : LegalKernel.Authority.PolicyTable),
-  x0.policy = x2.toPolicy →
-    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
-      ∀ (x5 x6 : LegalKernel.Runtime.ReplayPoint),
-        LegalKernel.Runtime.RuntimeReachable x0 x5 x6 →
-          LegalKernel.Bridge.BridgeGenesisOk x1 x5.state →
-            LegalKernel.Bridge.BridgeGenesisOk x1 x6.state
-```
-
-## LegalKernel.Bridge.chain_solvent
-status: approved
-```lean
-∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
-  (x2 : LegalKernel.Authority.PolicyTable),
-  x0.policy = x2.toPolicy →
-    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
-      ∀ (x5 : LegalKernel.Authority.ExtendedState),
-        LegalKernel.Bridge.BridgeGenesisOk x1 x5 →
-          ∀ (x7 : List LegalKernel.Authority.SignedAction) (x8 : LegalKernel.ResourceId),
-            x8 ∈ x1 →
-              LegalKernel.Bridge.totalWithdrawn (LegalKernel.Runtime.runtimeReplay x0 x5 x7) x8 ≤
-                LegalKernel.Bridge.totalDeposited (LegalKernel.Runtime.runtimeReplay x0 x5 x7) x8
-```
-
-## LegalKernel.Bridge.chain_accounting_equation
-status: approved
-```lean
-∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
-  (x2 : LegalKernel.Authority.PolicyTable),
-  x0.policy = x2.toPolicy →
-    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
-      ∀ (x5 : LegalKernel.Authority.ExtendedState),
-        LegalKernel.Bridge.BridgeGenesisOk x1 x5 →
-          ∀ (x7 : List LegalKernel.Authority.SignedAction) (x8 : LegalKernel.ResourceId),
-            x8 ∈ x1 →
-              have x10 := LegalKernel.Runtime.runtimeReplay x0 x5 x7;
-              LegalKernel.Bridge.totalDeposited x10 x8 =
-                LegalKernel.Bridge.totalWithdrawn x10 x8 +
-                  LegalKernel.Bridge.bridgeEscrowBalance x10 x8
-```
-
-## LegalKernel.Bridge.pool_drain_bounded_on_runtime_trace
-status: approved
-```lean
-∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Amount)
-  (x3 : LegalKernel.ResourceId),
-  (∀ (x4 : LegalKernel.Authority.Action),
-      x0.policy.authorized LegalKernel.Bridge.gasPoolActor x4 →
-        LegalKernel.Bridge.gasPoolActorAuthorized x1 x2 LegalKernel.Bridge.gasPoolActor x4) →
-    LegalKernel.Bridge.PoolPricedPolicy x0.policy x3 →
-      ∀ (x6 x7 : LegalKernel.Runtime.ReplayPoint),
-        LegalKernel.Runtime.RuntimeReachable x0 x6 x7 →
-          LegalKernel.getBalance x6.state.base x3 LegalKernel.Bridge.gasPoolActor ≤
-            LegalKernel.getBalance x7.state.base x3 LegalKernel.Bridge.gasPoolActor +
-              (x7.idx - x6.idx) * LegalKernel.Bridge.pricedDrainCap x1 x2 x0.pricing x3
+∀ {x0 x1 : Type} [x2 : LegalKernel.FaultProof.BitsKey x0] [x3 : LegalKernel.Encoding.Encodable x0]
+  [x4 : LegalKernel.Encoding.Encodable x1],
+  Function.Injective LegalKernel.Encoding.Encodable.encode →
+    ∀ (x6 : ByteArray) (x7 : x0) (x8 x9 : x1) (x10 x11 : LegalKernel.FaultProof.SmtCellProof),
+      LegalKernel.Bridge.CollisionFreeOn
+          (LegalKernel.FaultProof.smtCellProofPreimages x7 x8 x9 x10 x11)
+          LegalKernel.Runtime.hashBytes →
+        LegalKernel.FaultProof.verifySmtCellProof x6 x7 x8 x10 = Bool.true →
+          LegalKernel.FaultProof.verifySmtCellProof x6 x7 x9 x11 = Bool.true → x8 = x9
 ```
 
 ## LegalKernel.Bridge.verifyProof_complete
@@ -532,30 +476,6 @@ status: baseline
                 Bool.true →
               x3.leaf = (LegalKernel.Bridge.constructProof x0 x2 x3.index).leaf ∧
                 x3.siblings = (LegalKernel.Bridge.constructProof x0 x2 x3.index).siblings
-```
-
-## LegalKernel.FaultProof.smtCellProof_sound_under_collision_free
-status: baseline
-```lean
-∀ {x0 x1 : Type} [x2 : LegalKernel.FaultProof.BitsKey x0] [x3 : LegalKernel.Encoding.Encodable x0]
-  [x4 : LegalKernel.Encoding.Encodable x1],
-  Function.Injective LegalKernel.Encoding.Encodable.encode →
-    ∀ (x6 : ByteArray) (x7 : x0) (x8 x9 : x1) (x10 x11 : LegalKernel.FaultProof.SmtCellProof),
-      LegalKernel.Bridge.CollisionFreeOn
-          (LegalKernel.FaultProof.smtCellProofPreimages x7 x8 x9 x10 x11)
-          LegalKernel.Runtime.hashBytes →
-        LegalKernel.FaultProof.verifySmtCellProof x6 x7 x8 x10 = Bool.true →
-          LegalKernel.FaultProof.verifySmtCellProof x6 x7 x9 x11 = Bool.true → x8 = x9
-```
-
-## LegalKernel.FaultProof.getCellValue_setCell_ne
-status: baseline
-```lean
-∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 x2 : LegalKernel.FaultProof.CellTag)
-  (x3 : ByteArray),
-  x1 ≠ x2 →
-    LegalKernel.FaultProof.getCellValue (LegalKernel.FaultProof.setCell x0 x2 x3) x1 =
-      LegalKernel.FaultProof.getCellValue x0 x1
 ```
 
 ## LegalKernel.FaultProof.commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free
@@ -769,6 +689,119 @@ status: baseline
             (LegalKernel.FaultProof.smtCellKey x2))
 ```
 
+## LegalKernel.Runtime.stateCellsWellFormed_of_runtimeReachable
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Runtime.ReplayPoint),
+  LegalKernel.FaultProof.StateCellsWellFormed x1.state →
+    LegalKernel.Runtime.RuntimeReachable x0 x1 x2 →
+      LegalKernel.FaultProof.StateCellsWellFormed x2.state
+```
+
+## LegalKernel.Runtime.canonicalBounds_of_runtimeReachable
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Runtime.ReplayPoint),
+  LegalKernel.FaultProof.ExtendedState.CanonicalBounds x1.state →
+    LegalKernel.Runtime.HeadRoom x1 (x2.idx - x1.idx) →
+      LegalKernel.Runtime.RuntimeReachable x0 x1 x2 →
+        LegalKernel.FaultProof.ExtendedState.CanonicalBounds x2.state
+```
+
+## LegalKernel.Runtime.nonce_never_reused
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List LegalKernel.Authority.SignedAction),
+  (List.map (fun x3 => (x3.signer, x3.nonce))
+      (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).Nodup
+```
+
+## LegalKernel.Runtime.deposit_never_reapplied
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List LegalKernel.Authority.SignedAction),
+  (List.filterMap LegalKernel.Authority.SignedAction.depositId?
+        (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).Nodup ∧
+    ∀ (x3 : LegalKernel.Bridge.DepositId),
+      x3 ∈
+          List.filterMap LegalKernel.Authority.SignedAction.depositId?
+            (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2) →
+        x1.state.bridge.consumed.contains x3 = Bool.false
+```
+
+## LegalKernel.Bridge.chain_conserves
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
+  (x2 : LegalKernel.Authority.PolicyTable),
+  x0.policy = x2.toPolicy →
+    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
+      ∀ (x5 x6 : LegalKernel.Runtime.ReplayPoint),
+        LegalKernel.Runtime.RuntimeReachable x0 x5 x6 →
+          LegalKernel.Bridge.BridgeGenesisOk x1 x5.state →
+            LegalKernel.Bridge.BridgeGenesisOk x1 x6.state
+```
+
+## LegalKernel.Bridge.chain_solvent
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
+  (x2 : LegalKernel.Authority.PolicyTable),
+  x0.policy = x2.toPolicy →
+    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
+      ∀ (x5 : LegalKernel.Authority.ExtendedState),
+        LegalKernel.Bridge.BridgeGenesisOk x1 x5 →
+          ∀ (x7 : List LegalKernel.Authority.SignedAction) (x8 : LegalKernel.ResourceId),
+            x8 ∈ x1 →
+              LegalKernel.Bridge.totalWithdrawn (LegalKernel.Runtime.runtimeReplay x0 x5 x7) x8 ≤
+                LegalKernel.Bridge.totalDeposited (LegalKernel.Runtime.runtimeReplay x0 x5 x7) x8
+```
+
+## LegalKernel.Bridge.chain_accounting_equation
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
+  (x2 : LegalKernel.Authority.PolicyTable),
+  x0.policy = x2.toPolicy →
+    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
+      ∀ (x5 : LegalKernel.Authority.ExtendedState),
+        LegalKernel.Bridge.BridgeGenesisOk x1 x5 →
+          ∀ (x7 : List LegalKernel.Authority.SignedAction) (x8 : LegalKernel.ResourceId),
+            x8 ∈ x1 →
+              have x10 := LegalKernel.Runtime.runtimeReplay x0 x5 x7;
+              LegalKernel.Bridge.totalDeposited x10 x8 =
+                LegalKernel.Bridge.totalWithdrawn x10 x8 +
+                  LegalKernel.Bridge.bridgeEscrowBalance x10 x8
+```
+
+## LegalKernel.Bridge.pool_drain_bounded_on_runtime_trace
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Amount)
+  (x3 : LegalKernel.ResourceId),
+  (∀ (x4 : LegalKernel.Authority.Action),
+      x0.policy.authorized LegalKernel.Bridge.gasPoolActor x4 →
+        LegalKernel.Bridge.gasPoolActorAuthorized x1 x2 LegalKernel.Bridge.gasPoolActor x4) →
+    LegalKernel.Bridge.PoolPricedPolicy x0.policy x3 →
+      ∀ (x6 x7 : LegalKernel.Runtime.ReplayPoint),
+        LegalKernel.Runtime.RuntimeReachable x0 x6 x7 →
+          LegalKernel.getBalance x6.state.base x3 LegalKernel.Bridge.gasPoolActor ≤
+            LegalKernel.getBalance x7.state.base x3 LegalKernel.Bridge.gasPoolActor +
+              (x7.idx - x6.idx) * LegalKernel.Bridge.pricedDrainCap x1 x2 x0.pricing x3
+```
+
+## LegalKernel.FaultProof.getCellValue_setCell_ne
+status: baseline
+```lean
+∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 x2 : LegalKernel.FaultProof.CellTag)
+  (x3 : ByteArray),
+  x1 ≠ x2 →
+    LegalKernel.FaultProof.getCellValue (LegalKernel.FaultProof.setCell x0 x2 x3) x1 =
+      LegalKernel.FaultProof.getCellValue x0 x1
+```
+
 ## LegalKernel.FaultProof.verifyStateCellProof_buildStateCellProof
 status: baseline
 ```lean
@@ -792,20 +825,6 @@ status: baseline
       LegalKernel.FaultProof.getCellValue
           (LegalKernel.FaultProof.setCell x0 x2 (LegalKernel.FaultProof.getCellValue x1 x2)) x2 =
         LegalKernel.FaultProof.getCellValue x1 x2
-```
-
-## LegalKernel.FaultProof.apply_bridge_admissible_with_budget_eq
-status: proposed
-```lean
-∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
-  (x1 : LegalKernel.Authority.AuthorityPolicy) (x2 : ByteArray)
-  (x3 : LegalKernel.Authority.ExtendedState) (x4 : LegalKernel.Authority.SignedAction) (x5 : Nat)
-  (x6 : LegalKernel.Bridge.BridgeAdmissibleWith x0 x1 x2 x3 x4)
-  (x7 : LegalKernel.Authority.BudgetPricing),
-  LegalKernel.Bridge.apply_bridge_admissible_with_budget x0 x1 x2 x3 x4 x5 x6 x7 =
-    if LegalKernel.FaultProof.budgetGateAdmits x3 x4 x7 = Bool.true then
-      Option.some (LegalKernel.FaultProof.productionApplyBudget x3 x4 x5)
-    else Option.none
 ```
 
 ## LegalKernel.FaultProof.writeSetComplete_productionApplyBudget

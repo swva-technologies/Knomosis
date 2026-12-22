@@ -492,6 +492,10 @@ theorem nat_encode_length (n : Nat) :
     (Encodable.encode (T := Nat) n).length = 9 :=
   cborHeadEncode_length _ _
 
+/-- An amount's canonical encoding is one 33-byte amount head. -/
+theorem encodeAmount_length (n : Nat) : (encodeAmount n).length = 33 := by
+  simp [encodeAmount, cborAmountHeadEncode, natToBytesLE_length]
+
 /-- An `ActorId`'s canonical encoding is exactly one CBE head. -/
 theorem actorId_encode_length (a : ActorId) :
     (Encodable.encode (T := ActorId) a).length = 9 :=
@@ -572,8 +576,7 @@ theorem localPolicyClause_encode_size_bound
       (encodeAmount max)).length ≤ _
     rw [List.length_append, List.length_append,
         nat_encode_length, nat_encode_length]
-    have : (encodeAmount max).length = 33 := by
-      simp [encodeAmount, cborAmountHeadEncode, natToBytesLE_length]
+    have := encodeAmount_length max
     omega
   | allowTopUpFrom delegates =>
     unfold LocalPolicyClause.fieldsBounded at h

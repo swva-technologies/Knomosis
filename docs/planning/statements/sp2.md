@@ -46,7 +46,7 @@ and `statement_check` holds it there.
 | `SignedAction.depositId?` | CB.5 | The deposit id of a `deposit` or `depositWithFee`, `none` otherwise |
 | `BridgeGenesisOk bridged es` | CB.3 | `WithdrawalsMonotonic es` and, for every `r ∈ bridged`, `totalWithdrawn es r + TotalSupply es.base r = totalDeposited es r` |
 | `genesisWithKeys keys` | CB.3 | `genesisExtended` with the registry seeded from `keys`, as the binary's `--genesis-key` does; the empty registry of `genesisExtended` admits nothing |
-| `HeadRoom es k` | BD.3 | Every 8-byte head of `es` (each signer's expected nonce, `nextWdId`, the budget epoch) is at most `2^64 - 1 - k`, so `k` more steps cannot overflow one |
+| `HeadRoom p k` | BD.3 | `k` more steps from replay point `p` cannot overflow an 8-byte head: the log index, each map's size (four new balance entries per step, two budget cells, one of anything else), each nonce and the budget epoch (corrected 2026-12-22) |
 
 ## Questions for the reviewer
 
@@ -589,23 +589,26 @@ status: approved · unit: BD.3
 ```lean
 theorem canonicalBounds_of_runtimeReachable (cfg : RuntimeConfig)
     (p q : ReplayPoint) (hgen : p.state.CanonicalBounds)
-    (hroom : HeadRoom p.state (q.idx - p.idx))
+    (hroom : HeadRoom p (q.idx - p.idx))
     (h : RuntimeReachable cfg p q) :
     q.state.CanonicalBounds
 ```
 
-- **Witness.**  The trace of `chain_conserves` from `genesisWithKeys`.
-- **Consumer.**  `commitExtendedState_determines_cells` and VS.6 lose
-  their `CanonicalBounds` hypothesis for reachable states; GM.3's
-  restatement over `runtimeReplay`.
-- **Notes.**  `hroom` is the trace-length bound the 8-byte heads
-  need, measured from the starting state: each step raises a head by
-  at most one (`expectsNonce_le_of_reachableIn` bounds a nonce by its
-  initial value plus the step count), so a canonical start whose nonce
-  is already `2^64 - 1` is excluded rather than overflowing.  From a
-  genesis whose heads are zero, `HeadRoom` is `q.idx < 2^64`.  BD.2a
-  adds the admission conjuncts for the fields nothing else
-  bounds, so no other hypothesis appears.
+- **Witness.**  Four submissions from a genesis with three registered
+  keys and a funded gas pool (`poolWitnessLog`), three of them logged.
+- **Consumer.**  VS.6 loses its `CanonicalBounds` hypothesis for
+  reachable states; GM.3's restatement over `runtimeReplay`.
+- **Notes.**  `hroom` is the trace-length bound the 8-byte heads need,
+  measured from the starting point, so a canonical start whose nonce is
+  already `2^64 - 1` is excluded rather than overflowing.  BD.2a adds
+  the admission conjuncts for the fields nothing else bounds, so no
+  other hypothesis appears.
+- **Corrected 2026-12-22** (approved by the project owner).  As first
+  approved, `HeadRoom` read the state alone and allowed one new entry
+  per step, and the statement was false: a withdrawal records the log
+  index, which a state does not bound, and a swap writes four balance
+  entries.  `HeadRoom` now takes the replay point and the per-step
+  rates in the vocabulary table.
 
 ### `stateCellsWellFormed_of_runtimeReachable`
 status: approved · unit: BD.3
@@ -618,6 +621,6 @@ theorem stateCellsWellFormed_of_runtimeReachable (cfg : RuntimeConfig)
 ```
 
 - **Witness.**  As above.
-- **Consumer.**  VS.6 and GM.3 drop `StateCellsWellFormed` for
-  reachable states.
+- **Consumer.**  `commitExtendedState_determines_reached_cells`; VS.6
+  and GM.3 drop `StateCellsWellFormed` for reachable states.
 - **Notes.**  Question 6.

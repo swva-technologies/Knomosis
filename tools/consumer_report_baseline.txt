@@ -462,7 +462,6 @@ LegalKernel.Encoding.Encodable.HasInjective.instUInt64
 LegalKernel.Encoding.Encodable.HasInjective.instUInt8
 LegalKernel.Encoding.Event.tag_matches_encode_tag
 LegalKernel.Encoding.LocalPolicies.lookup_eq_of_encode_eq
-LegalKernel.Encoding.LocalPolicy.encode_size_bound
 LegalKernel.Encoding.NonceState.expectedNonce_eq_of_encode_eq
 LegalKernel.Encoding.State.Equiv.getBalance_eq
 LegalKernel.Encoding.State.Equiv.inner_equiv
@@ -472,7 +471,6 @@ LegalKernel.Encoding.State.Equiv.symm
 LegalKernel.Encoding.actorBudget_encode_injective
 LegalKernel.Encoding.actorBudget_roundtrip
 LegalKernel.Encoding.actorId_encode_injective
-LegalKernel.Encoding.actorId_encode_length
 LegalKernel.Encoding.amountValue_encode_injective
 LegalKernel.Encoding.amountValue_roundtrip_empty
 LegalKernel.Encoding.amount_encode_injective
@@ -484,7 +482,6 @@ LegalKernel.Encoding.boundedNat_roundtrip
 LegalKernel.Encoding.budgetPolicy_encode_injective
 LegalKernel.Encoding.cborAmountHeadEncode_length
 LegalKernel.Encoding.cborHeadEncode_injective
-LegalKernel.Encoding.cborHeadEncode_length
 LegalKernel.Encoding.cborHeadRoundtrip
 LegalKernel.Encoding.cellTag_roundtrip
 LegalKernel.Encoding.depositId_encode_injective
@@ -495,16 +492,13 @@ LegalKernel.Encoding.dispute_roundtrip_empty
 LegalKernel.Encoding.encodeAmount_ne_encodeNat
 LegalKernel.Encoding.encodeAsBytes_eq_injective_of_encode_eq_injective
 LegalKernel.Encoding.encodeAsBytes_equiv_injective_of_encode_equiv_injective
-LegalKernel.Encoding.encodeList_length_le
 LegalKernel.Encoding.encodeSortedPairs_injective
 LegalKernel.Encoding.evidenceVerdict_encode_injective
 LegalKernel.Encoding.evidenceVerdict_roundtrip_empty
 LegalKernel.Encoding.list_encode_injective
 LegalKernel.Encoding.localPolicies_encodeMap_deterministic_of_equiv
 LegalKernel.Encoding.localPolicyClause_encode_injective
-LegalKernel.Encoding.localPolicyClause_encode_size_bound
 LegalKernel.Encoding.localPolicyClause_roundtrip_empty
-LegalKernel.Encoding.nat_encode_length
 LegalKernel.Encoding.nonce_encode_injective
 LegalKernel.Encoding.option_encode_injective
 LegalKernel.Encoding.option_roundtrip
