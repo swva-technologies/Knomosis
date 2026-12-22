@@ -370,19 +370,25 @@ mod tests {
     /// A stand-in `knomosis` binary: a shell script that exits with
     /// `hash_status` on `hash-check`, `verify_status` on `verify-check`
     /// and 0 otherwise.
+    ///
+    /// A child process writes the file.  Were this process to write it,
+    /// a child another test forks meanwhile would hold the descriptor
+    /// until its own `exec`, and running the file would fail with "text
+    /// file busy".
     #[cfg(unix)]
     fn fake_binary(dir: &std::path::Path, hash_status: i32, verify_status: i32) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt;
         let path = dir.join("knomosis");
-        std::fs::write(
-            &path,
-            format!(
-                "#!/bin/sh\ncase \"$1\" in\n  hash-check) exit {hash_status} ;;\n  \
-                 verify-check) exit {verify_status} ;;\nesac\nexit 0\n"
-            ),
-        )
-        .unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let script = format!(
+            "#!/bin/sh\ncase \"$1\" in\n  hash-check) exit {hash_status} ;;\n  \
+             verify-check) exit {verify_status} ;;\nesac\nexit 0\n"
+        );
+        let status = std::process::Command::new("/bin/sh")
+            .args(["-c", "printf '%s' \"$1\" > \"$0\" && chmod 755 \"$0\""])
+            .arg(&path)
+            .arg(script)
+            .status()
+            .unwrap();
+        assert!(status.success());
         path
     }
 

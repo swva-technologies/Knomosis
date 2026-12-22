@@ -721,13 +721,8 @@ landed, it will require:
 
   1. A CBE decoder in `solidity/src/lib/CBEDecode.sol` for the
      `LocalPolicy` and `LocalPolicyClause` types, mirroring the
-     Lean codec line-for-line with the same DoS bounds
-     (`MAX_CLAUSES_PER_POLICY = 64`,
-     `MAX_TAGS_PER_DENY = 64`,
-     `MAX_RECIPIENTS_PER_REQUIRE = 64`,
-     `MAX_DELEGATES_PER_ALLOW = 64`,
-     `MAX_POLICY_ENCODE_BYTES = 38_601` — the proven bound, see
-     `Encoding.LocalPolicy.encode_size_bound`).
+     Lean codec line-for-line with the same size limit
+     (`MAX_POLICY_ENCODE_BYTES = 1024`).
   2. An admissibility-check call in
      `KnomosisBridge.depositETH` / `depositERC20` that consults the
      depositor's L2 `localPolicies` lookup before crediting

@@ -1167,7 +1167,9 @@ is a no-op, nonce and budget included:
   It needs its own limit because AD.2a reads the stored policy on every
   later action by that account.  One full 64-address allowlist is 612
   bytes; the shipped gas-pool and reserve policies are well under the
-  limit.  The per-list limits stay.
+  limit.  It replaces the per-list limits: 1,024 bytes hold at most
+  about 110 list entries, and a limit L1 does not check would let the two
+  stacks disagree.
 * Fixed widths for what should never vary: `Dispute.evidence`, the
   `oracleMisreported` evidence and `Verdict.rationale` become 32-byte
   hashes, `bindingHash` and `challengerCommit` are exactly 32 bytes,

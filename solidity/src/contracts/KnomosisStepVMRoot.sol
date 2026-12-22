@@ -119,6 +119,10 @@ contract KnomosisStepVMRoot {
     ///         registered key may have.  Mirrors `compressedKeySize`.
     uint256 internal constant COMPRESSED_KEY_SIZE = 33;
 
+    /// @dev The most bytes a declared policy may encode to.  Lean's
+    ///      `Authority.LocalPolicy.MAX_POLICY_ENCODE_BYTES`.
+    uint256 internal constant MAX_POLICY_ENCODE_BYTES = 1024;
+
     /// @notice Field-buffer length `widestFrontier` probes with —
     ///         comfortably past the longest layout `actionFieldsForL1`
     ///         produces (`depositWithFee`'s 136 bytes, Workstream SB).
@@ -406,13 +410,14 @@ contract KnomosisStepVMRoot {
     }
 
     /// @dev Whether every field the action writes stays under the
-    ///      fixed-width head it is encoded with.  Where one does not, the
+    ///      fixed-width head it is encoded with, and a declared policy
+    ///      under its size limit.  Where one does not, the
     ///      whole step is a no-op, nonce and budget included: the runtime
     ///      refuses the action, so no honest log holds it.
     ///
-    ///      Mirrors `Authority.widthGateAt`.  Its remaining conjunct,
-    ///      `Action.fieldsBounded`, needs no check here: `actionFields`
-    ///      reads each field at its head's own width.
+    ///      Mirrors `Authority.widthGateAt`.  Of `Action.fieldsBounded`
+    ///      only the policy size needs a check here: `actionFields` reads
+    ///      every other field at its head's own width.
     function _writesFit(
         uint8 actionKind,
         bytes calldata actionFields,
@@ -428,6 +433,10 @@ contract KnomosisStepVMRoot {
         // replaceKey, registerIdentity: an actor id, then the key.
         if (actionKind == 4 || actionKind == 12) {
             return actionFields.length == 8 + COMPRESSED_KEY_SIZE;
+        }
+        // declareLocalPolicy: the fields are the encoded policy.
+        if (actionKind == 15) {
+            return actionFields.length <= MAX_POLICY_ENCODE_BYTES;
         }
         if (actionKind == 14) {
             return _nextWdIdPreMulti(opened) < type(uint64).max;

@@ -729,7 +729,7 @@ rests on. -/
 /-- **Canonical boundedness.**  `gasPoolPolicy` satisfies
     `LocalPolicy.fieldsBounded` whenever both per-leg caps are below
     `2^256` (`256 ^ 32`).  The clause count (5) and the singleton
-    recipient lists are unconditionally within the §3.0 caps; the
+    recipient lists are unconditionally under their heads; the
     only data-dependent obligation is the `capAmount` bound, which
     holds for any cap an EVM word can carry. -/
 theorem gasPoolPolicy_fieldsBounded
@@ -738,16 +738,16 @@ theorem gasPoolPolicy_fieldsBounded
     (hBold : maxDrainPerActionBold < 256 ^ 32) :
     Encoding.LocalPolicy.fieldsBounded
       (gasPoolPolicy maxDrainPerActionEth maxDrainPerActionBold) := by
-  -- `fieldsBounded` is a conjunction: clause-count ≤ 64, and every
-  -- clause's own `fieldsBounded` holds.  Unfold the policy to its
+  -- `fieldsBounded` is a conjunction: the clause count, every
+  -- clause's own `fieldsBounded`, and the size limit.  Unfold the policy to its
   -- concrete 5-clause list so the count and the per-clause `.all`
   -- reduce.
   unfold Encoding.LocalPolicy.fieldsBounded gasPoolPolicy
-  refine ⟨?_, ?_⟩
-  · -- Clause count: the literal 5-clause list has `length = 5 ≤ 64`.
+  refine ⟨?_, ?_, ?_⟩
+  · -- Clause count: the literal 5-clause list has `length = 5`.
     -- Reduce `.length` to the literal `5` (independent of the cap
     -- values) before deciding, so no free variable reaches `decide`.
-    show List.length _ ≤ LocalPolicy.MAX_CLAUSES_PER_POLICY
+    show List.length _ < 256 ^ 8
     simp only [List.length_cons, List.length_nil]
     decide
   · -- The `.all` over the 5 concrete clauses is a `&&`-chain of
@@ -767,6 +767,21 @@ theorem gasPoolPolicy_fieldsBounded
       have := List.mem_filter.mp hn |>.1
       simpa using List.mem_range.mp this
     exact decide_eq_true (by omega)
+  · -- The size: 426 bytes, whatever the caps are.
+    have hdeny : (Encodable.encode (LocalPolicyClause.denyTags gasPoolDeniedTags)).length
+        = 243 := by set_option maxRecDepth 2048 in decide
+    have hto (r : ResourceId) : (Encodable.encode
+        (LocalPolicyClause.requireRecipientIn r [sequencerActor])).length = 36 := by
+      simp [Encodable.encode, Encoding.LocalPolicyClause.encode, Encoding.encodeList,
+        Encoding.cborHeadEncode_length]
+    have hcap (r : ResourceId) (m : Amount) :
+        (Encodable.encode (LocalPolicyClause.capAmount r m)).length = 51 := by
+      simp [Encodable.encode, Encoding.LocalPolicyClause.encode,
+        Encoding.cborHeadEncode_length, Encoding.encodeAmount_length]
+    show (Encoding.encodeList _).length ≤ _
+    simp only [Encoding.encodeList, List.foldr, List.length_append, List.length_nil,
+      Encoding.cborHeadEncode_length, hdeny, hto, hcap]
+    decide
 
 /-- **CBE round-trip.**  `gasPoolPolicy` round-trips through the LP.2
     canonical encoder under the same `< 2^256` cap hypotheses: decoding

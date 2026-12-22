@@ -7060,8 +7060,9 @@ consent.
   clause — it grants a permission rather than constraining the
   signer's own actions).  An actor declares it through the existing
   signed `declareLocalPolicy` action; its declaration *is* their
-  consent.  Constructor-tag index 3 (append-only); a
-  `MAX_DELEGATES_PER_ALLOW` cap bounds per-clause state growth.
+  consent.  Constructor-tag index 3 (append-only); the
+  policy size limit (`MAX_POLICY_ENCODE_BYTES`) bounds its state
+  growth.
 
 * **Delegated action.**  `Action.topUpActionBudgetFor (recipient,
   gasResource, gasAmount, budgetIncrement, poolActor)` (frozen

@@ -660,38 +660,22 @@ by the post-LP `ExtendedState.decode`; operators upgrade by
 re-snapshotting under the post-LP build (see Workstream-LP plan
 §4.5 / §12.4).
 
-#### 5.6.1 DoS bounds (frozen)
+#### 5.6.1 Size limit (frozen)
 
 ```
-MAX_CLAUSES_PER_POLICY      := 64
-MAX_TAGS_PER_DENY           := 64
-MAX_RECIPIENTS_PER_REQUIRE  := 64
-MAX_DELEGATES_PER_ALLOW     := 64
-MAX_POLICY_ENCODE_BYTES     := 38_601   -- 9 + 64 * 603, PROVEN
+MAX_POLICY_ENCODE_BYTES     := 1024
 ```
 
-These are part of the on-wire ABI contract; the canonical
-decoder rejects oversize policies as
-`DecodeError.invalidLength` (or fails the
-`LocalPolicy.fieldsBounded` decidability check at the encoder
-level).  Loosening any bound requires the §13.6 two-reviewer
-gate.
-
-> **`MAX_POLICY_ENCODE_BYTES` correction.**  This was documented
-> and defined as `16_384`, a value no conforming policy was
-> obliged to respect: `Encoding/LocalPolicy.lean`'s own comment
-> computed a ~38 KB worst case and described the smaller number
-> as holding "for any *practical* policy".  A DoS bound a
-> conforming input can exceed is not a bound.  It is now the
-> value `Encoding.LocalPolicy.encode_size_bound` **proves** —
-> `9` for the clause-list CBE head plus
-> `MAX_CLAUSES_PER_POLICY (64) x MAX_CLAUSE_ENCODE_BYTES (603)`,
-> where a clause is at most a 9-byte variant tag, a 9-byte
-> resource id, a 9-byte list head, and 64 nine-byte elements.
-> Raising the constant is a widening, so no previously-accepted
-> policy is rejected; the constant and the encoder can no longer
-> drift apart, because the constant is what the theorem
-> concludes.
+The limit is on the whole encoded policy, and is part of the on-wire
+ABI contract.  A dispute opens the signer's stored policy on L1 for
+every later action of that signer, so the limit keeps such a step
+inside one transaction.  All three stacks refuse a larger policy:
+`LocalPolicy.fieldsBounded` fails, so the runtime's width gate refuses
+the declaration and `LocalPolicy.decode` returns
+`DecodeError.invalidLength`; the L1 step verifier treats the
+declaration as a no-op.  The lists inside a policy have no limits of
+their own.  An allowlist of 64 addresses takes 612 bytes.  Loosening
+the limit requires the §13.6 two-reviewer gate.
 
 #### 5.6.2 Admissibility extension (LP.7)
 

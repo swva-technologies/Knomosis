@@ -66,8 +66,18 @@ def policyWidth : TestCase := {
     assert (declare [.capAmount 0 (2 ^ 64)]) "a cap of 2^64 wei is admitted"
     assert (declare [.capAmount 0 (2 ^ 256 - 1)]) "the widest cap is admitted"
     assert (! declare [.capAmount 0 (2 ^ 256)]) "a cap of 2^256 is refused"
-    assert (declare (List.replicate 64 (.denyTags [1]))) "64 clauses admitted"
-    assert (! declare (List.replicate 65 (.denyTags [1]))) "65 clauses refused"
+    let deny (n : Nat) : LocalPolicyClause := .denyTags (List.replicate n 1)
+    let size (c : List LocalPolicyClause) : Nat :=
+      (Encoding.LocalPolicy.encode { clauses := c }).length
+    -- No policy encodes to 1,024 or 1,025 bytes: these are the nearest.
+    let largest : List LocalPolicyClause := [.capAmount 0 1, deny 105]
+    assertEq (expected := 1023) (actual := size largest)
+    assertEq (expected := 1026) (actual := size [deny 111])
+    assert (declare largest) "1,023 bytes admitted"
+    assert (! declare [deny 111]) "1,026 bytes refused"
+    match Encoding.LocalPolicy.decode (Encoding.LocalPolicy.encode { clauses := [deny 111] }) with
+    | .ok _ => assert false "the decoder refuses an oversized policy"
+    | .error _ => pure ()
 }
 
 /-- Two caps `2^64` apart used to share an encoding. -/

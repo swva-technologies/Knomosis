@@ -144,6 +144,17 @@ def genLocalPolicy : Gen LocalPolicy := do
       (2, do pure (.allowTopUpFrom (← subset 1 2 actors))) ]
   pure { clauses := [clause] }
 
+/-- A policy to declare: usually a small one, sometimes one just under
+    or just over the size limit (1,017, 1,023, 1,026 and 1,032 bytes; no
+    policy encodes to 1,024 or 1,025). -/
+def genDeclaredPolicy : Gen LocalPolicy := do
+  let deny (n : Nat) : LocalPolicyClause := .denyTags (List.replicate n 1)
+  weighted genLocalPolicy
+    [ (6, genLocalPolicy),
+      (2, do
+        let cap : LocalPolicyClause := .capAmount (← genResource) (← range 0 20)
+        pick .empty [⟨[deny 110]⟩, ⟨[cap, deny 105]⟩, ⟨[deny 111]⟩, ⟨[cap, deny 106]⟩]) ]
+
 /-! ## States -/
 
 /-- A pre-state.  Each sub-state map is filled sparsely over the
@@ -242,7 +253,7 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
       pure (.registerIdentity who (← genKey))
   | 13 => pure (.deposit r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)) (← range 0 7))
   | 14 => pure (.withdraw r a (← genAmountFor (bal r a)) (← genEthAddress))
-  | 15 => pure (.declareLocalPolicy (← genLocalPolicy))
+  | 15 => pure (.declareLocalPolicy (← genDeclaredPolicy))
   | 16 => pure .revokeLocalPolicy
   | 17 => pure (.faultProofChallenge (← genBytes32) (← range 0 5) (← range 5 10) (← genBytes32))
   | 18 => pure (.faultProofResolution (← genBytes32) (← range 0 3) a (← range 0 5))
