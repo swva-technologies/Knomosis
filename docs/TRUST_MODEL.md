@@ -57,7 +57,7 @@ same discipline.
 | You trust | Why, today | Removed by |
 |---|---|---|
 | **The sequencer to publish its log** | L1 receives only `(stateCommit, actionsRoot)` per batch.  Without the sequencer's log nobody can reconstruct the state or dispute a root. | DA.3–DA.5 (actions posted in EIP-4844 blobs and reconstructed from L1 plus a beacon endpoint), DA.9 (this line rewritten to blob retention, at least one archive that keeps the data of an unsettled period (DA.8), and the KZG assumptions) |
-| **The sequencer to include your transaction** | There is no forced-inclusion queue.  So a contract wallet, which has no key to sign with, cannot act on L2 yet, and `KnomosisIdentityRegistry.revoke()` does not disable a key on L2 (register REM-03). | DA.6a–c (forced inclusion: entries D blocks old enter the order oldest first, up to a fixed number a turn, so a costly flood can delay an entry but nobody can refuse it; an entry is authorised by its L1 caller, contract wallets and key revocation included); with SQ.2, the queue is processed even when every sequencer has stopped |
+| **The sequencer to include your transaction** | There is no forced-inclusion queue.  So a contract wallet, which has no key to sign with, cannot act on L2 yet, and `KnomosisIdentityRegistry.revoke()` does not disable a key on L2 (register REM-03). | DA.6a–d (forced inclusion: entries D blocks old enter the order oldest first, up to a fixed number a turn, so a costly flood can delay an entry but nobody can refuse it; an entry is authorised by its L1 caller, contract wallets and key revocation included, and anyone may relay a batch of other users' signed actions); with SQ.2, the queue is processed even when every sequencer has stopped |
 
 ## The dispute game
 
