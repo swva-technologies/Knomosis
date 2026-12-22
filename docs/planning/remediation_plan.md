@@ -21,7 +21,7 @@ claim is backed by a theorem or a test that would fail if the claim
 were false, then to a Sepolia testnet whose fault proof is the only
 thing that protects the bridge, and then to a production-ready, secure
 L2.  Publication comes after that and gates nothing.  It is organised
-as 23 workstreams in five phases, broken into 178 units of work.  No unit is larger
+as 23 workstreams in five phases, broken into 179 units of work.  No unit is larger
 than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
@@ -167,6 +167,7 @@ approved all of the review's recommendations on 2026-12-17.
 | SP1 prepared (Phase 0 execution, 2026-12-19): `docs/planning/statements/sp1.md` | The packet makes three choices the sketches in §8 left open: `stepFunction` takes no `RuntimeConfig` (the epoch length is in the committed policy cell, so a `cfg` argument could name one the chain does not commit to); the GM.3 settlement theorems carry `h_admitted` until AD.4 proves the verifier adjudicates `runtimeStep`; the game's signature check is bound to admission by `h_verify` and `h_deployment` | Each is a reviewer question in the packet; AD.4's exit also removes `h_admitted` from the GM.3 theorems |
 | SP2 prepared (Phase 1 execution, 2026-12-21): `docs/planning/statements/sp2.md` | `RuntimeReachable` relates replay points, not bare states, because the step reads the log index; KR.4's bridge lemma is one predicate (`AgreeOffBudget`) so a new state field is covered by default; the GP.7.3 headline moves to the priced trace over the runtime (CB.6's bound needs no per-step assumption); `BridgeBackedPolicy` now also refuses `burn` on a bridged resource, which CB.3's equation needs; RX.2 and PT.1 landed before review and are reviewed after the fact | Each is a reviewer question in the packet; no KR, CB or BD.3 proof starts before its entry is approved |
 | SP1 and SP2 approved (statement review, 2026-12-21) | Reviewer's answers: `stepFunction` without `RuntimeConfig`; `h_admitted` on GM.3 until AD.4; BD.3 also discharges `StateCellsWellFormed`; `bundleShapeOkWith` and `adjacent_divBelow_ne` as written; the signature-check agreement as hypotheses; `RuntimeReachable` over `ReplayPoint`; a bridged burn is refused; `faultProofOnly` replaces `AdjudicableOnly`; the GP.7.3 headline moves to the runtime trace and the old one is deleted (retired code is removed, never kept as an alias) | HP.4b, VS, GM.3, RX.3a, KR, CB and BD.3 proofs may start; RX.2 and PT.1, merged before review, need no change |
+| New unit DG.8 (dispute incentives, 2026-12-22) | Paying a winning challenger any share of the loser's bond lets a cheater challenge its own false root from a second address, first, and recover the share, so the deterrent falls to (1 − s)·B and the reward lands with the cheater; Arbitrum BoLD likewise sweeps losing stakes to a DAO-controlled receiver (`loserStakeEscrow` / `excessStakeReceiver`), not to challengers. The full burn stays, and watcher liveness is paid separately | 178 to 179 units; DG.8 is off the critical path |
 
 Not adopted, by the same review: parallel execution, a Rust executor
 (it would reopen the executor gap the compiled Lean kernel closes) and
@@ -207,6 +208,8 @@ These are settled and are not re-opened by this plan.
 | Bytes per action (2026-12-17) | A design target: blobs carry a compact projection of each signed action | DA.0 sets the targets; DA.1a defines the projection and its soundness theorem |
 | Bulk distribution (2026-12-17) | Replace with an accumulator after M5 | Workstream BA (§12.4); AD.5's exclusion holds until it lands |
 | Cross-leg budget refunds (2026-12-21) | One refund leg: while refunds are on, exactly one gas leg pays them and top-ups are accepted on that leg only | CB.6; a per-leg refundable ledger (both legs open) stays possible later as a separate unit |
+| Unbacked supply movers in the binary (2026-12-22) | Refused on every resource: the binary has no issuer of new supply, and a future native token gets a named issuer row scoped to its resource | CB.2; the `--allow-bulk-actions` opt-out is deleted |
+| Dispute incentives (2026-12-22) | Loser bonds stay fully burned with the winner's gas refunded; no challenger share (self-challenge argument, §3.1 change log); watcher liveness is funded from protocol fees, independent of any dispute | DG.6 keeps the burn; DG.8 funds the watchers |
 
 ### 3.2 Ground rules for every unit
 
@@ -1287,6 +1290,7 @@ honest sequencer that executed one loses.  `FaultProofAdjudicable`
 | DG.5 | M | DG.3, DG.4b | Permanent attack suite: the audit's spoiler sequence, N Sybil rival assertions, a stalling adversary at every depth, a false one-step proof, a truncated prefix proof | Each fails to confirm a false root and confirms the true one within EP.6's bound |
 | DG.6 | M | EP.7, DG.7 | Parameters: T (target near 7 days), bond sizes and assumed δ from EP.7 and measured gas; loser bonds are burned and the winner's measured gas is refunded (decided 2026-12-14), so no party profits from a dispute and griefing an honest defender costs the griefer | Runbook section; the cap-audit gate covers the new constants; a forge test shows a winner made whole and a loser's bond destroyed |
 | DG.7 | S | DG.1b, DA.3 | Gas benchmarks for every edge operation and a full-depth dispute, the one-step proof at k = 1, 4 and 16, added to the GP.11.9 baseline; every dispute transaction checked against the EIP-7825 cap | Worst-case honest defence cost published |
+| DG.8 | M | DG.6, EP.7 | Fee-funded watcher liveness: a fixed share of protocol fees pays standing validators to run the honest strategy (DG.4b), paid per period of demonstrated readiness and never from bonds, so a cheater cannot capture it; a design note sets the share, the readiness proof and the cost bound against EP.7's bond sizes, and states the self-challenge argument for leaving bonds fully burned | Design note reviewed; the payout path has forge tests showing it pays with no dispute open and pays nothing out of a burned bond |
 
 ### 10.5 BF: bridge and finality binding
 
@@ -1665,7 +1669,7 @@ above uses the corrected fact.
 | DA | DA.0 (M), DA.1a (L), DA.1b (M), DA.2 (M), DA.3 (L), DA.4 (L), DA.5 (L), DA.6a (M), DA.6b (M), DA.6c (M), DA.7a (M), DA.7b (M), DA.8 (M), DA.9 (S) | 14 |
 | EP | EP.0 (M), EP.1 (M), EP.2 (L), EP.3 (M), EP.4 (M), EP.5a (L), EP.5b (M), EP.6a (L), EP.6b (M), EP.7 (M), EP.8 (M) | 11 |
 | AD | AD.2a (M), AD.2b (M), AD.3 (M), AD.4 (M), AD.5 (S), AD.6 (L), AD.7 (M) | 7 |
-| DG | DG.1a (L), DG.1b (L), DG.1c (S), DG.2 (M), DG.3 (L), DG.4a (L), DG.4b (L), DG.4c (M), DG.5 (M), DG.6 (M), DG.7 (S) | 11 |
+| DG | DG.1a (L), DG.1b (L), DG.1c (S), DG.2 (M), DG.3 (L), DG.4a (L), DG.4b (L), DG.4c (M), DG.5 (M), DG.6 (M), DG.7 (S), DG.8 (M) | 12 |
 | BF | BF.1 (M), BF.2 (M), BF.3 (M), BF.4 (M), BF.5 (S) | 5 |
 | OP | OP.1 (L), OP.2 (L), OP.3 (L), OP.4 (M), OP.5 (M), OP.6 (M), OP.7 (L+), OP.8 (S) | 8 |
 | MX | MX.1 (L), MX.2 (L), MX.3 (M), MX.4 (L), MX.5 (S), MX.6 (S), MX.7 (M), MX.8 (M) | 8 |
@@ -1673,4 +1677,4 @@ above uses the corrected fact.
 | MV | MV.0 (M), MV.1 (L+) | 2 |
 | LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S) | 6 |
 | BA | BA.1 (L), BA.2 (M), BA.3 (M) | 3 |
-| Total | | 178 |
+| Total | | 179 |
