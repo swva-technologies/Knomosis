@@ -21,12 +21,12 @@ claim is backed by a theorem or a test that would fail if the claim
 were false, then to a Sepolia testnet whose fault proof is the only
 thing that protects the bridge, and then to a production-ready, secure
 L2.  Publication comes after that and gates nothing.  It is organised
-as 23 workstreams in five phases, broken into 179 units of work.  No unit is larger
+as 23 workstreams in five phases, broken into 181 units of work.  No unit is larger
 than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
 
-The total is about 85 effort-weeks for one person working with agents.
+The total is about 86 effort-weeks for one person working with agents.
 Because agent-run lanes (mirrors, runtime, documentation, research)
 proceed while proof units wait on human statement review, the
 calendar estimate is shorter than the effort sum: the testnet
@@ -169,6 +169,7 @@ approved all of the review's recommendations on 2026-12-17.
 | SP1 and SP2 approved (statement review, 2026-12-21) | Reviewer's answers: `stepFunction` without `RuntimeConfig`; `h_admitted` on GM.3 until AD.4; BD.3 also discharges `StateCellsWellFormed`; `bundleShapeOkWith` and `adjacent_divBelow_ne` as written; the signature-check agreement as hypotheses; `RuntimeReachable` over `ReplayPoint`; a bridged burn is refused; `faultProofOnly` replaces `AdjudicableOnly`; the GP.7.3 headline moves to the runtime trace and the old one is deleted (retired code is removed, never kept as an alias) | HP.4b, VS, GM.3, RX.3a, KR, CB and BD.3 proofs may start; RX.2 and PT.1, merged before review, need no change |
 | New unit DG.8 (dispute incentives, 2026-12-22) | Paying a winning challenger any share of the loser's bond lets a cheater challenge its own false root from a second address, first, and recover the share, so the deterrent falls to (1 − s)·B and the reward lands with the cheater; Arbitrum BoLD likewise sweeps losing stakes to a DAO-controlled receiver (`loserStakeEscrow` / `excessStakeReceiver`), not to challengers. The full burn stays, and watcher liveness is paid separately | 178 to 179 units; DG.8 is off the critical path |
 | DA.6a to DA.6c widened: the L1 queue authenticates its caller (2026-12-22) | BD.2a's key check exposed that contract-wallet registration and `revoke()` on the L1 registry never took effect on L2. A queue entry already comes from a caller Ethereum has authenticated, a multisig's own rules included, so the caller's address can stand in for a signature. That serves contract wallets without a key or a registration, and gives every user key rotation and revocation; contract-wallet registration is deleted | DA.6a M to L; unit count unchanged at 179; critical path unchanged |
+| New units BD.4a and BD.4b: a size limit on every action (2026-12-22) | A one-step proof must open the whole action, at 50,000 gas per 31 bytes, inside one 2^24-gas transaction, so about 10 KB is the most it can ever read. The kernel admits far more: a policy encodes to 38,601 bytes (about 62M gas to open), and `Dispute.evidence`, `Verdict.rationale`, the verdict signature list and the `faultProof*` hashes are bounded only by the 8-byte length head. A sequencer could commit such an action with a false root that nobody could afford to refute. DA.0 was to set a maximum, but nothing in the kernel enforced one | 179 to 181 units; about 85 to about 86 effort-weeks; DA.1a waits on BD.4a, which lands in Phase 1b, so no milestone moves |
 
 Not adopted, by the same review: parallel execution, a Rust executor
 (it would reopen the executor gap the compiled Lean kernel closes) and
@@ -214,6 +215,7 @@ These are settled and are not re-opened by this plan.
 | Dispute-reward helpers (2026-12-22) | `Disputes/Rewards.lean` and its suites are deleted, not wired in: they minted supply to pay challengers and adjudicators, which the burned-bond L1 game and the binary's refusal of `reward` both rule out | None; DG.8 owns watcher funding |
 | Signer binding in the binary's table (2026-12-22) | No law binds an action's principal to its signer, so the table must: the default rule admits transfer, replaceKey, withdraw and reserveSwap only from their principal (`signerBinding`), and a ratified table owes the same | None; found by the CB.5 proof, register REM-01 |
 | Contract wallets and key revocation (2026-12-22) | Through the L1 queue: an entry is authorised by its caller's L1 address, with no signature. No EIP-1271 check on L2 or in the fault proof (its answer can change between admission and dispute), and no separate wallet registration. A signing key is optional for a contract wallet: a queued `replaceKey` sets, replaces or disables it. Signed L2 actions cost budget only; queued ones cost L1 gas and the queue fee only | DA.6a to DA.6c; `registerEIP1271` is deleted; until the queue ships, contract wallets cannot act on L2 and an L1 revocation has no L2 effect (REM-03) |
+| Action size limits (2026-12-22) | A signed action encodes to at most 2,048 bytes and a stored policy to at most 1,024; dispute evidence and verdict rationales are 32-byte hashes with the text kept off-chain; an oversized action is a no-op, decided from its length alone. Splitting the check over several transactions was rejected (more dispute steps to prove, and later actions by the same account stay expensive); batching the blob openings through the EIP-2537 precompiles stays possible later as an optimisation and does not replace the limit | BD.4a, BD.4b, DA.0, DA.1a, AD.2a, DG.7 |
 
 ### 3.2 Ground rules for every unit
 
@@ -342,7 +344,7 @@ entries in the phase sections.
 | KR | Kernel role | 1b | KR.2: none | 2.5 | `runtime_trace_reachable` proved; `Legal` has a production consumer |
 | PT | Authority policy as data | 1b | none | 1 | Every shipped deployment's policy is a `PolicyTable` with decidable predicates |
 | CB | Chain accounting over all actions | 1b | PT.1, KR.4 | 2.4 | Conservation and solvency proved over runtime traces under a named policy predicate |
-| BD | Canonical bounds | 1b | RX.1 | 1.5 | All 25 `CanonicalBounds` fields discharged or enforced at admission |
+| BD | Canonical bounds and action size | 1b | RX.1 | 2.3 | All 25 `CanonicalBounds` fields discharged or enforced at admission; no admissible action is too large for one dispute transaction |
 | GL | Governance laws for Licio | 1b, 2 | GL.0: LI.0 | 7 | Proposals, votes, ratification, charter updates, steward rotation and governed payouts are kernel laws, adjudicated by the step verifier on all three stacks, and Licio ratifies through them |
 | DA | Data availability (blobs) and forced inclusion | 2 | DA.0: M1 | 7 | A party with only L1 execution and beacon access reconstructs every batch and its per-action roots |
 | EP | Edge-protocol model and theorems | 2 | EP.0: PB.1 | 5.5 | Safety and delay for the all-vs-all protocol proved in Lean with multi-adversary witnesses |
@@ -357,7 +359,7 @@ entries in the phase sections.
 | PB | Publication | 0, 4 | PB.1: none; PB.2: M5 | 3 | Paper A submitted with a reproducible artefact after M5; papers A2 and B drafted |
 | BA | Bulk distribution as an accumulator | after M5 | M5 | 1.6 | `distributeOthers` and `proportionalDilute` write O(1) cells, have no recipient cap, and are adjudicable on all three stacks |
 
-Total: about 85 weeks, of which about 20 are proof work gated on human
+Total: about 86 weeks, of which about 20 are proof work gated on human
 statement review and the rest can be run by agents in parallel lanes.
 
 ### 5.2 Dependency graph
@@ -404,6 +406,7 @@ flowchart LR
     KR4 --> CB3[CB.3 chain_conserves]
     CB2 --> CB3
     KR4 --> BD3[BD.3 bounds from reachability]
+    RX1 --> BD4[BD.4 action size limit]
     KR2 --> GL1[GL.1 governance laws]
     GL1 --> GL2[GL.2 governance theorems]
     KR4 --> GL2
@@ -418,6 +421,7 @@ flowchart LR
     VS6 --> AD2 --> AD4[AD.4 osp = runtimeStep]
     RX3 --> AD4
     DA0[DA.0 design] --> DA1[DA.1 VC + blob codec] --> DA2[DA.2 action source]
+    BD4 --> DA1
     DA2 --> DA3[DA.3 blob source sol] --> DA5[DA.5 ingest]
     EP3 --> DG1[DG.1 contracts]
     DA2 --> DG1
@@ -490,7 +494,7 @@ run while proof units wait.
 |---|---|---|
 | Proof | RX.8a, VS, GM.3, KR, CB, BD.3, GL.2, GL.4b, EP, AD.2b/AD.4 | Statement approval, proof direction, review |
 | Runtime | RX, CK, GL.1, GL.4a, OP.1; BA after M5 | Design comment per L unit; review |
-| Mirrors | RX.8b, RX.8c, MX, AD.6, BD.2b, DA.3, DG.1, GL.5 | Review of generated-corpus coverage reports |
+| Mirrors | RX.8b, RX.8c, MX, AD.6, BD.2b, BD.4b, DA.3, DG.1, GL.5 | Review of generated-corpus coverage reports |
 | Protocol infrastructure | DA.4, DA.5, DA.8, DG.4, OP.2 | Review |
 | Documents | TR, PB.1, LI.0, GL.0, OP.8; PB.2 to PB.5 after M5 | Writing and approval |
 | Licio | LI.1 to LI.3, LI.5, GL.7 | Review in the Licio repository |
@@ -1021,12 +1025,34 @@ stepper.  A chain with one transfer is outside `bridge_chain_conserves`
 | CB.5 | M | KR.4 | `nonce_never_reused` and `deposit_never_reapplied` over `RuntimeReachable`, replacing the immediate-successor facts as headlines; `pool_drain_bounded_on_runtime_trace` under `PoolPricedPolicy` becomes the GP.7.3 headline and `pool_drain_bounded_by_action_count_per_resource` is deleted (decided 2026-12-21) | No signed action is admissible twice along any trace. Done (2026-12-22): `Runtime/ReplayProtection.lean` (`nonce_never_reused`, `deposit_never_reapplied`, over `runtimeFoldLogged`) and `Bridge/RuntimePoolDrain.lean` (`pool_drain_bounded_on_runtime_trace`, with `binaryTable_poolPriced` and `binaryTable_pool_authorized` for the binary's table); the step-level replay theorems, `PoolBoundedTrace`, `PricedPoolTrace` and their trace bounds are deleted; each witness runs a trace with three accepted steps. The proof found that no law binds a principal to its signer and the binary's default rule let any registered key move another actor's balance (register REM-01): `binaryRule` now self-binds transfer, replaceKey, withdraw and reserveSwap |
 | CB.6 | M | KR.2 | Budget minting is priced (audit 22, register A22-08 to A22-10 and A22-12): a deployment-configured `minWeiPerBudgetUnit` per blessed leg, at least 1, and the conjunct `budgetIncrement * minWeiPerBudgetUnit gasResource <= gasAmount` in the top-up gates, so the mint is bound to payment when refunds are off; at most one leg carries a refund rate and, while refunds are on, top-ups pay on that leg only (decision 2026-12-21; comparing raw refund rates across the two assets, as first planned, still lets cheap-asset budget refund in the dear asset), so budget bought on one leg cannot be redeemed on the other; a per-action refund cap in `claimBudgetRefund_gate` with `refund_drain_bounded_by_action_count` and `pool_drain_bounded_with_refunds`, so the pool-drain bound covers both outflows (making it the headline is a statement change for SP2) | The four register entries close; each conjunct has a negative test that admits the attack without it |
 
-### 9.5 BD: canonical bounds
+### 9.5 BD: canonical bounds and action size
 
 **Problem.**  The fixed-width cell encoders are injective only below
 their moduli.  `ExtendedState.CanonicalBounds` (`FaultProof/Commit.lean:708`)
 has 25 fields; `canonicalBounds_base_amt_of_reachable` discharges one,
 and the rest are hypotheses of the cell-determination theorems.
+
+**Second problem: action size.**  The width gate keeps each field under
+its length head, which for byte strings and lists is 2^64, so it does
+not keep an action small enough to dispute.  Three rules fix that, and
+all three live in `Authority.widthGate`, so an action that breaks one
+is a no-op, nonce and budget included:
+
+* `MAX_SIGNED_ACTION_BYTES = 2048` on the encoded `SignedAction`.  A
+  full-size action touches at most 68 blob elements plus two for its
+  offsets, about 3.5M gas of the 16.8M available.
+* `MAX_POLICY_ENCODE_BYTES = 1024` on a declared policy, as a total.
+  It needs its own limit because AD.2a reads the stored policy on every
+  later action by that account.  One full 64-address allowlist is 612
+  bytes; the shipped gas-pool and reserve policies are well under the
+  limit.  The per-list limits stay.
+* Fixed widths for what should never vary: `Dispute.evidence`, the
+  `oracleMisreported` evidence and `Verdict.rationale` become 32-byte
+  hashes, `bindingHash` and `challengerCommit` are exactly 32 bytes,
+  and embedded signatures exactly 65.  The evidence checker is handed
+  the text and refuses it unless it hashes to the committed value.  The
+  verdict signer cap falls from 64 to what 2,048 bytes hold, about 20,
+  and is the same number on all three stacks.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
@@ -1034,6 +1060,8 @@ and the rest are hypotheses of the cell-determination theorems.
 | BD.2a | M | BD.1, RX.1 | For fields bounded by nothing, add the bound to the relevant admission gate (payload-size caps, epoch-budget ceiling, withdrawal-id ceiling) as a conjunct of `pre`, including audit 22's epoch-budget 2^64 truncation | A crossing write is a no-op in Lean, by theorem. Done (2026-12-22): `Authority.widthGate` runs first in the budget gate chain, so the runtime and the fault-proof core (`budgetGateAdmits`) refuse the same actions; it requires `Action.fieldsBounded`, a 33-byte key, and room for the credited budget and the withdrawal counter. `Runtime/WidthGate.lean` proves the no-op (`runtimeFold_skips_crossing`) and that accepted steps keep budgets and the counter in range. `capAmount` moved to the amount head. L1 ingest now compresses the 64-byte key the registry logs (REM-02) |
 | BD.2b | M | BD.2a, MX.2 | The same conjuncts in Solidity and Rust, with generated corpus rows for each crossing | A crossing write is a no-op on all three stacks |
 | BD.3 | M | BD.2a, KR.4, SP2 | `canonicalBounds_of_runtimeReachable`: all 25 fields from `RuntimeReachable` and a bounded genesis; and `stateCellsWellFormed_of_runtimeReachable` (decided 2026-12-21).  Done (2026-12-22): `Runtime/CanonicalReachable.lean`; the first assumes room for the trace (`HeadRoom`, corrected in SP2), the second nothing but a well-formed start, and `commitExtendedState_determines_reached_cells` applies it.  VS.6 and GM.3 take both when they land | `commitExtendedState_determines_cells`, VS.6 and GM.3 lose their `CanonicalBounds` and `StateCellsWellFormed` hypotheses for reachable states |
+| BD.4a | M | BD.2a | The three size rules above as conjuncts of `Authority.widthGate`, the hashed evidence and rationale fields, and the constants in one module; `docs/abi.md` and `canonical_bounds.md` updated | `signedAction_size_le_of_widthGate` (an admitted action encodes to at most 2,048 bytes) and `runtimeFold_skips_oversized` merged with witnesses at the limit; the shipped policies are proved to fit |
+| BD.4b | M | BD.4a, MX.2 | The same limits in Solidity and Rust: `KnomosisStepVMRoot` treats an over-length action as a no-op instead of reverting, `MAX_VERDICT_SIGNERS` matches Lean, and the host refuses an oversized request before it reaches the kernel. Generated corpus rows at each limit and one byte past it | An oversized action is a no-op on all three stacks; REM-06 closes |
 
 ### 9.6 GL: governance laws for Licio
 
@@ -1155,8 +1183,8 @@ endpoint becomes a runtime dependency of every observer.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| DA.0 | M | M1 | Design note: blob encoding and element order, offsets, maximum batch size under the current fork, blob gas per action at B = 100 and 500, dispute-time opening cost against the EIP-7825 cap, retention window against T, byte targets per action kind (a transfer at 100 bytes or less on the wire) and the projected bytes-per-kind table, the PeerDAS-era blob-transaction wrapper and tool support (foundry, alloy, anvil); the Rust KZG library, chosen here by audit (decided 2026-12-14): each candidate's licence, advisories, `unsafe` and FFI surface, maintenance record and trusted-setup handling checked against `deny.toml` | `docs/planning/blob_da_design.md` reviewed; runbook amortised-cost table regenerated |
-| DA.1a | L | DA.0 | Lean `blobEncode` / `blobDecode` for batches: 31-byte packing, canonical-element check, header and offsets; round-trip and injectivity theorems.  Each action is a compact projection of its `SignedAction`: varint identifiers and amounts, the nonce and any field equal to the signer omitted, chain and deployment identifiers implicit; `expandProjection` rebuilds the signed struct from the projection and the pre-state cells the step verifier already opens (signer nonce, registry) | `blobDecode_blobEncode`, `blobEncode_injective` and `expandProjection_sound` (the rebuilt struct is the one whose signature is checked) merged; DA.0's byte targets met |
+| DA.0 | M | M1 | Design note: blob encoding and element order, offsets, maximum batch size under the current fork, blob gas per action at B = 100 and 500, dispute-time opening cost against the EIP-7825 cap at the BD.4a maximum action size, retention window against T, byte targets per action kind (a transfer at 100 bytes or less on the wire) and the projected bytes-per-kind table, the PeerDAS-era blob-transaction wrapper and tool support (foundry, alloy, anvil); the Rust KZG library, chosen here by audit (decided 2026-12-14): each candidate's licence, advisories, `unsafe` and FFI surface, maintenance record and trusted-setup handling checked against `deny.toml` | `docs/planning/blob_da_design.md` reviewed; runbook amortised-cost table regenerated |
+| DA.1a | L | DA.0, BD.4a | Lean `blobEncode` / `blobDecode` for batches: 31-byte packing, canonical-element check, header and offsets; round-trip and injectivity theorems.  Each action is a compact projection of its `SignedAction`: varint identifiers and amounts, the nonce and any field equal to the signer omitted, chain and deployment identifiers implicit; `expandProjection` rebuilds the signed struct from the projection and the pre-state cells the step verifier already opens (signer nonce, registry).  The projection has one encoding per action and is never longer than BD.4a's limit; a slot whose offsets declare more than the limit decodes to a no-op, so it is refuted by opening its offsets and never its body | `blobDecode_blobEncode`, `blobEncode_injective` and `expandProjection_sound` (the rebuilt struct is the one whose signature is checked) merged; DA.0's byte targets met |
 | DA.1b | M | DA.1a, SP3 | Abstract vector commitment `VC` (`commit`, `verifyOpen`) with a scoped binding hypothesis `PositionBindingOn S VC`, in the style of `CollisionFreeOn`; KZG is not formalised | `actionAt_sound`: verified openings of offsets and body against a commitment determine action i of the decoded batch; witness with a toy commitment |
 | DA.2 | M | DA.1b | `IActionSource` in Lean and Solidity; a `CalldataActionSource` for tests; `terminate_ok_requires_authentication` and the SB anchoring theorems restated over `actionAt`; the index-keyed SMT actions root retired | No theorem mentions `actionsRoot`; DG.1 may start |
 | DA.3 | L | DA.2 | Solidity `BlobActionSource`: `submitBatch` stores `blobhash(i)`; openings verified through `0x0A`, action bytes reassembled, non-canonical elements rejected, element order matching EIP-4844's bit-reversed evaluation domain | Fuzz tests on malformed openings; gas benchmark for 100-, 200- and 400-byte actions |
@@ -1298,7 +1326,7 @@ honest sequencer that executed one loses.  `FaultProofAdjudicable`
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| AD.2a | M | PT.1, VS.6 | `verifierAdmissible`: a decidable admission check computed from opened cells and the policy table: authority, nonce, local policy, the five budget gates, the bridge conjuncts. The frontier gains the cells admission reads (signer nonce, local-policy cell, consumed-deposit cell); the table is supplied in calldata and checked against the committed hash | Frontier extended; `writeSetComplete` unaffected |
+| AD.2a | M | PT.1, VS.6 | `verifierAdmissible`: a decidable admission check computed from opened cells and the policy table: authority, nonce, local policy, the five budget gates, the bridge conjuncts. The frontier gains the cells admission reads (signer nonce, local-policy cell, consumed-deposit cell); the table is supplied in calldata and checked against the committed hash, and its encoded size is capped at deployment so that a worst-case dispute transaction still fits the EIP-7825 cap (the per-list limits alone allow a table far above it) | Frontier extended; `writeSetComplete` unaffected |
 | AD.2b | M | AD.2a, SP3 | `verifierAdmissible_iff`: on an accepted bundle it equals `decide (BridgeAdmissibleWith … ∧ budgetGateAdmits …)` | Theorem merged with witness |
 | AD.3 | M | AD.2a | Deposit existence: for deposit kinds the L1 verifier reads the bridge's deposit record by id and requires it to predate the batch; Lean models it as an oracle argument fixed by L1 state | A bridge-key-signed deposit with no L1 counterpart is a no-op |
 | AD.4 | M | AD.2b, RX.3a, VS.6 | `osp_adjudicates_runtimeStep`: the verifier's result is the commitment of `runtimeStep`'s output when it succeeds and the pre-root when it fails | The verifier and the runtime adjudicate the same relation; GM.3's settlement theorems lose `h_admitted` |
@@ -1320,7 +1348,7 @@ honest sequencer that executed one loses.  `FaultProofAdjudicable`
 | DG.4c | M | DG.4b | Port the chaos suite | Chaos suite green |
 | DG.5 | M | DG.3, DG.4b | Permanent attack suite: the audit's spoiler sequence, N Sybil rival assertions, a stalling adversary at every depth, a false one-step proof, a truncated prefix proof | Each fails to confirm a false root and confirms the true one within EP.6's bound |
 | DG.6 | M | EP.7, DG.7 | Parameters: T (target near 7 days), bond sizes and assumed δ from EP.7 and measured gas; loser bonds are burned and the winner's measured gas is refunded (decided 2026-12-14), so no party profits from a dispute and griefing an honest defender costs the griefer | Runbook section; the cap-audit gate covers the new constants; a forge test shows a winner made whole and a loser's bond destroyed |
-| DG.7 | S | DG.1b, DA.3 | Gas benchmarks for every edge operation and a full-depth dispute, the one-step proof at k = 1, 4 and 16, added to the GP.11.9 baseline; every dispute transaction checked against the EIP-7825 cap | Worst-case honest defence cost published |
+| DG.7 | S | DG.1b, DA.3 | Gas benchmarks for every edge operation and a full-depth dispute, the one-step proof at k = 1, 4 and 16, added to the GP.11.9 baseline; every dispute transaction checked against the EIP-7825 cap, at BD.4a's maximum action and policy sizes and AD.2a's maximum table | Worst-case honest defence cost published |
 | DG.8 | M | DG.6, EP.7 | Fee-funded watcher liveness: a fixed share of protocol fees pays standing validators to run the honest strategy (DG.4b), paid per period of demonstrated readiness and never from bonds, so a cheater cannot capture it; a design note sets the share, the readiness proof and the cost bound against EP.7's bond sizes, and states the self-challenge argument for leaving bonds fully burned | Design note reviewed; the payout path has forge tests showing it pays with no dispute open and pays nothing out of a burned bond |
 
 ### 10.5 BF: bridge and finality binding
@@ -1554,7 +1582,7 @@ shift.  BA runs after M5 and moves no milestone.
 | 3 to 6 | HP.1, HP.4a, RX.8a | RX.3a to RX.3c, RX.4, MX.1, RX.8b, RX.8c | TR.8a, LI.0 |
 | 6 to 11 | VS.1a to VS.8, VS.10, VS.11; HP.4b | CK.5, RX.5a, RX.5b, RX.6, RX.7, MX.2 to MX.4, CK.1, CK.2, PT.1 | TR.8b, LI.2, MV.0, GL.0 |
 | 11 to 12 | GM.3; prepare SP2 and SP2g | MX.6 to MX.8, CK.4, PT.2, PT.3 | GL.0 review |
-| 12 to 20 | KR.1, KR.3 to KR.6, CB, BD.3, GL.2a, GL.2b | BD.2a, BD.2b, AD.5, GL.1a to GL.1c, GL.3, CK.6, CK.7, BF.5 | EP.0, DA.0 design notes; LI.1 |
+| 12 to 20 | KR.1, KR.3 to KR.6, CB, BD.3, GL.2a, GL.2b | BD.2a, BD.2b, BD.4a, BD.4b, AD.5, GL.1a to GL.1c, GL.3, CK.6, CK.7, BF.5 | EP.0, DA.0 design notes; LI.1 |
 | 20 to 24 | prepare SP3 | BF.3 | LI.3 |
 | 24 to 38 | EP.1 to EP.5b, AD.2b, AD.4, DA.1b, DA.6a, GL.4b | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, AD.7, DG.1a to DG.3, GL.4a | MV.1 |
 | 38 to 50 | EP.6a, EP.6b, EP.7, EP.8, DA.7a | DA.5, DA.6b, DA.6c, DA.7b, DA.8, DG.4a to DG.7, BF.1, BF.2, BF.4, OP.1 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, trust-model updates |
@@ -1573,7 +1601,7 @@ shift.  BA runs after M5 and moves no milestone.
 | The model changes during EP.5/EP.6 after DG.1 started from it | Medium | Contract rework | DG.3's generated runs fail until the contracts follow; model changes are versioned ("model v1", "v2") |
 | The BoLD-style build grows the Solidity and observer surface past what one person can test | Medium | M4 slips; new unaudited code | DG.3 is mandatory before any other DG unit is done; single challenge level only |
 | Blob tooling or fork parameters change during the work (BPO forks, PeerDAS wrapper) | Medium | DA rework | DA.0 pins a named fork; the blob maximum is configuration; `IActionSource` isolates blob code |
-| A dispute transaction exceeds the EIP-7825 per-transaction gas cap | Low to medium | One-step proofs for large actions cannot be submitted | DG.7 checks every dispute transaction against 2^24 gas; DA.0 sets a maximum action size from the opening cost |
+| A dispute transaction exceeds the EIP-7825 per-transaction gas cap | Low to medium | One-step proofs for large actions cannot be submitted | BD.4a limits every signed action to 2,048 bytes and every policy to 1,024, in the kernel; DA.0 checks the opening cost at those limits; DG.7 measures every dispute transaction against 2^24 gas |
 | The KZG library brings FFI and a large dependency | Medium | `unsafe` and supply-chain surface | Isolated in `knomosis-blob`; only poster and observer link it |
 | RX.8a's re-proof of the SMT injectivity chain runs long | Medium | M1 slips beyond its one-week allowance | Timebox of two weeks; past it, VS starts on the uncompressed walk and RX.8 moves behind VS.6 with a recorded re-proof cost for VS and MV.1 |
 | No external reader is found | Medium | Statement errors recur | After four weeks, independent-agent statement review plus a 48-hour human re-read, stated in the papers |
@@ -1695,7 +1723,7 @@ above uses the corrected fact.
 | KR | KR.1 (M), KR.2 (M), KR.3 (S), KR.4 (M), KR.5 (S), KR.6 (L), KR.7 (S) | 7 |
 | PT | PT.1 (M), PT.2 (M), PT.3 (S) | 3 |
 | CB | CB.1 (M), CB.2 (S), CB.3 (L), CB.4 (M), CB.5 (M), CB.6 (M) | 6 |
-| BD | BD.1 (S), BD.2a (M), BD.2b (M), BD.3 (M) | 4 |
+| BD | BD.1 (S), BD.2a (M), BD.2b (M), BD.3 (M), BD.4a (M), BD.4b (M) | 6 |
 | GL | GL.0 (M), GL.1a (L), GL.1b (L), GL.1c (M), GL.2a (M), GL.2b (M), GL.3 (S), GL.4a (L), GL.4b (M), GL.5a (L), GL.5b (L), GL.6 (M), GL.7 (M) | 13 |
 | DA | DA.0 (M), DA.1a (L), DA.1b (M), DA.2 (M), DA.3 (L), DA.4 (L), DA.5 (L), DA.6a (L), DA.6b (M), DA.6c (M), DA.7a (M), DA.7b (M), DA.8 (M), DA.9 (S) | 14 |
 | EP | EP.0 (M), EP.1 (M), EP.2 (L), EP.3 (M), EP.4 (M), EP.5a (L), EP.5b (M), EP.6a (L), EP.6b (M), EP.7 (M), EP.8 (M) | 11 |
@@ -1708,4 +1736,4 @@ above uses the corrected fact.
 | MV | MV.0 (M), MV.1 (L+) | 2 |
 | LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S) | 6 |
 | BA | BA.1 (L), BA.2 (M), BA.3 (M) | 3 |
-| Total | | 179 |
+| Total | | 181 |

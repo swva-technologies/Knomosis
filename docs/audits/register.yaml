@@ -1396,6 +1396,17 @@
     - file: runtime/knomosis-l1-ingest/src/translation.rs
     - note: "Revoked translates to no action, as in Lean Bridge.Ingest; docs/abi.md described a replaceKey-to-empty that nothing implements. DA.6a and DA.6b disable a key through the L1 queue and retire revoke()"
 
+- id: REM-06
+  source: docs/planning/remediation_plan.md
+  title: "No limit keeps a signed action small enough to dispute: a policy may encode to 38,601 bytes, and dispute evidence, verdict rationales, verdict signature lists and the fault-proof hashes are bounded only by an 8-byte length head"
+  severity: major
+  status: open
+  owner: BD.4b
+  evidence:
+    - decl: MAX_POLICY_ENCODE_BYTES
+    - file: LegalKernel/Encoding/Disputes.lean
+    - note: "Opening an action from a blob costs 50,000 gas per 31 bytes and a transaction is capped at 2^24 gas, so an action above about 10 KB could not be refuted. Exploitable only once actions are read from blobs (DA.3), which waits on BD.4a. Ids REM-04 and REM-05 belong to findings whose fixes are not merged yet"
+
 # ---------------------------------------------------------------- owed witnesses (TR.4)
 #
 # Headlines tagged @[headline_owed]: stated, not yet witnessed by the vacuity
