@@ -1626,8 +1626,12 @@ admission (`BridgeAdmissibleWith` conjunct 11) refuses the bulk kinds on
 any policy that carries it, composed policies included, so every action a
 fault-proof-only runtime logs is adjudicable
 (`FaultProof.runtimeFoldLogged_adjudicable`).  The `knomosis` binary's
-table is fault-proof-only unless the deployment passes
-`--allow-bulk-actions`.  The shipped
+table (`Bridge.binaryTable`) is always fault-proof-only, and it is
+bridge-backed for ETH (resource 0) and BOLD (resource 1): its default
+rule refuses every unbacked supply mover (mint, burn, reward and the bulk
+pair) on every resource, so no signer can create or destroy bridged
+supply off the ledger (`Bridge.binaryTable_bridgeBacked`), which is the
+hypothesis of the chain-accounting headlines.  The shipped
 gas-pool and AMM-reserve policies are re-expressed as tables in
 `Bridge/PolicyTables.lean`, each proved equal to the hand-written
 predicate it replaces.  A table is committed to by
@@ -1641,10 +1645,11 @@ exactly the canonical tables, `PolicyTable.decode_encode` and
 the `policy_table.json` cross-stack corpus.
 
 Every shipped deployment runs a table.  The `knomosis` binary and the
-`knomosis-replay` auditor admit against `Bridge.deploymentTable gas amm`
+`knomosis-replay` auditor admit against `Bridge.binaryTable gas amm`
 (rows for the gas-pool and AMM-reserve actors, and a default rule that
-binds every signer's `reserveSwap`), which `deploymentTable_agrees`
-proves equal to the hand-composed policy; `knomosis policy-table`
+refuses the unbacked supply movers and binds every signer's
+`reserveSwap`), which `binaryTable_agrees` proves equal to the
+hand-composed policy minus those movers; `knomosis policy-table`
 prints its encoding and hash.  The AMM-reserve setting is persisted next
 to the log (`<log>.ammreservecfg`) like the gas-pool config, so replay
 rebuilds the same genesis and table.  `DeploySepolia` takes the table as
@@ -5479,10 +5484,10 @@ deployment routing its deterministic claims to the fault-proof path
 holds the 1-honest-challenger assumption.  The carve-out is the
 bulk pair: `distributeOthers` / `proportionalDilute` are not
 fault-proof-adjudicable (`FaultProofAdjudicable` is false on
-exactly those two), so a deployment that authorises them (`--allow-bulk-actions`) keeps
+exactly those two), so a deployment whose table authorises them keeps
 the M-of-N adjudicator-quorum backstop for those actions; a
-fault-proof-only deployment, the binary's default, refuses them at
-admission.
+fault-proof-only deployment, which is every deployment the binary runs,
+refuses them at admission.
 
 ### 15B.9 Deviation block
 

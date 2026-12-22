@@ -662,9 +662,9 @@
     - decl: faultProofAdjudicable_eq_false_iff
     - decl: BridgeAdmissibleWith.not_bulk_of_faultProofOnly
     - decl: runtimeFoldLogged_adjudicable
-    - decl: deploymentTableFor_agrees
+    - decl: binaryTable_agrees
     - test: LegalKernel/Test/Runtime/Step.lean::faultProofOnlyExcludesBulk
-    - note: "BridgeAdmissibleWith conjunct 11 refuses the bulk kinds when the policy sets faultProofOnly (AuthorityPolicy field, carried by PolicyTable.toPolicy, kept through union/intersect); every action a fault-proof-only runtime logs is adjudicable. The knomosis binary's table is fault-proof-only by default; --allow-bulk-actions opts out (persisted to <log>.bulkactionscfg)"
+    - note: "BridgeAdmissibleWith conjunct 11 refuses the bulk kinds when the policy sets faultProofOnly (AuthorityPolicy field, carried by PolicyTable.toPolicy, kept through union/intersect); every action a fault-proof-only runtime logs is adjudicable. The knomosis binary's table is always fault-proof-only (binaryTable_faultProofOnly)"
 
 - id: A22-03
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -990,11 +990,12 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "`bridge_chain_accounting_equation` is proved over a trace relation that excludes the supply-moving actions a production deployment must admit, so the \"unconditional\" escrow identity does not hold on any real chain"
   severity: minor
-  status: open
+  status: closed
   owner: CB.2
   evidence:
     - decl: chain_accounting_equation
-    - note: "The identity now holds over every runtime trace of every action under BridgeBackedPolicy (CB.3, CB.4); it holds on a real chain once the binary refuses a policy table that is not bridge-backed (CB.2)"
+    - decl: binaryTable_bridgeBacked
+    - note: "The identity holds over every runtime trace of every action under BridgeBackedPolicy (CB.3, CB.4), and the binary's table is bridge-backed for ETH and BOLD by proof (CB.2)"
 
 - id: A22-34
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first

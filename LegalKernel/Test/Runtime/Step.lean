@@ -173,16 +173,13 @@ def faultProofOnlyExcludesBulk : TestCase := {
     -- nonce, so the transfer behind it is stale and skipped.
     assertEq [6] ((runtimeFoldLogged (cfg 0) ⟨0, es0⟩ [bulk, xfer]).map (·.action.tag))
       "without the flag the bulk action is the logged one"
-    -- The binary's table: fault-proof-only unless opted out.
-    let binCfg (allow : Bool) : RuntimeConfig :=
-      { cfg 0 with policy := (Bridge.deploymentTableFor none none allow).toPolicy }
-    match runtimeStep (binCfg false) es0 0 bulk with
+    -- The binary's table: fault-proof-only and bridge-backed.
+    let binCfg : RuntimeConfig :=
+      { cfg 0 with policy := (Bridge.binaryTable none none).toPolicy }
+    match runtimeStep binCfg es0 0 bulk with
     | .error .notAdmissible => pure ()
-    | _ => throw <| IO.userError "BUG: the binary's default table admitted distributeOthers"
-    match runtimeStep (binCfg true) es0 0 bulk with
-    | .ok _ => pure ()
-    | .error e => throw <| IO.userError s!"--allow-bulk-actions table rejected it: {repr e}"
-    match runtimeStep (binCfg false) es0 0 xfer with
+    | _ => throw <| IO.userError "BUG: the binary's table admitted distributeOthers"
+    match runtimeStep binCfg es0 0 xfer with
     | .ok _ => pure ()
     | .error e => throw <| IO.userError s!"the default table rejected a transfer: {repr e}"
 }

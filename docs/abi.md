@@ -910,19 +910,6 @@ config error rather than an opaque post-state-hash mismatch.
         `<LOG>.ammreservecfg` sidecar (PT.2); a later log command
         without the flag reads the setting back, as `knomosis-replay`
         does.
-  * `--allow-bulk-actions` (plan AD.5) — opt out of the fault-proof-only
-        default.  Without it the deployment policy table sets
-        `faultProofOnly`, so `distributeOthers` (6) and
-        `proportionalDilute` (7) are refused at admission
-        (`BridgeAdmissibleWith` conjunct 11): their write sets grow with
-        the state, the one-step fault proof cannot adjudicate them, and
-        an honest responder would lose the game over a valid step.  Use
-        the flag only for a deployment that does not settle by fault
-        proof.  It changes the policy table and its hash.  Persisted to
-        the `<LOG>.bulkactionscfg` sidecar (one line,
-        `knomosis-bulk-actions/v1`; its presence is the opt-out); a
-        later log command without the flag reads it back, as
-        `knomosis-replay` does.
   * `--genesis-key <ACTOR:PUBKEYHEX>` (repeatable) — register ACTOR's
         33-byte SEC1-compressed secp256k1 key in the genesis key
         registry.  Admission requires a registered signer, so without

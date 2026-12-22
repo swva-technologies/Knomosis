@@ -179,6 +179,27 @@ def tests : List TestCase :=
                     decide ((deploymentPolicy gas amm).authorized a act))
                   s!"deployment table, signer {a}"
     }
+  , { name := "the binary's table refuses every unbacked supply mover (CB.2)"
+    , body := do
+        let gasCfg : GasPoolConfig := { maxDrainPerActionEth := 100, maxDrainPerActionBold := 50 }
+        for gas in [none, some gasCfg] do
+          for amm in [none, some ({} : AmmReserveConfig)] do
+            let t := binaryTable gas amm
+            assert (decide (BridgeBackedPolicy bridgedResources t)) "bridge-backed"
+            for a in sampleSigners do
+              for act in sampleActions do
+                assert (t.permits a act == ((deploymentTable gas amm).permits a act &&
+                    !(unbackedMoverTags.contains act.tag)))
+                  s!"binary table, signer {a}"
+        let t := binaryTable none none
+        assert (!t.permits 7 (.mint 0 7 5)) "no minting of bridged ETH"
+        assert (!t.permits 7 (.mint 9 7 5)) "nor of any other resource"
+        assert (!t.permits 7 (.burn 1 7 5)) "no burning of bridged BOLD"
+        assert (t.permits 7 (.transfer 0 7 8 5)) "control: transfers pass"
+        assert (decide (BridgeBackedPolicy bridgedResources (binaryTable none none)) &&
+          !decide (BridgeBackedPolicy bridgedResources (deploymentTable none none)))
+          "control: the unrefused table is not bridge-backed"
+    }
   , { name := "the AMM deployment binds swaps and silences the reserve"
     , body := do
         let t := deploymentTable none (some {})
@@ -239,15 +260,21 @@ def tests : List TestCase :=
             ∀ (p : Runtime.ReplayPoint) (log : List SignedAction) (st : SignedAction),
             st ∈ Runtime.runtimeFoldLogged cfg p log → FaultProofAdjudicable st.action = true :=
           @runtimeFoldLogged_adjudicable
-        let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig) (allowBulk : Bool)
+        let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig)
             (a : ActorId) (act : Action),
-            (deploymentTableFor gas amm allowBulk).toPolicy.authorized a act ↔
-              (deploymentPolicy gas amm).authorized a act ∧
-                (allowBulk = false → act.tag ∉ bulkTags) :=
-          @deploymentTableFor_agrees
-        let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig) (allowBulk : Bool),
-            (deploymentTableFor gas amm allowBulk).toPolicy.faultProofOnly = !allowBulk :=
-          @deploymentTableFor_faultProofOnly
+            (binaryTable gas amm).toPolicy.authorized a act ↔
+              (deploymentPolicy gas amm).authorized a act ∧ act.tag ∉ unbackedMoverTags :=
+          @binaryTable_agrees
+        let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig),
+            BridgeBackedPolicy bridgedResources (binaryTable gas amm) :=
+          @binaryTable_bridgeBacked
+        let _ : ∀ (rule : PolicyRule) (a : ActorId) (act : Action),
+            rule.refuseUnbacked.allows a act =
+              (!(unbackedMoverTags.contains act.tag) && rule.allows a act) :=
+          @PolicyRule.refuseUnbacked_allows
+        let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig),
+            (binaryTable gas amm).toPolicy.faultProofOnly = true :=
+          @binaryTable_faultProofOnly
         let _ : ∀ (a : ActorId) (act : Action),
             unrestrictedTable.toPolicy.authorized a act ↔
               AuthorityPolicy.unrestricted.authorized a act :=

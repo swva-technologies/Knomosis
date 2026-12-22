@@ -296,6 +296,28 @@ theorem PolicyRule.allows_cases (rule : PolicyRule) (a : ActorId) (act : Action)
   | none => rw [hg] at h; exact Or.inr ⟨rfl, h⟩
   | some g => rw [hg] at h; exact Or.inl ⟨g, rfl, h⟩
 
+/-! ## Refusing the unbacked supply movers -/
+
+/-- A grant that refuses kind `k` on every resource: its scope is empty. -/
+def refuseKindGrant (k : Nat) : KindGrant := { kind := k, resources := some [] }
+
+/-- `rule` with every unbacked supply mover refused.  The refusals come
+    first, so they decide those kinds, and ascend by kind ahead of any
+    grant for a later kind. -/
+def PolicyRule.refuseUnbacked (rule : PolicyRule) : PolicyRule :=
+  { rule with grants := unbackedMoverTags.map refuseKindGrant ++ rule.grants }
+
+/-- A refusing rule allows exactly what the rule allows, minus the
+    unbacked supply movers.  Strategy: by action; every unbacked mover
+    names a resource, which the empty scope refuses, and every other
+    kind skips the refusals. -/
+@[api] theorem PolicyRule.refuseUnbacked_allows (rule : PolicyRule) (a : ActorId) (act : Action) :
+    rule.refuseUnbacked.allows a act =
+      (!(unbackedMoverTags.contains act.tag) && rule.allows a act) := by
+  cases act <;>
+    simp [PolicyRule.allows, PolicyRule.grantFor, PolicyRule.refuseUnbacked, unbackedMoverTags,
+      refuseKindGrant, KindGrant.allows, Action.tag, Action.resource?]
+
 /-! ## `BridgeBackedPolicy` -/
 
 /-- Whether `rule` keeps every unbacked supply mover off the bridged
