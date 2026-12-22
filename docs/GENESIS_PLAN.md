@@ -5181,8 +5181,9 @@ injectivity is refutable *inside Lean* and every theorem conditioned
 on it is vacuously true.  `Bridge.CollisionFreeOn S h` scopes the
 hypothesis to the finite list `S` of pre-images a proof actually
 hashes, which is exactly the strength each proof uses.  Satisfiability
-is exhibited rather than assumed (`collisionFreeOn_id`,
-`exists_uniformOutputSize_collisionFreeOn_of_ne`).
+is exhibited rather than assumed: `Meta/HashWitnesses.lean` gives, for
+each headline, a 32-byte hash the Lean kernel can run that is injective
+on that headline's own set.
 
 Workstream H originally chose a single-hash form over a Sparse
 Merkle Tree on the grounds that the SMT was a gas optimisation and

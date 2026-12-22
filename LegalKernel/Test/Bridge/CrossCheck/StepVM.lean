@@ -29,6 +29,7 @@ import LegalKernel.Test.Bridge.CrossCheck.Framework
 import LegalKernel.Test.Framework
 
 open LegalKernel
+open LegalKernel.Runtime (hashBytes)
 open LegalKernel.FaultProof
 open LegalKernel.FaultProof.StepVMCoherence
 open LegalKernel.Authority
@@ -486,7 +487,7 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
         , ("registryValueHex",
            .str (hx (getCellValue es (.registry signer))))
         , ("registryProof",
-           Test.Bridge.CrossCheck.proofJson (proveStateCells es [.registry signer]))
+           Test.Bridge.CrossCheck.proofJson (proveStateCells hashBytes es [.registry signer]))
         , ("l2LogIndex", .num idx)
         , ("proof", Test.Bridge.CrossCheck.proofJson b.proof)
         , ("cellCount", .num b.cells.length)

@@ -41,7 +41,7 @@ def base : ExtendedState :=
 /-- The cells a transfer opens; `balance 1 9` is a fresh actor's, which
     the state does not hold. -/
 def cells : List CellTag :=
-  frontierOf [.balance 1 7, .balance 1 8, .balance 1 9, .nonce 7]
+  frontierOf hashBytes [.balance 1 7, .balance 1 8, .balance 1 9, .nonce 7]
 
 /-- A 32-byte key with first byte `a` and last byte `b`. -/
 def key (a b : UInt8) : ByteArray :=
@@ -66,11 +66,11 @@ def rootOf (entries : SmtEntries) : Option (List UInt8) :=
 def tests : List TestCase :=
   [ { name := "a state's proof walks to its published root"
     , body := do
-        let p := proveStateCells base cells
+        let p := proveStateCells hashBytes base cells
         let root := bytes (some (commitExtendedState base))
-        assertEq (expected := root) (actual := bytes (p.root hashBytes true (openedOf base cells)))
+        assertEq (expected := root) (actual := bytes (p.root hashBytes true (openedOf hashBytes base cells)))
           "strictly"
-        assertEq (expected := root) (actual := bytes (p.root hashBytes false (openedOf base cells)))
+        assertEq (expected := root) (actual := bytes (p.root hashBytes false (openedOf hashBytes base cells)))
           "and without the refusal"
     }
   , { name := "an absent cell opens as absent"
@@ -78,19 +78,19 @@ def tests : List TestCase :=
         assertEq (expected := (canonicalAbsentValue (.balance 1 9)).toList)
           (actual := (getCellValue base (.balance 1 9)).toList) "the cell is absent"
         assertEq (expected := true)
-          (actual := (openedAt (.balance 1 9) (getCellValue base (.balance 1 9))).2.isNone)
+          (actual := (openedAt hashBytes (.balance 1 9) (getCellValue base (.balance 1 9))).2.isNone)
           "and opens to no digest"
     }
   , { name := "one proof serves both roots"
     , body := do
-        let ts : List CellTag := frontierOf [.nonce 7, .balance 1 9]
+        let ts : List CellTag := frontierOf hashBytes [.nonce 7, .balance 1 9]
         let post := setCell (setCell base (.nonce 7) (natCellValue 4)) (.balance 1 9)
           (natCellValue 12)
-        let p := proveStateCells base ts
+        let p := proveStateCells hashBytes base ts
         assertEq (expected := bytes (some (commitExtendedState base)))
-          (actual := bytes (p.root hashBytes true (openedOf base ts))) "the pre-state's root"
+          (actual := bytes (p.root hashBytes true (openedOf hashBytes base ts))) "the pre-state's root"
         assertEq (expected := bytes (some (commitExtendedState post)))
-          (actual := bytes (p.root hashBytes false (openedOf post ts))) "the post-state's root"
+          (actual := bytes (p.root hashBytes false (openedOf hashBytes post ts))) "the post-state's root"
         assert (commitExtendedState base != commitExtendedState post) "the write moved the root"
     }
   , { name := "a write can empty a cell"
@@ -98,7 +98,7 @@ def tests : List TestCase :=
         let ts : List CellTag := [.balance 1 8]
         let post := setCell base (.balance 1 8) (canonicalAbsentValue (.balance 1 8))
         assertEq (expected := bytes (some (commitExtendedState post)))
-          (actual := bytes ((proveStateCells base ts).root hashBytes false (openedOf post ts)))
+          (actual := bytes ((proveStateCells hashBytes base ts).root hashBytes false (openedOf hashBytes post ts)))
           "the emptied cell leaves the tree"
     }
   , { name := "every subset of a tree opens, present or absent"
@@ -219,13 +219,13 @@ def tests : List TestCase :=
     , body := do
         let root := commitExtendedState base
         for t in [CellTag.balance 1 7, .balance 1 9, .nonce 7] do
-          let p := proveStateCells base [t]
+          let p := proveStateCells hashBytes base [t]
           assertEq (expected := true)
-            (actual := verifyStateCell root t (getCellValue base t) p) s!"{repr t}"
+            (actual := verifyStateCell hashBytes root t (getCellValue base t) p) s!"{repr t}"
           assertEq (expected := false)
-            (actual := verifyStateCell root t (natCellValue 777) p) s!"{repr t} at another value"
+            (actual := verifyStateCell hashBytes root t (natCellValue 777) p) s!"{repr t} at another value"
           assertEq (expected := false)
-            (actual := verifyStateCell root (.nonce 8) (natCellValue 777) p) "at another cell"
+            (actual := verifyStateCell hashBytes root (.nonce 8) (natCellValue 777) p) "at another cell"
     }
   , { name := "API: proof signatures"
     , body := do
@@ -271,22 +271,22 @@ def tests : List TestCase :=
               (cutHash H) →
             p.root H false opened' = some (smtRoot H smtDepth entries') :=
           @SmtMultiProof.root_of_agree
-        let _post : ∀ (es es' : ExtendedState) (ts : List CellTag), ts ≠ [] →
+        let _post : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (es es' : ExtendedState) (ts : List CellTag), ts ≠ [] →
             (∀ t : CellTag, t ∉ ts → getCellValue es' t = getCellValue es t) →
-            BitsDistinctBelow smtDepth (stateCellEntries es) →
-            BitsDistinctBelow smtDepth (stateCellEntries es') →
-            (∀ t ∈ ts, ∀ u ∈ stateCellTags es', smtCellKey u = smtCellKey t → u = t) →
-            (ts.map smtCellKey).Nodup →
-            (proveStateCells es ts).root hashBytes false (openedOf es' ts)
-              = some (commitExtendedState es') :=
+            BitsDistinctBelow smtDepth (stateCellEntries H es) →
+            BitsDistinctBelow smtDepth (stateCellEntries H es') →
+            (∀ t ∈ ts, ∀ u ∈ stateCellTags es', smtCellKey H u = smtCellKey H t → u = t) →
+            (ts.map (smtCellKey H)).Nodup →
+            (proveStateCells H es ts).root H false (openedOf H es' ts)
+              = some (commitExtendedStateWith H es') :=
           @multiFold_eq_commit_post
-        let _cell : ∀ (es : ExtendedState) (t : CellTag) (value : ByteArray) (p : SmtMultiProof),
-            BitsDistinctBelow smtDepth (stateCellEntries es) →
-            (∀ u ∈ stateCellTags es, smtCellKey u = smtCellKey t → u = t) →
+        let _cell : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (es : ExtendedState) (t : CellTag) (value : ByteArray) (p : SmtMultiProof),
+            BitsDistinctBelow smtDepth (stateCellEntries H es) →
+            (∀ u ∈ stateCellTags es, smtCellKey H u = smtCellKey H t → u = t) →
             CollisionFreeOn (value :: getCellValue es t ::
-              (p.preimages hashBytes [openedAt t value] ++
-                smtPreimages hashBytes smtDepth (stateCellEntries es))) (cutHash hashBytes) →
-            verifyStateCell (commitExtendedState es) t value p = true →
+              (p.preimages H [openedAt H t value] ++
+                smtPreimages H smtDepth (stateCellEntries H es))) (cutHash H) →
+            verifyStateCell H (commitExtendedStateWith H es) t value p = true →
             value = getCellValue es t :=
           @verifyStateCell_sound
         pure ()

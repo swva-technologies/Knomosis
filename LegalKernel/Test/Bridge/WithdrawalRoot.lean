@@ -329,7 +329,7 @@ def tests : List TestCase :=
     , body := do
         let _t :
             ∀ (H : ByteArray → ByteArray),
-              LegalKernel.Bridge.UniformOutputSize H 32 →
+              LegalKernel.Bridge.Hash32 H →
                 ∀ (b : LegalKernel.Bridge.BridgeState)
                   (proof : LegalKernel.Bridge.WithdrawalProof),
                   LegalKernel.Bridge.CollisionFreeOn
@@ -362,7 +362,7 @@ def tests : List TestCase :=
     , body := do
         let _t :
             ∀ (H : ByteArray → ByteArray),
-              LegalKernel.Bridge.UniformOutputSize H 32 →
+              LegalKernel.Bridge.Hash32 H →
                 ∀ (b : LegalKernel.Bridge.BridgeState)
                   (proof : LegalKernel.Bridge.WithdrawalProof),
                   LegalKernel.Bridge.CollisionFreeOn
@@ -399,7 +399,7 @@ def tests : List TestCase :=
     , body := do
         let _t :
             ∀ (H : ByteArray → ByteArray),
-              LegalKernel.Bridge.UniformOutputSize H 32 →
+              LegalKernel.Bridge.Hash32 H →
                 ∀ (idx : LegalKernel.Bridge.WithdrawalId) (level : Nat)
                   (leaf₁ leaf₂ : ByteArray) (sibs₁ sibs₂ : List ByteArray),
                   LegalKernel.Bridge.CollisionFreeOn
@@ -437,26 +437,6 @@ def tests : List TestCase :=
     , body := do
         let _t : List ByteArray → (ByteArray → ByteArray) → Prop :=
           @CollisionFreeOn
-        pure ()
-    }
-  , { name := "CollisionFreeOn: the hypothesis set is inhabited"
-    , body := do
-        -- A vacuous hypothesis would make every theorem below it
-        -- trivially true, which is exactly the defect this predicate
-        -- replaced.  Exhibit a witness rather than assume one exists.
-        let _t : ∀ (S : List ByteArray), CollisionFreeOn S id :=
-          collisionFreeOn_id
-        let _t2 : ∀ {x y : ByteArray}, x ≠ y →
-            ∃ H : ByteArray → ByteArray,
-              (∀ b, (H b).size = 32) ∧ CollisionFreeOn [x, y] H :=
-          @exists_uniformOutputSize_collisionFreeOn_of_ne
-        pure ()
-    }
-  , { name := "UniformOutputSize: definition shape"
-    , body := do
-        let _t :
-            (ByteArray → ByteArray) → Nat → Prop :=
-          @UniformOutputSize
         pure ()
     }
   -- Edge cases (audit-2)

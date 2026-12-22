@@ -36,6 +36,7 @@ import LegalKernel.FaultProof.Settlement
 import LegalKernel.Test.Framework
 
 open LegalKernel
+open LegalKernel.Runtime (hashBytes)
 open LegalKernel.FaultProof
 open LegalKernel.Authority
 open LegalKernel.Disputes
@@ -144,7 +145,7 @@ private def settlementRegistryValue : ByteArray :=
 /-- Its single-cell opening against `oneCommit`, the disputed range's
     `low` — the F-A calldata the terminate transition carries. -/
 private def settlementRegistryProof : SmtMultiProof :=
-  proveStateCells settlementBase [.registry 7]
+  proveStateCells hashBytes settlementBase [.registry 7]
 
 /-- A game state with the challenger's turn at a single-step
     range. -/
@@ -467,7 +468,7 @@ def tests : List TestCase :=
           { buildKernelStep unregBase trivialSignedAction 1 with
               preStateCommit := unregCommit }
         let absentValue := getCellValue unregBase (.registry 7)
-        let absentProof := proveStateCells unregBase [.registry 7]
+        let absentProof := proveStateCells hashBytes unregBase [.registry 7]
         if absentValue.size ≠ 0 then
           assert false "the unregistered fixture's registry cell must be absent"
         match applyTransitionWith acceptingVerify unregGame
@@ -614,7 +615,7 @@ def tests : List TestCase :=
               step.preStateCommit = gs.range.low.commit →
               step.l2LogIndex = gs.range.high.idx →
               kernelStepApply step = some gs.range.high.commit →
-              verifyStateCell gs.range.low.commit
+              verifyStateCell hashBytes gs.range.low.commit
                 (.registry step.signedAction.signer) registryValue
                 registryProof = true →
               signatureAdmissible verify gs.deploymentId step registryValue
@@ -647,7 +648,7 @@ def tests : List TestCase :=
               step.l2LogIndex = gs.range.high.idx →
               kernelStepApply step = some computed →
               computed ≠ gs.range.high.commit →
-              verifyStateCell gs.range.low.commit
+              verifyStateCell hashBytes gs.range.low.commit
                 (.registry step.signedAction.signer) registryValue
                 registryProof = true →
               signatureAdmissible verify gs.deploymentId step registryValue
@@ -687,7 +688,7 @@ def tests : List TestCase :=
               gs.turn = .sequencer →
               settlementDisagreement truth gs →
               kernelStepApply step = some (truth gs.range.high.idx) →
-              verifyStateCell gs.range.low.commit
+              verifyStateCell hashBytes gs.range.low.commit
                 (.registry step.signedAction.signer) registryValue
                 registryProof = true →
               signatureAdmissible verify gs.deploymentId step registryValue

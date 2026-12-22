@@ -119,7 +119,6 @@ theorem kernelStepApply_empty_bundle_refused
           postStateCommit := claim, l2LogIndex := idx,
           bundle := { cells := [], proof := wire } } = none := by
   unfold kernelStepApply verifierPostRootMulti verifierPostRootMultiWith
-  simp only [multiFrontierOfWith_hashBytes, frontierShapeOkWith_hashBytes]
   -- The frontier leads with the budget-policy cell on every variant, so
   -- it is never empty and an empty submission fails the shape check.
   simp [frontierShapeOk_nil_of_cons]

@@ -212,7 +212,7 @@ def buildTerminateBundle
     openedCells       := (stepMultiBundle preState entry.signedAction).cells,
     wire              := (stepMultiBundle preState entry.signedAction).proof,
     registryValue     := getCellValue preState (.registry signer),
-    registryProof     := proveStateCells preState [.registry signer] }
+    registryProof     := proveStateCells hashBytes preState [.registry signer] }
 
 /-! ## Well-formedness theorems -/
 
@@ -266,9 +266,9 @@ theorem buildTerminateBundle_wire
 theorem buildTerminateBundle_openedCells_tags
     (es : ExtendedState) (entry : LogEntry) (idx : Nat) :
     (buildTerminateBundle es entry idx).openedCells.map Prod.fst
-      = multiFrontierOf entry.signedAction.action entry.signedAction.signer
+      = multiFrontierOf hashBytes entry.signedAction.action entry.signedAction.signer
           es.bridge.nextWdId := by
-  show ((multiFrontierOf entry.signedAction.action entry.signedAction.signer
+  show ((multiFrontierOf hashBytes entry.signedAction.action entry.signedAction.signer
           es.bridge.nextWdId).map (fun t => (t, getCellValue es t))).map Prod.fst = _
   rw [List.map_map]
   exact List.map_id _

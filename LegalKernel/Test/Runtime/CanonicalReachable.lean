@@ -66,7 +66,7 @@ def apiPins : TestCase := {
     let _ : ∀ (cfg : RuntimeConfig) (p q₁ q₂ : ReplayPoint),
         StateCellsWellFormed p.state → RuntimeReachable cfg p q₁ →
         RuntimeReachable cfg p q₂ →
-        CollisionFreeOn (stateCommitSmtPreimages q₁.state q₂.state) (cutHash hashBytes) →
+        CollisionFreeOn (stateCommitSmtPreimages hashBytes q₁.state q₂.state) (cutHash hashBytes) →
         commitExtendedState q₁.state = commitExtendedState q₂.state →
         ∀ t : CellTag, getCellValue q₁.state t = getCellValue q₂.state t :=
       @commitExtendedState_determines_reached_cells

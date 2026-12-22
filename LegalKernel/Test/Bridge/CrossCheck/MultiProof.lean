@@ -40,6 +40,7 @@ import LegalKernel.Test.Bridge.CrossCheck.Framework
 import LegalKernel.Test.Framework
 
 open LegalKernel
+open LegalKernel.Runtime (hashBytes)
 open LegalKernel.FaultProof
 open LegalKernel.Authority
 open LegalKernel.Test
@@ -185,8 +186,8 @@ def postOf (p : Probe) : ExtendedState := setCell p.state p.wrote p.value
 /-- A probe's frontier and the wire that opens it.  Computed in one
     place so the emitter and the tests that check it cannot drift. -/
 def wireOf (p : Probe) : List CellTag × SmtMultiProof :=
-  let ts := frontierOf p.cells
-  (ts, proveStateCells p.state ts)
+  let ts := frontierOf hashBytes p.cells
+  (ts, proveStateCells hashBytes p.state ts)
 
 /-- How many gaps a wire answers. -/
 def gapsOf (opened : List OpenedCell) (wire : SmtMultiProof) : Nat :=
@@ -203,14 +204,14 @@ def probeJson (p : Probe) : Json :=
   let (ts, wire) := wireOf p
   let post := postOf p
   let leaf := fun (es : ExtendedState) (t : CellTag) =>
-    hexFromBytes (openedHash LegalKernel.Runtime.hashBytes (openedAt t (getCellValue es t)))
+    hexFromBytes (openedHash hashBytes (openedAt hashBytes t (getCellValue es t)))
   Json.obj <|
     [ ("name", Json.str p.name)
     , ("preStateRootHex",  Json.str (hexFromBytes (commitExtendedState p.state)))
     , ("postStateRootHex", Json.str (hexFromBytes (commitExtendedState post))) ]
-    ++ wireJson (openedOf p.state ts) wire
+    ++ wireJson (openedOf hashBytes p.state ts) wire
     ++ [ ("cells", Json.arr (ts.map (fun t => Json.obj
-          [ ("smtKeyHex",   Json.str (hexFromBytes (smtCellKey t)))
+          [ ("smtKeyHex",   Json.str (hexFromBytes (smtCellKey hashBytes t)))
           , ("preLeafHex",  Json.str (leaf p.state t))
           , ("postLeafHex", Json.str (leaf post t)) ]))) ]
 
@@ -237,18 +238,18 @@ def refusals : List Refusal :=
     -- The leaf is a neighbour's, sent without its key.
   , { name := "unnamedNeighbour", state := lone, cell := .balance 1 9
     , wire := buildMultiProof []
-        (multiSiblings LegalKernel.Runtime.hashBytes smtDepth (stateCellEntries lone)
-          (openedOf lone [.balance 1 9])) } ]
+        (multiSiblings hashBytes smtDepth (stateCellEntries hashBytes lone)
+          (openedOf hashBytes lone [.balance 1 9])) } ]
 
 /-- What a refusal opens. -/
-def Refusal.opened (r : Refusal) : List OpenedCell := [(smtCellKey r.cell, none)]
+def Refusal.opened (r : Refusal) : List OpenedCell := [(smtCellKey hashBytes r.cell, none)]
 
 /-- A refusal's JSON. -/
 def refusalJson (r : Refusal) : Json :=
   Json.obj <|
     [ ("name", Json.str r.name)
     , ("rootHex", Json.str (hexFromBytes (commitExtendedState r.state)))
-    , ("smtKeyHex", Json.str (hexFromBytes (smtCellKey r.cell))) ]
+    , ("smtKeyHex", Json.str (hexFromBytes (smtCellKey hashBytes r.cell))) ]
     ++ wireJson r.opened r.wire
 
 /-- The fixture. -/
@@ -272,7 +273,7 @@ def tests : List TestCase :=
           let (ts, wire) := wireOf p
           let post := postOf p
           let walk := fun (strict : Bool) (es : ExtendedState) =>
-            (wire.root LegalKernel.Runtime.hashBytes strict (openedOf es ts)).map ByteArray.toList
+            (wire.root hashBytes strict (openedOf hashBytes es ts)).map ByteArray.toList
           assertEq (expected := some (commitExtendedState p.state).toList)
             (actual := walk true p.state) s!"{p.name}: pre-root"
           assertEq (expected := some (commitExtendedState post).toList)
@@ -282,7 +283,7 @@ def tests : List TestCase :=
     , body := do
         for r in refusals do
           let walk := fun (strict : Bool) =>
-            (r.wire.root LegalKernel.Runtime.hashBytes strict r.opened).map ByteArray.toList
+            (r.wire.root hashBytes strict r.opened).map ByteArray.toList
           assertEq (expected := some (commitExtendedState r.state).toList)
             (actual := walk false) s!"{r.name}: reaches the root"
           assertEq (expected := none) (actual := walk true) s!"{r.name}: is refused"
@@ -294,7 +295,7 @@ def tests : List TestCase :=
         for p in probes do
           let (ts, wire) := wireOf p
           let cells := ts.length + wire.witnesses.length
-          let gaps := gapsOf (openedOf p.state ts) wire
+          let gaps := gapsOf (openedOf hashBytes p.state ts) wire
           assertEq (expected := decide (cells > 1)) (actual := decide (gaps < smtDepth * cells)) p.name
     }
   , { name := "the probes send, omit and name neighbours"
@@ -318,7 +319,7 @@ def tests : List TestCase :=
         -- root mismatch that reads like a multiproof bug.
         for p in probes do
           assertEq (expected := true)
-            (actual := (frontierOf p.cells).contains p.wrote)
+            (actual := (frontierOf hashBytes p.cells).contains p.wrote)
             s!"{p.name}: the written cell is on the frontier"
     }
   , { name := "every probe's write actually moves the root"

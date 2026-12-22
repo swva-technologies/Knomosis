@@ -73,7 +73,7 @@
   owner: AR
   evidence:
     - decl: CollisionFreeOn
-    - decl: collisionFreeOn_id
+    - decl: collisionFreeOn_checksumHash
 
 - id: A19-B-4a
   source: docs/audits/19-findings-and-followups.md#critical-findings
@@ -164,7 +164,7 @@
   status: closed
   owner: H
   evidence:
-    - decl: commitExtendedState_determines_cells
+    - decl: commitExtendedStateWith_determines_cells
     - suite: faultproof-state-cells-injective
 
 - id: A19-M-1
@@ -488,7 +488,7 @@
   status: closed
   owner: EI
   evidence:
-    - decl: commitExtendedState_determines_cells
+    - decl: commitExtendedStateWith_determines_cells
 
 - id: A19-i-9
   source: docs/audits/19-findings-and-followups.md#i-9
@@ -1419,17 +1419,17 @@
   source: CLAUDE.md#type-level-design-properties
   title: "7 headline(s) owe a non-vacuity witness to HP.4b"
   severity: medium
-  status: open
+  status: closed
   owner: HP.4b
   evidence:
-    - decl: eip712Wrap_injective
-    - decl: verifyProof_sound
-    - decl: smtRoot_perm_of_eq_under_collision_free
-    - decl: opens_of_root
-    - decl: opened_unique
-    - decl: root_of_agree
-    - decl: commitExtendedState_determines_cells
-    - note: "Witness blocked until HP.4b supplies, for a concrete list, a hash that is injective on it (exists_uniformOutputSize_collisionFreeOn)"
+    - decl: eip712Wrap_injective_witness
+    - decl: verifyProof_sound_witness
+    - decl: smtRoot_perm_of_eq_under_collision_free_witness
+    - decl: opens_of_root_witness
+    - decl: opened_unique_witness
+    - decl: root_of_agree_witness
+    - decl: commitExtendedStateWith_determines_cells_witness
+    - note: "Each uses checksumHash (Meta/WitnessHash.lean), a 32-byte hash the kernel can run; checksumsSeparate decides that it is collision-free on the headline's own list"
 
 - id: DEBT-witness-CB.4
   source: CLAUDE.md#type-level-design-properties
@@ -1450,7 +1450,7 @@
   status: open
   owner: VS.10
   evidence:
-    - decl: commitExtendedState_eq_of_cells_agree
+    - decl: commitExtendedStateWith_eq_of_cells_agree
     - decl: multiSiblings_congr
     - decl: multiFold_eq_commit_post
     - decl: multiFold_eq_commit_pre
@@ -1458,7 +1458,7 @@
     - decl: plannedBalances_stepMultiBundle
     - decl: derivedCellValue_correct
     - decl: stepMultiPostRoot_eq_commit_post
-    - note: "Witness blocked until VS.10: VS.10 supplies a concrete state, action and bundle meeting every hypothesis, with H from exists_uniformOutputSize_collisionFreeOn"
+    - note: "Witness blocked until VS.10: VS.10 supplies a concrete state, action and bundle meeting every hypothesis, with checksumHash for H"
 
 - id: DEBT-witness-KR.5
   source: CLAUDE.md#type-level-design-properties

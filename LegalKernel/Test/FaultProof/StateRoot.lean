@@ -11,7 +11,7 @@
 LegalKernel.Test.FaultProof.StateRoot: the published root moves when a
 sub-state does, and the bridge's L1 mirror fields survive their encoding.
 
-`commitExtendedState_determines_cells` proves the first for a
+`commitExtendedStateWith_determines_cells` proves the first for a
 collision-free hash; these cases run it on the linked one, a sub-state at
 a time.  The mirror fields are the three BOLD deposit guards and the
 `ammDisabled` kill switch.

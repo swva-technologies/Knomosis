@@ -293,7 +293,7 @@ def registry_opening_verifies_against_preRoot : IO Unit := do
   let bundle := buildTerminateBundle exampleState exampleEntry
   let signer := exampleEntry.signedAction.signer
   let preRoot := commitExtendedState exampleState
-  unless verifyStateCell preRoot (.registry signer)
+  unless verifyStateCell LegalKernel.Runtime.hashBytes preRoot (.registry signer)
       bundle.registryValue bundle.registryProof do
     throw (IO.userError
       "the exported registry opening does not verify against the pre-root")
@@ -306,7 +306,7 @@ def registry_opening_verifies_against_preRoot : IO Unit := do
   let unregRoot := commitExtendedState unregState
   unless unregBundle.registryValue.size = 0 do
     throw (IO.userError "the unregistered signer's cell should be absent")
-  unless verifyStateCell unregRoot (.registry signer)
+  unless verifyStateCell LegalKernel.Runtime.hashBytes unregRoot (.registry signer)
       unregBundle.registryValue unregBundle.registryProof do
     throw (IO.userError
       "the absent registry cell's opening does not verify against the pre-root")

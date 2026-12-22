@@ -39,6 +39,7 @@ proofs at build time) but cannot violate any kernel invariant.
 
 import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Encoding.Encodable
+import LegalKernel.Meta.Attributes
 
 open Std
 
@@ -597,6 +598,7 @@ theorem localPolicyClause_encode_size_bound
     prove ("we do not prove the bound at the Lean level"), leaving a
     constant that was arithmetically FALSE — its `16_384` was below
     the 38 KB worst case the same comment computed. -/
+@[api]
 theorem LocalPolicy.encode_size_bound
     (p : LocalPolicy) (h : LocalPolicy.fieldsBounded p) :
     (LocalPolicy.encode p).length ≤ LocalPolicy.MAX_POLICY_ENCODE_BYTES := by

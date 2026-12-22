@@ -360,27 +360,18 @@ theorem cellKeyPreimage_injective (t₁ t₂ : CellTag)
      = (t₂.kindIndex, t₂.keyParts.1, t₂.keyParts.2)
   rw [h_kind, h_a, h_b]
 
-/-- The SMT key for a cell under a hash `H` (remediation plan HP.4a):
-    `H` of the cell's identity pre-image. -/
-def smtCellKeyWith (H : ByteArray → ByteArray) (t : CellTag) : ByteArray :=
+/-- The SMT key for a cell: `H` of its identity pre-image.
+
+    At keccak256 this is `KnomosisStepVM`'s
+    `keccak256(abi.encodePacked(uint8(cellKind), uint256(keyA),
+    uint256(keyB)))`. -/
+def smtCellKey (H : ByteArray → ByteArray) (t : CellTag) : ByteArray :=
   H (cellKeyPreimage t)
 
-/-- The canonical SMT key for a cell.
-
-    `KnomosisStepVM` computes
-    `keccak256(abi.encodePacked(uint8(cellKind), uint256(keyA),
-    uint256(keyB)))`, which is this function under the production
-    keccak256 binding. -/
-def smtCellKey (t : CellTag) : ByteArray :=
-  smtCellKeyWith LegalKernel.Runtime.hashBytes t
-
-/-- The generic cell key at `hashBytes` is `smtCellKey`. -/
-@[simp, api] theorem smtCellKeyWith_hashBytes (t : CellTag) :
-    smtCellKeyWith LegalKernel.Runtime.hashBytes t = smtCellKey t := rfl
-
 /-- The cell key is a 32-byte hash, so it indexes a depth-256 SMT. -/
-theorem smtCellKey_size (t : CellTag) : (smtCellKey t).size = 32 :=
-  LegalKernel.Runtime.hashBytes_size _
+theorem smtCellKey_size {H : ByteArray → ByteArray} (hH : Hash32 H) (t : CellTag) :
+    (smtCellKey H t).size = 32 :=
+  hH _
 
 /-- Distinct cells get distinct keys, under collision-freeness on
     the two pre-images involved.
@@ -392,12 +383,12 @@ theorem smtCellKey_size (t : CellTag) : (smtCellKey t).size = 32 :=
     to the `2^256` truncation of the `Nat` key components — which no
     reachable `DepositId` approaches, but which the statement does
     not get to assume. -/
-theorem smtCellKey_injective_under_collision_free
+theorem smtCellKey_injective_under_collision_free {H : ByteArray → ByteArray}
     (t₁ t₂ : CellTag)
     (h_cf : Bridge.CollisionFreeOn
-      [cellKeyPreimage t₁, cellKeyPreimage t₂] LegalKernel.Runtime.hashBytes)
+      [cellKeyPreimage t₁, cellKeyPreimage t₂] H)
     (h_preimage_inj : cellKeyPreimage t₁ = cellKeyPreimage t₂ → t₁ = t₂)
-    (h_key : smtCellKey t₁ = smtCellKey t₂) :
+    (h_key : smtCellKey H t₁ = smtCellKey H t₂) :
     t₁ = t₂ := by
   apply h_preimage_inj
   exact h_cf _ (by simp) _ (by simp) h_key

@@ -25,6 +25,7 @@ import LegalKernel.FaultProof.StateCellsInjective
 import LegalKernel.Test.Framework
 
 open LegalKernel
+open LegalKernel.Runtime (hashBytes)
 open LegalKernel.FaultProof
 open LegalKernel.Authority
 open LegalKernel.Test
@@ -85,7 +86,7 @@ def tests : List TestCase :=
   , { name := "every enumerated tag has a distinct SMT key"
     , body := do
         let tags := stateCellTags populated
-        let keys := tags.map (fun t => (smtCellKey t).toList)
+        let keys := tags.map (fun t => (smtCellKey hashBytes t).toList)
         let rec checkKeys : List (List UInt8) → IO Unit
           | [] => pure ()
           | k :: rest => do
@@ -168,9 +169,9 @@ def tests : List TestCase :=
         -- canonical empty leaf.
         let root := commitExtendedState populated
         for t in absentTags do
-          let p := proveStateCells populated [t]
+          let p := proveStateCells hashBytes populated [t]
           assertEq (expected := true)
-            (actual := verifyStateCell root t (getCellValue populated t) p)
+            (actual := verifyStateCell hashBytes root t (getCellValue populated t) p)
             s!"absent cell opens: {repr t}"
     }
   , { name := "an absent cell does not open as present"
@@ -179,8 +180,8 @@ def tests : List TestCase :=
         -- one opens a leaf the tree does not hold.
         for t in absentTags do
           let live : OpenedCell :=
-            (smtCellKey t, some (LegalKernel.Runtime.hashBytes (getCellValue populated t)))
-          let root := (proveStateCells populated [t]).root LegalKernel.Runtime.hashBytes true [live]
+            (smtCellKey hashBytes t, some (hashBytes (getCellValue populated t)))
+          let root := (proveStateCells hashBytes populated [t]).root hashBytes true [live]
           assert (root != some (commitExtendedState populated))
             s!"a live leaf must not reach the root for {repr t}"
     }
@@ -189,9 +190,9 @@ def tests : List TestCase :=
         let root := commitExtendedState populated
         for t in [CellTag.balance 1 7, .nonce 7, .registry 7, .epochBudget 7,
                   .bridgeConsumed 11, .bridgePending 4, .bridgeNextWdId] do
-          let p := proveStateCells populated [t]
+          let p := proveStateCells hashBytes populated [t]
           assertEq (expected := true)
-            (actual := verifyStateCell root t (getCellValue populated t) p)
+            (actual := verifyStateCell hashBytes root t (getCellValue populated t) p)
             s!"live cell opens: {repr t}"
     }
   , { name := "a live-but-zero balance is canonicalised out of the root"
@@ -212,9 +213,9 @@ def tests : List TestCase :=
           (actual := (commitExtendedState zeroed).toList)
           "so it must not move the root"
         -- And it opens as an absent cell.
-        let p := proveStateCells zeroed [.balance 3 9]
+        let p := proveStateCells hashBytes zeroed [.balance 3 9]
         assertEq (expected := true)
-          (actual := verifyStateCell (commitExtendedState zeroed)
+          (actual := verifyStateCell hashBytes (commitExtendedState zeroed)
                        (.balance 3 9) (getCellValue zeroed (.balance 3 9)) p)
           "and opens through the absent path"
     }
@@ -226,10 +227,10 @@ def tests : List TestCase :=
         let t : CellTag := .balance 1 7
         let post : ExtendedState :=
           { populated with base := LegalKernel.setBalance populated.base 1 7 60 }
-        let p := proveStateCells populated [t]
+        let p := proveStateCells hashBytes populated [t]
         assertEq (expected := (commitExtendedState post).toList)
-          (actual := ((p.root LegalKernel.Runtime.hashBytes false
-            [openedAt t (getCellValue post t)]).getD ByteArray.empty).toList)
+          (actual := ((p.root hashBytes false
+            [openedAt hashBytes t (getCellValue post t)]).getD ByteArray.empty).toList)
           "the re-walked root is the post-state's root"
     }
   , { name := "a write that empties a cell lands on the post root too"
@@ -245,10 +246,10 @@ def tests : List TestCase :=
         assertEq (expected := (canonicalAbsentValue t).toList)
           (actual := (getCellValue post t).toList)
           "the swept cell reads as canonically absent"
-        let p := proveStateCells populated [t]
+        let p := proveStateCells hashBytes populated [t]
         assertEq (expected := (commitExtendedState post).toList)
-          (actual := ((p.root LegalKernel.Runtime.hashBytes false
-            [openedAt t (getCellValue post t)]).getD ByteArray.empty).toList)
+          (actual := ((p.root hashBytes false
+            [openedAt hashBytes t (getCellValue post t)]).getD ByteArray.empty).toList)
           "and the write still lands on the post-state's root"
     }
   , { name := "API stability: cell-determination theorem signatures"
@@ -258,20 +259,20 @@ def tests : List TestCase :=
         let _absent : ∀ (es : ExtendedState) (t : CellTag),
             t ∉ stateCellTags es → getCellValue es t = canonicalAbsentValue t :=
           getCellValue_of_not_mem
-        let _perm : ∀ (es₁ es₂ : ExtendedState),
+        let _perm : ∀ {H : ByteArray → ByteArray}, LegalKernel.Bridge.Hash32 H → ∀ (es₁ es₂ : ExtendedState),
             StateCellsWellFormed es₁ → StateCellsWellFormed es₂ →
             LegalKernel.Bridge.CollisionFreeOn
-              (stateCommitSmtPreimages es₁ es₂) (cutHash LegalKernel.Runtime.hashBytes) →
-            commitExtendedState es₁ = commitExtendedState es₂ →
-            (stateCellEntries es₁).Perm (stateCellEntries es₂) :=
-          stateCellEntries_perm_of_commitSmt_eq
-        let _det : ∀ (es₁ es₂ : ExtendedState),
+              (stateCommitSmtPreimages H es₁ es₂) (cutHash H) →
+            commitExtendedStateWith H es₁ = commitExtendedStateWith H es₂ →
+            (stateCellEntries H es₁).Perm (stateCellEntries H es₂) :=
+          @stateCellEntries_perm_of_commitSmt_eq
+        let _det : ∀ {H : ByteArray → ByteArray}, LegalKernel.Bridge.Hash32 H → ∀ (es₁ es₂ : ExtendedState),
             StateCellsWellFormed es₁ → StateCellsWellFormed es₂ →
             LegalKernel.Bridge.CollisionFreeOn
-              (stateCommitSmtPreimages es₁ es₂) (cutHash LegalKernel.Runtime.hashBytes) →
-            commitExtendedState es₁ = commitExtendedState es₂ →
+              (stateCommitSmtPreimages H es₁ es₂) (cutHash H) →
+            commitExtendedStateWith H es₁ = commitExtendedStateWith H es₂ →
             ∀ t : CellTag, getCellValue es₁ t = getCellValue es₂ t :=
-          commitExtendedState_determines_cells
+          @commitExtendedStateWith_determines_cells
         let _keyinj : ∀ (t₁ t₂ : CellTag), t₁.KeyBounded → t₂.KeyBounded →
             cellKeyPreimage t₁ = cellKeyPreimage t₂ → t₁ = t₂ :=
           cellKeyPreimage_injective

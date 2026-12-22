@@ -93,7 +93,7 @@ proofs cannot produce the same root.
 
 This module is **not** part of the trusted computing base.  The
 soundness theorem `verifyProof_sound` rests on `CollisionFreeOn`,
-`UniformOutputSize`, and an explicit leaf-size hypothesis;
+`Hash32`, and an explicit leaf-size hypothesis;
 production deployments discharge these by linking the keccak256
 binding plus the runtime adaptor's leaf-canonicalisation
 discipline.
@@ -675,10 +675,6 @@ function arguments, not Lean axioms).  The `#print axioms`
 report for `verifyProof_sound` returns only `[propext,
 Classical.choice, Quot.sound]`. -/
 
-/-- `H` produces uniformly-sized outputs (= 32 bytes for keccak256). -/
-def UniformOutputSize (H : ByteArray → ByteArray) (n : Nat) : Prop :=
-  ∀ b, (H b).size = n
-
 /-- ByteArray append injectivity at known sizes (lifted via `.data`).
 
     Given `a₁ ++ b₁ = a₂ ++ b₂` as ByteArrays and `a₁.size = a₂.size`,
@@ -735,9 +731,9 @@ private theorem hashUp_inj_of_collisionFree
     exact byteArray_append_inj h_pre h_size_a
 
 /-- The verifier's output at level `k+1` is always the result of
-    a `hashUp`, hence has size 32 under `UniformOutputSize`. -/
+    a `hashUp`, hence has size 32 under `Hash32`. -/
 private theorem verifyProofRec_size_succ
-    {H : ByteArray → ByteArray} (h_uniform : UniformOutputSize H 32)
+    {H : ByteArray → ByteArray} (h_uniform : Hash32 H)
     (idx : WithdrawalId) (leaf : ByteArray) (s : ByteArray)
     (rest : List ByteArray) (k : Nat) :
     (verifyProofRec H idx leaf (s :: rest) (k + 1)).size = 32 := by
@@ -795,7 +791,7 @@ def verifyProofPreimages (H : ByteArray → ByteArray) (idx : WithdrawalId)
     pair is populated). -/
 theorem verifyProofRec_inj
     {H : ByteArray → ByteArray}
-    (h_uniform : UniformOutputSize H 32)
+    (h_uniform : Hash32 H)
     (idx : WithdrawalId) (level : Nat) :
     ∀ (leaf₁ leaf₂ : ByteArray) (sibs₁ sibs₂ : List ByteArray),
       CollisionFreeOn
@@ -1067,15 +1063,15 @@ canonical's bytes (computed from the bridge state). -/
     them; the runtime adaptor is responsible for supplying
     witnesses (typically by checking the leaf-size and
     sibling-sizes against fixed-width encodings supplied by the
-    `H` adaptor's `UniformOutputSize H 32` contract).  If the
+    `H` adaptor's `Hash32 H` contract).  If the
     runtime does not check these sizes, a malformed proof bytes
     could in principle pass `verifyProof` without satisfying the
     soundness conclusion — but the adaptor's `verifyProof_complete`
     consumer never exercises that path. -/
-@[headline_owed "E-D" "SMT verifier soundness" "HP.4b"]
+@[headline "E-D" "SMT verifier soundness"]
 theorem verifyProof_sound
     {H : ByteArray → ByteArray}
-    (h_uniform : UniformOutputSize H 32)
+    (h_uniform : Hash32 H)
     (b : BridgeState) (proof : WithdrawalProof)
     (hCF : CollisionFreeOn
       (verifyProofPreimages H proof.index proof.leaf
@@ -1148,7 +1144,7 @@ theorem verifyProof_sound
     plan's `proof.leaf = encode wd` semantics). -/
 theorem verifyProof_sound_all_32
     {H : ByteArray → ByteArray}
-    (h_uniform : UniformOutputSize H 32)
+    (h_uniform : Hash32 H)
     (b : BridgeState) (proof : WithdrawalProof)
     (hCF : CollisionFreeOn
       (verifyProofPreimages H proof.index proof.leaf

@@ -66,7 +66,7 @@ theorem smtPreimages_succ {d : Nat} {entries : SmtEntries} (h : ¬ entries.lengt
     A permutation and not an equality because the tree does not see the
     order (`smtRoot_perm`); keys are distinct on both sides, so this is
     equality as maps. -/
-@[headline_owed "B-3" "SMT root injectivity" "HP.4b"]
+@[headline "B-3" "SMT root injectivity"]
 theorem smtRoot_perm_of_eq_under_collision_free (hH : Hash32 H) :
     ∀ (d : Nat) (e₁ e₂ : SmtEntries),
       BitsDistinctBelow d e₁ → BitsDistinctBelow d e₂ →

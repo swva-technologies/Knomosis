@@ -77,15 +77,6 @@ def stateCellTags (es : ExtendedState) : List CellTag :=
   (es.epochBudgets.toList.map (fun ab => CellTag.epochBudget ab.1)) ++
   singletonCellTags
 
-/-- The state's SMT entries under a hash `H` (remediation plan HP.4a):
-    every enumerated cell whose value is not the canonical absent one,
-    keyed by `smtCellKeyWith H`. -/
-def stateCellEntriesWith (H : ByteArray → ByteArray) (es : ExtendedState) :
-    List (ByteArray × ByteArray) :=
-  (stateCellTags es).filterMap (fun t =>
-    let v := getCellValue es t
-    if v = canonicalAbsentValue t then none else some (smtCellKeyWith H t, v))
-
 /-- The `(smtKey, value)` entries the state's SMT root is built
     from — the enumerated tags, MINUS any whose value is the
     canonical absent one.
@@ -101,21 +92,22 @@ def stateCellEntriesWith (H : ByteArray → ByteArray) (es : ExtendedState) :
     OBSERVABLE content: a balance explicitly set to zero and a
     balance never written are indistinguishable through
     `getCellValue`, and now indistinguishable in the root too. -/
-def stateCellEntries (es : ExtendedState) : List (ByteArray × ByteArray) :=
-  stateCellEntriesWith LegalKernel.Runtime.hashBytes es
+def stateCellEntries (H : ByteArray → ByteArray) (es : ExtendedState) :
+    List (ByteArray × ByteArray) :=
+  (stateCellTags es).filterMap (fun t =>
+    let v := getCellValue es t
+    if v = canonicalAbsentValue t then none else some (smtCellKey H t, v))
 
-/-- The generic entries at `hashBytes` are `stateCellEntries`. -/
-@[simp, api] theorem stateCellEntriesWith_hashBytes (es : ExtendedState) :
-    stateCellEntriesWith LegalKernel.Runtime.hashBytes es = stateCellEntries es := rfl
+variable {H : ByteArray → ByteArray}
 
 /-- A live, non-absent cell contributes its entry. -/
 theorem mem_stateCellEntries_of_ne_absent (es : ExtendedState) (t : CellTag)
     (h_mem : t ∈ stateCellTags es)
     (h_ne : getCellValue es t ≠ canonicalAbsentValue t) :
-    (smtCellKey t, getCellValue es t) ∈ stateCellEntries es := by
+    (smtCellKey H t, getCellValue es t) ∈ stateCellEntries H es := by
   refine List.mem_filterMap.mpr ⟨t, h_mem, ?_⟩
   show (if getCellValue es t = canonicalAbsentValue t then none
-        else some (smtCellKey t, getCellValue es t)) = _
+        else some (smtCellKey H t, getCellValue es t)) = _
   rw [if_neg h_ne]
 
 /-- Conversely, every entry came from an enumerated tag whose value
@@ -123,27 +115,26 @@ theorem mem_stateCellEntries_of_ne_absent (es : ExtendedState) (t : CellTag)
     this is the characterisation the verifier's present-vs-absent
     test rests on. -/
 theorem stateCellEntries_spec (es : ExtendedState) :
-    ∀ p ∈ stateCellEntries es, ∃ t, t ∈ stateCellTags es ∧
-      p = (smtCellKey t, getCellValue es t) ∧
+    ∀ p ∈ stateCellEntries H es, ∃ t, t ∈ stateCellTags es ∧
+      p = (smtCellKey H t, getCellValue es t) ∧
       getCellValue es t ≠ canonicalAbsentValue t := by
   intro p hp
   obtain ⟨t, ht, h_eq⟩ := List.mem_filterMap.mp hp
-  simp only [smtCellKeyWith_hashBytes] at h_eq
   by_cases h_abs : getCellValue es t = canonicalAbsentValue t
   · rw [show (if getCellValue es t = canonicalAbsentValue t then none
-              else some (smtCellKey t, getCellValue es t)) = none from
+              else some (smtCellKey H t, getCellValue es t)) = none from
       if_pos h_abs] at h_eq
     exact absurd h_eq (by simp)
   · rw [show (if getCellValue es t = canonicalAbsentValue t then none
-              else some (smtCellKey t, getCellValue es t))
-            = some (smtCellKey t, getCellValue es t) from if_neg h_abs] at h_eq
+              else some (smtCellKey H t, getCellValue es t))
+            = some (smtCellKey H t, getCellValue es t) from if_neg h_abs] at h_eq
     exact ⟨t, ht, (Option.some.inj h_eq).symm, h_abs⟩
 
 /-! ## The SMT state root -/
 
-/-- The SMT state root under a hash `H` (remediation plan HP.4a). -/
+/-- The SMT state root under a hash `H`. -/
 def commitExtendedStateWith (H : ByteArray → ByteArray) (es : ExtendedState) : StateCommit :=
-  smtRoot H smtDepth (stateCellEntriesWith H es)
+  smtRoot H smtDepth (stateCellEntries H es)
 
 /-- The SMT root over the state's cells.
 
@@ -152,17 +143,7 @@ def commitExtendedStateWith (H : ByteArray → ByteArray) (es : ExtendedState) :
     would silently change the root.  `smtCellKey`'s injectivity
     (`smtCellKey_injective_under_collision_free`) rules that out. -/
 def commitExtendedState (es : ExtendedState) : StateCommit :=
-  smtRoot LegalKernel.Runtime.hashBytes smtDepth (stateCellEntries es)
-
-/-- The generic state root at `hashBytes` is `commitExtendedState`. -/
-@[simp, api] theorem commitExtendedStateWith_hashBytes (es : ExtendedState) :
-    commitExtendedStateWith LegalKernel.Runtime.hashBytes es = commitExtendedState es := rfl
-
-/-- The SMT state root is a 32-byte hash, like every other root in
-    the system. -/
-theorem commitExtendedState_size (es : ExtendedState) :
-    (commitExtendedState es).size = 32 :=
-  smtRoot_size LegalKernel.Runtime.hashBytes_size smtDepth _
+  commitExtendedStateWith LegalKernel.Runtime.hashBytes es
 
 /-! ## Coverage
 

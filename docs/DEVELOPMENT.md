@@ -912,12 +912,10 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   epoch boundaries.  MX.2 and MX.4 build their corpora on it; when the
   generator changes, this suite says whether it still reaches what
   they need.
-- `faultproof-hash-generic` — the hash-generic SMT layer (remediation
-  plan HP.4a): every keccak-specialised name (`commitExtendedState`, `frontierShapeOk`,
-  `verifierPostRootMulti`, ...) is pinned `rfl`-equal to its `*With`
-  form at `hashBytes`, and a second hash function builds a different
-  tree whose multiproof walk still lands exactly on its own committed
-  root, so nothing in the layer silently reads the global hash.
+- `faultproof-hash-generic` — the hash-generic SMT layer: a second 32-byte
+  hash builds a different tree, whose honest proof reaches its own root
+  and whose verifier accepts its own bundle, so nothing in the layer
+  silently reads the global hash.
 - `faultproof-terminate` — the openings-only verifier
   (`verifierPostRootMulti`) against the sequencer's fold on nineteen
   probes, plus the forgeries it must refuse: a forged pre-value, a wire

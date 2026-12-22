@@ -43,10 +43,11 @@ hypotheses are unsatisfiable.  The vacuity gate checks each witness's
 type against the one it derives from the headline's statement.
 
 The trusted-core witnesses live beside their tags in
-`LegalKernel/Meta/Headlines.lean`.  Headlines whose witness needs a
-later unit's machinery (a hash injective on a concrete set, an
-admissible signed action under the opaque `Verify`, a multi-step
-runtime trace) carry `@[headline_owed … "UNIT"]` instead of
+`LegalKernel/Meta/Headlines.lean`, and those that need a
+collision-free hash in `LegalKernel/Meta/HashWitnesses.lean`.  Headlines
+whose witness needs a
+later unit's machinery (an accepted bundle, an admissible signed
+action under the opaque `Verify`) carry `@[headline_owed … "UNIT"]` instead of
 `@[headline]` and have no witness here yet.
 -/
 
@@ -248,6 +249,21 @@ theorem root_proveCells_witness : witness_type% SmtMultiProof.root_proveCells :=
 @[witness_for smtRoot_perm]
 theorem smtRoot_perm_witness : witness_type% smtRoot_perm :=
   ⟨Runtime.hashBytes, Runtime.hashBytes_size, 0, [], [], .nil, .nil, trivial⟩
+
+/-- The deployed hash, on two cells. -/
+@[witness_for keysSeparated_cellTags]
+theorem keysSeparated_cellTags_witness : witness_type% keysSeparated_cellTags :=
+  ⟨Runtime.hashBytes, Runtime.hashBytes_size, [.balance 0 1, .balance 0 2], trivial⟩
+
+/-- The deployed hash, on two cells. -/
+@[witness_for pathSorted_frontierOf]
+theorem pathSorted_frontierOf_witness : witness_type% pathSorted_frontierOf :=
+  ⟨Runtime.hashBytes, Runtime.hashBytes_size, [.balance 0 1, .balance 0 2], trivial⟩
+
+/-- The deployed hash, on two cells. -/
+@[witness_for frontierOf_keys_nodup]
+theorem frontierOf_keys_nodup_witness : witness_type% frontierOf_keys_nodup :=
+  ⟨Runtime.hashBytes, Runtime.hashBytes_size, [.balance 0 1, .balance 0 2], trivial⟩
 
 /-- Copying a nonce cell between two genesis states. -/
 @[witness_for getCellValue_setCell_getCellValue]

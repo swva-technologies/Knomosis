@@ -608,7 +608,7 @@ theorem witnessCells_key_size {p : SmtMultiProof} {n : Nat} (h : p.isWellFormedF
 /-- **Soundness.**  A proof that walks strictly to a tree's root opened
     every cell, its own witnesses included, to what the tree holds, and
     carries exactly the tree's gaps. -/
-@[headline_owed "M" "A verified proof opens the tree's own cells" "HP.4b"]
+@[headline "M" "A verified proof opens the tree's own cells"]
 theorem SmtMultiProof.opens_of_root (hH : Hash32 H) {p : SmtMultiProof}
     {entries : SmtEntries} {opened : List OpenedCell}
     (h : p.root H true opened = some (smtRoot H smtDepth entries))
@@ -628,7 +628,7 @@ theorem SmtMultiProof.opens_of_root (hH : Hash32 H) {p : SmtMultiProof}
 /-- **Two proofs against one root agree on every cell both open.**  The
     root need not be any tree's: this is what a verifier holding only
     the root can rely on. -/
-@[headline_owed "M" "One root opens a cell one way" "HP.4b"]
+@[headline "M" "One root opens a cell one way"]
 theorem SmtMultiProof.opened_unique (hH : Hash32 H) {p q : SmtMultiProof} {r : ByteArray}
     {o₁ o₂ : List OpenedCell} (h₁ : p.root H true o₁ = some r) (h₂ : q.root H true o₂ = some r)
     (h_k₁ : ∀ o ∈ o₁, o.1.size = 32) (h_k₂ : ∀ o ∈ o₂, o.1.size = 32)
@@ -710,7 +710,7 @@ private theorem root_of_gaps (hH : Hash32 H) {p : SmtMultiProof}
 /-- **One proof, two roots.**  Once a proof has opened cells against one
     tree's root, it walks any tree that differs only at those cells to
     that tree's root, from that tree's values. -/
-@[headline_owed "M" "One proof, both roots" "HP.4b"]
+@[headline "M" "One proof, both roots"]
 theorem SmtMultiProof.root_of_agree (hH : Hash32 H) {p : SmtMultiProof}
     {entries entries' : SmtEntries} {opened opened' : List OpenedCell}
     (h : p.root H true opened = some (smtRoot H smtDepth entries))

@@ -190,9 +190,8 @@ so `#print axioms` stays within `propext`, `Classical.choice`,
    `Bridge.CollisionFreeOn S hashBytes` on the finite set the theorem
    hashes.  A global-injectivity hypothesis would be refutable in Lean
    (infinitely many inputs, finitely many outputs) and so vacuous;
-   `CollisionFreeOn` is satisfiable, with exhibited witnesses
-   (`Bridge.collisionFreeOn_id`,
-   `Bridge.exists_uniformOutputSize_collisionFreeOn_of_ne`).
+   `CollisionFreeOn` is satisfiable: `Meta/HashWitnesses.lean` exhibits
+   a 32-byte hash that meets it on each headline's own set.
 
 `l1FaultProofVerifier`, `l1GasReceiptVerifier` and `l1EthBoldRateOracle`
 are `opaque` too.
@@ -338,8 +337,12 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | KR.6 | Refinement over the extended state | `Runtime.ext_impl_refines_spec` | `Runtime/ExtTransition.lean` |
 | KR.6 | Invariant preservation over the extended state | `Runtime.ext_invariant_preservation` | `Runtime/ExtTransition.lean` |
 | KR.6 | Every runtime step is a guarded extended transition | `Runtime.runtimeStep_ext` | `Runtime/ExtTransition.lean` |
+| E-A | EIP-712 wrap injectivity | `Bridge.eip712Wrap_injective` | `Bridge/Eip712.lean` |
 | B-3 | The root is order-independent | `FaultProof.smtRoot_perm` | `FaultProof/Smt.lean` |
+| B-3 | SMT root injectivity | `FaultProof.smtRoot_perm_of_eq_under_collision_free` | `FaultProof/SmtInjective.lean` |
 | E-D | SMT verifier completeness | `Bridge.verifyProof_complete` | `Bridge/WithdrawalRoot.lean` |
+| E-D | SMT verifier soundness | `Bridge.verifyProof_sound` | `Bridge/WithdrawalRoot.lean` |
+| B-3 | Published root determines every cell | `FaultProof.commitExtendedStateWith_determines_cells` | `FaultProof/StateCellsInjective.lean` |
 | B-3 | Writing one cell leaves the rest | `FaultProof.getCellValue_setCell_ne` | `FaultProof/CellStore.lean` |
 | B-3 | setCell round-trips the reader | `FaultProof.getCellValue_setCell_getCellValue` | `FaultProof/CellWrites.lean` |
 | B-3 | A step's write set is complete | `FaultProof.writeSetComplete_stepFunction` | `FaultProof/StepWriteSets.lean` |
@@ -355,6 +358,9 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | M | The wire round-trips | `FaultProof.expandMultiProof_buildMultiProof` | `FaultProof/SmtProof.lean` |
 | M | An honest wire passes the shape check | `FaultProof.isWellFormedFor_buildMultiProof` | `FaultProof/SmtProof.lean` |
 | M | An honest proof walks to the root | `FaultProof.SmtMultiProof.root_proveCells` | `FaultProof/SmtProof.lean` |
+| M | A verified proof opens the tree's own cells | `FaultProof.SmtMultiProof.opens_of_root` | `FaultProof/SmtProof.lean` |
+| M | One root opens a cell one way | `FaultProof.SmtMultiProof.opened_unique` | `FaultProof/SmtProof.lean` |
+| M | One proof, both roots | `FaultProof.SmtMultiProof.root_of_agree` | `FaultProof/SmtProof.lean` |
 | M | Adjacent divergences are distinct | `FaultProof.adjacent_divBelow_ne` | `FaultProof/Frontier.lean` |
 | M | Path order is a strict total order | `FaultProof.pathLess_total`, `FaultProof.pathLess_trans` | `FaultProof/Frontier.lean` |
 | M | An empty bundle is refused | `FaultProof.frontierShapeOk_nil_of_cons` | `FaultProof/Frontier.lean` |
@@ -371,15 +377,8 @@ carried as debt in `docs/audits/register.yaml` until it has one:
 | Tier | Property | Headline theorem | File | Witness owed by |
 |------|----------|------------------|------|-----------------|
 | B-3 | Production-faithful semantic core | `FaultProof.apply_bridge_admissible_with_budget_eq` | `FaultProof/ProductionApply.lean` | AD.2b |
-| E-A | EIP-712 wrap injectivity | `Bridge.eip712Wrap_injective` | `Bridge/Eip712.lean` | HP.4b |
-| B-3 | SMT root injectivity | `FaultProof.smtRoot_perm_of_eq_under_collision_free` | `FaultProof/SmtInjective.lean` | HP.4b |
-| E-D | SMT verifier soundness | `Bridge.verifyProof_sound` | `Bridge/WithdrawalRoot.lean` | HP.4b |
-| B-3 | Published root determines every cell | `FaultProof.commitExtendedState_determines_cells` | `FaultProof/StateCellsInjective.lean` | HP.4b |
-| B-3 | Root observes exactly the cells | `FaultProof.commitExtendedState_eq_of_cells_agree` | `FaultProof/StateCellsInjective.lean` | VS.10 |
+| B-3 | Root observes exactly the cells | `FaultProof.commitExtendedStateWith_eq_of_cells_agree` | `FaultProof/StateCellsInjective.lean` | VS.10 |
 | M | The wire is blind to entries off the frontier | `FaultProof.multiSiblings_congr` | `FaultProof/SmtWalk.lean` | VS.10 |
-| M | A verified proof opens the tree's own cells | `FaultProof.SmtMultiProof.opens_of_root` | `FaultProof/SmtProof.lean` | HP.4b |
-| M | One root opens a cell one way | `FaultProof.SmtMultiProof.opened_unique` | `FaultProof/SmtProof.lean` | HP.4b |
-| M | One proof, both roots | `FaultProof.SmtMultiProof.root_of_agree` | `FaultProof/SmtProof.lean` | HP.4b |
 | M | One wire, two roots | `FaultProof.multiFold_eq_commit_pre`, `FaultProof.multiFold_eq_commit_post` | `FaultProof/MultiProof.lean` | VS.10 |
 | M | The bundle reads back the state | `FaultProof.bundleValueAt_stepMultiBundle` | `FaultProof/Terminate.lean` | VS.10 |
 | M | The bundle plans what the state plans | `FaultProof.plannedBalances_stepMultiBundle` | `FaultProof/Terminate.lean` | VS.10 |

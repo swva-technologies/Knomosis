@@ -124,8 +124,8 @@ def tests : List TestCase :=
         assertEq (expected := (canonicalAbsentValue (CellTag.balance 1 8)).toList)
           (actual := (getCellValue zeroed (.balance 1 8)).toList)
           "the zeroed cell reads as canonically absent"
-        assert (!((stateCellEntries zeroed).map (fun p => p.1.toList)).contains
-                  (smtCellKey (CellTag.balance 1 8)).toList)
+        assert (!((stateCellEntries LegalKernel.Runtime.hashBytes zeroed).map (fun p => p.1.toList)).contains
+                  (smtCellKey LegalKernel.Runtime.hashBytes (CellTag.balance 1 8)).toList)
           "and contributes no entry to the root"
     }
   , { name := "stepCellWrites names exactly the declared cells"

@@ -504,7 +504,7 @@ def applyTransitionWith
                 match gs.turn with
                 | .sequencer  => .challengerWon
                 | .challenger => .sequencerWon }
-    else if verifyStateCell gs.range.low.commit
+    else if verifyStateCell Runtime.hashBytes gs.range.low.commit
               (.registry step.signedAction.signer)
               registryValue registryProof ≠ true then
       -- F-A: the registry opening must speak about the disputed

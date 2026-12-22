@@ -342,12 +342,12 @@ def GenCase.preHolds (c : GenCase) : Bool :=
 
 /-- The cells the step's multiproof opens. -/
 def GenCase.frontier (c : GenCase) : List CellTag :=
-  multiFrontierOf c.st.action c.st.signer c.es.bridge.nextWdId
+  multiFrontierOf hashBytes c.st.action c.st.signer c.es.bridge.nextWdId
 
 /-- How many opened cells exist in the pre-state, and how many do not. -/
 def GenCase.presentAbsent (c : GenCase) : Nat × Nat :=
-  let keys := (stateCellEntries c.es).map Prod.fst
-  let present := c.frontier.filter fun t => keys.contains (smtCellKey t)
+  let keys := (stateCellEntries hashBytes c.es).map Prod.fst
+  let present := c.frontier.filter fun t => keys.contains (smtCellKey hashBytes t)
   (present.length, c.frontier.length - present.length)
 
 /-- Whether two of the step's writes name the same cell. -/

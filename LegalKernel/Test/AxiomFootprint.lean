@@ -114,8 +114,8 @@ elab "#assert_canonical_axioms " id:ident : command => do
 /-! ## Fault proof: the published root and its injectivity -/
 
 #assert_canonical_axioms LegalKernel.FaultProof.smtRoot_perm_of_eq_under_collision_free
-#assert_canonical_axioms LegalKernel.FaultProof.commitExtendedState_determines_cells
-#assert_canonical_axioms LegalKernel.FaultProof.commitExtendedState_eq_of_cells_agree
+#assert_canonical_axioms LegalKernel.FaultProof.commitExtendedStateWith_determines_cells
+#assert_canonical_axioms LegalKernel.FaultProof.commitExtendedStateWith_eq_of_cells_agree
 
 /-! ## Fault proof: the multiproof and the terminal step -/
 

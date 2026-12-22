@@ -22,17 +22,11 @@ published root agree on every cell a proof can open.
 
 ## Why the conclusion is about cells
 
-`ExtendedState.extEq` is not the right target and could not be
-reached even in principle.  `State.Equiv` quantifies over *outer-map
-membership* (`r ∈ s₁.balances ↔ r ∈ s₂.balances`), while a balance
-cell reads `getBalance`, which defaults an absent entry to `0`.  A
-resource present with an all-zero balance map and a resource absent
-entirely are `State.Equiv`-distinct and cell-indistinguishable —
-correctly so, because nothing a step can observe separates them.
-
-The honest statement is therefore behavioural: every cell reads the
-same on both sides.  That is exactly the interface the step VM has,
-so it is also exactly what the game needs.
+Equality of the two states is not the right target: the root cannot tell
+a resource present with an all-zero balance map from a resource absent
+entirely, and neither can anything a step observes.  Every cell reading
+the same on both sides is exactly the interface the step VM has, so it
+is also exactly what the game needs.
 -/
 
 import LegalKernel.FaultProof.SmtInjective
@@ -370,36 +364,29 @@ def stateCellKeyPreimages (es₁ es₂ : ExtendedState) : List ByteArray :=
 
 /-- Every pre-image of `H` the determination argument consumes: the two
     roots' and the cell keys'. -/
-def stateCommitSmtPreimagesWith (H : ByteArray → ByteArray) (es₁ es₂ : ExtendedState) :
+def stateCommitSmtPreimages (H : ByteArray → ByteArray) (es₁ es₂ : ExtendedState) :
     List ByteArray :=
-  smtPreimages H smtDepth (stateCellEntriesWith H es₁) ++
-    smtPreimages H smtDepth (stateCellEntriesWith H es₂) ++
+  smtPreimages H smtDepth (stateCellEntries H es₁) ++
+    smtPreimages H smtDepth (stateCellEntries H es₂) ++
     stateCellKeyPreimages es₁ es₂
 
-/-- Every `hashBytes` pre-image the determination argument consumes. -/
-def stateCommitSmtPreimages (es₁ es₂ : ExtendedState) : List ByteArray :=
-  stateCommitSmtPreimagesWith hashBytes es₁ es₂
+variable {H : ByteArray → ByteArray}
 
-/-- The generic pre-images at `hashBytes` are `stateCommitSmtPreimages`. -/
-@[simp, api] theorem stateCommitSmtPreimagesWith_hashBytes (es₁ es₂ : ExtendedState) :
-    stateCommitSmtPreimagesWith hashBytes es₁ es₂ = stateCommitSmtPreimages es₁ es₂ := rfl
-
-/-- Cell keys are 32 bytes, so they index a depth-256 SMT and fit the
-    CBE length head with room to spare. -/
-theorem stateCellEntries_key_size (es : ExtendedState) :
-    ∀ p ∈ stateCellEntries es, p.1.size = 32 := by
+/-- Cell keys are 32 bytes, so they index a depth-256 SMT. -/
+theorem stateCellEntries_key_size (hH : Hash32 H) (es : ExtendedState) :
+    ∀ p ∈ stateCellEntries H es, p.1.size = 32 := by
   intro p hp
   obtain ⟨t, _, rfl, _⟩ := stateCellEntries_spec es p hp
-  exact smtCellKey_size t
+  exact smtCellKey_size hH t
 
 /-- Distinct enumerated cells get distinct SMT keys. -/
 theorem stateCellEntries_keys_pairwise_ne (es₁ es₂ : ExtendedState)
     (h_wf₁ : StateCellsWellFormed es₁) (h_wf₂ : StateCellsWellFormed es₂)
-    (h_cf : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) hashBytes)
+    (h_cf : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) H)
     {t₁ t₂ : CellTag}
     (h₁ : t₁ ∈ stateCellTags es₁ ++ stateCellTags es₂)
     (h₂ : t₂ ∈ stateCellTags es₁ ++ stateCellTags es₂)
-    (h : smtCellKey t₁ = smtCellKey t₂) : t₁ = t₂ := by
+    (h : smtCellKey H t₁ = smtCellKey H t₂) : t₁ = t₂ := by
   have bounded : ∀ {t : CellTag},
       t ∈ stateCellTags es₁ ++ stateCellTags es₂ → t.KeyBounded := by
     intro t ht
@@ -418,12 +405,12 @@ theorem stateCellEntries_keys_pairwise_ne (es₁ es₂ : ExtendedState)
     hypothesis `smtRoot_perm_of_eq_under_collision_free`
     consumes, discharged from tag distinctness plus key
     injectivity. -/
-theorem stateCellEntries_bitsDistinct (es₁ es₂ : ExtendedState)
+theorem stateCellEntries_bitsDistinct (hH : Hash32 H) (es₁ es₂ : ExtendedState)
     (h_wf₁ : StateCellsWellFormed es₁) (h_wf₂ : StateCellsWellFormed es₂)
-    (h_cf : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) hashBytes)
+    (h_cf : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) H)
     (es : ExtendedState) (h_es : es = es₁ ∨ es = es₂) :
-    BitsDistinctBelow smtDepth (stateCellEntries es) := by
-  refine bitsDistinctBelow_of_keys_pairwise_ne (stateCellEntries_key_size es) ?_
+    BitsDistinctBelow smtDepth (stateCellEntries H es) := by
+  refine bitsDistinctBelow_of_keys_pairwise_ne (stateCellEntries_key_size hH es) ?_
   have h_sub : ∀ t ∈ stateCellTags es, t ∈ stateCellTags es₁ ++ stateCellTags es₂ := by
     intro t ht
     rcases h_es with rfl | rfl
@@ -439,7 +426,7 @@ theorem stateCellEntries_bitsDistinct (es₁ es₂ : ExtendedState)
   -- Read the key off each side's `some`.
   have h_key : ∀ (t : CellTag) (z : ByteArray × ByteArray),
       (if getCellValue es t = canonicalAbsentValue t then none
-       else some (smtCellKey t, getCellValue es t)) = some z → z.1 = smtCellKey t := by
+       else some (smtCellKey H t, getCellValue es t)) = some z → z.1 = smtCellKey H t := by
     intro t z hz
     by_cases h_abs : getCellValue es t = canonicalAbsentValue t
     · rw [if_pos h_abs] at hz; exact absurd hz (by simp)
@@ -455,17 +442,17 @@ theorem stateCellEntries_bitsDistinct (es₁ es₂ : ExtendedState)
     permutations of one another.  The composition of
     `smtRoot_perm_of_eq_under_collision_free` with the
     enumeration's well-formedness. -/
-theorem stateCellEntries_perm_of_commitSmt_eq (es₁ es₂ : ExtendedState)
+theorem stateCellEntries_perm_of_commitSmt_eq (hH : Hash32 H) (es₁ es₂ : ExtendedState)
     (h_wf₁ : StateCellsWellFormed es₁) (h_wf₂ : StateCellsWellFormed es₂)
-    (h_cf : CollisionFreeOn (stateCommitSmtPreimages es₁ es₂) (cutHash hashBytes))
-    (h : commitExtendedState es₁ = commitExtendedState es₂) :
-    (stateCellEntries es₁).Perm (stateCellEntries es₂) := by
-  have h_cf_key : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) hashBytes :=
+    (h_cf : CollisionFreeOn (stateCommitSmtPreimages H es₁ es₂) (cutHash H))
+    (h : commitExtendedStateWith H es₁ = commitExtendedStateWith H es₂) :
+    (stateCellEntries H es₁).Perm (stateCellEntries H es₂) := by
+  have h_cf_key : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) H :=
     collisionFreeOn_of_cutHash h_cf.append_right
-  exact smtRoot_perm_of_eq_under_collision_free hashBytes_size smtDepth _ _
-    (stateCellEntries_bitsDistinct es₁ es₂ h_wf₁ h_wf₂ h_cf_key es₁ (Or.inl rfl))
-    (stateCellEntries_bitsDistinct es₁ es₂ h_wf₁ h_wf₂ h_cf_key es₂ (Or.inr rfl))
-    (stateCellEntries_key_size es₁) (stateCellEntries_key_size es₂)
+  exact smtRoot_perm_of_eq_under_collision_free hH smtDepth _ _
+    (stateCellEntries_bitsDistinct hH es₁ es₂ h_wf₁ h_wf₂ h_cf_key es₁ (Or.inl rfl))
+    (stateCellEntries_bitsDistinct hH es₁ es₂ h_wf₁ h_wf₂ h_cf_key es₂ (Or.inr rfl))
+    (stateCellEntries_key_size hH es₁) (stateCellEntries_key_size hH es₂)
     h_cf.append_left h
 
 /-- One direction of the transfer: a cell of `es₁` that carries a
@@ -477,15 +464,15 @@ theorem stateCellEntries_perm_of_commitSmt_eq (es₁ es₂ : ExtendedState)
     them comes from both sides reading canonically absent. -/
 private theorem cell_transfer (es₁ es₂ : ExtendedState)
     (h_wf₁ : StateCellsWellFormed es₁) (h_wf₂ : StateCellsWellFormed es₂)
-    (h_cf : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) hashBytes)
-    (h_perm : (stateCellEntries es₁).Perm (stateCellEntries es₂))
+    (h_cf : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) H)
+    (h_perm : (stateCellEntries H es₁).Perm (stateCellEntries H es₂))
     (t : CellTag) (ht : t ∈ stateCellTags es₁)
     (h_ne : getCellValue es₁ t ≠ canonicalAbsentValue t) :
     getCellValue es₁ t = getCellValue es₂ t := by
-  have h_mem : (smtCellKey t, getCellValue es₁ t) ∈ stateCellEntries es₂ :=
+  have h_mem : (smtCellKey H t, getCellValue es₁ t) ∈ stateCellEntries H es₂ :=
     h_perm.mem_iff.mp (mem_stateCellEntries_of_ne_absent es₁ t ht h_ne)
   obtain ⟨t', ht', h_pair, _⟩ := stateCellEntries_spec es₂ _ h_mem
-  have h_key : smtCellKey t = smtCellKey t' := congrArg Prod.fst h_pair
+  have h_key : smtCellKey H t = smtCellKey H t' := congrArg Prod.fst h_pair
   have h_val : getCellValue es₁ t = getCellValue es₂ t' := congrArg Prod.snd h_pair
   have h_eq : t = t' :=
     stateCellEntries_keys_pairwise_ne es₁ es₂ h_wf₁ h_wf₂ h_cf
@@ -499,24 +486,21 @@ private theorem cell_transfer (es₁ es₂ : ExtendedState)
     through the cell interface — which is the whole interface the L1
     step VM has, so it is exactly what the fault-proof game needs.
 
-    This replaces
-    `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
-    (EI.8) for the cell root.  The conclusion is behavioural rather
-    than `ExtendedState.extEq` because `extEq` is not reachable and
-    should not be: `State.Equiv` separates a resource present with an
-    all-zero balance map from a resource absent entirely, and no cell
-    read — hence no step — can tell those apart. -/
-@[headline_owed "B-3" "Published root determines every cell" "HP.4b"]
-theorem commitExtendedState_determines_cells (es₁ es₂ : ExtendedState)
+    The conclusion is behavioural rather than an equality of states:
+    the root does not separate a resource present with an all-zero
+    balance map from a resource absent entirely, and no cell read, hence
+    no step, can tell those apart. -/
+@[headline "B-3" "Published root determines every cell"]
+theorem commitExtendedStateWith_determines_cells (hH : Hash32 H) (es₁ es₂ : ExtendedState)
     (h_wf₁ : StateCellsWellFormed es₁) (h_wf₂ : StateCellsWellFormed es₂)
-    (h_cf : CollisionFreeOn (stateCommitSmtPreimages es₁ es₂) (cutHash hashBytes))
-    (h : commitExtendedState es₁ = commitExtendedState es₂) :
+    (h_cf : CollisionFreeOn (stateCommitSmtPreimages H es₁ es₂) (cutHash H))
+    (h : commitExtendedStateWith H es₁ = commitExtendedStateWith H es₂) :
     ∀ t : CellTag, getCellValue es₁ t = getCellValue es₂ t := by
-  have h_cf_key : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) hashBytes :=
+  have h_cf_key : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) H :=
     collisionFreeOn_of_cutHash h_cf.append_right
-  have h_perm := stateCellEntries_perm_of_commitSmt_eq es₁ es₂ h_wf₁ h_wf₂ h_cf h
+  have h_perm := stateCellEntries_perm_of_commitSmt_eq hH es₁ es₂ h_wf₁ h_wf₂ h_cf h
   -- The mirrored key-pre-image set, for the reverse transfer.
-  have h_cf_key' : CollisionFreeOn (stateCellKeyPreimages es₂ es₁) hashBytes := by
+  have h_cf_key' : CollisionFreeOn (stateCellKeyPreimages es₂ es₁) H := by
     refine h_cf_key.mono ?_
     intro x hx
     obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
@@ -550,9 +534,9 @@ theorem commitExtendedState_determines_cells (es₁ es₂ : ExtendedState)
     canonicalising filter discards anyway. -/
 theorem mem_stateCellEntries_iff
     (es : ExtendedState) (p : ByteArray × ByteArray) :
-    p ∈ stateCellEntries es ↔
+    p ∈ stateCellEntries H es ↔
       ∃ t : CellTag, getCellValue es t ≠ canonicalAbsentValue t ∧
-        p = (smtCellKey t, getCellValue es t) := by
+        p = (smtCellKey H t, getCellValue es t) := by
   constructor
   · intro hp
     obtain ⟨t, _, rfl, h_abs⟩ := stateCellEntries_spec es p hp
@@ -566,10 +550,10 @@ theorem mem_stateCellEntries_iff
 /-- Two states agreeing at every cell have permuted entry lists. -/
 theorem stateCellEntries_perm_of_cells_agree
     (es₁ es₂ : ExtendedState)
-    (h_wf₁ : BitsDistinctBelow smtDepth (stateCellEntries es₁))
-    (h_wf₂ : BitsDistinctBelow smtDepth (stateCellEntries es₂))
+    (h_wf₁ : BitsDistinctBelow smtDepth (stateCellEntries H es₁))
+    (h_wf₂ : BitsDistinctBelow smtDepth (stateCellEntries H es₂))
     (h : ∀ t : CellTag, getCellValue es₁ t = getCellValue es₂ t) :
-    (stateCellEntries es₁).Perm (stateCellEntries es₂) := by
+    (stateCellEntries H es₁).Perm (stateCellEntries H es₂) := by
   refine perm_of_nodup_of_mem_iff _ _ (nodup_of_bitsDistinct h_wf₁)
     (nodup_of_bitsDistinct h_wf₂) (fun p => ?_)
   rw [mem_stateCellEntries_iff, mem_stateCellEntries_iff]
@@ -582,7 +566,7 @@ theorem stateCellEntries_perm_of_cells_agree
 /-- **The published root observes exactly the cells.**  Two states
     whose every cell reads the same publish the same root.
 
-    This is the converse of `commitExtendedState_determines_cells`,
+    This is the converse of `commitExtendedStateWith_determines_cells`,
     and it is what makes the per-variant step-VM obligations provable
     at all.  A step's post-state is reached two ways — by the
     production advance, and by a chain of `setCell` writes — and those
@@ -599,13 +583,13 @@ theorem stateCellEntries_perm_of_cells_agree
     bucket holding two entries, so a root over indistinguishable
     entries is not determined by the entries at all. -/
 @[headline_owed "B-3" "Root observes exactly the cells" "VS.10"]
-theorem commitExtendedState_eq_of_cells_agree
-    (es₁ es₂ : ExtendedState)
-    (h_wf₁ : BitsDistinctBelow smtDepth (stateCellEntries es₁))
-    (h_wf₂ : BitsDistinctBelow smtDepth (stateCellEntries es₂))
+theorem commitExtendedStateWith_eq_of_cells_agree
+    (hH : Hash32 H) (es₁ es₂ : ExtendedState)
+    (h_wf₁ : BitsDistinctBelow smtDepth (stateCellEntries H es₁))
+    (h_wf₂ : BitsDistinctBelow smtDepth (stateCellEntries H es₂))
     (h : ∀ t : CellTag, getCellValue es₁ t = getCellValue es₂ t) :
-    commitExtendedState es₁ = commitExtendedState es₂ :=
-  smtRoot_perm hashBytes_size smtDepth _ _
+    commitExtendedStateWith H es₁ = commitExtendedStateWith H es₂ :=
+  smtRoot_perm hH smtDepth _ _
     (stateCellEntries_perm_of_cells_agree es₁ es₂ h_wf₁ h_wf₂ h) h_wf₁
 
 end FaultProof

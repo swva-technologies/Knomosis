@@ -235,9 +235,6 @@ def joinHash (H : ByteArray → ByteArray) (l r : ByteArray) : ByteArray :=
   else if r = emptyHash ∧ floats l = true then l
   else nodeHash H l r
 
-/-- A hash with 32-byte outputs. -/
-def Hash32 (H : ByteArray → ByteArray) : Prop := ∀ x, (H x).size = 32
-
 section Hashes
 
 variable {H : ByteArray → ByteArray}

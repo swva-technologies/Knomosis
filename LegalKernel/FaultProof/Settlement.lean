@@ -93,7 +93,7 @@ theorem terminate_responder_wins_when_step_reproduces_high
     (h_prestate : step.preStateCommit = gs.range.low.commit)
     (h_idx : step.l2LogIndex = gs.range.high.idx)
     (h_reproduces : kernelStepApply step = some gs.range.high.commit)
-    (h_reg : verifyStateCell gs.range.low.commit
+    (h_reg : verifyStateCell Runtime.hashBytes gs.range.low.commit
       (.registry step.signedAction.signer) registryValue registryProof = true)
     (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
       = true)
@@ -132,7 +132,7 @@ theorem terminate_responder_loses_when_step_differs
     (h_idx : step.l2LogIndex = gs.range.high.idx)
     (h_computes : kernelStepApply step = some computed)
     (h_mismatch : computed ≠ gs.range.high.commit)
-    (h_reg : verifyStateCell gs.range.low.commit
+    (h_reg : verifyStateCell Runtime.hashBytes gs.range.low.commit
       (.registry step.signedAction.signer) registryValue registryProof = true)
     (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
       = true)
@@ -164,7 +164,7 @@ theorem terminate_responder_with_invalid_proofs_loses
     (h_prestate : step.preStateCommit = gs.range.low.commit)
     (h_idx : step.l2LogIndex = gs.range.high.idx)
     (h_kernel_fails : kernelStepApply step = none)
-    (h_reg : verifyStateCell gs.range.low.commit
+    (h_reg : verifyStateCell Runtime.hashBytes gs.range.low.commit
       (.registry step.signedAction.signer) registryValue registryProof = true)
     (h_apply : applyTransitionWith verify gs
       (.terminateOnSingleStep step actionProof registryValue registryProof)
@@ -275,7 +275,7 @@ theorem honest_challenger_wins_against_invalid_state_root
     (h_disagree : settlementDisagreement truth gs)
     (h_kernel_truthful :
         kernelStepApply step = some (truth gs.range.high.idx))
-    (h_reg : verifyStateCell gs.range.low.commit
+    (h_reg : verifyStateCell Runtime.hashBytes gs.range.low.commit
       (.registry step.signedAction.signer) registryValue registryProof = true)
     (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
       = true)
@@ -323,7 +323,7 @@ theorem honest_challenger_wins_of_turn_aligned
     (h_disagree : settlementDisagreement truth gs)
     (h_kernel_truthful :
         kernelStepApply step = some (truth gs.range.high.idx))
-    (h_reg : verifyStateCell gs.range.low.commit
+    (h_reg : verifyStateCell Runtime.hashBytes gs.range.low.commit
       (.registry step.signedAction.signer) registryValue registryProof = true)
     (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
       = true)

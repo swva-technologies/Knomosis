@@ -219,7 +219,7 @@ theorem commitExtendedStateWith_determines_cells
 - **Consumer.**  VS.1a, EP.1.
 
 ### `exists_uniformOutputSize_collisionFreeOn`
-status: approved · unit: HP.4b
+status: superseded · unit: HP.4b
 
 ```lean
 theorem exists_uniformOutputSize_collisionFreeOn
@@ -236,6 +236,11 @@ theorem exists_uniformOutputSize_collisionFreeOn
   values, so no such `H` is injective on more distinct strings.  It
   generalises `exists_uniformOutputSize_collisionFreeOn_of_ne`, which
   covers two strings.
+- **Superseded (2026-12-22).**  An existence proof gives an `H` the
+  kernel cannot run, and the witnesses' other hypotheses compute with
+  it.  `Meta/WitnessHash.lean` gives one concrete 32-byte
+  `checksumHash`, and `checksumsSeparate S` decides that it is
+  collision-free on `S`.
 
 ---
 
@@ -447,7 +452,7 @@ theorem verifierPostRootMulti_sound
 ```
 
 - **Witness.**  VS.10: a concrete state, action and bundle meeting
-  every hypothesis, `H` from `exists_uniformOutputSize_collisionFreeOn`,
+  every hypothesis, `checksumHash` for `H`,
   and one negative control per hypothesis in which dropping it lets a
   constructed collision steer the root.
 - **Consumer.**  GM.3, AD.4, EP.4.  Tagged `@[headline]` (tier M,

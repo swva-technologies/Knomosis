@@ -172,7 +172,7 @@ def tests : List TestCase :=
         pure ()
     }
   , -- ===== SMT cell-key derivation =====
-    { name := "smtCellKey: every tag maps to a distinct 32-byte key"
+    { name := "smtCellKey LegalKernel.Runtime.hashBytes: every tag maps to a distinct 32-byte key"
     , body := do
         -- One representative per kind, plus two same-kind tags that
         -- differ only in their key components.  A collision here is a
@@ -187,13 +187,13 @@ def tests : List TestCase :=
           , .bridgeBoldTotalLockedValue, .bridgeAmmDisabled
           , .budgetPolicy ]
         for t in tags do
-          assertEq (expected := 32) (actual := (smtCellKey t).size)
+          assertEq (expected := 32) (actual := (smtCellKey LegalKernel.Runtime.hashBytes t).size)
             s!"key width for {repr t}"
         -- Pairwise distinctness.  Tags travel with their keys so the
         -- failure message can name the colliding pair (`CellTag` has
         -- no `Inhabited` instance, so indexed access is not available).
         let keyed : List (CellTag × List UInt8) :=
-          tags.map (fun t => (t, (smtCellKey t).toList))
+          tags.map (fun t => (t, (smtCellKey LegalKernel.Runtime.hashBytes t).toList))
         let rec check : List (CellTag × List UInt8) → IO Unit
           | [] => pure ()
           | (t, k) :: rest => do

@@ -221,11 +221,11 @@ theorem stateCellsWellFormed_of_runtimeReachable (cfg : RuntimeConfig)
 @[api] theorem commitExtendedState_determines_reached_cells (cfg : RuntimeConfig)
     (p q₁ q₂ : ReplayPoint) (hgen : StateCellsWellFormed p.state)
     (h₁ : RuntimeReachable cfg p q₁) (h₂ : RuntimeReachable cfg p q₂)
-    (hcf : CollisionFreeOn (stateCommitSmtPreimages q₁.state q₂.state)
+    (hcf : CollisionFreeOn (stateCommitSmtPreimages hashBytes q₁.state q₂.state)
       (cutHash Runtime.hashBytes))
     (heq : commitExtendedState q₁.state = commitExtendedState q₂.state) (t : CellTag) :
     getCellValue q₁.state t = getCellValue q₂.state t :=
-  commitExtendedState_determines_cells _ _
+  commitExtendedStateWith_determines_cells hashBytes_size _ _
     (stateCellsWellFormed_of_runtimeReachable cfg p q₁ hgen h₁)
     (stateCellsWellFormed_of_runtimeReachable cfg p q₂ hgen h₂) hcf heq t
 

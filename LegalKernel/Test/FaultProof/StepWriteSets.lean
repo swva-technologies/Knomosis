@@ -34,6 +34,7 @@ import LegalKernel.FaultProof.Terminate
 import LegalKernel.Test.Framework
 
 open LegalKernel
+open LegalKernel.Runtime (hashBytes)
 open LegalKernel.FaultProof
 open LegalKernel.Authority
 open LegalKernel.Test
@@ -247,8 +248,8 @@ def tests : List TestCase :=
         let short := ts.take (ts.length - 1)
         assert (short.length + 1 == ts.length) "the probe dropped exactly one cell"
         let walkOf : List CellTag → Option StateCommit := fun cells =>
-          (proveStateCells base cells).root LegalKernel.Runtime.hashBytes false
-            (openedOf post cells)
+          (proveStateCells hashBytes base cells).root hashBytes false
+            (openedOf hashBytes post cells)
         match walkOf ts, walkOf short with
         | some honestRoot, some shortRoot =>
           assert (shortRoot.toList != honestRoot.toList)
@@ -637,7 +638,7 @@ def tests : List TestCase :=
             (productionApplyBudget es st idx).budgetPolicy = es.budgetPolicy :=
           productionApplyBudget_budgetPolicy
         -- The fold-level statement now lives on the multiproof
-        -- (`stepMultiFold_eq_commit_post`, pinned in
+        -- (`stepMultiPostRoot_eq_commit_post`, pinned in
         -- `faultproof-terminate`); what belongs HERE is the per-variant
         -- obligation it consumes, which is `_complete` above.
         pure ()

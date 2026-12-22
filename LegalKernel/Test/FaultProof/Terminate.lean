@@ -27,6 +27,7 @@ import LegalKernel.FaultProof.Terminate
 import LegalKernel.Test.Framework
 
 open LegalKernel
+open LegalKernel.Runtime (hashBytes)
 open LegalKernel.FaultProof
 open LegalKernel.Authority
 open LegalKernel.Test
@@ -112,7 +113,7 @@ def coreTests : List TestCase :=
         -- agree" rather than "the verifier is right".  The target is
         -- now `commitExtendedState` of the state the step produces,
         -- computed independently of anything the fold does, which is
-        -- also the statement `stepMultiFold_eq_commit_post` proves.
+        -- also the statement `stepMultiPostRoot_eq_commit_post` proves.
         for (name, a) in probes do
           let st := sign a
           let expected := commitExtendedState (stepFunction base st 0)
@@ -180,7 +181,7 @@ def coreTests : List TestCase :=
         for (name, a) in probes do
           let st := sign a
           let b := stepMultiBundle base st
-          for t in multiFrontierOf a 7 base.bridge.nextWdId do
+          for t in multiFrontierOf hashBytes a 7 base.bridge.nextWdId do
             assertEq (expected := some (getCellValue base t).toList)
               (actual := (bundleValueAt b t).map ByteArray.toList)
               s!"{name}: the bundle must read back the state at every frontier cell"
@@ -188,7 +189,7 @@ def coreTests : List TestCase :=
   , { name := "API stability: the honest bundle reads back the state"
     , body := do
         let _proof : ∀ (es : ExtendedState) (st : SignedAction) (t : CellTag),
-            t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId →
+            t ∈ multiFrontierOf hashBytes st.action st.signer es.bridge.nextWdId →
             bundleValueAt (stepMultiBundle es st) t = some (getCellValue es t) :=
           fun es st t h => bundleValueAt_stepMultiBundle es st t h
         pure ()
@@ -221,21 +222,21 @@ def coreTests : List TestCase :=
     }
   , { name := "API stability: the honest bundle plans what the state plans"
     , body := do
-        let _reader : ∀ (es : ExtendedState) (st : SignedAction),
+        let _reader : ∀ {H : ByteArray → ByteArray}, ∀ (es : ExtendedState) (st : SignedAction),
             ExtendedState.CanonicalBounds es → ∀ (r : ResourceId) (a : ActorId),
             CellTag.balance r a ∈
-              multiFrontierOf st.action st.signer es.bridge.nextWdId →
-            bundleBalanceReader (stepMultiBundle es st) r a
+              multiFrontierOf H st.action st.signer es.bridge.nextWdId →
+            bundleBalanceReader (stepMultiBundleWith H es st) r a
               = stateBalanceReader es r a :=
-          bundleBalanceReader_stepMultiBundle
-        let _plan : ∀ (es : ExtendedState) (st : SignedAction),
+          @bundleBalanceReader_stepMultiBundle
+        let _plan : ∀ {H : ByteArray → ByteArray}, ∀ (es : ExtendedState) (st : SignedAction),
             ExtendedState.CanonicalBounds es →
-            KeyInjectiveOn (.budgetPolicy ::
+            KeyInjectiveOn H (.budgetPolicy ::
               verifierWriteCells st.action st.signer es.bridge.nextWdId) →
-            plannedBalances (bundleBalanceReader (stepMultiBundle es st))
+            plannedBalances (bundleBalanceReader (stepMultiBundleWith H es st))
                 st.action st.signer
               = plannedBalances (stateBalanceReader es) st.action st.signer :=
-          plannedBalances_stepMultiBundle
+          @plannedBalances_stepMultiBundle
         pure ()
     }
   , { name := "API stability: a written cell is an opened cell"
@@ -244,23 +245,23 @@ def coreTests : List TestCase :=
         -- the collision hypothesis actually does work: without
         -- `KeyInjectiveOn` the frontier could collapse two different
         -- cells and a write to the collapsed one would be invisible.
-        let _writes : ∀ (es : ExtendedState) (st : SignedAction),
-            KeyInjectiveOn (.budgetPolicy ::
+        let _writes : ∀ {H : ByteArray → ByteArray}, ∀ (es : ExtendedState) (st : SignedAction),
+            KeyInjectiveOn H (.budgetPolicy ::
               verifierWriteCells st.action st.signer es.bridge.nextWdId) →
             ∀ (t : CellTag), t ∈ st.action.writeCells st.signer →
-            t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId :=
-          mem_multiFrontierOf_of_writeCells
-        let _policy : ∀ (es : ExtendedState) (st : SignedAction),
-            KeyInjectiveOn (.budgetPolicy ::
+            t ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId :=
+          @mem_multiFrontierOf_of_writeCells
+        let _policy : ∀ {H : ByteArray → ByteArray}, ∀ (es : ExtendedState) (st : SignedAction),
+            KeyInjectiveOn H (.budgetPolicy ::
               verifierWriteCells st.action st.signer es.bridge.nextWdId) →
             CellTag.budgetPolicy ∈
-              multiFrontierOf st.action st.signer es.bridge.nextWdId :=
-          budgetPolicy_mem_multiFrontierOf
-        let _cf : ∀ (ts : List CellTag),
+              multiFrontierOf H st.action st.signer es.bridge.nextWdId :=
+          @budgetPolicy_mem_multiFrontierOf
+        let _cf : ∀ {H : ByteArray → ByteArray}, ∀ (ts : List CellTag),
             LegalKernel.Bridge.CollisionFreeOn (ts.map cellKeyPreimage)
-              LegalKernel.Runtime.hashBytes →
-            (∀ t ∈ ts, t.KeyBounded) → KeyInjectiveOn ts :=
-          keyInjectiveOn_of_collisionFree
+              H →
+            (∀ t ∈ ts, t.KeyBounded) → KeyInjectiveOn H ts :=
+          @keyInjectiveOn_of_collisionFree
         pure ()
     }
   , { name := "the derived value is the post-state's, at every frontier cell"
@@ -276,7 +277,7 @@ def coreTests : List TestCase :=
           match plannedBalances (stateBalanceReader base) a 7 with
           | none      => throw <| IO.userError s!"{name}: the plan aborted"
           | some plan =>
-            for t in multiFrontierOf a 7 base.bridge.nextWdId do
+            for t in multiFrontierOf hashBytes a 7 base.bridge.nextWdId do
               assertEq (expected := some (getCellValue post t).toList)
                 (actual := (derivedCellValue (bundleValueAt b)
                   (getCellValue base .budgetPolicy) a 7 0 plan t).map ByteArray.toList)
@@ -284,18 +285,18 @@ def coreTests : List TestCase :=
     }
   , { name := "API stability: the derived value is the post-state's"
     , body := do
-        let _proof : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
+        let _proof : ∀ {H : ByteArray → ByteArray}, ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
             ExtendedState.CanonicalBounds es →
-            KeyInjectiveOn (.budgetPolicy ::
+            KeyInjectiveOn H (.budgetPolicy ::
               verifierWriteCells st.action st.signer es.bridge.nextWdId) →
             ∀ (t : CellTag),
-            t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId →
+            t ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId →
             ∀ (plan : List ((ResourceId × ActorId) × Nat)),
             plannedBalances (stateBalanceReader es) st.action st.signer = some plan →
-            derivedCellValue (bundleValueAt (stepMultiBundle es st))
+            derivedCellValue (bundleValueAt (stepMultiBundleWith H es st))
                 (getCellValue es .budgetPolicy) st.action st.signer idx plan t
               = some (getCellValue (stepFunction es st idx) t) :=
-          derivedCellValue_correct
+          @derivedCellValue_correct
         let _plan : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat)
             (r : ResourceId) (x : ActorId),
             CellTag.balance r x ∈ st.action.writeCells st.signer →
@@ -316,11 +317,11 @@ def coreTests : List TestCase :=
         -- the same statement with its side conditions named.
         for (name, a) in probes do
           let st := sign a
-          let ts := multiFrontierOf a 7 base.bridge.nextWdId
+          let ts := multiFrontierOf hashBytes a 7 base.bridge.nextWdId
           let post := stepFunction base st 0
           assertEq (expected := some (commitExtendedState post).toList)
-            (actual := ((proveStateCells base ts).root LegalKernel.Runtime.hashBytes false
-              (openedOf post ts)).map ByteArray.toList)
+            (actual := ((proveStateCells hashBytes base ts).root hashBytes false
+              (openedOf hashBytes post ts)).map ByteArray.toList)
             s!"{name}: the fold must land on the published post-root"
     }
   , { name := "...and the same wire reproduces the PRE-root"
@@ -329,28 +330,28 @@ def coreTests : List TestCase :=
         -- satisfied by a wire built from the post-state, which is not a
         -- wire any verifier holds.
         for (name, a) in probes do
-          let ts := multiFrontierOf a 7 base.bridge.nextWdId
+          let ts := multiFrontierOf hashBytes a 7 base.bridge.nextWdId
           assertEq (expected := some (commitExtendedState base).toList)
-            (actual := ((proveStateCells base ts).root LegalKernel.Runtime.hashBytes true
-              (openedOf base ts)).map ByteArray.toList)
+            (actual := ((proveStateCells hashBytes base ts).root hashBytes true
+              (openedOf hashBytes base ts)).map ByteArray.toList)
             s!"{name}: the same wire must reproduce the pre-root"
     }
   , { name := "API stability: the honest bundle lands on the post-root"
     , body := do
-        let _post : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
+        let _post : ∀ {H : ByteArray → ByteArray}, LegalKernel.Bridge.Hash32 H → ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
             FaultProofAdjudicable st.action = true → ExtendedState.CanonicalBounds es →
-            KeyInjectiveOn (.budgetPolicy ::
+            KeyInjectiveOn H (.budgetPolicy ::
               verifierWriteCells st.action st.signer es.bridge.nextWdId) →
             WriteSetComplete es (stepFunction es st idx) st.action st.signer →
-            BitsDistinctBelow smtDepth (stateCellEntries es) →
-            BitsDistinctBelow smtDepth (stateCellEntries (stepFunction es st idx)) →
-            (∀ t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId,
-              ∀ u ∈ stateCellTags es, smtCellKey u = smtCellKey t → u = t) →
-            (∀ t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId,
+            BitsDistinctBelow smtDepth (stateCellEntries H es) →
+            BitsDistinctBelow smtDepth (stateCellEntries H (stepFunction es st idx)) →
+            (∀ t ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId,
+              ∀ u ∈ stateCellTags es, smtCellKey H u = smtCellKey H t → u = t) →
+            (∀ t ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId,
               ∀ u ∈ stateCellTags (stepFunction es st idx),
-              smtCellKey u = smtCellKey t → u = t) →
-            stepMultiPostRoot es st idx = some (commitExtendedState (stepFunction es st idx)) :=
-          stepMultiPostRoot_eq_commit_post
+              smtCellKey H u = smtCellKey H t → u = t) →
+            stepMultiPostRootWith H es st idx = some (commitExtendedStateWith H (stepFunction es st idx)) :=
+          @stepMultiPostRoot_eq_commit_post
         let _total : ∀ (es : ExtendedState) (a : Authority.Action) (signer : ActorId),
             ∃ plan, plannedBalances (stateBalanceReader es) a signer = some plan :=
           plannedBalances_stateBalanceReader_isSome
@@ -387,7 +388,7 @@ def setMaskBit (m : ByteArray) (g : Nat) : ByteArray :=
 /-- The number of gaps an honest bundle's wire answers. -/
 def probeGaps (a : Authority.Action) (p : SmtMultiProof) : Nat :=
   gapCount smtDepth
-    (openedOf base (multiFrontierOf a 7 base.bridge.nextWdId) ++ p.witnessCells)
+    (openedOf hashBytes base (multiFrontierOf hashBytes a 7 base.bridge.nextWdId) ++ p.witnessCells)
 
 /-- Tests for the multiproof path. -/
 def multiTests : List TestCase :=
@@ -466,11 +467,11 @@ def multiTests : List TestCase :=
   , { name := "the frontier includes the policy cell"
     , body := do
         -- Every step may advance the epoch, so every step writes it.
-        let f := multiFrontierOf (.transfer 1 7 8 30) 7 0
+        let f := multiFrontierOf hashBytes (.transfer 1 7 8 30) 7 0
         assertEq (expected := true)
-          (actual := f.any (fun t => smtCellKey t == smtCellKey .budgetPolicy))
+          (actual := f.any (fun t => smtCellKey hashBytes t == smtCellKey hashBytes .budgetPolicy))
           "the policy cell is in the frontier"
-        assertEq (expected := true) (actual := pathSorted f)
+        assertEq (expected := true) (actual := pathSorted hashBytes f)
           "and the frontier is still strictly sorted"
     }
   , { name := "a cell's pre-value is read by cell, not by occurrence"

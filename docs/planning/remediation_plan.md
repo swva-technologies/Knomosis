@@ -73,7 +73,7 @@ to close one of them or to keep it closed.
 2. **The game theorems are vacuous and verifier soundness is assumed.**
    `ResponseTrace` (`FaultProof/Convergence.lean:40`) has no inhabitant
    of length 2 or more, so every multi-round convergence theorem is
-   vacuous past one round.  `stepMultiFold_eq_commit_post` proves
+   vacuous past one round.  `stepMultiPostRoot_eq_commit_post` proves
    completeness only; `anchored_challenger_wins` takes soundness as the
    hypothesis `h_truthful`, which nothing discharges.
 3. **Hash-conditioned theorems are about FNV.**  `hashBytes`
@@ -707,7 +707,7 @@ over `H`; the `hashBytes` versions are one-line instances.
 | HP.2 | S | HP.1 | Repair proofs that unfolded the FNV body (expected to be few: the theorems take `CollisionFreeOn` as a hypothesis) | Full `lake build` clean; QG.1 sweep unchanged |
 | HP.3 | M | HP.1 | Repair tests and `#eval`s that evaluated hashes in the interpreter or by kernel reduction; they run compiled (the `Tests` executable links the fallback shim). Re-run `verify_keccak_link.sh --check` and `verify_secp256k1_link.sh --check` | `lake test` and `verify_release_crypto.sh` green; pins unchanged or re-recorded with a note |
 | HP.4a | L | none | Generic layer: `smtRootListAuxWith`, `multiWalkWith`, `multiSiblingsWith`, `smtCellKeyWith`, `cellLeafWith`, `commitExtendedStateWith` over `H`; `hashBytes` specialisations are plain definitions, each `rfl`-equal to its `*With hashBytes` form through an `@[simp]` fold lemma (not abbreviations: an abbreviation that `simp` unfolds and a fold lemma that folds it back loop), and read the empty-subtree table as a module-initialised constant so compiled callers do not rebuild it per call; every existing theorem still elaborates unchanged | Full build and `lake test` green with no theorem statement changed |
-| HP.4b | M | HP.4a, RX.8a, SP1 | The SMT core is generic over `H` since RX.8a (2026-12-22): `smtRoot_perm_of_eq_under_collision_free`, `SmtMultiProof.root_proveCells`, `multiSiblings_congr`, `opens_of_root`, `opened_unique`, `root_of_agree`. What remains: `commitExtendedState_determines_cells` over `H`. Adds `exists_uniformOutputSize_collisionFreeOn`: for any list `S`, with `S.eraseDups.length ≤ 2^256`, some `H` with 32-byte outputs is injective on `S` (the existing lemma covers only two strings; the cardinality bound is necessary, since a fixed-width `H` is injective on no set larger than its codomain, and every witness VS.10 and EP.1 build discharges it by `decide` on a short concrete list) | Each generic theorem has a witness built from the new existence lemma |
+| HP.4b | M | HP.4a, RX.8a, SP1 | Done (2026-12-22). Every hash-conditioned headline is stated over an `H` with 32-byte outputs, `eip712Wrap_injective` and `commitExtendedStateWith_determines_cells` included. The planned existence lemma is not needed: a witness must give an `H` the kernel can run, since the other hypotheses (root equalities) compute with it, so `Meta/WitnessHash.lean` supplies one concrete `checksumHash` and `checksumsSeparate` decides that it is collision-free on a list. `preimages_proveCells_subset` shows an honest proof hashes only the tree's own strings | Each generic theorem has a witness in `Meta/HashWitnesses.lean` |
 | HP.5 | S | HP.1 | `TRUST_MODEL.md` paragraph stating the hash assumption exactly as the theorems consume it | TR.2 updated |
 
 **Risk.**  HP.4a is a wide but shallow refactor.  If an existing proof
@@ -719,7 +719,7 @@ since unfolding exposes the table-threaded core; no statement changed.)
 
 ### 8.2 VS: verifier soundness
 
-**Problem.**  `stepMultiFold_eq_commit_post` (`Terminate.lean:1195`)
+**Problem.**  `stepMultiPostRoot_eq_commit_post` (`Terminate.lean:1195`)
 proves completeness: the honest bundle folds to the published
 post-root.  Nothing proves the converse.  A fault-proof verifier with
 completeness and no soundness has not been shown to reject anything.
@@ -762,11 +762,11 @@ exhibited a collision inside that set.
 | VS.2 | M | VS.1b | Done (2026-12-22) with RX.8a: the second conclusion of `SmtMultiProof.opens_of_root` (the proof carries exactly the tree's gaps), and its use, `SmtMultiProof.root_of_agree` (the same proof yields the post-state root) | |
 | VS.3 | S | VS.2 | `bundleValueAt_of_accepted`: for an accepted bundle, `bundleValueAt b t = some (getCellValue es t)` on every derived frontier tag | Generalises `bundleValueAt_stepMultiBundle` (`Terminate.lean:523`) from the honest bundle to any accepted one |
 | VS.4 | M | VS.3, RX.3a | `plannedBalances_of_accepted`, `derivedCellValue_of_accepted`: the verifier's derived post-values equal `getCellValue (stepFunction …) t` | Composes VS.3 with `derivedCellValue_correct` (`Terminate.lean:921`) and the reader congruence `multiSiblings_congr` |
-| VS.5 | M | VS.3 | `frontier_covers_writes`: the frontier derived from `(a, signer, bundleNextWdId b)` contains every cell the step writes; and the key side conditions of `stepMultiFold_eq_commit_post` (`KeyInjectiveOn`, both `BitsDistinctBelow` facts, `h_key`) follow from `hcf` and `hH` | First shows `bundleNextWdId b = es.bridge.nextWdId` via VS.3, then uses `writeSetComplete_productionApplyBudget` (`StepWriteSets.lean:778`). The key facts hold because the cell-identity strings are inside `verifierPreimagesWith` and 32-byte keys that differ differ in some bit below 256 |
-| VS.6 | M | VS.2, VS.4, VS.5 | Assemble `verifierPostRootMulti_sound` | Discharges all six side conditions of `stepMultiFold_eq_commit_post` once; the assembled corollary does not exist today |
+| VS.5 | M | VS.3 | `frontier_covers_writes`: the frontier derived from `(a, signer, bundleNextWdId b)` contains every cell the step writes; and the key side conditions of `stepMultiPostRoot_eq_commit_post` (`KeyInjectiveOn`, both `BitsDistinctBelow` facts, `h_key`) follow from `hcf` and `hH` | First shows `bundleNextWdId b = es.bridge.nextWdId` via VS.3, then uses `writeSetComplete_productionApplyBudget` (`StepWriteSets.lean:778`). The key facts hold because the cell-identity strings are inside `verifierPreimagesWith` and 32-byte keys that differ differ in some bit below 256 |
+| VS.6 | M | VS.2, VS.4, VS.5 | Assemble `verifierPostRootMulti_sound` | Discharges all six side conditions of `stepMultiPostRoot_eq_commit_post` once; the assembled corollary does not exist today |
 | VS.7 | S | VS.6 | `verifierPostRootMulti_complete`: with the same hypotheses, the honest bundle `stepMultiBundle es st` is accepted and returns the true post-root | Restates existing completeness so the pair is matched |
 | VS.8 | M | VS.6 | `verifierPostRootMulti_eq_none_iff`: `none` exactly when `¬ FaultProofAdjudicable a` or the bundle fails a named shape predicate; `honest_bundle_accepted`: an adjudicable step always has an accepting bundle | Feeds GM.3 and EP.4 |
-| VS.10 | M | VS.6 | Witnesses and negative controls: a concrete state, action and bundle satisfying every hypothesis of VS.6 (with `H` from `exists_uniformOutputSize_collisionFreeOn`); one test per hypothesis in which dropping it lets a constructed collision steer the root | Vacuity gate green; each hypothesis shown necessary |
+| VS.10 | M | VS.6 | Witnesses and negative controls: a concrete state, action and bundle satisfying every hypothesis of VS.6 (with `checksumHash` for `H`); one test per hypothesis in which dropping it lets a constructed collision steer the root | Vacuity gate green; each hypothesis shown necessary |
 | VS.11 | S | VS.1b | Withdrawn (2026-12-22): RX.8 removed the closed form it was about. Lean's verifier checks the proof's shape against `gapCount`, and `SmtMultiVerifier.sol` counts the gaps as it walks (audit 22, A22-45) | |
 
 (VS.9 of the draft is now part of GM.3.)
@@ -1273,7 +1273,7 @@ Phase 1 theorems speak about the same function.
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | EP.0 | M | PB.1 | Design note from the BoLD paper (arXiv 2404.10491): exact timer rule, bond rules, the constants `safetyFactor` and `delayFactor` as the paper states them for one level with depth 16, the theorems above with T, δ and depth as parameters. T, δ and the bond sizes are derived, not picked (decided 2026-12-14): the target for T is near 7 days (50,400 blocks at 12 seconds), which must satisfy `ep_safety`'s bound for the assumed δ and sit inside the roughly 18-day blob-retention window with margin. The one-step granularity k (actions per leaf of the history commitment) is a parameter, default 1, with the trade-off against one-step gas stated. Confirm the licence of the reference contracts before reading their code; write ours from the paper. Start from the dispute-protocol section of `docs/planning/prior_art.md` (PB.1), and cite the Lean formalisation of BoLD by Ceresa and Sánchez as the closest prior work | `docs/planning/edge_protocol_design.md` reviewed before any Lean, citing `docs/planning/prior_art.md` |
-| EP.1 | M | EP.0, HP.4a | `HistoryCommit`: Merkle commitment to a padded digest list, expansion-based prefix proofs, `prefixProof_sound` and `historyCommit_injective` under `CollisionFreeOn`, generic over `H` | Witness built with `exists_uniformOutputSize_collisionFreeOn` |
+| EP.1 | M | EP.0, HP.4a | `HistoryCommit`: Merkle commitment to a padded digest list, expansion-based prefix proofs, `prefixProof_sound` and `historyCommit_injective` under `CollisionFreeOn`, generic over `H` | Witness built with `checksumHash` |
 | EP.2 | L | EP.1 | Executable model: `ChainState`, `Tx`, `step`, `advance` as sketched; a JSON emitter for runs | `knomosis-ep-gen` emits runs; the model is DG.3's oracle. Tag "model v1" freezes it for DG.1 |
 | EP.3 | M | EP.2 | `Run`, `ValidRun`, `honestStrategy`, `HonestScheduled` | Witness run with two adversaries and one honest party, length over 20 |
 | EP.4 | M | EP.3, VS.7, AD.4 | `honest_edge_osp`: a length-one edge on the true history can always be one-step confirmed and no rival of it can | The only place the step verifier enters the protocol proofs |
@@ -1668,7 +1668,7 @@ above uses the corrected fact.
 | 5 | Axiom gate pins 48 theorems; `count_sorries` scans 3 files | Confirmed: 48 `#assert_canonical_axioms` in `LegalKernel/Test/AxiomFootprint.lean`; `Tools/Common.lean:37` lists 3 files | QG.1 as drafted |
 | 6 | Epoch advance needs reconciling with the fault proof | Stronger than stated: `withAdvancedEpoch` rewrites the committed `budgetPolicy` cell, which `verifierPostRootMulti` (`FaultProof/Terminate.lean:431`) copies as read-only, so the roots disagree at every epoch boundary when `epochLength > 0` | RX.3 is a correctness fix with a regression test first; it gates VS.4 |
 | 7 | `kernelOnlyReplay` and `kernelOnlyApply` can be retired | Only the replay can: `productionApply` (`FaultProof/ProductionApply.lean:121`) is defined through `kernelOnlyApply` | RX.6 rewritten |
-| 8 | `stepMultiFold_eq_commit_post` has side conditions VS must discharge | Six hypotheses, three of them key-injectivity facts (`KeyInjectiveOn`, two `BitsDistinctBelow`, `h_key`) beyond `WriteSetComplete` | VS.5 discharges the key facts from `hcf` |
+| 8 | `stepMultiPostRoot_eq_commit_post` has side conditions VS must discharge | Six hypotheses, three of them key-injectivity facts (`KeyInjectiveOn`, two `BitsDistinctBelow`, `h_key`) beyond `WriteSetComplete` | VS.5 discharges the key facts from `hcf` |
 | 9 | Accounting covers deposit-and-withdraw chains only | Confirmed: `BridgeReachable` (`Bridge/Reachable.lean:93`); and `AdmissibleReachable` (`FaultProof/BoundsReachable.lean:294`) steps with the unbudgeted stepper | KR.4 adds the projection lemma that lets CB and BD reuse existing results |
 | 10 | `CanonicalBounds` has 25 fields | Confirmed: `FaultProof/Commit.lean:708` | BD as drafted |
 | 11 | Four scheduled workflows are disabled | Confirmed; their state is GitHub's `disabled_inactivity`, which recurs on schedule-only workflows | QG.5 adds push and PR triggers |

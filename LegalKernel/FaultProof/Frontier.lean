@@ -51,7 +51,6 @@ has no wire representation.
 import LegalKernel.FaultProof.KeyDerivation
 import LegalKernel.Meta.Attributes
 
-
 open LegalKernel.Authority
 
 namespace LegalKernel.FaultProof
@@ -373,62 +372,39 @@ theorem pathLess_trans (a b c : ByteArray)
     Collapsing is by KEY rather than by tag equality because the key is
     what the tree sees: two tags deriving the same key are one cell, and
     a frontier that kept both would open the same leaf twice. -/
-def frontierInsertWith (H : ByteArray → ByteArray) (t : CellTag) : List CellTag → List CellTag
+def frontierInsert (H : ByteArray → ByteArray) (t : CellTag) : List CellTag → List CellTag
   | []        => [t]
   | u :: rest =>
-    if smtCellKeyWith H t == smtCellKeyWith H u then u :: rest
-    else if pathLess (smtCellKeyWith H t) (smtCellKeyWith H u) then t :: u :: rest
-    else u :: frontierInsertWith H t rest
+    if smtCellKey H t == smtCellKey H u then u :: rest
+    else if pathLess (smtCellKey H t) (smtCellKey H u) then t :: u :: rest
+    else u :: frontierInsert H t rest
 
-/-- `frontierInsertWith` at `hashBytes`. -/
-def frontierInsert (t : CellTag) (l : List CellTag) : List CellTag :=
-  frontierInsertWith LegalKernel.Runtime.hashBytes t l
-
-/-- The generic insert at `hashBytes` is `frontierInsert`. -/
-@[simp, api] theorem frontierInsertWith_hashBytes (t : CellTag) (l : List CellTag) :
-    frontierInsertWith LegalKernel.Runtime.hashBytes t l = frontierInsert t l := rfl
+variable {H : ByteArray → ByteArray}
 
 /-- Inserting into the empty list. -/
-@[simp, api] theorem frontierInsert_nil (t : CellTag) : frontierInsert t [] = [t] := rfl
+@[simp, api] theorem frontierInsert_nil (t : CellTag) : frontierInsert H t [] = [t] := rfl
 
 /-- Inserting before, onto or past the head. -/
 theorem frontierInsert_cons (t u : CellTag) (rest : List CellTag) :
-    frontierInsert t (u :: rest) =
-      if smtCellKey t == smtCellKey u then u :: rest
-      else if pathLess (smtCellKey t) (smtCellKey u) then t :: u :: rest
-      else u :: frontierInsert t rest := rfl
+    frontierInsert H t (u :: rest) =
+      if smtCellKey H t == smtCellKey H u then u :: rest
+      else if pathLess (smtCellKey H t) (smtCellKey H u) then t :: u :: rest
+      else u :: frontierInsert H t rest := rfl
 
-/-- The frontier of a write set under a hash `H` (remediation plan
-    HP.4a): its distinct cells, in the path order of `H`'s keys. -/
-def frontierOfWith (H : ByteArray → ByteArray) (ts : List CellTag) : List CellTag :=
-  ts.foldr (frontierInsertWith H) []
+/-- The frontier of a write set under a hash `H`: its distinct cells, in
+    the path order of `H`'s keys. -/
+def frontierOf (H : ByteArray → ByteArray) (ts : List CellTag) : List CellTag :=
+  ts.foldr (frontierInsert H) []
 
-/-- The frontier of a write set: its distinct cells, in path order. -/
-def frontierOf (ts : List CellTag) : List CellTag :=
-  frontierOfWith LegalKernel.Runtime.hashBytes ts
-
-/-- The generic frontier at `hashBytes` is `frontierOf`. -/
-@[simp, api] theorem frontierOfWith_hashBytes (ts : List CellTag) :
-    frontierOfWith LegalKernel.Runtime.hashBytes ts = frontierOf ts := rfl
-
-/-- Strictly ascending in the path order of `H`'s keys (remediation
-    plan HP.4a).
+/-- Strictly ascending in the path order of `H`'s keys.
 
     Strict, so this is distinctness as well as ordering — which is why
     the shape check below is one comparison rather than two. -/
-def pathSortedWith (H : ByteArray → ByteArray) : List CellTag → Bool
+def pathSorted (H : ByteArray → ByteArray) : List CellTag → Bool
   | []            => true
   | [_]           => true
   | t :: u :: rest =>
-    pathLess (smtCellKeyWith H t) (smtCellKeyWith H u) && pathSortedWith H (u :: rest)
-
-/-- Strictly ascending in the path order of `hashBytes` keys. -/
-def pathSorted (l : List CellTag) : Bool :=
-  pathSortedWith LegalKernel.Runtime.hashBytes l
-
-/-- The generic check at `hashBytes` is `pathSorted`. -/
-@[simp, api] theorem pathSortedWith_hashBytes (l : List CellTag) :
-    pathSortedWith LegalKernel.Runtime.hashBytes l = pathSorted l := rfl
+    pathLess (smtCellKey H t) (smtCellKey H u) && pathSorted H (u :: rest)
 
 /-- Insert into a path-sorted list WITHOUT collapsing an equal key.
 
@@ -436,37 +412,16 @@ def pathSorted (l : List CellTag) : Bool :=
     check's power: sorting the submission normalises its ORDER while
     preserving its LENGTH, so a duplicate survives the sort and is then
     caught by the comparison. -/
-def pathInsertWith (H : ByteArray → ByteArray) (t : CellTag) : List CellTag → List CellTag
+def pathInsert (H : ByteArray → ByteArray) (t : CellTag) : List CellTag → List CellTag
   | []        => [t]
   | u :: rest =>
-    if pathLess (smtCellKeyWith H t) (smtCellKeyWith H u) then t :: u :: rest
-    else u :: pathInsertWith H t rest
-
-/-- `pathInsertWith` at `hashBytes`. -/
-def pathInsert (t : CellTag) (l : List CellTag) : List CellTag :=
-  pathInsertWith LegalKernel.Runtime.hashBytes t l
-
-/-- The generic insert at `hashBytes` is `pathInsert`. -/
-@[simp, api] theorem pathInsertWith_hashBytes (t : CellTag) (l : List CellTag) :
-    pathInsertWith LegalKernel.Runtime.hashBytes t l = pathInsert t l := rfl
+    if pathLess (smtCellKey H t) (smtCellKey H u) then t :: u :: rest
+    else u :: pathInsert H t rest
 
 /-- Sort a submitted cell list into the path order of `H`'s keys,
-    keeping duplicates (remediation plan HP.4a). -/
-def pathSortWith (H : ByteArray → ByteArray) (ts : List CellTag) : List CellTag :=
-  ts.foldr (pathInsertWith H) []
-
-/-- Sort a submitted cell list into path order, keeping duplicates. -/
-def pathSort (ts : List CellTag) : List CellTag := pathSortWith LegalKernel.Runtime.hashBytes ts
-
-/-- The generic sort at `hashBytes` is `pathSort`. -/
-@[simp, api] theorem pathSortWith_hashBytes (ts : List CellTag) :
-    pathSortWith LegalKernel.Runtime.hashBytes ts = pathSort ts := rfl
-
-/-- The bundle's shape check under a hash `H` (remediation plan
-    HP.4a); see `frontierShapeOk`. -/
-def frontierShapeOkWith (H : ByteArray → ByteArray) (derived submitted : List CellTag) :
-    Bool :=
-  pathSortWith H submitted == frontierOfWith H derived
+    keeping duplicates. -/
+def pathSort (H : ByteArray → ByteArray) (ts : List CellTag) : List CellTag :=
+  ts.foldr (pathInsert H) []
 
 /-- **The bundle's shape check.**  Sort what was submitted, and require
     it to BE the derived write set's frontier.
@@ -501,21 +456,18 @@ def frontierShapeOkWith (H : ByteArray → ByteArray) (derived submitted : List 
     determines the ORDER, the comparison determines the CONTENT, and a
     submission whose keys tie is rejected by the walk's strict-ascent
     requirement before either matters. -/
-def frontierShapeOk (derived submitted : List CellTag) : Bool :=
-  frontierShapeOkWith LegalKernel.Runtime.hashBytes derived submitted
+def frontierShapeOk (H : ByteArray → ByteArray) (derived submitted : List CellTag) :
+    Bool :=
+  pathSort H submitted == frontierOf H derived
 
 /-- `frontierShapeOk` unfolded: the sorted submission is the frontier. -/
 @[api] theorem frontierShapeOk_eq (derived submitted : List CellTag) :
-    frontierShapeOk derived submitted = (pathSort submitted == frontierOf derived) := rfl
-
-/-- The generic shape check at `hashBytes` is `frontierShapeOk`. -/
-@[simp, api] theorem frontierShapeOkWith_hashBytes (derived submitted : List CellTag) :
-    frontierShapeOkWith LegalKernel.Runtime.hashBytes derived submitted = frontierShapeOk derived submitted := rfl
+    frontierShapeOk H derived submitted = (pathSort H submitted == frontierOf H derived) := rfl
 
 /-- `frontierInsert` never empties a list: it either returns its
     argument, prepends, or rebuilds with the head intact. -/
 theorem frontierInsert_ne_nil (t : CellTag) (l : List CellTag) :
-    frontierInsert t l ≠ [] := by
+    frontierInsert H t l ≠ [] := by
   cases l with
   | nil => simp
   | cons u rest =>
@@ -526,8 +478,8 @@ theorem frontierInsert_ne_nil (t : CellTag) (l : List CellTag) :
 
 /-- A non-empty cell list has a non-empty frontier. -/
 theorem frontierOf_cons_ne_nil (t : CellTag) (ts : List CellTag) :
-    frontierOf (t :: ts) ≠ [] := by
-  show List.foldr frontierInsert [] (t :: ts) ≠ []
+    frontierOf H (t :: ts) ≠ [] := by
+  show List.foldr (frontierInsert H) [] (t :: ts) ≠ []
   rw [List.foldr_cons]
   exact frontierInsert_ne_nil _ _
 
@@ -542,17 +494,16 @@ theorem frontierOf_cons_ne_nil (t : CellTag) (ts : List CellTag) :
     here it is one lemma about the list's shape. -/
 @[headline "M" "An empty bundle is refused"]
 theorem frontierShapeOk_nil_of_cons (t : CellTag) (ts : List CellTag) :
-    frontierShapeOk (t :: ts) [] = false := by
-  unfold frontierShapeOk frontierShapeOkWith
-  simp only [frontierOfWith_hashBytes, pathSortWith_hashBytes]
-  have h := frontierOf_cons_ne_nil t ts
-  cases hc : frontierOf (t :: ts) with
+    frontierShapeOk H (t :: ts) [] = false := by
+  unfold frontierShapeOk
+  have h := frontierOf_cons_ne_nil (H := H) t ts
+  cases hc : frontierOf H (t :: ts) with
   | nil          => exact absurd hc h
-  | cons _ _     => simp [pathSort, pathSortWith]
+  | cons _ _     => simp [pathSort]
 
 /-! ## The frontier is sorted, and therefore key-distinct
 
-`pathSorted (frontierOf ts)` was a value-level fact — checked on two
+`pathSorted (frontierOf H ts)` was a value-level fact — checked on two
 example write sets — while `frontierShapeOk`'s whole argument rests on
 it: "strict ascent gives distinctness for free, which is why the shape
 check is one comparison rather than two."  These are that argument,
@@ -579,9 +530,9 @@ root already assumes is what supplies it for real cell keys. -/
     frontier's order rests on, and because `keysSeparated_cellTags`
     then has something to conclude.  It is not a hypothesis: it holds
     of every cell list. -/
-def KeysSeparated (ts : List CellTag) : Prop :=
-  ∀ t ∈ ts, ∀ u ∈ ts, smtCellKey t ≠ smtCellKey u →
-    divBelow smtDepth (smtCellKey t) (smtCellKey u) ≠ none
+def KeysSeparated (H : ByteArray → ByteArray) (ts : List CellTag) : Prop :=
+  ∀ t ∈ ts, ∀ u ∈ ts, smtCellKey H t ≠ smtCellKey H u →
+    divBelow smtDepth (smtCellKey H t) (smtCellKey H u) ≠ none
 
 /-- **Cell keys are always separated.**
 
@@ -596,14 +547,14 @@ def KeysSeparated (ts : List CellTag) : Prop :=
     two look alike and are not: one is arithmetic on a fixed width,
     the other is collision-freeness of a hash. -/
 @[headline "M" "Cell keys always diverge"]
-theorem keysSeparated_cellTags (ts : List CellTag) : KeysSeparated ts := by
+theorem keysSeparated_cellTags (hH : Bridge.Hash32 H) (ts : List CellTag) : KeysSeparated H ts := by
   intro t _ u _ hne
-  exact divBelow_ne_none_of_ne _ _ (smtCellKey_size t) (smtCellKey_size u) hne
+  exact divBelow_ne_none_of_ne _ _ (smtCellKey_size hH t) (smtCellKey_size hH u) hne
 
 /-- Membership is preserved by insertion, up to the collapse: every
     cell of the result was already there or is the inserted one. -/
 theorem mem_frontierInsert (t u : CellTag) (l : List CellTag)
-    (h : u ∈ frontierInsert t l) : u = t ∨ u ∈ l := by
+    (h : u ∈ frontierInsert H t l) : u = t ∨ u ∈ l := by
   induction l with
   | nil => simp at h; exact Or.inl h
   | cons v rest ih =>
@@ -622,14 +573,14 @@ theorem mem_frontierInsert (t u : CellTag) (l : List CellTag)
 
 /-- Every cell of a frontier came from the list it was built from. -/
 theorem mem_frontierOf (ts : List CellTag) :
-    ∀ u ∈ frontierOf ts, u ∈ ts := by
+    ∀ u ∈ frontierOf H ts, u ∈ ts := by
   induction ts with
-  | nil => intro u h; simp [frontierOf, frontierOfWith] at h
+  | nil => intro u h; simp [frontierOf] at h
   | cons t rest ih =>
     intro u h
     show u ∈ t :: rest
-    have : u ∈ frontierInsert t (frontierOf rest) := h
-    rcases mem_frontierInsert t u (frontierOf rest) this with h' | h'
+    have : u ∈ frontierInsert H t (frontierOf H rest) := h
+    rcases mem_frontierInsert t u (frontierOf H rest) this with h' | h'
     · exact h' ▸ List.mem_cons_self
     · exact List.mem_cons_of_mem _ (ih u h')
 
@@ -641,8 +592,8 @@ theorem mem_frontierOf (ts : List CellTag) :
     inserted TAG and keeps a key-equal one, so a tag-level statement
     would be false without a hash hypothesis. -/
 theorem mem_keys_frontierInsert (t : CellTag) (l : List CellTag) (k : ByteArray)
-    (h : k = smtCellKey t ∨ k ∈ l.map smtCellKey) :
-    k ∈ (frontierInsert t l).map smtCellKey := by
+    (h : k = smtCellKey H t ∨ k ∈ l.map (smtCellKey H)) :
+    k ∈ (frontierInsert H t l).map (smtCellKey H) := by
   induction l with
   | nil =>
     rcases h with h | h
@@ -655,7 +606,7 @@ theorem mem_keys_frontierInsert (t : CellTag) (l : List CellTag) (k : ByteArray)
       -- The collapse: `v`'s key IS `t`'s, so nothing is lost.
       rcases h with h | h
       · exact List.mem_map.mpr ⟨v, List.mem_cons_self, by
-          rw [h]; exact (by simpa using h_eq : smtCellKey t = smtCellKey v) ▸ rfl⟩
+          rw [h]; exact (by simpa using h_eq : smtCellKey H t = smtCellKey H v) ▸ rfl⟩
       · exact h
     · split
       · rcases h with h | h
@@ -673,11 +624,11 @@ theorem mem_keys_frontierInsert (t : CellTag) (l : List CellTag) (k : ByteArray)
     converse of `mem_frontierOf`, and the half the correctness proofs
     need: a cell a step writes is a cell the bundle opens. -/
 theorem mem_keys_frontierOf (ts : List CellTag) (t : CellTag) (h : t ∈ ts) :
-    smtCellKey t ∈ (frontierOf ts).map smtCellKey := by
+    smtCellKey H t ∈ (frontierOf H ts).map (smtCellKey H) := by
   induction ts with
   | nil => simp at h
   | cons u rest ih =>
-    show smtCellKey t ∈ (frontierInsert u (frontierOf rest)).map smtCellKey
+    show smtCellKey H t ∈ (frontierInsert H u (frontierOf H rest)).map (smtCellKey H)
     rcases List.mem_cons.mp h with h' | h'
     · exact mem_keys_frontierInsert u _ _ (Or.inl (by rw [h']))
     · exact mem_keys_frontierInsert u _ _ (Or.inr (ih h'))
@@ -687,17 +638,17 @@ theorem mem_keys_frontierOf (ts : List CellTag) (t : CellTag) (h : t ∈ ts) :
 
     The *other* separation obligation, and the conditional one —
     `keysSeparated_cellTags` is arithmetic on a fixed width, this is
-    collision-freeness of `hashBytes`.  Stated as a predicate on the
+    collision-freeness of `H`.  Stated as a predicate on the
     list so a caller discharges it once for a step's whole write set
     rather than pair by pair. -/
-def KeyInjectiveOn (ts : List CellTag) : Prop :=
-  ∀ t ∈ ts, ∀ u ∈ ts, smtCellKey t = smtCellKey u → t = u
+def KeyInjectiveOn (H : ByteArray → ByteArray) (ts : List CellTag) : Prop :=
+  ∀ t ∈ ts, ∀ u ∈ ts, smtCellKey H t = smtCellKey H u → t = u
 
 /-- Key injectivity restricts to any sub-list — so a caller
     discharges it once, over every cell a step's adjudication can
     touch, and every consumer takes the part it needs. -/
-theorem KeyInjectiveOn.mono {ts us : List CellTag} (h : KeyInjectiveOn us)
-    (h_sub : ∀ t ∈ ts, t ∈ us) : KeyInjectiveOn ts :=
+theorem KeyInjectiveOn.mono {ts us : List CellTag} (h : KeyInjectiveOn H us)
+    (h_sub : ∀ t ∈ ts, t ∈ us) : KeyInjectiveOn H ts :=
   fun t ht u hu h_key => h t (h_sub t ht) u (h_sub u hu) h_key
 
 /-- **A written cell is an opened cell**, given that the tree can tell
@@ -708,8 +659,8 @@ theorem KeyInjectiveOn.mono {ts us : List CellTag} (h : KeyInjectiveOn us)
     one, and the step's write to the collapsed one would be invisible
     to the bundle.  That is precisely the failure
     `smtCellKey_injective_under_collision_free` rules out. -/
-theorem mem_frontierOf_of_mem (ts : List CellTag) (h_inj : KeyInjectiveOn ts)
-    (t : CellTag) (h : t ∈ ts) : t ∈ frontierOf ts := by
+theorem mem_frontierOf_of_mem (ts : List CellTag) (h_inj : KeyInjectiveOn H ts)
+    (t : CellTag) (h : t ∈ ts) : t ∈ frontierOf H ts := by
   obtain ⟨u, hu, h_key⟩ := List.mem_map.mp (mem_keys_frontierOf ts t h)
   exact (h_inj u (mem_frontierOf ts u hu) t h h_key) ▸ hu
 
@@ -723,8 +674,8 @@ theorem mem_frontierOf_of_mem (ts : List CellTag) (h_inj : KeyInjectiveOn ts)
     boundary of the packed key layout. -/
 theorem keyInjectiveOn_of_collisionFree (ts : List CellTag)
     (h_cf : Bridge.CollisionFreeOn (ts.map cellKeyPreimage)
-      LegalKernel.Runtime.hashBytes)
-    (h_bound : ∀ t ∈ ts, t.KeyBounded) : KeyInjectiveOn ts := by
+      H)
+    (h_bound : ∀ t ∈ ts, t.KeyBounded) : KeyInjectiveOn H ts := by
   intro t ht u hu h_key
   exact cellKeyPreimage_injective t u (h_bound t ht) (h_bound u hu)
     (h_cf _ (List.mem_map_of_mem ht) _ (List.mem_map_of_mem hu) h_key)
@@ -732,37 +683,37 @@ theorem keyInjectiveOn_of_collisionFree (ts : List CellTag)
 /-- A sorted list stays sorted when a key that precedes its head is
     prepended. -/
 theorem pathSorted_cons (t : CellTag) (l : List CellTag)
-    (h_sorted : pathSorted l = true)
-    (h_head : ∀ u, l.head? = some u → pathLess (smtCellKey t) (smtCellKey u) = true) :
-    pathSorted (t :: l) = true := by
+    (h_sorted : pathSorted H l = true)
+    (h_head : ∀ u, l.head? = some u → pathLess (smtCellKey H t) (smtCellKey H u) = true) :
+    pathSorted H (t :: l) = true := by
   cases l with
   | nil => rfl
   | cons u rest =>
-    show (pathLess (smtCellKey t) (smtCellKey u) && pathSorted (u :: rest)) = true
+    show (pathLess (smtCellKey H t) (smtCellKey H u) && pathSorted H (u :: rest)) = true
     rw [h_head u rfl, h_sorted]
     rfl
 
 /-- The tail of a strictly ascending list is strictly ascending. -/
 theorem pathSorted_tail (t : CellTag) (l : List CellTag)
-    (h : pathSorted (t :: l) = true) : pathSorted l = true := by
+    (h : pathSorted H (t :: l) = true) : pathSorted H l = true := by
   cases l with
   | nil => rfl
   | cons v tl =>
-    have h' : (pathLess (smtCellKey t) (smtCellKey v) && pathSorted (v :: tl)) = true := h
+    have h' : (pathLess (smtCellKey H t) (smtCellKey H v) && pathSorted H (v :: tl)) = true := h
     exact (Bool.and_eq_true _ _).mp h' |>.2
 
 /-- In a strictly ascending list the head precedes every later entry —
     transitivity, applied down the list. -/
 theorem pathSorted_head_lt :
     ∀ (t : CellTag) (l : List CellTag) (u : CellTag),
-      pathSorted (t :: l) = true → u ∈ l →
-      pathLess (smtCellKey t) (smtCellKey u) = true := by
+      pathSorted H (t :: l) = true → u ∈ l →
+      pathLess (smtCellKey H t) (smtCellKey H u) = true := by
   intro t l
   induction l generalizing t with
   | nil => intro u _ hu; simp at hu
   | cons v tl ih =>
     intro u h hu
-    have h' : (pathLess (smtCellKey t) (smtCellKey v) && pathSorted (v :: tl)) = true := h
+    have h' : (pathLess (smtCellKey H t) (smtCellKey H v) && pathSorted H (v :: tl)) = true := h
     obtain ⟨h_tv, h_rest⟩ := (Bool.and_eq_true _ _).mp h'
     rcases List.mem_cons.mp hu with h'' | h''
     · exact h'' ▸ h_tv
@@ -777,10 +728,10 @@ theorem pathSorted_head_lt :
     which is what keeps the head in front of whatever the recursion
     produces. -/
 theorem pathSorted_frontierInsert (t : CellTag) (l : List CellTag)
-    (h_sorted : pathSorted l = true)
-    (h_sep : ∀ u ∈ l, smtCellKey t ≠ smtCellKey u →
-      divBelow smtDepth (smtCellKey t) (smtCellKey u) ≠ none) :
-    pathSorted (frontierInsert t l) = true := by
+    (h_sorted : pathSorted H l = true)
+    (h_sep : ∀ u ∈ l, smtCellKey H t ≠ smtCellKey H u →
+      divBelow smtDepth (smtCellKey H t) (smtCellKey H u) ≠ none) :
+    pathSorted H (frontierInsert H t l) = true := by
   induction l with
   | nil => rfl
   | cons u rest ih =>
@@ -794,30 +745,30 @@ theorem pathSorted_frontierInsert (t : CellTag) (l : List CellTag)
           (fun v hv => by cases hv; exact h_lt)
       · rename_i h_not_lt
         -- The head precedes the inserted key, by totality.
-        have h_ul : pathLess (smtCellKey u) (smtCellKey t) = true :=
-          pathLess_total (smtCellKey t) (smtCellKey u)
+        have h_ul : pathLess (smtCellKey H u) (smtCellKey H t) = true :=
+          pathLess_total (smtCellKey H t) (smtCellKey H u)
             (h_sep u List.mem_cons_self (by simpa using h_ne_key))
             (by simpa using h_not_lt)
-        have h_rest : pathSorted rest = true := pathSorted_tail u rest h_sorted
+        have h_rest : pathSorted H rest = true := pathSorted_tail u rest h_sorted
         have h_ih := ih h_rest
           (fun v hv hne => h_sep v (List.mem_cons_of_mem _ hv) hne)
-        refine pathSorted_cons u (frontierInsert t rest) h_ih (fun v hv => ?_)
+        refine pathSorted_cons u (frontierInsert H t rest) h_ih (fun v hv => ?_)
         -- The head of the recursion is either `t` or `rest`'s head,
         -- and `u` precedes both.
-        have h_mem : v ∈ frontierInsert t rest := List.mem_of_mem_head? hv
+        have h_mem : v ∈ frontierInsert H t rest := List.mem_of_mem_head? hv
         rcases mem_frontierInsert t v rest h_mem with h' | h'
         · exact h' ▸ h_ul
         · cases rest with
           | nil => simp at h'
           | cons w tl =>
-            have h_uw : pathLess (smtCellKey u) (smtCellKey w) = true := by
-              have h' : (pathLess (smtCellKey u) (smtCellKey w)
-                          && pathSorted (w :: tl)) = true := h_sorted
+            have h_uw : pathLess (smtCellKey H u) (smtCellKey H w) = true := by
+              have h' : (pathLess (smtCellKey H u) (smtCellKey H w)
+                          && pathSorted H (w :: tl)) = true := h_sorted
               exact ((Bool.and_eq_true _ _).mp h').1
             rcases List.mem_cons.mp h' with h'' | h''
             · exact h'' ▸ h_uw
             · -- `w` precedes every later entry, and `u` precedes `w`.
-              have h_wv : pathLess (smtCellKey w) (smtCellKey v) = true :=
+              have h_wv : pathLess (smtCellKey H w) (smtCellKey H v) = true :=
                 pathSorted_head_lt w tl v (pathSorted_tail u (w :: tl) h_sorted) h''
               exact pathLess_trans _ _ _ h_uw h_wv
 
@@ -828,22 +779,22 @@ theorem pathSorted_frontierInsert (t : CellTag) (l : List CellTag)
     it is built from needs no hypothesis at all: whatever cells a step
     touches, the tree can order them. -/
 @[headline "M" "The frontier is strictly ascending"]
-theorem pathSorted_frontierOf (ts : List CellTag) :
-    pathSorted (frontierOf ts) = true := by
+theorem pathSorted_frontierOf (hH : Bridge.Hash32 H) (ts : List CellTag) :
+    pathSorted H (frontierOf H ts) = true := by
   induction ts with
   | nil => rfl
   | cons t rest ih =>
-    show pathSorted (frontierInsert t (frontierOf rest)) = true
-    refine pathSorted_frontierInsert t (frontierOf rest) ih (fun u _ hne => ?_)
-    exact keysSeparated_cellTags [t, u] t (by simp) u (by simp) hne
+    show pathSorted H (frontierInsert H t (frontierOf H rest)) = true
+    refine pathSorted_frontierInsert t (frontierOf H rest) ih (fun u _ hne => ?_)
+    exact keysSeparated_cellTags hH [t, u] t (by simp) u (by simp) hne
 
 /-- **Strict ascent IS distinctness.**  The claim `frontierShapeOk`'s
     docstring makes — "one comparison rather than two" — as a theorem:
     a strictly ascending list has no key twice, because `pathLess` is
     irreflexive and the head precedes every later entry. -/
-theorem pathSorted_keys_nodup (l : List CellTag) (h : pathSorted l = true) :
+theorem pathSorted_keys_nodup (l : List CellTag) (h : pathSorted H l = true) :
     ∀ (t : CellTag) (rest : List CellTag), l = t :: rest →
-      ∀ u ∈ rest, smtCellKey u ≠ smtCellKey t := by
+      ∀ u ∈ rest, smtCellKey H u ≠ smtCellKey H t := by
   intro t rest h_eq u hu h_key
   subst h_eq
   have h_lt := pathSorted_head_lt t rest u h hu
@@ -852,13 +803,13 @@ theorem pathSorted_keys_nodup (l : List CellTag) (h : pathSorted l = true) :
 
 /-- The frontier's keys are pairwise distinct, all the way down. -/
 @[headline "M" "Its keys are distinct"]
-theorem frontierOf_keys_nodup (ts : List CellTag) :
-    (frontierOf ts).map smtCellKey |>.Nodup := by
+theorem frontierOf_keys_nodup (hH : Bridge.Hash32 H) (ts : List CellTag) :
+    (frontierOf H ts).map (smtCellKey H) |>.Nodup := by
   -- Induction on the SORTED list rather than on `ts`: distinctness is
   -- a property of the result's order, and the order is what
   -- `pathSorted_frontierOf` established.
-  have h_sorted := pathSorted_frontierOf ts
-  generalize frontierOf ts = l at h_sorted
+  have h_sorted := pathSorted_frontierOf hH ts
+  generalize frontierOf H ts = l at h_sorted
   induction l with
   | nil => simp
   | cons t rest ih =>
@@ -868,26 +819,26 @@ theorem frontierOf_keys_nodup (ts : List CellTag) :
     exact (pathSorted_keys_nodup (t :: rest) h_sorted t rest rfl u hu) h_eq
 
 /-- Sorting a strictly ascending list returns it. -/
-theorem pathSort_of_pathSorted (l : List CellTag) (h : pathSorted l = true) : pathSort l = l := by
+theorem pathSort_of_pathSorted (l : List CellTag) (h : pathSorted H l = true) : pathSort H l = l := by
   induction l with
   | nil => rfl
   | cons t rest ih =>
-    show pathInsert t (pathSort rest) = t :: rest
+    show pathInsert H t (pathSort H rest) = t :: rest
     rw [ih (pathSorted_tail t rest h)]
     cases rest with
     | nil => rfl
     | cons u us =>
-      have h_lt : pathLess (smtCellKey t) (smtCellKey u) = true := by
-        have h' : (pathLess (smtCellKey t) (smtCellKey u) && pathSorted (u :: us)) = true := h
+      have h_lt : pathLess (smtCellKey H t) (smtCellKey H u) = true := by
+        have h' : (pathLess (smtCellKey H t) (smtCellKey H u) && pathSorted H (u :: us)) = true := h
         exact (Bool.and_eq_true_iff.mp h').1
-      show (if pathLess (smtCellKey t) (smtCellKey u) then _ else _) = _
+      show (if pathLess (smtCellKey H t) (smtCellKey H u) then _ else _) = _
       rw [if_pos h_lt]
 
 /-- **An honest bundle has the right shape**: the frontier itself passes
     the check it is compared against. -/
-theorem frontierShapeOk_frontierOf (ts : List CellTag) :
-    frontierShapeOk ts (frontierOf ts) = true := by
-  rw [frontierShapeOk_eq, pathSort_of_pathSorted _ (pathSorted_frontierOf ts)]
+theorem frontierShapeOk_frontierOf (hH : Bridge.Hash32 H) (ts : List CellTag) :
+    frontierShapeOk H ts (frontierOf H ts) = true := by
+  rw [frontierShapeOk_eq, pathSort_of_pathSorted _ (pathSorted_frontierOf hH ts)]
   exact beq_self_eq_true _
 
 /-! ## Plans
