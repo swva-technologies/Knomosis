@@ -397,9 +397,6 @@ binaries, but all touched modules that are shipped to production:
     The original `partial def` was opaque to Lean's reducer; the
     fueled form is a normal `def` whose termination proof goes
     through structural induction on the fuel parameter.
-  * **`BootstrapError` name collision with `Snapshot`'s.** Renamed
-    `Snapshot`-flavoured one to `ReplicaError`; the `Loop`-flavoured
-    one drops its tickled-prime suffix.
   * **`bootstrapFromSnapshot` snapshot-error precision.**
     Previously masked snapshot-restoration failures as a generic
     `chainBroken` replay error.  Now surfaces them as
@@ -483,16 +480,16 @@ but within the runtime's compilation unit.  Notes:
     than an `opaque`.  Any deployment that wires a real signature
     chain on verdicts must replace it with a CBE-based domain-
     separated encoder.
-  * **`kernelOnlyReplay` admissibility-blindness.**  The dispute
-    pipeline's prefix-replay function (`Disputes/Evidence.lean`,
-    `kernelOnlyReplay`) bypasses the chain / admissibility / post-
+  * **`stepReplay` admissibility-blindness.**  The dispute
+    pipeline's prefix-replay function
+    (`FaultProof/ProductionApply.lean`, `stepReplay`) bypasses the chain / admissibility / post-
     hash checks of `Runtime/Replay.lean`'s `replay`.  This is
     intentional: the dispute pipeline must analyse logs whose
     runtime-time admissibility cannot be re-established (e.g.
     because the runtime was buggy and applied an inadmissible
     action — exactly the case the dispute is diagnosing).  The
     `step_impl` semantics ("no-op if precondition fails") mean
-    `kernelOnlyReplay` cannot produce an inconsistent state: it
+    `stepReplay` cannot produce an inconsistent state: it
     simply records what would have happened if the kernel had
     been the only authority.
   * **Decidable `Admissible`.**  Phase 5's `Decidable Admissible`

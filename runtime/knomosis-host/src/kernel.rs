@@ -770,13 +770,6 @@ pub mod command {
         /// a divergent policy makes replay fail loudly with a
         /// post-state-hash mismatch rather than silently diverging.
         budget_policy: Option<BudgetPolicy>,
-        /// Optional GP.6.2 epoch-advancement length.  `Some(n)` with
-        /// `n > 0` forwards `--epoch-length n` to the `knomosis`
-        /// binary so the budget gate lazily replenishes each actor's
-        /// free tier every `n` admitted actions.  `None` / `Some(0)`
-        /// forwards no flag (fixed-epoch behaviour).  Subject to the
-        /// same restart-consistency discipline as the budget policy.
-        epoch_length: Option<u64>,
         /// Optional GP.7.4 unified-gas-pool config: `Some((eth_cap,
         /// bold_cap))` forwards `--gas-pool-eth-cap <eth_cap>
         /// --gas-pool-bold-cap <bold_cap>` to the `knomosis` binary, so
@@ -894,7 +887,6 @@ pub mod command {
                 work_dir,
                 deployment_id_hex: String::new(),
                 budget_policy: None,
-                epoch_length: None,
                 gas_pool: None,
                 budget_pricing: None,
                 genesis_keys: Vec::new(),
@@ -982,26 +974,6 @@ pub mod command {
         pub fn with_budget_policy(mut self, policy: BudgetPolicy) -> Self {
             self.budget_policy = Some(policy);
             self
-        }
-
-        /// Configure the GP.6.2 epoch-advancement length: forward
-        /// `--epoch-length n` (when `n > 0`) so the Lean budget gate
-        /// replenishes each actor's free tier every `n` admitted
-        /// actions.  `0` forwards no flag (fixed-epoch behaviour).
-        #[must_use]
-        pub fn with_epoch_length(mut self, epoch_length: u64) -> Self {
-            self.epoch_length = if epoch_length == 0 {
-                None
-            } else {
-                Some(epoch_length)
-            };
-            self
-        }
-
-        /// The configured epoch-advancement length, if any.
-        #[must_use]
-        pub fn epoch_length(&self) -> Option<u64> {
-            self.epoch_length
         }
 
         /// The configured budget policy, if any.  Diagnostic only.
@@ -1212,6 +1184,7 @@ pub mod command {
                 free_tier,
                 action_cost,
                 current_epoch,
+                epoch_length,
             }) = self.budget_policy
             {
                 cmd.arg("--budget-policy")
@@ -1221,15 +1194,13 @@ pub mod command {
                     .arg("--action-cost")
                     .arg(action_cost.to_string())
                     .arg("--current-epoch")
-                    .arg(current_epoch.to_string());
+                    .arg(current_epoch.to_string())
+                    .arg("--epoch-length")
+                    .arg(epoch_length.to_string());
             }
             // The genesis key registry: one flag per entry.
             for key in &self.genesis_keys {
                 cmd.arg("--genesis-key").arg(key);
-            }
-            // GP.6.2: forward the epoch-advancement schedule.
-            if let Some(n) = self.epoch_length {
-                cmd.arg("--epoch-length").arg(n.to_string());
             }
             // GP.7.4: forward the unified-gas-pool caps so the `knomosis`
             // genesis declares `gasPoolPolicy` + intersects
@@ -1669,7 +1640,7 @@ pub mod command {
             let work = temp.path().join("work");
             let kernel = CommandKernel::new(script, log, work)
                 .unwrap()
-                .with_budget_policy(BudgetPolicy::mk_bounded(5, 2, 1));
+                .with_budget_policy(BudgetPolicy::mk_bounded(5, 2, 1, 4));
             let resp = submit_retrying_spawn(&kernel, b"x");
             assert_eq!(resp.verdict, Verdict::Ok);
             let argv = std::fs::read_to_string(&argv_out).unwrap();
@@ -1684,6 +1655,8 @@ pub mod command {
             assert!(lines.contains(&"5"), "free-tier value missing: {argv}");
             assert!(lines.contains(&"2"), "action-cost value missing: {argv}");
             assert!(lines.contains(&"1"), "current-epoch value missing: {argv}");
+            assert!(lines.contains(&"--epoch-length"), "argv: {argv}");
+            assert!(lines.contains(&"4"), "epoch-length value missing: {argv}");
             // Budget flags precede the `process` subcommand so the
             // global-flag pre-parser strips them before dispatch.
             let policy_idx = lines.iter().position(|&l| l == "--budget-policy").unwrap();
@@ -1692,56 +1665,6 @@ pub mod command {
                 policy_idx < process_idx,
                 "budget flags must precede the subcommand: {argv}"
             );
-            // No epoch-length flag was configured here.
-            assert!(!lines.contains(&"--epoch-length"), "argv: {argv}");
-        }
-
-        /// GP.6.2: `with_epoch_length(n)` (n > 0) forwards
-        /// `--epoch-length n` ahead of the subcommand; `with_epoch_length(0)`
-        /// forwards nothing.
-        #[cfg(unix)]
-        #[test]
-        fn epoch_length_flag_passed_to_subprocess() {
-            use crate::budget::BudgetPolicy;
-            let temp = tempfile::tempdir().unwrap();
-            let argv_out = temp.path().join("argv.txt");
-            let script = write_argv_capture_script(temp.path(), &argv_out);
-            let log = temp.path().join("log");
-            let work = temp.path().join("work");
-            let kernel = CommandKernel::new(script, log, work)
-                .unwrap()
-                .with_budget_policy(BudgetPolicy::mk_bounded(1, 1, 1))
-                .with_epoch_length(4);
-            assert_eq!(kernel.epoch_length(), Some(4));
-            assert_eq!(submit_retrying_spawn(&kernel, b"x").verdict, Verdict::Ok);
-            let argv = std::fs::read_to_string(&argv_out).unwrap();
-            let lines: Vec<&str> = argv.lines().collect();
-            assert!(lines.contains(&"--epoch-length"), "argv: {argv}");
-            assert!(lines.contains(&"4"), "epoch-length value missing: {argv}");
-            let el_idx = lines.iter().position(|&l| l == "--epoch-length").unwrap();
-            let process_idx = lines.iter().position(|&l| l == "process").unwrap();
-            assert!(
-                el_idx < process_idx,
-                "epoch flag must precede subcommand: {argv}"
-            );
-        }
-
-        /// `with_epoch_length(0)` forwards no flag (disabled).
-        #[cfg(unix)]
-        #[test]
-        fn epoch_length_zero_forwards_no_flag() {
-            let temp = tempfile::tempdir().unwrap();
-            let argv_out = temp.path().join("argv.txt");
-            let script = write_argv_capture_script(temp.path(), &argv_out);
-            let log = temp.path().join("log");
-            let work = temp.path().join("work");
-            let kernel = CommandKernel::new(script, log, work)
-                .unwrap()
-                .with_epoch_length(0);
-            assert_eq!(kernel.epoch_length(), None);
-            submit_retrying_spawn(&kernel, b"x");
-            let argv = std::fs::read_to_string(&argv_out).unwrap();
-            assert!(!argv.contains("--epoch-length"), "argv: {argv}");
         }
 
         /// GP.7.4: `with_gas_pool_policy(eth, bold)` forwards
@@ -1918,6 +1841,7 @@ pub mod command {
             assert!(!argv.contains("--free-tier"), "argv: {argv}");
             assert!(!argv.contains("--action-cost"), "argv: {argv}");
             assert!(!argv.contains("--current-epoch"), "argv: {argv}");
+            assert!(!argv.contains("--epoch-length"), "argv: {argv}");
         }
 
         /// `with_budget_policy` records the policy for inspection.
@@ -1933,10 +1857,10 @@ pub mod command {
             let work = temp.path().join("work");
             let kernel = CommandKernel::new(knomosis, log, work)
                 .unwrap()
-                .with_budget_policy(BudgetPolicy::mk_bounded(7, 3, 2));
+                .with_budget_policy(BudgetPolicy::mk_bounded(7, 3, 2, 0));
             assert_eq!(
                 kernel.budget_policy(),
-                Some(BudgetPolicy::mk_bounded(7, 3, 2))
+                Some(BudgetPolicy::mk_bounded(7, 3, 2, 0))
             );
         }
 

@@ -153,7 +153,7 @@ fn lean_budget_rejection_over_wire() {
         // hash; the test exercises admission, not the hash.
         .with_fallback_crypto_allowed()
         .with_genesis_keys(vec![key])
-        .with_budget_policy(BudgetPolicy::mk_bounded(1, 1, 1));
+        .with_budget_policy(BudgetPolicy::mk_bounded(1, 1, 1, 0));
     let (addr, stop, handle) = spawn_host(kernel);
 
     // The free tier admits one action.

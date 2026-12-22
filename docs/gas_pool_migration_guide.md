@@ -75,8 +75,8 @@ knomosis ... --gas-pool-eth-cap <ETH_CAP> --gas-pool-bold-cap <BOLD_CAP>
 
 Because the genesis `localPolicies` declaration is in every entry's
 post-state hash, the caps are **fixed for the life of the log** and the
-`<LOG>.gaspoolcfg` sidecar pins them (a forgotten/changed cap on restart
-fails with a clear `gas-pool-config error`).
+`<LOG>.gaspoolcfg` sidecar pins them: on restart a forgotten cap is read
+back from it and a changed cap is refused.
 
 ## 5. Step 3 — Configure budgets and (optional) refund-on-exit
 

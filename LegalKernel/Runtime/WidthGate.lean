@@ -45,18 +45,18 @@ open LegalKernel.Bridge
     evaluated it in. -/
 @[api] theorem widthGate_of_runtimeStep_ok (cfg : RuntimeConfig) (es es' : ExtendedState)
     (idx : Nat) (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
-    widthGate st.action st.signer (cfg.effectiveState es idx) = true := by
+    widthGate st.action st.signer (es.withAdvancedEpoch idx) = true := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).mp hok
   unfold apply_bridge_admissible_with_budget at happ
-  cases hpol : (cfg.effectiveState es idx).budgetPolicy with
-  | bounded freeTier actionCost currentEpoch =>
+  cases hpol : (es.withAdvancedEpoch idx).budgetPolicy with
+  | bounded freeTier actionCost currentEpoch epochLength =>
     rw [hpol] at happ
     exact (of_guard_eq_some happ).1
 
 /-- An action the width gate refuses never produces a state. -/
 @[api] theorem runtimeStep_refused_of_width (cfg : RuntimeConfig) (es : ExtendedState)
     (idx : Nat) (st : SignedAction)
-    (hcross : widthGate st.action st.signer (cfg.effectiveState es idx) = false) :
+    (hcross : widthGate st.action st.signer (es.withAdvancedEpoch idx) = false) :
     ∃ e, runtimeStep cfg es idx st = .error e := by
   cases hstep : runtimeStep cfg es idx st with
   | error e => exact ⟨e, rfl⟩
@@ -70,7 +70,7 @@ open LegalKernel.Bridge
     same state, same log index, and nothing logged. -/
 @[api] theorem runtimeFold_skips_crossing (cfg : RuntimeConfig) (p : ReplayPoint)
     (st : SignedAction) (rest : List SignedAction)
-    (hcross : widthGate st.action st.signer (cfg.effectiveState p.state p.idx) = false) :
+    (hcross : widthGate st.action st.signer (p.state.withAdvancedEpoch p.idx) = false) :
     runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
       runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest := by
   obtain ⟨e, he⟩ := runtimeStep_refused_of_width cfg p.state p.idx st hcross
@@ -154,8 +154,8 @@ private theorem consume_fits (ebs ebs' : EpochBudgetState) (a : ActorId) (now ft
 /-- A grant the width gate passed keeps the table fitting, measured
     against any table whose budgets are no larger than the state's. -/
 private theorem budgetGrant_fits (es : ExtendedState) (action : Action) (signer : ActorId)
-    (ebs : EpochBudgetState) (freeTier actionCost currentEpoch : Nat)
-    (hpol : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (ebs : EpochBudgetState) (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpol : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hgate : widthGate action signer es = true) (hfit : BudgetsFit ebs)
     (hle : ∀ a, ebs.currentBudget a currentEpoch freeTier
       ≤ es.epochBudgets.currentBudget a currentEpoch freeTier) :
@@ -176,15 +176,15 @@ private theorem budgetGrant_fits (es : ExtendedState) (action : Action) (signer 
     free tier is a genesis value no action writes, so its bound is a
     genesis obligation. -/
 @[api] theorem runtimeStep_budgetsFit (cfg : RuntimeConfig) (es es' : ExtendedState)
-    (idx : Nat) (st : SignedAction) (freeTier actionCost currentEpoch : Nat)
-    (hpol : (cfg.effectiveState es idx).budgetPolicy
-      = .bounded freeTier actionCost currentEpoch)
+    (idx : Nat) (st : SignedAction) (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpol : (es.withAdvancedEpoch idx).budgetPolicy
+      = .bounded freeTier actionCost currentEpoch epochLength)
     (hft : freeTier < 256 ^ 8) (hfit : BudgetsFit es.epochBudgets)
     (hok : runtimeStep cfg es idx st = .ok es') :
     BudgetsFit es'.epochBudgets := by
   have hgate := widthGate_of_runtimeStep_ok cfg es es' idx st hok
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).mp hok
-  have hfitEff : BudgetsFit (cfg.effectiveState es idx).epochBudgets := hfit
+  have hfitEff : BudgetsFit (es.withAdvancedEpoch idx).epochBudgets := hfit
   rw [FaultProof.apply_bridge_admissible_with_budget_eq] at happ
   split at happ
   · cases happ
@@ -192,7 +192,7 @@ private theorem budgetGrant_fits (es : ExtendedState) (action : Action) (signer 
     rw [hpol]
     dsimp only
     split
-    · exact budgetGrant_fits _ _ _ _ _ _ _ hpol hgate hfitEff (fun _ => Nat.le_refl _)
+    · exact budgetGrant_fits _ _ _ _ _ _ _ _ hpol hgate hfitEff (fun _ => Nat.le_refl _)
     · split
       · -- The gate has already checked that the consume succeeds.
         rename_i hadm hb _ hnone
@@ -201,7 +201,7 @@ private theorem budgetGrant_fits (es : ExtendedState) (action : Action) (signer 
         simp [hb, hnone] at hadm
       · rename_i ebs' hc
         obtain ⟨hfit', hle⟩ := consume_fits _ ebs' _ _ _ _ hfitEff hft hc
-        exact budgetGrant_fits _ _ _ _ _ _ _ hpol hgate hfit' hle
+        exact budgetGrant_fits _ _ _ _ _ _ _ _ hpol hgate hfit' hle
   · cases happ
 
 /-- **An accepted step keeps the withdrawal counter under its head.** -/
@@ -212,10 +212,10 @@ private theorem budgetGrant_fits (es : ExtendedState) (action : Action) (signer 
   have hgate := widthGate_of_runtimeStep_ok cfg es es' idx st hok
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).mp hok
   rw [(apply_bridge_admissible_with_budget_base_bridge_eq _ _ _ _ _ _ h happ).2]
-  have hbr : (cfg.effectiveState es idx).bridge = es.bridge := rfl
-  show (applyActionToBridgeState (cfg.effectiveState es idx).bridge st.action idx).nextWdId
+  have hbr : (es.withAdvancedEpoch idx).bridge = es.bridge := rfl
+  show (applyActionToBridgeState (es.withAdvancedEpoch idx).bridge st.action idx).nextWdId
     < 256 ^ 8
-  have hwd : withdrawalIdFits st.action (cfg.effectiveState es idx) = true := by
+  have hwd : withdrawalIdFits st.action (es.withAdvancedEpoch idx) = true := by
     unfold widthGate at hgate
     simp only [Bool.and_eq_true] at hgate
     exact hgate.1.2

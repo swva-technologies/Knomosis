@@ -209,7 +209,7 @@ def tests : List TestCase :=
         -- clears the gate.  The free tier is granted on epoch advance, so
         -- `currentEpoch = 1 > 0` (a fresh actor's `lastEpoch`) gives it the
         -- `freeTier` balance; the kernel drain is unaffected by the budget gate.
-        let esB : ExtendedState := { es0 with budgetPolicy := .bounded 10 1 1 }
+        let esB : ExtendedState := { es0 with budgetPolicy := .bounded 10 1 1 0 }
         let st := mkSignedAction (.transfer 0 gasPoolActor sequencerActor 800) gasPoolActor esB
         if hb : BridgeAdmissibleWith mockVerify pol testDeploymentId esB st then
           match hsuc : apply_bridge_admissible_with_budget mockVerify pol testDeploymentId esB st 0 hb with

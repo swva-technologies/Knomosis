@@ -51,7 +51,7 @@ knomosis-l1-ingest = { path = "../knomosis-l1-ingest" }
 knomosis-indexer = { path = "../knomosis-indexer" }
 knomosis-faultproof-observer = { path = "../knomosis-faultproof-observer" }
 
-# The observer's cell-proof intake is JSON, so the target needs the
+# The observer's terminate-bundle intake is JSON, so the target needs the
 # same deserialiser the daemon uses rather than a re-spelling of it.
 serde_json = "1"
 
@@ -81,12 +81,6 @@ path = "fuzz_targets/indexer_decode_event.rs"
 test = false
 doc = false
 bench = false
-
-[[bin]]
-name = "observer_cell_proof_json"
-path = "fuzz_targets/observer_cell_proof_json.rs"
-test = false
-doc = false
 
 [[bin]]
 name = "observer_terminate_bundle_json"

@@ -130,11 +130,12 @@
   source: docs/audits/19-findings-and-followups.md#canonicalbounds-remaining-fields
   title: "24 of 25 CanonicalBounds fields remain hypotheses (trace-length- and payload-bounded)"
   severity: major
-  status: open
+  status: closed
   owner: BD.3
   evidence:
-    - decl: expectsNonce_le_of_reachableIn
-    - note: "BD.2a enforces the payload-bounded fields at admission; BD.3 discharges the rest from RuntimeReachable"
+    - decl: canonicalBounds_of_runtimeReachable
+    - decl: stateCellsWellFormed_of_runtimeReachable
+    - note: "BD.2a enforces the payload-bounded fields at admission; BD.3 discharges all 25 from RuntimeReachable and a canonical start with HeadRoom for the trace"
 
 - id: A19-bulk-decomposition
   source: docs/audits/19-findings-and-followups.md#closed-a-bulk-action-could-exceed-what-the-game-can-decompose
@@ -174,7 +175,7 @@
   owner: AR.2
   evidence:
     - decl: replayWith
-    - test: LegalKernel/Runtime/Replay.lean::refuses to start without an explicit
+    - test: Replay.lean::the deployment's id explicitly
     - note: "Library defaults remain as the documented empty-deployment test sentinel; the knomosis CLI warns and knomosis-replay refuses to start without --deployment-id"
 
 - id: A19-M-2
@@ -401,7 +402,7 @@
   status: closed
   owner: AR.17
   evidence:
-    - decl: kernelOnlyApply
+    - decl: applyActionToRegistry
 
 - id: A19-m-15
   source: docs/audits/19-findings-and-followups.md#m-15

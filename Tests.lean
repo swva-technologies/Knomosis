@@ -119,6 +119,7 @@ import LegalKernel.Test.Runtime.Reachable
 import LegalKernel.Test.Runtime.ReplayProtection
 import LegalKernel.Test.Runtime.ExtTransition
 import LegalKernel.Test.Runtime.WidthGate
+import LegalKernel.Test.Runtime.CanonicalReachable
 import LegalKernel.Test.Bridge.RuntimeAccounting
 import LegalKernel.Test.Runtime.BudgetSidecar
 import LegalKernel.Test.Runtime.GasPoolSidecar
@@ -128,6 +129,7 @@ import LegalKernel.Test.Gen.Distribution
 import LegalKernel.Test.Gen.Rng
 import LegalKernel.Test.Runtime.BudgetPricingSidecar
 import LegalKernel.Test.Runtime.GenesisKeySidecar
+import LegalKernel.Test.Runtime.LogConfig
 import LegalKernel.Test.Runtime.BridgeAdmission
 import LegalKernel.Test.Runtime.ExtractEvents
 import LegalKernel.Test.Disputes.Filing
@@ -203,7 +205,6 @@ import LegalKernel.Test.FaultProof.EventEmission
 import LegalKernel.Test.FaultProof.Witness
 import LegalKernel.Test.FaultProof.Verify
 import LegalKernel.Test.FaultProof.Trust
-import LegalKernel.Test.FaultProof.PerVariantCoherence
 import LegalKernel.Test.FaultProof.EncodeInjectivity
 import LegalKernel.Test.FaultProof.AbsentCellCreation
 import LegalKernel.Test.FaultProof.GameTransitionEdgeCases
@@ -226,8 +227,6 @@ import LegalKernel.Test.Integration.CrossDeployment
 import LegalKernel.Test.Integration.SnapshotBootstrap
 import LegalKernel.Test.Integration.AttestedSnapshotCli
 import LegalKernel.Test.Integration.ReplayCliFlags
-import LegalKernel.Test.Integration.ReplayUpToCli
-import LegalKernel.Test.Integration.ExportCellProofsCli
 import LegalKernel.Test.Integration.ExportTerminateBundleCli
 import LegalKernel.Test.Integration.ExportBatchCli
 -- Workstream SVC (step-VM cross-stack coherence).
@@ -346,6 +345,7 @@ def main : IO UInt32 := do
   failed := failed + (← runAll "runtime-replay-protection" Runtime.ReplayProtectionTests.tests)
   failed := failed + (← runAll "runtime-ext-transition" Runtime.ExtTransitionTests.tests)
   failed := failed + (← runAll "runtime-width-gate" Runtime.WidthGateTests.tests)
+  failed := failed + (← runAll "runtime-canonical-reachable" Runtime.CanonicalReachableTests.tests)
   failed := failed + (← runAll "bridge-runtime-accounting" Bridge.RuntimeAccountingTests.tests)
   failed := failed + (← runAll "runtime-budget-sidecar"
                                     Runtime.BudgetSidecarTests.tests)
@@ -358,6 +358,8 @@ def main : IO UInt32 := do
                                     Runtime.BudgetPricingSidecarTests.tests)
   failed := failed + (← runAll "runtime-genesis-key-sidecar"
                                     Runtime.GenesisKeySidecarTests.tests)
+  failed := failed + (← runAll "runtime-log-config"
+                                    Runtime.LogConfigTests.tests)
   failed := failed + (← runAll "runtime-bridge-admission"
                                     Runtime.BridgeAdmission.tests)
   failed := failed + (← runAll "runtime-extract-events"
@@ -510,8 +512,6 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.Verify.tests)
   failed := failed + (← runAll "faultproof-trust"
                                     LegalKernel.Test.FaultProof.Trust.tests)
-  failed := failed + (← runAll "faultproof-pervariant-coherence"
-                                    LegalKernel.Test.FaultProof.PerVariantCoherence.tests)
   failed := failed + (← runAll "faultproof-encode-injectivity"
                                     LegalKernel.Test.FaultProof.EncodeInjectivity.tests)
   failed := failed + (← runAll "faultproof-absent-cell-creation"
@@ -553,10 +553,6 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.Integration.SnapshotBootstrap.tests)
   failed := failed + (← runAll "integration-attested-snapshot-cli"
                                     LegalKernel.Test.Integration.AttestedSnapshotCli.tests)
-  failed := failed + (← runAll "integration-replay-up-to-cli"
-                                    LegalKernel.Test.Integration.ReplayUpToCli.tests)
-  failed := failed + (← runAll "integration-export-cell-proofs-cli"
-                                    LegalKernel.Test.Integration.ExportCellProofsCli.tests)
   failed := failed + (← runAll "integration-export-terminate-bundle-cli"
                                     LegalKernel.Test.Integration.ExportTerminateBundleCli.tests)
   failed := failed + (← runAll "integration-export-batch-cli"

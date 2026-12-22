@@ -32,28 +32,24 @@ every reachable state.
 over every action.  The runtime trace projects onto it
 (`Runtime.admissibleReachable_of_runtimeReachable`).
 
-**Scope.**  `base_amt` is discharged.  The remaining `CanonicalBounds`
-fields are NOT, and the reason differs by field rather than being one
-missing lemma:
+**Scope.**  This module discharges `base_amt`.  The other fields need
+other arguments, and `Runtime/CanonicalReachable.lean`
+(`canonicalBounds_of_runtimeReachable`) assembles all 25:
 
-* the `< 256 ^ 8` map-LENGTH fields (`base_outer_len`, `nonces_len`,
-  `registry_len`, …), the nonce values (`nonces_val`) and the epoch
-  half of `eb_val` are bounded by *trace length*, not by any per-step
-  conjunct.  Each step adds at most a bounded number of entries and
-  advances a nonce by one, so `2^64` is unreachable in any real trace
-  — but "any real trace" is a statement about `n`, and the honest form
-  is the step-indexed `AdmissibleReachableIn` below plus
-  `expectsNonce_le_of_reachableIn`, which give the bound for
-  `n < 2^64` rather than unconditionally.
+* the map lengths, the nonce values (`nonces_val`) and the epoch half of
+  `eb_val` are bounded by *trace length*, not by any per-step conjunct.
+  Each step adds at most a few entries and advances a nonce by one, so
+  the bound holds for a trace the starting state has room for
+  (`Runtime.HeadRoom`), as `expectsNonce_le_of_reachableIn` below
+  already says for the nonce.
 * the payload-sized fields (`registry_size`, `lp_size`, `lp_pol`,
   `bs_cons_id`, …), the withdrawal counter and the balance half of
   `eb_val` are bounded by neither: a payload is as wide as its sender
-  makes it, and a budget grows by whatever a grant adds, not by one per
-  step.  `Authority.widthGate` refuses a crossing write of any of them
+  makes it, and a budget grows by whatever a grant adds.
+  `Authority.widthGate` refuses a crossing write of any of them
   (`Runtime/WidthGate.lean`).
 
-`docs/planning/canonical_bounds.md` has the field-by-field table;
-assembling `CanonicalBounds` for reachable states is plan unit BD.3.
+`docs/planning/canonical_bounds.md` has the field-by-field table.
 
 This module is **not** part of the trusted computing base.
 -/
@@ -501,9 +497,8 @@ theorem balancesBounded_genesis (es : ExtendedState)
     assuming it — the assumption that, until now, nothing anywhere
     established.
 
-    The other twenty-four fields remain hypotheses; see this module's
-    header for why they are a different problem (trace-length bounds
-    and payload-width caps) rather than the same one left undone. -/
+    It needs no bound on the trace length, unlike the full bundle
+    (`Runtime.canonicalBounds_of_runtimeReachable`). -/
 @[headline "C-3" "CanonicalBounds.base_amt is discharged, not assumed"]
 theorem canonicalBounds_base_amt_of_reachable
     {verify : PublicKey → ByteArray → Signature → Bool}

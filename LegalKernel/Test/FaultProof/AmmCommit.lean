@@ -315,7 +315,7 @@ def tests : List TestCase :=
                                               , nonces := Authority.NonceState.empty
                                               , registry := Authority.KeyRegistry.empty }
         let otherPolicy : Authority.ExtendedState :=
-          { base with budgetPolicy := .bounded 10 1 100 }
+          { base with budgetPolicy := .bounded 10 1 100 0 }
         Test.assert
           (commitExtendedState base != commitExtendedState otherPolicy)
           "a differing budgetPolicy must change the state root"

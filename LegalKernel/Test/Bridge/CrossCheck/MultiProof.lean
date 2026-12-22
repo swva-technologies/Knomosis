@@ -106,7 +106,7 @@ def rich : ExtendedState :=
               , amount := 25, l2LogIndex := 9 } }
   , epochBudgets  := (∅ : EpochBudgetState).insert 7
                        { lastSeenEpoch := 2, budgetBalance := 50 }
-  , budgetPolicy  := .bounded 10 3 4 }
+  , budgetPolicy  := .bounded 10 3 4 0 }
 
 /-- A deliberately minimal state: two live balances and nothing else,
     every singleton at its canonical absent value.  It exists for the

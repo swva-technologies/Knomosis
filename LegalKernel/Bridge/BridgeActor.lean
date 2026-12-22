@@ -325,8 +325,8 @@ each branch is a finite conjunction of decidable equalities, so
     compile-time question: adding a constructor to `Action` makes this
     `def` non-exhaustive and breaks the build until the author commits
     to a `true`/`false` classification here.  This is the same
-    exhaustive-match discipline AR.17 applied to `kernelOnlyApply`'s
-    dispatch, and it is what makes the
+    exhaustive-match discipline AR.17 applied to
+    `applyActionToRegistry`, and it is what makes the
     `bridgeAuthorizedAction_eq_true_iff` characterisation's
     forcing-function guarantee hold for constructor *additions* (not
     only for verdict flips). -/

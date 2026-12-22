@@ -123,7 +123,7 @@ elab "#assert_canonical_axioms " id:ident : command => do
 
 #assert_canonical_axioms LegalKernel.FaultProof.multiWalk_eq_smtRootListAux
 #assert_canonical_axioms LegalKernel.FaultProof.stepMultiFold_eq_commit_post
-#assert_canonical_axioms LegalKernel.FaultProof.writeSetComplete_productionApplyBudget
+#assert_canonical_axioms LegalKernel.FaultProof.writeSetComplete_stepFunction
 #assert_canonical_axioms LegalKernel.FaultProof.expandMultiProof_buildMultiProof
 #assert_canonical_axioms LegalKernel.FaultProof.pathSorted_frontierOf
 

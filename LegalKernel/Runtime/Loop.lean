@@ -101,17 +101,6 @@ structure RuntimeState where
       replicas of distinct deployments cannot be confused by
       replayed signatures from a sibling. -/
   deploymentId : ByteArray
-  /-- GP.6.2 epoch-advancement schedule: the number of admitted log
-      entries per budget epoch.  `0` (the default) disables
-      advancement — the epoch stays fixed at the genesis
-      `budgetPolicy.currentEpoch`, exactly the pre-GP.6.2-epoch
-      runtime behaviour.  A positive value advances the effective
-      epoch every `epochLength` admitted actions (see
-      `BudgetPolicy.advanceEpoch`), lazily replenishing each actor's
-      free tier at the epoch boundary.  Threaded into the budget gate
-      via `ExtendedState.withAdvancedEpoch`; deterministic on replay
-      because it is a pure function of the log index. -/
-  epochLength : Nat := 0
   /-- GP.9.1 / CB.6: the deployment's TRUSTED budget price list
       (`Authority.BudgetPricing`): per gas leg, the refund rate a
       `claimBudgetRefund` is pinned to, the mint price floor every
@@ -127,8 +116,7 @@ structure RuntimeState where
     signature verifier `verify` (RX.1). -/
 def RuntimeState.config (rs : RuntimeState)
     (verify : PublicKey → ByteArray → Signature → Bool) : RuntimeConfig :=
-  { verify, policy := rs.policy, deploymentId := rs.deploymentId,
-    epochLength := rs.epochLength, pricing := rs.pricing }
+  { verify, policy := rs.policy, deploymentId := rs.deploymentId, pricing := rs.pricing }
 
 /-- The runtime state after `st` was accepted into `newState` and
     logged as `entry`. -/
@@ -199,12 +187,9 @@ def processSignedActionWith
   -- function adds only the log append and the event extraction.
   match runtimeStep { rs.config verify with deploymentId := d } rs.state rs.logIndex st with
   | .ok newState =>
-    let entry : LogEntry :=
-      { prevHash      := rs.prevHash
-      , signedAction  := st
-      , postStateHash := hashEncodable newState }
+    let entry := acceptedEntry rs.prevHash st newState
     appendEntry rs.logPath entry
-    let esEff := rs.state.withAdvancedEpoch rs.epochLength rs.logIndex
+    let esEff := rs.state.withAdvancedEpoch rs.logIndex
     let events := extractEvents esEff newState st
     pure (.ok { state := rs.advance newState entry, entry := entry, events := events })
   | .error e => pure (.error e)
@@ -238,10 +223,8 @@ and the post-snapshot log tail, replay only the tail.  Used by
 fresh replicas that catch up via snapshots rather than from
 genesis. -/
 
-/-- Errors during runtime bootstrap.  Distinguished from
-    `Snapshot.ReplicaError` (which covers replica startup) by
-    purpose: this enumerates failures of the runtime's own startup
-    path (load log → truncate partial tail → replay → ready). -/
+/-- Errors during runtime bootstrap (load log → truncate partial tail
+    → replay → ready), from genesis or from a snapshot. -/
 inductive BootstrapError where
   /-- The log file's contents failed to replay.  The `ReplayError`
       carries the failing index and reason. -/
@@ -299,25 +282,13 @@ def bootstrapWith
     (policy : AuthorityPolicy) (genesis : ExtendedState)
     (logPath : System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
-    (epochLength : Nat := 0)
     (pricing : BudgetPricing := {}) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) := do
   let (entries, frameErr) ← loadAndTruncate logPath
-  -- GP.6.2: replay under the same epoch schedule the runtime used so
-  -- the reconstructed state's epoch + budgets match the recorded
-  -- post-state hashes (a divergent `epochLength` fails loudly with a
-  -- post-state-hash mismatch — the intended fail-closed behaviour).
   -- GP.9.1: thread `refundRate` so a log that already contains admitted
   -- `claimBudgetRefund` actions reconstructs under the producing rate
   -- (a divergent rate would reject those entries during reconstruction).
-  -- AR.2.4: route through `replayWith` so the caller's `deploymentId`
-  -- reaches the signature domain separator.  The back-compat `replay`
-  -- alias hard-codes `ByteArray.empty`, so bootstrapping a log whose
-  -- entries were SIGNED under a non-empty deployment id would have
-  -- verified them against the wrong domain — the flag was accepted,
-  -- stored in the returned `RuntimeState`, and then ignored for the
-  -- one operation that consumes it.
-  match replayWith verify deploymentId policy genesis entries epochLength pricing with
+  match replayWith verify deploymentId policy genesis entries pricing with
   | .ok finalState =>
     let prevHash :=
       match entries.reverse with
@@ -330,23 +301,21 @@ def bootstrapWith
       , logIndex     := entries.length
       , logPath      := logPath
       , deploymentId := deploymentId
-      , epochLength  := epochLength
       , pricing   := pricing }
     pure (.ok (rs, frameErr))
   | .error e =>
     pure (.error (.replay e))
 
 /-- Bootstrap under the production `Verify`.  The back-compat alias of
-    [`bootstrapWith`], mirroring the `replay` / `replayWith` and
+    [`bootstrapWith`], mirroring the
     `processSignedAction` / `processSignedActionWith` pairs. -/
 def bootstrap
     (policy : AuthorityPolicy) (genesis : ExtendedState)
     (logPath : System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
-    (epochLength : Nat := 0)
     (pricing : BudgetPricing := {}) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) :=
-  bootstrapWith Verify policy genesis logPath deploymentId epochLength pricing
+  bootstrapWith Verify policy genesis logPath deploymentId pricing
 
 /-- Bootstrap a replica from a snapshot plus the runtime's full log
     file at `logPath`.  Like `bootstrap`, but starts from the
@@ -378,7 +347,6 @@ def bootstrapFromSnapshotWith
     (policy : AuthorityPolicy) (snap : Snapshot)
     (logPath : System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
-    (epochLength : Nat := 0)
     (pricing : BudgetPricing := {}) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) := do
   match restoreSnapshot snap with
@@ -391,7 +359,7 @@ def bootstrapFromSnapshotWith
       -- must equal `LogEntry.hash entries[baseIdx-1]` (or
       -- `zeroHash` when `baseIdx = 0`).  Without this, the
       -- caller could supply a snapshot from a *different* log
-      -- timeline and `replayFromSeed` would happily walk the
+      -- timeline and `replayFromSeedWith` would happily walk the
       -- chain starting from the wrong root, producing an
       -- internally-consistent but operator-unintended state.
       -- O(1) check: a single 32-byte hash comparison.
@@ -409,13 +377,8 @@ def bootstrapFromSnapshotWith
         -- GP.6.2: resume epoch advancement at the ABSOLUTE `baseIdx`
         -- so a snapshot-restored replica's epochs match a
         -- from-genesis replay byte-for-byte.
-        -- Same two defects as `bootstrap` above, plus one more: the
-        -- back-compat `replayFromSeed` alias drops BOTH the deployment
-        -- id AND `refundRate`, so a post-snapshot tail containing
-        -- admitted `claimBudgetRefund` actions would be re-verified at
-        -- rate 0 and rejected.  `replayFromSeedWith` takes both.
         match replayFromSeedWith verify deploymentId policy seedHash state tail
-                baseIdx epochLength pricing with
+                baseIdx pricing with
         | .ok finalState =>
           let prevHash :=
             match tail.reverse with
@@ -428,7 +391,6 @@ def bootstrapFromSnapshotWith
             , logIndex     := baseIdx + tail.length
             , logPath      := logPath
             , deploymentId := deploymentId
-            , epochLength  := epochLength
               -- Set explicitly rather than defaulted: the returned
               -- state must carry the rate the tail was replayed under,
               -- or the next `step` would admit at a different one.
@@ -448,11 +410,10 @@ def bootstrapFromSnapshot
     (policy : AuthorityPolicy) (snap : Snapshot)
     (logPath : System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
-    (epochLength : Nat := 0)
     (pricing : BudgetPricing := {}) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) :=
   bootstrapFromSnapshotWith Verify policy snap logPath deploymentId
-    epochLength pricing
+    pricing
 
 /-! ## Convenience: process a list of signed actions in sequence
 
@@ -520,11 +481,8 @@ def processPure (rs : RuntimeState) (st : SignedAction) :
   -- the file append.
   match runtimeStep (rs.config Verify) rs.state rs.logIndex st with
   | .ok newState =>
-    let entry : LogEntry :=
-      { prevHash      := rs.prevHash
-      , signedAction  := st
-      , postStateHash := hashEncodable newState }
-    let esEff := rs.state.withAdvancedEpoch rs.epochLength rs.logIndex
+    let entry := acceptedEntry rs.prevHash st newState
+    let esEff := rs.state.withAdvancedEpoch rs.logIndex
     .ok (rs.advance newState entry, entry, extractEvents esEff newState st)
   | .error e => .error e
 

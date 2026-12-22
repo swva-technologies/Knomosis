@@ -959,13 +959,15 @@ instance instEncodableActorBudget : Encodable ActorBudget where
   decode := ActorBudget.decode
 
 /-- Encode `BudgetPolicy` in a tag+payload form:
-    `0 ++ freeTier ++ actionCost ++ currentEpoch` for `bounded`. -/
+    `0 ++ freeTier ++ actionCost ++ currentEpoch ++ epochLength` for
+    `bounded`. -/
 def BudgetPolicy.encode : BudgetPolicy → Stream
-  | .bounded freeTier actionCost currentEpoch =>
+  | .bounded freeTier actionCost currentEpoch epochLength =>
       Encodable.encode (T := Nat) 0 ++
       Encodable.encode (T := Nat) freeTier ++
       Encodable.encode (T := Nat) actionCost ++
-      Encodable.encode (T := Nat) currentEpoch
+      Encodable.encode (T := Nat) currentEpoch ++
+      Encodable.encode (T := Nat) epochLength
 
 /-- Decode `BudgetPolicy` from its canonical tag+payload encoding. -/
 def BudgetPolicy.decode (s : Stream) : Except DecodeError (BudgetPolicy × Stream) :=
@@ -980,7 +982,10 @@ def BudgetPolicy.decode (s : Stream) : Except DecodeError (BudgetPolicy × Strea
         else
           match Encodable.decode (T := Nat) s₃ with
           | .ok (currentEpoch, s₄) =>
-            .ok (BudgetPolicy.mkBounded freeTier actionCost currentEpoch, s₄)
+            match Encodable.decode (T := Nat) s₄ with
+            | .ok (epochLength, s₅) =>
+              .ok (BudgetPolicy.mkBounded freeTier actionCost currentEpoch epochLength, s₅)
+            | .error e => .error e
           | .error e => .error e
       | .error e => .error e
     | .error e => .error e
@@ -1094,23 +1099,26 @@ theorem actorBudget_encode_injective
     precondition and reduces `mkBounded`'s `max actionCost 1` clamp
     to a no-op. -/
 theorem budgetPolicy_bounded_roundtrip
-    (freeTier actionCost currentEpoch : Nat) (rest : Stream)
+    (freeTier actionCost currentEpoch epochLength : Nat) (rest : Stream)
     (h_ft : freeTier < 256 ^ 8)
     (h_ac : actionCost < 256 ^ 8)
     (h_ce : currentEpoch < 256 ^ 8)
+    (h_el : epochLength < 256 ^ 8)
     (h_pos : 1 ≤ actionCost) :
     BudgetPolicy.decode
-        (BudgetPolicy.encode (.bounded freeTier actionCost currentEpoch) ++ rest)
-      = .ok (.bounded freeTier actionCost currentEpoch, rest) := by
+        (BudgetPolicy.encode (.bounded freeTier actionCost currentEpoch epochLength) ++ rest)
+      = .ok (.bounded freeTier actionCost currentEpoch epochLength, rest) := by
   unfold BudgetPolicy.encode BudgetPolicy.decode
   rw [show Encodable.encode (T := Nat) 0 ++
             Encodable.encode (T := Nat) freeTier ++
             Encodable.encode (T := Nat) actionCost ++
-            Encodable.encode (T := Nat) currentEpoch ++ rest =
+            Encodable.encode (T := Nat) currentEpoch ++
+            Encodable.encode (T := Nat) epochLength ++ rest =
           Encodable.encode (T := Nat) 0 ++
             (Encodable.encode (T := Nat) freeTier ++
               (Encodable.encode (T := Nat) actionCost ++
-                (Encodable.encode (T := Nat) currentEpoch ++ rest)))
+                (Encodable.encode (T := Nat) currentEpoch ++
+                  (Encodable.encode (T := Nat) epochLength ++ rest))))
       from by simp [List.append_assoc]]
   rw [nat_roundtrip 0 _ (by decide)]
   dsimp only
@@ -1120,7 +1128,9 @@ theorem budgetPolicy_bounded_roundtrip
   dsimp only
   have h_ne : actionCost ≠ 0 := by omega
   rw [if_neg h_ne]
-  rw [nat_roundtrip currentEpoch rest h_ce]
+  rw [nat_roundtrip currentEpoch _ h_ce]
+  dsimp only
+  rw [nat_roundtrip epochLength rest h_el]
   unfold BudgetPolicy.mkBounded
   rw [Nat.max_eq_left h_pos]
 
@@ -1130,26 +1140,26 @@ theorem budgetPolicy_bounded_roundtrip
     `actionCost ≥ 1` smart-constructor invariant on both sides. -/
 theorem budgetPolicy_encode_injective
     (p₁ p₂ : BudgetPolicy)
-    (h_b₁ : ∀ ft ac ce, p₁ = .bounded ft ac ce →
-              ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ 1 ≤ ac)
-    (h_b₂ : ∀ ft ac ce, p₂ = .bounded ft ac ce →
-              ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ 1 ≤ ac)
+    (h_b₁ : ∀ ft ac ce el, p₁ = .bounded ft ac ce el →
+              ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac)
+    (h_b₂ : ∀ ft ac ce el, p₂ = .bounded ft ac ce el →
+              ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac)
     (h : BudgetPolicy.encode p₁ = BudgetPolicy.encode p₂) :
     p₁ = p₂ := by
   cases p₁ with
-  | bounded ft₁ ac₁ ce₁ =>
+  | bounded ft₁ ac₁ ce₁ el₁ =>
     cases p₂ with
-    | bounded ft₂ ac₂ ce₂ =>
-      obtain ⟨hft₁, hac₁, hce₁, hpos₁⟩ := h_b₁ ft₁ ac₁ ce₁ rfl
-      obtain ⟨hft₂, hac₂, hce₂, hpos₂⟩ := h_b₂ ft₂ ac₂ ce₂ rfl
-      have r₁ := budgetPolicy_bounded_roundtrip ft₁ ac₁ ce₁ [] hft₁ hac₁ hce₁ hpos₁
-      have r₂ := budgetPolicy_bounded_roundtrip ft₂ ac₂ ce₂ [] hft₂ hac₂ hce₂ hpos₂
-      have h' : BudgetPolicy.encode (.bounded ft₁ ac₁ ce₁) ++ ([] : Stream)
-              = BudgetPolicy.encode (.bounded ft₂ ac₂ ce₂) ++ [] := by rw [h]
+    | bounded ft₂ ac₂ ce₂ el₂ =>
+      obtain ⟨hft₁, hac₁, hce₁, hel₁, hpos₁⟩ := h_b₁ ft₁ ac₁ ce₁ el₁ rfl
+      obtain ⟨hft₂, hac₂, hce₂, hel₂, hpos₂⟩ := h_b₂ ft₂ ac₂ ce₂ el₂ rfl
+      have r₁ := budgetPolicy_bounded_roundtrip ft₁ ac₁ ce₁ el₁ [] hft₁ hac₁ hce₁ hel₁ hpos₁
+      have r₂ := budgetPolicy_bounded_roundtrip ft₂ ac₂ ce₂ el₂ [] hft₂ hac₂ hce₂ hel₂ hpos₂
+      have h' : BudgetPolicy.encode (.bounded ft₁ ac₁ ce₁ el₁) ++ ([] : Stream)
+              = BudgetPolicy.encode (.bounded ft₂ ac₂ ce₂ el₂) ++ [] := by rw [h]
       rw [h'] at r₁
-      have heq : (Except.ok (BudgetPolicy.bounded ft₁ ac₁ ce₁, ([] : Stream))
+      have heq : (Except.ok (BudgetPolicy.bounded ft₁ ac₁ ce₁ el₁, ([] : Stream))
                   : Except DecodeError (BudgetPolicy × Stream))
-               = Except.ok (BudgetPolicy.bounded ft₂ ac₂ ce₂, []) :=
+               = Except.ok (BudgetPolicy.bounded ft₂ ac₂ ce₂ el₂, []) :=
         r₁.symm.trans r₂
       have hpair := Except.ok.inj heq
       exact (Prod.mk.injEq _ _ _ _).mp hpair |>.1

@@ -87,26 +87,15 @@ def tests : List TestCase :=
           assert ((withGenesisKeys ExtendedState.empty []).registry.isEmpty) "no keys, empty registry"
         | .error e => throw <| IO.userError e
     }
-  , { name := "checkConsistent and writeSidecarIfAbsent"
+  , { name := "writeSidecarIfAbsent and load"
     , body := do
         let log ← scratchLog
         let some keys := (parseEntries [s!"10:{keyA}"]).toOption
-          | throw <| IO.userError "parse"
-        let some other := (parseEntries [s!"10:{keyB}"]).toOption
           | throw <| IO.userError "parse"
         writeSidecarIfAbsent log []
         assert (!(← (sidecarPath log).pathExists)) "no keys, no sidecar"
         writeSidecarIfAbsent log keys
         assert (← (sidecarPath log).pathExists) "keys, sidecar written"
-        match ← checkConsistent log keys with
-        | .ok () => pure ()
-        | .error e => throw <| IO.userError s!"same keys refused: {e}"
-        match ← checkConsistent log other with
-        | .ok () => throw <| IO.userError "a different key accepted"
-        | .error _ => pure ()
-        match ← checkConsistent log [] with
-        | .ok () => throw <| IO.userError "dropping the keys accepted"
-        | .error _ => pure ()
         match ← load log with
         | .ok loaded => assertEq [(10, keyA)] (shown loaded) "auditor reload"
         | .error e => throw <| IO.userError e

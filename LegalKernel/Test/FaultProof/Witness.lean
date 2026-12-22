@@ -88,27 +88,9 @@ def tests : List TestCase :=
   , -- ===== L1AttestationSemantics definition + use =====
     { name := "L1AttestationSemantics API stable"
     , body := do
-        let _pin : ExtendedState → List LogEntry → StateCommit → Prop :=
+        let _pin : RuntimeConfig → ExtendedState → List LogEntry → StateCommit → Prop :=
           @L1AttestationSemantics
         pure ()
-    }
-  , -- ===== canonicalCommitAt is deterministic + total =====
-    { name := "canonicalCommitAt is deterministic"
-    , body := do
-        let genesis := ExtendedState.empty
-        let log : List LogEntry := []
-        let c₁ := canonicalCommitAt genesis log 0
-        let c₂ := canonicalCommitAt genesis log 0
-        assert (c₁ = c₂) "canonicalCommitAt is deterministic"
-    }
-  , { name := "canonicalCommitAt has 32-byte output"
-    , body := do
-        let genesis := ExtendedState.empty
-        let log : List LogEntry := []
-        let c := canonicalCommitAt genesis log 5
-        assertEq (expected := 32)
-                 (actual := c.size)
-                 "canonicalCommitAt is 32 bytes"
     }
   , -- ===== Concrete L1AttestationSemantics: positive-attestation
     -- always-implies-inequality (deployment assumption form) =====
@@ -122,10 +104,12 @@ def tests : List TestCase :=
         -- cross-stack verification (WU H.10.1).  Here we just
         -- confirm the predicate type-checks at a concrete commit.
         let genesis := ExtendedState.empty
+        let cfg : RuntimeConfig :=
+          { verify := Verify, policy := AuthorityPolicy.unrestricted, deploymentId := ByteArray.empty }
         let log : List LogEntry := []
         let sequencerRoot : StateCommit := ByteArray.empty
         let _sem_type : Prop :=
-          L1AttestationSemantics genesis log sequencerRoot
+          L1AttestationSemantics cfg genesis log sequencerRoot
         let _ := _sem_type
         pure ()
     }

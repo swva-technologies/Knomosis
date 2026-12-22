@@ -57,6 +57,11 @@ it is the largest remaining piece of the state-root swap.
     deployment's `.budgetPolicy` selects the branch, which is why that
     cell exists in the cell space at all.
 
+  * **The budget policy**, whose epoch the step advances before the
+    budget leg reads it.  `deriveBudgetPolicyCellValue` is that
+    advance over the proven cell, and the epoch-budget derivation
+    starts from the advanced policy.
+
   * **The balances**, for every variant that writes one — transfer,
     mint, reward, burn, deposit, withdraw, depositWithFee,
     topUpActionBudget, topUpActionBudgetFor, claimBudgetRefund,
@@ -149,7 +154,7 @@ def deriveNonceCellValue (preValue : ByteArray) : Option ByteArray :=
 
     The companion to `productionApplyBudget_expectsNonce_of_ne`, which
     says it moves nowhere else.  Together they are the whole footprint
-    of the nonce ledger, and neither is per-variant: `kernelOnlyApply`
+    of the nonce ledger, and neither is per-variant: `kernelCoreApply`
     advances the signer's nonce before it dispatches on the action at
     all. -/
 theorem productionApplyBudget_expectsNonce_signer
@@ -161,8 +166,8 @@ theorem productionApplyBudget_expectsNonce_signer
       = { next := es.nonces.next.insert st.signer
             (Authority.expectsNonce es st.signer + 1) } := by
     rw [h]
-    show (Disputes.kernelOnlyApply es (signedActionEntry st)).nonces = _
-    exact kernelOnlyApply_nonces es st
+    show (kernelCoreApply es st).nonces = _
+    exact kernelCoreApply_nonces es st
   show (productionApplyBudget es st idx).nonces.next[st.signer]?.getD 0 = _
   rw [h_n]
   show (es.nonces.next.insert st.signer _)[st.signer]?.getD 0 = _
@@ -249,7 +254,7 @@ theorem productionApplyBudget_epochBudgets_eq
     (es : ExtendedState) (st : SignedAction) (idx : Nat) :
     (productionApplyBudget es st idx).epochBudgets =
       (match es.budgetPolicy with
-       | .bounded freeTier actionCost currentEpoch =>
+       | .bounded freeTier actionCost currentEpoch _ =>
          if st.signer = Bridge.bridgeActor then
            budgetGrant st.signer st.action freeTier currentEpoch es.epochBudgets
          else
@@ -259,7 +264,7 @@ theorem productionApplyBudget_epochBudgets_eq
            | some ebs' => budgetGrant st.signer st.action freeTier currentEpoch ebs') := by
   unfold productionApplyBudget
   cases h_pol : es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch =>
+  | bounded freeTier actionCost currentEpoch epochLength =>
     simp only []
     by_cases h : st.signer = Bridge.bridgeActor
     · simp only [if_pos h]
@@ -269,8 +274,8 @@ theorem productionApplyBudget_epochBudgets_eq
       | none      =>
         show (productionApply es st idx).epochBudgets = _
         unfold productionApply
-        show (Disputes.kernelOnlyApply es (signedActionEntry st)).epochBudgets = _
-        rw [kernelOnlyApply_epochBudgets es st]
+        show (kernelCoreApply es st).epochBudgets = _
+        rw [kernelCoreApply_epochBudgets es st]
       | some ebs' => rfl
 
 /-- **The grant's effect on ONE actor's budget.**
@@ -342,7 +347,7 @@ def deriveEpochBudget (policy : Authority.BudgetPolicy)
     (signerPre targetPre : ActorBudget)
     (action : Action) (signer target : ActorId) : ActorBudget :=
   match policy with
-  | .bounded freeTier actionCost currentEpoch =>
+  | .bounded freeTier actionCost currentEpoch _ =>
     if signer = Bridge.bridgeActor then
       applyGrantAt action signer freeTier currentEpoch target targetPre
     else
@@ -376,7 +381,7 @@ theorem deriveEpochBudget_correct
   rw [productionApplyBudget_epochBudgets_eq es st idx]
   unfold deriveEpochBudget
   cases h_pol : es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch =>
+  | bounded freeTier actionCost currentEpoch epochLength =>
     simp only []
     by_cases h : st.signer = Bridge.bridgeActor
     · simp only [if_pos h]
@@ -484,20 +489,23 @@ theorem decode_epochBudgetCell (es : ExtendedState) (a : ActorId)
 
     The byte-level counterpart of `deriveEpochBudget_correct`: three
     proven cells in, one canonical cell value out, equal to what
-    `productionApplyBudget` leaves at the target.
+    `stepFunction` leaves at the target.  The policy cell is the
+    PRE-state's, so the epoch is advanced here before it is read.
 
     `Option` and fail-closed throughout, like the nonce's — a
     derivation that fell back to a default budget would hand an actor a
     fresh free tier, which is minting. -/
 def deriveEpochBudgetCellValue (policyValue signerValue targetValue : ByteArray)
-    (action : Action) (signer target : ActorId) : Option ByteArray :=
+    (action : Action) (signer : ActorId) (l2LogIndex : Nat) (target : ActorId) :
+    Option ByteArray :=
   match Encodable.decode (T := Authority.BudgetPolicy) policyValue.data.toList with
   | .ok (policy, []) =>
     match decodeEpochBudgetCellValue signerValue,
           decodeEpochBudgetCellValue targetValue with
     | some signerPre, some targetPre =>
         some (encodeEpochBudgetCellValue
-          (deriveEpochBudget policy signerPre targetPre action signer target))
+          (deriveEpochBudget (policy.advanceEpoch l2LogIndex) signerPre targetPre
+            action signer target))
     | _, _ => none
   | _ => none
 
@@ -509,10 +517,8 @@ def deriveEpochBudgetCellValue (policyValue signerValue targetValue : ByteArray)
     rather than an artefact: a zero action cost is a policy under which
     every actor has unlimited budget. -/
 theorem decode_budgetPolicyCell (es : ExtendedState)
-    (freeTier actionCost currentEpoch : Nat)
-    (h_pol : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
-    (h_ft : freeTier < 256 ^ 8) (h_ac : actionCost < 256 ^ 8)
-    (h_ce : currentEpoch < 256 ^ 8) (h_pos : 1 ≤ actionCost) :
+    (h_val : ∀ ft ac ce el, es.budgetPolicy = .bounded ft ac ce el →
+      ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac) :
     Encodable.decode (T := Authority.BudgetPolicy)
         (getCellValue es .budgetPolicy).data.toList
       = .ok (es.budgetPolicy, []) := by
@@ -523,32 +529,52 @@ theorem decode_budgetPolicyCell (es : ExtendedState)
       (T := Authority.BudgetPolicy) es.budgetPolicy).toArray).data.toList
       = Encodable.encode (T := Authority.BudgetPolicy) es.budgetPolicy := by
     simp
-  rw [h_list, h_pol]
-  show Encoding.BudgetPolicy.decode
-    (Encoding.BudgetPolicy.encode (.bounded freeTier actionCost currentEpoch)) = _
-  have h_nil : Encoding.BudgetPolicy.encode
-      (.bounded freeTier actionCost currentEpoch)
-      = Encoding.BudgetPolicy.encode
-        (.bounded freeTier actionCost currentEpoch) ++ [] :=
-    (List.append_nil _).symm
-  rw [h_nil, Encoding.budgetPolicy_bounded_roundtrip _ _ _ [] h_ft h_ac h_ce h_pos]
+  rw [h_list]
+  cases h_pol : es.budgetPolicy with
+  | bounded ft ac ce el =>
+    obtain ⟨h_ft, h_ac, h_ce, h_el, h_pos⟩ := h_val ft ac ce el h_pol
+    have h := Encoding.budgetPolicy_bounded_roundtrip ft ac ce el [] h_ft h_ac h_ce h_el h_pos
+    rw [List.append_nil] at h
+    exact h
+
+/-- The budget-policy cell after a step at log index `l2LogIndex`,
+    derived from its proven pre-value: the same policy with its epoch
+    advanced.  `none` on bytes that are not exactly one policy. -/
+def deriveBudgetPolicyCellValue (policyValue : ByteArray) (l2LogIndex : Nat) :
+    Option ByteArray :=
+  match Encodable.decode (T := Authority.BudgetPolicy) policyValue.data.toList with
+  | .ok (policy, []) => some (budgetPolicyCellValue (policy.advanceEpoch l2LogIndex))
+  | _                => none
+
+/-- **The verifier's budget-policy write is the sequencer's, in bytes.**
+    No action writes the policy, so the epoch advance is the whole of
+    the step's effect on it. -/
+theorem deriveBudgetPolicyCellValue_correct
+    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (h_val : ∀ ft ac ce el, es.budgetPolicy = .bounded ft ac ce el →
+      ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac) :
+    deriveBudgetPolicyCellValue (getCellValue es .budgetPolicy) idx
+      = some (getCellValue (stepFunction es st idx) .budgetPolicy) := by
+  unfold deriveBudgetPolicyCellValue
+  rw [decode_budgetPolicyCell es h_val, getCellValue_budgetPolicy']
+  unfold stepFunction
+  rw [productionApplyBudget_budgetPolicy]
+  rfl
 
 /-- **The verifier's epoch-budget write is the sequencer's, in bytes.**
 
     `deriveEpochBudget_correct` composed with the three cells' codecs:
     what an L1 derives from the proven `.budgetPolicy`, the proven
     `.epochBudget signer` and the target's own cell is byte-for-byte
-    what `productionApplyBudget` leaves at the target.
+    what `stepFunction` leaves at the target.
 
     The hypotheses are all CBE-head bounds plus the decoder's
     `1 ≤ actionCost` gate — deployment facts, not assumptions about the
     action or the party. -/
 theorem deriveEpochBudgetCellValue_correct
     (es : ExtendedState) (st : SignedAction) (idx : Nat) (a : ActorId)
-    (freeTier actionCost currentEpoch : Nat)
-    (h_pol : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
-    (h_ft : freeTier < 256 ^ 8) (h_ac : actionCost < 256 ^ 8)
-    (h_ce : currentEpoch < 256 ^ 8) (h_pos : 1 ≤ actionCost)
+    (h_val : ∀ ft ac ce el, es.budgetPolicy = .bounded ft ac ce el →
+      ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac)
     (h_se : (es.epochBudgets[st.signer]?.getD ActorBudget.empty).lastSeenEpoch
               < 256 ^ 8)
     (h_sb : (es.epochBudgets[st.signer]?.getD ActorBudget.empty).budgetBalance
@@ -559,16 +585,18 @@ theorem deriveEpochBudgetCellValue_correct
         (getCellValue es .budgetPolicy)
         (getCellValue es (.epochBudget st.signer))
         (getCellValue es (.epochBudget a))
-        st.action st.signer a
-      = some (getCellValue (productionApplyBudget es st idx) (.epochBudget a)) := by
+        st.action st.signer idx a
+      = some (getCellValue (stepFunction es st idx) (.epochBudget a)) := by
   unfold deriveEpochBudgetCellValue
-  rw [decode_budgetPolicyCell es freeTier actionCost currentEpoch h_pol
-        h_ft h_ac h_ce h_pos,
+  rw [decode_budgetPolicyCell es h_val,
       decode_epochBudgetCell es st.signer h_se h_sb,
       decode_epochBudgetCell es a h_te h_tb]
   show some (encodeEpochBudgetCellValue
-    (deriveEpochBudget es.budgetPolicy _ _ st.action st.signer a)) = _
-  rw [deriveEpochBudget_correct es st idx a]
+    (deriveEpochBudget (es.withAdvancedEpoch idx).budgetPolicy
+      ((es.withAdvancedEpoch idx).epochBudgets[st.signer]?.getD ActorBudget.empty)
+      ((es.withAdvancedEpoch idx).epochBudgets[a]?.getD ActorBudget.empty)
+      st.action st.signer a)) = _
+  rw [deriveEpochBudget_correct (es.withAdvancedEpoch idx) st idx a]
   rfl
 
 /-! ## Balance cells
@@ -1750,13 +1778,13 @@ theorem deriveRegistryCellValue_correct_replaceKey
       = getCellValue (productionApplyBudget es st idx) (.registry actor) := by
   obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_reg : (productionApplyBudget es st idx).registry
-      = (Disputes.kernelOnlyApply es (signedActionEntry st)).registry := by
+      = (kernelCoreApply es st).registry := by
     rw [h]; rfl
   show _ = (match (productionApplyBudget es st idx).registry[actor]? with
             | some pk => ByteArray.mk (Encodable.encode (T := ByteArray) pk).toArray
             | none    => ByteArray.empty)
   rw [h_reg]
-  unfold Disputes.kernelOnlyApply signedActionEntry
+  unfold kernelCoreApply
   rw [h_act]
   show _ = (match ((Authority.advanceNonce _ st.signer).registry.insert
               actor newKey)[actor]? with
@@ -1774,13 +1802,13 @@ theorem deriveRegistryCellValue_correct_registerIdentity
       = getCellValue (productionApplyBudget es st idx) (.registry actor) := by
   obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_reg : (productionApplyBudget es st idx).registry
-      = (Disputes.kernelOnlyApply es (signedActionEntry st)).registry := by
+      = (kernelCoreApply es st).registry := by
     rw [h]; rfl
   show _ = (match (productionApplyBudget es st idx).registry[actor]? with
             | some k => ByteArray.mk (Encodable.encode (T := ByteArray) k).toArray
             | none    => ByteArray.empty)
   rw [h_reg]
-  unfold Disputes.kernelOnlyApply signedActionEntry
+  unfold kernelCoreApply
   rw [h_act]
   show _ = (match ((Authority.advanceNonce _ st.signer).registry.insert
               actor pk)[actor]? with
@@ -1798,14 +1826,14 @@ theorem deriveDeclaredPolicyCellValue_correct
       = getCellValue (productionApplyBudget es st idx) (.localPolicy st.signer) := by
   obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_lp : (productionApplyBudget es st idx).localPolicies
-      = (Disputes.kernelOnlyApply es (signedActionEntry st)).localPolicies := by
+      = (kernelCoreApply es st).localPolicies := by
     rw [h]; rfl
   show _ = (match (productionApplyBudget es st idx).localPolicies[st.signer]? with
             | some p => ByteArray.mk
                           (Encodable.encode (T := Authority.LocalPolicy) p).toArray
             | none   => ByteArray.empty)
   rw [h_lp]
-  unfold Disputes.kernelOnlyApply signedActionEntry
+  unfold kernelCoreApply
   rw [h_act]
   show _ = (match ((Authority.advanceNonce _ st.signer).localPolicies.declare
               st.signer policy)[st.signer]? with
@@ -1860,14 +1888,14 @@ theorem deriveRevokedPolicyCellValue_correct
       = getCellValue (productionApplyBudget es st idx) (.localPolicy st.signer) := by
   obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_lp : (productionApplyBudget es st idx).localPolicies
-      = (Disputes.kernelOnlyApply es (signedActionEntry st)).localPolicies := by
+      = (kernelCoreApply es st).localPolicies := by
     rw [h]; rfl
   show _ = (match (productionApplyBudget es st idx).localPolicies[st.signer]? with
             | some p => ByteArray.mk
                           (Encodable.encode (T := Authority.LocalPolicy) p).toArray
             | none   => ByteArray.empty)
   rw [h_lp]
-  unfold Disputes.kernelOnlyApply signedActionEntry
+  unfold kernelCoreApply
   rw [h_act]
   show _ = (match ((Authority.advanceNonce _ st.signer).localPolicies.revoke
               st.signer)[st.signer]? with
@@ -2092,33 +2120,6 @@ def FaultProofAdjudicable : Action → Bool
   | .distributeOthers _ _ _   => false
   | .proportionalDilute _ _ _ => false
   | _                         => true
-
-/-- **An adjudicable, non-`withdraw` action's write set is static.**
-
-    So a verifier re-derives it from `(action, signer)` alone and
-    rejects any bundle naming a different set of cells. -/
-theorem writeCellsAt_eq_writeCells_of_adjudicable
-    (es : ExtendedState) (a : Action) (signer : ActorId)
-    (h_adj : FaultProofAdjudicable a = true)
-    (h_wd : ∀ r sender amount rcp, a ≠ .withdraw r sender amount rcp) :
-    a.writeCellsAt es signer = a.writeCells signer := by
-  refine Action.writeCellsAt_eq_writeCells es a signer h_wd ?_ ?_
-  · intro r excluded amount he
-    rw [he] at h_adj
-    exact absurd h_adj (by simp [FaultProofAdjudicable])
-  · intro r excluded amount he
-    rw [he] at h_adj
-    exact absurd h_adj (by simp [FaultProofAdjudicable])
-
-/-- ...and at `withdraw` it is the static set plus exactly the cell the
-    proven `.bridgeNextWdId` names, which is the one place a verifier
-    reads a cell to learn WHICH cell to write. -/
-theorem writeCellsAt_withdraw_from_proven_counter
-    (es : ExtendedState) (r : ResourceId) (sender : ActorId)
-    (amount : Amount) (rcp : LegalKernel.Bridge.EthAddress) (signer : ActorId) :
-    (Action.withdraw r sender amount rcp).writeCellsAt es signer =
-      (Action.withdraw r sender amount rcp).writeCells signer ++
-        [.bridgePending es.bridge.nextWdId] := rfl
 
 /-- The two bulk variants are the ONLY inadjudicable ones.
 

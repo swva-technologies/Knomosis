@@ -927,7 +927,8 @@ theorem applyVerdict_under_witness_succeeds
     have h_le : claimImpugnedIdx d.claim ≤ log.length := Nat.le_of_lt h_in_range
     have h_replay :
         replayPrefix P genesis log (claimImpugnedIdx d.claim) =
-          some (kernelOnlyReplay genesis (log.take (claimImpugnedIdx d.claim))) := by
+          some (FaultProof.stepReplay genesis 0
+            ((log.take (claimImpugnedIdx d.claim)).map (·.signedAction))) := by
       unfold replayPrefix
       rw [if_neg (Nat.not_lt.mpr h_le)]
     rw [h_replay]

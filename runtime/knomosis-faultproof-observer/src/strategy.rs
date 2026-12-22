@@ -26,7 +26,7 @@
 //!     Used in production.
 //!
 //! The observer's design philosophy: the **L2 kernel** (Lean
-//! `kernelOnlyReplay`) is the authoritative truth function.  The
+//! `runtimeReplay`) is the authoritative truth function.  The
 //! observer NEVER attempts to re-implement the truth function in
 //! Rust — that would re-introduce divergence risk between Rust and
 //! Lean.  Instead, the observer DELEGATES to a Lean subprocess for
@@ -59,7 +59,7 @@ use crate::game::{Claim, GameState, GameTransition, LogIndex, StateCommit, TurnS
 /// A truth oracle: given a `LogIndex`, return the canonical
 /// `StateCommit` at that index.  The observer DELEGATES truth
 /// computation to this trait rather than re-implementing the L2
-/// kernel's `commitExtendedState ∘ kernelOnlyReplay` in Rust.
+/// kernel's `commitExtendedState ∘ runtimeReplay` in Rust.
 ///
 /// # Errors
 ///
@@ -427,22 +427,6 @@ impl TruthOracle for SubprocessTruthOracle {
     }
 }
 
-/// One cell-proof entry within a [`TerminateBundle`].  Mirrors
-/// the JSON wire format the Lean side's
-/// `LegalKernel.Runtime.CellProofJson.formatCellProofJson` emits
-/// + the existing [`crate::submitter::CellProof`] struct.
-///
-/// We re-use [`crate::submitter::CellProof`] directly (since it
-/// already deserializes the same JSON shape with the same
-/// snake_case field names) so the bundle parser doesn't need a
-/// parallel type.
-///
-/// Note: this docstring is informational; the actual type used
-/// by [`TerminateBundle`] is [`crate::submitter::CellProof`].
-#[doc(hidden)]
-#[allow(dead_code)]
-pub(crate) struct _TerminateBundleCellProofDocsAnchor;
-
 /// A canonical bundle of inputs the off-chain observer submits
 /// to `KnomosisFaultProofGame.terminateOnSingleStep` on L1.
 ///
@@ -468,8 +452,8 @@ pub(crate) struct _TerminateBundleCellProofDocsAnchor;
 ///   * `expected_post_commit` — the Lean-computed step-VM hash
 ///     for the step.  Under the production keccak256 binding,
 ///     this byte-equals what `KnomosisStepVM.executeStep` returns.
-///   * `cell_proofs` — cell-proof bundle for the action's
-///     required cells, witnessed by the pre-state.
+///   * `opened_cells`, `gap_mask`, `siblings` — the step's multiproof
+///     against the pre-state root.
 #[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct TerminateBundle {
     /// Operator-supplied identifier (e.g. `"log[7]"`).  Free-form;
@@ -511,9 +495,8 @@ pub struct TerminateBundle {
     /// The step's FRONTIER: every cell it opens, with its proven
     /// PRE-state value, in path order.
     ///
-    /// Replaced a `policy_opening` + `cell_proofs` pair.  The
-    /// read-only budget-policy cell is IN here rather than beside it —
-    /// under a multiproof a read is a write of the same value — and a
+    /// The budget-policy cell is in it on every step, because the
+    /// epoch may advance.  A
     /// cell the step writes twice (a self-transfer, which anyone can
     /// submit) appears ONCE, because every opening is against the same
     /// root and the second carried no information the first did not.

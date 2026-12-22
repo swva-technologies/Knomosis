@@ -9,7 +9,7 @@
 
 /-
 LegalKernel.Test.FaultProof.Transcript — value-level tests for the
-transcript machinery: applyCellWrites_to_state, extractRequiredCells,
+transcript machinery: extractRequiredCells,
 Action.requiredCellProofs, NonMembershipProof, isLegalTranscript,
 chainKernelStepApplyFromLog.
 -/

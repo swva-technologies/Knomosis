@@ -111,7 +111,7 @@ def es0 : ExtendedState :=
   , bridge        := BridgeState.empty
   , localPolicies := LocalPolicies.empty
   , epochBudgets  := EpochBudgetState.empty
-  , budgetPolicy  := .bounded 100 1 1 }
+  , budgetPolicy  := .bounded 100 1 1 0 }
 
 /-- Build a `RuntimeState` with the test fixture pre-populated. -/
 def mkRuntimeState (path : System.FilePath) : RuntimeState :=

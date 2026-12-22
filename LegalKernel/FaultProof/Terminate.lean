@@ -96,7 +96,7 @@ call: that takes the state, and the only state-keyed cell an
 adjudicable action writes is `withdraw`'s pending entry, keyed by the
 PRE-state's counter — which is itself a proven cell. -/
 
-/-- The cells a step writes, as a function of the action, the signer
+/-- The cells an action writes, as a function of the action, the signer
     and the proven `.bridgeNextWdId` pre-value. -/
 def verifierWriteCells (a : Action) (signer : ActorId) (nextWdIdPre : Nat) :
     List CellTag :=
@@ -106,8 +106,8 @@ def verifierWriteCells (a : Action) (signer : ActorId) (nextWdIdPre : Nat) :
      | _                 => [])
 
 /-- **The verifier's cell list is the complete one.**  For every
-    adjudicable action, deriving from the proven counter reaches
-    exactly `Action.writeCellsAt` — so the check against the submitted
+    adjudicable action, the budget policy and the cells derived from
+    the proven counter are exactly `Action.writeCellsAt` — so the check against the submitted
     bundle is a check against completeness, not against a weaker
     static declaration.
 
@@ -116,7 +116,7 @@ def verifierWriteCells (a : Action) (signer : ActorId) (nextWdIdPre : Nat) :
 theorem verifierWriteCells_eq_writeCellsAt
     (es : ExtendedState) (a : Action) (signer : ActorId)
     (h : FaultProofAdjudicable a = true) :
-    verifierWriteCells a signer es.bridge.nextWdId = a.writeCellsAt es signer := by
+    .budgetPolicy :: verifierWriteCells a signer es.bridge.nextWdId = a.writeCellsAt es signer := by
   unfold verifierWriteCells Action.writeCellsAt Action.stateWriteCells
   cases a with
   | withdraw r sender amount rcp => rfl
@@ -219,7 +219,7 @@ def derivedCellValue (read : CellValueReader) (policyValue : ByteArray)
   | .epochBudget target =>
     match read (.epochBudget signer), read t with
     | some signerValue, some targetValue =>
-      deriveEpochBudgetCellValue policyValue signerValue targetValue a signer target
+      deriveEpochBudgetCellValue policyValue signerValue targetValue a signer l2LogIndex target
     | _, _ => none
   | .registry _ =>
     match a with
@@ -258,6 +258,7 @@ def derivedCellValue (read : CellValueReader) (policyValue : ByteArray)
     match read t with
     | none   => none
     | some v => deriveNextWdIdCellValue v
+  | .budgetPolicy => deriveBudgetPolicyCellValue policyValue l2LogIndex
   -- No adjudicable action writes any other cell kind; a bundle
   -- naming one fails the shape check before reaching here.
   | _ => none
@@ -322,10 +323,9 @@ differences are all consequences of that one change:
   * a cell's pre-value is read BY CELL rather than by first
     occurrence, because there is exactly one opening per cell —
     `preStateValueAt`'s rule has nothing left to disambiguate;
-  * the read-only budget-policy cell stops being special.  It joins
-    the frontier as a cell written to its own value, so it needs no
-    separate walk and no separate verification path.  A read is a
-    write of the same value.
+  * the budget-policy cell is one more written cell.  Every step may
+    advance its epoch, so it joins the frontier with a derived value
+    like the rest.
 -/
 
 /-- A multiproof bundle: the cells it opens with their PRE-state
@@ -403,13 +403,9 @@ def multiFrontierOfWith (H : ByteArray → ByteArray) (a : Action) (signer : Act
     (nextWdIdPre : Nat) : List CellTag :=
   frontierOfWith H (.budgetPolicy :: verifierWriteCells a signer nextWdIdPre)
 
-/-- The cells a step's bundle must open: the written ones plus the
-    read-only budget policy, deduplicated and in path order.
-
-    The policy cell is IN the frontier rather than beside it.  Under
-    the chained fold it needed its own opening and its own walk
-    because it is a read among writes; here a read is a write of the
-    same value, so it is one more cell. -/
+/-- The cells a step's bundle must open: the budget policy, whose epoch
+    the step may advance, and the cells the action writes,
+    deduplicated and in path order. -/
 def multiFrontierOf (a : Action) (signer : ActorId) (nextWdIdPre : Nat) :
     List CellTag :=
   multiFrontierOfWith hashBytes a signer nextWdIdPre
@@ -442,16 +438,12 @@ def verifierPostRootMultiWith (H : ByteArray → ByteArray) (preRoot : StateComm
             expected.filterMap (fun t =>
               (bundleValueAt b t).map (fun v => (smtCellKeyWith H t, cellLeafWith H t v)))
           -- The POST side: the same cells, with values DERIVED rather
-          -- than submitted.  The policy cell is a read, so it keeps
-          -- its value; every other cell takes the step's result.
+          -- than submitted.
           let postOpened : List OpenedLeaf :=
             expected.filterMap (fun t =>
-              if t = .budgetPolicy then
-                (bundleValueAt b t).map (fun v => (smtCellKeyWith H t, cellLeafWith H t v))
-              else
-                (derivedCellValue (bundleValueAt b) policyValue a signer
-                  l2LogIndex plan t).map
-                  (fun v => (smtCellKeyWith H t, cellLeafWith H t v)))
+              (derivedCellValue (bundleValueAt b) policyValue a signer
+                l2LogIndex plan t).map
+                (fun v => (smtCellKeyWith H t, cellLeafWith H t v)))
           if preOpened.length ≠ expected.length then none
           else if postOpened.length ≠ expected.length then none
           else
@@ -618,7 +610,7 @@ theorem mem_multiFrontierOf_of_writeCells (es : ExtendedState) (st : SignedActio
   mem_frontierOf_of_mem _ h_inj t
     (List.mem_cons_of_mem _ (List.mem_append_left _ h))
 
-/-- The read-only budget-policy cell is always opened — it leads the
+/-- The budget-policy cell is always opened — it leads the
     frontier's source list, which is what makes an empty bundle a
     shape failure rather than a vacuous success. -/
 theorem budgetPolicy_mem_multiFrontierOf (es : ExtendedState) (st : SignedAction)
@@ -753,7 +745,7 @@ enough to name the theorem that applies.
 
 /-- **What frontier membership says about a cell.**
 
-    Once the read-only policy cell is excluded, a tag the frontier
+    The policy cell aside, a tag the frontier
     opens is either a cell the action DECLARES it writes or
     `withdraw`'s state-keyed pending entry — the one cell whose key is
     a function of the pre-state rather than of the action.
@@ -948,12 +940,13 @@ theorem plannedBalanceAt_correct (es : ExtendedState) (st : SignedAction) (idx :
 
     §4 step 3's statement for the whole cell space: what an L1 computes
     from PROVEN pre-values and the action's own fields is byte-for-byte
-    what `productionApplyBudget` leaves in the cell — with no access to
+    what `stepFunction` leaves in the cell — with no access to
     the post-state anywhere in the derivation.
 
-    The budget-policy cell is excluded because it is a READ: the
-    verifier keeps its value rather than deriving one, which is what
-    lets a read join the frontier as a write of the same value.
+    The budget-policy cell is among them: the step advances its epoch
+    before anything reads it, so its post-value is
+    `deriveBudgetPolicyCellValue` and the epoch-budget derivation
+    starts from the advanced policy.
 
     Two hypotheses carry the state's well-formedness.
     `CanonicalBounds` supplies every CBE width bound the decoders need
@@ -969,29 +962,31 @@ theorem derivedCellValue_correct (es : ExtendedState) (st : SignedAction) (idx :
       verifierWriteCells st.action st.signer es.bridge.nextWdId))
     (t : CellTag)
     (h_mem : t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId)
-    (h_ne : t ≠ .budgetPolicy)
     (plan : List ((ResourceId × ActorId) × Nat))
     (h_plan : plannedBalances (stateBalanceReader es) st.action st.signer = some plan) :
     derivedCellValue (bundleValueAt (stepMultiBundle es st))
         (getCellValue es .budgetPolicy) st.action st.signer idx plan t
-      = some (getCellValue (productionApplyBudget es st idx) t) := by
+      = some (getCellValue (stepFunction es st idx) t) := by
+  -- The advance changes the policy alone, so every other derivation is
+  -- the production advance's, read from the advanced state.
+  let es₀ := es.withAdvancedEpoch idx
   cases t with
   | balance r x =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem h_ne with h | ⟨h_eq, _⟩
+      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
       · show (plannedBalanceAt plan r x).map
               (fun v => ByteArray.mk (Encoding.encodeAmount v).toArray) = _
-        rw [plannedBalanceAt_correct es st idx r x h plan h_plan]
+        rw [plannedBalanceAt_correct es₀ st idx r x h plan h_plan]
         rfl
       · exact absurd h_eq (by simp)
   | nonce x =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem h_ne with h | ⟨h_eq, _⟩
+      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
       · have hx : x = st.signer := nonce_eq_signer _ _ _ h
         subst hx
         show (match bundleValueAt (stepMultiBundle es st) (.nonce st.signer) with
               | none   => none
               | some v => deriveNonceCellValue v) = _
         rw [bundleValueAt_stepMultiBundle es st _ h_mem]
-        exact deriveNonceCellValue_correct es st idx
+        exact deriveNonceCellValue_correct es₀ st idx
           (expectsNonce_lt_of_canonicalBounds es st.signer h_bounds)
       · exact absurd h_eq (by simp)
   | epochBudget target =>
@@ -999,23 +994,18 @@ theorem derivedCellValue_correct (es : ExtendedState) (st : SignedAction) (idx :
                   bundleValueAt (stepMultiBundle es st) (.epochBudget target) with
             | some signerValue, some targetValue =>
               deriveEpochBudgetCellValue (getCellValue es .budgetPolicy)
-                signerValue targetValue st.action st.signer target
+                signerValue targetValue st.action st.signer idx target
             | _, _ => none) = _
       rw [bundleValueAt_stepMultiBundle es st (.epochBudget st.signer)
             (mem_multiFrontierOf_of_writeCells es st h_inj _
               (epochBudget_signer_mem _ _)),
           bundleValueAt_stepMultiBundle es st (.epochBudget target) h_mem]
-      cases h_pol : es.budgetPolicy with
-      | bounded ft ac ce =>
-        obtain ⟨h_ft, h_ac, h_ce⟩ :=
-          budgetPolicy_bounded_of_canonicalBounds es ft ac ce h_pol h_bounds
-        have h_pos : 1 ≤ ac := (h_bounds.bp_val ft ac ce h_pol).2.2.2
-        obtain ⟨h_se, h_sb⟩ := actorBudget_bounded_of_canonicalBounds es st.signer h_bounds
-        obtain ⟨h_te, h_tb⟩ := actorBudget_bounded_of_canonicalBounds es target h_bounds
-        exact deriveEpochBudgetCellValue_correct es st idx target ft ac ce h_pol
-          h_ft h_ac h_ce h_pos h_se h_sb h_te h_tb
+      obtain ⟨h_se, h_sb⟩ := actorBudget_bounded_of_canonicalBounds es st.signer h_bounds
+      obtain ⟨h_te, h_tb⟩ := actorBudget_bounded_of_canonicalBounds es target h_bounds
+      exact deriveEpochBudgetCellValue_correct es st idx target h_bounds.bp_val
+        h_se h_sb h_te h_tb
   | registry x =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem h_ne with h | ⟨h_eq, _⟩
+      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
       · rcases registry_cases _ _ _ h with ⟨k, h_act⟩ | ⟨pk, h_act⟩
         · show (match st.action with
                 | .replaceKey _ key      => some (deriveRegistryCellValue key)
@@ -1023,17 +1013,17 @@ theorem derivedCellValue_correct (es : ExtendedState) (st : SignedAction) (idx :
                 | _                      => none) = _
           rw [h_act]
           exact congrArg some
-            (deriveRegistryCellValue_correct_replaceKey es st idx x k h_act)
+            (deriveRegistryCellValue_correct_replaceKey es₀ st idx x k h_act)
         · show (match st.action with
                 | .replaceKey _ key      => some (deriveRegistryCellValue key)
                 | .registerIdentity _ p  => some (deriveRegistryCellValue p)
                 | _                      => none) = _
           rw [h_act]
           exact congrArg some
-            (deriveRegistryCellValue_correct_registerIdentity es st idx x pk h_act)
+            (deriveRegistryCellValue_correct_registerIdentity es₀ st idx x pk h_act)
       · exact absurd h_eq (by simp)
   | localPolicy x =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem h_ne with h | ⟨h_eq, _⟩
+      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
       · obtain ⟨hx, hcase⟩ := localPolicy_cases _ _ _ h
         subst hx
         rcases hcase with ⟨p, h_act⟩ | h_act
@@ -1042,16 +1032,16 @@ theorem derivedCellValue_correct (es : ExtendedState) (st : SignedAction) (idx :
                 | .revokeLocalPolicy    => some deriveRevokedPolicyCellValue
                 | _                     => none) = _
           rw [h_act]
-          exact congrArg some (deriveDeclaredPolicyCellValue_correct es st idx p h_act)
+          exact congrArg some (deriveDeclaredPolicyCellValue_correct es₀ st idx p h_act)
         · show (match st.action with
                 | .declareLocalPolicy q => some (deriveDeclaredPolicyCellValue q)
                 | .revokeLocalPolicy    => some deriveRevokedPolicyCellValue
                 | _                     => none) = _
           rw [h_act]
-          exact congrArg some (deriveRevokedPolicyCellValue_correct es st idx h_act)
+          exact congrArg some (deriveRevokedPolicyCellValue_correct es₀ st idx h_act)
       · exact absurd h_eq (by simp)
   | bridgeConsumed d =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem h_ne with h | ⟨h_eq, _⟩
+      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
       · rcases bridgeConsumed_cases _ _ _ h with ⟨r, rcp, amt, h_act⟩ |
           ⟨r, rcp, pa, ua, pam, bg, sa, h_act⟩
         · show (match st.action with
@@ -1066,7 +1056,7 @@ theorem derivedCellValue_correct (es : ExtendedState) (st : SignedAction) (idx :
                 | _ => none) = _
           rw [h_act]
           exact congrArg some
-            (deriveConsumedCellValue_correct_deposit es st idx r rcp amt d h_act)
+            (deriveConsumedCellValue_correct_deposit es₀ st idx r rcp amt d h_act)
         · show (match st.action with
                 | .deposit r' _ amount _ =>
                   some (deriveConsumedCellValue
@@ -1079,11 +1069,11 @@ theorem derivedCellValue_correct (es : ExtendedState) (st : SignedAction) (idx :
                 | _ => none) = _
           rw [h_act]
           exact congrArg some
-            (deriveConsumedCellValue_correct_depositWithFee es st idx r rcp pa ua pam
+            (deriveConsumedCellValue_correct_depositWithFee es₀ st idx r rcp pa ua pam
               bg d sa h_act)
       · exact absurd h_eq (by simp)
   | bridgePending w =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem h_ne with h | ⟨h_eq, r, s, amt, rcp, h_act⟩
+      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, r, s, amt, rcp, h_act⟩
       · exact absurd h (by cases st.action <;> simp [Action.writeCells])
       · injection h_eq with hw
         subst hw
@@ -1094,19 +1084,19 @@ theorem derivedCellValue_correct (es : ExtendedState) (st : SignedAction) (idx :
                   , l2LogIndex := idx, wdId := es.bridge.nextWdId })
               | _ => none) = _
         rw [h_act]
-        exact congrArg some (derivePendingCellValue_correct es st idx r s amt rcp h_act)
+        exact congrArg some (derivePendingCellValue_correct es₀ st idx r s amt rcp h_act)
   | bridgeNextWdId =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem h_ne with h | ⟨h_eq, _⟩
+      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
       · obtain ⟨r, s, amt, rcp, h_act⟩ := bridgeNextWdId_cases _ _ h
         show (match bundleValueAt (stepMultiBundle es st) .bridgeNextWdId with
               | none   => none
               | some v => deriveNextWdIdCellValue v) = _
         rw [bundleValueAt_stepMultiBundle es st _ h_mem]
-        exact deriveNextWdIdCellValue_correct es st idx r s amt rcp h_act h_bounds.bs_nxt
+        exact deriveNextWdIdCellValue_correct es₀ st idx r s amt rcp h_act h_bounds.bs_nxt
       · exact absurd h_eq (by simp)
-  | budgetPolicy => exact absurd rfl h_ne
+  | budgetPolicy => exact deriveBudgetPolicyCellValue_correct es st idx h_bounds.bp_val
   | _ =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem h_ne with h | ⟨h_eq, _⟩
+      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
       · exact absurd h (by cases st.action <;> simp [Action.writeCells])
       · exact absurd h_eq (by simp)
 
@@ -1160,13 +1150,7 @@ theorem plannedBalances_stateBalanceReader_isSome (es : ExtendedState)
     `derivedCellValue_correct` lifted from one cell to the whole
     frontier, in exactly the shape `verifierPostRootMulti` builds:
     the `filterMap` never drops (so the length check passes) and each
-    surviving leaf is the leaf the post-state gives that cell.
-
-    The policy cell takes the other branch and needs its own
-    argument — it is a READ, so the verifier keeps the submitted
-    pre-value rather than deriving one, and that is correct precisely
-    because no action writes it
-    (`productionApplyBudget_budgetPolicy`). -/
+    surviving leaf is the leaf the post-state gives that cell. -/
 theorem postOpened_eq_openedOf (es : ExtendedState) (st : SignedAction) (idx : Nat)
     (h_bounds : ExtendedState.CanonicalBounds es)
     (h_inj : KeyInjectiveOn (.budgetPolicy ::
@@ -1174,39 +1158,20 @@ theorem postOpened_eq_openedOf (es : ExtendedState) (st : SignedAction) (idx : N
     (plan : List ((ResourceId × ActorId) × Nat))
     (h_plan : plannedBalances (stateBalanceReader es) st.action st.signer = some plan) :
     (multiFrontierOf st.action st.signer es.bridge.nextWdId).filterMap (fun t =>
-        if t = .budgetPolicy then
-          (bundleValueAt (stepMultiBundle es st) t).map
-            (fun v => (smtCellKey t, cellLeaf t v))
-        else
-          (derivedCellValue (bundleValueAt (stepMultiBundle es st))
-            (getCellValue es .budgetPolicy) st.action st.signer idx plan t).map
-            (fun v => (smtCellKey t, cellLeaf t v)))
-      = openedOf (productionApplyBudget es st idx)
+        (derivedCellValue (bundleValueAt (stepMultiBundle es st))
+          (getCellValue es .budgetPolicy) st.action st.signer idx plan t).map
+          (fun v => (smtCellKey t, cellLeaf t v)))
+      = openedOf (stepFunction es st idx)
           (multiFrontierOf st.action st.signer es.bridge.nextWdId) := by
   have h_each : ∀ t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId,
-      (if t = .budgetPolicy then
-          (bundleValueAt (stepMultiBundle es st) t).map
-            (fun v => (smtCellKey t, cellLeaf t v))
-        else
-          (derivedCellValue (bundleValueAt (stepMultiBundle es st))
-            (getCellValue es .budgetPolicy) st.action st.signer idx plan t).map
-            (fun v => (smtCellKey t, cellLeaf t v)))
+      (derivedCellValue (bundleValueAt (stepMultiBundle es st))
+          (getCellValue es .budgetPolicy) st.action st.signer idx plan t).map
+          (fun v => (smtCellKey t, cellLeaf t v))
       = some (smtCellKey t,
-          cellLeaf t (getCellValue (productionApplyBudget es st idx) t)) := by
+          cellLeaf t (getCellValue (stepFunction es st idx) t)) := by
     intro t ht
-    by_cases h_bp : t = .budgetPolicy
-    · subst h_bp
-      rw [if_pos rfl, bundleValueAt_stepMultiBundle es st _ ht]
-      -- The policy cell is a READ: no action writes it, so the
-      -- pre-value IS the post-value.
-      show some (smtCellKey CellTag.budgetPolicy,
-        cellLeaf CellTag.budgetPolicy (getCellValue es .budgetPolicy)) = _
-      rw [show getCellValue es CellTag.budgetPolicy
-            = getCellValue (productionApplyBudget es st idx) CellTag.budgetPolicy from by
-          simp [getCellValue, productionApplyBudget_budgetPolicy es st idx]]
-    · rw [if_neg h_bp,
-        derivedCellValue_correct es st idx h_bounds h_inj t ht h_bp plan h_plan]
-      rfl
+    rw [derivedCellValue_correct es st idx h_bounds h_inj t ht plan h_plan]
+    rfl
   rw [openedOf_eq]
   generalize multiFrontierOf st.action st.signer es.bridge.nextWdId = ts at h_each ⊢
   induction ts with
@@ -1242,32 +1207,32 @@ theorem stepMultiFold_eq_commit_post (es : ExtendedState) (st : SignedAction) (i
     (h_adj : FaultProofAdjudicable st.action = true)
     (h_inj : KeyInjectiveOn (.budgetPolicy ::
       verifierWriteCells st.action st.signer es.bridge.nextWdId))
-    (h_complete : WriteSetComplete es (productionApplyBudget es st idx)
+    (h_complete : WriteSetComplete es (stepFunction es st idx)
       st.action st.signer)
     (h_bd : BitsDistinctBelow smtDepth (stateCellEntries es))
     (h_bd' : BitsDistinctBelow smtDepth
-      (stateCellEntries (productionApplyBudget es st idx)))
+      (stateCellEntries (stepFunction es st idx)))
     (h_key : ∀ t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId,
-      ∀ u ∈ stateCellTags (productionApplyBudget es st idx),
+      ∀ u ∈ stateCellTags (stepFunction es st idx),
       smtCellKey u = smtCellKey t → u = t) :
     multiWalk smtDepth
-        (openedOf (productionApplyBudget es st idx)
+        (openedOf (stepFunction es st idx)
           (multiFrontierOf st.action st.signer es.bridge.nextWdId))
         (multiSiblings smtDepth (stateCellEntries es)
           (openedOf es (multiFrontierOf st.action st.signer es.bridge.nextWdId)))
-      = some (commitExtendedState (productionApplyBudget es st idx), []) := by
+      = some (commitExtendedState (stepFunction es st idx), []) := by
   -- The step moves no cell the frontier does not open: `WriteSetComplete`
   -- gives that away from the declared write set, and the frontier
   -- contains the declared write set.
   have h_agree : ∀ t : CellTag,
       t ∉ multiFrontierOf st.action st.signer es.bridge.nextWdId →
-      getCellValue (productionApplyBudget es st idx) t = getCellValue es t := by
+      getCellValue (stepFunction es st idx) t = getCellValue es t := by
     intro t ht
     refine h_complete t (fun h_w => ht ?_)
-    refine mem_frontierOf_of_mem _ h_inj t (List.mem_cons_of_mem _ ?_)
+    refine mem_frontierOf_of_mem _ h_inj t ?_
     rw [verifierWriteCells_eq_writeCellsAt es st.action st.signer h_adj]
     exact h_w
-  refine multiFold_eq_commit_post es (productionApplyBudget es st idx) _ ?_
+  refine multiFold_eq_commit_post es (stepFunction es st idx) _ ?_
     (agreeOffOpened_openedOf es _ _ h_agree) h_bd h_bd'
     (leavesCoherent_openedOf _ _ h_bd' h_key)
     (bitsDistinctBelow_openedOf _ _ (frontierOf_keys_nodup _))

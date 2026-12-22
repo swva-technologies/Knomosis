@@ -58,7 +58,7 @@ def es0 : ExtendedState :=
   , bridge        := BridgeState.empty
   , localPolicies := LocalPolicies.empty
   , epochBudgets  := EpochBudgetState.empty
-  , budgetPolicy  := .bounded 100 1 1 }
+  , budgetPolicy  := .bounded 100 1 1 0 }
 
 /-- A `RuntimeState` over `es0`. -/
 def mkRuntimeState (path : System.FilePath) : RuntimeState :=
@@ -90,7 +90,7 @@ def transferStepMatchesRuntime : TestCase := {
     | .ok pr =>
       -- Replay the SAME entry through the extract-events step.
       match extractEventsStepWith mockVerify testDeploymentId policy
-              rs.state rs.prevHash pr.entry rs.logIndex 0 with
+              rs.state rs.prevHash pr.entry rs.logIndex with
       | .error err => throw <| IO.userError s!"extractEventsStepWith failed: {repr err}"
       | .ok (newState, events) =>
         -- (1) Events are byte-identical to the runtime's.
@@ -111,7 +111,7 @@ where
 
 /-- A bridge `deposit` emits a `depositCredited` event — proving the
     step uses the FULL admission path (`apply_bridge_admissible_with_budget`),
-    not `kernelOnlyApply` (which would skip the bridge sub-state and
+    not the kernel leg alone (which would skip the bridge sub-state and
     drop the bridge event). -/
 def depositEmitsBridgeEvent : TestCase := {
   name := "GP.6.3: extractEventsStepWith emits the bridge depositCredited event"
@@ -124,7 +124,7 @@ def depositEmitsBridgeEvent : TestCase := {
     | .error e => throw <| IO.userError s!"runtime rejected deposit: {repr e}"
     | .ok pr =>
       match extractEventsStepWith mockVerify testDeploymentId policy
-              rs.state rs.prevHash pr.entry rs.logIndex 0 with
+              rs.state rs.prevHash pr.entry rs.logIndex with
       | .error err => throw <| IO.userError s!"extractEventsStepWith failed: {repr err}"
       | .ok (_, events) =>
         assertEq pr.events events "deposit: extracted events match runtime"
@@ -149,7 +149,7 @@ def twoStepChainMatchesRuntime : TestCase := {
     | .ok pr1 =>
       -- Extract step 1.
       match extractEventsStepWith mockVerify testDeploymentId policy
-              rs0.state rs0.prevHash pr1.entry 0 0 with
+              rs0.state rs0.prevHash pr1.entry 0 with
       | .error err => throw <| IO.userError s!"extract step 1 failed: {repr err}"
       | .ok (state1, ev1) =>
         assertEq pr1.events ev1 "step-1 events match runtime"
@@ -159,7 +159,7 @@ def twoStepChainMatchesRuntime : TestCase := {
         | .error e => throw <| IO.userError s!"step 2 rejected: {repr e}"
         | .ok pr2 =>
           match extractEventsStepWith mockVerify testDeploymentId policy
-                  state1 (LogEntry.hash pr1.entry) pr2.entry 1 0 with
+                  state1 (LogEntry.hash pr1.entry) pr2.entry 1 with
           | .error err => throw <| IO.userError s!"extract step 2 failed: {repr err}"
           | .ok (_, ev2) =>
             assertEq pr2.events ev2 "step-2 events match runtime"
@@ -184,7 +184,7 @@ def chainBrokenRejected : TestCase := {
       -- is expected): the chain check must fire.
       let wrongPrev : ContentHash := hashStream [0xDE, 0xAD, 0xBE, 0xEF]
       match extractEventsStepWith mockVerify testDeploymentId policy
-              rs.state wrongPrev pr.entry 0 0 with
+              rs.state wrongPrev pr.entry 0 with
       | .error (.chainBroken i) => assertEq (0 : Nat) i "chainBroken at idx 0"
       | .error other => throw <| IO.userError s!"expected chainBroken, got {repr other}"
       | .ok _ => throw <| IO.userError "expected chainBroken, but step succeeded"
@@ -195,14 +195,14 @@ where
     if (← p.pathExists) then IO.FS.removeFile p
 
 /-- API stability: `extractEventsStepWith` keeps its call signature
-    (applied form, since `epochLength` is a defaulted parameter). -/
+    (applied form, since `pricing` is a defaulted parameter). -/
 def extractStepApiStable : TestCase := {
   name := "GP.6.3: extractEventsStepWith API stable"
   body := do
     let entry : LogEntry :=
       ⟨zeroHash, mkSignedAction (.transfer 1 10 0 0) 10 es0, zeroHash⟩
     let _result : Except ReplayError (ExtendedState × List Event) :=
-      extractEventsStepWith mockVerify ByteArray.empty policy es0 zeroHash entry 0 0
+      extractEventsStepWith mockVerify ByteArray.empty policy es0 zeroHash entry 0
     pure ()
 }
 
@@ -212,10 +212,10 @@ def stateAgreementApiStable : TestCase := {
   body := do
     let _proof : ∀ (verify : PublicKey → ByteArray → Signature → Bool)
         (d : ByteArray) (P : AuthorityPolicy) (state : ExtendedState)
-        (prevHash : ContentHash) (e : LogEntry) (idx : Nat) (epochLength : Nat),
-        (extractEventsStepWith verify d P state prevHash e idx epochLength).map Prod.fst =
-        replayStepWith verify d P state prevHash e idx epochLength :=
-      extractEventsStepWith_state_eq_replayStepWith
+        (prevHash : ContentHash) (e : LogEntry) (idx : Nat) (pricing : BudgetPricing),
+        (extractEventsStepWith verify d P state prevHash e idx pricing).map Prod.fst =
+        replayStepWith verify d P state prevHash e idx pricing :=
+      @extractEventsStepWith_state_eq_replayStepWith
     pure ()
 }
 

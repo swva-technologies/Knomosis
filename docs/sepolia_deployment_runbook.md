@@ -344,19 +344,13 @@ With no genesis key at all the launcher warns, and nothing signed is admitted.
 Daemon roles + the exact per-daemon flags are in
 `docs/dev_history/rust_host_runtime_plan.md` and each crate's `--help`.
 
-**Budget policy — default OFF (ungated), which Licio needs.** By default the
-launcher passes **no** budget flags to `knomosis-host`, so a signed action is
-admitted on its §8.2 precondition + signature alone — a **test actor needs no
-budget to submit** (ideal for initial Licio testing). This is deliberate:
-`knomosis-host` assembles a *bounded* budget gate whenever ANY of
-`--free-tier` / `--action-cost` / `--current-epoch` is passed, and
-`mk_bounded(free-tier 0, action-cost 1)` is **deny-all** (a fresh actor has 0
-budget and needs 1) — which would silently reject every ordinary submission.
-To opt into per-actor budgets set `BUDGET_POLICY=bounded` (with `FREE_TIER` /
-`ACTION_COST` / `EPOCH_LENGTH`); the launcher then wires `--budget-policy
-bounded` consistently across the host, event-subscribe, and gateway echoes so
-`/v1/info` and the budget views do not drift. See `docs/gas_pool_runbook.md`
-§8.
+**Budget policy.**  The kernel always runs a per-actor budget; a
+genesis without budget flags is `bounded 0 1 0 0`, which refuses every
+action but the bridge actor's.  The launcher therefore always passes one:
+`FREE_TIER=1000` actions per actor per epoch at `ACTION_COST=1`, with a
+new epoch every `EPOCH_LENGTH=1000` accepted actions.  Set those (and
+`CURRENT_EPOCH`, at least 1) before the first start: they seed the genesis
+state, so they are fixed for the life of the log.
 
 ---
 

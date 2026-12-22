@@ -81,12 +81,12 @@ theorem pool_drain_bounded_on_runtime_trace (cfg : RuntimeConfig)
   | refl => simp
   | @step p q st es' hok hnext ih =>
     obtain ⟨hadm, happ⟩ := (runtimeStep_ok_iff cfg p.state es' p.idx st).1 hok
-    have hbase : (cfg.effectiveState p.state p.idx).base = p.state.base := by
-      have h0 := congrArg ExtendedState.base (agreeOffBudget_effectiveState cfg p.state p.idx)
+    have hbase : (p.state.withAdvancedEpoch p.idx).base = p.state.base := by
+      have h0 := congrArg ExtendedState.base (agreeOffBudget_withAdvancedEpoch p.state p.idx)
       exact h0.symm
     have hauth : cfg.policy.authorized st.signer st.action := hadm.1.1
     have hstep := priced_step_drain_le cfg.verify cfg.policy cfg.deploymentId
-      (cfg.effectiveState p.state p.idx) st mEth mBold rLeg p.idx cfg.pricing hadm happ
+      (p.state.withAdvancedEpoch p.idx) st mEth mBold rLeg p.idx cfg.pricing hadm happ
       (fun hs => hpool st.action (hs ▸ hauth))
       (fun hs => hpriced st.signer st.action hs hauth)
     rw [hbase] at hstep

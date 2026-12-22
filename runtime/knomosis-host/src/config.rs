@@ -311,7 +311,7 @@ impl Config {
     /// The configured per-actor budget policy (GP.6.2), if any.
     ///
     /// A policy is assembled when `--budget-policy bounded` is
-    /// supplied OR any of the three budget sub-flags is present
+    /// supplied OR any of the four budget sub-flags is present
     /// (with `bounded` the only mode).  `BudgetPolicy::mk_bounded`
     /// clamps `action_cost` to `>= 1`, matching the Lean smart
     /// constructor.  A non-`"bounded"` mode yields `None` (rejected
@@ -328,7 +328,8 @@ impl Config {
             None => {
                 let any_sub = self.budget_free_tier.is_some()
                     || self.budget_action_cost.is_some()
-                    || self.budget_current_epoch.is_some();
+                    || self.budget_current_epoch.is_some()
+                    || self.budget_epoch_length.is_some();
                 if any_sub {
                     Some(self.assemble_bounded())
                 } else {
@@ -345,6 +346,7 @@ impl Config {
             self.budget_free_tier.unwrap_or(0),
             self.budget_action_cost.unwrap_or(1),
             self.budget_current_epoch.unwrap_or(0),
+            self.budget_epoch_length.unwrap_or(0),
         )
     }
 
@@ -1679,7 +1681,10 @@ mod tests {
         ]))
         .unwrap();
         cfg.validate().unwrap();
-        assert_eq!(cfg.budget_policy(), Some(BudgetPolicy::mk_bounded(5, 2, 1)));
+        assert_eq!(
+            cfg.budget_policy(),
+            Some(BudgetPolicy::mk_bounded(5, 2, 1, 0))
+        );
     }
 
     /// No budget flags → no policy (back-compat: genesis default).
@@ -1704,7 +1709,10 @@ mod tests {
         ]))
         .unwrap();
         cfg.validate().unwrap();
-        assert_eq!(cfg.budget_policy(), Some(BudgetPolicy::mk_bounded(7, 1, 0)));
+        assert_eq!(
+            cfg.budget_policy(),
+            Some(BudgetPolicy::mk_bounded(7, 1, 0, 0))
+        );
     }
 
     /// `--action-cost` is clamped to `>= 1` (matching the Lean
@@ -1999,7 +2007,7 @@ mod tests {
         assert!(text.contains("--gas-pool-bold-cap"));
     }
 
-    /// GP.6.2: `--epoch-length` parses into `budget_epoch_length`.
+    /// GP.6.2: `--epoch-length` parses into the budget policy.
     #[test]
     fn epoch_length_parses() {
         let cfg = parse_args(&args(&[
@@ -2017,7 +2025,10 @@ mod tests {
         ]))
         .unwrap();
         cfg.validate().unwrap();
-        assert_eq!(cfg.budget_epoch_length, Some(3));
+        assert_eq!(
+            cfg.budget_policy(),
+            Some(crate::budget::BudgetPolicy::mk_bounded(1, 1, 1, 3))
+        );
     }
 
     /// A non-numeric `--epoch-length` is a parse error.

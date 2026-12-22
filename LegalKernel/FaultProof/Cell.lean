@@ -137,7 +137,7 @@ inductive CellTag
   /-- The deployment's budget policy, whole.  Tag 14.
 
       One cell, not three.  `BudgetPolicy` is a single value —
-      `.bounded freeTier actionCost currentEpoch` — and splitting it
+      `.bounded freeTier actionCost currentEpoch epochLength` — and splitting it
       across three tags made a cell write a read-modify-write (the
       arm had to reconstruct the other two components out of the
       state), cost three SMT leaves and three sibling paths where

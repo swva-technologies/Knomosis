@@ -49,7 +49,7 @@ def base : ExtendedState :=
   , bridge        := { LegalKernel.Bridge.BridgeState.empty with nextWdId := 5 }
   , epochBudgets  := (∅ : EpochBudgetState).insert 7
                        { lastSeenEpoch := 2, budgetBalance := 50 }
-  , budgetPolicy  := .bounded 100 1 2 }
+  , budgetPolicy  := .bounded 100 1 2 0 }
 
 /-- Sign an action as actor 7. -/
 def sign (a : Authority.Action) : SignedAction :=
@@ -115,10 +115,24 @@ def coreTests : List TestCase :=
         -- also the statement `stepMultiFold_eq_commit_post` proves.
         for (name, a) in probes do
           let st := sign a
-          let expected := commitExtendedState (productionApplyBudget base st 0)
+          let expected := commitExtendedState (stepFunction base st 0)
           assertEq (expected := some expected.toList)
             (actual := (runProbe a).map ByteArray.toList)
             s!"{name}: the verifier must reach the published post-root"
+    }
+  , { name := "the verifier reaches the published post-root across an epoch boundary"
+    , body := do
+        -- Epochs of two entries: index 4 opens one, 3 and 5 do not.  The
+        -- boundary step writes the policy cell and prices the action in
+        -- the new epoch, so both cells must follow the advance.
+        let ticking : ExtendedState := { base with budgetPolicy := .bounded 100 1 2 2 }
+        for idx in [3, 4, 5] do
+          for (name, a) in probes do
+            let st := sign a
+            let expected := commitExtendedState (stepFunction ticking st idx)
+            assertEq (expected := some expected.toList)
+              (actual := (stepMultiPostRoot ticking st idx).map ByteArray.toList)
+              s!"{name} at index {idx}: the verifier must reach the published post-root"
     }
   , { name := "every probe MOVES the root"
     , body := do
@@ -152,7 +166,7 @@ def coreTests : List TestCase :=
         for (name, a) in probes do
           assertEq
             (expected := (a.writeCellsAt base 7).map (fun t => t.kindIndex))
-            (actual := (verifierWriteCells a 7 base.bridge.nextWdId).map
+            (actual := (.budgetPolicy :: verifierWriteCells a 7 base.bridge.nextWdId).map
                          (fun t => t.kindIndex))
             s!"{name}: the derived cell list must be the complete one"
     }
@@ -252,22 +266,21 @@ def coreTests : List TestCase :=
   , { name := "the derived value is the post-state's, at every frontier cell"
     , body := do
         -- The composition, value-level: for every probe and every cell
-        -- the frontier opens (bar the read-only policy cell), what the
+        -- the frontier opens, what the
         -- verifier DERIVES from the bundle's proven pre-values is what
         -- the step actually leaves in the cell.
         for (name, a) in probes do
           let st := sign a
           let b := stepMultiBundle base st
-          let post := productionApplyBudget base st 0
+          let post := stepFunction base st 0
           match plannedBalances (stateBalanceReader base) a 7 with
           | none      => throw <| IO.userError s!"{name}: the plan aborted"
           | some plan =>
             for t in multiFrontierOf a 7 base.bridge.nextWdId do
-              if t != CellTag.budgetPolicy then
-                assertEq (expected := some (getCellValue post t).toList)
-                  (actual := (derivedCellValue (bundleValueAt b)
-                    (getCellValue base .budgetPolicy) a 7 0 plan t).map ByteArray.toList)
-                  s!"{name}: the derivation must reach the post-state at {repr t}"
+              assertEq (expected := some (getCellValue post t).toList)
+                (actual := (derivedCellValue (bundleValueAt b)
+                  (getCellValue base .budgetPolicy) a 7 0 plan t).map ByteArray.toList)
+                s!"{name}: the derivation must reach the post-state at {repr t}"
     }
   , { name := "API stability: the derived value is the post-state's"
     , body := do
@@ -277,12 +290,11 @@ def coreTests : List TestCase :=
               verifierWriteCells st.action st.signer es.bridge.nextWdId) →
             ∀ (t : CellTag),
             t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId →
-            t ≠ .budgetPolicy →
             ∀ (plan : List ((ResourceId × ActorId) × Nat)),
             plannedBalances (stateBalanceReader es) st.action st.signer = some plan →
             derivedCellValue (bundleValueAt (stepMultiBundle es st))
                 (getCellValue es .budgetPolicy) st.action st.signer idx plan t
-              = some (getCellValue (productionApplyBudget es st idx) t) :=
+              = some (getCellValue (stepFunction es st idx) t) :=
           derivedCellValue_correct
         let _plan : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat)
             (r : ResourceId) (x : ActorId),
@@ -305,7 +317,7 @@ def coreTests : List TestCase :=
         for (name, a) in probes do
           let st := sign a
           let ts := multiFrontierOf a 7 base.bridge.nextWdId
-          let post := productionApplyBudget base st 0
+          let post := stepFunction base st 0
           let sibs := multiSiblings smtDepth (stateCellEntries base) (openedOf base ts)
           match multiWalk smtDepth (openedOf post ts) sibs with
           | some (root, []) =>
@@ -335,19 +347,19 @@ def coreTests : List TestCase :=
             FaultProofAdjudicable st.action = true →
             KeyInjectiveOn (.budgetPolicy ::
               verifierWriteCells st.action st.signer es.bridge.nextWdId) →
-            WriteSetComplete es (productionApplyBudget es st idx) st.action st.signer →
+            WriteSetComplete es (stepFunction es st idx) st.action st.signer →
             BitsDistinctBelow smtDepth (stateCellEntries es) →
             BitsDistinctBelow smtDepth
-              (stateCellEntries (productionApplyBudget es st idx)) →
+              (stateCellEntries (stepFunction es st idx)) →
             (∀ t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId,
-              ∀ u ∈ stateCellTags (productionApplyBudget es st idx),
+              ∀ u ∈ stateCellTags (stepFunction es st idx),
               smtCellKey u = smtCellKey t → u = t) →
             multiWalk smtDepth
-                (openedOf (productionApplyBudget es st idx)
+                (openedOf (stepFunction es st idx)
                   (multiFrontierOf st.action st.signer es.bridge.nextWdId))
                 (multiSiblings smtDepth (stateCellEntries es)
                   (openedOf es (multiFrontierOf st.action st.signer es.bridge.nextWdId)))
-              = some (commitExtendedState (productionApplyBudget es st idx), []) :=
+              = some (commitExtendedState (stepFunction es st idx), []) :=
           stepMultiFold_eq_commit_post
         let _post : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
             ExtendedState.CanonicalBounds es →
@@ -356,14 +368,10 @@ def coreTests : List TestCase :=
             ∀ (plan : List ((ResourceId × ActorId) × Nat)),
             plannedBalances (stateBalanceReader es) st.action st.signer = some plan →
             (multiFrontierOf st.action st.signer es.bridge.nextWdId).filterMap (fun t =>
-                if t = .budgetPolicy then
-                  (bundleValueAt (stepMultiBundle es st) t).map
-                    (fun v => (smtCellKey t, cellLeaf t v))
-                else
-                  (derivedCellValue (bundleValueAt (stepMultiBundle es st))
-                    (getCellValue es .budgetPolicy) st.action st.signer idx plan t).map
-                    (fun v => (smtCellKey t, cellLeaf t v)))
-              = openedOf (productionApplyBudget es st idx)
+                (derivedCellValue (bundleValueAt (stepMultiBundle es st))
+                  (getCellValue es .budgetPolicy) st.action st.signer idx plan t).map
+                  (fun v => (smtCellKey t, cellLeaf t v)))
+              = openedOf (stepFunction es st idx)
                   (multiFrontierOf st.action st.signer es.bridge.nextWdId) :=
           postOpened_eq_openedOf
         let _total : ∀ (es : ExtendedState) (a : Authority.Action) (signer : ActorId),
@@ -506,24 +514,19 @@ def multiTests : List TestCase :=
           let st := sign a
           -- The retired shape, reconstructed from the cell list and the
           -- surviving opening builder: one 32-byte bitmask plus
-          -- siblings per WRITE, and a separate opening for the
-          -- read-only policy cell.  Rebuilt rather than measured
+          -- siblings per WRITE.  Rebuilt rather than measured
           -- through the old helpers, which went with the verifier that
           -- consumed them.
           let chained :=
             (st.action.writeCellsAt base st.signer).foldl
-              (fun acc t => acc + (buildStateCellProof base t).toWireBytes.size)
-              (buildStateCellProof base .budgetPolicy).toWireBytes.size
+              (fun acc t => acc + (buildStateCellProof base t).toWireBytes.size) 0
           let multi := (stepMultiBundle base st).proof.toWireBytes.size
           assertEq (expected := true) (actual := multi < chained)
             s!"{name}: multiproof {multi} bytes vs chained {chained}"
     }
   , { name := "the frontier includes the policy cell"
     , body := do
-        -- Under the chained fold the read-only budget policy needed its
-        -- own opening and its own 256-level walk, because it is a read
-        -- among writes.  Here a read is a write of the same value, so
-        -- it is one more cell in the frontier and one fewer walk.
+        -- Every step may advance the epoch, so every step writes it.
         let f := multiFrontierOf (.transfer 1 7 8 30) 7 0
         assertEq (expected := true)
           (actual := f.any (fun t => smtCellKey t == smtCellKey .budgetPolicy))

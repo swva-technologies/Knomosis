@@ -236,11 +236,13 @@ import LegalKernel.Runtime.GasPoolSidecar
 import LegalKernel.Runtime.AmmReserveSidecar
 import LegalKernel.Runtime.BudgetPricingSidecar
 import LegalKernel.Runtime.GenesisKeySidecar
+import LegalKernel.Runtime.LogConfig
 import LegalKernel.Runtime.Decide
 import LegalKernel.Runtime.Step
 import LegalKernel.Runtime.Reachable
 import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.WidthGate
+import LegalKernel.Runtime.CanonicalReachable
 import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
@@ -320,7 +322,6 @@ import LegalKernel.FaultProof.Step
 import LegalKernel.FaultProof.Game
 import LegalKernel.FaultProof.Witness
 import LegalKernel.FaultProof.Coherence
-import LegalKernel.FaultProof.PerVariantCoherence
 import LegalKernel.FaultProof.EncodeInjectivity
 import LegalKernel.FaultProof.AbsentCellCreation
 import LegalKernel.FaultProof.GameTransitionEdgeCases
@@ -331,7 +332,6 @@ import LegalKernel.FaultProof.Strategy
 import LegalKernel.FaultProof.Honesty
 import LegalKernel.FaultProof.Settlement
 import LegalKernel.FaultProof.Trust
-import LegalKernel.FaultProof.TypedCellProof
 import LegalKernel.FaultProof.DisputeConfig
 import LegalKernel.FaultProof.MigrationFreeze
 import LegalKernel.FaultProof.Observer
@@ -363,6 +363,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.13"
+def kernelVersion : String := "0.14.14"
 
 end LegalKernel

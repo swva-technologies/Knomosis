@@ -9,7 +9,7 @@ LegalKernel.Test.Runtime.BudgetPricingSidecar — the budget-pricing
 sidecar (GP.9.1 refunds, CB.6 pricing).  Covers the `BudgetPricing`
 per-leg accessors and `ofFlags` validation, the pure `encode` /
 `decode` round-trip (standing in for the closed-form theorem), and the
-IO `checkConsistent` / `writeSidecarIfAbsent` / `load` orchestration,
+IO `writeSidecarIfAbsent` / `load` orchestration,
 including the refusal of a retired pre-CB.6 refund-rate sidecar.
 -/
 
@@ -108,43 +108,19 @@ def decodeRejects : TestCase := {
 def tmpLog : IO System.FilePath := do
   pure (System.FilePath.mk s!"/tmp/knomosis-budgetpricing-{(← IO.monoNanosNow)}.log")
 
-/-- Every price list writes a sidecar, the default included; a matching
-    check passes and any differing field fails. -/
-def writeAndCheck : TestCase := {
-  name := "BudgetPricingSidecar.write/check: every price list recorded and enforced"
+/-- Every price list writes a sidecar, the default included, and a second
+    write never clobbers. -/
+def writeRecordsEvery : TestCase := {
+  name := "BudgetPricingSidecar.writeSidecarIfAbsent: every price list recorded, never clobbered"
   body := do
-    let logA ← tmpLog
-    match (← checkConsistent logA (mk 5 0 5 1 10 0)) with
-    | .ok () => pure ()
-    | .error m => throw <| IO.userError s!"absent sidecar should be OK, got: {m}"
-    -- The default is recorded, so a later refunds-on binary is refused.
-    let logD ← tmpLog
-    writeSidecarIfAbsent logD {}
-    assert (← (sidecarPath logD).pathExists) "default price list must record a sidecar"
-    match (← checkConsistent logD {}) with
-    | .ok () => pure ()
-    | .error m => throw <| IO.userError s!"default should re-check clean, got: {m}"
-    match (← checkConsistent logD (mk 5 0 5 1 10 0)) with
-    | .ok () => throw <| IO.userError "BUG: refunds enabled on a refunds-off log"
-    | .error _ => pure ()
-    IO.FS.removeFile (sidecarPath logD)
-    let log ← tmpLog
-    let p := mk 5 0 5 3000 10 20
-    writeSidecarIfAbsent log p
-    match (← checkConsistent log p) with
-    | .ok () => pure ()
-    | .error m => throw <| IO.userError s!"matching price list should pass, got: {m}"
-    for q in [mk 6 0 5 3000 10 20, mk 0 1 5 3000 10 20, mk 5 0 4 3000 10 20,
-              mk 5 0 5 2 10 20, mk 5 0 5 3000 11 20, mk 5 0 5 3000 10 0] do
-      match (← checkConsistent log q) with
-      | .ok () => throw <| IO.userError s!"BUG: mismatched price list accepted: {repr q}"
-      | .error _ => pure ()
-    -- A second write never clobbers.
-    writeSidecarIfAbsent log (mk 99 0 99 99 99 99)
-    match (← load log) with
-    | .ok (some q) => assert (q = p) "original price list preserved (no clobber)"
-    | _ => throw <| IO.userError "sidecar should load"
-    IO.FS.removeFile (sidecarPath log)
+    for p in [({} : BudgetPricing), mk 5 0 5 3000 10 20] do
+      let log ← tmpLog
+      writeSidecarIfAbsent log p
+      writeSidecarIfAbsent log (mk 99 0 99 99 99 99)
+      match (← load log) with
+      | .ok (some q) => assert (q = p) "the first price list is the recorded one"
+      | _ => throw <| IO.userError "sidecar should load"
+      IO.FS.removeFile (sidecarPath log)
 }
 
 /-- `load`: absent → none, present → some, corrupt → error, and a
@@ -161,18 +137,12 @@ def loadCases : TestCase := {
     match (← load logC) with
     | .error _ => pure ()
     | _ => throw <| IO.userError "BUG: corrupt sidecar loaded"
-    match (← checkConsistent logC {}) with
-    | .error _ => pure ()
-    | _ => throw <| IO.userError "BUG: corrupt sidecar passed the check"
     IO.FS.removeFile (sidecarPath logC)
     let logR ← tmpLog
     IO.FS.writeFile (retiredSidecarPath logR) "knomosis-refund-rate/v1 0 0\n"
     match (← load logR) with
     | .error _ => pure ()
     | _ => throw <| IO.userError "BUG: a retired refund-rate sidecar was accepted"
-    match (← checkConsistent logR {}) with
-    | .error _ => pure ()
-    | _ => throw <| IO.userError "BUG: a retired refund-rate sidecar passed the check"
     IO.FS.removeFile (retiredSidecarPath logR)
 }
 
@@ -183,7 +153,7 @@ def tests : List TestCase :=
   , roundTrip
   , tolerantDecode
   , decodeRejects
-  , writeAndCheck
+  , writeRecordsEvery
   , loadCases ]
 
 end LegalKernel.Test.Runtime.BudgetPricingSidecarTests

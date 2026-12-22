@@ -27,19 +27,17 @@ The registry is part of the encoded `ExtendedState`, so it participates
 in every log entry's post-state hash.  Restarting a log under a
 different genesis registry would surface as an opaque hash mismatch
 deep in replay; as for the budget and gas-pool configs, the binary
-persists the registry in a sidecar next to the log and cross-checks it
-on every log-touching command, and the `knomosis-replay` auditor
-rebuilds the genesis registry from it.
+persists the registry in a sidecar next to the log, and every
+log-touching command and the `knomosis-replay` auditor run under it
+(`Runtime.LogConfig`).
 
   * **Sidecar path**: `<logPath>.genesiskeys`.
   * **Format** (one line, ASCII):
     `knomosis-genesiskeys/v1 <actor>:<hex> <actor>:<hex> ...`, in
     ascending actor order (the canonical order of the registry map).
-  * **Check** (`checkConsistent`): a present sidecar must equal the
-    current flags' registry; an absent one constrains nothing.  A
-    command given no `--genesis-key` flag reads the registry back from
-    the sidecar (`load`), so the readers of a log (event extraction,
-    the exporters) need no copy of the keys.
+  * **Read** (`load`): `Runtime.LogConfig.resolve` refuses a command
+    whose flags differ from the sidecar, and reads the setting back when
+    no flag gives it.
   * **Write** (`writeSidecarIfAbsent`): after a successful bootstrap,
     and only when the registry is non-empty, so a deployment with no
     genesis keys keeps its on-disk footprint unchanged.
@@ -157,28 +155,6 @@ def describeFlags (keys : List GenesisKey) : String :=
   if keys.isEmpty then "no --genesis-key flag"
   else " ".intercalate
     ((registryOf keys).toList.map (fun (a, pk) => s!"--genesis-key {a.toNat}:{encodeHex pk}"))
-
-/-- IO: cross-check the current genesis keys against any existing
-    sidecar.  Absent sidecar: no constraint.  Present: its registry must
-    equal the current one (compared as registries, so flag order does
-    not matter); a corrupt sidecar is an error. -/
-def checkConsistent (logPath : System.FilePath) (current : List GenesisKey) :
-    IO (Except String Unit) := do
-  let path := sidecarPath logPath
-  if ← path.pathExists then
-    match decode (← IO.FS.readFile path) with
-    | none =>
-      pure (.error s!"genesis-key sidecar {path} is corrupt or unrecognised; \
-        expected `{magic} <actor>:<hex> ...`")
-    | some persisted =>
-      if (registryOf persisted).toList = (registryOf current).toList then pure (.ok ())
-      else
-        pure (.error s!"genesis-key mismatch: this log was created with \
-          `{describeFlags persisted}`, but the current invocation uses \
-          `{describeFlags current}`.  The genesis registry participates in the \
-          log's post-state hashes and cannot change for an existing log.")
-  else
-    pure (.ok ())
 
 /-- IO: load the persisted genesis keys (for the `knomosis-replay`
     auditor, which has no flags).  `ok []` when no sidecar exists;

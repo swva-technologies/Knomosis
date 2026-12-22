@@ -503,12 +503,18 @@ def applyActionToRegistry (kr : KeyRegistry) : Action → KeyRegistry
   | .registerIdentity actor pk     => kr.insert actor pk
   -- Workstream-LX (LX.19): codegen-managed Lex
   -- `applyActionToRegistry` arms land between the fence markers
-  -- below, *before* the catch-all `_`.  Empty in M1.  M2 allows
+  -- below, *before* the named identity arms.  Empty in M1.  M2 allows
   -- Lex laws to dispatch on specific constructors (e.g. a Lex-
   -- defined `replaceKey`-analogue) by inserting an arm here.
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
-  | _                              => kr
+  -- Every other constructor, by name: a new `Action` must decide.
+  | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
+  | .distributeOthers .. | .proportionalDilute .. | .dispute .. | .disputeWithdraw ..
+  | .verdict .. | .rollback .. | .deposit .. | .withdraw .. | .faultProofChallenge ..
+  | .faultProofResolution .. | .depositWithFee .. | .topUpActionBudget ..
+  | .topUpActionBudgetFor .. | .claimBudgetRefund .. | .reclaimAmmReserves ..
+  | .reserveSwap .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
 
 /-! ## Authority-layer local-policy update (Workstream LP / LP.5)
 
@@ -541,7 +547,13 @@ def applyActionToLocalPolicies
     (lp : LocalPolicies) (signer : ActorId) : Action → LocalPolicies
   | .declareLocalPolicy policy => lp.declare signer policy
   | .revokeLocalPolicy         => lp.revoke signer
-  | _                          => lp
+  -- Every other constructor, by name: a new `Action` must decide.
+  | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
+  | .distributeOthers .. | .proportionalDilute .. | .dispute .. | .disputeWithdraw ..
+  | .verdict .. | .rollback .. | .deposit .. | .withdraw .. | .faultProofChallenge ..
+  | .faultProofResolution .. | .depositWithFee .. | .topUpActionBudget ..
+  | .topUpActionBudgetFor .. | .claimBudgetRefund .. | .reclaimAmmReserves ..
+  | .reserveSwap .. | .replaceKey .. | .registerIdentity .. => lp
 
 /-! ## apply_admissible (§8.2 / WU 3.7)
 
@@ -573,9 +585,8 @@ mirror the §8.2 / §8.5 spec's structure. -/
     The kernel step runs `Action.toTransition st.action st.signer`,
     the same transition whose precondition admission conjunct 5
     checks (KR.2), so under the witness `step_impl` applies the law.
-    Mirrored exactly by `kernelOnlyApply` (Disputes/Evidence.lean) so
-    that the §8.4 dispute pipeline's prefix-replay remains
-    byte-identical to the runtime path. -/
+    `FaultProof.kernelCoreApply` is the same function without the
+    witness, by definition. -/
 def apply_admissible_with
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
@@ -972,7 +983,7 @@ theorem refundConsumeExtra_eq_zero_of_ne_refund (action : Action)
 
     Returns `true` iff the refund can safely proceed.  For a
     `claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor`
-    signed by `S` under a `bounded freeTier actionCost currentEpoch`
+    signed by `S` under a `bounded freeTier actionCost currentEpoch epochLength`
     policy, the gate enforces TEN conjuncts — the union of the
     standard gas-pool defences (mirroring `topUpActionBudgetFor_gate`)
     and the refund-specific economic-soundness checks:
@@ -1042,7 +1053,7 @@ def claimBudgetRefund_gate (action : Action) (signer : ActorId)
   match action with
   | .claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor =>
       match es.budgetPolicy with
-      | .bounded freeTier actionCost currentEpoch =>
+      | .bounded freeTier actionCost currentEpoch _ =>
         decide (signer ≠ Bridge.bridgeActor ∧
                 signer ≠ poolActor ∧
                 poolActor = Bridge.gasPoolActor ∧
@@ -1087,7 +1098,7 @@ theorem claimBudgetRefund_gate_true_of_ne
   have hb : 1 ≤ pricing.refundRate b := by
     unfold claimBudgetRefund_gate at href
     cases hpol : es.budgetPolicy with
-    | bounded freeTier actionCost currentEpoch =>
+    | bounded freeTier actionCost currentEpoch epochLength =>
         rw [hpol] at href
         have hc := of_decide_eq_true href
         obtain ⟨_, _, _, _, hrate, hpos, _⟩ := hc
@@ -1131,7 +1142,7 @@ def budgetCredit (action : Action) (signer : ActorId) : Option (ActorId × Nat) 
     the signer's own consume, which only lowers the balance. -/
 def budgetCreditFits (action : Action) (signer : ActorId) (es : ExtendedState) : Bool :=
   match es.budgetPolicy, budgetCredit action signer with
-  | .bounded freeTier _ currentEpoch, some (actor, amount) =>
+  | .bounded freeTier _ currentEpoch _, some (actor, amount) =>
       decide (EpochBudgetState.currentBudget es.epochBudgets actor currentEpoch freeTier
         + amount < 256 ^ 8)
   | _, none => true
@@ -1169,7 +1180,7 @@ theorem of_guard_eq_some {α : Type _} {b : Bool} {x : Option α} {y : α}
 
 /-- GP.3.2 admission entry-point with budget-policy integration.
 
-    Behaviour (under `BudgetPolicy.bounded freeTier actionCost currentEpoch`):
+    Behaviour (under `BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength`):
 
     1. **bridgeActor exemption (GP.3.2.c, per OQ-GP-6).**  If
        `st.signer = Bridge.bridgeActor`, the consume step is skipped
@@ -1215,7 +1226,7 @@ def apply_admissible_with_budget
     (pricing : BudgetPricing := {}) :
     Option ExtendedState :=
   match es.budgetPolicy with
-  | .bounded freeTier actionCost currentEpoch =>
+  | .bounded freeTier actionCost currentEpoch _ =>
       -- BD.2a + GP.3.2 + GP.3.4 + GP.9.1 safety gates: the width gate
       -- plus five named action-specific checks (gas-safety for
       -- `topUpActionBudget`, signer-authority for `depositWithFee`, gas-safety + default-deny
@@ -1425,8 +1436,8 @@ private theorem consume_some_of_admit_non_bridge
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState}
     {st : SignedAction} {h : AdmissibleWith verify P d es st}
-    {freeTier actionCost currentEpoch : Nat}
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    {freeTier actionCost currentEpoch epochLength : Nat}
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hne_bridge : st.signer ≠ Bridge.bridgeActor)
     (hne_topup : ∀ gr ga bi pa, st.action ≠ .topUpActionBudget gr ga bi pa)
     (hne_dep : ∀ r recipient poolActor ua pa bg dep sa,
@@ -1482,8 +1493,8 @@ theorem admission_consumes_budget_on_success
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState}
     {st : SignedAction} {h : AdmissibleWith verify P d es st}
-    {freeTier actionCost currentEpoch : Nat}
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    {freeTier actionCost currentEpoch epochLength : Nat}
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hne_bridge : st.signer ≠ Bridge.bridgeActor)
     (hne_dep : ∀ r recipient poolActor ua pa bg dep sa,
       st.action ≠ .depositWithFee r recipient poolActor ua pa bg dep sa)
@@ -1563,8 +1574,8 @@ theorem admission_rejected_when_budget_zero
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (h : AdmissibleWith verify P d es st)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hne_bridge : st.signer ≠ Bridge.bridgeActor)
     (hbudget : EpochBudgetState.currentBudget es.epochBudgets st.signer currentEpoch freeTier
                   < actionCost) :
@@ -1633,8 +1644,8 @@ theorem bridgeActor_budget_exempt
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (h : AdmissibleWith verify P d es st)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hbridge : st.signer = Bridge.bridgeActor)
     (hne_topup : ∀ gr ga bi pa,
       st.action ≠ .topUpActionBudget gr ga bi pa)
@@ -1748,8 +1759,8 @@ theorem depositWithFee_grants_budget
     (h : AdmissibleWith verify P d es
             ⟨.depositWithFee r recipient poolActor userAmount poolAmount
                               budgetGrant depositId seedAmount, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     {es' : ExtendedState}
     (hsuc : apply_admissible_with_budget verify P d es
               ⟨.depositWithFee r recipient poolActor userAmount poolAmount
@@ -1801,8 +1812,8 @@ theorem depositWithFee_budget_locality
     (h : AdmissibleWith verify P d es
             ⟨.depositWithFee r recipient poolActor userAmount poolAmount
                               budgetGrant depositId seedAmount, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (other : ActorId) (hne_other : other ≠ recipient)
     {es' : ExtendedState}
     (hsuc : apply_admissible_with_budget verify P d es
@@ -1857,8 +1868,8 @@ theorem topUpActionBudget_net_budget_change
     (h : AdmissibleWith verify P d es
             ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
               signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hne_bridge : signer ≠ Bridge.bridgeActor)
     {es' : ExtendedState}
     (hsuc : apply_admissible_with_budget verify P d es
@@ -1958,7 +1969,7 @@ theorem topUpActionBudget_net_budget_change
       exfalso
       unfold apply_admissible_with_budget at hsuc
       cases hpol : es.budgetPolicy with
-      | bounded freeTier actionCost currentEpoch =>
+      | bounded freeTier actionCost currentEpoch epochLength =>
           rw [hpol] at hsuc
           replace hsuc := (of_guard_eq_some hsuc).2
           simp [depositWithFee_signerCheck, topUpActionBudgetFor_gate, hrt] at hsuc
@@ -2057,7 +2068,7 @@ theorem topUpActionBudget_net_budget_change
       exfalso
       unfold apply_admissible_with_budget at hsuc
       cases hpol : es.budgetPolicy with
-      | bounded freeTier actionCost currentEpoch =>
+      | bounded freeTier actionCost currentEpoch epochLength =>
           rw [hpol] at hsuc
           replace hsuc := (of_guard_eq_some hsuc).2
           simp [topUpActionBudget_gasCheck, depositWithFee_signerCheck, hrt] at hsuc
@@ -2117,8 +2128,8 @@ theorem admission_locality_in_budget
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (h : AdmissibleWith verify P d es st)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hne_bridge : st.signer ≠ Bridge.bridgeActor)
     (hne_dep : ∀ r recipient poolActor ua pa bg dep sa,
       st.action ≠ .depositWithFee r recipient poolActor ua pa bg dep sa)
@@ -2254,8 +2265,8 @@ theorem delegatedTopUp_requires_allowTopUpFrom
     (signer : ActorId) (nonce : Nonce) (sig : Signature)
     (h : AdmissibleWith verify P d es
             ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (h_no_consent : delegatedTopUpConsentBool es recipient signer = false) :
     apply_admissible_with_budget verify P d es
       ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩ h = none := by
@@ -2287,8 +2298,8 @@ theorem delegatedTopUp_grants_budget_to_recipient
     (signer : ActorId) (nonce : Nonce) (sig : Signature)
     (h : AdmissibleWith verify P d es
             ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     {es' : ExtendedState}
     (hsuc : apply_admissible_with_budget verify P d es
               ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩ h
@@ -2365,8 +2376,8 @@ theorem delegatedTopUp_signer_budget_consumed
     (signer : ActorId) (nonce : Nonce) (sig : Signature)
     (h : AdmissibleWith verify P d es
             ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     {es' : ExtendedState}
     (hsuc : apply_admissible_with_budget verify P d es
               ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩ h
@@ -2418,8 +2429,8 @@ theorem delegatedTopUp_budget_locality
     (signer : ActorId) (nonce : Nonce) (sig : Signature)
     (h : AdmissibleWith verify P d es
             ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (other : ActorId) (hne_signer : other ≠ signer) (hne_recipient : other ≠ recipient)
     {es' : ExtendedState}
     (hsuc : apply_admissible_with_budget verify P d es
@@ -2481,8 +2492,8 @@ proves is bounded, rate-pinned, pool-pinned, and solvent. -/
 theorem claimBudgetRefund_gate_characterization
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
     (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch) :
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
         signer es pricing = true ↔
@@ -2515,8 +2526,8 @@ theorem admission_refund_consumes_budget
             ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
               signer, nonce, sig⟩)
     (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hsigner : signer ≠ Bridge.bridgeActor)
     (hgate : claimBudgetRefund_gate
               (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
@@ -2566,8 +2577,8 @@ theorem admission_refund_preserves_free_tier
             ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
               signer, nonce, sig⟩)
     (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hsigner : signer ≠ Bridge.bridgeActor)
     (hgate : claimBudgetRefund_gate
               (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
@@ -2578,10 +2589,10 @@ theorem admission_refund_preserves_free_tier
                 signer, nonce, sig⟩ h pricing = some es') :
     freeTier ≤ EpochBudgetState.currentBudget es'.epochBudgets signer currentEpoch freeTier := by
   have hchar := (claimBudgetRefund_gate_characterization gasResource budgetUnits
-    weiPerBudgetUnit poolActor signer es pricing freeTier actionCost currentEpoch hpolicy).mp hgate
+    weiPerBudgetUnit poolActor signer es pricing freeTier actionCost currentEpoch epochLength hpolicy).mp hgate
   obtain ⟨_, _, _, _, _, _, _hpos, hbound, _⟩ := hchar
   rw [admission_refund_consumes_budget verify P d es gasResource budgetUnits weiPerBudgetUnit
-    poolActor signer nonce sig h pricing freeTier actionCost currentEpoch hpolicy hsigner
+    poolActor signer nonce sig h pricing freeTier actionCost currentEpoch epochLength hpolicy hsigner
     hgate hsuc]
   unfold Bridge.refundableBudget at hbound
   omega
@@ -2599,8 +2610,8 @@ free-tier-excluding bound, and pool solvency. -/
 theorem refund_rejected_when_pool_not_canonical
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
     (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (h : poolActor ≠ Bridge.gasPoolActor) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
@@ -2608,7 +2619,7 @@ theorem refund_rejected_when_pool_not_canonical
   intro hg
   obtain ⟨_, _, hpin, _, _, _, _, _, _⟩ := (claimBudgetRefund_gate_characterization gasResource
     budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
-    currentEpoch hpolicy).mp hg
+    currentEpoch epochLength hpolicy).mp hg
   exact h hpin
 
 /-- **Canonical-resource pin (GP.9.1 hardening, review fix).**  A refund
@@ -2621,8 +2632,8 @@ theorem refund_rejected_when_pool_not_canonical
 theorem refund_rejected_when_non_canonical_resource
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
     (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (h : gasResource ≠ 0 ∧ gasResource ≠ 1) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
@@ -2630,7 +2641,7 @@ theorem refund_rejected_when_non_canonical_resource
   intro hg
   obtain ⟨_, _, _, hres, _, _, _, _, _⟩ := (claimBudgetRefund_gate_characterization gasResource
     budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
-    currentEpoch hpolicy).mp hg
+    currentEpoch epochLength hpolicy).mp hg
   rcases hres with h0 | h1
   · exact h.1 h0
   · exact h.2 h1
@@ -2641,8 +2652,8 @@ theorem refund_rejected_when_non_canonical_resource
 theorem refund_rejected_when_rate_mismatch
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
     (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (h : weiPerBudgetUnit ≠ pricing.refundRate gasResource) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
@@ -2650,7 +2661,7 @@ theorem refund_rejected_when_rate_mismatch
   intro hg
   obtain ⟨_, _, _, _, hrate, _, _, _, _⟩ := (claimBudgetRefund_gate_characterization gasResource
     budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
-    currentEpoch hpolicy).mp hg
+    currentEpoch epochLength hpolicy).mp hg
   exact h hrate
 
 /-- **Free-tier-excluding bound.**  A refund retiring more than the
@@ -2659,8 +2670,8 @@ theorem refund_rejected_when_rate_mismatch
 theorem refund_rejected_when_over_refundable
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
     (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (h : budgetUnits > Bridge.refundableBudget es.epochBudgets signer currentEpoch
           freeTier actionCost) :
     claimBudgetRefund_gate
@@ -2669,7 +2680,7 @@ theorem refund_rejected_when_over_refundable
   intro hg
   obtain ⟨_, _, _, _, _, _, _, hbound, _⟩ := (claimBudgetRefund_gate_characterization gasResource
     budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
-    currentEpoch hpolicy).mp hg
+    currentEpoch epochLength hpolicy).mp hg
   exact Nat.not_le_of_gt h hbound
 
 /-- **Pool solvency.**  A refund whose payout exceeds the pool's
@@ -2678,8 +2689,8 @@ theorem refund_rejected_when_over_refundable
 theorem refund_rejected_when_pool_insolvent
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
     (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (h : getBalance es.base gasResource poolActor < budgetUnits * weiPerBudgetUnit) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
@@ -2687,7 +2698,7 @@ theorem refund_rejected_when_pool_insolvent
   intro hg
   obtain ⟨_, _, _, _, _, _, _, _, hsolv, _⟩ := (claimBudgetRefund_gate_characterization gasResource
     budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
-    currentEpoch hpolicy).mp hg
+    currentEpoch epochLength hpolicy).mp hg
   exact Nat.not_le_of_gt h hsolv
 
 /-- **CB.6 per-action refund cap.**  A refund whose payout exceeds the
@@ -2697,8 +2708,8 @@ theorem refund_rejected_when_pool_insolvent
 @[api] theorem refund_rejected_over_cap
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
     (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (h : pricing.refundCap gasResource < budgetUnits * weiPerBudgetUnit) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
@@ -2706,7 +2717,7 @@ theorem refund_rejected_when_pool_insolvent
   intro hg
   obtain ⟨_, _, _, _, _, _, _, _, _, hcap⟩ := (claimBudgetRefund_gate_characterization gasResource
     budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
-    currentEpoch hpolicy).mp hg
+    currentEpoch epochLength hpolicy).mp hg
   exact Nat.not_le_of_gt h hcap
 
 /-- **Refunds disabled ⇒ rejected.**  A refund on a resource whose
@@ -2719,8 +2730,8 @@ theorem refund_rejected_when_pool_insolvent
 theorem refund_rejected_when_rate_disabled
     (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
     (poolActor signer : ActorId) (es : ExtendedState) (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (h : pricing.refundRate gasResource = 0) :
     claimBudgetRefund_gate
         (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
@@ -2728,7 +2739,7 @@ theorem refund_rejected_when_rate_disabled
   intro hg
   obtain ⟨_, _, _, _, hrate, hpos, _, _, _⟩ := (claimBudgetRefund_gate_characterization gasResource
     budgetUnits weiPerBudgetUnit poolActor signer es pricing freeTier actionCost
-    currentEpoch hpolicy).mp hg
+    currentEpoch epochLength hpolicy).mp hg
   rw [hrate, h] at hpos
   exact absurd hpos (by decide)
 

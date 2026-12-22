@@ -85,7 +85,7 @@ def trustedRate : BudgetPricing := { refundRateEth := 1, refundCapEth := 1000000
 /-- The genesis budget policy used by the admission-gate fixtures:
     free tier `10`, action cost `1`, epoch `0` — so an actor with
     `currentBudget = 100` has `refundableBudget = 100 − (1 + 10) = 89`. -/
-def policy : BudgetPolicy := .bounded freeTier actionCost 0
+def policy : BudgetPolicy := .bounded freeTier actionCost 0 0
 
 /-- A funded `ExtendedState`: pool (`gasPoolActor`) holds 5000 ETH,
     claimant holds 100 ETH and 100 budget units, under `policy`. -/
@@ -277,7 +277,7 @@ def tests : List TestCase :=
           , nonces := NonceState.empty
           , registry := KeyRegistry.empty
           , epochBudgets := ledger
-          , budgetPolicy := BudgetPolicy.bounded freeTier actionCost 0 }
+          , budgetPolicy := BudgetPolicy.bounded freeTier actionCost 0 0 }
         -- rate must match for the solvency conjunct to be the binding one;
         -- use a 2-wei rate (and a matching refundRate) so 89 × 2 = 178 > 100.
         assert (! claimBudgetRefund_gate (.claimBudgetRefund gasResource 89 2 gasPoolActor)
@@ -946,9 +946,9 @@ def tests : List TestCase :=
               (poolActor signer : LegalKernel.ActorId)
               (es : LegalKernel.Authority.ExtendedState)
               (pricing : LegalKernel.Authority.BudgetPricing)
-              (freeTier actionCost currentEpoch : Nat),
+              (freeTier actionCost currentEpoch epochLength : Nat),
               es.budgetPolicy =
-                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
                 (LegalKernel.Authority.claimBudgetRefund_gate
                       (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
                         weiPerBudgetUnit poolActor)
@@ -985,9 +985,9 @@ def tests : List TestCase :=
                         weiPerBudgetUnit poolActor,
                     signer := signer, nonce := nonce, sig := sig })
               (pricing : LegalKernel.Authority.BudgetPricing)
-              (freeTier actionCost currentEpoch : Nat),
+              (freeTier actionCost currentEpoch epochLength : Nat),
               es.budgetPolicy =
-                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
                 signer ≠ LegalKernel.Bridge.bridgeActor →
                   LegalKernel.Authority.claimBudgetRefund_gate
                         (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
@@ -1026,9 +1026,9 @@ def tests : List TestCase :=
                         weiPerBudgetUnit poolActor,
                     signer := signer, nonce := nonce, sig := sig })
               (pricing : LegalKernel.Authority.BudgetPricing)
-              (freeTier actionCost currentEpoch : Nat),
+              (freeTier actionCost currentEpoch epochLength : Nat),
               es.budgetPolicy =
-                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
                 signer ≠ LegalKernel.Bridge.bridgeActor →
                   LegalKernel.Authority.claimBudgetRefund_gate
                         (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
@@ -1053,9 +1053,9 @@ def tests : List TestCase :=
               (poolActor signer : LegalKernel.ActorId)
               (es : LegalKernel.Authority.ExtendedState)
               (pricing : LegalKernel.Authority.BudgetPricing)
-              (freeTier actionCost currentEpoch : Nat),
+              (freeTier actionCost currentEpoch epochLength : Nat),
               es.budgetPolicy =
-                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
                 poolActor ≠ LegalKernel.Bridge.gasPoolActor →
                   LegalKernel.Authority.claimBudgetRefund_gate
                       (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
@@ -1068,9 +1068,9 @@ def tests : List TestCase :=
               (poolActor signer : LegalKernel.ActorId)
               (es : LegalKernel.Authority.ExtendedState)
               (pricing : LegalKernel.Authority.BudgetPricing)
-              (freeTier actionCost currentEpoch : Nat),
+              (freeTier actionCost currentEpoch epochLength : Nat),
               es.budgetPolicy =
-                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
                 gasResource ≠ 0 ∧ gasResource ≠ 1 →
                   LegalKernel.Authority.claimBudgetRefund_gate
                       (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
@@ -1083,9 +1083,9 @@ def tests : List TestCase :=
               (poolActor signer : LegalKernel.ActorId)
               (es : LegalKernel.Authority.ExtendedState)
               (pricing : LegalKernel.Authority.BudgetPricing)
-              (freeTier actionCost currentEpoch : Nat),
+              (freeTier actionCost currentEpoch epochLength : Nat),
               es.budgetPolicy =
-                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
                 weiPerBudgetUnit ≠ pricing.refundRate gasResource →
                   LegalKernel.Authority.claimBudgetRefund_gate
                       (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
@@ -1098,9 +1098,9 @@ def tests : List TestCase :=
               (poolActor signer : LegalKernel.ActorId)
               (es : LegalKernel.Authority.ExtendedState)
               (pricing : LegalKernel.Authority.BudgetPricing)
-              (freeTier actionCost currentEpoch : Nat),
+              (freeTier actionCost currentEpoch epochLength : Nat),
               es.budgetPolicy =
-                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
                 budgetUnits >
                     LegalKernel.Bridge.refundableBudget es.epochBudgets signer currentEpoch
                       freeTier actionCost →
@@ -1115,9 +1115,9 @@ def tests : List TestCase :=
               (poolActor signer : LegalKernel.ActorId)
               (es : LegalKernel.Authority.ExtendedState)
               (pricing : LegalKernel.Authority.BudgetPricing)
-              (freeTier actionCost currentEpoch : Nat),
+              (freeTier actionCost currentEpoch epochLength : Nat),
               es.budgetPolicy =
-                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
                 LegalKernel.getBalance es.base gasResource poolActor <
                     budgetUnits * weiPerBudgetUnit →
                   LegalKernel.Authority.claimBudgetRefund_gate
@@ -1129,8 +1129,8 @@ def tests : List TestCase :=
         let _t11b : ∀ (gasResource : ResourceId)
             (budgetUnits weiPerBudgetUnit : Nat) (poolActor signer : ActorId)
             (es : ExtendedState) (pricing : BudgetPricing)
-            (freeTier actionCost currentEpoch : Nat),
-            es.budgetPolicy = BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            (freeTier actionCost currentEpoch epochLength : Nat),
+            es.budgetPolicy = BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             pricing.refundRate gasResource = 0 →
             Authority.claimBudgetRefund_gate
                 (Action.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
@@ -1150,9 +1150,9 @@ def tests : List TestCase :=
               (es : LegalKernel.Authority.ExtendedState)
               (st : LegalKernel.Authority.SignedAction) (idx : Nat)
               (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-              (freeTier actionCost currentEpoch : Nat),
+              (freeTier actionCost currentEpoch epochLength : Nat),
               es.budgetPolicy =
-                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
                 st.signer ≠ LegalKernel.Bridge.bridgeActor →
                   (∀ (r : LegalKernel.ResourceId) (recipient poolActor : LegalKernel.ActorId)
                       (ua pa : LegalKernel.Amount) (bg : Nat)
@@ -1201,9 +1201,9 @@ def tests : List TestCase :=
                         weiPerBudgetUnit poolActor,
                     signer := signer, nonce := nonce, sig := sig })
               (pricing : LegalKernel.Authority.BudgetPricing)
-              (freeTier actionCost currentEpoch : Nat),
+              (freeTier actionCost currentEpoch epochLength : Nat),
               es.budgetPolicy =
-                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
                 signer ≠ LegalKernel.Bridge.bridgeActor →
                   LegalKernel.Authority.claimBudgetRefund_gate
                         (LegalKernel.Authority.Action.claimBudgetRefund gasResource budgetUnits
@@ -1235,8 +1235,8 @@ def tests : List TestCase :=
                             weiPerBudgetUnit poolActor,
                 signer := signer, nonce := nonce, sig := sig })
             (pricing : BudgetPricing)
-            (freeTier actionCost currentEpoch : Nat),
-            es.budgetPolicy = BudgetPolicy.bounded freeTier actionCost currentEpoch →
+            (freeTier actionCost currentEpoch epochLength : Nat),
+            es.budgetPolicy = BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             signer ≠ bridgeActor →
             Authority.claimBudgetRefund_gate
                 (Action.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)

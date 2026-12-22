@@ -104,19 +104,6 @@ def restoreSnapshotTampered : TestCase := {
       throw <| IO.userError s!"expected hashMismatch, got {repr e}"
 }
 
-/-- Replica bootstrap from snapshot + empty tail reaches the same
-    state. -/
-def bootstrapEmptyTail : TestCase := {
-  name := "replicaFromSnapshot with empty tail reproduces state"
-  body := do
-    let snap := takeSnapshot populatedGenesis zeroHash 0
-    match replicaFromSnapshot policy snap [] with
-    | .ok finalState =>
-      assertEq (LegalKernel.getBalance populatedGenesis.base 1 1)
-        (LegalKernel.getBalance finalState.base 1 1) "balance"
-    | .error e => throw <| IO.userError s!"bootstrap failed: {repr e}"
-}
-
 /-- IO test: save snapshot, load it back, verify equality. -/
 def snapshotFileRoundtrip : TestCase := {
   name := "saveSnapshot / loadSnapshot IO round-trip"
@@ -166,24 +153,6 @@ def truncatedSnapshotFile : TestCase := {
     IO.FS.removeFile path
 }
 
-/-- `replicaFromSnapshot` preserves the snapshot's state at the
-    correct seed hash, so a downstream replay continues correctly. -/
-def replicaFromSnapshotPreservesState : TestCase := {
-  name := "replicaFromSnapshot preserves snapshot state"
-  body := do
-    let seed := hashStream [0x42, 0x42]
-    let snap := takeSnapshot populatedGenesis seed 7
-    match replicaFromSnapshot policy snap [] with
-    | .ok finalState =>
-      assertEq (LegalKernel.getBalance populatedGenesis.base 1 1)
-        (LegalKernel.getBalance finalState.base 1 1) "actor 1 balance"
-      let hash1 := hashEncodable populatedGenesis
-      let hash2 := hashEncodable finalState
-      if hash1.toList != hash2.toList then
-        throw <| IO.userError "state hashes differ after empty-tail bootstrap"
-    | .error e => throw <| IO.userError s!"replicaFromSnapshot failed: {repr e}"
-}
-
 /-- `loadSnapshot` on a missing file returns `.unexpectedEof`
     instead of throwing.  Audit fix: makes the caller's error
     surface uniform. -/
@@ -202,9 +171,8 @@ def loadSnapshotMissingFile : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [takeSnapshotShape, snapshotRoundtrip, restoreSnapshotState,
-   restoreSnapshotTampered, bootstrapEmptyTail, snapshotFileRoundtrip,
-   encodeDeterministic, truncatedSnapshotFile, replicaFromSnapshotPreservesState,
-   loadSnapshotMissingFile]
+   restoreSnapshotTampered, snapshotFileRoundtrip,
+   encodeDeterministic, truncatedSnapshotFile, loadSnapshotMissingFile]
 
 end SnapshotTests
 end LegalKernel.Test.Runtime

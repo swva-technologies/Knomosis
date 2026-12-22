@@ -31,6 +31,7 @@ import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Bridge.RuntimePoolDrain
 import LegalKernel.Runtime.ExtTransition
+import LegalKernel.Runtime.CanonicalReachable
 
 /-!
 # Non-vacuity witnesses for the non-trusted headlines
@@ -268,7 +269,7 @@ theorem getCellValue_setCell_getCellValue_witness :
   ⟨ExtendedState.empty, ExtendedState.empty, .nonce 1,
    by
      constructor <;> first
-       | (intro _ _ _ h; cases h; decide)
+       | (intro _ _ _ _ h; cases h; decide)
        | witness_fill,
    by witness_fill, trivial⟩
 
@@ -402,7 +403,7 @@ def witnessGenesis : ExtendedState :=
   , nonces := NonceState.empty
   , registry := ((KeyRegistry.empty.register gasPoolActor ByteArray.empty).register
       bridgeActor ByteArray.empty).register 7 ByteArray.empty
-  , budgetPolicy := .bounded 10 1 1 }
+  , budgetPolicy := .bounded 10 1 1 0 }
 
 /-- Three capped pool transfers to the sequencer, and between them actor
     `7`'s attempt to transfer the pool's balance to itself. -/
@@ -424,6 +425,85 @@ theorem pool_drain_bounded_on_runtime_trace_witness :
     binaryTable_poolPriced (some witnessGasCfg) none 0, ⟨0, witnessGenesis⟩, _,
     Runtime.runtime_trace_reachable binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog,
     trivial⟩
+
+/-- The pool genesis fits every head: three keys, one balance, no
+    records. -/
+theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis where
+  base_outer_len := by decide
+  base_inner_len := by decide
+  base_amt := by decide
+  base_inner_size := by decide
+  nonces_len := by decide
+  nonces_val := by decide
+  registry_len := by decide
+  registry_size := by decide
+  lp_len := by decide
+  lp_size := by decide
+  lp_pol := by decide
+  bs_cons_len := by decide
+  bs_cons_id := by decide
+  bs_cons_size := by decide
+  bs_cons_rec := by decide
+  bs_pend_len := by decide
+  bs_pend_id := by decide
+  bs_pend_size := by decide
+  bs_pend_wd := by decide
+  bs_nxt := by decide
+  bs_tvlCap := by decide
+  bs_totalLocked := by decide
+  eb_len := by decide
+  eb_val := by decide
+  bp_val := fun _ _ _ _ h => by cases h; decide
+
+/-- The pool genesis has room for a million actions. -/
+theorem witnessGenesisHeadRoom : Runtime.HeadRoom ⟨0, witnessGenesis⟩ 1000000 where
+  index := by decide
+  resources := by decide
+  holders := fun r => by
+    have h : Runtime.holderCount witnessGenesis.base r ≤ 1 := by
+      unfold Runtime.holderCount witnessGenesis setBalance genesisState
+      simp only [Std.TreeMap.getElem?_insert]
+      split
+      · decide
+      · simp
+    show 9 + 42 * (Runtime.holderCount witnessGenesis.base r + 4 * 1000000) < 256 ^ 8
+    omega
+  nonces := by decide
+  nonce := fun a => by
+    show expectsNonce witnessGenesis a + 1000000 < 256 ^ 8
+    have h : expectsNonce witnessGenesis a = 0 := by
+      simp [expectsNonce, witnessGenesis, NonceState.empty]
+    rw [h]; decide
+  registry := by decide
+  policies := by decide
+  consumed := by decide
+  pending := by decide
+  budgets := by decide
+  epoch := fun _ _ _ _ h => by cases h; decide
+
+/-- The pool genesis along `poolWitnessLog`, whose fold logs at most its
+    four entries. -/
+@[witness_for Runtime.canonicalBounds_of_runtimeReachable]
+theorem canonicalBounds_of_runtimeReachable_witness :
+    witness_type% Runtime.canonicalBounds_of_runtimeReachable :=
+  ⟨binaryPoolCfg, ⟨0, witnessGenesis⟩, _, witnessGenesisCanonical,
+    witnessGenesisHeadRoom.mono (by
+      have h := Runtime.runtimeFold_idx_le binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog
+      have hlen : poolWitnessLog.length = 4 := rfl
+      omega),
+    Runtime.runtime_trace_reachable binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog, trivial⟩
+
+/-- The pool genesis has well-formed cells. -/
+theorem witnessGenesisCells : StateCellsWellFormed witnessGenesis := by
+  unfold StateCellsWellFormed CellTag.KeyBounded
+  decide
+
+/-- The pool genesis along `poolWitnessLog`. -/
+@[witness_for Runtime.stateCellsWellFormed_of_runtimeReachable]
+theorem stateCellsWellFormed_of_runtimeReachable_witness :
+    witness_type% Runtime.stateCellsWellFormed_of_runtimeReachable :=
+  ⟨binaryPoolCfg, ⟨0, witnessGenesis⟩, _, witnessGenesisCells,
+    Runtime.runtime_trace_reachable binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog, trivial⟩
 
 /-- A pool transfer submitted twice, then the pool's next two. -/
 def replayWitnessLog : List SignedAction :=
@@ -465,7 +545,7 @@ abbrev acceptAll : PublicKey → ByteArray → Signature → Bool := fun _ _ _ =
 def nonceWitnessGenesis : ExtendedState :=
   { ExtendedState.empty with
     registry := KeyRegistry.empty.register 7 ByteArray.empty
-    budgetPolicy := .bounded 10 1 1 }
+    budgetPolicy := .bounded 10 1 1 0 }
 
 /-- Actor `7` freezing resource `0` at nonce `n`. -/
 def freezeAt (n : Nat) : SignedAction :=
@@ -548,7 +628,7 @@ theorem ext_invariant_preservation_witness :
 /-- The budget leg accepts actor `7`'s first freeze. -/
 theorem firstFreezeBudgeted :
     (apply_bridge_admissible_with_budget acceptAll AuthorityPolicy.unrestricted ByteArray.empty
-      (acceptAllCfg.effectiveState nonceWitnessGenesis 0) (freezeAt 0) 0 nonceWitness_adm0
+      (nonceWitnessGenesis.withAdvancedEpoch 0) (freezeAt 0) 0 nonceWitness_adm0
       {}).isSome = true := by decide
 
 /-- Actor `7`'s first freeze is accepted by the runtime. -/

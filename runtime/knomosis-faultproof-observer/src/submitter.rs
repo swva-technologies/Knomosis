@@ -126,10 +126,8 @@ impl MethodSelector {
             // MULTIPROOF: every cell is opened against the same root,
             // so they share one `gapMask` + `siblings` pair instead of
             // carrying a 256-level path each, and a cell written twice
-            // appears once.  The separate `policyOpening` went the same
-            // way — under a multiproof a read is a write of the same
-            // value, so the budget-policy cell is one more entry in
-            // `opened`.
+            // appears once.  The budget-policy cell is in `opened` on
+            // every step, because the epoch may advance.
             //
             // There is NO trailing `bytes32 claimedPostCommit`.  An
             // earlier form spelled one, which changed the 4-byte
@@ -404,91 +402,11 @@ pub fn encode_terminate_calldata(game_id: u128, expected_post_commit: StateCommi
     out
 }
 
-/// One cell-proof for the L1 step VM's verification.  Mirrors
-/// the Solidity `KnomosisStepVM::CellProof` struct.  See
-/// `solidity/src/contracts/KnomosisStepVM.sol` for the canonical
-/// definition.
-///
-/// The cell-proof bundle is produced by the Lean side's
-/// `buildCellProof` (`LegalKernel.FaultProof.Cell`) and supplied
-/// to the observer via an out-of-band channel (e.g., a `knomosis`
-/// subprocess).  The observer's role is to ABI-encode the
-/// bundle into calldata; it does NOT itself construct the
-/// proofs.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
-pub struct CellProof {
-    /// The cell kind (uint8 in Solidity; values defined by the
-    /// `KnomosisStepVM` `CellKind` enum, e.g. 0=Balance, 1=Nonce,
-    /// 2=Registry, etc.).
-    pub cell_kind: u8,
-    /// The first key (resource id / actor id depending on
-    /// `cell_kind`).  Encoded as uint256.
-    ///
-    /// JSON wire format: Lean emits this as a 16-hex-char
-    /// big-endian string (left-zero-padded) per
-    /// `LegalKernel.Runtime.CellProofJson`.  The custom
-    /// deserializer parses both the hex-string form (Lean
-    /// pipeline) and the native JSON-number form (round-trip
-    /// from `Serialize`).
-    #[serde(
-        serialize_with = "serialize_u128_hex_lowpadded",
-        deserialize_with = "deserialize_u128_hex_or_number"
-    )]
-    pub key_a: u128,
-    /// The second key (actor id for Balance; usually 0 for
-    /// other kinds).  Same encoding as `key_a`.
-    #[serde(
-        serialize_with = "serialize_u128_hex_lowpadded",
-        deserialize_with = "deserialize_u128_hex_or_number"
-    )]
-    pub key_b: u128,
-    /// The CBE-encoded cell value as opaque bytes (variable
-    /// length).
-    ///
-    /// JSON wire format: Lean emits as a lowercase hex string
-    /// (no `0x` prefix); the custom deserializer accepts both
-    /// the hex-string form and the native JSON byte-array form
-    /// (round-trip from `Serialize`).
-    #[serde(
-        serialize_with = "serialize_bytes_hex",
-        deserialize_with = "deserialize_bytes_hex_or_array"
-    )]
-    pub cell_value: Vec<u8>,
-    /// The cell's SMT opening against the root this proof is
-    /// against: a 32-byte bitmask followed by one 32-byte sibling per
-    /// set bit, in depth order.  Mirrors Lean's
-    /// `SmtCellProof.toWireBytes`.
-    ///
-    /// This is what an L1 verifier can actually check, and it is now
-    /// the ONLY binding.  A `witness_commit` word used to ride
-    /// alongside — a claim that the value came from a state whose root
-    /// is the pre-state root, checkable only by a party holding the
-    /// whole `ExtendedState`, and settable freely by a responder.  The
-    /// step VM verifies this opening against the running root instead.
-    ///
-    /// **Openings are CHAINED.**  Within a bundle, proof `i` opens
-    /// against the root write `i-1` produced, not against the
-    /// pre-state root: an opening goes stale the moment a write lands,
-    /// and two writes at the same cell (a self-transfer) are reachable
-    /// by anyone.
-    ///
-    /// JSON wire format: a lowercase hex string (no `0x` prefix), as
-    /// emitted by `LegalKernel.Runtime.CellProofJson`.  The
-    /// deserializer accepts the native byte-array form too, and
-    /// enforces the shape — see [`deserialize_proof_data_hex_or_array`].
-    #[serde(
-        serialize_with = "serialize_bytes_hex",
-        deserialize_with = "deserialize_proof_data_hex_or_array"
-    )]
-    pub proof_data: Vec<u8>,
-}
-
 /// One opened cell in a MULTIPROOF terminate bundle: its identity and
 /// its proven PRE-state value, with no opening of its own.
 ///
 /// Mirrors the Solidity `KnomosisStepVMRoot::OpenedCell` struct and
-/// Lean's `MultiBundle.cells` entries.  The whole difference from
-/// [`CellProof`] is the missing path: under a multiproof every cell is
+/// Lean's `MultiBundle.cells` entries.  Under a multiproof every cell is
 /// opened against the SAME root, so the openings share one sibling
 /// list and a per-cell path would be redundant.  A cell also appears
 /// exactly once, so `pre_value` is unambiguously the pre-state's
@@ -542,7 +460,7 @@ pub struct OpenedCell {
 ///
 /// **Round-trip constraint.**  The Lean wire format pins
 /// `key_a` / `key_b` at exactly 16 hex chars (low 64 bits).
-/// If a caller constructs a `CellProof` in Rust with
+/// If a caller constructs an `OpenedCell` in Rust with
 /// `key_a > u64::MAX`, the high bits would be silently
 /// truncated by this serializer, breaking round-trip.  We
 /// `debug_assert!` against this in debug builds so the issue
@@ -600,7 +518,7 @@ where
     ser.serialize_str(&hex::encode(value))
 }
 
-/// Upper bound on the decoded length of a `CellProof::cell_value`
+/// Upper bound on the decoded length of an `OpenedCell::pre_value`
 /// field.  Audit-pass-4-round-4 MEDIUM defence: a malicious JSON
 /// source could send a multi-MB hex string and force a large
 /// allocation.  Real cell values are bounded by the kernel's CBE
@@ -634,7 +552,7 @@ where
             // hex::decode allocates.
             if trimmed.len() > MAX_CELL_VALUE_BYTES * 2 {
                 return Err(D::Error::custom(format!(
-                    "cell_value hex exceeds cap: {} chars > {} max",
+                    "cell value hex exceeds cap: {} chars > {} max",
                     trimmed.len(),
                     MAX_CELL_VALUE_BYTES * 2,
                 )));
@@ -645,68 +563,9 @@ where
     };
     if bytes.len() > MAX_CELL_VALUE_BYTES {
         return Err(D::Error::custom(format!(
-            "cell_value exceeds cap: {} bytes > {} max",
+            "cell value exceeds cap: {} bytes > {} max",
             bytes.len(),
             MAX_CELL_VALUE_BYTES,
-        )));
-    }
-    Ok(bytes)
-}
-
-/// Upper bound on a decoded `CellProof::proof_data`.
-///
-/// Exact rather than round: an opening is a 32-byte bitmask followed by
-/// at most one 32-byte sibling per level, and the SMT is `SMT_DEPTH =
-/// 256` deep, so `32 * (1 + 256)` is the largest opening the tree can
-/// produce.  Mirrors the Solidity constant
-/// `KnomosisStepVM.MAX_PROOF_DATA_BYTES`; the two are pinned equal by
-/// the cross-stack method-selector export.
-pub const MAX_PROOF_DATA_BYTES: usize = 32 * (1 + 256);
-
-/// Deserialize a `CellProof::proof_data` and enforce its shape.
-///
-/// Rejects a length that is zero, not a multiple of 32, or above
-/// [`MAX_PROOF_DATA_BYTES`] — the same three checks
-/// `KnomosisStepVM.executeStep` applies at intake.  Doing it here means
-/// a malformed bundle is rejected while reading the file, not after a
-/// reverted L1 transaction has cost gas and a game clock.
-///
-/// Zero length is a rejection, not an "empty opening": every opening
-/// carries the bitmask, so an empty `proof_data` is a proof that was
-/// never built.
-fn deserialize_proof_data_hex_or_array<'de, D>(de: D) -> Result<Vec<u8>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    use serde::{de::Error, Deserialize};
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum HexOrBytes {
-        Str(String),
-        Bytes(Vec<u8>),
-    }
-    let bytes = match HexOrBytes::deserialize(de)? {
-        HexOrBytes::Str(s) => {
-            let trimmed = s.strip_prefix("0x").unwrap_or(&s);
-            // Pre-check the hex length so a pathological string is
-            // rejected before `hex::decode` allocates for it.
-            if trimmed.len() > MAX_PROOF_DATA_BYTES * 2 {
-                return Err(D::Error::custom(format!(
-                    "proof_data hex exceeds cap: {} chars > {} max",
-                    trimmed.len(),
-                    MAX_PROOF_DATA_BYTES * 2,
-                )));
-            }
-            hex::decode(trimmed)
-                .map_err(|e| D::Error::custom(format!("invalid proof_data hex: {e}")))?
-        }
-        HexOrBytes::Bytes(b) => b,
-    };
-    if bytes.is_empty() || bytes.len() % 32 != 0 || bytes.len() > MAX_PROOF_DATA_BYTES {
-        return Err(D::Error::custom(format!(
-            "proof_data must be a nonzero multiple of 32 bytes up to {}, got {}",
-            MAX_PROOF_DATA_BYTES,
-            bytes.len(),
         )));
     }
     Ok(bytes)
@@ -1280,7 +1139,7 @@ pub mod mock {
 mod tests {
     use super::{
         encode_calldata, encode_claim_timeout_calldata, encode_respond_calldata,
-        encode_submit_calldata, encode_terminate_calldata, CellProof, MethodSelector, SubmitError,
+        encode_submit_calldata, encode_terminate_calldata, MethodSelector, SubmitError,
     };
     use crate::game::{Claim, StateCommit};
     use crate::strategy::{HonestMove, TerminateBundle};
@@ -1897,238 +1756,38 @@ mod tests {
         }
     }
 
-    /// Audit-pass-4-round-3 CRITICAL regression: pin that the
-    /// Rust `CellProof` struct can deserialize the EXACT JSON
-    /// shape the Lean `knomosis export-cell-proofs` subcommand
-    /// emits.  Before this round, the Rust struct had a bare
-    /// `serde::Deserialize` derive that EXPECTED `u128` as a
-    /// JSON number and `[u8; 32]` as a JSON array — but the
-    /// Lean side emits both as hex strings.  Cross-stack
-    /// deserialization was silently broken at the type
-    /// boundary.  This test pins the exact wire format the
-    /// Lean emitter produces and verifies the Rust struct
-    /// decodes it byte-equivalently.
-    #[test]
-    fn cell_proof_deserialize_matches_lean_emitter_format() {
-        // The byte-string produced by `formatCellProofJson` for
-        // a minimal balance cell with resource=7, actor=1, an
-        // empty cellValue, and a witness commit of 0xAB
-        // repeating (synthesized by Lean's `commitExtendedState`
-        // — but we pin to a concrete 32-byte string for byte
-        // stability).
-        let lean_json = r#"{
-            "cell_kind": 0,
-            "key_a": "0000000000000007",
-            "key_b": "0000000000000001",
-            "cell_value": "",
-            "proof_data": "0000000000000000000000000000000000000000000000000000000000000000"
-        }"#;
-        let parsed: CellProof = serde_json::from_str(lean_json)
-            .expect("Lean cell-proof JSON must deserialize into Rust CellProof");
-        assert_eq!(parsed.cell_kind, 0);
-        assert_eq!(parsed.key_a, 7);
-        assert_eq!(parsed.key_b, 1);
-        assert_eq!(parsed.cell_value, Vec::<u8>::new());
-        assert_eq!(parsed.proof_data, vec![0u8; 32]);
-    }
-
-    /// Audit-pass-4-round-3 CRITICAL regression: non-empty
-    /// cellValue round-trip.
-    #[test]
-    fn cell_proof_deserialize_non_empty_cell_value() {
-        let lean_json = r#"{
-            "cell_kind": 1,
-            "key_a": "0000000000000005",
-            "key_b": "0000000000000000",
-            "cell_value": "deadbeef",
-            "proof_data": "0000000000000000000000000000000000000000000000000000000000000000"
-        }"#;
-        let parsed: CellProof = serde_json::from_str(lean_json).unwrap();
-        assert_eq!(parsed.cell_value, vec![0xDE, 0xAD, 0xBE, 0xEF]);
-    }
-
-    /// Pin that Rust `CellProof::serialize` round-trips through
-    /// Lean's wire format byte-equivalently.  Catches drift in
-    /// either direction.
-    #[test]
-    fn cell_proof_serialize_then_deserialize_round_trips() {
-        let original = CellProof {
-            cell_kind: 2,
-            key_a: 0xABCD_EF01,
-            key_b: 0x0011_2233,
-            cell_value: vec![1, 2, 3, 4, 5],
-            proof_data: vec![0x11u8; 64],
-        };
-        let serialized = serde_json::to_string(&original).unwrap();
-        let parsed: CellProof = serde_json::from_str(&serialized).unwrap();
-        assert_eq!(parsed, original);
-    }
-
-    /// The Lean side emits 16-hex-char zero-padded strings.
-    /// Verify Rust's `Serialize` produces the same shape.
-    #[test]
-    fn cell_proof_serialize_matches_lean_emitter_format() {
-        let cp = CellProof {
-            cell_kind: 3,
-            key_a: 7,
-            key_b: 1,
-            cell_value: vec![],
-            proof_data: vec![0xCDu8; 32],
-        };
-        let json = serde_json::to_string(&cp).unwrap();
-        // key_a / key_b are 16-hex-char zero-padded.
-        assert!(
-            json.contains("\"key_a\":\"0000000000000007\""),
-            "expected zero-padded key_a hex, got: {json}"
-        );
-        assert!(
-            json.contains("\"key_b\":\"0000000000000001\""),
-            "expected zero-padded key_b hex, got: {json}"
-        );
-        // cell_value is lowercase hex (empty here).
-        assert!(json.contains("\"cell_value\":\"\""), "got: {json}");
-        // proof_data is a lowercase hex string.
-        assert!(
-            json.contains("\"proof_data\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\""),
-            "got: {json}"
-        );
-    }
-
-    /// Malformed hex string surfaces a typed serde error.
-    #[test]
-    fn cell_proof_deserialize_rejects_malformed_hex() {
-        let bad = r#"{
-            "cell_kind": 0,
-            "key_a": "notvalidhex",
-            "key_b": "0000000000000001",
-            "cell_value": "",
-            "proof_data": "0000000000000000000000000000000000000000000000000000000000000000"
-        }"#;
-        let err = serde_json::from_str::<CellProof>(bad).unwrap_err();
-        assert!(
-            err.to_string().contains("invalid hex"),
-            "expected hex-decode error, got: {err}"
-        );
-    }
-
-    /// Audit-pass-4-round-4 MEDIUM regression: oversize
-    /// `cell_value` hex MUST surface a typed error (not OOM).
-    /// Pin the cap at `MAX_CELL_VALUE_BYTES = 1 MiB`.
-    #[test]
-    fn cell_proof_deserialize_rejects_oversize_cell_value() {
-        // Construct a hex string longer than 2 * MAX_CELL_VALUE_BYTES.
-        let oversize_hex = "ff".repeat(super::MAX_CELL_VALUE_BYTES + 1);
-        let bad = format!(
-            r#"{{
-                "cell_kind": 0,
-                "key_a": "0000000000000007",
-                "key_b": "0000000000000001",
-                "cell_value": "{oversize_hex}",
-                "proof_data": "0000000000000000000000000000000000000000000000000000000000000000"
-            }}"#
-        );
-        let err = serde_json::from_str::<CellProof>(&bad).unwrap_err();
-        assert!(
-            err.to_string().contains("cell_value")
-                && (err.to_string().contains("cap") || err.to_string().contains("exceeds")),
-            "expected oversize cell_value rejection, got: {err}"
-        );
-    }
-
-    /// Build a Lean-shaped cell-proof JSON with a caller-chosen
-    /// `proof_data` hex, so the opening-shape tests below vary exactly
-    /// one field.
-    fn cell_proof_json_with_proof_data(proof_data_hex: &str) -> String {
+    /// The JSON one opened cell of `knomosis export-terminate-bundle`
+    /// arrives as: keys as 16 hex digits, the value as hex.
+    fn opened_cell_json(pre_value_hex: &str) -> String {
         format!(
-            r#"{{
-                "cell_kind": 0,
-                "key_a": "0000000000000007",
-                "key_b": "0000000000000001",
-                "cell_value": "",
-                "proof_data": "{proof_data_hex}"
-            }}"#
+            r#"{{"cell_kind":0,"key_a":"0000000000000007","key_b":"0000000000000001","pre_value":"{pre_value_hex}"}}"#
         )
     }
 
-    /// An EMPTY `proof_data` is rejected.  Every opening carries the
-    /// 32-byte bitmask, so zero length is a proof that was never built
-    /// — and `CellProof.proofData` defaults to empty on the Lean side,
-    /// which is exactly how one would silently ship.
+    /// `OpenedCell` parses the Lean emitter's text and re-serialises to
+    /// the same bytes.
     #[test]
-    fn cell_proof_deserialize_rejects_empty_proof_data() {
-        let err =
-            serde_json::from_str::<CellProof>(&cell_proof_json_with_proof_data("")).unwrap_err();
-        assert!(
-            err.to_string().contains("proof_data"),
-            "expected a proof_data shape error, got: {err}"
-        );
+    fn opened_cell_round_trips_the_lean_wire_text() {
+        use super::OpenedCell;
+        let json = opened_cell_json("00ab");
+        let parsed: OpenedCell = serde_json::from_str(&json).unwrap();
+        let expected = OpenedCell {
+            cell_kind: 0,
+            key_a: 7,
+            key_b: 1,
+            pre_value: vec![0x00, 0xab],
+        };
+        assert_eq!(parsed, expected);
+        assert_eq!(serde_json::to_string(&parsed).unwrap(), json);
     }
 
-    /// A misaligned `proof_data` is rejected: the tail after the
-    /// bitmask must split into whole 32-byte siblings.
+    /// Malformed hex, and a value above the allocation cap, are errors.
     #[test]
-    fn cell_proof_deserialize_rejects_misaligned_proof_data() {
-        let hex = "00".repeat(48);
-        let err =
-            serde_json::from_str::<CellProof>(&cell_proof_json_with_proof_data(&hex)).unwrap_err();
-        assert!(
-            err.to_string().contains("proof_data") && err.to_string().contains("32"),
-            "expected a multiple-of-32 error, got: {err}"
-        );
-    }
-
-    /// A `proof_data` longer than the tree is deep is rejected before
-    /// it is decoded — the cap is checked against the hex length first,
-    /// so a pathological string never allocates.
-    #[test]
-    fn cell_proof_deserialize_rejects_oversize_proof_data() {
-        let hex = "00".repeat(super::MAX_PROOF_DATA_BYTES + 32);
-        let err =
-            serde_json::from_str::<CellProof>(&cell_proof_json_with_proof_data(&hex)).unwrap_err();
-        assert!(
-            err.to_string().contains("proof_data"),
-            "expected an oversize proof_data rejection, got: {err}"
-        );
-    }
-
-    /// The exact bound is ACCEPTED.  An off-by-one in the cap would
-    /// make the deepest legitimate opening unsubmittable, which is the
-    /// failure the observer would hit only against a full tree.
-    #[test]
-    fn cell_proof_deserialize_accepts_proof_data_at_the_cap() {
-        let hex = "00".repeat(super::MAX_PROOF_DATA_BYTES);
-        let parsed = serde_json::from_str::<CellProof>(&cell_proof_json_with_proof_data(&hex))
-            .expect("a cap-length opening must deserialize");
-        assert_eq!(parsed.proof_data.len(), super::MAX_PROOF_DATA_BYTES);
-    }
-
-    /// The Rust cap is the SMT's exact geometry and must equal the
-    /// Solidity constant `KnomosisStepVM.MAX_PROOF_DATA_BYTES`.
-    #[test]
-    fn proof_data_cap_matches_smt_geometry() {
-        assert_eq!(super::MAX_PROOF_DATA_BYTES, 32 * (1 + 256));
-    }
-
-    /// A misshapen opening surfaces a typed serde error.
-    ///
-    /// This used to check the `witness_commit` word's 32-byte length.
-    /// That word is gone — it was a claim only a holder of the whole
-    /// state could check — so the shape check that matters now is the
-    /// opening's: a bitmask plus whole 32-byte siblings.
-    #[test]
-    fn cell_proof_deserialize_rejects_misshapen_proof_data() {
-        let bad = r#"{
-            "cell_kind": 0,
-            "key_a": "0000000000000007",
-            "key_b": "0000000000000001",
-            "cell_value": "",
-            "proof_data": "deadbeef"
-        }"#;
-        let err = serde_json::from_str::<CellProof>(bad).unwrap_err();
-        assert!(
-            !err.to_string().is_empty(),
-            "a misshapen opening must be rejected"
-        );
+    fn opened_cell_rejects_malformed_and_oversize_values() {
+        use super::{OpenedCell, MAX_CELL_VALUE_BYTES};
+        assert!(serde_json::from_str::<OpenedCell>(&opened_cell_json("zz")).is_err());
+        let oversize = "00".repeat(MAX_CELL_VALUE_BYTES + 1);
+        assert!(serde_json::from_str::<OpenedCell>(&opened_cell_json(&oversize)).is_err());
     }
 
     // -------------------------------------------------------------

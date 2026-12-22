@@ -19,7 +19,6 @@ We exercise:
     `chainBroken`.
   * NotAdmissible: an entry whose action fails admissibility (with
     the default Verify-returns-false stub) triggers `notAdmissible`.
-  * `replayHash` returns just the final state hash.
 
 **Verify-opaque caveat.**  The `Verify` function is `opaque` with
 a placeholder body of `false`.  At test-time runtime, every
@@ -70,26 +69,19 @@ def syntheticEntry : LogEntry :=
   , signedAction  := transfer30
   , postStateHash := hashStream [0xAA, 0xBB] }    -- arbitrary
 
+/-- `replayWith` under the production verifier and no deployment id. -/
+def replay (g : ExtendedState) (entries : List LogEntry) :
+    Except ReplayError ExtendedState :=
+  replayWith Verify ByteArray.empty policy g entries
+
 /-- Empty-log replay returns genesis. -/
 def replayEmpty : TestCase := {
   name := "replay [] returns genesis state"
   body := do
-    match replay policy genesis [] with
+    match replay genesis [] with
     | .ok finalState =>
       assertEq (LegalKernel.getBalance genesis.base 1 1)
         (LegalKernel.getBalance finalState.base 1 1) "balance preserved"
-    | .error e => throw <| IO.userError s!"unexpected error: {repr e}"
-}
-
-/-- Empty-log replay hash equals genesis hash. -/
-def replayEmptyHash : TestCase := {
-  name := "replayHash [] returns genesis hash"
-  body := do
-    let expected := hashEncodable genesis
-    match replayHash policy genesis [] with
-    | .ok h =>
-      if h.toList == expected.toList then pure ()
-      else throw <| IO.userError "hash mismatch"
     | .error e => throw <| IO.userError s!"unexpected error: {repr e}"
 }
 
@@ -97,8 +89,8 @@ def replayEmptyHash : TestCase := {
 def replayDeterministic : TestCase := {
   name := "replay is deterministic"
   body := do
-    let r1 := replay policy genesis []
-    let r2 := replay policy genesis []
+    let r1 := replay genesis []
+    let r2 := replay genesis []
     match r1, r2 with
     | .ok s1, .ok s2 =>
       let h1 := hashEncodable s1
@@ -119,7 +111,7 @@ def chainBrokenRejected : TestCase := {
     -- any real predecessor hash).
     let entry : LogEntry :=
       { syntheticEntry with prevHash := hashStream [0xDE, 0xAD] }
-    match replay policy genesis [entry] with
+    match replay genesis [entry] with
     | .ok _ =>
       throw <| IO.userError "BUG: replay accepted broken-chain entry"
     | .error (.chainBroken 0) => pure ()
@@ -134,7 +126,7 @@ def chainBrokenRejected : TestCase := {
 def notAdmissibleRejected : TestCase := {
   name := "replay rejects inadmissible entry"
   body := do
-    match replay policy genesis [syntheticEntry] with
+    match replay genesis [syntheticEntry] with
     | .ok _ =>
       throw <| IO.userError "BUG: replay accepted entry whose action is inadmissible"
     | .error (.notAdmissible 0) => pure ()
@@ -145,10 +137,10 @@ def notAdmissibleRejected : TestCase := {
 /-- Replay from snapshot seed: an empty tail starting from a
     `(seedHash, state)` pair returns the seed state. -/
 def replayFromSeedEmpty : TestCase := {
-  name := "replayFromSeed [] returns seed state"
+  name := "replayFromSeedWith [] returns seed state"
   body := do
     let seed := hashStream [0x42]
-    match replayFromSeed policy seed genesis [] with
+    match replayFromSeedWith Verify ByteArray.empty policy seed genesis [] with
     | .ok finalState =>
       assertEq (LegalKernel.getBalance genesis.base 1 1)
         (LegalKernel.getBalance finalState.base 1 1) "balance preserved"
@@ -158,11 +150,11 @@ def replayFromSeedEmpty : TestCase := {
 /-- Replay from snapshot seed: a chain-broken tail (entry's
     prevHash != seedHash) is rejected. -/
 def replayFromSeedChainBroken : TestCase := {
-  name := "replayFromSeed rejects mismatched seed hash"
+  name := "replayFromSeedWith rejects mismatched seed hash"
   body := do
     let seed := hashStream [0x42]
     -- syntheticEntry's prevHash is zeroHash, which differs from `seed`.
-    match replayFromSeed policy seed genesis [syntheticEntry] with
+    match replayFromSeedWith Verify ByteArray.empty policy seed genesis [syntheticEntry] with
     | .ok _ =>
       throw <| IO.userError "BUG: accepted chain-broken entry"
     | .error (.chainBroken 0) => pure ()
@@ -181,29 +173,18 @@ def multiEntryFailsAtFirst : TestCase := {
       { prevHash := h1
       , signedAction := { transfer30 with nonce := 1 }
       , postStateHash := hashStream [0xCC] }
-    match replay policy genesis [syntheticEntry, entry2] with
+    match replay genesis [syntheticEntry, entry2] with
     | .ok _ => throw <| IO.userError "BUG: accepted inadmissible chain"
     | .error (.notAdmissible 0) => pure ()  -- fails at idx 0
     | .error other =>
       throw <| IO.userError s!"expected notAdmissible at idx 0, got {repr other}"
 }
 
-/-- Term-level API: `replay_empty`. -/
-def emptyAPI : TestCase := {
-  name := "replay_empty API stability"
-  body := do
-    let _proof : ∀ (P : AuthorityPolicy) (g : ExtendedState),
-                   replay P g [] = .ok g :=
-      replay_empty
-    pure ()
-}
-
 /-- All tests. -/
 def tests : List TestCase :=
-  [replayEmpty, replayEmptyHash, replayDeterministic,
+  [replayEmpty, replayDeterministic,
    chainBrokenRejected, notAdmissibleRejected,
-   replayFromSeedEmpty, replayFromSeedChainBroken, multiEntryFailsAtFirst,
-   emptyAPI]
+   replayFromSeedEmpty, replayFromSeedChainBroken, multiEntryFailsAtFirst]
 
 end ReplayTests
 end LegalKernel.Test.Runtime

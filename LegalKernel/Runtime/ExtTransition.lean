@@ -129,10 +129,10 @@ def runtimeTransition (cfg : RuntimeConfig) (idx : Nat) (st : SignedAction) :
 @[headline "KR.6" "Every runtime step is a guarded extended transition"]
 theorem runtimeStep_ext (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat)
     (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
-    ∃ t : ExtTransition, t.pre (cfg.effectiveState es idx) ∧
-      es' = ext_step_impl (cfg.effectiveState es idx) t := by
+    ∃ t : ExtTransition, t.pre (es.withAdvancedEpoch idx) ∧
+      es' = ext_step_impl (es.withAdvancedEpoch idx) t := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
-  have hpre : (runtimeTransition cfg idx st).pre (cfg.effectiveState es idx) :=
+  have hpre : (runtimeTransition cfg idx st).pre (es.withAdvancedEpoch idx) :=
     ⟨h, by rw [happ]; rfl⟩
   refine ⟨runtimeTransition cfg idx st, hpre, ?_⟩
   rw [ext_impl_refines_spec _ _ hpre]

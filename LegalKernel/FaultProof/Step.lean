@@ -18,9 +18,8 @@ commit + per-cell Merkle proofs.  This is what the L1 step VM
 (`KnomosisStepVM.executeStep`) consumes when bisection narrows to a
 single disputed step.
 
-Coherence with `kernelOnlyApply` (the existing dispute-pipeline
-step function) is established in WU H.1.3; this module ships the
-type + the basic `kernelStepApply` function.
+This module ships the type and the basic `kernelStepApply`
+function.
 
 This module is **not** part of the trusted computing base.  Bugs
 here would weaken the L1 fault-proof game's correctness but
@@ -95,21 +94,19 @@ that lives outside state-root space.  That was faithful to the
 contract of the day — and the contract could not adjudicate, because
 its terminal comparison was between two different constructions.
 
-It now routes through `verifierPostRoot`, which is what
-`KnomosisStepVMRoot.executeStepToRoot` computes: the cell list and
+It routes through `verifierPostRootMulti`, which is what
+`KnomosisStepVMRoot.executeStepToRootMulti` computes: the cell list and
 every cell's value DERIVED from the proven pre-values, then folded.
 A responder supplies openings, not values. -/
 
 /-- The Merkle-state-aware step function.  Given the pre-state ROOT,
-    the action, the log index, the read-only budget-policy opening and
-    the step's chained write openings, **compute** the post-state
-    root.
+    the action, the log index and the step's multiproof bundle,
+    **compute** the post-state root.
 
-    Returns `none` on any refusal: a non-adjudicable action, a policy
-    opening that does not verify or does not name the policy cell, a
-    bundle whose cells are not the ones the action writes, a missing
-    or malformed pre-value, or an opening that does not verify against
-    the running root.  A failing law precondition is NOT a refusal —
+    Returns `none` on any refusal: a non-adjudicable action, a
+    bundle whose cells are not the step's frontier, a missing or
+    malformed pre-value, or a wire whose pre side does not reproduce
+    the pre-root.  A failing law precondition is NOT a refusal —
     it is a no-op, and the fold still lands on the resulting root.
 
     `step.postStateCommit` is deliberately **not** consulted: it is
@@ -152,7 +149,7 @@ theorem kernelStepApply_empty_bundle_refused
           bundle := { cells := [], proof := wire } } = none := by
   unfold kernelStepApply verifierPostRootMulti verifierPostRootMultiWith
   simp only [multiFrontierOfWith_hashBytes, frontierShapeOkWith_hashBytes]
-  -- The frontier leads with the read-only budget-policy cell on every
+  -- The frontier leads with the budget-policy cell on every
   -- variant, so it is never empty and an empty submission fails the
   -- shape check before the wire is read.  No per-variant case split:
   -- the chained form needed one, because the fact came from

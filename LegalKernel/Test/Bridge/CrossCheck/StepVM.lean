@@ -140,7 +140,7 @@ private def encodeActionFields (action : Action) : String :=
 private def cellProofForFixtureFromCellProof (p : CellProof) :
     CellProofForFixture :=
   -- `CellTag.flatKey` is the single source of truth for this
-  -- destructuring (see `CellProofJson`).
+  -- destructuring (see `HexFormat`).
   let (kindNat, keyA, keyB) : Nat × Nat × Nat := p.cellTag.flatKey
   { cellKindNat       := kindNat,
     keyANat           := keyA,
@@ -155,7 +155,7 @@ private def cellProofForFixtureFromCellProof (p : CellProof) :
     `ExtendedState.empty` ships `budgetPolicy := .bounded 0 1 0` — a
     zero free tier at epoch 0.  `ActorBudget.empty` then never
     normalises, its balance stays 0, and the consume refuses for every
-    signer, so `productionApplyBudget` returns the un-updated state
+    signer, so the step returns the un-updated budgets
     and the corpus exercises the budget leg on NO entry.  That is how
     the epoch-budget write obligation went unnoticed for as long as it
     did: the only cross-stack evidence covering the reference apply
@@ -165,7 +165,7 @@ private def cellProofForFixtureFromCellProof (p : CellProof) :
     succeed, so the fixtures cover the divergence they exist to
     cover. -/
 private def fixtureBase : ExtendedState :=
-  { ExtendedState.empty with budgetPolicy := .bounded 100 1 1 }
+  { ExtendedState.empty with budgetPolicy := .bounded 100 1 1 0 }
 
 /-- Build a pre-state with one or more `(actor, balance)` entries
     on a single resource.  Other sub-states stay empty. -/
@@ -1536,7 +1536,6 @@ private def grantPlanOf (action : Action) (signer : ActorId) :
     the fixture base state — the pre-values, the grant triple, and the
     derived post-values Lean's `VerifierWrites` produces. -/
 def uniformWriteGoldens : List Test.Bridge.CrossCheck.Json :=
-  let es := fixtureBase
   let signer : ActorId := 7
   let hx := Test.Bridge.CrossCheck.hexFromBytes
   let h256 := fun (v : Nat) => hx (uint256BE v)
@@ -1549,7 +1548,7 @@ def uniformWriteGoldens : List Test.Bridge.CrossCheck.Json :=
     , ("topUpActionBudgetFor", .topUpActionBudgetFor 8 1 5 2 9)
     , ("claimBudgetRefund",   .claimBudgetRefund 1 2 3 9)
       -- A GRANTING variant whose grant is ZERO.  `fixtureBase`'s policy
-      -- is `.bounded 100 1 1` and actor 8 holds no budget cell, so
+      -- is `.bounded 100 1 1 0` and actor 8 holds no budget cell, so
       -- `lastSeenEpoch 0 < 1` and `topUp … 0` is `normalise`: the cell
       -- moves to `{1, 100}` and becomes PRESENT in the tree.  A verifier
       -- that reads "amount is zero" as "no grant" leaves it canonically
@@ -1557,9 +1556,15 @@ def uniformWriteGoldens : List Test.Bridge.CrossCheck.Json :=
       -- whenever a deposit's `poolAmount / weiPerBudgetUnit` floors to
       -- zero.
     , ("depositWithFeeZeroGrant", .depositWithFee 1 8 9 5 1 0 4 0) ]
-  probes.flatMap (fun (name, action) =>
+  -- Every probe at three points of the epoch schedule: advancement off,
+  -- inside a three-entry epoch, and on its boundary, where the policy
+  -- cell moves and the budget is priced in the new epoch.
+  let ticking : ExtendedState := { fixtureBase with budgetPolicy := .bounded 100 1 1 3 }
+  let points : List (ExtendedState × Nat) := [(fixtureBase, 0), (ticking, 5), (ticking, 6)]
+  points.flatMap fun (es, idx) => probes.flatMap (fun (name, action) =>
     let st : SignedAction :=
       { action, signer, nonce := 0, sig := ByteArray.empty }
+    let post := stepFunction es st idx
     let (grants, grantRecipient, grantAmount, refundExtra) := grantPlanOf action signer
     -- The signer's own cell and, where they differ, the grant
     -- recipient's: the branch that credits a recipient on a step the
@@ -1568,6 +1573,7 @@ def uniformWriteGoldens : List Test.Bridge.CrossCheck.Json :=
       if grantRecipient = signer then [signer] else [signer, grantRecipient]
     targets.map (fun target =>
       .obj [ ("variant",        .str name)
+           , ("l2LogIndex",     .num idx)
            , ("signer",         .str (h256 signer.toNat))
            , ("target",         .str (h256 target.toNat))
            , ("grants",         .bool grants)
@@ -1575,16 +1581,15 @@ def uniformWriteGoldens : List Test.Bridge.CrossCheck.Json :=
            , ("grantAmount",    .str (h256 grantAmount))
            , ("refundExtra",    .str (h256 refundExtra))
            , ("noncePreHex",    .str (hx (getCellValue es (.nonce signer))))
-           , ("noncePostHex",   .str (hx (getCellValue
-               (productionApplyBudget es st 0) (.nonce signer))))
+           , ("noncePostHex",   .str (hx (getCellValue post (.nonce signer))))
            , ("policyHex",      .str (hx (getCellValue es .budgetPolicy)))
+           , ("policyPostHex",  .str (hx (getCellValue post .budgetPolicy)))
            , ("signerBudgetPreHex",
               .str (hx (getCellValue es (.epochBudget signer))))
            , ("targetBudgetPreHex",
               .str (hx (getCellValue es (.epochBudget target))))
            , ("targetBudgetPostHex",
-              .str (hx (getCellValue (productionApplyBudget es st 0)
-                (.epochBudget target)))) ]))
+              .str (hx (getCellValue post (.epochBudget target)))) ]))
 
 /-! ### Balance-derivation goldens
 
@@ -1746,7 +1751,7 @@ state-keyed write, and each action-field-derived cell.
 
 Each carries TWO independently-computed roots — the one the merged
 walk reaches by folding derived writes into the pre-root, and the one
-`commitExtendedState (productionApplyBudget …)` gives from the
+`commitExtendedState (stepFunction …)` gives from the
 post-STATE.  A verifier is right only if they coincide, which is
 strictly more than agreeing with some other verifier: the retired
 chained column asserted the latter, and this asserts the former.
@@ -1821,10 +1826,12 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
              ((((∅ : BalanceMap).insert 7 100).insert 8 40).insert 9 25)).insert 2
              ((∅ : BalanceMap).insert 9 60) }
     { fixtureBase with base := base }
-  let mkGolden := fun (es : ExtendedState) (name : String) (action : Action) =>
+  -- Three-entry epochs: index 5 is inside one, index 6 opens the next.
+  let esTicking : ExtendedState := { es with budgetPolicy := .bounded 100 1 1 3 }
+  let mkGolden := fun (es : ExtendedState) (idx : Nat) (name : String) (action : Action) =>
     let st : SignedAction :=
       { action, signer, nonce := 0, sig := ByteArray.empty }
-    match stepMultiPostRoot es st 0 with
+    match stepMultiPostRoot es st idx with
     | none => none
     | some root =>
       let b := stepMultiBundle es st
@@ -1835,13 +1842,13 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
           -- What the merged walk produces, and what
           -- `executeStepToRootMulti` must return.
         , ("postStateRootHex", .str (hx root))
-          -- The published root of the production advance, computed
+          -- The published root of the step, computed
           -- WITHOUT the fold.  Emitted separately so the consumer
           -- compares two independent numbers rather than one number
           -- with itself: the fold is only right if it lands on the
           -- root an honest sequencer publishes.
         , ("publishedPostRootHex",
-           .str (hx (commitExtendedState (productionApplyBudget es st 0))))
+           .str (hx (commitExtendedState (stepFunction es st idx))))
         , ("actionKindByte", .num (actionKindByte action).toNat)
         , ("actionFieldsHex", .str (hx (actionFieldsForL1 action)))
         , ("signerNat", .num signer.toNat)
@@ -1860,7 +1867,7 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
            .str (hx (getCellValue es (.registry signer))))
         , ("registryProofHex",
            .str (hx (buildStateCellProof es (.registry signer)).toWireBytes))
-        , ("l2LogIndex", .num 0)
+        , ("l2LogIndex", .num idx)
           -- The gap count, so the consumer's own derivation from the
           -- key set is checked against Lean's rather than against
           -- itself.  Everything about the wire's length follows from
@@ -1872,9 +1879,7 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
                        (ByteArray.mk #[]))))
         , ("cellCount", .num b.cells.length)
           -- The frontier, in path order: the cells the wire opens with
-          -- the pre-values it proves.  The policy cell is IN here
-          -- rather than beside it -- a read is a write of the same
-          -- value -- which is what retires the separate policy walk.
+          -- the pre-values it proves, the policy cell among them.
         , ("cells", .arr (b.cells.map (fun c =>
             let (t, v) := c
             let (kindNat, keyA, keyB) : Nat × Nat × Nat := t.flatKey
@@ -1893,9 +1898,12 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
                     .str (hx (encodeAsBytes (smtCellKey t) ++ encodeAsBytes v)))
                  , ("isAbsent", .bool (decide (v = canonicalAbsentValue t))) ])))
         ])
-  probes.filterMap (fun (name, action) => mkGolden es name action) ++
-    (mkGolden esUnregistered "transferUnregistered"
-      (.transfer 1 signer 8 30)).toList
+  probes.filterMap (fun (name, action) => mkGolden es 0 name action) ++
+    [ (esUnregistered, 0, "transferUnregistered", .transfer 1 signer 8 30)
+    , (esTicking, 5, "transferInsideEpoch", .transfer 1 signer 8 30)
+    , (esTicking, 6, "transferEpochBoundary", .transfer 1 signer 8 30)
+    , (esTicking, 6, "topUpForEpochBoundary", .topUpActionBudgetFor 8 1 10 4 9)
+    ].filterMap (fun (es, idx, name, action) => mkGolden es idx name action)
 
 /-! ### The write SET, per variant
 
@@ -2308,7 +2316,7 @@ def tests : List Test.TestCase :=
     , body := do
         -- The corpus's own version of the property the L1 must have:
         -- what the merged walk computes from a pre-root and a wire is
-        -- the root `commitExtendedState (productionApplyBudget …)`
+        -- the root `commitExtendedState (stepFunction …)`
         -- gives from the post-STATE.  Two independent computations, so
         -- a verifier that agreed with itself would still fail here.
         --

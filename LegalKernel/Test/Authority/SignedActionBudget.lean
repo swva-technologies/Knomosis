@@ -59,7 +59,7 @@ def mkExtendedState (freeTier actionCost currentEpoch : Nat) : ExtendedState :=
   { base := base
   , nonces := NonceState.empty
   , registry := registry
-  , budgetPolicy := .bounded freeTier actionCost currentEpoch }
+  , budgetPolicy := .bounded freeTier actionCost currentEpoch 0 }
 
 /-- Build a mockSign-valid SignedAction with the given action and
     signer (whose nonce is `expectsNonce es signer`).  Re-builds
@@ -136,7 +136,7 @@ def bridgeActorBudgetExempt : TestCase := {
       { base := base
       , nonces := NonceState.empty
       , registry := registry
-      , budgetPolicy := .bounded 5 1 1
+      , budgetPolicy := .bounded 5 1 1 0
       , epochBudgets := ebs0 }
     let preBudget := EpochBudgetState.currentBudget es.epochBudgets Bridge.bridgeActor 1 5
     let st := mkSignedAction (.registerIdentity 99 (mockPubKey 99)) Bridge.bridgeActor es
@@ -194,7 +194,7 @@ def depositWithFeeGrantsBudget : TestCase := {
       { base := base
       , nonces := NonceState.empty
       , registry := registry
-      , budgetPolicy := .bounded 5 1 1 }
+      , budgetPolicy := .bounded 5 1 1 0 }
     let preBudget := EpochBudgetState.currentBudget es.epochBudgets 10 1 5
     -- depositWithFee resource=1, recipient=10, poolActor=99, ua=50, pa=50,
     -- budgetGrant=200, depositId=42.
@@ -224,7 +224,7 @@ def depositWithFeeBudgetLocality : TestCase := {
       { base := base
       , nonces := NonceState.empty
       , registry := registry
-      , budgetPolicy := .bounded 5 1 1
+      , budgetPolicy := .bounded 5 1 1 0
       , epochBudgets := ebs0 }
     let preBudget20 := EpochBudgetState.currentBudget es.epochBudgets 20 1 5
     let st := mkSignedAction
@@ -451,7 +451,7 @@ def bridgeAdmissibleTopupZeroGasRejected : TestCase := {
       { base := base
       , nonces := NonceState.empty
       , registry := registry
-      , budgetPolicy := .bounded 5 1 1 }
+      , budgetPolicy := .bounded 5 1 1 0 }
     let st := mkSignedAction (.topUpActionBudget 1 0 1000 99) 10 es
     if h : LegalKernel.Bridge.BridgeAdmissibleWith
               mockVerify policy testDeploymentId es st then
@@ -659,7 +659,7 @@ def topupByBridgeActorRejected : TestCase := {
       { base := base
       , nonces := NonceState.empty
       , registry := registry
-      , budgetPolicy := .bounded 5 1 1 }
+      , budgetPolicy := .bounded 5 1 1 0 }
     -- bridgeActor signs a topUp with valid gas and amount.  Under
     -- the old design (before the `signer ≠ bridgeActor` conjunct),
     -- this would skip consume (bridgeActor exemption) and credit
@@ -686,7 +686,7 @@ def bridgeAdmissibleTopupByBridgeActorRejected : TestCase := {
       { base := base
       , nonces := NonceState.empty
       , registry := registry
-      , budgetPolicy := .bounded 5 1 1 }
+      , budgetPolicy := .bounded 5 1 1 0 }
     let st := mkSignedAction (.topUpActionBudget 1 50 1000 99) Bridge.bridgeActor es
     if h : LegalKernel.Bridge.BridgeAdmissibleWith
               mockVerify policy testDeploymentId es st then
@@ -723,7 +723,7 @@ def depositWithFeeNonBridgeSignerRejected : TestCase := {
       { base := base
       , nonces := NonceState.empty
       , registry := registry
-      , budgetPolicy := .bounded 5 1 1 }
+      , budgetPolicy := .bounded 5 1 1 0 }
     -- Actor 10 signs a depositWithFee with recipient = self, granting
     -- 1000 budget and 100 balance.  Under the pre-fix design, this
     -- would succeed; under the round-5 fix, this is rejected.
@@ -758,7 +758,7 @@ def bridgeAdmissibleDepositWithFeeNonBridgeSignerRejected : TestCase := {
       { base := base
       , nonces := NonceState.empty
       , registry := registry
-      , budgetPolicy := .bounded 5 1 1 }
+      , budgetPolicy := .bounded 5 1 1 0 }
     let st := mkSignedAction
       (.depositWithFee 1 10 99 50 50 1000 42 20) 10 es
     if h : LegalKernel.Bridge.BridgeAdmissibleWith
@@ -813,8 +813,8 @@ def admissionConsumesBudgetAPI : TestCase := {
       ∀ {verify : PublicKey → ByteArray → Signature → Bool}
         {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState}
         {st : SignedAction} {h : AdmissibleWith verify P d es st}
-        {freeTier actionCost currentEpoch : Nat},
-        es.budgetPolicy = .bounded freeTier actionCost currentEpoch →
+        {freeTier actionCost currentEpoch epochLength : Nat},
+        es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength →
         st.signer ≠ Bridge.bridgeActor →
         (∀ r recipient poolActor ua pa bg dep sa,
           st.action ≠ .depositWithFee r recipient poolActor ua pa bg dep sa) →
@@ -839,8 +839,8 @@ def admissionRejectedAPI : TestCase := {
       ∀ (verify : PublicKey → ByteArray → Signature → Bool)
         (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
         (st : SignedAction) (h : AdmissibleWith verify P d es st)
-        (freeTier actionCost currentEpoch : Nat),
-        es.budgetPolicy = .bounded freeTier actionCost currentEpoch →
+        (freeTier actionCost currentEpoch epochLength : Nat),
+        es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength →
         st.signer ≠ Bridge.bridgeActor →
         EpochBudgetState.currentBudget es.epochBudgets st.signer currentEpoch freeTier
           < actionCost →
@@ -862,9 +862,9 @@ def bridgeActorExemptAPI : TestCase := {
           (es : LegalKernel.Authority.ExtendedState)
           (st : LegalKernel.Authority.SignedAction)
           (h : LegalKernel.Authority.AdmissibleWith verify P d es st)
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             st.signer = LegalKernel.Bridge.bridgeActor →
               (∀ (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
                   (pa : LegalKernel.ActorId),
@@ -922,9 +922,9 @@ def depositWithFeeGrantsBudgetAPI : TestCase := {
                   LegalKernel.Authority.Action.depositWithFee r recipient poolActor
                     userAmount poolAmount budgetGrant depositId seedAmount,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             ∀ (es' : LegalKernel.Authority.ExtendedState),
               LegalKernel.Authority.apply_admissible_with_budget verify P d es
                     {
@@ -966,9 +966,9 @@ def depositWithFeeBudgetLocalityAPI : TestCase := {
                   LegalKernel.Authority.Action.depositWithFee r recipient poolActor
                     userAmount poolAmount budgetGrant depositId seedAmount,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             ∀ (other : LegalKernel.ActorId),
               other ≠ recipient →
                 ∀ (es' : LegalKernel.Authority.ExtendedState),
@@ -1010,9 +1010,9 @@ def topUpActionBudgetNetChangeAPI : TestCase := {
                   LegalKernel.Authority.Action.topUpActionBudget gasResource gasAmount
                     budgetIncrement poolActor,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             signer ≠ LegalKernel.Bridge.bridgeActor →
               ∀ (es' : LegalKernel.Authority.ExtendedState),
                 LegalKernel.Authority.apply_admissible_with_budget verify P d es
@@ -1046,9 +1046,9 @@ def admissionLocalityAPI : TestCase := {
           (es : LegalKernel.Authority.ExtendedState)
           (st : LegalKernel.Authority.SignedAction)
           (h : LegalKernel.Authority.AdmissibleWith verify P d es st)
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             st.signer ≠ LegalKernel.Bridge.bridgeActor →
               (∀ (r : LegalKernel.ResourceId) (recipient poolActor : LegalKernel.ActorId)
                   (ua pa : LegalKernel.Amount) (bg : Nat)
@@ -1113,9 +1113,9 @@ def bridgeBudgetTheoremsAPI : TestCase := {
           (es : LegalKernel.Authority.ExtendedState)
           (st : LegalKernel.Authority.SignedAction) (idx : Nat)
           (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             st.signer ≠ LegalKernel.Bridge.bridgeActor →
               (∀ (r : LegalKernel.ResourceId) (recipient poolActor : LegalKernel.ActorId)
                   (ua pa : LegalKernel.Amount) (bg : Nat)
@@ -1155,9 +1155,9 @@ def bridgeBudgetTheoremsAPI : TestCase := {
           (es : LegalKernel.Authority.ExtendedState)
           (st : LegalKernel.Authority.SignedAction) (idx : Nat)
           (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             st.signer ≠ LegalKernel.Bridge.bridgeActor →
               LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets st.signer
                     currentEpoch freeTier <
@@ -1175,9 +1175,9 @@ def bridgeBudgetTheoremsAPI : TestCase := {
           (es : LegalKernel.Authority.ExtendedState)
           (st : LegalKernel.Authority.SignedAction) (idx : Nat)
           (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             st.signer = LegalKernel.Bridge.bridgeActor →
               (∀ (gr : LegalKernel.ResourceId) (ga : LegalKernel.Amount) (bi : Nat)
                   (pa : LegalKernel.ActorId),
@@ -1228,9 +1228,9 @@ def bridgeBudgetTheoremsAPI : TestCase := {
                   LegalKernel.Authority.Action.depositWithFee r recipient poolActor
                     userAmount poolAmount budgetGrant depositId seedAmount,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             ∀ (es' : LegalKernel.Authority.ExtendedState),
               LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
                     {
@@ -1265,9 +1265,9 @@ def bridgeBudgetTheoremsAPI : TestCase := {
                   LegalKernel.Authority.Action.depositWithFee r recipient poolActor
                     userAmount poolAmount budgetGrant depositId seedAmount,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             ∀ (other : LegalKernel.ActorId),
               other ≠ recipient →
                 ∀ (es' : LegalKernel.Authority.ExtendedState),
@@ -1302,9 +1302,9 @@ def bridgeBudgetTheoremsAPI : TestCase := {
                   LegalKernel.Authority.Action.topUpActionBudget gasResource gasAmount
                     budgetIncrement poolActor,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             signer ≠ LegalKernel.Bridge.bridgeActor →
               ∀ (es' : LegalKernel.Authority.ExtendedState),
                 LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
@@ -1331,9 +1331,9 @@ def bridgeBudgetTheoremsAPI : TestCase := {
           (es : LegalKernel.Authority.ExtendedState)
           (st : LegalKernel.Authority.SignedAction) (idx : Nat)
           (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             st.signer ≠ LegalKernel.Bridge.bridgeActor →
               (∀ (r : LegalKernel.ResourceId) (recipient poolActor : LegalKernel.ActorId)
                   (ua pa : LegalKernel.Amount) (bg : Nat)
@@ -1391,7 +1391,7 @@ def bridgeAdmissibleTopupInsufficientGasRejected : TestCase := {
       { base := base
       , nonces := NonceState.empty
       , registry := registry
-      , budgetPolicy := .bounded 5 1 1 }
+      , budgetPolicy := .bounded 5 1 1 0 }
     -- Actor 10 attempts a topup spending 200 gas (more than balance 100).
     let st := mkSignedAction (.topUpActionBudget 1 200 50 99) 10 es
     if h : LegalKernel.Bridge.BridgeAdmissibleWith
@@ -1419,7 +1419,7 @@ def bridgeAdmissibleBridgeActorExempt : TestCase := {
       { base := base
       , nonces := NonceState.empty
       , registry := registry
-      , budgetPolicy := .bounded 5 1 1
+      , budgetPolicy := .bounded 5 1 1 0
       , epochBudgets := ebs0 }
     let preBudget := EpochBudgetState.currentBudget es.epochBudgets Bridge.bridgeActor 1 5
     let st := mkSignedAction (.registerIdentity 99 (mockPubKey 99)) Bridge.bridgeActor es
@@ -1473,7 +1473,7 @@ def depositWithFeeZeroGrant : TestCase := {
       { base := base
       , nonces := NonceState.empty
       , registry := registry
-      , budgetPolicy := .bounded 5 1 1 }
+      , budgetPolicy := .bounded 5 1 1 0 }
     let preBudget := EpochBudgetState.currentBudget es.epochBudgets 10 1 5
     -- depositWithFee with budgetGrant=0.
     let st := mkSignedAction
@@ -1557,7 +1557,7 @@ def depositWithFeeRecipientIsBridgeActor : TestCase := {
       { base := base
       , nonces := NonceState.empty
       , registry := registry
-      , budgetPolicy := .bounded 5 1 1 }
+      , budgetPolicy := .bounded 5 1 1 0 }
     let st := mkSignedAction
       (.depositWithFee 1 Bridge.bridgeActor 99 50 50 200 42 20) Bridge.bridgeActor es
     if h : AdmissibleWith mockVerify policy testDeploymentId es st then

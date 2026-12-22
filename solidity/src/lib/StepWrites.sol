@@ -50,6 +50,7 @@ library StepWrites {
         uint256 freeTier;
         uint256 actionCost;
         uint256 currentEpoch;
+        uint256 epochLength;
     }
 
     /// @notice A cell value did not decode as the shape its kind
@@ -176,8 +177,8 @@ library StepWrites {
     }
 
     /// @notice Decode a budget-policy cell.
-    /// @dev    Four uints: a constructor tag (always `0`, since
-    ///         `BudgetPolicy` has one constructor) then the three
+    /// @dev    Five uints: a constructor tag (always `0`, since
+    ///         `BudgetPolicy` has one constructor) then the four
     ///         fields.  The tag is CHECKED rather than skipped — an
     ///         unknown one means a policy this verifier does not model,
     ///         and guessing at it would adjudicate under the wrong
@@ -187,13 +188,46 @@ library StepWrites {
         pure
         returns (BudgetPolicy memory)
     {
-        if (value.length != 4 * CBE_UINT_LEN) revert MalformedCellValue();
+        if (value.length != 5 * CBE_UINT_LEN) revert MalformedCellValue();
         if (_readUint(value, 0) != 0) revert MalformedCellValue();
         return BudgetPolicy({
             freeTier: _readUint(value, CBE_UINT_LEN),
             actionCost: _readUint(value, 2 * CBE_UINT_LEN),
-            currentEpoch: _readUint(value, 3 * CBE_UINT_LEN)
+            currentEpoch: _readUint(value, 3 * CBE_UINT_LEN),
+            epochLength: _readUint(value, 4 * CBE_UINT_LEN)
         });
+    }
+
+    /// @notice The policy the entry at `l2LogIndex` runs under: the
+    ///         proven one, with its epoch advanced when the index
+    ///         crosses a positive multiple of the epoch length.
+    /// @dev    Mirrors `BudgetPolicy.advanceEpoch`.  An epoch length of
+    ///         zero turns advancement off.
+    function budgetPolicyAt(bytes memory policyValue, uint256 l2LogIndex)
+        internal
+        pure
+        returns (BudgetPolicy memory policy)
+    {
+        policy = decodeBudgetPolicy(policyValue);
+        if (policy.epochLength != 0 && l2LogIndex != 0
+            && l2LogIndex % policy.epochLength == 0) {
+            policy.currentEpoch += 1;
+        }
+    }
+
+    /// @notice The budget-policy cell's post-value, on every action.
+    /// @dev    Mirrors `VerifierWrites.deriveBudgetPolicyCellValue`.
+    function deriveBudgetPolicyCellValue(bytes memory policyValue, uint256 l2LogIndex)
+        internal
+        pure
+        returns (bytes memory)
+    {
+        BudgetPolicy memory p = budgetPolicyAt(policyValue, l2LogIndex);
+        return bytes.concat(
+            CBEEncode.uintValue(0), CBEEncode.uintValue(p.freeTier),
+            CBEEncode.uintValue(p.actionCost), CBEEncode.uintValue(p.currentEpoch),
+            CBEEncode.uintValue(p.epochLength)
+        );
     }
 
     /* ---------------------------------------------------------- */
@@ -203,7 +237,7 @@ library StepWrites {
     /// @notice The nonce cell's post-value: `pre + 1`, on every action.
     ///
     /// @dev    Uniform across all twenty-five variants because
-    ///         `kernelOnlyApply` advances the signer's nonce BEFORE it
+    ///         `kernelCoreApply` advances the signer's nonce BEFORE it
     ///         dispatches on the action at all.  Mirrors
     ///         `VerifierWrites.deriveNonceCellValue`.
     ///
@@ -1167,9 +1201,10 @@ library StepWrites {
             return CBEEncode.epochBudgetValue(0, 0);
         }
         if (cellKind == 14) {                       // budgetPolicy
-            // `BudgetPolicy.bounded 0 0 0`: the constructor tag then
-            // three zero fields.
+            // `BudgetPolicy.bounded 0 0 0 0`: the constructor tag then
+            // four zero fields.
             return bytes.concat(
+                CBEEncode.uintValue(0),
                 CBEEncode.uintValue(0), CBEEncode.uintValue(0),
                 CBEEncode.uintValue(0), CBEEncode.uintValue(0)
             );
@@ -1189,7 +1224,8 @@ library StepWrites {
 
     /// @notice The epoch-budget cell's post-value, in canonical bytes.
     /// @dev    The byte-level counterpart, mirroring
-    ///         `VerifierWrites.deriveEpochBudgetCellValue`.
+    ///         `VerifierWrites.deriveEpochBudgetCellValue`: the action
+    ///         is priced in the epoch its log index runs in.
     function deriveEpochBudgetCellValue(
         bytes memory policyValue,
         bytes memory signerValue,
@@ -1199,10 +1235,11 @@ library StepWrites {
         bool grants,
         uint64 grantRecipient,
         uint256 grantAmount,
-        uint256 refundExtra
+        uint256 refundExtra,
+        uint256 l2LogIndex
     ) internal pure returns (bytes memory) {
         ActorBudget memory out = deriveEpochBudget(
-            decodeBudgetPolicy(policyValue),
+            budgetPolicyAt(policyValue, l2LogIndex),
             decodeActorBudget(signerValue),
             decodeActorBudget(targetValue),
             signer, target, grants, grantRecipient, grantAmount, refundExtra

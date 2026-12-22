@@ -350,7 +350,7 @@ def extendedStateBudgetFieldsRoundtrip : TestCase := {
       , registry := Authority.KeyRegistry.empty
       , localPolicies := Authority.LocalPolicies.empty
       , epochBudgets := ebs
-      , budgetPolicy := .bounded 11 5 3 }
+      , budgetPolicy := .bounded 11 5 3 0 }
     let bytes := Encodable.encode (T := Authority.ExtendedState) es
     match Encodable.decode (T := Authority.ExtendedState) bytes with
     | .ok (es', rest) =>
@@ -374,7 +374,7 @@ def extendedStateRejectsInvalidBudgetPolicyTag : TestCase := {
       , registry := Authority.KeyRegistry.empty
       , localPolicies := Authority.LocalPolicies.empty
       , epochBudgets := EpochBudgetState.empty
-      , budgetPolicy := .bounded 0 1 0 }
+      , budgetPolicy := .bounded 0 1 0 0 }
     let good := Encodable.encode (T := Authority.ExtendedState) es
     -- Replace final budgetPolicy segment with invalid tag 2.
     let bad :=
@@ -404,7 +404,7 @@ def extendedStateRejectsZeroActionCostPolicy : TestCase := {
       , registry := Authority.KeyRegistry.empty
       , localPolicies := Authority.LocalPolicies.empty
       , epochBudgets := EpochBudgetState.empty
-      , budgetPolicy := .bounded 0 1 0 }
+      , budgetPolicy := .bounded 0 1 0 0 }
     let bad :=
       State.encode es.base ++
       NonceState.encode es.nonces ++
@@ -464,14 +464,15 @@ def budgetPolicyRoundtripAPI : TestCase := {
   name := "budgetPolicy_bounded_roundtrip API stability"
   body := do
     let _proof :
-        ∀ (freeTier actionCost currentEpoch : Nat) (rest : Stream),
+        ∀ (freeTier actionCost currentEpoch epochLength : Nat) (rest : Stream),
           freeTier < 256 ^ 8 →
           actionCost < 256 ^ 8 →
           currentEpoch < 256 ^ 8 →
+          epochLength < 256 ^ 8 →
           1 ≤ actionCost →
           BudgetPolicy.decode
-              (BudgetPolicy.encode (.bounded freeTier actionCost currentEpoch) ++ rest)
-            = .ok (.bounded freeTier actionCost currentEpoch, rest) :=
+              (BudgetPolicy.encode (.bounded freeTier actionCost currentEpoch epochLength) ++ rest)
+            = .ok (.bounded freeTier actionCost currentEpoch epochLength, rest) :=
       budgetPolicy_bounded_roundtrip
     pure ()
 }
@@ -482,10 +483,10 @@ def budgetPolicyEncodeInjectiveAPI : TestCase := {
   body := do
     let _proof :
         ∀ (p₁ p₂ : BudgetPolicy),
-          (∀ ft ac ce, p₁ = .bounded ft ac ce →
-              ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ 1 ≤ ac) →
-          (∀ ft ac ce, p₂ = .bounded ft ac ce →
-              ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ 1 ≤ ac) →
+          (∀ ft ac ce el, p₁ = .bounded ft ac ce el →
+              ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac) →
+          (∀ ft ac ce el, p₂ = .bounded ft ac ce el →
+              ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac) →
           BudgetPolicy.encode p₁ = BudgetPolicy.encode p₂ →
           p₁ = p₂ :=
       budgetPolicy_encode_injective
@@ -513,10 +514,10 @@ def actorBudgetEncodeDistinguishesFields : TestCase := {
 def budgetPolicyEncodeDistinguishesFields : TestCase := {
   name := "BudgetPolicy.encode distinguishes freeTier, actionCost, currentEpoch"
   body := do
-    let p1 : BudgetPolicy := .bounded 10 1 0
-    let p2 : BudgetPolicy := .bounded 11 1 0
-    let p3 : BudgetPolicy := .bounded 10 2 0
-    let p4 : BudgetPolicy := .bounded 10 1 1
+    let p1 : BudgetPolicy := .bounded 10 1 0 0
+    let p2 : BudgetPolicy := .bounded 11 1 0 0
+    let p3 : BudgetPolicy := .bounded 10 2 0 0
+    let p4 : BudgetPolicy := .bounded 10 1 1 0
     assert (BudgetPolicy.encode p1 ≠ BudgetPolicy.encode p2)
       "BudgetPolicy.encode must distinguish freeTier"
     assert (BudgetPolicy.encode p1 ≠ BudgetPolicy.encode p3)
@@ -546,7 +547,7 @@ def actorBudgetRoundtripSmoke : TestCase := {
 def budgetPolicyRoundtripSmoke : TestCase := {
   name := "BudgetPolicy round-trip recovers original (value-level)"
   body := do
-    let p : BudgetPolicy := .bounded 7 3 11
+    let p : BudgetPolicy := .bounded 7 3 11 0
     let bytes := BudgetPolicy.encode p ++ ([] : Stream)
     match BudgetPolicy.decode bytes with
     | .ok (p', rest) =>
@@ -572,16 +573,16 @@ def extendedStateEncodeSensitiveToBudgetFields : TestCase := {
       , registry := Authority.KeyRegistry.empty
       , localPolicies := Authority.LocalPolicies.empty
       , epochBudgets := EpochBudgetState.empty
-      , budgetPolicy := .bounded 5 1 0 }
+      , budgetPolicy := .bounded 5 1 0 0 }
     -- Vary budgetPolicy: freeTier 5 → 6.
     let esOther1 : Authority.ExtendedState :=
-      { esBase with budgetPolicy := .bounded 6 1 0 }
+      { esBase with budgetPolicy := .bounded 6 1 0 0 }
     -- Vary budgetPolicy: actionCost 1 → 2.
     let esOther2 : Authority.ExtendedState :=
-      { esBase with budgetPolicy := .bounded 5 2 0 }
+      { esBase with budgetPolicy := .bounded 5 2 0 0 }
     -- Vary budgetPolicy: currentEpoch 0 → 7.
     let esOther3 : Authority.ExtendedState :=
-      { esBase with budgetPolicy := .bounded 5 1 7 }
+      { esBase with budgetPolicy := .bounded 5 1 7 0 }
     -- Vary epochBudgets: insert an entry.
     let esOther4 : Authority.ExtendedState :=
       { esBase with
@@ -651,14 +652,15 @@ def actorBudgetEncodeMultibyteKnownVector : TestCase := {
     assertEq expected (ActorBudget.encode b) "ActorBudget.encode multi-byte LE layout"
 }
 
-/-- `BudgetPolicy.encode (.bounded 10 1 1)` is the constructor tag 0
-    followed by `freeTier`, `actionCost`, `currentEpoch` uints. -/
+/-- `BudgetPolicy.encode (.bounded 10 1 2 4)` is the constructor tag 0
+    followed by the `freeTier`, `actionCost`, `currentEpoch` and
+    `epochLength` uints. -/
 def budgetPolicyEncodeKnownVector : TestCase := {
   name := "BudgetPolicy.encode byte-exact known vector (cross-stack)"
   body := do
-    let p : BudgetPolicy := .bounded 10 1 1
-    assertEq (kvUint 0 ++ kvUint 10 ++ kvUint 1 ++ kvUint 1) (BudgetPolicy.encode p)
-      "BudgetPolicy.encode (.bounded 10 1 1) byte layout"
+    let p : BudgetPolicy := .bounded 10 1 2 4
+    assertEq (kvUint 0 ++ kvUint 10 ++ kvUint 1 ++ kvUint 2 ++ kvUint 4) (BudgetPolicy.encode p)
+      "BudgetPolicy.encode (.bounded 10 1 2 4) byte layout"
 }
 
 /-- The `epochBudgets` map form embedded in `ExtendedState.encode`

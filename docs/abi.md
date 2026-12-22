@@ -810,7 +810,6 @@ knomosis [GLOBAL_FLAGS] bootstrap               LOG
 knomosis [GLOBAL_FLAGS] snapshot                LOG SNAP_PATH
 knomosis [GLOBAL_FLAGS] withdrawal-proof        SNAP_PATH ID
 knomosis [GLOBAL_FLAGS] replay-up-to            LOG IDX
-knomosis [GLOBAL_FLAGS] export-cell-proofs      LOG IDX SIGNER
 knomosis [GLOBAL_FLAGS] export-terminate-bundle LOG IDX [PREV_END END]
 knomosis [GLOBAL_FLAGS] export-batch            LOG PREV_END END
 knomosis [GLOBAL_FLAGS] export-action-proof     LOG PREV_END END IDX
@@ -849,9 +848,10 @@ before subcommand dispatch):
 
 The remaining global flags configure the GP budget / gas-pool /
 refund-rate machinery.  Each non-default value is persisted to a
-sidecar next to the log and cross-checked on every log-touching
-command (see §10.2); a forgotten or changed flag fails with a clear
-config error rather than an opaque post-state-hash mismatch.
+sidecar next to the log (§10.2).  A log-touching command runs under the
+log's settings: a flag that differs from the sidecar exits 2 naming the
+original flags, and a setting given no flag is read back from the
+sidecar, so a reader needs none of the producer's flags.
 
   * `--budget-policy bounded` (GP.6.2) — enable the per-actor
         epoch-budget admission gate.  Refine with the four sub-flags
@@ -892,17 +892,13 @@ config error rather than an opaque post-state-hash mismatch.
         user-signed `reserveSwap` (25) must name its own signer as
         `user` and the canonical reserve as its counterparty.  Off by
         default (the genesis is unchanged).  Persisted to the
-        `<LOG>.ammreservecfg` sidecar (PT.2); a later log command
-        without the flag reads the setting back, as `knomosis-replay`
-        does.
+        `<LOG>.ammreservecfg` sidecar (PT.2).
   * `--genesis-key <ACTOR:PUBKEYHEX>` (repeatable) — register ACTOR's
         33-byte SEC1-compressed secp256k1 key in the genesis key
         registry.  Admission requires a registered signer, so without
         one nothing signed is admissible.  A malformed entry or a
         repeated actor exits 2.  Persisted to the `<LOG>.genesiskeys`
-        sidecar; a later log command must repeat the same keys or omit
-        the flag, in which case the registry is read back from the
-        sidecar (so log readers need no copy of the keys).
+        sidecar.
         `knomosis-host --genesis-key` forwards the entries, and
         `knomosis-l1-ingest --print-genesis-key <KEYSTORE>` prints the
         bridge actor's entry.
@@ -920,9 +916,8 @@ Argument semantics:
   * `ID`         — a `WithdrawalId` (Nat) to look up in the
                    snapshot's `bridge.pending` map (Workstream D.2).
   * `IDX`        — a `LogIndex` (Nat) for `replay-up-to`,
-                   `export-cell-proofs`, `export-terminate-bundle`,
+                   `export-terminate-bundle`,
                    and `export-action-proof`.
-  * `SIGNER`     — an `ActorId` (Nat) for `export-cell-proofs`.
   * `PREV_END` / `END` — the batch bounds: the batch covers log
                    entries `[PREV_END, END)` (Workstream SB).  Used
                    by `export-batch`, `export-action-proof`, and the
@@ -937,8 +932,7 @@ Exit codes:
   * `2` — argument error: an unrecognised subcommand, a malformed
           numeric global flag (e.g. `--free-tier ten`), a sidecar
           config mismatch (budget / gas-pool / refund-rate), or a
-          non-Nat / out-of-range positional argument (`ID`, `IDX`,
-          `SIGNER`).
+          non-Nat / out-of-range positional argument (`ID`, `IDX`).
 
 Output format (stdout):
 
@@ -952,8 +946,6 @@ Output format (stdout):
     NOT the same value as `replay`'s final-state hash (`hashEncodable`);
     an ABI consumer computing `IDX`-prefix commits must use
     `commitExtendedState`, not the plain state hash.
-  * `knomosis export-cell-proofs` (SC.2) — emits the SMT cell proofs
-    for `SIGNER` at log index `IDX` (see §13 / §15).
   * `knomosis export-terminate-bundle` (Workstream H) — emits the
     fault-proof terminate bundle at log index `IDX`.
   * `knomosis extract-events` (RH-D / GP.6.3) — reads `LogEntry`
@@ -1290,8 +1282,7 @@ binary with a registered genesis key over raw TCP
 ### 10.2.3 Budget-config sidecar + epoch advancement (GP.6.2)
 
 The per-actor budget gate's configuration — the bounded policy
-(`freeTier`, `actionCost`, `currentEpoch`) plus the epoch-advancement
-length — participates in every log entry's post-state hash, so it is
+(`freeTier`, `actionCost`, `currentEpoch`, `epochLength`) — participates in every log entry's post-state hash, so it is
 fixed for the life of a log.  Two on-disk / CLI facts follow:
 
   * **Epoch advancement (`--epoch-length N`).**  With `N > 0` the
@@ -1299,7 +1290,9 @@ fixed for the life of a log.  Two on-disk / CLI facts follow:
     entries (the L2 action-clock realisation of OQ-GP-4), lazily
     replenishing each actor's free tier.  It is a deterministic
     function of the log index, so replay reproduces every epoch.
-    `N = 0` (default) keeps the epoch fixed.  The `knomosis` binary,
+    `N = 0` (default) keeps the epoch fixed.  The flag seeds the
+    genesis policy; from there the state root commits to the length, so
+    the fault-proof verifier advances the same epochs.  The `knomosis` binary,
     the `knomosis-host` daemon, and `CommandKernel` all accept the flag.
   * **`<LOG>.budgetcfg` sidecar.**  When a deployment uses a
     NON-default budget config, the `knomosis` binary writes a one-line
@@ -1309,12 +1302,9 @@ fixed for the life of a log.  Two on-disk / CLI facts follow:
     knomosis-budget/v1 <freeTier> <actionCost> <currentEpoch> <epochLength>
     ```
 
-    Every log-touching subcommand (`process` / `replay` / `bootstrap` /
-    `snapshot`) cross-checks the current flags against this sidecar
-    BEFORE replay; a mismatch (the operator forgot or changed a budget
-    flag on restart) fails with a clear `budget-config error` naming
-    the original flags, rather than an opaque post-state-hash
-    mismatch.  Default-config deployments write no sidecar (the
+    Every log-touching subcommand runs under this policy: a differing
+    budget flag exits 2 with a `budget-config mismatch` naming the
+    original flags, and no budget flag reads it back.  Default-config deployments write no sidecar (the
     pre-GP.6.2 on-disk footprint is unchanged).
 
 ### 10.2.4 Gas-pool genesis config + sidecar (GP.7.4)
@@ -1334,7 +1324,7 @@ life of a log:
     `knomosis-host` daemon, and `CommandKernel` all accept the flags;
     the binary threads them through every log-touching subcommand
     (`process` / `replay` / `bootstrap` / `snapshot` / `replay-up-to` /
-    `export-cell-proofs` / `extract-events`).
+    `export-terminate-bundle` / `export-batch` / `extract-events`).
   * **`<LOG>.gaspoolcfg` sidecar.**  When the gas pool is enabled, the
     `knomosis` binary writes a one-line sidecar next to the log on
     first successful bootstrap:
@@ -1343,12 +1333,9 @@ life of a log:
     knomosis-gaspool/v1 <ethCap> <boldCap>
     ```
 
-    Every log-touching subcommand cross-checks the current caps against
-    this sidecar BEFORE replay; a mismatch (a forgotten / changed /
-    disabled cap on restart) fails with a clear `gas-pool-config error`
-    naming the original flags, rather than an opaque post-state-hash
-    mismatch.  A gas-pool-DISABLED run against a sidecar-bearing log is
-    rejected the same way.  Gas-pool-disabled deployments write no
+    Every log-touching subcommand runs under these caps: a differing
+    cap exits 2 with a `gas-pool-config mismatch` naming the original
+    flags, and no gas-pool flag reads them back.  Gas-pool-disabled deployments write no
     sidecar (the pre-GP.7.4 on-disk footprint is unchanged).
 
 ### 10.2.5 Budget price list + sidecar (GP.9.1, CB.6)
@@ -1381,14 +1368,10 @@ default price list included:
 knomosis-budget-pricing/v1 <refundEth> <refundBold> <priceEth> <priceBold> <capEth> <capBold>
 ```
 
-A log-touching subcommand given none of the six flags runs under the
-sidecar's price list, so a reader that does not carry the producer's
-flags (event extraction, the exporters, `knomosis-event-subscribe`)
-agrees with the producer.  One given any of them cross-checks the
-resulting price list against the sidecar before replay; the price list
-decides which top-ups and refunds are admissible, so a changed flag
-fails with a clear `budget-pricing error`.  The `knomosis-replay`
-auditor re-derives the price list from the sidecar.  A log carrying the retired pre-CB.6
+A log-touching subcommand runs under the sidecar's price list: it
+decides which top-ups and refunds are admissible, so a differing flag
+exits 2 with a `budget-pricing mismatch`, and with none of the six flags
+it is read back.  A log carrying the retired pre-CB.6
 `<LOG>.refundratecfg` sidecar is refused: it was admitted without the
 mint price floor and would diverge on replay.
 
@@ -2202,8 +2185,8 @@ returns `false`, so signed frames require a production-linked verifier
 **Deployment-config forwarding.**  Replay must run under the SAME
 deployment config the log was produced with: the `--deployment-id`
 (domain-separates signature verification) and the budget policy /
-epoch schedule (drives the per-actor admission gate, and is
-cross-checked against the `<LOG>.budgetcfg` sidecar at startup).  The
+epoch schedule (drives the per-actor admission gate; refused when it
+differs from the `<LOG>.budgetcfg` sidecar, read back when omitted).  The
 `knomosis-event-subscribe` daemon therefore accepts `--deployment-id`,
 `--budget-policy` / `--free-tier` / `--action-cost` / `--current-epoch`,
 and `--epoch-length`, and its `SubprocessExtractor` PREPENDS them as
@@ -3246,11 +3229,12 @@ All contracts immutable per Workstream-E §20 discipline.
     There is no per-opening verdict to fail; that single aggregate
     check is the point.
 
-  The frontier includes the READ-ONLY budget-policy cell `(14, 0, 0)`
-  — under a multiproof a read is a write of the same value, so it
-  needs no separate opening and no separate walk.  It is not optional:
-  the policy selects the branch every epoch-budget write takes, and a
-  frontier without it fails the shape check.
+  The frontier always includes the budget-policy cell `(14, 0, 0)`:
+  the step at `l2LogIndex` advances the epoch when that index crosses a
+  multiple of the committed epoch length, so every step writes it (off
+  a boundary, to its own value).  A frontier without it fails the shape
+  check.  Its value is five CBE uints: the constructor tag `0`, then
+  `freeTier`, `actionCost`, `currentEpoch`, `epochLength`.
 
   **Order carries no information.**  Every cell is opened against the
   same root, so the verifier SORTS the frontier by path index

@@ -24,8 +24,8 @@ persisted next to the log like the gas-pool config
   * **Format** (one line): `knomosis-ammreserve/v1`.  The config carries
     no parameters today; the file's presence is the setting.
   * **Read back**: a log-touching command without `--amm-reserve` takes
-    the setting from the sidecar (`load`), as the auditor does, so a
-    forgotten flag cannot silently replay under the wrong genesis or
+    the setting from the sidecar (`Runtime.LogConfig.resolve`), as the
+    auditor does, so a forgotten flag cannot silently replay under the wrong genesis or
     policy.  With the flag and no sidecar, the run is the one that
     creates the log (`writeSidecarIfAbsent`, after a successful
     bootstrap); with the flag on a log that has no sidecar but does
@@ -68,14 +68,6 @@ def load (logPath : System.FilePath) : IO (Except String (Option AmmReserveConfi
     | none => pure (.error s!"AMM-reserve sidecar {path} is corrupt; expected `{magic}`")
   else
     pure (.ok none)
-
-/-- IO: the setting a log-touching command runs under: the flag's if
-    given, else the sidecar's. -/
-def effective (logPath : System.FilePath) (flag : Option AmmReserveConfig) :
-    IO (Except String (Option AmmReserveConfig)) := do
-  match flag with
-  | some cfg => pure (.ok (some cfg))
-  | none => load logPath
 
 /-- IO: record the setting after a successful bootstrap, only when the
     AMM reserve is on and no sidecar exists yet. -/

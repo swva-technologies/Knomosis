@@ -5,10 +5,10 @@ has 25 fields.  Each says one encoded width fits its CBE head: `< 2^64`
 for the 9-byte uint head (lengths, sizes, identifiers, counters) and
 `< 2^256` for the 33-byte amount head (wei amounts).  Every
 cell-determination and terminal-step theorem carries the bundle as a
-hypothesis; BD.3 (`canonicalBounds_of_reachable`) is to discharge it
-for reachable states.  This table says, field by field, what in the
-tree today keeps the field inside its head, which is what BD.3 starts
-from.
+hypothesis.  `Runtime.canonicalBounds_of_runtimeReachable` (BD.3)
+discharges it for every state a runtime trace reaches from a canonical
+start with room for the trace (`Runtime.HeadRoom`).  This table says,
+field by field, what keeps the field inside its head.
 
 It was compiled from the tree at v0.14.6, and updated by BD.2a at
 v0.14.13, by reading every writer of
@@ -83,8 +83,8 @@ top-up, budget gates), `Bridge/State.lean` (`markConsumed`,
 
 ## What is left
 
-The Lean gate is BD.2a.  BD.2b mirrors it in Solidity and Rust; until
-then the L1 step VM does not check the widths itself.  BD.3 discharges
-the "Trace" rows step-indexed, in the form of
-`expectsNonce_le_of_reachableIn`, the "Gate" rows from `widthGate`, and
-the "Genesis" rows from a bounded genesis.
+The Lean side is complete: the gate is BD.2a and the theorem is BD.3,
+which takes the "Trace" rows from `HeadRoom`, the "Gate" and "Law" rows
+from admission, and the "Genesis" rows from the canonical start.  BD.2b
+mirrors the gate in Solidity and Rust; until then the L1 step VM does
+not check the widths itself.

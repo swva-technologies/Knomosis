@@ -144,7 +144,7 @@ def crossingIsNoOp : TestCase := {
     assert (p.state.localPolicies[(7 : ActorId)]?.isNone) "no policy is stored"
     let q := runtimeFold acceptAllCfg ⟨0, nonceWitnessGenesis⟩ [bad, good]
     assertEq (1 : Nat) q.idx "the in-range action still goes through"
-    let es := acceptAllCfg.effectiveState nonceWitnessGenesis 0
+    let es := nonceWitnessGenesis.withAdvancedEpoch 0
     assert (! FaultProof.budgetGateAdmits es bad {}) "the fault-proof core refuses it"
     assert (FaultProof.budgetGateAdmits es good {}) "and admits the in-range action"
 }
@@ -155,14 +155,14 @@ def apiPins : TestCase := {
   body := do
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
         runtimeStep cfg es idx st = .ok es' →
-        widthGate st.action st.signer (cfg.effectiveState es idx) = true :=
+        widthGate st.action st.signer (es.withAdvancedEpoch idx) = true :=
       @widthGate_of_runtimeStep_ok
     let _ : ∀ (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat) (st : SignedAction),
-        widthGate st.action st.signer (cfg.effectiveState es idx) = false →
+        widthGate st.action st.signer (es.withAdvancedEpoch idx) = false →
         ∃ e, runtimeStep cfg es idx st = .error e := @runtimeStep_refused_of_width
     let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (st : SignedAction)
         (rest : List SignedAction),
-        widthGate st.action st.signer (cfg.effectiveState p.state p.idx) = false →
+        widthGate st.action st.signer (p.state.withAdvancedEpoch p.idx) = false →
         runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
           runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest :=
       @runtimeFold_skips_crossing
@@ -170,8 +170,8 @@ def apiPins : TestCase := {
         widthGate st.action st.signer es = false →
         FaultProof.budgetGateAdmits es st pricing = false := @budgetGateAdmits_false_of_width
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction)
-        (freeTier actionCost currentEpoch : Nat),
-        (cfg.effectiveState es idx).budgetPolicy = .bounded freeTier actionCost currentEpoch →
+        (freeTier actionCost currentEpoch epochLength : Nat),
+        (es.withAdvancedEpoch idx).budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength →
         freeTier < 256 ^ 8 → BudgetsFit es.epochBudgets →
         runtimeStep cfg es idx st = .ok es' → BudgetsFit es'.epochBudgets :=
       @runtimeStep_budgetsFit

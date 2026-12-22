@@ -930,7 +930,7 @@ inductive Action
     the corresponding `Transition`.  It takes the signer, because some
     laws (the budget top-ups and refund claims) debit or credit the
     actor who signed.  Admission (`AdmissibleWith`, conjunct 5) and
-    execution (`kernelOnlyApply`) both call it, so the precondition
+    execution (`kernelCoreApply`) both call it, so the precondition
     admission checks is the one execution runs. -/
 def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   match a with
@@ -2111,7 +2111,7 @@ makes replay possible.
 
 **The runtime is the kernel's relation.**  Replay is
 `runtimeReplay cfg genesis log`, a left fold of `runtimeStep`, which
-advances the budget epoch (`cfg.effectiveState`) and then runs the
+advances the budget epoch (`ExtendedState.withAdvancedEpoch`) and then runs the
 production bridge-admissible stepper; a rejected entry leaves the state
 and the log index alone (`LegalKernel/Runtime/Step.lean`).
 `LegalKernel/Runtime/Reachable.lean` ties this to the kernel:
@@ -3929,10 +3929,9 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
   `knomosis serve` Lean-side subcommand that reads CBE frames
   from stdin and writes verdicts to stdout — deferred to a
   future PR.
-- WU 5.5: `LegalKernel/Runtime/Replay.lean` ships the `replay`
-  function (genesis + log → final state) + `replayHash` (final
-  hash only) + `replayFromSeed` (start from a snapshot's seed
-  hash + state).  The `knomosis-replay` binary in `Replay.lean` /
+- WU 5.5: `LegalKernel/Runtime/Replay.lean` ships `replayWith`
+  (genesis + log → final state) and `replayFromSeedWith` (start
+  from a snapshot's seed hash + state).  The `knomosis-replay` binary in `Replay.lean` /
   `lakefile.lean` is the audit-oriented standalone tool: a
   separate process that reproduces the runtime's state hash
   byte-for-byte by replaying the same log.  10 test cases.
@@ -3995,10 +3994,9 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
 - WU 5.12: `LegalKernel/Runtime/Snapshot.lean` ships the
   `Snapshot` record (`stateHash`, `encodedState`, `logIndex`,
   `seedHash`), `takeSnapshot` / `restoreSnapshot`, the file IO
-  helpers, and `replicaFromSnapshot` (the headline operation: a
-  fresh replica's snapshot + log-tail bootstrap path).  7 test
-  cases including round-trip, tampered-state rejection, and
-  empty-tail-bootstrap-equals-snapshot-state.
+  helpers; `Loop.bootstrapFromSnapshotWith` is a fresh replica's
+  snapshot + log-tail bootstrap path.  Test cases include
+  round-trip and tampered-state rejection.
 
 **Phase-5 deviations from §12 (documented).**
 
@@ -4128,8 +4126,8 @@ test green.
   Returns `DisputeRecord` with `status = open` on success.  16
   test cases.
 - WU 6.4: `LegalKernel/Disputes/Evidence.lean` ships
-  `kernelOnlyApply` / `kernelOnlyReplay` (the admissibility-blind
-  prefix-replay helper that bypasses the chain / admissibility /
+  `replayPrefix` (the admissibility-blind prefix replay,
+  `FaultProof.stepReplay`, which skips the chain, admissibility and
   post-hash checks of `Runtime.Replay.replay`, since the dispute
   pipeline must analyse logs whose runtime-time admissibility
   cannot be re-established) plus `checkPreconditionFalse`
@@ -4201,17 +4199,17 @@ test green.
 - **`replayPrefix` admissibility-blindness.**  The Genesis Plan
   §8.4.2 specifies "Replay log up to `idx`" without specifying
   the admissibility / chain checks `Runtime.Replay.replay`
-  performs.  Phase 6's `kernelOnlyReplay` deliberately bypasses
+  performs.  `FaultProof.stepReplay` deliberately bypasses
   those checks: the dispute pipeline must analyse logs whose
   runtime-time admissibility cannot be re-established (e.g.
   because keys have rotated since application, or because we are
   diagnosing whether the runtime should have rejected an entry
-  that it accepted).  The `kernelOnlyApply` helper applies each
-  entry's compiled transition via `step_impl`, which is a no-op
-  if the precondition fails — exactly matching the kernel's
-  "no silent illegality" property.  This is a *strict
-  generalisation* of `replay` (any chain that `replay` accepts
-  also passes `kernelOnlyReplay`); replay-style chain checks
+  that it accepted).  It applies `stepFunction`, the step the fault
+  proof adjudicates, to each entry; the kernel part is `step_impl`,
+  a no-op if the precondition fails, matching the kernel's "no
+  silent illegality" property.  On a log the runtime wrote it
+  reaches the runtime's state
+  (`Runtime.stepReplay_runtimeFoldLogged`); replay-style chain checks
   remain available via `Runtime.Replay.replay` for non-dispute
   callers.
 
@@ -5270,19 +5268,19 @@ and the residue.)
 The four modelling gaps that sat behind the old recipe are all
 resolved, each pinned as a test rather than left as prose:
 
-  * **The semantic core is production-faithful.**  It IS
-    `productionApplyBudget` (`LegalKernel.FaultProof.ProductionApply`),
-    proved faithful to `apply_bridge_admissible_with_budget` on both
-    legs, and the per-variant coherence theorems are stated against
-    it.
+  * **The semantic core is production-faithful.**  It is
+    `stepFunction` (`LegalKernel.FaultProof.ProductionApply`): the
+    epoch advance for the log index, then `productionApplyBudget`.
+    `runtimeStep_ok_eq` proves that an accepted runtime step computes
+    exactly this function.
   * **Every cell kind is derived, not just balances.**
     `LegalKernel.FaultProof.VerifierWrites` supplies each writable
-    cell's derivation from its proven pre-value — the nonce and
-    epoch-budget cells uniform across all twenty-five variants, the
+    cell's derivation from its proven pre-value — the budget-policy,
+    nonce and epoch-budget cells uniform across all twenty-five variants, the
     balances of the twelve variants that write one, and the
     registry / local-policy / bridge cells of the eight that write
     those — each with a `*_correct` theorem against
-    `getCellValue (productionApplyBudget …)`, mirrored byte-for-byte
+    `getCellValue (stepFunction …)`, mirrored byte-for-byte
     by `StepWrites` / `StepPlan` on the L1.
   * **The bulk pair is resolved by exclusion.**
     `FaultProof.FaultProofAdjudicable` is decidable and false on
@@ -5581,7 +5579,7 @@ Workstream H deviates from the plan's spec in a few places:
   * **Per-variant per-cell coherence theorems** are *omitted* in
     favour of the global #225 theorem.  The per-variant case
     analysis is structurally subsumed by the witness-state
-    design (the semantic core IS `kernelOnlyApply`).
+    design (the semantic core is `stepFunction`).
   * **Solidity-side per-cell SMT** (`SmtCellVerifier.sol`)
     ships gas-efficient `verifyCellProof` for the SMT path
     (Workstream SC.2); witness-state-bearing form remains
@@ -6400,7 +6398,7 @@ and a rollback to before a `withdraw` removes the
 `PendingWithdrawal` entry (the L1 redemption window has not yet
 opened, so no L1 funds were released).  These are direct
 consequences of the rollback's replay-from-log semantics
-(`replayFromSeed (entries.drop (impugnedIdx))`); no new
+(`replayFromSeedWith (entries.drop (impugnedIdx))`); no new
 correctness theorem is required.
 
 **L1 mirror.**  `KnomosisDisputeVerifier.sol` (v1, Workstream
@@ -6972,17 +6970,13 @@ both halves wired), and the generic `knomosis` subcommands expose
 `--gas-pool-eth-cap` / `--gas-pool-bold-cap` flags that build the
 gas-pool genesis (state + policy) and thread it through `process` /
 `replay` / `bootstrap` / `snapshot` / `replay-up-to` /
-`export-cell-proofs` / `export-terminate-bundle` / `extract-events`.
-(The `export-terminate-bundle` cross-check is load-bearing: its
-`claimedPostCommit` + `cellProofs` are computed against
-`commitExtendedState`, which includes `commitLocalPolicies`, so the
-gas-pool declaration affects the bundle.)  Because the gas-pool genesis
+`export-terminate-bundle` / `export-batch` / `extract-events`.  Because the gas-pool genesis
 `localPolicies` declaration participates in every log entry's
 post-state hash, the config is persisted to a `<log>.gaspoolcfg`
 sidecar (`Runtime/GasPoolSidecar.lean`, mirroring the GP.6.2 budget
-sidecar) and cross-checked on every log-touching command, so a
-forgotten / changed / disabled cap fails loudly rather than as an
-opaque hash mismatch.  The Rust `knomosis-host` `CommandKernel`
+sidecar) and every log-touching command runs under it
+(`Runtime/LogConfig.lean`): a differing cap is refused, a forgotten one
+is read back.  The Rust `knomosis-host` `CommandKernel`
 forwards the two caps to the spawned `knomosis` binary, so a deployment
 run through the network host enforces the same discipline.  Two
 completeness theorems pin the residual surface:
@@ -7775,6 +7769,8 @@ section reference.
 | `expectsNonce_strict_mono`          | 8.5.2   | `expectsNonce` strictly increases on application          | WU 3.5                |
 | `nonce_never_reused`                | 8.5.2   | no `(signer, nonce)` pair is logged twice on a runtime trace | proved (CB.5)      |
 | `deposit_never_reapplied`           | 8.5.2   | no L1 deposit id is credited twice on a runtime trace     | proved (CB.5)         |
+| `runtimeStep_ok_eq`                 | 8.7     | an accepted runtime step is the adjudicated `stepFunction`, epoch advance included | proved (RX.3a) |
+| `writeSetComplete_stepFunction`     | 15B.2   | a step's declared write set, led by the budget policy, covers every cell it changes | proved (RX.3a) |
 | `runtimeStep_base_eq_apply_certified` | 8.7   | a runtime step's base state is `apply_certified` of its certificate | proved (KR.1, KR.3) |
 | `ext_impl_noop_if_not_pre`, `ext_impl_refines_spec`, `ext_invariant_preservation` | 8.7 | the kernel's no-silent-illegality, refinement and invariant theorems over `ExtendedState` | proved (KR.6) |
 | `runtimeStep_ext`                   | 8.7     | every accepted runtime step is a guarded `ExtTransition` step | proved (KR.6) |

@@ -57,7 +57,7 @@ def populated : ExtendedState :=
               , amount := 25, l2LogIndex := 9 } }
   , epochBudgets  := (∅ : EpochBudgetState).insert 7
                        { lastSeenEpoch := 2, budgetBalance := 50 }
-  , budgetPolicy  := .bounded 10 3 4 }
+  , budgetPolicy  := .bounded 10 3 4 0 }
 
 /-- Tags that are absent from `populated` in every keyed sub-state. -/
 def absentTags : List CellTag :=

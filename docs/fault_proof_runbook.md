@@ -42,7 +42,8 @@ ROOT computed by folding the step's DERIVED cell writes into
 the cell list from `StepWrites.deriveWriteSet`, whose frontier is
 checked against the submitted one as a SET so a responder cannot omit
 a write, and each cell's value from `StepWrites` / `StepPlan`, which
-are `productionApplyBudget` re-expressed cell-locally.  Every
+are `stepFunction` (the epoch advance, then `productionApplyBudget`)
+re-expressed cell-locally.  Every
 derivation EVALUATES its law's precondition and returns the pre-values
 when it fails, so a failing precondition is a no-op rather than a
 revert — a revert would not be a verdict, since the terminal step is
@@ -57,15 +58,15 @@ A cell the step writes twice (a self-transfer) is opened once, so the
 responsible party is not charged for a redundant walk.  The wire's
 length is fixed by the cell set, so a truncated proof reverts with a
 named error rather than being padded out and walked to a wrong root.
-And the read-only budget-policy cell rides IN the frontier — there is
-no separate policy opening to forget.  `knomosis
+And the budget-policy cell is in every frontier: a step whose log index
+crosses a multiple of the committed epoch length advances the epoch.  `knomosis
 export-terminate-bundle` emits exactly this shape (`opened_cells`,
 `gap_mask_hex`, `siblings_hex`) and the observer forwards it.
 
 The evidence is a corpus column on both stacks: `multiProofGoldens`
 carries, per probe, the pre-root, the action, the frontier, the wire,
 and TWO independently-computed post-roots — the one the fold reaches
-and the one `commitExtendedState (productionApplyBudget …)` gives from
+and the one `commitExtendedState (stepFunction …)` gives from
 the post-STATE.  Both the L1 verifier
 (`CrossCheck/StepVMRootMulti.t.sol`) and the Lean one
 (`FaultProof/Terminate.lean`) reach it, and the corpus asserts the two

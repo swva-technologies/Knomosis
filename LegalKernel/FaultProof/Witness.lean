@@ -42,6 +42,7 @@ import LegalKernel.Disputes.Evidence
 import LegalKernel.Disputes.Types
 import LegalKernel.FaultProof.Commit
 import LegalKernel.Runtime.LogFile
+import LegalKernel.Runtime.Step
 
 namespace LegalKernel
 namespace FaultProof
@@ -181,23 +182,14 @@ is enforced operationally by the L1 contract; the Lean-side
 witness exposes the attestation projection for downstream
 callers to consume. -/
 
-/-- A simplified state-root validity predicate.  A state root
-    `commit` at log index `idx` is "consistent with the L2 log"
-    iff `commit` matches the L2 runtime's view of the state at
-    `idx` — i.e., the canonical state root from replaying the
-    log from genesis. -/
-def stateRootConsistent
-    (genesis : ExtendedState) (log : List LogEntry)
-    (idx : LogIndex) (claim : StateCommit) : Prop :=
-  commitExtendedState (kernelOnlyReplay genesis (log.take idx)) = claim
-
-/-- The canonical L2 commit at a log index, computed by replaying
-    the log prefix from genesis.  This is the "truth" the L1 game
-    is supposed to converge on. -/
-def canonicalCommitAt
+/-- The canonical L2 commit at a log index: the root of the state the
+    runtime reaches on the log's first `idx` entries.  This is the truth
+    the L1 game is supposed to converge on, and what
+    `knomosis replay-up-to` prints (`replayWith_ok_eq_runtimeReplay`). -/
+def canonicalCommitAt (cfg : RuntimeConfig)
     (genesis : ExtendedState) (log : List LogEntry)
     (idx : LogIndex) : StateCommit :=
-  commitExtendedState (kernelOnlyReplay genesis (log.take idx))
+  commitExtendedState (runtimeReplay cfg genesis ((log.take idx).map (·.signedAction)))
 
 /-- #233 (projection form) — A challenger-won witness carries an
     L1 attestation: the underlying log entry IS a
@@ -233,13 +225,13 @@ theorem faultProof_challenger_won_carries_l1_attestation
     verification (WU H.10.1) ratifies.  By making the assumption
     explicit, downstream theorems can compose it cleanly without
     relying on hidden operational reasoning. -/
-def L1AttestationSemantics
+def L1AttestationSemantics (cfg : RuntimeConfig)
     (genesis : ExtendedState) (log : List LogEntry)
     (sequencerSubmittedRoot : StateCommit) : Prop :=
   ∀ bh gameId winner revertFromIdx,
     l1FaultProofVerifier bh gameId winner revertFromIdx = true →
     sequencerSubmittedRoot ≠
-      canonicalCommitAt genesis log revertFromIdx
+      canonicalCommitAt cfg genesis log revertFromIdx
 
 end FaultProof
 end LegalKernel

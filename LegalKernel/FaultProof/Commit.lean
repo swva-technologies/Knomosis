@@ -750,7 +750,7 @@ structure ExtendedState.CanonicalBounds (es : ExtendedState) : Prop where
   /-- Each per-actor budget's epoch and balance fit. -/
   eb_val : ∀ p ∈ es.epochBudgets.toList,
            p.2.lastSeenEpoch < 256 ^ 8 ∧ p.2.budgetBalance < 256 ^ 8
-  /-- The budget policy's three scalars fit, and its per-action cost is
+  /-- The budget policy's four scalars fit, and its per-action cost is
       at least one.
 
       The `1 ≤ actionCost` conjunct is not a width bound and is not
@@ -759,8 +759,8 @@ structure ExtendedState.CanonicalBounds (es : ExtendedState) : Prop where
       `actionCost = 0` is one no deployment can hold and no encoding
       round-trips.  A zero-cost policy would also make the admission
       budget gate vacuous, which is the reason the clamp exists. -/
-  bp_val : ∀ ft ac ce, es.budgetPolicy = .bounded ft ac ce →
-           ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ 1 ≤ ac
+  bp_val : ∀ ft ac ce el, es.budgetPolicy = .bounded ft ac ce el →
+           ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac
 
 /-! ### Reading the bounds off a cell
 
@@ -842,15 +842,6 @@ theorem actorBudget_bounded_of_canonicalBounds (es : ExtendedState) (a : ActorId
   | some b =>
     simp only [Option.getD_some]
     exact h.eb_val (a, b) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h_b)
-
-/-- The budget policy's width bounds, with the anti-spam floor
-    separated out — a caller usually needs only one of the two. -/
-theorem budgetPolicy_bounded_of_canonicalBounds (es : ExtendedState)
-    (ft ac ce : Nat) (h_pol : es.budgetPolicy = .bounded ft ac ce)
-    (h : ExtendedState.CanonicalBounds es) :
-    ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 :=
-  let ⟨h₁, h₂, h₃, _⟩ := h.bp_val ft ac ce h_pol
-  ⟨h₁, h₂, h₃⟩
 
 /-- EI.8.b — Composition theorem.  Under
     `CollisionFreeOn` plus the canonical-bounds invariants
