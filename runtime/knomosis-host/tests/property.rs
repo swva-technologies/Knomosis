@@ -11,7 +11,7 @@
 //! encoding, and queue invariants over randomly-generated inputs.
 
 use knomosis_host::frame::{
-    encode_frame, read_frame, read_request, FrameError, DEFAULT_MAX_FRAME_SIZE, KNH2_PREAMBLE,
+    encode_frame, read_frame, read_request, FrameError, KNH2_PREAMBLE, MAX_SIGNED_ACTION_BYTES,
 };
 use knomosis_host::queue::{drain_one, BoundedQueue, DrainOutcome, SubmitOutcome};
 use knomosis_host::verdict::{Verdict, VerdictResponse};
@@ -22,10 +22,10 @@ use std::time::Duration;
 proptest! {
     /// Any non-empty payload round-trips through encode/read.
     #[test]
-    fn frame_roundtrip(payload in proptest::collection::vec(any::<u8>(), 1..=4096)) {
+    fn frame_roundtrip(payload in proptest::collection::vec(any::<u8>(), 1..=MAX_SIGNED_ACTION_BYTES)) {
         let bytes = encode_frame(&payload).unwrap();
         let mut cursor = Cursor::new(bytes);
-        let decoded = read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let decoded = read_frame(&mut cursor).unwrap();
         prop_assert_eq!(decoded, payload);
     }
 
@@ -36,7 +36,7 @@ proptest! {
     fn read_frame_never_panics_on_arbitrary_input(bytes in proptest::collection::vec(any::<u8>(), 0..=8192)) {
         let mut cursor = Cursor::new(bytes);
         // Result is irrelevant; we're testing absence of panic.
-        let _ = read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE);
+        let _ = read_frame(&mut cursor);
     }
 
     /// `read_request` — the FULL negotiated request reader (the Rung-1
@@ -51,7 +51,7 @@ proptest! {
         bytes in proptest::collection::vec(any::<u8>(), 0..=8192),
     ) {
         let mut cursor = Cursor::new(bytes);
-        let _ = read_request(&mut cursor, DEFAULT_MAX_FRAME_SIZE);
+        let _ = read_request(&mut cursor);
     }
 
     /// `read_request` never panics when the input is prefixed with the
@@ -68,7 +68,7 @@ proptest! {
         let mut bytes = KNH2_PREAMBLE.to_vec();
         bytes.extend(tail);
         let mut cursor = Cursor::new(bytes);
-        let _ = read_request(&mut cursor, DEFAULT_MAX_FRAME_SIZE);
+        let _ = read_request(&mut cursor);
     }
 
     /// Truncating any single byte after a valid frame's encoding
@@ -81,7 +81,7 @@ proptest! {
         let bytes = encode_frame(&payload).unwrap();
         for cut in 0..bytes.len() {
             let mut cursor = Cursor::new(&bytes[..cut]);
-            let result = read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE);
+            let result = read_frame(&mut cursor);
             prop_assert!(
                 result.is_err(),
                 "truncated to {} bytes was accepted",
@@ -90,20 +90,18 @@ proptest! {
         }
     }
 
-    /// A declared length > max_frame_size is always rejected
+    /// A declared length past the limit is always rejected
     /// with `OversizeFrame`, never read.
     #[test]
     fn oversize_always_rejected(
-        max_frame_size in 1usize..=4096,
-        oversize_factor in 2u32..=4,
+        oversize_len in (MAX_SIGNED_ACTION_BYTES as u32 + 1)..=u32::MAX,
     ) {
-        let oversize_len = (max_frame_size as u32) * oversize_factor;
         let bytes = oversize_len.to_be_bytes();
         let mut cursor = Cursor::new(&bytes[..]);
-        match read_frame(&mut cursor, max_frame_size) {
+        match read_frame(&mut cursor) {
             Err(FrameError::OversizeFrame { declared_length, max }) => {
                 prop_assert_eq!(declared_length, oversize_len);
-                prop_assert_eq!(max, max_frame_size);
+                prop_assert_eq!(max, MAX_SIGNED_ACTION_BYTES);
             }
             other => prop_assert!(false, "expected OversizeFrame, got {:?}", other),
         }

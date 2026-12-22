@@ -41,7 +41,7 @@ def dummyAction : SignedAction :=
   { action := .transfer 1 1 2 30
   , signer := 1
   , nonce  := 0
-  , sig    := ⟨#[0x01, 0x02, 0x03]⟩ }
+  , sig    := ⟨Array.replicate wireSignatureSize 0xAA⟩ }
 
 /-- A dummy `LogEntry` built from `dummyAction`.  Used as a single-
     record fixture. -/

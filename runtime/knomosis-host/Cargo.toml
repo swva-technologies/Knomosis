@@ -122,7 +122,7 @@ doc_markdown = "allow"
 too_many_lines = "allow"
 # `cast_possible_truncation` fires on `u64 -> u32` casts at the
 # wire-format boundary.  Each cast is bounds-checked via the
-# `MAX_FRAME_SIZE` precondition.
+# `MAX_SIGNED_ACTION_BYTES` precondition.
 cast_possible_truncation = "allow"
 # `cast_possible_wrap` fires on `usize -> isize` casts; we don't
 # perform these directly.

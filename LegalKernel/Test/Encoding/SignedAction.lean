@@ -29,7 +29,7 @@ def signedTransferRT : TestCase := {
       action := .transfer 1 2 3 4,
       signer := 5,
       nonce  := 7,
-      sig    := ⟨#[0xAA, 0xBB, 0xCC]⟩
+      sig    := ⟨Array.replicate wireSignatureSize 0xAA⟩
     }
     match Encodable.decode (T := SignedAction) (Encodable.encode st) with
     | .ok (st', rest) =>
@@ -46,7 +46,7 @@ def signedReplaceKeyRT : TestCase := {
   name := "SignedAction with replaceKey roundtrip"
   body := do
     let pk : PublicKey := ⟨#[0x11, 0x22, 0x33, 0x44]⟩
-    let sig : Signature := ⟨#[0xAA, 0xBB]⟩
+    let sig : Signature := ⟨Array.replicate wireSignatureSize 0xAA⟩
     let st : SignedAction := {
       action := .replaceKey 10 pk,
       signer := 10,
@@ -58,6 +58,55 @@ def signedReplaceKeyRT : TestCase := {
       assertEq st.signer st'.signer "decoded signer"
       assertEq st.nonce st'.nonce "decoded nonce"
     | .error _ => throw <| IO.userError "decode failed"
+}
+
+/-- A signature of any other length does not decode. -/
+def signatureLengthRefused : TestCase := {
+  name := "a signature that is not 65 bytes is refused"
+  body := do
+    for n in [0, 1, 64, 66, 256] do
+      let st : SignedAction :=
+        { action := .transfer 1 2 3 4, signer := 2, nonce := 0, sig := ⟨Array.replicate n 0xAA⟩ }
+      match Encodable.decode (T := SignedAction) (Encodable.encode st) with
+      | .ok _ => throw <| IO.userError s!"a {n}-byte signature decoded"
+      | .error _ => pure ()
+}
+
+/-- A policy whose one clause lists `n` actors: `36 + 9 * n` bytes. -/
+def allowlist (n : Nat) : LocalPolicy :=
+  { clauses := [.requireRecipientIn 1 ((List.range n).map UInt64.ofNat)] }
+
+/-- The longest allowlist the policy limit takes is well inside the
+    signed-action limit, and one entry more is refused. -/
+def longestAction : TestCase := {
+  name := "an action with the longest allowlist fits, one entry more does not decode"
+  body := do
+    let signed (n : Nat) : SignedAction :=
+      { action := .declareLocalPolicy (allowlist n), signer := 2, nonce := 0
+      , sig := ⟨Array.replicate wireSignatureSize 0xAA⟩ }
+    let longest := (LocalPolicy.MAX_POLICY_ENCODE_BYTES - 36) / 9
+    let bytes := Encodable.encode (signed longest)
+    assertEq (36 + 9 * longest) (LocalPolicy.encode (allowlist longest)).length "policy size"
+    assertEq (36 + 9 * longest + 101) bytes.length "action size"
+    assert (decide (bytes.length ≤ MAX_SIGNED_ACTION_BYTES)) "inside the limit"
+    match Encodable.decode (T := SignedAction) bytes with
+    | .ok (st, _) => assertEq (signed longest).action st.action "it round-trips"
+    | .error _ => throw <| IO.userError "the longest action did not decode"
+    match Encodable.decode (T := SignedAction) (Encodable.encode (signed (longest + 1))) with
+    | .ok _ => throw <| IO.userError "an over-length policy decoded"
+    | .error _ => pure ()
+}
+
+/-- Term-level API check: `signedAction_encode_length_le` signature. -/
+def signedActionLengthAPI : TestCase := {
+  name := "signedAction_encode_length_le API stability"
+  body := do
+    let _proof : ∀ (st : SignedAction) (es : ExtendedState),
+        widthGate st.action st.signer es = true →
+        st.sig.size = wireSignatureSize →
+        (Encodable.encode (T := SignedAction) st).length ≤ MAX_SIGNED_ACTION_BYTES :=
+      signedAction_encode_length_le
+    pure ()
 }
 
 /-- Term-level API check: `signedAction_roundtrip` signature. -/
@@ -86,7 +135,8 @@ def signedActionInjectiveAPI : TestCase := {
 
 /-- All tests. -/
 def tests : List TestCase :=
-  [signedTransferRT, signedReplaceKeyRT, signedActionRoundtripAPI,
+  [signedTransferRT, signedReplaceKeyRT, signatureLengthRefused, longestAction,
+   signedActionLengthAPI, signedActionRoundtripAPI,
    signedActionInjectiveAPI]
 
 end SignedActionTests

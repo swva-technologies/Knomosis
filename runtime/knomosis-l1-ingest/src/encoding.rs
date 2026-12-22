@@ -504,13 +504,14 @@ pub fn signing_input(
 ///
 /// # Errors
 ///
-/// Propagates `EncodeError` from the inner `Action` and signature
-/// encoding.
+/// Propagates `EncodeError` from the inner `Action` encoding.  The
+/// signature is the 65-byte wire form, the only length the Lean decoder
+/// accepts.
 pub fn encode_signed_action(
     action: &Action,
     signer: u64,
     nonce: u128,
-    sig: &[u8],
+    sig: &[u8; crate::key::SIGNATURE_LEN],
 ) -> Result<Vec<u8>, EncodeError> {
     let mut out = Vec::new();
     out.extend_from_slice(&encode_action(action)?);
@@ -715,13 +716,13 @@ mod tests {
     #[test]
     fn encode_signed_action_layout() {
         let action = Action::FreezeResource { r: 1 };
-        let sig = vec![0xaa; 64];
+        let sig = [0xaa; 65];
         let encoded = encode_signed_action(&action, 42, 7, &sig).unwrap();
         // action: 9 (tag) + 9 (r) = 18
         // signer (42): 9
         // nonce (7): 9
-        // sig: 9 + 64 = 73
-        assert_eq!(encoded.len(), 18 + 9 + 9 + 73);
+        // sig: 9 + 65 = 74
+        assert_eq!(encoded.len(), 18 + 9 + 9 + 74);
     }
 
     /// `signing_input` prefix is the CBE-byte-string-wrapped
@@ -1345,7 +1346,7 @@ mod tests {
     #[test]
     fn narrow_fields_still_reject_out_of_range_values() {
         let action = Action::FreezeResource { r: 1 };
-        match encode_signed_action(&action, 1, 1u128 << 64, &[0xAA; 64]) {
+        match encode_signed_action(&action, 1, 1u128 << 64, &[0xAA; 65]) {
             Err(super::EncodeError::FieldExceedsBound { value }) => {
                 assert_eq!(value, 1u128 << 64);
             }

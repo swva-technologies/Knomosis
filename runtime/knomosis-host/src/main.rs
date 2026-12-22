@@ -97,7 +97,6 @@ fn main() -> ExitCode {
         .scheduler(cfg.scheduler)
         .fair_caps(cfg.caps())
         .handler(HandlerConfig {
-            max_frame_size: cfg.max_frame_size,
             max_concurrent_connections: cfg.max_concurrent_connections,
             connection_timeout: cfg.connection_timeout,
             persistent_connections: cfg.persistent_connections,

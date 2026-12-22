@@ -20,7 +20,7 @@
 //!     RH-C.4 / RH-C.5).
 //!   * [`frame`] — wire-frame parser.  4-byte big-endian length
 //!     prefix + `length`-byte payload.  Bounded against
-//!     unbounded-payload DoS by `MAX_FRAME_SIZE` (default 1 MiB).
+//!     unbounded-payload DoS by `MAX_SIGNED_ACTION_BYTES` (2,048).
 //!   * [`kernel`] — `Kernel` trait + two implementations:
 //!     - `mock::MockKernel` for tests and dev (configurable
 //!       per-request verdict; records every submission).
@@ -66,7 +66,7 @@
 //! Mirrors `docs/abi.md` §10:
 //!
 //!   * **Request (v1, default)**: 4-byte BE u32 length + N CBE-encoded
-//!     `SignedAction` bytes.  `1 ≤ N ≤ MAX_FRAME_SIZE`; the host
+//!     `SignedAction` bytes.  `1 ≤ N ≤ MAX_SIGNED_ACTION_BYTES`; the host
 //!     does not parse the CBE payload itself.
 //!   * **Request (v2, opt-in; `PROTOCOL_VERSION == 2`)**: a 4-byte
 //!     `KNH2` preamble once on connection open, then per frame an 8-byte
@@ -95,7 +95,7 @@
 //!      queueing layer can drop or reorder requests but cannot
 //!      violate any §8.2 admissibility witness.
 //!   2. **Bounded payload size.**  Every length prefix is checked
-//!      against `MAX_FRAME_SIZE` (default 1 MiB) before allocating
+//!      against `MAX_SIGNED_ACTION_BYTES` (2,048) before allocating
 //!      or reading.  Rejects oversize frames with a `ParseError`
 //!      verdict before processing.
 //!   3. **Bounded queue.**  The mpsc channel is `sync_channel`

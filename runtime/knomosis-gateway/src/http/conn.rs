@@ -175,6 +175,16 @@ pub(crate) const REQUEST_READ_DEADLINE: Duration = Duration::from_secs(30);
 /// sending (and is reading the response) unblocks the close promptly.
 const LINGER_DRAIN_TIMEOUT: Duration = Duration::from_secs(1);
 
+/// The largest request body the gateway reads.
+///
+/// Two routes take a body.  `POST /v1/actions` carries one signed action,
+/// raw or as base64 in JSON, and refuses more than the host's 2,048 bytes
+/// once decoded.  `POST /rpc` carries a wallet's JSON-RPC probe, and
+/// parses before it can count the batch, for callers that hold no
+/// credential: a body of `[0,0,0,…]` costs many times its size in heap.
+/// 64 KiB holds a full batch of the methods it answers.
+pub(crate) const MAX_BODY_BYTES: usize = 64 * 1024;
+
 /// Byte cap on [`lingering_drain`]: past this we close regardless.  We owe a
 /// rejected client only the chance to read the response, not an unbounded
 /// read of a body we already refused — so a body far larger than the cap does
@@ -388,7 +398,7 @@ pub(crate) fn run_connection<T: Read + Write + ResetReadDeadline>(
         reader
             .get_mut()
             .reset_read_deadline(Instant::now() + REQUEST_READ_DEADLINE);
-        let head = match read_head(reader, state.config.max_frame_size) {
+        let head = match read_head(reader, MAX_BODY_BYTES) {
             Ok(head) => head,
             // A clean EOF (idle keep-alive closed) or a socket error / timeout
             // (incl. the read-deadline breach): close quietly, nothing owed.
@@ -419,7 +429,7 @@ pub(crate) fn run_connection<T: Read + Write + ResetReadDeadline>(
         // The body is read LAZILY by `serve_parsed` (inside the handler's
         // body closure, invoked only *after* the auth + rate gates pass), so an
         // unauthenticated / rate-limited request never makes the gateway buffer
-        // its (up to `--max-frame-size`) body — the documented gate-before-body
+        // its (up to `MAX_BODY_BYTES`) body — the documented gate-before-body
         // ordering + DoS boundary.  `Expect: 100-continue` is likewise honoured
         // post-gate, just before the body is read.
         if matches!(
@@ -453,7 +463,7 @@ enum ConnControl {
 ///
 /// **Gate-before-body (DoS boundary).** The body is read inside the handler's
 /// gated closure, so an unauthenticated / rate-limited request never makes the
-/// gateway buffer its (up to `--max-frame-size`) body.  When the gate denies a
+/// gateway buffer its (up to [`MAX_BODY_BYTES`]) body.  When the gate denies a
 /// request that carried a body, that body is left unread — so the connection
 /// **cannot** be kept alive (the unread bytes would desync the next keep-alive
 /// request); the response is sent with `Connection: close`.

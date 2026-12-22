@@ -30,7 +30,6 @@
 //! | `--warmup-requests <N>`    | 1000               | Warmup requests excluded from latency.                     |
 //! | `--seed <N>`               | 0xC4..C4 (8B)      | Fixture seed (decimal or `0x`-prefixed hex).               |
 //! | `--queue-depth <N>`        | knomosis-host default | Server queue depth.                                        |
-//! | `--max-frame-size <N>`     | knomosis-host default | Server max frame size.                                     |
 //! | `--report <PATH>`          | (none)             | Write JSON report sidecar.                                 |
 //! | `--baseline <PATH>`        | (none)             | Compare against an existing JSON baseline.                 |
 //! | `--threshold <FRAC>`       | 0.10               | Regression threshold (10%).                                |
@@ -78,8 +77,6 @@ pub struct CliConfig {
     pub seed: u64,
     /// Server queue depth.
     pub queue_depth: Option<usize>,
-    /// Server max frame size.
-    pub max_frame_size: Option<usize>,
     /// JSON report sidecar path.
     pub report_path: Option<PathBuf>,
     /// Baseline JSON path for regression detection.
@@ -154,7 +151,6 @@ impl CliConfig {
             warmup_requests: crate::DEFAULT_WARMUP_REQUESTS,
             seed: crate::DEFAULT_SEED,
             queue_depth: None,
-            max_frame_size: None,
             report_path: None,
             baseline_path: None,
             threshold: crate::DEFAULT_REGRESSION_THRESHOLD,
@@ -349,10 +345,6 @@ pub fn parse_args(args: &[String]) -> Result<CliConfig, ParseError> {
             "--queue-depth" => {
                 let value = next_value(args, &mut i, "--queue-depth")?;
                 cfg.queue_depth = Some(parse_usize(value, "--queue-depth")?);
-            }
-            "--max-frame-size" => {
-                let value = next_value(args, &mut i, "--max-frame-size")?;
-                cfg.max_frame_size = Some(parse_usize(value, "--max-frame-size")?);
             }
             "--report" => {
                 let value = next_value(args, &mut i, "--report")?;
@@ -556,7 +548,6 @@ WORKLOAD:
 
 SERVER (standalone mode):
     --queue-depth <N>          Server queue depth (default knomosis-host's default).
-    --max-frame-size <N>       Server max frame size (default knomosis-host's default).
 
 REPORT:
     --report <PATH>            Write JSON report sidecar to PATH.

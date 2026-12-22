@@ -1025,7 +1025,7 @@ The wire format below is the canonical contract between
 ```text
 offset  size  field
 ------  ----  -------------------------------------------------
-    0    4    payload length N (big-endian u32; 1 ≤ N ≤ max_frame_size)
+    0    4    payload length N (big-endian u32; 1 ≤ N ≤ 2,048)
     4    N    payload (CBE-encoded SignedAction; cross-reference §3)
 ```
 
@@ -1049,9 +1049,12 @@ The host does **not** parse the CBE payload — every admissibility
 decision happens inside the kernel implementation.  The host's
 only frame-level invariant is "length matches".
 
-Default `max_frame_size` is 1 MiB; operators override via
-`--max-frame-size <bytes>`.  Hard ceiling is 16 MiB, matching
-`runtime/knomosis-cross-stack`'s `MAX_RECORD_BYTES`.
+A request longer than `MAX_SIGNED_ACTION_BYTES` (2,048) is refused on
+its declared length, before anything is allocated.  The limit is the
+protocol's, not the operator's: Lean proves that every action admission
+accepts, with its 65-byte signature, encodes to no more than that
+(`Encoding.signedAction_encode_length_le`), and that a longer one is a
+no-op (`Runtime.runtimeFold_skips_oversized`).
 
 The layout above is the **v1** (legacy) framing and remains the default.
 Since the FQ Rung-1 amendment (`PROTOCOL_VERSION == 2`) a client may
@@ -1470,7 +1473,7 @@ Five further flags complete the daemon's CLI surface
 When the queue is full, the listener thread returns the new
 `Busy = 3` verdict **immediately**, without blocking and without
 spawning additional work.  Memory usage is bounded by
-`max_queue_depth × max_frame_size`.
+`max_queue_depth × 2,048` bytes.
 
 A second DoS defence caps the **number of simultaneously active
 connection handler threads** (default 1024, configurable via
@@ -1563,7 +1566,7 @@ The host peeks the first 4 bytes of every connection exactly once:
     offset  size  field
     ------  ----  -------------------------------------------------
         0    8    signer hint (big-endian u64; advisory routing only)
-        8    4    payload length N (big-endian u32; 1 ≤ N ≤ max_frame_size)
+        8    4    payload length N (big-endian u32; 1 ≤ N ≤ 2,048)
        12    N    payload (CBE-encoded SignedAction; opaque to the host)
     ```
 
@@ -1576,14 +1579,11 @@ mid-connection renegotiation).  The response framing (§10.1) is
 
 **Collision-proof disambiguation (the load-bearing correctness claim).**
 The peek is sound — a *valid* v1 length can never equal the preamble —
-because the magic (`0x4B4E4832` ≈ 1.18 GiB) is strictly above the
-compile-time `HARD_MAX_FRAME_SIZE` (16 MiB), and any valid v1 length is
-`≤ max_frame_size ≤ HARD_MAX_FRAME_SIZE`.  This `HARD_MAX_FRAME_SIZE <
-KNH2_MAGIC` invariant is pinned by a `const` assertion AND a unit test in
-`runtime/knomosis-host/src/frame.rs`; `--max-frame-size` is clamped below
-the ceiling.  A v1 client that sends an over-`HARD_MAX_FRAME_SIZE` length
-is already an oversize-frame protocol error, so at worst a misbehaving
-client turns one error into another — never a misadmission.
+because the magic (`0x4B4E4832` ≈ 1.18 GiB) is far above the longest
+request, `MAX_SIGNED_ACTION_BYTES`.  A `const` assertion in
+`runtime/knomosis-host/src/frame.rs` pins it.  A v1 client that sends a
+longer length is already an oversize-frame protocol error, so at worst a
+misbehaving client turns one error into another — never a misadmission.
 
 **Advisory + untrusted (safety boundary).**  The hint influences
 *scheduling order and `Busy`-drop only*, never admissibility.  The kernel
@@ -2661,8 +2661,7 @@ count stated:
 ### 13.3 Frozen claim-variant indices (KnomosisDisputeVerifier)
 
 Per the integration plan §9.2.1 / §9.2.4, dispute claim variants
-have frozen `uint8` indices that mirror Lean's
-`Disputes.Types.DisputeClaim` constructor order.  Adding a
+have frozen `uint8` indices.  Adding a
 new variant requires a new dispute-verifier deployment plus a
 `KnomosisMigration` handoff (no in-place extension path).
 

@@ -215,6 +215,7 @@
   status: closed
   owner: AR.2
   evidence:
+    - file: LegalKernel/Test/RetiredTags.lean
     - note: "The checker took the deployment id as a parameter from AR.2 on; the module was deleted with the L2 dispute actions on 2026-12-22"
 
 - id: A19-M-6
@@ -429,6 +430,7 @@
   status: closed
   owner: AR.16
   evidence:
+    - file: LegalKernel/Test/RetiredTags.lean
     - note: "The encoding was deleted with the L2 dispute actions on 2026-12-22"
 
 - id: A19-m-18
@@ -937,8 +939,8 @@
   status: closed
   owner: G4
   evidence:
-    - test: runtime/knomosis-gateway/src/rpc.rs::oversized_body_is_rejected_before_it_is_parsed
-    - note: "/rpc has its own 64 KiB cap checked before the JSON parse, and http::conn rejects an over-long declared Content-Length before reading the body"
+    - test: runtime/knomosis-gateway/tests/integration.rs::rpc_oversize_body_is_413
+    - note: "http::conn refuses a declared Content-Length over 64 KiB on every route, before the body is read or parsed"
 
 - id: A22-28
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1427,12 +1429,14 @@
   source: docs/planning/remediation_plan.md
   title: "No limit keeps a signed action small enough to dispute: a policy may encode to 38,601 bytes, and dispute evidence, verdict rationales, verdict signature lists and the fault-proof hashes are bounded only by an 8-byte length head"
   severity: major
-  status: open
+  status: closed
   owner: BD.4b
   evidence:
+    - decl: signedAction_encode_length_le
+    - decl: runtimeFold_skips_oversized
     - decl: MAX_POLICY_ENCODE_BYTES
-    - file: LegalKernel/Encoding/Disputes.lean
-    - note: "Opening an action from a blob costs 50,000 gas per 31 bytes and a transaction is capped at 2^24 gas, so an action above about 10 KB could not be refuted. Exploitable only once actions are read from blobs (DA.3), which waits on BD.4a."
+    - file: runtime/knomosis-host/src/frame.rs
+    - note: "Closed by BD.4a and BD.4b. A stored policy is at most 1,024 bytes, the dispute actions that carried unbounded text are deleted, and every other field is fixed-width, so an accepted action encodes to at most 2,048 bytes."
 
 - id: REM-07
   source: docs/planning/remediation_plan.md

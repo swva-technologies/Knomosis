@@ -114,7 +114,7 @@ Every fund-holding constructor value is **deployment-immutable**. Size them
 with the calibration harness before the broadcast:
 
 ```bash
-python3 scripts/economic_simulation.py       # IC-1..IC-6 envelope + asserts
+python3 scripts/economic_simulation.py       # IC-1 to IC-3 and IC-6 + asserts
 ```
 
 Then set the environment for the deploy per `docs/deployment_parameters.md`

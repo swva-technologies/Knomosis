@@ -56,7 +56,7 @@ deployment, a real one links a production `Verify` (ECDSA secp256k1
 via `@[extern]`, Workstream RH-A.1); the toy verifier here exists ONLY
 so the worked example is self-contained and runnable in the dev binary
 (whose linked-at-runtime `Verify` opaque returns `false` at the Lean
-level).  It accepts a structurally-distinct signature shape (64 bytes,
+level).  It accepts a structurally-distinct signature shape (65 bytes,
 first byte `0xFF`) that no real signature scheme produces, so demo
 signatures can never be confused with production ones.
 
@@ -113,19 +113,19 @@ production `Verify` via `@[extern]` (Workstream RH-A.1); this toy
 scheme exists only because the dev binary's linked `Verify` returns
 `false` at the Lean level. -/
 
-/-- DEMO verifier: accepts any 64-byte signature whose first byte is
+/-- DEMO verifier: accepts any 65-byte signature whose first byte is
     `0xFF`.  Ignores the key and message — the worked example exercises
     admissibility, not signature security.  Structurally distinct from
     any real signature scheme (no real ECDSA / Ed25519 / ML-DSA
     signature begins with `0xFF` with non-trivial probability), so demo
     signatures can never be mistaken for production signatures. -/
 def exampleVerify (_pk : PublicKey) (_msg : ByteArray) (sig : Signature) : Bool :=
-  decide (sig.size = 64 ∧ sig.toList.head? = some 0xFF)
+  decide (sig.size = wireSignatureSize ∧ sig.toList.head? = some 0xFF)
 
-/-- DEMO signer: a canonical 64-byte signature (first byte `0xFF`, the
+/-- DEMO signer: a canonical 65-byte signature (first byte `0xFF`, the
     rest `0x00`) that always passes `exampleVerify`. -/
 def exampleSign (_pk : PublicKey) (_msg : ByteArray) : Signature :=
-  ByteArray.mk ((List.replicate 64 (0 : UInt8)).set 0 0xFF).toArray
+  ByteArray.mk ((List.replicate wireSignatureSize (0 : UInt8)).set 0 0xFF).toArray
 
 /-- DEMO public key for actor `id`: 32 bytes encoding the actor id in
     the first 8 little-endian bytes.  `exampleVerify` ignores the key,

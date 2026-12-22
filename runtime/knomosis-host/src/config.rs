@@ -41,7 +41,6 @@
 //! | `--max-conn-backlog <N>`| optional | Rung-1.5 per-connection aggregate backlog cap (default = `--per-flow-cap`; drr only)|
 //! | `--persistent-connections`| optional | Pipeline many requests per TCP/Unix connection (default off; makes DRR bite over the wire)|
 //! | `--max-queue-depth <N>`| optional | Bounded queue size / DRR global cap (default 256)    |
-//! | `--max-frame-size <N>` | optional | Max request frame size in bytes (default 1 MiB)      |
 //! | `--mock`               | optional | Use `MockKernel` (always returns Ok)                 |
 //! | `--help` / `-h`        |          | Print usage                                          |
 //! | `--version` / `-v`     |          | Print version                                        |
@@ -143,8 +142,6 @@ pub struct Config {
     pub deployment_id: Option<String>,
     /// Maximum queue depth.
     pub max_queue_depth: usize,
-    /// Maximum frame size in bytes.
-    pub max_frame_size: usize,
     /// Maximum simultaneous connection handler threads (DoS cap).
     pub max_concurrent_connections: usize,
     /// Per-connection socket read/write timeout AND the end-to-end
@@ -279,7 +276,6 @@ impl Config {
             knomosis_work_dir: None,
             deployment_id: None,
             max_queue_depth: crate::queue::DEFAULT_MAX_QUEUE_DEPTH,
-            max_frame_size: crate::frame::DEFAULT_MAX_FRAME_SIZE,
             max_concurrent_connections: crate::listener::DEFAULT_MAX_CONCURRENT_CONNECTIONS,
             connection_timeout: crate::listener::DEFAULT_CONNECTION_TIMEOUT,
             persistent_connections: false,
@@ -465,12 +461,6 @@ impl Config {
         }
         if self.max_queue_depth > crate::queue::HARD_MAX_QUEUE_DEPTH {
             return Err(ConfigError::QueueDepthTooLarge(self.max_queue_depth));
-        }
-        if self.max_frame_size == 0 {
-            return Err(ConfigError::FrameSizeZero);
-        }
-        if self.max_frame_size > crate::frame::HARD_MAX_FRAME_SIZE {
-            return Err(ConfigError::FrameSizeTooLarge(self.max_frame_size));
         }
         if self.max_concurrent_connections == 0 {
             return Err(ConfigError::ConcurrentConnectionsZero);
@@ -673,12 +663,6 @@ pub enum ConfigError {
     /// `--max-queue-depth` above the hard ceiling.
     #[error("--max-queue-depth {0} exceeds hard ceiling")]
     QueueDepthTooLarge(usize),
-    /// `--max-frame-size 0` rejected.
-    #[error("--max-frame-size cannot be zero")]
-    FrameSizeZero,
-    /// `--max-frame-size` above the hard ceiling.
-    #[error("--max-frame-size {0} exceeds hard ceiling")]
-    FrameSizeTooLarge(usize),
     /// `--max-concurrent-connections 0` rejected.
     #[error("--max-concurrent-connections cannot be zero")]
     ConcurrentConnectionsZero,
@@ -1106,19 +1090,6 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
                     })?;
                 cfg.max_queue_depth = n;
             }
-            "--max-frame-size" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--max-frame-size".into()))?;
-                let n = value
-                    .parse::<usize>()
-                    .map_err(|e| ParseError::InvalidValue {
-                        flag: "--max-frame-size".into(),
-                        value: value.clone(),
-                        reason: e.to_string(),
-                    })?;
-                cfg.max_frame_size = n;
-            }
             "--connection-timeout" => {
                 let value = iter
                     .next()
@@ -1208,7 +1179,6 @@ pub fn help_text(program_name: &str) -> String {
          \n\
          Tuning:\n\
          \x20 --max-queue-depth <N>     Bounded queue size / DRR global cap (default 256)\n\
-         \x20 --max-frame-size <N>      Max accepted frame size in bytes (default 1 MiB)\n\
          \x20 --max-concurrent-connections <N>\n\
          \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20Cap on simultaneous connection handlers (default 1024)\n\
          \x20 --connection-timeout <SECS>\n\
@@ -1410,23 +1380,6 @@ mod tests {
         }
     }
 
-    /// `--max-frame-size 0` fails.
-    #[test]
-    fn frame_size_zero_fails() {
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--max-frame-size",
-            "0",
-        ]))
-        .unwrap();
-        match cfg.validate() {
-            Err(ConfigError::FrameSizeZero) => {}
-            other => panic!("expected FrameSizeZero, got {other:?}"),
-        }
-    }
-
     /// `--max-concurrent-connections 0` fails.
     #[test]
     fn concurrent_connections_zero_fails() {
@@ -1474,23 +1427,6 @@ mod tests {
         .unwrap();
         assert_eq!(cfg.max_concurrent_connections, 512);
         cfg.validate().unwrap();
-    }
-
-    /// `--max-frame-size` above hard cap fails.
-    #[test]
-    fn frame_size_too_large_fails() {
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--max-frame-size",
-            "999999999",
-        ]))
-        .unwrap();
-        match cfg.validate() {
-            Err(ConfigError::FrameSizeTooLarge(_)) => {}
-            other => panic!("expected FrameSizeTooLarge, got {other:?}"),
-        }
     }
 
     /// `--knomosis-binary` + `--knomosis-log` is a valid kernel choice.
@@ -1628,8 +1564,6 @@ mod tests {
             "--mock",
             "--max-queue-depth",
             "16",
-            "--max-frame-size",
-            "2048",
             "--deployment-id",
             "deadbeef",
         ]))
@@ -1638,7 +1572,6 @@ mod tests {
         assert!(cfg.unix_socket.is_some());
         assert!(cfg.use_mock_kernel);
         assert_eq!(cfg.max_queue_depth, 16);
-        assert_eq!(cfg.max_frame_size, 2048);
         assert_eq!(cfg.deployment_id.as_deref(), Some("deadbeef"));
         cfg.validate().unwrap();
     }

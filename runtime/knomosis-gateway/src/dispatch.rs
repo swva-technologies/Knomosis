@@ -149,7 +149,7 @@ fn events_backfill(state: &AppState, since: u64, limit: usize, types: &[String])
     match backfill::backfill(
         addr,
         tip,
-        state.config.max_frame_size,
+        knomosis_event_subscribe::frame::DEFAULT_MAX_FRAME_SIZE,
         BACKFILL_IDLE_TIMEOUT,
         &request,
     ) {
@@ -223,7 +223,6 @@ mod tests {
             host_pool_size: 8,
             host_max_inflight: 8,
             request_deadline_ms: 5000,
-            max_frame_size: 1024 * 1024,
             idempotency_ttl_secs: 0,
             sse: crate::config::SseConfig::default(),
             tls: None,
@@ -396,7 +395,6 @@ mod tests {
             host_pool_size: 8,
             host_max_inflight: 8,
             request_deadline_ms: 5000,
-            max_frame_size: 1024 * 1024,
             idempotency_ttl_secs: 0,
             sse: crate::config::SseConfig::default(),
             tls: None,

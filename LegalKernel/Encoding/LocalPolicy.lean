@@ -413,10 +413,12 @@ theorem nat_encode_length (n : Nat) :
 theorem encodeAmount_length (n : Nat) : (encodeAmount n).length = 33 := by
   simp [encodeAmount, cborAmountHeadEncode, natToBytesLE_length]
 
-/-- An `ActorId`'s canonical encoding is exactly one CBE head. -/
-theorem actorId_encode_length (a : ActorId) :
-    (Encodable.encode (T := ActorId) a).length = 9 :=
-  cborHeadEncode_length _ _
+/-- A byte string's canonical encoding is one CBE head and its bytes. -/
+theorem byteArray_encode_length (bs : ByteArray) :
+    (Encodable.encode (T := ByteArray) bs).length = 9 + bs.size := by
+  show (cborHeadEncode cbeTagBytes bs.data.toList.length ++ bs.data.toList).length = _
+  rw [List.length_append, cborHeadEncode_length, Array.length_toList]
+  rfl
 
 /-! ## §3.3 LocalPolicies map encoding (sorted-key CBE map)
 

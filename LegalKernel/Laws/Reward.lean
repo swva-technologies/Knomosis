@@ -174,7 +174,7 @@ theorem reward_conserves_other_resource
     resource is untouched.  No `IsConservative` instance exists
     (witnessed by `reward_not_conservative` below), so this instance
     is what places `reward` in the positive-incentive tier. -/
-instance reward_isMonotonic
+@[api] instance reward_isMonotonic
     (r : ResourceId) (to : ActorId) (amount : Amount) :
     IsMonotonic (reward r to amount) where
   monotone := by

@@ -45,12 +45,12 @@ open LegalKernel.Authority
 
 /-- Canonical-encoding bound on every numeric / byte field of a
     `SignedAction`.  Combines `Action.fieldsBounded` with bounds on
-    `signer`, `nonce`, and `sig.size`. -/
+    `signer` and `nonce`, and fixes the signature's length. -/
 def SignedAction.fieldsBounded (st : SignedAction) : Prop :=
   Action.fieldsBounded st.action ∧
   st.signer.toNat < 256 ^ 8 ∧
   st.nonce < 256 ^ 8 ∧
-  st.sig.size < 256 ^ 8
+  st.sig.size = wireSignatureSize
 
 /-- Decidability of `SignedAction.fieldsBounded`. -/
 instance SignedAction.decFieldsBounded (st : SignedAction) :
@@ -63,25 +63,13 @@ instance SignedAction.decFieldsBounded (st : SignedAction) :
 CBE form: `[action, signer, nonce, sig]` — concatenation of the
 field encodings in declaration order.
 
-**Decoder bound discipline.**  The `decode` function reads fields
-without enforcing the canonical `< 2^64` bound on `nonce` — `nonce :
-Nat` is unbounded at the type level, so a maliciously crafted CBE
-stream could decode to a `SignedAction` whose `nonce ≥ 2^64`.
-Re-encoding such a value would silently truncate (the `cborHeadEncode`
-helper writes only the low 8 bytes), breaking encode-then-decode
-idempotence.
-
-This is *not* a confidentiality / integrity issue: the kernel's
-`Admissible` predicate (Genesis Plan §8.2 condition 4) requires
-`st.nonce = expectsNonce es st.signer`, and `expectsNonce` returns
-the actor's `expectsNonce`-tracked value (always `< 2^64` in
-practice).  An out-of-bound `nonce` at the *signing input* layer
-fails admissibility downstream.
-
-The runtime adaptor (Phase 5) MUST gate on
-`SignedAction.fieldsBounded` after decoding and before invoking
-`apply_admissible`, to reject malicious streams at the boundary
-rather than at the much-later admissibility check. -/
+**What the decoder checks.**  Every integer field is read from an
+8-byte head, so a decoded `nonce` is below `2^64` by construction, and
+the signature must be exactly `wireSignatureSize` bytes: the batch leaf
+packs that many, so an action with any other length could never be
+published.  The limits an accepted action must also meet are
+`Authority.widthGate`'s, and together they keep it within
+`MAX_SIGNED_ACTION_BYTES` (`signedAction_encode_length_le`). -/
 
 /-- Encode a `SignedAction` as `[action ++ signer ++ nonce ++ sig]`. -/
 def SignedAction.encode (st : SignedAction) : Stream :=
@@ -99,7 +87,12 @@ def SignedAction.decode (s : Stream) : Except DecodeError (SignedAction × Strea
       match Action.readNatField s₂ with
       | .ok (nonce, s₃) =>
         match Encodable.decode (T := ByteArray) s₃ with
-        | .ok (sig, s₄) => .ok ({ action, signer, nonce, sig }, s₄)
+        | .ok (sig, s₄) =>
+          if sig.size = wireSignatureSize then
+            .ok ({ action, signer, nonce, sig }, s₄)
+          else
+            .error (.invalidLength
+              s!"SignedAction: signature is {sig.size} bytes, not {wireSignatureSize}")
         | .error e => .error e
       | .error e => .error e
     | .error e => .error e
@@ -149,7 +142,9 @@ theorem signedAction_roundtrip (st : SignedAction) (rest : Stream)
   dsimp only
   rw [readNatField_roundtrip st.nonce _ hNonce]
   dsimp only
-  rw [byteArray_roundtrip st.sig rest hSig]
+  rw [byteArray_roundtrip st.sig rest (by rw [hSig]; decide)]
+  dsimp only
+  rw [if_pos hSig]
 
 /-- Empty-suffix round-trip for `SignedAction`. -/
 theorem signedAction_roundtrip_empty (st : SignedAction)
@@ -170,6 +165,47 @@ theorem signedAction_encode_injective (st₁ st₂ : SignedAction)
   have heq : (Except.ok (st₁, ([] : Stream)) : Except DecodeError (SignedAction × Stream))
            = Except.ok (st₂, []) := r₁.symm.trans r₂
   exact (Prod.mk.injEq _ _ _ _).mp (Except.ok.inj heq) |>.1
+
+/-! ## Encoded size
+
+One disputed action has to be opened from its blob inside one L1
+transaction, so its size needs a limit small enough to pay for.  Every
+field is fixed-width except a registered key, which the width gate holds
+to one length, and a declared policy, which it holds to
+`LocalPolicy.MAX_POLICY_ENCODE_BYTES`; so the limit is a consequence of
+the gate, not a check of its own. -/
+
+/-- The most bytes an accepted signed action encodes to. -/
+def MAX_SIGNED_ACTION_BYTES : Nat := 2048
+
+/-- An action whose fields fit is its kind and a full-size policy at the
+    longest. -/
+theorem action_encode_length_le (a : Action) (hbounded : Action.fieldsBounded a)
+    (hkey : registeredKeyFits a = true) :
+    (Encodable.encode (T := Action) a).length ≤ 9 + LocalPolicy.MAX_POLICY_ENCODE_BYTES := by
+  show (Action.encode a).length ≤ _
+  cases a <;>
+    simp only [Action.encode, List.length_append, nat_encode_length, encodeAmount_length,
+      byteArray_encode_length, Bridge.EthAddress.toBytes_size,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES] <;>
+    simp only [registeredKeyFits, decide_eq_true_eq, compressedKeySize] at hkey <;>
+    try omega
+  exact Nat.add_le_add_left hbounded.2.2 9
+
+/-- **An accepted action is small enough to dispute.**  One that passes
+    the width gate, with a wire signature, encodes to at most
+    `MAX_SIGNED_ACTION_BYTES`. -/
+@[api] theorem signedAction_encode_length_le (st : SignedAction) (es : ExtendedState)
+    (hgate : widthGate st.action st.signer es = true)
+    (hsig : st.sig.size = wireSignatureSize) :
+    (Encodable.encode (T := SignedAction) st).length ≤ MAX_SIGNED_ACTION_BYTES := by
+  simp only [widthGate, widthGateAt, Bool.and_eq_true, decide_eq_true_eq] at hgate
+  have haction := action_encode_length_le st.action hgate.1.1.1 hgate.1.1.2
+  show (SignedAction.encode st).length ≤ _
+  simp only [SignedAction.encode, List.length_append, nat_encode_length,
+    byteArray_encode_length, hsig, wireSignatureSize, MAX_SIGNED_ACTION_BYTES,
+    LocalPolicy.MAX_POLICY_ENCODE_BYTES] at haction ⊢
+  omega
 
 end Encoding
 end LegalKernel

@@ -59,6 +59,10 @@ abbrev PublicKey : Type := ByteArray
     prefix followed by the 32-byte x-coordinate. -/
 def compressedKeySize : Nat := 33
 
+/-- The one signature length a signed action carries on the wire:
+    `(r ‖ s ‖ v)`, 65 bytes.  The batch leaf packs exactly this many. -/
+def wireSignatureSize : Nat := 65
+
 /-- An opaque signature.  Same comments as `PublicKey`: opaque bytes,
     deployment-defined parsing. -/
 abbrev Signature : Type := ByteArray

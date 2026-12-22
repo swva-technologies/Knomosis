@@ -184,7 +184,6 @@ impl Server {
             ok_stage = kernel_ok_stage.name(),
             scheduler = scheduler.name(),
             queue_depth = self.config.max_queue_depth,
-            max_frame_size = self.config.handler.max_frame_size,
             max_concurrent_connections = self.config.handler.max_concurrent_connections,
             "knomosis-host starting"
         );
@@ -798,13 +797,8 @@ mod tests {
         let kernel = Box::new(MockKernel::new());
         let listener = TcpListener::bind("127.0.0.1:0".parse().unwrap()).unwrap();
         let local_addr = listener.local_addr().unwrap();
-        let handler = HandlerConfig {
-            max_frame_size: 64,
-            ..HandlerConfig::default()
-        };
         let cfg = ServerConfigBuilder::new()
             .tcp(listener)
-            .handler(handler)
             .build(kernel)
             .unwrap();
         let stop = Arc::new(AtomicBool::new(false));
@@ -816,8 +810,9 @@ mod tests {
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
-        // Send a length-prefix claiming 200 bytes (over the 64 limit).
-        stream.write_all(&200u32.to_be_bytes()).unwrap();
+        // Send a length-prefix claiming one byte past the limit.
+        let over = u32::try_from(crate::frame::MAX_SIGNED_ACTION_BYTES + 1).unwrap();
+        stream.write_all(&over.to_be_bytes()).unwrap();
         // Don't send any payload — the server should reject on
         // the length check.
         stream.flush().unwrap();
@@ -885,7 +880,7 @@ mod tests {
         let kernel = Box::new(MockKernel::new());
         let listener = TcpListener::bind("127.0.0.1:0".parse().unwrap()).unwrap();
         let handler = HandlerConfig {
-            max_frame_size: 2048,
+            max_concurrent_connections: 7,
             ..HandlerConfig::default()
         };
         let cfg = ServerConfigBuilder::new()
@@ -893,6 +888,6 @@ mod tests {
             .handler(handler)
             .build(kernel)
             .unwrap();
-        assert_eq!(cfg.handler.max_frame_size, 2048);
+        assert_eq!(cfg.handler.max_concurrent_connections, 7);
     }
 }

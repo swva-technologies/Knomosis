@@ -14,7 +14,7 @@
 use knomosis_amount::Amount;
 use knomosis_l1_ingest::action::{Action, EthAddress, PublicKey};
 use knomosis_l1_ingest::address_book::AddressBook;
-use knomosis_l1_ingest::encoding::{encode_action, encode_signed_action, signing_input};
+use knomosis_l1_ingest::encoding::{encode_action, signing_input};
 use knomosis_l1_ingest::events::{decode_event, EventTopic, IngestedEvent, RawLog};
 use knomosis_l1_ingest::fixture::{FeeSplitInput, MAX_BUDGET_PER_DEPOSIT};
 use knomosis_l1_ingest::reorg::{AdvanceOutcome, BlockHeader, ReorgWindow};
@@ -107,21 +107,6 @@ proptest! {
         let s1 = signing_input(&action, signer, n1, &deployment).unwrap();
         let s2 = signing_input(&action, signer, n2, &deployment).unwrap();
         prop_assert_ne!(s1, s2);
-    }
-}
-
-// `encode_signed_action` is deterministic.
-proptest! {
-    #[test]
-    fn encode_signed_action_deterministic(
-        signer in 0u64..=u64::from(u32::MAX),
-        nonce in 0u128..1u128 << 32,
-        sig in proptest::collection::vec(any::<u8>(), 0..64),
-    ) {
-        let action = Action::FreezeResource { r: 1 };
-        let e1 = encode_signed_action(&action, signer, nonce, &sig).unwrap();
-        let e2 = encode_signed_action(&action, signer, nonce, &sig).unwrap();
-        prop_assert_eq!(e1, e2);
     }
 }
 

@@ -200,9 +200,6 @@ pub const HARD_MAX_CONCURRENT_CONNECTIONS: usize = 65_536;
 /// shared `BoundedQueue`.
 #[derive(Clone, Debug)]
 pub struct HandlerConfig {
-    /// Maximum frame size accepted from the client.  Forwarded to
-    /// [`crate::frame::read_frame`].
-    pub max_frame_size: usize,
     /// Read / write timeout for the underlying socket, ALSO used as
     /// the end-to-end per-request frame-read deadline (the slow-loris
     /// bound; see [`DEFAULT_CONNECTION_TIMEOUT`]).
@@ -228,7 +225,6 @@ pub struct HandlerConfig {
 impl Default for HandlerConfig {
     fn default() -> Self {
         Self {
-            max_frame_size: crate::frame::DEFAULT_MAX_FRAME_SIZE,
             connection_timeout: DEFAULT_CONNECTION_TIMEOUT,
             kernel_reply_timeout: DEFAULT_KERNEL_REPLY_TIMEOUT,
             max_concurrent_connections: DEFAULT_MAX_CONCURRENT_CONNECTIONS,
@@ -286,9 +282,8 @@ impl ConnectionSlot {
         cap: usize,
     ) -> Option<Self> {
         use std::sync::atomic::Ordering;
-        // Defence-in-depth clamp.  Parallel to `frame::read_frame`'s
-        // `HARD_MAX_FRAME_SIZE` clamp.  Library consumers that
-        // construct `HandlerConfig` directly cannot bypass.
+        // Defence-in-depth clamp: library consumers that construct
+        // `HandlerConfig` directly cannot bypass it.
         let cap = cap.min(HARD_MAX_CONCURRENT_CONNECTIONS);
         let mut current = counter.load(Ordering::Relaxed);
         loop {
@@ -423,27 +418,26 @@ pub fn handle_connection<S: Read + Write>(
     //    every delivered byte, so a trickling client would otherwise
     //    hold this handler slot indefinitely.
     let read_deadline = read_deadline_from(Instant::now(), config.bounded_connection_timeout());
-    let (signer_hint, payload) =
-        match read_request_with_deadline(stream, config.max_frame_size, read_deadline) {
-            Ok(p) => p,
-            Err(FrameError::EofBeforeHeader) => {
-                // Clean close before a frame arrived.  No response
-                // owed; just bail.
-                tracing::debug!("client closed before sending frame");
-                return HandleOutcome::ClientClosedBeforeRequest;
-            }
-            Err(e) => {
-                // Any other frame error → respond `ParseError` if we
-                // can.  Failure to write the response is logged at
-                // debug; the connection will close anyway.
-                tracing::debug!(error = ?e, "frame read failure");
-                let response =
-                    VerdictResponse::with_reason(Verdict::ParseError, format!("frame read: {e}"));
-                let _ = stream.write_all(&response.encode());
-                let _ = stream.flush();
-                return HandleOutcome::Responded(Verdict::ParseError);
-            }
-        };
+    let (signer_hint, payload) = match read_request_with_deadline(stream, read_deadline) {
+        Ok(p) => p,
+        Err(FrameError::EofBeforeHeader) => {
+            // Clean close before a frame arrived.  No response
+            // owed; just bail.
+            tracing::debug!("client closed before sending frame");
+            return HandleOutcome::ClientClosedBeforeRequest;
+        }
+        Err(e) => {
+            // Any other frame error → respond `ParseError` if we
+            // can.  Failure to write the response is logged at
+            // debug; the connection will close anyway.
+            tracing::debug!(error = ?e, "frame read failure");
+            let response =
+                VerdictResponse::with_reason(Verdict::ParseError, format!("frame read: {e}"));
+            let _ = stream.write_all(&response.encode());
+            let _ = stream.flush();
+            return HandleOutcome::Responded(Verdict::ParseError);
+        }
+    };
 
     // 2. Try to submit through the scheduler-agnostic queue handle.
     //    The (connection id, signer hint) pair is the two-tier DRR
@@ -628,7 +622,7 @@ where
         // only fires when reads keep making progress too slowly, which
         // is a protocol error (`ParseError`), not a clean close.
         let read_deadline = read_deadline_from(Instant::now(), config.bounded_connection_timeout());
-        match reader.read_next_with_deadline(&mut read_half, config.max_frame_size, read_deadline) {
+        match reader.read_next_with_deadline(&mut read_half, read_deadline) {
             Ok((signer_hint, payload)) => {
                 let pending = match handle.submit(conn_id, signer_hint, payload) {
                     SubmitOutcome::Enqueued(rx) => PendingResponse::Enqueued(rx),

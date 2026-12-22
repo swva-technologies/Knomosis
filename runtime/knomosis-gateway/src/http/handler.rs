@@ -85,7 +85,7 @@ pub fn route_request(parts: &RequestParts) -> Route {
 /// The shared request core: run the auth + rate gates; if they pass and the
 /// route is the live SSE stream, return a [`Handled::Stream`] directive;
 /// otherwise dispatch (reading the body via `read_body` **after** the gate,
-/// bounded by `--max-frame-size`), apply any `If-None-Match`, and finalise.
+/// bounded by `MAX_BODY_BYTES`), apply any `If-None-Match`, and finalise.
 ///
 /// `read_body(max)` returns the request body (bounded to `max`) or a
 /// ready-made `413` outcome; it is invoked **only** when the request is
@@ -138,7 +138,7 @@ pub fn handle(
     // dispatch.  Either way the response is finalised with the request id +
     // any CORS headers.
     let Some(denied) = gate else {
-        let body = match read_body(state.config.max_frame_size) {
+        let body = match read_body(super::conn::MAX_BODY_BYTES) {
             Ok(body) => body,
             Err(too_large) => return respond(too_large),
         };

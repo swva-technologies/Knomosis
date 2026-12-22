@@ -123,14 +123,14 @@ def mockVerifyRejectsEmpty : TestCase := {
     else pure ()
 }
 
-/-- `mockSign` produces exactly 64 bytes. -/
+/-- `mockSign` produces exactly 65 bytes. -/
 def mockSignSize : TestCase := {
-  name := "mockSign produces 64-byte signatures"
+  name := "mockSign produces 65-byte signatures"
   body := do
     let pk := mockPubKey 10
     let msg := ByteArray.mk #[0x42]
     let sig := mockSign pk msg
-    assertEq (expected := 64) (actual := sig.size) "mockSign size"
+    assertEq (expected := 65) (actual := sig.size) "mockSign size"
 }
 
 /-- `mockSign` first byte is 0xFF (the mockVerify discriminator). -/

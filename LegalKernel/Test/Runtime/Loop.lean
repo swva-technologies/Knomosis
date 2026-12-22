@@ -55,7 +55,7 @@ def transferAction : SignedAction :=
   { action := .transfer 1 1 2 30
   , signer := 1
   , nonce  := 0
-  , sig    := ⟨#[]⟩ }
+  , sig    := ⟨Array.replicate wireSignatureSize 0xAA⟩ }
 
 /-- `bootstrap` of an empty log returns the fresh runtime state. -/
 def bootstrapEmpty : TestCase := {

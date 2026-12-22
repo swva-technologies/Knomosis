@@ -110,7 +110,7 @@ def extractProof (snap : Snapshot) (idx : WithdrawalId) :
     the canonical proof, which verifies by `verifyProof_complete`.
     If decode fails or `idx ∉ pending`, `extractProof` returns
     `none`, contradicting the hypothesis. -/
-theorem extractProof_consistent_with_root
+@[api] theorem extractProof_consistent_with_root
     (snap : Snapshot) (idx : WithdrawalId) (proof : WithdrawalProof)
     (h : extractProof snap idx = some proof) :
     verifyProof hashBytes proof snap.bridgeWithdrawalRoot = true := by

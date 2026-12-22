@@ -127,7 +127,7 @@ def verifyRejectsUnregistered : TestCase := {
 
 /-- `verifyAttestationWith` rejects when the signature is wrong
     (here: empty bytes — `mockVerify` rejects everything except the
-    canonical 64-byte 0xFF-prefixed form). -/
+    canonical 65-byte 0xFF-prefixed form). -/
 def verifyRejectsBadSignature : TestCase := {
   name := "verifyAttestationWith rejects bad signature"
   body := do

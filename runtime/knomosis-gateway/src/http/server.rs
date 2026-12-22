@@ -134,7 +134,7 @@ pub fn serve(config: &Config) -> Result<(), ServeError> {
         for _ in 0..config.upstream_subscriptions {
             let mux = crate::events::fanout::mux::Mux::new(
                 addr,
-                config.max_frame_size,
+                knomosis_event_subscribe::frame::DEFAULT_MAX_FRAME_SIZE,
                 std::time::Duration::from_secs(config.sse.stale_secs),
                 Arc::clone(fanout),
             );

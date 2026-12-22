@@ -544,7 +544,7 @@ Two first-party Python scripts; both run on stdlib only (no `pip install`):
 
 ```bash
 python3 scripts/regenerate_codemaps.py   # regenerate codemaps/*/codemap.json (CI gate)
-python3 scripts/economic_simulation.py   # IC-1..IC-6 economic-incentive simulation
+python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-1 to IC-3, IC-6)
 ```
 
 - **`regenerate_codemaps.py`** is deterministic — it reads only tracked source

@@ -1156,28 +1156,23 @@ theorems.  Twelve were deleted on 2026-12-22 with the concatenated state
 commitment, the only thing that read them.
 
 **Second problem: action size.**  The width gate keeps each field under
-its length head, which for byte strings and lists is 2^64, so it does
-not keep an action small enough to dispute.  Three rules fix that, and
-all three live in `Authority.widthGate`, so an action that breaks one
-is a no-op, nonce and budget included:
+its length head, which for byte strings and lists is 2^64, so on its own
+it did not keep an action small enough to dispute.  Two limits do:
 
-* `MAX_SIGNED_ACTION_BYTES = 2048` on the encoded `SignedAction`.  A
-  full-size action touches at most 68 blob elements plus two for its
-  offsets, about 3.5M gas of the 16.8M available.
 * `MAX_POLICY_ENCODE_BYTES = 1024` on a declared policy, as a total.
+  It is part of `Action.fieldsBounded`, so the gate refuses a longer one.
   It needs its own limit because AD.2a reads the stored policy on every
   later action by that account.  One full 64-address allowlist is 612
   bytes; the shipped gas-pool and reserve policies are well under the
-  limit.  It replaces the per-list limits: 1,024 bytes hold at most
+  limit.  It replaced the per-list limits: 1,024 bytes hold at most
   about 110 list entries, and a limit L1 does not check would let the two
   stacks disagree.
-* Fixed widths for what should never vary: `Dispute.evidence`, the
-  `oracleMisreported` evidence and `Verdict.rationale` become 32-byte
-  hashes, `bindingHash` and `challengerCommit` are exactly 32 bytes,
-  and embedded signatures exactly 65.  The evidence checker is handed
-  the text and refuses it unless it hashes to the committed value.  The
-  verdict signer cap falls from 64 to what 2,048 bytes hold, about 20,
-  and is the same number on all three stacks.
+* `MAX_SIGNED_ACTION_BYTES = 2048` on the encoded `SignedAction`.  With
+  the dispute actions deleted (§3.1), every other field is fixed-width,
+  so this is a theorem about the gate and not a check of its own.  The
+  longest action today, a full-size policy, is 1,125 bytes.  At 2,048 an
+  action touches at most 68 blob elements plus two for its offsets,
+  about 3.5M gas of the 16.8M available.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
@@ -1185,8 +1180,8 @@ is a no-op, nonce and budget included:
 | BD.2a | M | BD.1, RX.1 | For fields bounded by nothing, add the bound to the relevant admission gate (payload-size caps, epoch-budget ceiling, withdrawal-id ceiling) as a conjunct of `pre`, including audit 22's epoch-budget 2^64 truncation | A crossing write is a no-op in Lean, by theorem. Done (2026-12-22): `Authority.widthGate` runs first in the budget gate chain, so the runtime and the fault-proof core (`budgetGateAdmits`) refuse the same actions; it requires `Action.fieldsBounded`, a 33-byte key, and room for the credited budget and the withdrawal counter. `Runtime/WidthGate.lean` proves the no-op (`runtimeFold_skips_crossing`) and that accepted steps keep budgets and the counter in range. `capAmount` moved to the amount head. L1 ingest now compresses the 64-byte key the registry logs (REM-02) |
 | BD.2b | M | BD.2a, MX.2 | Done (2026-12-22): `stepFunction` is a no-op where `widthGate` refuses, `KnomosisStepVMRoot._writesFit` mirrors the gate, and the generator reaches a crossing for all six kinds that can make one. Rust evaluates no step since MX.5. The same conjuncts in Solidity and Rust, with generated corpus rows for each crossing | A crossing write is a no-op on all three stacks |
 | BD.3 | M | BD.2a, KR.4, SP2 | `canonicalBounds_of_runtimeReachable`: every field from `RuntimeReachable` and a bounded genesis; and `stateCellsWellFormed_of_runtimeReachable` (decided 2026-12-21).  Done (2026-12-22): `Runtime/CanonicalReachable.lean`; the first assumes room for the trace (`HeadRoom`, corrected in SP2), the second nothing but a well-formed start, and `commitExtendedState_determines_reached_cells` applies it.  VS.6 and GM.3 take both when they land | `commitExtendedState_determines_cells`, VS.6 and GM.3 lose their `CanonicalBounds` and `StateCellsWellFormed` hypotheses for reachable states |
-| BD.4a | M | BD.2a | The three size rules above as conjuncts of `Authority.widthGate`, the hashed evidence and rationale fields, and the constants in one module; `docs/abi.md` and `canonical_bounds.md` updated | `signedAction_size_le_of_widthGate` (an admitted action encodes to at most 2,048 bytes) and `runtimeFold_skips_oversized` merged with witnesses at the limit; the shipped policies are proved to fit |
-| BD.4b | M | BD.4a, MX.2 | The same limits in Solidity and Rust: `KnomosisStepVMRoot` treats an over-length action as a no-op instead of reverting, `MAX_VERDICT_SIGNERS` matches Lean, and the host refuses an oversized request before it reaches the kernel. Generated corpus rows at each limit and one byte past it | An oversized action is a no-op on all three stacks; REM-06 closes |
+| BD.4a | M | BD.2a | Done (2026-12-22): the 1,024-byte policy limit in `Action.fieldsBounded`, in place of the per-list limits; the 65-byte signature in the `SignedAction` decoder; and `MAX_SIGNED_ACTION_BYTES` as a consequence of the width gate. The hashed evidence and rationale fields went away with the dispute actions | `signedAction_encode_length_le` (an admitted action encodes to at most 2,048 bytes) and `runtimeFold_skips_oversized` merged with tests at the limit; the shipped policies are proved to fit |
+| BD.4b | M | BD.4a, MX.2 | Done (2026-12-22): `KnomosisStepVMRoot` treats an over-length policy as a no-op instead of applying it, and the generator reaches policies on both sides of the limit; the host refuses a request over 2,048 bytes on its declared length, a protocol constant in place of `--max-frame-size`, and the gateway answers it 413 | An oversized action is a no-op on all three stacks; REM-06 closed |
 
 ### 9.6 GL: governance laws for Licio
 

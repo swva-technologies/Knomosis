@@ -159,6 +159,19 @@ def crossingIsNoOp : TestCase := {
     assert (FaultProof.budgetGateAdmits es good {}) "and admits the in-range action"
 }
 
+/-- A request past the signed-action limit is a no-op.  Only a key or a
+    policy can carry one that far, and the gate refuses both. -/
+def oversizedIsNoOp : TestCase := {
+  name := "BD.4a: an action past MAX_SIGNED_ACTION_BYTES is a no-op"
+  body := do
+    let bad : SignedAction := { declareCap 5 with action := .replaceKey 7 (keyOf 2048) }
+    assert (decide (Encoding.MAX_SIGNED_ACTION_BYTES
+      < (Encoding.Encodable.encode (T := SignedAction) bad).length)) "it is past the limit"
+    let p := runtimeFold acceptAllCfg ⟨0, nonceWitnessGenesis⟩ [bad]
+    assertEq (0 : Nat) p.idx "nothing is logged"
+    assertEq (0 : Nat) (expectsNonce p.state 7) "the nonce is not consumed"
+}
+
 /-- Term-level API pins. -/
 def apiPins : TestCase := {
   name := "BD.2a: API stability"
@@ -176,6 +189,14 @@ def apiPins : TestCase := {
         runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
           runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest :=
       @runtimeFold_skips_crossing
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (st : SignedAction)
+        (rest : List SignedAction),
+        st.sig.size = wireSignatureSize →
+        Encoding.MAX_SIGNED_ACTION_BYTES
+          < (Encoding.Encodable.encode (T := SignedAction) st).length →
+        runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
+          runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest :=
+      @runtimeFold_skips_oversized
     let _ : ∀ {es : ExtendedState} {st : SignedAction} {idx : Nat},
         widthGate st.action st.signer (es.withAdvancedEpoch idx) = false →
         FaultProof.stepFunction es st idx = es := @FaultProof.stepFunction_of_crossing
@@ -194,7 +215,7 @@ def apiPins : TestCase := {
 /-- All width-gate tests. -/
 def tests : List TestCase :=
   [ keyLength, policyWidth, capEncoding, depositWidths, budgetCeiling,
-    withdrawalCounter, crossingIsNoOp, apiPins ]
+    withdrawalCounter, crossingIsNoOp, oversizedIsNoOp, apiPins ]
 
 end WidthGateTests
 end LegalKernel.Test.Runtime

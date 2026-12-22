@@ -269,7 +269,7 @@ impl Drop for Permit<'_> {
 #[cfg(test)]
 mod tests {
     use super::{HostPool, SubmitError};
-    use knomosis_host::frame::{read_frame, DEFAULT_MAX_FRAME_SIZE};
+    use knomosis_host::frame::read_frame;
     use knomosis_host::verdict::{Verdict, VerdictResponse};
     use std::io::Write;
     use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -345,7 +345,7 @@ mod tests {
             if stop.load(Ordering::Relaxed) {
                 return;
             }
-            match read_frame(&mut stream, DEFAULT_MAX_FRAME_SIZE) {
+            match read_frame(&mut stream) {
                 Ok(_payload) => {
                     if !delay.is_zero() {
                         thread::sleep(delay);

@@ -87,8 +87,8 @@ pub enum ResponseError {
 ///
 /// # Errors
 ///
-/// [`RequestError::TooLarge`] when the payload exceeds the host's hard
-/// frame cap.
+/// [`RequestError::TooLarge`] when the payload is longer than a signed
+/// action may be.
 pub fn encode_request_frame(payload: &[u8]) -> Result<Vec<u8>, RequestError> {
     encode_frame(payload).map_err(|e| RequestError::TooLarge {
         reason: e.to_string(),
@@ -183,7 +183,7 @@ mod tests {
         encode_request_frame, parse_verdict_response, read_verdict_response, ResponseError,
         MAX_REASON_LEN, RESPONSE_HEADER_LEN,
     };
-    use knomosis_host::frame::{read_frame, DEFAULT_MAX_FRAME_SIZE};
+    use knomosis_host::frame::read_frame;
     use knomosis_host::verdict::{Verdict, VerdictResponse};
 
     /// Every verdict + reason round-trips through `VerdictResponse::encode`
@@ -285,7 +285,7 @@ mod tests {
         let payload = b"opaque-signed-action-cbe-bytes";
         let frame = encode_request_frame(payload).expect("frames");
         let mut cursor = std::io::Cursor::new(frame);
-        let decoded = read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE).expect("decodes");
+        let decoded = read_frame(&mut cursor).expect("decodes");
         assert_eq!(decoded, payload);
     }
 }

@@ -16,7 +16,7 @@
 //!     one host instance, on BOTH the FIFO and the DRR scheduler (the
 //!     negotiation is a wire-format concern, not a scheduler one);
 //!   * the negotiation never mis-parses (assorted leading-byte
-//!     sequences classify correctly; a non-magic over-`max_frame_size`
+//!     sequences classify correctly; a non-magic over-limit
 //!     length is an over-length `ParseError`, never a hint preamble);
 //!   * v1 and v2 connections under concurrent mixed load all get the
 //!     correct verdict.
@@ -37,9 +37,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use knomosis_host::config::Scheduler;
-use knomosis_host::frame::{
-    encode_frame, encode_hinted_frame, HARD_MAX_FRAME_SIZE, KNH2_MAGIC, KNH2_PREAMBLE,
-};
+use knomosis_host::frame::{encode_frame, encode_hinted_frame, KNH2_MAGIC, KNH2_PREAMBLE};
 use knomosis_host::kernel::mock::MockKernel;
 use knomosis_host::kernel::Kernel;
 use knomosis_host::listener::tcp::TcpListener;
@@ -154,18 +152,7 @@ fn v2_arbitrary_hints_all_admit() {
 
 // ===== FQ.14b — negotiation robustness ==============================
 
-/// THE FQ.9 invariant, pinned: the hard frame-size ceiling is strictly
-/// below the magic, so a valid v1 length can never collide with the
-/// preamble.
-#[test]
-fn hard_max_frame_size_below_magic_invariant() {
-    assert!(
-        (HARD_MAX_FRAME_SIZE as u64) < u64::from(KNH2_MAGIC),
-        "HARD_MAX_FRAME_SIZE {HARD_MAX_FRAME_SIZE} must be < KNH2_MAGIC {KNH2_MAGIC}"
-    );
-}
-
-/// A NON-magic leading u32 that exceeds `max_frame_size` is rejected as
+/// A NON-magic leading u32 that exceeds the limit is rejected as
 /// an over-length frame (`ParseError`), exactly as in v1 — it is NEVER
 /// mistaken for the v2 preamble.  We send `0x1000_0000` (256 MiB):
 /// distinct from the magic, far above the host's frame cap.

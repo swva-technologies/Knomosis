@@ -22,7 +22,7 @@
 
 #![no_main]
 
-use knomosis_host::frame::{read_request, DEFAULT_MAX_FRAME_SIZE};
+use knomosis_host::frame::read_request;
 use libfuzzer_sys::fuzz_target;
 use std::io::Cursor;
 
@@ -31,5 +31,5 @@ fuzz_target!(|data: &[u8]| {
     // The result is intentionally discarded: the property under test is
     // termination-without-panic, not a specific decode outcome (the
     // harness fails on any panic / abort / OOM).
-    let _ = read_request(&mut cursor, DEFAULT_MAX_FRAME_SIZE);
+    let _ = read_request(&mut cursor);
 });

@@ -254,7 +254,7 @@ impl Fixture {
     }
 
     /// Average payload size in bytes.  Useful for sanity-checking
-    /// that the workload fits the host's `max_frame_size`.
+    /// that the workload fits the host's request limit.
     #[must_use]
     pub fn average_payload_bytes(&self) -> f64 {
         if self.payloads.is_empty() {
