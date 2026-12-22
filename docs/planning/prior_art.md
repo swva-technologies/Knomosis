@@ -9,9 +9,14 @@
 # Prior art (remediation plan PB.1)
 
 An annotated bibliography for the work the remediation plan builds:
-the step verifier and its commitment (VS, RX.8), the all-vs-all
-dispute protocol (EP, DG), the mirrors (MX, MV) and, after M5, the
-papers (PB).  EP.0 and MV.0 consume it as engineering input.
+the step verifier and its commitment (VS, RX.8), the dispute
+protocol (RF, DG), the mirrors (MX, MV) and, after M5, the
+papers (PB).  RF.0 and MV.0 consume it as engineering input.
+
+**2026-12-22.**  The owner replaced the BoLD-style protocol with
+one-transaction refutation (`remediation_plan.md` §2.3).  This search
+did not cover single-round refutation protocols; RF.0 adds that search
+to §1 before any novelty is claimed for the protocol.
 
 **Method and limits.**  Web searches on 2026-12-19 over arXiv, the
 FMBC/AFT proceedings (Dagstuhl), vendor documentation and project
@@ -35,16 +40,16 @@ withdrawn against what was found.
   Paper proofs.
 * **"BoLD: Fast and Cheap Dispute Resolution", Offchain Labs, AFT 2024
   (arXiv 2404.10491).**  The all-vs-all protocol the owner chose
-  (2026-12-11).  Safety, honest-cost and completion-time results under
+  on 2026-12-11 and replaced on 2026-12-22.  Safety, honest-cost and completion-time results under
   a collision-resistant hash, with stake sizing for a resource ratio;
   the multi-level optimal-adversary argument is stated as belief, not
   proved.  All proofs are prose; no machine-checked proof is mentioned.
-  EP.0 takes its timer rule, constants and bond rules from here.
+  RF.0 says why it was replaced and takes its stake-sizing argument.
 * **"Dave: a decentralized, secure, and lively fraud-proof algorithm",
   Cartesi (arXiv 2411.05463), and Cartesi's permissionless refereed
-  tournaments.**  The other Sybil-resistant design; paper proofs.  EP.0
-  should state why BoLD's timer rule was chosen over Dave's tournament
-  structure, since both answer the spoiler attack GM.4 records.
+  tournaments.**  The other Sybil-resistant design; paper proofs.  RF.0
+  should compare it with one-transaction refutation, since both answer
+  the spoiler attack GM.4 records.
 * **"Specular: Towards Secure, Trust-minimized Optimistic Blockchain
   Execution" (arXiv 2212.05219).**  Argues for a minimal, client-diverse
   one-step proof over an existing EVM client.  Design, not
@@ -58,8 +63,8 @@ withdrawn against what was found.
   availability and membership, and game transformations.  The step
   being disputed is abstract; there is no state commitment and no
   concrete one-step verifier.  It is two-party, not all-vs-all.
-  **EP must cite it**, and EP.2/EP.3 should check whether its game
-  abstractions can carry the BoLD model before writing their own.
+  **RF must cite it**, though its game abstractions no longer apply:
+  a one-transaction refutation has no game.
 * **Capretto, Ceresa and Sánchez, "Future Monitors in Optimistic
   Rollups", FMBC 2026.**  New fraud-proof games with paper proofs;
   names extending the Lean library above as future work.  Confirms the
@@ -68,7 +73,7 @@ withdrawn against what was found.
   repository as a Lean 4 verification of the 2018 Arbitrum bisection
   game and of 1-of-m AnyTrust optimistic safety.  **Not read:** the
   page fetch was rate-limited twice and the repository is outside this
-  session's GitHub scope; re-check before EP.0 lands.  On its
+  session's GitHub scope; re-check before RF.0 lands.  On its
   description it is two-party and pre-BoLD.
 * **Optimism fault proofs (Cannon, `MIPS.sol`).**  The one-step proof
   is a MIPS interpreter on L1 against a Go program.  Runtime
@@ -157,7 +162,7 @@ a mechanised path-compressed SMT of the kind RX.8a builds.
 | Claim (December 2026 audit) | Verdict | Basis |
 |---|---|---|
 | No comparable mechanisation of an optimistic-rollup single-step verifier | **Confirmed, narrowed.**  Game-level mechanisations exist (§1: Ceresa and Sánchez; verified-arbitrum by its description); none found mechanises the one-step verifier over a concrete state commitment.  Paper A's claim is the verifier and commitment, never the game | §1, §2 |
-| A mechanised all-vs-all protocol (paper A2) would be stronger than paper A if no prior mechanisation of BoLD exists | **Confirmed as of 2026-12-19**: none found.  A2 must cite the Lean arbitration-game library and say what all-vs-all adds | §1 |
+| A mechanised all-vs-all protocol (paper A2) would be stronger than paper A if no prior mechanisation of BoLD exists | **Superseded 2026-12-22** (the protocol is now one-transaction refutation; RF.0 repeats the search). **Confirmed as of 2026-12-19**: none found.  A2 must cite the Lean arbitration-game library and say what all-vs-all adds | §1 |
 | Scoping collision resistance to the hashed set is a point "many formalisations get wrong" | **Narrowed.**  Global injectivity or global axioms are common (Lochbihler and Marić; `ubt`), but scoped assumptions exist (the GKR paper's position binding; the collision disjunction of Brun and Traytel).  A design merit to state, not a contribution to claim | §2 |
 | Cardano's Agda ledger is the closest methodological relative, with generators where Knomosis has hand-picked vectors | **Confirmed** | §3 |
 | EVM/Yul semantics and Rust-to-Lean extraction now exist in Lean 4 | **Confirmed**, with the gaps in §4 (Yul fragment; Clear integration proposed, not done) | §4 |
@@ -167,8 +172,8 @@ a mechanised path-compressed SMT of the kind RX.8a builds.
 
 ## 7. What this changes in the plan
 
-* EP.0 cites this file and Ceresa and Sánchez (FMBC 2025), and decides
-  whether EP.2/EP.3 reuse their game abstractions.
+* RF.0 cites this file and Ceresa and Sánchez (FMBC 2025), and searches
+  for prior single-round refutation protocols (added 2026-12-22).
 * MV.0 cites this file and checks the EVMYulLean Yul fragment against
   the target before choosing it.
 * PB.2's contribution list stays as written: every item in it is on
