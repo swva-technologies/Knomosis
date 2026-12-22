@@ -257,12 +257,14 @@ import LegalKernel.Bridge.Ingest
 import LegalKernel.Bridge.State
 import LegalKernel.Bridge.Admissible
 import LegalKernel.Bridge.Accounting
--- Workstream CA — chain-level bridge accounting (§7.6.4 / §7.6.5):
--- `BridgeReachable` + `BridgeAction`, the substrate over which the
--- per-action accounting deltas compose into the chain-level identities,
--- and `ChainAccounting` (the conservation / solvency lift itself).
+-- Chain-level bridge accounting (§7.6.4 / §7.6.5): `BridgeAction` and
+-- the per-step ledger deltas (`ChainAccounting`), every action's supply
+-- class (`SupplyClass`), and conservation, solvency and the escrow
+-- identity over the runtime trace (`RuntimeAccounting`).
 import LegalKernel.Bridge.Reachable
 import LegalKernel.Bridge.ChainAccounting
+import LegalKernel.Bridge.SupplyClass
+import LegalKernel.Bridge.RuntimeAccounting
 -- Workstream GP.7.2 — the canonical `gasPoolPolicy` LocalPolicy
 -- governing `gasPoolActor` outflow (capped `transfer`-to-sequencer
 -- only).  Non-TCB; consumed by the GP.7.3 pool-drain bound.

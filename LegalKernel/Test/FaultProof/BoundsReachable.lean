@@ -185,11 +185,6 @@ def tests : List TestCase :=
             ∀ (q : ActorId × Amount), q ∈ Std.TreeMap.toList p.snd →
               q.snd < 256 ^ 32 :=
           canonicalBounds_base_amt_of_balancesBounded
-        let _a7 : ∀ (verify : PublicKey → ByteArray → Signature → Bool)
-            (P : AuthorityPolicy) (d : ByteArray) (es es' : ExtendedState),
-            Bridge.BridgeReachable verify P d es es' →
-            AdmissibleReachable verify P d es es' :=
-          fun _ _ _ _ _ hr => admissibleReachable_of_bridgeReachable hr
         pure ()
     }
   , { name := "term-level API stability: the trace-length bounds (W2)"

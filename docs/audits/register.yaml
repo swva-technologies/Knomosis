@@ -24,11 +24,14 @@
   source: README.md
   title: "Chain accounting is claimed unconditional; it is proved over BridgeReachable only, not over runtime traces of every action"
   severity: high
-  status: open
+  status: closed
   owner: CB.3
   evidence:
-    - decl: bridge_chain_accounting_equation
-    - note: "Closed by CB.3 (chain_conserves over RuntimeReachable) and CB.4 (solvency)"
+    - decl: chain_conserves
+    - decl: chain_solvent
+    - decl: chain_accounting_equation
+    - suite: bridge-runtime-accounting
+    - note: "Proved over RuntimeReachable for every action under BridgeBackedPolicy; the BridgeReachable theorems are deleted and the README states the hypothesis"
 
 - id: DEBT-unconsumed-theorems
   source: tools/consumer_report_baseline.txt
@@ -416,9 +419,9 @@
   status: closed
   owner: CA
   evidence:
-    - decl: bridge_chain_conserves
-    - decl: bridge_chain_accounting_equation
-    - suite: bridge-chain-accounting
+    - decl: chain_conserves
+    - decl: chain_accounting_equation
+    - suite: bridge-runtime-accounting
 
 - id: A19-m-17
   source: docs/audits/19-findings-and-followups.md#m-17
@@ -988,10 +991,10 @@
   title: "`bridge_chain_accounting_equation` is proved over a trace relation that excludes the supply-moving actions a production deployment must admit, so the \"unconditional\" escrow identity does not hold on any real chain"
   severity: minor
   status: open
-  owner: CB.3
+  owner: CB.2
   evidence:
-    - decl: bridge_chain_accounting_equation
-    - note: "Same debt as DEBT-unconditional-accounting: CB.3/CB.4 restate conservation and solvency over RuntimeReachable under BridgeBackedPolicy"
+    - decl: chain_accounting_equation
+    - note: "The identity now holds over every runtime trace of every action under BridgeBackedPolicy (CB.3, CB.4); it holds on a real chain once the binary refuses a policy table that is not bridge-backed (CB.2)"
 
 - id: A22-34
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1391,13 +1394,13 @@
   source: CLAUDE.md#type-level-design-properties
   title: "3 headline(s) owe a non-vacuity witness to CB.4"
   severity: medium
-  status: open
+  status: closed
   owner: CB.4
   evidence:
-    - decl: bridge_chain_conserves
-    - decl: bridgeReachable_solvent
-    - decl: bridge_chain_accounting_equation
-    - note: "Witness blocked until CB.4: CB.4 restates these over the runtime relation with a witness trace mixing deposits, transfers, a swap and a withdrawal"
+    - decl: chain_conserves_witness
+    - decl: chain_solvent_witness
+    - decl: chain_accounting_equation_witness
+    - note: "Restated over the runtime relation; each witness runs a log mixing a deposit, a transfer, a reserve swap and a withdrawal"
 
 - id: DEBT-witness-VS.10
   source: CLAUDE.md#type-level-design-properties

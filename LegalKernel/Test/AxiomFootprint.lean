@@ -156,9 +156,9 @@ elab "#assert_canonical_axioms " id:ident : command => do
 
 /-! ## Bridge and chain-level accounting -/
 
-#assert_canonical_axioms LegalKernel.Bridge.bridge_chain_conserves
-#assert_canonical_axioms LegalKernel.Bridge.bridgeReachable_solvent
-#assert_canonical_axioms LegalKernel.Bridge.bridge_chain_accounting_equation
+#assert_canonical_axioms LegalKernel.Bridge.chain_conserves
+#assert_canonical_axioms LegalKernel.Bridge.chain_solvent
+#assert_canonical_axioms LegalKernel.Bridge.chain_accounting_equation
 #assert_canonical_axioms LegalKernel.Bridge.receiptVerifiedClaim_capped_and_backed
 
 /-! ## Encoding: the injectivity ladder -/

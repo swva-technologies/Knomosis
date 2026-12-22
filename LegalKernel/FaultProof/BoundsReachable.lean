@@ -26,14 +26,11 @@ balance over the ceiling; `BalancesBounded` is the whole-state form of
 that, and it is *preserved* by every admissible step and hence by
 every reachable state.
 
-**Why a new reachability relation.**  `Bridge.BridgeReachable` is
-restricted to the three bridge-state-mutating actions, because the
-chain-accounting identity it serves is about the bridge ledger.  A
-whole-state bound has to survive `transfer`, `mint`, `ammSwap` and the
-rest, so it needs the unrestricted relation — same production stepper
-and same admissibility gate, without the `BridgeAction` restriction.
-`AdmissibleReachable` is that relation, and `BridgeReachable` embeds
-into it (`admissibleReachable_of_bridgeReachable`).
+**The reachability relation.**  A whole-state bound has to survive
+`transfer`, `mint`, `ammSwap` and the rest, so it is stated over
+`AdmissibleReachable`: the production stepper and admissibility gate
+over every action.  The runtime trace projects onto it
+(`Runtime.admissibleReachable_of_runtimeReachable`).
 
 **Scope.**  `base_amt` is discharged.  The remaining `CanonicalBounds`
 fields are NOT, and the reason differs by field rather than being one
@@ -288,11 +285,8 @@ theorem balancesBounded_step_impl (a : Action) (signer : ActorId) (s : State)
     steps over ANY action, each advanced through the production
     `apply_bridge_admissible_with` stepper.
 
-    The unrestricted counterpart of `Bridge.BridgeReachable`, which
-    admits only the three bridge-state-mutating actions.  That
-    restriction is right for the chain-accounting identity — the
-    others do not move the bridge ledger — and wrong for a whole-state
-    bound, which `transfer` and `mint` can break just as easily. -/
+    Every action is admitted, because `transfer` and `mint` can break
+    a whole-state bound as easily as a bridge action. -/
 inductive AdmissibleReachable
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (deploymentId : ByteArray) :
@@ -306,21 +300,6 @@ inductive AdmissibleReachable
                  (apply_bridge_admissible_with verify P deploymentId es st
                    l2LogIndex h) es'') :
       AdmissibleReachable verify P deploymentId es es''
-
-/-- Every bridge-reachable state is admissible-reachable: the bridge
-    relation is this one restricted to three constructors.
-
-    Stated so the CA chain-accounting results and this module's bound
-    apply to the same states rather than to two families that merely
-    look alike. -/
-theorem admissibleReachable_of_bridgeReachable
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState}
-    (h : BridgeReachable verify P d es es') :
-    AdmissibleReachable verify P d es es' := by
-  induction h with
-  | refl es => exact .refl es
-  | step ba st idx _ hadm _ ih => exact .step st idx hadm ih
 
 /-! ## The `2^64` fields are bounded by trace length, not by a conjunct
 

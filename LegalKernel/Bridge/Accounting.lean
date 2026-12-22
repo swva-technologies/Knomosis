@@ -23,9 +23,8 @@ The bridge accounting theorem chain:
   * §7.6.3 (WU C.6.3) — `totalWithdrawn_bounded` (an inductive
     invariant guaranteeing exact-`Nat`-subtraction safety).
   * §7.6.4 (WU C.6.4) — `bridge_supply_account_general`, the
-    general accounting equation, parameterised over a
-    `BridgeReachable` chain that closes under
-    `apply_bridge_admissible_with`.
+    general accounting equation for one state; its lift along the
+    runtime trace is `Bridge/RuntimeAccounting.lean`.
   * §7.6.5 (WU C.6.5) — `bridge_supply_account`, the
     strict-form corollary under the canonical `bridgeLawSet`.
 
@@ -146,39 +145,6 @@ def totalUserDeposited (es : ExtendedState) (r : ResourceId) : Nat :=
 def totalPoolDeposited (es : ExtendedState) (r : ResourceId) : Nat :=
   es.bridge.consumed.foldl
     (fun acc _ rec => acc + DepositRecord.poolAmountAt rec r) 0
-
-/-! ### Genesis sanity lemmas -/
-
-/-- The genesis bridge state has zero withdrawals at every
-    resource.  Direct consequence of `pending = ∅`. -/
-theorem totalWithdrawn_genesis (r : ResourceId) :
-    totalWithdrawn { base := genesisState, nonces := NonceState.empty,
-                     registry := KeyRegistry.empty,
-                     bridge := BridgeState.empty } r = 0 := by
-  unfold totalWithdrawn
-  show (∅ : TreeMap WithdrawalId PendingWithdrawal compare).foldl
-    (fun acc _ wd => acc + PendingWithdrawal.amountAt wd r) 0 = 0
-  rw [TreeMap.foldl_eq_foldl_toList]
-  have hempty : ((∅ : TreeMap WithdrawalId PendingWithdrawal compare).toList).isEmpty = true := by
-    rw [TreeMap.isEmpty_toList]; exact TreeMap.isEmpty_emptyc
-  have hnil : (∅ : TreeMap WithdrawalId PendingWithdrawal compare).toList = [] :=
-    List.isEmpty_iff.mp hempty
-  rw [hnil]; rfl
-
-/-- The genesis bridge state has zero deposits at every resource. -/
-theorem totalDeposited_genesis (r : ResourceId) :
-    totalDeposited { base := genesisState, nonces := NonceState.empty,
-                     registry := KeyRegistry.empty,
-                     bridge := BridgeState.empty } r = 0 := by
-  unfold totalDeposited
-  show (∅ : TreeMap DepositId DepositRecord compare).foldl
-    (fun acc _ rec => acc + DepositRecord.amountAt rec r) 0 = 0
-  rw [TreeMap.foldl_eq_foldl_toList]
-  have hempty : ((∅ : TreeMap DepositId DepositRecord compare).toList).isEmpty = true := by
-    rw [TreeMap.isEmpty_toList]; exact TreeMap.isEmpty_emptyc
-  have hnil : (∅ : TreeMap DepositId DepositRecord compare).toList = [] :=
-    List.isEmpty_iff.mp hempty
-  rw [hnil]; rfl
 
 /-- The genesis bridge state has zero user-credited deposits at every
     resource (GP.4.2).  Pool-solvency base case companion. -/
@@ -417,8 +383,7 @@ identity `totalUserDeposited + totalPoolDeposited = totalDeposited`:
 the amended equation balances *exactly when* the legacy equation does.
 The full inductive promotion of the legacy equation (its
 `bridgeEscrowBalance` RHS) is the §7.6.4 / §7.6.5 chain theorem
-(`bridge_chain_accounting_equation`, `Bridge/ChainAccounting.lean`,
-Workstream CA); GP.4.2 completes the LHS split and the per-action deltas
+(`chain_accounting_equation`, `Bridge/RuntimeAccounting.lean`); GP.4.2 completes the LHS split and the per-action deltas
 it rests on. -/
 
 /-- Per-step distributivity for the `userAmountAt` fold (GP.4.2). -/
@@ -496,7 +461,7 @@ theorem totalUserDeposited_plus_pool_eq_totalDeposited
     accounting equation `totalDeposited es r = rhs` (whose right-hand
     side is `totalWithdrawn es r + bridgeEscrowBalance es r`, promoted
     inductively by the §7.6.4 / §7.6.5 chain theorem
-    `bridge_chain_accounting_equation`), the amended split
+    `chain_accounting_equation`), the amended split
     equation `totalUserDeposited es r + totalPoolDeposited es r = rhs`
     holds with the *same* right-hand side.
 
@@ -518,8 +483,8 @@ theorem bridge_accounting_equation_balanced
     for any right-hand side of the §15D shape `totalWithdrawn es r +
     escrow`.  Workstream CA makes the `escrow` term concrete as
     `bridgeEscrowBalance` (defined below) and proves it solvency-backed
-    and unconditional along bridge chains
-    (`bridge_chain_accounting_equation`, `Bridge/ChainAccounting.lean`).
+    along every runtime trace under a bridge-backed policy table
+    (`chain_accounting_equation`, `Bridge/RuntimeAccounting.lean`).
     Stated with `totalWithdrawn` explicit so the
     correspondence to the §15D equation
     `totalDeposited = totalWithdrawn + bridgeEscrowBalance` is visible:
@@ -543,9 +508,10 @@ funds that entered via deposits and have not yet left via withdrawals:
 subtraction).  With this definition the §15D / §7.6.4 accounting
 equation `totalDeposited = totalWithdrawn + bridgeEscrowBalance` holds
 *exactly when* the bridge is solvent at `r`
-(`totalWithdrawn ≤ totalDeposited`); `Bridge/Reachable.lean`'s
-`BridgeReachable` chains preserve solvency from genesis, so along any
-bridge transition sequence the equation holds unconditionally. -/
+(`totalWithdrawn ≤ totalDeposited`); every runtime trace from a
+balanced genesis under a bridge-backed policy table stays solvent
+(`chain_solvent`, `Bridge/RuntimeAccounting.lean`), so the equation
+holds along it. -/
 
 /-- The L1 escrow balance backing resource `r`, as reflected on L2: the
     deposits that have entered minus the withdrawals that have left.
@@ -555,12 +521,6 @@ bridge transition sequence the equation holds unconditionally. -/
     funds, validated by the cross-stack corpus). -/
 def bridgeEscrowBalance (es : ExtendedState) (r : ResourceId) : Nat :=
   totalDeposited es r - totalWithdrawn es r
-
-/-- The bridge is *solvent* at every resource: no more has been
-    withdrawn than deposited.  The precondition under which the
-    accounting equation holds with a non-truncating escrow term. -/
-def BridgeSolvent (es : ExtendedState) : Prop :=
-  ∀ r : ResourceId, totalWithdrawn es r ≤ totalDeposited es r
 
 /-- **§7.6.4 accounting equation (concrete escrow).**  Under solvency at
     `r`, total deposits equal total withdrawals plus the escrow balance.
@@ -582,24 +542,6 @@ theorem bridge_accounting_equation_split (es : ExtendedState) (r : ResourceId)
       totalWithdrawn es r + bridgeEscrowBalance es r := by
   rw [totalUserDeposited_plus_pool_eq_totalDeposited]
   exact bridge_accounting_equation es r h
-
-/-- Genesis escrow is zero (empty bridge ledger). -/
-theorem bridgeEscrowBalance_genesis (r : ResourceId) :
-    bridgeEscrowBalance { base := genesisState, nonces := NonceState.empty,
-                          registry := KeyRegistry.empty,
-                          bridge := BridgeState.empty } r = 0 := by
-  unfold bridgeEscrowBalance
-  rw [totalDeposited_genesis, totalWithdrawn_genesis]
-
-/-- The genesis state is bridge-solvent (both sums are zero). -/
-theorem genesis_bridge_solvent :
-    BridgeSolvent { base := genesisState, nonces := NonceState.empty,
-                    registry := KeyRegistry.empty,
-                    bridge := BridgeState.empty } := by
-  intro r
-  rw [totalDeposited_genesis, totalWithdrawn_genesis]
-  -- both sides are 0; solvency `0 ≤ 0` holds
-  omega
 
 /-! ### Fresh-insert deltas for the GP.4.2 folds
 
@@ -705,16 +647,14 @@ theorem totalPoolDeposited_markConsumed
 /-! ## §7.6.4 / §7.6.5 — Step-level accounting equations
 
 These per-action deltas are the unit-step content of the chain-level
-identities.  Lifting them to a full inductive chain requires a
-reachability predicate over `ExtendedState` that closes under
-`apply_bridge_admissible_with`; `Bridge/Reachable.lean`'s
-`BridgeReachable` is exactly that predicate, and
-`Bridge/ChainAccounting.lean` performs the lift (Workstream CA):
-`bridge_chain_conserves` proves `totalWithdrawn + TotalSupply =
-totalDeposited` at every state bridge-reachable from genesis, yielding
-solvency (`bridgeReachable_solvent`) and the unconditional §7.6.4
-accounting equation (`bridge_chain_accounting_equation`).  This closes
-audit finding m-16.
+identities.  `Bridge/ChainAccounting.lean` composes them per step, and
+`Bridge/RuntimeAccounting.lean` lifts the result along the runtime
+trace over every action: `chain_conserves` proves `totalWithdrawn +
+TotalSupply = totalDeposited` at every bridged resource of every state
+the runtime reaches from a balanced genesis under a bridge-backed
+policy table, yielding solvency (`chain_solvent`) and the §7.6.4
+accounting equation (`chain_accounting_equation`).  This closes audit
+finding m-16.
 
 The per-step equations below cover every action variant; the chain
 theorem composes them. -/
@@ -1176,9 +1116,8 @@ admitted steps the pool's balance falls by at most `n × legCap`
 balance floor `pool_balance_lower_bound_via_trace`.  The **full
 reconciliation-equation closure** — that the live balance stays equal
 to `totalPoolDeposited − payouts` across the whole trace (not merely
-bounded) — is the stronger, still-open `BridgeReachable` follow-up
-(WU C.6.4 / C.6.5); the GP.7.3 bound supplies its outflow-discipline
-half. -/
+bounded) — is not proved; the GP.7.3 bound supplies its
+outflow-discipline half. -/
 
 /-- The L2 pool-actor balance credited by a `depositWithFee`'s kernel
     effect: the gas-pool actor's balance increases by exactly the NET
@@ -1266,8 +1205,8 @@ theorem depositWithFee_pool_credit_matches_ledger_delta
 
     The reconciliation hypothesis `h_reconciled` is the equation whose
     inductive maintenance across a trace the GP.7.2 `gasPoolPolicy` +
-    GP.7.3 drain bound *constrain* (and the still-open `BridgeReachable`
-    follow-up, WU C.6.4 / C.6.5, would fully close): the pool actor's
+    GP.7.3 drain bound *constrain* (its inductive maintenance across a
+    trace is not proved): the pool actor's
     balance can only increase via `depositWithFee` pool credits (the
     inflow side, established here by `totalPoolDeposited_step_eq` +
     `depositWithFee_pool_credit_matches_ledger_delta`) and decrease via
@@ -1512,9 +1451,8 @@ theorem depositWithFee_admissible_pool_credit_matches_ledger
     diverted into the AMM reserve actor (Workstream SB) — an
     inflow-side transfer, not a payout.
 
-    This is the genuine inductive step the full reconciliation closure
-    (the still-open `BridgeReachable` follow-up, WU C.6.4 / C.6.5) builds
-    on for the inflow case — and, unlike the arithmetic identity
+    This is the genuine inductive step a full reconciliation closure
+    would build on for the inflow case — and, unlike the arithmetic identity
     `pool_balance_eq_totalPoolDeposited_minus_payouts`, it discharges a
     real proof obligation about the admitted step rather than rearranging
     a hypothesis.  The complementary outflow discipline GP.7.3's

@@ -6277,10 +6277,10 @@ split is recoverable from L2 state alone; the pre-widening two-field
 shape survives as `LegacyDepositRecord` with a lossless lift.  See
 `LegalKernel/Bridge/State.lean`.
 
-**Accounting equation.**  For every reachable bridge state, the
-following identity holds across reachable transitions
-(`BridgeReachable` predicate, defined in
-`LegalKernel/Bridge/Accounting.lean`):
+**Accounting equation.**  For every state the runtime reaches from a
+balanced genesis under a bridge-backed policy table, the following
+identity holds at every bridged resource (`chain_accounting_equation`,
+`LegalKernel/Bridge/RuntimeAccounting.lean`):
 
 ```
 totalDeposited bs.consumed = totalWithdrawn bs.pending +
@@ -7777,6 +7777,9 @@ section reference.
 | `runtimeStep_base_eq_apply_certified` | 8.7   | a runtime step's base state is `apply_certified` of its certificate | proved (KR.1, KR.3) |
 | `admissibleReachable_of_runtimeReachable` | 8.7 | every runtime trace has an admissible shadow agreeing off the budget fields | proved (KR.4) |
 | `balancesBounded_of_runtimeReachable` | 8.7   | every balance the runtime reaches stays under the amount head | proved (KR.5) |
+| `chain_conserves`                   | 15D     | withdrawn + supply = deposited at every bridged resource, over every runtime trace under `BridgeBackedPolicy` | proved (CB.3) |
+| `chain_solvent`                     | 15D     | withdrawn ≤ deposited at every bridged resource after any log | proved (CB.4) |
+| `chain_accounting_equation`         | 15D     | deposited = withdrawn + escrow at every bridged resource after any log | proved (CB.4) |
 | `decode_encode_roundtrip`           | 8.8.6   | `decode (encode v) = .ok v`                               | WU 4.6                |
 | `encode_injective`                  | 8.8.6   | `encode v₁ = encode v₂ → v₁ = v₂`                         | WU 4.7                |
 | `RBMap.find?_insert_self`           | 8.3     | `(m.insert k v).find? k = some v`                         | WU 1.1                |
