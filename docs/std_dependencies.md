@@ -187,7 +187,6 @@ purposes.
 | `Std.TreeMap.getElem?` (`m[k]?`) | `Std.Data.TreeMap`             | `expectsNonce`, `Admissible` registry lookup |
 | `Nat.lt_succ_self`               | `Init.Data.Nat.Basic`          | `expectsNonce_after_advance_gt_old`        |
 | `Nat.not_succ_le_self`           | `Init.Data.Nat.Basic`          | `expectsNonce_after_advance_ne_old`        |
-| `Nat.ne_of_lt`                   | `Init.Data.Nat.Basic`          | `replay_impossible`                        |
 | `instDecidableOr`                | `Init.Core`                    | `AuthorityPolicy.union.decAuth`            |
 | `instDecidableAnd`               | `Init.Core`                    | `AuthorityPolicy.intersect.decAuth`, `singleton.decAuth` |
 

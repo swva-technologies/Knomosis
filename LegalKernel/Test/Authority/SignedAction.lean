@@ -18,8 +18,9 @@ Phase-3 WU 3.6 / 3.7 / 3.8 / 3.10.  Exercises:
     inspectable.
   * `apply_admissible`: kernel state advances; nonce advances by 1;
     registry preserved for non-`replaceKey` actions.
-  * `nonce_uniqueness`: term-level API stability.
-  * `replay_impossible`: the headline replay-protection theorem
+  * the nonce ledger's algebraic core: each application advances the
+    signer's expected nonce, which `Runtime.nonce_never_reused` lifts
+    to a whole trace
     (term-level + value-level negation witness).
   * `replaceKey` (WU 3.10): registry mutation succeeds; cross-actor
     independence; the canonical "K1 → K2 rotation, then sign with
@@ -187,15 +188,6 @@ def applyTests : List TestCase :=
           apply_admissible
         pure ()
     }
-  , { name := "expectsNonce_after_apply_admissible: term-level check"
-    , body := do
-        let _f : (P : AuthorityPolicy) → (es : ExtendedState) →
-                 (st : SignedAction) → (h : Admissible P es st) →
-                 expectsNonce (apply_admissible P es st h) st.signer =
-                   expectsNonce es st.signer + 1 :=
-          expectsNonce_after_apply_admissible
-        pure ()
-    }
   , { name := "expectsNonce_after_apply_admissible_other: term-level check"
     , body := do
         -- Cross-actor isolation: a different actor's nonce is unchanged.
@@ -319,14 +311,6 @@ def applyTests : List TestCase :=
           admissible_authorized
         pure ()
     }
-  , { name := "admissible_nonce: term-level check"
-    , body := do
-        let _f : {P : AuthorityPolicy} → {es : ExtendedState} → {st : SignedAction} →
-                 Admissible P es st →
-                 st.nonce = expectsNonce es st.signer :=
-          admissible_nonce
-        pure ()
-    }
   , { name := "admissible_pre: term-level check"
     , body := do
         let _f : {P : AuthorityPolicy} → {es : ExtendedState} → {st : SignedAction} →
@@ -369,38 +353,14 @@ def applyTests : List TestCase :=
     }
   ]
 
-/-! ## Headline theorems: nonce_uniqueness and replay_impossible
+/-! ## Replay protection: the algebraic core
 
-These tests verify the term-level API stability of the headline
-theorems.  Because the theorems take `Admissible` witnesses as
-arguments and `Admissible` requires a `Verify` clause that isn't
-constructible from pure Lean code (Verify is opaque), the tests use
-a *hypothetical* admissibility witness via `intro` / `Function.comp`
-style. -/
+Value-level checks of the nonce ledger that
+`Runtime.nonce_never_reused` lifts to a whole trace. -/
 
-/-- Sub-suite: term-level API stability for `nonce_uniqueness` and
-    `replay_impossible`, plus value-level checks of the algebraic
-    core. -/
+/-- Sub-suite: value-level checks of the nonce ledger. -/
 def replayProtectionTests : List TestCase :=
-  [ { name := "nonce_uniqueness: term-level signature check"
-    , body := do
-        let _f : (P : AuthorityPolicy) → (es : ExtendedState) →
-                 (st₁ st₂ : SignedAction) →
-                 Admissible P es st₁ → Admissible P es st₂ →
-                 st₁.signer = st₂.signer →
-                 st₁.nonce = st₂.nonce :=
-          nonce_uniqueness
-        pure ()
-    }
-  , { name := "replay_impossible: term-level signature check"
-    , body := do
-        let _f : (P : AuthorityPolicy) → (es : ExtendedState) →
-                 (st : SignedAction) → (h : Admissible P es st) →
-                 ¬ Admissible P (apply_admissible P es st h) st :=
-          replay_impossible
-        pure ()
-    }
-  , { name := "nonce_uniqueness: same signer + admissible ⇒ same nonce"
+  [ { name := "nonce ledger: same signer + admissible ⇒ same nonce"
     , body := do
         -- Construct two SignedActions with same signer and verify the
         -- conclusion structurally (if both admissible, nonces must equal).
@@ -417,9 +377,9 @@ def replayProtectionTests : List TestCase :=
         let _p : st₁.signer = st₂.signer := rfl
         pure ()
     }
-  , { name := "replay_impossible: post-state expectsNonce ≠ pre-action nonce"
+  , { name := "nonce ledger: post-state expectsNonce ≠ pre-action nonce"
     , body := do
-        -- The algebraic core of replay_impossible: after advancing the
+        -- The algebraic core of replay protection: after advancing the
         -- nonce, expectsNonce = pre + 1 ≠ pre.  This is provable by
         -- `expectsNonce_after_advance_ne_old`.
         let es := fundedExtendedState
@@ -438,16 +398,16 @@ def replayProtectionTests : List TestCase :=
         assertEq (expected := (0 : Nonce)) (actual := expectsNonce es' 99)
           "actor 99 unchanged"
     }
-  , { name := "nonce_uniqueness: distinct signers, no shared nonce constraint"
+  , { name := "nonce ledger: distinct signers, no shared nonce constraint"
     , body := do
         -- Two distinct signers can have different nonces — there's no
-        -- nonce_uniqueness constraint across signers.  This is a
+        -- nonce constraint across signers.  This is a
         -- negative test confirming cross-actor independence.
         let es := fundedExtendedState
         -- Imagine two signed actions by different signers: signer 10 with nonce 0,
         -- signer 20 with nonce 0.  Both nonces match `expectsNonce es _` for their
         -- respective signers (both 0), so both could in principle be admissible —
-        -- nonce_uniqueness only fires when the signers are the same.
+        -- the nonce pin only binds when the signers are the same.
         let n10 := expectsNonce es 10
         let n20 := expectsNonce es 20
         assertEq (expected := n10) (actual := n20)

@@ -521,12 +521,11 @@ def tests : List TestCase :=
         | .isFalse _ => assert false "AdmissibleWith should hold (claimant registered + signed)"
     }
   , -- ## CB.6: the gas-pool drain bound covers the refund outflow
-    { name := "CB.6: a refund on the production path is a priced-trace step within the cap"
+    { name := "CB.6: a refund on the production path is a priced step within the cap"
     , body := do
         -- 89 units at 5 wei pay 445 out of the pool; the cap is 445, so the
-        -- step is admitted and drains exactly the cap.  A one-step
-        -- `PricedPoolTrace` is built from the real step, so the drain
-        -- bound's hypotheses are met by an actual refund (non-vacuity).
+        -- step is admitted and drains exactly the cap, and the priced step
+        -- bound applies to the real step (non-vacuity).
         let pricing : BudgetPricing :=
           { refundRateEth := 5, mintPriceEth := 5, refundCapEth := 445 }
         let st := mkSigned (.claimBudgetRefund gasResource 89 5 gasPoolActor) claimant
@@ -538,9 +537,11 @@ def tests : List TestCase :=
                 AuthorityPolicy.unrestricted deploymentId esAdmit st 0 hb pricing with
             | some es' =>
                 have hsigner : st.signer ≠ gasPoolActor := by decide
-                let _trace : PricedPoolTrace 0 0 gasResource pricing mockVerify
-                    AuthorityPolicy.unrestricted deploymentId esAdmit 1 es' :=
-                  PricedPoolTrace.step st 0 PricedPoolTrace.refl hb hsuc
+                let _step : getBalance esAdmit.base gasResource gasPoolActor ≤
+                    getBalance es'.base gasResource gasPoolActor +
+                      pricedDrainCap 0 0 pricing gasResource :=
+                  priced_step_drain_le mockVerify AuthorityPolicy.unrestricted deploymentId
+                    esAdmit st 0 0 gasResource 0 pricing hb hsuc
                     (fun h => absurd h hsigner) (fun _ => trivial)
                 let before := getBalance esAdmit.base gasResource gasPoolActor
                 let after := getBalance es'.base gasResource gasPoolActor
@@ -581,33 +582,6 @@ def tests : List TestCase :=
     }
   , { name := "CB.6: term-level API stability (pricing and the drain bound)"
     , body := do
-        let _p1 :
-            ∀ (rLeg : LegalKernel.ResourceId) (pricing : LegalKernel.Authority.BudgetPricing)
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
-              (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.PricedPoolTrace 0 0 rLeg pricing verify P d es0 n es' →
-                LegalKernel.getBalance es0.base rLeg LegalKernel.Bridge.gasPoolActor ≤
-                  LegalKernel.getBalance es'.base rLeg LegalKernel.Bridge.gasPoolActor +
-                    n * pricing.refundCap rLeg :=
-          @refund_drain_bounded_by_action_count
-        let _p2 :
-            ∀ (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId)
-              (pricing : LegalKernel.Authority.BudgetPricing)
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
-              (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.PricedPoolTrace mEth mBold rLeg pricing verify P d es0 n es' →
-                LegalKernel.getBalance es0.base rLeg LegalKernel.Bridge.gasPoolActor ≤
-                  LegalKernel.getBalance es'.base rLeg LegalKernel.Bridge.gasPoolActor +
-                    n * LegalKernel.Bridge.pricedDrainCap mEth mBold pricing rLeg :=
-          @pool_drain_bounded_with_refunds
         let _p3 :
             ∀ (p : LegalKernel.Authority.BudgetPricing) (r : LegalKernel.ResourceId),
               1 ≤ p.mintPrice r :=

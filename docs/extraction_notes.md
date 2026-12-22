@@ -159,10 +159,8 @@ name the precise swap-points and consuming theorems.
     `solidity/lib/openzeppelin-contracts/` enforces the same
     EUF-CMA hypothesis plus low-s canonicalisation.
   * **Consuming Lean theorems.**
-    `Authority.SignedAction.replay_impossible` (Phase 3),
-    `Authority.SignedAction.nonce_uniqueness` (Phase 3),
-    `Bridge.Eip712.eip712Wrap_injective` (E-A.3),
-    `Bridge.Admissible.bridge_replay_impossible` (E-C.0c).
+    `Runtime.nonce_never_reused` and `Runtime.deposit_never_reapplied`
+    (CB.5), `Bridge.Eip712.eip712Wrap_injective` (E-A.3).
   * **Originating workstream.**  Phase 3 (kernel-level Verify
     opaque); concretised by Workstream A.1.
 

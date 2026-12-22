@@ -83,9 +83,9 @@ Low-s canonicalisation (EIP-2 / BIP-62) requires `s ≤ n / 2`;
 signatures with `s > n / 2` are malleable (negating `s` modulo
 `n` yields a second valid signature for the same `(r, message,
 key)` triple, which would let an attacker forge two distinct
-admissible `SignedAction`s with the same nonce — breaking
-`replay_impossible`'s precondition that distinct admissibility
-witnesses arise from distinct verification calls).
+admissible `SignedAction`s with the same nonce; the runtime would log
+only one of them (`Runtime.nonce_never_reused`), but the two would
+be distinct transactions to anyone watching the mempool).
 
 These constants are reference material for the Rust adaptor
 (which performs the actual reduction) and for any fuzzer / test
@@ -192,9 +192,9 @@ At the Lean level we expose:
 
 The actual byte-level extraction lives in the Rust adaptor and is
 not modelled in Lean; the kernel's authority guarantees do not
-depend on the malleability mitigation (the proofs of
-`replay_impossible` and `nonce_uniqueness` reason purely about
-nonces, not signatures).  The malleability mitigation is a
+depend on the malleability mitigation (the proof of
+`Runtime.nonce_never_reused` reasons purely about nonces, not
+signatures).  The malleability mitigation is a
 *defence-in-depth* property of the production adaptor. -/
 
 /-- True iff `s ≤ secp256k1HalfOrder`.  The EIP-2 / BIP-62

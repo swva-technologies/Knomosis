@@ -189,13 +189,23 @@ def tests : List TestCase :=
             for a in sampleSigners do
               for act in sampleActions do
                 assert (t.permits a act == ((deploymentTable gas amm).permits a act &&
-                    !(unbackedMoverTags.contains act.tag)))
+                    !(unbackedMoverTags.contains act.tag) && decide (signerBinding a act)))
                   s!"binary table, signer {a}"
         let t := binaryTable none none
         assert (!t.permits 7 (.mint 0 7 5)) "no minting of bridged ETH"
         assert (!t.permits 7 (.mint 9 7 5)) "nor of any other resource"
         assert (!t.permits 7 (.burn 1 7 5)) "no burning of bridged BOLD"
         assert (t.permits 7 (.transfer 0 7 8 5)) "control: transfers pass"
+        assert (!t.permits 7 (.transfer 0 8 7 5)) "no transfer of another actor's balance"
+        assert (!t.permits 7 (.withdraw 0 8 5 Bridge.EthAddress.zero))
+          "no withdrawal of another actor's balance"
+        assert (!t.permits 7 (.replaceKey 8 ByteArray.empty)) "no rotation of another actor's key"
+        assert (t.permits 7 (.replaceKey 7 ByteArray.empty)) "control: own key rotation passes"
+        assert (!t.permits 7 (.reserveSwap 0 1 7 5 1 gasPoolActor))
+          "no swap against a reserve other than the AMM's"
+        assert (t.permits 7 (.reserveSwap 0 1 7 5 1 ammReserveActor)) "control: own swap passes"
+        assert ((deploymentTable none none).permits 7 (.transfer 0 8 7 5))
+          "control: the unbound deployment table admits the theft"
         assert (decide (BridgeBackedPolicy bridgedResources (binaryTable none none)) &&
           !decide (BridgeBackedPolicy bridgedResources (deploymentTable none none)))
           "control: the unrefused table is not bridge-backed"
@@ -263,15 +273,15 @@ def tests : List TestCase :=
         let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig)
             (a : ActorId) (act : Action),
             (binaryTable gas amm).toPolicy.authorized a act ↔
-              (deploymentPolicy gas amm).authorized a act ∧ act.tag ∉ unbackedMoverTags :=
+              (deploymentPolicy gas amm).authorized a act ∧ act.tag ∉ unbackedMoverTags ∧
+                signerBinding a act :=
           @binaryTable_agrees
+        let _ : ∀ (a : ActorId) (act : Action),
+            binaryRule.allows a act = true ↔ act.tag ∉ unbackedMoverTags ∧ signerBinding a act :=
+          @binaryRule_allows
         let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig),
             BridgeBackedPolicy bridgedResources (binaryTable gas amm) :=
           @binaryTable_bridgeBacked
-        let _ : ∀ (rule : PolicyRule) (a : ActorId) (act : Action),
-            rule.refuseUnbacked.allows a act =
-              (!(unbackedMoverTags.contains act.tag) && rule.allows a act) :=
-          @PolicyRule.refuseUnbacked_allows
         let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig),
             (binaryTable gas amm).toPolicy.faultProofOnly = true :=
           @binaryTable_faultProofOnly

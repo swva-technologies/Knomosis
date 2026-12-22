@@ -1373,14 +1373,17 @@ def genesis (g : GlobalFlags) : ExtendedState :=
     `Bridge.binaryTable` of the genesis flags (PT.2, AD.5, CB.2).
     Without flags it is fault-proof-only and bridge-backed: every kind
     but the unbacked supply movers (mint, burn, reward and the two bulk
-    actions), on every resource; the gas pool adds the
-    pool actor's row (a capped transfer of its own funds to the
+    actions), on every resource, each transfer, withdrawal, key
+    replacement and reserve swap only from its own principal (no law
+    binds a principal to its signer, so the table does); the gas pool
+    adds the pool actor's row (a capped transfer of its own funds to the
     sequencer only), and the AMM reserve adds the reserve actor's row
-    (nothing) and binds every signer's `reserveSwap` to name the signer
-    as its user and `ammReserveActor` as its reserve.
+    (nothing) and binds every signer's `reserveSwap` to name
+    `ammReserveActor` as its reserve.
     `Bridge.binaryTable_agrees` proves the table authorises exactly
     what the hand-composed `Bridge.deploymentPolicy` does, minus the
-    unbacked supply movers, `Bridge.binaryTable_bridgeBacked` that it
+    unbacked supply movers and plus that signer binding,
+    `Bridge.binaryTable_bridgeBacked` that it
     is bridge-backed for ETH and BOLD, and `knomosis policy-table`
     prints its encoding and the hash a deployment manifest records. -/
 def policyTable (g : GlobalFlags) : PolicyTable :=

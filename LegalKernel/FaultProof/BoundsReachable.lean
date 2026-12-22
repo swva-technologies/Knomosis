@@ -407,7 +407,7 @@ inductive AdmissibleReachableIn
     `2^64` steps, which is why the nonce cell stays on the 8-byte head
     rather than paying 24 extra bytes in every fault-proof opening
     (the nonce is one of the two cells EVERY action writes). -/
-@[headline_owed "C-3" "Trace-length bound on the 8-byte heads" "CB.5"]
+@[headline "C-3" "Trace-length bound on the 8-byte heads"]
 theorem expectsNonce_le_of_reachableIn
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {n : Nat} {es es' : ExtendedState}

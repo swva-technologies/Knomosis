@@ -110,7 +110,7 @@ inductive DisputeClaim
   /-- The same nonce was applied twice (`idx₁ ≠ idx₂`, but
       `log[idx₁].nonce = log[idx₂].nonce` and same signer).  This
       should be impossible under a correctly-functioning kernel
-      (the §8.5 `replay_impossible` theorem rules it out); a
+      (`Runtime.nonce_never_reused` rules it out); a
       successful `doubleApply` dispute is a symptom of a kernel
       runtime bug. -/
   | doubleApply        (idx₁ idx₂ : LogIndex)

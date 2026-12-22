@@ -30,9 +30,8 @@ Suite history:
 * Phase 3 — added the `Authority.{Action, Identity, Nonce, SignedAction}`
   suites covering the §4.13 Action layer, the §8.2
   `AuthorityPolicy` / `KeyRegistry`, the §8.5 `expectsNonce` /
-  `advanceNonce` machinery, and the headline §8.5.2
-  `nonce_uniqueness` / `replay_impossible` theorems plus the
-  WU 3.10 `replaceKey` rotation chain.
+  `advanceNonce` machinery, and the WU 3.10 `replaceKey` rotation
+  chain.
 
 Later phases will append modules here as new laws and invariants
 land.
@@ -117,6 +116,7 @@ import LegalKernel.Test.Runtime.Loop
 import LegalKernel.Test.Runtime.LoopHappyPath
 import LegalKernel.Test.Runtime.Step
 import LegalKernel.Test.Runtime.Reachable
+import LegalKernel.Test.Runtime.ReplayProtection
 import LegalKernel.Test.Bridge.RuntimeAccounting
 import LegalKernel.Test.Runtime.BudgetSidecar
 import LegalKernel.Test.Runtime.GasPoolSidecar
@@ -146,6 +146,7 @@ import LegalKernel.Test.Bridge.AmmMath
 import LegalKernel.Test.Bridge.GasPoolPolicy
 import LegalKernel.Test.Bridge.AmmReservePolicy
 import LegalKernel.Test.Bridge.PoolDrainBound
+import LegalKernel.Test.Bridge.RuntimePoolDrain
 import LegalKernel.Test.Bridge.ReceiptVerifiedClaim
 import LegalKernel.Test.Bridge.BudgetRefund
 import LegalKernel.Test.Bridge.Ingest
@@ -340,6 +341,7 @@ def main : IO UInt32 := do
                                     Runtime.LoopHappyPath.tests)
   failed := failed + (← runAll "runtime-step"      Runtime.StepTests.tests)
   failed := failed + (← runAll "runtime-reachable" Runtime.ReachableTests.tests)
+  failed := failed + (← runAll "runtime-replay-protection" Runtime.ReplayProtectionTests.tests)
   failed := failed + (← runAll "bridge-runtime-accounting" Bridge.RuntimeAccountingTests.tests)
   failed := failed + (← runAll "runtime-budget-sidecar"
                                     Runtime.BudgetSidecarTests.tests)
@@ -396,6 +398,7 @@ def main : IO UInt32 := do
                                     Bridge.AmmReservePolicyTests.tests)
   failed := failed + (← runAll "bridge-pool-drain-bound"
                                     Bridge.PoolDrainBoundTests.tests)
+  failed := failed + (← runAll "bridge-runtime-pool-drain" Bridge.RuntimePoolDrainTests.tests)
   failed := failed + (← runAll "bridge-receipt-verified-claim"
                                     Bridge.ReceiptVerifiedClaimTests.tests)
   failed := failed + (← runAll "bridge-budget-refund"

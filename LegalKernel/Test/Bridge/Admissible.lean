@@ -407,63 +407,6 @@ def tests : List TestCase :=
           @applyActionToBridgeState_depositWithFee_consumed
         pure ()
     }
-  , { name := "bridge_replay_impossible: term-level API"
-    , body := do
-        let _t : ∀ (P : AuthorityPolicy) (es : ExtendedState) (st : SignedAction)
-                   (idx : Nat)
-                   (h : BridgeAdmissibleWith Verify P ByteArray.empty es st),
-                   ¬ BridgeAdmissibleWith Verify P ByteArray.empty
-                       (apply_bridge_admissible_with Verify P ByteArray.empty es st idx h) st :=
-          bridge_replay_impossible
-        pure ()
-    }
-  -- Audit-1 post-state invariants
-  , { name := "deposit_marks_consumed: term-level API (audit-1)"
-    , body := do
-        let _t :
-            ∀
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (depId : ByteArray)
-              (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
-              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P depId es st)
-              (r : LegalKernel.ResourceId) (recipient : LegalKernel.ActorId)
-              (amount : LegalKernel.Amount) (d : LegalKernel.Bridge.DepositId),
-              st.action = LegalKernel.Authority.Action.deposit r recipient amount d →
-                Std.TreeMap.contains
-                    (LegalKernel.Bridge.apply_bridge_admissible_with verify P depId es st idx
-                          h).bridge.consumed
-                    d =
-                  Bool.true :=
-          @deposit_marks_consumed
-        pure ()
-    }
-  , { name := "deposit_replay_blocked_by_consumed: term-level API (audit-1)"
-    , body := do
-        let _t :
-            ∀
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (depId : ByteArray)
-              (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
-              (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P depId es st)
-              (r : LegalKernel.ResourceId) (recipient : LegalKernel.ActorId)
-              (amount : LegalKernel.Amount) (d : LegalKernel.Bridge.DepositId),
-              st.action = LegalKernel.Authority.Action.deposit r recipient amount d →
-                ¬Std.TreeMap.contains
-                      (LegalKernel.Bridge.apply_bridge_admissible_with verify P depId es st idx
-                            h).bridge.consumed
-                      d =
-                    Bool.false :=
-          @deposit_replay_blocked_by_consumed
-        pure ()
-    }
-  -- Workstream LP / LP.8: declareLocalPolicy/revokeLocalPolicy are
-  -- non-bridge actions (Action.isBridgeOnly returns false for them).
   , { name := "Action.isBridgeOnly false on declareLocalPolicy"
     , body := do
         let p : Authority.LocalPolicy := { clauses := [] }

@@ -268,13 +268,56 @@ theorem reserveSwapBindingRule_allows (a : ActorId) (act : Action) :
 /-- The resources the bridge carries: ETH (`0`) and BOLD (`1`). -/
 def bridgedResources : List ResourceId := [0, 1]
 
+/-! ## The binary's table (AD.5, CB.2, CB.5) -/
+
+/-- What every signer of the binary is held to: an action that names a
+    principal (the party whose balance it debits or whose key it
+    replaces, `Action.principal?`) names the signer, and a `reserveSwap`
+    trades against `ammReserveActor`.  The laws do not bind their
+    principal to the signer (`Laws.transfer` debits whichever sender the
+    action names), so without this any registered key could move any
+    actor's balance or replace any actor's key. -/
+def signerBinding (a : ActorId) (act : Action) : Prop :=
+  reserveSwapUserBinding a act ∧ act.principal?.all (· == a) = true
+
+instance (a : ActorId) (act : Action) : Decidable (signerBinding a act) := by
+  unfold signerBinding; infer_instance
+
+/-- A grant that binds kind `k`'s principal to the signer. -/
+def selfBoundGrant (k : Nat) : KindGrant := { kind := k, selfBound := true }
+
+/-- The default rule of the binary: every principal-bearing kind bound
+    to its signer (`transfer` 0, `replaceKey` 4, `withdraw` 14), the
+    swap bound to its signer and the reserve (25), and every unbacked
+    supply mover refused (1, 2, 5, 6, 7).  Grants ascend by kind. -/
+def binaryRule : PolicyRule where
+  grants := [selfBoundGrant 0, refuseKindGrant 1, refuseKindGrant 2, selfBoundGrant 4,
+    refuseKindGrant 5, refuseKindGrant 6, refuseKindGrant 7, selfBoundGrant 14,
+    reserveSwapBindingGrant]
+  otherKinds := true
+
+/-- The binary's default rule allows exactly the bound actions that move
+    no unbacked supply.  Strategy: by action; each kind reads one grant,
+    or none. -/
+@[api] theorem binaryRule_allows (a : ActorId) (act : Action) :
+    binaryRule.allows a act = true ↔
+      act.tag ∉ unbackedMoverTags ∧ signerBinding a act := by
+  cases act <;>
+    simp [binaryRule, PolicyRule.allows, PolicyRule.grantFor, selfBoundGrant, refuseKindGrant,
+      reserveSwapBindingGrant, KindGrant.allows, Action.tag, Action.resource?,
+      Action.principal?, Action.counterparty?, Action.amount?, unbackedMoverTags, signerBinding,
+      reserveSwapUserBinding, Option.all]
+  all_goals exact fun h _ => h
+
 /-- The restricted rows of `deploymentTable` (the gas pool's and the
-    reserve's) allow no unbacked supply mover.  Strategy: each row grants
-    only transfers, or nothing. -/
-private theorem deploymentTable_row_refuses_unbacked (gas : Option GasPoolConfig)
+    reserve's) allow only bound actions that move no unbacked supply.
+    Strategy: each row grants only the pool's own capped transfer, or
+    nothing. -/
+private theorem deploymentTable_row_binds (gas : Option GasPoolConfig)
     (amm : Option AmmReserveConfig) (row : PolicyRow)
     (hrow : row ∈ (deploymentTable gas amm).rows) (a : ActorId) (act : Action)
-    (hallow : row.rule.allows a act = true) : act.tag ∉ unbackedMoverTags := by
+    (hallow : row.rule.allows a act = true) :
+    act.tag ∉ unbackedMoverTags ∧ signerBinding a act := by
   cases gas <;> cases amm <;> simp [deploymentTable] at hrow <;>
     first
     | (rcases hrow with rfl | rfl)
@@ -282,36 +325,38 @@ private theorem deploymentTable_row_refuses_unbacked (gas : Option GasPoolConfig
   all_goals
     cases act <;>
       simp_all [PolicyRule.allows, PolicyRule.grantFor, PolicyRule.deny, gasPoolRow, gasPoolGrant,
-        unbackedMoverTags, Action.tag]
+        unbackedMoverTags, Action.tag, KindGrant.allows, Action.resource?, Action.principal?,
+        Action.counterparty?, Action.amount?, signerBinding, reserveSwapUserBinding, Option.all]
 
-/-! ## The binary's table (AD.5, CB.2) -/
-
-/-- **The table the `knomosis` binary runs.**  `deploymentTable` with
-    `faultProofOnly` set, so neither bulk action the one-step fault proof
-    cannot adjudicate is admitted, and with every unbacked supply mover
-    (mint, burn, reward and the two bulk actions) refused in the default
-    rule, so the deployment is bridge-backed (`binaryTable_bridgeBacked`).
-    The restricted rows refuse those kinds already. -/
+/-- **The table the `knomosis` binary runs.**  The rows of
+    `deploymentTable` (the gas pool's and the reserve's), with
+    `binaryRule` for every other signer and `faultProofOnly` set, so
+    neither bulk action the one-step fault proof cannot adjudicate is
+    admitted.  Every signer is held to `signerBinding`, and no signer
+    may mint, burn, reward or bulk-move supply, so the deployment is
+    bridge-backed (`binaryTable_bridgeBacked`). -/
 def binaryTable (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig) : PolicyTable :=
-  { deploymentTable gas amm with
-    default := (deploymentTable gas amm).default.refuseUnbacked
+  { rows := (deploymentTable gas amm).rows
+    default := binaryRule
     faultProofOnly := true }
 
-/-- **`binaryTable` is `deploymentPolicy` without the unbacked supply
-    movers.**  Strategy: the bulk setting refuses a subset of those kinds;
-    a signer with a row gets that row's rule, which refuses every
-    unbacked mover already (`deploymentTable_row_refuses_unbacked`); any
-    other signer gets the refusing default
-    (`PolicyRule.refuseUnbacked_allows`); the rest is
-    `deploymentTable_agrees`. -/
+/-- **`binaryTable` is `deploymentPolicy` held to `signerBinding`,
+    without the unbacked supply movers.**  Strategy: the bulk setting
+    refuses a subset of those kinds; a signer with a row gets that row's
+    rule, which allows only bound, backed actions already
+    (`deploymentTable_row_binds`); any other signer gets `binaryRule`
+    (`binaryRule_allows`), and the deployment's default rule allows
+    every bound action. -/
 @[api] theorem binaryTable_agrees (gas : Option GasPoolConfig)
     (amm : Option AmmReserveConfig) (a : ActorId) (act : Action) :
     (binaryTable gas amm).toPolicy.authorized a act ↔
-      (deploymentPolicy gas amm).authorized a act ∧ act.tag ∉ unbackedMoverTags := by
+      (deploymentPolicy gas amm).authorized a act ∧ act.tag ∉ unbackedMoverTags ∧
+        signerBinding a act := by
   rw [← deploymentTable_agrees]
   show (binaryTable gas amm).permits a act = true ↔
     (deploymentTable gas amm).permits a act = true ∧ _
-  have hbase : (deploymentTable gas amm).faultProofOnly = false := rfl
+  have hbase : (deploymentTable gas amm).faultProofOnly = false := by
+    cases gas <;> cases amm <;> rfl
   have hkind : act.tag ∉ unbackedMoverTags →
       (binaryTable gas amm).kindAdmitted act = true := by
     intro hu
@@ -328,28 +373,32 @@ def binaryTable (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig) : P
     have hmem := List.mem_of_find?_eq_some hfind
     constructor
     · rintro ⟨_, hallow⟩
-      exact ⟨hallow, deploymentTable_row_refuses_unbacked gas amm row hmem a act hallow⟩
-    · rintro ⟨hallow, hu⟩
+      exact ⟨hallow, deploymentTable_row_binds gas amm row hmem a act hallow⟩
+    · rintro ⟨hallow, hu, _⟩
       exact ⟨hkind hu, hallow⟩
   | none =>
-    show _ ∧ (deploymentTable gas amm).default.refuseUnbacked.allows a act = true ↔ _
-    rw [PolicyRule.refuseUnbacked_allows]
-    simp only [Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not]
-    exact ⟨fun ⟨_, hu, ha⟩ => ⟨ha, hu⟩, fun ⟨ha, hu⟩ => ⟨hkind hu, hu, ha⟩⟩
+    show _ ∧ binaryRule.allows a act = true ↔ (deploymentTable gas amm).default.allows a act = true ∧ _
+    rw [binaryRule_allows]
+    have hdef : signerBinding a act → (deploymentTable gas amm).default.allows a act = true := by
+      intro hb
+      cases amm with
+      | none => rfl
+      | some _ => exact (reserveSwapBindingRule_allows a act).2 hb.1
+    exact ⟨fun ⟨_, hu, hb⟩ => ⟨hdef hb, hu, hb⟩, fun ⟨_, hu, hb⟩ => ⟨hkind hu, hu, hb⟩⟩
 
 /-- **The binary's table is bridge-backed** (plan CB.2): no signer may
     mint, burn, reward or bulk-move ETH or BOLD, so the chain-accounting
     headlines (`chain_conserves`) hold of every deployment the binary
-    runs.  Strategy: every rule of the table is the refusing default or
-    one of the two restricted rows, each checked kind by kind. -/
+    runs.  Strategy: every rule of the table is `binaryRule` or one of
+    the two restricted rows, each checked kind by kind. -/
 @[api] theorem binaryTable_bridgeBacked (gas : Option GasPoolConfig)
     (amm : Option AmmReserveConfig) :
     BridgeBackedPolicy bridgedResources (binaryTable gas amm) := by
   cases gas <;> cases amm <;>
-    simp [BridgeBackedPolicy, PolicyTable.rules, binaryTable, deploymentTable,
-      PolicyRule.bridgeBacked, PolicyRule.refuseUnbacked, PolicyRule.grantFor, unbackedMoverTags,
+    simp [BridgeBackedPolicy, PolicyTable.rules, binaryTable, deploymentTable, binaryRule,
+      PolicyRule.bridgeBacked, PolicyRule.grantFor, unbackedMoverTags, selfBoundGrant,
       refuseKindGrant, bridgedResources, gasPoolRow, gasPoolGrant, PolicyRule.deny,
-      reserveSwapBindingRule, reserveSwapBindingGrant, PolicyRule.allowAll]
+      reserveSwapBindingGrant]
 
 /-- The binary's table carries the fault-proof-only setting to the
     admission gate. -/

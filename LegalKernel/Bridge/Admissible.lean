@@ -792,8 +792,8 @@ theorem apply_bridge_admissible_with_budget_preserves_amm_mirrors
 /-! ### The admitted-step trace and chain-level mirror constancy -/
 
 /-- A contiguous trace of `n` bridge-aware admitted steps from `es0`
-    (the GP.11.10 analogue of `PoolBoundedTrace`, without a per-step
-    side discipline: any admissible step extends the trace). -/
+    (no per-step side discipline: any admissible step extends the
+    trace). -/
 inductive BridgeAdmittedTrace
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState) :
@@ -895,60 +895,15 @@ After a successful `apply_bridge_admissible_with` call, the
 `bridge` field reflects the action's effect:
 
   * Deposit: the depositId IS in `consumed` (so a replay attempt
-    fails conjunct 6).  Closes the L1-deposit-replay attack:
-    a malicious bridge cannot credit the same L1 deposit twice
-    on L2.
+    fails conjunct 6).  Along a whole trace this is
+    `Runtime.deposit_never_reapplied`: a malicious bridge cannot
+    credit the same L1 deposit twice on L2.
   * Withdraw: a new `PendingWithdrawal` is at `nextWdId`, and
     `nextWdId` is bumped.  Closes the L2-withdraw-replay
     attack: distinct withdrawals get distinct ids.
 
 These are the type-level statements that the bridge ledger
 actually evolves under bridge-admissible application. -/
-
-/-- §7.0a / audit-1: after `apply_bridge_admissible_with` of a
-    `deposit r recipient amount d`, the depositId `d` IS in the
-    post-state's `consumed` map.  Direct corollary: the same
-    deposit cannot be admissibly applied twice (the second attempt
-    fails `BridgeAdmissibleWith` conjunct 6). -/
-theorem deposit_marks_consumed
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (depId : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P depId es st)
-    (r : ResourceId) (recipient : ActorId) (amount : Amount)
-    (d : DepositId)
-    (heq : st.action = .deposit r recipient amount d) :
-    (apply_bridge_admissible_with verify P depId es st idx h).bridge.consumed.contains d
-      = true := by
-  unfold apply_bridge_admissible_with
-  show (applyActionToBridgeState es.bridge st.action idx).consumed.contains d = true
-  rw [heq]
-  show (es.bridge.markConsumed d ({ resource := r, userAmount := amount,
-                                    poolAmount := 0, budgetGrant := 0 })).consumed.contains d
-       = true
-  unfold BridgeState.markConsumed
-  show (es.bridge.consumed.insert d ({ resource := r, userAmount := amount,
-                                       poolAmount := 0, budgetGrant := 0 })).contains d = true
-  exact Std.TreeMap.contains_insert_self
-
-/-- §7.0a / audit-1: a successful deposit-bridge-admissible
-    application means the depositId is ALWAYS recorded as
-    consumed at the post-state.  Cannot be `false` in the
-    `consumed` map after a successful application. -/
-@[headline_owed "E-C" "Deposit/withdraw replay impossible" "CB.5"]
-theorem deposit_replay_blocked_by_consumed
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (depId : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P depId es st)
-    (r : ResourceId) (recipient : ActorId) (amount : Amount)
-    (d : DepositId)
-    (heq : st.action = .deposit r recipient amount d) :
-    ¬ ((apply_bridge_admissible_with verify P depId es st idx h).bridge.consumed.contains d
-       = false) := by
-  rw [deposit_marks_consumed verify P depId es st idx h r recipient amount d heq]
-  intro hcontra
-  cases hcontra
 
 /-- §7.0a / audit-1: after `apply_bridge_admissible_with` of a
     `withdraw r sender amount rcp`, the post-state's
@@ -969,65 +924,6 @@ theorem withdraw_bumps_nextWdId
        es.bridge.nextWdId + 1
   rw [heq]
   rfl
-
-/-! ## Bridge-aware replay-impossible (lift via projection) -/
-
-/-- §7.0a: the Phase-3 `replay_impossible` theorem lifts to bridge
-    admissibility via the projection
-    `BridgeAdmissibleWith.toAdmissibleWith` plus the kernel agreement
-    theorem on the nonces field.  A successfully applied
-    bridge-admissible action cannot be bridge-admissible at the
-    post-state. -/
-theorem bridge_replay_impossible
-    (P : AuthorityPolicy) (es : ExtendedState) (st : SignedAction)
-    (idx : Nat)
-    (h : BridgeAdmissibleWith Verify P ByteArray.empty es st) :
-    ¬ BridgeAdmissibleWith Verify P ByteArray.empty
-        (apply_bridge_admissible_with Verify P ByteArray.empty es st idx h) st := by
-  intro h'
-  have h_kernel_pre : Admissible P es st := h.toAdmissibleWith
-  have h_post_kernel :
-      Admissible P (apply_bridge_admissible_with Verify P ByteArray.empty es st idx h) st :=
-    h'.toAdmissibleWith
-  -- The bridge-aware post-state shares `base`, `nonces`, `registry`
-  -- with the kernel-aware post-state (the per-field agreement
-  -- theorems).  `Admissible` reads exactly those three fields, so
-  -- the kernel post-state is also admissible.
-  have h_kernel_post :
-      Admissible P (apply_admissible P es st h_kernel_pre) st := by
-    refine ⟨h_post_kernel.1, ?_, ?_, ?_⟩
-    · -- nonces match: expectsNonce reads `nonces.next`
-      show st.nonce = expectsNonce (apply_admissible P es st h_kernel_pre) st.signer
-      have hn := h_post_kernel.2.1
-      show st.nonce = (apply_admissible P es st h_kernel_pre).nonces.next[st.signer]?.getD 0
-      have hn' : st.nonce =
-        (apply_bridge_admissible_with Verify P ByteArray.empty es st idx h).nonces.next[st.signer]?.getD 0 := hn
-      have heq :
-        (apply_admissible P es st h_kernel_pre).nonces =
-        (apply_bridge_admissible_with Verify P ByteArray.empty es st idx h).nonces :=
-        (apply_bridge_admissible_with_nonces_agrees Verify P ByteArray.empty
-            es st idx h).symm
-      rw [heq]
-      exact hn'
-    · -- registry match
-      have hr := h_post_kernel.2.2.1
-      have heq :
-        (apply_admissible P es st h_kernel_pre).registry =
-        (apply_bridge_admissible_with Verify P ByteArray.empty es st idx h).registry :=
-        (apply_bridge_admissible_with_registry_agrees Verify P ByteArray.empty
-            es st idx h).symm
-      rw [heq]
-      exact hr
-    · -- base match
-      have hb := h_post_kernel.2.2.2
-      have heq :
-        (apply_admissible P es st h_kernel_pre).base =
-        (apply_bridge_admissible_with Verify P ByteArray.empty es st idx h).base :=
-        (apply_bridge_admissible_with_base_agrees Verify P ByteArray.empty
-            es st idx h).symm
-      rw [heq]
-      exact hb
-  exact replay_impossible P es st h_kernel_pre h_kernel_post
 
 /-! ## Budget-gate bridge/kernel agreement (GP.3.2 + GP.3.4 completion)
 

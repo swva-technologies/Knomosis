@@ -28,6 +28,8 @@ import LegalKernel.Bridge.RuntimeAccounting
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.Disputes.Filing
 import LegalKernel.Runtime.LogFile
+import LegalKernel.Runtime.ReplayProtection
+import LegalKernel.Bridge.RuntimePoolDrain
 
 /-!
 # Non-vacuity witnesses for the non-trusted headlines
@@ -375,5 +377,127 @@ theorem chain_solvent_witness : witness_type% Bridge.chain_solvent :=
 theorem chain_accounting_equation_witness : witness_type% Bridge.chain_accounting_equation :=
   ⟨denyAllCfg, [0], denyAllTable, rfl, by decide, ExtendedState.empty, emptyBridgeGenesisOk,
     chainWitnessLog, 0, List.mem_cons_self, trivial⟩
+
+/-! ## Runtime traces under the binary's table
+
+The witnesses below run real runtime traces: a verifier that accepts
+every signature, the binary's table with a gas pool, and a genesis
+whose signers are registered and hold a free budget tier, so their
+submissions are logged (`Test/Bridge/RuntimePoolDrain.lean` checks the
+step counts). -/
+
+/-- A gas pool capped at 100 wei of ETH and 50 of BOLD per transfer. -/
+def witnessGasCfg : GasPoolConfig := { maxDrainPerActionEth := 100, maxDrainPerActionBold := 50 }
+
+/-- A runtime configuration under the binary's table with that pool. -/
+def binaryPoolCfg : Runtime.RuntimeConfig :=
+  { verify := fun _ _ _ => true, policy := (binaryTable (some witnessGasCfg) none).toPolicy,
+    deploymentId := ByteArray.empty }
+
+/-- The pool holds 1000 ETH; the pool, the bridge and actor `7` are
+    registered; every signer has a free tier of 10 actions. -/
+def witnessGenesis : ExtendedState :=
+  { base := setBalance genesisState 0 gasPoolActor 1000
+  , nonces := NonceState.empty
+  , registry := ((KeyRegistry.empty.register gasPoolActor ByteArray.empty).register
+      bridgeActor ByteArray.empty).register 7 ByteArray.empty
+  , budgetPolicy := .bounded 10 1 1 }
+
+/-- Three capped pool transfers to the sequencer, and between them actor
+    `7`'s attempt to transfer the pool's balance to itself. -/
+def poolWitnessLog : List SignedAction :=
+  [ { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, nonce := 0,
+      sig := default },
+    { action := .transfer 0 gasPoolActor 7 900, signer := 7, nonce := 0, sig := default },
+    { action := .transfer 0 gasPoolActor sequencerActor 50, signer := gasPoolActor, nonce := 1,
+      sig := default },
+    { action := .transfer 0 gasPoolActor sequencerActor 25, signer := gasPoolActor, nonce := 2,
+      sig := default } ]
+
+/-- The binary's table discharges both policy hypotheses, along the
+    three logged pool transfers of `poolWitnessLog`. -/
+@[witness_for Bridge.pool_drain_bounded_on_runtime_trace]
+theorem pool_drain_bounded_on_runtime_trace_witness :
+    witness_type% Bridge.pool_drain_bounded_on_runtime_trace :=
+  ⟨binaryPoolCfg, 100, 50, 0, binaryTable_pool_authorized witnessGasCfg none,
+    binaryTable_poolPriced (some witnessGasCfg) none 0, ⟨0, witnessGenesis⟩, _,
+    Runtime.runtime_trace_reachable binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog,
+    trivial⟩
+
+/-- A pool transfer submitted twice, then the pool's next two. -/
+def replayWitnessLog : List SignedAction :=
+  [ { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, nonce := 0,
+      sig := default },
+    { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, nonce := 0,
+      sig := default },
+    { action := .transfer 0 gasPoolActor sequencerActor 50, signer := gasPoolActor, nonce := 1,
+      sig := default },
+    { action := .transfer 0 gasPoolActor sequencerActor 25, signer := gasPoolActor, nonce := 2,
+      sig := default } ]
+
+/-- One deposit submitted twice, the second time re-signed as a
+    `depositWithFee` with the same id, then two fresh deposits. -/
+def depositReplayWitnessLog : List SignedAction :=
+  [ { action := .deposit 0 7 5 70, signer := bridgeActor, nonce := 0, sig := default },
+    { action := .depositWithFee 0 7 gasPoolActor 5 0 0 70 0, signer := bridgeActor, nonce := 1,
+      sig := default },
+    { action := .deposit 0 7 5 71, signer := bridgeActor, nonce := 1, sig := default },
+    { action := .deposit 0 7 5 72, signer := bridgeActor, nonce := 2, sig := default } ]
+
+/-- The repeated transfer, folded from `witnessGenesis`. -/
+@[witness_for Runtime.nonce_never_reused]
+theorem nonce_never_reused_witness : witness_type% Runtime.nonce_never_reused :=
+  ⟨binaryPoolCfg, ⟨0, witnessGenesis⟩, replayWitnessLog, trivial⟩
+
+/-- The re-signed deposit, folded from `witnessGenesis`. -/
+@[witness_for Runtime.deposit_never_reapplied]
+theorem deposit_never_reapplied_witness : witness_type% Runtime.deposit_never_reapplied :=
+  ⟨binaryPoolCfg, ⟨0, witnessGenesis⟩, depositReplayWitnessLog, trivial⟩
+
+/-! ## C-3: the trace-length bound on the nonce head -/
+
+/-- A verifier that accepts every signature. -/
+abbrev acceptAll : PublicKey → ByteArray → Signature → Bool := fun _ _ _ => true
+
+/-- The empty state with actor `7` registered. -/
+def nonceWitnessGenesis : ExtendedState :=
+  { ExtendedState.empty with registry := KeyRegistry.empty.register 7 ByteArray.empty }
+
+/-- Actor `7` freezing resource `0` at nonce `n`. -/
+def freezeAt (n : Nat) : SignedAction :=
+  { action := .freezeResource 0, signer := 7, nonce := n, sig := default }
+
+/-- The first step is admissible. -/
+theorem nonceWitness_adm0 :
+    BridgeAdmissibleWith acceptAll AuthorityPolicy.unrestricted ByteArray.empty
+      nonceWitnessGenesis (freezeAt 0) := by decide
+
+/-- The state after the first step. -/
+abbrev nonceWitness1 : ExtendedState :=
+  apply_bridge_admissible_with acceptAll AuthorityPolicy.unrestricted ByteArray.empty
+    nonceWitnessGenesis (freezeAt 0) 0 nonceWitness_adm0
+
+/-- The second step is admissible. -/
+theorem nonceWitness_adm1 :
+    BridgeAdmissibleWith acceptAll AuthorityPolicy.unrestricted ByteArray.empty
+      nonceWitness1 (freezeAt 1) := by decide
+
+/-- The state after the second step. -/
+abbrev nonceWitness2 : ExtendedState :=
+  apply_bridge_admissible_with acceptAll AuthorityPolicy.unrestricted ByteArray.empty
+    nonceWitness1 (freezeAt 1) 1 nonceWitness_adm1
+
+/-- The third step is admissible. -/
+theorem nonceWitness_adm2 :
+    BridgeAdmissibleWith acceptAll AuthorityPolicy.unrestricted ByteArray.empty
+      nonceWitness2 (freezeAt 2) := by decide
+
+/-- A three-step admissible trace of actor `7`, nonces 0 to 2. -/
+@[witness_for expectsNonce_le_of_reachableIn]
+theorem expectsNonce_le_of_reachableIn_witness :
+    witness_type% expectsNonce_le_of_reachableIn :=
+  ⟨acceptAll, AuthorityPolicy.unrestricted, ByteArray.empty, 3, nonceWitnessGenesis, _,
+    .step (freezeAt 0) 0 nonceWitness_adm0 (.step (freezeAt 1) 1 nonceWitness_adm1
+      (.step (freezeAt 2) 2 nonceWitness_adm2 (.refl _))), 7, trivial⟩
 
 end LegalKernel.Meta.Witnesses

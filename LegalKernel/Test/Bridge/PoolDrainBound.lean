@@ -10,25 +10,21 @@
 /-
 LegalKernel.Test.Bridge.PoolDrainBound — Workstream GP.7.3 (+ GP.7.5) test suite.
 
-Exercises the per-resource inductive pool-drain bound
-(`LegalKernel/Bridge/PoolDrainBound.lean`).  Coverage:
+Exercises the per-step pool-drain facts
+(`LegalKernel/Bridge/PoolDrainBound.lean`); the runtime-trace bound is
+covered by `Test/Bridge/RuntimePoolDrain.lean`.  Coverage:
 
   * **Per-step drain (ETH + BOLD legs).**  An admitted `gasPoolActor`-signed
     capped transfer drains the chosen leg by exactly `amount` and leaves the
-    other leg untouched (two-leg independence).
+    other leg untouched (two-leg independence), within `legCap`, also at
+    the zero-cap boundary and on the budget-gated runtime entry.
   * **Exhaustive external non-interference.**  `pool_nondecreasing_of_does_not_debit`
     on external credit / no-op / other-sender actions; the
     `doesNotDebitPoolAt` decidable predicate.
-  * **Trace bound.**  1/2/3-step ETH traces, a BOLD trace, mixed
-    pool/external traces — `pool_drain_bounded_by_action_count{,_per_resource,_bold}`,
-    the surviving-balance floor, and the zero-cap boundary.
-  * **Executable `applyTrace`.**  The `Option`-valued fold computes the
-    post-state, `applyTrace_drain_bounded_per_resource` bounds it, and
-    `applyTrace_yields_poolBoundedTrace` bridges it to the relation.
   * **The discipline that makes the bound hold.**  Over-cap, victim-sender,
     non-sequencer, off-leg, meta-action, zero-amount pool actions are NOT
     admitted under `intersect (gasPoolAuthorityPolicy …)`.
-  * **Term-level API stability** for every headline theorem + constructors.
+  * **Term-level API stability** for the per-step theorems.
 -/
 
 import LegalKernel
@@ -69,15 +65,6 @@ def pol : AuthorityPolicy :=
 def polZeroEth : AuthorityPolicy :=
   AuthorityPolicy.unrestricted.intersect (gasPoolAuthorityPolicy 0 mBold)
 
-/-- A policy authorising EXACTLY `gasPoolActor`'s capped sequencer
-    transfers and nothing else.  Used for the `applyTrace` bound, where
-    the external non-interference hypothesis `hext` is then vacuous (no
-    non-pool action is admissible). -/
-def polPoolOnly : AuthorityPolicy where
-  authorized := fun signer action =>
-    signer = gasPoolActor ∧ gasPoolActorAuthorized mEth mBold signer action
-  decAuth := fun _ _ => inferInstance
-
 /-- The starting kernel state: `gasPoolActor` holds 5000 ETH (resource 0)
     and 4000 BOLD (resource 1); `someUser` holds 3000 ETH. -/
 def baseState : State :=
@@ -110,33 +97,13 @@ def mkSignedAction (action : Action) (signer : ActorId)
 def poolCtl : ∀ (es : ExtendedState) (st : SignedAction),
     AdmissibleWith mockVerify pol testDeploymentId es st → st.signer = gasPoolActor →
     gasPoolActorAuthorized mEth mBold gasPoolActor st.action :=
-  fun es st h hs => gasPoolActorAuthorized_of_admissible_intersect mockVerify
-    AuthorityPolicy.unrestricted testDeploymentId es st mEth mBold h hs
-
-/-- The pool-control hypothesis under `polPoolOnly` (the `.2` of its
-    authorisation conjunct). -/
-def poolOnlyHpool : ∀ (es : ExtendedState) (st : SignedAction),
-    AdmissibleWith mockVerify polPoolOnly testDeploymentId es st → st.signer = gasPoolActor →
-    gasPoolActorAuthorized mEth mBold gasPoolActor st.action :=
-  fun _ _ h hs => by obtain ⟨_, hg⟩ := h.1; rw [hs] at hg; exact hg
-
-/-- The external-non-interference hypothesis under `polPoolOnly` is
-    VACUOUS: every admitted action is `gasPoolActor`-signed (the `.1` of
-    the authorisation conjunct), so the `signer ≠ gasPoolActor` premise is
-    unsatisfiable. -/
-def poolOnlyHext : ∀ (es : ExtendedState) (st : SignedAction)
-    (h : AdmissibleWith mockVerify polPoolOnly testDeploymentId es st),
-    st.signer ≠ gasPoolActor →
-    getBalance es.base 0 gasPoolActor ≤
-      getBalance (apply_admissible_with mockVerify polPoolOnly testDeploymentId es st h).base
-        0 gasPoolActor :=
-  fun _ _ h hne => by obtain ⟨h11, _⟩ := h.1; exact absurd h11 hne
+  fun _ st h hs => by obtain ⟨_, hg⟩ := h.1; rw [hs] at hg; exact hg
 
 /-! ## Test cases -/
 
 /-- All GP.7.3 / GP.7.5 test cases. -/
 def tests : List TestCase :=
-  [ -- ## Per-step ETH-leg drain + single-step trace bound
+  [ -- ## Per-step ETH-leg drain
     { name := "GP.7.3: ETH-leg pool transfer drains exactly `amount`; bound holds"
     , body := do
         let st := mkSignedAction (.transfer 0 gasPoolActor sequencerActor 800) gasPoolActor es0
@@ -149,19 +116,12 @@ def tests : List TestCase :=
               getBalance post.base 0 gasPoolActor + mEth :=
             pool_signed_step_drain_le_eth mockVerify pol testDeploymentId es0 st mEth mBold h
               rfl (poolCtl es0 st h rfl)
-          let ht : PoolBoundedTrace mEth mBold 0 mockVerify pol testDeploymentId es0 1 post :=
-            PoolBoundedTrace.step st PoolBoundedTrace.refl h (poolCtl es0 st h)
-              (fun hne => absurd rfl hne)
-          let _bound : getBalance post.base 0 gasPoolActor + 1 * mEth ≥
-              getBalance es0.base 0 gasPoolActor :=
-            pool_drain_bounded_by_action_count mEth mBold mockVerify pol testDeploymentId
-              es0 1 post ht
-          assert (decide (getBalance post.base 0 gasPoolActor + 1 * mEth ≥
+          assert (decide (getBalance post.base 0 gasPoolActor + mEth ≥
               getBalance es0.base 0 gasPoolActor)) "single-step bound numeric"
         else
           throw <| IO.userError "pol rejected a capped ETH-leg pool transfer"
     }
-  , -- ## Per-step BOLD-leg drain (per-resource) + leg independence
+  , -- ## Per-step BOLD-leg drain + leg independence
     { name := "GP.7.5: BOLD-leg pool transfer drains BOLD, leaves ETH untouched"
     , body := do
         let st := mkSignedAction (.transfer 1 gasPoolActor sequencerActor 3000) gasPoolActor es0
@@ -172,19 +132,11 @@ def tests : List TestCase :=
             (actual := getBalance post.base 0 gasPoolActor) "ETH untouched by BOLD transfer"
           assertEq (expected := (1000 : Amount))
             (actual := getBalance post.base 1 gasPoolActor) "BOLD drained"
-          -- BOLD-leg single-step trace + per-resource / BOLD bound.
-          let ht : PoolBoundedTrace mEth mBold 1 mockVerify pol testDeploymentId es0 1 post :=
-            PoolBoundedTrace.step st PoolBoundedTrace.refl h (poolCtl es0 st h)
-              (fun hne => absurd rfl hne)
-          let _bound : getBalance post.base 1 gasPoolActor + 1 * mBold ≥
-              getBalance es0.base 1 gasPoolActor :=
-            pool_drain_bounded_by_action_count_bold mEth mBold mockVerify pol testDeploymentId
-              es0 1 post ht
-          let _per : getBalance post.base 1 gasPoolActor + 1 * legCap mEth mBold 1 ≥
-              getBalance es0.base 1 gasPoolActor :=
-            pool_drain_bounded_by_action_count_per_resource mEth mBold 1 mockVerify pol
-              testDeploymentId es0 1 post ht
-          assert (decide (getBalance post.base 1 gasPoolActor + 1 * mBold ≥
+          let _step : getBalance es0.base 1 gasPoolActor ≤
+              getBalance post.base 1 gasPoolActor + mBold :=
+            pool_signed_step_drain_le_bold mockVerify pol testDeploymentId es0 st mEth mBold h
+              rfl (poolCtl es0 st h rfl)
+          assert (decide (getBalance post.base 1 gasPoolActor + mBold ≥
               getBalance es0.base 1 gasPoolActor)) "BOLD bound numeric"
         else
           throw <| IO.userError "pol rejected a capped BOLD-leg pool transfer"
@@ -229,8 +181,8 @@ def tests : List TestCase :=
             (actual := getBalance post.base 0 gasPoolActor) "pool unchanged by external transfer"
           let _nd : getBalance es0.base 0 gasPoolActor ≤
               getBalance post.base 0 gasPoolActor :=
-            transfer_other_sender_pool_nondecreasing mockVerify pol testDeploymentId es0 st h
-              0 someUser sequencerActor 500 rfl (by decide)
+            pool_nondecreasing_of_does_not_debit mockVerify pol testDeploymentId es0 st 0 h
+              (Or.inr (by decide))
         else
           throw <| IO.userError "pol rejected an external self-sender transfer"
     }
@@ -250,159 +202,6 @@ def tests : List TestCase :=
         assert (decide (Action.doesNotDebitPoolAt 0 someUser (.transfer 1 gasPoolActor sequencerActor 5)))
           "off-leg pool transfer qualifies"
     }
-  , -- ## Two-step pool trace
-    { name := "GP.7.3: 2-step pool trace satisfies the n·mEth drain bound + floor"
-    , body := do
-        let st1 := mkSignedAction (.transfer 0 gasPoolActor sequencerActor 800) gasPoolActor es0
-        if hb1 : BridgeAdmissibleWith mockVerify pol testDeploymentId es0 st1 then
-          let h1 := hb1.toAdmissibleWith
-          let es1 := apply_admissible_with mockVerify pol testDeploymentId es0 st1 h1
-          let st2 := mkSignedAction (.transfer 0 gasPoolActor sequencerActor 600) gasPoolActor es1
-          if hb2 : BridgeAdmissibleWith mockVerify pol testDeploymentId es1 st2 then
-            let h2 := hb2.toAdmissibleWith
-            let es2 := apply_admissible_with mockVerify pol testDeploymentId es1 st2 h2
-            assertEq (expected := (3600 : Amount))
-              (actual := getBalance es2.base 0 gasPoolActor) "2-step final ETH balance"
-            let t1 : PoolBoundedTrace mEth mBold 0 mockVerify pol testDeploymentId es0 1 es1 :=
-              PoolBoundedTrace.step st1 PoolBoundedTrace.refl h1 (poolCtl es0 st1 h1)
-                (fun hne => absurd rfl hne)
-            let t2 : PoolBoundedTrace mEth mBold 0 mockVerify pol testDeploymentId es0 2 es2 :=
-              PoolBoundedTrace.step st2 t1 h2 (poolCtl es1 st2 h2) (fun hne => absurd rfl hne)
-            let _bound : getBalance es2.base 0 gasPoolActor + 2 * mEth ≥
-                getBalance es0.base 0 gasPoolActor :=
-              pool_drain_bounded_by_action_count mEth mBold mockVerify pol testDeploymentId
-                es0 2 es2 t2
-            let _floor : getBalance es2.base 0 gasPoolActor ≥
-                getBalance es0.base 0 gasPoolActor - 2 * mEth :=
-              pool_balance_lower_bound_via_trace mEth mBold mockVerify pol testDeploymentId
-                es0 2 es2 t2
-            assert (decide (getBalance es2.base 0 gasPoolActor ≥
-                getBalance es0.base 0 gasPoolActor - 2 * mEth)) "2-step floor numeric"
-          else
-            throw <| IO.userError "pol rejected the second pool transfer"
-        else
-          throw <| IO.userError "pol rejected the first pool transfer"
-    }
-  , -- ## Three-step pool trace (induction depth)
-    { name := "GP.7.3: 3-step pool trace satisfies the n·mEth drain bound"
-    , body := do
-        let st1 := mkSignedAction (.transfer 0 gasPoolActor sequencerActor 500) gasPoolActor es0
-        if hb1 : BridgeAdmissibleWith mockVerify pol testDeploymentId es0 st1 then
-          let h1 := hb1.toAdmissibleWith
-          let es1 := apply_admissible_with mockVerify pol testDeploymentId es0 st1 h1
-          let st2 := mkSignedAction (.transfer 0 gasPoolActor sequencerActor 900) gasPoolActor es1
-          if hb2 : BridgeAdmissibleWith mockVerify pol testDeploymentId es1 st2 then
-            let h2 := hb2.toAdmissibleWith
-            let es2 := apply_admissible_with mockVerify pol testDeploymentId es1 st2 h2
-            let st3 := mkSignedAction (.transfer 0 gasPoolActor sequencerActor 700) gasPoolActor es2
-            if hb3 : BridgeAdmissibleWith mockVerify pol testDeploymentId es2 st3 then
-              let h3 := hb3.toAdmissibleWith
-              let es3 := apply_admissible_with mockVerify pol testDeploymentId es2 st3 h3
-              assertEq (expected := (2900 : Amount))
-                (actual := getBalance es3.base 0 gasPoolActor) "3-step final ETH balance"
-              let t1 : PoolBoundedTrace mEth mBold 0 mockVerify pol testDeploymentId es0 1 es1 :=
-                PoolBoundedTrace.step st1 PoolBoundedTrace.refl h1 (poolCtl es0 st1 h1)
-                  (fun hne => absurd rfl hne)
-              let t2 : PoolBoundedTrace mEth mBold 0 mockVerify pol testDeploymentId es0 2 es2 :=
-                PoolBoundedTrace.step st2 t1 h2 (poolCtl es1 st2 h2) (fun hne => absurd rfl hne)
-              let t3 : PoolBoundedTrace mEth mBold 0 mockVerify pol testDeploymentId es0 3 es3 :=
-                PoolBoundedTrace.step st3 t2 h3 (poolCtl es2 st3 h3) (fun hne => absurd rfl hne)
-              let _bound : getBalance es3.base 0 gasPoolActor + 3 * mEth ≥
-                  getBalance es0.base 0 gasPoolActor :=
-                pool_drain_bounded_by_action_count mEth mBold mockVerify pol testDeploymentId
-                  es0 3 es3 t3
-              assert (decide (getBalance es3.base 0 gasPoolActor + 3 * mEth ≥
-                  getBalance es0.base 0 gasPoolActor)) "3-step bound numeric"
-            else
-              throw <| IO.userError "pol rejected the third pool transfer"
-          else
-            throw <| IO.userError "pol rejected the second pool transfer (3-step)"
-        else
-          throw <| IO.userError "pol rejected the first pool transfer (3-step)"
-    }
-  , -- ## Mixed external+pool trace
-    { name := "GP.7.3: mixed external+pool 2-step trace satisfies the bound"
-    , body := do
-        let st1 := mkSignedAction (.transfer 0 someUser sequencerActor 500) someUser es0
-        if hb1 : BridgeAdmissibleWith mockVerify pol testDeploymentId es0 st1 then
-          let h1 := hb1.toAdmissibleWith
-          let es1 := apply_admissible_with mockVerify pol testDeploymentId es0 st1 h1
-          let st2 := mkSignedAction (.transfer 0 gasPoolActor sequencerActor 700) gasPoolActor es1
-          if hb2 : BridgeAdmissibleWith mockVerify pol testDeploymentId es1 st2 then
-            let h2 := hb2.toAdmissibleWith
-            let es2 := apply_admissible_with mockVerify pol testDeploymentId es1 st2 h2
-            assertEq (expected := (4300 : Amount))
-              (actual := getBalance es2.base 0 gasPoolActor) "mixed-trace final pool balance"
-            let t1 : PoolBoundedTrace mEth mBold 0 mockVerify pol testDeploymentId es0 1 es1 :=
-              PoolBoundedTrace.step st1 PoolBoundedTrace.refl h1
-                (fun hs => absurd hs (by decide))
-                (fun _ => transfer_other_sender_pool_nondecreasing mockVerify pol
-                  testDeploymentId es0 st1 h1 0 someUser sequencerActor 500 rfl (by decide))
-            let t2 : PoolBoundedTrace mEth mBold 0 mockVerify pol testDeploymentId es0 2 es2 :=
-              PoolBoundedTrace.step st2 t1 h2 (poolCtl es1 st2 h2) (fun hne => absurd rfl hne)
-            let _bound : getBalance es2.base 0 gasPoolActor + 2 * mEth ≥
-                getBalance es0.base 0 gasPoolActor :=
-              pool_drain_bounded_by_action_count mEth mBold mockVerify pol testDeploymentId
-                es0 2 es2 t2
-            assert (decide (getBalance es2.base 0 gasPoolActor + 2 * mEth ≥
-                getBalance es0.base 0 gasPoolActor)) "mixed-trace bound numeric"
-          else
-            throw <| IO.userError "pol rejected the pool step of the mixed trace"
-        else
-          throw <| IO.userError "pol rejected the external step of the mixed trace"
-    }
-  , -- ## Executable applyTrace fold + its bound (under the pool-only policy)
-    { name := "GP.7.3: executable applyTrace computes the fold and satisfies the bound"
-    , body := do
-        -- Build the trace with correctly-chained nonces, then drive the
-        -- executable fold over the SAME actions.  `polPoolOnly` admits only
-        -- `gasPoolActor`-signed capped transfers, so `poolOnlyHext` is vacuous.
-        let st1 := mkSignedAction (.transfer 0 gasPoolActor sequencerActor 800) gasPoolActor es0
-        if h1 : AdmissibleWith mockVerify polPoolOnly testDeploymentId es0 st1 then
-          let es1 := apply_admissible_with mockVerify polPoolOnly testDeploymentId es0 st1 h1
-          let st2 := mkSignedAction (.transfer 0 gasPoolActor sequencerActor 600) gasPoolActor es1
-          match h_at : applyTrace mockVerify polPoolOnly testDeploymentId es0 [st1, st2] with
-          | some es2 =>
-              -- The executable fold reproduces the post-state: 5000 − 800 − 600.
-              assertEq (expected := (3600 : Amount))
-                (actual := getBalance es2.base 0 gasPoolActor) "applyTrace final ETH balance"
-              let _bound : getBalance es2.base 0 gasPoolActor +
-                  [st1, st2].length * legCap mEth mBold 0 ≥ getBalance es0.base 0 gasPoolActor :=
-                applyTrace_drain_bounded_per_resource mockVerify polPoolOnly testDeploymentId
-                  mEth mBold 0 poolOnlyHpool poolOnlyHext es0 es2 [st1, st2] h_at
-              assert (decide (getBalance es2.base 0 gasPoolActor +
-                  [st1, st2].length * legCap mEth mBold 0 ≥ getBalance es0.base 0 gasPoolActor))
-                "applyTrace bound numeric"
-          | none => throw <| IO.userError "applyTrace unexpectedly returned none"
-        else
-          throw <| IO.userError "polPoolOnly rejected the first pool transfer"
-    }
-  , -- ## applyTrace ⇒ PoolBoundedTrace bridge, fed through the headline bound
-    { name := "GP.7.3: applyTrace_yields_poolBoundedTrace feeds the headline bound"
-    , body := do
-        let st1 := mkSignedAction (.transfer 0 gasPoolActor sequencerActor 800) gasPoolActor es0
-        if h1 : AdmissibleWith mockVerify polPoolOnly testDeploymentId es0 st1 then
-          let es1 := apply_admissible_with mockVerify polPoolOnly testDeploymentId es0 st1 h1
-          let st2 := mkSignedAction (.transfer 0 gasPoolActor sequencerActor 600) gasPoolActor es1
-          match h_at : applyTrace mockVerify polPoolOnly testDeploymentId es0 [st1, st2] with
-          | some es2 =>
-              -- Recover the inductive trace from the executable fold …
-              let ht : PoolBoundedTrace mEth mBold 0 mockVerify polPoolOnly testDeploymentId
-                  es0 [st1, st2].length es2 :=
-                applyTrace_yields_poolBoundedTrace mockVerify polPoolOnly testDeploymentId
-                  mEth mBold 0 poolOnlyHpool poolOnlyHext es0 es2 [st1, st2] h_at
-              -- … and feed it through the relation-form headline bound.
-              let _bound : getBalance es2.base 0 gasPoolActor +
-                  [st1, st2].length * legCap mEth mBold 0 ≥ getBalance es0.base 0 gasPoolActor :=
-                pool_drain_bounded_by_action_count_per_resource mEth mBold 0 mockVerify
-                  polPoolOnly testDeploymentId es0 [st1, st2].length es2 ht
-              assert (decide (getBalance es2.base 0 gasPoolActor +
-                  [st1, st2].length * legCap mEth mBold 0 ≥ getBalance es0.base 0 gasPoolActor))
-                "bridged bound numeric"
-          | none => throw <| IO.userError "applyTrace unexpectedly returned none"
-        else
-          throw <| IO.userError "polPoolOnly rejected the first pool transfer"
-    }
   , -- ## Runtime-entry lift: the bound over the LITERAL budget-gated bridge entry
     { name := "GP.7.3: pool_signed_step_drain_le_budget bounds the production runtime entry"
     , body := do
@@ -419,9 +218,7 @@ def tests : List TestCase :=
               assertEq (expected := (4200 : Amount))
                 (actual := getBalance es'.base 0 gasPoolActor) "runtime-entry post ETH balance"
               let hauth : gasPoolActorAuthorized mEth mBold gasPoolActor st.action :=
-                gasPoolActorAuthorized_of_admissible_intersect mockVerify
-                  AuthorityPolicy.unrestricted testDeploymentId esB st mEth mBold
-                  hb.toAdmissibleWith rfl
+                poolCtl esB st hb.toAdmissibleWith rfl
               let _bound : getBalance esB.base 0 gasPoolActor ≤
                   getBalance es'.base 0 gasPoolActor + legCap mEth mBold 0 :=
                 pool_signed_step_drain_le_budget mockVerify pol testDeploymentId esB st
@@ -478,14 +275,10 @@ def tests : List TestCase :=
           let post := apply_admissible_with mockVerify polZeroEth testDeploymentId es0 st h
           assertEq (expected := (5000 : Amount))
             (actual := getBalance post.base 0 gasPoolActor) "ETH untouched under zero cap"
-          let ht : PoolBoundedTrace 0 mBold 0 mockVerify polZeroEth testDeploymentId es0 1 post :=
-            PoolBoundedTrace.step st PoolBoundedTrace.refl h
-              (fun hs => gasPoolActorAuthorized_of_admissible_intersect mockVerify
-                AuthorityPolicy.unrestricted testDeploymentId es0 st 0 mBold h hs)
-              (fun hne => absurd rfl hne)
-          let _zero : getBalance post.base 0 gasPoolActor ≥ getBalance es0.base 0 gasPoolActor :=
-            pool_cannot_drain_when_cap_zero mBold mockVerify polZeroEth testDeploymentId
-              es0 1 post ht
+          let _zero : getBalance es0.base 0 gasPoolActor ≤
+              getBalance post.base 0 gasPoolActor + legCap 0 mBold 0 :=
+            pool_signed_step_drain_le mockVerify polZeroEth testDeploymentId es0 st 0 mBold 0 h
+              rfl (by obtain ⟨_, hg⟩ := h.1; exact hg)
         else
           throw <| IO.userError "zero-cap policy rejected a BOLD claim"
     }
@@ -531,7 +324,7 @@ def tests : List TestCase :=
           throw <| IO.userError "genesis-wiring policy rejected a capped pool transfer"
     }
   , -- ## Term-level API stability
-    { name := "GP.7.3: term-level API stability (per-resource + applyTrace + corollaries)"
+    { name := "GP.7.3: term-level API stability (per-step facts)"
     , body := do
         let _t1 :
             ∀
@@ -588,24 +381,6 @@ def tests : List TestCase :=
                         LegalKernel.Bridge.gasPoolActor +
                       mBold :=
           @pool_signed_step_drain_le_bold
-        let _t4 :
-            ∀
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction)
-              (h : LegalKernel.Authority.AdmissibleWith verify P d es st)
-              (r : LegalKernel.ResourceId) (sender receiver : LegalKernel.ActorId)
-              (amount : LegalKernel.Amount),
-              st.action = LegalKernel.Authority.Action.transfer r sender receiver amount →
-                sender ≠ LegalKernel.Bridge.gasPoolActor →
-                  LegalKernel.getBalance es.base 0 LegalKernel.Bridge.gasPoolActor ≤
-                    LegalKernel.getBalance
-                      (LegalKernel.Authority.apply_admissible_with verify P d es st h).base 0
-                      LegalKernel.Bridge.gasPoolActor :=
-          @transfer_other_sender_pool_nondecreasing
         let _t5 :
             ∀
               (verify :
@@ -621,120 +396,6 @@ def tests : List TestCase :=
                     (LegalKernel.Authority.apply_admissible_with verify P d es st h).base rLeg
                     LegalKernel.Bridge.gasPoolActor :=
           @pool_nondecreasing_of_does_not_debit
-        let _t6 :
-            ∀
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount)
-              (rLeg : LegalKernel.ResourceId)
-              (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
-              (st.signer = LegalKernel.Bridge.gasPoolActor →
-                  LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
-                    LegalKernel.Bridge.gasPoolActor st.action) →
-                (st.signer ≠ LegalKernel.Bridge.gasPoolActor →
-                    LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
-                      LegalKernel.getBalance
-                        (LegalKernel.Authority.apply_admissible_with verify P d es st h).base
-                        rLeg LegalKernel.Bridge.gasPoolActor) →
-                  LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
-                    LegalKernel.getBalance
-                        (LegalKernel.Authority.apply_admissible_with verify P d es st h).base
-                        rLeg LegalKernel.Bridge.gasPoolActor +
-                      LegalKernel.Bridge.legCap mEth mBold rLeg :=
-          @pool_step_drain_le
-        let _t7 :
-            ∀ (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId)
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
-              (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0 n es' →
-                LegalKernel.getBalance es'.base rLeg LegalKernel.Bridge.gasPoolActor +
-                    n * LegalKernel.Bridge.legCap mEth mBold rLeg ≥
-                  LegalKernel.getBalance es0.base rLeg LegalKernel.Bridge.gasPoolActor :=
-          @pool_drain_bounded_by_action_count_per_resource
-        let _t8 :
-            ∀ (mEth mBold : LegalKernel.Amount)
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
-              (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.PoolBoundedTrace mEth mBold 0 verify P d es0 n es' →
-                LegalKernel.getBalance es'.base 0 LegalKernel.Bridge.gasPoolActor + n * mEth ≥
-                  LegalKernel.getBalance es0.base 0 LegalKernel.Bridge.gasPoolActor :=
-          @pool_drain_bounded_by_action_count
-        let _t9 :
-            ∀ (mEth mBold : LegalKernel.Amount)
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
-              (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.PoolBoundedTrace mEth mBold 1 verify P d es0 n es' →
-                LegalKernel.getBalance es'.base 1 LegalKernel.Bridge.gasPoolActor + n * mBold ≥
-                  LegalKernel.getBalance es0.base 1 LegalKernel.Bridge.gasPoolActor :=
-          @pool_drain_bounded_by_action_count_bold
-        let _t10 :
-            ∀ (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId)
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
-              (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0 n es' →
-                LegalKernel.getBalance es'.base rLeg LegalKernel.Bridge.gasPoolActor ≥
-                  LegalKernel.getBalance es0.base rLeg LegalKernel.Bridge.gasPoolActor -
-                    n * LegalKernel.Bridge.legCap mEth mBold rLeg :=
-          @pool_balance_lower_bound_via_trace_per_resource
-        let _t11 :
-            ∀ (mEth mBold : LegalKernel.Amount)
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
-              (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.PoolBoundedTrace mEth mBold 0 verify P d es0 n es' →
-                LegalKernel.getBalance es'.base 0 LegalKernel.Bridge.gasPoolActor ≥
-                  LegalKernel.getBalance es0.base 0 LegalKernel.Bridge.gasPoolActor - n * mEth :=
-          @pool_balance_lower_bound_via_trace
-        let _t12 :
-            ∀ (mBold : LegalKernel.Amount)
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
-              (es' : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.PoolBoundedTrace 0 mBold 0 verify P d es0 n es' →
-                LegalKernel.getBalance es'.base 0 LegalKernel.Bridge.gasPoolActor ≥
-                  LegalKernel.getBalance es0.base 0 LegalKernel.Bridge.gasPoolActor :=
-          @pool_cannot_drain_when_cap_zero
-        let _t13 :
-            ∀
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P₀ : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount),
-              LegalKernel.Authority.AdmissibleWith verify
-                  (LegalKernel.Authority.AuthorityPolicy.intersect P₀
-                    (LegalKernel.Bridge.gasPoolAuthorityPolicy mEth mBold))
-                  d es st →
-                st.signer = LegalKernel.Bridge.gasPoolActor →
-                  LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
-                    LegalKernel.Bridge.gasPoolActor st.action :=
-          @gasPoolActorAuthorized_of_admissible_intersect
         let _t14 :
             ∀ (rTransfer rOther : LegalKernel.ResourceId) (s : LegalKernel.State)
               (amount : LegalKernel.Amount),
@@ -788,70 +449,6 @@ def tests : List TestCase :=
                         LegalKernel.Bridge.gasPoolActor =
                       LegalKernel.getBalance es.base 1 LegalKernel.Bridge.gasPoolActor :=
           @pool_balance_bold_leg_independent_of_eth_actions
-        let _t17 :
-            (LegalKernel.Authority.PublicKey →
-                ByteArray → LegalKernel.Authority.Signature → Bool) →
-              LegalKernel.Authority.AuthorityPolicy →
-                ByteArray →
-                  LegalKernel.Authority.ExtendedState →
-                    List LegalKernel.Authority.SignedAction →
-                      Option LegalKernel.Authority.ExtendedState :=
-          @applyTrace
-        let _t18 :
-            ∀
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId),
-              (∀ (es : LegalKernel.Authority.ExtendedState)
-                  (st : LegalKernel.Authority.SignedAction),
-                  LegalKernel.Authority.AdmissibleWith verify P d es st →
-                    st.signer = LegalKernel.Bridge.gasPoolActor →
-                      LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
-                        LegalKernel.Bridge.gasPoolActor st.action) →
-                (∀ (es : LegalKernel.Authority.ExtendedState)
-                    (st : LegalKernel.Authority.SignedAction)
-                    (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
-                    st.signer ≠ LegalKernel.Bridge.gasPoolActor →
-                      LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
-                        LegalKernel.getBalance
-                          (LegalKernel.Authority.apply_admissible_with verify P d es st h).base
-                          rLeg LegalKernel.Bridge.gasPoolActor) →
-                  ∀ (es0 es' : LegalKernel.Authority.ExtendedState)
-                    (trace : List LegalKernel.Authority.SignedAction),
-                    LegalKernel.Bridge.applyTrace verify P d es0 trace = Option.some es' →
-                      LegalKernel.getBalance es'.base rLeg LegalKernel.Bridge.gasPoolActor +
-                          List.length trace * LegalKernel.Bridge.legCap mEth mBold rLeg ≥
-                        LegalKernel.getBalance es0.base rLeg LegalKernel.Bridge.gasPoolActor :=
-          @applyTrace_drain_bounded_per_resource
-        let _t19 :
-            ∀
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId),
-              (∀ (es : LegalKernel.Authority.ExtendedState)
-                  (st : LegalKernel.Authority.SignedAction),
-                  LegalKernel.Authority.AdmissibleWith verify P d es st →
-                    st.signer = LegalKernel.Bridge.gasPoolActor →
-                      LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
-                        LegalKernel.Bridge.gasPoolActor st.action) →
-                (∀ (es : LegalKernel.Authority.ExtendedState)
-                    (st : LegalKernel.Authority.SignedAction)
-                    (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
-                    st.signer ≠ LegalKernel.Bridge.gasPoolActor →
-                      LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
-                        LegalKernel.getBalance
-                          (LegalKernel.Authority.apply_admissible_with verify P d es st h).base
-                          rLeg LegalKernel.Bridge.gasPoolActor) →
-                  ∀ (es0 es' : LegalKernel.Authority.ExtendedState)
-                    (trace : List LegalKernel.Authority.SignedAction),
-                    LegalKernel.Bridge.applyTrace verify P d es0 trace = Option.some es' →
-                      LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0
-                        (List.length trace) es' :=
-          @applyTrace_yields_poolBoundedTrace
         let _t20 :
             ∀
               (verify :
@@ -923,63 +520,6 @@ def tests : List TestCase :=
                   (LegalKernel.Authority.apply_admissible_with verify P d es st
                       (LegalKernel.Bridge.BridgeAdmissibleWith.toAdmissibleWith h)).base :=
           @apply_bridge_admissible_with_budget_base_eq_apply
-        let _c1 :
-            ∀ (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId)
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es0 : LegalKernel.Authority.ExtendedState),
-              LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0 0 es0 :=
-          @PoolBoundedTrace.refl
-        let _c2 :
-            ∀ (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId)
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es0 : LegalKernel.Authority.ExtendedState) (n : Nat)
-              (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction),
-              LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0 n es →
-                ∀ (hadm : LegalKernel.Authority.AdmissibleWith verify P d es st),
-                  (st.signer = LegalKernel.Bridge.gasPoolActor →
-                      LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
-                        LegalKernel.Bridge.gasPoolActor st.action) →
-                    (st.signer ≠ LegalKernel.Bridge.gasPoolActor →
-                        LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
-                          LegalKernel.getBalance
-                            (LegalKernel.Authority.apply_admissible_with verify P d es st
-                                hadm).base
-                            rLeg LegalKernel.Bridge.gasPoolActor) →
-                      LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0 (n + 1)
-                        (LegalKernel.Authority.apply_admissible_with verify P d es st hadm) :=
-          @PoolBoundedTrace.step
-        let _c3 :
-            ∀ (mEth mBold : LegalKernel.Amount) (rLeg : LegalKernel.ResourceId)
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es0 : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction)
-              (hadm : LegalKernel.Authority.AdmissibleWith verify P d es0 st),
-              (st.signer = LegalKernel.Bridge.gasPoolActor →
-                  LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
-                    LegalKernel.Bridge.gasPoolActor st.action) →
-                (st.signer ≠ LegalKernel.Bridge.gasPoolActor →
-                    LegalKernel.getBalance es0.base rLeg LegalKernel.Bridge.gasPoolActor ≤
-                      LegalKernel.getBalance
-                        (LegalKernel.Authority.apply_admissible_with verify P d es0 st
-                            hadm).base
-                        rLeg LegalKernel.Bridge.gasPoolActor) →
-                  ∀ (n : Nat) (es' : LegalKernel.Authority.ExtendedState),
-                    LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d
-                        (LegalKernel.Authority.apply_admissible_with verify P d es0 st hadm) n
-                        es' →
-                      LegalKernel.Bridge.PoolBoundedTrace mEth mBold rLeg verify P d es0 (n + 1)
-                        es' :=
-          @PoolBoundedTrace.headStep
         pure ()
     }
   ]

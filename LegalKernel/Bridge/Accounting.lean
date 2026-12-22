@@ -1110,10 +1110,9 @@ the ledger across an entire trace, so the reconciliation hypothesis of
 the pool actor's *outflows* to the sequencer-payout path only.  The
 **per-action outflow cap** half of that constraint is the GP.7.2
 `gasPoolPolicy` / `gasPoolAuthorityPolicy`, and the GP.7.3 drain bound
-(`Bridge/PoolDrainBound.lean`) folds it over a trace: across `n`
-admitted steps the pool's balance falls by at most `n × legCap`
-(`pool_drain_bounded_by_action_count`), restated as the surviving-
-balance floor `pool_balance_lower_bound_via_trace`.  The **full
+(`Bridge/RuntimePoolDrain.lean`) folds it over a runtime trace: across
+`n` logged steps the pool's balance falls by at most `n ×
+pricedDrainCap` (`pool_drain_bounded_on_runtime_trace`).  The **full
 reconciliation-equation closure** — that the live balance stays equal
 to `totalPoolDeposited − payouts` across the whole trace (not merely
 bounded) — is not proved; the GP.7.3 bound supplies its
@@ -1211,9 +1210,9 @@ theorem depositWithFee_pool_credit_matches_ledger_delta
     inflow side, established here by `totalPoolDeposited_step_eq` +
     `depositWithFee_pool_credit_matches_ledger_delta`) and decrease via
     sequencer payouts (the `poolPayouts` term).  GP.7.3's
-    `pool_balance_lower_bound_via_trace` delivers the **outflow-cap**
-    half — the pool's balance falls by at most `n × legCap` over `n`
-    admitted steps — which is the floor this reconciliation refines, not
+    `pool_drain_bounded_on_runtime_trace` delivers the **outflow-cap**
+    half — the pool's balance falls by at most `n × pricedDrainCap` over
+    `n` logged steps — which is the floor this reconciliation refines, not
     the equation itself.  Under that constraint
     the pool can never pay out more than has been deposited:
     `poolPayouts ≤ totalPoolDeposited`, i.e. the pool is always
@@ -1456,7 +1455,7 @@ theorem depositWithFee_admissible_pool_credit_matches_ledger
     `pool_balance_eq_totalPoolDeposited_minus_payouts`, it discharges a
     real proof obligation about the admitted step rather than rearranging
     a hypothesis.  The complementary outflow discipline GP.7.3's
-    `pool_balance_lower_bound_via_trace` caps (the sequencer payouts)
+    `pool_drain_bounded_on_runtime_trace` caps (the sequencer payouts)
     and the non-deposit actions' preservation are the GP.7.2
     `gasPoolPolicy`'s remit, once `gasPoolActor` (GP.7.1) is reserved. -/
 theorem pool_solvency_preserved_by_admitted_depositWithFee
