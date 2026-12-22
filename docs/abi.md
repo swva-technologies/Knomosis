@@ -2755,9 +2755,9 @@ count stated:
     `DoubleApplyConcatBadCount(uint64 declared, uint64 expected)`
     (added by audit-3; rejects malformed
     `_runDoubleApplyFromConcat` blobs).
-  * `KnomosisIdentityRegistry` (6):
+  * `KnomosisIdentityRegistry` (5):
     `PubkeyAddressMismatch(address expected, address derived)`,
-    `WrongPubkeyLength(uint256 actual)`, `NotEip1271Conforming`,
+    `WrongPubkeyLength(uint256 actual)`,
     `AlreadyRegistered(address actor)`,
     `NotRegistered(address actor)`, `ZeroVersionTag`.
   * `KnomosisSequencerStake` (10): `NotSequencer`,
@@ -3595,8 +3595,7 @@ deposit events translate to no action, per the Lean-mirror default):
         64-byte uncompressed point, because that is what hashes to the
         registrant's address; the L1 decoder compresses it and refuses
         any other length.
-  * `RegisteredEIP1271(address indexed actor, address contractSigner)`
-    and `Revoked(address indexed actor)` → no L2 action today.  Key
+  * `Revoked(address indexed actor)` → no L2 action today.  Key
     revocation moves to the L1 queue (plan units DA.6a to DA.6c).
 
 The ABI selector + topic-hash pin lives in
@@ -3656,7 +3655,7 @@ load-bearing entries:
   * `docs/dev_history/ethereum_workstream_g_plan.md` (this WG.3
     deliverable's engineering plan).
   * `docs/extraction_notes.md` §2 (Ethereum trust assumptions
-    TA-2.1 – TA-2.5).
+    TA-2.1 – TA-2.4).
   * `solidity/README.md` (operator-facing developer guide for the
     L1 contracts).
   * `LegalKernel/Bridge/*.lean` (Lean-side surfaces).

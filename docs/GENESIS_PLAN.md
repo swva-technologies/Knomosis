@@ -5976,10 +5976,9 @@ the dispute pipeline, the sequencer-stake escrow, and (under
 Workstream H) the interactive fault-proof game.  L2 carries the
 Lean kernel + non-TCB law layer + the bridge state.
 
-**Trust-model delta.**  The integration introduces five operational
+**Trust-model delta.**  The integration introduces four operational
 trust assumptions (EUF-CMA secp256k1, keccak256 collision-
-resistance, L1 finality, Solidity-contract correctness, EIP-1271
-contract correctness) and adds **zero** Lean-level axioms.  Every
+resistance, L1 finality, Solidity-contract correctness) and adds **zero** Lean-level axioms.  Every
 new opaque (`eip712Wrap`, etc.) ships as `opaque`, not `axiom`;
 `#print axioms` on every Workstream-E theorem returns a subset of
 `[propext, Classical.choice, Quot.sound]`.
@@ -6119,19 +6118,6 @@ to the relevant theorems.
     `initialize` / no admin role (§15D.8.2).  *Compiler pin:*
     `foundry.toml` pins `solc_version = "0.8.36"` with
     `evm_version = "shanghai"` and `via_ir = true`.
-  * **TA-2.5 EIP-1271 contract correctness.**  *Statement:* for
-    every smart-contract wallet `W` the deployment admits, `W`'s
-    `isValidSignature(bytes32 hash, bytes signature)` callback
-    returns the canonical `0x1626ba7e` magic value iff the
-    wallet's intent-set permits the signed message.  *Realised
-    by:* the `KnomosisIdentityRegistry.registerEIP1271` entry
-    point (`solidity/src/contracts/KnomosisIdentityRegistry.sol`),
-    which probes `isValidSignature(bytes32(0), "")` for the
-    canonical magic / explicit-invalid response at registration
-    time.  *Consumes:* the deployment-level guarantee that
-    contract-signed actions are user-authorised.  No Lean
-    theorem directly consumes TA-2.5; the assumption is fully
-    deployment-side.
 
 Cross-references: each assumption gets a `TA-2.X` block in
 `docs/extraction_notes.md` §2.X naming the exact `opaque` /
@@ -6608,11 +6594,11 @@ full per-contract inventory lives in `solidity/README.md` and
     `KnomosisBridge.revertToPriorRoot(...)` and
     `KnomosisSequencerStake.slash(...)`.
   * `KnomosisIdentityRegistry.sol` (E.3) — Mirror of the Lean
-    `KeyRegistry`.  Two register entry points: `registerECDSA`
+    `KeyRegistry`.  One register entry point, `registerECDSA`
     (verifies `keccak256(pubkey)[12:] == msg.sender` to prevent
-    front-running) and `registerEIP1271` (probes contract
-    wallets' `isValidSignature` callback for canonical
-    response).
+    front-running).  Contract wallets need no registration: they
+    act through the L1 forced-inclusion queue, which authorises an
+    entry by its caller's address (plan units DA.6a to DA.6c).
   * `KnomosisSequencerStake.sol` (E.4) — Sequencer's L1-bond
     escrow.  Slashable on upheld disputes:
     `slashRatioBps * stake / 10_000` goes to the challenger,
@@ -6802,9 +6788,10 @@ workstream.
      (`1-of-anyone-honest` replaces `M-of-N-adjudicators-
      honest`).  Cross-reference: §15B and
      `docs/dev_history/fault_proof_migration_plan.md`.
-  4. **ERC-4337 account abstraction.**  EIP-1271 (TA-2.5) is
-     in scope (smart-contract wallets); ERC-4337's
-     `UserOperation` envelope is not.  A future workstream
+  4. **ERC-4337 account abstraction.**  Smart-contract
+     wallets are in scope through the L1 forced-inclusion queue
+     (plan units DA.6a to DA.6c); ERC-4337's `UserOperation`
+     envelope is not.  A future workstream
      can add a parallel signing surface that wraps
      `UserOperation` over the existing EIP-712 envelope.
   5. **Cross-rollup interop.**  The `deploymentId` already

@@ -586,12 +586,10 @@ adding them requires a new dispute-verifier deployment + migration.
 
 ### `KnomosisIdentityRegistry.sol` (E.3)
 
-Mirror of the Lean `KeyRegistry` (Authority/Identity.lean). Two
-register entry points: `registerECDSA` for EOAs (verifies
+Mirror of the Lean `KeyRegistry` (Authority/Identity.lean). One
+register entry point, `registerECDSA` (verifies
 `keccak256(pubkey)[12:] == msg.sender` for front-running
-protection); `registerEIP1271` for contract signers (probes
-`isValidSignature(bytes32(0), "")` for the canonical magic /
-explicit-invalid response).
+protection).
 
 ### `KnomosisSequencerStake.sol` (E.4)
 

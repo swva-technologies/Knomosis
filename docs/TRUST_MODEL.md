@@ -57,7 +57,7 @@ same discipline.
 | You trust | Why, today | Removed by |
 |---|---|---|
 | **The sequencer to publish its log** | L1 receives only `(stateCommit, actionsRoot)` per batch.  Without the sequencer's log nobody can reconstruct the state or dispute a root. | DA.3–DA.5 (actions posted in EIP-4844 blobs and reconstructed from L1 plus a beacon endpoint), DA.9 (this line rewritten to blob retention and the KZG assumptions) |
-| **The sequencer to include your transaction** | There is no forced-inclusion queue and no escape hatch. | DA.6a–c (forced inclusion with a D-block deadline), DA.7a–b (exit mode against the last confirmed root) |
+| **The sequencer to include your transaction** | There is no forced-inclusion queue and no escape hatch.  So a contract wallet, which has no key to sign with, cannot act on L2 yet, and `KnomosisIdentityRegistry.revoke()` does not disable a key on L2 (register REM-03). | DA.6a–c (forced inclusion with a D-block deadline; an entry is authorised by its L1 caller, contract wallets and key revocation included), DA.7a–b (exit mode against the last confirmed root) |
 
 ## The dispute game
 

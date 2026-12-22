@@ -137,8 +137,7 @@ pub struct WatcherConfig {
     /// `DepositInitiated`.
     pub bridge_contract: EthAddress,
     /// The identity-registry contract address whose logs we
-    /// filter for `RegisteredECDSA` / `RegisteredEIP1271` /
-    /// `Revoked`.
+    /// filter for `RegisteredECDSA` / `Revoked`.
     pub identity_registry_contract: EthAddress,
     /// L1 confirmation depth.  Events are only processed after
     /// reaching this many blocks of confirmation.  Default 12

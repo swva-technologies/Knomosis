@@ -48,8 +48,7 @@
 //!      - Look up existing `ActorId`.
 //!      - Emit `Action::ReplaceKey { actor: existing_id, new_key: pk }`.
 //!      - Do NOT bump the address book counter.
-//!   3. **No-op** (event is Revoked, RegisteredEIP1271 or
-//!      DepositInitiated):
+//!   3. **No-op** (event is Revoked or DepositInitiated):
 //!      - Return `None`.
 //!      - Address book unchanged.
 //!
@@ -178,12 +177,6 @@ pub fn preview_ingest(
         IngestedEvent::RegisteredEcdsa { actor, pubkey, .. } => {
             let pk = PublicKey::from_bytes(pubkey);
             preview_registration(book, actor, pk, current_nonce)
-        }
-        IngestedEvent::RegisteredEip1271 { .. } => {
-            // A contract has no secp256k1 key, so there is nothing to
-            // register that the L2 verifier could check a signature
-            // against; admission refuses any key that is not 33 bytes.
-            Translated::NoAction
         }
         IngestedEvent::Revoked { .. } => {
             // `Bridge.Ingest.ingest` returns `none` for revocations
@@ -739,23 +732,6 @@ mod tests {
         let result = ingest(&mut book, &event, 0);
         assert!(result.is_none(), "BOLD fee-split deposit -> NoAction");
         assert!(book.is_empty());
-    }
-
-    /// `RegisteredEIP1271` registers nothing on L2 and leaves the
-    /// address book alone.
-    #[test]
-    fn eip1271_registration_is_no_action() {
-        let mut book = AddressBook::new();
-        let actor = EthAddress::from_bytes(&[4u8; 20]).unwrap();
-        let event = IngestedEvent::RegisteredEip1271 {
-            actor,
-            contract_signer: EthAddress::from_bytes(&[5u8; 20]).unwrap(),
-            block_number: 1,
-            tx_hash: [0; 32],
-            log_index: 0,
-        };
-        assert!(ingest(&mut book, &event, 0).is_none());
-        assert_eq!(book.lookup(&actor), None);
     }
 
     /// The signer of every emitted UnsignedAction is the bridge

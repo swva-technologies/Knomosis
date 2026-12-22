@@ -531,12 +531,12 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
         if (expectedSignerAddr == address(0)) return VERDICT_INCONCLUSIVE;
 
         // Look up the supplied address in the identity registry.
-        // If unregistered or wrong kind, return INCONCLUSIVE — the
+        // If unregistered, return INCONCLUSIVE — the
         // dispute filer either provided the wrong address or the
         // signer hasn't registered yet.
         IKnomosisIdentityRegistry.IdentityRecord memory rec =
             IKnomosisIdentityRegistry(identityRegistry).lookup(expectedSignerAddr);
-        if (rec.kind != IKnomosisIdentityRegistry.SignerKind.ECDSA_EOA) {
+        if (rec.pubkey.length == 0) {
             return VERDICT_INCONCLUSIVE;
         }
 

@@ -26,19 +26,18 @@
 //!
 //! ## Event signatures and topics
 //!
-//! The four event signatures the ingestor cares about, together
+//! The event signatures the ingestor cares about, together
 //! with their `keccak256` topic hashes (computed at construction
 //! time via `EventTopic::compute`):
 //!
 //!   * `RegisteredECDSA(address indexed actor, bytes pubkey)`
-//!   * `RegisteredEIP1271(address indexed actor, address contractSigner)`
 //!   * `Revoked(address indexed actor)`
 //!   * `DepositInitiated(address indexed depositor, uint64 indexed resourceId, address token, uint256 amount, uint64 depositorNonce, bytes32 receiptHash)`
 //!
 //! ## ABI decoding
 //!
 //! The implementation hand-rolls a minimal Ethereum ABI decoder
-//! covering exactly the field types the four events use:
+//! covering exactly the field types the events use:
 //!
 //!   * `address` — 32 bytes, left-padded.
 //!   * `bytes32` — 32 bytes, no padding.
@@ -68,13 +67,6 @@ pub type TopicHash = [u8; 32];
 pub const REGISTERED_ECDSA_TOPIC: TopicHash = [
     0xce, 0x31, 0xc5, 0x0c, 0x89, 0x2e, 0x89, 0x43, 0x2f, 0x74, 0x80, 0x0e, 0x82, 0x6e, 0x0b, 0xb0,
     0x76, 0xfe, 0x2a, 0x8b, 0x7d, 0xc9, 0x4c, 0xdc, 0xb4, 0x00, 0x48, 0x03, 0xab, 0x13, 0x71, 0x91,
-];
-
-/// Compile-time-pinned `keccak256` topic-0 hash for
-/// `RegisteredEIP1271(address,address)`.
-pub const REGISTERED_EIP1271_TOPIC: TopicHash = [
-    0x29, 0xd3, 0x16, 0xd1, 0xee, 0xe1, 0x86, 0x06, 0x1e, 0x97, 0x88, 0x0a, 0xfb, 0xfe, 0xb6, 0xc0,
-    0xbc, 0x62, 0x7f, 0x65, 0x15, 0x8f, 0xea, 0x15, 0x61, 0x80, 0x3e, 0x2a, 0xf9, 0xbd, 0xe7, 0x06,
 ];
 
 /// Compile-time-pinned `keccak256` topic-0 hash for `Revoked(address)`.
@@ -160,13 +152,11 @@ pub struct RawLog {
     pub log_index: u64,
 }
 
-/// One of the four Knomosis-recognised event topics.
+/// One of the Knomosis-recognised event topics.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EventTopic {
     /// `RegisteredECDSA(address indexed actor, bytes pubkey)`.
     RegisteredEcdsa,
-    /// `RegisteredEIP1271(address indexed actor, address contractSigner)`.
-    RegisteredEip1271,
     /// `Revoked(address indexed actor)`.
     Revoked,
     /// `DepositInitiated(address indexed depositor, uint64 indexed
@@ -197,7 +187,6 @@ impl EventTopic {
     pub const fn signature(self) -> &'static str {
         match self {
             Self::RegisteredEcdsa => "RegisteredECDSA(address,bytes)",
-            Self::RegisteredEip1271 => "RegisteredEIP1271(address,address)",
             Self::Revoked => "Revoked(address)",
             Self::DepositInitiated => {
                 // Note: this matches the canonical encoding of the
@@ -237,7 +226,6 @@ impl EventTopic {
     pub const fn hash(self) -> TopicHash {
         match self {
             Self::RegisteredEcdsa => REGISTERED_ECDSA_TOPIC,
-            Self::RegisteredEip1271 => REGISTERED_EIP1271_TOPIC,
             Self::Revoked => REVOKED_TOPIC,
             Self::DepositInitiated => DEPOSIT_INITIATED_TOPIC,
             Self::DepositWithFeeInitiated => DEPOSIT_WITH_FEE_INITIATED_TOPIC,
@@ -249,12 +237,11 @@ impl EventTopic {
     /// recognised.  Used by the decoder to dispatch on `topics[0]`.
     #[must_use]
     pub fn from_hash(hash: &TopicHash) -> Option<Self> {
-        // Iterate; the six variants make this O(6) hashes per
+        // Iterate; the five variants make this O(5) hashes per
         // log decode — at L1 block rates (`< 100` logs/block in
         // practice) this is negligible.
         for variant in [
             Self::RegisteredEcdsa,
-            Self::RegisteredEip1271,
             Self::Revoked,
             Self::DepositInitiated,
             Self::DepositWithFeeInitiated,
@@ -287,22 +274,6 @@ pub enum IngestedEvent {
         /// contract logs the 64-byte uncompressed point;
         /// [`decode_event`] compresses it.
         pubkey: Vec<u8>,
-        /// L1 block number.
-        block_number: u64,
-        /// L1 transaction hash.
-        tx_hash: TopicHash,
-        /// Log index within the transaction.
-        log_index: u64,
-    },
-    /// `RegisteredEIP1271` — a smart-contract signer registered.
-    /// Translates to no Knomosis action: a contract has no
-    /// secp256k1 key, so there is nothing to register that the L2
-    /// verifier could check a signature against.
-    RegisteredEip1271 {
-        /// The Ethereum address that registered.
-        actor: EthAddress,
-        /// The contract signer's address.
-        contract_signer: EthAddress,
         /// L1 block number.
         block_number: u64,
         /// L1 transaction hash.
@@ -427,12 +398,6 @@ impl IngestedEvent {
                 log_index,
                 ..
             }
-            | Self::RegisteredEip1271 {
-                block_number,
-                tx_hash,
-                log_index,
-                ..
-            }
             | Self::Revoked {
                 block_number,
                 tx_hash,
@@ -465,7 +430,6 @@ impl IngestedEvent {
     pub fn variant_name(&self) -> &'static str {
         match self {
             Self::RegisteredEcdsa { .. } => "RegisteredECDSA",
-            Self::RegisteredEip1271 { .. } => "RegisteredEIP1271",
             Self::Revoked { .. } => "Revoked",
             Self::DepositInitiated { .. } => "DepositInitiated",
             Self::DepositWithFeeInitiated { .. } => "DepositWithFeeInitiated",
@@ -716,26 +680,6 @@ pub fn decode_event(log: &RawLog) -> Result<Option<IngestedEvent>, DecodeError> 
                 log_index: log.log_index,
             }))
         }
-        EventTopic::RegisteredEip1271 => {
-            // Topics: [signature_hash, actor].  Data: address contractSigner (padded).
-            if log.topics.len() != 2 {
-                return Err(DecodeError::TopicCountMismatch {
-                    event: "RegisteredEIP1271",
-                    expected: 2,
-                    actual: log.topics.len(),
-                });
-            }
-            let actor = decode_abi_address(&log.topics[1], "topic 1")?;
-            let slot = read_slot(&log.data, 0)?;
-            let contract_signer = decode_abi_address(&slot, "data offset 0")?;
-            Ok(Some(IngestedEvent::RegisteredEip1271 {
-                actor,
-                contract_signer,
-                block_number: log.block_number,
-                tx_hash: log.tx_hash,
-                log_index: log.log_index,
-            }))
-        }
         EventTopic::Revoked => {
             // Topics: [signature_hash, actor].  Data: empty.
             if log.topics.len() != 2 {
@@ -871,11 +815,10 @@ mod tests {
         out
     }
 
-    /// The six enumerated event topics.  Single source of truth for
+    /// The five enumerated event topics.  Single source of truth for
     /// the topic-iterating tests below.
-    const ALL_TOPICS: [EventTopic; 6] = [
+    const ALL_TOPICS: [EventTopic; 5] = [
         EventTopic::RegisteredEcdsa,
-        EventTopic::RegisteredEip1271,
         EventTopic::Revoked,
         EventTopic::DepositInitiated,
         EventTopic::DepositWithFeeInitiated,

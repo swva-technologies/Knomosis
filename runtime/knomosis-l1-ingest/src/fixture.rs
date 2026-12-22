@@ -39,8 +39,10 @@
 //!
 //! ```text
 //!   offset    size   field
-//!   0         1      event tag (0=RegisteredEcdsa, 1=RegisteredEip1271,
-//!                                2=Revoked, 3=DepositInitiated)
+//!   0         1      event tag (0=RegisteredEcdsa, 1=Revoked,
+//!                                2=DepositInitiated,
+//!                                3=DepositWithFeeInitiated,
+//!                                4=AmmDisabled)
 //!   1         8      block_number (BE)
 //!   9         32     tx_hash
 //!   41        8      log_index (BE)
@@ -51,7 +53,6 @@
 //!
 //!   * **RegisteredEcdsa**: 20-byte actor + 4-byte pubkey length
 //!     (BE) + pubkey bytes.
-//!   * **RegisteredEip1271**: 20-byte actor + 20-byte contract_signer.
 //!   * **Revoked**: 20-byte actor.
 //!   * **DepositInitiated**: 20-byte depositor + 8-byte resource_id +
 //!     20-byte token + 32-byte amount + 8-byte nonce + 32-byte receipt_hash.
@@ -69,11 +70,10 @@ use knomosis_amount::Amount;
 
 /// Tag bytes for the event variants in the fixture input format.
 const EVENT_TAG_REGISTERED_ECDSA: u8 = 0;
-const EVENT_TAG_REGISTERED_EIP1271: u8 = 1;
-const EVENT_TAG_REVOKED: u8 = 2;
-const EVENT_TAG_DEPOSIT_INITIATED: u8 = 3;
-const EVENT_TAG_DEPOSIT_WITH_FEE: u8 = 4;
-const EVENT_TAG_AMM_DISABLED: u8 = 5;
+const EVENT_TAG_REVOKED: u8 = 1;
+const EVENT_TAG_DEPOSIT_INITIATED: u8 = 2;
+const EVENT_TAG_DEPOSIT_WITH_FEE: u8 = 3;
+const EVENT_TAG_AMM_DISABLED: u8 = 4;
 
 /// Defensive bound on the address-book length field decoded
 /// from a fixture input.  Production bridges have ≤ ~10k
@@ -157,20 +157,6 @@ pub fn encode_input(input: &FixtureInput) -> Result<Vec<u8>, FixtureError> {
                 .map_err(|_| FixtureError::Overflow(format!("pubkey len {}", pubkey.len())))?;
             out.extend_from_slice(&len_u32.to_be_bytes());
             out.extend_from_slice(pubkey);
-        }
-        IngestedEvent::RegisteredEip1271 {
-            actor,
-            contract_signer,
-            block_number,
-            tx_hash,
-            log_index,
-        } => {
-            out.push(EVENT_TAG_REGISTERED_EIP1271);
-            out.extend_from_slice(&block_number.to_be_bytes());
-            out.extend_from_slice(tx_hash);
-            out.extend_from_slice(&log_index.to_be_bytes());
-            out.extend_from_slice(actor.as_bytes());
-            out.extend_from_slice(contract_signer.as_bytes());
         }
         IngestedEvent::Revoked {
             actor,
@@ -331,7 +317,6 @@ fn decode_event(bytes: &[u8], cursor: &mut usize) -> Result<IngestedEvent, Fixtu
     if !matches!(
         tag,
         EVENT_TAG_REGISTERED_ECDSA
-            | EVENT_TAG_REGISTERED_EIP1271
             | EVENT_TAG_REVOKED
             | EVENT_TAG_DEPOSIT_INITIATED
             | EVENT_TAG_DEPOSIT_WITH_FEE
@@ -355,19 +340,6 @@ fn decode_event(bytes: &[u8], cursor: &mut usize) -> Result<IngestedEvent, Fixtu
             Ok(IngestedEvent::RegisteredEcdsa {
                 actor: EthAddress(actor),
                 pubkey,
-                block_number,
-                tx_hash,
-                log_index,
-            })
-        }
-        EVENT_TAG_REGISTERED_EIP1271 => {
-            let mut actor = [0u8; 20];
-            actor.copy_from_slice(read_bytes(bytes, cursor, 20)?);
-            let mut contract = [0u8; 20];
-            contract.copy_from_slice(read_bytes(bytes, cursor, 20)?);
-            Ok(IngestedEvent::RegisteredEip1271 {
-                actor: EthAddress(actor),
-                contract_signer: EthAddress(contract),
                 block_number,
                 tx_hash,
                 log_index,
@@ -1010,25 +982,6 @@ mod tests {
             },
             address_book: vec![(EthAddress::from_bytes(&[0x01; 20]).unwrap(), 1)],
             current_nonce: 1000,
-        };
-        let encoded = encode_input(&input).unwrap();
-        let decoded = decode_input(&encoded).unwrap();
-        assert_eq!(decoded, input);
-    }
-
-    /// `RegisteredEip1271` input round-trips.
-    #[test]
-    fn registered_eip1271_round_trip() {
-        let input = FixtureInput {
-            event: IngestedEvent::RegisteredEip1271 {
-                actor: EthAddress::from_bytes(&[0x11; 20]).unwrap(),
-                contract_signer: EthAddress::from_bytes(&[0x22; 20]).unwrap(),
-                block_number: 400,
-                tx_hash: [0x33; 32],
-                log_index: 1,
-            },
-            address_book: vec![(EthAddress::from_bytes(&[0xab; 20]).unwrap(), 1)],
-            current_nonce: 7,
         };
         let encoded = encode_input(&input).unwrap();
         let decoded = decode_input(&encoded).unwrap();

@@ -26,14 +26,13 @@
 //!   2. Two distinct first-time registrations (ids 4 + 5).
 //!   3. First-time + rotation (`RegisterIdentity` then
 //!      `ReplaceKey` for the same address).
-//!   4. `RegisteredEIP1271` → no action (a contract has no key).
-//!   5. `Revoked` → `None`.
-//!   6. `DepositInitiated` → `None`.
-//!   7. Edge: empty pubkey (RegisteredECDSA with `pubkey = []`).
-//!   8. Edge: max-realistic pubkey (33-byte SEC1-compressed).
-//!   9. Edge: large nonce (near `u64::MAX`).
-//!   10. Edge: large address book (16 entries) prior to a fresh
-//!       registration that bumps to id 20 (ids 4..19 pre-assigned).
+//!   4. `Revoked` → `None`.
+//!   5. `DepositInitiated` → `None`.
+//!   6. Edge: empty pubkey (RegisteredECDSA with `pubkey = []`).
+//!   7. Edge: max-realistic pubkey (33-byte SEC1-compressed).
+//!   8. Edge: large nonce (near `u64::MAX`).
+//!   9. Edge: large address book (16 entries) prior to a fresh
+//!      registration that bumps to id 20 (ids 4..19 pre-assigned).
 
 use std::env;
 use std::path::PathBuf;
@@ -157,28 +156,7 @@ fn main() {
     }
 
     // ---------------------------------------------------------------
-    // Case 4: RegisteredEIP1271 → None
-    // ---------------------------------------------------------------
-    {
-        let mut book = AddressBook::new();
-        let event = IngestedEvent::RegisteredEip1271 {
-            actor: EthAddress::from_bytes(&[0x06; 20]).unwrap(),
-            contract_signer: EthAddress::from_bytes(&[0x07; 20]).unwrap(),
-            block_number: 400,
-            tx_hash: [0x05; 32],
-            log_index: 0,
-        };
-        let input = FixtureInput {
-            event: event.clone(),
-            address_book: snapshot(&book),
-            current_nonce: 0,
-        };
-        let expected = ingest(&mut book, &event, 0);
-        push_record(&mut fixture, &input, expected.as_ref());
-    }
-
-    // ---------------------------------------------------------------
-    // Case 5: Revoked → None
+    // Case 4: Revoked → None
     // ---------------------------------------------------------------
     {
         let mut book = AddressBook::new();
@@ -198,7 +176,7 @@ fn main() {
     }
 
     // ---------------------------------------------------------------
-    // Case 6: DepositInitiated → None
+    // Case 5: DepositInitiated → None
     // ---------------------------------------------------------------
     {
         let mut book = AddressBook::new();
@@ -223,7 +201,7 @@ fn main() {
     }
 
     // ---------------------------------------------------------------
-    // Case 7: empty pubkey
+    // Case 6: empty pubkey
     // ---------------------------------------------------------------
     {
         let mut book = AddressBook::new();
@@ -244,7 +222,7 @@ fn main() {
     }
 
     // ---------------------------------------------------------------
-    // Case 8: 33-byte SEC1-compressed pubkey (the realistic size)
+    // Case 7: 33-byte SEC1-compressed pubkey (the realistic size)
     // ---------------------------------------------------------------
     {
         let mut book = AddressBook::new();
@@ -269,7 +247,7 @@ fn main() {
     }
 
     // ---------------------------------------------------------------
-    // Case 9: large nonce near u64::MAX
+    // Case 8: large nonce near u64::MAX
     // ---------------------------------------------------------------
     {
         let mut book = AddressBook::new();
@@ -291,7 +269,7 @@ fn main() {
     }
 
     // ---------------------------------------------------------------
-    // Case 10: large address book (16 entries) + fresh registration
+    // Case 9: large address book (16 entries) + fresh registration
     // ---------------------------------------------------------------
     {
         let mut book = AddressBook::new();
