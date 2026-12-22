@@ -51,17 +51,17 @@ callable only by whoever's turn it is.
 
 **What a responding party submits** is a deduplicating pre-root
 multiproof: the step's frontier (every cell it touches, with that
-cell's proven pre-value) plus ONE shared sibling list.  Four operator-
+cell's proven pre-value) plus ONE proof for all of them.  Four operator-
 visible consequences.  The bundle's ORDER does not matter — the
 verifier sorts, so a terminate cannot fail on a formatting question.
 A cell the step writes twice (a self-transfer) is opened once, so the
-responsible party is not charged for a redundant walk.  The wire's
-length is fixed by the cell set, so a truncated proof reverts with a
+responsible party is not charged for a redundant walk.  The proof's
+shape is fixed by the cell set, so a truncated proof reverts with a
 named error rather than being padded out and walked to a wrong root.
 And the budget-policy cell is in every frontier: a step whose log index
 crosses a multiple of the committed epoch length advances the epoch.  `knomosis
 export-terminate-bundle` emits exactly this shape (`opened_cells`,
-`gap_mask_hex`, `siblings_hex`) and the observer forwards it.
+`proof`) and the observer forwards it.
 
 The evidence is a corpus column on both stacks: `multiProofGoldens`
 carries, per probe, the pre-root, the action, the frontier, the wire,

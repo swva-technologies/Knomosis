@@ -518,10 +518,10 @@ round trip (see §9.3).
 | Auto-trigger close (first branch, ETH, in shutdown) | 53 745 | 64 | ~$4.8 |
 | Auto-trigger close (last branch, rETH, in shutdown) | 69 001 | 64 | ~$6.2 |
 | Auto-trigger probe (no shutdown — reverts) | 47 205 | 64 | ~$4.2 |
-| `executeStepToRootMulti` (terminal step, 4 distinct cells + policy) | 764 861 | 9 368 | ~$68.8 |
-| `executeStepToRootMulti` (terminal step, one cell deduped to four) | 633 299 | 8 656 | ~$57.0 |
+| `executeStepToRootMulti` (terminal step, 4 distinct cells + policy) | 261 799 | 9 800 | ~$23.6 |
+| `executeStepToRootMulti` (terminal step, one cell deduped to four) | 230 606 | 9 064 | ~$20.8 |
 | `submitStateRoot` (one batched record; amortise over the batch size) | 241 085 | 1 368 | ~$21.7 |
-| `terminateOnSingleStep` (action inclusion proof + adjudicated step) | 1 206 501 | 13 192 | ~$108.6 |
+| `terminateOnSingleStep` (action inclusion proof + adjudicated step) | 467 416 | 14 964 | ~$42.1 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 9.3 Cost-structure observations
@@ -626,7 +626,7 @@ concentrate more actions under one bond.
 
 **The dispute path is priced separately and paid only when a batch is
 disputed.**  The measured `terminateOnSingleStep_withInclusion` row —
-1 206 501 gas ≈ $108.6 — is the terminal transaction of a batch
+467 416 gas ≈ $42.1 — is the terminal transaction of a batch
 dispute: the disputed action re-derived as its signature-bound leaf,
 verified by inclusion against the batch's submitted actions root, its
 SIGNATURE verified against the signer's registered key, and the whole
@@ -637,9 +637,8 @@ the game's bond economics (§`deployment_parameters.md`) make the
 loser fund the winner, so the expected cost of DEFENDING a correct
 batch is the bond's opportunity cost, not the gas.
 
-The row moved +187 216 gas (+18.4%) when Workstream F-A added the
-signature check, and the increase is the check itself rather than
-overhead around it: a 256-level SMT walk opening the signer's
+Part of the row is Workstream F-A's signature check: a proof
+opening the signer's
 registry cell against the disputed range's pre-root, a MODEXP call
 decompressing the SEC1 key, `ecrecover` over the digest, and the
 canonical §8.8.5 sign-input rebuilt on-chain from the packed action

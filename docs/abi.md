@@ -3019,11 +3019,11 @@ contract `docs/api/gateway.openapi.yaml` and
     contracts (the Workstream-E five, E.1 – E.5; the
     Workstream-H/SB fault-proof five, §15.1; and the GP.11.10
     `KnomosisAmmDisasterRecoveryMultisig`).
-  * `solidity/src/lib/*.sol` — the 16 cross-cutting libraries:
+  * `solidity/src/lib/*.sol` — the 15 cross-cutting libraries:
     `ActionsRoot`, `AmmMath`, `CBEDecode`, `CBEEncode`, `CREATE3`,
-    `KnomosisChainId`, `KnomosisEip712`, `LogChain`, `Secp256k1`,
-    `SignInput`, `SmtCellVerifier`, `SmtMultiVerifier`,
-    `SmtVerifier`, `StepPlan`, `StepVMMerkle`, `StepWrites`.
+    `KnomosisChainId`, `KnomosisEip712`, `LogChain`,
+    `PolicyTableDecode`, `Secp256k1`, `SignInput`, `SmtMultiVerifier`, `SmtVerifier`, `StepPlan`,
+    `StepWrites`.
   * Genesis Plan §8.7 (Persistence and Logging)
   * Genesis Plan §8.8 (Canonical Encoding)
   * Genesis Plan §13.2 (Repository Layout — for the file paths above)
@@ -3069,18 +3069,16 @@ as re-cut by Workstream SB (batched submission):
 
 Plus the cross-cutting libraries:
 
-  * `solidity/src/lib/StepVMMerkle.sol` — Per-cell Merkle
-    proof verification for the L1 step VM.
+  * `solidity/src/lib/SmtMultiVerifier.sol` — The state tree's hashes
+    and its multiproof verifier.
   * `solidity/src/lib/ActionsRoot.sol` — The per-batch actions-root
-    tree (the cell-SMT family instantiated at `K = V = bytes32`):
+    tree (the state tree's hashes over per-action keys):
     key derivation, the signature-bound leaf commit, the inclusion
     verifier, and the genesis chain seed.  Lean mirror:
     `LegalKernel.FaultProof.ActionsRoot`; corpus:
     `actions_root.json`.
   * `solidity/src/lib/LogChain.sol` — The batched submission hash
-    chain (`nextEntryHash`) and the unsigned action-triple commit
-    (`actionCommit`, the prefix construction the batch leaf
-    extends).  Corpus: `batch_chain.json`.
+    chain (`nextEntryHash`).  Corpus: `batch_chain.json`.
 
 All contracts immutable per Workstream-E §20 discipline.
 
@@ -3125,9 +3123,8 @@ All contracts immutable per Workstream-E §20 discipline.
     `keccak256(abi.encode(bytes32(0), genesisStateCommit, bytes32(0)))`
     = `ActionsRoot.genesisChainSeed`).
 
-    `actionsRoot` is the SMT root over the batch's per-action
-    SIGNATURE-BOUND commitments (the cell-SMT family verbatim, depth
-    256): entry `n`'s key is
+    `actionsRoot` is the root over the batch's per-action
+    SIGNATURE-BOUND commitments, in the state tree's format: entry `n`'s key is
     `keccak256("knomosis.actionsRoot" ‖ uint64BE n)` and its leaf
     value is `keccak256(uint8 kind ‖ uint64BE signer ‖ fields ‖ sig)`
     with the FIXED 65-byte signature suffix (ruling R7).  Lean
@@ -3173,7 +3170,7 @@ All contracts immutable per Workstream-E §20 discipline.
     Rust mirrors, instead of charging the responder for a move the
     game could never absorb).
   * `respondToMidpoint(uint256 gameId, bool agree)`
-  * `terminateOnSingleStep(uint256 gameId, uint8 actionKind, bytes actionFields, uint64 signer, bytes actionSig, bytes actionProof, OpenedCell[] opened, bytes gapMask, bytes siblings)`
+  * `terminateOnSingleStep(uint256 gameId, uint8 actionKind, bytes actionFields, uint64 signer, bytes actionSig, Proof actionProof, OpenedCell[] opened, Proof proof, bytes registryValue, Proof registryProof)`
     — no `claimedPostCommit` argument: the contract computes the
     post-state ROOT from the step and compares it against the on-chain
     `g.high.commit`, so the claim is not the caller's to make.  It
@@ -3189,8 +3186,10 @@ All contracts immutable per Workstream-E §20 discipline.
     disputed step's own index under the entry-count convention —
     under the DISPUTED batch record's `actionsRoot`, read via the
     game's immutable `g.disputedLogIndex`, never a caller-supplied
-    batch id.  `actionProof` is the standard SMT wire
-    (`bitmask(32) ‖ siblings(N×32)`).  Reverts `ActionNotInBatch` if
+    batch id.  `actionProof` opens that one leaf.
+    `registryValue` and `registryProof` open the signer's registry cell
+    against `g.low.commit`; the value is empty when the signer is
+    unregistered.  Reverts `ActionNotInBatch` if
     the action is not the one the sequencer committed when it
     published the batch.
   * `claimTimeout(uint256 gameId)`
@@ -3206,7 +3205,7 @@ All contracts immutable per Workstream-E §20 discipline.
 
 `KnomosisStepVMRoot`:
 
-  * `executeStepToRootMulti(bytes32 preStateRoot, uint8 actionKind, bytes actionFields, uint64 signer, uint256 l2LogIndex, OpenedCell[] opened, bytes gapMask, bytes siblings) pure returns (bytes32 postStateRoot)` — `actionKind` is the frozen `Action` dispatcher index (`0..25`; `StepWrites.isAdjudicable` refuses the retired 23 like a never-assigned kind AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `actionFields` is the per-variant `actionFieldsForL1` byte layout; `signer` is the action signer's `ActorId`; `l2LogIndex` is the index the step produces, which `withdraw`'s pending-withdrawal record carries.
+  * `executeStepToRootMulti(bytes32 preStateRoot, uint8 actionKind, bytes actionFields, uint64 signer, uint256 l2LogIndex, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — `actionKind` is the frozen `Action` dispatcher index (`0..25`; `StepWrites.isAdjudicable` refuses the retired 23 like a never-assigned kind AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `actionFields` is the per-variant `actionFieldsForL1` byte layout; `signer` is the action signer's `ActorId`; `l2LogIndex` is the index the step produces, which `withdraw`'s pending-withdrawal record carries.
   * `widestFrontier(bytes probeFields) pure returns (uint256)` — the
     largest frontier any adjudicable action produces, derived from
     `StepWrites.deriveWriteSet` rather than restated.  `assertConsistent`
@@ -3217,8 +3216,7 @@ All contracts immutable per Workstream-E §20 discipline.
 
   **The bundle is a DEDUPLICATING PRE-ROOT MULTIPROOF.**  `opened` is
   the step's FRONTIER — every cell it touches, opened ONCE against
-  `preStateRoot` — and `gapMask` + `siblings` are the single sibling
-  list all of them share.
+  `preStateRoot` — and `proof` is the one proof all of them share.
 
   `OpenedCell` is the ABI tuple
   `(uint8 cellKind, uint256 keyA, uint256 keyB, bytes preValue)`.
@@ -3250,23 +3248,33 @@ All contracts immutable per Workstream-E §20 discipline.
   is the distinctness check, so a bundle naming one cell twice fails
   before any hashing.
 
-  `gapMask` — one bit per gap, LSB-first within each byte, set iff
-  that gap's sibling is drawn from `siblings` rather than being the
-  canonical empty sub-tree at its level.  Its length is EXACTLY
-  `ceil(G/8)` for the gap count `G = (256 + 1) − m + Σ divs` the KEY
-  SET implies, and `siblings` is exactly `32 * popcount(gapMask)`
-  bytes.  Both are derived before a byte of the wire is read, so a
-  truncated proof reverts (`MultiProofMaskLength`,
-  `MultiProofSiblingCount`) rather than being padded out with a
-  placeholder hash and walked to some other root.  A set bit past the
-  last gap reverts too (`MultiProofPadding`), closing a malleability
-  slot.
+  `Proof` is `SmtMultiVerifier.Proof`, the ABI tuple
+  `(bytes gapMask, bytes32[] siblings, (bytes32 key, bytes32 valueHash)[] witnesses)`.
+  A GAP is a level where only one half of the tree holds an opened cell;
+  the other half's root comes from the proof.
+
+  * `gapMask` — one bit per gap in walk order, LSB-first within each
+    byte, set iff the gap's sibling is not an empty subtree.
+  * `siblings` — those siblings, in gap order.
+  * `witnesses` — neighbours opened beside absent cells: a lone leaf
+    next to an empty opened half could be the leaf of the very cell
+    claimed absent, so the walk refuses it as a sibling
+    (`MultiProofLoneLeaf`) and the proof opens it by key instead.  A
+    witness counts against the cap on opened cells.
+
+  The number of gaps follows from the opened keys, so the walk knows the
+  proof's exact shape: a mask that is not `ceil(gaps / 8)` bytes, a set
+  bit past the last gap, or a sibling count other than the number of set
+  bits reverts (`MultiProofMaskLength`, `MultiProofPadding`,
+  `MultiProofSiblingCount`).
 
   The JSON wire form (`knomosis export-terminate-bundle`, the Rust
-  observer's `TerminateBundle`) spells these `opened_cells` /
-  `gap_mask_hex` / `siblings_hex`, lowercase hex without the `0x`
-  prefix; the cross-stack corpus spells them `cells` / `gapMaskHex` /
-  `siblingsHex`, `0x`-prefixed.
+  observer's `TerminateBundle`) spells these `opened_cells` and `proof`,
+  an object of `gap_mask_hex`, `siblings_hex` and `witnesses_hex`:
+  concatenated lowercase hex without the `0x` prefix.  `action_proof`
+  and `registry_proof` have the same form.  The cross-stack corpora spell
+  the fields `gapMaskHex`, `siblingsHex` and `witnessesHex`,
+  `0x`-prefixed.
 
   **There is no `witnessCommit` word.**  It carried
   `commitExtendedState` of the state the value was read from — a claim
@@ -3644,9 +3652,9 @@ load-bearing entries:
     L1 contracts).
   * `LegalKernel/Bridge/*.lean` (Lean-side surfaces).
   * `solidity/src/contracts/*.sol` (L1 contracts).
-  * `solidity/src/lib/*.sol` (the 16 shared libraries — the
+  * `solidity/src/lib/*.sol` (the 15 shared libraries — the
     load-bearing ones being `KnomosisEip712`, `CBEDecode`,
-    `CBEEncode`, `SmtVerifier`, `SmtCellVerifier`,
-    `SmtMultiVerifier`, `CREATE3`, `StepVMMerkle`, `StepWrites`,
+    `CBEEncode`, `SmtVerifier`, `SmtMultiVerifier`, `CREATE3`,
+    `StepWrites`,
     `ActionsRoot`, and `LogChain`; the full set is the §14
     references entry).

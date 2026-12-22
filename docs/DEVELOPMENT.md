@@ -913,8 +913,7 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   generator changes, this suite says whether it still reaches what
   they need.
 - `faultproof-hash-generic` — the hash-generic SMT layer (remediation
-  plan HP.4a): every keccak-specialised name (`smtRootListAux`,
-  `multiSiblings`, `commitExtendedState`, `frontierShapeOk`,
+  plan HP.4a): every keccak-specialised name (`commitExtendedState`, `frontierShapeOk`,
   `verifierPostRootMulti`, ...) is pinned `rfl`-equal to its `*With`
   form at `hashBytes`, and a second hash function builds a different
   tree whose multiproof walk still lands exactly on its own committed
@@ -930,17 +929,13 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   probe set.
 - `faultproof-frontier` / `faultproof-multiproof` — the merged walk's
   own suites: the same-cell case first (a duplicate is not
-  representable), the gap-count closed form, `multiWalk` against the
-  reference root, and the wire's exact shape.
+  representable), the walk against the reference root, and the proof's
+  exact shape.
 - `crosscheck-smt-multi-proof` — the non-degenerate cross-stack pin for
-  the MERGED walk (`smt_multi_proof.json`): six probes covering merges
-  at two depths, an absent cell written, a present cell swept to
-  absent, and one opening every live cell so the gap mask is all
-  zeros.  The `m = 1` transitive pin exercises no merge, which is what
-  this corpus exists for.
-- `faultproof-smt-injective` — B-3 SMT root injectivity, cell
-  updates, canonical-path coherence; includes the negative control
-  showing a duplicate-keyed bucket hashes as if it were empty.
+  the MERGED walk (`smt_multi_proof.json`): probes covering merges at
+  two depths, an absent cell written, a present cell swept to absent, a
+  neighbour opened as a witness, one opening every live cell, and the
+  forged proofs both sides must refuse.
 - `faultproof-cell-writes` — the write-list machinery: a later write
   to the same cell wins (the self-transfer shape), a write moves the
   published root and restoring the value restores it, each chain link
@@ -990,10 +985,12 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   root (both leaf branches), the ordered multi-write fold lands on the
   last state's root, and a stale opening replayed after an earlier
   write is rejected.
-- `crosscheck-step-vm` — 278-entry cross-stack fixture corpus.
+- `crosscheck-step-vm` — the step VM's cross-stack corpus: encoders,
+  derived writes, write sets and whole steps with their proofs.
 - `reclaim-amm-reserves` — GP.11.10 exact-sweep law + AMM-mirror
   trace-constancy theorems.
-- `faultproof-smt` — SC.1 SMT cell-proof soundness.
+- `faultproof-smt` — the compressed tree: hash kinds, floating leaves,
+  order independence.
 - `encoding-injectivity` — EI.2–EI.8 injectivity ladder.
 - `bridge-gas-pool-policy` — GP.7.2 gas-pool policy characterisation.
 - `bridge-pool-drain-bound` — GP.7.3 inductive pool-drain bound.

@@ -5226,11 +5226,17 @@ concatenation hash cannot be updated incrementally, so the L1 step
 VM — which holds the root and the proven cells, never the sub-state
 encodings — cannot recompute a post-root from a pre-root.
 
-The root has been swapped.  `commitExtendedState` is now the SMT
-root over the state's cells
+The root has been swapped.  `commitExtendedState` is now the root of a
+path-compressed Merkle tree over the state's cells
 (`LegalKernel.FaultProof.StateCells`), which a post-root IS
-computable from.  The guarantee above did not weaken across the
-swap: `smtRootListAux_perm_of_eq_under_collision_free` proves the
+computable from.  The tree has one level per bit of the 256-bit hashed
+cell key, but a subtree that holds one entry has that entry's leaf as
+its hash, so a path costs hashes only from the depth where its key
+diverges from every other: about log2 N of them.  A hash is 31 bytes of
+keccak256 and a kind byte (`1` leaf, `2` node), and the empty subtree is
+32 zero bytes, so no leaf is a node and neither is empty, by
+construction.  The guarantee above did not weaken across the
+swap: `smtRoot_perm_of_eq_under_collision_free` proves the
 new root injective and `commitExtendedState_determines_cells`
 composes that with the cell enumeration, concluding that two states
 behind one root read identically through every cell.  That
@@ -5504,87 +5510,30 @@ refuses them at admission.
 
 Workstream H deviates from the plan's spec in a few places:
 
-  * **Single-hash commit** instead of full SMT.  The plan §12.2
-    calls for two-level SMTs; the implementation uses a single-
-    hash-of-CBE-encoding form.  The shipped soundness theorem
-    is `commitExtendedState_subcommits_bytes_eq_under_collision_free`
-    (under `Bridge.CollisionFreeOn` over the pre-image list the
-    theorem itself hashes, equal top-level commits imply
-    byte-equality of the seven sub-state canonical encodings).  Lifting bytes-equality to full extensional
-    equality on TreeMap-backed sub-states requires CBE encoder
-    injectivity for `State` / `NonceState` / `KeyRegistry` /
-    `LocalPolicies` / `BridgeState`, which ships at the
-    `*_encode_deterministic` level but not as standalone
-    `*_encode_injective` lemmas; that's a Workstream-H
-    follow-up.  SMT optimisation is documented as a future
-    cell-level-gas-optimisation follow-up.
-  * **Witness-state cell proofs** instead of Merkle-path cell
-    proofs.  The Lean-side verifier consumes a witness state
-    and re-hashes it (mathematically sound: `verifyCellProof`
-    checks both `commitExtendedState witnessState = commit` AND
-    `getCellValue witnessState cellTag = cellValue`).  The
-    Solidity-side `KnomosisStepVM` only checks `witnessCommit ==
-    preStateCommit` and trusts the proof's `cellValue` field —
-    it cannot re-hash the full state on L1.
-    **Workstream SC.1 status (Lean side).**  The sparse-Merkle-
-    tree cell-proof spec + soundness theorem ships in
-    `LegalKernel/FaultProof/Smt.lean` (Workstream SC.1, see
-    `docs/dev_history/smt_cell_proofs_plan.md`).  Headline
-    theorems: `smtCellProof_no_value_substitution` (the
-    load-bearing operational binding property — under
-    `CollisionFreeOn` over the two walks' pre-images and
-    value-encoder injectivity, two verifying proofs for the same
-    `(root, key)` must claim the same value) and `smtCellProof_sound_under
-    _collision_free` (its plan-named alias).  Both forms
-    (witness-state and SMT) ship side-by-side in the Lean
-    kernel; deployments select the active form via the
-    `KnomosisStateRootSubmission` parameter set.
-    **Workstream SC.2 status (Solidity verifier).**  The
-    gas-efficient Solidity verifier ships in
-    `solidity/src/lib/SmtCellVerifier.sol` (Workstream SC.2),
-    with a thin wrapper exposed via
-    `solidity/src/lib/StepVMMerkle.sol::verifyCellSmtProof`.
-    The verifier walks the 256-level path using inline-assembly
-    `keccak256` and pre-computes the canonical empty-subtree
-    hash table once per call.  Per-call cost when invoked from
-    within a Solidity contract: ≈ 25k gas typical, ≤ 32k gas
-    worst-case (full-popcount path).  41 unit + 3 gas + 2
-    property/fuzz tests at
-    `solidity/test/SmtCellVerifier.t.sol`; auditors recompute
-    the empty-subtree constants via
-    `solidity/script/ComputeEmptyHashes.s.sol`.
-    **Workstream SC.3 status (cross-stack corpus).**  Complete.
-    The cross-stack ratification at the fixture-corpus level
-    ships in `LegalKernel/Test/Bridge/CrossCheck/SmtCellProof.lean`
-    (Lean fixture generator, 50 honest + 50 adversarial entries
-    across six tamper classes — `valueSubst`, `siblingTamper`,
-    `bitmaskTamper`, `rootTamper`, `keyMismatch`, `absentKey`)
-    and `solidity/test/CrossCheck/SmtCellProof.t.sol` (Solidity
-    consumer that re-runs `SmtCellVerifier.verifyCellProof`
-    byte-for-byte against every fixture entry).  Each entry
-    carries the four byte-string inputs the Solidity verifier
-    consumes (`smtKey`, `leafPreimage`, `proofData`, `root`)
-    plus the expected verdict; both sides MUST agree.  The
-    per-entry verdict assertion is gated on
-    `isKeccak256Linked`; structural-invariant assertions
-    (header shape, byte sizes, tamper-class coverage) run
-    unconditionally.  Closes the operational off-chain audit
-    gap with a mechanical L1-side defence: under
-    `CollisionFreeOn` for keccak256 on the proofs' own pre-images,
-    the Lean theorem
-    `smtCellProof_no_value_substitution` rules out adversarial
-    substitution, and the cross-stack corpus mechanically
-    confirms Lean and Solidity walk the same hashes
-    byte-for-byte.
+  * **A path-compressed Merkle tree** instead of the plan's two-level
+    trees (§12.2).  One tree holds every cell of the state; see
+    §15B.1.  Lean: `LegalKernel/FaultProof/Smt.lean` (the tree),
+    `SmtWalk.lean` (the merged walk) and `SmtProof.lean` (the proof
+    and its verifier).  Solidity: `src/lib/SmtMultiVerifier.sol`.
+  * **One proof format.**  Every opening is an `SmtMultiProof`: a gap
+    mask, the non-empty siblings, and the neighbours opened beside
+    absent cells.  The step's cells, the signer's registry cell and the
+    disputed action's place in its batch all use it.  Three facts carry
+    the design: an honest proof walks to the root
+    (`SmtMultiProof.root_proveCells`); a proof that walks to the root
+    opens the tree's own cells, present or absent
+    (`SmtMultiProof.opens_of_root`); and one proof yields the root
+    before and after a write to the opened cells
+    (`SmtMultiProof.root_of_agree`).
+  * **An absent cell opens its lone neighbour.**  A leaf that floated up
+    past empty subtrees does not say how far it came, so beside an empty
+    opened half it could be the leaf of a cell claimed absent.  The
+    verifier refuses it there, and the prover opens that neighbour as a
+    witness.
   * **Per-variant per-cell coherence theorems** are *omitted* in
-    favour of the global #225 theorem.  The per-variant case
-    analysis is structurally subsumed by the witness-state
-    design (the semantic core is `stepFunction`).
-  * **Solidity-side per-cell SMT** (`SmtCellVerifier.sol`)
-    ships gas-efficient `verifyCellProof` for the SMT path
-    (Workstream SC.2); witness-state-bearing form remains
-    available for legacy deployments via
-    `StepVMMerkle.verifyCellProofWitness`.
+    favour of the global #225 theorem: the semantic core is
+    `stepFunction`, and `derivedCellValue_correct` covers every
+    variant's cells at once.
   * **Witness implication (#233) requires deployment assumption.**
     (Its composed form `faultProof_challenger_won_implies_state_root_wrong`
     consumed the vacuous `ResponseTrace` theory and was deleted by
@@ -6338,12 +6287,9 @@ tree's height matches the `WithdrawalId` key space:
 canonical empty-leaf hash.
 
 **Distinct from cell proofs.**  This is the Workstream-D
-**withdrawal SMT** (depth 64).  The Workstream-SC SMT
-(`LegalKernel/FaultProof/Smt.lean`, depth 256) is a different
-tree used for L1 step-VM cell-proof witnesses.  The two
-implementations share design ideas (sparse, default-hash
-short-circuit, big-endian path-bit ordering) but live in
-distinct modules with distinct depths.
+**withdrawal SMT** (depth 64, a table of empty-subtree hashes).  The
+state tree (`LegalKernel/FaultProof/Smt.lean`, 256-bit keys) is a
+different, path-compressed tree.  They share no code.
 
 **Key invariants:**
 
@@ -6623,11 +6569,9 @@ this document; cross-reference for completeness):
   * `KnomosisEip712.sol` — EIP-712 domain + struct-hash helpers.
   * `CBEDecode.sol` — CBE byte decoder mirroring the Lean codec.
   * `SmtVerifier.sol` — withdrawal-tree SMT verifier (depth 64).
-  * `SmtCellVerifier.sol` — state-cell SMT verifier (depth 256,
-    Workstream SC.2).
+  * `SmtMultiVerifier.sol` — state-tree multiproof verifier.
   * `CREATE3.sol` — proxy-factory deploy for cyclic references.
-  * `StepVMMerkle.sol` — per-cell proof helpers (Workstream H +
-    SC.2).
+  * `StepWrites.sol` — cell keys, leaves and write sets.
 
 #### 15D.8.1 Cross-contract reference shape
 
@@ -6675,8 +6619,8 @@ contracts in `solidity/src/contracts/`, the libraries in
 deployment-infrastructure policy.  However:
 
   * Changes to `CBEDecode.sol`, `SmtVerifier.sol`, or
-    `SmtCellVerifier.sol` (any byte-format-touching surface)
-    must update the F.1.x / SC.3 cross-stack fixtures in the
+    `SmtMultiVerifier.sol` (any byte-format-touching surface)
+    must update the F.1.x / fault-proof cross-stack fixtures in the
     same PR.  Reviewers must verify that the Lean reference
     still agrees byte-for-byte after the change.
   * Changes to the immutability discipline (introducing a proxy,
@@ -6718,14 +6662,14 @@ sides on every PR.
 
 **Per-suite coverage (Workstream-H + SC):**
 
-  * **H.10.1** — L1 step-VM witness-state form (Workstream H).
-  * **SC.3** — 100-entry SMT cell-proof corpus (50 honest + 50
-    adversarial across 6 tamper classes; Workstream SC).
-  * **SVC** — L1 step-VM dispatcher corpus (per-variant fixtures
-    across every dispatched `Action` kind; 218 entries / 19 variants
-    at the SVC milestone, since widened by GP.3.3 → 238 (kinds 19 /
-    20: depositWithFee + topUpActionBudget) and GP.5.3 → 248 (kind
-    21: the delegated topUpActionBudgetFor)).
+  * **Merged walk** (`smt_multi_proof.json`) — probes that open mixes
+    of present and absent cells, their roots before and after a write,
+    and forged proofs that both sides refuse.
+  * **Step VM** (`step_vm.json`) — for every adjudicable action kind, a
+    step's cells, its proof, its pre- and post-root; and the write sets
+    and derived values of every live kind.
+  * **Actions root** (`actions_root.json`) and **batch chain**
+    (`batch_chain.json`) — inclusion proofs and the submission chain.
 
 **Hash-binding-conditional behaviour.**  At default
 `lake test` time, `Bridge.HashAdaptor.isKeccak256Linked = false`
