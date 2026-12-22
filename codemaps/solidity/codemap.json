@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "3bef73d88233a39ed3ba8376c1f5f929336e28b4ac810d86b5955d3654b8ffa8"
+    "source_digest": "1393b4b35596e4365f091d28a71e4987415e561921882afa7a78d2f59debbe5d"
   },
   "summary": {
     "module_count": 105,
-    "declaration_count": 2090
+    "declaration_count": 2096
   },
   "modules": [
     {
@@ -12255,7 +12255,7 @@
     {
       "module": "StepVMRootMulti.t",
       "path": "solidity/test/CrossCheck/StepVMRootMulti.t.sol",
-      "declaration_count": 21,
+      "declaration_count": 27,
       "declarations": [
         {
           "kind": "contract",
@@ -12328,9 +12328,63 @@
           ]
         },
         {
+          "kind": "struct",
+          "name": "StepAttempt",
+          "line": 130,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "StepCase",
+          "line": 143,
+          "called": [
+            "StepAttempt"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_generated_corpus_matches_lean",
+          "line": 160,
+          "called": [
+            "_skipWithReason",
+            "beginEntry",
+            "recordFailure"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "checkNextCase",
+          "line": 179,
+          "called": [
+            "StepCase",
+            "_disagreement"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_disagreement",
+          "line": 200,
+          "called": [
+            "StepAttempt",
+            "StepCase",
+            "_isOwnError",
+            "describeRevert",
+            "name"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_isOwnError",
+          "line": 221,
+          "called": [
+            "describeRevert",
+            "revertSelector"
+          ]
+        },
+        {
           "kind": "function",
           "name": "test_a_permuted_frontier_reaches_the_same_root",
-          "line": 142,
+          "line": 245,
           "called": [
             "ProbeInput",
             "_probeLabel",
@@ -12350,7 +12404,7 @@
         {
           "kind": "function",
           "name": "test_the_same_cell_twice_reverts",
-          "line": 189,
+          "line": 292,
           "called": [
             "ProbeInput",
             "_probeWithAtLeast",
@@ -12364,7 +12418,7 @@
         {
           "kind": "function",
           "name": "test_omitting_a_cell_reverts",
-          "line": 217,
+          "line": 320,
           "called": [
             "ProbeInput",
             "_probeWithAtLeast",
@@ -12378,7 +12432,7 @@
         {
           "kind": "function",
           "name": "test_a_forged_pre_value_reverts",
-          "line": 246,
+          "line": 349,
           "called": [
             "ProbeInput",
             "_amountValue",
@@ -12394,7 +12448,7 @@
         {
           "kind": "function",
           "name": "test_a_truncated_wire_reverts",
-          "line": 274,
+          "line": 377,
           "called": [
             "ProbeInput",
             "_probeWithSiblings",
@@ -12407,7 +12461,7 @@
         {
           "kind": "function",
           "name": "test_bulk_variants_are_refused",
-          "line": 300,
+          "line": 403,
           "called": [
             "_singleEntryProof"
           ]
@@ -12415,7 +12469,7 @@
         {
           "kind": "function",
           "name": "test_isAdjudicable_excludes_exactly_the_bulk_pair",
-          "line": 325,
+          "line": 428,
           "called": [
             "beginEntry",
             "checkEq"
@@ -12424,7 +12478,7 @@
         {
           "kind": "function",
           "name": "test_the_opening_cap_is_derived_from_the_write_set",
-          "line": 354,
+          "line": 457,
           "called": [
             "_probeLabel",
             "beginEntry",
@@ -12437,7 +12491,7 @@
         {
           "kind": "function",
           "name": "probe",
-          "line": 399,
+          "line": 502,
           "called": [
             "ProbeInput"
           ]
@@ -12445,7 +12499,7 @@
         {
           "kind": "function",
           "name": "describeRevert",
-          "line": 424,
+          "line": 527,
           "called": [
             "_withArgs",
             "revertSelector"
@@ -12454,7 +12508,7 @@
         {
           "kind": "function",
           "name": "_withArgs",
-          "line": 503,
+          "line": 606,
           "called": [
             "_body",
             "name"
@@ -12463,7 +12517,7 @@
         {
           "kind": "function",
           "name": "test_every_declared_error_is_described",
-          "line": 521,
+          "line": 624,
           "called": [
             "assertEveryDeclaredErrorIsDescribed"
           ]
@@ -12471,13 +12525,13 @@
         {
           "kind": "function",
           "name": "_probeLabel",
-          "line": 537,
+          "line": 640,
           "called": []
         },
         {
           "kind": "function",
           "name": "_probeWithAtLeast",
-          "line": 547,
+          "line": 650,
           "called": [
             "multiProbeBase"
           ]
@@ -12485,7 +12539,7 @@
         {
           "kind": "function",
           "name": "_probeWithSiblings",
-          "line": 563,
+          "line": 666,
           "called": [
             "loadTreeProof",
             "multiProbeBase"
@@ -12494,7 +12548,7 @@
         {
           "kind": "function",
           "name": "_amountValue",
-          "line": 587,
+          "line": 690,
           "called": []
         }
       ]

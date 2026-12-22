@@ -18,6 +18,9 @@ fs_permissions = [
     { access = "read-write", path = "./deployments" },
     { access = "read", path = "./test/CrossCheck/fixtures" },
     { access = "read", path = "./test/goldens" },
+    # The generated step-verifier corpus, written and read by
+    # `scripts/verify_keccak_crossstack.sh`.
+    { access = "read", path = "./cache/step_corpus" },
     # `StepVMRootMulti.t.sol::test_every_declared_error_is_described` reads the
     # compiled ABI back to prove its revert-name table covers every error the
     # verifier path declares.  A table that fell behind would mislabel the

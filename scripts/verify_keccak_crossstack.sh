@@ -82,9 +82,9 @@ KECCAK_TARGET="${ROOT}/runtime/target/keccak-ffi-verify"
 # Lean-ABI symbols.  The dir is small + dedicated, so this is cheap.
 rm -rf "${KECCAK_TARGET}"
 ( cd runtime && LEAN_SYSROOT="${LEAN_PREFIX}" CARGO_TARGET_DIR="${KECCAK_TARGET}" \
-    cargo build -p knomosis-hash-keccak256 --features lean-ffi )
+    cargo build --release -p knomosis-hash-keccak256 --features lean-ffi )
 
-KECCAK_A="${KECCAK_TARGET}/debug/libknomosis_hash_keccak256.a"
+KECCAK_A="${KECCAK_TARGET}/release/libknomosis_hash_keccak256.a"
 [ -f "${KECCAK_A}" ] || { echo "verify_keccak: staticlib not produced: ${KECCAK_A}" >&2; exit 1; }
 # The `lean-ffi` feature MUST have built the C shim (else `lean.h` was not
 # found and the Lean-ABI symbols are absent — a silently-vacuous build).
@@ -208,5 +208,37 @@ log "running the Solidity consumers against the keccak corpora ..."
 # 2^30 per-call gas cap, so raise it (a legitimate hash-equivalence test,
 # not a correctness failure).
 ( cd solidity && forge test --gas-limit 50000000000 )
+
+# ------------------------------------------------------------------
+# 6. The generated step-verifier corpus (remediation plan MX.2).  Every
+#    case is an honest bundle and its mutations with Lean's verdicts;
+#    the Solidity verifier has to agree with each.  The corpus is a pure
+#    function of its seed, too large to commit, and is replaced batch by
+#    batch.  The environment sets its size and seed; a failure is
+#    replayed with the seed printed here.
+# ------------------------------------------------------------------
+STEP_CASES="${KNOMOSIS_STEP_CASES:-2000}"
+STEP_SEED="${KNOMOSIS_STEP_SEED:-1}"
+STEP_BATCH=2000
+STEP_SHARDS=4
+STEP_DIR="${ROOT}/solidity/cache/step_corpus"
+mkdir -p "${STEP_DIR}"
+log "step-verifier corpus: ${STEP_CASES} cases, seed ${STEP_SEED} ..."
+for ((done_cases = 0; done_cases < STEP_CASES; done_cases += STEP_BATCH)); do
+    pids=()
+    for ((shard = 0; shard < STEP_SHARDS; shard++)); do
+        # Every shard of every batch has its own seed.
+        seed=$((STEP_SEED * 1000000 + done_cases + shard))
+        .lake/build/bin/Tests step-corpus "${seed}" $((STEP_BATCH / STEP_SHARDS)) \
+            "${STEP_DIR}/shard-${shard}" &
+        pids+=("$!")
+    done
+    for pid in "${pids[@]}"; do wait "${pid}"; done
+    cat "${STEP_DIR}"/shard-* > "${STEP_DIR}/cases"
+    ( cd solidity && KNOMOSIS_STEP_CORPUS=cache/step_corpus/cases \
+        KNOMOSIS_STEP_CASES="${STEP_BATCH}" \
+        forge test --gas-limit 50000000000 --match-test test_generated_corpus_matches_lean )
+done
+rm -rf "${STEP_DIR}"
 
 log "PASSED — Lean<->EVM keccak256 byte-equivalence verified across all corpora."

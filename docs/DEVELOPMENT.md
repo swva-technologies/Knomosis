@@ -909,9 +909,16 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   both accepted and refused by `runtimeStep`, both kernel-precondition
   outcomes wherever a kind has one, frontiers mixing present and absent
   cells, duplicate-cell shapes for every kind that can make one, and
-  epoch boundaries.  MX.2 and MX.4 build their corpora on it; when the
-  generator changes, this suite says whether it still reaches what
-  they need.
+  epoch boundaries.  `gen-step-corpus` builds on it; when the generator
+  changes, this suite says whether it still reaches what that needs.
+- `gen-step-corpus` — the generated step-verifier corpus
+  (`Test/Gen/StepCorpus.lean`): each case's honest bundle and thirteen
+  mutations of it, with `verifierPostRootMulti`'s verdict on each.  The
+  suite checks Lean's own verdicts; `verify_keccak_crossstack.sh` has
+  the Solidity verifier answer 2,000 cases (50,000 nightly, from a new
+  seed).  `KNOMOSIS_STEP_CASES` and `KNOMOSIS_STEP_SEED` choose others.
+  The twenty committed probes of `step_vm.json` are the smoke test a
+  bare `forge test` runs.
 - `faultproof-hash-generic` — the hash-generic SMT layer: a second 32-byte
   hash builds a different tree, whose honest proof reaches its own root
   and whose verifier accepts its own bundle, so nothing in the layer

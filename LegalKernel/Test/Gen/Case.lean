@@ -105,10 +105,12 @@ def genBalance : Gen Amount :=
     [ (1, pure 0), (8, range 1 40), (1, do pure (Laws.maxAmount - 1 - (← below 3))) ]
 
 /-- An amount aimed at a holder with balance `bal`: usually within it,
-    sometimes zero, sometimes just above it, sometimes near the ceiling. -/
+    sometimes zero, sometimes just above it, sometimes near the ceiling.
+    Always under `Laws.maxAmount`: no action on the wire names more. -/
 def genAmountFor (bal : Amount) : Gen Amount :=
   weighted (pure 1)
-    [ (5, range 1 (max bal 1)), (2, range 1 10), (1, pure 0), (1, pure (bal + 1)),
+    [ (5, range 1 (max bal 1)), (2, range 1 10), (1, pure 0),
+      (1, pure (min (bal + 1) (Laws.maxAmount - 1))),
       (1, do pure (Laws.maxAmount - 1 - (← below 3))) ]
 
 /-- A small `Nat` parameter (budget units, rates, grants). -/

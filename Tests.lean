@@ -126,6 +126,7 @@ import LegalKernel.Test.Runtime.AmmReserveSidecar
 import LegalKernel.Test.Gen.Case
 import LegalKernel.Test.Gen.Distribution
 import LegalKernel.Test.Gen.Rng
+import LegalKernel.Test.Gen.StepCorpus
 import LegalKernel.Test.Runtime.BudgetPricingSidecar
 import LegalKernel.Test.Runtime.GenesisKeySidecar
 import LegalKernel.Test.Runtime.LogConfig
@@ -235,9 +236,9 @@ open LegalKernel.Test
 -- clearer and the bump is harmless.
 set_option maxRecDepth 2048
 
-/-- Test-driver entry point.  Returns `0` when every suite passes,
-    `1` when any test fails. -/
-def main : IO UInt32 := do
+/-- Run every suite.  Returns `0` when they all pass, `1` when any test
+    fails. -/
+def runSuites : IO UInt32 := do
   let mut failed : Nat := 0
   failed := failed + (← runAll "kernel"             KernelTests.tests)
   failed := failed + (← runAll "rbmap"              RBMapLemmasTests.tests)
@@ -344,6 +345,7 @@ def main : IO UInt32 := do
   failed := failed + (← runAll "runtime-amm-reserve-sidecar"
                                     Runtime.AmmReserveSidecarTests.tests)
   failed := failed + (← runAll "gen-distribution"  Gen.DistributionTests.tests)
+  failed := failed + (← runAll "gen-step-corpus"   Gen.StepCorpus.tests)
   failed := failed + (← runAll "runtime-budget-pricing-sidecar"
                                     Runtime.BudgetPricingSidecarTests.tests)
   failed := failed + (← runAll "runtime-genesis-key-sidecar"
@@ -547,3 +549,13 @@ def main : IO UInt32 := do
   else
     IO.println s!"{failed} TESTS FAILED"
     pure 1
+
+/-- Test-driver entry point: every suite, or
+    `step-corpus SEED COUNT PATH`, which writes the generated
+    step-verifier corpus for the Solidity consumer. -/
+def main : List String → IO UInt32
+  | ["step-corpus", seed, count, path] =>
+    match seed.toNat?, count.toNat? with
+    | some s, some n => Gen.StepCorpus.write s n path
+    | _, _           => do IO.eprintln "step-corpus: SEED and COUNT are numbers"; pure 1
+  | _ => runSuites

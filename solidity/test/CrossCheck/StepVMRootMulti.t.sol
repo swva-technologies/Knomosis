@@ -124,6 +124,109 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     }
 
     /* ---------------------------------------------------------- */
+    /* The generated corpus                                       */
+    /* ---------------------------------------------------------- */
+
+    /// @notice One bundle for a generated step, and Lean's verdict on it.
+    struct StepAttempt {
+        /// @dev What was done to the honest bundle: an index into Lean's
+        ///      `Mutation` list, 0 for the honest bundle itself.
+        uint256 shape;
+        KnomosisStepVMRoot.OpenedCell[] cells;
+        SmtMultiVerifier.Proof proof;
+        bool accepted;
+        /// @dev The post-root when accepted.
+        bytes32 postRoot;
+    }
+
+    /// @notice One generated step.  Lean's `Gen.StepCorpus.caseLine`
+    ///         writes its ABI encoding, one case per line.
+    struct StepCase {
+        bytes32 preRoot;
+        uint8 actionKind;
+        bytes actionFields;
+        uint64 signer;
+        uint256 logIndex;
+        StepAttempt[] attempts;
+    }
+
+    /// @notice **Every bundle of the generated corpus gets Lean's
+    ///         verdict**: the same post-root, or a refusal by name.
+    ///
+    /// @dev    `scripts/verify_keccak_crossstack.sh` generates the file
+    ///         `KNOMOSIS_STEP_CORPUS` names, and `KNOMOSIS_STEP_CASES`
+    ///         says how many cases it holds; without them there is
+    ///         nothing to read.  Each case runs in its own call frame, so
+    ///         its memory is released.
+    function test_generated_corpus_matches_lean() public {
+        string memory path = vm.envOr("KNOMOSIS_STEP_CORPUS", string(""));
+        if (bytes(path).length == 0) {
+            _skipWithReason("KNOMOSIS_STEP_CORPUS names no corpus");
+            return;
+        }
+        uint256 n = vm.envUint("KNOMOSIS_STEP_CASES");
+        assertGt(n, 0, "the corpus must hold cases");
+        for (uint256 i = 0; i < n; i++) {
+            beginEntry(string.concat("case ", vm.toString(i)));
+            string[] memory wrong = this.checkNextCase(path);
+            for (uint256 j = 0; j < wrong.length; j++) recordFailure(wrong[j]);
+        }
+        assertEq(vm.readLine(path), "", "the corpus holds more cases than it says");
+        vm.closeFile(path);
+    }
+
+    /// @notice Check the corpus's next case.
+    /// @return wrong one description per attempt that disagrees with Lean.
+    function checkNextCase(string calldata path) external returns (string[] memory wrong) {
+        StepCase memory c = abi.decode(vm.parseBytes(vm.readLine(path)), (StepCase));
+        wrong = new string[](c.attempts.length);
+        uint256 count;
+        for (uint256 i = 0; i < c.attempts.length; i++) {
+            string memory got = _disagreement(c, c.attempts[i]);
+            if (bytes(got).length == 0) continue;
+            wrong[count++] = string.concat(
+                "kind ", vm.toString(c.actionKind),
+                ", shape ", vm.toString(c.attempts[i].shape), ": ", got);
+        }
+        // Shrink to the entries used.
+        assembly ("memory-safe") {
+            mstore(wrong, count)
+        }
+    }
+
+    /// @dev How the verifier's answer differs from Lean's; empty if it
+    ///      does not.  A refusal has to be one of the verifier's own
+    ///      errors: a panic refuses too, but says the input was not
+    ///      foreseen.
+    function _disagreement(StepCase memory c, StepAttempt memory a)
+        private
+        view
+        returns (string memory)
+    {
+        try vmRoot.executeStepToRootMulti(
+            c.preRoot, c.actionKind, c.actionFields, c.signer, c.logIndex, a.cells, a.proof
+        ) returns (bytes32 got) {
+            if (!a.accepted) return "accepted what Lean refuses";
+            if (got == a.postRoot) return "";
+            return string.concat(
+                "got ", vm.toString(got), ", want ", vm.toString(a.postRoot));
+        } catch (bytes memory err) {
+            string memory name = describeRevert(err);
+            if (a.accepted) return string.concat("refused: ", name);
+            return _isOwnError(err) ? "" : string.concat("refused without a name: ", name);
+        }
+    }
+
+    /// @dev Whether revert data is a custom error `describeRevert` names,
+    ///      rather than a panic, a reason string or nothing.
+    function _isOwnError(bytes memory err) private pure returns (bool) {
+        if (err.length < 4) return false;
+        bytes4 s = revertSelector(err);
+        return s != bytes4(keccak256("Panic(uint256)")) && s != bytes4(keccak256("Error(string)"))
+            && keccak256(bytes(describeRevert(err))) != keccak256(bytes(vm.toString(err)));
+    }
+
+    /* ---------------------------------------------------------- */
     /* The relaxation                                             */
     /* ---------------------------------------------------------- */
 

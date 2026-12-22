@@ -540,10 +540,12 @@
   source: docs/audits/20-production-security-review-and-external-audit-scope.md#5-findings
   title: "Cross-stack equivalence is corpus-validated; the risk is coverage"
   severity: informational
-  status: open
+  status: closed
   owner: MX.2
   evidence:
-    - suite: crosscheck-step-vm
+    - suite: gen-step-corpus
+    - file: LegalKernel/Test/Gen/StepCorpus.lean
+    - file: solidity/test/CrossCheck/StepVMRootMulti.t.sol
 
 - id: A20-F-4
   source: docs/audits/20-production-security-review-and-external-audit-scope.md#5-findings
