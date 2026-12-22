@@ -209,32 +209,6 @@ def tests : List TestCase :=
             (actual := (Authority.Action.writeCellsAt seeded a 7).map (fun t => repr t |>.pretty))
             s!"writeCellsAt widened a non-withdraw action: {repr a}"
     }
-  , { name := "the canonical opening verifies against its own root"
-    , body := do
-        -- `verifyStateCellProof_buildStateCellProof` at the value
-        -- level.  `buildStateCellProof` is a LIVE production path — it
-        -- is what `buildCellProofWithOpening` puts on the wire as
-        -- `proofData` — so the statement that its output verifies
-        -- against the published root is a guarantee about something
-        -- the observer actually emits.  It lost its only caller when
-        -- the chained fold retired; that made it unconsumed, not
-        -- untrue, and this is what keeps it wired.
-        for t in [CellTag.balance 1 7, .balance 1 8, .nonce 7, .epochBudget 7,
-                  .budgetPolicy] do
-          assertEq (expected := true)
-            (actual := verifyStateCellProof (commitExtendedState base) t
-              (getCellValue base t) (buildStateCellProof base t))
-            s!"the canonical opening at {repr t} must verify"
-        -- The negative control, and it has to move a DIFFERENT cell:
-        -- a path's siblings are the subtrees it does not contain, so
-        -- rewriting the opened cell itself leaves its own opening
-        -- untouched.  Moving a neighbour is what shifts a sibling.
-        let moved := setCell base (.balance 1 8) (amountCellValue 4242)
-        assertEq (expected := false)
-          (actual := verifyStateCellProof (commitExtendedState base) (.balance 1 7)
-            (getCellValue base (.balance 1 7)) (buildStateCellProof moved (.balance 1 7)))
-          "an opening from a state with a moved neighbour must not verify"
-    }
   , { name := "cell agreement is STRICTLY WEAKER than map agreement"
     , body := do
         -- Why the per-variant proofs target cells rather than states,

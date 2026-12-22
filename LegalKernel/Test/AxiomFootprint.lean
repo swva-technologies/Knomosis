@@ -113,16 +113,16 @@ elab "#assert_canonical_axioms " id:ident : command => do
 
 /-! ## Fault proof: the published root and its injectivity -/
 
-#assert_canonical_axioms LegalKernel.FaultProof.smtRootListAux_perm_of_eq_under_collision_free
+#assert_canonical_axioms LegalKernel.FaultProof.smtRoot_perm_of_eq_under_collision_free
 #assert_canonical_axioms LegalKernel.FaultProof.commitExtendedState_determines_cells
-#assert_canonical_axioms LegalKernel.FaultProof.smtUpdateRoot_proof_independent
-#assert_canonical_axioms LegalKernel.FaultProof.updateStateCellRoot_eq_commit_of_canonical
 #assert_canonical_axioms LegalKernel.FaultProof.commitExtendedState_eq_of_cells_agree
 
 /-! ## Fault proof: the multiproof and the terminal step -/
 
-#assert_canonical_axioms LegalKernel.FaultProof.multiWalk_eq_smtRootListAux
-#assert_canonical_axioms LegalKernel.FaultProof.stepMultiFold_eq_commit_post
+#assert_canonical_axioms LegalKernel.FaultProof.SmtMultiProof.root_proveCells
+#assert_canonical_axioms LegalKernel.FaultProof.SmtMultiProof.opens_of_root
+#assert_canonical_axioms LegalKernel.FaultProof.SmtMultiProof.root_of_agree
+#assert_canonical_axioms LegalKernel.FaultProof.stepMultiPostRoot_eq_commit_post
 #assert_canonical_axioms LegalKernel.FaultProof.writeSetComplete_stepFunction
 #assert_canonical_axioms LegalKernel.FaultProof.expandMultiProof_buildMultiProof
 #assert_canonical_axioms LegalKernel.FaultProof.pathSorted_frontierOf
@@ -138,7 +138,7 @@ elab "#assert_canonical_axioms " id:ident : command => do
 
 /-! ## Fault proof: the batch actions root (Workstream SB) -/
 
-#assert_canonical_axioms LegalKernel.FaultProof.actionProof_canonical_walks_to_root
+#assert_canonical_axioms LegalKernel.FaultProof.verifyActionProof_buildActionProof
 #assert_canonical_axioms LegalKernel.FaultProof.actionProof_no_value_substitution
 #assert_canonical_axioms LegalKernel.FaultProof.actionProof_binds_action
 #assert_canonical_axioms LegalKernel.FaultProof.actionLeafPreimage_inj
@@ -158,10 +158,6 @@ elab "#assert_canonical_axioms " id:ident : command => do
 #assert_canonical_axioms LegalKernel.Bridge.chain_solvent
 #assert_canonical_axioms LegalKernel.Bridge.chain_accounting_equation
 #assert_canonical_axioms LegalKernel.Bridge.receiptVerifiedClaim_capped_and_backed
-
-/-! ## Encoding: the injectivity ladder -/
-
-#assert_canonical_axioms LegalKernel.Encoding.cellTag_roundtrip
 
 /-! ## Every tagged headline -/
 

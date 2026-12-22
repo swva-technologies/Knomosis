@@ -52,7 +52,7 @@
   status: closed
   owner: AR
   evidence:
-    - decl: cborAmountHeadEncode_injective
+    - decl: amount_roundtrip
     - decl: State.encode_injective
 
 - id: A19-B-1
@@ -102,8 +102,8 @@
   status: closed
   owner: H
   evidence:
-    - decl: bulkRecipients_eq_law_list
-    - suite: faultproof-substep
+    - decl: faultProofAdjudicable_eq_false_iff
+    - note: "The two bulk kinds are not adjudicable: a fault-proof deployment refuses them at admission and the step VM refuses their kinds"
 
 - id: A19-C-3
   source: docs/audits/19-findings-and-followups.md#c-3
@@ -122,7 +122,7 @@
   status: closed
   owner: H
   evidence:
-    - decl: stepMultiFold_eq_commit_post
+    - decl: stepMultiPostRoot_eq_commit_post
     - test: solidity/src/contracts/KnomosisStepVMRoot.sol::executeStepToRootMulti
     - suite: faultproof-terminate
 
@@ -324,7 +324,6 @@
   status: closed
   owner: H
   evidence:
-    - decl: subSteps_affectedActors_nodup
     - suite: events-extract
 
 - id: A19-m-7
@@ -479,7 +478,7 @@
   status: superseded
   owner: H
   evidence:
-    - decl: stepMultiFold_eq_commit_post
+    - decl: stepMultiPostRoot_eq_commit_post
     - note: "The rfl-class coherence is no longer what the game relies on; the multiproof fold is"
 
 - id: A19-i-8
@@ -818,11 +817,12 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "`CellWriteReady.keysInjective` is self-contradictory for any cell the state actually holds, so `verifyStateCellProof_buildStateCellProof` is vacuous exactly on present cells"
   severity: major
-  status: open
-  owner: VS.10
+  status: closed
+  owner: RX.8a
   evidence:
-    - decl: verifyStateCellProof_buildStateCellProof
-    - note: "CellWriteReady.keysInjective still lacks the t' != t guard, so it is unsatisfiable for a present cell; the headline is in the owed-witness table under VS.10"
+    - decl: verifyStateCell_proveStateCells
+    - test: "LegalKernel/Test/FaultProof/MultiProof.lean::every subset of a tree opens, present or absent"
+    - note: "RX.8a deleted CellWriteReady and the single-cell opening; completeness now needs only distinct, 32-byte keys"
 
 - id: A22-17
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -854,7 +854,7 @@
   status: open
   owner: VS.6
   evidence:
-    - decl: stepMultiFold_eq_commit_post
+    - decl: stepMultiPostRoot_eq_commit_post
     - note: "No theorem relates verifierPostRootMulti to the true post-root; VS.6 (soundness) and VS.7 (completeness) are exactly that"
 
 - id: A22-20
@@ -1054,9 +1054,8 @@
   status: closed
   owner: AR
   evidence:
-    - decl: cellTag_roundtrip
-    - suite: encoding-kernelstep
-    - note: "Refuted by the audit's verifier: CellTag.decode covers all fifteen tags (fixed in the pass that produced audit 22)"
+    - test: "LegalKernel/Test/FaultProof/Cell.lean::CellTag.kindIndex pins every tag index in [0, 14]"
+    - note: "Refuted by the audit's verifier: CellTag.decode covers all fifteen tags (fixed in the pass that produced audit 22). The codec had no production reader and RX.8a deleted it"
 
 - id: A22-39
   source: docs/audits/22-full-codebase-sweep.md#refuted
@@ -1127,11 +1126,12 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "`gapCountClosed` is dead code whose docstring claims the verifier uses it; the closed form the on-chain length gate depends on is never proved equal to the gap enumeration"
   severity: minor
-  status: open
-  owner: VS.11
+  status: closed
+  owner: RX.8a
   evidence:
-    - decl: gapCountClosed
-    - note: "The closed form the L1 length gate relies on is checked on examples only; VS.11 proves gapCount = gapCountClosed under frontierShapeOk"
+    - decl: SmtMultiProof.isWellFormedFor
+    - test: "solidity/test/SmtMultiVerifier.t.sol::test_mask_length_is_exact"
+    - note: "RX.8 deleted the closed form: Lean checks the proof's shape against gapCount, and the L1 counts the gaps as it walks and compares at the end"
 
 - id: A22-46
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1338,9 +1338,8 @@
   status: closed
   owner: AR
   evidence:
-    - decl: cellTag_roundtrip
-    - suite: encoding-kernelstep
-    - note: "Refuted by the audit's second pass; same subject as the first refuted entry"
+    - test: "LegalKernel/Test/FaultProof/Cell.lean::CellTag.kindIndex pins every tag index in [0, 14]"
+    - note: "Refuted by the audit's second pass; same subject as the first refuted entry, and the codec is deleted"
 
 - id: A22-66
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1418,19 +1417,20 @@
 
 - id: DEBT-witness-HP.4b
   source: CLAUDE.md#type-level-design-properties
-  title: "7 headline(s) owe a non-vacuity witness to HP.4b"
+  title: "8 headline(s) owe a non-vacuity witness to HP.4b"
   severity: medium
   status: open
   owner: HP.4b
   evidence:
     - decl: eip712Wrap_injective
     - decl: verifyProof_sound
-    - decl: smtCellProof_sound_under_collision_free
     - decl: commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free
-    - decl: smtRootListAux_perm_of_eq_under_collision_free
-    - decl: smtUpdateRoot_proof_independent
+    - decl: smtRoot_perm_of_eq_under_collision_free
+    - decl: opens_of_root
+    - decl: opened_unique
+    - decl: root_of_agree
     - decl: commitExtendedState_determines_cells
-    - note: "Witness blocked until HP.4b: the hypothesis CollisionFreeOn S hashBytes on a computed set is only exhibitable once HP.4b restates these over an explicit H"
+    - note: "Witness blocked until HP.4b supplies, for a concrete list, a hash that is injective on it (exists_uniformOutputSize_collisionFreeOn)"
 
 - id: DEBT-witness-CB.4
   source: CLAUDE.md#type-level-design-properties
@@ -1446,24 +1446,19 @@
 
 - id: DEBT-witness-VS.10
   source: CLAUDE.md#type-level-design-properties
-  title: "13 headline(s) owe a non-vacuity witness to VS.10"
+  title: "9 headline(s) owe a non-vacuity witness to VS.10"
   severity: medium
   status: open
   owner: VS.10
   evidence:
-    - decl: canonicalSiblings_verifies_absent
-    - decl: updateStateCellRoot_eq_commit_of_canonical
     - decl: commitExtendedState_eq_of_cells_agree
-    - decl: dropKey_stateCellEntries_perm_of_agree_off
-    - decl: verifyStateCellProof_buildStateCellProof
-    - decl: multiWalk_eq_smtRootListAux
     - decl: multiSiblings_congr
     - decl: multiFold_eq_commit_post
     - decl: multiFold_eq_commit_pre
     - decl: bundleValueAt_stepMultiBundle
     - decl: plannedBalances_stepMultiBundle
     - decl: derivedCellValue_correct
-    - decl: stepMultiFold_eq_commit_post
+    - decl: stepMultiPostRoot_eq_commit_post
     - note: "Witness blocked until VS.10: VS.10 supplies a concrete state, action and bundle meeting every hypothesis, with H from exists_uniformOutputSize_collisionFreeOn"
 
 - id: DEBT-witness-KR.5

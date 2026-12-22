@@ -338,13 +338,12 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | KR.6 | Refinement over the extended state | `Runtime.ext_impl_refines_spec` | `Runtime/ExtTransition.lean` |
 | KR.6 | Invariant preservation over the extended state | `Runtime.ext_invariant_preservation` | `Runtime/ExtTransition.lean` |
 | KR.6 | Every runtime step is a guarded extended transition | `Runtime.runtimeStep_ext` | `Runtime/ExtTransition.lean` |
+| B-3 | The root is order-independent | `FaultProof.smtRoot_perm` | `FaultProof/Smt.lean` |
 | E-D | SMT verifier completeness | `Bridge.verifyProof_complete` | `Bridge/WithdrawalRoot.lean` |
 | GP.11.8 | Mirror state committed to bridge | `FaultProof.bridgeState_commit_includes_mirrorState` | `FaultProof/Commit.lean` |
 | GP.11.8 | Encoding factoring | `FaultProof.bridgeState_encode_factored` | `FaultProof/Commit.lean` |
 | GP.11.8 | Mirror genesis suffix const | `FaultProof.bridgeState_mirror_genesis_suffix_const` | `FaultProof/Commit.lean` |
 | GP.11.8 | v1.2 backward compatibility | `FaultProof.bridgeState_commit_extends_v1_2` | `FaultProof/Commit.lean` |
-| B-3 | Canonical path walks to the root | `FaultProof.canonicalSiblings_walks_to_root` | `FaultProof/SmtInjective.lean` |
-| B-3 | The root is order-independent | `FaultProof.smtRootListAux_perm` | `FaultProof/SmtInjective.lean` |
 | B-3 | Writing one cell leaves the rest | `FaultProof.getCellValue_setCell_ne` | `FaultProof/CellStore.lean` |
 | B-3 | setCell round-trips the reader | `FaultProof.getCellValue_setCell_getCellValue` | `FaultProof/CellWrites.lean` |
 | B-3 | A step's write set is complete | `FaultProof.writeSetComplete_stepFunction` | `FaultProof/StepWriteSets.lean` |
@@ -356,15 +355,16 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | CA | Chain bridge solvency | `Bridge.chain_solvent` | `Bridge/RuntimeAccounting.lean` |
 | CA | §7.6.4 escrow identity | `Bridge.chain_accounting_equation` | `Bridge/RuntimeAccounting.lean` |
 | GP.7.3 | Pool drain bounded along a runtime trace | `Bridge.pool_drain_bounded_on_runtime_trace` | `Bridge/RuntimePoolDrain.lean` |
+| M | The wire is blind to the leaves | `FaultProof.multiSiblings_key_congr` | `FaultProof/SmtWalk.lean` |
+| M | The wire round-trips | `FaultProof.expandMultiProof_buildMultiProof` | `FaultProof/SmtProof.lean` |
+| M | An honest wire passes the shape check | `FaultProof.isWellFormedFor_buildMultiProof` | `FaultProof/SmtProof.lean` |
+| M | An honest proof walks to the root | `FaultProof.SmtMultiProof.root_proveCells` | `FaultProof/SmtProof.lean` |
 | M | Adjacent divergences are distinct | `FaultProof.adjacent_divBelow_ne` | `FaultProof/Frontier.lean` |
 | M | Path order is a strict total order | `FaultProof.pathLess_total`, `FaultProof.pathLess_trans` | `FaultProof/Frontier.lean` |
 | M | An empty bundle is refused | `FaultProof.frontierShapeOk_nil_of_cons` | `FaultProof/Frontier.lean` |
 | M | Cell keys always diverge | `FaultProof.keysSeparated_cellTags` | `FaultProof/Frontier.lean` |
 | M | The frontier is strictly ascending | `FaultProof.pathSorted_frontierOf` | `FaultProof/Frontier.lean` |
 | M | Its keys are distinct | `FaultProof.frontierOf_keys_nodup` | `FaultProof/Frontier.lean` |
-| M | The wire is blind to the leaves | `FaultProof.multiSiblings_key_congr` | `FaultProof/MultiProof.lean` |
-| M | The wire round-trips | `FaultProof.expandMultiProof_buildMultiProof` | `FaultProof/MultiProof.lean` |
-| M | An honest wire passes the shape check | `FaultProof.isWellFormedFor_buildMultiProof` | `FaultProof/MultiProof.lean` |
 | M | An alias cannot fork the plan | `FaultProof.plannedBalances_alias_consistent` | `FaultProof/Terminate.lean` |
 | H | Each response halves the range | `FaultProof.range_halves_on_response_agree`, `FaultProof.range_halves_on_response_disagree` | `FaultProof/Game.lean` |
 
@@ -376,24 +376,20 @@ carried as debt in `docs/audits/register.yaml` until it has one:
 |------|----------|------------------|------|-----------------|
 | B-3 | Production-faithful semantic core | `FaultProof.apply_bridge_admissible_with_budget_eq` | `FaultProof/ProductionApply.lean` | AD.2b |
 | E-A | EIP-712 wrap injectivity | `Bridge.eip712Wrap_injective` | `Bridge/Eip712.lean` | HP.4b |
-| SC.1 | SMT cell-proof soundness | `FaultProof.smtCellProof_sound_under_collision_free` | `FaultProof/Smt.lean` | HP.4b |
 | E-D | SMT verifier soundness | `Bridge.verifyProof_sound` | `Bridge/WithdrawalRoot.lean` | HP.4b |
 | EI.8 | Concat-commit extensional equality (retired root) | `FaultProof.commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free` | `FaultProof/Commit.lean` | HP.4b |
-| B-3 | SMT root injectivity | `FaultProof.smtRootListAux_perm_of_eq_under_collision_free` | `FaultProof/SmtInjective.lean` | HP.4b |
-| B-3 | Cell update proof-independent | `FaultProof.smtUpdateRoot_proof_independent` | `FaultProof/SmtInjective.lean` | HP.4b |
+| B-3 | SMT root injectivity | `FaultProof.smtRoot_perm_of_eq_under_collision_free` | `FaultProof/SmtInjective.lean` | HP.4b |
 | B-3 | Published root determines every cell | `FaultProof.commitExtendedState_determines_cells` | `FaultProof/StateCellsInjective.lean` | HP.4b |
-| B-3 | Absent cells open against the root | `FaultProof.canonicalSiblings_verifies_absent` | `FaultProof/StateCellsInjective.lean` | VS.10 |
-| B-3 | One write lands on the post-state root | `FaultProof.updateStateCellRoot_eq_commit_of_canonical` | `FaultProof/StateCellsInjective.lean` | VS.10 |
 | B-3 | Root observes exactly the cells | `FaultProof.commitExtendedState_eq_of_cells_agree` | `FaultProof/StateCellsInjective.lean` | VS.10 |
-| B-3 | Off-cell agreement discharges the update | `FaultProof.dropKey_stateCellEntries_perm_of_agree_off` | `FaultProof/StateCellsInjective.lean` | VS.10 |
-| B-3 | The canonical opening verifies | `FaultProof.verifyStateCellProof_buildStateCellProof` | `FaultProof/CellWrites.lean` | VS.10 |
-| M | Merged walk = the reference root | `FaultProof.multiWalk_eq_smtRootListAux` | `FaultProof/MultiProof.lean` | VS.10 |
-| M | The wire is blind to entries off the frontier | `FaultProof.multiSiblings_congr` | `FaultProof/MultiProof.lean` | VS.10 |
-| M | One wire, two roots | `FaultProof.multiFold_eq_commit_post`, `FaultProof.multiFold_eq_commit_pre` | `FaultProof/MultiProof.lean` | VS.10 |
+| M | The wire is blind to entries off the frontier | `FaultProof.multiSiblings_congr` | `FaultProof/SmtWalk.lean` | VS.10 |
+| M | A verified proof opens the tree's own cells | `FaultProof.SmtMultiProof.opens_of_root` | `FaultProof/SmtProof.lean` | HP.4b |
+| M | One root opens a cell one way | `FaultProof.SmtMultiProof.opened_unique` | `FaultProof/SmtProof.lean` | HP.4b |
+| M | One proof, both roots | `FaultProof.SmtMultiProof.root_of_agree` | `FaultProof/SmtProof.lean` | HP.4b |
+| M | One wire, two roots | `FaultProof.multiFold_eq_commit_pre`, `FaultProof.multiFold_eq_commit_post` | `FaultProof/MultiProof.lean` | VS.10 |
 | M | The bundle reads back the state | `FaultProof.bundleValueAt_stepMultiBundle` | `FaultProof/Terminate.lean` | VS.10 |
 | M | The bundle plans what the state plans | `FaultProof.plannedBalances_stepMultiBundle` | `FaultProof/Terminate.lean` | VS.10 |
 | M | Derived value = the post-state's | `FaultProof.derivedCellValue_correct` | `FaultProof/Terminate.lean` | VS.10 |
-| M | Honest fold = the published post root | `FaultProof.stepMultiFold_eq_commit_post` | `FaultProof/Terminate.lean` | VS.10 |
+| M | Honest bundle = the published post root | `FaultProof.stepMultiPostRoot_eq_commit_post` | `FaultProof/Terminate.lean` | VS.10 |
 | H | Honest challenger wins | `FaultProof.honest_challenger_wins_against_invalid_state_root` | `FaultProof/Settlement.lean` | GM.3 |
 | SB | Terminate settles only authenticated actions | `FaultProof.terminate_ok_requires_authentication` | `FaultProof/Settlement.lean` | GM.3 |
 | SB | Anchored challenger wins | `FaultProof.anchored_challenger_wins` | `FaultProof/Settlement.lean` | GM.3 |
@@ -420,7 +416,7 @@ modifying any non-TCB property needs one reviewer.
 | SB, AX | Batched submission; L1-AMM excision (the L2 pool is the one venue; `Action` 23 / `Event` 21 are permanent holes) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open; the GP.8.5 v2 receipt gate is built, not wired (AD.7) |
-| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 92 closed, 5 superseded, 8 accepted, 21 open (5 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
+| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 94 closed, 5 superseded, 8 accepted, 19 open (4 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
 | — | Post-audit remediation (`docs/planning/remediation_plan.md`) | Phase 0 complete; Phase 1 in progress; M1 to M5 ahead |
 | 7 | Genesis Plan phase 7: advanced capabilities | Frozen until M4 |
 

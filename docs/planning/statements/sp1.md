@@ -24,8 +24,9 @@ hypothesis or conclusion changes.  When a theorem lands tagged
 `@[headline]`, its elaborated form moves into `headlines.md` and
 `statement_check` holds it there.
 
-`status:` is `approved` for every entry: a statement reviewer signed
-off the whole packet on 2026-12-21 (review record below).
+`status:` is `approved` for every entry a statement reviewer signed off
+on 2026-12-21 (review record below), or `superseded` where RX.8 has since
+changed the statement (table below).
 
 ## Vocabulary
 
@@ -106,12 +107,28 @@ The statement reviewer's answers, relayed by the project owner:
 
 Every other entry is approved as written.
 
+## Restated by RX.8 (2026-12-22)
+
+RX.8 replaced the sparse tree by a path-compressed one before the proofs
+below started, so some entries changed form.  The packet keeps the text
+that was reviewed; the statements in force are in `headlines.md`, each
+`proposed` until a reviewer approves it.
+
+| Entry | Statement in force |
+|---|---|
+| `smtRootListAuxWith_perm_of_eq_under_collision_free` | `smtRoot_perm_of_eq_under_collision_free`; collision-freeness is of the 31-byte `cutHash H` |
+| `multiWalkWith_eq_smtRootListAuxWith` | `SmtMultiProof.root_proveCells` |
+| `multiSiblingsWith_congr` | `multiSiblings_congr` |
+| `multiWalkWith_sound_single` | `verifyStateCell_sound` |
+| `multiWalkWith_sound`, `multiWalkWith_siblings_canonical` | `SmtMultiProof.opens_of_root`, one theorem with both conclusions |
+| `gapCount_eq_gapCountClosed` | Withdrawn: no verifier uses a closed form any more |
+
 ---
 
 ## HP.4b: the hash-generic SMT core
 
 ### `smtRootListAuxWith_perm_of_eq_under_collision_free`
-status: approved · unit: HP.4b
+status: superseded · unit: HP.4b
 
 ```lean
 theorem smtRootListAuxWith_perm_of_eq_under_collision_free
@@ -136,7 +153,7 @@ theorem smtRootListAuxWith_perm_of_eq_under_collision_free
   path-compressed; the statement is unchanged, which is RX.8a's exit.
 
 ### `multiWalkWith_eq_smtRootListAuxWith`
-status: approved · unit: HP.4b
+status: superseded · unit: HP.4b
 
 ```lean
 theorem multiWalkWith_eq_smtRootListAuxWith
@@ -157,7 +174,7 @@ theorem multiWalkWith_eq_smtRootListAuxWith
   linter removes it and the entry is updated without re-review.
 
 ### `multiSiblingsWith_congr`
-status: approved · unit: HP.4b
+status: superseded · unit: HP.4b
 
 ```lean
 theorem multiSiblingsWith_congr
@@ -225,7 +242,7 @@ theorem exists_uniformOutputSize_collisionFreeOn
 ## VS: verifier soundness and completeness
 
 ### `multiWalkWith_sound_single`
-status: approved · unit: VS.1a
+status: superseded · unit: VS.1a
 
 ```lean
 theorem multiWalkWith_sound_single
@@ -254,7 +271,7 @@ theorem multiWalkWith_sound_single
   hypothesis would not exclude.
 
 ### `multiWalkWith_sound`
-status: approved · unit: VS.1b
+status: superseded · unit: VS.1b
 
 ```lean
 theorem multiWalkWith_sound
@@ -283,7 +300,7 @@ theorem multiWalkWith_sound
   needs.
 
 ### `multiWalkWith_siblings_canonical`
-status: approved · unit: VS.2
+status: superseded · unit: VS.2
 
 ```lean
 theorem multiWalkWith_siblings_canonical
@@ -510,7 +527,7 @@ theorem honest_bundle_accepted
   only existence and should not depend on the bundle's form.
 
 ### `gapCount_eq_gapCountClosed`
-status: approved · unit: VS.11
+status: superseded · unit: VS.11
 
 ```lean
 theorem gapCount_eq_gapCountClosed

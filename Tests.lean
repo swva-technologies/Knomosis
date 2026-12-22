@@ -82,7 +82,6 @@ import LegalKernel.Test.Encoding.State
 import LegalKernel.Test.Encoding.SignInput
 import LegalKernel.Test.Encoding.Disputes
 import LegalKernel.Test.Encoding.LocalPolicy
-import LegalKernel.Test.Encoding.KernelStep
 import LegalKernel.Test.AxiomFootprint
 import LegalKernel.Test.Encoding.Injectivity
 import LegalKernel.Test.LocalPolicy.LawClassification
@@ -185,7 +184,6 @@ import LegalKernel.Test.FaultProof.Commit
 import LegalKernel.Test.FaultProof.AmmCommit
 import LegalKernel.Test.FaultProof.StateCells
 import LegalKernel.Test.FaultProof.ActionsRoot
-import LegalKernel.Test.FaultProof.SmtInjective
 import LegalKernel.Test.FaultProof.StateCellsInjective
 import LegalKernel.Test.FaultProof.CellWrites
 import LegalKernel.Test.FaultProof.Frontier
@@ -195,7 +193,6 @@ import LegalKernel.Test.FaultProof.MultiProof
 import LegalKernel.Test.FaultProof.HashGeneric
 import LegalKernel.Test.FaultProof.StepWriteSets
 import LegalKernel.Test.FaultProof.Terminate
-import LegalKernel.Test.FaultProof.SubStep
 import LegalKernel.Test.FaultProof.BoundsReachable
 import LegalKernel.Test.FaultProof.Step
 import LegalKernel.Test.FaultProof.Game
@@ -203,12 +200,9 @@ import LegalKernel.Test.FaultProof.LawClassification
 import LegalKernel.Test.FaultProof.Encoding
 import LegalKernel.Test.FaultProof.EventEmission
 import LegalKernel.Test.FaultProof.Witness
-import LegalKernel.Test.FaultProof.Verify
 import LegalKernel.Test.FaultProof.Trust
-import LegalKernel.Test.FaultProof.EncodeInjectivity
 import LegalKernel.Test.FaultProof.AbsentCellCreation
 import LegalKernel.Test.FaultProof.GameTransitionEdgeCases
-import LegalKernel.Test.FaultProof.Transcript
 import LegalKernel.Test.FaultProof.Coherence
 import LegalKernel.Test.FaultProof.Settlement
 import LegalKernel.Test.FaultProof.MigrationFreeze
@@ -217,7 +211,6 @@ import LegalKernel.Test.Bridge.CrossCheck.BisectionGame
 import LegalKernel.Test.Bridge.CrossCheck.FaultProofScenarios
 import LegalKernel.Test.Bridge.CrossCheck.CellKey
 import LegalKernel.Test.Bridge.CrossCheck.PolicyTable
-import LegalKernel.Test.Bridge.CrossCheck.SmtCellProof
 import LegalKernel.Test.Bridge.CrossCheck.ObserverGameTraces
 import LegalKernel.Test.Properties.FaultProof
 import LegalKernel.Test.Properties.FaultProofExtended
@@ -290,8 +283,6 @@ def main : IO UInt32 := do
                                     Encoding.LocalPolicyTests.tests)
   failed := failed + (← runAll "axiom-footprint"
                                     AxiomFootprint.tests)
-  failed := failed + (← runAll "encoding-kernelstep"
-                                    Encoding.KernelStepTests.tests)
   failed := failed + (← runAll "encoding-injectivity"
                                     Encoding.InjectivityTests.tests)
   failed := failed + (← runAll "localpolicy-lawclass"
@@ -472,8 +463,6 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.StateCells.tests)
   failed := failed + (← runAll "faultproof-actions-root"
                                     LegalKernel.Test.FaultProof.ActionsRoot.tests)
-  failed := failed + (← runAll "faultproof-smt-injective"
-                                    LegalKernel.Test.FaultProof.SmtInjective.tests)
   failed := failed + (← runAll "faultproof-state-cells-injective"
                             LegalKernel.Test.FaultProof.StateCellsInjective.tests)
   failed := failed + (← runAll "faultproof-cell-writes"
@@ -492,8 +481,6 @@ def main : IO UInt32 := do
                                 LegalKernel.Test.FaultProof.StepWriteSets.tests)
   failed := failed + (← runAll "faultproof-terminate"
                                     LegalKernel.Test.FaultProof.Terminate.tests)
-  failed := failed + (← runAll "faultproof-substep"
-                                    LegalKernel.Test.FaultProof.SubStep.tests)
   failed := failed + (← runAll "faultproof-bounds-reachable"
                                     LegalKernel.Test.FaultProof.BoundsReachable.tests)
   failed := failed + (← runAll "faultproof-step"
@@ -508,18 +495,12 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.EventEmission.tests)
   failed := failed + (← runAll "faultproof-witness"
                                     LegalKernel.Test.FaultProof.Witness.tests)
-  failed := failed + (← runAll "faultproof-verify"
-                                    LegalKernel.Test.FaultProof.Verify.tests)
   failed := failed + (← runAll "faultproof-trust"
                                     LegalKernel.Test.FaultProof.Trust.tests)
-  failed := failed + (← runAll "faultproof-encode-injectivity"
-                                    LegalKernel.Test.FaultProof.EncodeInjectivity.tests)
   failed := failed + (← runAll "faultproof-absent-cell-creation"
                                     LegalKernel.Test.FaultProof.AbsentCellCreation.tests)
   failed := failed + (← runAll "faultproof-game-transition-edge-cases"
                                     LegalKernel.Test.FaultProof.GameTransitionEdgeCases.tests)
-  failed := failed + (← runAll "faultproof-transcript"
-                                    LegalKernel.Test.FaultProof.Transcript.tests)
   failed := failed + (← runAll "faultproof-coherence"
                                     LegalKernel.Test.FaultProof.Coherence.tests)
   failed := failed + (← runAll "faultproof-settlement"
@@ -536,8 +517,6 @@ def main : IO UInt32 := do
                                     Bridge.CrossCheck.CellKey.tests)
   failed := failed + (← runAll "crosscheck-policy-table"
                                     Bridge.CrossCheck.PolicyTableCorpus.tests)
-  failed := failed + (← runAll "crosscheck-smt-cell-proof"
-                                    Bridge.CrossCheck.SmtCellProof.tests)
   failed := failed + (← runAll "crosscheck-observer-game-traces"
                                     Bridge.CrossCheck.ObserverGameTraces.tests)
   failed := failed + (← runAll "property-faultproof"

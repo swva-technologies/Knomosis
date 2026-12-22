@@ -246,11 +246,11 @@ def tests : List TestCase :=
         -- untouched, so the short bundle's own wire is consistent.
         let short := ts.take (ts.length - 1)
         assert (short.length + 1 == ts.length) "the probe dropped exactly one cell"
-        let walkOf : List CellTag → Option (StateCommit × List ByteArray) := fun cells =>
-          multiWalk smtDepth (openedOf post cells)
-            (multiSiblings smtDepth (stateCellEntries base) (openedOf base cells))
+        let walkOf : List CellTag → Option StateCommit := fun cells =>
+          (proveStateCells base cells).root LegalKernel.Runtime.hashBytes false
+            (openedOf post cells)
         match walkOf ts, walkOf short with
-        | some (honestRoot, _), some (shortRoot, _) =>
+        | some honestRoot, some shortRoot =>
           assert (shortRoot.toList != honestRoot.toList)
             "an incomplete bulk bundle must reach a DIFFERENT root"
           -- ...and that is the whole problem: the walk ACCEPTED it.

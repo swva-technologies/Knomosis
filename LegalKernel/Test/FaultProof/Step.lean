@@ -53,21 +53,9 @@ private def firstStep : KernelStep := buildKernelStep base someSignedAction 0
 private def afterFirst : ExtendedState :=
   productionApplyBudget base someSignedAction 0
 
-/-- ...and the step that follows it, from the state the first reaches. -/
-private def secondStep : KernelStep :=
-  buildKernelStep afterFirst
-    { someSignedAction with nonce := 4 } 1
-
 /-- Tests for the `KernelStep` data type and `kernelStepApply`. -/
 def tests : List TestCase :=
-  [ { name := "chainKernelStepApply on empty list returns initial commit"
-    , body := do
-        let c := commitExtendedState base
-        match chainKernelStepApply c [] with
-        | some c' => assertEq (expected := c.toList) (actual := c'.toList) "empty chain"
-        | none    => assert false "empty chain returned none"
-    }
-  , { name := "kernelStepApply computes the canonical step's post-root"
+  [ { name := "kernelStepApply computes the canonical step's post-root"
     , body := do
         -- The step VM's whole job, on a real step.  It is `some`, and
         -- it is the root the honest sequencer publishes.
@@ -100,60 +88,6 @@ def tests : List TestCase :=
           bundle := { firstStep.bundle with cells := [] } }
         assertEq (expected := true) (actual := (kernelStepApply empty).isNone)
           "an empty bundle must not apply"
-    }
-  , { name := "kernelStepApply is deterministic"
-    , body := do
-        assertEq (expected := (kernelStepApply firstStep).map ByteArray.toList)
-          (actual := (kernelStepApply firstStep).map ByteArray.toList)
-          "determinism"
-    }
-  , { name := "chainKernelStepApply rejects mismatched preStateCommit"
-    , body := do
-        let mismatched : KernelStep := { firstStep with
-          preStateCommit := ByteArray.mk (Array.replicate 32 (0x11 : UInt8)) }
-        match chainKernelStepApply (commitExtendedState base) [mismatched] with
-        | some _ => assert false "should reject mismatched preCommit"
-        | none   => pure ()
-    }
-  , { name := "chainKernelStepApply threads the computed commit"
-    , body := do
-        -- Threading is real: the second step's `preStateCommit` must
-        -- equal what the FIRST computed, not a value both steps happen
-        -- to declare.  A chain of two identical steps does not verify
-        -- — that is the point.
-        match chainKernelStepApply (commitExtendedState base)
-                [firstStep, secondStep] with
-        | some c =>
-          assertEq
-            (expected := (commitExtendedState
-              (productionApplyBudget afterFirst
-                { someSignedAction with nonce := 4 } 1)).toList)
-            (actual := c.toList)
-            "two-step chain lands on the second advance's root"
-        | none   => assert false "the honest two-step chain must verify"
-        match chainKernelStepApply (commitExtendedState base)
-                [firstStep, firstStep] with
-        | some _ => assert false "a broken chain must not verify"
-        | none   => pure ()
-    }
-  , { name := "chainKernelStepApply_split (concrete)"
-    , body := do
-        -- The split equation must hold on the SUCCEEDING path, which
-        -- it could not be checked on while every step was a no-op.
-        let steps := [firstStep, secondStep]
-        let lhs := chainKernelStepApply (commitExtendedState base) steps
-        let rhs :=
-          (chainKernelStepApply (commitExtendedState base) [firstStep]).bind
-            (fun c' => chainKernelStepApply c' [secondStep])
-        assertEq (expected := lhs.map ByteArray.toList)
-          (actual := rhs.map ByteArray.toList) "split equation holds"
-    }
-  , { name := "chainKernelStepApply_singleton_match (concrete)"
-    , body := do
-        let lhs := chainKernelStepApply (commitExtendedState base) [firstStep]
-        let rhs := kernelStepApply firstStep
-        assertEq (expected := lhs.map ByteArray.toList)
-          (actual := rhs.map ByteArray.toList) "singleton match"
     }
   , { name := "API stability: kernelStepApply is the verifier"
     , body := do

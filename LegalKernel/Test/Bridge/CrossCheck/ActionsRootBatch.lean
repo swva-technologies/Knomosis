@@ -15,8 +15,7 @@ Generates the TWO batching corpora:
   * `actions_root.json` — the batch actions-root tree: per batch, the
     root Lean computes over its `(actionKey n, actionLeafValue)`
     entries, and per entry the key, the signature-bound leaf commit
-    (`expectedActionLeafHex`), and the bitmask-compressed inclusion
-    proof.  The Solidity consumer (`ActionsRootBatch.t.sol`)
+    (`expectedActionLeafHex`), and the inclusion proof.  The Solidity consumer (`ActionsRootBatch.t.sol`)
     re-derives every key and leaf from the published raw fields and
     walks every proof through `ActionsRoot.verifyActionInclusion` —
     plus the NEGATIVE rows, which must refuse: a forged commit under
@@ -124,9 +123,7 @@ def entryJson (b : Batch) (i : Nat) (e : Runtime.LogEntry) : Json :=
     , ("actionKeyHex",   Json.str (hexFromBytes (FaultProof.actionKey n)))
     , ("expectedActionLeafHex",
         Json.str (hexFromBytes (FaultProof.actionLeafValue st)))
-    , ("proofDataHex",
-        Json.str (hexFromBytes
-          (SmtCellProof.toWireBytes (FaultProof.buildActionProof b.first b.entries n))))
+    , ("proof", proofJson (FaultProof.buildActionProof b.first b.entries n))
     ]
 
 /-- One batch's JSON. -/
@@ -159,7 +156,7 @@ def negativesJson : Json :=
   let honestEntry := b.entries.headD (entryOf .revokeLocalPolicy 0 0 0)
   let honestCommit := FaultProof.actionLeafValue honestEntry.signedAction
   let honestProof :=
-    SmtCellProof.toWireBytes (FaultProof.buildActionProof b.first b.entries n)
+    FaultProof.buildActionProof b.first b.entries n
   Json.arr
     [ Json.obj
         [ ("category", Json.str "forged-commit")
@@ -167,7 +164,7 @@ def negativesJson : Json :=
             Json.str (hexFromBytes (FaultProof.actionsRoot b.first b.entries)))
         , ("absoluteIndex", Json.num n)
         , ("commitHex", Json.str (hexFromBytes (flipFirstByte honestCommit)))
-        , ("proofDataHex", Json.str (hexFromBytes honestProof))
+        , ("proof", proofJson honestProof)
         ]
     , Json.obj
         [ ("category", Json.str "wrong-index")
@@ -177,14 +174,14 @@ def negativesJson : Json :=
           -- must sink it.
         , ("absoluteIndex", Json.num (b.first + b.entries.length))
         , ("commitHex", Json.str (hexFromBytes honestCommit))
-        , ("proofDataHex", Json.str (hexFromBytes honestProof))
+        , ("proof", proofJson honestProof)
         ]
     ]
 
 /-- The `actions_root.json` fixture. -/
 def buildFixture : Json :=
   Json.obj
-    [ ("identifier", Json.str "knomosis/actions-root/v1")
+    [ ("identifier", Json.str "knomosis/actions-root/v2")
     , ("isKeccak256Linked", Json.bool LegalKernel.Bridge.isKeccak256Linked)
     , ("count", Json.num batches.length)
     , ("batches", Json.arr (batches.map batchJson))

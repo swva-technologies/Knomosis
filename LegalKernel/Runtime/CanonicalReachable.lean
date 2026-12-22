@@ -25,9 +25,9 @@ its head: `ExtendedState.CanonicalBounds` for the sub-state encodings,
 for the states a runtime trace reaches.
 
 * `stateCellsWellFormed_of_runtimeReachable` needs nothing but a
-  well-formed start: only a registered key, a declared policy, a
-  deposit id and a withdrawal id can make a cell too wide
-  (`stateCellsWellFormed_iff`), and `Authority.widthGate` refuses each.
+  well-formed start: only a deposit id and a withdrawal id can be too
+  wide for a cell key (`stateCellsWellFormed_iff`), and
+  `Authority.widthGate` refuses each.
 * `canonicalBounds_of_runtimeReachable` also needs room to grow.  Map
   sizes, nonces, the budget epoch and the log index rise by a bounded
   amount per step, so they stay under their heads only for a trace that
@@ -100,15 +100,11 @@ private theorem runtimeStep_gate (cfg : RuntimeConfig) (es es' : ExtendedState)
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hgate
   exact ⟨hgate.1.1.1, hgate.1.1.2, hgate.1.2⟩
 
-/-! ## The cell root's widths -/
+/-! ## The cell root's key widths -/
 
-/-- The cells whose width a state can get wrong: a registered key, a
-    declared policy, and the two `Nat`-keyed bridge maps.  Every other
-    key is a `UInt64` and every other value has a fixed width. -/
+/-- The cells whose key a state can get wrong: the two `Nat`-keyed bridge
+    maps.  Every other key is a `UInt64`. -/
 private structure CellsFit (es : ExtendedState) : Prop where
-  registry : ∀ (a : ActorId) (pk : PublicKey), es.registry[a]? = some pk → 9 + pk.size < 256 ^ 8
-  policy : ∀ (a : ActorId) (p : LocalPolicy), es.localPolicies[a]? = some p →
-    (LocalPolicy.encode p).length < 256 ^ 8
   consumed : ∀ (d : DepositId) r, es.bridge.consumed[d]? = some r → d < 256 ^ 32
   pending : ∀ (w : WithdrawalId) r, es.bridge.pending[w]? = some r → w < 256 ^ 32
 
@@ -135,74 +131,27 @@ private theorem pendingWithdrawal_length (w : PendingWithdrawal) :
 private theorem toNat_key (u : UInt64) : u.toNat < 256 ^ 32 :=
   Nat.lt_of_lt_of_le u.toNat_lt (by decide)
 
-/-- `StateCellsWellFormed` is exactly `CellsFit`.  Strategy: forwards,
-    each of the four entries enumerates a tag; backwards, a case split
-    on the tag, where every other case is a fixed width. -/
+/-- `StateCellsWellFormed` is exactly `CellsFit`. -/
 private theorem stateCellsWellFormed_iff (es : ExtendedState) :
     StateCellsWellFormed es ↔ CellsFit es := by
   constructor
-  · intro h
-    refine ⟨fun a pk hg => ?_, fun a p hg => ?_, fun d r hg => ?_, fun w r hg => ?_⟩
-    · have := (h _ (registry_tag_enumerated es a pk hg)).2
-      simp only [getCellValue, hg] at this
-      simpa [size_mk, bytes_length] using this
-    · have := (h _ (localPolicy_tag_enumerated es a p hg)).2
-      simp only [getCellValue, hg] at this
-      simpa [size_mk] using this
-    · exact (h _ (bridgeConsumed_tag_enumerated es d r hg)).1.1
-    · exact (h _ (bridgePending_tag_enumerated es w r hg)).1.1
+  · exact fun h => ⟨fun d r hg => (h _ (bridgeConsumed_tag_enumerated es d r hg)).1,
+      fun w r hg => (h _ (bridgePending_tag_enumerated es w r hg)).1⟩
   · intro h t ht
     have key0 : (0 : Nat) < 256 ^ 32 := by decide
     cases t with
-    | balance r a =>
-      exact ⟨⟨toNat_key r, toNat_key a⟩, by
-        simp [getCellValue, size_mk, encodeAmount_length]⟩
-    | nonce a =>
-      exact ⟨⟨toNat_key a, key0⟩, by simp [getCellValue, size_mk, nat_encode_length]⟩
-    | registry a =>
-      refine ⟨⟨toNat_key a, key0⟩, ?_⟩
-      cases hg : es.registry[a]? with
-      | none => simp [getCellValue, hg]
-      | some pk =>
-        have := h.registry a pk hg
-        simp only [getCellValue, hg]
-        simpa [size_mk, bytes_length] using this
-    | localPolicy a =>
-      refine ⟨⟨toNat_key a, key0⟩, ?_⟩
-      cases hg : es.localPolicies[a]? with
-      | none => simp [getCellValue, hg]
-      | some p =>
-        have := h.policy a p hg
-        simp only [getCellValue, hg]
-        simpa [size_mk] using this
+    | balance r a => exact ⟨toNat_key r, toNat_key a⟩
+    | nonce a | registry a | localPolicy a | epochBudget a => exact ⟨toNat_key a, key0⟩
     | bridgeConsumed d =>
-      obtain ⟨r, hg⟩ : ∃ r, es.bridge.consumed[d]? = some r := by
-        cases hg : es.bridge.consumed[d]? with
-        | some r => exact ⟨r, rfl⟩
-        | none => simp_all [stateCellTags, singletonCellTags]
-      refine ⟨⟨h.consumed d r hg, key0⟩, ?_⟩
-      simp only [getCellValue, hg]
-      split
-      · simp [size_mk, depositRecord_length]
-      · simp
+      cases hg : es.bridge.consumed[d]? with
+      | some r => exact ⟨h.consumed d r hg, key0⟩
+      | none => simp_all [stateCellTags, singletonCellTags]
     | bridgePending w =>
-      obtain ⟨r, hg⟩ : ∃ r, es.bridge.pending[w]? = some r := by
-        cases hg : es.bridge.pending[w]? with
-        | some r => exact ⟨r, rfl⟩
-        | none => simp_all [stateCellTags, singletonCellTags]
-      refine ⟨⟨h.pending w r hg, key0⟩, ?_⟩
-      simp [getCellValue, hg, size_mk, pendingWithdrawal_length]
-    | epochBudget a =>
-      exact ⟨⟨toNat_key a, key0⟩, by simp [getCellValue, size_mk, nat_encode_length]⟩
-    | budgetPolicy =>
-      refine ⟨⟨key0, key0⟩, ?_⟩
-      cases hp : es.budgetPolicy
-      simp only [getCellValue, hp]
-      simp [size_mk, Encodable.encode, BudgetPolicy.encode, cborHeadEncode_length]
-    | bridgeNextWdId | bridgeBoldCircuitClosed | bridgeBoldTvlCap
-    | bridgeBoldTotalLockedValue | bridgeAmmDisabled =>
-      exact ⟨⟨key0, key0⟩, by
-        simp [getCellValue, size_mk, nat_encode_length, encodeAmount_length]⟩
+      cases hg : es.bridge.pending[w]? with
+      | some r => exact ⟨h.pending w r hg, key0⟩
+      | none => simp_all [stateCellTags, singletonCellTags]
+    | budgetPolicy | bridgeNextWdId | bridgeBoldCircuitClosed | bridgeBoldTvlCap
+    | bridgeBoldTotalLockedValue | bridgeAmmDisabled => exact ⟨key0, key0⟩
 
 /-- A written registry holds old keys and 33-byte keys. -/
 private theorem registry_cases (kr : KeyRegistry) (action : Action)
@@ -259,7 +208,7 @@ private theorem pending_cases (es : ExtendedState) (action : Action) (idx : Nat)
          exact .inr ⟨Nat.lt_of_succ_lt hw', hb.2.2, rfl, Nat.lt_of_succ_lt hw'⟩
        · exact .inl h)
 
-/-- **Every cell of a reached state fits the cell root's widths.**
+/-- **Every cell key of a reached state fits the cell root's widths.**
     Strategy: induction on the trace over `CellsFit`; each entry of the
     post-state is an old one or one the width gate checked. -/
 @[headline "BD.3" "Reached states have well-formed cells"]
@@ -272,18 +221,10 @@ theorem stateCellsWellFormed_of_runtimeReachable (cfg : RuntimeConfig)
   | @step p q st es' hok _ ih =>
     refine ih ((stateCellsWellFormed_iff es').2 ?_)
     have hfit := (stateCellsWellFormed_iff p.state).1 hgen
-    obtain ⟨hb, hk, hw⟩ := runtimeStep_gate cfg p.state es' p.idx st hok
-    obtain ⟨_, _, _, hr, hl, hbr, _⟩ := runtimeStep_fields cfg p.state es' p.idx st hok
+    obtain ⟨hb, _, hw⟩ := runtimeStep_gate cfg p.state es' p.idx st hok
+    obtain ⟨_, _, _, _, _, hbr, _⟩ := runtimeStep_fields cfg p.state es' p.idx st hok
     have widen : (256 : Nat) ^ 8 ≤ 256 ^ 32 := by decide
-    refine ⟨fun a pk hg => ?_, fun a pol hg => ?_, fun d r hg => ?_, fun w r hg => ?_⟩
-    · rw [hr] at hg
-      rcases registry_cases _ _ hk a pk hg with h | h
-      · exact hfit.registry a pk h
-      · rw [h]; decide
-    · rw [hl] at hg
-      rcases policy_cases _ _ _ hb a pol hg with h | h
-      · exact hfit.policy a pol h
-      · exact Nat.lt_of_le_of_lt (LocalPolicy.encode_size_bound pol h) (by decide)
+    refine ⟨fun d r hg => ?_, fun w r hg => ?_⟩
     · rw [hbr] at hg
       rcases consumed_cases _ _ _ hb d r hg with h | h
       · exact hfit.consumed d r h
@@ -300,7 +241,8 @@ theorem stateCellsWellFormed_of_runtimeReachable (cfg : RuntimeConfig)
 @[api] theorem commitExtendedState_determines_reached_cells (cfg : RuntimeConfig)
     (p q₁ q₂ : ReplayPoint) (hgen : StateCellsWellFormed p.state)
     (h₁ : RuntimeReachable cfg p q₁) (h₂ : RuntimeReachable cfg p q₂)
-    (hcf : CollisionFreeOn (stateCommitSmtPreimages q₁.state q₂.state) Runtime.hashBytes)
+    (hcf : CollisionFreeOn (stateCommitSmtPreimages q₁.state q₂.state)
+      (cutHash Runtime.hashBytes))
     (heq : commitExtendedState q₁.state = commitExtendedState q₂.state) (t : CellTag) :
     getCellValue q₁.state t = getCellValue q₂.state t :=
   commitExtendedState_determines_cells _ _

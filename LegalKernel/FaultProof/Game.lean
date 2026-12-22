@@ -239,8 +239,8 @@ inductive GameTransition
       not a malformed call.  Mirrors the L1's `registryValue` /
       `registryProof` calldata. -/
   | terminateOnSingleStep
-      (kernelStep : KernelStep) (actionProof : SmtCellProof)
-      (registryValue : ByteArray) (registryProof : SmtCellProof)
+      (kernelStep : KernelStep) (actionProof : SmtMultiProof)
+      (registryValue : ByteArray) (registryProof : SmtMultiProof)
   /-- A party times out (BISECTION_RESPONSE_TIMEOUT exceeded).
       The loser is *derived* from `gs.turn` at apply-time: the
       party whose turn it is when the deadline elapses is the
@@ -504,7 +504,7 @@ def applyTransitionWith
                 match gs.turn with
                 | .sequencer  => .challengerWon
                 | .challenger => .sequencerWon }
-    else if verifyStateCellProof gs.range.low.commit
+    else if verifyStateCell gs.range.low.commit
               (.registry step.signedAction.signer)
               registryValue registryProof ≠ true then
       -- F-A: the registry opening must speak about the disputed

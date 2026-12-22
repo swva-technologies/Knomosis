@@ -30,7 +30,7 @@ differently:
     production keccak256 adaptor is linked, matching the discipline
     of the other cross-stack corpora.
 
-Solidity mirror: `StepVMMerkle.deriveCellSmtKey`, which is
+Solidity mirror: `StepWrites.cellKey`, which is
 `keccak256(abi.encodePacked(uint8, uint256, uint256))`.
 -/
 

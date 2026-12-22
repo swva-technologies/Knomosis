@@ -445,14 +445,10 @@ def cmdReplayUpTo (logPath : System.FilePath) (idxStr : String)
     action against the submitted record.
 
     The off-chain observer (`knomosis-faultproof-observer`) consumes
-    this JSON to construct calldata for the L1 contract's
-    `terminateOnSingleStep(uint256, uint8, bytes, uint64,
-    CellProof[], bytes32)` entry point.
+    this JSON to construct the calldata of the L1 contract's
+    `terminateOnSingleStep`.
 
-    Output: a single JSON object on stdout containing
-    `action_kind`, `action_fields_hex`, `signer`,
-    `expected_post_commit_hex`, and `cell_proofs` (an array of
-    cell-proof objects).  See
+    Output: a single JSON object on stdout; see
     `LegalKernel/FaultProof/TerminateBundle.lean` for the
     canonical wire format.
 

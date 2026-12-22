@@ -59,16 +59,18 @@ serde-deserialize default conventions, so the Rust observer's
      "pre_value": "..."},
     ...
   ],
-  "gap_mask_hex": "...",
-  "siblings_hex": "..."
+  "proof": {"gap_mask_hex": "...", "siblings_hex": "...",
+            "witnesses_hex": "..."},
+  "registry_value_hex": "...",
+  "registry_proof": {"gap_mask_hex": "...", "siblings_hex": "...",
+                     "witnesses_hex": "..."}
 }
 ```
 
 With a `BatchBinding` supplied, the object additionally carries
 `prev_end`, `end`, `actions_root_hex`, `action_key_hex`,
-`leaf_commit_hex`, `action_sig_hex`, `action_gap_mask_hex`, and
-`action_siblings_hex` (the inclusion wire, in the same
-bitmask‖siblings shape as the state wire).
+`leaf_commit_hex`, `action_sig_hex` and the inclusion proof
+`action_proof`.
 
 This module is **not** part of the trusted computing base.
 -/
@@ -77,7 +79,6 @@ import LegalKernel.FaultProof.ActionsRoot
 import LegalKernel.FaultProof.Cell
 import LegalKernel.FaultProof.Coherence
 import LegalKernel.FaultProof.Commit
-import LegalKernel.FaultProof.Observer
 import LegalKernel.FaultProof.StepVMCoherence
 import LegalKernel.FaultProof.Terminate
 import LegalKernel.Runtime.HexFormat
@@ -110,8 +111,7 @@ derived bundle). -/
       * `expectedPostCommit` equals what the L1 step VM would
         compute on the same inputs (under the production keccak256
         binding).
-      * `cellProofs` includes proofs for every cell the per-variant
-        step VM consumes (per `Action.requiredCells`).
+      * `openedCells` and `wire` open every cell the step writes.
       * `actionFields` is the canonical byte layout the L1's
         `_stepXX` decoder expects (per `actionFieldsForL1`). -/
 structure TerminateBundle where
@@ -154,7 +154,7 @@ structure TerminateBundle where
       builder emits path order anyway, which is what the walk consumes. -/
   openedCells       : List (CellTag × ByteArray)
   /-- The single shared wire: a gap mask, then the siblings the mask
-      marks as non-canonical-empty.
+      marks as non-empty, and the absent cells' witness leaves.
 
       One list rather than one path per opening.  Sound because every
       sibling is the root of a sub-tree holding no opened cell, so the
@@ -170,10 +170,9 @@ structure TerminateBundle where
   registryValue     : ByteArray
   /-- Workstream F-A: that cell's single-cell opening against the
       disputed range's PRE-state root.  CALLDATA.  Present for BOTH
-      the registered and unregistered cases — an absent cell opens
-      from the canonical empty leaf — so it is what decides whether a
-      bundle carries an F-A opening at all. -/
-  registryProof     : SmtCellProof
+      the registered and unregistered cases: an absent cell opens as
+      absent. -/
+  registryProof     : SmtMultiProof
   deriving Repr
 
 /-! ## Bundle builder
@@ -213,7 +212,7 @@ def buildTerminateBundle
     openedCells       := (stepMultiBundle preState entry.signedAction).cells,
     wire              := (stepMultiBundle preState entry.signedAction).proof,
     registryValue     := getCellValue preState (.registry signer),
-    registryProof     := buildStateCellProof preState (.registry signer) }
+    registryProof     := proveStateCells preState [.registry signer] }
 
 /-! ## Well-formedness theorems -/
 
@@ -237,11 +236,7 @@ theorem buildTerminateBundle_signer
 
 /-- The bundle's `expectedPostCommit` is the fold's result — the root
     an L1 reaches from the pre-root and these openings, and the value
-    the observer cross-checks before broadcasting.
-
-    It was `stepVMHashFromAction`, a bespoke per-variant hash living
-    outside state-root space, so the contract's terminal comparison
-    against `g.high.commit` could never succeed. -/
+    the observer cross-checks before broadcasting. -/
 theorem buildTerminateBundle_expectedPostCommit
     (es : ExtendedState) (entry : LogEntry) (idx : Nat) :
     (buildTerminateBundle es entry idx).expectedPostCommit =
@@ -317,9 +312,8 @@ structure BatchBinding where
   leafCommit  : ByteArray
   /-- The signature the leaf binds, verbatim from the log entry. -/
   actionSig   : ByteArray
-  /-- The compressed inclusion wire (bitmask ‖ siblings) opening the
-      leaf at `actionKey` against `actionsRoot`. -/
-  actionProof : SmtCellProof
+  /-- The inclusion proof opening the leaf at `actionKey` against `actionsRoot`. -/
+  actionProof : SmtMultiProof
   deriving Repr
 
 /-- Build the batch binding for disputed index `idx` within the batch
@@ -434,10 +428,21 @@ def formatOpenedCellsArray (cells : List (CellTag × ByteArray)) : String :=
     | x :: xs => xs.foldl (fun acc e => acc ++ "," ++ e) x
   "[" ++ joined ++ "]"
 
+/-- Format a proof as a JSON object: the gap mask, the siblings
+    concatenated, and the witnesses as concatenated `key ‖ value digest`
+    pairs. -/
+def formatProofJson (p : SmtMultiProof) : String :=
+  let field (name : String) (value : ByteArray) : String :=
+    "\"" ++ name ++ "\":\"" ++ bytesHex value ++ "\""
+  "{" ++ String.intercalate ","
+    [ field "gap_mask_hex" p.gapMask
+    , field "siblings_hex" (p.siblings.foldl (· ++ ·) ByteArray.empty)
+    , field "witnesses_hex" (p.witnesses.foldl (fun acc w => acc ++ w.1 ++ w.2) ByteArray.empty)
+    ] ++ "}"
+
 /-- Format the batch-binding fields as a JSON fragment (leading
     comma included), appended inside the terminate-bundle object when
-    a `BatchBinding` is supplied.  The inclusion wire rides the same
-    bitmask ‖ concatenated-siblings shape as the state wire. -/
+    a `BatchBinding` is supplied. -/
 def formatBatchBindingFields (b : BatchBinding) : String :=
   let q := "\""
   String.join [
@@ -449,11 +454,7 @@ def formatBatchBindingFields (b : BatchBinding) : String :=
     q ++ "action_key_hex" ++ q, ":", q ++ bytesHex b.actionKey ++ q, ",",
     q ++ "leaf_commit_hex" ++ q, ":", q ++ bytesHex b.leafCommit ++ q, ",",
     q ++ "action_sig_hex" ++ q, ":", q ++ bytesHex b.actionSig ++ q, ",",
-    q ++ "action_gap_mask_hex" ++ q, ":",
-      q ++ bytesHex b.actionProof.bitmask ++ q, ",",
-    q ++ "action_siblings_hex" ++ q, ":",
-      q ++ bytesHex (b.actionProof.siblings.foldl (fun acc s => acc ++ s)
-                       (ByteArray.mk #[])) ++ q
+    q ++ "action_proof" ++ q, ":", formatProofJson b.actionProof
   ]
 
 /-- Format a `TerminateBundle` as a single line of JSON.
@@ -470,9 +471,7 @@ def formatBatchBindingFields (b : BatchBinding) : String :=
     Workstream SB: an optional `BatchBinding` appends the
     batch-inclusion fields (`prev_end` / `end` / `batch_idx` /
     `actions_root_hex` / `action_key_hex` / `leaf_commit_hex` /
-    `action_sig_hex` / `action_gap_mask_hex` /
-    `action_siblings_hex`) — absent by default, so a pre-batching
-    consumer's parse is unchanged. -/
+    `action_sig_hex` / `action_proof`) — absent by default. -/
 def formatTerminateBundleJson (fixtureId : String)
     (bundle : TerminateBundle) (batch : Option BatchBinding := none) : String :=
   let q := "\""
@@ -491,16 +490,10 @@ def formatTerminateBundleJson (fixtureId : String)
     q ++ "expected_post_commit_hex" ++ q, ":",
       q ++ expectedPostCommitHex ++ q, ",",
     q ++ "opened_cells" ++ q, ":", openedCellsArr, ",",
-    q ++ "gap_mask_hex" ++ q, ":", q ++ bytesHex bundle.wire.gapMask ++ q, ",",
-    q ++ "siblings_hex" ++ q, ":",
-      q ++ bytesHex (bundle.wire.siblings.foldl (fun acc s => acc ++ s)
-                       (ByteArray.mk #[])) ++ q, ",",
+    q ++ "proof" ++ q, ":", formatProofJson bundle.wire, ",",
     q ++ "registry_value_hex" ++ q, ":",
       q ++ bytesHex bundle.registryValue ++ q, ",",
-    q ++ "registry_proof_hex" ++ q, ":",
-      q ++ bytesHex (bundle.registryProof.bitmask ++
-             bundle.registryProof.siblings.foldl (fun acc s => acc ++ s)
-               (ByteArray.mk #[])) ++ q,
+    q ++ "registry_proof" ++ q, ":", formatProofJson bundle.registryProof,
     batchFields,
     "}"
   ]
@@ -552,10 +545,7 @@ def formatActionProofExportJson (b : BatchBinding)
     q ++ "actions_root_hex" ++ q, ":", q ++ bytesHex b.actionsRoot ++ q, ",",
     q ++ "action_key_hex" ++ q, ":", q ++ bytesHex b.actionKey ++ q, ",",
     q ++ "leaf_commit_hex" ++ q, ":", q ++ bytesHex b.leafCommit ++ q, ",",
-    q ++ "gap_mask_hex" ++ q, ":", q ++ bytesHex b.actionProof.bitmask ++ q, ",",
-    q ++ "siblings_hex" ++ q, ":",
-      q ++ bytesHex (b.actionProof.siblings.foldl (fun acc s => acc ++ s)
-                       (ByteArray.mk #[])) ++ q,
+    q ++ "proof" ++ q, ":", formatProofJson b.actionProof,
     "}"
   ]
 

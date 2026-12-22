@@ -176,19 +176,6 @@ def tests : List TestCase :=
         assertEq (expected := (none : Option Nat))
           (actual := plannedBalanceAt? mixed 1 7) "the aliased key does not"
     }
-  , -- 5. The closed form.
-    { name := "the gap count agrees with its closed form"
-    , body := do
-        for cells in [selfTransferCells, transferCells] do
-          let keys := (frontierOf cells).map smtCellKey
-          assertEq (expected := gapCount keys) (actual := gapCountClosed keys)
-            "closed form agrees with the count"
-        -- A one-key frontier has exactly one gap per level, which is
-        -- what makes its wire encoding byte-identical to a single
-        -- opening's `proofData`.
-        assertEq (expected := smtDepth)
-          (actual := gapCount [smtCellKey (.nonce 7)]) "m = 1 gives 256 gaps"
-    }
   , { name := "every reachable alias produces an agreeing plan"
     , body := do
         -- The term-level pin: the signature is what downstream relies

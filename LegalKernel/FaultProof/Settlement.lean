@@ -82,8 +82,8 @@ claim and the contract awards the challenger.  This is the
     so the theorem held for every responder, honest or not. -/
 theorem terminate_responder_wins_when_step_reproduces_high
         (verify : PublicKey → ByteArray → Signature → Bool)
-    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
+    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtMultiProof)
+    (registryValue : ByteArray) (registryProof : SmtMultiProof)
     (h_status : gs.status = .inProgress)
     (h_single_step : gs.range.isSingleStep)
     (h_no_pending : gs.pendingMidpoint = none)
@@ -93,7 +93,7 @@ theorem terminate_responder_wins_when_step_reproduces_high
     (h_prestate : step.preStateCommit = gs.range.low.commit)
     (h_idx : step.l2LogIndex = gs.range.high.idx)
     (h_reproduces : kernelStepApply step = some gs.range.high.commit)
-    (h_reg : verifyStateCellProof gs.range.low.commit
+    (h_reg : verifyStateCell gs.range.low.commit
       (.registry step.signedAction.signer) registryValue registryProof = true)
     (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
       = true)
@@ -119,8 +119,8 @@ theorem terminate_responder_wins_when_step_reproduces_high
     participating. -/
 theorem terminate_responder_loses_when_step_differs
         (verify : PublicKey → ByteArray → Signature → Bool)
-    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
+    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtMultiProof)
+    (registryValue : ByteArray) (registryProof : SmtMultiProof)
     (computed : StateCommit)
     (h_status : gs.status = .inProgress)
     (h_single_step : gs.range.isSingleStep)
@@ -132,7 +132,7 @@ theorem terminate_responder_loses_when_step_differs
     (h_idx : step.l2LogIndex = gs.range.high.idx)
     (h_computes : kernelStepApply step = some computed)
     (h_mismatch : computed ≠ gs.range.high.commit)
-    (h_reg : verifyStateCellProof gs.range.low.commit
+    (h_reg : verifyStateCell gs.range.low.commit
       (.registry step.signedAction.signer) registryValue registryProof = true)
     (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
       = true)
@@ -153,8 +153,8 @@ theorem terminate_responder_loses_when_step_differs
     against the committed pre-state. -/
 theorem terminate_responder_with_invalid_proofs_loses
         (verify : PublicKey → ByteArray → Signature → Bool)
-    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
+    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtMultiProof)
+    (registryValue : ByteArray) (registryProof : SmtMultiProof)
     (h_status : gs.status = .inProgress)
     (h_single_step : gs.range.isSingleStep)
     (h_no_pending : gs.pendingMidpoint = none)
@@ -164,7 +164,7 @@ theorem terminate_responder_with_invalid_proofs_loses
     (h_prestate : step.preStateCommit = gs.range.low.commit)
     (h_idx : step.l2LogIndex = gs.range.high.idx)
     (h_kernel_fails : kernelStepApply step = none)
-    (h_reg : verifyStateCellProof gs.range.low.commit
+    (h_reg : verifyStateCell gs.range.low.commit
       (.registry step.signedAction.signer) registryValue registryProof = true)
     (h_apply : applyTransitionWith verify gs
       (.terminateOnSingleStep step actionProof registryValue registryProof)
@@ -190,8 +190,8 @@ theorem terminate_responder_with_invalid_proofs_loses
     whatever post-commit it needed. -/
 theorem terminate_responder_with_wrong_prestate_loses
         (verify : PublicKey → ByteArray → Signature → Bool)
-    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
+    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtMultiProof)
+    (registryValue : ByteArray) (registryProof : SmtMultiProof)
     (h_status : gs.status = .inProgress)
     (h_single_step : gs.range.isSingleStep)
     (h_no_pending : gs.pendingMidpoint = none)
@@ -261,8 +261,8 @@ instance instDecidableSettlementDisagreement
 theorem honest_challenger_wins_against_invalid_state_root
     (truth : LogIndex → StateCommit)
         (verify : PublicKey → ByteArray → Signature → Bool)
-    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
+    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtMultiProof)
+    (registryValue : ByteArray) (registryProof : SmtMultiProof)
     (h_status : gs.status = .inProgress)
     (h_single_step : gs.range.isSingleStep)
     (h_no_pending : gs.pendingMidpoint = none)
@@ -275,7 +275,7 @@ theorem honest_challenger_wins_against_invalid_state_root
     (h_disagree : settlementDisagreement truth gs)
     (h_kernel_truthful :
         kernelStepApply step = some (truth gs.range.high.idx))
-    (h_reg : verifyStateCellProof gs.range.low.commit
+    (h_reg : verifyStateCell gs.range.low.commit
       (.registry step.signedAction.signer) registryValue registryProof = true)
     (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
       = true)
@@ -309,8 +309,8 @@ theorem honest_challenger_wins_against_invalid_state_root
 theorem honest_challenger_wins_of_turn_aligned
     (truth : LogIndex → StateCommit)
         (verify : PublicKey → ByteArray → Signature → Bool)
-    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
+    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtMultiProof)
+    (registryValue : ByteArray) (registryProof : SmtMultiProof)
     (h_status : gs.status = .inProgress)
     (h_single_step : gs.range.isSingleStep)
     (h_no_pending : gs.pendingMidpoint = none)
@@ -323,7 +323,7 @@ theorem honest_challenger_wins_of_turn_aligned
     (h_disagree : settlementDisagreement truth gs)
     (h_kernel_truthful :
         kernelStepApply step = some (truth gs.range.high.idx))
-    (h_reg : verifyStateCellProof gs.range.low.commit
+    (h_reg : verifyStateCell gs.range.low.commit
       (.registry step.signedAction.signer) registryValue registryProof = true)
     (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
       = true)
@@ -368,8 +368,8 @@ not a settlement. -/
 @[headline_owed "SB" "Terminate settles only authenticated actions" "GM.3"]
 theorem terminate_ok_requires_authentication
     {verify : PublicKey → ByteArray → Signature → Bool}
-    {gs gs' : GameState} {step : KernelStep} {actionProof : SmtCellProof}
-    {registryValue : ByteArray} {registryProof : SmtCellProof}
+    {gs gs' : GameState} {step : KernelStep} {actionProof : SmtMultiProof}
+    {registryValue : ByteArray} {registryProof : SmtMultiProof}
     (h_apply : applyTransitionWith verify gs
       (.terminateOnSingleStep step actionProof registryValue registryProof)
       = .ok gs') :
@@ -427,8 +427,8 @@ theorem anchored_challenger_wins
     (truth : LogIndex → StateCommit)
     (verify : PublicKey → ByteArray → Signature → Bool)
     (gs gs' : GameState) (step : KernelStep)
-    (actionProof trueProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
+    (actionProof trueProof : SmtMultiProof)
+    (registryValue : ByteArray) (registryProof : SmtMultiProof)
     (trueKind : UInt8) (trueSigner : Nat) (trueFields trueSig : ByteArray)
     (h_turn : gs.turn = .sequencer)
     (h_disagree : settlementDisagreement truth gs)
@@ -439,23 +439,27 @@ theorem anchored_challenger_wins
         (actionLeafPreimage trueKind trueSigner trueFields trueSig))
       trueProof = true)
     (h_cf : Bridge.CollisionFreeOn
-      (smtCellProofPreimages (actionKey gs.range.low.idx)
-        (LegalKernel.Runtime.hashBytes
+      (actionLeafPreimage
+            (StepVMCoherence.actionKindByte step.signedAction.action)
+            step.signedAction.signer.toNat
+            (StepVMCoherence.actionFieldsForL1 step.signedAction.action)
+            step.signedAction.sig ::
+        actionLeafPreimage trueKind trueSigner trueFields trueSig ::
+        LegalKernel.Runtime.hashBytes (actionLeafPreimage
+            (StepVMCoherence.actionKindByte step.signedAction.action)
+            step.signedAction.signer.toNat
+            (StepVMCoherence.actionFieldsForL1 step.signedAction.action)
+            step.signedAction.sig) ::
+        LegalKernel.Runtime.hashBytes (actionLeafPreimage trueKind trueSigner trueFields trueSig) ::
+        (actionProofPreimages gs.range.low.idx (LegalKernel.Runtime.hashBytes
           (actionLeafPreimage
             (StepVMCoherence.actionKindByte step.signedAction.action)
             step.signedAction.signer.toNat
             (StepVMCoherence.actionFieldsForL1 step.signedAction.action)
-            step.signedAction.sig))
-        (LegalKernel.Runtime.hashBytes
-          (actionLeafPreimage trueKind trueSigner trueFields trueSig))
-        actionProof trueProof
-       ++ [actionLeafPreimage
-             (StepVMCoherence.actionKindByte step.signedAction.action)
-             step.signedAction.signer.toNat
-             (StepVMCoherence.actionFieldsForL1 step.signedAction.action)
-             step.signedAction.sig,
-           actionLeafPreimage trueKind trueSigner trueFields trueSig])
-      LegalKernel.Runtime.hashBytes)
+            step.signedAction.sig)) actionProof ++
+          actionProofPreimages gs.range.low.idx (LegalKernel.Runtime.hashBytes
+            (actionLeafPreimage trueKind trueSigner trueFields trueSig)) trueProof))
+      (cutHash LegalKernel.Runtime.hashBytes))
     (h_truthful : ∀ st : SignedAction, ∀ b : MultiBundle,
         StepVMCoherence.actionKindByte st.action = trueKind →
         st.signer.toNat = trueSigner →

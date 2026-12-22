@@ -141,8 +141,8 @@ def tests : List TestCase :=
           for f in ["\"idx\"", "\"prev_end\"", "\"end\"", "\"action_kind\"",
                     "\"action_fields_hex\"", "\"signer\"", "\"action_sig_hex\"",
                     "\"actions_root_hex\"", "\"action_key_hex\"",
-                    "\"leaf_commit_hex\"", "\"gap_mask_hex\"",
-                    "\"siblings_hex\""] do
+                    "\"leaf_commit_hex\"", "\"proof\"", "\"gap_mask_hex\"",
+                    "\"siblings_hex\"", "\"witnesses_hex\""] do
             assert ((json.splitOn f).length > 1) s!"field {f} present"
     }
   , -- ## The widened terminate JSON, and its back-compat pin
@@ -161,7 +161,7 @@ def tests : List TestCase :=
           for f in ["\"prev_end\"", "\"end\"", "\"batch_idx\"",
                     "\"actions_root_hex\"", "\"action_key_hex\"",
                     "\"leaf_commit_hex\"", "\"action_sig_hex\"",
-                    "\"action_gap_mask_hex\"", "\"action_siblings_hex\""] do
+                    "\"action_proof\""] do
             assert ((widened.splitOn f).length > 1) s!"field {f} present"
           assert (widened.startsWith "{" && widened.endsWith "}")
             "widened object envelope"

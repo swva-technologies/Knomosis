@@ -107,8 +107,8 @@ def tests : List TestCase :=
     }
   , { name := "every enumerated cell has a distinct SMT key"
     , body := do
-        -- `smtRootListAux` collapses a level holding two entries with
-        -- equal keys, so a collision silently changes the root.
+        -- `smtRoot` drops entries whose keys collide, so a collision
+        -- would silently change the root.
         let entries := stateCellEntries populated
         let keys := entries.map (fun e => e.1.toList)
         let rec check : List (List UInt8) → IO Unit

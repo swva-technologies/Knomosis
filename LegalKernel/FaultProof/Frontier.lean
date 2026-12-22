@@ -24,8 +24,8 @@ is a function of the key set alone.
 
 ## The order
 
-`smtRootListAux (d+1)` splits on `BitsKey.keyBit · d` and the root is
-`smtRootListAux smtDepth`, so bit 255 is the ROOT split and bit 0 the
+`smtRoot (d+1)` splits on `keyBit · d` and the root is
+`smtRoot smtDepth`, so bit 255 is the ROOT split and bit 0 the
 deepest.  A path read from the root down therefore reads Lean bit
 indices 255, 254, …, 0, and two keys' paths diverge at the HIGHEST
 index at which their bits differ.  That index is `divLevel`, and the
@@ -67,7 +67,7 @@ namespace LegalKernel.FaultProof
 def divBelow : Nat → ByteArray → ByteArray → Option Nat
   | 0,     _, _ => none
   | d + 1, a, b =>
-    if BitsKey.keyBit a d != BitsKey.keyBit b d then some d
+    if keyBit a d != keyBit b d then some d
     else divBelow d a b
 
 /-- The level at which two keys' paths diverge.
@@ -79,23 +79,23 @@ def divBelow : Nat → ByteArray → ByteArray → Option Nat
 def divLevel (a b : ByteArray) : Nat := (divBelow smtDepth a b).getD smtDepth
 
 /-- Path order: `a` comes first iff its bit at the divergence level is
-    `false`, since `smtRootListAux` puts the `false` half left. -/
+    `false`, since `smtRoot` puts the `false` half left. -/
 def pathLess (a b : ByteArray) : Bool :=
   match divBelow smtDepth a b with
   | none   => false
-  | some d => ! BitsKey.keyBit a d
+  | some d => ! keyBit a d
 
 /-- `divBelow` reports a level the two keys really differ at. -/
 theorem divBelow_bit_ne :
     ∀ (d : Nat) (a b : ByteArray) (i : Nat),
-      divBelow d a b = some i → BitsKey.keyBit a i ≠ BitsKey.keyBit b i := by
+      divBelow d a b = some i → keyBit a i ≠ keyBit b i := by
   intro d
   induction d with
   | zero => intro a b i h; exact absurd h (by simp [divBelow])
   | succ k ih =>
     intro a b i h
     unfold divBelow at h
-    by_cases hne : BitsKey.keyBit a k != BitsKey.keyBit b k
+    by_cases hne : keyBit a k != keyBit b k
     · rw [if_pos hne] at h
       have : i = k := by simpa using h.symm
       subst this
@@ -112,7 +112,7 @@ theorem divBelow_lt :
   | succ k ih =>
     intro a b i h
     unfold divBelow at h
-    by_cases hne : BitsKey.keyBit a k != BitsKey.keyBit b k
+    by_cases hne : keyBit a k != keyBit b k
     · rw [if_pos hne] at h
       have : i = k := by simpa using h.symm
       omega
@@ -125,62 +125,19 @@ theorem divBelow_lt :
     themselves rather than about the search. -/
 theorem divBelow_none_agree :
     ∀ (d : Nat) (a b : ByteArray), divBelow d a b = none →
-      ∀ i, i < d → BitsKey.keyBit a i = BitsKey.keyBit b i := by
+      ∀ i, i < d → keyBit a i = keyBit b i := by
   intro d
   induction d with
   | zero => intro a b _ i hi; exact absurd hi (Nat.not_lt_zero i)
   | succ k ih =>
     intro a b h i hi
     unfold divBelow at h
-    by_cases hne : BitsKey.keyBit a k != BitsKey.keyBit b k
+    by_cases hne : keyBit a k != keyBit b k
     · rw [if_pos hne] at h; exact absurd h (by simp)
     · rw [if_neg hne] at h
       rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi' | hi'
       · exact ih a b h i hi'
       · subst hi'; simpa using hne
-
-/-- A byte is determined by its eight bits. -/
-theorem uint8_eq_of_bits (x y : UInt8)
-    (h : ∀ k, k < 8 → (x.toNat >>> k) % 2 = (y.toNat >>> k) % 2) : x = y := by
-  refine UInt8.toNat_inj.mp (Nat.eq_of_testBit_eq (fun k => ?_))
-  by_cases hk : k < 8
-  · have hb := h k hk
-    rw [Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow] at hb
-    rw [Nat.testBit_eq_decide_div_mod_eq, Nat.testBit_eq_decide_div_mod_eq, hb]
-  · -- Past the byte's width both sides read zero.
-    have hle : (256:Nat) ≤ 2 ^ k := by
-      calc (256:Nat) = 2 ^ 8 := rfl
-        _ ≤ 2 ^ k := Nat.pow_le_pow_right (by decide) (Nat.le_of_not_lt hk)
-    rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le x.toNat_lt_size hle),
-        Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le y.toNat_lt_size hle)]
-
-/-- **The bits the tree reads determine the key.**  Two same-sized
-    byte arrays agreeing on every bit below `8 · size` are equal.
-
-    `keyBit` is a total function returning `false` past the array, so
-    the bound matters: agreement on the first `8 · n` bits says
-    everything only because both arrays stop there. -/
-theorem byteArray_eq_of_keyBits (a b : ByteArray) (n : Nat)
-    (ha : a.size = n) (hb : b.size = n)
-    (h : ∀ i, i < 8 * n → BitsKey.keyBit a i = BitsKey.keyBit b i) : a = b := by
-  refine ByteArray.ext (Array.ext (ha.trans hb.symm) (fun j hj _ => ?_))
-  show a[j] = b[j]
-  refine uint8_eq_of_bits _ _ (fun k hk => ?_)
-  have hj8 : j < n := by rw [← ha]; exact hj
-  -- Bit `k` of byte `j` is key bit `8·j + (7 − k)`, MSB-first.
-  have hbit := h (8 * j + (7 - k)) (by omega)
-  have hbit' : (if hh : (8 * j + (7 - k)) / 8 < a.size then
-        decide (((a[(8 * j + (7 - k)) / 8]'hh).toNat >>> (7 - (8 * j + (7 - k)) % 8)) % 2 = 1)
-      else false)
-      = (if hh : (8 * j + (7 - k)) / 8 < b.size then
-        decide (((b[(8 * j + (7 - k)) / 8]'hh).toNat >>> (7 - (8 * j + (7 - k)) % 8)) % 2 = 1)
-      else false) := hbit
-  have hdiv : (8 * j + (7 - k)) / 8 = j := by omega
-  have hmod : 7 - (8 * j + (7 - k)) % 8 = k := by omega
-  rw [hdiv, hmod, dif_pos (show j < a.size by omega),
-    dif_pos (show j < b.size by omega)] at hbit'
-  have := (decide_eq_decide).mp hbit'
-  omega
 
 /-- **Distinct keys of the tree's own width always diverge.**
 
@@ -192,7 +149,7 @@ theorem divBelow_ne_none_of_ne (a b : ByteArray)
     (ha : a.size = 32) (hb : b.size = 32) (h : a ≠ b) :
     divBelow smtDepth a b ≠ none := by
   intro h_none
-  exact h (byteArray_eq_of_keyBits a b 32 ha hb
+  exact h (byteArray_eq_of_keyBits_eq ha hb
     (fun i hi => divBelow_none_agree smtDepth a b h_none i
       (by simpa [smtDepth] using hi)))
 
@@ -206,9 +163,9 @@ theorem divBelow_comm :
   | zero => intro _ _; rfl
   | succ k ih =>
     intro a b
-    have hsym : (BitsKey.keyBit a k != BitsKey.keyBit b k)
-              = (BitsKey.keyBit b k != BitsKey.keyBit a k) := by
-      cases BitsKey.keyBit a k <;> cases BitsKey.keyBit b k <;> rfl
+    have hsym : (keyBit a k != keyBit b k)
+              = (keyBit b k != keyBit a k) := by
+      cases keyBit a k <;> cases keyBit b k <;> rfl
     unfold divBelow
     rw [hsym, ih]
 
@@ -243,16 +200,16 @@ theorem adjacent_div_ne (a b c : ByteArray) (d : Nat)
     (ha : divBelow smtDepth a b = some d)
     (hb : divBelow smtDepth b c = some d) : False := by
   -- `a` before `b` at level `d` means `a`'s bit is false, so `b`'s is true.
-  have h_a : BitsKey.keyBit a d = false := by
+  have h_a : keyBit a d = false := by
     unfold pathLess at hab; rw [ha] at hab; simpa using hab
-  have h_b_true : BitsKey.keyBit b d = true := by
+  have h_b_true : keyBit b d = true := by
     have := divBelow_bit_ne smtDepth a b d ha
     rw [h_a] at this
-    cases hbit : BitsKey.keyBit b d with
+    cases hbit : keyBit b d with
     | false => exact absurd hbit.symm this
     | true  => rfl
   -- `b` before `c` at the SAME level means `b`'s bit is false.
-  have h_b_false : BitsKey.keyBit b d = false := by
+  have h_b_false : keyBit b d = false := by
     unfold pathLess at hbc; rw [hb] at hbc; simpa using hbc
   rw [h_b_true] at h_b_false
   exact Bool.noConfusion h_b_false
@@ -277,14 +234,14 @@ theorem adjacent_divBelow_ne (a b c : ByteArray) (d : Nat)
 theorem divBelow_agree_above :
     ∀ (d : Nat) (a b : ByteArray) (i j : Nat),
       divBelow d a b = some i → i < j → j < d →
-      BitsKey.keyBit a j = BitsKey.keyBit b j := by
+      keyBit a j = keyBit b j := by
   intro d
   induction d with
   | zero => intro a b i j h _ hj; omega
   | succ k ih =>
     intro a b i j h hij hj
     unfold divBelow at h
-    by_cases hne : BitsKey.keyBit a k != BitsKey.keyBit b k
+    by_cases hne : keyBit a k != keyBit b k
     · rw [if_pos hne] at h
       have : i = k := by simpa using h.symm
       omega
@@ -293,13 +250,13 @@ theorem divBelow_agree_above :
       · exact ih a b i j h hij hjk
       · have : j = k := by omega
         subst this
-        simpa using (by simpa using hne : ¬ (BitsKey.keyBit a j != BitsKey.keyBit b j))
+        simpa using (by simpa using hne : ¬ (keyBit a j != keyBit b j))
   
 /-- Agreeing above a level where they differ IS the divergence. -/
 theorem divBelow_eq_of :
     ∀ (d : Nat) (a b : ByteArray) (k : Nat),
-      k < d → BitsKey.keyBit a k ≠ BitsKey.keyBit b k →
-      (∀ j, k < j → j < d → BitsKey.keyBit a j = BitsKey.keyBit b j) →
+      k < d → keyBit a k ≠ keyBit b k →
+      (∀ j, k < j → j < d → keyBit a j = keyBit b j) →
       divBelow d a b = some k := by
   intro d
   induction d with
@@ -307,7 +264,7 @@ theorem divBelow_eq_of :
   | succ m ih =>
     intro a b k hk hne hab
     unfold divBelow
-    by_cases hm : BitsKey.keyBit a m != BitsKey.keyBit b m
+    by_cases hm : keyBit a m != keyBit b m
     · rw [if_pos hm]
       -- `m` is a difference, and everything strictly above `k` agrees,
       -- so `m` cannot be above `k`; with `k < m + 1` it must BE `k`.
@@ -343,10 +300,10 @@ theorem pathLess_total (a b : ByteArray)
   | none => exact absurd hd h_sep
   | some d =>
     rw [hd] at h_ab
-    have h_a : BitsKey.keyBit a d = true := by simpa using h_ab
+    have h_a : keyBit a d = true := by simpa using h_ab
     have h_ne := divBelow_bit_ne smtDepth a b d hd
     simp only []
-    cases hb : BitsKey.keyBit b d with
+    cases hb : keyBit b d with
     | false => simp
     | true  => exact absurd (h_a.trans hb.symm) h_ne
 
@@ -371,19 +328,19 @@ theorem pathLess_trans (a b c : ByteArray)
     | some d => exact ⟨d, rfl⟩
   obtain ⟨dab, hdab⟩ := hdab_ex
   obtain ⟨dbc, hdbc⟩ := hdbc_ex
-  have h_a : BitsKey.keyBit a dab = false := by
+  have h_a : keyBit a dab = false := by
     rw [pathLess, hdab] at hab; simpa using hab
-  have h_b : BitsKey.keyBit b dbc = false := by
+  have h_b : keyBit b dbc = false := by
     rw [pathLess, hdbc] at hbc; simpa using hbc
   rcases Nat.lt_trichotomy dab dbc with h | h | h
   · -- The higher split is `dbc`; `a` and `b` agree there.
-    have h_ab_at : BitsKey.keyBit a dbc = BitsKey.keyBit b dbc :=
+    have h_ab_at : keyBit a dbc = keyBit b dbc :=
       divBelow_agree_above smtDepth a b dab dbc hdab h
         (divBelow_lt smtDepth b c dbc hdbc)
-    have h_ac : BitsKey.keyBit a dbc ≠ BitsKey.keyBit c dbc := by
+    have h_ac : keyBit a dbc ≠ keyBit c dbc := by
       rw [h_ab_at]; exact divBelow_bit_ne smtDepth b c dbc hdbc
     have h_above : ∀ j, dbc < j → j < smtDepth →
-        BitsKey.keyBit a j = BitsKey.keyBit c j := by
+        keyBit a j = keyBit c j := by
       intro j hj hjd
       rw [divBelow_agree_above smtDepth a b dab j hdab (by omega) hjd,
           divBelow_agree_above smtDepth b c dbc j hdbc hj hjd]
@@ -393,13 +350,13 @@ theorem pathLess_trans (a b c : ByteArray)
     simpa [h_ab_at] using h_b
   · exact absurd (adjacent_div_ne a b c dab hab hbc hdab (h ▸ hdbc)) (by simp)
   · -- The higher split is `dab`; `b` and `c` agree there.
-    have h_bc_at : BitsKey.keyBit b dab = BitsKey.keyBit c dab :=
+    have h_bc_at : keyBit b dab = keyBit c dab :=
       divBelow_agree_above smtDepth b c dbc dab hdbc h
         (divBelow_lt smtDepth a b dab hdab)
-    have h_ac : BitsKey.keyBit a dab ≠ BitsKey.keyBit c dab := by
+    have h_ac : keyBit a dab ≠ keyBit c dab := by
       rw [← h_bc_at]; exact divBelow_bit_ne smtDepth a b dab hdab
     have h_above : ∀ j, dab < j → j < smtDepth →
-        BitsKey.keyBit a j = BitsKey.keyBit c j := by
+        keyBit a j = keyBit c j := by
       intro j hj hjd
       rw [divBelow_agree_above smtDepth a b dab j hdab hj hjd,
           divBelow_agree_above smtDepth b c dbc j hdbc (by omega) hjd]
@@ -910,46 +867,28 @@ theorem frontierOf_keys_nodup (ts : List CellTag) :
     obtain ⟨u, hu, h_eq⟩ := List.mem_map.mp h_mem
     exact (pathSorted_keys_nodup (t :: rest) h_sorted t rest rfl u hu) h_eq
 
-/-! ## The wire's shape
+/-- Sorting a strictly ascending list returns it. -/
+theorem pathSort_of_pathSorted (l : List CellTag) (h : pathSorted l = true) : pathSort l = l := by
+  induction l with
+  | nil => rfl
+  | cons t rest ih =>
+    show pathInsert t (pathSort rest) = t :: rest
+    rw [ih (pathSorted_tail t rest h)]
+    cases rest with
+    | nil => rfl
+    | cons u us =>
+      have h_lt : pathLess (smtCellKey t) (smtCellKey u) = true := by
+        have h' : (pathLess (smtCellKey t) (smtCellKey u) && pathSorted (u :: us)) = true := h
+        exact (Bool.and_eq_true_iff.mp h').1
+      show (if pathLess (smtCellKey t) (smtCellKey u) then _ else _) = _
+      rw [if_pos h_lt]
 
-The gap count is a function of the KEY SET, so the verifier computes it
-before parsing and can then demand an exact length.  That is stronger
-than the chained verifier, which pads a short proof with
-`PADDING_HASH` and walks on — a truncated proof is currently a silent
-reinterpretation rather than a refusal. -/
-
-/-- The divergence levels of consecutive frontier entries. -/
-def adjacentDivs : List ByteArray → List Nat
-  | []             => []
-  | [_]            => []
-  | a :: b :: rest => divLevel a b :: adjacentDivs (b :: rest)
-
-/-- How many nodes are active at level `d`: one per key, less one for
-    every pair that has already merged below `d`. -/
-def activeAt (keys : List ByteArray) (d : Nat) : Nat :=
-  keys.length - ((adjacentDivs keys).filter (fun j => decide (j < d))).length
-
-/-- How many merges happen AT level `d`. -/
-def mergesAt (keys : List ByteArray) (d : Nat) : Nat :=
-  ((adjacentDivs keys).filter (fun j => decide (j = d))).length
-
-/-- Gaps at level `d`: active nodes, less the two neighbours each merge
-    consumes.  A merge reads no sibling from the wire — the two active
-    nodes are each other's. -/
-def gapsAt (keys : List ByteArray) (d : Nat) : Nat :=
-  activeAt keys d - 2 * mergesAt keys d
-
-/-- The wire's gap count, by simulation. -/
-def gapCount (keys : List ByteArray) : Nat :=
-  (List.range smtDepth).foldl (fun acc d => acc + gapsAt keys d) 0
-
-/-- The same count in closed form: `(smtDepth + 1) − m + Σ divs`.
-
-    The verifier uses this — it is O(m) rather than O(256 · m), and it
-    is what makes an exact-length check affordable on L1. -/
-def gapCountClosed (keys : List ByteArray) : Nat :=
-  if keys.isEmpty then 0
-  else (smtDepth + 1) + (adjacentDivs keys).foldl (· + ·) 0 - keys.length
+/-- **An honest bundle has the right shape**: the frontier itself passes
+    the check it is compared against. -/
+theorem frontierShapeOk_frontierOf (ts : List CellTag) :
+    frontierShapeOk ts (frontierOf ts) = true := by
+  rw [frontierShapeOk_eq, pathSort_of_pathSorted _ (pathSorted_frontierOf ts)]
+  exact beq_self_eq_true _
 
 /-! ## Plans
 

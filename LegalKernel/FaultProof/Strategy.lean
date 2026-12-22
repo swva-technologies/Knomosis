@@ -25,7 +25,6 @@ who has published an invalid state root.
 This module is **not** part of the trusted computing base.
 -/
 
-import LegalKernel.FaultProof.Coherence
 import LegalKernel.FaultProof.Game
 import LegalKernel.Runtime.LogFile
 
@@ -129,39 +128,6 @@ theorem honest_strategy_unique
     (h_turn : gs.turn = me) :
     strategy gs me = honestStrategy truth gs me :=
   h gs me h_status h_turn
-
-/-! ## The observer's honest-move entry point
-
-`Observer.computeNextMove` lives here rather than in
-`Observer.lean` for a layering reason: `Step.kernelStepApply`
-computes the post-state commitment via
-`StepVMCoherence.stepVMHash`, so `Step` imports
-`StepVMCoherence`, which imports `Observer` for
-`buildObserverCellProofs`.  Keeping a `Game`-dependent wrapper in
-`Observer.lean` would close the cycle
-`Step → StepVMCoherence → Observer → Strategy → Game → Step`.
-The `Observer` namespace is preserved, so the declaration's fully
-qualified name is unchanged. -/
-
-namespace Observer
-
-/-- Compute the next honest move in a game.  Wraps
-    `honestStrategy` with deployment-config-aware behaviour: uses
-    the deployment's truth function + the player's identity. -/
-def computeNextMove
-    (truth : LogIndex → StateCommit)
-    (gs : LegalKernel.FaultProof.GameState) (me : TurnSide) :
-    Option GameTransition :=
-  honestStrategy truth gs me
-
-/-- The computed move is the unique honest move (per
-    `honest_strategy_unique`). -/
-theorem computeNextMove_is_honest
-    (truth : LogIndex → StateCommit)
-    (gs : LegalKernel.FaultProof.GameState) (me : TurnSide) :
-    computeNextMove truth gs me = honestStrategy truth gs me := rfl
-
-end Observer
 
 /-! ## Smoke checks -/
 

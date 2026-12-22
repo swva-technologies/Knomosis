@@ -441,19 +441,6 @@ theorem cborAmountHeadRoundtrip (n : Nat) (h : n < 256 ^ 32) :
   have := cborAmountHeadRoundtrip_append n [] h
   simpa using this
 
-/-- Amount-head injectivity: two in-range values with equal encodings
-    are equal.  The `EI.1`-tier lemma the amount-carrying encoders build
-    on, exactly as `cborHeadEncode_injective` serves the 8-byte head. -/
-theorem cborAmountHeadEncode_injective
-    {n₁ n₂ : Nat} (h₁ : n₁ < 256 ^ 32) (h₂ : n₂ < 256 ^ 32)
-    (h : cborAmountHeadEncode n₁ = cborAmountHeadEncode n₂) : n₁ = n₂ := by
-  have d₁ := cborAmountHeadRoundtrip n₁ h₁
-  have d₂ := cborAmountHeadRoundtrip n₂ h₂
-  rw [h] at d₁
-  have heq : (Except.ok (n₁, ([] : Stream)) : Except DecodeError (Nat × Stream))
-           = Except.ok (n₂, []) := d₁.symm.trans d₂
-  exact (Prod.mk.injEq _ _ _ _).mp (Except.ok.inj heq) |>.1
-
 /-- A 256-bit amount head never collides with an 8-byte uint head: the
     leading type byte differs (`cbeTagAmount` vs `cbeTagUint`).  This is
     what lets a decoder keep the two forms apart, and what stops a

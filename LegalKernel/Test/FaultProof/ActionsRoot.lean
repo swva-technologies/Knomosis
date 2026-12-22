@@ -11,17 +11,7 @@
 Value-level pins for the batch actions root plus the term-level API
 stability of its headline theorems.
 
-Two of these carry weight beyond regression:
-
-  * **The compressed-wire round-trip.**  The completeness theorem
-    (`actionProof_canonical_walks_to_root`) is stated over the
-    UNCOMPRESSED canonical sibling path, exactly as the state-cell
-    family states it; that the bitmask-compressed wire
-    `buildActionProof` emits expands to that path is the
-    representation half, pinned HERE across batch shapes (singleton,
-    pair, middle-of-eight) — the same division of labour
-    `buildSmtCellProof`'s docstring records for the cell tree.
-  * **The negative controls.**  A wrong commit, a wrong index, and a
+The negative controls carry weight beyond regression.  * **The negative controls.**  A wrong commit, a wrong index, and a
     truncated wire must all be refused; without these the round-trip
     cases could pass vacuously against a verifier that accepts
     everything.
@@ -145,7 +135,7 @@ def tests : List TestCase :=
         let es := batch8
         let root := actionsRoot 0 es
         let proof := buildActionProof 0 es 3
-        let truncated : SmtCellProof :=
+        let truncated : SmtMultiProof :=
           { proof with siblings := proof.siblings.pop }
         assert (!(verifyActionProof root 3
             (actionLeafValue (entryWith 103 (UInt8.ofNat 3)).signedAction)
@@ -173,43 +163,31 @@ def tests : List TestCase :=
           (actual := two.toList)
           "the fold is the iterated single step"
     }
-  , -- ## Term-level API stability (elaboration-time pins)
-    { name := "headline theorem signatures are stable"
+  , { name := "API: signatures"
     , body := do
-        let _completeness :
-            ∀ (first : Nat) (entries : List LogEntry)
-              (i : Nat) (e : LogEntry), entries[i]? = some e →
-              first + entries.length ≤ 2 ^ 64 →
-              Bridge.CollisionFreeOn
-                (batchKeyPreimages first entries.length) hashBytes →
-              ((canonicalSiblings smtDepth (batchActionEntries first entries)
-                  (actionKey (first + i))).zip
-                (keyBitsUpTo smtDepth (actionKey (first + i)))).foldl stepPair
-                  (leafHash (actionKey (first + i))
-                    (actionLeafValue e.signedAction))
-                = LegalKernel.FaultProof.actionsRoot first entries :=
-          actionProof_canonical_walks_to_root
-        let _soundness :
-            ∀ (root : ByteArray) (n : Nat) (c₁ c₂ : ByteArray),
-              c₁.size = 32 → c₂.size = 32 →
-              ∀ (p₁ p₂ : SmtCellProof),
-              Bridge.CollisionFreeOn
-                (smtCellProofPreimages (actionKey n) c₁ c₂ p₁ p₂)
-                hashBytes →
-              verifyActionProof root n c₁ p₁ = true →
-              verifyActionProof root n c₂ p₂ = true →
-              c₁ = c₂ :=
+        let _completeness : ∀ (first : Nat) (entries : List LogEntry) (i : Nat) (e : LogEntry),
+            entries[i]? = some e → first + entries.length ≤ 2 ^ 64 →
+            Bridge.CollisionFreeOn (batchKeyPreimages first entries.length) hashBytes →
+            verifyActionProof (LegalKernel.FaultProof.actionsRoot first entries) (first + i)
+              (actionLeafValue e.signedAction) (buildActionProof first entries (first + i))
+              = true :=
+          verifyActionProof_buildActionProof
+        let _soundness : ∀ (root : ByteArray) (n : Nat) (c₁ c₂ : ByteArray)
+            (p₁ p₂ : SmtMultiProof),
+            Bridge.CollisionFreeOn
+              (c₁ :: c₂ :: (actionProofPreimages n c₁ p₁ ++ actionProofPreimages n c₂ p₂))
+              (cutHash hashBytes) →
+            verifyActionProof root n c₁ p₁ = true → verifyActionProof root n c₂ p₂ = true →
+            c₁ = c₂ :=
           actionProof_no_value_substitution
-        let _parity :
-            ∀ {gs gs' : GameState} {t : GameTransition},
-              applyTransition gs t = .ok gs' →
-              turnAlignedWithPending gs → turnAlignedWithPending gs' :=
+        let _parity : ∀ {gs gs' : GameState} {t : GameTransition},
+            applyTransition gs t = .ok gs' →
+            turnAlignedWithPending gs → turnAlignedWithPending gs' :=
           @turn_aligned_preserved
-        let _owner :
-            ∀ {gs : GameState}, turnAlignedWithPending gs →
-              gs.pendingMidpoint = none → gs.turn = .sequencer :=
+        let _owner : ∀ {gs : GameState}, turnAlignedWithPending gs →
+            gs.pendingMidpoint = none → gs.turn = .sequencer :=
           @terminate_owner_is_sequencer
-        assert true "theorem signatures elaborated"
+        pure ()
     }
   ]
 

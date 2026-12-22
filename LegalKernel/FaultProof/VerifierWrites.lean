@@ -32,10 +32,7 @@ it is the largest remaining piece of the state-root swap.
   * **The nonce.**  `Action.writeCells` declares `.nonce signer` on all
     twenty-five variants and the advance is the same on every one —
     `pre + 1` — so the derivation is a single proof rather than
-    twenty-five.  It is also the cell the L1 gets most conspicuously
-    wrong today: the step-VM handlers read and emit BALANCE cells only,
-    which `faultproof-stepvm-coherence`'s `OBLIGATION: stepVMHash
-    ignores the nonce cell it must write` pins directly.
+    twenty-five.
   * **The epoch budget**, for every actor, spec and bytes.
     `productionApplyBudget_epochBudgets_eq` names the value the advance
     produces — which
@@ -108,12 +105,8 @@ Solidity mirror of these functions and the corpus column that pins the
 two stacks against each other.
 
 **Which decoder.**  This module decodes with `Encodable.decode`, whose
-round-trip is `Encoding.nat_roundtrip`.  The L1 mirrors it with
-`StepVMCoherence.decodeCellNat`, whose agreement with the CBE head is
-a cross-stack concern the step-VM corpus already pins.  Splitting them
-this way keeps the semantic content — "the nonce advances by one at
-the signer, on every action" — provable in Lean without a
-bitwise-OR-versus-sum bridge that says nothing about the kernel.
+round-trip is `Encoding.nat_roundtrip`; the step-VM corpus pins the L1's
+decoder against it.
 
 This module is **not** part of the trusted computing base.
 -/

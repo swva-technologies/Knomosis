@@ -12,28 +12,12 @@ LegalKernel.Laws.BulkBound — the recipient bound the bulk laws
 enforce.
 
 `distributeOthers` and `proportionalDilute` credit every non-excluded
-actor at a resource.  That is unboundedly many balance cells, and the
-fault-proof game decomposes a bulk action into one sub-step per
-recipient so the L1 can execute them one at a time
-(`FaultProof/SubStep.lean`).
+actor at a resource, one balance cell each.  The bound keeps the write
+set of a bulk action finite and known in advance.  It lives in the
+law's precondition: above it the step is a no-op.
 
-The decomposition is capped, because the L1 cannot carry an unbounded
-bisection.  The LAW was not, which meant a bulk action with more
-recipients than the cap had a post-state the game could not reach: a
-terminal step over it would settle on a root the L2 never published.
-With `maxRecipientsPerBulkAction` actors an ordinary deployment size,
-that was reachable rather than theoretical.
-
-The bound lives here, in the precondition, rather than in the
-admission gate — it is a property of the transition, not of who
-submits it, and `step_impl` is `if pre then apply_impl else id`, so
-above the bound the step is a no-op and the decomposition is complete
-by construction.  Fail-closed in the direction that matters: an action
-the L1 cannot adjudicate is one the L2 does not admit.
-
-This module is intentionally tiny and sits below both bulk laws so the
-constant has exactly one definition; `FaultProof/SubStep.lean` reads
-it from here too.
+This module sits below both bulk laws so the constant has exactly one
+definition.
 -/
 
 import LegalKernel.Kernel
@@ -45,10 +29,7 @@ namespace Laws
 
 /-- Maximum recipients a single bulk action may credit.
 
-    Matches the L1's per-`executeStep` cell-proof cap
-    (`KnomosisStepVM.MAX_RECIPIENTS_PER_BULK_ACTION`), and the two must
-    stay equal: the number is what makes the game's decomposition
-    cover the law's effect exactly. -/
+    Equal to `KnomosisStepVM.MAX_RECIPIENTS_PER_BULK_ACTION`. -/
 def maxRecipientsPerBulkAction : Nat := 256
 
 /-- The recipients a bulk action at `r` credits: the resource's
@@ -56,8 +37,7 @@ def maxRecipientsPerBulkAction : Nat := 256
     whose balance is zero, in map order.
 
     The ORDER is consensus, not incidental.  Both bulk laws fold over
-    this list, the fault-proof decomposition walks it, and an SMT fold
-    is order-sensitive — so the order has to be a function of
+    this list, so the order has to be a function of
     `(state, action)` rather than of anything a caller supplies.
 
     **Four consumers, one definition.**  Both bulk laws' `apply_impl`
@@ -67,9 +47,6 @@ def maxRecipientsPerBulkAction : Nat := 256
     three used to spell its own filter, so the cells a bulk step
     declared, the balances it credited, and the events it emitted were
     three independent answers to one question.
-    `FaultProof.bulkRecipients_eq_law_list` pins the shared list to a
-    concrete traversal, so a change to which entries are kept surfaces
-    there rather than silently moving consensus.
 
     **The zero filter is load-bearing** (see
     `bulkRecipients_values_ne_zero`).  A `Std.TreeMap` entry mapping an
@@ -108,9 +85,7 @@ def maxRecipientsPerBulkAction : Nat := 256
     precondition conjunct on every crediting law
     (`Laws.AmountBounded`) and proved unreachable by
     `FaultProof.canonicalBounds_base_amt_of_reachable` rather than
-    assumed.  `FaultProof.balanceCell_absent_iff_balance_zero` still
-    carries the bound as an explicit hypothesis rather than assuming it
-    silently. -/
+    assumed. -/
 def bulkRecipients (s : State) (r : ResourceId) (excluded : ActorId) :
     List (ActorId × Amount) :=
   (s.balances[r]?.getD ∅).toList.filter (fun kv => kv.1 != excluded && kv.2 != 0)
@@ -200,13 +175,7 @@ theorem bulkRecipients_key_ne_excluded (s : State) (r : ResourceId)
     the recipients are exactly the live balance cells at `r` other
     than `excluded`, and "live" is what the root observes.  A state
     holding an actor at zero and a state holding no entry for that
-    actor commit to the same root AND now credit the same set.
-
-    "Exactly" is a theorem, not a reading of this one:
-    `FaultProof.exists_mem_bulkRecipients_iff_cell_live` states the
-    both-ways form against `getCellValue` / `canonicalAbsentValue` —
-    the very predicate `stateCellEntries` filters on.  It cannot live
-    here, since this module sits below the cell space. -/
+    actor commit to the same root AND now credit the same set. -/
 theorem bulkRecipients_values_ne_zero (s : State) (r : ResourceId)
     (excluded : ActorId) {kv : ActorId × Amount}
     (h : kv ∈ bulkRecipients s r excluded) : kv.2 ≠ 0 :=
@@ -254,11 +223,6 @@ theorem bulkRecipients_keys_pairwise_ne (s : State) (r : ResourceId)
   refine List.Pairwise.imp_of_mem ?_ Std.TreeMap.distinct_keys_toList
   intro a b _ _ h h_eq
   exact h (by rw [h_eq]; exact Std.compare_self)
-
-/-- ...so the cells the decomposition writes are distinct. -/
-theorem bulkRecipients_nodup_keys (s : State) (r : ResourceId) (excluded : ActorId) :
-    ((bulkRecipients s r excluded).map Prod.fst).Nodup :=
-  List.Pairwise.map _ (fun _ _ h => h) (bulkRecipients_keys_pairwise_ne s r excluded)
 
 end Laws
 end LegalKernel

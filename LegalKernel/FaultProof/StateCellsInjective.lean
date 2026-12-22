@@ -13,17 +13,12 @@ determines the state's cells.
 
 ## What this is for
 
-`smtRootListAux_perm_of_eq_under_collision_free` (SmtInjective)
+`smtRoot_perm_of_eq_under_collision_free` (SmtInjective)
 says equal SMT roots imply the *entry lists* are permutations.
 `commitExtendedState` builds its entry list from an
 `ExtendedState`, so composing the two gives the property the
 fault-proof game actually needs: two states behind the same
 published root agree on every cell a proof can open.
-
-That composition is the EI.8 replacement.  The seven-component
-`commitExtendedState` proves extensional equality by decomposing a
-concatenation; a cell root cannot, so this is stated and proved on
-its own terms rather than adapted.
 
 ## Why the conclusion is about cells
 
@@ -82,8 +77,8 @@ theorem pairwise_flatMap {α β : Type} {R : β → β → Prop} {S : α → α 
 
 /-! ## The tag enumeration is duplicate-free
 
-`smtRootListAux` collapses a level holding two entries with equal
-keys, so a repeated cell would silently vanish from the root.  The
+`smtRoot` cannot separate two entries with equal keys, so a repeated
+cell would silently vanish from the root.  The
 enumeration must therefore be duplicate-free before any injectivity
 statement about the root can be applied to it. -/
 
@@ -364,25 +359,21 @@ bound is the `2^256` word the cell-key layout gives `DepositId` and
 value bound is the CBE byte-string length head the leaf encoding
 rides. -/
 
-/-- Every enumerated cell of `es` fits the widths the cell root's
-    encodings give it. -/
+/-- Every enumerated cell of `es` has a key the key layout can hold.  The
+    values need no bound: the tree stores their digests. -/
 def StateCellsWellFormed (es : ExtendedState) : Prop :=
-  ∀ t ∈ stateCellTags es,
-    t.KeyBounded ∧ (getCellValue es t).size < 256 ^ 8
+  ∀ t ∈ stateCellTags es, t.KeyBounded
 
 /-- The cell-key pre-images the key-injectivity step hashes. -/
 def stateCellKeyPreimages (es₁ es₂ : ExtendedState) : List ByteArray :=
   (stateCellTags es₁ ++ stateCellTags es₂).map cellKeyPreimage
 
-/-- Every pre-image of `H` the determination argument consumes (the
-    two roots' recursions, the empty-sub-tree chain, and the cell
-    keys).  `CollisionFreeOn` is scoped to a finite list, so this is
-    the list. -/
+/-- Every pre-image of `H` the determination argument consumes: the two
+    roots' and the cell keys'. -/
 def stateCommitSmtPreimagesWith (H : ByteArray → ByteArray) (es₁ es₂ : ExtendedState) :
     List ByteArray :=
-  smtRootPreimagesWith H smtDepth (stateCellEntriesWith H es₁) ++
-    smtRootPreimagesWith H smtDepth (stateCellEntriesWith H es₂) ++
-    emptyRootPreimagesWith H smtDepth ++
+  smtPreimages H smtDepth (stateCellEntriesWith H es₁) ++
+    smtPreimages H smtDepth (stateCellEntriesWith H es₂) ++
     stateCellKeyPreimages es₁ es₂
 
 /-- Every `hashBytes` pre-image the determination argument consumes. -/
@@ -395,7 +386,7 @@ def stateCommitSmtPreimages (es₁ es₂ : ExtendedState) : List ByteArray :=
 
 /-- Cell keys are 32 bytes, so they index a depth-256 SMT and fit the
     CBE length head with room to spare. -/
-private theorem entries_key_size (es : ExtendedState) :
+theorem stateCellEntries_key_size (es : ExtendedState) :
     ∀ p ∈ stateCellEntries es, p.1.size = 32 := by
   intro p hp
   obtain ⟨t, _, rfl, _⟩ := stateCellEntries_spec es p hp
@@ -413,8 +404,8 @@ theorem stateCellEntries_keys_pairwise_ne (es₁ es₂ : ExtendedState)
       t ∈ stateCellTags es₁ ++ stateCellTags es₂ → t.KeyBounded := by
     intro t ht
     rcases List.mem_append.mp ht with ht' | ht'
-    · exact (h_wf₁ t ht').1
-    · exact (h_wf₂ t ht').1
+    · exact h_wf₁ t ht'
+    · exact h_wf₂ t ht'
   refine smtCellKey_injective_under_collision_free t₁ t₂ (h_cf.mono ?_)
     (cellKeyPreimage_injective t₁ t₂ (bounded h₁) (bounded h₂)) h
   intro x hx
@@ -424,7 +415,7 @@ theorem stateCellEntries_keys_pairwise_ne (es₁ es₂ : ExtendedState)
     exact List.mem_map_of_mem h₂
 
 /-- The entry list is `BitsDistinctBelow` at full depth — the
-    hypothesis `smtRootListAux_perm_of_eq_under_collision_free`
+    hypothesis `smtRoot_perm_of_eq_under_collision_free`
     consumes, discharged from tag distinctness plus key
     injectivity. -/
 theorem stateCellEntries_bitsDistinct (es₁ es₂ : ExtendedState)
@@ -432,7 +423,7 @@ theorem stateCellEntries_bitsDistinct (es₁ es₂ : ExtendedState)
     (h_cf : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) hashBytes)
     (es : ExtendedState) (h_es : es = es₁ ∨ es = es₂) :
     BitsDistinctBelow smtDepth (stateCellEntries es) := by
-  refine bitsDistinctBelow_of_keys_pairwise_ne (entries_key_size es) ?_
+  refine bitsDistinctBelow_of_keys_pairwise_ne (stateCellEntries_key_size es) ?_
   have h_sub : ∀ t ∈ stateCellTags es, t ∈ stateCellTags es₁ ++ stateCellTags es₂ := by
     intro t ht
     rcases h_es with rfl | rfl
@@ -458,31 +449,23 @@ theorem stateCellEntries_bitsDistinct (es₁ es₂ : ExtendedState)
   exact h_ne (stateCellEntries_keys_pairwise_ne es₁ es₂ h_wf₁ h_wf₂ h_cf
     (h_sub a ha) (h_sub b hb) h_eq)
 
-/-- Both components of every entry fit the CBE byte-string head. -/
-theorem stateCellEntries_encodable (es : ExtendedState)
-    (h_wf : StateCellsWellFormed es) : EntriesEncodable (stateCellEntries es) := by
-  intro p hp
-  obtain ⟨t, ht, rfl, _⟩ := stateCellEntries_spec es p hp
-  exact ⟨by rw [smtCellKey_size t]; decide, (h_wf t ht).2⟩
-
 /-! ## The determination theorem -/
 
 /-- Equal SMT state roots imply the two states' cell entries are
     permutations of one another.  The composition of
-    `smtRootListAux_perm_of_eq_under_collision_free` with the
+    `smtRoot_perm_of_eq_under_collision_free` with the
     enumeration's well-formedness. -/
 theorem stateCellEntries_perm_of_commitSmt_eq (es₁ es₂ : ExtendedState)
     (h_wf₁ : StateCellsWellFormed es₁) (h_wf₂ : StateCellsWellFormed es₂)
-    (h_cf : CollisionFreeOn (stateCommitSmtPreimages es₁ es₂) hashBytes)
+    (h_cf : CollisionFreeOn (stateCommitSmtPreimages es₁ es₂) (cutHash hashBytes))
     (h : commitExtendedState es₁ = commitExtendedState es₂) :
     (stateCellEntries es₁).Perm (stateCellEntries es₂) := by
   have h_cf_key : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) hashBytes :=
-    h_cf.append_right
-  exact smtRootListAux_perm_of_eq_under_collision_free smtDepth (by unfold smtDepth; omega)
-    _ _
+    collisionFreeOn_of_cutHash h_cf.append_right
+  exact smtRoot_perm_of_eq_under_collision_free hashBytes_size smtDepth _ _
     (stateCellEntries_bitsDistinct es₁ es₂ h_wf₁ h_wf₂ h_cf_key es₁ (Or.inl rfl))
     (stateCellEntries_bitsDistinct es₁ es₂ h_wf₁ h_wf₂ h_cf_key es₂ (Or.inr rfl))
-    (stateCellEntries_encodable es₁ h_wf₁) (stateCellEntries_encodable es₂ h_wf₂)
+    (stateCellEntries_key_size es₁) (stateCellEntries_key_size es₂)
     h_cf.append_left h
 
 /-- One direction of the transfer: a cell of `es₁` that carries a
@@ -526,11 +509,11 @@ private theorem cell_transfer (es₁ es₂ : ExtendedState)
 @[headline_owed "B-3" "Published root determines every cell" "HP.4b"]
 theorem commitExtendedState_determines_cells (es₁ es₂ : ExtendedState)
     (h_wf₁ : StateCellsWellFormed es₁) (h_wf₂ : StateCellsWellFormed es₂)
-    (h_cf : CollisionFreeOn (stateCommitSmtPreimages es₁ es₂) hashBytes)
+    (h_cf : CollisionFreeOn (stateCommitSmtPreimages es₁ es₂) (cutHash hashBytes))
     (h : commitExtendedState es₁ = commitExtendedState es₂) :
     ∀ t : CellTag, getCellValue es₁ t = getCellValue es₂ t := by
   have h_cf_key : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) hashBytes :=
-    h_cf.append_right
+    collisionFreeOn_of_cutHash h_cf.append_right
   have h_perm := stateCellEntries_perm_of_commitSmt_eq es₁ es₂ h_wf₁ h_wf₂ h_cf h
   -- The mirrored key-pre-image set, for the reverse transfer.
   have h_cf_key' : CollisionFreeOn (stateCellKeyPreimages es₂ es₁) hashBytes := by
@@ -560,294 +543,10 @@ theorem commitExtendedState_determines_cells (es₁ es₂ : ExtendedState)
       Classical.byContradiction fun h_c => h₁ (getCellValue_of_not_mem es₁ t h_c)
     exact cell_transfer es₁ es₂ h_wf₁ h_wf₂ h_cf_key h_perm t h_mem₁ h₁
 
-/-! ## Opening a cell against the published root
-
-The step VM reads cells it does not hold the state for, so it needs
-a verifier that works against `commitExtendedState` alone.  The
-subtlety is absence: a cell with no entry has an EMPTY sub-tree
-beneath its key, not a leaf holding the canonical absent value, so
-its opening walks from a different starting leaf.  A verifier
-holding only the claimed value can tell which because
-`stateCellEntries` drops canonically-absent cells — that filter is
-what makes "value is canonically absent" and "key is absent from the
-tree" the same condition.
-
-Crediting a receiver who holds no balance yet is the common case,
-so this is not an edge case the step VM can decline to handle. -/
-
-/-- The leaf a cell occupies in the state root under a hash `H`
-    (remediation plan HP.4a): its leaf hash when present, the
-    canonical empty leaf when canonically absent. -/
-def cellLeafWith (H : ByteArray → ByteArray) (t : CellTag) (value : ByteArray) : ByteArray :=
-  if value = canonicalAbsentValue t then emptyRootAtWith H 0
-  else leafHashWith H (smtCellKeyWith H t) value
-
-/-- The leaf a cell occupies in the state root under `hashBytes`. -/
-def cellLeaf (t : CellTag) (value : ByteArray) : ByteArray :=
-  cellLeafWith hashBytes t value
-
-/-- The generic cell leaf at `hashBytes` is `cellLeaf`. -/
-@[simp, api] theorem cellLeafWith_hashBytes (t : CellTag) (value : ByteArray) :
-    cellLeafWith hashBytes t value = cellLeaf t value := rfl
-
-/-- `cellLeaf` unfolded: the empty leaf when canonically absent, the
-    leaf hash otherwise. -/
-theorem cellLeaf_eq (t : CellTag) (value : ByteArray) :
-    cellLeaf t value =
-      if value = canonicalAbsentValue t then emptyRootAt 0
-      else leafHash (smtCellKey t) value := rfl
-
-/-- Verify a cell opening against a published state root. -/
-def verifyStateCellProof (root : StateCommit) (t : CellTag)
-    (value : ByteArray) (proof : SmtCellProof) : Bool :=
-  proof.isWellFormed && decide (smtWalkFrom (cellLeaf t value) (smtCellKey t) proof = root)
-
-/-- The canonical opening for a cell of `es`: the sibling path along
-    its key. -/
-def buildStateCellProof (es : ExtendedState) (t : CellTag) : SmtCellProof :=
-  let (sibs, bitDepths) :=
-    buildSmtCellProofAux smtDepth (stateCellEntries es) (smtCellKey t)
-  { siblings := sibs.toArray
-  , bitmask  := bitDepths.foldl setBitmaskBit
-                  (ByteArray.mk (Array.replicate 32 (0 : UInt8))) }
-
-/-- **Completeness for a present cell.**  The canonical sibling path
-    walks a live cell's leaf back to the published root. -/
-theorem canonicalSiblings_verifies_present (es : ExtendedState) (t : CellTag)
-    (h_mem : t ∈ stateCellTags es)
-    (h_ne : getCellValue es t ≠ canonicalAbsentValue t)
-    (h_wf : BitsDistinctBelow smtDepth (stateCellEntries es)) :
-    ((canonicalSiblings smtDepth (stateCellEntries es) (smtCellKey t)).zip
-        (keyBits (smtCellKey t))).foldl stepPair (cellLeaf t (getCellValue es t))
-      = commitExtendedState es := by
-  rw [cellLeaf_eq]
-  rw [if_neg h_ne]
-  exact canonicalSiblings_walks_to_root smtDepth (stateCellEntries es)
-    (smtCellKey t) (getCellValue es t)
-    (mem_stateCellEntries_of_ne_absent es t h_mem h_ne) h_wf
-
-/-- **Completeness for an absent cell.**  A cell the state does not
-    hold walks from the canonical empty leaf back to the same root —
-    the case a step hits whenever it credits a fresh actor.
-
-    The key-injectivity hypothesis is what rules out some OTHER
-    cell's entry sitting at this cell's key.  It is scoped to the
-    tags that actually CONTRIBUTE an entry, and the scoping is
-    load-bearing rather than tidy: `stateCellTags` enumerates live map
-    entries, so `t` itself can be enumerated while reading as
-    canonically absent — `setBalance s r a 0` does exactly that — and
-    a hypothesis ranging over every enumerated tag would demand
-    `smtCellKey t ≠ smtCellKey t` in precisely that case, making the
-    theorem vacuous on a reachable state. -/
-@[headline_owed "B-3" "Absent cells open against the root" "VS.10"]
-theorem canonicalSiblings_verifies_absent (es : ExtendedState) (t : CellTag)
-    (h_abs : getCellValue es t = canonicalAbsentValue t)
-    (h_keys : ∀ t' ∈ stateCellTags es,
-                getCellValue es t' ≠ canonicalAbsentValue t' →
-                smtCellKey t' ≠ smtCellKey t) :
-    ((canonicalSiblings smtDepth (stateCellEntries es) (smtCellKey t)).zip
-        (keyBits (smtCellKey t))).foldl stepPair (cellLeaf t (getCellValue es t))
-      = commitExtendedState es := by
-  rw [cellLeaf_eq]
-  rw [if_pos h_abs]
-  refine canonicalSiblings_walks_to_root_absent (stateCellEntries es) (smtCellKey t)
-    (entries_key_size es) (smtCellKey_size t) ?_
-  intro p hp
-  obtain ⟨t', ht', rfl, h_ne'⟩ := stateCellEntries_spec es p hp
-  exact h_keys t' ht' h_ne'
-
-/-- **The cell proof an honest responder submits**: the canonical
-    witness-state form, plus the SMT opening the L1 actually walks.
-
-    Separate from `buildCellProof` because of the layering rather than
-    the semantics: the opening needs `stateCellEntries`, and the cell
-    READER is defined below the enumeration it feeds — the cell root is
-    built out of `getCellValue`, so the reader cannot see it.
-
-    Every proof this project publishes should come from here.  A
-    `CellProof` with the default empty `proofData` encodes "every
-    sibling is the canonical empty sub-tree", which is a real opening
-    for an empty tree and a wrong one for any populated state — so a
-    forgotten opening fails verification rather than passing with a
-    hole. -/
-def buildCellProofWithOpening (es : ExtendedState) (t : CellTag) : CellProof :=
-  { buildCellProof es t with
-      proofData := SmtCellProof.toWireBytes (buildStateCellProof es t) }
-
-/-- The opening-bearing builder agrees with the plain one everywhere
-    except the opening, so nothing that reads a tag or a value has to
-    care which builder produced the proof. -/
-theorem buildCellProofWithOpening_eq_buildCellProof_fields
-    (es : ExtendedState) (t : CellTag) :
-    (buildCellProofWithOpening es t).cellTag = (buildCellProof es t).cellTag ∧
-    (buildCellProofWithOpening es t).cellValue = (buildCellProof es t).cellValue ∧
-    (buildCellProofWithOpening es t).witnessState = (buildCellProof es t).witnessState :=
-  ⟨rfl, rfl, rfl⟩
-
-/-! ## Writing a cell into the published root
-
-The step VM holds a root and a bundle of openings, not a state, so
-the post-root has to be computable from those alone.  It is: the
-pre-state supplies the sibling path, the write supplies the leaf, and
-`smtRootListAux_update_single` says the two compose to the post-state's
-own published root — provided the two states really do agree at every
-other cell, which is `dropKey`-equality of their entry lists.
-
-Both directions of the absence branch appear here, because a step
-writes canonically-absent values routinely: `reclaimAmmReserves`
-sweeps a balance to zero and `revokeLocalPolicy` clears a policy. -/
-
-/-- A cell's leaf is 32 bytes either way, so it composes with the
-    next write in a multi-cell step. -/
-theorem cellLeaf_size (t : CellTag) (value : ByteArray) :
-    (cellLeaf t value).size = 32 := by
-  rw [cellLeaf_eq]
-  by_cases h : value = canonicalAbsentValue t
-  · rw [if_pos h]; exact emptyRootAt_size 0
-  · rw [if_neg h]; exact leafHash_size _ _
-
-/-- The root after writing `newValue` into the cell the opening
-    covers.  This is the L1 step VM's per-write primitive: same walk,
-    new leaf. -/
-def updateStateCellRoot (t : CellTag) (newValue : ByteArray)
-    (proof : SmtCellProof) : StateCommit :=
-  smtWalkFrom (cellLeaf t newValue) (smtCellKey t) proof
-
-/-- **The write lands on the post-state's own root.**  Walking the
-    PRE-state's canonical path for a cell, started from that cell's
-    POST leaf, reaches exactly `commitExtendedState es'`.
-
-    The `dropKey` hypothesis is the substantive one: it says the two
-    states' entry lists agree away from this cell, which is what
-    licenses reusing the pre-state's path. -/
-theorem canonicalSiblings_updates_root
-    (es es' : ExtendedState) (t : CellTag)
-    (h_off : (dropKey (stateCellEntries es) (smtCellKey t)).Perm
-               (dropKey (stateCellEntries es') (smtCellKey t)))
-    (h_wf : BitsDistinctBelow smtDepth (stateCellEntries es))
-    (h_wf' : BitsDistinctBelow smtDepth (stateCellEntries es'))
-    (h_keys' : ∀ t' ∈ stateCellTags es',
-                 getCellValue es' t' ≠ canonicalAbsentValue t' →
-                 smtCellKey t' ≠ smtCellKey t) :
-    ((canonicalSiblings smtDepth (stateCellEntries es) (smtCellKey t)).zip
-        (keyBits (smtCellKey t))).foldl stepPair (cellLeaf t (getCellValue es' t))
-      = commitExtendedState es' := by
-  rw [cellLeaf_eq]
-  by_cases h_abs : getCellValue es' t = canonicalAbsentValue t
-  · rw [if_pos h_abs]
-    refine smtRootListAux_update_to_absent _ _ _ h_off h_wf (entries_key_size es')
-      (smtCellKey_size t) (fun p hp => ?_)
-    obtain ⟨t', ht', rfl, h_ne'⟩ := stateCellEntries_spec es' p hp
-    exact h_keys' t' ht' h_ne'
-  · rw [if_neg h_abs]
-    -- Enumeration is not an extra assumption: a cell reading anything
-    -- other than the canonical absent value is enumerated, because
-    -- `getCellValue_of_not_mem` says an unenumerated one reads exactly
-    -- that value.
-    refine smtRootListAux_update_to_present _ _ _ _ h_off h_wf h_wf'
-      (mem_stateCellEntries_of_ne_absent es' t ?_ h_abs)
-    by_cases hm : t ∈ stateCellTags es'
-    · exact hm
-    · exact absurd (getCellValue_of_not_mem es' t hm) h_abs
-
-/-- The step-VM-facing form: an opening whose expansion is the
-    pre-state's canonical path computes the post-state's published
-    root when re-walked from the post leaf.
-
-    The representation obligation stays where §2C left it — that
-    `buildStateCellProof`'s bitmask encoding expands to the canonical
-    path is pinned by `faultproof-smt-injective` rather than proved —
-    so it is taken as the hypothesis `h_expand` rather than assumed
-    silently. -/
-@[headline_owed "B-3" "One write lands on the post-state root" "VS.10"]
-theorem updateStateCellRoot_eq_commit_of_canonical
-    (es es' : ExtendedState) (t : CellTag) (canon : SmtCellProof)
-    (h_expand : expandSiblings canon
-        = canonicalSiblings smtDepth (stateCellEntries es) (smtCellKey t))
-    (h_off : (dropKey (stateCellEntries es) (smtCellKey t)).Perm
-               (dropKey (stateCellEntries es') (smtCellKey t)))
-    (h_wf : BitsDistinctBelow smtDepth (stateCellEntries es))
-    (h_wf' : BitsDistinctBelow smtDepth (stateCellEntries es'))
-    (h_keys' : ∀ t' ∈ stateCellTags es',
-                 getCellValue es' t' ≠ canonicalAbsentValue t' →
-                 smtCellKey t' ≠ smtCellKey t) :
-    updateStateCellRoot t (getCellValue es' t) canon = commitExtendedState es' := by
-  unfold updateStateCellRoot smtWalkFrom
-  rw [h_expand]
-  exact canonicalSiblings_updates_root es es' t h_off h_wf h_wf' h_keys'
-
-/-- **A responder cannot steer the post-root.**  Two openings that
-    both verify the same cell against the same published root compute
-    the same post-root for the same written value — so the value the
-    L1 folds is a function of `(pre-root, cell, new value)` alone.
-
-    This is `smtUpdateRoot_proof_independent` lifted through the
-    absence branch: the present case verifies from a leaf hash and the
-    absent case from the canonical empty leaf, so the guarantee has to
-    be stated over the starting leaf. -/
-theorem updateStateCellRoot_proof_independent
-    (es : ExtendedState) (t : CellTag) (newValue : ByteArray)
-    (proof₁ proof₂ : SmtCellProof)
-    (h_cf : Bridge.CollisionFreeOn
-      (smtWalkPairPreimages (cellLeaf t (getCellValue es t)) (smtCellKey t)
-        proof₁ proof₂) LegalKernel.Runtime.hashBytes)
-    (h₁ : verifyStateCellProof (commitExtendedState es) t (getCellValue es t) proof₁ = true)
-    (h₂ : verifyStateCellProof (commitExtendedState es) t (getCellValue es t) proof₂ = true) :
-    updateStateCellRoot t newValue proof₁ = updateStateCellRoot t newValue proof₂ := by
-  unfold verifyStateCellProof at h₁ h₂
-  rw [Bool.and_eq_true] at h₁ h₂
-  obtain ⟨h_wf₁, h_walk₁⟩ := h₁
-  obtain ⟨h_wf₂, h_walk₂⟩ := h₂
-  exact smtWalkFrom_proof_independent (commitExtendedState es) (smtCellKey t)
-    (cellLeaf t (getCellValue es t)) (cellLeaf t newValue) proof₁ proof₂
-    h_cf (cellLeaf_size t _) h_wf₁ h_wf₂
-    (decide_eq_true_eq.mp h_walk₁) (decide_eq_true_eq.mp h_walk₂)
-
-/-! ## Discharging the off-cell hypothesis
-
-The update theorems ask whether two states' entry lists agree away
-from the written cell.  A caller holds something else — that the two
-states agree at every cell *value* except one — and bridging the two
-is the step every per-variant coherence proof needs.
-
-The bridge works because membership in `dropKey (stateCellEntries es) k`
-is characterisable without mentioning `stateCellTags` at all.  Composing
-`stateCellEntries_spec` with `getCellValue_of_not_mem` gives "an entry
-is present iff some tag reads a non-absent value at a key other than
-`k`" — a statement purely about `getCellValue`.  Equal membership plus
-duplicate-freedom then gives the permutation, and no `Std.TreeMap`
-enumeration order is ever mentioned.
-
-The lists happen to be literally equal on the shapes this is applied
-to; the permutation is what can be proved cheaply, not a weaker fact
-that had to be settled for. -/
-
-/-- Membership in the off-cell entry list, stated over `getCellValue`
-    alone.  The tag enumeration drops out: a tag it omits reads the
-    canonical absent value (`getCellValue_of_not_mem`), which the
-    canonicalising filter would have discarded anyway. -/
-theorem mem_dropKey_stateCellEntries_iff
-    (es : ExtendedState) (k : ByteArray) (p : ByteArray × ByteArray) :
-    p ∈ dropKey (stateCellEntries es) k ↔
-      ∃ t : CellTag, getCellValue es t ≠ canonicalAbsentValue t ∧
-        smtCellKey t ≠ k ∧ p = (smtCellKey t, getCellValue es t) := by
-  unfold dropKey
-  constructor
-  · intro hp
-    obtain ⟨hp_mem, hp_ne⟩ := List.mem_filter.mp hp
-    obtain ⟨t, _, rfl, h_abs⟩ := stateCellEntries_spec es p hp_mem
-    exact ⟨t, h_abs, by simpa using hp_ne, rfl⟩
-  · rintro ⟨t, h_abs, h_key, rfl⟩
-    refine List.mem_filter.mpr ⟨?_, by simpa using h_key⟩
-    refine mem_stateCellEntries_of_ne_absent es t ?_ h_abs
-    by_cases hm : t ∈ stateCellTags es
-    · exact hm
-    · exact absurd (getCellValue_of_not_mem es t hm) h_abs
+/-! ## The root observes exactly the cells -/
 
 /-- Membership in the full entry list, stated over `getCellValue`
-    alone.  The undropped counterpart of
-    `mem_dropKey_stateCellEntries_iff`, and the same argument: a tag
-    the enumeration omits reads the canonical absent value, which the
+    alone: a tag the enumeration omits reads the canonical absent value, which the
     canonicalising filter discards anyway. -/
 theorem mem_stateCellEntries_iff
     (es : ExtendedState) (p : ByteArray × ByteArray) :
@@ -896,7 +595,7 @@ theorem stateCellEntries_perm_of_cells_agree
     lookup lemmas alone.
 
     Both well-formedness side conditions are real rather than
-    decorative — the depth-0 leaf case of `smtRootListAux` collapses a
+    decorative — the depth-0 leaf case of `smtRoot` drops a
     bucket holding two entries, so a root over indistinguishable
     entries is not determined by the entries at all. -/
 @[headline_owed "B-3" "Root observes exactly the cells" "VS.10"]
@@ -906,36 +605,8 @@ theorem commitExtendedState_eq_of_cells_agree
     (h_wf₂ : BitsDistinctBelow smtDepth (stateCellEntries es₂))
     (h : ∀ t : CellTag, getCellValue es₁ t = getCellValue es₂ t) :
     commitExtendedState es₁ = commitExtendedState es₂ :=
-  smtRootListAux_perm smtDepth _ _
+  smtRoot_perm hashBytes_size smtDepth _ _
     (stateCellEntries_perm_of_cells_agree es₁ es₂ h_wf₁ h_wf₂ h) h_wf₁
-
-/-- **The discharge lemma.**  Two states that agree at every cell
-    except the one being written have `dropKey`-permuted entry lists
-    at that cell's key.
-
-    This is what every per-variant coherence proof hands to
-    `updateStateCellRoot_eq_commit_of_canonical`, and it is stated at
-    the level a caller can actually establish — cell values, not
-    entry-list layout. -/
-@[headline_owed "B-3" "Off-cell agreement discharges the update" "VS.10"]
-theorem dropKey_stateCellEntries_perm_of_agree_off
-    (es es' : ExtendedState) (t₀ : CellTag)
-    (h_wf : BitsDistinctBelow smtDepth (stateCellEntries es))
-    (h_wf' : BitsDistinctBelow smtDepth (stateCellEntries es'))
-    (h_agree : ∀ t : CellTag, smtCellKey t ≠ smtCellKey t₀ →
-                 getCellValue es t = getCellValue es' t) :
-    (dropKey (stateCellEntries es) (smtCellKey t₀)).Perm
-      (dropKey (stateCellEntries es') (smtCellKey t₀)) := by
-  refine perm_of_nodup_of_mem_iff _ _ (nodup_dropKey _ h_wf) (nodup_dropKey _ h_wf')
-    (fun p => ?_)
-  rw [mem_dropKey_stateCellEntries_iff, mem_dropKey_stateCellEntries_iff]
-  constructor
-  · rintro ⟨t, h_abs, h_key, rfl⟩
-    have h_v := h_agree t h_key
-    exact ⟨t, by rw [← h_v]; exact h_abs, h_key, by rw [h_v]⟩
-  · rintro ⟨t, h_abs, h_key, rfl⟩
-    have h_v := h_agree t h_key
-    exact ⟨t, by rw [h_v]; exact h_abs, h_key, by rw [h_v]⟩
 
 end FaultProof
 end LegalKernel

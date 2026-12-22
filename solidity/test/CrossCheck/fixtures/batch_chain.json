@@ -1,24 +1,24 @@
 {
   "identifier": "knomosis/batch-chain/v1",
   "isKeccak256Linked": true,
-  "genesisStateCommitHex": "0x91bd54c4b9be7f5fe74c6b691062e1716e39e614be43b30db2c05eba205230ed",
-  "genesisSeedHex": "0xc27313ea7651c64749a7cca48cd81e0c37cc57c6c831548ed11f3962deb24fb6",
+  "genesisStateCommitHex": "0xd70790c83f16b986e2f6fbf73a00984d470a702d8d8b65843dc5107156577d01",
+  "genesisSeedHex": "0xb48db0799a7308a5988d81c06919e66a71e7569cbf441e18eb88908926745d56",
   "count": 3,
   "steps": [
     {
-      "stateCommitHex": "0x4a9d5c41a2dd53951df42ea3e4a0ab4b72ba023b5125f715c1da4370e00560d4",
-      "actionsRootHex": "0xbb786ebe77bf94a6d88d5bc5c6e989fb74efbcc74809f6503d596bb79f45a89c",
-      "expectedNextEntryHashHex": "0x8dadec8d35d223e892aae5bf0d8889195a459088bd7be805e3198a0633666865"
+      "stateCommitHex": "0xad707fcfc9c354d995877b65ea6630e84433c6f28621552ca6c5709c9f935902",
+      "actionsRootHex": "0xd80f98a1cef4dd3ecf9840468d6e7527495a25fc6ac047c3593c5f29cbaaad01",
+      "expectedNextEntryHashHex": "0x98ce0b0d08c78186a129935224164002b1b5e1925f18ba58683674947ce31c07"
     },
     {
-      "stateCommitHex": "0x068140311bdca3d4586e2ad2ead201b68f4510d381dea71f5782091998297db1",
-      "actionsRootHex": "0x3e35f4c4587e0aab79a55635b6689ddf68d7d9a22eb866ce6cb50f1ceb902133",
-      "expectedNextEntryHashHex": "0xbc6843ee9a1833b2681f19448a8a2486ffd1dd59cab8f3f244efe0c297c6c136"
+      "stateCommitHex": "0x9cba2d4349a6d3177a25ad40ebf1dc7a2feaaa571ec7b2f936c60f77262e1402",
+      "actionsRootHex": "0x9ec997aab5e658e4934f852652129c1f42695d1bbae5d005f8dfdcb524369c02",
+      "expectedNextEntryHashHex": "0xec35acbf40f91f8a84ca613ac60622d3b361c79c0c407bf790b3f8c83626e6b7"
     },
     {
-      "stateCommitHex": "0x4a9d5c41a2dd53951df42ea3e4a0ab4b72ba023b5125f715c1da4370e00560d4",
-      "actionsRootHex": "0x935af1c618b78bf34ef0aefe4e0f36b913e504ecb5a416837e1fe83be32e9774",
-      "expectedNextEntryHashHex": "0x52e95ae21050c161e554cb67d50b68fde4884911259ad737d12e816d64bbce78"
+      "stateCommitHex": "0xad707fcfc9c354d995877b65ea6630e84433c6f28621552ca6c5709c9f935902",
+      "actionsRootHex": "0xcb025adb7f5c75b76b7fa10ecfea1c4bbb0f4ee36b724f96d19b507dd9ec7002",
+      "expectedNextEntryHashHex": "0x46dd4caebdf788cc5142a82ff49909fd4b5ce2458988d147d4fe2b0a3ea269d6"
     }
   ]
 }

@@ -19,7 +19,7 @@ import LegalKernel.FaultProof.CellStore
 import LegalKernel.FaultProof.Commit
 import LegalKernel.FaultProof.Frontier
 import LegalKernel.FaultProof.MultiProof
-import LegalKernel.FaultProof.SmtInjective
+import LegalKernel.FaultProof.SmtProof
 import LegalKernel.FaultProof.Game
 import LegalKernel.FaultProof.CellWrites
 import LegalKernel.FaultProof.Terminate
@@ -124,17 +124,17 @@ theorem pathLess_total_witness : witness_type% pathLess_total :=
 @[witness_for expandMultiProof_buildMultiProof]
 theorem expandMultiProof_buildMultiProof_witness :
     witness_type% expandMultiProof_buildMultiProof :=
-  ⟨[3], [ByteArray.mk (Array.replicate 32 1)], rfl, trivial⟩
+  ⟨[], [ByteArray.mk (Array.replicate 32 1)], trivial⟩
 
 /-- The same wire passes the shape check's size hypothesis. -/
 @[witness_for isWellFormedFor_buildMultiProof]
 theorem isWellFormedFor_buildMultiProof_witness :
     witness_type% isWellFormedFor_buildMultiProof :=
-  ⟨[3], [ByteArray.mk (Array.replicate 32 1)],
+  ⟨[], [ByteArray.mk (Array.replicate 32 1)],
     fun g hg => by
       have : g = 0 := by simpa using hg
       subst this; decide,
-    trivial⟩
+    by simp, trivial⟩
 
 /-- Two writes to different cells. -/
 @[witness_for getCellValue_setCell_ne]
@@ -250,17 +250,16 @@ theorem verifyProof_complete_witness : witness_type% verifyProof_complete :=
            pending := (∅ : Std.TreeMap _ _ _).insert 0 sampleWithdrawal },
    0, sampleWithdrawal, rfl, trivial⟩
 
-/-- One entry at depth zero opens against its own leaf. -/
-@[witness_for canonicalSiblings_walks_to_root]
-theorem canonicalSiblings_walks_to_root_witness :
-    witness_type% canonicalSiblings_walks_to_root :=
-  ⟨0, [(ByteArray.empty, ByteArray.empty)], ByteArray.empty, ByteArray.empty,
-   by simp, by simp [BitsDistinctBelow], trivial⟩
+/-- An absent cell opens in the empty tree. -/
+@[witness_for SmtMultiProof.root_proveCells]
+theorem root_proveCells_witness : witness_type% SmtMultiProof.root_proveCells :=
+  ⟨Runtime.hashBytes, Runtime.hashBytes_size, true, [], [(emptyHash, none)], by simp,
+   by simp [Opens], List.pairwise_singleton _ _, .nil, by simp [emptyHash_size], by simp, trivial⟩
 
 /-- The empty entry list is a permutation of itself. -/
-@[witness_for smtRootListAux_perm]
-theorem smtRootListAux_perm_witness : witness_type% smtRootListAux_perm :=
-  ⟨0, [], [], .nil, .nil, trivial⟩
+@[witness_for smtRoot_perm]
+theorem smtRoot_perm_witness : witness_type% smtRoot_perm :=
+  ⟨Runtime.hashBytes, Runtime.hashBytes_size, 0, [], [], .nil, .nil, trivial⟩
 
 /-- Copying a nonce cell between two genesis states. -/
 @[witness_for getCellValue_setCell_getCellValue]
@@ -282,7 +281,7 @@ theorem adjacent_divBelow_ne_witness : witness_type% adjacent_divBelow_ne :=
 /-- Two empty opened-leaf lists share their keys. -/
 @[witness_for multiSiblings_key_congr]
 theorem multiSiblings_key_congr_witness : witness_type% multiSiblings_key_congr :=
-  ⟨0, [], [], [], rfl, trivial⟩
+  ⟨id, Unit, Unit, 0, [], [], [], rfl, trivial⟩
 
 /-- A transfer planned over a reader that sees 10 everywhere. -/
 @[witness_for plannedBalances_alias_consistent]

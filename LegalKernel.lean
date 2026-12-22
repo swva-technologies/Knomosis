@@ -298,7 +298,7 @@ import LegalKernel.Bridge.WithdrawalProof
 import LegalKernel.Bridge.Finalisation
 -- Workstream H — fault-proof migration.  Six new non-TCB
 -- modules under `LegalKernel/FaultProof/` formalising the
--- step VM data shapes (KernelStep, CellTag, CellProof,
+-- step VM data shapes (KernelStep, CellTag,
 -- StateCommit), the per-action cell sets, the bisection-game
 -- state machine, the law classification for the two new
 -- Action constructors, and the witness-bearing
@@ -311,38 +311,35 @@ import LegalKernel.FaultProof.CellWrites
 import LegalKernel.FaultProof.Commit
 import LegalKernel.FaultProof.BoundsReachable
 import LegalKernel.FaultProof.Smt
+import LegalKernel.FaultProof.SmtWalk
+import LegalKernel.FaultProof.SmtProof
+import LegalKernel.FaultProof.MultiProof
 import LegalKernel.FaultProof.LawClassification
 import LegalKernel.FaultProof.StepVariants
 import LegalKernel.FaultProof.StepWriteSets
 import LegalKernel.FaultProof.Terminate
 import LegalKernel.FaultProof.VerifierWrites
 import LegalKernel.FaultProof.PolicyTableAdjudicable
-import LegalKernel.FaultProof.Verify
 import LegalKernel.FaultProof.Step
 import LegalKernel.FaultProof.Game
 import LegalKernel.FaultProof.Witness
 import LegalKernel.FaultProof.Coherence
-import LegalKernel.FaultProof.EncodeInjectivity
 import LegalKernel.FaultProof.AbsentCellCreation
 import LegalKernel.FaultProof.GameTransitionEdgeCases
 import LegalKernel.FaultProof.StepVMCoherence
 import LegalKernel.FaultProof.TerminateBundle
-import LegalKernel.FaultProof.Transcript
 import LegalKernel.FaultProof.Strategy
 import LegalKernel.FaultProof.Honesty
 import LegalKernel.FaultProof.Settlement
 import LegalKernel.FaultProof.Trust
 import LegalKernel.FaultProof.DisputeConfig
 import LegalKernel.FaultProof.MigrationFreeze
-import LegalKernel.FaultProof.Observer
-import LegalKernel.FaultProof.SubStep
 import LegalKernel.FaultProof.KeyDerivation
 import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.ActionsRoot
 import LegalKernel.FaultProof.SmtInjective
 import LegalKernel.FaultProof.StateCellsInjective
 import LegalKernel.FaultProof.ProductionApply
-import LegalKernel.Encoding.KernelStep
 import LegalKernel.Encoding.GameState
 import LegalKernel.Meta.Headlines
 import LegalKernel.Meta.Witnesses

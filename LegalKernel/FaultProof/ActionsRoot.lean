@@ -5,7 +5,8 @@
 -- This is free software, and you are welcome to redistribute it
 -- under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-import LegalKernel.FaultProof.SmtInjective
+import LegalKernel.Meta.Attributes
+import LegalKernel.FaultProof.SmtProof
 import LegalKernel.FaultProof.StepVMCoherence
 import LegalKernel.Runtime.LogFile
 
@@ -19,34 +20,18 @@ terminal step verifies against it.  Genesis-Plan §15B; plan document
 
 ## Why this exists
 
-`KnomosisStateRootSubmission` used to publish one state root per L2 log
-index — one per ACTION — and the log-entry chain folded exactly one
-`l1ActionCommit` per entry, so `terminateOnSingleStep` authenticated
-the disputed action against `roots[n+1].expectedNextHash` directly.
-Under batching a submission covers `(prevEnd, end]` and only batch
-BOUNDARIES have on-chain records, so an intra-batch index has no chain
-value to check a single action against.  The batch instead commits an
-`actionsRoot`: a sparse-Merkle root over the batch's per-action leaf
+A submission covers `(prevEnd, end]` and only batch BOUNDARIES have
+on-chain records, so an intra-batch index has no chain value to check a
+single action against.  The batch commits an `actionsRoot`: a Merkle root over the batch's per-action leaf
 commits, keyed by absolute log index, and the terminal step
 authenticates the one disputed action by an inclusion proof.
 
 ## What is reused
 
-Everything structural is the PROVEN cell-SMT machinery of
-`FaultProof/Smt.lean` / `SmtInjective.lean`, instantiated at
-`K = V = ByteArray` and full `smtDepth`:
-
-  * the root builder `smtRootListAux`,
-  * the proof builder `buildSmtCellProofAux` (bitmask-compressed wire,
-    the same `bitmask(32) ‖ siblings(N×32)` shape the L1's
-    `SmtCellVerifier` walks),
-  * the verifier `verifySmtCellProof`,
-  * completeness via `canonicalSiblings_walks_to_root`, and
-  * soundness in the shape of `smtCellProof_no_value_substitution`
-    (re-proved here at `V = ByteArray` because the generic theorem
-    asks for GLOBAL encoder injectivity, and `ByteArray`'s CBE
-    injectivity is bounded — the commits here are 32-byte hashes, far
-    inside the bound).
+Everything structural is the proven tree of `FaultProof/Smt.lean` and
+its proofs (`SmtProof.lean`): the root is `smtRoot` at full depth, and
+an inclusion proof is a one-cell `SmtMultiProof`, so the L1 opens an
+action with the verifier it opens state cells with.
 
 The key derivation follows the `smtCellKey` recipe: a domain-tagged
 `hashBytes`, so keys are uniformly 32 bytes and
@@ -54,16 +39,11 @@ The key derivation follows the `smtCellKey` recipe: a domain-tagged
 
 ## The leaf binds the signature
 
-A leaf commits `(kind ‖ uint64BE signer ‖ fieldsForL1 ‖ sig)` — the
-`l1ActionCommitBytes` preimage extended by the action's SIGNATURE.
-The L1 chain used to commit the unsigned triple only, so the game
-could never learn whether the disputed action was genuinely
-authorized; binding the signature now costs one preimage suffix, and
-makes later on-chain verification a drop-in instead of another
-chain-shape migration.  Verification itself remains a recorded
-follow-up (it needs L1 `ActorId → key` resolution); the injectivity
-theorem below fixes the signature width at the secp256k1 wire's 65
-bytes so the packed preimage still splits unambiguously.
+A leaf commits `(kind ‖ uint64BE signer ‖ fieldsForL1 ‖ sig)`, so the
+game can check that the disputed action was authorised, not only that
+the batch contains it.  The signature has the secp256k1 wire's fixed 65
+bytes, which is what makes the packed pre-image split unambiguously
+(`actionLeafPreimage_inj`).
 -/
 
 namespace LegalKernel
@@ -114,9 +94,7 @@ def actionLeafPreimage (kind : UInt8) (signer : Nat)
   ByteArray.mk #[kind] ++ StepVMCoherence.uint64BE signer ++ fields ++ sig
 
 /-- The 32-byte leaf commit of a signed action: `hashBytes` over
-    `actionLeafPreimage` of its L1 field layout plus its signature.
-    Extends `StepVMCoherence.l1ActionCommit` (which commits the
-    unsigned triple) by the signature suffix. -/
+    `actionLeafPreimage` of its L1 field layout plus its signature. -/
 def actionLeafValue (st : SignedAction) : ByteArray :=
   LegalKernel.Runtime.hashBytes
     (actionLeafPreimage (StepVMCoherence.actionKindByte st.action)
@@ -145,37 +123,38 @@ def batchActionEntries : Nat → List Runtime.LogEntry → SmtEntries
     `submitStateRoot` folds into the chain in place of the retired
     per-action commit. -/
 def actionsRoot (first : Nat) (entries : List Runtime.LogEntry) : ByteArray :=
-  smtRootListAux smtDepth (batchActionEntries first entries)
+  smtRoot hashBytes smtDepth (batchActionEntries first entries)
 
 /-- The actions root is always 32 bytes. -/
 theorem actionsRoot_size (first : Nat) (entries : List Runtime.LogEntry) :
     (actionsRoot first entries).size = 32 :=
-  smtRootListAux_size _ _
+  smtRoot_size hashBytes_size _ _
 
 /-! ## Proof construction and verification -/
 
-/-- Build the bitmask-compressed inclusion proof for absolute log
-    index `n` against the batch starting at `first`.  Same wire shape
-    as every other cell proof (`bitmask(32) ‖ siblings(N×32)` via
-    `SmtCellProof.toWireBytes`), so the L1 verifies it with the
-    existing `SmtCellVerifier` walk. -/
-def buildActionProof (first : Nat) (entries : List Runtime.LogEntry)
-    (n : Nat) : SmtCellProof :=
-  let (sibs, bitDepths) :=
-    buildSmtCellProofAux smtDepth (batchActionEntries first entries)
-      (actionKey n)
-  { siblings := sibs.toArray
-  , bitmask  := bitDepths.foldl setBitmaskBit
-                  (ByteArray.mk (Array.replicate 32 (0 : UInt8))) }
+/-- An action opened at a log index: its key and its leaf commit's
+    digest.  Always present: every index inside a batch carries exactly
+    one action. -/
+def openedAction (n : Nat) (commit : ByteArray) : OpenedCell :=
+  (actionKey n, some (hashBytes commit))
 
-/-- Verify an inclusion proof: does `commit` open at `actionKey n`
-    against `root`?  A thin instantiation of `verifySmtCellProof` at
-    `K = V = ByteArray` — deliberately present-leaf-only, because
-    every index inside a batch carries exactly one action; there is
-    no absent case for an honest submission to need. -/
+/-- The inclusion proof for absolute log index `n` against the batch
+    starting at `first`. -/
+def buildActionProof (first : Nat) (entries : List Runtime.LogEntry) (n : Nat) :
+    SmtMultiProof :=
+  proveCells hashBytes (batchActionEntries first entries)
+    [(actionKey n, entries[n - first]?.map (fun e => hashBytes (actionLeafValue e.signedAction)))]
+
+/-- Verify an inclusion proof: does `commit` open at log index `n`
+    against `root`? -/
 def verifyActionProof (root : ByteArray) (n : Nat) (commit : ByteArray)
-    (proof : SmtCellProof) : Bool :=
-  verifySmtCellProof root (actionKey n) commit proof
+    (proof : SmtMultiProof) : Bool :=
+  proof.root hashBytes true [openedAction n commit] == some root
+
+/-- The pre-images `verifyActionProof` hashes. -/
+def actionProofPreimages (n : Nat) (commit : ByteArray) (proof : SmtMultiProof) :
+    List ByteArray :=
+  proof.preimages hashBytes [openedAction n commit]
 
 /-! ## Key distinctness
 
@@ -343,102 +322,52 @@ theorem mem_batchActionEntries
       rw [h_idx] at this
       exact List.mem_cons_of_mem _ this
 
-/-- **Completeness (canonical-path form).**  The canonical sibling
-    path of an in-batch action walks its leaf back to the batch's
-    published `actionsRoot` — the fold the L1 verifier performs.
-
-    Stated over `canonicalSiblings` (the uncompressed path) exactly as
-    the state-cell family states it; the bitmask-compressed wire
-    `buildActionProof` emits expands to this path, pinned value-level
-    by the `faultproof-actions-root` suite across batch shapes, the
-    same division of labour `buildSmtCellProof`'s docstring records. -/
-theorem actionProof_canonical_walks_to_root
+/-- **Completeness.**  The proof built for an in-batch action verifies
+    against the batch's published root. -/
+@[api]
+theorem verifyActionProof_buildActionProof
     (first : Nat) (entries : List Runtime.LogEntry)
     (i : Nat) (e : Runtime.LogEntry) (h_get : entries[i]? = some e)
     (h_range : first + entries.length ≤ 2 ^ 64)
-    (h_cf : Bridge.CollisionFreeOn
-      (batchKeyPreimages first entries.length)
-      LegalKernel.Runtime.hashBytes) :
-    ((canonicalSiblings smtDepth (batchActionEntries first entries)
-        (actionKey (first + i))).zip
-      (keyBitsUpTo smtDepth (actionKey (first + i)))).foldl stepPair
-        (leafHash (actionKey (first + i)) (actionLeafValue e.signedAction))
-      = actionsRoot first entries :=
-  canonicalSiblings_walks_to_root smtDepth (batchActionEntries first entries)
-    (actionKey (first + i)) (actionLeafValue e.signedAction)
-    (mem_batchActionEntries first entries i e h_get)
-    (batchActionEntries_bitsDistinct first entries h_range h_cf)
+    (h_cf : Bridge.CollisionFreeOn (batchKeyPreimages first entries.length) hashBytes) :
+    verifyActionProof (actionsRoot first entries) (first + i) (actionLeafValue e.signedAction)
+      (buildActionProof first entries (first + i)) = true := by
+  have h_mem := mem_batchActionEntries first entries i e h_get
+  unfold verifyActionProof buildActionProof
+  rw [Nat.add_sub_cancel_left, h_get]
+  refine beq_iff_eq.mpr (SmtMultiProof.root_proveCells hashBytes_size true _
+    [openedAction (first + i) (actionLeafValue e.signedAction)] (by simp) ?_
+    (List.pairwise_singleton _ _) (batchActionEntries_bitsDistinct first entries h_range h_cf)
+    ?_ (batchActionEntries_keys_size first entries))
+  · intro o ho
+    rw [List.mem_singleton.mp ho]
+    exact opens_of_mem h_mem
+  · intro o ho
+    rw [List.mem_singleton.mp ho]
+    exact actionKey_size _
 
 /-! ## Soundness -/
 
-/-- **No value substitution.**  At most one 32-byte commit verifies at
-    a given `(root, index)` pair, under collision-freeness over the
-    involved pre-images.
-
-    This is `smtCellProof_no_value_substitution` re-proved at
-    `V = ByteArray`: the generic theorem asks for GLOBAL injectivity
-    of the value encoder, and `ByteArray`'s CBE injectivity is
-    bounded (`byteArray_encode_injective` requires `size < 256 ^ 8`)
-    — a bound the 32-byte commits sit far inside, so the size
-    hypotheses stand in for global injectivity and the rest of the
-    argument is unchanged. -/
+/-- **No value substitution.**  At most one commit verifies at a given
+    `(root, index)` pair, whatever the root is, under collision-freeness
+    over the pre-images the two proofs hash. -/
 theorem actionProof_no_value_substitution
-    (root : ByteArray) (n : Nat) (c₁ c₂ : ByteArray)
-    (h_size₁ : c₁.size = 32) (h_size₂ : c₂.size = 32)
-    (proof₁ proof₂ : SmtCellProof)
+    (root : ByteArray) (n : Nat) (c₁ c₂ : ByteArray) (proof₁ proof₂ : SmtMultiProof)
     (h_cf : Bridge.CollisionFreeOn
-      (smtCellProofPreimages (actionKey n) c₁ c₂ proof₁ proof₂)
-      LegalKernel.Runtime.hashBytes)
+      (c₁ :: c₂ :: (actionProofPreimages n c₁ proof₁ ++ actionProofPreimages n c₂ proof₂))
+      (cutHash hashBytes))
     (h_verify₁ : verifyActionProof root n c₁ proof₁ = true)
     (h_verify₂ : verifyActionProof root n c₂ proof₂ = true) :
     c₁ = c₂ := by
-  unfold verifyActionProof verifySmtCellProof at h_verify₁ h_verify₂
-  rw [Bool.and_eq_true] at h_verify₁ h_verify₂
-  obtain ⟨h_wf₁, h_walk₁⟩ := h_verify₁
-  obtain ⟨h_wf₂, h_walk₂⟩ := h_verify₂
-  have h_walk_eq₁ : smtWalk (actionKey n) c₁ proof₁ = root :=
-    decide_eq_true_eq.mp h_walk₁
-  have h_walk_eq₂ : smtWalk (actionKey n) c₂ proof₂ = root :=
-    decide_eq_true_eq.mp h_walk₂
-  have h_walks_agree :
-      ((expandSiblings proof₁).zip (keyBits (actionKey n))).foldl stepPair
-          (leafHash (actionKey n) c₁) =
-      ((expandSiblings proof₂).zip (keyBits (actionKey n))).foldl stepPair
-          (leafHash (actionKey n) c₂) := by
-    show smtWalk (actionKey n) c₁ proof₁ = smtWalk (actionKey n) c₂ proof₂
-    rw [h_walk_eq₁, h_walk_eq₂]
-  have h_leaf_eq : leafHash (actionKey n) c₁ = leafHash (actionKey n) c₂ :=
-    walk_leaf_inj_under_collision_free
-      (keyBits (actionKey n)) (expandSiblings proof₁) (expandSiblings proof₂)
-      (leafHash (actionKey n) c₁) (leafHash (actionKey n) c₂)
-      (h_cf.mono (fun _ hz => List.mem_append_left _ hz))
-      (by rw [expandSiblings_length, keyBits_length])
-      (by rw [expandSiblings_length, keyBits_length])
-      (leafHash_size _ _) (leafHash_size _ _)
-      (expandSiblings_all_32 proof₁ h_wf₁)
-      (expandSiblings_all_32 proof₂ h_wf₂)
-      h_walks_agree
-  unfold leafHash at h_leaf_eq
-  have h_bytes_eq :
-      encodeAsBytes (actionKey n) ++ encodeAsBytes c₁ =
-      encodeAsBytes (actionKey n) ++ encodeAsBytes c₂ :=
-    h_cf.apply
-      (List.mem_append_right _ (by simp))
-      (List.mem_append_right _ (by simp)) h_leaf_eq
-  obtain ⟨-, h_value_bytes_eq⟩ :=
-    byteArray_append_inj_left (encodeAsBytes (actionKey n)) (encodeAsBytes c₁)
-      (encodeAsBytes (actionKey n)) (encodeAsBytes c₂) h_bytes_eq rfl
-  unfold encodeAsBytes at h_value_bytes_eq
-  have h_streams_eq : (Encodable.encode c₁ : Stream) = Encodable.encode c₂ := by
-    have h_arr_eq : (Encodable.encode c₁).toArray =
-        (Encodable.encode c₂).toArray := by
-      injection h_value_bytes_eq
-    have h_list_eq : (Encodable.encode c₁).toArray.toList =
-        (Encodable.encode c₂).toArray.toList := by rw [h_arr_eq]
-    rw [List.toList_toArray, List.toList_toArray] at h_list_eq
-    exact h_list_eq
-  exact Encoding.byteArray_encode_injective c₁ c₂
-    (by rw [h_size₁]; decide) (by rw [h_size₂]; decide) h_streams_eq
+  have h_size : ∀ c, ∀ o ∈ [openedAction n c], o.1.size = 32 := by
+    intro c o ho
+    rw [List.mem_singleton.mp ho]
+    exact actionKey_size n
+  have h_hash := SmtMultiProof.opened_unique hashBytes_size
+    (beq_iff_eq.mp h_verify₁) (beq_iff_eq.mp h_verify₂) (h_size c₁) (h_size c₂)
+    (h_cf.mono (fun _ hx => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx)))
+    (List.mem_singleton.mpr rfl) (List.mem_singleton.mpr rfl)
+  exact hash_inj_of_cutHash h_cf (by simp) (by simp) (Option.some.inj h_hash)
 
 /-! ## The terminate-level authentication lemma -/
 
@@ -491,15 +420,14 @@ theorem actionProof_binds_action
     {k₁ k₂ : UInt8} {s₁ s₂ : Nat} {f₁ f₂ sig₁ sig₂ : ByteArray}
     (h_s₁ : s₁ < 2 ^ 64) (h_s₂ : s₂ < 2 ^ 64)
     (h_sig₁ : sig₁.size = 65) (h_sig₂ : sig₂.size = 65)
-    (proof₁ proof₂ : SmtCellProof)
+    (proof₁ proof₂ : SmtMultiProof)
     (h_cf : Bridge.CollisionFreeOn
-      (smtCellProofPreimages (actionKey n)
-        (LegalKernel.Runtime.hashBytes (actionLeafPreimage k₁ s₁ f₁ sig₁))
-        (LegalKernel.Runtime.hashBytes (actionLeafPreimage k₂ s₂ f₂ sig₂))
-        proof₁ proof₂
-       ++ [actionLeafPreimage k₁ s₁ f₁ sig₁,
-           actionLeafPreimage k₂ s₂ f₂ sig₂])
-      LegalKernel.Runtime.hashBytes)
+      (actionLeafPreimage k₁ s₁ f₁ sig₁ :: actionLeafPreimage k₂ s₂ f₂ sig₂ ::
+        hashBytes (actionLeafPreimage k₁ s₁ f₁ sig₁) ::
+        hashBytes (actionLeafPreimage k₂ s₂ f₂ sig₂) ::
+        (actionProofPreimages n (hashBytes (actionLeafPreimage k₁ s₁ f₁ sig₁)) proof₁ ++
+          actionProofPreimages n (hashBytes (actionLeafPreimage k₂ s₂ f₂ sig₂)) proof₂))
+      (cutHash hashBytes))
     (h_verify₁ : verifyActionProof root n
       (LegalKernel.Runtime.hashBytes (actionLeafPreimage k₁ s₁ f₁ sig₁))
       proof₁ = true)
@@ -510,17 +438,12 @@ theorem actionProof_binds_action
   have h_commit_eq :
       LegalKernel.Runtime.hashBytes (actionLeafPreimage k₁ s₁ f₁ sig₁) =
       LegalKernel.Runtime.hashBytes (actionLeafPreimage k₂ s₂ f₂ sig₂) :=
-    actionProof_no_value_substitution root n _ _
-      (LegalKernel.Runtime.hashBytes_size _)
-      (LegalKernel.Runtime.hashBytes_size _)
-      proof₁ proof₂
-      (h_cf.mono (fun _ hz => List.mem_append_left _ hz))
+    actionProof_no_value_substitution root n _ _ proof₁ proof₂
+      (h_cf.mono (fun _ hz => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hz)))
       h_verify₁ h_verify₂
   have h_pre_eq :
       actionLeafPreimage k₁ s₁ f₁ sig₁ = actionLeafPreimage k₂ s₂ f₂ sig₂ :=
-    h_cf.apply
-      (List.mem_append_right _ (by simp))
-      (List.mem_append_right _ (by simp)) h_commit_eq
+    hash_inj_of_cutHash h_cf (by simp) (by simp) h_commit_eq
   exact actionLeafPreimage_inj h_s₁ h_s₂ h_sig₁ h_sig₂ h_pre_eq
 
 /-! ## The batch chain -/

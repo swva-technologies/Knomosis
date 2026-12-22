@@ -8,1392 +8,507 @@
 -/
 
 /-
-LegalKernel.FaultProof.Smt — sparse-Merkle-tree (SMT) cell-proof
-spec + soundness (Workstream SC.1).
+LegalKernel.FaultProof.Smt: the path-compressed Merkle tree behind the
+state root and the actions root (Genesis Plan §15; remediation plan
+RX.8).
 
-`docs/dev_history/smt_cell_proofs_plan.md` §SC.1 ships the
-gas-efficient cell-proof scheme that the L1 step VM consumes
-instead of the witness-state form (`LegalKernel/FaultProof/Cell.lean`).
-The witness-state form is sound but costs `O(|sub-state|)` gas;
-the SMT form costs `O(log |sub-state|)` gas (256 hashes for a
-256-bit key space).
+A tree is a function of its entry list: `smtRoot H d entries` splits the
+entries on key bit `d - 1`, then `d - 2`, and so on, and combines the two
+halves with `joinHash`.  A half with no entry hashes to `emptyHash` and a
+half with one entry hashes to that entry's leaf, whatever its depth, so a
+path costs hashes only down to the level where its key leaves every other
+key: about `log2 N` levels rather than 256.
 
-**Design.**  A sparse Merkle tree of depth 256: each leaf is a
-`hashBytes (encode key ++ encode value)`; each internal node is
-the `hashBytes (left_child ++ right_child)`.  Empty sub-trees at
-depth `d` compress to a fixed canonical hash `H_d` derived
-recursively from `H_0 = hashBytes "EMPTY_LEAF"` and
-`H_{d+1} = hashBytes (H_d ++ H_d)`.
+**The kind is in the hash.**  Every leaf and node hash is 31 bytes of `H`
+followed by a kind byte, `01` for a leaf and `02` for a node, and the
+empty hash is 32 zero bytes.  No leaf equals a node or the empty hash by
+construction, so nothing here assumes anything about tag bytes or about
+the hash of a distinguished pre-image, and a verifier can see from a
+sibling alone whether that sibling floats up the tree.
 
-An `SmtCellProof` carries the sibling hashes along the path
-from leaf to root, plus a 256-bit bitmask indicating which
-siblings are non-canonical-empty (so we can omit canonical-empty
-siblings from the on-wire encoding without losing information).
+Everything is generic in the hash `H`, whose only required property is a
+32-byte output.  Collision resistance enters as `CollisionFreeOn S
+(cutHash H)` on the finite list `S` a statement hashes, for the 31-byte
+hash the tree stores.
 
-**Headline theorems.**
-
-  * `smtCellProof_no_value_substitution` (the load-bearing
-    operational security property) — under collision-freeness of
-    `hashBytes` on the proofs' own hash pre-images, plus encoder
-    injectivity for the value type, the verifier accepts at most one
-    value per `(root, key)` pair.
-  * `smtCellProof_sound_under_collision_free` — alias for
-    `no_value_substitution` matching the plan's naming.
-
-**Existence-form caveat.**  The plan's §2.4 sketches an
-existential soundness theorem of the shape
-`∃ m : TreeMap, smtRoot m = root ∧ m[key]? = some v` after a
-verifying proof.  The literal existential is not provable under
-collision-freeness alone: constructing the witness map
-requires finding pre-images of arbitrary `ByteArray` sibling
-hashes, which is a hash-inversion problem that collision-
-resistance does not solve.  The operationally-meaningful
-*uniqueness* form (`no_value_substitution`) IS provable and is
-exactly the binding property the L1 contract relies on (two
-verifying proofs cannot witness different values).
-
-This module is **not** part of the trusted computing base.
-Bugs here would only affect the deployment-side fault-proof
-tooling; the kernel's invariant proofs are unaffected.  Every
-theorem here is `sorry`-free and depends only on the canonical
-Lean built-ins (`propext`, `Classical.choice`, `Quot.sound`).
+This module is non-TCB.
 -/
 
 import LegalKernel.Bridge.Eip712
-import LegalKernel.Encoding.Encodable
-import LegalKernel.Runtime.Hash
 import LegalKernel.Meta.Attributes
-
--- Increase elaboration recursion depth for the SMT spec's
--- helper-lemma proofs.  The hash-chain-of-256-levels structure
--- triggers deep elaboration even when the proof bodies are
--- short.
-set_option maxRecDepth 1024
 
 namespace LegalKernel
 namespace FaultProof
 
 open LegalKernel.Bridge
-open LegalKernel.Encoding
-open LegalKernel.Runtime
 
-/-! ## SMT depth -/
+/-! ## Keys and their bits -/
 
-/-- Canonical SMT depth: 256 levels.  Each cell key is treated
-    as a 256-bit value (MSB-first); shorter keys are
-    right-padded with zero bits via `BitsKey.keyBit` returning
-    `false` for out-of-range indices. -/
+/-- The tree's depth: one level per key bit. -/
 def smtDepth : Nat := 256
 
-/-! ## `BitsKey` typeclass -/
-
-/-- Read a single bit (MSB-first) of a key, indexed by depth.
-    `i = 0` is the most significant bit of the key (top of the
-    tree); `i = smtDepth - 1` is the least significant.  For
-    keys shorter than `smtDepth` bits, the instance must return
-    `false` for the out-of-range indices.
-
-    Convention: MSB-first matches the standard Ethereum SMT
-    layout and ensures sorted key-order aligns with top-down
-    tree traversal. -/
-class BitsKey (K : Type) where
-  /-- The `i`-th bit of `k` (MSB-first), or `false` if `i ≥
-      keyBitWidth`. -/
-  keyBit : K → Nat → Bool
-
-/-! ### `BitsKey` instances -/
-
-/-- `ByteArray` bit-key instance: read bit `i` from byte `i / 8`,
-    position `7 - i % 8` (MSB-first within each byte).  Returns
-    `false` for `i ≥ 8 * size`. -/
-instance instBitsKeyByteArray : BitsKey ByteArray where
-  keyBit k i :=
-    if h : i / 8 < k.size then
-      decide (((k[i / 8]'h).toNat >>> (7 - i % 8)) % 2 = 1)
-    else
-      false
-
-/-- `UInt64` bit-key instance: read bit `i` from the underlying
-    64-bit integer, MSB-first.  Returns `false` for `i ≥ 64`.
-    Covers `ActorId`, `ResourceId`, `DepositId`, `WithdrawalId`
-    via their `abbrev` aliases. -/
-instance instBitsKeyUInt64 : BitsKey UInt64 where
-  keyBit k i :=
-    if i < 64 then
-      decide ((k.toNat >>> (63 - i)) % 2 = 1)
-    else
-      false
-
-/-! ## Empty-subtree canonical hashes (SC.1.a) -/
-
-/-- The seed bytes for `H_0`: the ASCII string `"EMPTY_LEAF"`
-    encoded as UTF-8.  These 10 bytes are the same regardless
-    of hash implementation; the value of `H_0` itself depends
-    on the linked `hashBytes` adaptor. -/
-def emptyLeafSeedBytes : ByteArray :=
-  "EMPTY_LEAF".toUTF8
-
-/-- Tail-recursive builder for the canonical empty-subtree
-    hashes under a hash `H`.  Starting from a singleton `#[H_0]`,
-    appends `H_{d+1} = H (H_d ++ H_d)` `n` times. -/
-def buildEmptyHashesAuxWith (H : ByteArray → ByteArray) :
-    Nat → Array ByteArray → Array ByteArray
-  | 0,     acc => acc
-  | n + 1, acc =>
-    let prev := acc.back?.getD ByteArray.empty
-    buildEmptyHashesAuxWith H n (acc.push (H (prev ++ prev)))
-
-/-- The 256 canonical empty-subtree hashes under a hash `H`:
-    `H_0 = H emptyLeafSeedBytes`, `H_{d+1} = H (H_d ++ H_d)`.
-
-    The hash-generic layer (remediation plan HP.4a): every SMT
-    definition the verifier soundness work rests on exists over an
-    explicit `H`, and the `hashBytes` names are these at
-    `H := hashBytes`, by `rfl`. -/
-def emptySubtreeHashesWith (H : ByteArray → ByteArray) : Array ByteArray :=
-  buildEmptyHashesAuxWith H 255 #[H emptyLeafSeedBytes]
-
-/-- The 256 canonical empty-subtree hashes `[H_0, H_1, …, H_255]`.
-
-    `H_0 = hashBytes emptyLeafSeedBytes`; subsequent entries are
-    `H_{d+1} = hashBytes (H_d ++ H_d)`.  Materialised as an
-    `Array ByteArray` of size 256 (proved by
-    `emptySubtreeHashes_size`).
-
-    The values depend on the linked `hashBytes` implementation;
-    the SMT spec is implementation-agnostic — it relies only on
-    `hashBytes_size` and `CollisionFreeOn`. -/
-def emptySubtreeHashes : Array ByteArray :=
-  emptySubtreeHashesWith hashBytes
-
-/-- The generic table at `hashBytes` is `emptySubtreeHashes`. -/
-@[simp, api] theorem emptySubtreeHashesWith_hashBytes :
-    emptySubtreeHashesWith hashBytes = emptySubtreeHashes := rfl
-
-/-- Helper lemma: `buildEmptyHashesAuxWith H n acc` produces an
-    array whose size is `acc.size + n`. -/
-private theorem buildEmptyHashesAux_size (H : ByteArray → ByteArray)
-    (n : Nat) (acc : Array ByteArray) :
-    (buildEmptyHashesAuxWith H n acc).size = acc.size + n := by
-  induction n generalizing acc with
-  | zero => simp [buildEmptyHashesAuxWith]
-  | succ k ih =>
-    unfold buildEmptyHashesAuxWith
-    rw [ih, Array.size_push]
-    omega
-
-/-- The generic empty-subtree-hash array has size exactly 256. -/
-theorem emptySubtreeHashesWith_size (H : ByteArray → ByteArray) :
-    (emptySubtreeHashesWith H).size = 256 := by
-  unfold emptySubtreeHashesWith
-  rw [buildEmptyHashesAux_size]
-  rfl
-
-/-- The empty-subtree-hash array has size exactly 256. -/
-theorem emptySubtreeHashes_size : emptySubtreeHashes.size = 256 :=
-  emptySubtreeHashesWith_size hashBytes
-
-/-- Every element of the array produced by `buildEmptyHashesAux`,
-    assuming every element of the seed is 32 bytes, is itself 32
-    bytes. -/
-private theorem buildEmptyHashesAux_all_32 (H : ByteArray → ByteArray)
-    (hH : ∀ b, (H b).size = 32) :
-    ∀ (n : Nat) (acc : Array ByteArray),
-      (∀ b ∈ acc, ByteArray.size b = 32) →
-      ∀ b ∈ buildEmptyHashesAuxWith H n acc, ByteArray.size b = 32
-  | 0,     acc, h_acc => by
-    intro b hb
-    unfold buildEmptyHashesAuxWith at hb
-    exact h_acc b hb
-  | n + 1, acc, h_acc => by
-    intro b hb
-    unfold buildEmptyHashesAuxWith at hb
-    apply buildEmptyHashesAux_all_32 H hH n
-        (acc.push (H ((acc.back?.getD ByteArray.empty) ++
-                      (acc.back?.getD ByteArray.empty))))
-    · intro b' hb'
-      rcases Array.mem_push.mp hb' with hb_mem | hb_eq
-      · exact h_acc b' hb_mem
-      · rw [hb_eq]
-        exact hH _
-    · exact hb
-
-/-- Every entry of `emptySubtreeHashes` is exactly 32 bytes. -/
-theorem emptySubtreeHashes_get_size
-    (d : Nat) (h : d < emptySubtreeHashes.size) :
-    (emptySubtreeHashes[d]'h).size = 32 := by
-  have h_seed : ∀ b ∈ (#[hashBytes emptyLeafSeedBytes] : Array ByteArray),
-                  ByteArray.size b = 32 := by
-    intro b hb
-    have h_eq : b = hashBytes emptyLeafSeedBytes := by
-      simp at hb; exact hb
-    rw [h_eq]
-    exact hashBytes_size _
-  have h_all := buildEmptyHashesAux_all_32 hashBytes hashBytes_size 255
-                  (#[hashBytes emptyLeafSeedBytes]) h_seed
-  exact h_all _ (Array.getElem_mem h)
-
-/-- Indexed access into an empty-subtree table, `ByteArray.empty`
-    out of range.  The SMT definitions take the table as an argument
-    so it is built once per call rather than once per empty sub-tree
-    the recursion meets. -/
-def emptyAt (T : Array ByteArray) (d : Nat) : ByteArray :=
-  T[d]?.getD ByteArray.empty
-
-/-- The depth-`d` canonical empty-subtree hash under a hash `H`. -/
-def emptySubtreeHashWith (H : ByteArray → ByteArray) (d : Nat) : ByteArray :=
-  emptyAt (emptySubtreeHashesWith H) d
-
-/-- Indexed access into `emptySubtreeHashes` with a fallback for
-    out-of-range indices.  Equal to `emptySubtreeHashWith hashBytes d`
-    by `rfl`; written over the table itself so compiled code reads the
-    table built once at initialisation.  Callers that know `d < 256` can omit
-    the fallback case via `emptySubtreeHashes_size`. -/
-def emptySubtreeHash (d : Nat) : ByteArray :=
-  emptyAt emptySubtreeHashes d
-
-/-- A lookup in the generic table is the generic empty hash. -/
-@[simp, api] theorem emptyAt_emptySubtreeHashesWith (H : ByteArray → ByteArray) (d : Nat) :
-    emptyAt (emptySubtreeHashesWith H) d = emptySubtreeHashWith H d := rfl
-
-/-- A lookup in the `hashBytes` table is `emptySubtreeHash`. -/
-@[simp, api] theorem emptyAt_emptySubtreeHashes (d : Nat) :
-    emptyAt emptySubtreeHashes d = emptySubtreeHash d := rfl
-
-/-- The generic empty hash at `hashBytes` is `emptySubtreeHash`. -/
-@[simp, api] theorem emptySubtreeHashWith_hashBytes (d : Nat) :
-    emptySubtreeHashWith hashBytes d = emptySubtreeHash d := rfl
-
-/-- Convenience corollary: `emptySubtreeHash d` returns a
-    32-byte hash for any `d < 256`. -/
-theorem emptySubtreeHash_size (d : Nat) (h : d < 256) :
-    (emptySubtreeHash d).size = 32 := by
-  unfold emptySubtreeHash emptyAt
-  have hd : d < emptySubtreeHashes.size := by
-    rw [emptySubtreeHashes_size]; exact h
-  rw [Array.getElem?_eq_getElem hd]
-  exact emptySubtreeHashes_get_size d hd
-
-/-! ### The empty-subtree chain relation
-
-`emptySubtreeHashes` is built by a tail-recursive `Array` push loop,
-which is efficient but opaque: nothing about the *relation* between
-consecutive entries is visible from the definition.  The SMT-root
-injectivity argument needs exactly that relation — an empty sub-tree
-at depth `d + 1` must be recognisable as `hashBytes (H_d ++ H_d)`, so
-that collision-freeness can rule out a populated sub-tree hashing to
-it.  The two lemmas below recover it. -/
-
-/-- The builder's loop invariant: the accumulator is non-empty and
-    each entry is the doubled hash of its predecessor. -/
-private def EmptyChainInv (acc : Array ByteArray) : Prop :=
-  0 < acc.size ∧
-    ∀ i x y, acc[i]? = some x → acc[i + 1]? = some y → y = hashBytes (x ++ x)
-
-/-- `buildEmptyHashesAuxWith` never rewrites an index the accumulator
-    already holds. -/
-private theorem buildEmptyHashesAux_prefix (n : Nat) (acc : Array ByteArray)
-    (i : Nat) (h : i < acc.size) :
-    (buildEmptyHashesAuxWith hashBytes n acc)[i]? = acc[i]? := by
-  induction n generalizing acc with
-  | zero => rfl
-  | succ k ih =>
-    unfold buildEmptyHashesAuxWith
-    rw [ih _ (by rw [Array.size_push]; omega), Array.getElem?_push,
-      if_neg (by omega)]
-
-/-- `buildEmptyHashesAuxWith` preserves the chain invariant. -/
-private theorem buildEmptyHashesAux_chain (n : Nat) (acc : Array ByteArray)
-    (h : EmptyChainInv acc) : EmptyChainInv (buildEmptyHashesAuxWith hashBytes n acc) := by
-  induction n generalizing acc with
-  | zero => exact h
-  | succ k ih =>
-    unfold buildEmptyHashesAuxWith
-    refine ih _ ⟨by rw [Array.size_push]; omega, ?_⟩
-    obtain ⟨h_pos, h_chain⟩ := h
-    intro i x y hx hy
-    -- `acc.back?` is the last entry, so the pushed value continues the
-    -- chain at index `acc.size`; every earlier index is untouched.
-    rw [Array.getElem?_push] at hx hy
-    by_cases h_i : i + 1 = acc.size
-    · -- `x` is the old last entry and `y` is the freshly pushed hash.
-      rw [if_neg (by omega)] at hx
-      rw [if_pos h_i] at hy
-      have h_back : acc.back? = some x := by
-        rw [Array.back?_eq_getElem?]
-        rw [show acc.size - 1 = i from by omega]
-        exact hx
-      rw [h_back] at hy
-      exact (Option.some.inj hy).symm
-    · by_cases h_i' : i = acc.size
-      · -- `x` is the pushed value; index `i + 1` is then out of range.
-        rw [if_pos h_i'] at hx
-        rw [if_neg h_i, Array.getElem?_eq_none (by omega)] at hy
-        exact absurd hy (by simp)
-      · rw [if_neg h_i'] at hx
-        rw [if_neg h_i] at hy
-        exact h_chain i x y hx hy
-
-/-- The chain invariant holds of `emptySubtreeHashes`. -/
-private theorem emptySubtreeHashes_chain : EmptyChainInv emptySubtreeHashes := by
-  refine buildEmptyHashesAux_chain 255 _ ⟨by decide, ?_⟩
-  intro i _x y _hx hy
-  -- The seed array holds one entry, so `[i + 1]?` is `none` for every
-  -- `i` and the invariant's premise cannot be met.
-  rw [Array.getElem?_eq_none
-    (show (#[hashBytes emptyLeafSeedBytes] : Array ByteArray).size ≤ i + 1 from
-      by simp)] at hy
-  exact absurd hy (by simp)
-
-/-- The depth-0 empty-subtree hash is the seed hash. -/
-theorem emptySubtreeHash_zero :
-    emptySubtreeHash 0 = hashBytes emptyLeafSeedBytes := by
-  unfold emptySubtreeHash emptyAt emptySubtreeHashes emptySubtreeHashesWith
-  rw [buildEmptyHashesAux_prefix 255 _ 0 (by decide)]
-  rfl
-
-/-- The empty-subtree chain step: at every in-range depth, the
-    canonical empty-subtree hash is the doubled hash of the one
-    below it.  This is the shape collision-freeness needs in order to
-    separate an empty sub-tree from a populated one. -/
-theorem emptySubtreeHash_succ (d : Nat) (h : d + 1 < 256) :
-    emptySubtreeHash (d + 1) =
-      hashBytes (emptySubtreeHash d ++ emptySubtreeHash d) := by
-  have h_size : emptySubtreeHashes.size = 256 := emptySubtreeHashes_size
-  have hd : d < emptySubtreeHashes.size := by omega
-  have hd1 : d + 1 < emptySubtreeHashes.size := by omega
-  have hx : emptySubtreeHashes[d]? = some (emptySubtreeHash d) := by
-    unfold emptySubtreeHash emptyAt
-    rw [Array.getElem?_eq_getElem hd]
-    rfl
-  have hy : emptySubtreeHashes[d + 1]? = some (emptySubtreeHash (d + 1)) := by
-    unfold emptySubtreeHash emptyAt
-    rw [Array.getElem?_eq_getElem hd1]
-    rfl
-  exact emptySubtreeHashes_chain.2 d _ _ hx hy
-
-/-! ## `SmtCellProof` (SC.1.c) -/
-
-/-- A proof witnessing the value of a single cell at the
-    committed state root.
-
-    The proof's `siblings` array carries only the
-    non-canonical-empty sibling hashes (in depth order, lowest
-    depth first); canonical-empty siblings are inferred via the
-    `bitmask` and the pre-computed `emptySubtreeHash` table.
-
-    Well-formedness preconditions (enforced by
-    `verifySmtCellProof`):
-      * `bitmask.size = 32` (= 256 bits).
-      * Every sibling has size exactly 32. -/
-structure SmtCellProof where
-  /-- The non-canonical-empty sibling hashes, in depth order
-      (low-to-high).  Each entry is a 32-byte `hashBytes`
-      output. -/
-  siblings : Array ByteArray
-  /-- A 32-byte (256-bit) bitmask; bit `d` is `1` iff the
-      sibling at depth `d` is non-canonical-empty (drawn from
-      `siblings`). -/
-  bitmask  : ByteArray
-  deriving Repr
-
-namespace SmtCellProof
-
-/-- **The L1 wire format for an opening**: the 32-byte bitmask
-    followed by the non-canonical-empty siblings in depth order.
-
-    Byte-identical to what `SmtCellVerifier.recomputeRoot` parses:
-    `proofData[0:32]` is the bitmask, `proofData[32:]` splits into
-    32-byte siblings.  The verifier rejects a misaligned tail, so a
-    malformed encoding fails closed rather than being silently
-    reinterpreted.
-
-    Defined here rather than in the JSON layer because it is a
-    consensus encoding — both stacks parse these bytes — and a second
-    spelling of it would be a place for the two to drift. -/
-def toWireBytes (p : SmtCellProof) : ByteArray :=
-  p.siblings.foldl (fun acc s => acc ++ s) p.bitmask
-
-/-- The wire encoding's length is `32 + 32 × |siblings|`, which is
-    exactly the shape the L1 validates before walking. -/
-theorem toWireBytes_size (p : SmtCellProof)
-    (h_mask : p.bitmask.size = 32)
-    (h_sibs : ∀ s ∈ p.siblings, s.size = 32) :
-    (toWireBytes p).size = 32 + 32 * p.siblings.size := by
-  unfold toWireBytes
-  have h : ∀ (l : List ByteArray) (acc : ByteArray),
-      (∀ s ∈ l, s.size = 32) →
-      (l.foldl (fun a s => a ++ s) acc).size = acc.size + 32 * l.length := by
-    intro l
-    induction l with
-    | nil => intro acc _; simp
-    | cons a t ih =>
-      intro acc hl
-      rw [List.foldl_cons, ih (acc ++ a) (fun s hs => hl s (List.mem_cons_of_mem _ hs))]
-      rw [ByteArray.size_append, hl a List.mem_cons_self]
-      simp [List.length_cons]
-      omega
-  rw [show p.siblings.foldl (fun acc s => acc ++ s) p.bitmask
-        = p.siblings.toList.foldl (fun acc s => acc ++ s) p.bitmask from by
-      simp [Array.foldl_toList]]
-  rw [h p.siblings.toList p.bitmask (fun s hs => h_sibs s (by simpa using hs))]
-  rw [h_mask]
-  simp
-
-
-/-- The empty proof: no non-canonical-empty siblings, all-zero
-    bitmask.  Represents a path with all canonical-empty
-    siblings (e.g. the cell proof for a singleton map). -/
-def empty : SmtCellProof where
-  siblings := #[]
-  bitmask  := ByteArray.mk (Array.replicate 32 (0 : UInt8))
-
-/-- Test bit `d` of the proof's 32-byte bitmask.  Returns
-    `false` for `d ≥ 256` and for malformed bitmasks. -/
-def bitmaskBit (proof : SmtCellProof) (d : Nat) : Bool :=
-  if h : d / 8 < proof.bitmask.size then
-    decide (((proof.bitmask[d / 8]'h).toNat >>> (d % 8)) % 2 = 1)
+/-- Bit `i` of a key, most significant bit of each byte first, and
+    `false` past the end of the key. -/
+def keyBit (k : ByteArray) (i : Nat) : Bool :=
+  if h : i / 8 < k.size then
+    decide (((k[i / 8]'h).toNat >>> (7 - i % 8)) % 2 = 1)
   else
     false
 
-/-- A proof is **well-formed** iff:
-      * the bitmask is exactly 32 bytes,
-      * every sibling is exactly 32 bytes.
+/-- An entry list: a 32-byte key and the value it holds. -/
+abbrev SmtEntries := List (ByteArray × ByteArray)
 
-    Note: we DO NOT require `siblings.size = popcountBitmask`
-    here — the verifier handles "extra" or "missing" siblings
-    by zero-padding (out-of-range lookups return a 32-byte
-    sentinel `paddingHash`).  This keeps the soundness proof
-    simple (no cursor-invariant tracking) while still preventing
-    forged proofs: a malformed proof's walk produces a different
-    output than the canonical proof for any real map. -/
-def isWellFormed (proof : SmtCellProof) : Bool :=
-  decide (proof.bitmask.size = 32) &&
-  proof.siblings.all (fun s => decide (s.size = 32))
+/-- Bit `8 * j + (7 - m)` of a key is bit `m` of its byte `j`. -/
+private theorem keyBit_byte (k : ByteArray) (i j m : Nat)
+    (hj : j < k.size) (h_div : i / 8 = j) (h_mod : 7 - i % 8 = m) :
+    keyBit k i = (k[j]'hj).toNat.testBit m := by
+  subst h_div
+  subst h_mod
+  simp [keyBit, Nat.testBit, hj]
 
-/-- Helper: well-formed proofs have all 32-byte siblings. -/
-theorem isWellFormed_implies_all_siblings_32
-    (proof : SmtCellProof) (h : proof.isWellFormed = true) :
-    ∀ s ∈ proof.siblings, s.size = 32 := by
-  unfold isWellFormed at h
-  rw [Bool.and_eq_true] at h
-  obtain ⟨_, h_all⟩ := h
-  intro s hs
-  -- Translate `Array.all = true` to membership-based forall.
-  rw [Array.all_eq_true] at h_all
-  obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp hs
-  exact decide_eq_true_eq.mp (h_all i hi)
+/-- Two 32-byte keys with the same bits are equal. -/
+theorem byteArray_eq_of_keyBits_eq {k₁ k₂ : ByteArray}
+    (h₁ : k₁.size = 32) (h₂ : k₂.size = 32)
+    (h : ∀ i, i < smtDepth → keyBit k₁ i = keyBit k₂ i) : k₁ = k₂ := by
+  refine ByteArray.ext_getElem (by omega) (fun j hj₁ hj₂ => ?_)
+  refine UInt8.toNat_inj.mp (Nat.eq_of_testBit_eq (fun n => ?_))
+  by_cases hn : n < 8
+  · have h_bit := h (8 * j + (7 - n)) (by unfold smtDepth; omega)
+    rwa [keyBit_byte k₁ _ j n hj₁ (by omega) (by omega),
+      keyBit_byte k₂ _ j n hj₂ (by omega) (by omega)] at h_bit
+  · have h_pow : (2 : Nat) ^ 8 ≤ 2 ^ n := Nat.pow_le_pow_right (by omega) (by omega)
+    rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (UInt8.toNat_lt _) h_pow),
+      Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (UInt8.toNat_lt _) h_pow)]
 
-end SmtCellProof
+/-- The entries whose key has bit `d` clear: the left half. -/
+def lowHalf {α : Type} (d : Nat) (l : List (ByteArray × α)) : List (ByteArray × α) :=
+  l.filter (fun e => ! keyBit e.1 d)
 
-/-! ## Padding hash for out-of-bounds sibling lookups
+/-- The entries whose key has bit `d` set: the right half. -/
+def highHalf {α : Type} (d : Nat) (l : List (ByteArray × α)) : List (ByteArray × α) :=
+  l.filter (fun e => keyBit e.1 d)
 
-When the proof's siblings cursor escapes bounds during the
-walk (e.g. because the bitmask has more set bits than the
-siblings array has entries), we substitute a canonical 32-byte
-zero hash.  This keeps the walk function total without
-requiring a cursor-bound invariant, and ensures the walk's
-output is well-defined for malformed proofs.
+/-- Membership in the left half. -/
+theorem mem_lowHalf {α : Type} {d : Nat} {l : List (ByteArray × α)} {p : ByteArray × α} :
+    p ∈ lowHalf d l ↔ p ∈ l ∧ keyBit p.1 d = false := by
+  simp [lowHalf]
 
-The padding hash is exactly 32 zero bytes — distinct from any
-real `hashBytes` output (which is non-trivial under
-collision-resistance). -/
+/-- Membership in the right half. -/
+theorem mem_highHalf {α : Type} {d : Nat} {l : List (ByteArray × α)} {p : ByteArray × α} :
+    p ∈ highHalf d l ↔ p ∈ l ∧ keyBit p.1 d = true := by
+  simp [highHalf]
 
-/-- The 32-byte padding hash used for out-of-bounds sibling
-    lookups.  All zeros, exactly 32 bytes. -/
-def paddingHash : ByteArray :=
-  ByteArray.mk (Array.replicate 32 (0 : UInt8))
+/-- The left half of nothing. -/
+@[simp, api] theorem lowHalf_nil {α : Type} (d : Nat) :
+    lowHalf d ([] : List (ByteArray × α)) = [] := rfl
 
-/-- The padding hash is exactly 32 bytes. -/
-theorem paddingHash_size : paddingHash.size = 32 := by
-  unfold paddingHash
-  show (Array.replicate 32 (0 : UInt8)).size = 32
-  simp [Array.size_replicate]
+/-- The right half of nothing. -/
+@[simp, api] theorem highHalf_nil {α : Type} (d : Nat) :
+    highHalf d ([] : List (ByteArray × α)) = [] := rfl
 
-/-! ## Leaf hashing -/
+/-- Every list is a permutation of its two halves. -/
+theorem perm_halves {α : Type} (d : Nat) (l : List (ByteArray × α)) :
+    (lowHalf d l ++ highHalf d l).Perm l :=
+  List.Perm.trans List.perm_append_comm
+    (List.filter_append_perm (fun p : ByteArray × α => keyBit p.1 d) l)
 
-/-- Pack an `Encodable` value as a `ByteArray` for hashing.
-    Composes `Encodable.encode` (producing a `Stream`) with
-    `ByteArray.mk` (packing the `Stream = List UInt8` as a
-    `ByteArray`). -/
-def encodeAsBytes {T : Type} [Encodable T] (v : T) : ByteArray :=
-  ByteArray.mk (Encodable.encode v).toArray
+/-- A list with two empty halves is empty. -/
+theorem eq_nil_of_halves_nil {α : Type} {d : Nat} {l : List (ByteArray × α)}
+    (h_l : lowHalf d l = []) (h_h : highHalf d l = []) : l = [] := by
+  have h := perm_halves d l
+  rw [h_l, h_h] at h
+  exact h.symm.eq_nil
 
-/-- The leaf hash for cell `(key, value)` under a hash `H`:
-    `H (encode key ++ encode value)`. -/
-def leafHashWith {K V : Type} [Encodable K] [Encodable V]
-    (H : ByteArray → ByteArray) (key : K) (value : V) : ByteArray :=
-  H (encodeAsBytes key ++ encodeAsBytes value)
+/-- Keyed items any two of which differ in some key bit below `d`: the
+    invariant of a depth-`d` bucket, since each split uses up one bit. -/
+def BitsDistinctBelow {α : Type} (d : Nat) (l : List (ByteArray × α)) : Prop :=
+  l.Pairwise (fun a b => ∃ i, i < d ∧ keyBit a.1 i ≠ keyBit b.1 i)
 
-/-- The leaf hash for cell `(key, value)`: `hashBytes (encode
-    key ++ encode value)`.  This is what `verifySmtCellProof`
-    starts from. -/
-def leafHash {K V : Type} [Encodable K] [Encodable V]
-    (key : K) (value : V) : ByteArray :=
-  leafHashWith hashBytes key value
+/-- Two items separated below `d + 1` that agree on bit `d` are separated
+    below `d`. -/
+private theorem separated_descend {a b : ByteArray} {d : Nat}
+    (h : ∃ i, i < d + 1 ∧ keyBit a i ≠ keyBit b i) (h_bit : keyBit a d = keyBit b d) :
+    ∃ i, i < d ∧ keyBit a i ≠ keyBit b i := by
+  obtain ⟨i, h_lt, h_ne⟩ := h
+  rcases Nat.lt_succ_iff_lt_or_eq.mp h_lt with h_i | rfl
+  · exact ⟨i, h_i, h_ne⟩
+  · exact absurd h_bit h_ne
 
-/-- The leaf hash is always exactly 32 bytes. -/
-theorem leafHash_size {K V : Type} [Encodable K] [Encodable V]
-    (key : K) (value : V) :
-    (leafHash key value).size = 32 :=
-  hashBytes_size _
+/-- The left half is distinguishable below its own level. -/
+theorem BitsDistinctBelow.low {α : Type} {d : Nat} {l : List (ByteArray × α)}
+    (h : BitsDistinctBelow (d + 1) l) : BitsDistinctBelow d (lowHalf d l) :=
+  List.Pairwise.imp_of_mem
+    (fun ha hb hab => separated_descend hab
+      ((mem_lowHalf.mp ha).2.trans (mem_lowHalf.mp hb).2.symm))
+    (List.Pairwise.sublist List.filter_sublist h)
 
-/-- The generic leaf hash at `hashBytes` is `leafHash`. -/
-@[simp, api] theorem leafHashWith_hashBytes {K V : Type} [Encodable K] [Encodable V]
-    (key : K) (value : V) : leafHashWith hashBytes key value = leafHash key value := rfl
+/-- The right half is distinguishable below its own level. -/
+theorem BitsDistinctBelow.high {α : Type} {d : Nat} {l : List (ByteArray × α)}
+    (h : BitsDistinctBelow (d + 1) l) : BitsDistinctBelow d (highHalf d l) :=
+  List.Pairwise.imp_of_mem
+    (fun ha hb hab => separated_descend hab
+      ((mem_highHalf.mp ha).2.trans (mem_highHalf.mp hb).2.symm))
+    (List.Pairwise.sublist List.filter_sublist h)
 
-/-! ## SMT step -/
+/-- A depth-0 bucket holds at most one item: every key bit is used up. -/
+theorem length_le_one_of_bitsDistinctBelow_zero {α : Type} {l : List (ByteArray × α)}
+    (h : BitsDistinctBelow 0 l) : l.length ≤ 1 := by
+  match l with
+  | []          => simp
+  | [_]         => simp
+  | _ :: b :: _ =>
+    obtain ⟨i, h_lt, _⟩ := (List.pairwise_cons.mp h).1 b (by simp)
+    omega
 
-/-- One step of the SMT walk: combine `current` (this-depth
-    hash on our key's path) with `sibling` (the other-side
-    hash at this depth) into the next-depth parent hash.
+/-- Distinct 32-byte keys are distinguishable at full depth. -/
+theorem bitsDistinctBelow_of_keys_pairwise_ne {α : Type} {l : List (ByteArray × α)}
+    (h_size : ∀ p ∈ l, p.1.size = 32)
+    (h_ne : l.Pairwise (fun a b => a.1 ≠ b.1)) : BitsDistinctBelow smtDepth l :=
+  List.Pairwise.imp_of_mem
+    (fun ha hb hab => Classical.byContradiction fun h_c =>
+      hab (byteArray_eq_of_keyBits_eq (h_size _ ha) (h_size _ hb) fun i hi =>
+        Classical.byContradiction fun h_bit => h_c ⟨i, hi, h_bit⟩)) h_ne
 
-    * `bit = false` (key bit is 0 ⇒ we're on the left):
-      `parent = hashBytes (current ++ sibling)`.
-    * `bit = true`  (key bit is 1 ⇒ we're on the right):
-      `parent = hashBytes (sibling ++ current)`. -/
-def smtStep (current sibling : ByteArray) (bit : Bool) : ByteArray :=
-  if bit then
-    hashBytes (sibling ++ current)
-  else
-    hashBytes (current ++ sibling)
+/-- Distinguishable items are duplicate-free. -/
+theorem nodup_of_bitsDistinct {α : Type} {d : Nat} {l : List (ByteArray × α)}
+    (h : BitsDistinctBelow d l) : l.Nodup :=
+  h.imp (fun {a b} ⟨_, _, h_ne⟩ h_eq => h_ne (by rw [h_eq]))
 
-/-- The byte string `smtStep` hashes.  Named so the injectivity
-    theorems can list it as a hash pre-image (see
-    `Bridge.CollisionFreeOn`). -/
-def smtStepPreimage (current sibling : ByteArray) (bit : Bool) : ByteArray :=
-  if bit then sibling ++ current else current ++ sibling
+/-- Two distinguishable items with one key are one item. -/
+theorem eq_of_mem_of_key_eq {α : Type} {d : Nat} {l : List (ByteArray × α)}
+    (h : BitsDistinctBelow d l) {p q : ByteArray × α} (hp : p ∈ l) (hq : q ∈ l)
+    (h_key : p.1 = q.1) : p = q := by
+  refine Classical.byContradiction fun h_ne => ?_
+  have h_sym : ∀ {a b : ByteArray × α},
+      (∃ i, i < d ∧ keyBit a.1 i ≠ keyBit b.1 i) → ∃ i, i < d ∧ keyBit b.1 i ≠ keyBit a.1 i :=
+    fun ⟨i, hi, hn⟩ => ⟨i, hi, hn.symm⟩
+  obtain ⟨i, _, hn⟩ := List.Pairwise.forall_of_forall_of_flip
+    (R := fun a b => a ≠ b → ∃ i, i < d ∧ keyBit a.1 i ≠ keyBit b.1 i)
+    (fun _ _ h_c => absurd rfl h_c)
+    (List.Pairwise.imp
+      (S := fun a b : ByteArray × α => a ≠ b → ∃ i, i < d ∧ keyBit a.1 i ≠ keyBit b.1 i)
+      (fun hab _ => hab) h)
+    (List.Pairwise.imp
+      (S := fun a b : ByteArray × α => b ≠ a → ∃ i, i < d ∧ keyBit b.1 i ≠ keyBit a.1 i)
+      (fun hab _ => h_sym hab) h) hp hq h_ne
+  exact hn (by rw [h_key])
 
-/-- `smtStep` is `hashBytes` applied to `smtStepPreimage`. -/
-theorem smtStep_eq_hash_preimage (current sibling : ByteArray) (bit : Bool) :
-    smtStep current sibling bit = hashBytes (smtStepPreimage current sibling bit) := by
-  unfold smtStep smtStepPreimage
-  cases bit <;> rfl
+/-! ## The hashes -/
 
-/-- `smtStep`'s output is always exactly 32 bytes. -/
-theorem smtStep_size (current sibling : ByteArray) (bit : Bool) :
-    (smtStep current sibling bit).size = 32 := by
-  unfold smtStep
-  cases bit <;> exact hashBytes_size _
-
-/-! ## ByteArray append injectivity helper -/
-
-/-- Byte-array append injectivity at a known left-size: if
-    `a ++ b = c ++ d` and `a.size = c.size`, then `a = c` AND
-    `b = d`.  Lifts `List.append_inj` via `.data.toList`. -/
+/-- Byte-array append is injective at a known left size. -/
 theorem byteArray_append_inj_left
-    (a b c d : ByteArray)
-    (h : a ++ b = c ++ d)
-    (hs : a.size = c.size) :
+    (a b c d : ByteArray) (h : a ++ b = c ++ d) (hs : a.size = c.size) :
     a = c ∧ b = d := by
-  have hlist : (a ++ b).data.toList = (c ++ d).data.toList := by rw [h]
-  have hlist' :
-      a.data.toList ++ b.data.toList = c.data.toList ++ d.data.toList := hlist
-  have ha_size : a.data.toList.length = c.data.toList.length := by
-    show a.size = c.size
-    exact hs
-  obtain ⟨h_a, h_b⟩ := List.append_inj hlist' ha_size
-  refine ⟨?_, ?_⟩
-  · cases a with
-    | mk a' =>
-      cases c with
-      | mk c' =>
-        show ByteArray.mk _ = ByteArray.mk _
-        congr 1
-        exact Array.toList_inj.mp h_a
-  · cases b with
-    | mk b' =>
-      cases d with
-      | mk d' =>
-        show ByteArray.mk _ = ByteArray.mk _
-        congr 1
-        exact Array.toList_inj.mp h_b
-
-/-! ## Step-injectivity under collision-freeness on the level's pre-images -/
-
-/-- Backward-step injectivity: under collision-freeness on the level's pre-images, two SMT
-    steps produce the same parent hash only if their current
-    and sibling components agree pairwise. -/
-theorem smtStep_inj_under_collision_free
-    (c₁ c₂ s₁ s₂ : ByteArray) (bit : Bool)
-    (h_cf : CollisionFreeOn
-      [smtStepPreimage c₁ s₁ bit, smtStepPreimage c₂ s₂ bit] hashBytes)
-    (h_c₁_size : c₁.size = 32) (h_c₂_size : c₂.size = 32)
-    (h_s₁_size : s₁.size = 32) (h_s₂_size : s₂.size = 32)
-    (h_step : smtStep c₁ s₁ bit = smtStep c₂ s₂ bit) :
-    c₁ = c₂ ∧ s₁ = s₂ := by
-  have h_pre_eq :
-      smtStepPreimage c₁ s₁ bit = smtStepPreimage c₂ s₂ bit := by
-    refine h_cf.apply (by simp) (by simp) ?_
-    rw [← smtStep_eq_hash_preimage, ← smtStep_eq_hash_preimage]
-    exact h_step
-  unfold smtStepPreimage at h_pre_eq
-  cases bit with
-  | false =>
-    simp only [Bool.false_eq_true, if_false] at h_pre_eq
-    have h_c_size : c₁.size = c₂.size := by rw [h_c₁_size, h_c₂_size]
-    exact byteArray_append_inj_left c₁ s₁ c₂ s₂ h_pre_eq h_c_size
-  | true =>
-    simp only [if_true] at h_pre_eq
-    have h_s_size : s₁.size = s₂.size := by rw [h_s₁_size, h_s₂_size]
-    obtain ⟨h_s, h_c⟩ := byteArray_append_inj_left s₁ c₁ s₂ c₂ h_pre_eq h_s_size
-    exact ⟨h_c, h_s⟩
-
-/-! ## SMT walk (list-based for clean inductive proofs) -/
-
-/-- One step of the SMT walk, lifted to a `(sibling, bit)` pair
-    so it can be plugged into `List.foldl`. -/
-def stepPair (current : ByteArray) (sb : ByteArray × Bool) : ByteArray :=
-  smtStep current sb.1 sb.2
-
-/-- `stepPair` output is always exactly 32 bytes. -/
-theorem stepPair_size (current : ByteArray) (sb : ByteArray × Bool) :
-    (stepPair current sb).size = 32 :=
-  smtStep_size _ _ _
-
-/-- `stepPair` on TWO accumulators sharing one sibling and one bit.
-
-    A cell WRITE needs both roots a single opening determines: the one
-    it reproduces from the pre-value, which is what verifies it, and
-    the one it reaches from the post-value, which is the write's
-    result.  The two consume the same sibling at every level and the
-    same key bit — the starting leaf is their entire difference — so
-    they belong in one pass. -/
-def stepPairBoth (current : ByteArray × ByteArray) (sb : ByteArray × Bool) :
-    ByteArray × ByteArray :=
-  (stepPair current.1 sb, stepPair current.2 sb)
-
-/-- **The paired fold is the two separate folds.**
-
-    Stated as an equation rather than left to inspection, so every
-    theorem proved about the single-accumulator walk transfers to the
-    paired one by rewriting instead of by re-proof.  That is what makes
-    the fused shape a refactoring of the specification rather than a
-    second specification. -/
-theorem foldl_stepPairBoth (l : List (ByteArray × Bool)) (a b : ByteArray) :
-    l.foldl stepPairBoth (a, b) = (l.foldl stepPair a, l.foldl stepPair b) := by
-  induction l generalizing a b with
-  | nil => rfl
-  | cons hd tl ih =>
-    show tl.foldl stepPairBoth (stepPair a hd, stepPair b hd) = _
-    exact ih (stepPair a hd) (stepPair b hd)
-
-/-- Both components of a paired step are 32 bytes. -/
-theorem stepPairBoth_size (current : ByteArray × ByteArray) (sb : ByteArray × Bool) :
-    (stepPairBoth current sb).1.size = 32 ∧ (stepPairBoth current sb).2.size = 32 :=
-  ⟨stepPair_size _ _, stepPair_size _ _⟩
-
-/-- The 256-element bit sequence for `key`, MSB-first. -/
-def keyBits {K : Type} [BitsKey K] (key : K) : List Bool :=
-  (List.range smtDepth).map (BitsKey.keyBit key)
-
-/-- The 256-element sibling sequence for a proof.  At depth `d`,
-    consult the proof's bitmask; if set, draw from
-    `proof.siblings[siblingsIdx]` (substituting `paddingHash`
-    if out of range); otherwise use the canonical
-    `emptySubtreeHash d`.
-
-    The implementation walks 0..255 sequentially, maintaining a
-    siblings-cursor that increments only on set bits.  Returns
-    a list of length `n` from depth `d` advancing `idx` per set
-    bit. -/
-def expandSiblingsAux (proof : SmtCellProof) : Nat → Nat → Nat → List ByteArray
-  | _d, _idx, 0     => []
-  | d,  idx, n + 1 =>
-    if proof.bitmaskBit d then
-      (proof.siblings[idx]?.getD paddingHash) ::
-        expandSiblingsAux proof (d + 1) (idx + 1) n
-    else
-      emptySubtreeHash d :: expandSiblingsAux proof (d + 1) idx n
-
-/-- The 256-element expanded sibling sequence for a proof. -/
-def expandSiblings (proof : SmtCellProof) : List ByteArray :=
-  expandSiblingsAux proof 0 0 smtDepth
-
-/-- The SMT walk: starting from the leaf hash, fold `stepPair`
-    over the zipped `(sibling, bit)` sequence.  The final value
-    is the reconstructed root candidate. -/
-def smtWalk {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (key : K) (value : V) (proof : SmtCellProof) : ByteArray :=
-  ((expandSiblings proof).zip (keyBits key)).foldl stepPair (leafHash key value)
-
-/-! ## SMT root via list-of-pairs (SC.1.b reference)
-
-The map-based SMT root is defined by recursion on depth: at the
-root level (depth = `smtDepth`), partition the entries by their
-top bit; recurse on each half at the next depth; hash the two
-sub-tree roots.  An empty sub-tree's root is the canonical
-`emptySubtreeHash`.
-
-We work over `List (K × V)` (rather than `Std.TreeMap`) because
-list-level case-analysis is cleaner for the inductive
-definition.  `smtRoot` (the public entry) accepts a `Std.TreeMap`
-and routes through `m.toList`. -/
-
-/-- The reference SMT root function on a sorted list of
-    `(key, value)` entries.  Recursive on a strictly-decreasing
-    depth argument:
-      * `depth = 0`: the bucket contains at most one entry
-        (assuming distinct 256-bit keys); a single-entry bucket
-        hashes as `leafHash`, an empty bucket as
-        `emptySubtreeHash 0`, and any other (a "collision"
-        bucket, which can only arise under a key-hash
-        collision) hashes as `emptySubtreeHash 0` defensively.
-      * `depth = d + 1`: partition by `BitsKey.keyBit k d`;
-        recurse on each half at depth `d`; hash the two
-        sub-roots in canonical (left, right) order.
-
-    Termination is by structural recursion on `depth`.
-
-    Empty-at-top-level handling: when depth = 256 and entries
-    is empty, the result is `hashBytes (H_255 ++ H_255)` (the
-    canonical "depth-256 empty sub-tree"), computed on the fly
-    since `emptySubtreeHashes` only stores depths 0..255. -/
-def smtRootListAuxIn {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (H : ByteArray → ByteArray) (T : Array ByteArray) :
-    Nat → List (K × V) → ByteArray
-  | 0, entries =>
-    match entries with
-    | [(k, v)] => leafHashWith H k v
-    | _        => emptyAt T 0
-  | d + 1, entries =>
-    if entries.isEmpty then
-      if d + 1 < 256 then
-        emptyAt T (d + 1)
-      else
-        -- d + 1 ≥ 256: compute the empty sub-tree root on the fly.
-        H (emptyAt T d ++ emptyAt T d)
-    else
-      let leftEntries  := entries.filter (fun e => ! BitsKey.keyBit e.1 d)
-      let rightEntries := entries.filter (fun e => BitsKey.keyBit e.1 d)
-      H (smtRootListAuxIn H T d leftEntries ++ smtRootListAuxIn H T d rightEntries)
-
-/-- The reference SMT root under a hash `H` (remediation plan HP.4a):
-    `smtRootListAuxIn` over `H`'s own empty-subtree table. -/
-def smtRootListAuxWith {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (H : ByteArray → ByteArray) (d : Nat) (entries : List (K × V)) : ByteArray :=
-  smtRootListAuxIn H (emptySubtreeHashesWith H) d entries
-
-/-- The reference SMT root function on a sorted list of
-    `(key, value)` entries: `smtRootListAuxWith` at `hashBytes` (by
-    `rfl`), threaded through the table built once at initialisation.
-    See `smtRootListAuxIn` for the recursion. -/
-def smtRootListAux {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (d : Nat) (entries : List (K × V)) : ByteArray :=
-  smtRootListAuxIn hashBytes emptySubtreeHashes d entries
-
-/-- The table-threaded root over `H`'s own table is the generic root. -/
-@[simp, api] theorem smtRootListAuxIn_emptySubtreeHashesWith {K V : Type} [BitsKey K]
-    [Encodable K] [Encodable V] (H : ByteArray → ByteArray) (d : Nat)
-    (entries : List (K × V)) :
-    smtRootListAuxIn H (emptySubtreeHashesWith H) d entries =
-      smtRootListAuxWith H d entries := rfl
-
-/-- The table-threaded root over the `hashBytes` table is `smtRootListAux`. -/
-@[simp, api] theorem smtRootListAuxIn_emptySubtreeHashes {K V : Type} [BitsKey K]
-    [Encodable K] [Encodable V] (d : Nat) (entries : List (K × V)) :
-    smtRootListAuxIn hashBytes emptySubtreeHashes d entries = smtRootListAux d entries := rfl
-
-/-- The generic root at `hashBytes` is `smtRootListAux`. -/
-@[simp, api] theorem smtRootListAuxWith_hashBytes {K V : Type} [BitsKey K]
-    [Encodable K] [Encodable V] (d : Nat) (entries : List (K × V)) :
-    smtRootListAuxWith hashBytes d entries = smtRootListAux d entries := rfl
-
-/-- `smtRootListAux` at depth 0: a singleton bucket is its leaf, any
-    other bucket the depth-0 empty hash. -/
-@[api] theorem smtRootListAux_zero_eq {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (entries : List (K × V)) :
-    smtRootListAux 0 entries =
-      match entries with
-      | [(k, v)] => leafHash k v
-      | _        => emptySubtreeHash 0 := by
-  unfold smtRootListAux smtRootListAuxIn
-  rfl
-
-/-- `smtRootListAux` at depth `d + 1`: an empty bucket is the
-    canonical empty hash, otherwise the hash of the two halves. -/
-theorem smtRootListAux_succ_eq {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (d : Nat) (entries : List (K × V)) :
-    smtRootListAux (d + 1) entries =
-      if entries.isEmpty then
-        if d + 1 < 256 then emptySubtreeHash (d + 1)
-        else hashBytes (emptySubtreeHash d ++ emptySubtreeHash d)
-      else
-        hashBytes (smtRootListAux d (entries.filter (fun e => ! BitsKey.keyBit e.1 d)) ++
-                   smtRootListAux d (entries.filter (fun e => BitsKey.keyBit e.1 d))) := by
-  unfold smtRootListAux
-  rw [smtRootListAuxIn]
-  rfl
-
-/-- The reference SMT root of a `Std.TreeMap`.  Routes through
-    `m.toList` (which produces a list sorted by `compare`) and
-    `smtRootListAux smtDepth`.
-
-    The result depends on the linked `hashBytes` implementation;
-    consumers should compute reference roots using the same
-    implementation (the production keccak256 adaptor for L1
-    deployments).
-
-    SC.1.b — `docs/dev_history/smt_cell_proofs_plan.md` §SC.1.b. -/
-def smtRoot {K V : Type} [Ord K] [BitsKey K] [Encodable K] [Encodable V]
-    (m : Std.TreeMap K V compare) : ByteArray :=
-  smtRootListAux smtDepth m.toList
-
-/-! ### `smtRoot` output-shape lemmas
-
-The SMT root is always a 32-byte hash — either a `hashBytes`
-output or a canonical `emptySubtreeHash`. -/
-
-/-- The list-based SMT root has size exactly 32 at any depth.
-
-    Property: by exhaustive case analysis on the `depth = 0` vs
-    `depth = d + 1` shapes, and within each, on the entries-list
-    shape (empty / singleton / multi).  Every branch reduces to
-    either `leafHash_size`, `emptySubtreeHash_size`, or
-    `hashBytes_size`, each of which is 32 by construction.
-
-    Holds unconditionally on `depth`: the depth = 256 case in
-    `smtRootListAux` (the empty-at-top-level branch) computes
-    `hashBytes(H_255 ++ H_255)` on the fly, which is still 32
-    bytes by `hashBytes_size`. -/
-theorem smtRootListAux_size {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (depth : Nat) (entries : List (K × V)) :
-    (smtRootListAux depth entries).size = 32 := by
-  induction depth generalizing entries with
-  | zero =>
-    unfold smtRootListAux
-    match entries with
-    | [(_, _)] =>
-      simp
-      exact leafHash_size _ _
-    | [] =>
-      simp
-      exact emptySubtreeHash_size 0 (by decide)
-    | (_ :: _ :: _) =>
-      simp
-      exact emptySubtreeHash_size 0 (by decide)
-  | succ k _ih =>
-    rw [smtRootListAux_succ_eq]
-    by_cases h_empty : entries.isEmpty
-    · simp [h_empty]
-      by_cases h_lt : k + 1 < 256
-      · rw [if_pos h_lt]
-        exact emptySubtreeHash_size (k + 1) h_lt
-      · rw [if_neg h_lt]
-        exact hashBytes_size _
-    · simp [h_empty]
-      exact hashBytes_size _
-
-/-- The TreeMap-based SMT root has size exactly 32. -/
-theorem smtRoot_size {K V : Type} [Ord K] [BitsKey K] [Encodable K] [Encodable V]
-    (m : Std.TreeMap K V compare) :
-    (smtRoot m).size = 32 := by
-  unfold smtRoot
-  exact smtRootListAux_size smtDepth m.toList
-
-/-! ## Canonical proof construction (SC.1.b helper)
-
-For test fixtures and reference implementations, we provide a
-`buildSmtCellProof` function that constructs the canonical
-SMT proof for a key in a given list of entries.
-
-The canonical proof for `(entries, key)` has:
-  * `siblings`: the non-canonical-empty sibling-subtree roots
-    along the path from leaf to root, in **low-depth-first**
-    order (depth 0 first).
-  * `bitmask`: 32-byte mask with bit `d` set iff the sibling at
-    depth `d` is non-canonical-empty.
-
-This function is used by tests to validate the verifier's
-behaviour on multi-cell maps; it is NOT load-bearing for the
-soundness theorem (which works directly on the walk
-representation). -/
-
-/-- Set bit `d` (low-first within each byte, byte-low-first
-    across bytes) of a 32-byte bitmask, returning the modified
-    bitmask.  Used by `buildSmtCellProof` to mark the depths
-    where the canonical sibling is non-canonical-empty.
-
-    Out-of-range `d` (≥ `bitmask.size * 8`) returns the bitmask
-    unchanged. -/
-def setBitmaskBit (bitmask : ByteArray) (d : Nat) : ByteArray :=
-  let byteIdx := d / 8
-  if h : byteIdx < bitmask.size then
-    let byte := bitmask[byteIdx]'h
-    let newByte := UInt8.ofNat (byte.toNat ||| (1 <<< (d % 8)))
-    bitmask.set byteIdx newByte h
-  else
-    bitmask
-
-/-- Walk the entry list from the root down to the leaf for `key`,
-    collecting non-canonical-empty siblings along the way.
-
-    Given:
-      * `entries`: the entries at the current depth's bucket.
-      * `d`: remaining depth (counts DOWN from `smtDepth`).
-      * `key`: the key we're building a proof for.
-
-    Returns `(siblings, bitmaskDepths)` where:
-      * `siblings` are the non-canonical siblings in **low-depth-
-        first** order (depth-0's sibling first, matching the
-        expander's consumption order).  The sibling at the
-        smallest set bitmask bit comes first.
-      * `bitmaskDepths` lists the SMT depths where the
-        corresponding sibling is non-canonical-empty (used by
-        `buildSmtCellProof` to flip the appropriate bitmask bits).
-
-    The recursion descends from the root to the leaf.  The
-    recursive sub-call (`buildSmtCellProofAux d ourHalf key`)
-    returns siblings for depths `0..d-1` in low-depth-first
-    order.  At depth `d`, we APPEND our sibling (if
-    non-canonical) so the overall order remains low-first. -/
-def buildSmtCellProofAux {K V : Type} [BitsKey K] [Encodable K] [Encodable V] :
-    Nat → List (K × V) → K → List ByteArray × List Nat
-  | 0, _entries, _key => ([], [])
-  | d + 1, entries, key =>
-    let leftEntries  := entries.filter (fun e => ! BitsKey.keyBit e.1 d)
-    let rightEntries := entries.filter (fun e => BitsKey.keyBit e.1 d)
-    let bit          := BitsKey.keyBit key d
-    -- Our half: where `key` lives.  Their half: the sibling sub-tree.
-    let theirHalf    := if bit then leftEntries else rightEntries
-    let ourHalf      := if bit then rightEntries else leftEntries
-    let theirRoot    := smtRootListAux d theirHalf
-    let isKnomosisEmpty := theirRoot == emptySubtreeHash d
-    -- Recurse on our half at depth d.  childSibs / childBits cover
-    -- depths 0..d-1 in LOW-depth-first order.
-    let (childSibs, childBits) := buildSmtCellProofAux d ourHalf key
-    -- The sibling at depth d goes AT THE END of the list (so the
-    -- list stays low-first overall).  If it's canonical-empty,
-    -- omit; otherwise append.
-    if isKnomosisEmpty then
-      (childSibs, childBits)
-    else
-      (childSibs ++ [theirRoot], childBits ++ [d])
-
-/-- Build the canonical SMT cell proof for `key` in `m`.
-
-    The proof's `siblings` array contains the non-canonical-empty
-    sibling-subtree roots along the path from leaf to root, in
-    low-depth-first order.  The `bitmask` is a 32-byte ByteArray
-    whose bit `d` is set iff the canonical sibling at depth `d`
-    is non-canonical-empty.
-
-    Operational coherence (`smtRoot m = smtWalk key v
-    (buildSmtCellProof m key)` for `m[key]? = some v`) splits in
-    two.  The substantive half is **proved**:
-    `SmtInjective.canonicalSiblings_walks_to_root` shows the
-    uncompressed sibling path along the key's route walks back to
-    exactly the root `smtRootListAux` computes, for distinctly-keyed
-    entries.  The representation half — that this constructor's
-    bitmask-compressed encoding expands to that path — is pinned by
-    `faultproof-smt-injective` ("the shipped compressed proof expands
-    to the canonical path") alongside the per-fixture tests in
-    `LegalKernel/Test/FaultProof/Smt.lean` across empty, singleton,
-    two-cell, three-cell, and four-cell maps.
-
-    The soundness theorem (`smtCellProof_no_value_substitution`) is
-    independent of this constructor — it holds for ANY pair of
-    verifying proofs regardless of how they were built.  Coherence is
-    the *other* direction: it is what lets an honest defender build
-    an opening the verifier accepts. -/
-def buildSmtCellProof {K V : Type} [Ord K] [BitsKey K] [Encodable K] [Encodable V]
-    (m : Std.TreeMap K V compare) (key : K) : SmtCellProof :=
-  let entries := m.toList
-  let (sibs, bitDepths) := buildSmtCellProofAux smtDepth entries key
-  let emptyBitmask : ByteArray := ByteArray.mk (Array.replicate 32 (0 : UInt8))
-  let bitmask := bitDepths.foldl setBitmaskBit emptyBitmask
-  { siblings := sibs.toArray, bitmask := bitmask }
-
-/-! ## `verifySmtCellProof` (SC.1.c) -/
-
-/-- Verify an SMT cell proof against `(root, key, value)`.
-    Returns `true` iff:
-      1. The proof is well-formed (every sibling is 32 bytes,
-         bitmask is 32 bytes).
-      2. The reconstructed `smtWalk key value proof` equals
-         `root`. -/
-def verifySmtCellProof {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (root : ByteArray) (key : K) (value : V) (proof : SmtCellProof) :
-    Bool :=
-  proof.isWellFormed && decide (smtWalk key value proof = root)
-
-/-! ## Completeness
-
-The verifier is *complete*: every well-formed proof verifies
-against its own walked root.  This is the lower bound on
-"canonical proofs work"; the soundness theorem
-(`smtCellProof_no_value_substitution`) is the upper bound on
-"no two valid proofs disagree on the value". -/
-
-/-- Completeness: any well-formed proof verifies against the
-    root computed by `smtWalk` for the same `(key, value)`.
-    The empty proof in particular verifies against any state
-    that has only this cell set (a singleton SMT). -/
-theorem verifySmtCellProof_walks_to_root
-    {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (key : K) (value : V) (proof : SmtCellProof)
-    (h_wf : proof.isWellFormed = true) :
-    verifySmtCellProof (smtWalk key value proof) key value proof = true := by
-  unfold verifySmtCellProof
-  rw [Bool.and_eq_true]
-  refine ⟨h_wf, ?_⟩
-  exact decide_eq_true rfl
-
-/-- The empty proof is well-formed.  Empty siblings array
-    trivially satisfies the per-sibling size constraint; the
-    bitmask is a 32-byte all-zero array. -/
-theorem SmtCellProof.empty_isWellFormed :
-    SmtCellProof.empty.isWellFormed = true := by
-  unfold SmtCellProof.isWellFormed SmtCellProof.empty
-  -- bitmask.size = 32 (by construction): the bitmask is a 32-byte
-  -- ByteArray made from Array.replicate 32 0.
-  have h_bm : (ByteArray.mk (Array.replicate 32 (0 : UInt8))).size = 32 := by
-    show (Array.replicate 32 (0 : UInt8)).size = 32
-    simp [Array.size_replicate]
-  -- The `siblings.all` on the empty array is trivially true,
-  -- and the bitmask size check passes by `h_bm`.
-  simp [h_bm, Array.all]
-
-/-- Specialisation: the empty proof self-verifies against its
-    walked root, regardless of key and value.  This is the
-    "all-empty-siblings singleton SMT" case. -/
-theorem verifySmtCellProof_empty_self_verifies
-    {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (key : K) (value : V) :
-    verifySmtCellProof
-      (smtWalk key value SmtCellProof.empty)
-      key value SmtCellProof.empty = true := by
-  apply verifySmtCellProof_walks_to_root
-  exact SmtCellProof.empty_isWellFormed
-
-/-! ## Expanded-siblings all-32-bytes property
-
-Under well-formedness (every entry of `proof.siblings` is 32
-bytes), every entry of `expandSiblings proof` is 32 bytes — by
-case analysis on the bitmask bit at each depth:
-
-  * Set bit: returns a proof-supplied sibling (32 bytes by
-    well-formedness) OR the padding hash (32 bytes by
-    `paddingHash_size`).
-  * Unset bit: returns `emptySubtreeHash d` (32 bytes by
-    `emptySubtreeHash_size` for `d < 256`).
-
-The depth bound `d < 256` is automatically satisfied during
-the canonical-entry walk (`d` ranges over `[0, 256)`). -/
-
-/-- For any (d, idx, n) with `d + n ≤ 256`, every entry of
-    `expandSiblingsAux proof d idx n` has size 32, provided
-    every entry of `proof.siblings` has size 32. -/
-theorem expandSiblingsAux_all_32
-    (proof : SmtCellProof)
-    (h_sibs : ∀ s ∈ proof.siblings, s.size = 32) :
-    ∀ (d idx n : Nat), d + n ≤ 256 →
-      ∀ s ∈ expandSiblingsAux proof d idx n, s.size = 32 := by
-  intro d idx n hdn
-  induction n generalizing d idx with
-  | zero =>
-    intro s hs
-    unfold expandSiblingsAux at hs
-    exact (List.not_mem_nil hs).elim
-  | succ k ih =>
-    intro s hs
-    unfold expandSiblingsAux at hs
-    by_cases h_bit : proof.bitmaskBit d
-    · rw [if_pos h_bit] at hs
-      rcases List.mem_cons.mp hs with hs_head | hs_tail
-      · -- s = proof.siblings[idx]?.getD paddingHash
-        rw [hs_head]
-        by_cases h_idx : idx < proof.siblings.size
-        · rw [Array.getElem?_eq_getElem h_idx]
-          show (proof.siblings[idx]'h_idx).size = 32
-          exact h_sibs _ (Array.getElem_mem _)
-        · -- idx out of range: falls back to paddingHash (size 32).
-          rw [show proof.siblings[idx]? = none from
-                Array.getElem?_eq_none (Nat.le_of_not_lt h_idx)]
-          show (Option.getD none paddingHash).size = 32
-          exact paddingHash_size
-      · -- s ∈ expandSiblingsAux ... (k more steps)
-        exact ih (d + 1) (idx + 1) (by omega) s hs_tail
-    · rw [if_neg h_bit] at hs
-      rcases List.mem_cons.mp hs with hs_head | hs_tail
-      · -- s = emptySubtreeHash d
-        rw [hs_head]
-        apply emptySubtreeHash_size
-        omega
-      · exact ih (d + 1) idx (by omega) s hs_tail
-
-/-- For a well-formed proof, every entry of `expandSiblings
-    proof` is 32 bytes.  Directly from `expandSiblingsAux_all_32`
-    at the canonical entry (d=0, idx=0, n=smtDepth=256). -/
-theorem expandSiblings_all_32
-    (proof : SmtCellProof) (h_wf : proof.isWellFormed = true) :
-    ∀ s ∈ expandSiblings proof, s.size = 32 := by
-  have h_sibs : ∀ s ∈ proof.siblings, s.size = 32 :=
-    SmtCellProof.isWellFormed_implies_all_siblings_32 proof h_wf
-  apply expandSiblingsAux_all_32 proof h_sibs 0 0 smtDepth
-  show 0 + smtDepth ≤ 256
-  unfold smtDepth
-  omega
-
-/-- Length of `expandSiblingsAux proof d idx n` is exactly `n`. -/
-theorem expandSiblingsAux_length (proof : SmtCellProof) :
-    ∀ (d idx n : Nat), (expandSiblingsAux proof d idx n).length = n := by
-  intro d idx n
-  induction n generalizing d idx with
-  | zero => unfold expandSiblingsAux; rfl
-  | succ k ih =>
-    unfold expandSiblingsAux
-    by_cases h_bit : proof.bitmaskBit d
-    · rw [if_pos h_bit]
-      simp [List.length_cons, ih]
-    · rw [if_neg h_bit]
-      simp [List.length_cons, ih]
-
-/-- Length of `expandSiblings proof` is exactly `smtDepth = 256`. -/
-theorem expandSiblings_length (proof : SmtCellProof) :
-    (expandSiblings proof).length = smtDepth :=
-  expandSiblingsAux_length proof 0 0 smtDepth
-
-/-- Length of `keyBits key` is exactly `smtDepth = 256`. -/
-theorem keyBits_length {K : Type} [BitsKey K] (key : K) :
-    (keyBits key).length = smtDepth := by
-  unfold keyBits
-  rw [List.length_map, List.length_range]
-
-/-- Every pre-image a `stepPair` fold feeds to `hashBytes`, in walk
-    order.  Mirrors the `List.foldl` in `smtWalk`: at each level the
-    current accumulator and the level's sibling are concatenated in
-    bit order, and that concatenation is the hashed pre-image. -/
-def walkPreimages : ByteArray → List (ByteArray × Bool) → List ByteArray
-  | _,   []            => []
-  | cur, (s, bit) :: rest =>
-      smtStepPreimage cur s bit :: walkPreimages (stepPair cur (s, bit)) rest
-
-/-! ## Walk injectivity in the leaf -/
-
-/-- Walk-leaf injectivity: under collision-freeness on the level's pre-images, two folds of
-    `stepPair` ending at the same value must coincide on the
-    starting leaf, provided:
-      * the two pair-lists have the same length,
-      * the corresponding bits match,
-      * the starting leaves are 32 bytes,
-      * every sibling in both lists is 32 bytes.
-
-    The siblings themselves may differ between the two walks;
-    the conclusion is about the starting leaf alone. -/
-theorem walk_leaf_inj_under_collision_free :
-    ∀ (bits : List Bool) (sibs₁ sibs₂ : List ByteArray)
-      (leaf₁ leaf₂ : ByteArray),
-      CollisionFreeOn
-        (walkPreimages leaf₁ (sibs₁.zip bits) ++
-         walkPreimages leaf₂ (sibs₂.zip bits)) hashBytes →
-      sibs₁.length = bits.length →
-      sibs₂.length = bits.length →
-      leaf₁.size = 32 →
-      leaf₂.size = 32 →
-      (∀ s ∈ sibs₁, s.size = 32) →
-      (∀ s ∈ sibs₂, s.size = 32) →
-      (sibs₁.zip bits).foldl stepPair leaf₁ =
-      (sibs₂.zip bits).foldl stepPair leaf₂ →
-      leaf₁ = leaf₂ := by
-  intro bits
-  induction bits with
-  | nil =>
-    intro sibs₁ sibs₂ leaf₁ leaf₂ _
-      h_len₁ h_len₂ _ _ _ _ h_walk_eq
-    have hsibs₁ : sibs₁ = [] := List.eq_nil_of_length_eq_zero h_len₁
-    have hsibs₂ : sibs₂ = [] := List.eq_nil_of_length_eq_zero h_len₂
-    subst hsibs₁ hsibs₂
-    simpa using h_walk_eq
-  | cons b rest_bits ih =>
-    intro sibs₁ sibs₂ leaf₁ leaf₂ h_cf
-      h_len₁ h_len₂ h_leaf₁_size h_leaf₂_size
-      h_sibs₁_32 h_sibs₂_32 h_walk_eq
-    -- sibs₁ and sibs₂ each have a head element.
-    cases sibs₁ with
-    | nil => simp at h_len₁
-    | cons s₁ rest_sibs₁ =>
-      cases sibs₂ with
-      | nil => simp at h_len₂
-      | cons s₂ rest_sibs₂ =>
-        -- One fold step on each side.
-        have h_unfold₁ :
-            ((s₁ :: rest_sibs₁).zip (b :: rest_bits)).foldl stepPair leaf₁ =
-            (rest_sibs₁.zip rest_bits).foldl stepPair (stepPair leaf₁ (s₁, b)) := by
-          simp [List.zip_cons_cons, List.foldl_cons]
-        have h_unfold₂ :
-            ((s₂ :: rest_sibs₂).zip (b :: rest_bits)).foldl stepPair leaf₂ =
-            (rest_sibs₂.zip rest_bits).foldl stepPair (stepPair leaf₂ (s₂, b)) := by
-          simp [List.zip_cons_cons, List.foldl_cons]
-        rw [h_unfold₁, h_unfold₂] at h_walk_eq
-        have h_step_size₁ : (stepPair leaf₁ (s₁, b)).size = 32 := stepPair_size _ _
-        have h_step_size₂ : (stepPair leaf₂ (s₂, b)).size = 32 := stepPair_size _ _
-        have h_rest_sibs₁_32 : ∀ s ∈ rest_sibs₁, s.size = 32 := by
-          intro s hs
-          exact h_sibs₁_32 s (List.mem_cons_of_mem _ hs)
-        have h_rest_sibs₂_32 : ∀ s ∈ rest_sibs₂, s.size = 32 := by
-          intro s hs
-          exact h_sibs₂_32 s (List.mem_cons_of_mem _ hs)
-        have h_len_rest₁ : rest_sibs₁.length = rest_bits.length := by
-          simp [List.length_cons] at h_len₁; exact h_len₁
-        have h_len_rest₂ : rest_sibs₂.length = rest_bits.length := by
-          simp [List.length_cons] at h_len₂; exact h_len₂
-        -- The level's two pre-images head each half of the list, and
-        -- the induction hypothesis needs exactly the two tails.
-        have h_expand :
-            walkPreimages leaf₁ ((s₁ :: rest_sibs₁).zip (b :: rest_bits)) ++
-            walkPreimages leaf₂ ((s₂ :: rest_sibs₂).zip (b :: rest_bits)) =
-            smtStepPreimage leaf₁ s₁ b ::
-              (walkPreimages (stepPair leaf₁ (s₁, b)) (rest_sibs₁.zip rest_bits) ++
-                (smtStepPreimage leaf₂ s₂ b ::
-                  walkPreimages (stepPair leaf₂ (s₂, b))
-                    (rest_sibs₂.zip rest_bits))) := by
-          simp [List.zip_cons_cons, walkPreimages]
-        rw [h_expand] at h_cf
-        have h_cf_rest :
-            CollisionFreeOn
-              (walkPreimages (stepPair leaf₁ (s₁, b)) (rest_sibs₁.zip rest_bits) ++
-               walkPreimages (stepPair leaf₂ (s₂, b)) (rest_sibs₂.zip rest_bits))
-              hashBytes := by
-          refine h_cf.mono ?_
-          intro z hz
-          rcases List.mem_append.mp hz with hz₁ | hz₂
-          · exact List.mem_cons_of_mem _ (List.mem_append_left _ hz₁)
-          · exact List.mem_cons_of_mem _ (List.mem_append_right _
-              (List.mem_cons_of_mem _ hz₂))
-        have h_step_eq : stepPair leaf₁ (s₁, b) = stepPair leaf₂ (s₂, b) :=
-          ih rest_sibs₁ rest_sibs₂ (stepPair leaf₁ (s₁, b)) (stepPair leaf₂ (s₂, b))
-            h_cf_rest
-            h_len_rest₁ h_len_rest₂ h_step_size₁ h_step_size₂
-            h_rest_sibs₁_32 h_rest_sibs₂_32 h_walk_eq
-        -- One-step injectivity: extract leaf₁ = leaf₂ from step equality.
-        have h_s₁_32 : s₁.size = 32 := h_sibs₁_32 s₁ List.mem_cons_self
-        have h_s₂_32 : s₂.size = 32 := h_sibs₂_32 s₂ List.mem_cons_self
-        have h_cf_head :
-            CollisionFreeOn
-              [smtStepPreimage leaf₁ s₁ b, smtStepPreimage leaf₂ s₂ b]
-              hashBytes := by
-          refine h_cf.mono ?_
-          intro z hz
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-          rcases hz with rfl | rfl
-          · exact List.mem_cons_self
-          · exact List.mem_cons_of_mem _ (List.mem_append_right _
-              List.mem_cons_self)
-        unfold stepPair at h_step_eq
-        have ⟨h_leaf_eq, _⟩ :=
-          smtStep_inj_under_collision_free
-            leaf₁ leaf₂ s₁ s₂ b h_cf_head
-            h_leaf₁_size h_leaf₂_size h_s₁_32 h_s₂_32
-            h_step_eq
-        exact h_leaf_eq
-
-/-! ## Top-level soundness (SC.1.d / SC.1.e) -/
-
-/-- Every pre-image the `smtCellProof` soundness chain feeds to
-    `hashBytes`: both walks' per-level concatenations, plus the two
-    leaf pre-images underneath them. -/
-def smtCellProofPreimages {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (key : K) (v₁ v₂ : V) (proof₁ proof₂ : SmtCellProof) : List ByteArray :=
-  (walkPreimages (leafHash key v₁)
-      ((expandSiblings proof₁).zip (keyBits key)) ++
-    walkPreimages (leafHash key v₂)
-      ((expandSiblings proof₂).zip (keyBits key))) ++
-  [ encodeAsBytes key ++ encodeAsBytes v₁
-  , encodeAsBytes key ++ encodeAsBytes v₂ ]
-
-/-- Soundness (uniqueness form): under collision-freeness of `hashBytes` on the pre-images below
-    and value-encoder injectivity, the verifier accepts at most
-    one value per `(root, key)`.  Two verifying proofs for the
-    same root and key must claim the same value.
-
-    This is the load-bearing operational property: an
-    adversarial responder cannot use a forged SMT proof to
-    substitute a wrong cell value.
-
-    SC.1.e — `docs/dev_history/smt_cell_proofs_plan.md` §SC.1.e. -/
-theorem smtCellProof_no_value_substitution
-    {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (hVInj : Function.Injective (Encodable.encode : V → Stream))
-    (root : ByteArray) (key : K) (v₁ v₂ : V)
-    (proof₁ proof₂ : SmtCellProof)
-    (h_cf : CollisionFreeOn
-      (smtCellProofPreimages key v₁ v₂ proof₁ proof₂) hashBytes)
-    (h_verify₁ : verifySmtCellProof root key v₁ proof₁ = true)
-    (h_verify₂ : verifySmtCellProof root key v₂ proof₂ = true) :
-    v₁ = v₂ := by
-  -- Unpack the verifier: well-formedness + walk-matches-root.
-  unfold verifySmtCellProof at h_verify₁ h_verify₂
-  rw [Bool.and_eq_true] at h_verify₁ h_verify₂
-  obtain ⟨h_wf₁, h_walk₁⟩ := h_verify₁
-  obtain ⟨h_wf₂, h_walk₂⟩ := h_verify₂
-  have h_walk_eq₁ : smtWalk key v₁ proof₁ = root := decide_eq_true_eq.mp h_walk₁
-  have h_walk_eq₂ : smtWalk key v₂ proof₂ = root := decide_eq_true_eq.mp h_walk₂
-  -- Step 1: leafHash key v₁ = leafHash key v₂ via walk injectivity.
-  have h_walks_agree :
-      ((expandSiblings proof₁).zip (keyBits key)).foldl stepPair (leafHash key v₁) =
-      ((expandSiblings proof₂).zip (keyBits key)).foldl stepPair (leafHash key v₂) := by
-    show smtWalk key v₁ proof₁ = smtWalk key v₂ proof₂
-    rw [h_walk_eq₁, h_walk_eq₂]
-  have h_leaf_size₁ : (leafHash key v₁).size = 32 := leafHash_size _ _
-  have h_leaf_size₂ : (leafHash key v₂).size = 32 := leafHash_size _ _
-  have h_exp_len₁ : (expandSiblings proof₁).length = (keyBits key).length := by
-    rw [expandSiblings_length, keyBits_length]
-  have h_exp_len₂ : (expandSiblings proof₂).length = (keyBits key).length := by
-    rw [expandSiblings_length, keyBits_length]
-  have h_exp_sizes₁ : ∀ s ∈ expandSiblings proof₁, s.size = 32 :=
-    expandSiblings_all_32 proof₁ h_wf₁
-  have h_exp_sizes₂ : ∀ s ∈ expandSiblings proof₂, s.size = 32 :=
-    expandSiblings_all_32 proof₂ h_wf₂
-  have h_leaf_eq : leafHash key v₁ = leafHash key v₂ :=
-    walk_leaf_inj_under_collision_free
-      (keyBits key) (expandSiblings proof₁) (expandSiblings proof₂)
-      (leafHash key v₁) (leafHash key v₂)
-      (h_cf.mono (fun _ hz =>
-        List.mem_append_left _ hz))
-      h_exp_len₁ h_exp_len₂
-      h_leaf_size₁ h_leaf_size₂
-      h_exp_sizes₁ h_exp_sizes₂
-      h_walks_agree
-  -- Step 2: leaf eq ⇒ value eq via CR + encoder injectivity.
-  unfold leafHash at h_leaf_eq
-  have h_bytes_eq : encodeAsBytes key ++ encodeAsBytes v₁ =
-                   encodeAsBytes key ++ encodeAsBytes v₂ :=
-    h_cf.apply
-      (List.mem_append_right _ (by simp))
-      (List.mem_append_right _ (by simp)) h_leaf_eq
-  have h_key_size : (encodeAsBytes key).size = (encodeAsBytes key).size := rfl
-  obtain ⟨_, h_value_bytes_eq⟩ :=
-    byteArray_append_inj_left (encodeAsBytes key) (encodeAsBytes v₁)
-      (encodeAsBytes key) (encodeAsBytes v₂) h_bytes_eq h_key_size
-  unfold encodeAsBytes at h_value_bytes_eq
-  have h_streams_eq : (Encodable.encode v₁ : Stream) = Encodable.encode v₂ := by
-    have h_arr_eq : (Encodable.encode v₁).toArray = (Encodable.encode v₂).toArray := by
-      injection h_value_bytes_eq
-    have h_list_eq : (Encodable.encode v₁).toArray.toList =
-                     (Encodable.encode v₂).toArray.toList := by
-      rw [h_arr_eq]
-    rw [List.toList_toArray, List.toList_toArray] at h_list_eq
-    exact h_list_eq
-  exact hVInj h_streams_eq
-
-/-- Soundness (alias for `smtCellProof_no_value_substitution`,
-    matching the SC.1 plan's naming).
-
-    SC.1.d — `docs/dev_history/smt_cell_proofs_plan.md` §SC.1.d. -/
-@[headline_owed "SC.1" "SMT cell-proof soundness" "HP.4b"]
-theorem smtCellProof_sound_under_collision_free
-    {K V : Type} [BitsKey K] [Encodable K] [Encodable V]
-    (hVInj : Function.Injective (Encodable.encode : V → Stream))
-    (root : ByteArray) (key : K) (v₁ v₂ : V)
-    (proof₁ proof₂ : SmtCellProof)
-    (h_cf : CollisionFreeOn
-      (smtCellProofPreimages key v₁ v₂ proof₁ proof₂) hashBytes)
-    (h_verify₁ : verifySmtCellProof root key v₁ proof₁ = true)
-    (h_verify₂ : verifySmtCellProof root key v₂ proof₂ = true) :
-    v₁ = v₂ :=
-  smtCellProof_no_value_substitution hVInj root key v₁ v₂
-    proof₁ proof₂ h_cf h_verify₁ h_verify₂
+  have h_list : a.data.toList ++ b.data.toList = c.data.toList ++ d.data.toList := by
+    have : (a ++ b).data.toList = (c ++ d).data.toList := by rw [h]
+    simpa using this
+  obtain ⟨h_a, h_b⟩ := List.append_inj h_list (by simpa using hs)
+  exact ⟨ByteArray.ext (Array.toList_inj.mp h_a), ByteArray.ext (Array.toList_inj.mp h_b)⟩
+
+/-- The hash of a subtree with no entry, at every depth. -/
+def emptyHash : ByteArray := ByteArray.mk (Array.replicate 32 0)
+
+/-- The first 31 bytes of `H`: the part of a digest the tree stores. -/
+def cutHash (H : ByteArray → ByteArray) (x : ByteArray) : ByteArray := (H x).extract 0 31
+
+/-- 31 bytes of `H` and a kind byte. -/
+def taggedHash (H : ByteArray → ByteArray) (kind : UInt8) (x : ByteArray) : ByteArray :=
+  cutHash H x ++ ByteArray.mk #[kind]
+
+/-- A leaf's hash, from its key and the digest of its value. -/
+def leafHash (H : ByteArray → ByteArray) (key valueHash : ByteArray) : ByteArray :=
+  taggedHash H 1 (key ++ valueHash)
+
+/-- A branching node's hash, from its two children. -/
+def nodeHash (H : ByteArray → ByteArray) (l r : ByteArray) : ByteArray :=
+  taggedHash H 2 (l ++ r)
+
+/-- The hash floats up past an empty sibling: it is not a node's. -/
+def floats (h : ByteArray) : Bool := h.data[31]? != some 2
+
+/-- **How two children combine.**  Next to an empty sibling a leaf (or an
+    empty subtree) passes up unchanged; anything else is hashed as a
+    node.  A node next to an empty sibling is hashed, so its level stays
+    part of the commitment. -/
+def joinHash (H : ByteArray → ByteArray) (l r : ByteArray) : ByteArray :=
+  if l = emptyHash ∧ floats r = true then r
+  else if r = emptyHash ∧ floats l = true then l
+  else nodeHash H l r
+
+/-- A hash with 32-byte outputs. -/
+def Hash32 (H : ByteArray → ByteArray) : Prop := ∀ x, (H x).size = 32
+
+section Hashes
+
+variable {H : ByteArray → ByteArray}
+
+/-- The empty hash is 32 bytes. -/
+theorem emptyHash_size : emptyHash.size = 32 := rfl
+
+/-- The cut hash is 31 bytes. -/
+theorem cutHash_size (hH : Hash32 H) (x : ByteArray) : (cutHash H x).size = 31 := by
+  simp [cutHash, ByteArray.size_extract, hH x]
+
+/-- A tagged hash is 32 bytes. -/
+theorem taggedHash_size (hH : Hash32 H) (kind : UInt8) (x : ByteArray) :
+    (taggedHash H kind x).size = 32 := by
+  rw [taggedHash, ByteArray.size_append, cutHash_size hH]; rfl
+
+/-- The last byte of a tagged hash is its kind. -/
+theorem taggedHash_kind (hH : Hash32 H) (kind : UInt8) (x : ByteArray) :
+    (taggedHash H kind x).data[31]? = some kind := by
+  have h := cutHash_size hH x
+  rw [taggedHash, ByteArray.data_append, Array.getElem?_append_right (by
+    show (cutHash H x).size ≤ 31; omega)]
+  show (#[kind] : Array UInt8)[31 - (cutHash H x).size]? = _
+  rw [h]; rfl
+
+/-- A leaf's hash is 32 bytes. -/
+theorem leafHash_size (hH : Hash32 H) (k v : ByteArray) : (leafHash H k v).size = 32 :=
+  taggedHash_size hH _ _
+
+/-- A leaf floats. -/
+theorem floats_leafHash (hH : Hash32 H) (k v : ByteArray) : floats (leafHash H k v) = true := by
+  simp [floats, leafHash, taggedHash_kind hH]
+
+/-- A node does not float. -/
+theorem floats_nodeHash (hH : Hash32 H) (l r : ByteArray) : floats (nodeHash H l r) = false := by
+  simp [floats, nodeHash, taggedHash_kind hH]
+
+/-- The empty hash floats. -/
+theorem floats_emptyHash : floats emptyHash = true := by decide
+
+/-- A leaf is not the empty hash. -/
+theorem leafHash_ne_emptyHash (hH : Hash32 H) (k v : ByteArray) : leafHash H k v ≠ emptyHash := by
+  intro h
+  have h_kind := taggedHash_kind hH 1 (k ++ v)
+  rw [show taggedHash H 1 (k ++ v) = emptyHash from h] at h_kind
+  exact absurd h_kind (by decide)
+
+/-- Equal tagged hashes of one kind have equal cut hashes. -/
+theorem cutHash_eq_of_taggedHash_eq (hH : Hash32 H) {k : UInt8} {x y : ByteArray}
+    (h : taggedHash H k x = taggedHash H k y) : cutHash H x = cutHash H y :=
+  (byteArray_append_inj_left _ _ _ _ h (by rw [cutHash_size hH, cutHash_size hH])).1
+
+/-- A leaf determines its key and its value digest. -/
+theorem leafHash_inj (hH : Hash32 H) {k₁ v₁ k₂ v₂ : ByteArray} {S : List ByteArray}
+    (h_cf : CollisionFreeOn S (cutHash H)) (h₁ : k₁ ++ v₁ ∈ S) (h₂ : k₂ ++ v₂ ∈ S)
+    (h_size : k₁.size = k₂.size) (h : leafHash H k₁ v₁ = leafHash H k₂ v₂) :
+    k₁ = k₂ ∧ v₁ = v₂ :=
+  byteArray_append_inj_left _ _ _ _
+    (h_cf.apply h₁ h₂ (cutHash_eq_of_taggedHash_eq hH h)) h_size
+
+/-- A node determines its two children. -/
+theorem nodeHash_inj (hH : Hash32 H) {l₁ r₁ l₂ r₂ : ByteArray} {S : List ByteArray}
+    (h_cf : CollisionFreeOn S (cutHash H)) (h₁ : l₁ ++ r₁ ∈ S) (h₂ : l₂ ++ r₂ ∈ S)
+    (h_size : l₁.size = l₂.size) (h : nodeHash H l₁ r₁ = nodeHash H l₂ r₂) :
+    l₁ = l₂ ∧ r₁ = r₂ :=
+  byteArray_append_inj_left _ _ _ _
+    (h_cf.apply h₁ h₂ (cutHash_eq_of_taggedHash_eq hH h)) h_size
+
+/-- A digest determines its pre-image wherever the cut hash does. -/
+theorem hash_inj_of_cutHash {x y : ByteArray} {S : List ByteArray}
+    (h_cf : CollisionFreeOn S (cutHash H)) (hx : x ∈ S) (hy : y ∈ S) (h : H x = H y) : x = y :=
+  h_cf.apply hx hy (by rw [cutHash, cutHash, h])
+
+/-- Where the cut hash does not collide, the whole hash does not. -/
+theorem collisionFreeOn_of_cutHash {S : List ByteArray}
+    (h_cf : CollisionFreeOn S (cutHash H)) : CollisionFreeOn S H :=
+  fun _ hx _ hy h => hash_inj_of_cutHash h_cf hx hy h
+
+/-- Two children combine to 32 bytes. -/
+theorem joinHash_size (hH : Hash32 H) {l r : ByteArray} (hl : l.size = 32) (hr : r.size = 32) :
+    (joinHash H l r).size = 32 := by
+  unfold joinHash
+  split
+  · exact hr
+  · split
+    · exact hl
+    · exact taggedHash_size hH _ _
+
+/-- An empty left child passes a floating right child up. -/
+theorem joinHash_empty_left {r : ByteArray} (h : floats r = true) :
+    joinHash H emptyHash r = r := by
+  simp [joinHash, h]
+
+/-- An empty right child passes a floating left child up. -/
+theorem joinHash_empty_right {l : ByteArray} (h : floats l = true) :
+    joinHash H l emptyHash = l := by
+  unfold joinHash
+  split
+  · next h' => exact h'.1.symm
+  · simp [h]
+
+/-- **A join floats only by passing a child up.**  If the combination
+    floats, one child is empty and the other is the result; if it does
+    not, it is the node over both. -/
+theorem joinHash_cases (hH : Hash32 H) (l r : ByteArray) :
+    (floats (joinHash H l r) = true ∧
+      ((l = emptyHash ∧ joinHash H l r = r) ∨ (r = emptyHash ∧ joinHash H l r = l))) ∨
+    (floats (joinHash H l r) = false ∧ joinHash H l r = nodeHash H l r) := by
+  unfold joinHash
+  split
+  · next h => exact Or.inl ⟨h.2, Or.inl ⟨h.1, rfl⟩⟩
+  · split
+    · next h => exact Or.inl ⟨h.2, Or.inr ⟨h.1, rfl⟩⟩
+    · exact Or.inr ⟨floats_nodeHash hH l r, rfl⟩
+
+end Hashes
+
+/-! ## The root -/
+
+/-- **The root of an entry list**, below depth `d`.
+
+    Splits on key bit `d - 1` first and combines the halves with
+    `joinHash`.  The one-entry case is the split's own result, taken
+    without descending (`smtRoot_succ`). -/
+def smtRoot (H : ByteArray → ByteArray) : Nat → SmtEntries → ByteArray
+  | _,     []           => emptyHash
+  | _,     [e]          => leafHash H e.1 (H e.2)
+  | 0,     _ :: _ :: _  => emptyHash
+  | d + 1, e :: f :: es =>
+    joinHash H (smtRoot H d (lowHalf d (e :: f :: es))) (smtRoot H d (highHalf d (e :: f :: es)))
+
+section Root
+
+variable {H : ByteArray → ByteArray}
+
+/-- The root of no entries. -/
+@[simp, api] theorem smtRoot_nil (d : Nat) : smtRoot H d [] = emptyHash := by
+  cases d <;> rfl
+
+/-- The root of one entry is its leaf, at every depth. -/
+@[simp, api] theorem smtRoot_singleton (d : Nat) (e : ByteArray × ByteArray) :
+    smtRoot H d [e] = leafHash H e.1 (H e.2) := by
+  cases d <;> rfl
+
+/-- **The root splits at every depth, for every entry list.** -/
+theorem smtRoot_succ (hH : Hash32 H) (d : Nat) (entries : SmtEntries) :
+    smtRoot H (d + 1) entries =
+      joinHash H (smtRoot H d (lowHalf d entries)) (smtRoot H d (highHalf d entries)) := by
+  match entries with
+  | []          => simp [joinHash_empty_left floats_emptyHash]
+  | [e]         =>
+    cases hb : keyBit e.1 d
+    · simp [lowHalf, highHalf, hb, joinHash_empty_right (floats_leafHash hH _ _)]
+    · simp [lowHalf, highHalf, hb, joinHash_empty_left (floats_leafHash hH _ _)]
+  | _ :: _ :: _ => rfl
+
+/-- The root is 32 bytes. -/
+theorem smtRoot_size (hH : Hash32 H) :
+    ∀ (d : Nat) (entries : SmtEntries), (smtRoot H d entries).size = 32
+  | 0,     []          => emptyHash_size
+  | 0,     [_]         => leafHash_size hH _ _
+  | 0,     _ :: _ :: _ => emptyHash_size
+  | d + 1, entries     => by
+    rw [smtRoot_succ hH]
+    exact joinHash_size hH (smtRoot_size hH d _) (smtRoot_size hH d _)
+
+/-- **What a root that floats says about its entries**: there are none,
+    or there is one and the root is its leaf. -/
+theorem smtRoot_floats (hH : Hash32 H) :
+    ∀ (d : Nat) (entries : SmtEntries), BitsDistinctBelow d entries →
+      floats (smtRoot H d entries) = true → entries.length ≤ 1
+  | 0,     entries, h_wf, _ => length_le_one_of_bitsDistinctBelow_zero h_wf
+  | d + 1, entries, h_wf, h => by
+    rw [smtRoot_succ hH] at h
+    have h_len : (lowHalf d entries).length + (highHalf d entries).length = entries.length := by
+      rw [← List.length_append]; exact (perm_halves d entries).length_eq
+    -- The root of a half is empty only when the half is.
+    have h_nil : ∀ l : SmtEntries, BitsDistinctBelow d l → smtRoot H d l = emptyHash → l = [] := by
+      intro l hl h_e
+      have h_one := smtRoot_floats hH d l hl (h_e ▸ floats_emptyHash)
+      match l, h_one with
+      | [],  _ => rfl
+      | [e], _ => exact absurd (smtRoot_singleton d e ▸ h_e) (leafHash_ne_emptyHash hH _ _)
+    rcases joinHash_cases hH (smtRoot H d (lowHalf d entries))
+        (smtRoot H d (highHalf d entries)) with ⟨_, h_c⟩ | ⟨h_f, _⟩
+    · rcases h_c with ⟨h_e, h_j⟩ | ⟨h_e, h_j⟩
+      · have h_low := h_nil _ h_wf.low h_e
+        have := smtRoot_floats hH d _ h_wf.high (h_j ▸ h)
+        rw [h_low] at h_len; simp at h_len; omega
+      · have h_high := h_nil _ h_wf.high h_e
+        have := smtRoot_floats hH d _ h_wf.low (h_j ▸ h)
+        rw [h_high] at h_len; simp at h_len; omega
+    · rw [h_f] at h; cases h
+
+/-- A list of at most one entry has a root that floats. -/
+theorem floats_smtRoot_of_length_le_one (hH : Hash32 H) (d : Nat) {entries : SmtEntries}
+    (h : entries.length ≤ 1) : floats (smtRoot H d entries) = true := by
+  match entries, h with
+  | [],  _ => rw [smtRoot_nil]; exact floats_emptyHash
+  | [_], _ => rw [smtRoot_singleton]; exact floats_leafHash hH _ _
+
+/-- A root that does not float is the node over the two halves' roots. -/
+theorem smtRoot_succ_of_not_floats (hH : Hash32 H) {d : Nat} {entries : SmtEntries}
+    (h : floats (smtRoot H (d + 1) entries) = false) :
+    smtRoot H (d + 1) entries =
+      nodeHash H (smtRoot H d (lowHalf d entries)) (smtRoot H d (highHalf d entries)) := by
+  rw [smtRoot_succ hH] at h ⊢
+  rcases joinHash_cases hH (smtRoot H d (lowHalf d entries))
+      (smtRoot H d (highHalf d entries)) with ⟨h_t, _⟩ | ⟨_, h_eq⟩
+  · rw [h] at h_t; cases h_t
+  · exact h_eq
+
+/-- Only the empty list has the empty root. -/
+theorem smtRoot_eq_emptyHash_iff (hH : Hash32 H) {d : Nat} {entries : SmtEntries}
+    (h_wf : BitsDistinctBelow d entries) : smtRoot H d entries = emptyHash ↔ entries = [] := by
+  constructor
+  · intro h
+    have h_one := smtRoot_floats hH d entries h_wf (h ▸ floats_emptyHash)
+    match entries, h_one with
+    | [],  _ => rfl
+    | [e], _ => exact absurd (smtRoot_singleton d e ▸ h) (leafHash_ne_emptyHash hH _ _)
+  · rintro rfl; exact smtRoot_nil d
+
+/-- **The root is order-independent**, given the distinctness the depth-0
+    case needs. -/
+@[headline "B-3" "The root is order-independent"]
+theorem smtRoot_perm (hH : Hash32 H) :
+    ∀ (d : Nat) (e e' : SmtEntries), e.Perm e' → BitsDistinctBelow d e →
+      smtRoot H d e = smtRoot H d e'
+  | 0, e, e', hp, hwf => by
+    match e, length_le_one_of_bitsDistinctBelow_zero hwf with
+    | [],  _ => rw [hp.symm.eq_nil]
+    | [_], _ => rw [List.perm_singleton.mp hp.symm]
+  | d + 1, e, e', hp, hwf => by
+    rw [smtRoot_succ hH, smtRoot_succ hH, smtRoot_perm hH d (lowHalf d e) (lowHalf d e') (hp.filter _) hwf.low,
+      smtRoot_perm hH d (highHalf d e) (highHalf d e') (hp.filter _) hwf.high]
+
+end Root
+
+/-! ## Permutations from membership -/
+
+/-- Duplicate-free lists with the same members are permutations.
+
+    Lean core has the pieces (`List.perm_cons_erase`,
+    `List.mem_erase_of_ne`, `List.Nodup.erase`) but not this assembly,
+    and no `List.Subperm` to route through — so it is proved here. -/
+theorem perm_of_nodup_of_mem_iff {α : Type} [DecidableEq α] :
+    ∀ (l₁ l₂ : List α), l₁.Nodup → l₂.Nodup → (∀ a, a ∈ l₁ ↔ a ∈ l₂) →
+      l₁.Perm l₂
+  | [],     l₂, _,  _,  h => by
+    cases l₂ with
+    | nil        => exact List.Perm.refl _
+    | cons b _   => exact absurd ((h b).mpr List.mem_cons_self) (by simp)
+  | a :: t, l₂, h₁, h₂, h => by
+    have ha   : a ∈ l₂  := (h a).mp List.mem_cons_self
+    have h_at : a ∉ t   := (List.nodup_cons.mp h₁).1
+    have h_t  : t.Nodup := (List.nodup_cons.mp h₁).2
+    -- `a` occurs once in `l₂`, so it is absent from `l₂.erase a`.
+    have h_ae : a ∉ l₂.erase a :=
+      (List.nodup_cons.mp (((List.perm_cons_erase ha).nodup_iff).mp h₂)).1
+    refine List.Perm.trans (List.Perm.cons a ?_) (List.perm_cons_erase ha).symm
+    refine perm_of_nodup_of_mem_iff t (l₂.erase a) h_t (h₂.erase a) (fun x => ?_)
+    constructor
+    · intro hx
+      have hne : x ≠ a := fun heq => h_at (heq ▸ hx)
+      exact (List.mem_erase_of_ne hne).mpr ((h x).mp (List.mem_cons_of_mem _ hx))
+    · intro hx
+      have hne : x ≠ a := fun heq => h_ae (heq ▸ hx)
+      rcases List.mem_cons.mp ((h x).mpr (List.mem_of_mem_erase hx)) with rfl | hxt
+      · exact absurd rfl hne
+      · exact hxt
 
 end FaultProof
 end LegalKernel

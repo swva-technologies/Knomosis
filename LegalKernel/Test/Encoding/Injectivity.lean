@@ -1750,16 +1750,6 @@ def test_amountHead_never_aliases_uint_head : TestCase := {
     pure ()
 }
 
-/-- Term-level API stability for `encodeAmount_injective`. -/
-def test_encodeAmount_injective_api : TestCase := {
-  name := "encodeAmount_injective API stability"
-  body := do
-    let _proof : ∀ (n₁ n₂ : Nat), n₁ < 256 ^ 32 → n₂ < 256 ^ 32 →
-        encodeAmount n₁ = encodeAmount n₂ → n₁ = n₂ :=
-      encodeAmount_injective
-    pure ()
-}
-
 /-- Workstream EI's test cases.  Includes the four EI.0.c fixture
     smoke checks, the EI.1 per-lemma coverage, and the C-1
     128-bit-amount-head pins. -/
@@ -1880,7 +1870,6 @@ def tests : List TestCase :=
   , test_amountHead_separates_the_2_128_collision
   , test_amountHead_roundtrips_above_2_64
   , test_amountHead_never_aliases_uint_head
-  , test_encodeAmount_injective_api
   ]
 
 end InjectivityTests

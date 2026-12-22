@@ -8,43 +8,30 @@
 -/
 
 /-
-LegalKernel.Test.Bridge.CrossCheck.MultiProof — the multiproof wire,
+LegalKernel.Test.Bridge.CrossCheck.MultiProof: the multiproof wire,
 pinned across the stacks.
 
-`SmtMultiVerifier` already agrees with Lean at ONE opened cell, because
-that case degenerates to a single-cell opening and
-`SmtCellVerifier.recomputeRootFromLeaf` is pinned by
-`smt_cell_proof.json`.  That is a real check but it is the degenerate
-one: it exercises no merge, so it says nothing about the two things the
-multiproof exists for — the merge itself, and the post-order in which
-the merged walk consumes its gaps.
-
-This corpus is the non-degenerate pin.  Each probe is a real
-`ExtendedState`, a real frontier of two or more cells, the wire Lean
-builds from it, and BOTH roots the wire serves: the pre-state's, which
-the L1 checks its input against, and the post-state's, which is the
+Each probe is a real `ExtendedState`, a frontier of its cells, the wire
+Lean builds from it, and both roots that wire serves: the pre-state's,
+which the L1 checks its input against, and the post-state's, which is the
 answer.  The Solidity consumer folds the same bytes and must reach the
 same two values.
 
 The probes are chosen for what they discriminate:
 
-  * `single` — the degenerate case, so a regression that broke only the
-    merge is still visible against the m = 1 path;
-  * `pair` / `triple` — merges at two different depths;
-  * `absent` — a frontier including a cell the state does NOT hold,
-    whose leaf is the canonical empty one, and whose step WRITES it.  A
-    step reads and creates absent cells constantly (crediting a fresh
-    actor), and a walk that mishandled them would still pass every
-    present-only probe;
-  * `wide` — seven cells across five kinds, with the write running the
-    other way: a balance swept to zero, so a present leaf becomes the
-    canonical empty one.  `cellLeaf` branches on absence, so the two
-    directions are different code paths and neither implies the other;
-  * `allOpened` — every live cell of a deliberately minimal state, so
-    the gap mask is all zeros and the sibling list is empty.  It is the
-    complement of the other five: they exercise "draw this sibling from
-    the wire" at every gap that carries one, and this exercises "take
-    the canonical empty sub-tree" at every gap there is.
+  * `single`: one cell, so no merge;
+  * `pair`, `triple`: merges at two different depths;
+  * `absent`: a cell the state does not hold, which the step writes;
+  * `wide`: seven cells across five kinds, and a present balance swept to
+    zero, so a leaf leaves the tree;
+  * `allOpened`: every live cell of a small state, so no sibling is sent;
+  * `loneLeaf`: an absent cell in a tree of one leaf, so the wire names
+    that leaf as a witness;
+  * `firstCell`: the first write to an empty tree.
+
+The refusals are wires that reach the published root and must still be
+rejected: each hides a live leaf behind an absent claim, which only the
+strict walk catches.
 -/
 
 import LegalKernel.FaultProof.MultiProof
@@ -69,7 +56,7 @@ def fixtureName : String := "smt_multi_proof.json"
     substantial sibling set behind.
 
     Both halves matter.  Every kind live is what makes the corpus
-    exercise `cellLeaf` on each of the fifteen value shapes; the spare
+    exercise the leaf of each of the fifteen value shapes; the spare
     balances are what make the *mask* non-trivial.  A state whose only
     live cells are the ones a probe opens produces an all-zero gap mask
     and an empty sibling list, so the "draw this sibling from the wire"
@@ -119,6 +106,13 @@ def sparse : ExtendedState :=
                     (((∅ : BalanceMap).insert 7 100).insert 8 40) }
   { ExtendedState.empty with base := st }
 
+/-- A state whose tree is empty: every cell at its canonical absent
+    value. -/
+def bare : ExtendedState := { ExtendedState.empty with budgetPolicy := .bounded 0 0 0 0 }
+
+/-- A state whose tree is one leaf. -/
+def lone : ExtendedState := setCell bare (.balance 1 7) (amountCellValue 100)
+
 /-- One probe: a name, the state it opens against, the cells its
     frontier opens, and the single write its step performs. -/
 structure Probe where
@@ -160,9 +154,9 @@ def probes : List Probe :=
   , { name := "absent",  state := rich, cells := [.balance 1 7, .balance 1 99, .nonce 7]
     , wrote := .balance 1 99,   value := amountCellValue 21 }
     -- Six cells across five kinds, and the write goes the other way: a
-    -- balance swept to zero, so a present leaf becomes the canonical
-    -- empty one.  `cellLeaf` branches on absence, so the two
-    -- directions are different code paths.
+    -- balance swept to zero, so a present leaf leaves the tree.
+    -- `openedAt` branches on absence, so the two directions are
+    -- different code paths.
   , { name := "wide",    state := rich
     , cells := [.balance 1 7, .balance 1 8, .balance 1 12, .nonce 7,
                 .budgetPolicy, .bridgePending 4, .epochBudget 7]
@@ -177,121 +171,143 @@ def probes : List Probe :=
   , { name := "allOpened", state := sparse
     , cells := [.balance 1 7, .balance 1 8, .budgetPolicy]
     , wrote := .balance 1 8,    value := amountCellValue 41 }
+    -- The absent cell's path meets the tree's only leaf.
+  , { name := "loneLeaf",  state := lone, cells := [.balance 1 9]
+    , wrote := .balance 1 9,    value := amountCellValue 3 }
+  , { name := "firstCell", state := bare, cells := [.nonce 7]
+    , wrote := .nonce 7,        value := natCellValue 1 }
   ]
 
 /-- The post-state a probe's step reaches.  One write, at a cell the
     probe's own wire opens. -/
 def postOf (p : Probe) : ExtendedState := setCell p.state p.wrote p.value
 
-/-- A probe's frontier, the gap levels its wire is indexed by, and the
-    wire itself.  Computed in one place so the JSON emitter and the
-    tests that check the emitter cannot drift apart — a corpus whose
-    self-check recomputes the wire differently from the column it
-    publishes checks nothing. -/
-def wireOf (p : Probe) : List CellTag × List Nat × SmtMultiProof :=
-  let ts      := frontierOf p.cells
-  let preOpen := openedOf p.state ts
-  let gaps    := multiSiblings smtDepth (stateCellEntries p.state) preOpen
-  let levels  := multiGapLevels smtDepth preOpen
-  (ts, levels, buildMultiProof levels gaps)
+/-- A probe's frontier and the wire that opens it.  Computed in one
+    place so the emitter and the tests that check it cannot drift. -/
+def wireOf (p : Probe) : List CellTag × SmtMultiProof :=
+  let ts := frontierOf p.cells
+  (ts, proveStateCells p.state ts)
+
+/-- How many gaps a wire answers. -/
+def gapsOf (opened : List OpenedCell) (wire : SmtMultiProof) : Nat :=
+  gapCount smtDepth (opened ++ wire.witnessCells)
+
+/-- A wire's columns. -/
+def wireJson (opened : List OpenedCell) (wire : SmtMultiProof) : List (String × Json) :=
+  [ ("proof", proofJson wire)
+    -- Forge's JSON cheatcodes read a path, not an array length.
+  , ("cellCount", Json.num opened.length) ]
 
 /-- A probe's JSON. -/
 def probeJson (p : Probe) : Json :=
-  let (ts, levels, wire) := wireOf p
+  let (ts, wire) := wireOf p
   let post := postOf p
-  Json.obj
+  let leaf := fun (es : ExtendedState) (t : CellTag) =>
+    hexFromBytes (openedHash LegalKernel.Runtime.hashBytes (openedAt t (getCellValue es t)))
+  Json.obj <|
     [ ("name", Json.str p.name)
     , ("preStateRootHex",  Json.str (hexFromBytes (commitExtendedState p.state)))
-    , ("postStateRootHex", Json.str (hexFromBytes (commitExtendedState post)))
-    , ("gapCount", Json.num levels.length)
-      -- Published rather than left to the consumer to count: forge's
-      -- JSON cheatcodes read a path, not an array length, so a
-      -- consumer without this column would have to hard-code each
-      -- probe's cell count and would then not notice one changing.
-    , ("cellCount", Json.num ts.length)
-    , ("gapMaskHex", Json.str (hexFromBytes wire.gapMask))
-    , ("siblingsHex",
-        Json.str (hexFromBytes (wire.siblings.foldl (fun acc s => acc ++ s)
-                    (ByteArray.mk #[]))))
-    , ("cells", Json.arr (ts.map (fun t =>
-        Json.obj
-          [ ("smtKeyHex",    Json.str (hexFromBytes (smtCellKey t)))
-          , ("preLeafHex",   Json.str (hexFromBytes (cellLeaf t (getCellValue p.state t))))
-          , ("postLeafHex",  Json.str (hexFromBytes (cellLeaf t (getCellValue post t)))) ]
-        )))
-    ]
+    , ("postStateRootHex", Json.str (hexFromBytes (commitExtendedState post))) ]
+    ++ wireJson (openedOf p.state ts) wire
+    ++ [ ("cells", Json.arr (ts.map (fun t => Json.obj
+          [ ("smtKeyHex",   Json.str (hexFromBytes (smtCellKey t)))
+          , ("preLeafHex",  Json.str (leaf p.state t))
+          , ("postLeafHex", Json.str (leaf post t)) ]))) ]
+
+/-- A wire the strict walk must refuse: it opens one cell as absent and
+    reaches the root. -/
+structure Refusal where
+  /-- The refusal's name. -/
+  name  : String
+  /-- The state whose root the wire reaches. -/
+  state : ExtendedState
+  /-- The cell claimed absent. -/
+  cell  : CellTag
+  /-- The wire. -/
+  wire  : SmtMultiProof
+
+/-- The refusals.  In a tree of one leaf that leaf is the root, so it
+    reaches the root as the sibling of an absent cell at any level. -/
+def refusals : List Refusal :=
+  let leaf := commitExtendedState lone
+  let at_ := fun (g : Nat) => buildMultiProof [] ((List.replicate smtDepth emptyHash).set g leaf)
+  [ -- The leaf is the opened cell's own.
+    { name := "liveCellAtBottom", state := lone, cell := .balance 1 7, wire := at_ 0 }
+  , { name := "liveCellAtTop",    state := lone, cell := .balance 1 7, wire := at_ 255 }
+    -- The leaf is a neighbour's, sent without its key.
+  , { name := "unnamedNeighbour", state := lone, cell := .balance 1 9
+    , wire := buildMultiProof []
+        (multiSiblings LegalKernel.Runtime.hashBytes smtDepth (stateCellEntries lone)
+          (openedOf lone [.balance 1 9])) } ]
+
+/-- What a refusal opens. -/
+def Refusal.opened (r : Refusal) : List OpenedCell := [(smtCellKey r.cell, none)]
+
+/-- A refusal's JSON. -/
+def refusalJson (r : Refusal) : Json :=
+  Json.obj <|
+    [ ("name", Json.str r.name)
+    , ("rootHex", Json.str (hexFromBytes (commitExtendedState r.state)))
+    , ("smtKeyHex", Json.str (hexFromBytes (smtCellKey r.cell))) ]
+    ++ wireJson r.opened r.wire
 
 /-- The fixture. -/
 def buildFixture : Json :=
   Json.obj
-    [ ("identifier", Json.str "knomosis/smt-multi-proof/v1")
+    [ ("identifier", Json.str "knomosis/smt-multi-proof/v2")
     , ("isKeccak256Linked", Json.bool LegalKernel.Bridge.isKeccak256Linked)
     , ("count", Json.num probes.length)
     , ("probes", Json.arr (probes.map probeJson))
+    , ("refusalCount", Json.num refusals.length)
+    , ("refusals", Json.arr (refusals.map refusalJson))
     ]
 
 /-- Tests. -/
 def tests : List TestCase :=
   [ { name := "every probe's wire folds to both of its roots"
     , body := do
-        -- The Lean side of the pin.  If this fails, the corpus is wrong
-        -- and the Solidity consumer would be pinned to a lie.
+        -- If this fails, the corpus is wrong and the Solidity consumer
+        -- would be pinned to a lie.
         for p in probes do
-          let (ts, levels, wire) := wireOf p
-          let post     := postOf p
-          let expanded := expandMultiProof levels wire
-          match multiWalk smtDepth (openedOf p.state ts) expanded with
-          | none => throw <| IO.userError s!"{p.name}: pre-side walk refused"
-          | some (r, rest) =>
-              assertEq (expected := (commitExtendedState p.state).toList) (actual := r.toList)
-                s!"{p.name}: pre-root"
-              assertEq (expected := 0) (actual := rest.length) s!"{p.name}: pre remainder"
-          match multiWalk smtDepth (openedOf post ts) expanded with
-          | none => throw <| IO.userError s!"{p.name}: post-side walk refused"
-          | some (r, rest) =>
-              assertEq (expected := (commitExtendedState post).toList) (actual := r.toList)
-                s!"{p.name}: post-root"
-              assertEq (expected := 0) (actual := rest.length) s!"{p.name}: post remainder"
+          let (ts, wire) := wireOf p
+          let post := postOf p
+          let walk := fun (strict : Bool) (es : ExtendedState) =>
+            (wire.root LegalKernel.Runtime.hashBytes strict (openedOf es ts)).map ByteArray.toList
+          assertEq (expected := some (commitExtendedState p.state).toList)
+            (actual := walk true p.state) s!"{p.name}: pre-root"
+          assertEq (expected := some (commitExtendedState post).toList)
+            (actual := walk false post) s!"{p.name}: post-root"
     }
-  , { name := "the probes actually exercise merges"
+  , { name := "every refusal reaches the root and the strict walk refuses it"
     , body := do
-        -- A corpus of single-cell probes would pin nothing the m = 1
-        -- transitive check does not already cover.  Every multi-cell
-        -- probe must carry FEWER gaps than one full path per cell —
-        -- which is exactly the merge showing up in the arithmetic.
-        for p in probes do
-          let (ts, levels, _) := wireOf p
-          if ts.length > 1 then
-            assertEq (expected := true) (actual := levels.length < smtDepth * ts.length)
-              s!"{p.name}: merging shows up as fewer gaps"
-          else
-            assertEq (expected := smtDepth) (actual := levels.length)
-              s!"{p.name}: a single cell has one gap per level"
+        for r in refusals do
+          let walk := fun (strict : Bool) =>
+            (r.wire.root LegalKernel.Runtime.hashBytes strict r.opened).map ByteArray.toList
+          assertEq (expected := some (commitExtendedState r.state).toList)
+            (actual := walk false) s!"{r.name}: reaches the root"
+          assertEq (expected := none) (actual := walk true) s!"{r.name}: is refused"
     }
-  , { name := "the corpus exercises both gap-mask branches"
+  , { name := "the probes exercise merges"
     , body := do
-        -- A gap either draws its sibling from the wire or takes the
-        -- canonical empty sub-tree, and those are different branches on
-        -- both stacks.  A corpus that only ever hit one of them would
-        -- leave the other unpinned, which is what a sparse state does
-        -- by accident.  So: at least one probe must carry siblings, and
-        -- at least one must carry none.
-        let counts := probes.map (fun p => (wireOf p).2.2.siblings.size)
-        assertEq (expected := true) (actual := counts.any (fun n => n > 0))
-          "some probe draws siblings from the wire"
-        assertEq (expected := true) (actual := counts.any (fun n => n == 0))
-          "some probe takes the empty sub-tree at every gap"
-        -- And specifically: `allOpened` is the empty-sibling one by
-        -- construction (it opens every live cell of `sparse`), while
-        -- every `rich` probe leaves live cells unopened.  Pinning which
-        -- probe plays which role stops a future edit to `rich` from
-        -- silently collapsing the two branches back into one.
+        -- A merge is a gap the wire does not carry: fewer than one per
+        -- level per cell.
         for p in probes do
-          let n := (wireOf p).2.2.siblings.size
-          if p.name == "allOpened" then
-            assertEq (expected := 0) (actual := n) s!"{p.name}: no siblings"
-          else
-            assertEq (expected := true) (actual := n > 0) s!"{p.name}: some siblings"
+          let (ts, wire) := wireOf p
+          let cells := ts.length + wire.witnesses.length
+          let gaps := gapsOf (openedOf p.state ts) wire
+          assertEq (expected := decide (cells > 1)) (actual := decide (gaps < smtDepth * cells)) p.name
+    }
+  , { name := "the probes send, omit and name neighbours"
+    , body := do
+        let siblings := fun (n : String) =>
+          (probes.filter (·.name == n)).map (fun p => (wireOf p).2.siblings.size)
+        let witnesses := fun (n : String) =>
+          (probes.filter (·.name == n)).map (fun p => (wireOf p).2.witnesses.length)
+        assertEq (expected := [0]) (actual := siblings "allOpened") "allOpened sends no sibling"
+        assertEq (expected := [0]) (actual := siblings "loneLeaf") "loneLeaf sends no sibling"
+        assertEq (expected := [1]) (actual := witnesses "loneLeaf") "loneLeaf names one neighbour"
+        for n in ["single", "pair", "triple", "absent", "wide"] do
+          assert ((siblings n).all (· > 0)) s!"{n} sends siblings"
     }
   , { name := "every probe writes a cell its own wire opens"
     , body := do
@@ -321,7 +337,7 @@ def tests : List TestCase :=
   , { name := "the two absence directions are both exercised"
     , body := do
         -- `absent` runs empty -> present and `wide` runs present ->
-        -- empty.  `cellLeaf` branches on absence, so these are
+        -- empty.  `openedAt` branches on absence, so these are
         -- different code paths and a corpus carrying only one of them
         -- leaves the other unpinned.
         for p in probes do

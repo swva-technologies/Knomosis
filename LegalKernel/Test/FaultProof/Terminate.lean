@@ -318,13 +318,10 @@ def coreTests : List TestCase :=
           let st := sign a
           let ts := multiFrontierOf a 7 base.bridge.nextWdId
           let post := stepFunction base st 0
-          let sibs := multiSiblings smtDepth (stateCellEntries base) (openedOf base ts)
-          match multiWalk smtDepth (openedOf post ts) sibs with
-          | some (root, []) =>
-              assertEq (expected := (commitExtendedState post).toList)
-                (actual := root.toList)
-                s!"{name}: the fold must land on the published post-root"
-          | _ => throw <| IO.userError s!"{name}: the merged fold did not consume the wire"
+          assertEq (expected := some (commitExtendedState post).toList)
+            (actual := ((proveStateCells base ts).root LegalKernel.Runtime.hashBytes false
+              (openedOf post ts)).map ByteArray.toList)
+            s!"{name}: the fold must land on the published post-root"
     }
   , { name := "...and the same wire reproduces the PRE-root"
     , body := do
@@ -333,47 +330,27 @@ def coreTests : List TestCase :=
         -- wire any verifier holds.
         for (name, a) in probes do
           let ts := multiFrontierOf a 7 base.bridge.nextWdId
-          let sibs := multiSiblings smtDepth (stateCellEntries base) (openedOf base ts)
-          match multiWalk smtDepth (openedOf base ts) sibs with
-          | some (root, []) =>
-              assertEq (expected := (commitExtendedState base).toList)
-                (actual := root.toList)
-                s!"{name}: the same wire must reproduce the pre-root"
-          | _ => throw <| IO.userError s!"{name}: the pre-side fold did not consume the wire"
+          assertEq (expected := some (commitExtendedState base).toList)
+            (actual := ((proveStateCells base ts).root LegalKernel.Runtime.hashBytes true
+              (openedOf base ts)).map ByteArray.toList)
+            s!"{name}: the same wire must reproduce the pre-root"
     }
-  , { name := "API stability: the honest merged fold lands on the post-root"
+  , { name := "API stability: the honest bundle lands on the post-root"
     , body := do
-        let _fold : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
-            FaultProofAdjudicable st.action = true →
+        let _post : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
+            FaultProofAdjudicable st.action = true → ExtendedState.CanonicalBounds es →
             KeyInjectiveOn (.budgetPolicy ::
               verifierWriteCells st.action st.signer es.bridge.nextWdId) →
             WriteSetComplete es (stepFunction es st idx) st.action st.signer →
             BitsDistinctBelow smtDepth (stateCellEntries es) →
-            BitsDistinctBelow smtDepth
-              (stateCellEntries (stepFunction es st idx)) →
+            BitsDistinctBelow smtDepth (stateCellEntries (stepFunction es st idx)) →
+            (∀ t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId,
+              ∀ u ∈ stateCellTags es, smtCellKey u = smtCellKey t → u = t) →
             (∀ t ∈ multiFrontierOf st.action st.signer es.bridge.nextWdId,
               ∀ u ∈ stateCellTags (stepFunction es st idx),
               smtCellKey u = smtCellKey t → u = t) →
-            multiWalk smtDepth
-                (openedOf (stepFunction es st idx)
-                  (multiFrontierOf st.action st.signer es.bridge.nextWdId))
-                (multiSiblings smtDepth (stateCellEntries es)
-                  (openedOf es (multiFrontierOf st.action st.signer es.bridge.nextWdId)))
-              = some (commitExtendedState (stepFunction es st idx), []) :=
-          stepMultiFold_eq_commit_post
-        let _post : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
-            ExtendedState.CanonicalBounds es →
-            KeyInjectiveOn (.budgetPolicy ::
-              verifierWriteCells st.action st.signer es.bridge.nextWdId) →
-            ∀ (plan : List ((ResourceId × ActorId) × Nat)),
-            plannedBalances (stateBalanceReader es) st.action st.signer = some plan →
-            (multiFrontierOf st.action st.signer es.bridge.nextWdId).filterMap (fun t =>
-                (derivedCellValue (bundleValueAt (stepMultiBundle es st))
-                  (getCellValue es .budgetPolicy) st.action st.signer idx plan t).map
-                  (fun v => (smtCellKey t, cellLeaf t v)))
-              = openedOf (stepFunction es st idx)
-                  (multiFrontierOf st.action st.signer es.bridge.nextWdId) :=
-          postOpened_eq_openedOf
+            stepMultiPostRoot es st idx = some (commitExtendedState (stepFunction es st idx)) :=
+          stepMultiPostRoot_eq_commit_post
         let _total : ∀ (es : ExtendedState) (a : Authority.Action) (signer : ActorId),
             ∃ plan, plannedBalances (stateBalanceReader es) a signer = some plan :=
           plannedBalances_stateBalanceReader_isSome
@@ -407,10 +384,10 @@ def setMaskBit (m : ByteArray) (g : Nat) : ByteArray :=
     m.set (g / 8) ((m[g / 8]'h) ||| UInt8.ofNat (2 ^ (g % 8))) h
   else m
 
-/-- The gap levels an honest bundle's wire is indexed by. -/
-def probeLevels (a : Authority.Action) : List Nat :=
-  multiGapLevels smtDepth
-    (openedOf base (multiFrontierOf a 7 base.bridge.nextWdId))
+/-- The number of gaps an honest bundle's wire answers. -/
+def probeGaps (a : Authority.Action) (p : SmtMultiProof) : Nat :=
+  gapCount smtDepth
+    (openedOf base (multiFrontierOf a 7 base.bridge.nextWdId) ++ p.witnessCells)
 
 /-- Tests for the multiproof path. -/
 def multiTests : List TestCase :=
@@ -450,11 +427,8 @@ def multiTests : List TestCase :=
     }
   , { name := "a wire short by one sibling is refused, not padded"
     , body := do
-        -- The property the single-cell verifier does NOT have.
-        -- `recomputeRootFromLeaf` substitutes a padding hash when the
-        -- wire runs short and keeps walking, so a truncated proof
-        -- reaches SOME root; here the sibling count is derived from
-        -- the key set, so short is short.
+        -- The sibling count follows from the opened keys, so a short
+        -- wire is short rather than padded.
         for (name, a) in probes do
           let st := sign a
           let honest := stepMultiBundle base st
@@ -476,7 +450,7 @@ def multiTests : List TestCase :=
         for (name, a) in probes do
           let st := sign a
           let honest := stepMultiBundle base st
-          let g := (probeLevels a).length
+          let g := probeGaps a honest.proof
           -- Only probes whose gap count does not fill its last byte
           -- have a padding bit to set; the others have nothing to
           -- test and are skipped rather than asserted about.
@@ -488,41 +462,6 @@ def multiTests : List TestCase :=
               (actual := (verifierPostRootMulti (commitExtendedState base) a st.signer 0
                             tampered).isNone)
               s!"{name}: a set padding bit was accepted"
-    }
-  , { name := "the multiproof wire is smaller than the chained openings"
-    , body := do
-        -- The calldata claim, measured rather than asserted.  The
-        -- chained fold carries one 32-byte bitmask plus siblings per
-        -- WRITE, and a separate policy opening; the multiproof carries
-        -- one mask plus the siblings the merges did not absorb.
-        --
-        -- Over this probe set the total is 13 312 -> 3 596 bytes
-        -- (-73%), which is MUCH better than the -9.9% the plan
-        -- estimated, and the reason is worth stating because it does
-        -- not generalise.  The masks are a wash at any density: the
-        -- chained path pays 32 bytes per opening and the multiproof
-        -- pays `ceil(G/8)`, and `G ~ 255m` for keys that diverge near
-        -- the root, so both are ~32m.  The whole difference is
-        -- SIBLINGS, and on a sparse state the opened cells are most of
-        -- the live ones, so nearly every chained sibling is another
-        -- opened cell's sub-tree -- exactly what a merge absorbs.  At
-        -- production density (~1e6 live cells) the paths' non-empty
-        -- siblings are mostly distinct and the saving falls back
-        -- toward the estimate.  The assertion is `<`, not a ratio, so
-        -- it stays true either way.
-        for (name, a) in probes do
-          let st := sign a
-          -- The retired shape, reconstructed from the cell list and the
-          -- surviving opening builder: one 32-byte bitmask plus
-          -- siblings per WRITE.  Rebuilt rather than measured
-          -- through the old helpers, which went with the verifier that
-          -- consumed them.
-          let chained :=
-            (st.action.writeCellsAt base st.signer).foldl
-              (fun acc t => acc + (buildStateCellProof base t).toWireBytes.size) 0
-          let multi := (stepMultiBundle base st).proof.toWireBytes.size
-          assertEq (expected := true) (actual := multi < chained)
-            s!"{name}: multiproof {multi} bytes vs chained {chained}"
     }
   , { name := "the frontier includes the policy cell"
     , body := do

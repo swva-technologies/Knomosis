@@ -132,7 +132,7 @@ private def settlementActionsRoot : ByteArray :=
   actionsRoot 0 [settlementLogEntry]
 
 /-- The inclusion proof for the batch's single action. -/
-private def settlementActionProof : SmtCellProof :=
+private def settlementActionProof : SmtMultiProof :=
   buildActionProof 0 [settlementLogEntry] 0
 
 /-- The signer's registry cell at the settlement pre-state — a CBE
@@ -143,8 +143,8 @@ private def settlementRegistryValue : ByteArray :=
 
 /-- Its single-cell opening against `oneCommit`, the disputed range's
     `low` — the F-A calldata the terminate transition carries. -/
-private def settlementRegistryProof : SmtCellProof :=
-  buildStateCellProof settlementBase (.registry 7)
+private def settlementRegistryProof : SmtMultiProof :=
+  proveStateCells settlementBase [.registry 7]
 
 /-- A game state with the challenger's turn at a single-step
     range. -/
@@ -467,7 +467,7 @@ def tests : List TestCase :=
           { buildKernelStep unregBase trivialSignedAction 1 with
               preStateCommit := unregCommit }
         let absentValue := getCellValue unregBase (.registry 7)
-        let absentProof := buildStateCellProof unregBase (.registry 7)
+        let absentProof := proveStateCells unregBase [.registry 7]
         if absentValue.size ≠ 0 then
           assert false "the unregistered fixture's registry cell must be absent"
         match applyTransitionWith acceptingVerify unregGame
@@ -501,8 +501,8 @@ def tests : List TestCase :=
         let _proof :
             ∀ {verify : PublicKey → ByteArray → Signature → Bool}
               {gs gs' : GameState} {step : KernelStep}
-              {actionProof : SmtCellProof} {registryValue : ByteArray}
-              {registryProof : SmtCellProof},
+              {actionProof : SmtMultiProof} {registryValue : ByteArray}
+              {registryProof : SmtMultiProof},
               applyTransitionWith verify gs
                 (.terminateOnSingleStep step actionProof registryValue
                   registryProof)
@@ -519,8 +519,8 @@ def tests : List TestCase :=
             ∀ (truth : LogIndex → StateCommit)
               (verify : PublicKey → ByteArray → Signature → Bool)
               (gs gs' : GameState) (step : KernelStep)
-              (actionProof trueProof : SmtCellProof)
-              (registryValue : ByteArray) (registryProof : SmtCellProof)
+              (actionProof trueProof : SmtMultiProof)
+              (registryValue : ByteArray) (registryProof : SmtMultiProof)
               (trueKind : UInt8) (trueSigner : Nat)
               (trueFields trueSig : ByteArray),
               gs.turn = .sequencer →
@@ -532,25 +532,26 @@ def tests : List TestCase :=
                   (actionLeafPreimage trueKind trueSigner trueFields trueSig))
                 trueProof = true →
               Bridge.CollisionFreeOn
-                (smtCellProofPreimages (actionKey gs.range.low.idx)
-                  (Runtime.hashBytes
-                    (actionLeafPreimage
-                      (StepVMCoherence.actionKindByte step.signedAction.action)
-                      step.signedAction.signer.toNat
-                      (StepVMCoherence.actionFieldsForL1
-                        step.signedAction.action)
-                      step.signedAction.sig))
-                  (Runtime.hashBytes
-                    (actionLeafPreimage trueKind trueSigner trueFields trueSig))
-                  actionProof trueProof
-                 ++ [actionLeafPreimage
-                       (StepVMCoherence.actionKindByte step.signedAction.action)
-                       step.signedAction.signer.toNat
-                       (StepVMCoherence.actionFieldsForL1
-                         step.signedAction.action)
-                       step.signedAction.sig,
-                     actionLeafPreimage trueKind trueSigner trueFields trueSig])
-                Runtime.hashBytes →
+                (actionLeafPreimage
+                    (StepVMCoherence.actionKindByte step.signedAction.action)
+                    step.signedAction.signer.toNat
+                    (StepVMCoherence.actionFieldsForL1 step.signedAction.action)
+                    step.signedAction.sig ::
+                  actionLeafPreimage trueKind trueSigner trueFields trueSig ::
+                  Runtime.hashBytes (actionLeafPreimage
+                    (StepVMCoherence.actionKindByte step.signedAction.action)
+                    step.signedAction.signer.toNat
+                    (StepVMCoherence.actionFieldsForL1 step.signedAction.action)
+                    step.signedAction.sig) ::
+                  Runtime.hashBytes (actionLeafPreimage trueKind trueSigner trueFields trueSig) ::
+                  (actionProofPreimages gs.range.low.idx (Runtime.hashBytes (actionLeafPreimage
+                    (StepVMCoherence.actionKindByte step.signedAction.action)
+                    step.signedAction.signer.toNat
+                    (StepVMCoherence.actionFieldsForL1 step.signedAction.action)
+                    step.signedAction.sig)) actionProof ++
+                    actionProofPreimages gs.range.low.idx
+                      (Runtime.hashBytes (actionLeafPreimage trueKind trueSigner trueFields trueSig)) trueProof))
+                (cutHash Runtime.hashBytes) →
               (∀ st : SignedAction, ∀ b : MultiBundle,
                 StepVMCoherence.actionKindByte st.action = trueKind →
                 st.signer.toNat = trueSigner →
@@ -602,8 +603,8 @@ def tests : List TestCase :=
         let _proof :
             ∀ (verify : PublicKey → ByteArray → Signature → Bool)
               (gs gs' : GameState) (step : KernelStep)
-              (actionProof : SmtCellProof)
-              (registryValue : ByteArray) (registryProof : SmtCellProof),
+              (actionProof : SmtMultiProof)
+              (registryValue : ByteArray) (registryProof : SmtMultiProof),
               gs.status = .inProgress →
               gs.range.isSingleStep →
               gs.pendingMidpoint = none →
@@ -613,7 +614,7 @@ def tests : List TestCase :=
               step.preStateCommit = gs.range.low.commit →
               step.l2LogIndex = gs.range.high.idx →
               kernelStepApply step = some gs.range.high.commit →
-              verifyStateCellProof gs.range.low.commit
+              verifyStateCell gs.range.low.commit
                 (.registry step.signedAction.signer) registryValue
                 registryProof = true →
               signatureAdmissible verify gs.deploymentId step registryValue
@@ -634,8 +635,8 @@ def tests : List TestCase :=
         let _proof :
             ∀ (verify : PublicKey → ByteArray → Signature → Bool)
               (gs gs' : GameState) (step : KernelStep)
-              (actionProof : SmtCellProof)
-              (registryValue : ByteArray) (registryProof : SmtCellProof) (computed : StateCommit),
+              (actionProof : SmtMultiProof)
+              (registryValue : ByteArray) (registryProof : SmtMultiProof) (computed : StateCommit),
               gs.status = .inProgress →
               gs.range.isSingleStep →
               gs.pendingMidpoint = none →
@@ -646,7 +647,7 @@ def tests : List TestCase :=
               step.l2LogIndex = gs.range.high.idx →
               kernelStepApply step = some computed →
               computed ≠ gs.range.high.commit →
-              verifyStateCellProof gs.range.low.commit
+              verifyStateCell gs.range.low.commit
                 (.registry step.signedAction.signer) registryValue
                 registryProof = true →
               signatureAdmissible verify gs.deploymentId step registryValue
@@ -673,8 +674,8 @@ def tests : List TestCase :=
             ∀ (truth : LogIndex → StateCommit)
               (verify : PublicKey → ByteArray → Signature → Bool)
               (gs gs' : GameState)
-              (step : KernelStep) (actionProof : SmtCellProof)
-              (registryValue : ByteArray) (registryProof : SmtCellProof),
+              (step : KernelStep) (actionProof : SmtMultiProof)
+              (registryValue : ByteArray) (registryProof : SmtMultiProof),
               gs.status = .inProgress →
               gs.range.isSingleStep →
               gs.pendingMidpoint = none →
@@ -686,7 +687,7 @@ def tests : List TestCase :=
               gs.turn = .sequencer →
               settlementDisagreement truth gs →
               kernelStepApply step = some (truth gs.range.high.idx) →
-              verifyStateCellProof gs.range.low.commit
+              verifyStateCell gs.range.low.commit
                 (.registry step.signedAction.signer) registryValue
                 registryProof = true →
               signatureAdmissible verify gs.deploymentId step registryValue
