@@ -92,7 +92,7 @@ def tests : List TestCase :=
         -- is on the frontier rather than beside it.
         let bundle := buildTerminateBundle exampleState exampleEntry
         assertEq
-          (expected := (multiFrontierOf exampleEntry.signedAction.action
+          (expected := (multiFrontierOf hashBytes exampleEntry.signedAction.action
              exampleEntry.signedAction.signer
              exampleState.bridge.nextWdId).length)
           (actual := bundle.openedCells.length)
@@ -199,7 +199,7 @@ def tests : List TestCase :=
         -- deduplicated, since a pre-root multiproof opens each cell
         -- once however many times the step writes it.
         assertEq
-          (expected := (multiFrontierOf entry.signedAction.action
+          (expected := (multiFrontierOf hashBytes entry.signedAction.action
              entry.signedAction.signer es.bridge.nextWdId).length)
           (actual := bundle.openedCells.length)
           "depositWithFee bundle opens exactly the frontier"
@@ -230,7 +230,7 @@ def tests : List TestCase :=
           (actual := some bundle.expectedPostCommit.toList)
           "expectedPostCommit = the published post-root for topUpActionBudget"
         assertEq
-          (expected := (multiFrontierOf entry.signedAction.action
+          (expected := (multiFrontierOf hashBytes entry.signedAction.action
              entry.signedAction.signer es.bridge.nextWdId).length)
           (actual := bundle.openedCells.length)
           "topUpActionBudget bundle opens exactly the frontier"
@@ -303,7 +303,7 @@ def tests : List TestCase :=
         -- names a duplicated cell twice and the policy not at all.
         let _proof : ∀ (es : ExtendedState) (entry : LogEntry) (idx : Nat),
             (buildTerminateBundle es entry idx).openedCells.map Prod.fst
-              = multiFrontierOf entry.signedAction.action
+              = multiFrontierOf hashBytes entry.signedAction.action
                   entry.signedAction.signer es.bridge.nextWdId :=
           fun es entry idx => buildTerminateBundle_openedCells_tags es entry idx
         assert true "API exists"

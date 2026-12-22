@@ -4,9 +4,8 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
-import {CBEEncode} from "src/lib/CBEEncode.sol";
 import {LogChain} from "src/lib/LogChain.sol";
-import {SmtCellVerifier} from "src/lib/SmtCellVerifier.sol";
+import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 
 /// @title ActionsRoot
 /// @notice The batch actions-root tree (Workstream SB): one sparse-
@@ -16,10 +15,9 @@ import {SmtCellVerifier} from "src/lib/SmtCellVerifier.sol";
 ///         the ONE disputed action by inclusion proof instead of the
 ///         chain folding one commitment per action.
 ///
-/// @dev    **The tree is the cell-SMT family verbatim** — the same
-///         depth-256 walk, the same `bitmask ‖ siblings` wire, the
-///         same CBE leaf pre-image, verified by the existing
-///         `SmtCellVerifier` — instantiated at `K = V = bytes32`:
+/// @dev    **The tree is the state tree's**: an action opens with the
+///         one-cell case of the proof that opens state cells
+///         (`SmtMultiVerifier`), at
 ///
 ///           * key   = `keccak256("knomosis.actionsRoot" ‖ uint64BE n)`
 ///             (the `smtCellKey` recipe over the absolute log index),
@@ -50,7 +48,7 @@ library ActionsRoot {
     /// @notice The SMT key of absolute log index `n`:
     ///         `keccak256(domain ‖ uint64BE n)`.  Derived on-chain from
     ///         the index — never accepted from calldata — exactly as
-    ///         `StepVMMerkle.deriveCellSmtKey` derives cell keys.
+    ///         `StepWrites.cellKey` derives cell keys.
     ///         Mirrors Lean `ActionsRoot.actionKey`.
     function actionKey(uint64 n) internal pure returns (bytes32) {
         return keccak256(abi.encodePacked(ACTION_KEY_DOMAIN, n));
@@ -58,9 +56,9 @@ library ActionsRoot {
 
     /// @notice The 32-byte leaf commit of one signed action:
     ///         `keccak256(kind ‖ uint64BE signer ‖ fields ‖ sig)`.
-    ///         Extends `LogChain.actionCommit` (the unsigned triple)
-    ///         by the signature suffix.  Mirrors Lean
-    ///         `ActionsRoot.actionLeafValue`.
+    ///         Mirrors Lean `ActionsRoot.actionLeafValue`.  The kind
+    ///         and the signer are fixed-width and the signature is 65
+    ///         bytes, so the packed pre-image splits one way.
     ///
     /// @dev    The signature is HASHED, not verified — on-chain
     ///         signature is VERIFIED separately at terminate
@@ -82,33 +80,22 @@ library ActionsRoot {
             abi.encodePacked(actionKind, signer, actionFields, actionSig));
     }
 
-    /// @notice Verify that `commit` is batch index `n`'s leaf under
-    ///         `root`.  Mirrors Lean `ActionsRoot.verifyActionProof`:
-    ///         a thin instantiation of the cell-proof walk at
-    ///         `K = V = bytes32`, deliberately present-leaf-only —
-    ///         every index inside a batch carries exactly one action,
-    ///         so there is no absent case for an honest submission to
-    ///         need.
+    /// @notice Whether `commit` opens as batch index `n`'s leaf under
+    ///         `root`.  Mirrors Lean `ActionsRoot.verifyActionProof`.
+    ///         Every index inside a batch carries exactly one action, so
+    ///         there is no absent case.
     ///
-    /// @dev    Non-reverting: a malformed proof is `false`, matching
-    ///         `SmtCellVerifier.verifyCellProof`'s single-verdict
-    ///         contract.
+    /// @dev    A proof of the wrong shape reverts in the walk.
     function verifyActionInclusion(
         bytes32 root,
         uint64 n,
         bytes32 commit,
-        bytes calldata proofData
+        SmtMultiVerifier.Proof calldata proof
     ) internal pure returns (bool) {
-        bytes memory key = abi.encodePacked(actionKey(n));
-        return SmtCellVerifier.verifyCellProof(
-            root,
-            key,
-            bytes.concat(
-                CBEEncode.bytesValue(key),
-                CBEEncode.bytesValue(abi.encodePacked(commit))
-            ),
-            proofData
-        );
+        bytes32 key = actionKey(n);
+        bytes32 leaf =
+            SmtMultiVerifier.leafHash(key, keccak256(abi.encodePacked(commit)));
+        return SmtMultiVerifier.rootOf(key, leaf, proof) == root;
     }
 
     /// @notice The genesis chain seed the constructor-written anchor

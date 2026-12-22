@@ -11,7 +11,7 @@
 LegalKernel.Runtime.Snapshot — state snapshot + incremental log shipping.
 
 Phase 5 WU 5.12.  Snapshots let new replicas (or recovering nodes
-that fell behind) start from a recent state hash and apply only
+that fell behind) start from a recent state root and apply only
 subsequent log entries, rather than replaying the entire history
 from genesis.  This is the production deployment story: as the log
 grows from megabytes to gigabytes, replay-from-genesis becomes
@@ -44,6 +44,7 @@ diagnostic problem) but cannot violate any kernel invariant.
 
 import LegalKernel.Authority.SignedAction
 import LegalKernel.Encoding.State
+import LegalKernel.Runtime.CommittedState
 import LegalKernel.Runtime.Hash
 import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.Replay
@@ -59,7 +60,9 @@ open LegalKernel.Encoding
 A `Snapshot` carries everything a fresh replica needs to resume
 processing without replaying from genesis:
 
-  * `stateHash`     — the hash of the snapshotted `ExtendedState`.
+  * `stateHash`     — the state root (`commitExtendedState`) of the
+                       snapshotted `ExtendedState`: the hash a log
+                       entry records, and the root submitted to L1.
                        Lets the replica verify the snapshot bytes
                        are the ones it expected.
   * `encodedState`  — the canonical CBE bytes of the
@@ -82,7 +85,7 @@ processing without replaying from genesis:
     hash, and then replays only `[logIndex, …)` from the canonical
     log.  Genesis Plan §13.2 / Phase 5 WU 5.12. -/
 structure Snapshot where
-  /-- Hash of the snapshotted state.  Replica integrity check. -/
+  /-- State root of the snapshotted state.  Replica integrity check. -/
   stateHash    : ContentHash
   /-- CBE-encoded `ExtendedState` bytes. -/
   encodedState : ByteArray
@@ -131,17 +134,17 @@ instance instEncodableSnapshot : Encodable Snapshot where
 /-- Take a snapshot of the current `(state, predecessorHash,
     logIndex)`.  Returns the snapshot record; the caller persists
     it via `IO.FS.writeBinFile` or similar. -/
-def takeSnapshot (state : ExtendedState) (seedHash : ContentHash)
+def takeSnapshot (cs : CommittedState) (seedHash : ContentHash)
     (logIndex : Nat) : Snapshot :=
-  { stateHash    := hashEncodable state
-  , encodedState := Encodable.encodeBytes (T := ExtendedState) state
+  { stateHash    := cs.root
+  , encodedState := Encodable.encodeBytes (T := ExtendedState) cs.state
   , logIndex     := logIndex
   , seedHash     := seedHash }
 
 /-! ## Restoring from a snapshot
 
 `restoreSnapshot` decodes the snapshot's `encodedState` field and
-verifies that its hash matches `stateHash`.  Failure indicates
+verifies that its state root matches `stateHash`.  Failure indicates
 either a corrupt snapshot file or a mismatched hash function (e.g.
 the snapshot was produced by a build that used BLAKE3 but the
 restore is happening on a build that uses FNV-1a-64). -/
@@ -152,7 +155,7 @@ inductive SnapshotError where
       `ExtendedState`.  Indicates a corrupt snapshot or schema
       mismatch. -/
   | decode (e : DecodeError)
-  /-- The decoded state's hash does not match the snapshot's
+  /-- The decoded state's root does not match the snapshot's
       recorded `stateHash`.  Indicates either snapshot tampering
       or a hash-function mismatch between snapshot creator and
       consumer. -/
@@ -160,13 +163,15 @@ inductive SnapshotError where
   deriving Repr
 
 /-- Restore a snapshot to a usable `(state, seedHash, logIndex)`
-    triple.  Verifies the state hash before returning. -/
+    triple, the state with its tree.  Verifies the state root before
+    returning. -/
 def restoreSnapshot (snap : Snapshot) :
-    Except SnapshotError (ExtendedState × ContentHash × Nat) :=
+    Except SnapshotError (CommittedState × ContentHash × Nat) :=
   match Encodable.decodeAllBytes (T := ExtendedState) snap.encodedState with
   | .ok state =>
-    if (hashEncodable state).toList = snap.stateHash.toList then
-      .ok (state, snap.seedHash, snap.logIndex)
+    let cs := CommittedState.of state
+    if cs.root = snap.stateHash then
+      .ok (cs, snap.seedHash, snap.logIndex)
     else
       .error .hashMismatch
   | .error e => .error (.decode e)

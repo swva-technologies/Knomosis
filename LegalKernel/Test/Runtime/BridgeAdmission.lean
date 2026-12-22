@@ -115,8 +115,8 @@ def es0 : ExtendedState :=
 
 /-- Build a `RuntimeState` with the test fixture pre-populated. -/
 def mkRuntimeState (path : System.FilePath) : RuntimeState :=
-  { policy       := policy
-  , state        := es0
+  { CommittedState.of es0 with
+    policy       := policy
   , prevHash     := zeroHash
   , logIndex     := 0
   , logPath      := path

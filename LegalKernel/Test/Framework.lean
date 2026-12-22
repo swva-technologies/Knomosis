@@ -26,12 +26,19 @@ top of it so that fresh-state construction lives in exactly one place.
 -/
 
 import LegalKernel.Kernel
+import LegalKernel.Runtime.Hash
 
 namespace LegalKernel.Test
 
 /-- The empty deployment state: no resource has any actor balance.
     Every `getBalance _ _` query against `emptyState` returns `0`. -/
 def emptyState : LegalKernel.State := { balances := ∅ }
+
+/-- The hash of a value's canonical encoding.  Suites compare states by
+    it when they check more than the state root shows. -/
+def hashEncodable {T : Type} [LegalKernel.Encoding.Encodable T] (v : T) :
+    LegalKernel.Runtime.ContentHash :=
+  LegalKernel.Runtime.hashStream (LegalKernel.Encoding.Encodable.encode v)
 
 /-- A single named test.  `body` is `IO Unit` so it can call any
     of the `assert*` helpers below; the runner catches `IO.userError`

@@ -8,20 +8,13 @@
 -/
 
 /-
-LegalKernel.FaultProof.Cell — `CellTag`, `CellProof`,
-`CellProofBundle` (Workstream H §12 / WUs H.3.1 + H.3.2).
+LegalKernel.FaultProof.Cell: `CellTag`, the cells of a state
+(Workstream H §12 / WU H.3.1).
 
-The L1 step VM (`KnomosisStepVM`) doesn't have access to the full
-`ExtendedState`; it only holds the 32-byte top-level state
-commitment.  When the bisection game narrows to a single disputed
-step, the responding party supplies cell proofs (`CellProof`s)
-for every cell the step reads or writes; the L1 contract verifies
-the proofs against the committed root and uses the cell values as
-inputs to the step function.
-
-This module defines the per-cell proof shapes consumed by both
-the Lean-side `kernelStepApply` (WU H.1.2) and the Solidity-side
-`KnomosisStepVM.executeStep`.
+The L1 step VM does not hold the `ExtendedState`, only the 32-byte
+state commitment.  When the bisection game narrows to a single disputed
+step, the responding party opens every cell the step writes against
+that commitment (`MultiProof.lean`), and a `CellTag` names each one.
 
 **Granularity rationale (WU H.3 design notes).**  Cells are tagged
 by their logical sub-state + key:
@@ -34,25 +27,6 @@ by their logical sub-state + key:
   * `bridgeConsumed d` — whether L1 deposit `d` has been credited.
   * `bridgePending wd` — pending L2→L1 withdrawal `wd`'s payload.
   * `bridgeNextWdId`  — the next-withdrawal-id counter.
-
-**Proof design (witness-state-bearing).**  `CellProof` carries a
-*witness* `ExtendedState` plus the cell tag and value.  Verification
-re-commits the witness state and checks that (a) the recommitted
-hash equals the public commit and (b) the witness state has the
-claimed cell value at the claimed tag.  Under collision-freeness of
-`hashBytes` on the commitment chain's pre-images, that witness state
-is the unique one behind the commit, up to extensional equality.
-
-This design is **mathematically equivalent to a Sparse Merkle
-Tree** for soundness purposes — the SMT version optimises the L1
-gas cost (the witness state expands to its full encoded byte
-sequence; the SMT version only sends `O(log N)` siblings).  Both
-forms now ship side-by-side: the witness-state form (this
-module) is the simpler reference; the SMT form
-(`LegalKernel/FaultProof/Smt.lean`) is gas-efficient and used by
-L1 deployments.  Deployments select the form via the
-`KnomosisStateRootSubmission` parameter set; both have full Lean
-soundness proofs under collision-freeness of `hashBytes` on the pre-images below.
 
 This module is **not** part of the trusted computing base.  Bugs
 here would only affect the deployment-side fault-proof tooling;
@@ -87,7 +61,7 @@ abbrev StateCommit : Type := ByteArray
 
 /-! ## `CellTag` (§12.1.4) -/
 
-/-- The tag identifying which sub-state + cell key a `CellProof`
+/-- The tag identifying which sub-state + cell key an opening
     references.  Each variant maps to exactly one of the five
     sub-state SMTs (the kernel's inner `BalanceMap` tree, the
     nonce ledger, the key registry, the local-policies table,
@@ -210,138 +184,6 @@ def CellTag.flatKey (t : CellTag) : Nat × Nat × Nat :=
   let (a, b) := t.keyParts
   (t.kindIndex, a, b)
 
-
-/-! ## `CellProof` (§12.1.4)
-
-The proof carries a *witness* `ExtendedState` from which the
-verifier can recompute the top-level commit and the cell at the
-claimed tag.  Under collision-freeness of `hashBytes` on the pre-images below, the witness state
-is unique up to extensional equality, so a verifying proof
-authoritatively binds the cell value to the public commit.
-
-Production deployments may upgrade `CellProof` to a Merkle-path
-form (per Workstream-D's SMT pattern) for L1 gas optimisation;
-the soundness arguments lift transparently.  The first-pass
-implementation prioritises mathematical clarity over gas. -/
-
-/-- A proof witnessing that a single cell of the `ExtendedState`
-    has a particular value at the committed root.
-
-    `cellTag` identifies the cell.  `cellValue` is the cell's
-    canonical CBE-encoded value.  `witnessState` is the underlying
-    `ExtendedState` from which the verifier recommits and reads
-    the cell.
-
-    The verifier (`verifyCellProof`) checks:
-      1. `commitExtendedState witnessState = committed root`
-      2. `getCellValue witnessState cellTag = cellValue`
-
-    Under collision-freeness of `hashBytes` on the pre-images below, condition 1 plus
-    `commitExtendedState`'s injectivity (theorem #220) makes the
-    `witnessState` unique up to extensional equality, so the
-    verifier authoritatively binds `cellValue` to the public
-    commit. -/
-structure CellProof where
-  /-- Which cell is being witnessed. -/
-  cellTag       : CellTag
-  /-- The cell's value at the committed root. -/
-  cellValue     : ByteArray
-  /-- The witness state from which the verifier can recompute
-      the commitment and read the cell. -/
-  witnessState  : ExtendedState
-  /-- The SMT opening for this cell, in the L1 wire format:
-      `bitmask(32 bytes) || siblings(N × 32 bytes)`.
-
-      **No default.**  It carried `:= ByteArray.empty` briefly, and
-      that is exactly the shape that lets an opening go missing without
-      anyone noticing: two of the cross-stack corpus's bulk builders
-      inherited the default and published proofs with no opening at
-      all, which the shape check caught and nothing else would have.
-      A field every construction site must state is a field no site can
-      forget.
-
-      Empty is still a representable value, and an honest one — it says
-      "this proof carries no opening" — but it is now a written choice
-      rather than the path of least resistance.  It is not a valid
-      opening for a populated tree (it would encode "every sibling is
-      the canonical empty sub-tree"), so it fails L1 intake rather than
-      passing with a hole. -/
-  proofData     : ByteArray
-  deriving Repr
-
-/-- A bundle of cell proofs covering every cell read/written by
-    one step.  The bundle's contents are a function of the action
-    variant (per WU H.1.4): each constructor declares which cells
-    it touches, and the bundle includes a `CellProof` for each. -/
-structure CellProofBundle where
-  /-- The proofs in canonical order (per the action variant's
-      `Action.requiredCells` declaration in WU H.1.4). -/
-  proofs : List CellProof
-  deriving Repr
-
-/-! ## Helpers -/
-
-/-- The empty cell-proof bundle. -/
-def CellProofBundle.empty : CellProofBundle := { proofs := [] }
-
-/-- Append a cell proof to a bundle. -/
-def CellProofBundle.push (b : CellProofBundle) (p : CellProof) :
-    CellProofBundle :=
-  { proofs := b.proofs ++ [p] }
-
-/-- The size of a cell-proof bundle. -/
-def CellProofBundle.size (b : CellProofBundle) : Nat :=
-  b.proofs.length
-
-/-! ## Smoke checks -/
-
-example : CellProofBundle.empty.size = 0 := rfl
-
-/-! ## SMT cell-proof re-exports (Workstream SC.1)
-
-The SMT cell-proof scheme ships in
-`LegalKernel/FaultProof/Smt.lean` as the gas-efficient
-alternative to the witness-state form defined above.  Both
-forms ship side-by-side; deployments choose via the
-`KnomosisStateRootSubmission` parameter set.
-
-The re-exports below give a `Cell.*` namespace alias for the
-SMT surface so consumers can stay within the `Cell` namespace
-when using either form. -/
-
-namespace Cell
-
-/-- Re-export: SMT cell proof (`LegalKernel.FaultProof.SmtCellProof`). -/
-abbrev SmtProof := SmtCellProof
-
-/-- Re-export: SMT cell-proof verifier
-    (`LegalKernel.FaultProof.verifySmtCellProof`). -/
-abbrev smtVerify := @verifySmtCellProof
-
-/-- Re-export: SMT cell-proof soundness theorem
-    (`LegalKernel.FaultProof.smtCellProof_sound_under_collision_free`).
-    Documents the operational binding property: under
-    collision-freeness of `hashBytes` on the proofs' own hash
-    pre-images, the verifier accepts at most one value per
-    `(root, key)` pair. -/
-theorem smtSound
-    {K V : Type} [BitsKey K]
-    [LegalKernel.Encoding.Encodable K] [LegalKernel.Encoding.Encodable V]
-    (hVInj : Function.Injective
-                (LegalKernel.Encoding.Encodable.encode :
-                  V → LegalKernel.Encoding.Stream))
-    (root : ByteArray) (key : K) (v₁ v₂ : V)
-    (proof₁ proof₂ : SmtCellProof)
-    (h_cf : Bridge.CollisionFreeOn
-      (smtCellProofPreimages key v₁ v₂ proof₁ proof₂)
-      LegalKernel.Runtime.hashBytes)
-    (h_verify₁ : verifySmtCellProof root key v₁ proof₁ = true)
-    (h_verify₂ : verifySmtCellProof root key v₂ proof₂ = true) :
-    v₁ = v₂ :=
-  smtCellProof_sound_under_collision_free hVInj root key v₁ v₂
-    proof₁ proof₂ h_cf h_verify₁ h_verify₂
-
-end Cell
 
 end FaultProof
 end LegalKernel

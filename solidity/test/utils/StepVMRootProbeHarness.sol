@@ -3,6 +3,7 @@ pragma solidity ^0.8.36;
 
 import {CrossCheckFramework} from "test/CrossCheck/Framework.t.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
+import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 
 /// @title StepVMRootProbeHarness
 /// @notice Shared loaders for the `multiProofGoldens` corpus column —
@@ -92,8 +93,7 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
         uint64 signer;
         uint256 logIndex;
         KnomosisStepVMRoot.OpenedCell[] cells;
-        bytes gapMask;
-        bytes siblings;
+        SmtMultiVerifier.Proof proof;
         /// @dev F-A: the signer's pre-state nonce and registry cell +
         ///      its opening against the pre-root.  The step VM itself
         ///      does not read these — the SIGNATURE gate lives in the
@@ -101,7 +101,7 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
         ///      consumer needs no second loader.
         uint64 signerNonce;
         bytes registryValue;
-        bytes registryProof;
+        SmtMultiVerifier.Proof registryProof;
     }
 
     /// @notice Load a probe's published inputs.
@@ -118,14 +118,13 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
             signer: uint64(vm.parseJsonUint(raw, string.concat(base, ".signerNat"))),
             logIndex: vm.parseJsonUint(raw, string.concat(base, ".l2LogIndex")),
             cells: loadOpenedCells(raw, base),
-            gapMask: probeGapMask(raw, base),
-            siblings: probeSiblings(raw, base),
+            proof: loadTreeProof(raw, string.concat(base, ".proof")),
             signerNonce: uint64(
                 vm.parseJsonUint(raw, string.concat(base, ".signerNonceNat"))),
             registryValue:
                 vm.parseJsonBytes(raw, string.concat(base, ".registryValueHex")),
             registryProof:
-                vm.parseJsonBytes(raw, string.concat(base, ".registryProofHex"))
+                loadTreeProof(raw, string.concat(base, ".registryProof"))
         });
     }
 
@@ -145,28 +144,9 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
                 input.signer,
                 input.logIndex,
                 input.cells,
-                input.gapMask,
-                input.siblings
+                input.proof
             )
         );
-    }
-
-    /// @notice The probe's published gap mask.
-    function probeGapMask(string memory raw, string memory base)
-        internal
-        pure
-        returns (bytes memory)
-    {
-        return vm.parseJsonBytes(raw, string.concat(base, ".gapMaskHex"));
-    }
-
-    /// @notice The probe's published sibling region.
-    function probeSiblings(string memory raw, string memory base)
-        internal
-        pure
-        returns (bytes memory)
-    {
-        return vm.parseJsonBytes(raw, string.concat(base, ".siblingsHex"));
     }
 
     /// @notice The probe's published pre-state root.

@@ -8,8 +8,7 @@
 -/
 
 import LegalKernel.Test.Framework
-import LegalKernel.FaultProof.Commit
-import LegalKernel.FaultProof.Observer
+import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.StepVMCoherence
 import LegalKernel.FaultProof.TerminateBundle
 
@@ -146,8 +145,10 @@ def json_has_snake_case_fields : IO Unit := do
     "\"signer\"",
     "\"expected_post_commit_hex\"",
     "\"opened_cells\"",
+    "\"proof\"",
     "\"gap_mask_hex\"",
-    "\"siblings_hex\""
+    "\"siblings_hex\"",
+    "\"witnesses_hex\""
   ]
   for field in requiredFields do
     let parts := json.splitOn field
@@ -165,6 +166,7 @@ def json_has_snake_case_fields : IO Unit := do
     "\"gapMask\"",
     "\"gapMaskHex\"",
     "\"siblingsHex\"",
+    "\"witnessesHex\"",
     "\"cellProofs\""
   ]
   for field in forbiddenFields do
@@ -244,13 +246,9 @@ def json_byte_pinning_revoke_local_policy : IO Unit := do
     throw (IO.userError
       s!"revokeLocalPolicy JSON byte-pinning failed.\n  Expected prefix: {expectedPrefix}\n  Actual:          {json}")
 
-/-- The JSON envelope has exactly the 6 documented top-level
-    fields (fixture_id, action_kind, action_fields_hex,
-    signer, expected_post_commit_hex, cell_proofs).  Counting
-    the `":` separators (where `"` is a field-name terminator)
-    in the TOP-LEVEL object excluding nested cell-proof
-    objects.  A maintainer adding a 7th field would silently
-    slip into production wire traffic otherwise. -/
+/-- Each documented top-level key of an unbound bundle appears exactly
+    once, and each proof key once per proof: the opened cells' and the
+    registry cell's. -/
 def json_top_level_fields_each_appear_once : IO Unit := do
   -- `revokeLocalPolicy` gives the narrowest frontier this suite can
   -- build; even then the policy, registry and nonce cells are opened,
@@ -260,11 +258,6 @@ def json_top_level_fields_each_appear_once : IO Unit := do
       action := .revokeLocalPolicy } }
   let bundle := buildTerminateBundle exampleState entry
   let json := formatTerminateBundleJson "log[0]" bundle
-  -- The top-level object has six field-name keys, each
-  -- starting with the pattern `"<name>":`.  Count by
-  -- searching for the closing `":` of each top-level key.
-  -- We use a defensive count by searching for the literal
-  -- field names with the `":` boundary.
   let topLevelKeys := [
     "\"fixture_id\":",
     "\"action_kind\":",
@@ -272,19 +265,21 @@ def json_top_level_fields_each_appear_once : IO Unit := do
     "\"signer\":",
     "\"expected_post_commit_hex\":",
     "\"opened_cells\":",
-    "\"gap_mask_hex\":",
-    "\"siblings_hex\":",
+    "\"proof\":",
     -- Workstream F-A: the signer's registry cell and its opening
     -- against the pre-root, which the L1 resolves the signing key
     -- from before verifying the committed signature.
     "\"registry_value_hex\":",
-    "\"registry_proof_hex\":"
+    "\"registry_proof\":"
   ]
   for key in topLevelKeys do
     let parts := json.splitOn key
     unless parts.length = 2 do
       throw (IO.userError
         s!"top-level key {key} should appear exactly once, found {parts.length - 1}: {json}")
+  for key in ["\"gap_mask_hex\":", "\"siblings_hex\":", "\"witnesses_hex\":"] do
+    unless (json.splitOn key).length = 3 do
+      throw (IO.userError s!"proof key {key} should appear once per proof: {json}")
 
 /-- Workstream F-A: the exported registry opening is REAL — it
     verifies against the bundle's own pre-state root, for both a
@@ -298,7 +293,7 @@ def registry_opening_verifies_against_preRoot : IO Unit := do
   let bundle := buildTerminateBundle exampleState exampleEntry
   let signer := exampleEntry.signedAction.signer
   let preRoot := commitExtendedState exampleState
-  unless verifyStateCellProof preRoot (.registry signer)
+  unless verifyStateCell LegalKernel.Runtime.hashBytes preRoot (.registry signer)
       bundle.registryValue bundle.registryProof do
     throw (IO.userError
       "the exported registry opening does not verify against the pre-root")
@@ -311,7 +306,7 @@ def registry_opening_verifies_against_preRoot : IO Unit := do
   let unregRoot := commitExtendedState unregState
   unless unregBundle.registryValue.size = 0 do
     throw (IO.userError "the unregistered signer's cell should be absent")
-  unless verifyStateCellProof unregRoot (.registry signer)
+  unless verifyStateCell LegalKernel.Runtime.hashBytes unregRoot (.registry signer)
       unregBundle.registryValue unregBundle.registryProof do
     throw (IO.userError
       "the absent registry cell's opening does not verify against the pre-root")

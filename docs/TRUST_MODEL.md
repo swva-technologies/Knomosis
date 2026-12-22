@@ -64,8 +64,7 @@ same discipline.
 | You trust | Why, today | Removed by |
 |---|---|---|
 | **That the first challenger is honest** | The dispute game is single-challenger: one game per root.  A spoiler can open the game on a false root and play it badly, locking out an honest challenger.  Until DG ships, one honest observer is not enough. | RF.3 (every settled root is true if one watcher acts in time), DG.1a–DG.1b (anyone deletes a false claim in one transaction, with no game to lock), DG.5 (permanent attack suite) |
-| **That the one-step verifier is sound** | `stepMultiFold_eq_commit_post` proves completeness (the honest bundle reaches the honest root); soundness enters `anchored_challenger_wins` as the hypothesis `h_truthful`, which nothing discharges. | VS (`verifierPostRootMulti_sound`, no soundness hypothesis) |
-| **That every admitted action was admissible** | Terminate adjudicates execution, not admission: an inadmissible action in a committed batch is not adjudicated as a no-op on L1. | AD (a user-signed `mint` in a committed batch adjudicates as a no-op on all three stacks) |
+| **That every admitted action was admissible** | Terminate adjudicates execution, not admission: an inadmissible action in a committed batch is not adjudicated as a no-op on L1.  The settlement theorems (`anchored_challenger_wins`, `honest_sequencer_wins`) therefore assume the disputed entry was admitted (`h_admitted`). | AD (a user-signed `mint` in a committed batch adjudicates as a no-op on all three stacks) |
 | **That no committed action makes the step verifier revert** | An unknown or unsupported action kind, fields of the wrong length and a signature that is not 65 bytes make the L1 step verifier revert instead of doing nothing, so a step over such an action cannot be settled on its merits (register REM-07). | AD.2c (every slot has a result, in one total function), AD.6 (its mirrors), MV.2 (a verdict on every input, proved) |
 
 ## Code and mirrors
@@ -73,7 +72,6 @@ same discipline.
 | You trust | Why, today | Removed by |
 |---|---|---|
 | **Hand-written Solidity and Rust mirrors** | The L1 verifier and the Rust runtime re-implement the Lean model by hand.  `executeStepToRootMulti` is checked against Lean on twenty corpus probes; no mirror is proved equal to its Lean specification. | MX (generated differential corpus over every adjudicable kind), MV.1 (the step derivations proved equal to their Lean specification; required for M4), MV.2 (the whole refutation path) and MV.3 (the claim chain, inbox, payout, sale and exit), both required for M5 |
-| **That the SMT core's theorems are stated once for any hash** | `hashBytes` is opaque (HP.1), so every hash-conditioned theorem already holds for keccak-256; but the SMT walk, roots and keys are still defined over `hashBytes` itself rather than an explicit `H`, so the verifier proofs VS and RF build on are not yet stated once over an arbitrary 32-byte hash. | HP.4a (generic layer), HP.4b (generic restatement, after SP1 review) |
 | **The Lean compiler and the extern shims** | Proofs are about the Lean terms; the binary is what the Lean compiler emits plus the C/Rust adaptors behind `@[extern]` (`knomosis_verify_ecdsa`, the keccak hash).  `hash-check` / `verify-check` and `scripts/verify_release_crypto.sh` check that the production adaptors are linked; nothing proves the compiler or the adaptors correct. | Named assumption; stays (plan §15.1) |
 | **The Rust host, gateway, indexer and observer** | They are tested, not verified. | Named assumption; stays (plan §15.1) |
 

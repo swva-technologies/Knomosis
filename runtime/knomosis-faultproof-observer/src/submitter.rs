@@ -56,7 +56,7 @@
 use sha3::{Digest, Keccak256};
 
 use crate::game::StateCommit;
-use crate::strategy::HonestMove;
+use crate::strategy::{HonestMove, TerminateBundle, TreeProof};
 
 /// The four method selectors the observer calls on the L1 game
 /// contract.  Selector = first 4 bytes of `keccak256(signature)`.
@@ -66,83 +66,46 @@ pub enum MethodSelector {
     SubmitMidpoint,
     /// `respondToMidpoint(uint256 gameId, bool agree)`.
     RespondToMidpoint,
-    /// MINIMUM-FORM `terminateOnSingleStep(uint256 gameId, bytes32 claimedPostCommit)`.
-    /// **This selector does NOT match the deployed contract's
-    /// full signature.**  Use [`Self::TerminateOnSingleStepFull`]
-    /// for production calldata.  Kept for integration smoke tests
-    /// that exercise the minimum encoding path.
-    TerminateOnSingleStep,
-    /// **FULL-FORM** `terminateOnSingleStep(uint256, uint8, bytes, uint64, CellOpening, CellOpening[])`.
-    /// This is the production contract's actual signature — the
-    /// fields are `(gameId, actionKind, actionFields, signer,
-    /// cellProofs)`.  Use this selector for any calldata the observer
-    /// broadcasts to L1.
+    /// `terminateOnSingleStep(uint256 gameId, uint8 actionKind, …)`.
     ///
     /// There is no `claimedPostCommit` argument: the contract computes
     /// the post-commit from the step and compares it against the
-    /// on-chain `g.high.commit`, so the claim is not the caller's to
-    /// make.
-    TerminateOnSingleStepFull,
+    /// on-chain `g.high.commit`.
+    TerminateOnSingleStep,
     /// `claimTimeout(uint256 gameId)`.
     ClaimTimeout,
 }
 
 impl MethodSelector {
-    /// The canonical Solidity method signature.  We deliberately
-    /// emit the **minimum** signature for `terminateOnSingleStep`
-    /// because the full version requires per-action calldata
-    /// + cell proofs that come from a separate (Lean subprocess)
-    ///   pipeline.  The selector returned here is for the form
-    ///   `terminateOnSingleStep(uint256, bytes32)` — useful for
-    ///   integration smoke tests but NOT what the production
-    ///   contract dispatches on.
+    /// The canonical Solidity method signature, pinned against the
+    /// compiled ABI by `runtime/tests/cross-stack/method_selectors.json`.
     #[must_use]
     pub const fn signature(self) -> &'static str {
         match self {
             Self::SubmitMidpoint => "submitMidpoint(uint256,bytes32)",
             Self::RespondToMidpoint => "respondToMidpoint(uint256,bool)",
-            Self::TerminateOnSingleStep => "terminateOnSingleStep(uint256,bytes32)",
-            // Full-form Solidity signature (per
-            // `solidity/src/contracts/KnomosisFaultProofGame.sol`):
             // `terminateOnSingleStep(uint256 gameId, uint8 actionKind,
             //                        bytes actionFields, uint64 signer,
-            //                        bytes actionSig, bytes actionProof,
-            //                        OpenedCell[] opened,
-            //                        bytes gapMask, bytes siblings)`
-            // `KnomosisStepVMRoot::OpenedCell`'s canonical ABI tuple is
-            // `(uint8, uint256, uint256, bytes)`: the cell's identity
-            // and its proven PRE-state value.
+            //                        bytes actionSig, Proof actionProof,
+            //                        OpenedCell[] opened, Proof proof,
+            //                        bytes registryValue,
+            //                        Proof registryProof)`
             //
-            // `actionSig` + `actionProof` are the BATCH BINDING
-            // (Workstream SB ruling R7): the disputed action's fixed
-            // 65-byte signature — the leaf commit hashes it — and the
-            // SMT inclusion wire (`bitmask(32) ‖ siblings`) opening
-            // the leaf at the disputed step's index under the batch
-            // record's actions root.  Without them the contract
-            // reverts `ActionNotInBatch` before the step VM runs.
+            // `OpenedCell` is `(uint8, uint256, uint256, bytes)`: the
+            // cell's identity and its proven PRE-state value.  `Proof`
+            // is `SmtMultiVerifier::Proof`, `(bytes gapMask, bytes32[]
+            // siblings, (bytes32, bytes32)[] witnesses)`.
             //
-            // **The per-opening path is gone**, and its absence is the
-            // point.  The bundle is a DEDUPLICATING PRE-ROOT
-            // MULTIPROOF: every cell is opened against the same root,
-            // so they share one `gapMask` + `siblings` pair instead of
-            // carrying a 256-level path each, and a cell written twice
-            // appears once.  The budget-policy cell is in `opened` on
-            // every step, because the epoch may advance.
-            //
-            // There is NO trailing `bytes32 claimedPostCommit`.  An
-            // earlier form spelled one, which changed the 4-byte
-            // selector — so every honest terminate reverted with an
-            // unknown-selector fallback and the observer could not win
-            // a game it had correctly bisected.  The contract
-            // adjudicates against the on-chain `g.high.commit` rather
-            // than against a claim the caller supplies, so the Rust
-            // side moves, not the contract.
-            //
-            // This string is pinned against the COMPILED ABI by
-            // `runtime/tests/cross-stack/method_selectors.json`, so a
-            // signature drift breaks the build rather than the game.
-            Self::TerminateOnSingleStepFull => {
-                "terminateOnSingleStep(uint256,uint8,bytes,uint64,bytes,bytes,(uint8,uint256,uint256,bytes)[],bytes,bytes,bytes,bytes)"
+            // `actionSig` and `actionProof` open the disputed action
+            // under the batch record's actions root; `opened` and
+            // `proof` open the step's cells under the pre-state root;
+            // the last two open the signer's registry cell there.
+            Self::TerminateOnSingleStep => {
+                "terminateOnSingleStep(uint256,uint8,bytes,uint64,bytes,\
+                 (bytes,bytes32[],(bytes32,bytes32)[]),\
+                 (uint8,uint256,uint256,bytes)[],\
+                 (bytes,bytes32[],(bytes32,bytes32)[]),bytes,\
+                 (bytes,bytes32[],(bytes32,bytes32)[]))"
             }
             Self::ClaimTimeout => "claimTimeout(uint256)",
         }
@@ -170,16 +133,12 @@ pub enum SubmitError {
     NoMove,
 
     /// The honest move is `TerminateOnSingleStep` but no
-    /// [`crate::strategy::TerminateBundle`] was supplied: the L1's
-    /// full-form `terminateOnSingleStep(uint256, uint8, bytes,
-    /// uint64, bytes, bytes, OpenedCell[], bytes, bytes)` takes the
-    /// action variant, its batch binding, and the multiproof
-    /// frontier — none of which the observer can synthesise from
-    /// its local game state alone.  `encode_calldata` therefore
-    /// refuses rather than silently producing calldata that would
-    /// revert at the L1 selector-dispatch layer; callers route
-    /// through [`encode_calldata_with_bundle`] with a bundle from
-    /// the [`crate::strategy::TerminateBundleOracle`].
+    /// [`crate::strategy::TerminateBundle`] was supplied.  The call
+    /// takes the disputed action, its opening in the batch, and the
+    /// step's opened cells, none of which the observer can synthesise
+    /// from its local game state.  Callers route through
+    /// [`encode_calldata_with_bundle`] with a bundle from the
+    /// [`crate::strategy::TerminateBundleOracle`].
     #[error(
         "TerminateOnSingleStep calldata requires the full \
          (actionKind, actionFields, signer, actionSig, actionProof, \
@@ -202,19 +161,6 @@ pub enum SubmitError {
          it — re-export the bundle with the batch bounds"
     )]
     MissingBatchBinding,
-
-    /// The terminate bundle carries no registry opening (F-A).  The
-    /// game resolves the disputed action's signer to a public key by
-    /// opening the signer's registry cell against the disputed
-    /// range's pre-root, so calldata built without one reverts
-    /// `RegistryOpeningInvalid` on-chain.  Note the VALUE may
-    /// legitimately be empty — an unregistered signer is an
-    /// adjudicable state, and its opening proves the absence — so
-    /// this fires on a missing PROOF, not a missing value.
-    #[error(
-        "terminate bundle carries no registry opening; the F-A          signature gate needs the signer's registry cell proof          against the pre-root — re-export the bundle"
-    )]
-    MissingRegistryOpening,
 
     /// Submission was rejected by the L1 RPC (e.g., invalid
     /// nonce, out-of-gas estimate).
@@ -263,16 +209,8 @@ pub fn encode_calldata(game_id: u128, mv: HonestMove) -> Result<Vec<u8>, SubmitE
         HonestMove::Submit(claim) => Ok(encode_submit_calldata(game_id, claim.commit)),
         HonestMove::RespondAgree => Ok(encode_respond_calldata(game_id, true)),
         HonestMove::RespondDisagree => Ok(encode_respond_calldata(game_id, false)),
-        // The minimum-form `encode_terminate_calldata` produces
-        // a selector that does NOT match the deployed contract's
-        // `terminateOnSingleStep(uint256, uint8, bytes, uint64,
-        // CellProof[], bytes32)` signature; broadcasting that
-        // calldata would revert on-chain at the selector-dispatch
-        // layer.  Refuse to silently produce the wrong-selector
-        // calldata.  Callers wanting to submit terminate calldata
-        // must use [`encode_calldata_with_bundle`] which takes the
-        // full bundle and dispatches to
-        // [`encode_terminate_full_calldata`].
+        // The step's action and proofs come from the bundle; see
+        // [`encode_calldata_with_bundle`].
         HonestMove::TerminateOnSingleStep { .. } => Err(SubmitError::TerminateNotImplemented),
     }
 }
@@ -280,10 +218,7 @@ pub fn encode_calldata(game_id: u128, mv: HonestMove) -> Result<Vec<u8>, SubmitE
 /// ABI-encode an Ethereum transaction calldata for the given
 /// game id + honest move + (optional) terminate bundle.  Mirrors
 /// [`encode_calldata`] but accepts a [`TerminateBundle`] for the
-/// `TerminateOnSingleStep` arm; uses
-/// [`encode_terminate_full_calldata`] to produce production-shape
-/// calldata that the L1 `KnomosisFaultProofGame.terminateOnSingleStep`
-/// dispatcher accepts.
+/// `TerminateOnSingleStep` arm.
 ///
 /// This is the entry point Workstream SVC.5 routes the
 /// off-chain observer through.  Callers that don't have a bundle
@@ -300,7 +235,7 @@ pub fn encode_calldata(game_id: u128, mv: HonestMove) -> Result<Vec<u8>, SubmitE
 pub fn encode_calldata_with_bundle(
     game_id: u128,
     mv: HonestMove,
-    bundle: Option<&crate::strategy::TerminateBundle>,
+    bundle: Option<&TerminateBundle>,
 ) -> Result<Vec<u8>, SubmitError> {
     match (mv, bundle) {
         (
@@ -325,42 +260,14 @@ pub fn encode_calldata_with_bundle(
             // `parse_terminate_bundle_json` guarantees the fields
             // are all-or-nothing and well-formed, so one probe
             // suffices.
-            let (Some(action_sig), Some(action_gap_mask), Some(action_siblings)) =
-                (&b.action_sig, &b.action_gap_mask, &b.action_siblings)
-            else {
+            let (Some(action_sig), Some(action_proof)) = (&b.action_sig, &b.action_proof) else {
                 return Err(SubmitError::MissingBatchBinding);
             };
-            // F-A: the signer's registry opening against the disputed
-            // range's pre-root.  REQUIRED for the same fail-closed
-            // reason as the batch binding — without it the contract
-            // reverts `RegistryOpeningInvalid`, and a broadcast that
-            // cannot settle burns the responsible party's turn window.
-            // The VALUE may legitimately be empty (an unregistered
-            // signer is a real, adjudicable state), so only the proof
-            // is probed for presence.
-            let Some(registry_proof) = &b.registry_proof else {
-                return Err(SubmitError::MissingRegistryOpening);
-            };
-            let registry_value = b.registry_value.as_deref().unwrap_or(&[]);
-            // The L1 takes ONE `bytes actionProof` — the standard
-            // SMT wire `bitmask(32) ‖ siblings` that
-            // `ActionsRoot.verifyActionInclusion` consumes.
-            let mut action_proof =
-                Vec::with_capacity(action_gap_mask.len() + action_siblings.len());
-            action_proof.extend_from_slice(action_gap_mask);
-            action_proof.extend_from_slice(action_siblings);
-            Ok(encode_terminate_full_calldata(
+            Ok(encode_terminate_calldata(
                 game_id,
-                b.action_kind,
-                &b.action_fields,
-                b.signer,
+                b,
                 action_sig,
-                &action_proof,
-                &b.opened_cells,
-                &b.gap_mask,
-                &b.siblings,
-                registry_value,
-                registry_proof,
+                action_proof,
             ))
         }
         (mv, _) => encode_calldata(game_id, mv),
@@ -386,19 +293,6 @@ pub fn encode_respond_calldata(game_id: u128, agree: bool) -> Vec<u8> {
     out.extend_from_slice(&MethodSelector::RespondToMidpoint.selector());
     out.extend_from_slice(&u256_be(game_id));
     out.extend_from_slice(&bool_word(agree));
-    out
-}
-
-/// Encode the minimum form of `terminateOnSingleStep(uint256 gameId,
-/// bytes32 claimedPostCommit)`.  Does NOT match the deployed
-/// contract's signature; use [`encode_terminate_full_calldata`]
-/// for production calldata.
-#[must_use]
-pub fn encode_terminate_calldata(game_id: u128, expected_post_commit: StateCommit) -> Vec<u8> {
-    let mut out = Vec::with_capacity(4 + 32 + 32);
-    out.extend_from_slice(&MethodSelector::TerminateOnSingleStep.selector());
-    out.extend_from_slice(&u256_be(game_id));
-    out.extend_from_slice(&expected_post_commit);
     out
 }
 
@@ -666,185 +560,118 @@ pub enum ActionKind {
     ReserveSwap = 25,
 }
 
-/// Encode the FULL-FORM `terminateOnSingleStep` calldata.  The
-/// Solidity signature is:
+/// Encode a `terminateOnSingleStep` call from a bundle and the two
+/// halves of its batch binding.
 ///
-/// ```text
-/// terminateOnSingleStep(
-///     uint256 gameId,
-///     uint8 actionKind,
-///     bytes actionFields,
-///     uint64 signer,
-///     bytes actionSig,
-///     bytes actionProof,
-///     OpenedCell[] opened,
-///     bytes gapMask,
-///     bytes siblings
-/// )
-/// ```
-///
-/// The encoding follows Solidity's ABI rules:
-/// * Method selector (4 bytes) = first 4 bytes of `keccak256(signature)`.
-/// * Head section: each fixed-size param contributes its 32-byte
-///   word in-place; each dynamic-size param contributes a 32-byte
-///   offset (pointing into the tail).
-/// * Tail section: dynamic data laid out in declaration order;
-///   each `bytes` carries `(length:uint256, payload, padding to 32 bytes)`;
-///   each `T[]` carries `(length:uint256, elements...)`.
-/// * Struct `(t1, ..., tN)` is encoded as the head/tail of its
-///   constituent tuple.
-///
-/// This implementation is hand-rolled to match the Solidity
-/// encoder byte-for-byte.  Property tests verify the head/tail
-/// alignment and the per-cell-proof tuple encoding.
-///
-/// # Panics
-///
-/// Does not panic on any input.  Numeric fields that don't fit
-/// their ABI bounds (e.g., `signer > u64::MAX` is impossible
-/// in Rust's type system since `signer: u64`) are not validated.
+/// `expected_post_commit` is not a calldata word: the contract computes
+/// the post-commit and compares it against the on-chain
+/// `g.high.commit`.  It rides the bundle only to feed the caller's
+/// `BundleCommitMismatch` cross-oracle check.
 #[must_use]
-#[allow(clippy::too_many_arguments)]
-pub fn encode_terminate_full_calldata(
+pub fn encode_terminate_calldata(
     game_id: u128,
-    action_kind: u8,
-    action_fields: &[u8],
-    signer: u64,
+    bundle: &TerminateBundle,
     action_sig: &[u8],
-    action_proof: &[u8],
-    opened: &[OpenedCell],
-    gap_mask: &[u8],
-    siblings: &[u8],
-    registry_value: &[u8],
-    registry_proof: &[u8],
+    action_proof: &TreeProof,
 ) -> Vec<u8> {
-    // Head layout (11 head words, 32 bytes each = 352 bytes):
-    //   word  0: gameId              (uint256)
-    //   word  1: actionKind          (uint8 in uint256 slot)
-    //   word  2: actionFields offset (relative to start of args)
-    //   word  3: signer              (uint64 in uint256 slot)
-    //   word  4: actionSig offset    (bytes — SB ruling R7)
-    //   word  5: actionProof offset  (bytes — bitmask ‖ siblings)
-    //   word  6: opened offset       (OpenedCell[])
-    //   word  7: gapMask offset      (bytes)
-    //   word  8: siblings offset     (bytes)
-    //   word  9: registryValue offset (bytes — F-A: the signer's
-    //            registry cell pre-value; EMPTY when the signer is
-    //            unregistered, which is an adjudicable state rather
-    //            than a malformed call)
-    //   word 10: registryProof offset (bytes — its single-cell
-    //            opening against the disputed range's pre-root)
-    //
-    // The chained form carried a `policyOpening` struct and a
-    // `writeOpenings` array of six-word tuples.  Under a multiproof
-    // the policy cell is one more entry in `opened` — a read is a
-    // write of the same value — and the per-opening sibling paths
-    // collapse into the single `gapMask` + `siblings` pair.
-    //
-    // `expected_post_commit` is NOT a calldata word: the contract
-    // recomputes the post-commit and compares it against the on-chain
-    // `g.high.commit`.  It rides the bundle only to feed the caller's
-    // `BundleCommitMismatch` cross-oracle check.
-    const HEAD_WORDS: usize = 11;
-    const WORD: usize = 32;
-    let head_bytes: usize = HEAD_WORDS * WORD;
-
-    let action_fields_tail = encode_dynamic_bytes(action_fields);
-    let action_sig_tail = encode_dynamic_bytes(action_sig);
-    let action_proof_tail = encode_dynamic_bytes(action_proof);
-    let opened_tail = encode_opened_cell_array(opened);
-    let gap_mask_tail = encode_dynamic_bytes(gap_mask);
-    let siblings_tail = encode_dynamic_bytes(siblings);
-    let registry_value_tail = encode_dynamic_bytes(registry_value);
-    let registry_proof_tail = encode_dynamic_bytes(registry_proof);
-
-    let action_fields_offset: u128 = head_bytes as u128;
-    let action_sig_offset: u128 = action_fields_offset + action_fields_tail.len() as u128;
-    let action_proof_offset: u128 = action_sig_offset + action_sig_tail.len() as u128;
-    let opened_offset: u128 = action_proof_offset + action_proof_tail.len() as u128;
-    let gap_mask_offset: u128 = opened_offset + opened_tail.len() as u128;
-    let siblings_offset: u128 = gap_mask_offset + gap_mask_tail.len() as u128;
-    let registry_value_offset: u128 = siblings_offset + siblings_tail.len() as u128;
-    let registry_proof_offset: u128 = registry_value_offset + registry_value_tail.len() as u128;
-
-    let mut out = Vec::with_capacity(
-        4 + head_bytes
-            + action_fields_tail.len()
-            + action_sig_tail.len()
-            + action_proof_tail.len()
-            + opened_tail.len()
-            + gap_mask_tail.len()
-            + siblings_tail.len()
-            + registry_value_tail.len()
-            + registry_proof_tail.len(),
-    );
-    out.extend_from_slice(&MethodSelector::TerminateOnSingleStepFull.selector());
-    out.extend_from_slice(&u256_be(game_id));
-    out.extend_from_slice(&u256_be(u128::from(action_kind)));
-    out.extend_from_slice(&u256_be(action_fields_offset));
-    out.extend_from_slice(&u256_be(u128::from(signer)));
-    out.extend_from_slice(&u256_be(action_sig_offset));
-    out.extend_from_slice(&u256_be(action_proof_offset));
-    out.extend_from_slice(&u256_be(opened_offset));
-    out.extend_from_slice(&u256_be(gap_mask_offset));
-    out.extend_from_slice(&u256_be(siblings_offset));
-    out.extend_from_slice(&u256_be(registry_value_offset));
-    out.extend_from_slice(&u256_be(registry_proof_offset));
-    out.extend_from_slice(&action_fields_tail);
-    out.extend_from_slice(&action_sig_tail);
-    out.extend_from_slice(&action_proof_tail);
-    out.extend_from_slice(&opened_tail);
-    out.extend_from_slice(&gap_mask_tail);
-    out.extend_from_slice(&siblings_tail);
-    out.extend_from_slice(&registry_value_tail);
-    out.extend_from_slice(&registry_proof_tail);
+    let mut out = MethodSelector::TerminateOnSingleStep.selector().to_vec();
+    out.extend_from_slice(&encode_tuple(&[
+        AbiValue::word(game_id),
+        AbiValue::word(u128::from(bundle.action_kind)),
+        AbiValue::bytes(&bundle.action_fields),
+        AbiValue::word(u128::from(bundle.signer)),
+        AbiValue::bytes(action_sig),
+        AbiValue::Dynamic(encode_tree_proof(action_proof)),
+        AbiValue::Dynamic(encode_opened_cell_array(&bundle.opened_cells)),
+        AbiValue::Dynamic(encode_tree_proof(&bundle.proof)),
+        AbiValue::bytes(&bundle.registry_value),
+        AbiValue::Dynamic(encode_tree_proof(&bundle.registry_proof)),
+    ]));
     out
 }
 
-/// Encode an `OpenedCell[]`: length, then one pointer per element,
-/// then the elements.
-///
-/// Each element is a dynamic tuple (it holds a `bytes`), so the
-/// pointers are required and are relative to the start of the
-/// pointer region — the same discipline the chained `CellOpening[]`
-/// used.
-fn encode_opened_cell_array(cells: &[OpenedCell]) -> Vec<u8> {
-    let n = cells.len();
-    let per_element: Vec<Vec<u8>> = cells.iter().map(encode_opened_cell_tuple).collect();
-    let mut pointers = Vec::with_capacity(n * 32);
-    let mut data_offset: u128 = (n as u128) * 32;
-    for elem in &per_element {
-        pointers.extend_from_slice(&u256_be(data_offset));
-        data_offset += elem.len() as u128;
+/// One component of an ABI tuple.
+enum AbiValue {
+    /// A static value: its word sits in the tuple's head.
+    Static([u8; 32]),
+    /// A dynamic value: its encoding sits in the tail, and the head
+    /// holds the offset to it.
+    Dynamic(Vec<u8>),
+}
+
+impl AbiValue {
+    /// An unsigned integer.
+    fn word(value: u128) -> Self {
+        Self::Static(u256_be(value))
     }
-    let data: Vec<u8> = per_element.into_iter().flatten().collect();
-    let mut out = Vec::with_capacity(32 + pointers.len() + data.len());
-    out.extend_from_slice(&u256_be(n as u128));
-    out.extend_from_slice(&pointers);
-    out.extend_from_slice(&data);
+
+    /// A `bytes` value.
+    fn bytes(payload: &[u8]) -> Self {
+        Self::Dynamic(encode_dynamic_bytes(payload))
+    }
+}
+
+/// Encode an ABI tuple: one head word per component, then the dynamic
+/// components in order.  Offsets count from the start of the tuple.
+/// Calldata arguments are such a tuple.
+fn encode_tuple(values: &[AbiValue]) -> Vec<u8> {
+    let mut tail = Vec::new();
+    let mut out = Vec::with_capacity(values.len() * 32);
+    for value in values {
+        match value {
+            AbiValue::Static(word) => out.extend_from_slice(word),
+            AbiValue::Dynamic(encoded) => {
+                out.extend_from_slice(&u256_be((values.len() * 32 + tail.len()) as u128));
+                tail.extend_from_slice(encoded);
+            }
+        }
+    }
+    out.extend_from_slice(&tail);
     out
 }
 
-/// Encode a single `OpenedCell` tuple
-/// `(uint8 cellKind, uint256 keyA, uint256 keyB, bytes preValue)`.
-///
-/// One dynamic field, so one offset — the tuple is four head words
-/// and a `bytes` tail.  Its chained predecessor had two dynamic
-/// fields (`cellValue` and `proofData`) and six head words; the
-/// opening is gone because every cell is opened against the same
-/// root and they share one sibling list.
-fn encode_opened_cell_tuple(c: &OpenedCell) -> Vec<u8> {
-    const HEAD_WORDS: usize = 4;
-    const WORD: usize = 32;
-    let head_bytes: usize = HEAD_WORDS * WORD;
+/// Encode an `OpenedCell[]`: the length, then the elements as a tuple
+/// of dynamic values.
+fn encode_opened_cell_array(cells: &[OpenedCell]) -> Vec<u8> {
+    let elements: Vec<AbiValue> = cells
+        .iter()
+        .map(|c| AbiValue::Dynamic(encode_opened_cell(c)))
+        .collect();
+    let mut out = u256_be(cells.len() as u128).to_vec();
+    out.extend_from_slice(&encode_tuple(&elements));
+    out
+}
 
-    let pre_value_tail = encode_dynamic_bytes(&c.pre_value);
-    let mut out = Vec::with_capacity(head_bytes + pre_value_tail.len());
-    out.extend_from_slice(&u256_be(u128::from(c.cell_kind)));
-    out.extend_from_slice(&u256_be(c.key_a));
-    out.extend_from_slice(&u256_be(c.key_b));
-    out.extend_from_slice(&u256_be(head_bytes as u128));
-    out.extend_from_slice(&pre_value_tail);
+/// Encode one `OpenedCell`, `(uint8 cellKind, uint256 keyA, uint256
+/// keyB, bytes preValue)`.
+fn encode_opened_cell(c: &OpenedCell) -> Vec<u8> {
+    encode_tuple(&[
+        AbiValue::word(u128::from(c.cell_kind)),
+        AbiValue::word(c.key_a),
+        AbiValue::word(c.key_b),
+        AbiValue::bytes(&c.pre_value),
+    ])
+}
+
+/// Encode one `SmtMultiVerifier::Proof`, `(bytes gapMask, bytes32[]
+/// siblings, (bytes32, bytes32)[] witnesses)`.
+fn encode_tree_proof(proof: &TreeProof) -> Vec<u8> {
+    encode_tuple(&[
+        AbiValue::bytes(&proof.gap_mask),
+        AbiValue::Dynamic(encode_word_array(&proof.siblings, TreeProof::SIBLING_BYTES)),
+        AbiValue::Dynamic(encode_word_array(
+            &proof.witnesses,
+            TreeProof::WITNESS_BYTES,
+        )),
+    ])
+}
+
+/// Encode an array of static elements held as one byte region: the
+/// element count, then the region, which is already the elements' ABI
+/// form.
+fn encode_word_array(region: &[u8], element_bytes: usize) -> Vec<u8> {
+    let mut out = u256_be((region.len() / element_bytes) as u128).to_vec();
+    out.extend_from_slice(region);
     out
 }
 
@@ -1139,10 +966,10 @@ pub mod mock {
 mod tests {
     use super::{
         encode_calldata, encode_claim_timeout_calldata, encode_respond_calldata,
-        encode_submit_calldata, encode_terminate_calldata, MethodSelector, SubmitError,
+        encode_submit_calldata, encode_terminate_calldata, MethodSelector, OpenedCell, SubmitError,
     };
     use crate::game::{Claim, StateCommit};
-    use crate::strategy::{HonestMove, TerminateBundle};
+    use crate::strategy::{HonestMove, TerminateBundle, TreeProof};
     use crate::submitter::mock::MockSubmitter;
     use crate::submitter::Submitter;
 
@@ -1225,7 +1052,7 @@ mod tests {
             MethodSelector::SubmitMidpoint,
             MethodSelector::RespondToMidpoint,
             MethodSelector::ClaimTimeout,
-            MethodSelector::TerminateOnSingleStepFull,
+            MethodSelector::TerminateOnSingleStep,
         ] {
             assert_eq!(
                 variant.selector(),
@@ -1235,15 +1062,6 @@ mod tests {
                 variant.signature(),
             );
         }
-
-        // The MINIMUM form is observer-internal (no such contract
-        // entry point), so it must NOT appear in the compiled ABI.
-        // If it ever does, the two forms have collided.
-        assert!(
-            !game.contains(MethodSelector::TerminateOnSingleStep.signature()),
-            "the minimum-form terminate signature is now a real contract \
-             entry point; the observer's internal/production split is stale",
-        );
     }
 
     /// Method-selector encoding matches expected calldata-prefix
@@ -1304,13 +1122,10 @@ mod tests {
         assert_eq!(bytes[67], 0);
     }
 
-    /// `encode_calldata(TerminateOnSingleStep)` refuses to
-    /// silently emit wrong-selector calldata.  The full-form
-    /// calldata (with actionKind + actionFields + cellProofs)
-    /// requires a `knomosis` subprocess pipeline that is deferred
-    /// RH-G follow-up work.
+    /// `encode_calldata` refuses a terminate move: its calldata needs
+    /// the exported bundle.
     #[test]
-    fn terminate_calldata_refuses_minimum_form() {
+    fn terminate_calldata_needs_a_bundle() {
         let err = encode_calldata(
             42,
             HonestMove::TerminateOnSingleStep {
@@ -1321,23 +1136,6 @@ mod tests {
         assert!(matches!(err, SubmitError::TerminateNotImplemented));
     }
 
-    /// The minimum-form `encode_terminate_calldata` helper is
-    /// still callable for integration smoke tests.  It produces
-    /// the 4-byte selector + 32-byte gameId + 32-byte commit
-    /// shape.  Production callers should NOT broadcast this —
-    /// the selector doesn't match the deployed contract's
-    /// full-form signature.
-    #[test]
-    fn encode_terminate_calldata_minimum_form_shape() {
-        let bytes = encode_terminate_calldata(42, commit(7));
-        assert_eq!(bytes.len(), 68);
-        assert_eq!(
-            &bytes[0..4],
-            &MethodSelector::TerminateOnSingleStep.selector()
-        );
-        assert_eq!(&bytes[36..68], &commit(7));
-    }
-
     /// `encode_claim_timeout_calldata` length is 4 + 32 = 36.
     #[test]
     fn claim_timeout_calldata_length() {
@@ -1346,144 +1144,55 @@ mod tests {
         assert_eq!(&bytes[0..4], &MethodSelector::ClaimTimeout.selector());
     }
 
-    /// Full-form `terminateOnSingleStep` calldata layout
-    /// verification.  Encodes a tiny example with one `OpenedCell` and
-    /// verifies the head size, the six dynamic offsets and their
-    /// targets — the numbers a hand-written ABI encoder gets wrong.
+    /// `encode_terminate_calldata` agrees byte for byte with an
+    /// independent ABI encoder: the digest is `cast keccak` of `cast
+    /// calldata <signature>` on the same arguments.  Every dynamic
+    /// component differs in length, so no misplaced offset can cancel.
     #[test]
-    fn encode_terminate_full_calldata_shape() {
-        use super::{encode_terminate_full_calldata, ActionKind, OpenedCell};
-
-        let cell = OpenedCell {
-            cell_kind: 0, // Balance
-            key_a: 7,
-            key_b: 11,
-            pre_value: vec![0xAA, 0xBB, 0xCC],
+    fn terminate_calldata_matches_an_independent_encoder() {
+        use sha3::Digest as _;
+        let bundle = TerminateBundle {
+            action_kind: 0,
+            action_fields: vec![1, 2, 3, 4],
+            signer: 999,
+            opened_cells: vec![
+                OpenedCell {
+                    cell_kind: 0,
+                    key_a: 7,
+                    key_b: 11,
+                    pre_value: vec![0xAA, 0xBB, 0xCC],
+                },
+                OpenedCell {
+                    cell_kind: 14,
+                    key_a: 0,
+                    key_b: 0,
+                    pre_value: vec![],
+                },
+            ],
+            proof: TreeProof {
+                gap_mask: [&[0xFF][..], &[0; 32]].concat(),
+                siblings: vec![0xDD; 8 * 32],
+                witnesses: vec![],
+            },
+            registry_value: vec![0x77; 42],
+            registry_proof: TreeProof {
+                gap_mask: vec![],
+                siblings: vec![],
+                witnesses: vec![0xEE; 2 * 64],
+            },
+            ..TerminateBundle::default()
         };
-        let action_sig = vec![0x11u8; 65];
-        let action_proof = vec![0xDDu8; 64]; // bitmask(32) ‖ 1 sibling
-        let gap_mask = vec![0u8; 33];
-        let siblings = vec![0xEEu8; 64];
-        // F-A: a registered 33-byte key on its CBE byte-string head
-        // (9 + 33 = 42 bytes) and a one-sibling registry opening.
-        let registry_value = vec![0x77u8; 42];
-        let registry_proof = vec![0x88u8; 64];
-        let bytes = encode_terminate_full_calldata(
-            123_u128,
-            ActionKind::Transfer as u8,
-            &[1, 2, 3, 4],
-            999_u64,
-            &action_sig,
-            &action_proof,
-            std::slice::from_ref(&cell),
-            &gap_mask,
-            &siblings,
-            &registry_value,
-            &registry_proof,
-        );
-
-        // 4-byte selector + 11×32-byte head (352) + tails:
-        //   actionFields:  32 (length) + 32 (4 bytes padded)      =  64
-        //   actionSig:     32 (length) + 96 (65 bytes padded)     = 128
-        //   actionProof:   32 (length) + 64                       =  96
-        //   opened:        32 (length) + 32 (1 pointer) + 192     = 256
-        //     per cell:    4×32 head + 32 (length) + 32 (padded)  = 192
-        //   gapMask:       32 (length) + 64 (33 bytes padded)     =  96
-        //   registryValue: 32 (length) + 64 (42 bytes padded)     =  96
-        //   registryProof: 32 (length) + 64                       =  96
-        //   siblings:      32 (length) + 64                       =  96
-        assert_eq!(
-            bytes.len(),
-            4 + 352 + 64 + 128 + 96 + 256 + 96 + 96 + 96 + 96
-        );
-
-        assert_eq!(
-            &bytes[0..4],
-            &MethodSelector::TerminateOnSingleStepFull.selector()
-        );
-
-        // Word 0: gameId = 123.
-        let mut expected_gid = [0u8; 32];
-        expected_gid[31] = 123;
-        assert_eq!(&bytes[4..36], &expected_gid);
-
-        // The six dynamic offsets, each relative to the start of the
-        // args.  Read them and follow each to its length word — an
-        // off-by-one here produces calldata the L1 decodes into
-        // something else entirely rather than rejecting.
-        let word = |i: usize| -> usize {
-            let mut v = 0usize;
-            for b in &bytes[4 + i * 32..4 + (i + 1) * 32] {
-                v = (v << 8) | *b as usize;
-            }
-            v
+        let action_proof = TreeProof {
+            gap_mask: vec![0x01],
+            siblings: vec![0xBB; 32],
+            witnesses: vec![0xCC; 64],
         };
-        let args = &bytes[4..];
-        assert_eq!(word(2), 352, "actionFields offset is the head size");
-        assert_eq!(word(4), 352 + 64, "actionSig offset follows actionFields");
+        let calldata = encode_terminate_calldata(123, &bundle, &[0x11; 65], &action_proof);
+        assert_eq!(calldata.len(), 2212);
         assert_eq!(
-            word(5),
-            352 + 64 + 128,
-            "actionProof offset follows actionSig"
+            hex::encode(sha3::Keccak256::digest(&calldata)),
+            "a10cc68fb4575cfa7ce8d807057ee13d6ca85a3726f9441d72d91f1c938671fc"
         );
-        assert_eq!(
-            word(6),
-            352 + 64 + 128 + 96,
-            "opened offset follows actionProof"
-        );
-        assert_eq!(
-            word(7),
-            352 + 64 + 128 + 96 + 256,
-            "gapMask offset follows opened"
-        );
-        assert_eq!(
-            word(8),
-            352 + 64 + 128 + 96 + 256 + 96,
-            "siblings offset follows gapMask"
-        );
-        assert_eq!(
-            word(9),
-            352 + 64 + 128 + 96 + 256 + 96 + 96,
-            "registryValue offset follows siblings"
-        );
-        assert_eq!(
-            word(10),
-            352 + 64 + 128 + 96 + 256 + 96 + 96 + 96,
-            "registryProof offset follows registryValue"
-        );
-        let len_at = |off: usize| -> usize {
-            let mut v = 0usize;
-            for b in &args[off..off + 32] {
-                v = (v << 8) | *b as usize;
-            }
-            v
-        };
-        assert_eq!(len_at(word(2)), 4, "actionFields length");
-        assert_eq!(len_at(word(4)), 65, "actionSig length");
-        assert_eq!(len_at(word(5)), 64, "actionProof length");
-        assert_eq!(len_at(word(6)), 1, "opened length");
-        assert_eq!(len_at(word(7)), 33, "gapMask length");
-        assert_eq!(len_at(word(8)), 64, "siblings length");
-        assert_eq!(len_at(word(9)), 42, "registryValue length");
-        assert_eq!(len_at(word(10)), 64, "registryProof length");
-        // ...and the dynamic payloads survive the round trip: the
-        // signature (padded to 96), the proof, the siblings, and the
-        // two F-A registry words.
-        assert_eq!(&args[word(4) + 32..word(4) + 97], &action_sig[..]);
-        assert_eq!(&args[word(5) + 32..word(5) + 96], &action_proof[..]);
-        assert_eq!(&args[word(8) + 32..word(8) + 96], &siblings[..]);
-        assert_eq!(&args[word(9) + 32..word(9) + 74], &registry_value[..]);
-        assert_eq!(&args[word(10) + 32..word(10) + 96], &registry_proof[..]);
-    }
-
-    /// `MethodSelector::TerminateOnSingleStepFull` produces a
-    /// DIFFERENT 4-byte selector than the minimum form, because
-    /// they have different Solidity signatures.
-    #[test]
-    fn terminate_full_vs_minimum_selectors_differ() {
-        let minimum = MethodSelector::TerminateOnSingleStep.selector();
-        let full = MethodSelector::TerminateOnSingleStepFull.selector();
-        assert_ne!(minimum, full);
     }
 
     /// `OpenedCell`-tuple encoding: head/tail boundaries checked.
@@ -1491,14 +1200,14 @@ mod tests {
     /// 4×32 head + 32 (length word only, no payload) = 160 bytes.
     #[test]
     fn opened_cell_tuple_with_empty_pre_value() {
-        use super::{encode_opened_cell_tuple, OpenedCell};
+        use super::{encode_opened_cell, OpenedCell};
         let cell = OpenedCell {
             cell_kind: 1,
             key_a: 0,
             key_b: 0,
             pre_value: vec![],
         };
-        let bytes = encode_opened_cell_tuple(&cell);
+        let bytes = encode_opened_cell(&cell);
         assert_eq!(bytes.len(), 4 * 32 + 32);
         // The preValue offset (word 3) is `4 * 32 = 128`.
         let mut expected_offset = [0u8; 32];
@@ -1514,14 +1223,14 @@ mod tests {
     /// would land mid-padding on the next element.
     #[test]
     fn opened_cell_tuple_pads_the_value_to_a_word() {
-        use super::{encode_opened_cell_tuple, OpenedCell};
+        use super::{encode_opened_cell, OpenedCell};
         let cell = OpenedCell {
             cell_kind: 0,
             key_a: 1,
             key_b: 2,
             pre_value: vec![0xDE, 0xAD, 0xBE],
         };
-        let bytes = encode_opened_cell_tuple(&cell);
+        let bytes = encode_opened_cell(&cell);
         // 128 head + 32 length + 32 padded payload.
         assert_eq!(bytes.len(), 192);
         let mut expected_len = [0u8; 32];
@@ -1635,14 +1344,6 @@ mod tests {
             assert_eq!(*b, 0);
         }
         assert_eq!(bool_word[31], 1);
-    }
-
-    /// `encode_terminate_calldata` puts the commit at the end.
-    #[test]
-    fn terminate_commit_at_end() {
-        let bytes = encode_terminate_calldata(42, commit(0xAA));
-        let commit_word = &bytes[36..68];
-        assert_eq!(commit_word, &commit(0xAA));
     }
 
     /// Mock submitter records broadcasts via the new two-step
@@ -1808,8 +1509,7 @@ mod tests {
                 key_b: 0,
                 pre_value: vec![0u8; 36],
             }],
-            gap_mask: vec![0u8; 32],
-            siblings: vec![],
+            proof: TreeProof::default(),
             // The batch binding (Workstream SB ruling R7): the
             // batched terminate calldata is refused without it.
             prev_end: Some(0),
@@ -1819,10 +1519,13 @@ mod tests {
             action_key: Some([0xA1; 32]),
             leaf_commit: Some([0xA2; 32]),
             action_sig: Some(vec![0x11; 65]),
-            action_gap_mask: Some(vec![0u8; 32]),
-            action_siblings: Some(vec![0xBB; 32]),
-            registry_value: Some(vec![0x02; 42]),
-            registry_proof: Some(vec![0u8; 32]),
+            action_proof: Some(TreeProof {
+                gap_mask: vec![0x01],
+                siblings: vec![0xBB; 32],
+                witnesses: vec![0xCC; 64],
+            }),
+            registry_value: vec![0x02; 42],
+            registry_proof: TreeProof::default(),
         }
     }
 
@@ -1872,7 +1575,7 @@ mod tests {
         assert!(calldata.len() >= 4);
         assert_eq!(
             &calldata[0..4],
-            MethodSelector::TerminateOnSingleStepFull.selector()
+            MethodSelector::TerminateOnSingleStep.selector()
         );
     }
 
@@ -1911,8 +1614,7 @@ mod tests {
         bundle.action_key = None;
         bundle.leaf_commit = None;
         bundle.action_sig = None;
-        bundle.action_gap_mask = None;
-        bundle.action_siblings = None;
+        bundle.action_proof = None;
         let result = crate::submitter::encode_calldata_with_bundle(
             10,
             HonestMove::TerminateOnSingleStep {
@@ -1921,56 +1623,5 @@ mod tests {
             Some(&bundle),
         );
         assert!(matches!(result, Err(SubmitError::MissingBatchBinding)));
-    }
-
-    /// The bundle's binding lands in the calldata: `actionSig` is
-    /// the bundle's signature verbatim and `actionProof` is the
-    /// `bitmask ‖ siblings` concatenation, at the offsets the
-    /// 9-word head declares.
-    #[test]
-    fn encode_with_bundle_embeds_the_batch_binding() {
-        let c = commit(7);
-        let bundle = sample_bundle(c);
-        let calldata = crate::submitter::encode_calldata_with_bundle(
-            10,
-            HonestMove::TerminateOnSingleStep {
-                expected_post_commit: c,
-            },
-            Some(&bundle),
-        )
-        .unwrap();
-        let word = |i: usize| -> usize {
-            let mut v = 0usize;
-            for b in &calldata[4 + i * 32..4 + (i + 1) * 32] {
-                v = (v << 8) | *b as usize;
-            }
-            v
-        };
-        let args = &calldata[4..];
-        let len_at = |off: usize| -> usize {
-            let mut v = 0usize;
-            for b in &args[off..off + 32] {
-                v = (v << 8) | *b as usize;
-            }
-            v
-        };
-        // Word 4: actionSig (65 bytes, verbatim).
-        let sig_off = word(4);
-        assert_eq!(len_at(sig_off), 65);
-        assert_eq!(
-            &args[sig_off + 32..sig_off + 97],
-            &bundle.action_sig.clone().unwrap()[..]
-        );
-        // Word 5: actionProof = bitmask(32) ‖ siblings(32).
-        let proof_off = word(5);
-        assert_eq!(len_at(proof_off), 64);
-        assert_eq!(
-            &args[proof_off + 32..proof_off + 64],
-            &bundle.action_gap_mask.clone().unwrap()[..]
-        );
-        assert_eq!(
-            &args[proof_off + 64..proof_off + 96],
-            &bundle.action_siblings.clone().unwrap()[..]
-        );
     }
 }

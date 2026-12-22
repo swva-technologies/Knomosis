@@ -68,7 +68,7 @@ def fixtureES : ExtendedState :=
     bridge := BridgeState.empty.appendWithdrawal wd }
 
 /-- A snapshot of `fixtureES` at log index 0. -/
-def fixtureSnap : Snapshot := takeSnapshot fixtureES zeroHash 0
+def fixtureSnap : Snapshot := takeSnapshot (.of fixtureES) zeroHash 0
 
 /-- A path under `/tmp` for the snapshot file (test-only).  We use
     a unique name so concurrent test runs don't collide. -/

@@ -70,9 +70,9 @@ def tests : List TestCase :=
           assertEq (expected := 0) (actual := b.prevEnd) "prevEnd"
           assertEq (expected := 6) (actual := b.endIndex) "end"
           assertEq (expected := 2) (actual := b.idx) "idx"
-          assertEq (expected := (actionsRoot 0 log6).toList)
+          assertEq (expected := (actionsRoot hashBytes 0 log6).toList)
             (actual := b.actionsRoot.toList) "root is the batch's actionsRoot"
-          assert (verifyActionProof b.actionsRoot 2 b.leafCommit b.actionProof)
+          assert (verifyActionProof hashBytes b.actionsRoot 2 b.leafCommit b.actionProof)
             "the inclusion wire verifies at the disputed key"
     }
   , { name := "buildBatchBinding: a non-genesis batch verifies against ITS root"
@@ -82,12 +82,12 @@ def tests : List TestCase :=
         | none => throw <| IO.userError "binding for idx 3 of [2, 5) refused"
         | some b => do
           let batch := (log6.take 5).drop 2
-          assertEq (expected := (actionsRoot 2 batch).toList)
+          assertEq (expected := (actionsRoot hashBytes 2 batch).toList)
             (actual := b.actionsRoot.toList)
             "root is the [2, 5) slice's actionsRoot"
-          assert (b.actionsRoot != actionsRoot 0 log6)
+          assert (b.actionsRoot != actionsRoot hashBytes 0 log6)
             "...which is NOT the whole-log root"
-          assert (verifyActionProof b.actionsRoot 3 b.leafCommit b.actionProof)
+          assert (verifyActionProof hashBytes b.actionsRoot 3 b.leafCommit b.actionProof)
             "the wire verifies against the slice's root"
     }
   , { name := "buildBatchBinding: the leaf binds the entry's signature"
@@ -98,10 +98,10 @@ def tests : List TestCase :=
           assertEq (expected := (ByteArray.mk (Array.replicate 65
               (UInt8.ofNat 4))).toList)
             (actual := b.actionSig.toList) "signature rides verbatim"
-          assertEq (expected := (actionLeafValue
+          assertEq (expected := (actionLeafValue hashBytes
               (entryWith 104 (UInt8.ofNat 4)).signedAction).toList)
             (actual := b.leafCommit.toList) "leaf commit is actionLeafValue"
-          assertEq (expected := (actionKey 4).toList)
+          assertEq (expected := (actionKey hashBytes 4).toList)
             (actual := b.actionKey.toList) "key is actionKey idx"
     }
   , -- ## Refusals
@@ -141,8 +141,8 @@ def tests : List TestCase :=
           for f in ["\"idx\"", "\"prev_end\"", "\"end\"", "\"action_kind\"",
                     "\"action_fields_hex\"", "\"signer\"", "\"action_sig_hex\"",
                     "\"actions_root_hex\"", "\"action_key_hex\"",
-                    "\"leaf_commit_hex\"", "\"gap_mask_hex\"",
-                    "\"siblings_hex\""] do
+                    "\"leaf_commit_hex\"", "\"proof\"", "\"gap_mask_hex\"",
+                    "\"siblings_hex\"", "\"witnesses_hex\""] do
             assert ((json.splitOn f).length > 1) s!"field {f} present"
     }
   , -- ## The widened terminate JSON, and its back-compat pin
@@ -161,7 +161,7 @@ def tests : List TestCase :=
           for f in ["\"prev_end\"", "\"end\"", "\"batch_idx\"",
                     "\"actions_root_hex\"", "\"action_key_hex\"",
                     "\"leaf_commit_hex\"", "\"action_sig_hex\"",
-                    "\"action_gap_mask_hex\"", "\"action_siblings_hex\""] do
+                    "\"action_proof\""] do
             assert ((widened.splitOn f).length > 1) s!"field {f} present"
           assert (widened.startsWith "{" && widened.endsWith "}")
             "widened object envelope"
@@ -204,15 +204,15 @@ def tests : List TestCase :=
               (b : BatchBinding),
               buildBatchBinding entries prevEnd endIndex idx = some b →
               b.actionsRoot
-                = actionsRoot prevEnd ((entries.take endIndex).drop prevEnd) :=
+                = actionsRoot hashBytes prevEnd ((entries.take endIndex).drop prevEnd) :=
           buildBatchBinding_actionsRoot
         let _binds :
             ∀ (entries : List LogEntry) (prevEnd endIndex idx : Nat)
               (entry : LogEntry) (b : BatchBinding),
               entries[idx]? = some entry →
               buildBatchBinding entries prevEnd endIndex idx = some b →
-              b.actionKey = actionKey idx ∧
-              b.leafCommit = actionLeafValue entry.signedAction ∧
+              b.actionKey = actionKey hashBytes idx ∧
+              b.leafCommit = actionLeafValue hashBytes entry.signedAction ∧
               b.actionSig = entry.signedAction.sig :=
           buildBatchBinding_binds_entry
         assert true "signatures elaborated"

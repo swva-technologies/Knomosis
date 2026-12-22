@@ -28,8 +28,8 @@ read back from the compiled environment:
   by design (QG.3 does not report it).
 * `@[headline_owed tier "property" "UNIT"]` marks a theorem the project
   intends to publish as a headline but whose non-vacuity witness is
-  owed by remediation unit `UNIT` (a witness that needs, say, a hash
-  injective on a concrete set, which HP.4b's generic `H` supplies).  It
+  owed by remediation unit `UNIT` (a witness that needs, say, a
+  bundle the verifier accepts).  It
   is NOT a headline: the vacuity gate does not count it, and the
   generated table (TR.4) lists it apart, under its owner, so the claim
   is not made before the witness exists.

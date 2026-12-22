@@ -46,7 +46,7 @@ def usage : IO UInt32 := do
   IO.println ""
   IO.println "Replays LOG (an append-only Knomosis log file) against the empty"
   IO.println "genesis state (or, if SNAPSHOT is given, against the snapshot's"
-  IO.println "starting state) and prints the final state hash."
+  IO.println "starting state) and prints the final state root."
   IO.println ""
   IO.println "Audit-3.1: by default, knomosis-replay refuses to run with the"
   IO.println "Lean fallback hash (FNV-1a-64 padded to 32) because the"
@@ -68,6 +68,7 @@ def usage : IO UInt32 := do
   IO.println "  SNAPSHOT_DECODE_ERROR <repr> (snapshot bytes invalid, exit 1)"
   IO.println "  SNAPSHOT_INDEX_OVERRUN ...  (snapshot logIndex > log size, exit 1)"
   IO.println "  LOG_TRUNCATED <count>       (info; replay still proceeds)"
+  IO.println "  LOG_CORRUPT offset=<n> <repr>  (exit 1; a bad frame before the log's end)"
   IO.println "  FLAG_ERROR                  (malformed / unrecognised flag, exit 1)"
   IO.println "  USAGE_ERROR                 (wrong positional-argument count, exit 1)"
   IO.println "  ATTESTATION_INVALID         (--require-attestation, bad signature, exit 1)"
@@ -89,8 +90,10 @@ def usage : IO UInt32 := do
       snapshot's recorded `logIndex` exceeds the log file's entry
       count — exit 1 (the snapshot doesn't fit on top of the log).
     * `LOG_TRUNCATED <count>` (info, not failure) when the log file
-      had a partial tail; replay still proceeds against the
-      recovered prefix.
+      ends in a torn append; replay still proceeds against the
+      entries before it.
+    * `LOG_CORRUPT offset=<n> <repr>` on any other bad frame, including
+      one of another log format version — exit 1.
 
     Snapshot+log semantics (Genesis Plan §13.2): when a snapshot is
     provided, the log file is expected to be the *full* log (the
@@ -119,12 +122,12 @@ def runReplay (logPath : System.FilePath)
     | .ok c => pure c
   let run := cfg.runtimeConfig deploymentId
   -- Step 1: optionally load the snapshot.  Fail fast on error.
-  -- The seed triple is (seedHash, seedState, snapLogIndex); snapLogIndex
+  -- The seed triple is (seedHash, seed, snapLogIndex); snapLogIndex
   -- is 0 when no snapshot is provided, otherwise the snapshot's
   -- recorded `logIndex` (used to slice the log to post-snapshot entries).
-  let seedResult : Except String (ContentHash × ExtendedState × Nat) ←
+  let seedResult : Except String (ContentHash × CommittedState × Nat) ←
     match snapshotPath with
-    | none => pure (Except.ok (zeroHash, cfg.genesis, 0))
+    | none => pure (Except.ok (zeroHash, .of cfg.genesis, 0))
     | some p => do
       match requiredAttestor with
       -- AR.3.2 / M-2: `--require-attestation <pk-hex>` was documented in
@@ -168,9 +171,13 @@ def runReplay (logPath : System.FilePath)
   | Except.error msg =>
     IO.println msg
     pure 1
-  | Except.ok (seedHash, seedState, snapLogIndex) =>
+  | Except.ok (seedHash, seed, snapLogIndex) =>
     -- Step 2: read the log.
-    let (entries, _, frameErr?) ← readAllEntries logPath
+    let (entries, _, frameErr?) ← match ← readAllEntries logPath with
+      | .ok result => pure result
+      | .error c =>
+        IO.println s!"LOG_CORRUPT offset={c.offset} {repr c.error}"
+        return 1
     if let some _ := frameErr? then
       IO.println s!"LOG_TRUNCATED entries={entries.length}"
     -- Step 3: slice to post-snapshot entries.  Genesis Plan §13.2
@@ -185,10 +192,9 @@ def runReplay (logPath : System.FilePath)
       -- only the policy and price list apply; `snapLogIndex` is the
       -- absolute start index, so epochs advance from the right base.
       match replayFromSeedWith run.verify run.deploymentId run.policy seedHash
-              seedState tail snapLogIndex run.pricing with
+              seed tail snapLogIndex run.pricing with
       | .ok finalState =>
-        let h := hashEncodable finalState
-        IO.println s!"OK {bytesHex h} via={hashImplementationIdentifier ()}"
+        IO.println s!"OK {bytesHex finalState.root} via={hashImplementationIdentifier ()}"
         pure 0
       | .error e =>
         IO.println s!"REPLAY_ERROR {repr e}"

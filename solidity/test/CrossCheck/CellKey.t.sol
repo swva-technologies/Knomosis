@@ -5,11 +5,11 @@
 pragma solidity 0.8.36;
 
 import {Test} from "forge-std/Test.sol";
-import {StepVMMerkle} from "src/lib/StepVMMerkle.sol";
+import {StepWrites} from "src/lib/StepWrites.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
 
 /// @title CellKeyCrossCheck
-/// @notice Pins `StepVMMerkle.deriveCellSmtKey` against the Lean
+/// @notice Pins `StepWrites.cellKey` against the Lean
 ///         `LegalKernel.FaultProof.smtCellKey` corpus
 ///         (`cell_key.json`, emitted by
 ///         `LegalKernel.Test.Bridge.CrossCheck.CellKey`).
@@ -71,7 +71,7 @@ contract CellKeyCrossCheck is CrossCheckFramework {
                 vm.parseJsonString(json, string.concat(base, ".preimageHex"));
 
             // The Solidity side of the layout: exactly the packing
-            // `StepVMMerkle.deriveCellSmtKey` hashes.
+            // `StepWrites.cellKey` hashes.
             bytes memory actual = abi.encodePacked(kind, keyA, keyB);
 
             checkEq(actual.length, 65, "pre-image must be 1 + 32 + 32 bytes");
@@ -101,7 +101,7 @@ contract CellKeyCrossCheck is CrossCheckFramework {
             string memory expected =
                 vm.parseJsonString(json, string.concat(base, ".keyHex"));
 
-            try this.deriveCellSmtKeyExternal(kind, keyA, keyB) returns (bytes32 derived) {
+            try this.cellKeyExternal(kind, keyA, keyB) returns (bytes32 derived) {
                 checkEq(
                     vm.toString(abi.encodePacked(derived)),
                     expected,
@@ -109,7 +109,7 @@ contract CellKeyCrossCheck is CrossCheckFramework {
                 );
             } catch (bytes memory err) {
                 recordFailure(
-                    string.concat("deriveCellSmtKey reverted ", describeRevert(err)));
+                    string.concat("cellKey reverted ", describeRevert(err)));
             }
         }
     }
@@ -121,22 +121,22 @@ contract CellKeyCrossCheck is CrossCheckFramework {
     function test_distinct_cells_derive_distinct_keys() public pure {
         // Same key components, different kinds.
         assertTrue(
-            StepVMMerkle.deriveCellSmtKey(1, 5, 0)
-                != StepVMMerkle.deriveCellSmtKey(2, 5, 0),
+            StepWrites.cellKey(1, 5, 0)
+                != StepWrites.cellKey(2, 5, 0),
             "nonce and registry for the same actor must differ"
         );
         // Same kind, swapped components — catches a derivation that
         // concatenates without preserving order.
         assertTrue(
-            StepVMMerkle.deriveCellSmtKey(0, 1, 2)
-                != StepVMMerkle.deriveCellSmtKey(0, 2, 1),
+            StepWrites.cellKey(0, 1, 2)
+                != StepWrites.cellKey(0, 2, 1),
             "balance(1,2) and balance(2,1) must differ"
         );
         // Ids differing by exactly 2^64 — the case a packed
         // `1 + 8 + 8` key would collapse.
         assertTrue(
-            StepVMMerkle.deriveCellSmtKey(4, 0, 0)
-                != StepVMMerkle.deriveCellSmtKey(4, 1 << 64, 0),
+            StepWrites.cellKey(4, 0, 0)
+                != StepWrites.cellKey(4, 1 << 64, 0),
             "deposit ids differing by 2^64 must not alias"
         );
     }
@@ -152,17 +152,17 @@ contract CellKeyCrossCheck is CrossCheckFramework {
         return vm.parseUint(vm.parseJsonString(json, path));
     }
 
-    /// @dev `StepVMMerkle.deriveCellSmtKey` behind an external boundary
+    /// @dev `StepWrites.cellKey` behind an external boundary
     ///      so a reverting entry is reported rather than ending the
-    ///      walk.  `StepVMMerkle` declares no errors of its own, so the
+    ///      walk.  `StepWrites` declares no errors of its own, so the
     ///      base `describeRevert` — which names the Solidity panics —
     ///      covers everything reachable here.
-    function deriveCellSmtKeyExternal(uint8 kind, uint256 keyA, uint256 keyB)
+    function cellKeyExternal(uint8 kind, uint256 keyA, uint256 keyB)
         external
         pure
         returns (bytes32)
     {
-        return StepVMMerkle.deriveCellSmtKey(kind, keyA, keyB);
+        return StepWrites.cellKey(kind, keyA, keyB);
     }
 
 }

@@ -40,7 +40,7 @@ import LegalKernel.Authority.Action
 import LegalKernel.Bridge.Eip712
 import LegalKernel.Disputes.Evidence
 import LegalKernel.Disputes.Types
-import LegalKernel.FaultProof.Commit
+import LegalKernel.FaultProof.StateCells
 import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.Step
 

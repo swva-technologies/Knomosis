@@ -773,7 +773,7 @@ theorem mem_writeCellsAt_epochBudget_topUpFor
 
     This is what `docs/dev_history/state_root_merkleisation_plan.md` §4A
     asks for on the Lean side.  Composed with
-    `stepMultiFold_eq_commit_post`, it says the L1's fold of a
+    `verifierPostRootMulti_complete`, it says the L1's fold of a
     step's proven writes lands on exactly the root an honest sequencer
     publishes — the property the fault-proof game has never had and
     cannot adjudicate without.
@@ -787,9 +787,13 @@ theorem mem_writeCellsAt_epochBudget_topUpFor
 @[headline "B-3" "A step's write set is complete"]
 theorem writeSetComplete_stepFunction
     (es : ExtendedState) (st : SignedAction) (idx : Nat) :
-    WriteSetComplete es (stepFunction es st idx) st.action st.signer :=
+    WriteSetComplete es (stepFunction es st idx) st.action st.signer := by
   let es₀ := es.withAdvancedEpoch idx
-  writeSetComplete_of_field_footprints es _ st.action st.signer
+  cases h_width : widthGate st.action st.signer es₀ with
+  | false => rw [stepFunction_of_crossing h_width]; exact fun _ _ => rfl
+  | true =>
+  rw [stepFunction_of_width h_width]
+  exact writeSetComplete_of_field_footprints es _ st.action st.signer
     (fun r a h => productionApplyBudget_getBalance_of_not_written es₀ st idx r a h)
     (fun a h => productionApplyBudget_expectsNonce_of_ne es₀ st idx a (by
       intro he; subst he; exact h (mem_writeCellsAt_nonce es st.action st.signer)))

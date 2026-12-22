@@ -181,27 +181,27 @@ def domainTypeStringContractIsBytes : TestCase := {
 /-- The domain separator is 32 bytes. -/
 def domainSeparatorSize : TestCase := {
   name := "eip712DomainSeparator is 32 bytes"
-  body := assertEq (expected := 32) (actual := (eip712DomainSeparator testDomain).size)
+  body := assertEq (expected := 32) (actual := (eip712DomainSeparator hashBytes testDomain).size)
     "ds size"
 }
 
 /-- The domain pre-hash is 192 bytes (6 × 32). -/
 def domainPreHashSize : TestCase := {
   name := "domainPreHash is 192 bytes"
-  body := assertEq (expected := 192) (actual := (domainPreHash testDomain).size)
+  body := assertEq (expected := 192) (actual := (domainPreHash hashBytes testDomain).size)
     "preHash size"
 }
 
 /-- The domain type hash is 32 bytes. -/
 def domainTypeHashSize : TestCase := {
   name := "eip712DomainTypeHash is 32 bytes"
-  body := assertEq (expected := 32) (actual := eip712DomainTypeHash.size) "size"
+  body := assertEq (expected := 32) (actual := (eip712DomainTypeHash hashBytes).size) "size"
 }
 
 /-- The action type hash is 32 bytes. -/
 def actionTypeHashSize : TestCase := {
   name := "knomosisActionTypeHash is 32 bytes"
-  body := assertEq (expected := 32) (actual := knomosisActionTypeHash.size) "size"
+  body := assertEq (expected := 32) (actual := (knomosisActionTypeHash hashBytes).size) "size"
 }
 
 /-! ## Wrap shape tests -/
@@ -210,8 +210,8 @@ def actionTypeHashSize : TestCase := {
 def wrapSize : TestCase := {
   name := "eip712Wrap size = 2 + domainSep.size + 32"
   body := do
-    let ds := eip712DomainSeparator testDomain
-    let wrap := eip712Wrap testMessage ds
+    let ds := eip712DomainSeparator hashBytes testDomain
+    let wrap := eip712Wrap hashBytes testMessage ds
     assertEq (expected := 2 + ds.size + 32) (actual := wrap.size) "wrap size"
 }
 
@@ -219,8 +219,8 @@ def wrapSize : TestCase := {
 def wrapBeginsWithPrefix : TestCase := {
   name := "eip712Wrap begins with eip712Prefix"
   body := do
-    let ds := eip712DomainSeparator testDomain
-    let wrap := eip712Wrap testMessage ds
+    let ds := eip712DomainSeparator hashBytes testDomain
+    let wrap := eip712Wrap hashBytes testMessage ds
     let wrapBytes := wrap.toList
     match wrapBytes with
     | b₀ :: b₁ :: _ =>
@@ -232,7 +232,7 @@ def wrapBeginsWithPrefix : TestCase := {
 /-- The struct hash is 32 bytes. -/
 def structHashSize : TestCase := {
   name := "eip712StructHash is 32 bytes"
-  body := assertEq (expected := 32) (actual := (eip712StructHash testMessage).size)
+  body := assertEq (expected := 32) (actual := (eip712StructHash hashBytes testMessage).size)
     "struct hash size"
 }
 
@@ -243,7 +243,7 @@ def structHashSize : TestCase := {
     encoded. -/
 def structPreHashSize : TestCase := {
   name := "structPreHash is 160 bytes (5 × 32, all 4 fields encoded)"
-  body := assertEq (expected := 160) (actual := (structPreHash testMessage).size)
+  body := assertEq (expected := 160) (actual := (structPreHash hashBytes testMessage).size)
     "structPreHash size"
 }
 
@@ -259,8 +259,8 @@ def structPreHashContainsSigner : TestCase := {
   body := do
     let m1 := { testMessage with signer := 100 }
     let m2 := { testMessage with signer := 200 }
-    let preBytes1 := structPreHash m1
-    let preBytes2 := structPreHash m2
+    let preBytes1 := structPreHash hashBytes m1
+    let preBytes2 := structPreHash hashBytes m2
     if preBytes1.toList == preBytes2.toList then
       throw <| IO.userError "struct pre-hashes coincided across distinct signers"
     -- Both must be 160 bytes (the documented size).
@@ -277,7 +277,7 @@ def structPreHashSignerLSBLayout : TestCase := {
   name := "structPreHash byte 95 = signer LSB (BE encoding at bytes 64..96)"
   body := do
     let m := { testMessage with signer := 0xABCD }
-    let preBytes := structPreHash m
+    let preBytes := structPreHash hashBytes m
     let signerLSB : UInt8 := UInt8.ofNat (m.signer.toNat % 256)
     match preBytes.toList[95]? with
     | some b =>
@@ -291,7 +291,7 @@ def structPreHashNonceLSBLayout : TestCase := {
   name := "structPreHash byte 127 = nonce LSB (BE encoding at bytes 96..128)"
   body := do
     let m := { testMessage with nonce := 0x1234 }
-    let preBytes := structPreHash m
+    let preBytes := structPreHash hashBytes m
     let nonceLSB : UInt8 := UInt8.ofNat (m.nonce % 256)
     match preBytes.toList[127]? with
     | some b =>
@@ -302,7 +302,7 @@ def structPreHashNonceLSBLayout : TestCase := {
 /-- The action hash is 32 bytes (it's `hashBytes signInput`). -/
 def actionHashSize : TestCase := {
   name := "Eip712Message.actionHash is 32 bytes"
-  body := assertEq (expected := 32) (actual := testMessage.actionHash.size) "ah size"
+  body := assertEq (expected := 32) (actual := (testMessage.actionHash hashBytes).size) "ah size"
 }
 
 /-! ## Determinism tests -/
@@ -311,9 +311,9 @@ def actionHashSize : TestCase := {
 def wrapDeterministic : TestCase := {
   name := "eip712Wrap is deterministic"
   body := do
-    let ds := eip712DomainSeparator testDomain
-    let w1 := eip712Wrap testMessage ds
-    let w2 := eip712Wrap testMessage ds
+    let ds := eip712DomainSeparator hashBytes testDomain
+    let w1 := eip712Wrap hashBytes testMessage ds
+    let w2 := eip712Wrap hashBytes testMessage ds
     if w1.toList == w2.toList then pure ()
     else throw <| IO.userError "non-deterministic eip712Wrap"
 }
@@ -322,8 +322,8 @@ def wrapDeterministic : TestCase := {
 def dsDeterministic : TestCase := {
   name := "eip712DomainSeparator is deterministic"
   body := do
-    let ds1 := eip712DomainSeparator testDomain
-    let ds2 := eip712DomainSeparator testDomain
+    let ds1 := eip712DomainSeparator hashBytes testDomain
+    let ds2 := eip712DomainSeparator hashBytes testDomain
     if ds1.toList == ds2.toList then pure ()
     else throw <| IO.userError "non-deterministic domain separator"
 }
@@ -337,8 +337,8 @@ def dsDeterministic : TestCase := {
 def crossDomainsDistinguishable : TestCase := {
   name := "distinct DomainParams produce distinct domain separators"
   body := do
-    let ds1 := eip712DomainSeparator testDomain
-    let ds2 := eip712DomainSeparator altDomain
+    let ds1 := eip712DomainSeparator hashBytes testDomain
+    let ds2 := eip712DomainSeparator hashBytes altDomain
     if ds1.toList == ds2.toList then
       throw <| IO.userError
         "domain separators collided across distinct chainId — fallback hash collision OR bug"
@@ -350,9 +350,9 @@ def crossDomainsDistinguishable : TestCase := {
 def crossMessagesDistinguishable : TestCase := {
   name := "distinct messages produce distinct wraps under same domain"
   body := do
-    let ds := eip712DomainSeparator testDomain
-    let w1 := eip712Wrap testMessage ds
-    let w2 := eip712Wrap altMessage ds
+    let ds := eip712DomainSeparator hashBytes testDomain
+    let w1 := eip712Wrap hashBytes testMessage ds
+    let w2 := eip712Wrap hashBytes altMessage ds
     if w1.toList == w2.toList then
       throw <| IO.userError "wraps collided across distinct messages"
     else pure ()
@@ -362,10 +362,10 @@ def crossMessagesDistinguishable : TestCase := {
 def crossDomainsWrapsDistinguishable : TestCase := {
   name := "distinct domains produce distinct wraps for same message"
   body := do
-    let ds1 := eip712DomainSeparator testDomain
-    let ds2 := eip712DomainSeparator altDomain
-    let w1 := eip712Wrap testMessage ds1
-    let w2 := eip712Wrap testMessage ds2
+    let ds1 := eip712DomainSeparator hashBytes testDomain
+    let ds2 := eip712DomainSeparator hashBytes altDomain
+    let w1 := eip712Wrap hashBytes testMessage ds1
+    let w2 := eip712Wrap hashBytes testMessage ds2
     if w1.toList == w2.toList then
       throw <| IO.userError "wraps collided across distinct domains"
     else pure ()
@@ -375,11 +375,11 @@ def crossDomainsWrapsDistinguishable : TestCase := {
 def crossNonceDistinguishable : TestCase := {
   name := "distinct nonces produce distinct wraps"
   body := do
-    let ds := eip712DomainSeparator testDomain
+    let ds := eip712DomainSeparator hashBytes testDomain
     let m1 := { testMessage with nonce := 1 }
     let m2 := { testMessage with nonce := 2 }
-    let w1 := eip712Wrap m1 ds
-    let w2 := eip712Wrap m2 ds
+    let w1 := eip712Wrap hashBytes m1 ds
+    let w2 := eip712Wrap hashBytes m2 ds
     if w1.toList == w2.toList then
       throw <| IO.userError "wraps collided across distinct nonces"
     else pure ()
@@ -389,11 +389,11 @@ def crossNonceDistinguishable : TestCase := {
 def crossSignerDistinguishable : TestCase := {
   name := "distinct signers produce distinct wraps"
   body := do
-    let ds := eip712DomainSeparator testDomain
+    let ds := eip712DomainSeparator hashBytes testDomain
     let m1 := { testMessage with signer := 5 }
     let m2 := { testMessage with signer := 6 }
-    let w1 := eip712Wrap m1 ds
-    let w2 := eip712Wrap m2 ds
+    let w1 := eip712Wrap hashBytes m1 ds
+    let w2 := eip712Wrap hashBytes m2 ds
     if w1.toList == w2.toList then
       throw <| IO.userError "wraps collided across distinct signers"
     else pure ()
@@ -403,11 +403,11 @@ def crossSignerDistinguishable : TestCase := {
 def crossDeploymentIdDistinguishable : TestCase := {
   name := "distinct deployment IDs produce distinct wraps"
   body := do
-    let ds := eip712DomainSeparator testDomain
+    let ds := eip712DomainSeparator hashBytes testDomain
     let m1 := { testMessage with deploymentId := ByteArray.mk #[0x01] }
     let m2 := { testMessage with deploymentId := ByteArray.mk #[0x02] }
-    let w1 := eip712Wrap m1 ds
-    let w2 := eip712Wrap m2 ds
+    let w1 := eip712Wrap hashBytes m1 ds
+    let w2 := eip712Wrap hashBytes m2 ds
     if w1.toList == w2.toList then
       throw <| IO.userError "wraps collided across distinct deployment IDs"
     else pure ()
@@ -428,8 +428,8 @@ signature on a Knomosis-domain-prefixed input. -/
 def crossProtocolDistinguishable : TestCase := {
   name := "EIP-712 wrap distinguished from Knomosis signInput by leading byte"
   body := do
-    let ds := eip712DomainSeparator testDomain
-    let wrap := eip712Wrap testMessage ds
+    let ds := eip712DomainSeparator hashBytes testDomain
+    let wrap := eip712Wrap hashBytes testMessage ds
     let knomosisSI := signInput testMessage.action testMessage.signer
                               testMessage.nonce testMessage.deploymentId
     -- Their leading bytes differ.
@@ -500,10 +500,11 @@ def wrapInjectiveAPI : TestCase := {
   name := "eip712Wrap_injective API stability"
   body := do
     let _proof :
+        ∀ {H : ByteArray → ByteArray}, Hash32 H →
         ∀ (m₁ m₂ : Eip712Message) (d : ByteArray),
-          CollisionFreeOn (eip712WrapPreimages m₁ m₂) hashBytes →
-          eip712Wrap m₁ d = eip712Wrap m₂ d → m₁.signInput = m₂.signInput :=
-      eip712Wrap_injective
+          CollisionFreeOn (eip712WrapPreimages H m₁ m₂) H →
+          eip712Wrap H m₁ d = eip712Wrap H m₂ d → m₁.signInput = m₂.signInput :=
+      @eip712Wrap_injective
     pure ()
 }
 
@@ -512,15 +513,16 @@ def dsDistinguishesAPI : TestCase := {
   name := "eip712DomainSeparator_distinguishes API stability"
   body := do
     let _proof :
+        ∀ {H : ByteArray → ByteArray}, Hash32 H →
         ∀ (p₁ p₂ : DomainParams),
           CollisionFreeOn
-            (domainPreHash p₁ :: domainPreHash p₂ ::
-              domainPreHashPreimages p₁ p₂) hashBytes →
+            (domainPreHash H p₁ :: domainPreHash H p₂ ::
+              domainPreHashPreimages p₁ p₂) H →
           ∀ (_hcb₁ : p₁.chainId < 256 ^ 32) (_hcb₂ : p₂.chainId < 256 ^ 32)
             (_hrb₁ : p₁.rollupId < 256 ^ 32) (_hrb₂ : p₂.rollupId < 256 ^ 32),
             p₁ ≠ p₂ →
-            eip712DomainSeparator p₁ ≠ eip712DomainSeparator p₂ :=
-      eip712DomainSeparator_distinguishes
+            eip712DomainSeparator H p₁ ≠ eip712DomainSeparator H p₂ :=
+      @eip712DomainSeparator_distinguishes
     pure ()
 }
 
@@ -529,12 +531,13 @@ def wrapDistinguishesAPI : TestCase := {
   name := "eip712Wrap_distinguishes API stability"
   body := do
     let _proof :
+        ∀ {H : ByteArray → ByteArray}, Hash32 H →
         ∀ (m₁ m₂ : Eip712Message) (d₁ d₂ : ByteArray),
-          CollisionFreeOn (eip712WrapPreimages m₁ m₂) hashBytes →
+          CollisionFreeOn (eip712WrapPreimages H m₁ m₂) H →
           d₁.size = d₂.size →
-          eip712Wrap m₁ d₁ = eip712Wrap m₂ d₂ →
+          eip712Wrap H m₁ d₁ = eip712Wrap H m₂ d₂ →
           d₁ = d₂ ∧ m₁.signInput = m₂.signInput :=
-      eip712Wrap_distinguishes
+      @eip712Wrap_distinguishes
     pure ()
 }
 
@@ -543,12 +546,13 @@ def domainPreHashInjectiveAPI : TestCase := {
   name := "domainPreHash_injective API stability"
   body := do
     let _proof :
+        ∀ {H : ByteArray → ByteArray}, Hash32 H →
         ∀ (p₁ p₂ : DomainParams),
-          CollisionFreeOn (domainPreHashPreimages p₁ p₂) hashBytes →
+          CollisionFreeOn (domainPreHashPreimages p₁ p₂) H →
           ∀ (_hcb₁ : p₁.chainId < 256 ^ 32) (_hcb₂ : p₂.chainId < 256 ^ 32)
             (_hrb₁ : p₁.rollupId < 256 ^ 32) (_hrb₂ : p₂.rollupId < 256 ^ 32),
-            domainPreHash p₁ = domainPreHash p₂ → p₁ = p₂ :=
-      domainPreHash_injective
+            domainPreHash H p₁ = domainPreHash H p₂ → p₁ = p₂ :=
+      @domainPreHash_injective
     pure ()
 }
 
@@ -577,9 +581,10 @@ def wrapSizeAPI : TestCase := {
   name := "eip712Wrap_size API stability"
   body := do
     let _proof :
+        ∀ {H : ByteArray → ByteArray}, Hash32 H →
         ∀ (m : Eip712Message) (d : ByteArray),
-          (eip712Wrap m d).size = 2 + d.size + 32 :=
-      eip712Wrap_size
+          (eip712Wrap H m d).size = 2 + d.size + 32 :=
+      @eip712Wrap_size
     pure ()
 }
 
@@ -595,8 +600,8 @@ def prefixSizeAPI : TestCase := {
 def structHashSizeAPI : TestCase := {
   name := "eip712StructHash_size API stability"
   body := do
-    let _proof : ∀ (m : Eip712Message), (eip712StructHash m).size = 32 :=
-      eip712StructHash_size
+    let _proof : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (m : Eip712Message), (eip712StructHash H m).size = 32 :=
+      @eip712StructHash_size
     pure ()
 }
 
@@ -604,8 +609,8 @@ def structHashSizeAPI : TestCase := {
 def dsSizeAPI : TestCase := {
   name := "eip712DomainSeparator_size API stability"
   body := do
-    let _proof : ∀ (p : DomainParams), (eip712DomainSeparator p).size = 32 :=
-      eip712DomainSeparator_size
+    let _proof : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (p : DomainParams), (eip712DomainSeparator H p).size = 32 :=
+      @eip712DomainSeparator_size
     pure ()
 }
 

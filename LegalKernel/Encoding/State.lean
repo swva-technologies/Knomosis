@@ -1050,9 +1050,7 @@ These per-field theorems ratify that the new fields participate in
 the existing encoder-injectivity ladder, even though
 `ExtendedState.encode` itself is too coarse to admit a unified
 structural-equality conclusion (the embedded `TreeMap`-backed
-sub-states require extensional `Equiv`-shaped conclusions; see the
-EI.8 ladder in `LegalKernel/FaultProof/Commit.lean` for the chain
-that covers the kernel + bridge sub-states). -/
+sub-states require extensional `Equiv`-shaped conclusions). -/
 
 /-- Round-trip for `ActorBudget`: encode-then-decode is the identity
     when both `Nat` fields fit the canonical 8-byte LE bound. -/

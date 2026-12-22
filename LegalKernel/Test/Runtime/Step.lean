@@ -89,20 +89,22 @@ def loopFoldReplayAgree : TestCase := {
     for (label, genesis, mks) in fixtures do
       let tmp := s!"/tmp/knomosis-rx-step-{(← IO.monoNanosNow)}.log"
       let rs0 : RuntimeState :=
-        { policy := policy, state := genesis, prevHash := zeroHash, logIndex := 0
+        { CommittedState.of genesis with
+          policy := policy, prevHash := zeroHash, logIndex := 0
         , logPath := System.FilePath.mk tmp, deploymentId := testDeploymentId }
       let (rs, sent) ← runLoop rs0 mks
       let folded := runtimeFold cfg ⟨0, genesis⟩ sent
       assertEq (hashEncodable rs.state).toList (hashEncodable folded.state).toList
         s!"{label}: runtimeReplay = IO loop"
       assertEq rs.logIndex folded.idx s!"{label}: fold index = log length"
-      let (entries, _, err?) ← readAllEntries (System.FilePath.mk tmp)
+      let .ok (entries, _, err?) ← readAllEntries (System.FilePath.mk tmp)
+        | throw <| IO.userError s!"{label}: the log is refused"
       assert err?.isNone s!"{label}: the log decodes cleanly"
       assertEq rs.logIndex entries.length s!"{label}: one log entry per acceptance"
       match replayWith mockVerify testDeploymentId policy genesis entries with
       | .error e => throw <| IO.userError s!"{label}: replayWith failed: {repr e}"
       | .ok st =>
-        assertEq (hashEncodable rs.state).toList (hashEncodable st).toList
+        assertEq (hashEncodable rs.state).toList (hashEncodable st.state).toList
           s!"{label}: replayWith = IO loop"
       if (← (System.FilePath.mk tmp).pathExists) then IO.FS.removeFile tmp
 }
@@ -117,7 +119,8 @@ def exportsMatchRuntime : TestCase := {
   body := do
     for (label, genesis, mks) in fixtures do
       let mut rs : RuntimeState :=
-        { policy := policy, state := genesis, prevHash := zeroHash, logIndex := 0
+        { CommittedState.of genesis with
+          policy := policy, prevHash := zeroHash, logIndex := 0
         , logPath := System.FilePath.mk "/dev/null", deploymentId := testDeploymentId }
       let mut log : List LogEntry := []
       let mut roots : List FaultProof.StateCommit := [FaultProof.commitExtendedState genesis]
@@ -125,16 +128,17 @@ def exportsMatchRuntime : TestCase := {
         match runtimeStep cfg rs.state rs.logIndex (mk rs.state) with
         | .error _ => pure ()
         | .ok es' =>
+          let next := rs.toCommittedState.advance es' (mk rs.state)
           let entry : LogEntry :=
             { prevHash := rs.prevHash, signedAction := mk rs.state
-            , postStateHash := hashEncodable es' }
-          rs := rs.advance es' entry
+            , postStateHash := next.root }
+          rs := rs.advance next entry
           log := log ++ [entry]
           roots := roots ++ [FaultProof.commitExtendedState es']
       for (root, idx) in roots.zipIdx do
         let .ok preState := replayWith mockVerify testDeploymentId policy genesis (log.take idx)
           | throw <| IO.userError s!"{label}: the prefix {idx} does not replay"
-        assertEq root.toList (FaultProof.commitExtendedState preState).toList
+        assertEq root.toList (FaultProof.commitExtendedState preState.state).toList
           s!"{label}: exported root {idx} = runtime root"
         assertEq root.toList (FaultProof.commitExtendedState
             (FaultProof.stepReplay genesis 0 ((log.take idx).map (·.signedAction)))).toList
@@ -143,7 +147,13 @@ def exportsMatchRuntime : TestCase := {
           s!"{label}: canonicalCommitAt {idx} = runtime root"
         match log[idx]?, roots[idx + 1]? with
         | some entry, some post =>
-          let bundle := FaultProof.TerminateBundle.buildTerminateBundle preState entry idx
+          assertEq post.toList entry.postStateHash.toList
+            s!"{label}: entry {idx} records the published root of its post-state"
+          let forged := log.set idx { entry with postStateHash := zeroHash }
+          match replayWith mockVerify testDeploymentId policy genesis forged with
+          | .error (.postHashMismatch i) => assertEq idx i s!"{label}: refused at the forged entry"
+          | _ => throw <| IO.userError s!"{label}: a forged root at entry {idx} was not refused"
+          let bundle := FaultProof.TerminateBundle.buildTerminateBundle preState.state entry idx
           assertEq post.toList bundle.expectedPostCommit.toList
             s!"{label}: bundle {idx} names the runtime's next root"
           assertEq (some post.toList)
@@ -272,11 +282,24 @@ def apiPins : TestCase := {
         (st : SignedAction), st ∈ runtimeFoldLogged cfg p l →
         ∃ (es : ExtendedState) (idx : Nat) (es' : ExtendedState),
           runtimeStep cfg es idx st = .ok es' := @runtimeFoldLogged_accepted
-    let _ : ∀ (cfg : RuntimeConfig) (genesis es' : ExtendedState) (entries : List LogEntry),
+    let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (cs' : CommittedState)
+        (entries : List LogEntry),
         replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries cfg.pricing =
-          .ok es' →
-        runtimeReplay cfg genesis (entries.map (·.signedAction)) = es' :=
+          .ok cs' →
+        runtimeReplay cfg genesis (entries.map (·.signedAction)) = cs'.state :=
       @replayWith_ok_eq_runtimeReplay
+    let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (cs' : CommittedState)
+        (entries : List LogEntry),
+        replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries cfg.pricing =
+          .ok cs' →
+        (∀ l₁ e l₂, entries = l₁ ++ e :: l₂ →
+          StepKeysDistinct (runtimeReplay cfg genesis (l₁.map (·.signedAction)))
+            e.signedAction) →
+        cs'.root = FaultProof.commitExtendedState cs'.state ∧
+          ∀ l₁ e l₂, entries = l₁ ++ e :: l₂ →
+            e.postStateHash = FaultProof.commitExtendedState
+              (runtimeReplay cfg genesis ((l₁ ++ [e]).map (·.signedAction))) :=
+      @replayWith_ok_postStateHash
     pure ()
 }
 

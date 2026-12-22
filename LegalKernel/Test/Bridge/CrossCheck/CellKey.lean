@@ -30,7 +30,7 @@ differently:
     production keccak256 adaptor is linked, matching the discipline
     of the other cross-stack corpora.
 
-Solidity mirror: `StepVMMerkle.deriveCellSmtKey`, which is
+Solidity mirror: `StepWrites.cellKey`, which is
 `keccak256(abi.encodePacked(uint8, uint256, uint256))`.
 -/
 
@@ -81,7 +81,7 @@ def entryJson (t : CellTag) : Json :=
     , ("keyA",        .str (toString keyA))
     , ("keyB",        .str (toString keyB))
     , ("preimageHex", .str (hexFromBytes (cellKeyPreimage t)))
-    , ("keyHex",      .str (hexFromBytes (smtCellKey t)))
+    , ("keyHex",      .str (hexFromBytes (smtCellKey hashBytes t)))
     ]
 
 /-- The full fixture. -/
@@ -112,7 +112,7 @@ def tests : List TestCase :=
   , { name := "cell-key: derived key is 32 bytes for every corpus tag"
     , body := do
         for t in corpusTags do
-          assertEq (expected := 32) (actual := (smtCellKey t).size)
+          assertEq (expected := 32) (actual := (smtCellKey hashBytes t).size)
             s!"key width for {repr t}"
     }
   , { name := "cell-key: no two corpus tags share a pre-image"

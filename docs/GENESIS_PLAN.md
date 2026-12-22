@@ -2252,7 +2252,10 @@ Each entity has a derived identifier:
 
 - `ActionHash := BLAKE3(encode action)`
 - `LogEntryHash := BLAKE3(encode signedAction || encode previousLogEntryHash)`
-- `StateHash := BLAKE3(encode state)`
+- `StateHash := commitExtendedState state`, the sparse Merkle root of the
+  state's cells (§15).  A log entry's `postStateHash` and a snapshot's
+  `stateHash` are this root, the one submitted to L1, so there is one
+  commitment to a state and not two.
 - `GenesisHash := StateHash(genesis)`
 
 `LogEntryHash` chains entries together (Merkle-list style), so the
@@ -3905,8 +3908,9 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
   multi-frame stream tests.
 - WU 5.3: crash-consistency lives in the same module
   (`loadAndTruncate`).  On startup the runtime walks the file
-  frame-by-frame, stops at the first incomplete / corrupt frame,
-  and truncates the file to the last good byte boundary.  The
+  frame-by-frame, drops a torn append at the end of the file, and
+  refuses the log, untouched, on any other bad frame, which may have
+  accepted entries after it (`isTornAppend`).  The
   test suite includes a torn-write simulation
   (`crashConsistencyTruncation`) and a multi-cut sweep
   (`crashConsistencySweep`) covering 6 prefix lengths from 1 byte
@@ -5160,32 +5164,17 @@ challenger globally" replaces "M-of-N adjudicators honest".
 
 The sequencer publishes a 32-byte `StateCommit` to L1 representing
 the canonical hash of the deployment's `ExtendedState`.  The Lean-
-side `LegalKernel.FaultProof.Commit.commitExtendedState` is the
+side `LegalKernel.FaultProof.commitExtendedState` is the
 reference function:
 
 ```
 commitExtendedState es = smtRoot over the state's CELLS
   -- LegalKernel.FaultProof.StateCells
-
-commitExtendedStateConcat es =                     -- retired
-  hashBytes (commitState es.base ++ commitNonceState es.nonces ++
-             commitKeyRegistry es.registry ++
-             commitLocalPolicies es.localPolicies ++
-             commitBridgeState es.bridge ++
-             commitEpochBudgets es.epochBudgets ++
-             commitBudgetPolicy es.budgetPolicy)
 ```
 
-The published root is the **cell root**.  The seven-component
-concatenation it replaced is retained as `commitExtendedStateConcat`
-with its theorems intact, because those theorems are true and worth
-keeping — but nothing publishes it any more, and the reason is
-structural, not aesthetic: see the sub-section below.
-
-Seven components was itself a correction — the H-1 widening had
-brought the per-actor epoch budgets and the budget policy inside
-the root while this section still said five, so a forged budget was
-bound by the commitment and the design document did not say so.
+The cells cover every sub-state, the per-actor epoch budgets and the
+budget policy included, so nothing a step reads or writes is outside the
+root.
 
 **Why the collision-resistance hypothesis is scoped to a pre-image
 list.**  The obvious form — `∀ b₁ b₂, h b₁ = h b₂ → b₁ = b₂` — is
@@ -5196,48 +5185,44 @@ injectivity is refutable *inside Lean* and every theorem conditioned
 on it is vacuously true.  `Bridge.CollisionFreeOn S h` scopes the
 hypothesis to the finite list `S` of pre-images a proof actually
 hashes, which is exactly the strength each proof uses.  Satisfiability
-is exhibited rather than assumed (`collisionFreeOn_id`,
-`exists_uniformOutputSize_collisionFreeOn_of_ne`).
-
-Each per-sub-state commit is `hashBytes` of the canonical CBE
-encoding.  Under `Bridge.CollisionFreeOn` — collision-freeness
-scoped to the finite pre-image list each theorem actually hashes,
-because global injectivity of a 32-byte-output hash is refutable
-inside Lean and would make every theorem conditioned on it
-vacuous — top-level commit equality implies extensional state
-equality:
-
-  * `commitExtendedState_subcommits_bytes_eq_under_collision_free`
-    establishes per-sub-state CBE-bytes equality (theorem #220).
-  * `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
-    (Workstream EI, EI.8.b) lifts bytes-equality to extensional
-    `Std.TreeMap.Equiv` on every map-backed sub-state, packaged
-    as `ExtendedState.extEq`.  This is the form most downstream
-    consumers want, since two `ExtendedState`s that differ only
-    in RB-tree shape (a non-canonical insertion order versus the
-    canonical reconstruction) are extensionally equal but not
-    structurally equal.
+is exhibited rather than assumed: `Meta/HashWitnesses.lean` gives, for
+each headline, a 32-byte hash the Lean kernel can run that is injective
+on that headline's own set.
 
 Workstream H originally chose a single-hash form over a Sparse
 Merkle Tree on the grounds that the SMT was a gas optimisation and
 the soundness arguments held under either representation.  **That
-reasoning was wrong.**  The representation is not interchangeable: a
+reasoning was wrong**, and the concatenation is deleted.  The representation is not interchangeable: a
 concatenation hash cannot be updated incrementally, so the L1 step
 VM — which holds the root and the proven cells, never the sub-state
 encodings — cannot recompute a post-root from a pre-root.
 
-The root has been swapped.  `commitExtendedState` is now the SMT
-root over the state's cells
+`commitExtendedState` is the root of a
+path-compressed Merkle tree over the state's cells
 (`LegalKernel.FaultProof.StateCells`), which a post-root IS
-computable from.  The guarantee above did not weaken across the
-swap: `smtRootListAux_perm_of_eq_under_collision_free` proves the
-new root injective and `commitExtendedState_determines_cells`
+computable from.  The tree has one level per bit of the 256-bit hashed
+cell key, but a subtree that holds one entry has that entry's leaf as
+its hash, so a path costs hashes only from the depth where its key
+diverges from every other: about log2 N of them.  A hash is 31 bytes of
+keccak256 and a kind byte (`1` leaf, `2` node), and the empty subtree is
+32 zero bytes, so no leaf is a node and neither is empty, by
+construction.  `smtRoot_perm_of_eq_under_collision_free` proves the
+root injective and `commitExtendedStateWith_determines_cells`
 composes that with the cell enumeration, concluding that two states
 behind one root read identically through every cell.  That
-conclusion is behavioural rather than `extEq`, deliberately —
+conclusion is behavioural rather than equality of maps, deliberately —
 `State.Equiv` separates a resource present with an all-zero balance
 map from a resource absent entirely, and no cell read, hence no
 step, can tell those apart.
+
+The runtime does not rebuild that tree per action.  It keeps the tree in
+memory (`Runtime.CommittedState`) and sets the cells the action writes
+(`stepTree`, `FaultProof/StateTree.lean`), which rehashes only their
+paths; `incrementalRoot_eq_commitExtendedState` proves the hash is the
+published root of the post-state.  Each log entry records that root and
+a replay checks it the same way: `replayWith_ok_postStateHash` proves
+that every entry of an accepted log holds the published root of the
+state it reached.
 
 The step VM HAS been rewritten to exploit it
 (`KnomosisStepVMRoot.executeStepToRootMulti`; see §15B.2 — the
@@ -5357,25 +5342,27 @@ single composite statement at the settlement boundary:
     under one honest response.
   * `honest_challenger_wins_via_sequencer_timeout` (#269) — if
     the sequencer times out, the challenger wins.
-  * `honest_challenger_responds_truthfully_wins` (settlement) —
-    when the challenger is the responding party at single-step
-    termination, a truthful step gives a `challengerWon` verdict.
-  * `sequencer_responding_with_disputed_high_loses` (settlement)
-    — when the sequencer is the responding party at single-step
-    termination, the kernel's deterministic output refutes their
-    disputed claim.
-  * `honest_challenger_wins_against_invalid_state_root` (#232,
-    composite) — the load-bearing composite trust-model upgrade
-    theorem; unifies the per-branch settlement results into a
-    single proposition over both response sides.
+  * `anchored_challenger_wins` (settlement, `FaultProof/Settlement.lean`):
+    once a dispute is down to one log entry, a sequencer defending a
+    false root loses, whatever action, bundle and registry opening it
+    submits.  `honest_challenger_wins_against_invalid_state_root` is the
+    form that names the entry directly.
+  * `honest_sequencer_wins` (settlement): a sequencer defending a true
+    root wins with the step built from its own state.
 
-Combined with the per-step coherence (#225) — and, for the
-multi-round half, workstream RF's `final_claim_true` (the #231
-chain was vacuous and is deleted; RF's protocol has no rounds) — an honest challenger always wins against a
-sequencer who has published an invalid state root — in the Lean
-model AND in the deployed game: since the terminal step computes a
-state root (§15B.2), the settlement boundary is reached, and the
-end-to-end challenger-win path is exercised on the real contract
+The truth both sides are measured against is `truthRoot`: the published
+root of the state the runtime reaches when every log entry runs at its
+own index and a refused entry changes nothing.  On a log the runtime
+wrote, that is its replay (`truthState_eq_runtimeReplay`).  Neither
+result assumes anything about the L1 verifier; its soundness and
+completeness are theorems (§15B.2).  Both still assume the disputed
+entry is one the runtime admits, until the verifier adjudicates
+admission itself (`docs/planning/remediation_plan.md`, AD.4).  The
+multi-round half goes with the two-party game: workstream RF's protocol
+has no rounds.
+
+The deployed game reaches the same boundary: the end-to-end
+challenger-win path is exercised on the real contract
 quadruple (`solidity/test/CrossCheck/BatchGame.t.sol`, driven by a
 corpus probe, with the R6 forwarding landing the revert on the
 bridge's own reverted range).  Turn parity is additionally proved:
@@ -5395,13 +5382,12 @@ the `terminateOnSingleStep` transition takes the responder's
 inclusion proof, and the arm refuses an unauthenticated step
 (`.error .actionNotInBatch` — the model of the L1 revert, retryable
 rather than a loss).  `terminate_ok_requires_authentication`
-inverts the arm, and the upgraded composite
-`anchored_challenger_wins` derives the responder's action spelling
-from the batch-committed one via `actionProof_binds_action`, so
-kernel-truthfulness is hypothesised about the COMMITTED
-`(kind, signer, fields, sig)` tuple rather than about a step of the
-responder's choosing — the action-substitution attack the audit-22
-MAJOR described is unprovable in the anchored model.
+inverts the arm, and `anchored_challenger_wins` derives the
+responder's action, signer and signature from the batch-committed ones
+(`actionProof_binds_action`, over the injectivity of the L1 field
+layout, `actionFieldsForL1_injective`), so a substituted action cannot
+settle.  The layout keeps a field modulo its width, so the arm also
+refuses an action too wide for it: L1 calldata cannot carry one.
 
 ### 15B.5 L1 contract surface
 
@@ -5504,87 +5490,43 @@ refuses them at admission.
 
 Workstream H deviates from the plan's spec in a few places:
 
-  * **Single-hash commit** instead of full SMT.  The plan §12.2
-    calls for two-level SMTs; the implementation uses a single-
-    hash-of-CBE-encoding form.  The shipped soundness theorem
-    is `commitExtendedState_subcommits_bytes_eq_under_collision_free`
-    (under `Bridge.CollisionFreeOn` over the pre-image list the
-    theorem itself hashes, equal top-level commits imply
-    byte-equality of the seven sub-state canonical encodings).  Lifting bytes-equality to full extensional
-    equality on TreeMap-backed sub-states requires CBE encoder
-    injectivity for `State` / `NonceState` / `KeyRegistry` /
-    `LocalPolicies` / `BridgeState`, which ships at the
-    `*_encode_deterministic` level but not as standalone
-    `*_encode_injective` lemmas; that's a Workstream-H
-    follow-up.  SMT optimisation is documented as a future
-    cell-level-gas-optimisation follow-up.
-  * **Witness-state cell proofs** instead of Merkle-path cell
-    proofs.  The Lean-side verifier consumes a witness state
-    and re-hashes it (mathematically sound: `verifyCellProof`
-    checks both `commitExtendedState witnessState = commit` AND
-    `getCellValue witnessState cellTag = cellValue`).  The
-    Solidity-side `KnomosisStepVM` only checks `witnessCommit ==
-    preStateCommit` and trusts the proof's `cellValue` field —
-    it cannot re-hash the full state on L1.
-    **Workstream SC.1 status (Lean side).**  The sparse-Merkle-
-    tree cell-proof spec + soundness theorem ships in
-    `LegalKernel/FaultProof/Smt.lean` (Workstream SC.1, see
-    `docs/dev_history/smt_cell_proofs_plan.md`).  Headline
-    theorems: `smtCellProof_no_value_substitution` (the
-    load-bearing operational binding property — under
-    `CollisionFreeOn` over the two walks' pre-images and
-    value-encoder injectivity, two verifying proofs for the same
-    `(root, key)` must claim the same value) and `smtCellProof_sound_under
-    _collision_free` (its plan-named alias).  Both forms
-    (witness-state and SMT) ship side-by-side in the Lean
-    kernel; deployments select the active form via the
-    `KnomosisStateRootSubmission` parameter set.
-    **Workstream SC.2 status (Solidity verifier).**  The
-    gas-efficient Solidity verifier ships in
-    `solidity/src/lib/SmtCellVerifier.sol` (Workstream SC.2),
-    with a thin wrapper exposed via
-    `solidity/src/lib/StepVMMerkle.sol::verifyCellSmtProof`.
-    The verifier walks the 256-level path using inline-assembly
-    `keccak256` and pre-computes the canonical empty-subtree
-    hash table once per call.  Per-call cost when invoked from
-    within a Solidity contract: ≈ 25k gas typical, ≤ 32k gas
-    worst-case (full-popcount path).  41 unit + 3 gas + 2
-    property/fuzz tests at
-    `solidity/test/SmtCellVerifier.t.sol`; auditors recompute
-    the empty-subtree constants via
-    `solidity/script/ComputeEmptyHashes.s.sol`.
-    **Workstream SC.3 status (cross-stack corpus).**  Complete.
-    The cross-stack ratification at the fixture-corpus level
-    ships in `LegalKernel/Test/Bridge/CrossCheck/SmtCellProof.lean`
-    (Lean fixture generator, 50 honest + 50 adversarial entries
-    across six tamper classes — `valueSubst`, `siblingTamper`,
-    `bitmaskTamper`, `rootTamper`, `keyMismatch`, `absentKey`)
-    and `solidity/test/CrossCheck/SmtCellProof.t.sol` (Solidity
-    consumer that re-runs `SmtCellVerifier.verifyCellProof`
-    byte-for-byte against every fixture entry).  Each entry
-    carries the four byte-string inputs the Solidity verifier
-    consumes (`smtKey`, `leafPreimage`, `proofData`, `root`)
-    plus the expected verdict; both sides MUST agree.  The
-    per-entry verdict assertion is gated on
-    `isKeccak256Linked`; structural-invariant assertions
-    (header shape, byte sizes, tamper-class coverage) run
-    unconditionally.  Closes the operational off-chain audit
-    gap with a mechanical L1-side defence: under
-    `CollisionFreeOn` for keccak256 on the proofs' own pre-images,
-    the Lean theorem
-    `smtCellProof_no_value_substitution` rules out adversarial
-    substitution, and the cross-stack corpus mechanically
-    confirms Lean and Solidity walk the same hashes
-    byte-for-byte.
+  * **A path-compressed Merkle tree** instead of the plan's two-level
+    trees (§12.2).  One tree holds every cell of the state; see
+    §15B.1.  Lean: `LegalKernel/FaultProof/Smt.lean` (the tree),
+    `SmtWalk.lean` (the merged walk) and `SmtProof.lean` (the proof
+    and its verifier).  Solidity: `src/lib/SmtMultiVerifier.sol`.
+  * **One proof format.**  Every opening is an `SmtMultiProof`: a gap
+    mask, the non-empty siblings, and the neighbours opened beside
+    absent cells.  The step's cells, the signer's registry cell and the
+    disputed action's place in its batch all use it.  Three facts carry
+    the design: an honest proof walks to the root
+    (`SmtMultiProof.root_proveCells`); a proof that walks to the root
+    opens the tree's own cells, present or absent
+    (`SmtMultiProof.opens_of_root`); and one proof yields the root
+    before and after a write to the opened cells
+    (`SmtMultiProof.root_of_agree`).
+  * **An absent cell opens its lone neighbour.**  A leaf that floated up
+    past empty subtrees does not say how far it came, so beside an empty
+    opened half it could be the leaf of a cell claimed absent.  The
+    verifier refuses it there, and the prover opens that neighbour as a
+    witness.
+  * **The one-step verifier is sound, complete and exact about its
+    refusals** (`FaultProof/Terminate.lean`).  Whoever built the bundle,
+    if the verifier accepts it against the true pre-state root then the
+    root it returns is that of `stepFunction`
+    (`verifierPostRootMulti_sound`); the honest bundle for an
+    adjudicable step is accepted (`verifierPostRootMulti_complete`); and
+    a refusal means the action is not adjudicable or the bundle does not
+    open the step's cells against the pre-state root
+    (`verifierPostRootMulti_eq_none_iff`).  The hypotheses are collision
+    resistance on the strings involved and the state's canonical bounds;
+    completeness and refusal also take `Action.fieldsBounded`, which the
+    runtime's width gate enforces.  A step the width gate refuses is a
+    no-op on both sides (`stepFunction_of_crossing`).
   * **Per-variant per-cell coherence theorems** are *omitted* in
-    favour of the global #225 theorem.  The per-variant case
-    analysis is structurally subsumed by the witness-state
-    design (the semantic core is `stepFunction`).
-  * **Solidity-side per-cell SMT** (`SmtCellVerifier.sol`)
-    ships gas-efficient `verifyCellProof` for the SMT path
-    (Workstream SC.2); witness-state-bearing form remains
-    available for legacy deployments via
-    `StepVMMerkle.verifyCellProofWitness`.
+    favour of the global #225 theorem: the semantic core is
+    `stepFunction`, and `derivedCellValue_of_reads` covers every
+    variant's cells at once.
   * **Witness implication (#233) requires deployment assumption.**
     (Its composed form `faultProof_challenger_won_implies_state_root_wrong`
     consumed the vacuous `ResponseTrace` theory and was deleted by
@@ -5931,15 +5873,10 @@ The map-backed sub-state encoder-injectivity proof chain
 (Encoder Injectivity) — see
 `docs/dev_history/encoder_injectivity_plan.md` for the per-sub-unit
 catalogue and `LegalKernel/Encoding/{StateInjective,
-LocalPolicyInjective, BridgeInjective}.lean` plus
-`LegalKernel/FaultProof/Commit.lean` for the shipped theorems.
+LocalPolicyInjective, BridgeInjective}.lean` for the theorems.
 
-The headline composition theorem
-`commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
-in `FaultProof/Commit.lean` lifts the existing bytes-equality
-theorem `commitExtendedState_subcommits_bytes_eq_under_collision_free`
-to extensional state equality (`ExtendedState.extEq`).  Per-
-sub-state injectivity lemmas:
+They say that a sub-state's canonical bytes determine its content.  The
+state root does not go through them: it commits to cells (§15B.1).
 
   * `BalanceMap.encode_injective` + `State.encode_injective` (EI.2)
   * `NonceState.encode_injective` (EI.3)
@@ -6087,8 +6024,8 @@ to the relevant theorems.
     `hashBytes` opaque in `Runtime/Hash.lean`, linked at runtime
     to `runtime/knomosis-hash-keccak256` (RH-A.2).  *Consumes:*
     every `*_under_collision_free` lemma (most notably
-    `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`,
-    `smtCellProof_sound_under_collision_free`,
+    `commitExtendedStateWith_determines_cells`,
+    `SmtMultiProof.opens_of_root`,
     `verifyProof_sound`, `eip712Wrap_injective`).  *L1 mirror:*
     the EVM `KECCAK256` opcode.
   * **TA-2.3 L1 finality.**  *Statement:* L1 blocks at depth
@@ -6338,12 +6275,9 @@ tree's height matches the `WithdrawalId` key space:
 canonical empty-leaf hash.
 
 **Distinct from cell proofs.**  This is the Workstream-D
-**withdrawal SMT** (depth 64).  The Workstream-SC SMT
-(`LegalKernel/FaultProof/Smt.lean`, depth 256) is a different
-tree used for L1 step-VM cell-proof witnesses.  The two
-implementations share design ideas (sparse, default-hash
-short-circuit, big-endian path-bit ordering) but live in
-distinct modules with distinct depths.
+**withdrawal SMT** (depth 64, a table of empty-subtree hashes).  The
+state tree (`LegalKernel/FaultProof/Smt.lean`, 256-bit keys) is a
+different, path-compressed tree.  They share no code.
 
 **Key invariants:**
 
@@ -6625,11 +6559,9 @@ this document; cross-reference for completeness):
   * `KnomosisEip712.sol` — EIP-712 domain + struct-hash helpers.
   * `CBEDecode.sol` — CBE byte decoder mirroring the Lean codec.
   * `SmtVerifier.sol` — withdrawal-tree SMT verifier (depth 64).
-  * `SmtCellVerifier.sol` — state-cell SMT verifier (depth 256,
-    Workstream SC.2).
+  * `SmtMultiVerifier.sol` — state-tree multiproof verifier.
   * `CREATE3.sol` — proxy-factory deploy for cyclic references.
-  * `StepVMMerkle.sol` — per-cell proof helpers (Workstream H +
-    SC.2).
+  * `StepWrites.sol` — cell keys, leaves and write sets.
 
 #### 15D.8.1 Cross-contract reference shape
 
@@ -6677,8 +6609,8 @@ contracts in `solidity/src/contracts/`, the libraries in
 deployment-infrastructure policy.  However:
 
   * Changes to `CBEDecode.sol`, `SmtVerifier.sol`, or
-    `SmtCellVerifier.sol` (any byte-format-touching surface)
-    must update the F.1.x / SC.3 cross-stack fixtures in the
+    `SmtMultiVerifier.sol` (any byte-format-touching surface)
+    must update the F.1.x / fault-proof cross-stack fixtures in the
     same PR.  Reviewers must verify that the Lean reference
     still agrees byte-for-byte after the change.
   * Changes to the immutability discipline (introducing a proxy,
@@ -6720,14 +6652,14 @@ sides on every PR.
 
 **Per-suite coverage (Workstream-H + SC):**
 
-  * **H.10.1** — L1 step-VM witness-state form (Workstream H).
-  * **SC.3** — 100-entry SMT cell-proof corpus (50 honest + 50
-    adversarial across 6 tamper classes; Workstream SC).
-  * **SVC** — L1 step-VM dispatcher corpus (per-variant fixtures
-    across every dispatched `Action` kind; 218 entries / 19 variants
-    at the SVC milestone, since widened by GP.3.3 → 238 (kinds 19 /
-    20: depositWithFee + topUpActionBudget) and GP.5.3 → 248 (kind
-    21: the delegated topUpActionBudgetFor)).
+  * **Merged walk** (`smt_multi_proof.json`) — probes that open mixes
+    of present and absent cells, their roots before and after a write,
+    and forged proofs that both sides refuse.
+  * **Step VM** (`step_vm.json`) — for every adjudicable action kind, a
+    step's cells, its proof, its pre- and post-root; and the write sets
+    and derived values of every live kind.
+  * **Actions root** (`actions_root.json`) and **batch chain**
+    (`batch_chain.json`) — inclusion proofs and the submission chain.
 
 **Hash-binding-conditional behaviour.**  At default
 `lake test` time, `Bridge.HashAdaptor.isKeccak256Linked = false`
@@ -7748,7 +7680,7 @@ section reference.
 | `sign_input`               | 8.8.5   | domain-separated signing-input function        |
 | `ActionHash`               | 8.8.4   | `BLAKE3(encode action)`                        |
 | `LogEntryHash`             | 8.8.4   | hash chain over log entries                    |
-| `StateHash`                | 8.8.4   | `BLAKE3(encode state)`                         |
+| `StateHash`                | 8.8.4   | `commitExtendedState state`, the state root    |
 | `GenesisHash`              | 8.8.4   | `StateHash(genesis)` — also the deployment ID  |
 | `Event`                    | 8.9.2   | `inductive` (per-deployment extensible)        |
 | `extractEvents`            | 8.9.1   | `def LogEntry → List Event`                    |
@@ -7776,10 +7708,11 @@ section reference.
 | `deposit_never_reapplied`           | 8.5.2   | no L1 deposit id is credited twice on a runtime trace     | proved (CB.5)         |
 | `runtimeStep_ok_eq`                 | 8.7     | an accepted runtime step is the adjudicated `stepFunction`, epoch advance included | proved (RX.3a) |
 | `writeSetComplete_stepFunction`     | 15B.2   | a step's declared write set, led by the budget policy, covers every cell it changes | proved (RX.3a) |
+| `replayWith_ok_postStateHash`       | 8.7     | every entry of an accepted log records the published state root | proved (RX.5a) |
 | `runtimeStep_base_eq_apply_certified` | 8.7   | a runtime step's base state is `apply_certified` of its certificate | proved (KR.1, KR.3) |
 | `ext_impl_noop_if_not_pre`, `ext_impl_refines_spec`, `ext_invariant_preservation` | 8.7 | the kernel's no-silent-illegality, refinement and invariant theorems over `ExtendedState` | proved (KR.6) |
 | `runtimeStep_ext`                   | 8.7     | every accepted runtime step is a guarded `ExtTransition` step | proved (KR.6) |
-| `runtimeFold_skips_crossing`, `budgetGateAdmits_false_of_width` | 8.7 | a write past its fixed-width head is a no-op in the runtime and refused by the fault-proof core | proved (BD.2a) |
+| `runtimeFold_skips_crossing`, `stepFunction_of_crossing` | 8.7 | a write past its fixed-width head is a no-op in the runtime and in the adjudicated step | proved (BD.2a, BD.2b) |
 | `runtimeStep_budgetsFit`, `runtimeStep_nextWdId_fits` | 8.7 | accepted steps keep epoch budgets and the withdrawal counter under `2^64` | proved (BD.2a) |
 | `admissibleReachable_of_runtimeReachable` | 8.7 | every runtime trace has an admissible shadow agreeing off the budget fields | proved (KR.4) |
 | `balancesBounded_of_runtimeReachable` | 8.7   | every balance the runtime reaches stays under the amount head | proved (KR.5) |

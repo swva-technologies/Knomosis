@@ -52,7 +52,7 @@
   status: closed
   owner: AR
   evidence:
-    - decl: cborAmountHeadEncode_injective
+    - decl: amount_roundtrip
     - decl: State.encode_injective
 
 - id: A19-B-1
@@ -73,7 +73,7 @@
   owner: AR
   evidence:
     - decl: CollisionFreeOn
-    - decl: collisionFreeOn_id
+    - decl: collisionFreeOn_checksumHash
 
 - id: A19-B-4a
   source: docs/audits/19-findings-and-followups.md#critical-findings
@@ -102,8 +102,8 @@
   status: closed
   owner: H
   evidence:
-    - decl: bulkRecipients_eq_law_list
-    - suite: faultproof-substep
+    - decl: faultProofAdjudicable_eq_false_iff
+    - note: "The two bulk kinds are not adjudicable: a fault-proof deployment refuses them at admission and the step VM refuses their kinds"
 
 - id: A19-C-3
   source: docs/audits/19-findings-and-followups.md#c-3
@@ -122,7 +122,7 @@
   status: closed
   owner: H
   evidence:
-    - decl: stepMultiFold_eq_commit_post
+    - decl: verifierPostRootMulti_complete
     - test: solidity/src/contracts/KnomosisStepVMRoot.sol::executeStepToRootMulti
     - suite: faultproof-terminate
 
@@ -135,7 +135,7 @@
   evidence:
     - decl: canonicalBounds_of_runtimeReachable
     - decl: stateCellsWellFormed_of_runtimeReachable
-    - note: "BD.2a enforces the payload-bounded fields at admission; BD.3 discharges all 25 from RuntimeReachable and a canonical start with HeadRoom for the trace"
+    - note: "BD.2a enforces the payload-bounded fields at admission; BD.3 discharges every remaining field from RuntimeReachable and a canonical start with HeadRoom for the trace; twelve length fields only the retired concatenated commitment needed are deleted"
 
 - id: A19-bulk-decomposition
   source: docs/audits/19-findings-and-followups.md#closed-a-bulk-action-could-exceed-what-the-game-can-decompose
@@ -164,7 +164,7 @@
   status: closed
   owner: H
   evidence:
-    - decl: commitExtendedState_determines_cells
+    - decl: commitExtendedStateWith_determines_cells
     - suite: faultproof-state-cells-injective
 
 - id: A19-M-1
@@ -324,7 +324,6 @@
   status: closed
   owner: H
   evidence:
-    - decl: subSteps_affectedActors_nodup
     - suite: events-extract
 
 - id: A19-m-7
@@ -479,7 +478,7 @@
   status: superseded
   owner: H
   evidence:
-    - decl: stepMultiFold_eq_commit_post
+    - decl: verifierPostRootMulti_complete
     - note: "The rfl-class coherence is no longer what the game relies on; the multiproof fold is"
 
 - id: A19-i-8
@@ -489,7 +488,7 @@
   status: closed
   owner: EI
   evidence:
-    - decl: commitExtendedState_determines_cells
+    - decl: commitExtendedStateWith_determines_cells
 
 - id: A19-i-9
   source: docs/audits/19-findings-and-followups.md#i-9
@@ -541,10 +540,12 @@
   source: docs/audits/20-production-security-review-and-external-audit-scope.md#5-findings
   title: "Cross-stack equivalence is corpus-validated; the risk is coverage"
   severity: informational
-  status: open
+  status: closed
   owner: MX.2
   evidence:
-    - suite: crosscheck-step-vm
+    - suite: gen-step-corpus
+    - file: LegalKernel/Test/Gen/StepCorpus.lean
+    - file: solidity/test/CrossCheck/StepVMRootMulti.t.sol
 
 - id: A20-F-4
   source: docs/audits/20-production-security-review-and-external-audit-scope.md#5-findings
@@ -818,11 +819,12 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "`CellWriteReady.keysInjective` is self-contradictory for any cell the state actually holds, so `verifyStateCellProof_buildStateCellProof` is vacuous exactly on present cells"
   severity: major
-  status: open
-  owner: VS.10
+  status: closed
+  owner: RX.8a
   evidence:
-    - decl: verifyStateCellProof_buildStateCellProof
-    - note: "CellWriteReady.keysInjective still lacks the t' != t guard, so it is unsatisfiable for a present cell; the headline is in the owed-witness table under VS.10"
+    - decl: verifyStateCell_proveStateCells
+    - test: "LegalKernel/Test/FaultProof/MultiProof.lean::every subset of a tree opens, present or absent"
+    - note: "RX.8a deleted CellWriteReady and the single-cell opening; completeness now needs only distinct, 32-byte keys"
 
 - id: A22-17
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -851,11 +853,13 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "No theorem connects `verifierPostRootMulti` to the true post-state root in either direction; the settlement theorems' load-bearing hypothesis is never discharged"
   severity: major
-  status: open
+  status: closed
   owner: VS.6
   evidence:
-    - decl: stepMultiFold_eq_commit_post
-    - note: "No theorem relates verifierPostRootMulti to the true post-root; VS.6 (soundness) and VS.7 (completeness) are exactly that"
+    - decl: verifierPostRootMulti_sound
+    - decl: verifierPostRootMulti_complete
+    - decl: verifierPostRootMulti_eq_none_iff
+    - note: "Whatever bundle is submitted, an accepted one returns the true post-root; the settlement theorems use it instead of assuming it (GM.3)"
 
 - id: A22-20
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1054,9 +1058,8 @@
   status: closed
   owner: AR
   evidence:
-    - decl: cellTag_roundtrip
-    - suite: encoding-kernelstep
-    - note: "Refuted by the audit's verifier: CellTag.decode covers all fifteen tags (fixed in the pass that produced audit 22)"
+    - test: "LegalKernel/Test/FaultProof/Cell.lean::CellTag.kindIndex pins every tag index in [0, 14]"
+    - note: "Refuted by the audit's verifier: CellTag.decode covers all fifteen tags (fixed in the pass that produced audit 22). The codec had no production reader and RX.8a deleted it"
 
 - id: A22-39
   source: docs/audits/22-full-codebase-sweep.md#refuted
@@ -1106,7 +1109,7 @@
   status: closed
   owner: AM
   evidence:
-    - file: LegalKernel/FaultProof/Commit.lean
+    - file: LegalKernel/FaultProof/CanonicalBounds.lean
     - decl: maxAmount
     - note: "No Lean docstring outside tests states a 2^128 modulus any more"
 
@@ -1127,11 +1130,12 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "`gapCountClosed` is dead code whose docstring claims the verifier uses it; the closed form the on-chain length gate depends on is never proved equal to the gap enumeration"
   severity: minor
-  status: open
-  owner: VS.11
+  status: closed
+  owner: RX.8a
   evidence:
-    - decl: gapCountClosed
-    - note: "The closed form the L1 length gate relies on is checked on examples only; VS.11 proves gapCount = gapCountClosed under frontierShapeOk"
+    - decl: SmtMultiProof.isWellFormedFor
+    - test: "solidity/test/SmtMultiVerifier.t.sol::test_mask_length_is_exact"
+    - note: "RX.8 deleted the closed form: Lean checks the proof's shape against gapCount, and the L1 counts the gaps as it walks and compares at the end"
 
 - id: A22-46
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1234,21 +1238,23 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "CBEEncode._leBytes reverts on values >= 2^64 where Lean's cborHeadEncode truncates, turning a no-op step into an un-adjudicable revert"
   severity: minor
-  status: open
+  status: closed
   owner: BD.2b
   evidence:
     - file: solidity/src/lib/CBEEncode.sol
-    - note: "Lean truncates the epoch-budget head mod 2^64 while Solidity reverts; BD.2a's ceiling makes the crossing a no-op and BD.2b mirrors it"
+    - file: solidity/src/contracts/KnomosisStepVMRoot.sol
+    - decl: LegalKernel.FaultProof.stepFunction_of_crossing
+    - suite: gen-step-corpus
 
 - id: A22-56
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "StepWrites.decodeBudgetPolicy omits Lean's actionCost != 0 canonicality gate, so the L1 adjudicates a policy the Lean verifier refuses"
   severity: minor
-  status: open
+  status: closed
   owner: RX.3b
   evidence:
     - file: solidity/src/lib/StepWrites.sol
-    - note: "decodeBudgetPolicy still accepts actionCost = 0, which Lean's decoder refuses; RX.3b rewrites this decoder's consumer (the policy cell becomes a written cell)"
+    - test: solidity/test/CrossCheck/StepVM.t.sol::test_decodeBudgetPolicy_refuses_a_zero_action_cost
 
 - id: A22-57
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1338,9 +1344,8 @@
   status: closed
   owner: AR
   evidence:
-    - decl: cellTag_roundtrip
-    - suite: encoding-kernelstep
-    - note: "Refuted by the audit's second pass; same subject as the first refuted entry"
+    - test: "LegalKernel/Test/FaultProof/Cell.lean::CellTag.kindIndex pins every tag index in [0, 14]"
+    - note: "Refuted by the audit's second pass; same subject as the first refuted entry, and the codec is deleted"
 
 - id: A22-66
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1396,6 +1401,29 @@
     - file: runtime/knomosis-l1-ingest/src/translation.rs
     - note: "Revoked translates to no action, as in Lean Bridge.Ingest; docs/abi.md described a replaceKey-to-empty that nothing implements. DA.6a and DA.6b disable a key through the L1 queue and retire revoke()"
 
+- id: REM-04
+  source: docs/planning/remediation_plan.md
+  title: "The dispute game ran the disputed step at `high.idx`, one past the index the runtime applied it at, so an honest sequencer lost its bond on any disputed withdrawal and on any step at an epoch boundary"
+  severity: critical
+  status: closed
+  owner: GM.3
+  evidence:
+    - test: solidity/test/KnomosisFaultProofGame.t.sol::test_terminate_withdraw_honest_sequencer_wins
+    - file: LegalKernel/FaultProof/Game.lean
+    - note: "Found while composing the verifier's soundness with the runtime's replay (GM.3). The contract and the Lean model both pass `low.idx`, the index the entry's leaf opens at"
+
+- id: REM-05
+  source: docs/planning/remediation_plan.md
+  title: "Startup cut the log at the first bad frame of any kind, so one damaged byte in the middle deleted every accepted entry after it, and the replay tools answered for the entries before it"
+  severity: major
+  status: closed
+  owner: RX.5b
+  evidence:
+    - decl: isTornAppend
+    - decl: loadAndTruncate
+    - suite: runtime-logfile
+    - note: "Found while versioning the log format. Only a torn append at the end of the file is dropped; every other bad frame refuses the log and leaves the file as it is"
+
 - id: REM-06
   source: docs/planning/remediation_plan.md
   title: "No limit keeps a signed action small enough to dispute: a policy may encode to 38,601 bytes, and dispute evidence, verdict rationales, verdict signature lists and the fault-proof hashes are bounded only by an 8-byte length head"
@@ -1405,7 +1433,7 @@
   evidence:
     - decl: MAX_POLICY_ENCODE_BYTES
     - file: LegalKernel/Encoding/Disputes.lean
-    - note: "Opening an action from a blob costs 50,000 gas per 31 bytes and a transaction is capped at 2^24 gas, so an action above about 10 KB could not be refuted. Exploitable only once actions are read from blobs (DA.3), which waits on BD.4a. Ids REM-04 and REM-05 belong to findings whose fixes are not merged yet"
+    - note: "Opening an action from a blob costs 50,000 gas per 31 bytes and a transaction is capped at 2^24 gas, so an action above about 10 KB could not be refuted. Exploitable only once actions are read from blobs (DA.3), which waits on BD.4a."
 
 - id: REM-07
   source: docs/planning/remediation_plan.md
@@ -1494,17 +1522,17 @@
   source: CLAUDE.md#type-level-design-properties
   title: "7 headline(s) owe a non-vacuity witness to HP.4b"
   severity: medium
-  status: open
+  status: closed
   owner: HP.4b
   evidence:
-    - decl: eip712Wrap_injective
-    - decl: verifyProof_sound
-    - decl: smtCellProof_sound_under_collision_free
-    - decl: commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free
-    - decl: smtRootListAux_perm_of_eq_under_collision_free
-    - decl: smtUpdateRoot_proof_independent
-    - decl: commitExtendedState_determines_cells
-    - note: "Witness blocked until HP.4b: the hypothesis CollisionFreeOn S hashBytes on a computed set is only exhibitable once HP.4b restates these over an explicit H"
+    - decl: eip712Wrap_injective_witness
+    - decl: verifyProof_sound_witness
+    - decl: smtRoot_perm_of_eq_under_collision_free_witness
+    - decl: opens_of_root_witness
+    - decl: opened_unique_witness
+    - decl: root_of_agree_witness
+    - decl: commitExtendedStateWith_determines_cells_witness
+    - note: "Each uses checksumHash (Meta/WitnessHash.lean), a 32-byte hash the kernel can run; checksumsSeparate decides that it is collision-free on the headline's own list"
 
 - id: DEBT-witness-CB.4
   source: CLAUDE.md#type-level-design-properties
@@ -1520,25 +1548,19 @@
 
 - id: DEBT-witness-VS.10
   source: CLAUDE.md#type-level-design-properties
-  title: "13 headline(s) owe a non-vacuity witness to VS.10"
+  title: "9 headline(s) owe a non-vacuity witness to VS.10"
   severity: medium
-  status: open
+  status: closed
   owner: VS.10
   evidence:
-    - decl: canonicalSiblings_verifies_absent
-    - decl: updateStateCellRoot_eq_commit_of_canonical
-    - decl: commitExtendedState_eq_of_cells_agree
-    - decl: dropKey_stateCellEntries_perm_of_agree_off
-    - decl: verifyStateCellProof_buildStateCellProof
-    - decl: multiWalk_eq_smtRootListAux
-    - decl: multiSiblings_congr
-    - decl: multiFold_eq_commit_post
-    - decl: multiFold_eq_commit_pre
-    - decl: bundleValueAt_stepMultiBundle
-    - decl: plannedBalances_stepMultiBundle
-    - decl: derivedCellValue_correct
-    - decl: stepMultiFold_eq_commit_post
-    - note: "Witness blocked until VS.10: VS.10 supplies a concrete state, action and bundle meeting every hypothesis, with H from exists_uniformOutputSize_collisionFreeOn"
+    - decl: commitExtendedStateWith_eq_of_cells_agree_witness
+    - decl: multiSiblings_congr_witness
+    - decl: multiFold_eq_commit_post_witness
+    - decl: multiFold_eq_commit_pre_witness
+    - decl: verifierPostRootMulti_sound_witness
+    - decl: verifierPostRootMulti_complete_witness
+    - decl: verifierPostRootMulti_eq_none_iff_witness
+    - note: "The four honest-bundle headlines are replaced by the verifier's soundness, completeness and refusal theorems; the witnesses run one transfer under checksumHash, and Test/FaultProof/Terminate.lean shows each hypothesis necessary"
 
 - id: DEBT-witness-KR.5
   source: CLAUDE.md#type-level-design-properties
@@ -1566,10 +1588,9 @@
   source: CLAUDE.md#type-level-design-properties
   title: "3 headline(s) owe a non-vacuity witness to GM.3"
   severity: medium
-  status: open
+  status: closed
   owner: GM.3
   evidence:
-    - decl: honest_challenger_wins_against_invalid_state_root
-    - decl: terminate_ok_requires_authentication
-    - decl: anchored_challenger_wins
-    - note: "Witness blocked until GM.3: GM.3 restates the terminal arm over kernelStepApply; a terminated game with an accepting bundle is its witness"
+    - decl: honest_challenger_wins_against_invalid_state_root_witness
+    - decl: terminate_ok_requires_authentication_witness
+    - decl: anchored_challenger_wins_witness

@@ -9,11 +9,10 @@ import {ReentrancyGuard} from "openzeppelin-contracts/contracts/utils/Reentrancy
 import {KnomosisStepVMRoot} from "./KnomosisStepVMRoot.sol";
 
 import {ActionsRoot} from "../lib/ActionsRoot.sol";
-import {CBEEncode} from "../lib/CBEEncode.sol";
 import {Secp256k1} from "../lib/Secp256k1.sol";
 import {SignInput} from "../lib/SignInput.sol";
-import {SmtCellVerifier} from "../lib/SmtCellVerifier.sol";
-import {StepVMMerkle} from "../lib/StepVMMerkle.sol";
+import {SmtMultiVerifier} from "../lib/SmtMultiVerifier.sol";
+import {StepWrites} from "../lib/StepWrites.sol";
 
 /// @notice Minimal interface for the state-root submission
 ///         contract's dispute-locking, bond-slashing, flag-
@@ -389,7 +388,7 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         // root above.  WITHOUT this, `lowCommit` is attacker-controlled:
         // a dishonest challenger could open a single-step range with a
         // FABRICATED pre-state so the honest sequencer's terminal
-        // `stepVM.executeStepToRoot(g.low.commit, …)` cannot reproduce the
+        // `stepVM.executeStepToRootMulti(g.low.commit, …)` cannot reproduce the
         // real `high.commit`, losing the sequencer its bond.  The
         // bisection's soundness REQUIRES `low` be an agreed commit
         // (FaultProof/Game.lean: "both parties have agreed on the
@@ -540,12 +539,11 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         bytes calldata actionFields,
         uint64 signer,
         bytes calldata actionSig,
-        bytes calldata actionProof,
+        SmtMultiVerifier.Proof calldata actionProof,
         KnomosisStepVMRoot.OpenedCell[] calldata opened,
-        bytes calldata gapMask,
-        bytes calldata siblings,
+        SmtMultiVerifier.Proof calldata proof,
         bytes calldata registryValue,
-        bytes calldata registryProof
+        SmtMultiVerifier.Proof calldata registryProof
     ) external nonReentrant {
         Game storage g = games[gameId];
         if (g.status != GameStatus.InProgress) revert GameAlreadyEnded();
@@ -602,13 +600,13 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         // truncated proof reverts rather than being padded out and
         // walked to some other root.
         //
-        // `g.high.idx` is the log index the disputed action produced,
-        // and `withdraw`'s pending-withdrawal record carries it — so
-        // the game supplies the index it is adjudicating rather than
-        // the step VM guessing one.
+        // `g.low.idx` is the disputed entry's log index, the one its
+        // leaf opened at above and the one the L2 runtime applied it
+        // at.  A withdrawal records it and the budget epoch turns on
+        // it, so the game supplies it rather than the caller.
         bytes32 computedPostCommit = stepVM.executeStepToRootMulti(
             g.low.commit, actionKind, actionFields, signer,
-            g.high.idx, opened, gapMask, siblings);
+            g.low.idx, opened, proof);
 
         // F-A: the SIGNATURE gate.  The batch leaf binds the 65-byte
         // signature (ruling R7) and the check above authenticates it;
@@ -661,7 +659,7 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         bytes calldata actionFields,
         uint64 signer,
         bytes calldata actionSig,
-        bytes calldata actionProof
+        SmtMultiVerifier.Proof calldata actionProof
     ) internal view {
         (
             /* sequencer */,
@@ -727,29 +725,18 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         bytes calldata actionSig,
         KnomosisStepVMRoot.OpenedCell[] calldata opened,
         bytes calldata registryValue,
-        bytes calldata registryProof
+        SmtMultiVerifier.Proof calldata registryProof
     ) internal view returns (bool) {
         // 1. Authenticate the registry opening against the pre-root.
-        //    An absent cell (the unregistered signer) opens from the
-        //    canonical empty leaf; a present one from
-        //    `keccak256(cbe(key) ‖ cbe(value))`.
+        //    An empty value is the absent cell: the unregistered
+        //    signer.
         {
-            bytes memory smtKey = abi.encodePacked(
-                StepVMMerkle.deriveCellSmtKey(
-                    CELL_REGISTRY, uint256(signer), 0));
-            bool isAbsent = registryValue.length == 0;
-            bytes32 leaf = StepVMMerkle.cellLeafHash(
-                isAbsent,
-                isAbsent
-                    ? bytes("")
-                    : bytes.concat(
-                        CBEEncode.bytesValue(smtKey),
-                        CBEEncode.bytesValue(registryValue)));
-            if (SmtCellVerifier.recomputeRootFromLeaf(
-                    smtKey, leaf, registryProof) != preRoot) {
+            bytes32 key = StepWrites.cellKey(CELL_REGISTRY, uint256(signer), 0);
+            bytes32 leaf = StepWrites.cellLeaf(CELL_REGISTRY, key, registryValue);
+            if (SmtMultiVerifier.rootOf(key, leaf, registryProof) != preRoot) {
                 revert RegistryOpeningInvalid();
             }
-            if (isAbsent) {
+            if (registryValue.length == 0) {
                 // Unregistered signer: no key can have authorised the
                 // entry.
                 return false;

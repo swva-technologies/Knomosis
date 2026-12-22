@@ -23,7 +23,7 @@ Reproducibility: `KNOMOSIS_PROPERTY_SEED` env var pins the test
 seed for failure investigation.
 -/
 
-import LegalKernel.FaultProof.Commit
+import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.Game
 import LegalKernel.Test.Framework
 import LegalKernel.Test.Property

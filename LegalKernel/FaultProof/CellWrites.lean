@@ -23,7 +23,7 @@ a pending withdrawal or removes a registry entry inside one step.
 
 **The obligation.**  `WriteSetComplete pre post action signer` says
 the advance moves no cell `Action.writeCellsAt` omits.  That is the
-hypothesis `stepMultiFold_eq_commit_post` (`Terminate.lean`) takes —
+hypothesis `verifierPostRootMulti_complete` (`Terminate.lean`) takes —
 via `agreeOffOpened_openedOf` — so it is what makes the merged walk's
 "one wire, two roots" argument sound: a cell the frontier does not
 open is a cell the step does not move, hence a sibling both roots
@@ -63,7 +63,7 @@ agreement".
 -/
 
 import LegalKernel.FaultProof.CellStore
-import LegalKernel.FaultProof.Commit
+import LegalKernel.FaultProof.CanonicalBounds
 import LegalKernel.FaultProof.StateCellsInjective
 import LegalKernel.FaultProof.StepVariants
 import LegalKernel.Meta.Attributes
@@ -125,65 +125,6 @@ theorem getCellValue_applyCellWrites_of_written
   | cons w rest ih =>
     obtain ⟨t₀, v₀⟩ := w
     exact ih (setCell es t₀ v₀)
-
-/-! ## What a canonical opening needs of its state
-
-Three obligations per OPENED CELL, and each is a real hypothesis
-rather than a technicality:
-
-  * **Distinguishability.**  `smtRootListAux`'s depth-0 case collapses
-    a bucket holding two entries, so a root over indistinguishable
-    entries is not determined by them.
-  * **Key injectivity on live cells.**  Two live cells sharing an SMT
-    key would make one cell's opening verify as the other's.  Scoped
-    to cells that CONTRIBUTE an entry, because a tag can be enumerated
-    while reading as canonically absent (`setBalance s r a 0` does
-    exactly that) and an unscoped form would demand
-    `smtCellKey t ≠ smtCellKey t` on a reachable state.
-  * **Representation.**  That `buildStateCellProof`'s bitmask encoding
-    expands to the canonical sibling path.  §2C left this pinned by
-    `faultproof-smt-injective` rather than proved, so it is threaded
-    as a hypothesis here exactly as
-    `updateStateCellRoot_eq_commit_of_canonical` threads it — visible
-    rather than assumed. -/
-
-/-- What a cell's canonical opening needs of the state it opens
-    against. -/
-structure CellWriteReady (es : ExtendedState) (t : CellTag) : Prop where
-  /-- The state's entries are distinguishable below the SMT depth. -/
-  distinct : BitsDistinctBelow smtDepth (stateCellEntries es)
-  /-- No other live cell shares this cell's SMT key. -/
-  keysInjective : ∀ t' ∈ stateCellTags es,
-    getCellValue es t' ≠ canonicalAbsentValue t' → smtCellKey t' ≠ smtCellKey t
-  /-- The built opening expands to the canonical path. -/
-  expands : expandSiblings (buildStateCellProof es t)
-    = canonicalSiblings smtDepth (stateCellEntries es) (smtCellKey t)
-  /-- The built opening is shape-valid. -/
-  wellFormed : (buildStateCellProof es t).isWellFormed = true
-
-/-! ## The canonical opening verifies
-
-The completeness half of §3A, discharged from readiness rather than
-re-derived per call site.  Both branches appear because a step writes
-canonically-absent values routinely — crediting an actor who holds no
-balance opens an absent cell, and that is the common case, not an edge
-case. -/
-
-/-- The canonical opening of a cell verifies against its own state's
-    published root. -/
-@[headline_owed "B-3" "The canonical opening verifies" "VS.10"]
-theorem verifyStateCellProof_buildStateCellProof
-    (es : ExtendedState) (t : CellTag) (h : CellWriteReady es t) :
-    verifyStateCellProof (commitExtendedState es) t (getCellValue es t)
-      (buildStateCellProof es t) = true := by
-  unfold verifyStateCellProof smtWalkFrom
-  rw [h.wellFormed, h.expands, Bool.true_and, decide_eq_true_eq]
-  by_cases h_abs : getCellValue es t = canonicalAbsentValue t
-  · exact canonicalSiblings_verifies_absent es t h_abs h.keysInjective
-  · refine canonicalSiblings_verifies_present es t ?_ h_abs h.distinct
-    by_cases hm : t ∈ stateCellTags es
-    · exact hm
-    · exact absurd (getCellValue_of_not_mem es t hm) h_abs
 
 /-! ## The round-trip law
 

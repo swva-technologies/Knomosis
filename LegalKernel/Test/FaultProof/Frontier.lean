@@ -41,6 +41,7 @@ import LegalKernel.FaultProof.Terminate
 import LegalKernel.Test.Framework
 
 open LegalKernel
+open LegalKernel.Runtime (hashBytes)
 open LegalKernel.FaultProof
 open LegalKernel.Authority
 open LegalKernel.Test
@@ -65,17 +66,17 @@ def tests : List TestCase :=
     { name := "a cell named twice collapses to one frontier entry"
     , body := do
         assertEq (expected := 3)
-          (actual := (frontierOf selfTransferCells).length)
+          (actual := (frontierOf hashBytes selfTransferCells).length)
           "the self-transfer's four writes open three distinct cells"
         assertEq (expected := 4)
-          (actual := (frontierOf transferCells).length)
+          (actual := (frontierOf hashBytes transferCells).length)
           "the plain transfer's four writes open four"
         -- The collapse is by KEY, not by constructor equality: two
         -- `.balance 1 7` tags are the same cell because they derive
         -- the same SMT key, and that is what the tree sees.
         assertEq (expected := 1)
-          (actual := ((frontierOf selfTransferCells).filter
-                        (fun t => smtCellKey t == smtCellKey (.balance 1 7))).length)
+          (actual := ((frontierOf hashBytes selfTransferCells).filter
+                        (fun t => smtCellKey hashBytes t == smtCellKey hashBytes (.balance 1 7))).length)
           "the duplicated cell appears exactly once"
     }
   , { name := "a bundle carrying the duplicate fails the shape check"
@@ -85,14 +86,14 @@ def tests : List TestCase :=
         -- underived list — the shape an honest chained fold sent — is
         -- refused, so a duplicate has no wire representation at all.
         assertEq (expected := false)
-          (actual := frontierShapeOk selfTransferCells selfTransferCells)
+          (actual := frontierShapeOk hashBytes selfTransferCells selfTransferCells)
           "the underived (duplicate-carrying) list is refused"
         assertEq (expected := true)
-          (actual := frontierShapeOk selfTransferCells
-                       (frontierOf selfTransferCells))
+          (actual := frontierShapeOk hashBytes selfTransferCells
+                       (frontierOf hashBytes selfTransferCells))
           "the deduped list is accepted"
         assertEq (expected := true)
-          (actual := frontierShapeOk transferCells (frontierOf transferCells))
+          (actual := frontierShapeOk hashBytes transferCells (frontierOf hashBytes transferCells))
           "the distinct-cell list is accepted"
     }
   , { name := "a bundle in any order is accepted"
@@ -105,34 +106,34 @@ def tests : List TestCase :=
         -- `pathSort` keeps duplicates while `frontierOf` drops them, so
         -- a duplicate-carrying bundle sorts to a longer list and fails
         -- on length.  Order free, duplicates not.
-        let sorted := frontierOf transferCells
+        let sorted := frontierOf hashBytes transferCells
         assertEq (expected := true)
-          (actual := frontierShapeOk transferCells sorted) "sorted is accepted"
+          (actual := frontierShapeOk hashBytes transferCells sorted) "sorted is accepted"
         assertEq (expected := true)
-          (actual := frontierShapeOk transferCells sorted.reverse)
+          (actual := frontierShapeOk hashBytes transferCells sorted.reverse)
           "and so is the reverse"
         assertEq (expected := true)
-          (actual := frontierShapeOk transferCells (sorted.rotateLeft 2))
+          (actual := frontierShapeOk hashBytes transferCells (sorted.rotateLeft 2))
           "and any other permutation"
         -- The negative control for THIS test: order being free must not
         -- have made the check vacuous.
         assertEq (expected := false)
-          (actual := frontierShapeOk transferCells (sorted.drop 1))
+          (actual := frontierShapeOk hashBytes transferCells (sorted.drop 1))
           "a missing cell is still refused"
     }
   , -- 2. Sortedness IS distinctness.
     { name := "the frontier is strictly ascending in path order"
     , body := do
         assertEq (expected := true)
-          (actual := pathSorted (frontierOf selfTransferCells))
+          (actual := pathSorted hashBytes (frontierOf hashBytes selfTransferCells))
           "self-transfer frontier is strictly sorted"
         assertEq (expected := true)
-          (actual := pathSorted (frontierOf transferCells))
+          (actual := pathSorted hashBytes (frontierOf hashBytes transferCells))
           "transfer frontier is strictly sorted"
         -- The negative control: the UNSORTED list is not, so the
         -- predicate is not vacuously true on everything.
         assertEq (expected := false)
-          (actual := pathSorted selfTransferCells)
+          (actual := pathSorted hashBytes selfTransferCells)
           "the raw duplicate-carrying list is not strictly sorted"
     }
   , -- 3. The derivation agrees at the alias.
@@ -176,19 +177,6 @@ def tests : List TestCase :=
         assertEq (expected := (none : Option Nat))
           (actual := plannedBalanceAt? mixed 1 7) "the aliased key does not"
     }
-  , -- 5. The closed form.
-    { name := "the gap count agrees with its closed form"
-    , body := do
-        for cells in [selfTransferCells, transferCells] do
-          let keys := (frontierOf cells).map smtCellKey
-          assertEq (expected := gapCount keys) (actual := gapCountClosed keys)
-            "closed form agrees with the count"
-        -- A one-key frontier has exactly one gap per level, which is
-        -- what makes its wire encoding byte-identical to a single
-        -- opening's `proofData`.
-        assertEq (expected := smtDepth)
-          (actual := gapCount [smtCellKey (.nonce 7)]) "m = 1 gives 256 gaps"
-    }
   , { name := "every reachable alias produces an agreeing plan"
     , body := do
         -- The term-level pin: the signature is what downstream relies
@@ -225,8 +213,8 @@ def tests : List TestCase :=
   , -- The order primitives the frontier is built on.
     { name := "path order is a strict order on distinct keys"
     , body := do
-        let a := smtCellKey (.balance 1 7)
-        let b := smtCellKey (.balance 1 8)
+        let a := smtCellKey hashBytes (.balance 1 7)
+        let b := smtCellKey hashBytes (.balance 1 8)
         assertEq (expected := false) (actual := pathLess a a) "irreflexive"
         assertEq (expected := true) (actual := pathLess a b != pathLess b a)
           "asymmetric on distinct keys"
@@ -236,7 +224,7 @@ def tests : List TestCase :=
           "divergence is symmetric"
     }
   , -- ...and the order laws, at the term level.  `pathSorted
-    -- (frontierOf …)` used to be checked on two examples while
+    -- (frontierOf hashBytes …)` used to be checked on two examples while
     -- `frontierShapeOk`'s whole argument rested on it; these are that
     -- argument, proved.
     { name := "API stability: path order is transitive and total"
@@ -256,11 +244,11 @@ def tests : List TestCase :=
         -- EVERY write set sorts, and sortedness IS distinctness.  Both
         -- are unconditional — the separation they used to take as a
         -- hypothesis is `keysSeparated_cellTags`.
-        let _sorted : ∀ (ts : List CellTag), pathSorted (frontierOf ts) = true :=
-          pathSorted_frontierOf
-        let _nodup : ∀ (ts : List CellTag),
-            ((frontierOf ts).map smtCellKey).Nodup :=
-          frontierOf_keys_nodup
+        let _sorted : ∀ {H : ByteArray → ByteArray}, LegalKernel.Bridge.Hash32 H → ∀ (ts : List CellTag), pathSorted H (frontierOf H ts) = true :=
+          @pathSorted_frontierOf
+        let _nodup : ∀ {H : ByteArray → ByteArray}, LegalKernel.Bridge.Hash32 H → ∀ (ts : List CellTag),
+            ((frontierOf H ts).map (smtCellKey H)).Nodup :=
+          @frontierOf_keys_nodup
         pure ()
     }
   , { name := "API stability: separation is a theorem, not a hypothesis"
@@ -270,8 +258,8 @@ def tests : List TestCase :=
         -- makes the sortedness theorems above unconditional, and it is
         -- the half of "the tree can tell cells apart" that is NOT
         -- collision-freeness.
-        let _sep : ∀ (ts : List CellTag), KeysSeparated ts :=
-          keysSeparated_cellTags
+        let _sep : ∀ {H : ByteArray → ByteArray}, LegalKernel.Bridge.Hash32 H → ∀ (ts : List CellTag), KeysSeparated H ts :=
+          @keysSeparated_cellTags
         let _bits : ∀ (a b : ByteArray), a.size = 32 → b.size = 32 → a ≠ b →
             divBelow smtDepth a b ≠ none :=
           divBelow_ne_none_of_ne
@@ -286,8 +274,8 @@ def tests : List TestCase :=
         -- only where `smtCellKey` is injective, and exactly where it
         -- is not, the tag comparison is the one that fails closed.
         let _faithful : ∀ (derived submitted : List CellTag),
-            frontierShapeOk derived submitted = true →
-            pathSort submitted = frontierOf derived :=
+            frontierShapeOk hashBytes derived submitted = true →
+            pathSort hashBytes submitted = frontierOf hashBytes derived :=
           fun _ _ h => by simpa [frontierShapeOk_eq] using h
         pure ()
     }
@@ -300,11 +288,11 @@ def tests : List TestCase :=
           [.budgetPolicy, .balance 1 7, .balance 1 8, .nonce 7, .epochBudget 7]
         for t in cells do
           for u in cells do
-            if (smtCellKey t == smtCellKey u) == false then
+            if (smtCellKey hashBytes t == smtCellKey hashBytes u) == false then
               assertEq (expected := true)
-                (actual := (divBelow smtDepth (smtCellKey t) (smtCellKey u)).isSome)
+                (actual := (divBelow smtDepth (smtCellKey hashBytes t) (smtCellKey hashBytes u)).isSome)
                 "distinct cell keys diverge at a bit the walk reads"
-        assertEq (expected := true) (actual := pathSorted (frontierOf cells))
+        assertEq (expected := true) (actual := pathSorted hashBytes (frontierOf hashBytes cells))
           "and the frontier they build is strictly ascending"
     }
   ]

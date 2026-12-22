@@ -73,7 +73,7 @@ to close one of them or to keep it closed.
 2. **The game theorems are vacuous and verifier soundness is assumed.**
    `ResponseTrace` (`FaultProof/Convergence.lean:40`) has no inhabitant
    of length 2 or more, so every multi-round convergence theorem is
-   vacuous past one round.  `stepMultiFold_eq_commit_post` proves
+   vacuous past one round.  `verifierPostRootMulti_complete` proves
    completeness only; `anchored_challenger_wins` takes soundness as the
    hypothesis `h_truthful`, which nothing discharges.
 3. **Hash-conditioned theorems are about FNV.**  `hashBytes`
@@ -313,6 +313,7 @@ These are settled and are not re-opened by this plan.
 | Claim bonds (2026-12-22) | One bond per claimant, about 17 ETH (2^24 gas at 1,000 gwei), covers all its open claims; one refutation burns it and removes them all. Rejected: a bond per claim (about 235 ETH locked at 500 gwei), removing only the refuted claim (28 refutations would share one refund), and longer periods (slower withdrawals for a smaller saving) | RF.0, RF.4, DG.1a, DG.6 |
 | Budget (2026-12-22) | Prepaid ETH, one unit to the gwei on L1 and L2, bought in ETH only and never refunded. A BOLD deposit may carry ETH for its budget | RX.10, SQ.6 |
 | Exit from a chain that cannot settle (2026-12-22) | 30 days after the end of an active period that has not settled, anyone may close the bridge for good; users are paid from the last settled state and unsettled deposits are returned. Accepted cost: everything after that state is undone, sold withdrawals included | BF.8a, BF.8b |
+| Funds with no L1 owner at the exit (2026-12-22) | A room treasury names an L1 address in its charter record and is paid there; the swap pool's reserves and the gas pool's surplus stay locked | BF.8a |
 
 ### 3.2 Ground rules for every unit
 
@@ -443,7 +444,7 @@ entries in the phase sections.
 | KR | Kernel role | 1b | KR.2: none | 2.5 | `runtime_trace_reachable` proved; `Legal` has a production consumer |
 | PT | Authority policy as data | 1b | none | 1 | Every shipped deployment's policy is a `PolicyTable` with decidable predicates |
 | CB | Chain accounting over all actions | 1b | PT.1, KR.4 | 2.4 | Conservation and solvency proved over runtime traces under a named policy predicate |
-| BD | Canonical bounds and action size | 1b | RX.1 | 2.3 | All 25 `CanonicalBounds` fields discharged or enforced at admission; no admissible action is too large for one dispute transaction |
+| BD | Canonical bounds and action size | 1b | RX.1 | 2.3 | Every `CanonicalBounds` field discharged or enforced at admission; no admissible action is too large for one dispute transaction |
 | GL | Governance laws for Licio | 1b, 2 | GL.0: LI.0 | 7 | Proposals, votes, ratification, charter updates, steward rotation and governed payouts are kernel laws, adjudicated by the step verifier on all three stacks, and Licio ratifies through them |
 | DA | Data availability (blobs) and forced inclusion | 2 | DA.0: M1 | 7.0 | A party with only L1 execution and beacon access reconstructs every turn's action list and its per-slot roots |
 | RF | Refutation protocol: model and theorems | 2 | RF.0: DA.0 | 3.6 | Proved in Lean: a claimant that claims only true roots never loses a claim or its bond, a false claim always can be deleted, and every settled root is true if one watcher acts in time |
@@ -835,7 +836,7 @@ over `H`; the `hashBytes` versions are one-line instances.
 | HP.2 | S | HP.1 | Repair proofs that unfolded the FNV body (expected to be few: the theorems take `CollisionFreeOn` as a hypothesis) | Full `lake build` clean; QG.1 sweep unchanged |
 | HP.3 | M | HP.1 | Repair tests and `#eval`s that evaluated hashes in the interpreter or by kernel reduction; they run compiled (the `Tests` executable links the fallback shim). Re-run `verify_keccak_link.sh --check` and `verify_secp256k1_link.sh --check` | `lake test` and `verify_release_crypto.sh` green; pins unchanged or re-recorded with a note |
 | HP.4a | L | none | Generic layer: `smtRootListAuxWith`, `multiWalkWith`, `multiSiblingsWith`, `smtCellKeyWith`, `cellLeafWith`, `commitExtendedStateWith` over `H`; `hashBytes` specialisations are plain definitions, each `rfl`-equal to its `*With hashBytes` form through an `@[simp]` fold lemma (not abbreviations: an abbreviation that `simp` unfolds and a fold lemma that folds it back loop), and read the empty-subtree table as a module-initialised constant so compiled callers do not rebuild it per call; every existing theorem still elaborates unchanged | Full build and `lake test` green with no theorem statement changed |
-| HP.4b | M | HP.4a, RX.8a, SP1 | Generic restatement of the SMT core theorems used by VS and RF (`smtRootListAux_perm_of_eq_under_collision_free`, `multiWalk_eq_smtRootListAux`, `multiSiblings_congr`, `pathSorted_frontierOf`, `commitExtendedState_determines_cells`) over `H`; the `hashBytes` forms become instances. Adds `exists_uniformOutputSize_collisionFreeOn`: for any list `S`, with `S.eraseDups.length ≤ 2^256`, some `H` with 32-byte outputs is injective on `S` (the existing lemma covers only two strings; the cardinality bound is necessary, since a fixed-width `H` is injective on no set larger than its codomain, and every witness VS.10 and EP.1 build discharges it by `decide` on a short concrete list) | Each generic theorem has a witness built from the new existence lemma |
+| HP.4b | M | HP.4a, RX.8a, SP1 | Done (2026-12-22). Every hash-conditioned headline is stated over an `H` with 32-byte outputs, `eip712Wrap_injective` and `commitExtendedStateWith_determines_cells` included. The planned existence lemma is not needed: a witness must give an `H` the kernel can run, since the other hypotheses (root equalities) compute with it, so `Meta/WitnessHash.lean` supplies one concrete `checksumHash` and `checksumsSeparate` decides that it is collision-free on a list. `preimages_proveCells_subset` shows an honest proof hashes only the tree's own strings | Each generic theorem has a witness in `Meta/HashWitnesses.lean` |
 | HP.5 | S | HP.1 | `TRUST_MODEL.md` paragraph stating the hash assumption exactly as the theorems consume it | TR.2 updated |
 
 **Risk.**  HP.4a is a wide but shallow refactor.  If an existing proof
@@ -847,55 +848,48 @@ since unfolding exposes the table-threaded core; no statement changed.)
 
 ### 8.2 VS: verifier soundness
 
-**Problem.**  `stepMultiFold_eq_commit_post` (`Terminate.lean:1195`)
-proves completeness: the honest bundle folds to the published
-post-root.  Nothing proves the converse.  A fault-proof verifier with
-completeness and no soundness has not been shown to reject anything.
+**Problem.**  Before this workstream only completeness was proved: the
+honest bundle folds to the published post-root.  A fault-proof verifier
+with completeness and no soundness has not been shown to reject
+anything.
 
 **Target statement (VS.6).**
 
 ```lean
-theorem verifierPostRootMulti_sound
-    (H : ByteArray → ByteArray) (hH : ∀ b, (H b).size = 32)
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
-    (b : MultiBundle) (r' : StateCommit)
-    (hwf : StateCellsWellFormed es)
-    (hbd : es.CanonicalBounds)                     -- removed for reachable states by BD.3
-    (hcf : CollisionFreeOn
-             (verifierPreimagesWith H es st b) H)    -- every string the run hashes,
-                                                     -- plus the true tree's
-    (hv  : verifierPostRootMultiWith H (commitExtendedStateWith H es)
-             st.action st.signer idx b = some r') :
-    r' = commitExtendedStateWith H (stepFunction es st idx)
+theorem verifierPostRootMulti_sound (hH : Hash32 H) (es : ExtendedState) (st : SignedAction)
+    (idx : Nat) (b : MultiBundle) (r : StateCommit) (h_wf : StateCellsWellFormed es)
+    (h_bounds : ExtendedState.CanonicalBounds es)     -- both hold on reachable states (BD.3)
+    (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H))
+    (h : verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer idx b
+      = some r) :
+    r = commitExtendedStateWith H (stepFunction es st idx)
 ```
 
-`stepFunction` is the epoch-folded step (RX.3a).  In words: whatever bundle a responder
-supplies, if the verifier accepts it against the true pre-root, the
-root it returns is the true post-root.
+In words: whatever bundle a responder supplies, if the verifier accepts
+it against the true pre-root, the root it returns is the true post-root.
 
-`verifierPreimagesWith H es st b` is a new definition: the leaves and
-node concatenations the verifier's two walks hash (including the
-adversary's siblings), the cell-identity strings `smtCellKeyWith`
-hashes for the derived frontier, and `stateCommitSmtPreimages`-style
-pre-images of the true state.  Including the adversary's strings is
-the point: a responder who makes the verifier accept a false root has
-exhibited a collision inside that set.
+`verifierPreimages H es st b` is every string the argument needs not to
+collide: what the bundle's proof hashes (the responder's siblings
+included), what the true tree hashes, the cell keys, and the claimed and
+true values.  Including the responder's strings is the point: a
+responder who makes the verifier accept a false root has exhibited a
+collision inside that set.
 
 **Proof plan.**
 
 | Unit | Size | Entry | Lemma | Notes |
 |---|---|---|---|---|
-| VS.1a | M | HP.4a, RX.8a, SP1 | `multiWalkWith_sound_single`: for a single opened cell, a walk that reaches the true root fixes the opened value to `getCellValue es t`, absent case included | The `m = 1` case and the fallback if VS.1b stalls; mirrors `smtCellProof_sound_under_collision_free` (`Smt.lean:1277`) on the merged-walk data structure |
-| VS.1b | L | VS.1a | `multiWalkWith_sound`: for any opened set accepted by `frontierShapeOk`, a walk of `(cells, gapMask, siblings)` that reaches `commitExtendedStateWith H es` fixes every opened value | Induct on depth with the motive carrying the remaining-siblings list (the walk returns the unconsumed suffix, so the two recursive calls thread); at each merge or sibling step use `CollisionFreeOn` on the node pre-image; uses `pathSorted_frontierOf` and `keysSeparated_cellTags` |
-| VS.2 | M | VS.1b | `multiWalkWith_siblings_canonical`: under the same hypotheses, the expanded siblings equal `multiSiblingsWith H` of the true entries off the frontier | Same induction with a stronger motive; needed because the post-fold reuses the siblings |
-| VS.3 | S | VS.2 | `bundleValueAt_of_accepted`: for an accepted bundle, `bundleValueAt b t = some (getCellValue es t)` on every derived frontier tag | Generalises `bundleValueAt_stepMultiBundle` (`Terminate.lean:523`) from the honest bundle to any accepted one |
-| VS.4 | M | VS.3, RX.3a | `plannedBalances_of_accepted`, `derivedCellValue_of_accepted`: the verifier's derived post-values equal `getCellValue (stepFunction …) t` | Composes VS.3 with `derivedCellValue_correct` (`Terminate.lean:921`) and the reader congruence `multiSiblings_congr` |
-| VS.5 | M | VS.3 | `frontier_covers_writes`: the frontier derived from `(a, signer, bundleNextWdId b)` contains every cell the step writes; and the key side conditions of `stepMultiFold_eq_commit_post` (`KeyInjectiveOn`, both `BitsDistinctBelow` facts, `h_key`) follow from `hcf` and `hH` | First shows `bundleNextWdId b = es.bridge.nextWdId` via VS.3, then uses `writeSetComplete_productionApplyBudget` (`StepWriteSets.lean:778`). The key facts hold because the cell-identity strings are inside `verifierPreimagesWith` and 32-byte keys that differ differ in some bit below 256 |
-| VS.6 | M | VS.2, VS.4, VS.5 | Assemble `verifierPostRootMulti_sound` | Discharges all six side conditions of `stepMultiFold_eq_commit_post` once; the assembled corollary does not exist today |
-| VS.7 | S | VS.6 | `verifierPostRootMulti_complete`: with the same hypotheses, the honest bundle `stepMultiBundle es st` is accepted and returns the true post-root | Restates existing completeness so the pair is matched |
-| VS.8 | M | VS.6 | `verifierPostRootMulti_eq_none_iff`: `none` exactly when `¬ FaultProofAdjudicable a` or the bundle fails a named shape predicate; `honest_bundle_accepted`: an adjudicable step always has an accepting bundle | Feeds GM.3 and RF.2b |
-| VS.10 | M | VS.6 | Witnesses and negative controls: a concrete state, action and bundle satisfying every hypothesis of VS.6 (with `H` from `exists_uniformOutputSize_collisionFreeOn`); one test per hypothesis in which dropping it lets a constructed collision steer the root | Vacuity gate green; each hypothesis shown necessary |
-| VS.11 | S | VS.1b | `gapCount_eq_gapCountClosed`: for a frontier accepted by `frontierShapeOk`, the simulated gap count equals the closed form `(smtDepth + 1) - m + sum divs` that `SmtMultiVerifier.sol`'s exact-length check uses (audit 22, A22-45); the Lean verifier's length check uses the closed form | The L1 length gate's formula is a theorem, not two examples |
+| VS.1a | M | HP.4a, RX.8a, SP1 | Done (2026-12-22) with RX.8a: `verifyStateCell_sound` (`MultiProof.lean`), the one-cell case of VS.1b | |
+| VS.1b | L | VS.1a | Done (2026-12-22) with RX.8a: `SmtMultiProof.opens_of_root` (`SmtProof.lean`): a proof that walks strictly to a tree's root opened every cell, its own witnesses included, to what the tree holds, absent cells included | Proved on the tree, over every `H` with 32-byte outputs; the induction is `multiWalk_sound` (`SmtWalk.lean`) |
+| VS.2 | M | VS.1b | Done (2026-12-22) with RX.8a: the second conclusion of `SmtMultiProof.opens_of_root` (the proof carries exactly the tree's gaps), and its use, `SmtMultiProof.root_of_agree` (the same proof yields the post-state root) | |
+| VS.3 | S | VS.2 | Done (2026-12-22): `bundleReads_of_shapeOk` (`Terminate.lean`): a bundle that opens against the state's root carries the state's own value at every cell the step writes, and its counter names those cells | `BundleReads` is the one property the rest needs; the honest bundle has it by construction (`bundleReads_stepMultiBundle`) |
+| VS.4 | M | VS.3, RX.3a | Done (2026-12-22): `plannedBalances_of_reads`, `derivedCellValue_of_reads`: for any bundle that reads the state, the derived post-values are `getCellValue (stepFunction …) t` | Replace the two honest-bundle versions |
+| VS.5 | M | VS.3 | Done (2026-12-22): `stepCells_keyInjective` (the written cells and the pre-state's have distinct keys), `stepFunction_off_frontier`, `mem_stepCells_of_live` (the post-state's cells are among them) | Needs `Action.fieldsBounded`: a deposit id of 2^256 or more aliases another cell's key. The width gate (BD.2a) refuses such an action before the log |
+| VS.6 | M | VS.2, VS.4, VS.5 | Done (2026-12-22): `verifierPostRootMulti_sound` | Headline, witnessed |
+| VS.7 | S | VS.6 | Done (2026-12-22): `verifierPostRootMulti_complete`: the honest bundle for an adjudicable step is accepted at the true post-root | Headline, witnessed; assumes only that the cell keys do not collide |
+| VS.8 | M | VS.6 | Done (2026-12-22): `verifierPostRootMulti_eq_none_iff`: `none` exactly when the action is not adjudicable or `bundleShapeOk` fails (the cells are the step's, and their claimed values walk to the pre-root). No later check can refuse | Headline, witnessed. An accepting bundle exists by VS.7, so `honest_bundle_accepted` is not a separate theorem |
+| VS.10 | M | VS.6 | Done (2026-12-22): witnesses for VS.6 to VS.8 on one transfer under `checksumHash` (`Meta/HashWitnesses.lean`), and one test per hypothesis in which dropping it lets a bundle steer the root (`Test/FaultProof/Terminate.lean`) | `hH` has no such test: it is a fact about every 32-byte hash (`hashBytes_size`), not an assumption |
+| VS.11 | S | VS.1b | Withdrawn (2026-12-22): RX.8 removed the closed form it was about. Lean's verifier checks the proof's shape against `gapCount`, and `SmtMultiVerifier.sol` counts the gaps as it walks (audit 22, A22-45) | |
 
 (VS.9 of the draft is now part of GM.3.)
 
@@ -912,7 +906,7 @@ fallback is weaker only in proof elegance, not in the statement.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| GM.3 | M | VS.6, VS.8, RX.2 | Restate the terminal arm as two corollaries over `kernelStepApply` (`Step.lean:118`): an accepted terminate yields `truth (idx + 1)`, and an honest responder always has an accepting bundle for an adjudicable action. `honest_challenger_wins_against_invalid_state_root` (`Settlement.lean:257`) and `anchored_challenger_wins` (`Settlement.lean:420`) lose `h_truthful`; `truth` is fixed to `commitExtendedState ∘ runtimeReplay cfg genesis` rather than an arbitrary function | Neither theorem has a soundness hypothesis; both have witnesses |
+| GM.3 | M | VS.6, VS.8, RX.2 | Done (2026-12-22). `kernelStepApply_eq_truthRoot`: an accepted step lands on the true root, whatever its bundle. `honest_challenger_wins_against_invalid_state_root` and `anchored_challenger_wins` have no assumption about the verifier; `honest_sequencer_wins` is new. Truth is `truthRoot`: every entry runs at its own index and a refused one is a no-op, which is the replay on a log the runtime wrote (`truthState_eq_runtimeReplay`). `actionFieldsForL1_injective` recovers the action from the batch leaf. Found and fixed REM-04: the game ran the disputed step one index late | Headlines, witnessed on a three-transfer dispute (`Meta/HashWitnesses.lean`) |
 
 ---
 
@@ -954,13 +948,13 @@ bundles cannot reproduce.
 | RX.3b | M | RX.3a | Solidity: `StepWrites` and `KnomosisStepVMRoot` derive the budget-policy cell's post-value; the corpus gains epoch-boundary probes | Forge suite green on the regenerated corpus |
 | RX.3c | M | RX.3a | Rust: the observer's and exporter's bundle builders treat the policy cell as written | Cross-stack tests green |
 | RX.4 | M | RX.2 | `export-batch` and `export-terminate-bundle` compute states with `runtimeReplay`; the stale comments at `Main.lean:689` and `:786` go; `Witness.canonicalCommitAt` redefined over `runtimeReplay`. Done (2026-12-22): every exporter replays through `replayWith` (`Main.lean` `withReplayedPrefix`), which `replayWith_ok_eq_runtimeReplay` identifies with `runtimeReplay`; the budget policy and the other four settings are resolved once per command by `Runtime/LogConfig.lean`; the duplicate `truthfulCommit`, `stateRootConsistent` and `detectFault` are deleted; the unused `export-cell-proofs` command is retired. | Regression test: the exported post-root for each fixture equals `commitExtendedState` of the runtime's state and the exported bundle verifies against the exported pre-root. This test fails on `main` today |
-| RX.5a | L | RX.2, CK.5 | The log's `postStateHash` becomes `commitExtendedState`, computed through CK.5's incremental root (detail below) | `knomosis-replay` verifies the SMT root per entry through the incremental root; per-action cost measured at 10^3, 10^4 and 10^5 live cells and independent of state size |
-| RX.5b | M | RX.5a | `docs/abi.md` log-format version bump with a migration note; Rust readers (event-subscribe, indexer, observer) and every log fixture regenerated | Rust workspace green; cross-stack log fixtures regenerated by one script |
+| RX.5a | L | RX.2, CK.5 | Done (2026-12-22). The log's `postStateHash`, and a snapshot's `stateHash`, are `commitExtendedState`, computed through CK.5's incremental root (detail below): `Runtime.CommittedState` keeps the tree beside the state in the runtime, the replay and the event extractor, and `replayWith_ok_postStateHash` proves that an accepted log records the published roots. Measured on the fallback hash, a transfer costs 1.0 to 1.7 ms to step, commit and log at 10^3, 10^4 and 10^5 balances, and the same to replay | `knomosis-replay` verifies the SMT root per entry through the incremental root; per-action cost measured at 10^3, 10^4 and 10^5 live cells and independent of state size |
+| RX.5b | M | RX.5a | Done (2026-12-22). The fourth byte of a frame's magic is the log format version, now 2, with a migration note in `docs/abi.md`; every reader refuses another version. The indexer and the observer read no log themselves, and no log is committed as a fixture: every Rust test log is built by `tail::encode_frame`. Startup used to cut the log at any bad frame; it now drops only a torn append (register REM-05) | Rust workspace green; cross-stack log fixtures regenerated by one script |
 | RX.6 | M | RX.4 | Retire the replay path, not the core (detail below). Done (2026-12-22) | No non-test reference to `kernelOnlyReplay` remains |
 | RX.7 | M | RX.2 | Sidecars: state as theorems or documented trust what `BudgetSidecar`, `GasPoolSidecar` and `BudgetPricingSidecar` contribute to `RuntimeConfig`; prove that a restart from log plus sidecars reproduces `runtimeReplay`. Done (2026-12-22): `Runtime.restart_resumes`; the contribution and the trust of each sidecar are stated in `Runtime/LogConfig.lean` | Restart-equivalence test over a 1,000-action fixture |
-| RX.8a | L | HP.4a | Lean: path-compressed commitment (detail below). `smtRootListAuxWith` joins a one-entry subtree upwards as that entry's leaf; the kind of a hash is part of it; the multiproof opens an absent cell's lone neighbour; the SmtInjective and StateCellsInjective chains re-proved. The same change deletes the witness-state cell proofs, which no verifier reads since the multiproof replaced them (`CellProof` and `CellProofBundle` in `Cell.lean`, `Verify.lean`, `Transcript.lean`, `Coherence.buildCellProofsForAction`, `Step.lean`'s `KernelStep` chain, their `Encoding/KernelStep.lean` codecs and `Observer.buildObserverCellProofs`), and restates register item A19-m-6 without `subSteps`; the corpus writer still reads them, so they go when the corpus is regenerated | `commitExtendedState_determines_cells`, `multiWalk_eq_smtRootListAux` and `smtRootListAux_perm_of_eq_under_collision_free` hold for the new tree with no statement weakened; corpus regenerated once |
-| RX.8b | M | RX.8a | Solidity: `SmtMultiVerifier`, `SmtCellVerifier` and `StepVMMerkle` walk the compressed tree | Forge suites green on the regenerated corpus; gas baseline re-recorded, with the per-write saving published |
-| RX.8c | M | RX.8a | Rust: the observer's and exporter's proof builders and the `.cxsf` SMT corpora follow | Cross-stack tests green; MX.2 and MV.1 start on the final walk |
+| RX.8a | L | HP.4a | Lean: path-compressed commitment (detail below). `smtRootListAuxWith` joins a one-entry subtree upwards as that entry's leaf; the kind of a hash is part of it; the multiproof opens an absent cell's lone neighbour; the SmtInjective and StateCellsInjective chains re-proved. The same change deletes the witness-state cell proofs, which no verifier reads since the multiproof replaced them (`CellProof` and `CellProofBundle` in `Cell.lean`, `Verify.lean`, `Transcript.lean`, `Coherence.buildCellProofsForAction`, `Step.lean`'s `KernelStep` chain, their `Encoding/KernelStep.lean` codecs and `Observer.buildObserverCellProofs`), and restates register item A19-m-6 without `subSteps`; the corpus writer still reads them, so they go when the corpus is regenerated Done (2026-12-22): `FaultProof/Smt.lean`, `SmtWalk.lean`, `SmtProof.lean`. The three named statements hold for the new tree as `commitExtendedState_determines_cells`, `SmtMultiProof.root_proveCells` and `smtRoot_perm_of_eq_under_collision_free`. The core is generic over `H` with no `hashBytes` twin | `commitExtendedState_determines_cells`, `multiWalk_eq_smtRootListAux` and `smtRootListAux_perm_of_eq_under_collision_free` hold for the new tree with no statement weakened; corpus regenerated once |
+| RX.8b | M | RX.8a | Solidity: `SmtMultiVerifier` walks the compressed tree for every opening; `SmtCellVerifier` and `StepVMMerkle` are deleted. Done (2026-12-22): the terminal step costs 467,416 gas instead of 1,206,501, the step VM 261,799 instead of 764,861 | Forge suites green on the regenerated corpus; gas baseline re-recorded, with the per-write saving published |
+| RX.8c | M | RX.8a | Rust: the observer carries the exporter's proofs as nested `proof` objects and encodes them for the new `terminateOnSingleStep`. Done (2026-12-22): the encoder is pinned against `cast`; the `.cxsf` corpora held no state-tree proof | Cross-stack tests green; MX.2 and MV.1 start on the final walk |
 | RX.9 | L | RX.3a, MX.2, SP4 | Delete budget epochs and the free allowance: `freeTier`, `currentEpoch` and `epochLength` leave the budget-policy cell, the last-seen epoch leaves each actor's budget cell, and `advanceEpoch`, its fold into the step and the flags that set them go, on all three stacks. Phase 2 work, listed here because it changes `stepFunction` (§9.1, RX.3 in detail). A budget is one number that top-ups and deposits raise and actions lower | `budget_changes_only_by_grant_or_charge`; no epoch identifier left in the budget code of any stack; corpora regenerated; SP1 and SP2 statements that name the epoch clock are re-approved through SP4; AD.4 re-proved over the changed step |
 | RX.10 | L | RX.9, SP4 | A budget unit is one gwei of prepaid ETH, on L1 and L2. A deposit or top-up of w gwei of ETH to the gas pool adds w units, and nothing else adds any: the swap pool's share of a deposit fee grants none, which closes the double count of today's `ammSeedAmount`. Deleted on every stack: budget sold for BOLD, `claimBudgetRefund` with the refund rates and caps (its index becomes a permanent hole), `weiPerBudgetUnitEth`, `weiPerBudgetUnitBold`, `mintPrice`, `MAX_TOPUP_BUDGET_PER_ACTION` and `MAX_BUDGET_PER_DEPOSIT` (the amount's width bounds them). A BOLD deposit may carry ETH for its budget. The swap pool is seeded from the ETH share alone, trading brings the BOLD side, and SR.0 says how the pool opens | `pool_covers_budget_step`: every accepted step keeps the pool's ETH at least equal to the sum of all unspent budgets; no conversion price or refund identifier left on any stack; AD.4 re-proved over the changed step; corpora regenerated |
 
@@ -988,7 +982,7 @@ regression test that shows the disagreement on `main`, then fixes it.
 - **Theorems.**  `runtimeStep_ok_eq : runtimeStep cfg es idx st = .ok es'
   → es' = stepFunction es st idx`;
   `writeSetComplete_stepFunction`, the existing proof extended by the
-  policy cell; `derivedCellValue_correct` extended to the policy cell.
+  policy cell; `derivedCellValue_of_reads` extended to the policy cell.
 - **Exit.**  The regression test passes, the policy cell write is in
   the frontier on all three stacks, and the corpus includes probes on
   both sides of an epoch boundary.
@@ -1154,9 +1148,11 @@ stepper.  A chain with one transfer is outside `bridge_chain_conserves`
 ### 9.5 BD: canonical bounds and action size
 
 **Problem.**  The fixed-width cell encoders are injective only below
-their moduli.  `ExtendedState.CanonicalBounds` (`FaultProof/Commit.lean:708`)
-has 25 fields; `canonicalBounds_base_amt_of_reachable` discharges one,
-and the rest are hypotheses of the cell-determination theorems.
+their moduli.  `ExtendedState.CanonicalBounds` (`FaultProof/CanonicalBounds.lean`)
+had 25 fields when this was planned; `canonicalBounds_base_amt_of_reachable`
+discharged one, and the rest were hypotheses of the cell-determination
+theorems.  Twelve were deleted on 2026-12-22 with the concatenated state
+commitment, the only thing that read them.
 
 **Second problem: action size.**  The width gate keeps each field under
 its length head, which for byte strings and lists is 2^64, so it does
@@ -1184,8 +1180,8 @@ is a no-op, nonce and budget included:
 |---|---|---|---|---|
 | BD.1 | S | none | Table of the 25 fields: which a law precondition bounds, which trace length bounds (`expectsNonce_le_of_reachableIn`), which nothing bounds | `docs/planning/canonical_bounds.md` reviewed |
 | BD.2a | M | BD.1, RX.1 | For fields bounded by nothing, add the bound to the relevant admission gate (payload-size caps, epoch-budget ceiling, withdrawal-id ceiling) as a conjunct of `pre`, including audit 22's epoch-budget 2^64 truncation | A crossing write is a no-op in Lean, by theorem. Done (2026-12-22): `Authority.widthGate` runs first in the budget gate chain, so the runtime and the fault-proof core (`budgetGateAdmits`) refuse the same actions; it requires `Action.fieldsBounded`, a 33-byte key, and room for the credited budget and the withdrawal counter. `Runtime/WidthGate.lean` proves the no-op (`runtimeFold_skips_crossing`) and that accepted steps keep budgets and the counter in range. `capAmount` moved to the amount head. L1 ingest now compresses the 64-byte key the registry logs (REM-02) |
-| BD.2b | M | BD.2a, MX.2 | The same conjuncts in Solidity and Rust, with generated corpus rows for each crossing | A crossing write is a no-op on all three stacks |
-| BD.3 | M | BD.2a, KR.4, SP2 | `canonicalBounds_of_runtimeReachable`: all 25 fields from `RuntimeReachable` and a bounded genesis; and `stateCellsWellFormed_of_runtimeReachable` (decided 2026-12-21).  Done (2026-12-22): `Runtime/CanonicalReachable.lean`; the first assumes room for the trace (`HeadRoom`, corrected in SP2), the second nothing but a well-formed start, and `commitExtendedState_determines_reached_cells` applies it.  VS.6 and GM.3 take both when they land | `commitExtendedState_determines_cells`, VS.6 and GM.3 lose their `CanonicalBounds` and `StateCellsWellFormed` hypotheses for reachable states |
+| BD.2b | M | BD.2a, MX.2 | Done (2026-12-22): `stepFunction` is a no-op where `widthGate` refuses, `KnomosisStepVMRoot._writesFit` mirrors the gate, and the generator reaches a crossing for all six kinds that can make one. Rust evaluates no step since MX.5. The same conjuncts in Solidity and Rust, with generated corpus rows for each crossing | A crossing write is a no-op on all three stacks |
+| BD.3 | M | BD.2a, KR.4, SP2 | `canonicalBounds_of_runtimeReachable`: every field from `RuntimeReachable` and a bounded genesis; and `stateCellsWellFormed_of_runtimeReachable` (decided 2026-12-21).  Done (2026-12-22): `Runtime/CanonicalReachable.lean`; the first assumes room for the trace (`HeadRoom`, corrected in SP2), the second nothing but a well-formed start, and `commitExtendedState_determines_reached_cells` applies it.  VS.6 and GM.3 take both when they land | `commitExtendedState_determines_cells`, VS.6 and GM.3 lose their `CanonicalBounds` and `StateCellsWellFormed` hypotheses for reachable states |
 | BD.4a | M | BD.2a | The three size rules above as conjuncts of `Authority.widthGate`, the hashed evidence and rationale fields, and the constants in one module; `docs/abi.md` and `canonical_bounds.md` updated | `signedAction_size_le_of_widthGate` (an admitted action encodes to at most 2,048 bytes) and `runtimeFold_skips_oversized` merged with witnesses at the limit; the shipped policies are proved to fit |
 | BD.4b | M | BD.4a, MX.2 | The same limits in Solidity and Rust: `KnomosisStepVMRoot` treats an over-length action as a no-op instead of reverting, `MAX_VERDICT_SIGNERS` matches Lean, and the host refuses an oversized request before it reaches the kernel. Generated corpus rows at each limit and one byte past it | An oversized action is a no-op on all three stacks; REM-06 closes |
 
@@ -1544,7 +1540,7 @@ finality ignores open disputes.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| BF.1 | M | DG.1a interface, SP3 | Withdrawals verify a `bridgePending` cell proof against `confirmedStateRoot` of any settled period still held, one payment per withdrawal id, through `SmtCellVerifier`; the separate 64-height withdrawal tree goes. The claim is keyed by the full withdrawal record, so WD can record a buyer against it. Developed against a mock confirmation contract until DG.1a merges | Lean `withdrawal_claim_sound`: an accepted claim corresponds to a pending withdrawal in the confirmed state |
+| BF.1 | M | DG.1a interface, SP3 | Withdrawals verify a `bridgePending` cell proof against `confirmedStateRoot` of any settled period still held, one payment per withdrawal id, through `SmtMultiVerifier`; the separate 64-height withdrawal tree goes. The claim is keyed by the full withdrawal record, so WD can record a buyer against it. Developed against a mock confirmation contract until DG.1a merges | Lean `withdrawal_claim_sound`: an accepted claim corresponds to a pending withdrawal in the confirmed state |
 | BF.2 | M | BF.1, DG.5 | Remove `attestor`, `submitStateRoot`, `revertToPriorRoot` and the rollback authority from the bridge | The bridge constructor has no single-key role on the withdrawal path |
 | BF.3 | M | none | Inventory the privileged roles in `TRUST_MODEL.md` and replace single keys with multisigs.  Done; BF.6a deletes the roles and the multisigs with them (decided 2026-12-22) | Audit 21 B.2 closed in the register |
 | BF.4 | M | BF.2, WD.3 | Forge invariant suite: total paid out never exceeds total deposited across deposit, refutation, sale and withdrawal sequences | Mirrors CB.3 on L1 |
@@ -1552,8 +1548,8 @@ finality ignores open disputes.
 | BF.6a | L | BF.2, DG.2 | Delete every remaining role on L1: `boldAdmin` and `setBoldTvlCap` (the BOLD cap is fixed at deployment), `boldCircuitBreaker` (the public Liquity-shutdown trigger becomes mandatory and permanent), `ammDisasterRecovery` and `emergencyDisableAmm`, the adjudicator committees with both dispute verifiers, the attestor-signed migrations, `KnomosisRoleMultisig` and `KnomosisAmmDisasterRecoveryMultisig`; deploy scripts, manifests and runbooks follow | `closeBridge` (BF.8b) asks nothing about its caller. A test over the compiled ABIs finds no function whose caller is compared with a stored address, outside an allowlist of contract-to-contract calls; the role inventory in `TRUST_MODEL.md` is empty |
 | BF.6b | M | BF.6a | Delete what the removed powers fed on L2: the reserve-reclaim law and event (their indices become permanent holes), the disabled-AMM paths, and their Rust and gateway arms | No reclaim path in any stack; corpora regenerated |
 | BF.7 | M | BF.6a | The deposit limit of each asset starts low and rises on a schedule fixed at deployment; it is public, needs no caller and cannot be moved. ETH and BOLD are counted apart (today `totalLockedValue` adds their raw amounts) | Forge tests at every step of the schedule; withdrawals never depend on it; the start and slope justified in `docs/deployment_parameters.md` |
-| BF.8a | L | RF.1, BF.1, DA.6a, SP4 | Lean model of the exit. A chain is closed when a period with a batch is still unsettled 30 days after its end, and closing is permanent; `closeBridge` first settles every period that can settle. The bridge then pays, against the last settled root: each account's balances and unspent budget, once each, to the L1 address the account is bound to; each withdrawal still pending there, to its current owner; and each deposit that root does not credit, back to its depositor. Accounts with no L1 address (room treasuries, the swap pool) are listed with the rule for each (§15.2) | `exit_paid_once`; `exit_covered`: everything the exit can pay is at most what the bridge holds; `exit_only_when_stuck`: with one honest claimant, one watcher and a working refuter no run reaches the exit; witnessed by a run whose refuter always fails |
-| BF.8b | L | BF.8a, BF.2, DG.2 | The exit in Solidity: `closeBridge`, callable by anyone and only under BF.8a's condition; payouts by cell proof through `SmtCellVerifier`; deposits, sales, postings and claims refused from then on; a command-line tool that builds a user's proofs from the archived data | Forge tests: a chain with no claims, one with a standing rival and one with lost data each close and pay everyone; a chain that settles in time cannot be closed; an account is paid once whatever order the claims come in |
+| BF.8a | L | RF.1, BF.1, DA.6a, SP4 | Lean model of the exit. A chain is closed when a period with a batch is still unsettled 30 days after its end, and closing is permanent; `closeBridge` first settles every period that can settle. The bridge then pays, against the last settled root: each account's balances and unspent budget, once each, to the L1 address the account is bound to; each withdrawal still pending there, to its current owner; and each deposit that root does not credit, back to its depositor. Accounts with no L1 address (room treasuries, the swap pool) are listed with the rule for each (§3.1) | `exit_paid_once`; `exit_covered`: everything the exit can pay is at most what the bridge holds; `exit_only_when_stuck`: with one honest claimant, one watcher and a working refuter no run reaches the exit; witnessed by a run whose refuter always fails |
+| BF.8b | L | BF.8a, BF.2, DG.2 | The exit in Solidity: `closeBridge`, callable by anyone and only under BF.8a's condition; payouts by cell proof through `SmtMultiVerifier`; deposits, sales, postings and claims refused from then on; a command-line tool that builds a user's proofs from the archived data | Forge tests: a chain with no claims, one with a standing rival and one with lost data each close and pay everyone; a chain that settles in time cannot be closed; an account is paid once whatever order the claims come in |
 
 ### 10.6 OP: operators, end-to-end run and production readiness
 
@@ -1769,19 +1765,18 @@ hand-picked probes (`LegalKernel/Test/Bridge/CrossCheck/StepVM.lean:1743`)
 that miss eight adjudicable action kinds.  `reserveSwap` has dedicated
 forge unit tests (`solidity/test/StepVMRootReserveSwap.t.sol`) but no
 Lean-oracle probe.  `SignInput.sol` has about one vector per kind.
-Four of five `.cxsf` corpora are Rust testing Rust.  The 278-entry step
-corpus loop checks that a post-commit is 32 bytes long.
+Four of five `.cxsf` corpora are Rust testing Rust.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | MX.1 | L | none | Seeded generator in `LegalKernel/Test/Gen/`: random well-formed `ExtendedState`s over small actor and resource sets, random actions of every kind, signers drawn to hit authorised and unauthorised cases; deterministic from a seed | The generator's own distribution test covers every action kind, both precondition outcomes, present and absent cells, duplicate-cell shapes and epoch boundaries |
-| MX.2 | L | MX.1, RX.3a, RX.8b | Step-verifier corpus: per generated case the pre-root, action, honest bundle, post-root and mutated bundles (forged value, short wire, extra mask bit, wrong cell set, permuted) with expected verdicts | 2,000 cases per PR and 50,000 nightly consumed by `StepVMRootMulti.t.sol`; the twenty probes become a smoke subset |
-| MX.3 | M | MX.2 | Coverage gate: every adjudicable kind in {precondition true, false} and, after AD.6, {admissible, inadmissible}; forge line and branch coverage of `StepWrites`, `StepPlan`, `SignInput`, `SmtMultiVerifier` and `KnomosisStepVMRoot` from the corpus alone at least 95% | CI fails on a hole |
+| MX.2 | L | MX.1, RX.3a, RX.8b | Done (2026-12-22): `Test/Gen/StepCorpus.lean`, seventeen mutations per case, verdicts computed by `verifierPostRootMulti`. Step-verifier corpus: per generated case the pre-root, action, honest bundle, post-root and mutated bundles (forged value, short wire, extra mask bit, wrong cell set, permuted) with expected verdicts | 2,000 cases per PR and 50,000 nightly consumed by `StepVMRootMulti.t.sol`; the twenty probes become a smoke subset |
+| MX.3 | M | MX.2 | Done (2026-12-22) for the step: `solidity/scripts/check_step_coverage.py` fails on any line or branch of `KnomosisStepVMRoot`, `SmtMultiVerifier`, `StepPlan` or `StepWrites` that the corpus does not reach, stricter than the 95% asked for, and `gen-distribution` on any kind without both outcomes. `SignInput` is no part of a step; its coverage comes with MX.4. Coverage gate: every adjudicable kind in {precondition true, false} and, after AD.6, {admissible, inadmissible}; forge line and branch coverage of `StepWrites`, `StepPlan`, `SignInput`, `SmtMultiVerifier` and `KnomosisStepVMRoot` from the corpus alone at least 95% | CI fails on a hole |
 | MX.4 | L | MX.1 | Signing input and CBE: generated `SignedAction`s with the Lean digest, consumed by `SignInput.sol` and the Rust encoders; the Rust-emitted `l1-ingest` `.cxsf` corpora replaced by Lean-emitted ones; ECDSA and keccak vectors sourced from published test vectors and labelled so | Every encoder on every stack has a Lean oracle; `runtime/tests/cross-stack/README.md` is true. These vectors also pin Licio's encoder (LI.1) |
 | MX.5 | S | none | `knomosis-host/src/budget.rs` (decided 2026-12-14: delete, not pin): remove `BudgetGate`, `EpochBudgetState`, `ActorBudget`, `decode_budget_view` and their tests, and `MockKernel`'s budget hook.  The `BudgetPolicy` flag type stays, reduced to what `config.rs` parses and `CommandKernel` forwards to the Lean binary.  The budget-rejection integration tests move to `CommandKernel` against the real kernel | No Rust re-implementation of budget admission and no unchecked "byte-equivalent" claim remains; an `InsufficientBudget` rejection is still exercised over the wire, by Lean |
-| MX.6 | S | MX.2 | Rewrite the 278-entry `StepVM.t.sol` loop to assert the post-root, or delete it in favour of MX.2 | No test asserts only a length |
+| MX.6 | S | MX.2 | Done (2026-12-22) with RX.8b: the 278-entry `StepVM.t.sol` loop is deleted; `StepVMRootMulti.t.sol` asserts every probe's post-root | No test asserts only a length |
 | MX.7 | M | none | Fuzzing: a libFuzzer target for the gateway's HTTP/1.1 reader with a stable-lane proptest twin; a differential target feeding random bytes to the Rust CBE decoder and the Lean decoder through the kernel process (after CK.1) | Five targets become seven; `ci-fuzz.yml` active |
-| MX.8 | M | MX.2 | `make corpus-check` regenerates every corpus under keccak and fails on drift, on every PR that touches Lean, with no path filter | The nightly lane is a backstop, not the only check |
+| MX.8 | M | MX.2 | Done (2026-12-22): the keccak lane runs on every change to a `.lean` file, and `make corpus-check` is its regeneration step alone. `make corpus-check` regenerates every corpus under keccak and fails on drift, on every PR that touches Lean, with no path filter | The nightly lane is a backstop, not the only check |
 
 ### 11.2 CK: kernel process and throughput
 
@@ -1800,7 +1795,7 @@ stderr only after exit.  The published 7.5k operations per second is
 | CK.1 | L | RX.1 | `knomosis serve`: a long-lived kernel process speaking a length-framed protocol on stdin/stdout, holding `RuntimeState` and the CK.5 node cache in memory, calling `runtimeStep` per request; a state snapshot kept at every batch boundary; proof and bundle queries (the exporter subcommands' requests) answered from the nearest snapshot; crash recovery by replay from the last snapshot | Per-action cost independent of log length; a proof query replays at most one batch |
 | CK.2 | M | CK.1 | `PersistentKernel` in `knomosis-host` replacing per-action spawn; stderr drained on its own thread; a watchdog restarts the child | The audit's stderr stall cannot occur (test) |
 | CK.4 | M | CK.2 | Benchmark the real kernel at log lengths 10^3, 10^5 and 10^6 with keccak linked; publish it and relabel the mock figure as transport-only.  Beside it, the blob-space model: bytes per action per kind (from DA.0), actions per blob, actions per second per blob per slot, and blob fee per action at the fork's parameters | README and runbook updated; the README's throughput figure is the lower of execution and DA |
-| CK.5 | L | RX.2, RX.8a | Incremental `commitExtendedState`: a persistent node cache updated per written cell, with `incrementalRoot_eq_commitExtendedState` (from `updateStateCellRoot_eq_commit_of_canonical` and `dropKey_stateCellEntries_perm_of_agree_off`) | RX.5a's entry; per-action root cost O(cells written x depth), checked at 10^5 cells |
+| CK.5 | L | RX.2, RX.8a | Done (2026-12-22). `SmtTree` (`FaultProof/SmtTree.lean`) keeps every subtree's hash; `SmtTree.set` rehashes one key's path, and `set_ofEntries` proves the result is the tree of the changed list. `stepTree` (`FaultProof/StateTree.lean`) sets the cells an action writes; `incrementalRoot_eq_commitExtendedState` is the headline, for every action kind. Measured over 1,000 transfers with the fallback hash: 1.2 ms per action at 10^3, 10^4 and 10^5 balances, 87% of it that hash; rebuilding the tree at 10^5 takes 1.6 s | RX.5a's entry; the per-action cost does not grow with the state |
 | CK.6 | M | none | Gateway residuals from audit 22 (A22-47 to A22-51, A22-58, A22-59): `Cache-Control: private, no-cache` beside every `ETag` and `Vary: Origin` on every response when CORS is configured; the mux's resume fallback never lands on the live-tail sentinel; the ring reports a rejected push and dedups across subscriptions by cursor set, with an N > 1 test; a byte budget on the ring beside the record cap; `records_after` by `partition_point`; the fail-closed help text names `/rpc`; no `Content-Length` on 204 | The seven register entries close, each with a test that fails on the old behaviour |
 | CK.7 | M | none | Event and indexer residuals from audit 22 (A22-30, A22-53, A22-54, A22-62): `extractEvents` emits `gasPoolClaim` (tag 18) for the gas-pool-to-sequencer transfer, pinned in the event corpus, and the indexer's pool view drains on it; `read_current_epoch` fails closed on a corrupt cell; `--epoch-length` is persisted and a restart under a different value refuses to start; the amount-head comments in the indexer decoder and the bridge's leaf layout say 33 bytes | The four register entries close; the pool view served as `net` is a net balance |
 
@@ -1825,7 +1820,7 @@ basis of a possible third paper.
 | MV.0 | M | PB.1 | Feasibility spike: the current state of EVM and Yul semantics in Lean 4 and of Rust-to-Lean extraction, tried on `SmtMultiVerifier.sol`'s walk and on the Rust CBE integer codec.  A second candidate target is compared with the per-kind derivations in `StepWrites.sol`: an L1 interpreter for the Lex IR, proved once, with each law compiled to IR, so a law GL adds needs no new mirror proof.  Start from the Lean EVM and Rust-extraction section of `docs/planning/prior_art.md` (PB.1) | Go or no-go note, citing `docs/planning/prior_art.md`, naming the target and the chosen route |
 | MV.1 | L+ | MV.0, VS.6, MX.2, RX.8b | Prove the chosen component equal to its Lean specification on all inputs within stated bounds (split into L units once MV.0 names the target) | The L1 verifier mirror is proved, the README names exactly which code, and the TR.3a register entry closes. A no-go from MV.0 defers the M4 release tag rather than weakening the claim |
 | MV.2 | L+ | MV.1, DG.7, RF.2b | The rest of the refutation path proved equal to `refuteSegment`: slot decoding, the batched cell opening (the BLS12-381 and hash precompiles stay assumptions), admission, the segment fold and the refuter's verdict. Two properties beyond equality: a verdict on every input, and an upper bound on gas for an honest witness (split into L units when MV.1 closes) | `refute_sound` and `refute_complete` hold of the deployed bytecode's model with no unproved step between; the gas bound is under 2^24 at the maximum sizes. Until it closes, no deployment holds real money |
-| MV.3 | L+ | MV.2, DG.5, WD.3, BF.8b, SQ.2 | The other L1 code that decides where funds go, proved equal to its Lean model: the claim chain (RF.1), the inbox's records, counts and rings (DA.6a), the bridge's payout with `SmtCellVerifier`, the sale (WD.1) and the exit (BF.8a). The sequencer bond is left out, because it holds only sequencers' money and no root depends on it (split into L units when MV.2 closes) | `settled_root_true`, `withdrawal_paid_once` and `exit_paid_once` hold of the deployed bytecode's model. Until it closes, no deployment holds real money |
+| MV.3 | L+ | MV.2, DG.5, WD.3, BF.8b, SQ.2 | The other L1 code that decides where funds go, proved equal to its Lean model: the claim chain (RF.1), the inbox's records, counts and rings (DA.6a), the bridge's payout with `SmtMultiVerifier`, the sale (WD.1) and the exit (BF.8a). The sequencer bond is left out, because it holds only sequencers' money and no root depends on it (split into L units when MV.2 closes) | `settled_root_true`, `withdrawal_paid_once` and `exit_paid_once` hold of the deployed bytecode's model. Until it closes, no deployment holds real money |
 
 ---
 
@@ -2032,7 +2027,7 @@ same kind of estimate.
 
 The twelve decisions listed here when the plan was committed were all
 answered by the owner on 2026-12-14 and are recorded in §3.1.  The
-later revisions raised nine more.  None blocks Phase 0.  Each
+later revisions raised nine more, one of them answered on 2026-12-22.  None blocks Phase 0.  Each
 is owned by the unit named and has a default that is taken if no
 decision is recorded before that unit starts.
 
@@ -2045,7 +2040,6 @@ decision is recorded before that unit starts.
 | External auditor, scope and start date | OP.7 | Engaged by the owner at M3 to start at M4; scope is the L1 contracts, the watcher and the batch poster |
 | Whether the L2 dispute and verdict actions (kinds 8 to 11, 17 and 18) stay once the L1 adjudicators are gone | BF.6b | Deleted on every stack with the adjudicators; their indices become permanent holes |
 | Whether receipt gating (AD.7, wired by the decision of 2026-12-14) stays once posters are paid by rule and no key claims from the pool | SQ.6 | Deleted with the key-signed claim it guards; AD.7 does not start before SQ.0 settles this |
-| Who receives, at the exit, what belongs to accounts with no L1 address | BF.8a | A room treasury names an L1 address in its charter record; the swap pool's reserves and the gas pool's surplus stay locked |
 | Venue for paper A | PB.2 | The first suitable proof-engineering deadline after M5 |
 
 ---
@@ -2091,7 +2085,7 @@ above uses the corrected fact.
 | 5 | Axiom gate pins 48 theorems; `count_sorries` scans 3 files | Confirmed: 48 `#assert_canonical_axioms` in `LegalKernel/Test/AxiomFootprint.lean`; `Tools/Common.lean:37` lists 3 files | QG.1 as drafted |
 | 6 | Epoch advance needs reconciling with the fault proof | Stronger than stated: `withAdvancedEpoch` rewrites the committed `budgetPolicy` cell, which `verifierPostRootMulti` (`FaultProof/Terminate.lean:431`) copies as read-only, so the roots disagree at every epoch boundary when `epochLength > 0` | RX.3 is a correctness fix with a regression test first; it gates VS.4 |
 | 7 | `kernelOnlyReplay` and `kernelOnlyApply` can be retired | Only the replay can: `productionApply` (`FaultProof/ProductionApply.lean:121`) is defined through `kernelOnlyApply` | RX.6 rewritten |
-| 8 | `stepMultiFold_eq_commit_post` has side conditions VS must discharge | Six hypotheses, three of them key-injectivity facts (`KeyInjectiveOn`, two `BitsDistinctBelow`, `h_key`) beyond `WriteSetComplete` | VS.5 discharges the key facts from `hcf` |
+| 8 | The fold's completeness theorem had side conditions VS must discharge | Six hypotheses, three of them key-injectivity facts beyond `WriteSetComplete` | VS.5 discharged them; `verifierPostRootMulti_complete` has none of them |
 | 9 | Accounting covers deposit-and-withdraw chains only | Confirmed: `BridgeReachable` (`Bridge/Reachable.lean:93`); and `AdmissibleReachable` (`FaultProof/BoundsReachable.lean:294`) steps with the unbudgeted stepper | KR.4 adds the projection lemma that lets CB and BD reuse existing results |
 | 10 | `CanonicalBounds` has 25 fields | Confirmed: `FaultProof/Commit.lean:708` | BD as drafted |
 | 11 | Four scheduled workflows are disabled | Confirmed; their state is GitHub's `disabled_inactivity`, which recurs on schedule-only workflows | QG.5 adds push and PR triggers |

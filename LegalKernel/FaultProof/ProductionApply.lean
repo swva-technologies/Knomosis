@@ -250,12 +250,37 @@ theorem productionApplyBudget_bridge
 /-! ## The adjudicated step -/
 
 /-- **One step of the chain**: the epoch advance for log index
-    `l2LogIndex`, then the production advance.  This is the function
-    the runtime computes when it accepts (`Runtime.runtimeStep_ok_eq`)
-    and the one the terminal step adjudicates. -/
+    `l2LogIndex`, then the production advance.  An action that would
+    push a field past its fixed-width head leaves the state alone, as
+    the runtime's refusal does.  This is the function the runtime
+    computes when it accepts (`Runtime.runtimeStep_ok_eq`) and the one
+    the terminal step adjudicates. -/
 def stepFunction (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) :
     ExtendedState :=
-  productionApplyBudget (es.withAdvancedEpoch l2LogIndex) st l2LogIndex
+  let es₀ := es.withAdvancedEpoch l2LogIndex
+  if widthGate st.action st.signer es₀ then productionApplyBudget es₀ st l2LogIndex else es
+
+/-- Where the width gate passes, the step is the production advance. -/
+theorem stepFunction_of_width {es : ExtendedState} {st : SignedAction} {idx : Nat}
+    (h : widthGate st.action st.signer (es.withAdvancedEpoch idx) = true) :
+    stepFunction es st idx = productionApplyBudget (es.withAdvancedEpoch idx) st idx :=
+  if_pos h
+
+/-- **Where it refuses, the step is a no-op.** -/
+@[api] theorem stepFunction_of_crossing {es : ExtendedState} {st : SignedAction} {idx : Nat}
+    (h : widthGate st.action st.signer (es.withAdvancedEpoch idx) = false) :
+    stepFunction es st idx = es :=
+  if_neg (by simp [h])
+
+/-- The budget gates open with the width gate. -/
+theorem widthGate_of_budgetGateAdmits {es : ExtendedState} {st : SignedAction}
+    {pricing : BudgetPricing} (h : budgetGateAdmits es st pricing = true) :
+    widthGate st.action st.signer es = true := by
+  unfold budgetGateAdmits at h
+  cases hp : es.budgetPolicy
+  rw [hp] at h
+  simp only [Bool.and_eq_true] at h
+  exact h.1.1.1.1.1.1
 
 /-- `stepFunction` along the log entries from index `idx`, checking
     nothing.  The dispute pipeline replays with it, because it judges

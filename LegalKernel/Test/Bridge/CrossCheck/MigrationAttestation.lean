@@ -217,7 +217,7 @@ def computeDigest (domainSeparator structHash : ByteArray) : ByteArray :=
     `solidity/src/lib/KnomosisEip712.sol` mirrors verbatim. -/
 def migrationDomainSeparator (chainId rollupId : Nat)
     (verifyingContract : ByteArray) : ByteArray :=
-  LegalKernel.Bridge.eip712DomainSeparator
+  LegalKernel.Bridge.eip712DomainSeparator hashBytes
     { name := migrationDomainName.toUTF8
     , version := migrationDomainVersion.toUTF8
     , chainId := chainId

@@ -1,10 +1,9 @@
 # Knomosis Solidity contracts
 
-L1 mirror of Knomosis's kernel: **eleven immutable contracts, sixteen
+L1 mirror of Knomosis's kernel: **eleven immutable contracts, fifteen
 shared libraries, seven interfaces** that anchor deposits, state-root
 submissions, withdrawals, the dispute pipeline, sequencer staking,
-interactive fault proofs (Workstream H), SMT cell proofs (Workstream
-SC.2), L1 step-VM coherence (Workstream SVC), and the attested-handoff
+interactive fault proofs (Workstream H), L1 step-VM coherence (Workstream SVC), and the attested-handoff
 migration mechanism.
 
 The full design rationale lives in
@@ -12,10 +11,8 @@ The full design rationale lives in
 §9 (Workstream E) and §20 (immutability amendment); the fault-proof
 layer is specified in
 [`docs/dev_history/fault_proof_migration_plan.md`](../docs/dev_history/fault_proof_migration_plan.md)
-and motivated in
-[`docs/fault_proof_design.md`](../docs/fault_proof_design.md); the SMT
-cell-proof verifier is specified in
-[`docs/dev_history/smt_cell_proofs_plan.md`](../docs/dev_history/smt_cell_proofs_plan.md);
+and motivated, state tree included, in
+[`docs/fault_proof_design.md`](../docs/fault_proof_design.md);
 the step-VM coherence corpus is specified in
 [`docs/dev_history/step_vm_coherence_plan.md`](../docs/dev_history/step_vm_coherence_plan.md).
 Read those first; this README is the day-to-day developer guide.
@@ -52,14 +49,13 @@ solidity/
 │       ├── KnomosisChainId.sol  — canonical L2 chain ids (vs the L1's)
 │       ├── KnomosisEip712.sol   — EIP-712 domain + struct-hash helpers
 │       ├── LogChain.sol         — batched-submission hash chain (SB)
+│       ├── PolicyTableDecode.sol — policy-table decoder (deploy checks)
 │       ├── Secp256k1.sol        — SEC1 pubkey decompression → address (F-A)
 │       ├── SignInput.sol        — recomputes the L2 signing digest on L1 (F-A)
-│       ├── SmtCellVerifier.sol  — state-cell SMT verifier (SC.2, depth 256)
-│       ├── SmtMultiVerifier.sol — merged multi-cell SMT walk (one walk, one root)
+│       ├── SmtMultiVerifier.sol — state-tree multiproof verifier
 │       ├── SmtVerifier.sol      — withdrawal-tree SMT verifier (D.1, depth 64)
 │       ├── StepPlan.sol         — per-variant scalars the cell derivations need
-│       ├── StepVMMerkle.sol     — per-cell proof helpers (H + SC.2)
-│       └── StepWrites.sol       — derived cell writes (mirrors Lean VerifierWrites)
+│       └── StepWrites.sol       — cell keys, leaves, derived writes (mirrors Lean VerifierWrites)
 ├── scripts/
 │   ├── audit_compile_time_caps*.sh   — GP.5.2 cap gate + self-test
 │   ├── check_gas_baseline.py         — GP.11.9 gas-regression gate
@@ -249,11 +245,12 @@ flag via `_requireKeccakLinked` rather than skipping.
 To regenerate fixtures (Lean side):
 
 ```bash
-KNOMOSIS_FIXTURES_OVERWRITE=1 lake test
+make corpus-check
 ```
 
-This writes updated fixtures under
-`solidity/test/CrossCheck/fixtures/`.
+This regenerates every fixture under real keccak in
+`solidity/test/CrossCheck/fixtures/`, and fails if a committed byte
+moved; the regenerated files are left to review and commit.
 
 ## Workstream E contracts (E.1 – E.5)
 

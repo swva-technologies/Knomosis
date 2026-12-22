@@ -34,6 +34,7 @@ import LegalKernel.FaultProof.Terminate
 import LegalKernel.Test.Framework
 
 open LegalKernel
+open LegalKernel.Runtime (hashBytes)
 open LegalKernel.FaultProof
 open LegalKernel.Authority
 open LegalKernel.Test
@@ -112,13 +113,13 @@ def tests : List TestCase :=
                  , .mint 1 8 5
                  , .burn 1 8 5
                  , .freezeResource 1
-                 , .replaceKey 8 (ByteArray.mk #[9])
+                 , .replaceKey 8 (ByteArray.mk (Array.replicate 33 9))
                  , .reward 1 8 5
                  , .dispute probeDispute
                  , .disputeWithdraw 0
                  , .verdict probeVerdict
                  , .rollback 0
-                 , .registerIdentity 8 (ByteArray.mk #[9])
+                 , .registerIdentity 8 (ByteArray.mk (Array.replicate 33 9))
                  , .deposit 1 8 5 3
                  , .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
                  , .declareLocalPolicy Authority.LocalPolicy.empty
@@ -246,11 +247,11 @@ def tests : List TestCase :=
         -- untouched, so the short bundle's own wire is consistent.
         let short := ts.take (ts.length - 1)
         assert (short.length + 1 == ts.length) "the probe dropped exactly one cell"
-        let walkOf : List CellTag → Option (StateCommit × List ByteArray) := fun cells =>
-          multiWalk smtDepth (openedOf post cells)
-            (multiSiblings smtDepth (stateCellEntries base) (openedOf base cells))
+        let walkOf : List CellTag → Option StateCommit := fun cells =>
+          (proveStateCells hashBytes base cells).root hashBytes false
+            (openedOf hashBytes post cells)
         match walkOf ts, walkOf short with
-        | some (honestRoot, _), some (shortRoot, _) =>
+        | some honestRoot, some shortRoot =>
           assert (shortRoot.toList != honestRoot.toList)
             "an incomplete bulk bundle must reach a DIFFERENT root"
           -- ...and that is the whole problem: the walk ACCEPTED it.
@@ -523,7 +524,7 @@ def tests : List TestCase :=
           assertEq (expected := (getCellValue post tag).toList)
             (actual := derived.toList)
             s!"derived {repr tag} ≠ the advance's for {repr action}"
-        let k := ByteArray.mk #[9, 9, 9]
+        let k := ByteArray.mk (Array.replicate 33 9)
         check (.replaceKey 7 k) (CellTag.registry 7) (deriveRegistryCellValue k)
         check (.registerIdentity 8 k) (CellTag.registry 8) (deriveRegistryCellValue k)
         check (.declareLocalPolicy Authority.LocalPolicy.empty)
@@ -637,7 +638,7 @@ def tests : List TestCase :=
             (productionApplyBudget es st idx).budgetPolicy = es.budgetPolicy :=
           productionApplyBudget_budgetPolicy
         -- The fold-level statement now lives on the multiproof
-        -- (`stepMultiFold_eq_commit_post`, pinned in
+        -- (`verifierPostRootMulti_complete`, pinned in
         -- `faultproof-terminate`); what belongs HERE is the per-variant
         -- obligation it consumes, which is `_complete` above.
         pure ()

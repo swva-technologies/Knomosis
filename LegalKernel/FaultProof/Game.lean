@@ -239,8 +239,8 @@ inductive GameTransition
       not a malformed call.  Mirrors the L1's `registryValue` /
       `registryProof` calldata. -/
   | terminateOnSingleStep
-      (kernelStep : KernelStep) (actionProof : SmtCellProof)
-      (registryValue : ByteArray) (registryProof : SmtCellProof)
+      (kernelStep : KernelStep) (actionProof : SmtMultiProof)
+      (registryValue : ByteArray) (registryProof : SmtMultiProof)
   /-- A party times out (BISECTION_RESPONSE_TIMEOUT exceeded).
       The loser is *derived* from `gs.turn` at apply-time: the
       party whose turn it is when the deadline elapses is the
@@ -398,7 +398,7 @@ def signatureAdmissible
     existing call site and theorem about the bisection transitions
     reads unchanged while a test can drive the honest signature path
     with a mock. -/
-def applyTransitionWith
+def applyTransitionWith (H : ByteArray → ByteArray) 
     (verify : PublicKey → ByteArray → Signature → Bool)
     (gs : GameState) :
     GameTransition → Except GameError GameState
@@ -474,8 +474,9 @@ def applyTransitionWith
       -- This error existed but was unreachable.
       .error .terminationDuringBisection
     else if step.signedAction.sig.size ≠ 65
-            ∨ verifyActionProof gs.actionsRoot gs.range.low.idx
-                (actionLeafValue step.signedAction) actionProof ≠ true then
+            ∨ verifyActionProof H gs.actionsRoot gs.range.low.idx
+                (actionLeafValue H step.signedAction) actionProof ≠ true
+            ∨ ¬ Action.fieldsBounded step.signedAction.action then
       -- AUTHENTICATE BEFORE EXECUTING (Workstream SB ruling R7,
       -- mirroring the L1's `_requireActionInBatch` order): the
       -- disputed action sits at absolute log index `gs.range.low.idx`
@@ -488,11 +489,15 @@ def applyTransitionWith
       -- (`actionLeafPreimage_inj`).  An unauthenticated action
       -- REVERTS on L1 — no state change, the responder may retry —
       -- so it is an `.error` here, not a loss.
+      --
+      -- On L1 the action is its field bytes, so one too wide for
+      -- them cannot be submitted.  Here the action travels whole and
+      -- the bytes would cut it, so the width is checked.
       .error .actionNotInBatch
     else if step.preStateCommit ≠ gs.range.low.commit
-            ∨ step.l2LogIndex ≠ gs.range.high.idx then
+            ∨ step.l2LogIndex ≠ gs.range.low.idx then
       -- On L1 neither disjunct can arise: the contract passes
-      -- `g.low.commit` and `g.high.idx` to the step VM itself.  In
+      -- `g.low.commit` and `g.low.idx` to the step VM itself.  In
       -- the Lean model both travel inside the `KernelStep`, so the
       -- mismatches must be rejected explicitly — otherwise a party
       -- could re-execute the disputed step from a pre-state of its
@@ -504,7 +509,7 @@ def applyTransitionWith
                 match gs.turn with
                 | .sequencer  => .challengerWon
                 | .challenger => .sequencerWon }
-    else if verifyStateCellProof gs.range.low.commit
+    else if verifyStateCell H gs.range.low.commit
               (.registry step.signedAction.signer)
               registryValue registryProof ≠ true then
       -- F-A: the registry opening must speak about the disputed
@@ -514,7 +519,7 @@ def applyTransitionWith
       -- `RegistryOpeningInvalid` revert, which leaves the game open.
       .error .registryOpeningInvalid
     else
-      match kernelStepApply step with
+      match kernelStepApply H step with
       | none =>
         -- Cell-proof verification failed; the responding party loses.
         .ok { gs with
@@ -571,9 +576,9 @@ def applyTransitionWith
     linked adaptor, so this is the compiled runtime's behaviour; the
     Lean-level value stays uninterpreted, which is why every theorem
     that reasons about the signature gate is stated over
-    `applyTransitionWith verify` and instantiated here. -/
+    `applyTransitionWith H verify` and instantiated here. -/
 abbrev applyTransition : GameState → GameTransition → Except GameError GameState :=
-  applyTransitionWith Authority.Verify
+  applyTransitionWith Runtime.hashBytes Authority.Verify
 
 /-! ## Game well-formedness (§12.4.6 / WU H.4.6) -/
 
@@ -607,8 +612,8 @@ actor gate at all (`wrongTurn` is declared and never emitted), so a
 future transition flipping the turn an odd number of times would
 silently hand the challenger a terminate obligation it cannot always
 meet.  These lemmas are the pin: the alignment is an invariant of
-`applyTransition`, and `Settlement.honest_challenger_wins_of_turn_aligned`
-consumes it in place of a bare turn hypothesis. -/
+`applyTransition`, and `terminate_owner_is_sequencer` reads off it the
+`gs.turn = .sequencer` the theorems of `Settlement.lean` assume. -/
 
 /-- Turn–pending alignment: no midpoint is pending exactly when it
     is the sequencer's turn.  The `↔` (not a one-way implication) is
@@ -742,7 +747,7 @@ theorem turn_aligned_preserved {gs gs' : GameState}
     with no pending midpoint — the only shape
     `terminateOnSingleStep` accepts — the turn is the sequencer's.
     The Lean pin of the L1 parity argument. -/
-theorem terminate_owner_is_sequencer {gs : GameState}
+@[api] theorem terminate_owner_is_sequencer {gs : GameState}
     (h_inv : turnAlignedWithPending gs)
     (h_p : gs.pendingMidpoint = none) :
     gs.turn = .sequencer :=

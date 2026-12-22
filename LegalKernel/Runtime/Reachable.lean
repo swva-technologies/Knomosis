@@ -64,7 +64,9 @@ open LegalKernel.FaultProof
   obtain ⟨_, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   rw [apply_bridge_admissible_with_budget_eq] at happ
   split at happ
-  · exact (Option.some.inj happ).symm
+  · next hadm =>
+    rw [stepFunction_of_width (widthGate_of_budgetGateAdmits hadm)]
+    exact (Option.some.inj happ).symm
   · cases happ
 
 /-- **The unchecked replay of a runtime log is the runtime's state**

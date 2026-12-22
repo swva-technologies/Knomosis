@@ -37,6 +37,7 @@
 //! production at the Lean→Rust handoff.  These tests pin the
 //! contract end-to-end.
 
+use knomosis_event_subscribe::tail::encode_frame;
 use knomosis_faultproof_observer::strategy::parse_terminate_bundle_json;
 use knomosis_l1_ingest::action::Amount;
 use knomosis_l1_ingest::action::{Action, EthAddress};
@@ -65,16 +66,6 @@ fn locate_knomosis_binary() -> Option<PathBuf> {
     }
 }
 
-/// FNV-1a-64 hash (matches Lean's `Runtime/Hash.lean::fnv1a64`).
-fn fnv1a64(bytes: &[u8]) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for &b in bytes {
-        h ^= u64::from(b);
-        h = h.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    h
-}
-
 fn u64_le(n: u64) -> [u8; 8] {
     n.to_le_bytes()
 }
@@ -88,16 +79,6 @@ fn cbe_bytes(payload: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Wrap a `LogEntry` payload in the knomosis log-file frame format.
-fn wrap_frame(payload: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(4 + 8 + payload.len() + 8);
-    out.extend_from_slice(b"KNOM");
-    out.extend_from_slice(&u64_le(u64::try_from(payload.len()).unwrap()));
-    out.extend_from_slice(payload);
-    out.extend_from_slice(&u64_le(fnv1a64(payload)));
-    out
-}
-
 /// Build a synthetic log with one signed `Action`.
 fn build_log_with_action(action: &Action, signer: u64) -> Vec<u8> {
     let signed_action_bytes = encode_signed_action(action, signer, 0, &[0u8; 32]).unwrap();
@@ -105,7 +86,7 @@ fn build_log_with_action(action: &Action, signer: u64) -> Vec<u8> {
     payload.extend_from_slice(&cbe_bytes(&[]));
     payload.extend_from_slice(&signed_action_bytes);
     payload.extend_from_slice(&cbe_bytes(&[]));
-    wrap_frame(&payload)
+    encode_frame(&payload)
 }
 
 /// Run `knomosis export-terminate-bundle LOG IDX` and return the
@@ -201,15 +182,10 @@ fn real_knomosis_export_terminate_bundle_transfer_round_trip() {
         bundle.opened_cells.iter().any(|c| c.cell_kind == 14),
         "the frontier must open the budget-policy cell"
     );
-    // The wire is present and whole.
+    // The proofs are present; parsing has checked their shape.
     assert!(
-        !bundle.gap_mask.is_empty(),
+        !bundle.proof.gap_mask.is_empty(),
         "a real bundle carries a gap mask"
-    );
-    assert_eq!(
-        bundle.siblings.len() % 32,
-        0,
-        "the sibling region must be whole 32-byte siblings"
     );
 }
 

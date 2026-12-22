@@ -109,13 +109,18 @@ def truncatedFrame : TestCase := {
     | .error _ => pure ()
 }
 
+/-- The result of loading a log that must not be refused. -/
+def accepted {α : Type} : Except LogCorruption α → IO α
+  | .ok a    => pure a
+  | .error c => throw <| IO.userError s!"the log was refused: {repr c}"
+
 /-- Magic-corruption: a frame with the wrong header bytes should
     decode as `badMagic`. -/
 def badMagicFrame : TestCase := {
   name := "decodeFrame rejects bad-magic input"
   body := do
     let frame := encodeFrame dummyEntry
-    -- Corrupt the first byte of the magic (was 0x43, becomes 0x00).
+    -- Corrupt the first byte of the magic (was 0x4B, becomes 0x00).
     let corrupted : Stream := match frame with
       | _ :: rest => 0x00 :: rest
       | []        => []
@@ -219,7 +224,7 @@ def fileRoundtrip : TestCase := {
     -- Append the entry.
     appendEntry path dummyEntry
     -- Read it back.
-    let (entries, _, err) ← readAllEntries path
+    let (entries, _, err) ← accepted (← readAllEntries path)
     assertEq (1 : Nat) entries.length "entry count after read"
     if err.isSome then
       throw <| IO.userError s!"unexpected frame error: {repr err}"
@@ -240,7 +245,7 @@ def fileTwoEntries : TestCase := {
       , signedAction := { dummyAction with nonce := 1 }
       , postStateHash := hashStream [0xAA] }
     appendEntry path entry2
-    let (entries, _, _) ← readAllEntries path
+    let (entries, _, _) ← accepted (← readAllEntries path)
     assertEq (2 : Nat) entries.length "two entries read"
     IO.FS.removeFile path
 }
@@ -266,12 +271,12 @@ def crashConsistencyTruncation : TestCase := {
     let h ← IO.FS.Handle.mk path .append
     h.write (ByteArray.mk partialBytes.toArray)
     -- Now bootstrap-via-loadAndTruncate.
-    let (entries, frameErr) ← loadAndTruncate path
+    let (entries, frameErr) ← accepted (← loadAndTruncate path)
     assertEq (1 : Nat) entries.length "recovered entries"
     if frameErr.isNone then
       throw <| IO.userError "expected truncation diagnostic"
     -- Verify the file is now a clean prefix.
-    let (entries2, _, err2) ← readAllEntries path
+    let (entries2, _, err2) ← accepted (← readAllEntries path)
     assertEq (1 : Nat) entries2.length "post-truncation entry count"
     if err2.isSome then
       throw <| IO.userError "post-truncation file should parse cleanly"
@@ -304,7 +309,7 @@ def crashConsistencySweep : TestCase := {
       let partialBytes := entry2Bytes.take cut
       let h ← IO.FS.Handle.mk path .append
       h.write (ByteArray.mk partialBytes.toArray)
-      let (entries, _) ← loadAndTruncate path
+      let (entries, _) ← accepted (← loadAndTruncate path)
       if entries.length ≠ 1 then
         throw <| IO.userError s!"cut={cut}: expected 1 entry, got {entries.length}"
     if (← path.pathExists) then
@@ -318,7 +323,7 @@ def emptyLog : TestCase := {
     let path := System.FilePath.mk "/tmp/knomosis-test-log-missing.bin"
     if (← path.pathExists) then
       IO.FS.removeFile path
-    let (entries, _, _) ← readAllEntries path
+    let (entries, _, _) ← accepted (← readAllEntries path)
     assertEq (0 : Nat) entries.length "no entries"
 }
 
@@ -332,18 +337,67 @@ def truncationProducesCleanFile : TestCase := {
     let path := System.FilePath.mk "/tmp/knomosis-test-log-clean.bin"
     if (← path.pathExists) then
       IO.FS.removeFile path
-    -- Write one complete frame + 7 bytes of garbage.
+    -- Write one complete frame and the start of another.
     appendEntry path dummyEntry
     let h ← IO.FS.Handle.mk path .append
-    h.write (ByteArray.mk #[0x99, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33])
+    h.write (ByteArray.mk ((encodeFrame dummyEntry).take 7).toArray)
     -- Bootstrap-truncate.
-    let (_, _) ← loadAndTruncate path
+    let (_, _) ← accepted (← loadAndTruncate path)
     -- Re-read the file's raw bytes.
     let postBytes ← IO.FS.readBinFile path
     -- Re-encode the dummyEntry frame.
     let expectedBytes := ByteArray.mk (encodeFrame dummyEntry).toArray
     -- The file should now be exactly the dummyEntry frame.
     assertEq expectedBytes.toList postBytes.toList "post-truncation bytes"
+    IO.FS.removeFile path
+}
+
+/-- Only a torn append is dropped.  Every other bad frame refuses the log
+    and leaves the file, with the entries after the frame, as it is. -/
+def onlyATornAppendIsDropped : TestCase := {
+  name := "loadAndTruncate drops a torn append and refuses every other bad frame"
+  body := do
+    let path := System.FilePath.mk "/tmp/knomosis-test-log-refused.bin"
+    let frame := encodeFrame dummyEntry
+    let log := frame ++ frame ++ frame
+    let load (s : Stream) := do
+      IO.FS.writeBinFile path (ByteArray.mk s.toArray)
+      loadAndTruncate path
+    let flip (i : Nat) := log.modify i (· ^^^ 0x01)
+    let second := frame.length
+    let zeros (n : Nat) : Stream := List.replicate n 0
+    let refused : List (String × Stream × (FrameError → Bool)) :=
+      [ ("a flipped payload byte", flip (second + 20), (· matches .badTrailer))
+      , ("a flipped magic byte", flip second, (· matches .badMagic _))
+      , ("the format before version 2", log.set (second + 3) 0x4D, (· matches .version 0x4D))
+      , ("bytes that are not a frame", frame ++ frame ++ [0x99, 0x88, 0x77, 0x66, 0x55],
+         (· matches .badMagic _))
+      -- What a crash leaves at the end excuses nothing further up.
+      , ("the format before version 2, then a zero-filled append",
+         log.set 3 0x4D ++ zeros frame.length, (· matches .version 0x4D))
+      , ("a flipped payload byte, then a zero-filled append",
+         flip (second + 20) ++ zeros frame.length, (· matches .badTrailer))
+      , ("a flipped magic byte, then a zero-filled append",
+         flip second ++ zeros frame.length, (· matches .badMagic _))
+      , ("a damaged length that runs past the end of the file",
+         log.set (second + 6) 0xFF, (· matches .truncated)) ]
+    for (label, s, expected) in refused do
+      match ← load s with
+      | .ok _ => throw <| IO.userError s!"{label}: accepted"
+      | .error c => assert (expected c.error) s!"{label}: {repr c}"
+      assertEq s (← IO.FS.readBinFile path).toList s!"{label}: the file is untouched"
+    let torn : List (String × Stream) :=
+      [ ("a frame cut short", frame ++ frame ++ frame.take 40)
+      , ("a frame that was never written", frame ++ frame ++ zeros frame.length) ] ++
+      -- Written up to `n` bytes, in the header, length, payload or trailer.
+      [2, 3, 5, 12, 40, frame.length - 5].map fun n =>
+        (s!"a frame written up to byte {n}",
+         frame ++ frame ++ frame.take n ++ zeros (frame.length - n))
+    for (label, s) in torn do
+      let (entries, err?) ← accepted (← load s)
+      assertEq (2 : Nat) entries.length s!"{label}: the entries before it are kept"
+      assert err?.isSome s!"{label}: the drop is reported"
+      assertEq (frame ++ frame) (← IO.FS.readBinFile path).toList s!"{label}: and dropped"
     IO.FS.removeFile path
 }
 
@@ -414,6 +468,7 @@ def offsetLoaderAgreesWithStreamLoader : TestCase := {
       , ("partial tail", clean ++ [0x4B, 0x4E, 0x4F])
       , ("truncated mid-payload", clean.take (clean.length - 5))
       , ("bad magic", 0xFF :: clean.drop 1)
+      , ("another version", clean.set 3 0x4D)
       , ("bad trailer", clean.take (clean.length - 1) ++ [0x00])
       , ("garbage only", [0x00, 0x01, 0x02, 0x03, 0x04])
       ]
@@ -470,6 +525,7 @@ def tests : List TestCase :=
    truncatedFrame, badMagicFrame, badTrailerFrame, partialTailRecovery,
    chainValid, chainBroken, hashDeterminism,
    fileRoundtrip, fileTwoEntries, crashConsistencyTruncation, crashConsistencySweep,
+   onlyATornAppendIsDropped,
    emptyLog, truncationProducesCleanFile, emptyStreamDecode, partialTailConsumedIsExact,
    trailerLengthAPI]
 

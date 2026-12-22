@@ -307,13 +307,13 @@ def tests : List TestCase :=
     --    `_fieldsBounded` theorems underwrite for bounded caps.
     { name := "GP.7.4: the gas-pool genesis state round-trips through the snapshot codec"
     , body := do
-        let snap := takeSnapshot exampleState zeroHash 0
+        let snap := takeSnapshot (.of exampleState) zeroHash 0
         match restoreSnapshot snap with
         | .ok (restored, _, _) =>
           assertEq (expected := gasPoolPolicy maxDrainPerActionEth maxDrainPerActionBold)
-            (actual := restored.localPolicies.lookup gasPoolActor)
+            (actual := restored.state.localPolicies.lookup gasPoolActor)
             "gasPoolPolicy survives the snapshot encode/decode round-trip"
-          assertEq (hashEncodable exampleState).toList (hashEncodable restored).toList
+          assertEq (hashEncodable exampleState).toList (hashEncodable restored.state).toList
             "restored state hashes identically to the original (full fidelity)"
         | .error e => throw <| IO.userError s!"snapshot restore failed: {repr e}"
     }

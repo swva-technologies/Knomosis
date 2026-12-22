@@ -64,7 +64,7 @@ Concretely:
     deploymentId, which matches the spec's `bytes` rule.
   * `bytes32 actionHash` is encoded directly (verbatim 32 bytes,
     since `hashBytes` always returns 32 bytes per
-    `hashAdaptor_thirty_two_byte_output`).
+    `Runtime.hashBytes_size`).
 
 Under this discipline, *the bytes a spec-compliant wallet computes
 for these type strings exactly match what `eip712Wrap` produces*.
@@ -102,9 +102,9 @@ Coverage map:
     * `eip712Wrap_distinguishes` (theorem #26)
 
 The headline injectivity statements are stated under a Prop
-hypothesis `CollisionFreeOn ... hashBytes` (the deployment-supplied
-keccak256 is collision-resistant); the hypothesis is *not* a
-Lean axiom.  Real-world security depends on the production
+hypothesis `CollisionFreeOn ... H` (the deployment's keccak256 is
+collision-resistant), over any 32-byte hash `H`; the hypothesis is
+*not* a Lean axiom.  Real-world security depends on the production
 keccak256 binding (Workstream A.2).
 -/
 
@@ -134,16 +134,18 @@ output, and Knomosis proves that bound: `Runtime.hashBytes_size`
 gives `(hashBytes b).size = 32` for every `b`.  `ByteArray` is
 infinite and the 32-byte arrays are finite, so no injection exists;
 a global-injectivity hypothesis is refutable *inside Lean* and every
-theorem conditioned on it is vacuously true.  `UniformOutputSize H
-32` makes the same contradiction available for an abstract `H`, so
-the two together were jointly unsatisfiable for every hash function.
+theorem conditioned on it is vacuously true.
 
 Scoping to a finite pre-image set removes the contradiction while
 keeping exactly the strength each proof uses: every proof below
 applies the hypothesis at finitely many points, so the pre-image
-list is read straight off the proof.  Satisfiability is not merely
-plausible, it is exhibited — see `collisionFreeOn_id` and
-`exists_uniformOutputSize_collisionFreeOn_of_ne`. -/
+list is read straight off the proof.  Satisfiability is exhibited:
+`Meta/HashWitnesses.lean` gives a hash and a pre-image list for each
+headline. -/
+
+/-- A hash with 32-byte outputs, as `hashBytes` is
+    (`Runtime.hashBytes_size`). -/
+def Hash32 (H : ByteArray → ByteArray) : Prop := ∀ x, (H x).size = 32
 
 /-- Hash collision-resistance predicate, scoped to a set of
     pre-images.  `CollisionFreeOn S h` says `h` is injective on `S`.
@@ -180,46 +182,6 @@ theorem CollisionFreeOn.append_right {S₁ S₂ : List ByteArray}
     {h : ByteArray → ByteArray} (hcf : CollisionFreeOn (S₁ ++ S₂) h) :
     CollisionFreeOn S₂ h :=
   hcf.mono (fun _ hx => List.mem_append_right _ hx)
-
-/-- Satisfiability, cheapest witness: the identity function is
-    collision-free on every set.  Exhibiting a witness is what
-    distinguishes a conditional theorem from a vacuous one — the
-    former's hypothesis set is inhabited, the latter's is not. -/
-theorem collisionFreeOn_id (S : List ByteArray) :
-    CollisionFreeOn S id :=
-  fun _ _ _ _ heq => heq
-
-/-- Satisfiability jointly with a bounded output size.  For any two
-    distinct pre-images there is a hash function with 32-byte outputs
-    that separates them, so `CollisionFreeOn [x, y] H` and
-    `∀ b, (H b).size = 32` hold together.  The corresponding
-    conjunction for the *global* predicate had no witness at all: an
-    injection from `ByteArray` into the 32-byte arrays does not
-    exist. -/
-theorem exists_uniformOutputSize_collisionFreeOn_of_ne
-    {x y : ByteArray} (hne : x ≠ y) :
-    ∃ H : ByteArray → ByteArray,
-      (∀ b, (H b).size = 32) ∧ CollisionFreeOn [x, y] H := by
-  classical
-  -- Separate `x` from everything else; both outputs are 32 bytes.
-  refine ⟨fun b => if b = x then ByteArray.mk (Array.replicate 32 (1 : UInt8))
-                   else ByteArray.mk (Array.replicate 32 (0 : UInt8)),
-          fun b => by
-            by_cases hb : b = x <;>
-              simp [hb, ByteArray.size, Array.size_replicate], ?_⟩
-  intro a ha b hb heq
-  -- `S = [x, y]`, so each of `a`, `b` is `x` or `y`.
-  have hmem : ∀ c ∈ [x, y], c = x ∨ c = y := by
-    intro c hc
-    rcases List.mem_cons.mp hc with h | h
-    · exact Or.inl h
-    · exact Or.inr (List.mem_singleton.mp h)
-  have hxy : ∀ c, c = y → c ≠ x := fun c hc => hc ▸ (Ne.symm hne)
-  rcases hmem a ha with rfl | ha' <;> rcases hmem b hb with rfl | hb'
-  · rfl
-  · exact absurd heq (by simp [hxy b hb'])
-  · exact absurd heq (by simp [hxy a ha'])
-  · exact ha'.trans hb'.symm
 
 /-! ## ByteArray helper lemmas
 
@@ -292,25 +254,27 @@ def knomosisActionTypeString : String :=
   "KnomosisAction(bytes32 actionHash,uint64 signer," ++
   "uint64 nonce,bytes deploymentId)"
 
+variable {H : ByteArray → ByteArray}
+
 /-- The 32-byte type hash for the EIP-712 domain.  Equals
     `keccak256(eip712DomainTypeString)` under a production
     keccak256 binding. -/
-def eip712DomainTypeHash : ByteArray :=
-  hashBytes eip712DomainTypeString.toUTF8
+def eip712DomainTypeHash (H : ByteArray → ByteArray) : ByteArray :=
+  H eip712DomainTypeString.toUTF8
 
 /-- The 32-byte type hash for the Knomosis action.  Equals
     `keccak256(knomosisActionTypeString)` under production. -/
-def knomosisActionTypeHash : ByteArray :=
-  hashBytes knomosisActionTypeString.toUTF8
+def knomosisActionTypeHash (H : ByteArray → ByteArray) : ByteArray :=
+  H knomosisActionTypeString.toUTF8
 
 /-- The domain type hash has size 32 (matching the unified hash
     width). -/
-theorem eip712DomainTypeHash_size : eip712DomainTypeHash.size = 32 :=
-  hashBytes_size _
+theorem eip712DomainTypeHash_size (hH : Hash32 H) : (eip712DomainTypeHash H).size = 32 :=
+  hH _
 
 /-- The action type hash has size 32. -/
-theorem knomosisActionTypeHash_size : knomosisActionTypeHash.size = 32 :=
-  hashBytes_size _
+theorem knomosisActionTypeHash_size (hH : Hash32 H) : (knomosisActionTypeHash H).size = 32 :=
+  hH _
 
 /-! ## 32-byte big-endian uint encoding
 
@@ -464,23 +428,23 @@ theorem l2ChainIdForL1_lt_two_pow_64 (l1ChainId : Nat) :
 
 /-- The canonical pre-hash bytes for the domain separator.
     Concatenates the six 32-byte fields in EIP-712 order. -/
-def domainPreHash (p : DomainParams) : ByteArray :=
-  eip712DomainTypeHash ++
-  hashBytes p.name ++
-  hashBytes p.version ++
+def domainPreHash (H : ByteArray → ByteArray) (p : DomainParams) : ByteArray :=
+  eip712DomainTypeHash H ++
+  H p.name ++
+  H p.version ++
   encodeUint256BE p.chainId ++
   encodeUint256BE p.rollupId ++
-  hashBytes p.verifyingContract
+  H p.verifyingContract
 
 /-- The EIP-712 domain separator.  Equals `keccak256(domainPreHash p)`
     under production. -/
-def eip712DomainSeparator (p : DomainParams) : ByteArray :=
-  hashBytes (domainPreHash p)
+def eip712DomainSeparator (H : ByteArray → ByteArray) (p : DomainParams) : ByteArray :=
+  H (domainPreHash H p)
 
 /-- The domain separator has size 32. -/
-theorem eip712DomainSeparator_size (p : DomainParams) :
-    (eip712DomainSeparator p).size = 32 :=
-  hashBytes_size _
+theorem eip712DomainSeparator_size (hH : Hash32 H) (p : DomainParams) :
+    (eip712DomainSeparator H p).size = 32 :=
+  hH _
 
 /-! ## Struct hash and full wrap -/
 
@@ -507,26 +471,26 @@ def Eip712Message.signInput (m : Eip712Message) : ByteArray :=
     `keccak256(signInput)` — commits to the full `(action, signer,
     nonce, deploymentId)` tuple via the canonical Knomosis CBE
     encoding. -/
-def Eip712Message.actionHash (m : Eip712Message) : ByteArray :=
-  hashBytes m.signInput
+def Eip712Message.actionHash (m : Eip712Message) (H : ByteArray → ByteArray) : ByteArray :=
+  H m.signInput
 
 /-- `actionHash` always returns exactly 32 bytes (since `hashBytes`
-    does, per `hashAdaptor_thirty_two_byte_output`).  Used inside
+    does, per `Runtime.hashBytes_size`).  Used inside
     the size-arithmetic chains in the `eip712Wrap_injective` proof. -/
-theorem Eip712Message.actionHash_size (m : Eip712Message) :
-    m.actionHash.size = 32 := by
+theorem Eip712Message.actionHash_size (hH : Hash32 H) (m : Eip712Message) :
+    (m.actionHash H).size = 32 := by
   unfold Eip712Message.actionHash
-  exact hashBytes_size _
+  exact hH _
 
 /-- The canonical pre-hash bytes for the KnomosisAction struct hash.
     Concatenates the five 32-byte fields in EIP-712 order
     (typehash + four message fields).  Total: 5 × 32 = 160 bytes. -/
-def structPreHash (m : Eip712Message) : ByteArray :=
-  knomosisActionTypeHash ++
-  m.actionHash ++
+def structPreHash (H : ByteArray → ByteArray) (m : Eip712Message) : ByteArray :=
+  knomosisActionTypeHash H ++
+  m.actionHash H ++
   encodeUint256BE m.signer.toNat ++
   encodeUint256BE m.nonce ++
-  hashBytes m.deploymentId
+  H m.deploymentId
 
 /-- The KnomosisAction struct hash (EIP-712 §3.2 `hashStruct`).
     `keccak256(knomosisActionTypeHash ‖ actionHash ‖ signer_BE ‖
@@ -537,7 +501,7 @@ def structPreHash (m : Eip712Message) : ByteArray :=
 
       * `actionHash` (`bytes32`): the 32 bytes verbatim (since
         `hashBytes` returns exactly 32 bytes by
-        `hashAdaptor_thirty_two_byte_output`).
+        `Runtime.hashBytes_size`).
       * `signer` (`uint64`): widened to 32-byte BE via
         `encodeUint256BE m.signer.toNat`.
       * `nonce` (`uint64`): same.
@@ -549,27 +513,28 @@ def structPreHash (m : Eip712Message) : ByteArray :=
     encoding a struct value of this type produces exactly the
     same 160-byte preimage and exactly the same 32-byte struct
     hash. -/
-def eip712StructHash (m : Eip712Message) : ByteArray :=
-  hashBytes (structPreHash m)
+def eip712StructHash (H : ByteArray → ByteArray) (m : Eip712Message) : ByteArray :=
+  H (structPreHash H m)
 
 /-- The struct hash has size 32. -/
-theorem eip712StructHash_size (m : Eip712Message) :
-    (eip712StructHash m).size = 32 :=
-  hashBytes_size _
+theorem eip712StructHash_size (hH : Hash32 H) (m : Eip712Message) :
+    (eip712StructHash H m).size = 32 :=
+  hH _
 
 /-- The struct pre-hash has size 5 × 32 = 160 bytes. -/
-theorem structPreHash_size (m : Eip712Message) :
-    (structPreHash m).size = 160 := by
-  show (knomosisActionTypeHash ++ m.actionHash ++
+theorem structPreHash_size (hH : Hash32 H) (m : Eip712Message) :
+    (structPreHash H m).size = 160 := by
+  show (knomosisActionTypeHash H ++ m.actionHash H ++
         encodeUint256BE m.signer.toNat ++ encodeUint256BE m.nonce ++
-        hashBytes m.deploymentId).size = 160
-  simp only [ByteArray.size_append, knomosisActionTypeHash_size,
-    Eip712Message.actionHash_size, encodeUint256BE_size, hashBytes_size]
+        H m.deploymentId).size = 160
+  simp only [ByteArray.size_append, knomosisActionTypeHash_size hH,
+    Eip712Message.actionHash_size hH, encodeUint256BE_size, hH _]
 
 /-- The full EIP-712 wrap.  Returns the bytes a wallet would sign:
     `0x19 0x01 ‖ domainSeparator ‖ structHash`. -/
-def eip712Wrap (m : Eip712Message) (domainSep : ByteArray) : ByteArray :=
-  eip712Prefix ++ domainSep ++ eip712StructHash m
+def eip712Wrap (H : ByteArray → ByteArray) (m : Eip712Message) (domainSep : ByteArray) :
+    ByteArray :=
+  eip712Prefix ++ domainSep ++ eip712StructHash H m
 
 /-! ## Stability theorems
 
@@ -579,11 +544,11 @@ domain separator, and is deterministic on equal inputs. -/
 
 /-- The wrap's size equals 2 (prefix) + domainSep.size + 32
     (struct hash). -/
-theorem eip712Wrap_size (m : Eip712Message) (domainSep : ByteArray) :
-    (eip712Wrap m domainSep).size = 2 + domainSep.size + 32 := by
-  show (eip712Prefix ++ domainSep ++ eip712StructHash m).size = _
+theorem eip712Wrap_size (hH : Hash32 H) (m : Eip712Message) (domainSep : ByteArray) :
+    (eip712Wrap H m domainSep).size = 2 + domainSep.size + 32 := by
+  show (eip712Prefix ++ domainSep ++ eip712StructHash H m).size = _
   rw [ByteArray.size_append, ByteArray.size_append]
-  rw [eip712Prefix_size, eip712StructHash_size]
+  rw [eip712Prefix_size, eip712StructHash_size hH]
 
 /-! ## Theorem 24 — `eip712Wrap_injective`
 
@@ -627,8 +592,8 @@ wraps imply equal sign-input bytes. -/
     pre-images, and the two sign-input byte strings underneath them.
     Naming the set is what makes the theorem's collision-resistance
     hypothesis satisfiable — see `CollisionFreeOn`. -/
-def eip712WrapPreimages (m₁ m₂ : Eip712Message) : List ByteArray :=
-  [structPreHash m₁, structPreHash m₂, m₁.signInput, m₂.signInput]
+def eip712WrapPreimages (H : ByteArray → ByteArray) (m₁ m₂ : Eip712Message) : List ByteArray :=
+  [structPreHash H m₁, structPreHash H m₂, m₁.signInput, m₂.signInput]
 
 /-- Theorem #24: under collision-free hashing, equal EIP-712 wraps
     for a fixed domain separator imply equal sign-input bytes for
@@ -648,11 +613,11 @@ def eip712WrapPreimages (m₁ m₂ : Eip712Message) : List ByteArray :=
     sign-input-bytes form.  Production wallet adaptors that need
     structured field equality apply CBE field-injectivity at the
     FFI boundary. -/
-@[headline_owed "E-A" "EIP-712 wrap injectivity" "HP.4b"]
+@[headline "E-A" "EIP-712 wrap injectivity"]
 theorem eip712Wrap_injective
-    (m₁ m₂ : Eip712Message) (d : ByteArray)
-    (hcf : CollisionFreeOn (eip712WrapPreimages m₁ m₂) hashBytes)
-    (h : eip712Wrap m₁ d = eip712Wrap m₂ d) :
+    (hH : Hash32 H) (m₁ m₂ : Eip712Message) (d : ByteArray)
+    (hcf : CollisionFreeOn (eip712WrapPreimages H m₁ m₂) H)
+    (h : eip712Wrap H m₁ d = eip712Wrap H m₂ d) :
     m₁.signInput = m₂.signInput := by
   -- Step 1: extract struct-hash equality from the wrap concat.
   unfold eip712Wrap at h
@@ -665,7 +630,7 @@ theorem eip712Wrap_injective
   -- hstruct : eip712StructHash m₁ = eip712StructHash m₂
   -- Step 2: apply collision-freedom to the struct hashes.
   unfold eip712StructHash at hstruct
-  have hstructPre : structPreHash m₁ = structPreHash m₂ :=
+  have hstructPre : structPreHash H m₁ = structPreHash H m₂ :=
     hcf.apply (by simp [eip712WrapPreimages]) (by simp [eip712WrapPreimages]) hstruct
   unfold structPreHash at hstructPre
   -- hstructPre : knomosisActionTypeHash ++ m₁.actionHash ++
@@ -682,40 +647,40 @@ theorem eip712Wrap_injective
   -- to get `m_.actionHash` equality.
   -- First peel: extract the leftmost 128 bytes (typeHash ++ actionHash ++ signer ++ nonce).
   have h_left₁_size :
-      (knomosisActionTypeHash ++ m₁.actionHash ++
+      (knomosisActionTypeHash H ++ m₁.actionHash H ++
         encodeUint256BE m₁.signer.toNat ++ encodeUint256BE m₁.nonce).size =
-      (knomosisActionTypeHash ++ m₂.actionHash ++
+      (knomosisActionTypeHash H ++ m₂.actionHash H ++
         encodeUint256BE m₂.signer.toNat ++ encodeUint256BE m₂.nonce).size := by
-    simp only [ByteArray.size_append, knomosisActionTypeHash_size,
-      Eip712Message.actionHash_size, encodeUint256BE_size]
+    simp only [ByteArray.size_append, knomosisActionTypeHash_size hH,
+      Eip712Message.actionHash_size hH, encodeUint256BE_size]
   obtain ⟨h_after_nonce, _h_dep⟩ :=
     byteArray_append_inj_of_size_left _ _ _ _ hstructPre h_left₁_size
   -- h_after_nonce : (((knomosisActionTypeHash ++ m₁.actionHash) ++ signer₁) ++ nonce₁) =
   --                 (mirror for m₂)
   -- Now peel three more 32-byte fields from the right to get to actionHash.
   have h_left₂_size :
-      (knomosisActionTypeHash ++ m₁.actionHash ++
+      (knomosisActionTypeHash H ++ m₁.actionHash H ++
         encodeUint256BE m₁.signer.toNat).size =
-      (knomosisActionTypeHash ++ m₂.actionHash ++
+      (knomosisActionTypeHash H ++ m₂.actionHash H ++
         encodeUint256BE m₂.signer.toNat).size := by
-    simp only [ByteArray.size_append, knomosisActionTypeHash_size,
-      Eip712Message.actionHash_size, encodeUint256BE_size]
+    simp only [ByteArray.size_append, knomosisActionTypeHash_size hH,
+      Eip712Message.actionHash_size hH, encodeUint256BE_size]
   obtain ⟨h_after_signer, _h_nonce⟩ :=
     byteArray_append_inj_of_size_left _ _ _ _ h_after_nonce h_left₂_size
   -- h_after_signer : ((knomosisActionTypeHash ++ m₁.actionHash) ++ signer₁) =
   --                  (mirror for m₂)
   have h_left₃_size :
-      (knomosisActionTypeHash ++ m₁.actionHash).size =
-      (knomosisActionTypeHash ++ m₂.actionHash).size := by
-    simp only [ByteArray.size_append, knomosisActionTypeHash_size,
-      Eip712Message.actionHash_size]
+      (knomosisActionTypeHash H ++ m₁.actionHash H).size =
+      (knomosisActionTypeHash H ++ m₂.actionHash H).size := by
+    simp only [ByteArray.size_append, knomosisActionTypeHash_size hH,
+      Eip712Message.actionHash_size hH]
   obtain ⟨h_typeHash_actionHash, _h_signer⟩ :=
     byteArray_append_inj_of_size_left _ _ _ _ h_after_signer h_left₃_size
   -- h_typeHash_actionHash : knomosisActionTypeHash ++ m₁.actionHash =
   --                         knomosisActionTypeHash ++ m₂.actionHash
   -- Final peel: extract m_.actionHash via the knomosisActionTypeHash prefix.
   have h_typeHash_size :
-      knomosisActionTypeHash.size = knomosisActionTypeHash.size := rfl
+      (knomosisActionTypeHash H).size = (knomosisActionTypeHash H).size := rfl
   obtain ⟨_, hAH⟩ :=
     byteArray_append_inj_of_size_left _ _ _ _ h_typeHash_actionHash h_typeHash_size
   -- hAH : m₁.actionHash = m₂.actionHash
@@ -764,11 +729,11 @@ def domainPreHashPreimages (p₁ p₂ : DomainParams) : List ByteArray :=
     conditions.  Real-world `chainId`s and `rollupId`s fit in
     `uint64` (well below the bound). -/
 theorem domainPreHash_injective
-    (p₁ p₂ : DomainParams)
-    (hcf : CollisionFreeOn (domainPreHashPreimages p₁ p₂) hashBytes)
+    (hH : Hash32 H) (p₁ p₂ : DomainParams)
+    (hcf : CollisionFreeOn (domainPreHashPreimages p₁ p₂) H)
     (hcb₁ : p₁.chainId < 256 ^ 32) (hcb₂ : p₂.chainId < 256 ^ 32)
     (hrb₁ : p₁.rollupId < 256 ^ 32) (hrb₂ : p₂.rollupId < 256 ^ 32)
-    (h : domainPreHash p₁ = domainPreHash p₂) :
+    (h : domainPreHash H p₁ = domainPreHash H p₂) :
     p₁ = p₂ := by
   unfold domainPreHash at h
   -- The concatenation tree is left-associative.  We peel off fields
@@ -778,12 +743,12 @@ theorem domainPreHash_injective
   -- `ByteArray.size_append` rewrites + the per-field size lemmas.
   -- 1) Peel verifyingContract:
   have h_size₅ :
-      (eip712DomainTypeHash ++ hashBytes p₁.name ++ hashBytes p₁.version ++
+      (eip712DomainTypeHash H ++ H p₁.name ++ H p₁.version ++
           encodeUint256BE p₁.chainId ++ encodeUint256BE p₁.rollupId).size =
-      (eip712DomainTypeHash ++ hashBytes p₂.name ++ hashBytes p₂.version ++
+      (eip712DomainTypeHash H ++ H p₂.name ++ H p₂.version ++
           encodeUint256BE p₂.chainId ++ encodeUint256BE p₂.rollupId).size := by
-    simp only [ByteArray.size_append, eip712DomainTypeHash_size,
-      hashBytes_size, encodeUint256BE_size]
+    simp only [ByteArray.size_append, eip712DomainTypeHash_size hH,
+      hH _, encodeUint256BE_size]
   obtain ⟨h_left₅, h_vc⟩ :=
     byteArray_append_inj_of_size_left _ _ _ _ h h_size₅
   have hvc : p₁.verifyingContract = p₂.verifyingContract :=
@@ -791,32 +756,32 @@ theorem domainPreHash_injective
       (by simp [domainPreHashPreimages]) h_vc
   -- 2) Peel rollupId:
   have h_size₄ :
-      (eip712DomainTypeHash ++ hashBytes p₁.name ++ hashBytes p₁.version ++
+      (eip712DomainTypeHash H ++ H p₁.name ++ H p₁.version ++
           encodeUint256BE p₁.chainId).size =
-      (eip712DomainTypeHash ++ hashBytes p₂.name ++ hashBytes p₂.version ++
+      (eip712DomainTypeHash H ++ H p₂.name ++ H p₂.version ++
           encodeUint256BE p₂.chainId).size := by
-    simp only [ByteArray.size_append, eip712DomainTypeHash_size,
-      hashBytes_size, encodeUint256BE_size]
+    simp only [ByteArray.size_append, eip712DomainTypeHash_size hH,
+      hH _, encodeUint256BE_size]
   obtain ⟨h_left₄, h_rid⟩ :=
     byteArray_append_inj_of_size_left _ _ _ _ h_left₅ h_size₄
   have hrid : p₁.rollupId = p₂.rollupId :=
     encodeUint256BE_injective _ _ hrb₁ hrb₂ h_rid
   -- 3) Peel chainId:
   have h_size₃ :
-      (eip712DomainTypeHash ++ hashBytes p₁.name ++ hashBytes p₁.version).size =
-      (eip712DomainTypeHash ++ hashBytes p₂.name ++ hashBytes p₂.version).size := by
-    simp only [ByteArray.size_append, eip712DomainTypeHash_size,
-      hashBytes_size]
+      (eip712DomainTypeHash H ++ H p₁.name ++ H p₁.version).size =
+      (eip712DomainTypeHash H ++ H p₂.name ++ H p₂.version).size := by
+    simp only [ByteArray.size_append, eip712DomainTypeHash_size hH,
+      hH _]
   obtain ⟨h_left₃, h_cid⟩ :=
     byteArray_append_inj_of_size_left _ _ _ _ h_left₄ h_size₃
   have hcid : p₁.chainId = p₂.chainId :=
     encodeUint256BE_injective _ _ hcb₁ hcb₂ h_cid
   -- 4) Peel version:
   have h_size₂ :
-      (eip712DomainTypeHash ++ hashBytes p₁.name).size =
-      (eip712DomainTypeHash ++ hashBytes p₂.name).size := by
-    simp only [ByteArray.size_append, eip712DomainTypeHash_size,
-      hashBytes_size]
+      (eip712DomainTypeHash H ++ H p₁.name).size =
+      (eip712DomainTypeHash H ++ H p₂.name).size := by
+    simp only [ByteArray.size_append, eip712DomainTypeHash_size hH,
+      hH _]
   obtain ⟨h_left₂, h_ver⟩ :=
     byteArray_append_inj_of_size_left _ _ _ _ h_left₃ h_size₂
   have hver : p₁.version = p₂.version :=
@@ -824,7 +789,7 @@ theorem domainPreHash_injective
       (by simp [domainPreHashPreimages]) h_ver
   -- 5) Peel name (the only remaining field at the leftmost position):
   have h_size₁ :
-      eip712DomainTypeHash.size = eip712DomainTypeHash.size := rfl
+      (eip712DomainTypeHash H).size = (eip712DomainTypeHash H).size := rfl
   obtain ⟨_, h_name⟩ :=
     byteArray_append_inj_of_size_left _ _ _ _ h_left₂ h_size₁
   have hname : p₁.name = p₂.name :=
@@ -843,20 +808,19 @@ theorem domainPreHash_injective
     standardised chainId fits in `uint64`).  At the deployment
     boundary, the runtime adaptor enforces the bound. -/
 theorem eip712DomainSeparator_distinguishes
-    (p₁ p₂ : DomainParams)
+    (hH : Hash32 H) (p₁ p₂ : DomainParams)
     (hcf : CollisionFreeOn
-      (domainPreHash p₁ :: domainPreHash p₂ :: domainPreHashPreimages p₁ p₂)
-      hashBytes)
+      (domainPreHash H p₁ :: domainPreHash H p₂ :: domainPreHashPreimages p₁ p₂) H)
     (hcb₁ : p₁.chainId < 256 ^ 32) (hcb₂ : p₂.chainId < 256 ^ 32)
     (hrb₁ : p₁.rollupId < 256 ^ 32) (hrb₂ : p₂.rollupId < 256 ^ 32)
     (h_neq : p₁ ≠ p₂) :
-    eip712DomainSeparator p₁ ≠ eip712DomainSeparator p₂ := by
+    eip712DomainSeparator H p₁ ≠ eip712DomainSeparator H p₂ := by
   intro h_eq
   apply h_neq
   unfold eip712DomainSeparator at h_eq
-  have h_pre : domainPreHash p₁ = domainPreHash p₂ :=
+  have h_pre : domainPreHash H p₁ = domainPreHash H p₂ :=
     hcf.apply (by simp) (by simp) h_eq
-  exact domainPreHash_injective p₁ p₂
+  exact domainPreHash_injective hH p₁ p₂
     (hcf.mono (fun _ hx => by simp [hx])) hcb₁ hcb₂ hrb₁ hrb₂ h_pre
 
 /-! ## Theorem 26 — `eip712Wrap_distinguishes`
@@ -881,18 +845,18 @@ equal. -/
     leaving the struct hashes equal — which by #24 means equal
     sign-input bytes. -/
 theorem eip712Wrap_distinguishes
-    (m₁ m₂ : Eip712Message) (d₁ d₂ : ByteArray)
-    (hcf : CollisionFreeOn (eip712WrapPreimages m₁ m₂) hashBytes)
+    (hH : Hash32 H) (m₁ m₂ : Eip712Message) (d₁ d₂ : ByteArray)
+    (hcf : CollisionFreeOn (eip712WrapPreimages H m₁ m₂) H)
     (h_size : d₁.size = d₂.size)
-    (h : eip712Wrap m₁ d₁ = eip712Wrap m₂ d₂) :
+    (h : eip712Wrap H m₁ d₁ = eip712Wrap H m₂ d₂) :
     d₁ = d₂ ∧ m₁.signInput = m₂.signInput := by
   -- Reassociate the wrap to peel off the prefix uniformly.
   unfold eip712Wrap at h
-  rw [show eip712Prefix ++ d₁ ++ eip712StructHash m₁ =
-           eip712Prefix ++ (d₁ ++ eip712StructHash m₁) from
+  rw [show eip712Prefix ++ d₁ ++ eip712StructHash H m₁ =
+           eip712Prefix ++ (d₁ ++ eip712StructHash H m₁) from
            ByteArray.append_assoc] at h
-  rw [show eip712Prefix ++ d₂ ++ eip712StructHash m₂ =
-           eip712Prefix ++ (d₂ ++ eip712StructHash m₂) from
+  rw [show eip712Prefix ++ d₂ ++ eip712StructHash H m₂ =
+           eip712Prefix ++ (d₂ ++ eip712StructHash H m₂) from
            ByteArray.append_assoc] at h
   -- Peel off the prefix.
   have h_pre_size : eip712Prefix.size = eip712Prefix.size := rfl
@@ -905,9 +869,9 @@ theorem eip712Wrap_distinguishes
   -- h_d : d₁ = d₂
   -- h_struct : eip712StructHash m₁ = eip712StructHash m₂
   -- Reconstruct the eip712Wrap-equality with d₁ = d₂ to invoke #24.
-  have hwrap : eip712Wrap m₁ d₁ = eip712Wrap m₂ d₁ := by
+  have hwrap : eip712Wrap H m₁ d₁ = eip712Wrap H m₂ d₁ := by
     unfold eip712Wrap
     rw [h_struct]
-  exact ⟨h_d, eip712Wrap_injective m₁ m₂ d₁ hcf hwrap⟩
+  exact ⟨h_d, eip712Wrap_injective hH m₁ m₂ d₁ hcf hwrap⟩
 
 end LegalKernel.Bridge

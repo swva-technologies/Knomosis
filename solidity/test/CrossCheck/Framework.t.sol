@@ -4,6 +4,9 @@ pragma solidity ^0.8.36;
 import {Test} from "forge-std/Test.sol";
 import {Vm} from "forge-std/Vm.sol";
 
+import {ActionsRoot} from "src/lib/ActionsRoot.sol";
+import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
+
 /// @title CrossCheckFramework
 /// @notice Workstream F.1.1 — shared infrastructure for the
 ///         Lean ↔ Solidity cross-stack equivalence corpus.
@@ -40,6 +43,61 @@ abstract contract CrossCheckFramework is Test {
     /// @notice Read a fixture file's raw JSON content.
     function readFixture(string memory name) internal view returns (string memory) {
         return vm.readFile(fixturePath(name));
+    }
+
+    /// @notice Read a tree proof published as `proofJson` writes it.
+    function loadTreeProof(string memory raw, string memory base)
+        internal
+        pure
+        returns (SmtMultiVerifier.Proof memory proof)
+    {
+        proof.gapMask = vm.parseJsonBytes(raw, string.concat(base, ".gapMaskHex"));
+        proof.siblings =
+            _words(vm.parseJsonBytes(raw, string.concat(base, ".siblingsHex")));
+        bytes32[] memory w =
+            _words(vm.parseJsonBytes(raw, string.concat(base, ".witnessesHex")));
+        proof.witnesses = new SmtMultiVerifier.Witness[](w.length / 2);
+        for (uint256 i = 0; i < proof.witnesses.length; i++) {
+            proof.witnesses[i] = SmtMultiVerifier.Witness(w[2 * i], w[2 * i + 1]);
+        }
+    }
+
+    /// @dev A concatenation of 32-byte words, split.
+    function _words(bytes memory packed) private pure returns (bytes32[] memory ws) {
+        require(packed.length % 32 == 0, "not whole words");
+        ws = new bytes32[](packed.length / 32);
+        for (uint256 i = 0; i < ws.length; i++) {
+            bytes32 w;
+            assembly {
+                w := mload(add(add(packed, 0x20), mul(i, 0x20)))
+            }
+            ws[i] = w;
+        }
+    }
+
+    /// @notice The actions root of a batch holding ONE action, at
+    ///         absolute index `actionIdx`.  A lone leaf floats to the
+    ///         top, so the root is that leaf.
+    ///
+    /// @dev    Spelled out rather than asked of the library, so a seeded
+    ///         root checks the library's walk.
+    function _singleLeafActionsRoot(uint64 actionIdx, bytes32 leafCommit)
+        internal
+        pure
+        returns (bytes32)
+    {
+        bytes32 h = keccak256(abi.encodePacked(
+            ActionsRoot.actionKey(actionIdx), keccak256(abi.encodePacked(leafCommit))));
+        return bytes32((uint256(h) & ~uint256(0xff)) | 1);
+    }
+
+    /// @notice The proof of the only entry of a tree: 256 empty gaps.
+    function _singleEntryProof()
+        internal
+        pure
+        returns (SmtMultiVerifier.Proof memory proof)
+    {
+        proof.gapMask = new bytes(32);
     }
 
     /// @notice Skip the test with a logged reason.  Mirrors the Lean

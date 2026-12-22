@@ -24,8 +24,9 @@ hypothesis or conclusion changes.  When a theorem lands tagged
 `@[headline]`, its elaborated form moves into `headlines.md` and
 `statement_check` holds it there.
 
-`status:` is `approved` for every entry: a statement reviewer signed
-off the whole packet on 2026-12-21 (review record below).
+`status:` is `approved` for every entry a statement reviewer signed off
+on 2026-12-21 (review record below), or `superseded` where RX.8 or the
+VS proofs have since changed the statement (tables below).
 
 ## Vocabulary
 
@@ -106,12 +107,69 @@ The statement reviewer's answers, relayed by the project owner:
 
 Every other entry is approved as written.
 
+## Restated by RX.8 (2026-12-22)
+
+RX.8 replaced the sparse tree by a path-compressed one before the proofs
+below started, so some entries changed form.  The packet keeps the text
+that was reviewed; the statements in force are in `headlines.md`, each
+`proposed` until a reviewer approves it.
+
+| Entry | Statement in force |
+|---|---|
+| `smtRootListAuxWith_perm_of_eq_under_collision_free` | `smtRoot_perm_of_eq_under_collision_free`; collision-freeness is of the 31-byte `cutHash H` |
+| `multiWalkWith_eq_smtRootListAuxWith` | `SmtMultiProof.root_proveCells` |
+| `multiSiblingsWith_congr` | `multiSiblings_congr` |
+| `multiWalkWith_sound_single` | `verifyStateCell_sound` |
+| `multiWalkWith_sound`, `multiWalkWith_siblings_canonical` | `SmtMultiProof.opens_of_root`, one theorem with both conclusions |
+| `gapCount_eq_gapCountClosed` | Withdrawn: no verifier uses a closed form any more |
+
+## Restated by the VS proofs (2026-12-22)
+
+Proving the packet changed these entries.  Each statement in force is
+`proposed` in `headlines.md` until a reviewer approves it.
+
+| Entry | Statement in force |
+|---|---|
+| `verifierPostRootMulti_sound` | Same hypotheses and conclusion. `stepFunction` and the verifier both leave the state alone where the width gate refuses (BD.2b), so an action too wide for its cell keys needs no hypothesis. Collision-freeness is of the 31-byte `cutHash H` (RX.8) |
+| `verifierPostRootMulti_complete` | Same conclusion; one hypothesis added, `Action.fieldsBounded st.action`, which the runtime's width gate enforces; the collision hypothesis shrinks to the cell keys |
+| `verifierPostRootMulti_eq_none_iff` | Same form, with the same added hypothesis. `bundleShapeOk` has two checks instead of seven: the cells are the step's, and their claimed values walk to the pre-root. The others can never refuse, so the statement is stronger |
+| `bundleValueAt_of_accepted` | `bundleReads_of_shapeOk`: assumes only that the bundle opens against the pre-root, and also gives the counter |
+| `plannedBalances_of_accepted`, `derivedCellValue_of_accepted` | `plannedBalances_of_reads`, `derivedCellValue_of_reads`: for any bundle that reads the state |
+| `frontier_covers_writes` | `stepCells_keyInjective`, `stepFunction_off_frontier` and `mem_stepCells_of_live` |
+| `honest_bundle_accepted` | Withdrawn: `verifierPostRootMulti_complete` names the bundle |
+
+## Restated by the GM.3 proofs (2026-12-22)
+
+The settlement entries are stated over every `H` with 32-byte outputs,
+since a witness needs a hash the kernel can run.  Three points differ
+from the packet:
+
+- **The truth function.**  The packet's `runtimeReplay (log.take k)` is
+  wrong for a log with a refused entry: the replay's index does not move
+  past it, so later entries would run at the wrong index.  `truthRoot`
+  runs every entry at its own index and makes a refused one a no-op.  On
+  a log the runtime wrote the two agree (`truthState_eq_runtimeReplay`).
+- **A width check in the game.**  The batch leaf keeps each field modulo
+  its width, so the model's terminal step also refuses an action too wide
+  for the layout.  L1 calldata cannot carry one.
+- **The signature width.**  `anchored_challenger_wins` assumes the
+  committed signature is 65 bytes, the only width the verifier adaptor
+  accepts.
+
+| Entry | Statement in force |
+|---|---|
+| `kernelStepApply_eq_truthRoot` | As approved, for a step that has the entry's action and signer: the verifier reads neither the nonce nor the signature |
+| `honest_challenger_wins_against_invalid_state_root` | As approved, without the status, single-step and pending hypotheses: a step that settles implies them. The verifier is `cfg.verify` directly |
+| `anchored_challenger_wins` | As approved, with the signature width |
+| `terminate_ok_requires_authentication` | Unchanged, over `H` |
+| `honest_sequencer_wins` | New: when both ends of the range are true roots, the step built from the state itself is accepted and settles for the sequencer |
+
 ---
 
 ## HP.4b: the hash-generic SMT core
 
 ### `smtRootListAuxWith_perm_of_eq_under_collision_free`
-status: approved · unit: HP.4b
+status: superseded · unit: HP.4b
 
 ```lean
 theorem smtRootListAuxWith_perm_of_eq_under_collision_free
@@ -135,7 +193,7 @@ theorem smtRootListAuxWith_perm_of_eq_under_collision_free
   path-compressed; the statement is unchanged, which is RX.8a's exit.
 
 ### `multiWalkWith_eq_smtRootListAuxWith`
-status: approved · unit: HP.4b
+status: superseded · unit: HP.4b
 
 ```lean
 theorem multiWalkWith_eq_smtRootListAuxWith
@@ -156,7 +214,7 @@ theorem multiWalkWith_eq_smtRootListAuxWith
   linter removes it and the entry is updated without re-review.
 
 ### `multiSiblingsWith_congr`
-status: approved · unit: HP.4b
+status: superseded · unit: HP.4b
 
 ```lean
 theorem multiSiblingsWith_congr
@@ -201,7 +259,7 @@ theorem commitExtendedStateWith_determines_cells
 - **Consumer.**  VS.1a, RF.2b.
 
 ### `exists_uniformOutputSize_collisionFreeOn`
-status: approved · unit: HP.4b
+status: superseded · unit: HP.4b
 
 ```lean
 theorem exists_uniformOutputSize_collisionFreeOn
@@ -218,13 +276,18 @@ theorem exists_uniformOutputSize_collisionFreeOn
   values, so no such `H` is injective on more distinct strings.  It
   generalises `exists_uniformOutputSize_collisionFreeOn_of_ne`, which
   covers two strings.
+- **Superseded (2026-12-22).**  An existence proof gives an `H` the
+  kernel cannot run, and the witnesses' other hypotheses compute with
+  it.  `Meta/WitnessHash.lean` gives one concrete 32-byte
+  `checksumHash`, and `checksumsSeparate S` decides that it is
+  collision-free on `S`.
 
 ---
 
 ## VS: verifier soundness and completeness
 
 ### `multiWalkWith_sound_single`
-status: approved · unit: VS.1a
+status: superseded · unit: VS.1a
 
 ```lean
 theorem multiWalkWith_sound_single
@@ -253,7 +316,7 @@ theorem multiWalkWith_sound_single
   hypothesis would not exclude.
 
 ### `multiWalkWith_sound`
-status: approved · unit: VS.1b
+status: superseded · unit: VS.1b
 
 ```lean
 theorem multiWalkWith_sound
@@ -282,7 +345,7 @@ theorem multiWalkWith_sound
   needs.
 
 ### `multiWalkWith_siblings_canonical`
-status: approved · unit: VS.2
+status: superseded · unit: VS.2
 
 ```lean
 theorem multiWalkWith_siblings_canonical
@@ -310,7 +373,7 @@ theorem multiWalkWith_siblings_canonical
   requires the walk to consume the wire exactly.
 
 ### `bundleValueAt_of_accepted`
-status: approved · unit: VS.3
+status: superseded · unit: VS.3
 
 ```lean
 theorem bundleValueAt_of_accepted
@@ -337,7 +400,7 @@ theorem bundleValueAt_of_accepted
   values are decoded.
 
 ### `plannedBalances_of_accepted`
-status: approved · unit: VS.4
+status: superseded · unit: VS.4
 
 ```lean
 theorem plannedBalances_of_accepted
@@ -356,7 +419,7 @@ theorem plannedBalances_of_accepted
 - **Consumer.**  `derivedCellValue_of_accepted`.
 
 ### `derivedCellValue_of_accepted`
-status: approved · unit: VS.4
+status: superseded · unit: VS.4
 
 ```lean
 theorem derivedCellValue_of_accepted
@@ -383,7 +446,7 @@ theorem derivedCellValue_of_accepted
   waits for RX.3a.
 
 ### `frontier_covers_writes`
-status: approved · unit: VS.5
+status: superseded · unit: VS.5
 
 ```lean
 theorem frontier_covers_writes
@@ -413,7 +476,7 @@ theorem frontier_covers_writes
   post-state's other cells are the pre-state's (second conjunct).
 
 ### `verifierPostRootMulti_sound`
-status: approved · unit: VS.6 · headline
+status: superseded · unit: VS.6 · headline
 
 ```lean
 theorem verifierPostRootMulti_sound
@@ -429,7 +492,7 @@ theorem verifierPostRootMulti_sound
 ```
 
 - **Witness.**  VS.10: a concrete state, action and bundle meeting
-  every hypothesis, `H` from `exists_uniformOutputSize_collisionFreeOn`,
+  every hypothesis, `checksumHash` for `H`,
   and one negative control per hypothesis in which dropping it lets a
   constructed collision steer the root.
 - **Consumer.**  GM.3, AD.4, RF.2b.  Tagged `@[headline]` (tier M,
@@ -442,7 +505,7 @@ theorem verifierPostRootMulti_sound
   (plan §8, M1 exit).
 
 ### `verifierPostRootMulti_complete`
-status: approved · unit: VS.7 · headline
+status: superseded · unit: VS.7 · headline
 
 ```lean
 theorem verifierPostRootMulti_complete
@@ -466,7 +529,7 @@ theorem verifierPostRootMulti_complete
   side conditions; the walk itself is complete for every `H`.
 
 ### `verifierPostRootMulti_eq_none_iff`
-status: approved · unit: VS.8
+status: superseded · unit: VS.8
 
 ```lean
 theorem verifierPostRootMulti_eq_none_iff
@@ -488,7 +551,7 @@ theorem verifierPostRootMulti_eq_none_iff
   and exact-consumption checks, in the order the verifier makes them.
 
 ### `honest_bundle_accepted`
-status: approved · unit: VS.8
+status: superseded · unit: VS.8
 
 ```lean
 theorem honest_bundle_accepted
@@ -509,7 +572,7 @@ theorem honest_bundle_accepted
   only existence and should not depend on the bundle's form.
 
 ### `gapCount_eq_gapCountClosed`
-status: approved · unit: VS.11
+status: superseded · unit: VS.11
 
 ```lean
 theorem gapCount_eq_gapCountClosed

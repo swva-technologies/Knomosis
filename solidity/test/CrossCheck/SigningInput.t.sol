@@ -67,7 +67,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
             string memory expected =
                 vm.parseJsonString(json, string.concat(base, ".cbeActionHex"));
 
-            bytes memory actual = SignInput.cbeAction(kind, fields);
+            bytes memory actual = caller.cbeAction(kind, fields);
             assertEq(
                 vm.toString(actual),
                 expected,
@@ -103,7 +103,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
             );
 
             bytes memory actual =
-                SignInput.signingInput(kind, fields, signer, nonce, deploymentId);
+                caller.signingInput(kind, fields, signer, nonce, deploymentId);
             assertEq(
                 vm.toString(actual),
                 expected,
@@ -111,7 +111,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
             );
             // The digest is keccak256 of exactly those bytes.
             assertEq(
-                SignInput.signingDigest(kind, fields, signer, nonce, deploymentId),
+                caller.signingDigest(kind, fields, signer, nonce, deploymentId),
                 keccak256(actual),
                 "digest is not keccak256 of the sign-input bytes"
             );
@@ -148,14 +148,34 @@ contract SigningInputCrossCheck is CrossCheckFramework {
     }
 }
 
-/// @notice Thin external wrapper so library reverts surface across a
-///         call boundary `vm.expectRevert` can observe.
+/// @notice Thin external wrapper so the library reads calldata and
+///         its reverts cross a call boundary `vm.expectRevert` can observe.
 contract SignInputCaller {
-    function cbeAction(uint8 kind, bytes memory fields)
+    function cbeAction(uint8 kind, bytes calldata fields)
         external
         pure
         returns (bytes memory)
     {
         return SignInput.cbeAction(kind, fields);
+    }
+
+    function signingInput(
+        uint8 kind,
+        bytes calldata fields,
+        uint64 signer,
+        uint64 nonce,
+        bytes calldata deploymentId
+    ) external pure returns (bytes memory) {
+        return SignInput.signingInput(kind, fields, signer, nonce, deploymentId);
+    }
+
+    function signingDigest(
+        uint8 kind,
+        bytes calldata fields,
+        uint64 signer,
+        uint64 nonce,
+        bytes calldata deploymentId
+    ) external pure returns (bytes32) {
+        return SignInput.signingDigest(kind, fields, signer, nonce, deploymentId);
     }
 }

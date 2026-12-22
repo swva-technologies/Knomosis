@@ -58,6 +58,7 @@ zeroize = { workspace = true }
 
 [dev-dependencies]
 knomosis-cross-stack = { workspace = true }
+knomosis-event-subscribe = { path = "../knomosis-event-subscribe" }
 proptest = { workspace = true }
 tempfile = { workspace = true }
 

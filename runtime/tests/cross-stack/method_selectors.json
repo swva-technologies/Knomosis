@@ -19,7 +19,7 @@
       "stateRootSubmission()": "e1afd6f4",
       "stepVM()": "87a433fd",
       "submitMidpoint(uint256,bytes32)": "11d925b3",
-      "terminateOnSingleStep(uint256,uint8,bytes,uint64,bytes,bytes,(uint8,uint256,uint256,bytes)[],bytes,bytes,bytes,bytes)": "11478d82",
+      "terminateOnSingleStep(uint256,uint8,bytes,uint64,bytes,(bytes,bytes32[],(bytes32,bytes32)[]),(uint8,uint256,uint256,bytes)[],(bytes,bytes32[],(bytes32,bytes32)[]),bytes,(bytes,bytes32[],(bytes32,bytes32)[]))": "3783ca42",
       "treasury()": "61d027b3",
       "withdraw()": "3ccfd60b"
     }

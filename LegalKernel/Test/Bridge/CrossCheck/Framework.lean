@@ -44,6 +44,7 @@ side lives in `solidity/test/CrossCheck/Framework.t.sol`.
 -/
 
 import LegalKernel.Bridge.HashAdaptor
+import LegalKernel.FaultProof.SmtProof
 import LegalKernel.Test.Framework
 import LegalKernel.Test.Property
 
@@ -175,6 +176,15 @@ def hexFromUInt8 (b : UInt8) : String :=
 def hexFromBytes (bs : ByteArray) : String :=
   -- Iterate via foldl over data: concise, terminates trivially.
   "0x" ++ bs.toList.foldl (fun acc b => acc ++ hexFromUInt8 b) ""
+
+/-- A tree proof's columns, one per member of the L1's proof struct: the
+    siblings are 32 bytes each, the witnesses 64 (key, value digest). -/
+def proofJson (p : LegalKernel.FaultProof.SmtMultiProof) : Json :=
+  .obj
+    [ ("gapMaskHex",   .str (hexFromBytes p.gapMask))
+    , ("siblingsHex",  .str (hexFromBytes (p.siblings.foldl (· ++ ·) ByteArray.empty)))
+    , ("witnessesHex", .str (hexFromBytes
+        (p.witnesses.foldl (fun acc w => acc ++ w.1 ++ w.2) ByteArray.empty))) ]
 
 /-- The nibble value of a hex character, or `none` if it is not one. -/
 def nibbleFromHex (c : Char) : Option Nat :=

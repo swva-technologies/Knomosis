@@ -208,9 +208,8 @@ library SmtVerifier {
     /// @notice `keccak256(a ‖ b)` through the EVM scratch space.
     ///
     /// @dev    Identical output to `keccak256(abi.encodePacked(a, b))`
-    ///         and identical to `SmtCellVerifier._hashPair`, without
-    ///         allocating a 64-byte `bytes` per call — which matters
-    ///         because every caller here is a loop.
+    ///         without allocating a 64-byte `bytes` per call — which
+    ///         matters because every caller here is a loop.
     function _hashPair(bytes32 a, bytes32 b) private pure returns (bytes32 value) {
         /// @solidity memory-safe-assembly
         assembly {

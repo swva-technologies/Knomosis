@@ -42,6 +42,7 @@ must remain ⊆ `[propext, Classical.choice, Quot.sound]`.
 
 import LegalKernel.Encoding.State
 import LegalKernel.Encoding.LocalPolicy
+import LegalKernel.Meta.Attributes
 
 open Std
 
@@ -138,6 +139,7 @@ private theorem localPolicies_encodeMap_eq_via_outerProj (lp : LocalPolicies) :
 
     Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.5
     EI.5.d). -/
+@[api]
 theorem LocalPolicies.encodeMap_injective
     (lp₁ lp₂ : LocalPolicies)
     (h_len₁ : lp₁.toList.length < 256 ^ 8)

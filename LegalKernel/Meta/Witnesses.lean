@@ -16,10 +16,10 @@ import LegalKernel.Encoding.StateInjective
 import LegalKernel.Encoding.BridgeInjective
 import LegalKernel.Authority.SignedAction
 import LegalKernel.FaultProof.CellStore
-import LegalKernel.FaultProof.Commit
+import LegalKernel.FaultProof.CanonicalBounds
 import LegalKernel.FaultProof.Frontier
 import LegalKernel.FaultProof.MultiProof
-import LegalKernel.FaultProof.SmtInjective
+import LegalKernel.FaultProof.SmtProof
 import LegalKernel.FaultProof.Game
 import LegalKernel.FaultProof.CellWrites
 import LegalKernel.FaultProof.Terminate
@@ -43,10 +43,11 @@ hypotheses are unsatisfiable.  The vacuity gate checks each witness's
 type against the one it derives from the headline's statement.
 
 The trusted-core witnesses live beside their tags in
-`LegalKernel/Meta/Headlines.lean`.  Headlines whose witness needs a
-later unit's machinery (a hash injective on a concrete set, an
-admissible signed action under the opaque `Verify`, a multi-step
-runtime trace) carry `@[headline_owed … "UNIT"]` instead of
+`LegalKernel/Meta/Headlines.lean`, and those that need a
+collision-free hash in `LegalKernel/Meta/HashWitnesses.lean`.  Headlines
+whose witness needs a
+later unit's machinery (an accepted bundle, an admissible signed
+action under the opaque `Verify`) carry `@[headline_owed … "UNIT"]` instead of
 `@[headline]` and have no witness here yet.
 -/
 
@@ -124,17 +125,17 @@ theorem pathLess_total_witness : witness_type% pathLess_total :=
 @[witness_for expandMultiProof_buildMultiProof]
 theorem expandMultiProof_buildMultiProof_witness :
     witness_type% expandMultiProof_buildMultiProof :=
-  ⟨[3], [ByteArray.mk (Array.replicate 32 1)], rfl, trivial⟩
+  ⟨[], [ByteArray.mk (Array.replicate 32 1)], trivial⟩
 
 /-- The same wire passes the shape check's size hypothesis. -/
 @[witness_for isWellFormedFor_buildMultiProof]
 theorem isWellFormedFor_buildMultiProof_witness :
     witness_type% isWellFormedFor_buildMultiProof :=
-  ⟨[3], [ByteArray.mk (Array.replicate 32 1)],
+  ⟨[], [ByteArray.mk (Array.replicate 32 1)],
     fun g hg => by
       have : g = 0 := by simpa using hg
       subst this; decide,
-    trivial⟩
+    by simp, trivial⟩
 
 /-- Two writes to different cells. -/
 @[witness_for getCellValue_setCell_ne]
@@ -231,18 +232,6 @@ theorem bridgeState_encode_injective_witness :
     witness_type% Encoding.Bridge.BridgeState.encode_injective :=
   ⟨BridgeState.empty, BridgeState.empty, by witness_fill⟩
 
-/-- The genesis bridge state has the genesis mirror fields. -/
-@[witness_for bridgeState_mirror_genesis_suffix_const]
-theorem bridgeState_mirror_genesis_suffix_const_witness :
-    witness_type% bridgeState_mirror_genesis_suffix_const :=
-  ⟨BridgeState.empty, BridgeState.empty, by witness_fill⟩
-
-/-- Two genesis bridge states agree on the v1.2 fields. -/
-@[witness_for bridgeState_commit_extends_v1_2]
-theorem bridgeState_commit_extends_v1_2_witness :
-    witness_type% bridgeState_commit_extends_v1_2 :=
-  ⟨BridgeState.empty, BridgeState.empty, by witness_fill⟩
-
 /-- A one-withdrawal pending map under the identity hash. -/
 @[witness_for verifyProof_complete]
 theorem verifyProof_complete_witness : witness_type% verifyProof_complete :=
@@ -250,17 +239,31 @@ theorem verifyProof_complete_witness : witness_type% verifyProof_complete :=
            pending := (∅ : Std.TreeMap _ _ _).insert 0 sampleWithdrawal },
    0, sampleWithdrawal, rfl, trivial⟩
 
-/-- One entry at depth zero opens against its own leaf. -/
-@[witness_for canonicalSiblings_walks_to_root]
-theorem canonicalSiblings_walks_to_root_witness :
-    witness_type% canonicalSiblings_walks_to_root :=
-  ⟨0, [(ByteArray.empty, ByteArray.empty)], ByteArray.empty, ByteArray.empty,
-   by simp, by simp [BitsDistinctBelow], trivial⟩
+/-- An absent cell opens in the empty tree. -/
+@[witness_for SmtMultiProof.root_proveCells]
+theorem root_proveCells_witness : witness_type% SmtMultiProof.root_proveCells :=
+  ⟨Runtime.hashBytes, Runtime.hashBytes_size, true, [], [(emptyHash, none)], by simp,
+   by simp [Opens], List.pairwise_singleton _ _, .nil, by simp [emptyHash_size], by simp, trivial⟩
 
 /-- The empty entry list is a permutation of itself. -/
-@[witness_for smtRootListAux_perm]
-theorem smtRootListAux_perm_witness : witness_type% smtRootListAux_perm :=
-  ⟨0, [], [], .nil, .nil, trivial⟩
+@[witness_for smtRoot_perm]
+theorem smtRoot_perm_witness : witness_type% smtRoot_perm :=
+  ⟨Runtime.hashBytes, Runtime.hashBytes_size, 0, [], [], .nil, .nil, trivial⟩
+
+/-- The deployed hash, on two cells. -/
+@[witness_for keysSeparated_cellTags]
+theorem keysSeparated_cellTags_witness : witness_type% keysSeparated_cellTags :=
+  ⟨Runtime.hashBytes, Runtime.hashBytes_size, [.balance 0 1, .balance 0 2], trivial⟩
+
+/-- The deployed hash, on two cells. -/
+@[witness_for pathSorted_frontierOf]
+theorem pathSorted_frontierOf_witness : witness_type% pathSorted_frontierOf :=
+  ⟨Runtime.hashBytes, Runtime.hashBytes_size, [.balance 0 1, .balance 0 2], trivial⟩
+
+/-- The deployed hash, on two cells. -/
+@[witness_for frontierOf_keys_nodup]
+theorem frontierOf_keys_nodup_witness : witness_type% frontierOf_keys_nodup :=
+  ⟨Runtime.hashBytes, Runtime.hashBytes_size, [.balance 0 1, .balance 0 2], trivial⟩
 
 /-- Copying a nonce cell between two genesis states. -/
 @[witness_for getCellValue_setCell_getCellValue]
@@ -282,7 +285,7 @@ theorem adjacent_divBelow_ne_witness : witness_type% adjacent_divBelow_ne :=
 /-- Two empty opened-leaf lists share their keys. -/
 @[witness_for multiSiblings_key_congr]
 theorem multiSiblings_key_congr_witness : witness_type% multiSiblings_key_congr :=
-  ⟨0, [], [], [], rfl, trivial⟩
+  ⟨id, Unit, Unit, 0, [], [], [], rfl, trivial⟩
 
 /-- A transfer planned over a reader that sees 10 everywhere. -/
 @[witness_for plannedBalances_alias_consistent]
@@ -426,59 +429,30 @@ theorem pool_drain_bounded_on_runtime_trace_witness :
     Runtime.runtime_trace_reachable binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog,
     trivial⟩
 
-/-- The pool genesis fits every head: three keys, one balance, no
-    records. -/
+/-- Every field of the pool genesis fits its head. -/
 theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis where
-  base_outer_len := by decide
-  base_inner_len := by decide
   base_amt := by decide
-  base_inner_size := by decide
-  nonces_len := by decide
   nonces_val := by decide
-  registry_len := by decide
   registry_size := by decide
-  lp_len := by decide
-  lp_size := by decide
   lp_pol := by decide
-  bs_cons_len := by decide
   bs_cons_id := by decide
-  bs_cons_size := by decide
   bs_cons_rec := by decide
-  bs_pend_len := by decide
   bs_pend_id := by decide
-  bs_pend_size := by decide
   bs_pend_wd := by decide
   bs_nxt := by decide
   bs_tvlCap := by decide
   bs_totalLocked := by decide
-  eb_len := by decide
   eb_val := by decide
   bp_val := fun _ _ _ _ h => by cases h; decide
 
 /-- The pool genesis has room for a million actions. -/
 theorem witnessGenesisHeadRoom : Runtime.HeadRoom ⟨0, witnessGenesis⟩ 1000000 where
   index := by decide
-  resources := by decide
-  holders := fun r => by
-    have h : Runtime.holderCount witnessGenesis.base r ≤ 1 := by
-      unfold Runtime.holderCount witnessGenesis setBalance genesisState
-      simp only [Std.TreeMap.getElem?_insert]
-      split
-      · decide
-      · simp
-    show 9 + 42 * (Runtime.holderCount witnessGenesis.base r + 4 * 1000000) < 256 ^ 8
-    omega
-  nonces := by decide
   nonce := fun a => by
     show expectsNonce witnessGenesis a + 1000000 < 256 ^ 8
     have h : expectsNonce witnessGenesis a = 0 := by
       simp [expectsNonce, witnessGenesis, NonceState.empty]
     rw [h]; decide
-  registry := by decide
-  policies := by decide
-  consumed := by decide
-  pending := by decide
-  budgets := by decide
   epoch := fun _ _ _ _ h => by cases h; decide
 
 /-- The pool genesis along `poolWitnessLog`, whose fold logs at most its

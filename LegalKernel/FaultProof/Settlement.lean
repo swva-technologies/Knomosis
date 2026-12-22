@@ -8,580 +8,532 @@
 -/
 
 /-
-LegalKernel.FaultProof.Settlement — composite trust-model upgrade
-theorem.
+LegalKernel.FaultProof.Settlement: what a dispute's terminal step decides
+(Genesis Plan §12.4; remediation plan GM.3).
 
-Brings together the disagreement-persistence content from
-`Honesty.lean`, the per-round halving from `Game.lean`,
-and the single-step termination semantics of `applyTransition` into
-the **load-bearing trust-model theorem**: an invalid sequencer
-claim is unconditionally refuted by an honest responding challenger
-at single-step settlement.
+A dispute narrows to one log entry and the sequencer runs it on L1.  This
+module proves the outcome is the true one, with no assumption about the
+verifier:
 
-The two atomic settlement theorems below form the composite
-trust-model upgrade:
+  * `kernelStepApply_eq_truthRoot`: whatever bundle is supplied, a step
+    the L1 accepts lands on the root the runtime reaches;
+  * `anchored_challenger_wins`: a sequencer defending a false root loses,
+    whatever action, bundle and registry opening it submits;
+  * `honest_sequencer_wins`: a sequencer defending a true root wins.
 
-  * `honest_challenger_responds_truthfully_wins` — when the
-    challenger is the responding party and submits a truthful
-    step that matches the kernel's computation at the disputed
-    upper bound.
+Two assumptions about the L2 remain: the disputed entry is one the
+runtime admits (`h_admitted`, until the verifier checks admission itself,
+AD.4), and the pre-state is reachable enough to be well formed and bounded
+(`Runtime.stateCellsWellFormed_of_runtimeReachable`,
+`Runtime.canonicalBounds_of_runtimeReachable`).  The rounds before the
+terminal step are `Honesty.lean`'s, per round; whole games are EP's.
 
-  * `sequencer_responding_with_disputed_high_loses` — when the
-    sequencer is the responding party and (by the bisection
-    invariant) must claim its original disputed `range.high.commit`
-    whose value differs from the kernel's truthful computation.
-
-These are the single-step half of "any single honest challenger
-refutes an invalid sequencer claim".  The multi-round half was
-stated over the retired `ResponseTrace` and held vacuously; it was
-deleted by remediation unit GM.1 and is rebuilt over the
-dispute-protocol model by workstream EP.
-
-This module is **not** part of the trusted computing base.  Bugs
-here would weaken the L1 fault-proof game's trust model but cannot
-violate any kernel invariant.
+This module is non-TCB.
 -/
 
+import LegalKernel.FaultProof.ActionFieldsInjective
 import LegalKernel.FaultProof.Honesty
 import LegalKernel.Meta.Attributes
+import LegalKernel.Runtime.Reachable
+import LegalKernel.Runtime.WidthGate
 
 namespace LegalKernel
 namespace FaultProof
 
 open LegalKernel.Authority
 open LegalKernel.Disputes
+open LegalKernel.Encoding
+open LegalKernel.Runtime
 
-/-! ## Single-step settlement under honest challenger response
+variable {H : ByteArray → ByteArray}
 
-When the bisection has narrowed to a single step and the
-challenger is the responding party submitting a truthful step,
-the L1 step VM computes the same post-commit as the challenger's
-claim and the contract awards the challenger.  This is the
-"challenger wins by execution" branch. -/
+/-! ## The true state roots -/
 
-/-- Settlement-time win for an honest challenger response.
+/-- **The state after the first `k` entries of `log`**: each entry runs
+    at its own index, and one the runtime refuses changes nothing.  On a
+    log the runtime wrote this is its replay
+    (`truthState_eq_runtimeReplay`); on one it did not, it is what a
+    dispute settles to. -/
+def truthState (cfg : RuntimeConfig) (genesis : ExtendedState) (log : List SignedAction) :
+    LogIndex → ExtendedState
+  | 0     => genesis
+  | k + 1 =>
+    match log[k]? with
+    | none    => truthState cfg genesis log k
+    | some st =>
+      match runtimeStep cfg (truthState cfg genesis log k) k st with
+      | .ok es'  => es'
+      | .error _ => truthState cfg genesis log k
 
-    Hypotheses:
-      * The game is `inProgress` with no bisection round open.
-      * The range has narrowed to a single step.
-      * The submitted step starts from the COMMITTED pre-state
-        (`gs.range.low.commit`) — not one of the responder's
-        choosing.
-      * The step VM reproduces the COMMITTED disputed endpoint
-        (`gs.range.high.commit`).
+/-- **The root an honest sequencer publishes after `k` entries.** -/
+def truthRoot (H : ByteArray → ByteArray) (cfg : RuntimeConfig) (genesis : ExtendedState)
+    (log : List SignedAction)
+    (k : LogIndex) : StateCommit :=
+  commitExtendedStateWith H (truthState cfg genesis log k)
 
-    Conclusion: the responding party wins.
+/-- An accepted entry's step is the one the verifier adjudicates. -/
+theorem truthState_succ {cfg : RuntimeConfig} {genesis es' : ExtendedState}
+    {log : List SignedAction} {i : LogIndex} {st : SignedAction} (h_entry : log[i]? = some st)
+    (h_admitted : runtimeStep cfg (truthState cfg genesis log i) i st = .ok es') :
+    truthState cfg genesis log (i + 1) = stepFunction (truthState cfg genesis log i) st i := by
+  rw [truthState, h_entry]
+  dsimp only
+  rw [h_admitted]
+  exact runtimeStep_ok_eq _ _ _ _ _ h_admitted
 
-    Note what is *not* a hypothesis: there is no
-    `claimedPostCommit`.  Both sides of the comparison the
-    settlement turns on are already fixed in the game state, so the
-    responder cannot supply either.  The previous statement took
-    the claim as a parameter and compared it against
-    `kernelStepApply step`, which returned `step.postStateCommit` —
-    the responder's own field.  Both sides came from the responder,
-    so the theorem held for every responder, honest or not. -/
-theorem terminate_responder_wins_when_step_reproduces_high
-        (verify : PublicKey → ByteArray → Signature → Bool)
-    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
-    (h_status : gs.status = .inProgress)
-    (h_single_step : gs.range.isSingleStep)
-    (h_no_pending : gs.pendingMidpoint = none)
-    (h_sig : step.signedAction.sig.size = 65)
-    (h_auth : verifyActionProof gs.actionsRoot gs.range.low.idx
-      (actionLeafValue step.signedAction) actionProof = true)
-    (h_prestate : step.preStateCommit = gs.range.low.commit)
-    (h_idx : step.l2LogIndex = gs.range.high.idx)
-    (h_reproduces : kernelStepApply step = some gs.range.high.commit)
-    (h_reg : verifyStateCellProof gs.range.low.commit
-      (.registry step.signedAction.signer) registryValue registryProof = true)
-    (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
-      = true)
-    (h_apply : applyTransitionWith verify gs
-      (.terminateOnSingleStep step actionProof registryValue registryProof)
-      = .ok gs') :
-    gs'.status =
-      (match gs.turn with
-       | .sequencer  => GameStatus.sequencerWon
-       | .challenger => GameStatus.challengerWon) := by
-  unfold applyTransitionWith at h_apply
-  simp [h_status, h_single_step, h_no_pending, h_sig, h_auth, h_reg, h_sig_ok,
-    h_prestate, h_idx, h_reproduces] at h_apply
-  rw [← h_apply]
-  rfl
+/-- **On a log the runtime accepts, the true states are its replay.**
+    `h_accepted` says no entry was refused: the replay's index moves once
+    per accepted entry.  Strategy: induction on `k`; the replay of one
+    more entry can only have kept pace if the shorter one did. -/
+@[api] theorem truthState_eq_runtimeReplay (cfg : RuntimeConfig) (genesis : ExtendedState)
+    (log : List SignedAction) (k : Nat)
+    (h_accepted : (runtimeFold cfg ⟨0, genesis⟩ (log.take k)).idx = k) :
+    truthState cfg genesis log k = runtimeReplay cfg genesis (log.take k) := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    cases h_e : log[k]? with
+    | none =>
+      have h_len : log.length ≤ k := List.getElem?_eq_none_iff.mp h_e
+      have := runtimeFold_idx_le cfg ⟨0, genesis⟩ (log.take (k + 1))
+      rw [h_accepted, List.length_take] at this
+      dsimp only at this
+      omega
+    | some st =>
+      have h_take : log.take (k + 1) = log.take k ++ [st] := by
+        rw [List.take_add_one, h_e]; rfl
+      have h_le := runtimeFold_idx_le cfg ⟨0, genesis⟩ (log.take k)
+      rw [List.length_take] at h_le
+      dsimp only at h_le
+      rw [h_take, runtimeFold_append] at h_accepted
+      rw [truthState, h_e, h_take]
+      dsimp only
+      cases h_s : runtimeStep cfg (runtimeFold cfg ⟨0, genesis⟩ (log.take k)).state
+          (runtimeFold cfg ⟨0, genesis⟩ (log.take k)).idx st with
+      | error e =>
+        simp only [runtimeFold, h_s] at h_accepted
+        omega
+      | ok es' =>
+        simp only [runtimeFold, h_s] at h_accepted
+        have h_k : (runtimeFold cfg ⟨0, genesis⟩ (log.take k)).idx = k := by omega
+        rw [runtimeReplay_snoc_ok cfg genesis _ st es' h_s, ih h_k]
+        unfold runtimeReplay
+        rw [h_k] at h_s
+        rw [h_s]
 
-/-- The responder LOSES when the step VM does not reproduce the
-    committed endpoint.
+/-! ## The step VM computes them -/
 
-    This is the branch that carries the whole trust model: a
-    sequencer defending a state root it fabricated cannot make the
-    step VM agree with it, so it loses without any adjudicator
-    participating. -/
-theorem terminate_responder_loses_when_step_differs
-        (verify : PublicKey → ByteArray → Signature → Bool)
-    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
-    (computed : StateCommit)
-    (h_status : gs.status = .inProgress)
-    (h_single_step : gs.range.isSingleStep)
-    (h_no_pending : gs.pendingMidpoint = none)
-    (h_sig : step.signedAction.sig.size = 65)
-    (h_auth : verifyActionProof gs.actionsRoot gs.range.low.idx
-      (actionLeafValue step.signedAction) actionProof = true)
-    (h_prestate : step.preStateCommit = gs.range.low.commit)
-    (h_idx : step.l2LogIndex = gs.range.high.idx)
-    (h_computes : kernelStepApply step = some computed)
-    (h_mismatch : computed ≠ gs.range.high.commit)
-    (h_reg : verifyStateCellProof gs.range.low.commit
-      (.registry step.signedAction.signer) registryValue registryProof = true)
-    (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
-      = true)
-    (h_apply : applyTransitionWith verify gs
-      (.terminateOnSingleStep step actionProof registryValue registryProof)
-      = .ok gs') :
-    gs'.status =
-      (match gs.turn with
-       | .sequencer  => GameStatus.challengerWon
-       | .challenger => GameStatus.sequencerWon) := by
-  unfold applyTransitionWith at h_apply
-  simp [h_status, h_single_step, h_no_pending, h_sig, h_auth, h_reg, h_sig_ok,
-    h_prestate, h_idx, h_computes, h_mismatch] at h_apply
-  rw [← h_apply]
-  rfl
+/-- **An accepted step lands on the true root**, whoever built the
+    bundle.  The step may carry any nonce: neither the leaf nor the
+    verifier reads it. -/
+@[api] theorem kernelStepApply_eq_truthRoot (hH : Bridge.Hash32 H) (cfg : RuntimeConfig)
+    (genesis es' : ExtendedState)
+    (log : List SignedAction) (i : LogIndex) (st : SignedAction) (step : KernelStep)
+    (r : StateCommit) (h_entry : log[i]? = some st)
+    (h_action : step.signedAction.action = st.action)
+    (h_signer : step.signedAction.signer = st.signer)
+    (h_pre : step.preStateCommit = truthRoot H cfg genesis log i) (h_idx : step.l2LogIndex = i)
+    (h_admitted : runtimeStep cfg (truthState cfg genesis log i) i st = .ok es')
+    (h_wf : StateCellsWellFormed (truthState cfg genesis log i))
+    (h_bounds : ExtendedState.CanonicalBounds (truthState cfg genesis log i))
+    (h_cf : Bridge.CollisionFreeOn
+      (verifierPreimages H (truthState cfg genesis log i) st step.bundle)
+      (cutHash H))
+    (h : kernelStepApply H step = some r) :
+    r = truthRoot H cfg genesis log (i + 1) := by
+  unfold kernelStepApply at h
+  rw [h_pre, h_idx, h_action, h_signer] at h
+  rw [truthRoot, truthState_succ h_entry h_admitted]
+  exact verifierPostRootMulti_sound hH _ st i step.bundle r h_wf h_bounds h_cf h
 
-/-- The responder loses when its cell proofs fail to verify
-    against the committed pre-state. -/
-theorem terminate_responder_with_invalid_proofs_loses
-        (verify : PublicKey → ByteArray → Signature → Bool)
-    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
-    (h_status : gs.status = .inProgress)
-    (h_single_step : gs.range.isSingleStep)
-    (h_no_pending : gs.pendingMidpoint = none)
-    (h_sig : step.signedAction.sig.size = 65)
-    (h_auth : verifyActionProof gs.actionsRoot gs.range.low.idx
-      (actionLeafValue step.signedAction) actionProof = true)
-    (h_prestate : step.preStateCommit = gs.range.low.commit)
-    (h_idx : step.l2LogIndex = gs.range.high.idx)
-    (h_kernel_fails : kernelStepApply step = none)
-    (h_reg : verifyStateCellProof gs.range.low.commit
-      (.registry step.signedAction.signer) registryValue registryProof = true)
-    (h_apply : applyTransitionWith verify gs
-      (.terminateOnSingleStep step actionProof registryValue registryProof)
-      = .ok gs') :
-    gs'.status =
-      (match gs.turn with
-       | .sequencer  => GameStatus.challengerWon
-       | .challenger => GameStatus.sequencerWon) := by
-  unfold applyTransitionWith at h_apply
-  simp [h_status, h_single_step, h_no_pending, h_sig, h_auth, h_reg,
-    h_prestate, h_idx, h_kernel_fails] at h_apply
-  rw [← h_apply]
-  rfl
+/-! ## The signature gate agrees with admission -/
 
-/-- The responder loses when it re-executes from a pre-state that
-    is not the committed `gs.range.low.commit`.
+/-- What a terminal step hashes beyond the action's leaf: the step's own
+    pre-images and the registry opening's. -/
+def terminatePreimages (H : ByteArray → ByteArray) (es : ExtendedState) (st : SignedAction)
+    (b : MultiBundle)
+    (registryValue : ByteArray) (registryProof : SmtMultiProof) : List ByteArray :=
+  verifierPreimages H es st b ++
+    (registryValue :: getCellValue es (.registry st.signer) ::
+      registryProof.preimages H
+        [openedAt H (.registry st.signer) registryValue])
 
-    On L1 this branch is unreachable — the contract passes
-    `g.low.commit` to the step VM itself — but in the Lean model the
-    pre-state travels inside the `KernelStep`, so it has to be
-    rejected explicitly.  Without this, a responder could run the
-    disputed step from a fabricated pre-state and manufacture
-    whatever post-commit it needed. -/
-theorem terminate_responder_with_wrong_prestate_loses
-        (verify : PublicKey → ByteArray → Signature → Bool)
-    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
-    (h_status : gs.status = .inProgress)
-    (h_single_step : gs.range.isSingleStep)
-    (h_no_pending : gs.pendingMidpoint = none)
-    (h_sig : step.signedAction.sig.size = 65)
-    (h_auth : verifyActionProof gs.actionsRoot gs.range.low.idx
-      (actionLeafValue step.signedAction) actionProof = true)
-    (h_prestate : step.preStateCommit ≠ gs.range.low.commit)
-    (h_apply : applyTransitionWith verify gs
-      (.terminateOnSingleStep step actionProof registryValue registryProof)
-      = .ok gs') :
-    gs'.status =
-      (match gs.turn with
-       | .sequencer  => GameStatus.challengerWon
-       | .challenger => GameStatus.sequencerWon) := by
-  unfold applyTransitionWith at h_apply
-  simp [h_status, h_single_step, h_no_pending, h_sig, h_auth, h_prestate]
-    at h_apply
-  rw [← h_apply]
-  rfl
+/-- A registered key's cell is never empty, the empty key's included. -/
+private theorem encode_key_ne_nil (pk : ByteArray) : Encodable.encode (T := ByteArray) pk ≠ [] := by
+  intro h
+  have := congrArg List.length h
+  simp [Encodable.encode, encodeBytesList, cborHeadEncode_length] at this
 
-/-! ## #232 — Composite trust-model upgrade theorem
+/-- An admitted signer's registry cell holds the key its signature
+    verified under. -/
+private theorem registered_of_runtimeStep_ok {cfg : RuntimeConfig} {es es' : ExtendedState}
+    {i : Nat} {st : SignedAction} (h : runtimeStep cfg es i st = .ok es') :
+    ∃ pk, es.registry[st.signer]? = some pk ∧
+      cfg.verify pk (signingInput st.action st.signer (expectsNonce es st.signer)
+        cfg.deploymentId) st.sig = true := by
+  obtain ⟨h_adm, _⟩ := (runtimeStep_ok_iff cfg es es' i st).mp h
+  obtain ⟨_, h_nonce, ⟨pk, h_pk, h_v⟩, _⟩ := h_adm.1
+  refine ⟨pk, h_pk, ?_⟩
+  rw [h_nonce] at h_v
+  exact h_v
 
-The composite unifies the branches above into the proposition the
-workstream exists to establish: **an honest challenger secures a
-`challengerWon` settlement against a fabricated state root without
-any adjudicator quorum.**
+/-- **An admitted entry passes the game's signature gate** once the
+    registry cell and the bundle carry the state's own values. -/
+private theorem signatureAdmissible_of_admitted {cfg : RuntimeConfig} {es es' : ExtendedState}
+    {i : Nat} {st : SignedAction} {step : KernelStep}
+    (h_action : step.signedAction.action = st.action)
+    (h_signer : step.signedAction.signer = st.signer)
+    (h_sig : step.signedAction.sig = st.sig)
+    (h_admitted : runtimeStep cfg es i st = .ok es') (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_read : bundleValueAt step.bundle (.nonce st.signer)
+      = some (getCellValue es (.nonce st.signer))) :
+    signatureAdmissible cfg.verify cfg.deploymentId step
+      (getCellValue es (.registry st.signer)) = true := by
+  obtain ⟨pk, h_pk, h_v⟩ := registered_of_runtimeStep_ok h_admitted
+  have h_key : registryCellKey (getCellValue es (.registry st.signer)) = some pk := by
+    have h_dec := byteArray_roundtrip_empty pk
+      (registry_size_lt_of_canonicalBounds es _ _ h_pk h_bounds)
+    unfold registryCellKey getCellValue
+    simp only [h_pk]
+    rw [if_neg]
+    · simp only [h_dec]
+    · intro h_size
+      exact encode_key_ne_nil pk (by simpa [ByteArray.size] using h_size)
+  have h_nonce : frontierNonce step.bundle st.signer = some (expectsNonce es st.signer) := by
+    unfold frontierNonce
+    rw [h_read]
+    simp only [getCellValue]
+    rw [nat_roundtrip_empty _ (expectsNonce_lt_of_canonicalBounds es _ h_bounds)]
+  unfold signatureAdmissible
+  rw [h_key, h_signer, h_action, h_sig, h_nonce]
+  exact h_v
 
-The shape changed with the adjudication.  It used to be a
-disjunction over which party supplied the winning *claim*.  There
-are no claims now — the settlement compares the step VM's output
-against the committed endpoint — so the composite is simply: under
-disagreement at the upper bound, a truthful step cannot reproduce
-`gs.range.high.commit`, hence the responding sequencer loses. -/
+/-- The signer's nonce cell is one the verifier opens. -/
+private theorem nonce_mem_frontier (es : ExtendedState) (st : SignedAction)
+    (h_inj : KeyInjectiveOn H
+      (verifierWriteCells st.action st.signer es.bridge.nextWdId)) :
+    CellTag.nonce st.signer ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId :=
+  mem_frontierOf_of_mem _ h_inj _ (List.mem_cons_of_mem _ (List.mem_append_left _ (by
+    unfold Action.writeCells
+    cases st.action <;> simp)))
 
-/-- A predicate describing the bisection invariant maintained
-    by honest challenger play, lifted to single-step termination
-    time.  Equivalent to: at the upper bound of the disputed
-    range, the kernel's truthful post-commit differs from the
-    sequencer's original (now disputed) claim. -/
-def settlementDisagreement
-    (truth : LogIndex → StateCommit)
-    (gs : GameState) : Prop :=
-  gs.range.high.commit ≠ truth gs.range.high.idx
+/-! ## Settlement -/
 
-/-- Decidability of `settlementDisagreement`.  Reduces to
-    ByteArray inequality (decidable). -/
-instance instDecidableSettlementDisagreement
-    (truth : LogIndex → StateCommit) (gs : GameState) :
-    Decidable (settlementDisagreement truth gs) := by
-  unfold settlementDisagreement
-  exact inferInstance
+/-- The status a terminal step gives when its responder, the side whose
+    turn it is, wins or loses. -/
+def outcome (turn : TurnSide) (responderWins : Prop) [Decidable responderWins] :
+    GameStatus :=
+  if responderWins then
+    match turn with | .sequencer => .sequencerWon | .challenger => .challengerWon
+  else
+    match turn with | .sequencer => .challengerWon | .challenger => .sequencerWon
 
-/-- #232 — Composite trust-model upgrade theorem.
-
-    At single-step termination, under the bisection invariant
-    (disagreement at the upper bound) plus a kernel-truthful step,
-    the sequencer defending its own disputed endpoint loses.
-
-    The chain is short because the adjudication is now direct: the
-    step VM computes `truth gs.range.high.idx`, the committed
-    endpoint is something else (that is what
-    `settlementDisagreement` says), so the comparison fails and the
-    responder — the sequencer — loses.  No adjudicator quorum
-    participates; the challenger's only obligation was to bisect
-    honestly so that the sequencer owes the terminate. -/
-@[headline_owed "H" "Honest challenger wins" "GM.3"]
-theorem honest_challenger_wins_against_invalid_state_root
-    (truth : LogIndex → StateCommit)
-        (verify : PublicKey → ByteArray → Signature → Bool)
-    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
-    (h_status : gs.status = .inProgress)
-    (h_single_step : gs.range.isSingleStep)
-    (h_no_pending : gs.pendingMidpoint = none)
-    (h_sig : step.signedAction.sig.size = 65)
-    (h_auth : verifyActionProof gs.actionsRoot gs.range.low.idx
-      (actionLeafValue step.signedAction) actionProof = true)
-    (h_prestate : step.preStateCommit = gs.range.low.commit)
-    (h_idx : step.l2LogIndex = gs.range.high.idx)
-    (h_turn : gs.turn = .sequencer)
-    (h_disagree : settlementDisagreement truth gs)
-    (h_kernel_truthful :
-        kernelStepApply step = some (truth gs.range.high.idx))
-    (h_reg : verifyStateCellProof gs.range.low.commit
-      (.registry step.signedAction.signer) registryValue registryProof = true)
-    (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
-      = true)
-    (h_apply : applyTransitionWith verify gs
-      (.terminateOnSingleStep step actionProof registryValue registryProof)
-      = .ok gs') :
-    gs'.status = .challengerWon := by
-  have h_mismatch : truth gs.range.high.idx ≠ gs.range.high.commit :=
-    Ne.symm h_disagree
-  have h := terminate_responder_loses_when_step_differs
-              verify gs gs' step actionProof registryValue registryProof
-              (truth gs.range.high.idx)
-              h_status h_single_step h_no_pending h_sig h_auth h_prestate
-              h_idx h_kernel_truthful h_mismatch h_reg h_sig_ok h_apply
-  rw [h, h_turn]
-
-/-- `honest_challenger_wins_against_invalid_state_root` with the bare
-    turn hypothesis replaced by the turn–pending ALIGNMENT invariant
-    (Workstream SB).
-
-    The bare `h_turn` was load-bearing and unpinned: it happened to
-    match the L1 deployment because the contract's turn discipline
-    makes the sequencer the only party ever obligated to terminate,
-    but nothing tied the hypothesis to that discipline — a transition
-    flipping the turn an odd number of times would have silently
-    unmoored the theorem from the deployment.  Here the turn is
-    DERIVED: `turnAlignedWithPending` is preserved by every legal
-    transition (`turn_aligned_preserved`) from the L1 starting shape
-    (`turn_aligned_of_start`), and at the only game shape terminate
-    accepts — no pending midpoint — it forces `turn = sequencer`. -/
-theorem honest_challenger_wins_of_turn_aligned
-    (truth : LogIndex → StateCommit)
-        (verify : PublicKey → ByteArray → Signature → Bool)
-    (gs gs' : GameState) (step : KernelStep) (actionProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
-    (h_status : gs.status = .inProgress)
-    (h_single_step : gs.range.isSingleStep)
-    (h_no_pending : gs.pendingMidpoint = none)
-    (h_sig : step.signedAction.sig.size = 65)
-    (h_auth : verifyActionProof gs.actionsRoot gs.range.low.idx
-      (actionLeafValue step.signedAction) actionProof = true)
-    (h_prestate : step.preStateCommit = gs.range.low.commit)
-    (h_idx : step.l2LogIndex = gs.range.high.idx)
-    (h_aligned : turnAlignedWithPending gs)
-    (h_disagree : settlementDisagreement truth gs)
-    (h_kernel_truthful :
-        kernelStepApply step = some (truth gs.range.high.idx))
-    (h_reg : verifyStateCellProof gs.range.low.commit
-      (.registry step.signedAction.signer) registryValue registryProof = true)
-    (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
-      = true)
-    (h_apply : applyTransitionWith verify gs
-      (.terminateOnSingleStep step actionProof registryValue registryProof)
-      = .ok gs') :
-    gs'.status = .challengerWon :=
-  honest_challenger_wins_against_invalid_state_root truth verify gs gs' step
-    actionProof registryValue registryProof
-    h_status h_single_step h_no_pending h_sig h_auth h_prestate
-    h_idx (terminate_owner_is_sequencer h_aligned h_no_pending)
-    h_disagree h_kernel_truthful h_reg h_sig_ok h_apply
-
-/-! ## The anchor's inversion + the anchored composite (Workstream SB
-follow-up: the audit-22 model-chain-binding MAJOR)
-
-`terminate_ok_requires_authentication` is the pin that the model no
-longer adjudicates an unauthenticated action: EVERY `.ok` outcome of
-a terminate passed the inclusion gate, so the executed spelling is
-one that opens at the disputed index against the game's anchored
-actions root.
-
-`anchored_challenger_wins` is the upgraded #232 the audit asked for.
-The old composite ASSUMED kernel-truthfulness of the responder's own
-step (`h_kernel_truthful` was a hypothesis about `step`, a value the
-responder chooses).  Here truthfulness is a hypothesis about the
-BATCH-COMMITTED spelling — an L1-observable object fixed before the
-game opened — and the responder's step is FORCED to that spelling by
-`actionProof_binds_action`: its leaf opens at the same `(root,
-index)` as the committed one, so under collision-freeness it IS the
-committed `(kind, signer, fields, sig)` tuple.  The attack the audit
-constructed — the sequencer picking a different action `st'` whose
-honest bundle reproduces its fabricated root — is unrepresentable:
-`st'` does not open in the batch, so its terminate is an `.error`,
-not a settlement. -/
+/-- **Every settled terminal step, read back.**  The action was
+    authenticated; and either the responder lost outright, or the step VM
+    ran from the committed pre-state at the disputed index and its answer
+    decided. -/
+private theorem terminate_ok_inversion {verify : PublicKey → ByteArray → Signature → Bool}
+    {gs gs' : GameState} {step : KernelStep} {actionProof registryProof : SmtMultiProof}
+    {registryValue : ByteArray}
+    (h : applyTransitionWith H verify gs
+      (.terminateOnSingleStep step actionProof registryValue registryProof) = .ok gs') :
+    gs.range.high.idx = gs.range.low.idx + 1 ∧
+    step.signedAction.sig.size = 65 ∧
+    verifyActionProof H gs.actionsRoot gs.range.low.idx (actionLeafValue H step.signedAction)
+      actionProof = true ∧
+    Action.fieldsBounded step.signedAction.action ∧
+    (gs'.status = outcome gs.turn False ∨
+      step.preStateCommit = gs.range.low.commit ∧ step.l2LogIndex = gs.range.low.idx ∧
+      verifyStateCell H gs.range.low.commit (.registry step.signedAction.signer)
+        registryValue registryProof = true ∧
+      ∃ c, kernelStepApply H step = some c ∧
+        gs'.status = outcome gs.turn ((if signatureAdmissible verify gs.deploymentId step
+          registryValue then c else gs.range.low.commit) = gs.range.high.commit)) := by
+  simp only [applyTransitionWith] at h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  rename_i h_single
+  split at h
+  · cases h
+  split at h
+  · cases h
+  rename_i h_auth
+  simp only [not_or, Decidable.not_not] at h_auth
+  have h_one : gs.range.high.idx = gs.range.low.idx + 1 := by
+    simpa [DisputedRange.isSingleStep] using h_single
+  refine ⟨h_one, h_auth.1, h_auth.2.1, h_auth.2.2, ?_⟩
+  split at h
+  · cases h; exact .inl rfl
+  rename_i h_pre
+  simp only [not_or, Decidable.not_not] at h_pre
+  split at h
+  · cases h
+  rename_i h_reg
+  split at h
+  · cases h; exact .inl rfl
+  · rename_i c h_c
+    refine .inr ⟨h_pre.1, h_pre.2, Decidable.not_not.mp h_reg, c, h_c, ?_⟩
+    generalize (if signatureAdmissible verify gs.deploymentId step registryValue then c
+      else gs.range.low.commit) = r at h ⊢
+    split at h <;> rename_i h_eq <;> cases h
+    · exact (if_pos h_eq).symm
+    · exact (if_neg h_eq).symm
 
 /-- **Inversion: a terminate only settles on an authenticated
     action.**  Any `.ok` outcome of `terminateOnSingleStep` implies
     the executed action's signature has the fixed 65-byte width and
     its signature-bound leaf opens at the disputed index against the
     game's anchored actions root. -/
-@[headline_owed "SB" "Terminate settles only authenticated actions" "GM.3"]
+@[headline "SB" "Terminate settles only authenticated actions"]
 theorem terminate_ok_requires_authentication
     {verify : PublicKey → ByteArray → Signature → Bool}
-    {gs gs' : GameState} {step : KernelStep} {actionProof : SmtCellProof}
-    {registryValue : ByteArray} {registryProof : SmtCellProof}
-    (h_apply : applyTransitionWith verify gs
+    {gs gs' : GameState} {step : KernelStep} {actionProof : SmtMultiProof}
+    {registryValue : ByteArray} {registryProof : SmtMultiProof}
+    (h_apply : applyTransitionWith H verify gs
       (.terminateOnSingleStep step actionProof registryValue registryProof)
       = .ok gs') :
     step.signedAction.sig.size = 65 ∧
-      verifyActionProof gs.actionsRoot gs.range.low.idx
-        (actionLeafValue step.signedAction) actionProof = true := by
-  simp only [applyTransitionWith] at h_apply
-  split at h_apply
-  · exact absurd h_apply (by simp)      -- gameAlreadyEnded
-  · split at h_apply
-    · exact absurd h_apply (by simp)    -- rangeNotSingleStep
-    · split at h_apply
-      · exact absurd h_apply (by simp)  -- terminationDuringBisection
-      · split at h_apply
-        · exact absurd h_apply (by simp)  -- the auth guard fired
-        · -- The auth guard did NOT fire: extract the two conjuncts.
-          rename_i h_guard
-          rw [not_or] at h_guard
-          obtain ⟨h_sig, h_auth⟩ := h_guard
-          exact ⟨Decidable.of_not_not h_sig, Decidable.of_not_not h_auth⟩
+      verifyActionProof H gs.actionsRoot gs.range.low.idx
+        (actionLeafValue H step.signedAction) actionProof = true :=
+  have h := terminate_ok_inversion h_apply
+  ⟨h.2.1, h.2.2.1⟩
 
-/-- **The anchored composite (#232, upgraded).**  At single-step
-    termination against a fabricated endpoint, with the game anchored
-    to a batch that commits the TRUE spelling at the disputed index,
-    the responding sequencer loses — where kernel-truthfulness is
-    stated over the COMMITTED spelling, not over the responder's
-    step.
+/-- The registry cell is a live one, so its key is apart from every other
+    live cell's. -/
+theorem registry_key_apart {es : ExtendedState} {st : SignedAction} {n : Nat}
+    {pk : PublicKey} (h_pk : es.registry[st.signer]? = some pk)
+    (h_inj : KeyInjectiveOn H (stepCells es st n)) :
+    ∀ u, getCellValue es u ≠ canonicalAbsentValue u →
+      smtCellKey H u = smtCellKey H (.registry st.signer) →
+      u = .registry st.signer := by
+  intro u h_u h_key
+  refine h_inj u (List.mem_append_right _ (mem_stateCellTags_of_live es u h_u)) _
+    (List.mem_append_right _ (mem_stateCellTags_of_live es (.registry st.signer) ?_)) h_key
+  intro h_abs
+  have h_size := congrArg ByteArray.size h_abs
+  simp only [getCellValue, h_pk, canonicalAbsentValue] at h_size
+  exact encode_key_ne_nil pk (by simpa [ByteArray.size] using h_size)
 
-    Hypothesis structure:
-
-      * `h_committed` — the anchor: the true spelling's
-        signature-bound leaf opens at `gs.range.low.idx` against
-        `gs.actionsRoot` (this is what the sequencer's own batch
-        submission published).
-      * `h_truthful` — truthful execution of the committed spelling:
-        ANY signed action carrying that spelling, executed from the
-        committed pre-state at the committed index, folds (when it
-        folds at all) to `truth gs.range.high.idx`.  Quantified over
-        the bundle because the responder chooses its openings; the
-        verifier's value-derivation discipline
-        (`VerifierWrites.*_correct`, pinned per-variant) is what
-        discharges it for a deployment.
-      * `h_cf` — collision-freeness over the pre-images the two
-        openings hash (the standard scoped hypothesis).
-
-    The derivation: the `.ok` outcome forces authentication
-    (`terminate_ok_requires_authentication`); the two verifying
-    openings at one `(root, index)` force the responder's spelling to
-    the committed one (`actionProof_binds_action`); `h_truthful` then
-    pins every fold the responder can produce to the truth, which
-    disagrees with the fabricated endpoint — so every settlement path
-    is a challenger win. -/
-@[headline_owed "SB" "Anchored challenger wins" "GM.3"]
-theorem anchored_challenger_wins
-    (truth : LogIndex → StateCommit)
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (gs gs' : GameState) (step : KernelStep)
-    (actionProof trueProof : SmtCellProof)
-    (registryValue : ByteArray) (registryProof : SmtCellProof)
-    (trueKind : UInt8) (trueSigner : Nat) (trueFields trueSig : ByteArray)
+/-- **The settlement argument**, for a step that spells the log's entry
+    up to its nonce field. -/
+private theorem terminate_challengerWon (hH : Bridge.Hash32 H) (cfg : RuntimeConfig)
+    (genesis es' : ExtendedState)
+    (log : List SignedAction) (gs gs' : GameState) (step : KernelStep)
+    (actionProof registryProof : SmtMultiProof) (registryValue : ByteArray) (st : SignedAction)
+    (h_action : step.signedAction.action = st.action)
+    (h_signer : step.signedAction.signer = st.signer) (h_sig : step.signedAction.sig = st.sig)
     (h_turn : gs.turn = .sequencer)
-    (h_disagree : settlementDisagreement truth gs)
-    (h_signer_bound : trueSigner < 2 ^ 64)
-    (h_true_sig : trueSig.size = 65)
-    (h_committed : verifyActionProof gs.actionsRoot gs.range.low.idx
-      (LegalKernel.Runtime.hashBytes
-        (actionLeafPreimage trueKind trueSigner trueFields trueSig))
-      trueProof = true)
+    (h_disagree : inDisagreementWithTruth (truthRoot H cfg genesis log) gs)
+    (h_entry : log[gs.range.low.idx]? = some st)
+    (h_admitted : runtimeStep cfg (truthState cfg genesis log gs.range.low.idx)
+      gs.range.low.idx st = .ok es')
+    (h_wf : StateCellsWellFormed (truthState cfg genesis log gs.range.low.idx))
+    (h_bounds : ExtendedState.CanonicalBounds (truthState cfg genesis log gs.range.low.idx))
+    (h_deployment : gs.deploymentId = cfg.deploymentId)
     (h_cf : Bridge.CollisionFreeOn
-      (smtCellProofPreimages (actionKey gs.range.low.idx)
-        (LegalKernel.Runtime.hashBytes
-          (actionLeafPreimage
-            (StepVMCoherence.actionKindByte step.signedAction.action)
-            step.signedAction.signer.toNat
-            (StepVMCoherence.actionFieldsForL1 step.signedAction.action)
-            step.signedAction.sig))
-        (LegalKernel.Runtime.hashBytes
-          (actionLeafPreimage trueKind trueSigner trueFields trueSig))
-        actionProof trueProof
-       ++ [actionLeafPreimage
-             (StepVMCoherence.actionKindByte step.signedAction.action)
-             step.signedAction.signer.toNat
-             (StepVMCoherence.actionFieldsForL1 step.signedAction.action)
-             step.signedAction.sig,
-           actionLeafPreimage trueKind trueSigner trueFields trueSig])
-      LegalKernel.Runtime.hashBytes)
-    (h_truthful : ∀ st : SignedAction, ∀ b : MultiBundle,
-        StepVMCoherence.actionKindByte st.action = trueKind →
-        st.signer.toNat = trueSigner →
-        StepVMCoherence.actionFieldsForL1 st.action = trueFields →
-        st.sig = trueSig →
-        ∀ c, verifierPostRootMulti gs.range.low.commit st.action st.signer
-              gs.range.high.idx b = some c →
-          c = truth gs.range.high.idx)
-    (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
-      = true)
-    (h_apply : applyTransitionWith verify gs
-      (.terminateOnSingleStep step actionProof registryValue registryProof)
-      = .ok gs') :
+      (terminatePreimages H (truthState cfg genesis log gs.range.low.idx) st step.bundle
+        registryValue registryProof) (cutHash H))
+    (h_apply : applyTransitionWith H cfg.verify gs
+      (.terminateOnSingleStep step actionProof registryValue registryProof) = .ok gs') :
     gs'.status = .challengerWon := by
-  -- The `.ok` outcome forces the authentication gate.
-  obtain ⟨h_sig, h_auth⟩ := terminate_ok_requires_authentication h_apply
-  -- The two verifying openings force the responder's spelling to the
-  -- committed one.
-  obtain ⟨h_k, h_s, h_f, h_g⟩ :=
-    actionProof_binds_action gs.actionsRoot gs.range.low.idx
-      (h_s₁ := UInt64.toNat_lt step.signedAction.signer)
-      (h_s₂ := h_signer_bound)
-      (h_sig₁ := h_sig) (h_sig₂ := h_true_sig)
-      actionProof trueProof h_cf
-      (by
-        have h_leaf : actionLeafValue step.signedAction =
-            LegalKernel.Runtime.hashBytes
-              (actionLeafPreimage
-                (StepVMCoherence.actionKindByte step.signedAction.action)
-                step.signedAction.signer.toNat
-                (StepVMCoherence.actionFieldsForL1 step.signedAction.action)
-                step.signedAction.sig) := rfl
-        rw [← h_leaf]; exact h_auth)
-      h_committed
-  -- Walk the arm: the remaining branches are the Lean-model-only
-  -- refusal (a challenger win at the sequencer's turn) and the fold,
-  -- which `h_truthful` pins to the truth.
-  simp only [applyTransitionWith] at h_apply
-  split at h_apply
-  · exact absurd h_apply (by simp)      -- gameAlreadyEnded
-  · split at h_apply
-    · exact absurd h_apply (by simp)    -- rangeNotSingleStep
-    · split at h_apply
-      · exact absurd h_apply (by simp)  -- terminationDuringBisection
-      · split at h_apply
-        · exact absurd h_apply (by simp)  -- actionNotInBatch
-        · split at h_apply
-          · -- The pre-state / log-index refusal: responder
-            -- (sequencer) loses.
-            injection h_apply with h_gs
-            rw [← h_gs]
-            simp [h_turn]
-          · -- Name the pre-state / log-index guard BEFORE the F-A
-            -- registry split, or `rename_i` grabs the registry
-            -- guard introduced after it.
-            rename_i h_pre_idx
-            split at h_apply
-            · exact absurd h_apply (by simp)  -- registryOpeningInvalid
-            · -- The fold ran.  Its result, if any, is the truth.
-              rw [not_or] at h_pre_idx
-              obtain ⟨h_pre, h_idx⟩ := h_pre_idx
-              have h_pre' : step.preStateCommit = gs.range.low.commit :=
-                Decidable.of_not_not h_pre
-              have h_idx' : step.l2LogIndex = gs.range.high.idx :=
-                Decidable.of_not_not h_idx
-              cases h_fold : kernelStepApply step with
-              | none =>
-                rw [h_fold] at h_apply
-                injection h_apply with h_gs
-                rw [← h_gs]
-                simp [h_turn]
-              | some c =>
-                have h_c : c = truth gs.range.high.idx := by
-                  refine h_truthful step.signedAction step.bundle h_k h_s h_f
-                    h_g c ?_
-                  have h_run := h_fold
-                  unfold kernelStepApply at h_run
-                  rw [h_pre', h_idx'] at h_run
-                  exact h_run
-                have h_ne : c ≠ gs.range.high.commit := by
-                  rw [h_c]
-                  exact Ne.symm h_disagree
-                -- The adjudicated root is the FOLD's (the signature
-                -- verifies), and the fold's is the truth — which the
-                -- fabricated endpoint disagrees with.
-                rw [h_fold] at h_apply
-                simp only [h_ne, if_false] at h_apply
-                injection h_apply with h_gs
-                rw [← h_gs]
-                simp [h_turn]
+  obtain ⟨h_low, h_high⟩ := h_disagree
+  obtain ⟨h_one, _, _, _, h_lost | ⟨h_pre, h_idx, h_reg, c, h_c, h_status⟩⟩ :=
+    terminate_ok_inversion h_apply
+  · rw [h_lost, h_turn]; rfl
+  have h_cfv := h_cf.mono (fun _ hx => List.mem_append_left _ hx)
+  have h_fields := fieldsBounded_of_runtimeStep_ok h_admitted
+  -- The step VM computed the true root.
+  have h_true := kernelStepApply_eq_truthRoot hH cfg genesis es' log _ st step c h_entry h_action
+    h_signer (h_pre.trans h_low) h_idx h_admitted h_wf h_bounds h_cfv h_c
+  -- Its bundle, and the registry opening, carry the state's own values.
+  have h_ok := bundleShapeOk_of_kernelStepApply h_c
+  rw [h_pre, h_low, h_action, h_signer] at h_ok
+  obtain ⟨h_src, h_read⟩ := bundleReads_of_shapeOk hH _ st step.bundle h_wf h_bounds
+    h_fields h_cfv h_ok
+  have h_inj := stepCells_keyInjective _ st _ h_wf h_fields (bundleNextWdId_lt step.bundle)
+    (collisionFreeOn_stepCells h_cfv)
+  obtain ⟨pk, h_pk, _⟩ := registered_of_runtimeStep_ok h_admitted
+  rw [h_low, h_signer] at h_reg
+  have h_value := verifyStateCell_sound hH _ _ _ _
+    (stateCellEntries_distinct hH h_inj) (registry_key_apart h_pk h_inj)
+    (h_cf.mono fun x hx => by
+      simp only [terminatePreimages, verifierPreimages, List.mem_cons, List.mem_append] at hx ⊢
+      rcases hx with h | h | h | h
+      · exact .inr (.inl h)
+      · exact .inr (.inr (.inl h))
+      · exact .inr (.inr (.inr h))
+      · exact .inl (.inl (.inl (.inr h)))) h_reg
+  -- So the signature gate agrees with the runtime's.
+  have h_gate := signatureAdmissible_of_admitted h_action h_signer h_sig h_admitted h_bounds
+    (h_read _ (nonce_mem_frontier _ st
+      (h_src ▸ h_inj.mono fun _ => List.mem_append_left _)))
+  rw [h_status, h_value, h_deployment, h_gate, if_pos rfl, h_true, ← h_one, h_turn]
+  exact if_neg fun h => h_high h.symm
 
-/-! ## Bridge to the per-round disagreement invariant
+/-- **The honest challenger wins.**  The game has narrowed to one entry
+    of the log, the challenger has kept the bisection invariant, and the
+    sequencer owes the terminal step.  Whatever bundle and registry
+    opening the sequencer supplies, a step that settles, settles against
+    it. -/
+@[headline "H" "Honest challenger wins"]
+theorem honest_challenger_wins_against_invalid_state_root (hH : Bridge.Hash32 H)
+    (cfg : RuntimeConfig)
+    (genesis es' : ExtendedState) (log : List SignedAction) (gs gs' : GameState)
+    (step : KernelStep) (actionProof registryProof : SmtMultiProof) (registryValue : ByteArray)
+    (h_turn : gs.turn = .sequencer)
+    (h_disagree : inDisagreementWithTruth (truthRoot H cfg genesis log) gs)
+    (h_entry : log[gs.range.low.idx]? = some step.signedAction)
+    (h_admitted : runtimeStep cfg (truthState cfg genesis log gs.range.low.idx)
+      gs.range.low.idx step.signedAction = .ok es')
+    (h_wf : StateCellsWellFormed (truthState cfg genesis log gs.range.low.idx))
+    (h_bounds : ExtendedState.CanonicalBounds (truthState cfg genesis log gs.range.low.idx))
+    (h_deployment : gs.deploymentId = cfg.deploymentId)
+    (h_cf : Bridge.CollisionFreeOn
+      (terminatePreimages H (truthState cfg genesis log gs.range.low.idx) step.signedAction
+        step.bundle registryValue registryProof) (cutHash H))
+    (h_apply : applyTransitionWith H cfg.verify gs
+      (.terminateOnSingleStep step actionProof registryValue registryProof) = .ok gs') :
+    gs'.status = .challengerWon :=
+  terminate_challengerWon hH cfg genesis es' log gs gs' step actionProof registryProof registryValue
+    step.signedAction rfl rfl rfl h_turn h_disagree h_entry h_admitted h_wf h_bounds h_deployment
+    h_cf h_apply
 
-The composite theorem above operates at single-step termination.
-The multi-round corollary ("an honest challenger, starting from a
-wrong sequencer claim, plays the game to a single-step termination
-that the L1 step VM resolves in their favour") is workstream EP's,
-stated over the dispute-protocol model.
+/-- **…against any action the sequencer names.**  The batch commits the
+    log's entry at the disputed index, so the action the sequencer runs
+    is that entry's or its terminate does not settle.
+    Strategy: two leaves open at one index, so their kind, signer, fields
+    and signature agree (`actionProof_binds_action`); the fields name the
+    action (`actionFieldsForL1_injective`). -/
+@[headline "SB" "Anchored challenger wins"]
+theorem anchored_challenger_wins (hH : Bridge.Hash32 H) (cfg : RuntimeConfig)
+    (genesis es' : ExtendedState)
+    (log : List SignedAction) (gs gs' : GameState) (step : KernelStep)
+    (actionProof trueProof registryProof : SmtMultiProof) (registryValue : ByteArray)
+    (trueSt : SignedAction) (h_turn : gs.turn = .sequencer)
+    (h_disagree : inDisagreementWithTruth (truthRoot H cfg genesis log) gs)
+    (h_entry : log[gs.range.low.idx]? = some trueSt) (h_true_sig : trueSt.sig.size = 65)
+    (h_committed : verifyActionProof H gs.actionsRoot gs.range.low.idx (actionLeafValue H trueSt)
+      trueProof = true)
+    (h_admitted : runtimeStep cfg (truthState cfg genesis log gs.range.low.idx)
+      gs.range.low.idx trueSt = .ok es')
+    (h_wf : StateCellsWellFormed (truthState cfg genesis log gs.range.low.idx))
+    (h_bounds : ExtendedState.CanonicalBounds (truthState cfg genesis log gs.range.low.idx))
+    (h_deployment : gs.deploymentId = cfg.deploymentId)
+    (h_cf_action : Bridge.CollisionFreeOn
+      (actionBindingPreimages H gs.range.low.idx step.signedAction trueSt actionProof trueProof)
+      (cutHash H))
+    (h_cf : Bridge.CollisionFreeOn
+      (terminatePreimages H (truthState cfg genesis log gs.range.low.idx) trueSt step.bundle
+        registryValue registryProof) (cutHash H))
+    (h_apply : applyTransitionWith H cfg.verify gs
+      (.terminateOnSingleStep step actionProof registryValue registryProof) = .ok gs') :
+    gs'.status = .challengerWon := by
+  obtain ⟨_, h_size, h_auth, h_fields, _⟩ := terminate_ok_inversion h_apply
+  obtain ⟨h_action, h_signer, h_sig⟩ := actionProof_binds_action hH gs.actionsRoot gs.range.low.idx
+    h_fields (fieldsBounded_of_runtimeStep_ok h_admitted) h_size h_true_sig actionProof trueProof
+    h_cf_action h_auth h_committed
+  exact terminate_challengerWon hH cfg genesis es' log gs gs' step actionProof registryProof
+    registryValue trueSt h_action h_signer h_sig h_turn h_disagree h_entry h_admitted h_wf
+    h_bounds h_deployment h_cf h_apply
 
-The bridging lemma below extracts the `settlementDisagreement`
-predicate from the `inDisagreementWithTruth` predicate that the
-trace-level chain produces. -/
+/-- **The step built from the true pre-state always settles**, and its
+    responder wins exactly when the range's upper claim is the true
+    root. -/
+@[api] theorem honest_terminate_settles (hH : Bridge.Hash32 H) (cfg : RuntimeConfig)
+    (genesis es' : ExtendedState)
+    (log : List SignedAction) (gs : GameState) (st : SignedAction) (actionProof : SmtMultiProof)
+    (h_status : gs.status = .inProgress) (h_single_step : gs.range.isSingleStep)
+    (h_no_pending : gs.pendingMidpoint = none)
+    (h_low : gs.range.low.commit = truthRoot H cfg genesis log gs.range.low.idx)
+    (h_entry : log[gs.range.low.idx]? = some st) (h_sig : st.sig.size = 65)
+    (h_committed : verifyActionProof H gs.actionsRoot gs.range.low.idx (actionLeafValue H st)
+      actionProof = true)
+    (h_adjudicable : FaultProofAdjudicable st.action = true)
+    (h_admitted : runtimeStep cfg (truthState cfg genesis log gs.range.low.idx)
+      gs.range.low.idx st = .ok es')
+    (h_wf : StateCellsWellFormed (truthState cfg genesis log gs.range.low.idx))
+    (h_bounds : ExtendedState.CanonicalBounds (truthState cfg genesis log gs.range.low.idx))
+    (h_deployment : gs.deploymentId = cfg.deploymentId)
+    (h_cf : Bridge.CollisionFreeOn
+      ((stepCells (truthState cfg genesis log gs.range.low.idx) st
+        (truthState cfg genesis log gs.range.low.idx).bridge.nextWdId).map cellKeyPreimage)
+      H) :
+    applyTransitionWith H cfg.verify gs
+        (.terminateOnSingleStep
+          (buildKernelStep H (truthState cfg genesis log gs.range.low.idx) st gs.range.low.idx)
+          actionProof
+          (getCellValue (truthState cfg genesis log gs.range.low.idx) (.registry st.signer))
+          (proveStateCells H (truthState cfg genesis log gs.range.low.idx)
+            [.registry st.signer]))
+      = .ok { gs with
+          status := outcome gs.turn
+            (truthRoot H cfg genesis log gs.range.high.idx = gs.range.high.commit) } := by
+  have h_fields := fieldsBounded_of_runtimeStep_ok h_admitted
+  have h_inj := stepCells_keyInjective _ st _ h_wf h_fields h_bounds.bs_nxt h_cf
+  obtain ⟨pk, h_pk, _⟩ := registered_of_runtimeStep_ok h_admitted
+  have h_vm : kernelStepApply H (buildKernelStep H (truthState cfg genesis log gs.range.low.idx) st
+      gs.range.low.idx) = some (truthRoot H cfg genesis log gs.range.high.idx) := by
+    rw [show gs.range.high.idx = gs.range.low.idx + 1 from h_single_step, truthRoot,
+      truthState_succ h_entry h_admitted]
+    exact verifierPostRootMulti_complete hH _ st _ h_adjudicable h_wf h_bounds
+      h_fields h_cf
+  have h_reg := verifyStateCell_proveStateCells hH _ _
+    (stateCellEntries_distinct hH h_inj) (registry_key_apart h_pk h_inj)
+  have h_gate := signatureAdmissible_of_admitted (st := st)
+    (step := buildKernelStep H (truthState cfg genesis log gs.range.low.idx) st gs.range.low.idx)
+    rfl rfl rfl h_admitted h_bounds
+    (bundleReads_stepMultiBundle _ st _
+      (nonce_mem_frontier _ st (h_inj.mono fun _ => List.mem_append_left _)))
+  have h_low' : commitExtendedStateWith H (truthState cfg genesis log gs.range.low.idx)
+    = gs.range.low.commit := h_low.symm
+  simp only [applyTransitionWith]
+  rw [h_vm, if_neg (by simp [h_status]), if_neg (by simp [h_single_step]),
+    if_neg (by simp [h_no_pending]),
+    if_neg (by simp [buildKernelStep, h_sig, h_committed, h_fields]),
+    if_neg (by simp [buildKernelStep, h_low']), if_neg (by
+      rw [h_low]; exact fun h => h h_reg)]
+  dsimp only
+  rw [h_deployment, h_gate, if_pos rfl]
+  unfold outcome
+  split <;> rfl
 
-/-- Bridge from the trace-level disagreement invariant (`inDisagreementWithTruth`)
-    to the settlement-time disagreement (`settlementDisagreement`).
-    The trace-level invariant is strictly stronger; this bridge
-    projects out the upper-bound disagreement that settlement
-    consumes. -/
-theorem inDisagreementWithTruth_implies_settlementDisagreement
-    (truth : LogIndex → StateCommit) (gs : GameState)
-    (h : inDisagreementWithTruth truth gs) :
-    settlementDisagreement truth gs := by
-  exact h.2
-
-/-! ## Smoke checks
-
-Each of the per-branch theorems closes by `rfl`-class tactics
-after unfolding `applyTransition`; the composite uses
-`rcases` + the per-branch theorems.  No `sorry`, no
-`Classical.choice` invocation. -/
-
-/-- Spot-check: `settlementDisagreement` reduces to plain
-    `ByteArray ≠` on the relevant fields. -/
-example (truth : LogIndex → StateCommit) (gs : GameState)
-    (h : gs.range.high.commit ≠ truth gs.range.high.idx) :
-    settlementDisagreement truth gs := h
+/-- **The honest sequencer wins.**  When both ends of a one-entry range
+    are true roots, the step built from the state itself is accepted and
+    settles for the sequencer. -/
+@[headline "H" "Honest sequencer wins"]
+theorem honest_sequencer_wins (hH : Bridge.Hash32 H) (cfg : RuntimeConfig)
+    (genesis es' : ExtendedState)
+    (log : List SignedAction) (gs : GameState) (st : SignedAction) (actionProof : SmtMultiProof)
+    (h_status : gs.status = .inProgress) (h_single_step : gs.range.isSingleStep)
+    (h_no_pending : gs.pendingMidpoint = none) (h_turn : gs.turn = .sequencer)
+    (h_low : gs.range.low.commit = truthRoot H cfg genesis log gs.range.low.idx)
+    (h_high : gs.range.high.commit = truthRoot H cfg genesis log gs.range.high.idx)
+    (h_entry : log[gs.range.low.idx]? = some st) (h_sig : st.sig.size = 65)
+    (h_committed : verifyActionProof H gs.actionsRoot gs.range.low.idx (actionLeafValue H st)
+      actionProof = true)
+    (h_adjudicable : FaultProofAdjudicable st.action = true)
+    (h_admitted : runtimeStep cfg (truthState cfg genesis log gs.range.low.idx)
+      gs.range.low.idx st = .ok es')
+    (h_wf : StateCellsWellFormed (truthState cfg genesis log gs.range.low.idx))
+    (h_bounds : ExtendedState.CanonicalBounds (truthState cfg genesis log gs.range.low.idx))
+    (h_deployment : gs.deploymentId = cfg.deploymentId)
+    (h_cf : Bridge.CollisionFreeOn
+      ((stepCells (truthState cfg genesis log gs.range.low.idx) st
+        (truthState cfg genesis log gs.range.low.idx).bridge.nextWdId).map cellKeyPreimage)
+      H) :
+    applyTransitionWith H cfg.verify gs
+        (.terminateOnSingleStep
+          (buildKernelStep H (truthState cfg genesis log gs.range.low.idx) st gs.range.low.idx)
+          actionProof
+          (getCellValue (truthState cfg genesis log gs.range.low.idx) (.registry st.signer))
+          (proveStateCells H (truthState cfg genesis log gs.range.low.idx)
+            [.registry st.signer]))
+      = .ok { gs with status := .sequencerWon } := by
+  rw [honest_terminate_settles hH cfg genesis es' log gs st actionProof h_status h_single_step
+    h_no_pending h_low h_entry h_sig h_committed h_adjudicable h_admitted h_wf h_bounds
+    h_deployment h_cf, h_turn, outcome, if_pos h_high.symm]
 
 end FaultProof
 end LegalKernel

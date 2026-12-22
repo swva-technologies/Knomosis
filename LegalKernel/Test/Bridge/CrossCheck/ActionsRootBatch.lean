@@ -15,8 +15,7 @@ Generates the TWO batching corpora:
   * `actions_root.json` — the batch actions-root tree: per batch, the
     root Lean computes over its `(actionKey n, actionLeafValue)`
     entries, and per entry the key, the signature-bound leaf commit
-    (`expectedActionLeafHex`), and the bitmask-compressed inclusion
-    proof.  The Solidity consumer (`ActionsRootBatch.t.sol`)
+    (`expectedActionLeafHex`), and the inclusion proof.  The Solidity consumer (`ActionsRootBatch.t.sol`)
     re-derives every key and leaf from the published raw fields and
     walks every proof through `ActionsRoot.verifyActionInclusion` —
     plus the NEGATIVE rows, which must refuse: a forged commit under
@@ -46,6 +45,7 @@ import LegalKernel.Test.Bridge.CrossCheck.Framework
 import LegalKernel.Test.Framework
 
 open LegalKernel
+open LegalKernel.Runtime (hashBytes)
 open LegalKernel.FaultProof
 open LegalKernel.Authority
 open LegalKernel.Test
@@ -121,12 +121,10 @@ def entryJson (b : Batch) (i : Nat) (e : Runtime.LogEntry) : Json :=
     , ("actionFieldsHex",
         Json.str (hexFromBytes (StepVMCoherence.actionFieldsForL1 st.action)))
     , ("sigHex",         Json.str (hexFromBytes st.sig))
-    , ("actionKeyHex",   Json.str (hexFromBytes (FaultProof.actionKey n)))
+    , ("actionKeyHex",   Json.str (hexFromBytes (FaultProof.actionKey LegalKernel.Runtime.hashBytes n)))
     , ("expectedActionLeafHex",
-        Json.str (hexFromBytes (FaultProof.actionLeafValue st)))
-    , ("proofDataHex",
-        Json.str (hexFromBytes
-          (SmtCellProof.toWireBytes (FaultProof.buildActionProof b.first b.entries n))))
+        Json.str (hexFromBytes (FaultProof.actionLeafValue LegalKernel.Runtime.hashBytes st)))
+    , ("proof", proofJson (FaultProof.buildActionProof LegalKernel.Runtime.hashBytes b.first b.entries n))
     ]
 
 /-- One batch's JSON. -/
@@ -136,7 +134,7 @@ def batchJson (b : Batch) : Json :=
     , ("firstIndex",     Json.num b.first)
     , ("count",          Json.num b.entries.length)
     , ("actionsRootHex",
-        Json.str (hexFromBytes (FaultProof.actionsRoot b.first b.entries)))
+        Json.str (hexFromBytes (FaultProof.actionsRoot LegalKernel.Runtime.hashBytes b.first b.entries)))
     , ("entries",
         Json.arr ((b.entries.zipIdx.map (fun (e, i) => entryJson b i e))))
     ]
@@ -157,34 +155,34 @@ def negativesJson : Json :=
   let b := negativeBatch
   let n := b.first  -- the batch's first entry
   let honestEntry := b.entries.headD (entryOf .revokeLocalPolicy 0 0 0)
-  let honestCommit := FaultProof.actionLeafValue honestEntry.signedAction
+  let honestCommit := FaultProof.actionLeafValue LegalKernel.Runtime.hashBytes honestEntry.signedAction
   let honestProof :=
-    SmtCellProof.toWireBytes (FaultProof.buildActionProof b.first b.entries n)
+    FaultProof.buildActionProof LegalKernel.Runtime.hashBytes b.first b.entries n
   Json.arr
     [ Json.obj
         [ ("category", Json.str "forged-commit")
         , ("actionsRootHex",
-            Json.str (hexFromBytes (FaultProof.actionsRoot b.first b.entries)))
+            Json.str (hexFromBytes (FaultProof.actionsRoot LegalKernel.Runtime.hashBytes b.first b.entries)))
         , ("absoluteIndex", Json.num n)
         , ("commitHex", Json.str (hexFromBytes (flipFirstByte honestCommit)))
-        , ("proofDataHex", Json.str (hexFromBytes honestProof))
+        , ("proof", proofJson honestProof)
         ]
     , Json.obj
         [ ("category", Json.str "wrong-index")
         , ("actionsRootHex",
-            Json.str (hexFromBytes (FaultProof.actionsRoot b.first b.entries)))
+            Json.str (hexFromBytes (FaultProof.actionsRoot LegalKernel.Runtime.hashBytes b.first b.entries)))
           -- One PAST the batch's last entry: the key derivation alone
           -- must sink it.
         , ("absoluteIndex", Json.num (b.first + b.entries.length))
         , ("commitHex", Json.str (hexFromBytes honestCommit))
-        , ("proofDataHex", Json.str (hexFromBytes honestProof))
+        , ("proof", proofJson honestProof)
         ]
     ]
 
 /-- The `actions_root.json` fixture. -/
 def buildFixture : Json :=
   Json.obj
-    [ ("identifier", Json.str "knomosis/actions-root/v1")
+    [ ("identifier", Json.str "knomosis/actions-root/v2")
     , ("isKeccak256Linked", Json.bool LegalKernel.Bridge.isKeccak256Linked)
     , ("count", Json.num batches.length)
     , ("batches", Json.arr (batches.map batchJson))
@@ -210,7 +208,7 @@ def chainBatches : List (ByteArray × ByteArray) :=
     { ExtendedState.empty with
         base := LegalKernel.setBalance ExtendedState.empty.base 1 8 40 }
   (batches.zip [s1, s2, s1]).map (fun (b, sc) =>
-    (sc, FaultProof.actionsRoot b.first b.entries))
+    (sc, FaultProof.actionsRoot LegalKernel.Runtime.hashBytes b.first b.entries))
 
 /-- The running chain values, one per step. -/
 def chainSteps : List (ByteArray × ByteArray × ByteArray) :=
@@ -244,33 +242,33 @@ def tests : List TestCase :=
   [ { name := "SB: every batch entry's proof verifies against its root"
     , body := do
         for b in batches do
-          let root := FaultProof.actionsRoot b.first b.entries
+          let root := FaultProof.actionsRoot LegalKernel.Runtime.hashBytes b.first b.entries
           for (e, i) in b.entries.zipIdx do
             let n := b.first + i
-            let commit := FaultProof.actionLeafValue e.signedAction
-            let proof := FaultProof.buildActionProof b.first b.entries n
-            assert (FaultProof.verifyActionProof root n commit proof)
+            let commit := FaultProof.actionLeafValue LegalKernel.Runtime.hashBytes e.signedAction
+            let proof := FaultProof.buildActionProof LegalKernel.Runtime.hashBytes b.first b.entries n
+            assert (FaultProof.verifyActionProof LegalKernel.Runtime.hashBytes root n commit proof)
               s!"{b.name}[{i}]: honest proof must verify"
     }
   , { name := "SB: a forged commit refuses under the honest proof"
     , body := do
         let b := negativeBatch
-        let root := FaultProof.actionsRoot b.first b.entries
-        let honest := FaultProof.actionLeafValue
+        let root := FaultProof.actionsRoot LegalKernel.Runtime.hashBytes b.first b.entries
+        let honest := FaultProof.actionLeafValue LegalKernel.Runtime.hashBytes
           (b.entries.headD (entryOf .revokeLocalPolicy 0 0 0)).signedAction
-        let proof := FaultProof.buildActionProof b.first b.entries b.first
-        assert (!FaultProof.verifyActionProof root b.first
+        let proof := FaultProof.buildActionProof LegalKernel.Runtime.hashBytes b.first b.entries b.first
+        assert (!FaultProof.verifyActionProof LegalKernel.Runtime.hashBytes root b.first
                   (flipFirstByte honest) proof)
           "forged commit must refuse"
     }
   , { name := "SB: an honest commit refuses at the wrong index"
     , body := do
         let b := negativeBatch
-        let root := FaultProof.actionsRoot b.first b.entries
-        let honest := FaultProof.actionLeafValue
+        let root := FaultProof.actionsRoot LegalKernel.Runtime.hashBytes b.first b.entries
+        let honest := FaultProof.actionLeafValue LegalKernel.Runtime.hashBytes
           (b.entries.headD (entryOf .revokeLocalPolicy 0 0 0)).signedAction
-        let proof := FaultProof.buildActionProof b.first b.entries b.first
-        assert (!FaultProof.verifyActionProof root
+        let proof := FaultProof.buildActionProof LegalKernel.Runtime.hashBytes b.first b.entries b.first
+        assert (!FaultProof.verifyActionProof LegalKernel.Runtime.hashBytes root
                   (b.first + b.entries.length) honest proof)
           "wrong-index replay must refuse"
     }
@@ -289,14 +287,14 @@ def tests : List TestCase :=
     , body := do
         for b in batches do
           assertEq (expected := 32)
-            (actual := (FaultProof.actionsRoot b.first b.entries).size)
+            (actual := (FaultProof.actionsRoot LegalKernel.Runtime.hashBytes b.first b.entries).size)
             s!"{b.name}: root width"
           for (e, i) in b.entries.zipIdx do
             assertEq (expected := 32)
-              (actual := (FaultProof.actionKey (b.first + i)).size)
+              (actual := (FaultProof.actionKey LegalKernel.Runtime.hashBytes (b.first + i)).size)
               s!"{b.name}[{i}]: key width"
             assertEq (expected := 32)
-              (actual := (FaultProof.actionLeafValue e.signedAction).size)
+              (actual := (FaultProof.actionLeafValue LegalKernel.Runtime.hashBytes e.signedAction).size)
               s!"{b.name}[{i}]: leaf width"
             assertEq (expected := 65) (actual := e.signedAction.sig.size)
               s!"{b.name}[{i}]: the fixed signature suffix"

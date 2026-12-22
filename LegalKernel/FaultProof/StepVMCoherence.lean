@@ -8,124 +8,18 @@
 -/
 
 /-
-LegalKernel.FaultProof.StepVMCoherence — Workstream SVC: closure of
-the L1 step-VM cross-stack coherence chain.
+LegalKernel.FaultProof.StepVMCoherence: the L1 field layout of an action
+(Workstream SVC).
 
-This module ships three load-bearing pieces:
+  * `actionKindByte`: the dispatcher byte, the constructor index of
+    `Encoding.Action.encode` and of Solidity's `ActionKind`.
+  * `actionFieldsForL1`: the packed fields the L1 step VM reads.
+    Structured variants are fixed-width big-endian fields; the others
+    carry their CBE payload.
+  * `l1NextEntryHash`: one step of the L1 log-entry chain.
 
-  1. `actionKindByte : Action → UInt8` — the 0..24 dispatcher byte
-     that the Solidity `executeStep(actionKind, ...)` consumes.
-     Mirrors the `Encoding.Action.encode`'s leading-tag table and
-     the `KnomosisStepVM.sol::ActionKind` enum.  (Workstream GP widened
-     the range from 0..18 to 0..20 with `depositWithFee` = 19 and
-     `topUpActionBudget` = 20; GP.5.3 added `topUpActionBudgetFor` =
-     21; GP.9.1 `claimBudgetRefund` = 22; GP.11.4 `ammSwap` = 23; and
-     GP.11.10 `reclaimAmmReserves` = 24.)
-
-  2. `actionFieldsForL1 : Action → ByteArray` — the canonical byte
-     layout the Solidity `_stepXX` decoders expect.  For structured
-     variants the layout is a sequence of fixed-width big-endian
-     fields (`uint64BE` per primitive numeric); for opaque variants
-     it is the action's CBE-encoded payload (which the L1 step VM
-     simply hashes via `keccak256(actionFields)` without inspecting
-     internal structure).
-
-  3. `stepVMHash` — the unified dispatcher over the 25 per-variant
-     `stepCommitXX` functions.  Given `(preCommit, kind, fields,
-     signer, bundle)` it produces the same 32-byte output Solidity's
-     `KnomosisStepVM.executeStep` would.  This is the load-bearing
-     cross-stack contract: under the production keccak256 binding,
-     `stepVMHash` is byte-equal to `executeStep` for every input
-     pair.
-
-The headline theorem `step_vm_dispatch_coherent_<variant>` for each
-variant establishes that, when the inputs are constructed from a
-canonical `(ExtendedState, Action, ActorId)` triple via
-`actionFieldsForL1` + `buildObserverCellProofs`, the dispatcher's
-output equalled the per-variant `SolidityStepVMCommit.stepCommit<variant>`
-invocation with the appropriate pre/post-cell values.
-
-## Architectural decision (Workstream SVC OQ-SVC-1)
-
-The plan §SVC.1.c records a deep tension: for opaque variants
-(Dispute, DisputeWithdraw, Verdict, Rollback, DeclareLocalPolicy,
-RevokeLocalPolicy, FaultProofChallenge, FaultProofResolution) the
-L1 step VM's hash recipe is
-
-```
-keccak256(preCommit || TAG || keccak256(actionFields) || signer)
-```
-
-This is NOT equal to `commitExtendedState(postState)` because the
-canonical 5-component state commit doesn't embed `(action, signer)`
-into the hash.  The plan presents three resolution candidates:
-
-  * **Option A**: Redefine `commitExtendedState` to include an
-    "action accumulator" component.  TCB-touching; rejected for
-    SVC.
-  * **Option B**: Accept that the bisection-game's chain of commits
-    uses **step-VM hashes** throughout (not state commits).  The
-    L1's `executeStep` output IS the canonical step-VM hash; both
-    sides agree on it byte-for-byte.
-  * **Option C**: Restrict the off-chain observer to terminate only
-    on structured variants; opaque-variant disputes settle via
-    `claimTimeout`.
-
-**This module adopts Option B at the architectural level**: the
-`stepVMHash` dispatcher is the canonical reference for the
-bisection-game's commit chain.  The off-chain observer's terminate
-move (Workstream SVC.5) submits a `claimedPostCommit` value equal
-to `stepVMHash` (NOT `commitExtendedState`).  The `TerminateBundle`
-type carries this discipline as part of its contract.
-
-**Option C remains operational** as a defence-in-depth: the
-observer's `compute_next_move` MAY choose to defer terminate on
-opaque variants and wait for the L1's `claimTimeout` path, since
-the observer's truth-oracle delegate is the responsible party for
-choosing which move to play.
-
-## Step-VM commit scope (what each `stepCommitXX` binds — and does NOT)
-
-The per-variant step-VM hash binds the **kernel-state cell writes**
-the step VM tracks — the `balance` cells (and, for the variants that
-touch them, `registry` / `localPolicy` / bridge cells) — plus the
-action's identity (the distinct per-variant tag), its
-fixed-width fields, and the signer.  It deliberately does **NOT**
-bind two classes of post-state:
-
-  * **The signer's nonce.**  No variant folds the new nonce into its
-    hash, even though every action advances it (`Action.writeCells`
-    always lists `.nonce signer`).  The nonce cell is carried in the
-    cell-proof bundle for witness verification, not for the output
-    hash.
-  * **The `epochBudgets` ledger.**  The Workstream-GP admission-layer
-    effects — `depositWithFee`'s `budgetGrant` (kind 19),
-    `topUpActionBudget`'s `budgetIncrement` (kind 20), and
-    `topUpActionBudgetFor`'s `recipient` + `budgetIncrement` (kind 21)
-    — are excluded.  There is no `epochBudgets` `CellTag`, so these
-    effects are outside the cell-proof model the step VM re-executes.
-
-**Consequence (a deliberate, design-wide scope boundary, NOT a
-per-variant choice).**  A bisection-game terminate step catches a
-sequencer who lies about a *balance* write, but NOT one who lies about
-a nonce advance or an epoch-budget credit, because the honest
-re-execution produces the same step-VM hash regardless of those
-effects.  This boundary is uniform across all 25 variants; kind 21's
-exclusion of `recipient` / `budgetIncrement` is the same posture kinds
-19 / 20 take for their budget fields.  Binding `epochBudgets` would
-require (1) an `epochBudgets` `CellTag` + cell-proof construction and
-(2) folding the new budget value into every GP-variant hash on BOTH
-stacks — a TCB-adjacent, design-wide change that is a Genesis-Plan
-§13.6 amendment, tracked as `OQ-GP-11` in
-`docs/planning/open_questions.md`, not a GP.5.3 deliverable.
-The L2 admission gate (`topUpActionBudgetFor_gate` et al.) fully
-governs the budget effects on the honest-sequencer path; the gap is
-strictly the on-chain *re-execution* arm for a dishonest sequencer's
-budget lie.
-
-This module is **not** part of the trusted computing base.  Bugs
-here would surface as cross-stack fixture mismatches at the WU
-H.10.1 corpus level; the kernel's invariant proofs are unaffected.
+`Bridge/CrossCheck/StepVM.lean` pins the layout byte for byte against
+Solidity.  This module is **not** part of the trusted computing base.
 -/
 
 import LegalKernel.Authority.Action
@@ -133,11 +27,8 @@ import LegalKernel.Bridge.HashAdaptor
 import LegalKernel.Bridge.State
 import LegalKernel.Encoding.Encodable
 import LegalKernel.FaultProof.Cell
-import LegalKernel.FaultProof.Commit
-import LegalKernel.FaultProof.Observer
+import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.StepVariants
-import LegalKernel.FaultProof.SubStep
-import LegalKernel.FaultProof.Verify
 import LegalKernel.Runtime.Hash
 
 namespace LegalKernel
@@ -155,21 +46,12 @@ open LegalKernel.Runtime
 
 Mirrors `Encoding.Action.encode`'s leading-tag table (which uses
 `Encodable.encode (T := Nat) <idx>`).  The Solidity-side
-`KnomosisStepVM.ActionKind` enum has the same indices.  Kinds `0..24`
-have a real `stepVMHash` execution arm with a cross-stack Solidity
-counterpart (GP.5.3 closed the index-`21` `topUpActionBudgetFor` arm
-that GP.3.4 had staged; GP.9.1 / GP.11.4 / GP.11.10 added kinds 22 /
-23 / 24). -/
+`KnomosisStepVM.ActionKind` enum has the same indices. -/
 
 /-! ## Endian-encoding helpers
 
 These match the byte layout `abi.encodePacked` produces in Solidity
-0.8.x: each integer is big-endian, fixed-width per its declared type.
-
-They lived in `SolidityStepVMCommit.lean` alongside the retired
-per-variant hash, and moved here when that module was deleted: they
-are the L1 FIELD LAYOUT, which `actionFieldsForL1` below is built
-from, and were never bound to the hash recipe. -/
+0.8.x: each integer is big-endian, fixed-width per its declared type. -/
 
 /-- Encode a `Nat` (assumed `< 2^64`) as 8 big-endian bytes.
     Matches Solidity's `abi.encodePacked(uint64)`. -/
@@ -242,19 +124,14 @@ theorem uint64BE_size (n : Nat) : (uint64BE n).size = 8 := by
   rfl
 
 set_option maxHeartbeats 1000000 in
-/-- `uint64BE` is injective below `2 ^ 64`.
+/-- **`uint64BE` determines its argument modulo `2 ^ 64`.**
 
     Proof strategy: byte-equality of the two encodings yields the
     eight big-endian byte equations; rewriting shifts as division and
     the `0xFF` mask as `% 256` turns them into linear div/mod facts
-    `omega` can combine with the width bounds to conclude `n₁ = n₂`.
-
-    The bound is not decorative — `uint64BE` truncates above it
-    (`uint64BE (2 ^ 64) = uint64BE 0`), which is exactly why every
-    consumer either carries a `< 2 ^ 64` hypothesis or reads the
-    value out of a `UInt64`. -/
-theorem uint64BE_inj {n₁ n₂ : Nat} (h₁ : n₁ < 2 ^ 64) (h₂ : n₂ < 2 ^ 64)
-    (h : uint64BE n₁ = uint64BE n₂) : n₁ = n₂ := by
+    `omega` can combine. -/
+theorem uint64BE_mod {n₁ n₂ : Nat} (h : uint64BE n₁ = uint64BE n₂) :
+    n₁ % 2 ^ 64 = n₂ % 2 ^ 64 := by
   -- ByteArray → Array → List → per-byte equations.
   unfold uint64BE at h
   injection h with harr
@@ -284,9 +161,16 @@ theorem uint64BE_inj {n₁ n₂ : Nat} (h₁ : n₁ < 2 ^ 64) (h₂ : n₂ < 2 ^
              show (0xFF : Nat) = 2 ^ 8 - 1 from rfl,
              Nat.and_two_pow_sub_one_eq_mod] at m7 m6 m5 m4 m3 m2 m1 m0
   -- Stage 2: pows → numerals so `omega` sees plain div/mod facts.
-  simp only [Nat.reducePow] at m7 m6 m5 m4 m3 m2 m1 m0 h₁ h₂
-  -- Eight base-256 digit equations + the width bounds pin the value.
+  simp only [Nat.reducePow] at m7 m6 m5 m4 m3 m2 m1 m0 ⊢
   omega
+
+/-- `uint64BE` is injective below `2 ^ 64`.  It truncates above
+    (`uint64BE (2 ^ 64) = uint64BE 0`), so every consumer carries the
+    bound or reads the value out of a `UInt64`. -/
+theorem uint64BE_inj {n₁ n₂ : Nat} (h₁ : n₁ < 2 ^ 64) (h₂ : n₂ < 2 ^ 64)
+    (h : uint64BE n₁ = uint64BE n₂) : n₁ = n₂ := by
+  have := uint64BE_mod h
+  rwa [Nat.mod_eq_of_lt h₁, Nat.mod_eq_of_lt h₂] at this
 
 /-- Size of `uint256BE` is exactly 32. -/
 theorem uint256BE_size (n : Nat) : (uint256BE n).size = 32 := by
@@ -320,27 +204,10 @@ def actionKindByte : Action → UInt8
   -- Workstream GP (v1.0): depositWithFee + topUpActionBudget.
   | .depositWithFee _ _ _ _ _ _ _ _  => 19
   | .topUpActionBudget _ _ _ _     => 20
-  -- Workstream GP (GP.3.4): delegated top-up.  Dispatcher index 21.
-  -- GP.5.3 wired the L1 step-VM execution arm + Solidity `_step21`
-  -- decoder + cross-stack fixtures, so this kind is now
-  -- L1-fault-proof-executable (see `stepVMHash`'s kind-21 arm).
   | .topUpActionBudgetFor _ _ _ _ _ => 21
-  -- Workstream GP (GP.9.1): refund-on-exit.  Dispatcher index 22.
-  -- The `stepVMHash` EXECUTION arm (kind 22, `stepCommitClaimBudgetRefund`),
-  -- the Solidity `_stepClaimBudgetRefund` decoder, and the cross-stack
-  -- fixtures all ship, so kind 22 is L1-fault-proof-*executable* (the
-  -- `actionFieldsForL1` layout + `readOnlyCells` / `writeCells` cell sets
-  -- ship here too, so the cell-proof bundle is well-formed).  `stepVMHash`
-  -- now returns the empty-hash sentinel only for kinds `≥ 23` (see
-  -- `stepVMHash_unknown_kind_empty`).
   | .claimBudgetRefund _ _ _ _      => 22
   -- Index 23 (`ammSwap`) is RETIRED with the excised L1 embedded AMM;
   -- the dispatcher slot stays reserved and no kind may reuse it.
-  -- Workstream GP (GP.11.10): post-disable reserve sweep.  Dispatcher
-  -- index 24.  The `stepVMHash` execution arm (kind 24,
-  -- `stepCommitReclaimAmmReserves`), the Solidity
-  -- `_stepReclaimAmmReserves` decoder, and the cross-stack fixtures
-  -- ship alongside, so kind 24 is L1-fault-proof-*executable*.
   | .reclaimAmmReserves _ _ _ _     => 24
   -- Workstream SB: the user-facing L2 swap.  Dispatcher index 25.
   -- The verifier-side derivation (`VerifierWrites`) and the Solidity
@@ -467,10 +334,7 @@ def actionFieldsForL1 : Action → ByteArray
   -- poolActor`.  The kernel-state effect mirrors `topUpActionBudget`
   -- (debit signer at gasResource, credit poolActor); `recipient` and
   -- `budgetIncrement` are admission-layer fields (recipient consent +
-  -- budget grant), decoded for layout symmetry but excluded from the
-  -- step-VM hash by design.  GP.5.3 wired the matching Solidity
-  -- `_step21` decoder + cross-stack fixtures + the `stepVMHash` kind-21
-  -- execution arm.
+  -- budget grant).
   | .topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor =>
       uint64BE recipient.toNat ++ uint64BE gasResource.toNat ++
       uint256BE gasAmount ++ uint64BE budgetIncrement ++ uint64BE poolActor.toNat
@@ -482,14 +346,9 @@ def actionFieldsForL1 : Action → ByteArray
   -- `topUpActionBudget`; `weiPerBudgetUnit` is decoded for layout
   -- symmetry (it determines the refund amount) while the signer
   -- (claimant) is provided to the L1 step VM via the SignedAction
-  -- payload, not encoded in the action fields.  This frozen layout is
-  -- what the GP.9.1 `stepVMHash`/Solidity `_step22` follow-on consumes.
-  -- OVERFLOW NOTE for that follow-on: `budgetUnits` is `fieldsBounded`
-  -- to < 2^64 and `weiPerBudgetUnit` (a wei-denominated rate) to
-  -- < 2^128, so their PRODUCT (the payout) can reach ~2^192 — the
-  -- Solidity `_step22` MUST compute `budgetUnits * weiPerBudgetUnit` in
-  -- `uint256`, never a narrower type (as `_stepTopUpActionBudget`
-  -- handles its own gas-transfer amount).
+  -- payload, not encoded in the action fields.
+  -- `budgetUnits * weiPerBudgetUnit` can reach about 2^192, so the L1
+  -- computes it in `uint256`.
   | .claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor =>
       uint64BE gasResource.toNat ++ uint64BE budgetUnits ++
       uint256BE weiPerBudgetUnit ++ uint64BE poolActor.toNat
@@ -521,211 +380,24 @@ def actionFieldsForL1 : Action → ByteArray
 
 /-! ## The L1 log-entry chain
 
-The L1 mirror of `Runtime.LogFile.LogEntry.hash`.  Both chain a log
-entry to its predecessor, and both commit to the ACTION that produced
-the entry — but over different encodings, because the L1 never sees a
-CBE-encoded `SignedAction`.  It sees the
-`(actionKindByte, signer, actionFieldsForL1)` triple, so that is what
-it commits to.
-
-Mirrored byte-for-byte by `solidity/src/lib/LogChain.sol`, which is
-where the encoding's design constraints are recorded, and pinned
-per-entry by the `step_vm.json` cross-stack corpus. -/
-
-/-- The L1 commitment to a signed action's step-VM form:
-    `hash(actionKindByte ‖ uint64BE signer ‖ actionFieldsForL1)`.
-
-    The variable-length field goes LAST.  The concatenation carries no
-    length prefixes, so a leading variable-length component would make
-    the encoding ambiguous; with the fields last, the first nine bytes
-    are fixed-width and the remainder is exactly the fields, which
-    makes the encoding injective on the triple.
-
-    This is what `KnomosisStateRootSubmission.submitStateRoot` binds
-    into the chain and what
-    `KnomosisFaultProofGame.terminateOnSingleStep` re-derives from the
-    action it is handed. -/
-def l1ActionCommitBytes (kind : UInt8) (signer : Nat) (fields : ByteArray) :
-    ByteArray :=
-  LegalKernel.Runtime.hashBytes
-    (ByteArray.mk #[kind] ++ uint64BE signer ++ fields)
-
-/-- The same commitment over an `Action`, projecting the triple. -/
-def l1ActionCommit (action : Action) (signer : ActorId) : ByteArray :=
-  l1ActionCommitBytes (actionKindByte action) signer.toNat
-    (actionFieldsForL1 action)
+The L1 mirror of `Runtime.LogFile.LogEntry.hash`: it chains each batch's
+state commitment and actions root to its predecessor.  Mirrored byte for
+byte by `solidity/src/lib/LogChain.sol`. -/
 
 /-- Extend the L1 log-entry chain by one entry:
-    `hash(prevLogEntryHash ‖ stateCommit ‖ actionCommit)`.
+    `hash(prevLogEntryHash ‖ stateCommit ‖ actionsRoot)`.
 
     Solidity spells this `keccak256(abi.encode(a, b, c))`, which for
     three `bytes32` values is their plain 96-byte concatenation — no
     offsets, no padding — so the mirror is a concatenation. -/
 def l1NextEntryHash
-    (prevLogEntryHash stateCommit actionCommit : ByteArray) : ByteArray :=
-  LegalKernel.Runtime.hashBytes (prevLogEntryHash ++ stateCommit ++ actionCommit)
+    (prevLogEntryHash stateCommit actionsRoot : ByteArray) : ByteArray :=
+  LegalKernel.Runtime.hashBytes (prevLogEntryHash ++ stateCommit ++ actionsRoot)
 
-/-- The action commitment is 32 bytes, as every `hashBytes` output is
-    — so it fits the `bytes32` the L1 chain stores it in. -/
-theorem l1ActionCommit_size (action : Action) (signer : ActorId) :
-    (l1ActionCommit action signer).size = 32 :=
-  LegalKernel.Runtime.hashBytes_size _
-
-/-- ...and so is the chain value it feeds. -/
+/-- The chain value is 32 bytes. -/
 theorem l1NextEntryHash_size (p s a : ByteArray) :
     (l1NextEntryHash p s a).size = 32 :=
   LegalKernel.Runtime.hashBytes_size _
-
-/-- Decode a cell value as a `Nat` per Solidity's `_decodeNat`
-    semantics: byte-for-byte mirror.
-
-    **Cross-stack contract (byte-equivalent).**  For every input
-    `bytes` this function returns the same `Nat` value that
-    Solidity's `_decodeNat(bytes)` produces, EXCEPT for the
-    length-1..8 case where Solidity reverts (`MalformedCellValue`)
-    and this function returns 0.  The revert case has no
-    `Nat`-valued analogue in a total function; the chosen 0 has
-    the property that the dispatcher's output hash (computed from
-    a value-0 cell read) cannot match any honestly-claimed pivot
-    commit under collision-resistance of `hashBytes`, so a
-    bisection-game opponent who supplies length-1..8 cell bytes
-    on a Lean-side replay forfeits the implicit terminate
-    response (mirroring the on-chain outcome where Solidity's
-    revert leaves the game in-progress until the responsible
-    party times out).
-
-    **Concrete decoder — exact-width, tag-dispatched.**  The payload
-    width is derived from the leading CBE type byte, and the slice
-    must match it exactly.  This mirrors Solidity's `_decodeNat`
-    arm-for-arm:
-      * `bytes.size == 0` → return 0.  Matches Solidity's
-        `if (data.length == 0) return 0` early-out.  This is the
-        canonical-absent path: when a balance cell is absent from
-        the bundle, `readCellValue` returns
-        `canonicalAbsentValue` (= empty bytes), and both sides
-        treat the absent cell as a 0 pre-balance.
-      * tag `cbeTagUint` with exactly 9 bytes → read the 8-byte
-        little-endian payload.  Identifier-width cells (nonces, the
-        next-withdrawal id).
-      * tag `cbeTagAmount` with exactly 33 bytes → read the 32-byte
-        little-endian payload.  Balance cells, which are
-        wei-denominated and therefore cross `2^64`.
-      * anything else — unknown tag, or a length that does not match
-        its tag → return 0.  Solidity reverts here; see the section
-        above on why this returns 0 rather than modelling a revert in
-        a pure `Nat`-valued function.  Both outcomes mean "the
-        dispatcher cannot produce the responsible party's claim".
-
-    Deriving the width from the tag rather than assuming 8 bytes is
-    load-bearing.  A fixed 8-byte read against a 33-byte amount cell
-    returns the low 64 bits — a *wrong balance*, silently, on exactly
-    the values a bisection game settles against. -/
-def decodeCellNat (bytes : ByteArray) : Nat :=
-  if bytes.size = 0 then 0
-  else
-    let tag := bytes.data[0]!
-    let width :=
-      if tag = Encoding.cbeTagUint then 8
-      else if tag = Encoding.cbeTagAmount then 32
-      else 0
-    if width = 0 ∨ bytes.size ≠ 1 + width then 0
-    else
-      -- Read `bytes[1 .. 1+width]` little-endian.  Mirrors Solidity's
-      -- `result |= uint256(uint8(data[1 + i])) << (8 * i)` loop.
-      (List.range width).foldl
-        (fun acc i => acc ||| (bytes.data[1 + i]!.toNat <<< (8 * i))) 0
-
-/-! ## `stepVMHash` — unified dispatcher
-
-The Lean reference for what Solidity's `executeStep` returns.  Given
-the dispatcher byte, the action fields' bytes, the signer's id,
-and the cell-proof bundle, computes the per-variant step-VM hash.
-
-**Failure modes.**  For an unknown `kind` (≥ 22), returns
-`canonicalAbsentValue` (0 bytes).  Solidity-side reverts with
-`UnknownActionKind`; the Lean side surfaces it as an empty hash
-that won't match any L1-produced commit.  Production callers
-(`stepVMHashFromAction`) construct `kind` from `actionKindByte`,
-which is provably in 0..21 — so the catch-all path is unreachable
-in practice. -/
-
-/-- Read a big-endian `UInt64`-sized `Nat` field from a byte array
-    at offset `o`.
-
-    **Cross-stack contract.**  On inputs with sufficient bytes
-    (`offset + 8 ≤ bytes.size`), returns the same `Nat` value
-    Solidity's `_decodeUint64BE(bytes, offset)` produces.  Out-of-
-    bounds reads return 0; Solidity reverts via an out-of-bounds
-    panic in that case.  Since both behaviours map to "dispatcher
-    cannot produce the responsible party's claim" (Lean: non-
-    matching hash; Solidity: revert keeps the game in-progress
-    until timeout), this is not a semantic divergence on the
-    domain where both decoders succeed — the success domain
-    matches byte-for-byte. -/
-def readUint64BE (bytes : ByteArray) (offset : Nat) : Nat :=
-  if offset + 8 > bytes.size then 0
-  else
-    let b0 := bytes.data[offset]!.toNat
-    let b1 := bytes.data[offset + 1]!.toNat
-    let b2 := bytes.data[offset + 2]!.toNat
-    let b3 := bytes.data[offset + 3]!.toNat
-    let b4 := bytes.data[offset + 4]!.toNat
-    let b5 := bytes.data[offset + 5]!.toNat
-    let b6 := bytes.data[offset + 6]!.toNat
-    let b7 := bytes.data[offset + 7]!.toNat
-    (b0 <<< 56) ||| (b1 <<< 48) ||| (b2 <<< 40) ||| (b3 <<< 32) |||
-    (b4 <<< 24) ||| (b5 <<< 16) ||| (b6 <<< 8) ||| b7
-
-/-- Read a big-endian `uint256` (32 bytes) from `bytes` at offset `o`.
-
-    **Cross-stack contract.**  The 32-byte counterpart of
-    `readUint64BE`, mirroring Solidity's
-    `StepWrites.readFieldUint(fields, offset, 32)`, with the same
-    out-of-bounds convention (Lean returns 0; Solidity reverts — both
-    map to "dispatcher cannot produce the responsible party's claim",
-    so the success domains still match byte-for-byte).
-
-    Used for every value-carrying amount field.  Identifiers, log
-    indices, deposit ids and budget-unit counts keep `readUint64BE`.
-
-    The 16-byte `readUint128BE` that sat here is gone along with its
-    encoder: a too-narrow amount reader is the same footgun on the
-    decode side, and it would silently return a truncated value
-    rather than fail. -/
-def readUint256BE (bytes : ByteArray) (offset : Nat) : Nat :=
-  if offset + 32 > bytes.size then 0
-  else
-    (readUint64BE bytes offset) <<< 192 |||
-    (readUint64BE bytes (offset + 8)) <<< 128 |||
-    (readUint64BE bytes (offset + 16)) <<< 64 |||
-    (readUint64BE bytes (offset + 24))
-
-/-- Slice a byte array from `offset` to its end.  Mirrors
-    Solidity's `actionFields[offset:]` slice expression. -/
-def sliceFrom (bytes : ByteArray) (offset : Nat) : ByteArray :=
-  bytes.extract offset bytes.size
-
-/-! ## The retired step-VM hash
-
-`stepVMHash` lived here: a 25-arm dispatcher returning a bespoke
-per-variant hash, mirrored by `KnomosisStepVM.executeStep`, with 37
-theorems pinning each arm to its `actionKindByte`.  Both stacks
-computed it identically, on all 278 corpus entries — and their
-agreement said nothing about whether either equalled a published state
-root, which is the only property the fault-proof game needs.  The
-terminal comparison was between two different constructions, so an
-honest sequencer lost every game it correctly defended.
-
-`KnomosisStepVMRoot.executeStepToRoot` and
-`FaultProof.verifierPostRoot` replaced it: they DERIVE a step's cell
-writes from proven pre-values and fold them onto the pre-state root,
-so the value they return IS a state root.  Nothing referenced the old
-recipe when it was removed.
-
-What survives from this module is the L1 FIELD LAYOUT —
-`actionKindByte`, `actionFieldsForL1`, the big-endian readers, and the
-log-entry chain's `l1ActionCommit`.  Those were never recipe-bound.
-`docs/dev_history/state_root_merkleisation_plan.md` §5's S7. -/
 
 /-! ## Smoke checks -/
 

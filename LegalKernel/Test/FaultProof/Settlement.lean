@@ -8,34 +8,21 @@
 -/
 
 /-
-LegalKernel.Test.FaultProof.Settlement — value-level tests for the
-composite trust-model upgrade theorem (Workstream H §12.4.4 /
-WU H.4.4c).
+LegalKernel.Test.FaultProof.Settlement: the terminal step's outcome on
+real states (Genesis Plan §12.4).
 
-Exercises every settlement branch:
-  * The step VM reproduces the COMMITTED endpoint → the responder
-    wins (both turn parities).
-  * It does not → the responder loses (both turn parities).
-  * The submitted pre-state is not `range.low.commit` → the
-    responder loses.
-  * A bisection round is still open → the transition is refused.
-
-Plus the composite theorem and the trace-bridge lemma.  Tests are
-value-level: actually run `applyTransition`, build minimal
-KernelSteps, and observe the resulting `gs'.status`.
-
-Note the shape change.  These cases used to hand `applyTransition`
-a `claimedPostCommit` and check it against the step's own
-`postStateCommit`; both came from the caller, so every case passed
-for the caller's chosen reason.  The settlement now compares the
-step VM's computed output against `range.high.commit`, so the
-fixtures below build the games around the COMPUTED value.
+Every case runs the transition on a step built from a populated state and
+reads the status it leaves: the responder wins exactly when the step VM
+reproduces the committed endpoint, and an unauthenticated, too-wide or
+misplaced step is refused or loses.  The theorems' statements are pinned
+by `lake exe statement_check` and exercised by `Meta/HashWitnesses.lean`.
 -/
 
 import LegalKernel.FaultProof.Settlement
 import LegalKernel.Test.Framework
 
 open LegalKernel
+open LegalKernel.Runtime (hashBytes)
 open LegalKernel.FaultProof
 open LegalKernel.Authority
 open LegalKernel.Disputes
@@ -68,13 +55,6 @@ private def twoCommit : StateCommit :=
                  2, 2, 2, 2, 2, 2, 2, 2,
                  2, 2, 2, 2, 2, 2, 2, 2,
                  2, 2, 2, 2, 2, 2, 2, 2]
-
-/-- A third non-zero commit. -/
-private def threeCommit : StateCommit :=
-  ByteArray.mk #[3, 3, 3, 3, 3, 3, 3, 3,
-                 3, 3, 3, 3, 3, 3, 3, 3,
-                 3, 3, 3, 3, 3, 3, 3, 3,
-                 3, 3, 3, 3, 3, 3, 3, 3]
 
 /-- A populated state, and the real single step from it.
 
@@ -129,11 +109,11 @@ private def settlementLogEntry : Runtime.LogEntry :=
 
 /-- The anchored actions root the games below carry. -/
 private def settlementActionsRoot : ByteArray :=
-  actionsRoot 0 [settlementLogEntry]
+  actionsRoot hashBytes 0 [settlementLogEntry]
 
 /-- The inclusion proof for the batch's single action. -/
-private def settlementActionProof : SmtCellProof :=
-  buildActionProof 0 [settlementLogEntry] 0
+private def settlementActionProof : SmtMultiProof :=
+  buildActionProof hashBytes 0 [settlementLogEntry] 0
 
 /-- The signer's registry cell at the settlement pre-state — a CBE
     byte string wrapping the registered key, so the F-A gate can
@@ -143,8 +123,8 @@ private def settlementRegistryValue : ByteArray :=
 
 /-- Its single-cell opening against `oneCommit`, the disputed range's
     `low` — the F-A calldata the terminate transition carries. -/
-private def settlementRegistryProof : SmtCellProof :=
-  buildStateCellProof settlementBase (.registry 7)
+private def settlementRegistryProof : SmtMultiProof :=
+  proveStateCells hashBytes settlementBase [.registry 7]
 
 /-- A game state with the challenger's turn at a single-step
     range. -/
@@ -185,7 +165,7 @@ private def sequencerRespondingGame : GameState :=
     `preStateCommit` DOES matter — the transition refuses a step whose
     declared pre-commit is not the range's `low`. -/
 private def stepClaiming (preCommit postCommit : StateCommit) : KernelStep :=
-  { buildKernelStep settlementBase trivialSignedAction 1 with
+  { buildKernelStep hashBytes settlementBase trivialSignedAction 0 with
       preStateCommit  := preCommit
     , postStateCommit := postCommit }
 
@@ -198,7 +178,7 @@ private def stepClaiming (preCommit postCommit : StateCommit) : KernelStep :=
     advance — which is the whole point of the flip.  A bundle the
     responder controls no longer sets it. -/
 private def computedFor (_preCommit : StateCommit) : StateCommit :=
-  commitExtendedState (productionApplyBudget settlementBase trivialSignedAction 1)
+  commitExtendedState (productionApplyBudget settlementBase trivialSignedAction 0)
 
 /-- A single-step game whose committed endpoint IS what the step VM
     computes, so the responder's position is upheld. -/
@@ -213,31 +193,13 @@ private def matchingGame (turn : TurnSide) : GameState :=
 private def mismatchGame (turn : TurnSide) : GameState :=
   { challengerRespondingGame with turn := turn }
 
-/-- Tests for the composite trust-model theorem at value level. -/
+/-- Settlement tests. -/
 def tests : List TestCase :=
   [ -- ===== Predicate sanity =====
-    { name := "settlementDisagreement holds when high ≠ truth"
-    , body := do
-        let truth : LogIndex → StateCommit := fun _ => oneCommit
-        let isDis :=
-          decide (settlementDisagreement truth challengerRespondingGame)
-        -- high.commit = twoCommit, truth(1) = oneCommit; the
-        -- inequality holds, so `decide` of the predicate is `true`.
-        assert isDis "decide returns true on genuine disagreement"
-    }
-  , { name := "settlementDisagreement false when high = truth"
-    , body := do
-        let truth : LogIndex → StateCommit := fun _ => twoCommit
-        let isDis :=
-          decide (settlementDisagreement truth challengerRespondingGame)
-        -- high.commit = twoCommit = truth(1); no disagreement.
-        assert (¬ isDis) "decide returns false when high = truth"
-    }
-  , -- ===== The responder wins iff the step VM reproduces `high` =====
     { name := "sequencer responder, step reproduces high → sequencerWon"
     , body := do
         let step := stepClaiming oneCommit twoCommit
-        match applyTransitionWith acceptingVerify (matchingGame .sequencer)
+        match applyTransitionWith hashBytes acceptingVerify (matchingGame .sequencer)
                 (.terminateOnSingleStep step settlementActionProof
                   settlementRegistryValue settlementRegistryProof) with
         | .ok gs' =>
@@ -248,7 +210,7 @@ def tests : List TestCase :=
   , { name := "challenger responder, step reproduces high → challengerWon"
     , body := do
         let step := stepClaiming oneCommit twoCommit
-        match applyTransitionWith acceptingVerify (matchingGame .challenger)
+        match applyTransitionWith hashBytes acceptingVerify (matchingGame .challenger)
                 (.terminateOnSingleStep step settlementActionProof
                   settlementRegistryValue settlementRegistryProof) with
         | .ok gs' =>
@@ -311,7 +273,7 @@ def tests : List TestCase :=
         -- would let them manufacture any post-commit; the transition
         -- refuses it.  `twoCommit ≠ range.low.commit = oneCommit`.
         let step := stepClaiming twoCommit (computedFor twoCommit)
-        match applyTransitionWith acceptingVerify (matchingGame .sequencer)
+        match applyTransitionWith hashBytes acceptingVerify (matchingGame .sequencer)
                 (.terminateOnSingleStep step settlementActionProof
                   settlementRegistryValue settlementRegistryProof) with
         | .ok gs' =>
@@ -345,9 +307,9 @@ def tests : List TestCase :=
         let substituted : SignedAction :=
           { trivialSignedAction with action := .transfer 1 7 8 29 }
         let step :=
-          { buildKernelStep settlementBase substituted 1 with
+          { buildKernelStep hashBytes settlementBase substituted 0 with
               preStateCommit := oneCommit }
-        match applyTransitionWith acceptingVerify (matchingGame .sequencer)
+        match applyTransitionWith hashBytes acceptingVerify (matchingGame .sequencer)
                 (.terminateOnSingleStep step settlementActionProof
                   settlementRegistryValue settlementRegistryProof) with
         | .ok _ => assert false "a substituted action must not settle"
@@ -364,9 +326,9 @@ def tests : List TestCase :=
           { trivialSignedAction with
               sig := ByteArray.mk (Array.replicate 65 (0x43 : UInt8)) }
         let step :=
-          { buildKernelStep settlementBase resigned 1 with
+          { buildKernelStep hashBytes settlementBase resigned 0 with
               preStateCommit := oneCommit }
-        match applyTransitionWith acceptingVerify (matchingGame .sequencer)
+        match applyTransitionWith hashBytes acceptingVerify (matchingGame .sequencer)
                 (.terminateOnSingleStep step settlementActionProof
                   settlementRegistryValue settlementRegistryProof) with
         | .ok _ => assert false "a re-signed action must not settle"
@@ -382,9 +344,9 @@ def tests : List TestCase :=
           { trivialSignedAction with
               sig := ByteArray.mk (Array.replicate 64 (0x42 : UInt8)) }
         let step :=
-          { buildKernelStep settlementBase shortSig 1 with
+          { buildKernelStep hashBytes settlementBase shortSig 0 with
               preStateCommit := oneCommit }
-        match applyTransitionWith acceptingVerify (matchingGame .sequencer)
+        match applyTransitionWith hashBytes acceptingVerify (matchingGame .sequencer)
                 (.terminateOnSingleStep step settlementActionProof
                   settlementRegistryValue settlementRegistryProof) with
         | .ok _ => assert false "a mis-width signature must not settle"
@@ -392,17 +354,33 @@ def tests : List TestCase :=
           assertEq (expected := GameError.actionNotInBatch) (actual := e)
             "the 65-byte width is enforced"
     }
+  , { name := "an action too wide for its field → actionNotInBatch"
+    , body := do
+        -- The L1 layout keeps an amount modulo 2^256, so this action has
+        -- the committed one's leaf.  Only the width check tells them apart.
+        let wide : SignedAction :=
+          { trivialSignedAction with action := .transfer 1 7 8 (30 + 2 ^ 256) }
+        assert (actionLeafValue hashBytes wide == actionLeafValue hashBytes trivialSignedAction)
+          "the two actions share a leaf"
+        match applyTransitionWith hashBytes acceptingVerify (matchingGame .sequencer)
+                (.terminateOnSingleStep { stepClaiming oneCommit twoCommit with signedAction := wide }
+                  settlementActionProof settlementRegistryValue settlementRegistryProof) with
+        | .ok _ => assert false "an action no L1 calldata can carry must not settle"
+        | .error e =>
+          assertEq (expected := GameError.actionNotInBatch) (actual := e)
+            "the width check refuses it"
+    }
   , { name := "authenticated step at the wrong log index → responder loses"
     , body := do
-        -- `l2LogIndex` is the L1's `g.high.idx`, supplied by the game
+        -- `l2LogIndex` is the L1's `g.low.idx`, supplied by the game
         -- there and pinned here: an authenticated action executed at a
         -- log index of the responder's choosing (which `withdraw`'s
         -- state-keyed pending cell reads) is a loss, same as a
         -- fabricated pre-state.
         let step :=
-          { buildKernelStep settlementBase trivialSignedAction 0 with
+          { buildKernelStep hashBytes settlementBase trivialSignedAction 1 with
               preStateCommit := oneCommit }
-        match applyTransitionWith acceptingVerify (matchingGame .sequencer)
+        match applyTransitionWith hashBytes acceptingVerify (matchingGame .sequencer)
                 (.terminateOnSingleStep step settlementActionProof
                   settlementRegistryValue settlementRegistryProof) with
         | .ok gs' =>
@@ -420,7 +398,7 @@ def tests : List TestCase :=
         -- root is `low.commit`, which cannot equal a disputed `high`
         -- that claims the transfer happened.  On the sequencer's turn
         -- that is a challenger win.
-        match applyTransitionWith rejectingVerify (matchingGame .sequencer)
+        match applyTransitionWith hashBytes rejectingVerify (matchingGame .sequencer)
                 (.terminateOnSingleStep (stepClaiming oneCommit twoCommit)
                   settlementActionProof
                   settlementRegistryValue settlementRegistryProof) with
@@ -441,7 +419,7 @@ def tests : List TestCase :=
           { matchingGame .sequencer with
               range := { low  := { idx := 0, commit := oneCommit }
                        , high := { idx := 1, commit := oneCommit } } }
-        match applyTransitionWith rejectingVerify noOpGame
+        match applyTransitionWith hashBytes rejectingVerify noOpGame
                 (.terminateOnSingleStep (stepClaiming oneCommit twoCommit)
                   settlementActionProof
                   settlementRegistryValue settlementRegistryProof) with
@@ -464,13 +442,13 @@ def tests : List TestCase :=
               range := { low  := { idx := 0, commit := unregCommit }
                        , high := { idx := 1, commit := twoCommit } } }
         let step :=
-          { buildKernelStep unregBase trivialSignedAction 1 with
+          { buildKernelStep hashBytes unregBase trivialSignedAction 0 with
               preStateCommit := unregCommit }
         let absentValue := getCellValue unregBase (.registry 7)
-        let absentProof := buildStateCellProof unregBase (.registry 7)
+        let absentProof := proveStateCells hashBytes unregBase [.registry 7]
         if absentValue.size ≠ 0 then
           assert false "the unregistered fixture's registry cell must be absent"
-        match applyTransitionWith acceptingVerify unregGame
+        match applyTransitionWith hashBytes acceptingVerify unregGame
                 (.terminateOnSingleStep step settlementActionProof
                   absentValue absentProof) with
         | .ok gs' =>
@@ -487,7 +465,7 @@ def tests : List TestCase :=
         -- one.  Mirrors the L1's `RegistryOpeningInvalid` revert.
         let wrongValue : ByteArray :=
           getCellValue settlementBase (.registry 8)   -- a DIFFERENT cell
-        match applyTransitionWith acceptingVerify (matchingGame .sequencer)
+        match applyTransitionWith hashBytes acceptingVerify (matchingGame .sequencer)
                 (.terminateOnSingleStep (stepClaiming oneCommit twoCommit)
                   settlementActionProof
                   wrongValue settlementRegistryProof) with
@@ -496,211 +474,7 @@ def tests : List TestCase :=
           assertEq (expected := GameError.registryOpeningInvalid) (actual := e)
             "the opening is checked against the pre-state root"
     }
-  , { name := "terminate_ok_requires_authentication type stable"
-    , body := do
-        let _proof :
-            ∀ {verify : PublicKey → ByteArray → Signature → Bool}
-              {gs gs' : GameState} {step : KernelStep}
-              {actionProof : SmtCellProof} {registryValue : ByteArray}
-              {registryProof : SmtCellProof},
-              applyTransitionWith verify gs
-                (.terminateOnSingleStep step actionProof registryValue
-                  registryProof)
-                = .ok gs' →
-              step.signedAction.sig.size = 65 ∧
-                verifyActionProof gs.actionsRoot gs.range.low.idx
-                  (actionLeafValue step.signedAction) actionProof = true :=
-          terminate_ok_requires_authentication
-        assert true "authentication-inversion theorem API stable"
-    }
-  , { name := "anchored_challenger_wins type stable"
-    , body := do
-        let _proof :
-            ∀ (truth : LogIndex → StateCommit)
-              (verify : PublicKey → ByteArray → Signature → Bool)
-              (gs gs' : GameState) (step : KernelStep)
-              (actionProof trueProof : SmtCellProof)
-              (registryValue : ByteArray) (registryProof : SmtCellProof)
-              (trueKind : UInt8) (trueSigner : Nat)
-              (trueFields trueSig : ByteArray),
-              gs.turn = .sequencer →
-              settlementDisagreement truth gs →
-              trueSigner < 2 ^ 64 →
-              trueSig.size = 65 →
-              verifyActionProof gs.actionsRoot gs.range.low.idx
-                (Runtime.hashBytes
-                  (actionLeafPreimage trueKind trueSigner trueFields trueSig))
-                trueProof = true →
-              Bridge.CollisionFreeOn
-                (smtCellProofPreimages (actionKey gs.range.low.idx)
-                  (Runtime.hashBytes
-                    (actionLeafPreimage
-                      (StepVMCoherence.actionKindByte step.signedAction.action)
-                      step.signedAction.signer.toNat
-                      (StepVMCoherence.actionFieldsForL1
-                        step.signedAction.action)
-                      step.signedAction.sig))
-                  (Runtime.hashBytes
-                    (actionLeafPreimage trueKind trueSigner trueFields trueSig))
-                  actionProof trueProof
-                 ++ [actionLeafPreimage
-                       (StepVMCoherence.actionKindByte step.signedAction.action)
-                       step.signedAction.signer.toNat
-                       (StepVMCoherence.actionFieldsForL1
-                         step.signedAction.action)
-                       step.signedAction.sig,
-                     actionLeafPreimage trueKind trueSigner trueFields trueSig])
-                Runtime.hashBytes →
-              (∀ st : SignedAction, ∀ b : MultiBundle,
-                StepVMCoherence.actionKindByte st.action = trueKind →
-                st.signer.toNat = trueSigner →
-                StepVMCoherence.actionFieldsForL1 st.action = trueFields →
-                st.sig = trueSig →
-                ∀ c, verifierPostRootMulti gs.range.low.commit st.action
-                      st.signer gs.range.high.idx b = some c →
-                  c = truth gs.range.high.idx) →
-              signatureAdmissible verify gs.deploymentId step registryValue
-                = true →
-              applyTransitionWith verify gs
-                (.terminateOnSingleStep step actionProof registryValue
-                  registryProof)
-                = .ok gs' →
-              gs'.status = .challengerWon :=
-          anchored_challenger_wins
-        assert true "anchored composite theorem API stable"
-    }
-  , -- ===== Bridge lemma =====
-    { name := "inDisagreementWithTruth_implies_settlementDisagreement"
-    , body := do
-        let truth : LogIndex → StateCommit :=
-          fun i => if i = 0 then oneCommit else threeCommit
-        -- inDisagreementWithTruth requires low.commit = truth(low.idx)
-        -- and high.commit ≠ truth(high.idx).  Here low(0).commit =
-        -- oneCommit = truth(0); high(1).commit = twoCommit ≠
-        -- threeCommit = truth(1).
-        let h : inDisagreementWithTruth truth challengerRespondingGame := by
-          refine ⟨?_, ?_⟩
-          · -- low.commit = truth(low.idx)
-            show oneCommit = truth 0
-            simp [truth]
-          · -- high.commit ≠ truth(high.idx)
-            show twoCommit ≠ truth 1
-            simp [truth]
-            intro heq
-            have : twoCommit = threeCommit := heq
-            -- Two distinct ByteArrays.
-            simp [twoCommit, threeCommit] at this
-        let projected :=
-          inDisagreementWithTruth_implies_settlementDisagreement
-            truth challengerRespondingGame h
-        let _ := projected
-        assert true "bridge lemma produces settlementDisagreement"
-    }
-  , -- ===== Type-stability checks =====
-    { name := "terminate_responder_wins_when_step_reproduces_high type stable"
-    , body := do
-        let _proof :
-            ∀ (verify : PublicKey → ByteArray → Signature → Bool)
-              (gs gs' : GameState) (step : KernelStep)
-              (actionProof : SmtCellProof)
-              (registryValue : ByteArray) (registryProof : SmtCellProof),
-              gs.status = .inProgress →
-              gs.range.isSingleStep →
-              gs.pendingMidpoint = none →
-              step.signedAction.sig.size = 65 →
-              verifyActionProof gs.actionsRoot gs.range.low.idx
-                (actionLeafValue step.signedAction) actionProof = true →
-              step.preStateCommit = gs.range.low.commit →
-              step.l2LogIndex = gs.range.high.idx →
-              kernelStepApply step = some gs.range.high.commit →
-              verifyStateCellProof gs.range.low.commit
-                (.registry step.signedAction.signer) registryValue
-                registryProof = true →
-              signatureAdmissible verify gs.deploymentId step registryValue
-                = true →
-              applyTransitionWith verify gs
-                (.terminateOnSingleStep step actionProof registryValue
-                  registryProof)
-                = .ok gs' →
-              gs'.status =
-                (match gs.turn with
-                 | .sequencer  => GameStatus.sequencerWon
-                 | .challenger => GameStatus.challengerWon) :=
-          terminate_responder_wins_when_step_reproduces_high
-        assert true "responder-win theorem API stable"
-    }
-  , { name := "terminate_responder_loses_when_step_differs type stable"
-    , body := do
-        let _proof :
-            ∀ (verify : PublicKey → ByteArray → Signature → Bool)
-              (gs gs' : GameState) (step : KernelStep)
-              (actionProof : SmtCellProof)
-              (registryValue : ByteArray) (registryProof : SmtCellProof) (computed : StateCommit),
-              gs.status = .inProgress →
-              gs.range.isSingleStep →
-              gs.pendingMidpoint = none →
-              step.signedAction.sig.size = 65 →
-              verifyActionProof gs.actionsRoot gs.range.low.idx
-                (actionLeafValue step.signedAction) actionProof = true →
-              step.preStateCommit = gs.range.low.commit →
-              step.l2LogIndex = gs.range.high.idx →
-              kernelStepApply step = some computed →
-              computed ≠ gs.range.high.commit →
-              verifyStateCellProof gs.range.low.commit
-                (.registry step.signedAction.signer) registryValue
-                registryProof = true →
-              signatureAdmissible verify gs.deploymentId step registryValue
-                = true →
-              applyTransitionWith verify gs
-                (.terminateOnSingleStep step actionProof registryValue
-                  registryProof)
-                = .ok gs' →
-              gs'.status =
-                (match gs.turn with
-                 | .sequencer  => GameStatus.challengerWon
-                 | .challenger => GameStatus.sequencerWon) :=
-          terminate_responder_loses_when_step_differs
-        assert true "responder-loss theorem API stable"
-    }
-  , { name := "honest_challenger_wins_against_invalid_state_root type stable"
-    , body := do
-        -- Fully ascribed: the composite is the workstream's headline
-        -- claim, so its exact hypothesis set is the thing worth
-        -- pinning.  Note there is no `claimedPostCommit` parameter
-        -- and no response-branch disjunction any more — the
-        -- settlement reads both sides from the game state.
-        let _proof :
-            ∀ (truth : LogIndex → StateCommit)
-              (verify : PublicKey → ByteArray → Signature → Bool)
-              (gs gs' : GameState)
-              (step : KernelStep) (actionProof : SmtCellProof)
-              (registryValue : ByteArray) (registryProof : SmtCellProof),
-              gs.status = .inProgress →
-              gs.range.isSingleStep →
-              gs.pendingMidpoint = none →
-              step.signedAction.sig.size = 65 →
-              verifyActionProof gs.actionsRoot gs.range.low.idx
-                (actionLeafValue step.signedAction) actionProof = true →
-              step.preStateCommit = gs.range.low.commit →
-              step.l2LogIndex = gs.range.high.idx →
-              gs.turn = .sequencer →
-              settlementDisagreement truth gs →
-              kernelStepApply step = some (truth gs.range.high.idx) →
-              verifyStateCellProof gs.range.low.commit
-                (.registry step.signedAction.signer) registryValue
-                registryProof = true →
-              signatureAdmissible verify gs.deploymentId step registryValue
-                = true →
-              applyTransitionWith verify gs
-                (.terminateOnSingleStep step actionProof registryValue
-                  registryProof)
-                = .ok gs' →
-              gs'.status = .challengerWon :=
-          honest_challenger_wins_against_invalid_state_root
-        assert true "composite #232 theorem API stable"
-    }
-  , -- ===== Game-state well-shaped =====
-    { name := "challenger turn + single-step range is well-shaped"
+  , { name := "challenger turn + single-step range is well-shaped"
     , body := do
         assert challengerRespondingGame.range.isSingleStep
           "range is single-step"

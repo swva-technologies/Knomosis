@@ -189,10 +189,10 @@ def tests : List TestCase :=
     , body := do
         let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState)
             (before after : List SignedAction),
-            ∃ es, replayWith cfg.verify cfg.deploymentId cfg.policy genesis
-                (runtimeLog cfg ⟨0, genesis⟩ zeroHash before) cfg.pricing = .ok es ∧
+            ∃ cs, replayWith cfg.verify cfg.deploymentId cfg.policy genesis
+                (runtimeLog cfg 0 zeroHash (.of genesis) before) cfg.pricing = .ok cs ∧
               (runtimeFold cfg
-                  ⟨(runtimeLog cfg ⟨0, genesis⟩ zeroHash before).length, es⟩ after).state =
+                  ⟨(runtimeLog cfg 0 zeroHash (.of genesis) before).length, cs.state⟩ after).state =
                 runtimeReplay cfg genesis (before ++ after) := @restart_resumes
         pure ()
     }

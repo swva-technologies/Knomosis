@@ -8,17 +8,15 @@
 -/
 
 /-
-LegalKernel.FaultProof.Honesty — single-honest-challenger
-property + timeout-absorption corollary (Workstream H WUs
-H.4.4c + H.4.4d).
+LegalKernel.FaultProof.Honesty: one honest challenger, round by round
+(Genesis Plan §12.4).
 
-**Headline theorem #232:** `honest_challenger_wins_at_termination`
-— if the L1 game terminates in a status that is not
-`inProgress`, the trust-model upgrade holds.
+  * `honest_challenger_wins_per_round`: an honest response keeps the
+    false claim inside the disputed range;
+  * `honest_challenger_wins_via_sequencer_timeout`: a sequencer that
+    stops answering loses.
 
-**Companion theorem #269:** `honest_challenger_wins_via_sequencer_timeout`
-— if the sequencer times out (the symmetric corollary), the
-challenger wins.
+What the terminal step then decides is `Settlement.lean`'s.
 
 This module states the per-round content of the two-party game only.
 The multi-round trace theorems that used to sit on top of it

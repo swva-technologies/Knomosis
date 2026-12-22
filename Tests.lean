@@ -82,7 +82,6 @@ import LegalKernel.Test.Encoding.State
 import LegalKernel.Test.Encoding.SignInput
 import LegalKernel.Test.Encoding.Disputes
 import LegalKernel.Test.Encoding.LocalPolicy
-import LegalKernel.Test.Encoding.KernelStep
 import LegalKernel.Test.AxiomFootprint
 import LegalKernel.Test.Encoding.Injectivity
 import LegalKernel.Test.LocalPolicy.LawClassification
@@ -127,6 +126,7 @@ import LegalKernel.Test.Runtime.AmmReserveSidecar
 import LegalKernel.Test.Gen.Case
 import LegalKernel.Test.Gen.Distribution
 import LegalKernel.Test.Gen.Rng
+import LegalKernel.Test.Gen.StepCorpus
 import LegalKernel.Test.Runtime.BudgetPricingSidecar
 import LegalKernel.Test.Runtime.GenesisKeySidecar
 import LegalKernel.Test.Runtime.LogConfig
@@ -181,12 +181,11 @@ import LegalKernel.Test.Bridge.CrossCheck.Goldens
 -- Workstream H — fault-proof migration test suites.
 import LegalKernel.Test.FaultProof.Cell
 import LegalKernel.Test.FaultProof.Smt
-import LegalKernel.Test.FaultProof.Commit
-import LegalKernel.Test.FaultProof.AmmCommit
+import LegalKernel.Test.FaultProof.StateRoot
 import LegalKernel.Test.FaultProof.StateCells
 import LegalKernel.Test.FaultProof.ActionsRoot
-import LegalKernel.Test.FaultProof.SmtInjective
 import LegalKernel.Test.FaultProof.StateCellsInjective
+import LegalKernel.Test.FaultProof.StateTree
 import LegalKernel.Test.FaultProof.CellWrites
 import LegalKernel.Test.FaultProof.Frontier
 import LegalKernel.Test.Bridge.CrossCheck.MultiProof
@@ -195,7 +194,6 @@ import LegalKernel.Test.FaultProof.MultiProof
 import LegalKernel.Test.FaultProof.HashGeneric
 import LegalKernel.Test.FaultProof.StepWriteSets
 import LegalKernel.Test.FaultProof.Terminate
-import LegalKernel.Test.FaultProof.SubStep
 import LegalKernel.Test.FaultProof.BoundsReachable
 import LegalKernel.Test.FaultProof.Step
 import LegalKernel.Test.FaultProof.Game
@@ -203,12 +201,8 @@ import LegalKernel.Test.FaultProof.LawClassification
 import LegalKernel.Test.FaultProof.Encoding
 import LegalKernel.Test.FaultProof.EventEmission
 import LegalKernel.Test.FaultProof.Witness
-import LegalKernel.Test.FaultProof.Verify
-import LegalKernel.Test.FaultProof.Trust
-import LegalKernel.Test.FaultProof.EncodeInjectivity
 import LegalKernel.Test.FaultProof.AbsentCellCreation
 import LegalKernel.Test.FaultProof.GameTransitionEdgeCases
-import LegalKernel.Test.FaultProof.Transcript
 import LegalKernel.Test.FaultProof.Coherence
 import LegalKernel.Test.FaultProof.Settlement
 import LegalKernel.Test.FaultProof.MigrationFreeze
@@ -217,7 +211,6 @@ import LegalKernel.Test.Bridge.CrossCheck.BisectionGame
 import LegalKernel.Test.Bridge.CrossCheck.FaultProofScenarios
 import LegalKernel.Test.Bridge.CrossCheck.CellKey
 import LegalKernel.Test.Bridge.CrossCheck.PolicyTable
-import LegalKernel.Test.Bridge.CrossCheck.SmtCellProof
 import LegalKernel.Test.Bridge.CrossCheck.ObserverGameTraces
 import LegalKernel.Test.Properties.FaultProof
 import LegalKernel.Test.Properties.FaultProofExtended
@@ -243,9 +236,9 @@ open LegalKernel.Test
 -- clearer and the bump is harmless.
 set_option maxRecDepth 2048
 
-/-- Test-driver entry point.  Returns `0` when every suite passes,
-    `1` when any test fails. -/
-def main : IO UInt32 := do
+/-- Run every suite.  Returns `0` when they all pass, `1` when any test
+    fails. -/
+def runSuites : IO UInt32 := do
   let mut failed : Nat := 0
   failed := failed + (← runAll "kernel"             KernelTests.tests)
   failed := failed + (← runAll "rbmap"              RBMapLemmasTests.tests)
@@ -290,8 +283,6 @@ def main : IO UInt32 := do
                                     Encoding.LocalPolicyTests.tests)
   failed := failed + (← runAll "axiom-footprint"
                                     AxiomFootprint.tests)
-  failed := failed + (← runAll "encoding-kernelstep"
-                                    Encoding.KernelStepTests.tests)
   failed := failed + (← runAll "encoding-injectivity"
                                     Encoding.InjectivityTests.tests)
   failed := failed + (← runAll "localpolicy-lawclass"
@@ -354,6 +345,7 @@ def main : IO UInt32 := do
   failed := failed + (← runAll "runtime-amm-reserve-sidecar"
                                     Runtime.AmmReserveSidecarTests.tests)
   failed := failed + (← runAll "gen-distribution"  Gen.DistributionTests.tests)
+  failed := failed + (← runAll "gen-step-corpus"   Gen.StepCorpus.tests)
   failed := failed + (← runAll "runtime-budget-pricing-sidecar"
                                     Runtime.BudgetPricingSidecarTests.tests)
   failed := failed + (← runAll "runtime-genesis-key-sidecar"
@@ -464,18 +456,16 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.Cell.tests)
   failed := failed + (← runAll "faultproof-smt"
                                     LegalKernel.Test.FaultProof.Smt.tests)
-  failed := failed + (← runAll "faultproof-commit"
-                                    LegalKernel.Test.FaultProof.Commit.tests)
-  failed := failed + (← runAll "faultproof-amm-commit"
-                                    LegalKernel.Test.FaultProof.AmmCommit.tests)
+  failed := failed + (← runAll "faultproof-state-root"
+                                    LegalKernel.Test.FaultProof.StateRoot.tests)
   failed := failed + (← runAll "faultproof-state-cells"
                                     LegalKernel.Test.FaultProof.StateCells.tests)
   failed := failed + (← runAll "faultproof-actions-root"
                                     LegalKernel.Test.FaultProof.ActionsRoot.tests)
-  failed := failed + (← runAll "faultproof-smt-injective"
-                                    LegalKernel.Test.FaultProof.SmtInjective.tests)
   failed := failed + (← runAll "faultproof-state-cells-injective"
                             LegalKernel.Test.FaultProof.StateCellsInjective.tests)
+  failed := failed + (← runAll "faultproof-state-tree"
+                                    LegalKernel.Test.FaultProof.StateTree.tests)
   failed := failed + (← runAll "faultproof-cell-writes"
                                     LegalKernel.Test.FaultProof.CellWrites.tests)
   failed := failed + (← runAll "faultproof-frontier"
@@ -492,8 +482,6 @@ def main : IO UInt32 := do
                                 LegalKernel.Test.FaultProof.StepWriteSets.tests)
   failed := failed + (← runAll "faultproof-terminate"
                                     LegalKernel.Test.FaultProof.Terminate.tests)
-  failed := failed + (← runAll "faultproof-substep"
-                                    LegalKernel.Test.FaultProof.SubStep.tests)
   failed := failed + (← runAll "faultproof-bounds-reachable"
                                     LegalKernel.Test.FaultProof.BoundsReachable.tests)
   failed := failed + (← runAll "faultproof-step"
@@ -508,18 +496,10 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.EventEmission.tests)
   failed := failed + (← runAll "faultproof-witness"
                                     LegalKernel.Test.FaultProof.Witness.tests)
-  failed := failed + (← runAll "faultproof-verify"
-                                    LegalKernel.Test.FaultProof.Verify.tests)
-  failed := failed + (← runAll "faultproof-trust"
-                                    LegalKernel.Test.FaultProof.Trust.tests)
-  failed := failed + (← runAll "faultproof-encode-injectivity"
-                                    LegalKernel.Test.FaultProof.EncodeInjectivity.tests)
   failed := failed + (← runAll "faultproof-absent-cell-creation"
                                     LegalKernel.Test.FaultProof.AbsentCellCreation.tests)
   failed := failed + (← runAll "faultproof-game-transition-edge-cases"
                                     LegalKernel.Test.FaultProof.GameTransitionEdgeCases.tests)
-  failed := failed + (← runAll "faultproof-transcript"
-                                    LegalKernel.Test.FaultProof.Transcript.tests)
   failed := failed + (← runAll "faultproof-coherence"
                                     LegalKernel.Test.FaultProof.Coherence.tests)
   failed := failed + (← runAll "faultproof-settlement"
@@ -536,8 +516,6 @@ def main : IO UInt32 := do
                                     Bridge.CrossCheck.CellKey.tests)
   failed := failed + (← runAll "crosscheck-policy-table"
                                     Bridge.CrossCheck.PolicyTableCorpus.tests)
-  failed := failed + (← runAll "crosscheck-smt-cell-proof"
-                                    Bridge.CrossCheck.SmtCellProof.tests)
   failed := failed + (← runAll "crosscheck-observer-game-traces"
                                     Bridge.CrossCheck.ObserverGameTraces.tests)
   failed := failed + (← runAll "property-faultproof"
@@ -571,3 +549,13 @@ def main : IO UInt32 := do
   else
     IO.println s!"{failed} TESTS FAILED"
     pure 1
+
+/-- Test-driver entry point: every suite, or
+    `step-corpus SEED COUNT PATH`, which writes the generated
+    step-verifier corpus for the Solidity consumer. -/
+def main : List String → IO UInt32
+  | ["step-corpus", seed, count, path] =>
+    match seed.toNat?, count.toNat? with
+    | some s, some n => Gen.StepCorpus.write s n path
+    | _, _           => do IO.eprintln "step-corpus: SEED and COUNT are numbers"; pure 1
+  | _ => runSuites

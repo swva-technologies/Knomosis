@@ -5,10 +5,8 @@
 pragma solidity 0.8.36;
 
 import {CBEEncode} from "../lib/CBEEncode.sol";
-import {SmtCellVerifier} from "../lib/SmtCellVerifier.sol";
 import {SmtMultiVerifier} from "../lib/SmtMultiVerifier.sol";
 import {StepPlan} from "../lib/StepPlan.sol";
-import {StepVMMerkle} from "../lib/StepVMMerkle.sol";
 import {StepWrites} from "../lib/StepWrites.sol";
 
 /// @title KnomosisStepVMRoot
@@ -69,17 +67,8 @@ contract KnomosisStepVMRoot {
     /// @notice One opened cell in a MULTIPROOF bundle: its identity and
     ///         its PRE-state value, and no proof of its own.
     ///
-    /// @dev    The whole difference from the retired `CellOpening` is
-    ///         the missing `proofData`.  Under a multiproof every cell is opened
-    ///         against the SAME root, so the openings share one sibling
-    ///         list and a per-cell path would be redundant; and because
-    ///         a cell appears exactly once, `preValue` is unambiguously
-    ///         the pre-state's rather than "the running state's, which
-    ///         is the pre-state's only for the first write".
-    ///
-    ///         `preValue` is no more trusted here than there: it enters
-    ///         the PRE-side fold, which must reproduce the submitted
-    ///         pre-root, so a lie moves the aggregate off it.
+    /// @dev    `preValue` is not trusted: it enters the walk that has to
+    ///         reproduce the pre-state root.
     struct OpenedCell {
         /// @dev The cell-kind discriminator (0..14).
         uint8 cellKind;
@@ -112,11 +101,8 @@ contract KnomosisStepVMRoot {
     uint8 internal constant CELL_EPOCH_BUDGET = 13;
 
     /// @notice Maximum opened cells in one step's frontier.
-    /// @dev    Checked against the write set itself by
-    ///         [`widestFrontier`] rather than restated: the cap must
-    ///         exceed the widest write set any adjudicable variant
-    ///         produces, plus the budget-policy cell.
-    uint256 public constant MAX_CELL_OPENINGS = 32;
+    uint256 public constant MAX_CELL_OPENINGS =
+        SmtMultiVerifier.MAX_OPENED_CELLS;
 
     /// @notice The highest frozen `Action` dispatcher index.
     ///
@@ -129,6 +115,10 @@ contract KnomosisStepVMRoot {
     ///         annotating it as safe.
     uint8 internal constant MAX_ACTION_KIND = 25;
 
+    /// @notice The size of a compressed secp256k1 key, the one length a
+    ///         registered key may have.  Mirrors `compressedKeySize`.
+    uint256 internal constant COMPRESSED_KEY_SIZE = 33;
+
     /// @notice Field-buffer length `widestFrontier` probes with —
     ///         comfortably past the longest layout `actionFieldsForL1`
     ///         produces (`depositWithFee`'s 136 bytes, Workstream SB).
@@ -137,9 +127,6 @@ contract KnomosisStepVMRoot {
     /// @notice The frontier names a cell the write set does not, at a
     ///         position where only a write set cell can appear.
     error WriteSetMismatch(uint256 index);
-
-    /// @notice The frontier exceeds `MAX_CELL_OPENINGS`.
-    error TooManyCellOpenings(uint256 count);
 
     /// @notice A cell the step's frontier requires is not opened.
     /// @param  index the write-set position, or `type(uint256).max`
@@ -159,24 +146,15 @@ contract KnomosisStepVMRoot {
 
     /// @notice Deploy-time self-check, called by the deploy scripts.
     ///
-    /// @dev    The two constants a bundle is bounded by, asserted
-    ///         against their derivations rather than restated: the
-    ///         opening cap is the tree's exact geometry (a bitmask plus
-    ///         one sibling per level), and the bundle cap has to exceed
-    ///         the largest write set any adjudicable variant produces —
-    ///         `depositWithFee`'s six.  A build whose caps drifted
-    ///         below either would reject honest bundles, which on a
-    ///         terminal step costs the responsible party the game.
+    /// @dev    The cap has to exceed the widest frontier any adjudicable
+    ///         variant produces, doubled: each opened cell can bring one
+    ///         witness.  A cap below that would refuse honest bundles,
+    ///         which on a terminal step costs the responsible party the
+    ///         game.  The width is asked of the write set itself.
     function assertConsistent() external view {
-        // Re-derived, not restated.  The bound used to be the literal
-        // `>= 6`, which is a claim about `deriveWriteSet` written down
-        // somewhere `deriveWriteSet` cannot contradict — so a variant
-        // whose write set grew would pass the check and reject honest
-        // bundles at runtime, which on a terminal step costs the
-        // responsible party the game by timeout.  This asks the write
-        // set itself, over every adjudicable kind.
         require(
-            MAX_CELL_OPENINGS >= this.widestFrontier(new bytes(PROBE_FIELD_BYTES)),
+            SmtMultiVerifier.MAX_OPENED_CELLS
+                >= 2 * this.widestFrontier(new bytes(PROBE_FIELD_BYTES)),
             "CellOpeningCapTooLow"
         );
     }
@@ -220,9 +198,7 @@ contract KnomosisStepVMRoot {
     /// @notice Execute one kernel step against a DEDUPLICATING PRE-ROOT
     ///         MULTIPROOF and return the post-state root.
     ///
-    /// @dev    The same adjudication as `executeStepToRoot`, opened the
-    ///         other way.  Four differences, each a property rather
-    ///         than an optimisation:
+    /// @dev    Four properties of opening every cell against one root:
     ///
     ///           * **One root check, not `m`.**  Every cell is opened
     ///             against the pre-root, and the aggregate PRE fold is
@@ -238,10 +214,8 @@ contract KnomosisStepVMRoot {
     ///             ascent after the sort is the distinctness check, so
     ///             a bundle carrying one cell twice fails before any
     ///             hashing.
-    ///           * **The wire's shape is derived from the key set**
-    ///             (`SmtMultiVerifier.requireShape`), so a short proof
-    ///             is refused rather than padded out with a placeholder
-    ///             hash and walked to some other root.
+    ///           * **The proof's shape is derived from the key set**,
+    ///             so a proof of any other shape is refused.
     ///
     ///         The budget-policy cell is in the frontier like the rest:
     ///         `l2LogIndex` may open a new epoch, which writes it.
@@ -253,11 +227,10 @@ contract KnomosisStepVMRoot {
     /// @param actionKind   the frozen `Action` dispatcher index.
     /// @param actionFields the variant's L1 field bytes.
     /// @param signer       the action's signer.
-    /// @param l2LogIndex   the log index this step produces.
+    /// @param l2LogIndex   the disputed entry's log index.
     /// @param opened       the frontier: the written cells plus the
     ///                     budget policy, deduplicated, in ANY order.
-    /// @param gapMask      one bit per gap, LSB-first within each byte.
-    /// @param siblings     the packed non-canonical-empty siblings.
+    /// @param proof        their proof against `preStateRoot`.
     /// @return postStateRoot the root the merged fold reaches.
     function executeStepToRootMulti(
         bytes32 preStateRoot,
@@ -266,16 +239,8 @@ contract KnomosisStepVMRoot {
         uint64 signer,
         uint256 l2LogIndex,
         OpenedCell[] calldata opened,
-        bytes calldata gapMask,
-        bytes calldata siblings
+        SmtMultiVerifier.Proof calldata proof
     ) external pure returns (bytes32 postStateRoot) {
-        if (opened.length > MAX_CELL_OPENINGS) {
-            revert TooManyCellOpenings(opened.length);
-        }
-        if (!StepWrites.isAdjudicable(actionKind)) {
-            revert StepWrites.ActionNotAdjudicable(actionKind);
-        }
-
         // 1. The write set, re-derived.  `nextWdIdPre` comes from the
         //    bundle for the same reason as in the chained path — it
         //    names WHICH pending cell `withdraw` writes — and a lie
@@ -291,18 +256,13 @@ contract KnomosisStepVMRoot {
         //    ascent enforced inside the walk is set equality.
         _requireFrontier(cells, opened);
 
-        // 3. Path order, and the leaves on both sides.
-        (uint256[] memory sorted, bytes32[] memory preLeaves,
-         bytes32[] memory postLeaves) =
-            _multiLeaves(cells, opened, actionKind, actionFields, signer, l2LogIndex);
-
-        // 4. One merged walk producing both roots: the siblings are
-        //    sub-trees holding no opened cell, so the writes cannot
-        //    move them and both folds share them.
+        // 3. One merged walk producing both roots.  Every sibling is the
+        //    root of a subtree holding no opened cell, so the writes
+        //    cannot move it and both sides share the proof.
         bytes32 preRoot;
-        (preRoot, postStateRoot) = SmtMultiVerifier.multiWalkPair(
-            sorted, preLeaves, postLeaves, gapMask, siblings,
-            SmtCellVerifier.precomputeEmptySubtreeHashes()
+        (preRoot, postStateRoot) = SmtMultiVerifier.roots(
+            _leaves(cells, opened, actionKind, actionFields, signer, l2LogIndex),
+            proof
         );
         if (preRoot != preStateRoot) revert PreRootMismatch(preStateRoot, preRoot);
     }
@@ -409,80 +369,78 @@ contract KnomosisStepVMRoot {
         }
     }
 
-    /// @dev Sort the opened cells into path order and build both sides'
-    ///      leaves.
-    ///
-    ///      An insertion sort over the path indices: `m <= 8` on every
-    ///      adjudicable variant, so it is ~28 comparisons at the
-    ///      realistic size and bounded by `MAX_CELL_OPENINGS` above.
-    ///      The sort is what makes the wire order-free — the caller may
-    ///      submit the frontier however it likes, and the walk still
-    ///      sees the one order the tree defines.
-    function _multiLeaves(
+    /// @dev Each opened cell's leaf before and after the step.
+    function _leaves(
         StepWrites.Cell[] memory cells,
         OpenedCell[] calldata opened,
         uint8 actionKind,
         bytes calldata actionFields,
         uint64 signer,
         uint256 l2LogIndex
-    )
-        private
-        pure
-        returns (
-            uint256[] memory sorted,
-            bytes32[] memory preLeaves,
-            bytes32[] memory postLeaves
-        )
-    {
+    ) private pure returns (SmtMultiVerifier.Cell[] memory leaves) {
         uint256 m = opened.length;
-        sorted = new uint256[](m);
-        preLeaves = new bytes32[](m);
-        postLeaves = new bytes32[](m);
-        uint256[] memory order = new uint256[](m);
-
-        for (uint256 i = 0; i < m; i++) {
-            sorted[i] = SmtMultiVerifier.pathIndex(
-                StepVMMerkle.deriveCellSmtKey(
-                    opened[i].cellKind, opened[i].keyA, opened[i].keyB));
-            order[i] = i;
-        }
-        for (uint256 i = 1; i < m; i++) {
-            uint256 key = sorted[i];
-            uint256 pos = order[i];
-            uint256 j = i;
-            while (j > 0 && sorted[j - 1] > key) {
-                sorted[j] = sorted[j - 1];
-                order[j] = order[j - 1];
-                j--;
-            }
-            sorted[j] = key;
-            order[j] = pos;
-        }
-
+        leaves = new SmtMultiVerifier.Cell[](m);
         bytes memory policyValue =
             _openedValue(opened, CELL_BUDGET_POLICY, 0, 0);
-        StepPlan.Plan memory plan =
-            _planMulti(actionKind, actionFields, signer, cells, opened);
+        StepPlan.Plan memory plan;
+        (plan.grants, plan.grantRecipient, plan.grantAmount, plan.refundExtra) =
+            StepPlan.planGrant(actionKind, actionFields, signer);
+        bool fits = _writesFit(
+            actionKind, actionFields, l2LogIndex, opened, policyValue, plan);
+        if (fits) _planMulti(plan, actionKind, actionFields, signer, cells, opened);
 
-        for (uint256 p = 0; p < m; p++) {
-            uint256 i = order[p];
-            bytes32 smtKey = StepVMMerkle.deriveCellSmtKey(
-                opened[i].cellKind, opened[i].keyA, opened[i].keyB);
-            preLeaves[p] = StepVMMerkle.cellLeafHash(
-                StepWrites.isCanonicallyAbsent(opened[i].cellKind, opened[i].preValue),
-                _leafPreimage(smtKey, opened[i].preValue)
-            );
-            bytes memory newValue = _deriveValueMulti(
-                i, cells, opened, actionKind, actionFields,
-                signer, l2LogIndex, policyValue, plan);
-            postLeaves[p] = StepVMMerkle.cellLeafHash(
-                StepWrites.isCanonicallyAbsent(opened[i].cellKind, newValue),
-                _leafPreimage(smtKey, newValue)
-            );
+        for (uint256 i = 0; i < m; i++) {
+            uint8 kind = opened[i].cellKind;
+            bytes32 key = StepWrites.cellKey(kind, opened[i].keyA, opened[i].keyB);
+            bytes memory newValue = fits
+                ? _deriveValueMulti(
+                    i, cells, opened, actionKind, actionFields,
+                    signer, l2LogIndex, policyValue, plan)
+                : opened[i].preValue;
+            leaves[i] = SmtMultiVerifier.Cell({
+                path: SmtMultiVerifier.pathIndex(key),
+                pre: StepWrites.cellLeaf(kind, key, opened[i].preValue),
+                post: StepWrites.cellLeaf(kind, key, newValue)
+            });
         }
     }
 
-    /// @dev The per-variant plan, over PRE-STATE balance values read BY
+    /// @dev Whether every field the action writes stays under the
+    ///      fixed-width head it is encoded with.  Where one does not, the
+    ///      whole step is a no-op, nonce and budget included: the runtime
+    ///      refuses the action, so no honest log holds it.
+    ///
+    ///      Mirrors `Authority.widthGateAt`.  Its remaining conjunct,
+    ///      `Action.fieldsBounded`, needs no check here: `actionFields`
+    ///      reads each field at its head's own width.
+    function _writesFit(
+        uint8 actionKind,
+        bytes calldata actionFields,
+        uint256 l2LogIndex,
+        OpenedCell[] calldata opened,
+        bytes memory policyValue,
+        StepPlan.Plan memory plan
+    ) private pure returns (bool) {
+        // Read first, so that a malformed policy is refused whatever the
+        // action is.
+        StepWrites.BudgetPolicy memory policy =
+            StepWrites.budgetPolicyAt(policyValue, l2LogIndex);
+        // replaceKey, registerIdentity: an actor id, then the key.
+        if (actionKind == 4 || actionKind == 12) {
+            return actionFields.length == 8 + COMPRESSED_KEY_SIZE;
+        }
+        if (actionKind == 14) {
+            return _nextWdIdPreMulti(opened) < type(uint64).max;
+        }
+        if (!plan.grants) return true;
+        return StepWrites.currentBudget(
+            policy,
+            StepWrites.decodeActorBudget(
+                _openedValue(opened, CELL_EPOCH_BUDGET, plan.grantRecipient, 0))
+        ) + plan.grantAmount <= type(uint64).max;
+    }
+
+    /// @dev The plan's balances, over PRE-STATE balance values read BY
     ///      CELL.  Positions 0..3 of the WRITE SET are the balance
     ///      cells the plan's four slots belong to — position 3 exists
     ///      only for `reserveSwap` (kind 25), the four-balance-cell
@@ -490,12 +448,13 @@ contract KnomosisStepVMRoot {
     ///      three-leg split (kind 19, Workstream SB); every other
     ///      kind's plan is the familiar pair plus pass-through.
     function _planMulti(
+        StepPlan.Plan memory plan,
         uint8 actionKind,
         bytes calldata actionFields,
         uint64 signer,
         StepWrites.Cell[] memory cells,
         OpenedCell[] calldata opened
-    ) private pure returns (StepPlan.Plan memory plan) {
+    ) private pure {
         uint256 pre0 = _balancePreAt(cells, opened, 0);
         uint256 pre1 = _balancePreAt(cells, opened, 1);
         uint256 pre2 = _balancePreAt(cells, opened, 2);
@@ -503,8 +462,6 @@ contract KnomosisStepVMRoot {
         (plan.newBal0, plan.newBal1, plan.newBal2, plan.newBal3) =
             StepPlan.planBalances4(
                 actionKind, actionFields, signer, pre0, pre1, pre2, pre3);
-        (plan.grants, plan.grantRecipient, plan.grantAmount, plan.refundExtra) =
-            StepPlan.planGrant(actionKind, actionFields, signer);
     }
 
     /// @dev Write-set position `i`'s proven pre-value when it is a
@@ -593,12 +550,7 @@ contract KnomosisStepVMRoot {
         }
         if (kind == CELL_BRIDGE_PENDING) {
             // withdraw: r @0, sender @8, amount @16 (32), then the
-            // 20-byte L1 address at @48 — the address moved with the
-            // amount, so the length floor moves from 52 to 68.
-            if (actionFields.length < 68) {
-                revert StepWrites.ActionFieldsTooShort(
-                    actionKind, actionFields.length);
-            }
+            // 20-byte L1 address at @48.
             // The withdrawal id is the CELL KEY.  It is the
             // verifier's own — `deriveWriteSet` builds this cell from
             // the proven `.bridgeNextWdId` value, and the frontier is
@@ -613,22 +565,6 @@ contract KnomosisStepVMRoot {
             );
         }
         return StepWrites.deriveNextWdIdCellValue(opened[i].preValue);
-    }
-
-    /// @dev The leaf preimage Lean hashes:
-    ///      `encodeAsBytes key ++ encodeAsBytes value`, which is two
-    ///      CBE byte-strings.  Both heads are present even for an empty
-    ///      payload, so a present-empty value stays distinguishable
-    ///      from an absent one.
-    function _leafPreimage(bytes32 smtKey, bytes memory value)
-        private
-        pure
-        returns (bytes memory)
-    {
-        return bytes.concat(
-            CBEEncode.bytesValue(abi.encodePacked(smtKey)),
-            CBEEncode.bytesValue(value)
-        );
     }
 
     /// @dev The consumed-deposit record.  `deposit` is the degenerate

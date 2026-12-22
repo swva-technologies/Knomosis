@@ -6,11 +6,9 @@ import {KnomosisFaultProofGame} from "src/contracts/KnomosisFaultProofGame.sol";
 import {CrossCheckFramework} from "./CrossCheck/Framework.t.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {ActionsRoot} from "src/lib/ActionsRoot.sol";
-import {CBEEncode} from "src/lib/CBEEncode.sol";
 import {LogChain} from "src/lib/LogChain.sol";
-import {SmtCellVerifier} from "src/lib/SmtCellVerifier.sol";
+import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {Secp256k1} from "src/lib/Secp256k1.sol";
-import {SignInput} from "src/lib/SignInput.sol";
 import {SignedActionProbe} from "./utils/SignedActionProbe.sol";
 
 /// @notice A mock state-root submission contract used by the
@@ -182,40 +180,50 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
     bytes32 private LOW_ROOT;
 
     /// @dev The corpus probe this suite adjudicates:
-    ///      `multiProofGoldens[0]`, a `transfer`.  Its `l2LogIndex` is
-    ///      0 while the game passes `g.high.idx` (at least 1, since
-    ///      `lowLogIndex < disputedLogIndex`); that is sound for every
-    ///      variant except `withdraw`, whose pending-withdrawal record
-    ///      is the only thing that reads the index.  `withdraw` is
-    ///      adjudicated by `CrossCheck/StepVMRootMulti.t.sol`, which
-    ///      drives the step VM directly and uses the probe's own index.
+    ///      `multiProofGoldens[0]`, a `transfer` at log index 0, which
+    ///      is the index the game runs a `[0, 1]` range at.
     uint8 private probeKind;
     bytes private probeFields;
     uint64 private probeSigner;
     bytes32 private probePostRoot;
     KnomosisStepVMRoot.OpenedCell[] private probeCells;
-    bytes private probeGapMask;
-    bytes private probeSiblings;
+    SmtMultiVerifier.Proof private probeProof;
     /// @dev F-A: the probe signer's pre-state nonce (what the L2
     ///      admission gate accepts a signature over) and the registry
     ///      cell + its opening against the pre-root, which the game
     ///      resolves the signer's public key from.
     uint64 private probeSignerNonce;
+    /// @notice The probe action's REAL 65-byte wire signature
+    ///         `(r ‖ s ‖ v)`, signed by the key the corpus's
+    ///         pre-state registers for the probe signer.
+    ///
+    /// @dev    The leaf HASHES the signature (SB ruling R7) and the
+    ///         F-A gate VERIFIES it, so the honest path needs a
+    ///         genuine one: a placeholder would make the disputed
+    ///         entry inadmissible, which is the separately-tested
+    ///         invalid-signature verdict rather than the honest
+    ///         defence.  The same bytes must appear at seed time and
+    ///         terminate time — the binding
+    ///         `test_terminate_rejects_a_substituted_signature`
+    ///         exercises.
+    ///         Signed once in the setup: signing makes an external call,
+    ///         which would use up a pending `vm.prank`.
+    bytes private probeSig;
     bytes private probeRegistryValue;
-    bytes private probeRegistryProof;
+    SmtMultiVerifier.Proof private probeRegistryProof;
 
-    /// @dev The corpus's `transferUnregistered` probe: the SAME
-    ///      transfer over a pre-state whose registry holds nothing
-    ///      for the signer.  Its registry cell opens as ABSENT, so
-    ///      the absence is proven against the root rather than
-    ///      asserted by the test.
-    bytes32 private unregLowRoot;
-    bytes32 private unregPostRoot;
-    KnomosisStepVMRoot.OpenedCell[] private unregCells;
-    bytes private unregGapMask;
-    bytes private unregSiblings;
-    bytes private unregRegistryValue;
-    bytes private unregRegistryProof;
+    /// @dev One `multiProofGoldens` entry of the corpus, as calldata for
+    ///      a terminal step.
+    struct Probe {
+        bytes32 lowRoot;
+        bytes32 publishedPostRoot;
+        uint8 kind;
+        bytes fields;
+        KnomosisStepVMRoot.OpenedCell[] cells;
+        SmtMultiVerifier.Proof proof;
+        bytes registryValue;
+        SmtMultiVerifier.Proof registryProof;
+    }
 
     /// @dev Load the probe from the MULTIPROOF column.  A real pre-root
     ///      with a real wire is the only way the honest terminal step
@@ -233,29 +241,39 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         probeFields = vm.parseJsonBytes(raw, string.concat(base, ".actionFieldsHex"));
         probeSigner =
             uint64(vm.parseJsonUint(raw, string.concat(base, ".signerNat")));
-        probeGapMask = vm.parseJsonBytes(raw, string.concat(base, ".gapMaskHex"));
-        probeSiblings = vm.parseJsonBytes(raw, string.concat(base, ".siblingsHex"));
+        probeProof = loadTreeProof(raw, string.concat(base, ".proof"));
         probeSignerNonce = uint64(
             vm.parseJsonUint(raw, string.concat(base, ".signerNonceNat")));
+        probeSig = _sigFor(probeKind, probeFields);
         probeRegistryValue =
             vm.parseJsonBytes(raw, string.concat(base, ".registryValueHex"));
-        probeRegistryProof =
-            vm.parseJsonBytes(raw, string.concat(base, ".registryProofHex"));
+        probeRegistryProof = loadTreeProof(raw, string.concat(base, ".registryProof"));
         uint256 n = vm.parseJsonUint(raw, string.concat(base, ".cellCount"));
         for (uint256 i = 0; i < n; i++) {
-            string memory c = string.concat(base, ".cells[", vm.toString(i), "]");
-            probeCells.push(KnomosisStepVMRoot.OpenedCell({
-                cellKind: uint8(vm.parseJsonUint(raw, string.concat(c, ".cellKind"))),
-                keyA: vm.parseJsonUint(raw, string.concat(c, ".keyA")),
-                keyB: vm.parseJsonUint(raw, string.concat(c, ".keyB")),
-                preValue: vm.parseJsonBytes(raw, string.concat(c, ".preValueHex"))
-            }));
+            probeCells.push(_probeCell(raw, base, i));
         }
     }
 
-    /// @dev Load the `transferUnregistered` probe by name, so the
-    ///      loader survives a corpus reordering.
-    function _loadUnregisteredProbe() private {
+    /// @dev Cell `i` of the probe at `base`.
+    function _probeCell(string memory raw, string memory base, uint256 i)
+        private
+        pure
+        returns (KnomosisStepVMRoot.OpenedCell memory cell)
+    {
+        string memory c = string.concat(base, ".cells[", vm.toString(i), "]");
+        cell.cellKind = uint8(vm.parseJsonUint(raw, string.concat(c, ".cellKind")));
+        cell.keyA = vm.parseJsonUint(raw, string.concat(c, ".keyA"));
+        cell.keyB = vm.parseJsonUint(raw, string.concat(c, ".keyB"));
+        cell.preValue = vm.parseJsonBytes(raw, string.concat(c, ".preValueHex"));
+    }
+
+    /// @dev Load a probe by name, so a corpus reordering cannot change
+    ///      what a test adjudicates.
+    function _probe(string memory variant)
+        private
+        view
+        returns (Probe memory p)
+    {
         string memory raw = readFixture("step_vm.json");
         uint256 count = vm.parseJsonUint(raw, ".multiProofGoldensCount");
         for (uint256 i = 0; i < count; i++) {
@@ -263,44 +281,28 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
                 string.concat(".multiProofGoldens[", vm.toString(i), "]");
             if (keccak256(bytes(
                     vm.parseJsonString(raw, string.concat(b, ".variant"))))
-                != keccak256("transferUnregistered")) {
+                != keccak256(bytes(variant))) {
                 continue;
             }
-            unregLowRoot =
+            p.lowRoot =
                 vm.parseJsonBytes32(raw, string.concat(b, ".preStateRootHex"));
-            unregPostRoot =
-                vm.parseJsonBytes32(raw, string.concat(b, ".postStateRootHex"));
-            unregGapMask = vm.parseJsonBytes(raw, string.concat(b, ".gapMaskHex"));
-            unregSiblings = vm.parseJsonBytes(raw, string.concat(b, ".siblingsHex"));
-            unregRegistryValue =
+            p.publishedPostRoot =
+                vm.parseJsonBytes32(raw, string.concat(b, ".publishedPostRootHex"));
+            p.kind =
+                uint8(vm.parseJsonUint(raw, string.concat(b, ".actionKindByte")));
+            p.fields = vm.parseJsonBytes(raw, string.concat(b, ".actionFieldsHex"));
+            p.proof = loadTreeProof(raw, string.concat(b, ".proof"));
+            p.registryValue =
                 vm.parseJsonBytes(raw, string.concat(b, ".registryValueHex"));
-            unregRegistryProof =
-                vm.parseJsonBytes(raw, string.concat(b, ".registryProofHex"));
-            uint256 m = vm.parseJsonUint(raw, string.concat(b, ".cellCount"));
-            for (uint256 j = 0; j < m; j++) {
-                string memory c =
-                    string.concat(b, ".cells[", vm.toString(j), "]");
-                unregCells.push(KnomosisStepVMRoot.OpenedCell({
-                    cellKind:
-                        uint8(vm.parseJsonUint(raw, string.concat(c, ".cellKind"))),
-                    keyA: vm.parseJsonUint(raw, string.concat(c, ".keyA")),
-                    keyB: vm.parseJsonUint(raw, string.concat(c, ".keyB")),
-                    preValue: vm.parseJsonBytes(raw, string.concat(c, ".preValueHex"))
-                }));
+            p.registryProof = loadTreeProof(raw, string.concat(b, ".registryProof"));
+            p.cells = new KnomosisStepVMRoot.OpenedCell[](
+                vm.parseJsonUint(raw, string.concat(b, ".cellCount")));
+            for (uint256 j = 0; j < p.cells.length; j++) {
+                p.cells[j] = _probeCell(raw, b, j);
             }
-            return;
+            return p;
         }
-        revert("transferUnregistered probe missing from the corpus");
-    }
-
-    /// @dev The unregistered probe's frontier, as a memory array.
-    function _unregCells()
-        private
-        view
-        returns (KnomosisStepVMRoot.OpenedCell[] memory out)
-    {
-        out = new KnomosisStepVMRoot.OpenedCell[](unregCells.length);
-        for (uint256 i = 0; i < out.length; i++) out[i] = unregCells[i];
+        revert(string.concat(variant, " probe missing from the corpus"));
     }
 
     /// @dev The probe's frontier, as a memory array for the call.
@@ -327,7 +329,6 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
     function setUp() public {
         stepVM = new KnomosisStepVMRoot();
         _loadProbe();
-        _loadUnregisteredProbe();
         mockStateRootSubmission = new MockStateRootSubmissionForGame();
         mockStateRootSubmission.setDeploymentId(DEPLOYMENT_ID);
         stateRootSubmission = address(mockStateRootSubmission);
@@ -408,7 +409,7 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
             bytes32(0),
             _singleLeafActionsRoot(
                 0,
-                _actionLeafCommit(actionKind, signer, actionFields, _testSig())),
+                _actionLeafCommit(actionKind, signer, actionFields, probeSig)),
             0);
     }
 
@@ -448,11 +449,9 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         view
         returns (bytes memory)
     {
-        bytes32 digest = SignInput.signingDigest(
-            actionKind, actionFields, probeSigner, probeSignerNonce,
-            abi.encodePacked(DEPLOYMENT_ID));
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(uint256(0xBADBEEF), digest);
-        return abi.encodePacked(r, s, v);
+        return signActionWith(
+            0xBADBEEF, actionKind, actionFields, probeSigner, probeSignerNonce,
+            DEPLOYMENT_ID);
     }
 
     /// @dev The high-s mate `(r, n − s)` of a canonical signature,
@@ -735,23 +734,6 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
 
     /* -------- terminateOnSingleStep (end-to-end adjudication) -------- */
 
-    /// @notice The probe action's REAL 65-byte wire signature
-    ///         `(r ‖ s ‖ v)`, signed by the key the corpus's
-    ///         pre-state registers for the probe signer.
-    ///
-    /// @dev    The leaf HASHES the signature (SB ruling R7) and the
-    ///         F-A gate VERIFIES it, so the honest path needs a
-    ///         genuine one: a placeholder would make the disputed
-    ///         entry inadmissible, which is the separately-tested
-    ///         invalid-signature verdict rather than the honest
-    ///         defence.  The same bytes must appear at seed time and
-    ///         terminate time — the binding
-    ///         `test_terminate_rejects_a_substituted_signature`
-    ///         exercises.
-    function _testSig() internal view returns (bytes memory) {
-        return _sigFor(probeKind, probeFields);
-    }
-
     /// @notice The real wire signature for an arbitrary
     ///         `(kind, fields)` pair under the probe's signer, nonce
     ///         and deployment id — what the F-A gate at terminate
@@ -782,42 +764,6 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
             abi.encodePacked(actionKind, signer, actionFields, actionSig));
     }
 
-    /// @notice The actions root of a SINGLE-entry batch: the cell-SMT
-    ///         family tree with exactly one leaf, at
-    ///         `actionKey(actionIdx)`.  Every sibling on the path is
-    ///         the canonical empty sub-tree, so the matching inclusion
-    ///         proof is `_singleEntryProof()`.
-    ///
-    /// @dev    A deliberate second spelling of the walk
-    ///         `ActionsRoot.verifyActionInclusion` performs, so the
-    ///         seeded root cross-checks the library rather than being
-    ///         produced by it.
-    function _singleLeafActionsRoot(uint64 actionIdx, bytes32 leafCommit)
-        internal
-        pure
-        returns (bytes32 root)
-    {
-        bytes memory keyBytes =
-            abi.encodePacked(ActionsRoot.actionKey(actionIdx));
-        root = keccak256(bytes.concat(
-            CBEEncode.bytesValue(keyBytes),
-            CBEEncode.bytesValue(abi.encodePacked(leafCommit))));
-        bytes32[256] memory empties =
-            SmtCellVerifier.precomputeEmptySubtreeHashes();
-        for (uint256 d = 0; d < 256; d++) {
-            root = SmtCellVerifier.readKeyBitMSBFirst(keyBytes, d) == 1
-                ? keccak256(abi.encodePacked(empties[d], root))
-                : keccak256(abi.encodePacked(root, empties[d]));
-        }
-    }
-
-    /// @notice The inclusion proof of the only entry in a single-leaf
-    ///         batch tree: a 32-byte all-zero bitmask and no siblings —
-    ///         every level's sibling is the canonical empty sub-tree.
-    function _singleEntryProof() internal pure returns (bytes memory) {
-        return new bytes(32);
-    }
-
     /// @notice CRITICAL SECURITY TEST (audit 21 — closes the systemic
     ///         adjudication-path coverage gap AND end-to-end-verifies
     ///         BOTH the low-anchor fix (1.1) and the lock-key fix (1.2)).
@@ -844,7 +790,7 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         // terminal comparison can succeed at all.
         bytes32 honestPost = stepVM.executeStepToRootMulti(
             LOW_ROOT, kind, actionFields, stepSigner, 1,
-            _cells(), probeGapMask, probeSiblings);
+            _cells(), probeProof);
         assertEq(honestPost, probePostRoot,
             "the step VM must reach the corpus's post-root");
 
@@ -865,8 +811,8 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         vm.prank(sequencer);
         game.terminateOnSingleStep(
             gameId, kind, actionFields, stepSigner,
-            _testSig(), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            probeSig, _singleEntryProof(),
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
 
         // SequencerWon: the sequencer is CREDITED the winner's 95% share
@@ -888,6 +834,38 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         // sequencer win.
         assertTrue(mockStateRootSubmission.clearDisputedCalled(),
             "sequencer win must clear (not slash) the disputed root");
+    }
+
+    /// @notice **The step runs at the log index the L2 ran it at.**  A
+    ///         withdrawal records the index of the entry that made it, so
+    ///         a step VM run one index away reaches a different root and
+    ///         the honest sequencer loses its bond.  The entry carrying
+    ///         state `low.idx` to `low.idx + 1` is entry `low.idx`: the
+    ///         runtime applies it at that index, and its leaf opens there.
+    ///         The expected root is the corpus's published one, computed
+    ///         by Lean from the state rather than by the contract.
+    function test_terminate_withdraw_honest_sequencer_wins() public {
+        Probe memory p = _probe("withdraw");
+        assertEq(p.lowRoot, LOW_ROOT, "the probes share their pre-state");
+        bytes memory sig = _sigFor(p.kind, p.fields);
+        _seedRootForAction2(1, p.publishedPostRoot, p.kind, probeSigner,
+            p.fields, sig);
+
+        vm.prank(challenger);
+        uint256 gameId = game.initiateChallenge{value: MIN_CHALLENGE_BOND}(
+            1, bytes32(uint256(0xC1)), LOW_ROOT, 0);
+
+        vm.prank(sequencer);
+        game.terminateOnSingleStep(
+            gameId, p.kind, p.fields, probeSigner,
+            sig, _singleEntryProof(),
+            p.cells, p.proof, p.registryValue, p.registryProof);
+
+        (, , , , , , , , , , ,
+         KnomosisFaultProofGame.GameStatus status, , ,) = game.games(gameId);
+        assertEq(uint8(status),
+            uint8(KnomosisFaultProofGame.GameStatus.SequencerWon),
+            "an honest withdrawal is defensible");
     }
 
     /// @notice **The terminal step adjudicates the action the L2
@@ -928,8 +906,8 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         vm.expectRevert(KnomosisFaultProofGame.ActionNotInBatch.selector);
         game.terminateOnSingleStep(
             gameId, kind, substitutedFields, stepSigner,
-            _testSig(), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            probeSig, _singleEntryProof(),
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
 
         // ...and the bound action still terminates, so the rejection is
@@ -937,8 +915,8 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         vm.prank(sequencer);
         game.terminateOnSingleStep(
             gameId, kind, boundFields, stepSigner,
-            _testSig(), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            probeSig, _singleEntryProof(),
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
         (, , , , , , , , , , ,
          KnomosisFaultProofGame.GameStatus status, , ,) = game.games(gameId);
@@ -961,8 +939,8 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         vm.expectRevert(KnomosisFaultProofGame.ActionNotInBatch.selector);
         game.terminateOnSingleStep(
             gameId, probeKind, actionFields, probeSigner + 1,
-            _testSig(), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            probeSig, _singleEntryProof(),
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
     }
 
@@ -980,8 +958,8 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         vm.expectRevert(KnomosisFaultProofGame.ActionNotInBatch.selector);
         game.terminateOnSingleStep(
             gameId, 1 /* Mint */, actionFields, probeSigner,
-            _testSig(), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            probeSig, _singleEntryProof(),
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
     }
 
@@ -1003,22 +981,22 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
 
         // The same 65-byte width with one flipped byte: a different
         // signature is a different leaf.
-        bytes memory otherSig = _testSig();
+        bytes memory otherSig = probeSig;
         otherSig[0] = otherSig[0] ^ bytes1(uint8(0xFF));
         vm.prank(sequencer);
         vm.expectRevert(KnomosisFaultProofGame.ActionNotInBatch.selector);
         game.terminateOnSingleStep(
             gameId, probeKind, actionFields, probeSigner,
             otherSig, _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
 
         // ...and the BOUND signature still terminates.
         vm.prank(sequencer);
         game.terminateOnSingleStep(
             gameId, probeKind, actionFields, probeSigner,
-            _testSig(), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            probeSig, _singleEntryProof(),
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
         (, , , , , , , , , , ,
          KnomosisFaultProofGame.GameStatus status, , ,) = game.games(gameId);
@@ -1044,7 +1022,7 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         game.terminateOnSingleStep(
             gameId, probeKind, actionFields, probeSigner,
             new bytes(64), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
     }
 
@@ -1066,8 +1044,8 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         vm.expectRevert(KnomosisFaultProofGame.ActionNotInBatch.selector);
         game.terminateOnSingleStep(
             gameId, probeKind, actionFields, probeSigner,
-            _testSig(), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            probeSig, _singleEntryProof(),
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
     }
 
@@ -1095,8 +1073,8 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         vm.prank(sequencer);
         game.terminateOnSingleStep(
             gameId, probeKind, actionFields, probeSigner,
-            _testSig(), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            probeSig, _singleEntryProof(),
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
 
         // Pull-payment (1.3): the challenger claims its credited share.
@@ -1143,7 +1121,7 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         game.terminateOnSingleStep(
             gameId, probeKind, actionFields, probeSigner,
             forged, _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
 
         (, , , , , , , , , , ,
@@ -1177,7 +1155,7 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         game.terminateOnSingleStep(
             gameId, probeKind, actionFields, probeSigner,
             forged, _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
 
         (, , , , , , , , , , ,
@@ -1195,26 +1173,27 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
     ///         registry holds nothing for the signer — so the absence
     ///         is PROVEN against the root rather than asserted.
     function test_terminate_unregistered_signer_loses() public {
-        assertEq(unregRegistryValue.length, 0,
+        Probe memory p = _probe("transferUnregistered");
+        assertEq(p.registryValue.length, 0,
             "the unregistered probe's registry cell must be absent");
         // The unregistered probe is the same transfer over a
         // pre-state that registers nothing for the signer, so it has
         // its own roots and wire.
-        _seedUnboundRoot(0, unregLowRoot);
+        _seedUnboundRoot(0, p.lowRoot);
         bytes memory sig = _sigFor(probeKind, probeFields);
-        _seedRootForAction2(1, unregPostRoot, probeKind, probeSigner,
+        _seedRootForAction2(1, p.publishedPostRoot, probeKind, probeSigner,
             probeFields, sig);
 
         vm.prank(challenger);
         uint256 gameId = game.initiateChallenge{value: MIN_CHALLENGE_BOND}(
-            1, bytes32(uint256(0xC1)), unregLowRoot, 0);
+            1, bytes32(uint256(0xC1)), p.lowRoot, 0);
 
         vm.prank(sequencer);
         game.terminateOnSingleStep(
             gameId, probeKind, probeFields, probeSigner,
             sig, _singleEntryProof(),
-            _unregCells(), unregGapMask, unregSiblings,
-            unregRegistryValue, unregRegistryProof);
+            p.cells, p.proof,
+            p.registryValue, p.registryProof);
 
         (, , , , , , , , , , ,
          KnomosisFaultProofGame.GameStatus status, , ,) = game.games(gameId);
@@ -1248,19 +1227,19 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
             KnomosisFaultProofGame.RegistryOpeningInvalid.selector);
         game.terminateOnSingleStep(
             gameId, probeKind, actionFields, probeSigner,
-            _testSig(), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            probeSig, _singleEntryProof(),
+            _cells(), probeProof,
             otherValue, probeRegistryProof);
 
-        // ...and claiming ABSENCE where the cell is present is
-        // refused too: the empty-leaf walk lands on a different root.
+        // ...and claiming ABSENCE where the cell is present is refused
+        // in the walk: beside the empty cell the proof holds a lone
+        // leaf it does not name.
         vm.prank(sequencer);
-        vm.expectRevert(
-            KnomosisFaultProofGame.RegistryOpeningInvalid.selector);
+        vm.expectPartialRevert(SmtMultiVerifier.MultiProofLoneLeaf.selector);
         game.terminateOnSingleStep(
             gameId, probeKind, actionFields, probeSigner,
-            _testSig(), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            probeSig, _singleEntryProof(),
+            _cells(), probeProof,
             "", probeRegistryProof);
     }
 
@@ -1284,7 +1263,7 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         game.terminateOnSingleStep(
             gameId, probeKind, actionFields, probeSigner,
             malleable, _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
 
         (, , , , , , , , , , ,
@@ -1376,8 +1355,8 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         vm.prank(sequencer);
         game.terminateOnSingleStep(
             gameId, kind, actionFields, stepSigner,
-            _testSig(), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            probeSig, _singleEntryProof(),
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
 
         (, , , , , , , , , , ,

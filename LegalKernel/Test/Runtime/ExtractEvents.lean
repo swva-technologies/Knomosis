@@ -62,8 +62,8 @@ def es0 : ExtendedState :=
 
 /-- A `RuntimeState` over `es0`. -/
 def mkRuntimeState (path : System.FilePath) : RuntimeState :=
-  { policy       := policy
-  , state        := es0
+  { CommittedState.of es0 with
+    policy       := policy
   , prevHash     := zeroHash
   , logIndex     := 0
   , logPath      := path
@@ -90,7 +90,7 @@ def transferStepMatchesRuntime : TestCase := {
     | .ok pr =>
       -- Replay the SAME entry through the extract-events step.
       match extractEventsStepWith mockVerify testDeploymentId policy
-              rs.state rs.prevHash pr.entry rs.logIndex with
+              rs.toCommittedState rs.prevHash pr.entry rs.logIndex with
       | .error err => throw <| IO.userError s!"extractEventsStepWith failed: {repr err}"
       | .ok (newState, events) =>
         -- (1) Events are byte-identical to the runtime's.
@@ -101,7 +101,7 @@ def transferStepMatchesRuntime : TestCase := {
         -- (3) Post-state agrees with the runtime's (same encoding).
         assertEq
           (Encodable.encode (T := ExtendedState) pr.state.state)
-          (Encodable.encode (T := ExtendedState) newState)
+          (Encodable.encode (T := ExtendedState) newState.state)
           "extracted post-state matches runtime post-state"
     safeRemove (System.FilePath.mk tmp)
 }
@@ -124,7 +124,7 @@ def depositEmitsBridgeEvent : TestCase := {
     | .error e => throw <| IO.userError s!"runtime rejected deposit: {repr e}"
     | .ok pr =>
       match extractEventsStepWith mockVerify testDeploymentId policy
-              rs.state rs.prevHash pr.entry rs.logIndex with
+              rs.toCommittedState rs.prevHash pr.entry rs.logIndex with
       | .error err => throw <| IO.userError s!"extractEventsStepWith failed: {repr err}"
       | .ok (_, events) =>
         assertEq pr.events events "deposit: extracted events match runtime"
@@ -149,7 +149,7 @@ def twoStepChainMatchesRuntime : TestCase := {
     | .ok pr1 =>
       -- Extract step 1.
       match extractEventsStepWith mockVerify testDeploymentId policy
-              rs0.state rs0.prevHash pr1.entry 0 with
+              rs0.toCommittedState rs0.prevHash pr1.entry 0 with
       | .error err => throw <| IO.userError s!"extract step 1 failed: {repr err}"
       | .ok (state1, ev1) =>
         assertEq pr1.events ev1 "step-1 events match runtime"
@@ -184,7 +184,7 @@ def chainBrokenRejected : TestCase := {
       -- is expected): the chain check must fire.
       let wrongPrev : ContentHash := hashStream [0xDE, 0xAD, 0xBE, 0xEF]
       match extractEventsStepWith mockVerify testDeploymentId policy
-              rs.state wrongPrev pr.entry 0 with
+              rs.toCommittedState wrongPrev pr.entry 0 with
       | .error (.chainBroken i) => assertEq (0 : Nat) i "chainBroken at idx 0"
       | .error other => throw <| IO.userError s!"expected chainBroken, got {repr other}"
       | .ok _ => throw <| IO.userError "expected chainBroken, but step succeeded"
@@ -201,8 +201,8 @@ def extractStepApiStable : TestCase := {
   body := do
     let entry : LogEntry :=
       ⟨zeroHash, mkSignedAction (.transfer 1 10 0 0) 10 es0, zeroHash⟩
-    let _result : Except ReplayError (ExtendedState × List Event) :=
-      extractEventsStepWith mockVerify ByteArray.empty policy es0 zeroHash entry 0
+    let _result : Except ReplayError (CommittedState × List Event) :=
+      extractEventsStepWith mockVerify ByteArray.empty policy (.of es0) zeroHash entry 0
     pure ()
 }
 
@@ -211,7 +211,7 @@ def stateAgreementApiStable : TestCase := {
   name := "GP.6.3: extractEventsStepWith_state_eq_replayStepWith API stable"
   body := do
     let _proof : ∀ (verify : PublicKey → ByteArray → Signature → Bool)
-        (d : ByteArray) (P : AuthorityPolicy) (state : ExtendedState)
+        (d : ByteArray) (P : AuthorityPolicy) (state : CommittedState)
         (prevHash : ContentHash) (e : LogEntry) (idx : Nat) (pricing : BudgetPricing),
         (extractEventsStepWith verify d P state prevHash e idx pricing).map Prod.fst =
         replayStepWith verify d P state prevHash e idx pricing :=

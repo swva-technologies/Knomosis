@@ -76,58 +76,6 @@ def tests : List TestCase :=
         assert (¬ (CellTag.bridgeConsumed 1 = CellTag.bridgePending 1))
           "bridgeConsumed ≠ bridgePending"
     }
-  , { name := "CellProofBundle.empty has size 0"
-    , body := do
-        assertEq (expected := 0) (actual := CellProofBundle.empty.size) "empty size"
-    }
-  , { name := "CellProofBundle.push grows the bundle by one"
-    , body := do
-        let p : CellProof :=
-          { cellTag := CellTag.balance 1 2,
-            cellValue := ByteArray.empty,
-            witnessState := ExtendedState.empty, proofData := ByteArray.empty }
-        let b := CellProofBundle.empty.push p
-        assertEq (expected := 1) (actual := b.size) "after one push"
-        let b2 := b.push p
-        assertEq (expected := 2) (actual := b2.size) "after two pushes"
-    }
-  , { name := "Action.requiredCells transfer covers 5 cells"
-    , body := do
-        let cells := Authority.Action.requiredCells (.transfer 1 2 3 4) 2
-        assertEq (expected := 5) (actual := cells.length) "transfer cell count"
-    }
-  , { name := "Action.requiredCells mint covers 4 cells"
-    , body := do
-        let cells := Authority.Action.requiredCells (.mint 1 2 3) 2
-        assertEq (expected := 4) (actual := cells.length) "mint cell count"
-    }
-  , { name := "Action.requiredCells burn covers 4 cells"
-    , body := do
-        let cells := Authority.Action.requiredCells (.burn 1 2 3) 2
-        assertEq (expected := 4) (actual := cells.length) "burn cell count"
-    }
-  , { name := "Action.requiredCells freeze covers 3 cells"
-    , body := do
-        let cells := Authority.Action.requiredCells (.freezeResource 1) 2
-        assertEq (expected := 3) (actual := cells.length) "freeze cell count"
-    }
-  , { name := "Action.requiredCells faultProofChallenge covers 3 cells"
-    , body := do
-        let cells := Authority.Action.requiredCells
-          (.faultProofChallenge ByteArray.empty 0 0 ByteArray.empty) 2
-        assertEq (expected := 3) (actual := cells.length) "fpchallenge cell count"
-    }
-  , { name := "Action.requiredCells faultProofResolution covers 3 cells"
-    , body := do
-        let cells := Authority.Action.requiredCells
-          (.faultProofResolution ByteArray.empty 1 1 0) 2
-        assertEq (expected := 3) (actual := cells.length) "fpresolution cell count"
-    }
-  , { name := "Action.requiredCells deposit covers 6 cells (incl. bridgeConsumed)"
-    , body := do
-        let cells := Authority.Action.requiredCells (.deposit 1 2 3 4) 2
-        assertEq (expected := 6) (actual := cells.length) "deposit cell count"
-    }
   , { name := "setCell writes the nonce cell (was a no-op)"
     , body := do
         -- `setCell` is the L1 step VM's per-cell write primitive and
@@ -224,7 +172,7 @@ def tests : List TestCase :=
         pure ()
     }
   , -- ===== SMT cell-key derivation =====
-    { name := "smtCellKey: every tag maps to a distinct 32-byte key"
+    { name := "smtCellKey LegalKernel.Runtime.hashBytes: every tag maps to a distinct 32-byte key"
     , body := do
         -- One representative per kind, plus two same-kind tags that
         -- differ only in their key components.  A collision here is a
@@ -239,13 +187,13 @@ def tests : List TestCase :=
           , .bridgeBoldTotalLockedValue, .bridgeAmmDisabled
           , .budgetPolicy ]
         for t in tags do
-          assertEq (expected := 32) (actual := (smtCellKey t).size)
+          assertEq (expected := 32) (actual := (smtCellKey LegalKernel.Runtime.hashBytes t).size)
             s!"key width for {repr t}"
         -- Pairwise distinctness.  Tags travel with their keys so the
         -- failure message can name the colliding pair (`CellTag` has
         -- no `Inhabited` instance, so indexed access is not available).
         let keyed : List (CellTag × List UInt8) :=
-          tags.map (fun t => (t, (smtCellKey t).toList))
+          tags.map (fun t => (t, (smtCellKey LegalKernel.Runtime.hashBytes t).toList))
         let rec check : List (CellTag × List UInt8) → IO Unit
           | [] => pure ()
           | (t, k) :: rest => do

@@ -21,8 +21,8 @@
 
 ## 1. Why safety proofs are not incentive proofs
 
-`honest_challenger_wins_at_termination` proves that an honest challenger
-*can always win* against an invalid state root, and each response
+`anchored_challenger_wins` proves that a sequencer defending an invalid
+state root loses the terminal step whatever it submits, and each response
 halves the disputed range (`range_halves_on_response_*`), so the game
 length is logarithmic in the batch width (the multi-round statement
 is workstream RF's).  That

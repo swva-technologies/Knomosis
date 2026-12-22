@@ -26,6 +26,7 @@ import LegalKernel.Test.Framework
 
 open LegalKernel
 open LegalKernel.FaultProof
+open LegalKernel.Runtime (hashBytes)
 open LegalKernel.Authority
 open LegalKernel.Test
 
@@ -48,30 +49,18 @@ private def someSignedAction : SignedAction :=
   { action := .transfer 1 7 8 30, signer := 7, nonce := 3, sig := ByteArray.empty }
 
 /-- The canonical step from `base`, and the state it advances to. -/
-private def firstStep : KernelStep := buildKernelStep base someSignedAction 0
+private def firstStep : KernelStep := buildKernelStep hashBytes base someSignedAction 0
 
 private def afterFirst : ExtendedState :=
   productionApplyBudget base someSignedAction 0
 
-/-- ...and the step that follows it, from the state the first reaches. -/
-private def secondStep : KernelStep :=
-  buildKernelStep afterFirst
-    { someSignedAction with nonce := 4 } 1
-
 /-- Tests for the `KernelStep` data type and `kernelStepApply`. -/
 def tests : List TestCase :=
-  [ { name := "chainKernelStepApply on empty list returns initial commit"
-    , body := do
-        let c := commitExtendedState base
-        match chainKernelStepApply c [] with
-        | some c' => assertEq (expected := c.toList) (actual := c'.toList) "empty chain"
-        | none    => assert false "empty chain returned none"
-    }
-  , { name := "kernelStepApply computes the canonical step's post-root"
+  [ { name := "kernelStepApply computes the canonical step's post-root"
     , body := do
         -- The step VM's whole job, on a real step.  It is `some`, and
         -- it is the root the honest sequencer publishes.
-        match kernelStepApply firstStep with
+        match kernelStepApply hashBytes firstStep with
         | none   => assert false "the canonical step must apply"
         | some c =>
           assertEq (expected := (commitExtendedState afterFirst).toList)
@@ -86,8 +75,8 @@ def tests : List TestCase :=
         -- nonsense and check the output ignores it.
         let lying : KernelStep := { firstStep with
           postStateCommit := ByteArray.mk (Array.replicate 32 (0xEE : UInt8)) }
-        assertEq (expected := kernelStepApply firstStep |>.map ByteArray.toList)
-          (actual := kernelStepApply lying |>.map ByteArray.toList)
+        assertEq (expected := kernelStepApply hashBytes firstStep |>.map ByteArray.toList)
+          (actual := kernelStepApply hashBytes lying |>.map ByteArray.toList)
           "the claim must not influence the computed root"
     }
   , { name := "an empty opening bundle is REFUSED"
@@ -98,67 +87,13 @@ def tests : List TestCase :=
         -- byte of the wire is read.
         let empty : KernelStep := { firstStep with
           bundle := { firstStep.bundle with cells := [] } }
-        assertEq (expected := true) (actual := (kernelStepApply empty).isNone)
+        assertEq (expected := true) (actual := (kernelStepApply hashBytes empty).isNone)
           "an empty bundle must not apply"
-    }
-  , { name := "kernelStepApply is deterministic"
-    , body := do
-        assertEq (expected := (kernelStepApply firstStep).map ByteArray.toList)
-          (actual := (kernelStepApply firstStep).map ByteArray.toList)
-          "determinism"
-    }
-  , { name := "chainKernelStepApply rejects mismatched preStateCommit"
-    , body := do
-        let mismatched : KernelStep := { firstStep with
-          preStateCommit := ByteArray.mk (Array.replicate 32 (0x11 : UInt8)) }
-        match chainKernelStepApply (commitExtendedState base) [mismatched] with
-        | some _ => assert false "should reject mismatched preCommit"
-        | none   => pure ()
-    }
-  , { name := "chainKernelStepApply threads the computed commit"
-    , body := do
-        -- Threading is real: the second step's `preStateCommit` must
-        -- equal what the FIRST computed, not a value both steps happen
-        -- to declare.  A chain of two identical steps does not verify
-        -- — that is the point.
-        match chainKernelStepApply (commitExtendedState base)
-                [firstStep, secondStep] with
-        | some c =>
-          assertEq
-            (expected := (commitExtendedState
-              (productionApplyBudget afterFirst
-                { someSignedAction with nonce := 4 } 1)).toList)
-            (actual := c.toList)
-            "two-step chain lands on the second advance's root"
-        | none   => assert false "the honest two-step chain must verify"
-        match chainKernelStepApply (commitExtendedState base)
-                [firstStep, firstStep] with
-        | some _ => assert false "a broken chain must not verify"
-        | none   => pure ()
-    }
-  , { name := "chainKernelStepApply_split (concrete)"
-    , body := do
-        -- The split equation must hold on the SUCCEEDING path, which
-        -- it could not be checked on while every step was a no-op.
-        let steps := [firstStep, secondStep]
-        let lhs := chainKernelStepApply (commitExtendedState base) steps
-        let rhs :=
-          (chainKernelStepApply (commitExtendedState base) [firstStep]).bind
-            (fun c' => chainKernelStepApply c' [secondStep])
-        assertEq (expected := lhs.map ByteArray.toList)
-          (actual := rhs.map ByteArray.toList) "split equation holds"
-    }
-  , { name := "chainKernelStepApply_singleton_match (concrete)"
-    , body := do
-        let lhs := chainKernelStepApply (commitExtendedState base) [firstStep]
-        let rhs := kernelStepApply firstStep
-        assertEq (expected := lhs.map ByteArray.toList)
-          (actual := rhs.map ByteArray.toList) "singleton match"
     }
   , { name := "API stability: kernelStepApply is the verifier"
     , body := do
         let _proof : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
-            kernelStepApply (buildKernelStep es st idx)
+            kernelStepApply hashBytes (buildKernelStep hashBytes es st idx)
               = verifierPostRootMulti (commitExtendedState es) st.action
                   st.signer idx (stepMultiBundle es st) :=
           fun es st idx => kernelStepApply_canonical es st idx

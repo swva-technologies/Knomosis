@@ -1627,7 +1627,7 @@ mod tests {
             .open(&log_path)
             .unwrap();
         let payload = b"log-frame-payload".to_vec();
-        std::io::Write::write_all(&mut log_file, &encode_test_frame(&payload)).unwrap();
+        std::io::Write::write_all(&mut log_file, &crate::tail::encode_frame(&payload)).unwrap();
         log_file.sync_data().unwrap();
         // Wait for the event to be delivered.
         let f = read_outbound(&mut stream, 64 * 1024).unwrap();
@@ -1648,7 +1648,8 @@ mod tests {
         // Write 3 log frames before starting the server.
         for i in 1..=3 {
             let payload = format!("frame-{i}").into_bytes();
-            std::io::Write::write_all(log.as_file_mut(), &encode_test_frame(&payload)).unwrap();
+            std::io::Write::write_all(log.as_file_mut(), &crate::tail::encode_frame(&payload))
+                .unwrap();
         }
         log.as_file_mut().sync_data().unwrap();
         let extractor = Box::new(MockExtractor::new());
@@ -1695,7 +1696,8 @@ mod tests {
         // Write 5 log frames; cache size will be smaller.
         for i in 1..=5 {
             let payload = format!("frame-{i}").into_bytes();
-            std::io::Write::write_all(log.as_file_mut(), &encode_test_frame(&payload)).unwrap();
+            std::io::Write::write_all(log.as_file_mut(), &crate::tail::encode_frame(&payload))
+                .unwrap();
         }
         log.as_file_mut().sync_data().unwrap();
         let extractor = Box::new(MockExtractor::new());
@@ -1781,7 +1783,7 @@ mod tests {
             .append(true)
             .open(&log_path)
             .unwrap();
-        std::io::Write::write_all(&mut log_file, &encode_test_frame(b"frame-1")).unwrap();
+        std::io::Write::write_all(&mut log_file, &crate::tail::encode_frame(b"frame-1")).unwrap();
         log_file.sync_data().unwrap();
         // Wait for delivery.
         let f1 = read_outbound(&mut s1, 64 * 1024).unwrap();
@@ -1821,21 +1823,5 @@ mod tests {
             OutboundFrame::ServerShutdown { .. } => {}
             other => panic!("expected ServerShutdown, got {other:?}"),
         }
-    }
-
-    /// Test helper: encode a log frame matching Lean's
-    /// `Runtime/LogFile.lean::encodeFrame`.
-    fn encode_test_frame(payload: &[u8]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&[
-            crate::tail::FRAME_MAGIC_0,
-            crate::tail::FRAME_MAGIC_1,
-            crate::tail::FRAME_MAGIC_2,
-            crate::tail::FRAME_MAGIC_3,
-        ]);
-        out.extend_from_slice(&(payload.len() as u64).to_le_bytes());
-        out.extend_from_slice(payload);
-        out.extend_from_slice(&crate::tail::fnv1a64(payload).to_le_bytes());
-        out
     }
 }

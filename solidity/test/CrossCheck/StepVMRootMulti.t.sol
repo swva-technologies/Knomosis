@@ -13,23 +13,12 @@ import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
 ///
 /// @dev    `executeStepToRootMulti` adjudicates a step from a
 ///         deduplicating pre-root multiproof: one opening per CELL
-///         against the pre-root with a shared sibling list, rather
-///         than the retired `executeStepToRoot`'s one per WRITE
-///         against a running root.
+///         against the pre-root, with one proof for all.
 ///
 ///         The agreement is against LEAN: the corpus's
 ///         `multiProofGoldens` column is what says this stack's merged
 ///         walk and Lean's `verifierPostRootMulti` compute the same
-///         root, over the same twenty probes the retired chained entry
-///         point was checked on.
-///
-///         While both entry points existed this suite also asserted
-///         they agreed WITH EACH OTHER — the check that distinguished
-///         "the multiproof works" from "the multiproof and the chained
-///         fold both work, differently".  It passed on all twenty
-///         probes, and it retired with its second operand; the corpus
-///         keeps the same evidence one layer up, since Lean asserts
-///         the two columns agree before it publishes either.
+///         root.
 ///
 ///         **Every corpus walk here reports EVERY failing probe**, not
 ///         the first.  A fail-fast walk understates a break: when the
@@ -45,11 +34,8 @@ import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
 ///         The negative controls are where the design actually differs.
 ///         A duplicate cell is not representable (strict ascent after
 ///         the sort is the distinctness check); a permutation is
-///         ACCEPTED and reaches the identical root, which is the
-///         chained path's `test_reordered_bundle_reverts` inverted on
-///         purpose; and a short wire is refused rather than padded,
-///         which is the property the single-cell verifier does not
-///         have.
+///         ACCEPTED and reaches the identical root; and a short wire is
+///         refused rather than padded.
 contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     /// @dev The subject.  Deployed rather than linked so the calldata
     ///      boundary is real — the entry point takes `calldata` arrays
@@ -91,9 +77,11 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     /// @dev    The negative control for the agreements above: a
     ///         verifier returning its input unchanged would satisfy
     ///         both if the corpus's pre- and post-roots ever coincided.
-    ///         They never do — every variant advances the signer's
-    ///         nonce — so a no-op implementation fails loudly here,
-    ///         including on the probes whose LAW no-ops.
+    ///         They never do where the step runs — every variant
+    ///         advances the signer's nonce — so a no-op implementation
+    ///         fails loudly here, including on the probes whose LAW
+    ///         no-ops.  The one probe the width gate refuses is the
+    ///         control in the other direction: it moves nothing.
     function test_executeStepToRootMulti_moves_the_root() public {
         if (!fixtureExists(STEP_VM_FIXTURE)) {
             _skipWithReason("fixture missing");
@@ -106,8 +94,10 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
             string memory base = multiProbeBase(i);
             beginEntry(_probeLabel(raw, base));
             try this.probe(loadProbeInput(raw, base)) returns (bytes32 got) {
-                checkTrue(
-                    got != probePreRoot(raw, base), "the fold left the root alone");
+                bool refused = keccak256(
+                    bytes(vm.parseJsonString(raw, string.concat(base, ".variant")))
+                ) == keccak256("replaceKeyWrongLength");
+                checkEq(got == probePreRoot(raw, base), refused, "root left alone");
             } catch (bytes memory err) {
                 recordFailure(string.concat("reverted ", describeRevert(err)));
             }
@@ -135,6 +125,109 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         assertTrue(
             this.probe(input) != probePostRoot(raw, base),
             "an index inside the epoch must not reach the boundary's root");
+    }
+
+    /* ---------------------------------------------------------- */
+    /* The generated corpus                                       */
+    /* ---------------------------------------------------------- */
+
+    /// @notice One bundle for a generated step, and Lean's verdict on it.
+    struct StepAttempt {
+        /// @dev What was done to the honest bundle: an index into Lean's
+        ///      `Mutation` list, 0 for the honest bundle itself.
+        uint256 shape;
+        bytes32 preRoot;
+        bytes actionFields;
+        KnomosisStepVMRoot.OpenedCell[] cells;
+        SmtMultiVerifier.Proof proof;
+        bool accepted;
+        /// @dev The post-root when accepted.
+        bytes32 postRoot;
+    }
+
+    /// @notice One generated step.  Lean's `Gen.StepCorpus.caseLine`
+    ///         writes its ABI encoding, one case per line.
+    struct StepCase {
+        uint8 actionKind;
+        uint64 signer;
+        uint256 logIndex;
+        StepAttempt[] attempts;
+    }
+
+    /// @notice **Every bundle of the generated corpus gets Lean's
+    ///         verdict**: the same post-root, or a refusal by name.
+    ///
+    /// @dev    `scripts/verify_keccak_crossstack.sh` generates the file
+    ///         `KNOMOSIS_STEP_CORPUS` names, and `KNOMOSIS_STEP_CASES`
+    ///         says how many cases it holds; without them there is
+    ///         nothing to read.  Each case runs in its own call frame, so
+    ///         its memory is released.
+    function test_generated_corpus_matches_lean() public {
+        string memory path = vm.envOr("KNOMOSIS_STEP_CORPUS", string(""));
+        if (bytes(path).length == 0) {
+            _skipWithReason("KNOMOSIS_STEP_CORPUS names no corpus");
+            return;
+        }
+        uint256 n = vm.envUint("KNOMOSIS_STEP_CASES");
+        assertGt(n, 0, "the corpus must hold cases");
+        for (uint256 i = 0; i < n; i++) {
+            beginEntry(string.concat("case ", vm.toString(i)));
+            string[] memory wrong = this.checkNextCase(path);
+            for (uint256 j = 0; j < wrong.length; j++) recordFailure(wrong[j]);
+        }
+        assertEq(vm.readLine(path), "", "the corpus holds more cases than it says");
+        vm.closeFile(path);
+    }
+
+    /// @notice Check the corpus's next case.
+    /// @return wrong one description per attempt that disagrees with Lean.
+    function checkNextCase(string calldata path) external returns (string[] memory wrong) {
+        StepCase memory c = abi.decode(vm.parseBytes(vm.readLine(path)), (StepCase));
+        wrong = new string[](c.attempts.length);
+        uint256 count;
+        for (uint256 i = 0; i < c.attempts.length; i++) {
+            string memory got = _disagreement(c, c.attempts[i]);
+            if (bytes(got).length == 0) continue;
+            wrong[count++] = string.concat(
+                "kind ", vm.toString(c.actionKind),
+                ", shape ", vm.toString(c.attempts[i].shape), ": ", got);
+        }
+        // Shrink to the entries used.
+        assembly ("memory-safe") {
+            mstore(wrong, count)
+        }
+    }
+
+    /// @dev How the verifier's answer differs from Lean's; empty if it
+    ///      does not.  A refusal has to be one of the verifier's own
+    ///      errors: a panic refuses too, but says the input was not
+    ///      foreseen.
+    function _disagreement(StepCase memory c, StepAttempt memory a)
+        private
+        view
+        returns (string memory)
+    {
+        try vmRoot.executeStepToRootMulti(
+            a.preRoot, c.actionKind, a.actionFields, c.signer, c.logIndex, a.cells, a.proof
+        ) returns (bytes32 got) {
+            if (!a.accepted) return "accepted what Lean refuses";
+            if (got == a.postRoot) return "";
+            return string.concat(
+                "got ", vm.toString(got), ", want ", vm.toString(a.postRoot));
+        } catch (bytes memory err) {
+            string memory name = describeRevert(err);
+            if (a.accepted) return string.concat("refused: ", name);
+            return _isOwnError(err) ? "" : string.concat("refused without a name: ", name);
+        }
+    }
+
+    /// @dev Whether revert data is a custom error `describeRevert` names,
+    ///      rather than a panic, a reason string or nothing.
+    function _isOwnError(bytes memory err) private pure returns (bool) {
+        if (err.length < 4) return false;
+        bytes4 s = revertSelector(err);
+        return s != bytes4(keccak256("Panic(uint256)")) && s != bytes4(keccak256("Error(string)"))
+            && keccak256(bytes(describeRevert(err))) != keccak256(bytes(vm.toString(err)));
     }
 
     /* ---------------------------------------------------------- */
@@ -285,32 +378,21 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         this.probe(input);
     }
 
-    /// @notice **A wire short by one sibling is rejected, not padded.**
-    ///
-    /// @dev    The property `SmtCellVerifier.recomputeRootFromLeaf` does
-    ///         not have: it substitutes a padding hash when the wire
-    ///         runs short and keeps walking, so a truncated proof is a
-    ///         silent reinterpretation reaching SOME root.  Here the
-    ///         sibling count is derived from the key set before a byte
-    ///         is read.
+    /// @notice A proof short by one sibling is refused.
     function test_a_truncated_wire_reverts() public {
         if (!fixtureExists(STEP_VM_FIXTURE)) {
             _skipWithReason("fixture missing");
             return;
         }
         string memory raw = readFixture(STEP_VM_FIXTURE);
-        string memory base = _probeWithSiblings(raw);
-        bytes memory sibs = probeSiblings(raw, base);
-        bytes memory short_ = new bytes(sibs.length - 32);
-        for (uint256 b = 0; b < short_.length; b++) short_[b] = sibs[b];
-        ProbeInput memory input = loadProbeInput(raw, base);
-        input.siblings = short_;
+        ProbeInput memory input = loadProbeInput(raw, _probeWithSiblings(raw));
+        uint256 n = input.proof.siblings.length;
+        bytes32[] memory short_ = new bytes32[](n - 1);
+        for (uint256 i = 0; i < n - 1; i++) short_[i] = input.proof.siblings[i];
+        input.proof.siblings = short_;
         vm.expectRevert(
             abi.encodeWithSelector(
-                SmtMultiVerifier.MultiProofSiblingCount.selector,
-                sibs.length, short_.length
-            )
-        );
+                SmtMultiVerifier.MultiProofSiblingCount.selector, n, n - 1));
         this.probe(input);
     }
 
@@ -333,7 +415,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
                     StepWrites.ActionNotAdjudicable.selector, kinds[i])
             );
             vmRoot.executeStepToRootMulti(
-                bytes32(0), kinds[i], hex"", 7, 0, none_, hex"", hex"");
+                bytes32(0), kinds[i], hex"", 7, 0, none_, _singleEntryProof());
         }
     }
 
@@ -430,8 +512,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
             input.signer,
             input.logIndex,
             input.cells,
-            input.gapMask,
-            input.siblings
+            input.proof
         );
     }
 
@@ -457,9 +538,6 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         bytes4 s = revertSelector(err);
         if (s == KnomosisStepVMRoot.WriteSetMismatch.selector) {
             return _withArgs("WriteSetMismatch", err);
-        }
-        if (s == KnomosisStepVMRoot.TooManyCellOpenings.selector) {
-            return _withArgs("TooManyCellOpenings", err);
         }
         if (s == KnomosisStepVMRoot.FrontierMissingCell.selector) {
             return _withArgs("FrontierMissingCell", err);
@@ -506,8 +584,11 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         if (s == SmtMultiVerifier.MultiProofEmpty.selector) {
             return _withArgs("MultiProofEmpty", err);
         }
-        if (s == SmtMultiVerifier.MultiProofNotStrictlySorted.selector) {
-            return _withArgs("MultiProofNotStrictlySorted", err);
+        if (s == SmtMultiVerifier.MultiProofDuplicateCell.selector) {
+            return _withArgs("MultiProofDuplicateCell", err);
+        }
+        if (s == SmtMultiVerifier.MultiProofLoneLeaf.selector) {
+            return _withArgs("MultiProofLoneLeaf", err);
         }
         if (s == SmtMultiVerifier.MultiProofMaskLength.selector) {
             return _withArgs("MultiProofMaskLength", err);
@@ -592,7 +673,9 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         uint256 n = vm.parseJsonUint(raw, ".multiProofGoldensCount");
         for (uint256 i = 0; i < n; i++) {
             string memory base = multiProbeBase(i);
-            if (probeSiblings(raw, base).length > 0) return base;
+            if (loadTreeProof(raw, string.concat(base, ".proof")).siblings.length > 0) {
+                return base;
+            }
         }
         revert("no multiproof probe carries a sibling");
     }
@@ -614,7 +697,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
             // casting to 'uint8' is safe because `& 0xFF` has already
             // reduced the operand to its low byte, so the cast is the
             // identity rather than a truncation.  Mirrors
-            // `CBEEncode._leBytes`, which this helper reproduces.
+            // `CBEEncode.uintValue`, which this helper reproduces.
             // forge-lint: disable-next-line(unsafe-typecast)
             out[1 + i] = bytes1(uint8(v & 0xFF));
             v >>= 8;

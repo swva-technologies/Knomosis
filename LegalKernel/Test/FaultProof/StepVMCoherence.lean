@@ -12,25 +12,11 @@ LegalKernel.Test.FaultProof.StepVMCoherence — value-level + API-
 stability tests for Workstream SVC's cross-stack-coherence
 extension.
 
-Tests cover:
-  * `actionKindByte` returns the canonical 0..20 index for every
-    Action variant (0..18 from SVC plus Workstream-GP's
-    `depositWithFee` = 19 and `topUpActionBudget` = 20).
-  * `actionFieldsForL1` produces the expected byte layout for
-    structured variants (uint64BE-packed) and opaque variants
-    (CBE-encoded payload).
-  * `readUint64BE` decodes 8 big-endian bytes correctly.
-  * `decodeCellNat` handles both empty (absent) and CBE-encoded
-    values.
-  * `actionKindByte` and `actionFieldsForL1` — the L1 field layout,
-    which the fault proof still reads.
-
-The 79 cases pinning `stepVMHash`'s per-variant dispatch went with the
-recipe itself: both stacks computed it identically and neither value
-was a state root, so the agreement adjudicated nothing.  What the step
-VM computes now is pinned by `faultproof-terminate` (Lean) and
-`CrossCheck/StepVMRoot.t.sol` (the L1), against a published root.
-  * API-stability for all per-variant `_kind` theorems.
+  * `actionKindByte` is the variant's index on both stacks, with the
+    retired index left as a hole.
+  * `actionFieldsForL1` puts each field where the L1 decoder reads it.
+  * Every action declares the nonce and epoch-budget cells it writes, and
+    the production advance is the runtime's.
 -/
 
 import LegalKernel.FaultProof.StepVMCoherence
@@ -45,6 +31,11 @@ open LegalKernel.FaultProof.StepVMCoherence
 open LegalKernel.Test
 
 namespace LegalKernel.Test.FaultProof.StepVMCoherence
+
+/-- The big-endian number in `width` bytes from `offset`: a field as the
+    L1 decoder reads it. -/
+def bigEndian (b : ByteArray) (offset width : Nat) : Nat :=
+  (b.extract offset (offset + width)).toList.foldl (fun n x => n * 256 + x.toNat) 0
 
 /-- Tests for the SVC step-VM coherence module. -/
 def tests : List TestCase :=
@@ -257,78 +248,10 @@ def tests : List TestCase :=
         assertEq (expected := (0 : UInt8)) (actual := bytes.data[39]!)
           "the retired layout's LSB position now holds a zero"
     }
-    -- ## readUint64BE: round-trip correctness
-  , { name := "readUint64BE: zero array reads 0"
-    , body := do
-        let zeros := ByteArray.mk (List.replicate 8 (0 : UInt8)).toArray
-        assertEq (expected := 0) (actual := readUint64BE zeros 0)
-          "all-zero bytes decode to 0"
-    }
-  , { name := "readUint64BE: out-of-bounds reads 0"
-    , body := do
-        let short := ByteArray.mk #[1, 2, 3, 4]
-        assertEq (expected := 0) (actual := readUint64BE short 0)
-          "short buffer returns 0 (defensive)"
-    }
-  , { name := "readUint64BE: big-endian 0x01..0x08 = 0x0102030405060708"
-    , body := do
-        let bytes := ByteArray.mk
-          #[(1 : UInt8), 2, 3, 4, 5, 6, 7, 8]
-        assertEq (expected := 0x0102030405060708)
-          (actual := readUint64BE bytes 0)
-          "BE-decoded value"
-    }
-  , { name := "readUint64BE: round-trip through uint64BE"
-    , body := do
-        let n := 0xDEADBEEFCAFEBABE
-        let bytes := uint64BE n
-        assertEq (expected := n) (actual := readUint64BE bytes 0)
-          "uint64BE round-trips through readUint64BE"
-    }
-    -- ## decodeCellNat: absent + present cases
-  , { name := "decodeCellNat: empty bytes decode to 0"
-    , body := do
-        assertEq (expected := 0)
-          (actual := decodeCellNat ByteArray.empty)
-          "empty (absent) decodes to 0"
-    }
-  , { name := "decodeCellNat: CBE-encoded 42 round-trips"
-    , body := do
-        let bytes := ByteArray.mk
-          (Encoding.Encodable.encode (T := Nat) 42).toArray
-        assertEq (expected := 42) (actual := decodeCellNat bytes)
-          "CBE 42 decodes back to 42"
-    }
-  , { name := "decodeCellNat: CBE-encoded 0xDEADBEEF round-trips"
-    , body := do
-        let bytes := ByteArray.mk
-          (Encoding.Encodable.encode (T := Nat) 0xDEADBEEF).toArray
-        assertEq (expected := 0xDEADBEEF) (actual := decodeCellNat bytes)
-          "CBE 0xDEADBEEF round-trips"
-    }
-    -- ## decodeCellNat: cross-stack byte-equivalence with Solidity's _decodeNat
-  , { name := "decodeCellNat: an unrecognised tag byte decodes to 0"
-    , body := do
-        -- Tag byte = 0xFF, neither `cbeTagUint` (0x00) nor
-        -- `cbeTagAmount` (0x01).  Solidity's `_decodeNat` reverts
-        -- `MalformedCellValue`; Lean returns 0.  Both outcomes mean
-        -- "the dispatcher cannot produce the responsible party's
-        -- claim", so the success domains still agree byte-for-byte.
-        --
-        -- An earlier form of both decoders read bytes[1..9] LE and
-        -- IGNORED the tag.  That is what let a 33-byte amount cell
-        -- pass as its own low 64 bits — a wrong balance, silently,
-        -- on the cell values a bisection game settles against.
-        let bytes : ByteArray := ByteArray.mk
-          #[0xFF, 0x2A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
-        assertEq (expected := 0) (actual := decodeCellNat bytes)
-          "unrecognised tag must not yield a value"
-    }
-  , { name := "decodeCellNat: the tag byte is the wire constant"
+  , { name := "the cell head tags are the wire constants"
     , body := do
         -- Pinned as a literal because it IS the wire: Solidity's
-        -- `CBEDecode.TAG_AMOUNT` must carry the same byte, and the
-        -- probes below hard-code it.  It moved when the body widened
+        -- `CBEDecode.TAG_AMOUNT` must carry the same byte.  It moved when the body widened
         -- so a stale decoder fails on the tag instead of reading a
         -- 33-byte value as 17 and mis-parsing the remainder.
         assertEq (expected := (0x06 : UInt8)) (actual := Encoding.cbeTagAmount)
@@ -336,96 +259,17 @@ def tests : List TestCase :=
         assertEq (expected := (0x00 : UInt8)) (actual := Encoding.cbeTagUint)
           "cbeTagUint is unchanged"
     }
-  , { name := "decodeCellNat: the tag selects the payload width"
-    , body := do
-        -- The same 8 payload bytes mean different things under the
-        -- two tags: 9 bytes is a complete uint cell, while 9 bytes
-        -- under the amount tag is a TRUNCATED amount cell and must
-        -- decode to 0 rather than to its low half.
-        let payload : ByteArray := ByteArray.mk
-          #[0xEF, 0xBE, 0xAD, 0xDE, 0x00, 0x00, 0x00, 0x00]
-        let narrow := ByteArray.mk #[0x00] ++ payload
-        let truncatedWide := ByteArray.mk #[0x06] ++ payload
-        assertEq (expected := 0xDEADBEEF) (actual := decodeCellNat narrow)
-          "uint tag + 8 payload bytes reads the value"
-        assertEq (expected := 0) (actual := decodeCellNat truncatedWide)
-          "amount tag + only 8 payload bytes is malformed, not truncated"
-        -- The full-width amount cell for the same value: 1 tag byte
-        -- plus 32 body bytes.
-        let wide := ByteArray.mk #[0x06] ++ payload ++
-          ByteArray.mk
-            #[0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-              0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-              0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
-        assertEq (expected := 33) (actual := wide.size)
-          "an amount cell is 1 tag byte + 32 body bytes"
-        assertEq (expected := 0xDEADBEEF) (actual := decodeCellNat wide)
-          "amount tag + 32 payload bytes reads the value"
-    }
-  , { name := "decodeCellNat: a value above 2^64 survives the amount head"
-    , body := do
-        -- 2^64 exactly: the boundary the 8-byte head truncated to 0.
-        let wide : ByteArray := ByteArray.mk
-          #[0x06,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
-        assertEq (expected := 18446744073709551616) (actual := decodeCellNat wide)
-          "2^64 decodes exactly, not to 0"
-    }
-  , { name := "decodeCellNat: a value above 2^128 survives the amount head"
-    , body := do
-        -- 2^128 exactly: the boundary the 16-byte body truncated to 0,
-        -- and 0 is `canonicalAbsentValue` for a balance cell — so under
-        -- the retired width this cell read as one that does not exist.
-        -- The byte at index 17 is the low byte of the second 16-byte
-        -- half, i.e. the `2^128` place.
-        let wide : ByteArray := ByteArray.mk
-          #[0x06,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
-        assertEq
-          (expected := 340282366920938463463374607431768211456)
-          (actual := decodeCellNat wide)
-          "2^128 decodes exactly, not to 0 (the absent value)"
-    }
-  , { name := "decodeCellNat: trailing bytes past the tagged width are malformed"
-    , body := do
-        -- Exact-width, so a 9-byte uint cell with extra trailing
-        -- bytes no longer decodes.  The canonical encoder never
-        -- produces this shape; accepting it would give one logical
-        -- value two accepted byte forms.
-        let bytes : ByteArray := ByteArray.mk
-          #[0x00, 0x2A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0xDE, 0xAD, 0xBE, 0xEF]
-        assertEq (expected := 0) (actual := decodeCellNat bytes)
-          "trailing bytes past the tagged width are rejected"
-    }
-  , { name := "decodeCellNat: short bytes (length 1..8) return 0"
-    , body := do
-        -- Solidity reverts here; Lean returns 0 (documented in
-        -- decodeCellNat's docstring; the chosen 0 ensures the
-        -- dispatcher's hash can't match any honestly-claimed pivot
-        -- under collision-resistance).
-        for n in [1, 2, 3, 5, 7, 8] do
-          let bytes : ByteArray := ByteArray.mk (Array.replicate n (0xAA : UInt8))
-          assertEq (expected := 0) (actual := decodeCellNat bytes)
-            s!"length {n} returns 0"
-    }
   , { name := "cross-stack: transfer field layout matches Solidity decoder"
     , body := do
         -- Build a transfer with distinct values and verify the
-        -- bytes can be re-decoded via readUint64BE at the right
+        -- bytes can be re-decoded at the right
         -- offsets.
         let bytes := actionFieldsForL1
           (.transfer (10 : UInt64) (20 : UInt64) (30 : UInt64) (40 : Nat))
-        let r := readUint64BE bytes 0
-        let s := readUint64BE bytes 8
-        let rcv := readUint64BE bytes 16
-        let amt := readUint256BE bytes 24
+        let r := bigEndian bytes 0 8
+        let s := bigEndian bytes 8 8
+        let rcv := bigEndian bytes 16 8
+        let amt := bigEndian bytes 24 32
         assertEq (expected := 10) (actual := r) "r = 10"
         assertEq (expected := 20) (actual := s) "sender = 20"
         assertEq (expected := 30) (actual := rcv) "receiver = 30"
@@ -435,18 +279,18 @@ def tests : List TestCase :=
     , body := do
         let bytes := actionFieldsForL1
           (.mint (100 : UInt64) (200 : UInt64) (300 : Nat))
-        assertEq (expected := 100) (actual := readUint64BE bytes 0) "r"
-        assertEq (expected := 200) (actual := readUint64BE bytes 8) "to"
-        assertEq (expected := 300) (actual := readUint256BE bytes 16) "amount"
+        assertEq (expected := 100) (actual := bigEndian bytes 0 8) "r"
+        assertEq (expected := 200) (actual := bigEndian bytes 8 8) "to"
+        assertEq (expected := 300) (actual := bigEndian bytes 16 32) "amount"
     }
   , { name := "cross-stack: deposit field layout matches Solidity decoder"
     , body := do
         let bytes := actionFieldsForL1
           (.deposit (1 : UInt64) (2 : UInt64) (3 : Nat) (4 : Nat))
-        assertEq (expected := 1) (actual := readUint64BE bytes 0) "r"
-        assertEq (expected := 2) (actual := readUint64BE bytes 8) "recipient"
-        assertEq (expected := 3) (actual := readUint256BE bytes 16) "amount"
-        assertEq (expected := 4) (actual := readUint64BE bytes 48) "depositId"
+        assertEq (expected := 1) (actual := bigEndian bytes 0 8) "r"
+        assertEq (expected := 2) (actual := bigEndian bytes 8 8) "recipient"
+        assertEq (expected := 3) (actual := bigEndian bytes 16 32) "amount"
+        assertEq (expected := 4) (actual := bigEndian bytes 48 8) "depositId"
     }
   , { name := "cross-stack: depositWithFee field layout matches Solidity decoder"
     , body := do
@@ -462,14 +306,14 @@ def tests : List TestCase :=
                            (4 : Nat) (5 : Nat) (6 : Nat) (7 : Nat) (8 : Nat))
         assertEq (expected := 136) (actual := bytes.size)
                  "5 × uint64BE + 3 × uint256BE = 136 bytes"
-        assertEq (expected := 1) (actual := readUint64BE bytes 0)   "r"
-        assertEq (expected := 2) (actual := readUint64BE bytes 8)   "recipient"
-        assertEq (expected := 3) (actual := readUint64BE bytes 16)  "poolActor"
-        assertEq (expected := 4) (actual := readUint256BE bytes 24) "userAmount"
-        assertEq (expected := 5) (actual := readUint256BE bytes 56) "poolAmount"
-        assertEq (expected := 6) (actual := readUint64BE bytes 88)  "budgetGrant"
-        assertEq (expected := 7) (actual := readUint64BE bytes 96)  "depositId"
-        assertEq (expected := 8) (actual := readUint256BE bytes 104) "seedAmount"
+        assertEq (expected := 1) (actual := bigEndian bytes 0 8)   "r"
+        assertEq (expected := 2) (actual := bigEndian bytes 8 8)   "recipient"
+        assertEq (expected := 3) (actual := bigEndian bytes 16 8)  "poolActor"
+        assertEq (expected := 4) (actual := bigEndian bytes 24 32) "userAmount"
+        assertEq (expected := 5) (actual := bigEndian bytes 56 32) "poolAmount"
+        assertEq (expected := 6) (actual := bigEndian bytes 88 8)  "budgetGrant"
+        assertEq (expected := 7) (actual := bigEndian bytes 96 8)  "depositId"
+        assertEq (expected := 8) (actual := bigEndian bytes 104 32) "seedAmount"
     }
   , { name := "cross-stack: topUpActionBudget field layout matches Solidity decoder"
     , body := do
@@ -477,10 +321,10 @@ def tests : List TestCase :=
           (.topUpActionBudget (1 : UInt64) (2 : Nat) (3 : Nat) (4 : UInt64))
         assertEq (expected := 56) (actual := bytes.size)
                  "3 × uint64BE + 1 × uint256BE = 56 bytes"
-        assertEq (expected := 1) (actual := readUint64BE bytes 0)   "gasResource"
-        assertEq (expected := 2) (actual := readUint256BE bytes 8)  "gasAmount"
-        assertEq (expected := 3) (actual := readUint64BE bytes 40)  "budgetIncrement"
-        assertEq (expected := 4) (actual := readUint64BE bytes 48)  "poolActor"
+        assertEq (expected := 1) (actual := bigEndian bytes 0 8)   "gasResource"
+        assertEq (expected := 2) (actual := bigEndian bytes 8 32)  "gasAmount"
+        assertEq (expected := 3) (actual := bigEndian bytes 40 8)  "budgetIncrement"
+        assertEq (expected := 4) (actual := bigEndian bytes 48 8)  "poolActor"
     }
   , { name := "cross-stack: topUpActionBudgetFor field layout matches Solidity decoder"
     , body := do
@@ -497,11 +341,11 @@ def tests : List TestCase :=
                                  (4 : Nat) (5 : UInt64))
         assertEq (expected := 64) (actual := bytes.size)
                  "4 × uint64BE + 1 × uint256BE = 64 bytes"
-        assertEq (expected := 1) (actual := readUint64BE bytes 0)   "recipient"
-        assertEq (expected := 2) (actual := readUint64BE bytes 8)   "gasResource"
-        assertEq (expected := 3) (actual := readUint256BE bytes 16) "gasAmount"
-        assertEq (expected := 4) (actual := readUint64BE bytes 48)  "budgetIncrement"
-        assertEq (expected := 5) (actual := readUint64BE bytes 56)  "poolActor"
+        assertEq (expected := 1) (actual := bigEndian bytes 0 8)   "recipient"
+        assertEq (expected := 2) (actual := bigEndian bytes 8 8)   "gasResource"
+        assertEq (expected := 3) (actual := bigEndian bytes 16 32) "gasAmount"
+        assertEq (expected := 4) (actual := bigEndian bytes 48 8)  "budgetIncrement"
+        assertEq (expected := 5) (actual := bigEndian bytes 56 8)  "poolActor"
     }
   , { name := "OBLIGATION: writeCells declares the nonce for every action"
     , body := do

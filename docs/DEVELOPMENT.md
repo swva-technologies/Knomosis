@@ -572,7 +572,9 @@ byte-for-byte:
 ```bash
 ./scripts/verify_keccak_crossstack.sh    # links the real keccak adaptor, regenerates
                                          # corpora with isKeccak256Linked = true,
-                                         # runs the Solidity consumers, restores defaults
+                                         # runs the Solidity consumers, fails if a
+                                         # committed corpus byte moved
+cd solidity && make corpus-check         # the regeneration and comparison alone
 ```
 
 This needs all three toolchains, which is why it is its own CI workflow
@@ -909,16 +911,21 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   both accepted and refused by `runtimeStep`, both kernel-precondition
   outcomes wherever a kind has one, frontiers mixing present and absent
   cells, duplicate-cell shapes for every kind that can make one, and
-  epoch boundaries.  MX.2 and MX.4 build their corpora on it; when the
-  generator changes, this suite says whether it still reaches what
-  they need.
-- `faultproof-hash-generic` — the hash-generic SMT layer (remediation
-  plan HP.4a): every keccak-specialised name (`smtRootListAux`,
-  `multiSiblings`, `commitExtendedState`, `frontierShapeOk`,
-  `verifierPostRootMulti`, ...) is pinned `rfl`-equal to its `*With`
-  form at `hashBytes`, and a second hash function builds a different
-  tree whose multiproof walk still lands exactly on its own committed
-  root, so nothing in the layer silently reads the global hash.
+  epoch boundaries.  `gen-step-corpus` builds on it; when the generator
+  changes, this suite says whether it still reaches what that needs.
+- `gen-step-corpus` — the generated step-verifier corpus
+  (`Test/Gen/StepCorpus.lean`): each case's honest bundle and seventeen
+  mutations of it, with `verifierPostRootMulti`'s verdict on each.  The
+  suite checks Lean's own verdicts; `verify_keccak_crossstack.sh` has
+  the Solidity verifier answer 2,000 cases (50,000 nightly, from a new
+  seed) and fails if they miss a line or branch of the step verifier.
+  `KNOMOSIS_STEP_CASES` and `KNOMOSIS_STEP_SEED` choose others.
+  The twenty committed probes of `step_vm.json` are the smoke test a
+  bare `forge test` runs.
+- `faultproof-hash-generic` — the hash-generic SMT layer: a second 32-byte
+  hash builds a different tree, whose honest proof reaches its own root
+  and whose verifier accepts its own bundle, so nothing in the layer
+  silently reads the global hash.
 - `faultproof-terminate` — the openings-only verifier
   (`verifierPostRootMulti`) against the sequencer's fold on nineteen
   probes, plus the forgeries it must refuse: a forged pre-value, a wire
@@ -930,17 +937,13 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   probe set.
 - `faultproof-frontier` / `faultproof-multiproof` — the merged walk's
   own suites: the same-cell case first (a duplicate is not
-  representable), the gap-count closed form, `multiWalk` against the
-  reference root, and the wire's exact shape.
+  representable), the walk against the reference root, and the proof's
+  exact shape.
 - `crosscheck-smt-multi-proof` — the non-degenerate cross-stack pin for
-  the MERGED walk (`smt_multi_proof.json`): six probes covering merges
-  at two depths, an absent cell written, a present cell swept to
-  absent, and one opening every live cell so the gap mask is all
-  zeros.  The `m = 1` transitive pin exercises no merge, which is what
-  this corpus exists for.
-- `faultproof-smt-injective` — B-3 SMT root injectivity, cell
-  updates, canonical-path coherence; includes the negative control
-  showing a duplicate-keyed bucket hashes as if it were empty.
+  the MERGED walk (`smt_multi_proof.json`): probes covering merges at
+  two depths, an absent cell written, a present cell swept to absent, a
+  neighbour opened as a witness, one opening every live cell, and the
+  forged proofs both sides must refuse.
 - `faultproof-cell-writes` — the write-list machinery: a later write
   to the same cell wins (the self-transfer shape), a write moves the
   published root and restoring the value restores it, each chain link
@@ -990,10 +993,12 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   root (both leaf branches), the ordered multi-write fold lands on the
   last state's root, and a stale opening replayed after an earlier
   write is rejected.
-- `crosscheck-step-vm` — 278-entry cross-stack fixture corpus.
+- `crosscheck-step-vm` — the step VM's cross-stack corpus: encoders,
+  derived writes, write sets and whole steps with their proofs.
 - `reclaim-amm-reserves` — GP.11.10 exact-sweep law + AMM-mirror
   trace-constancy theorems.
-- `faultproof-smt` — SC.1 SMT cell-proof soundness.
+- `faultproof-smt` — the compressed tree: hash kinds, floating leaves,
+  order independence.
 - `encoding-injectivity` — EI.2–EI.8 injectivity ladder.
 - `bridge-gas-pool-policy` — GP.7.2 gas-pool policy characterisation.
 - `bridge-pool-drain-bound` — GP.7.3 inductive pool-drain bound.
@@ -1005,8 +1010,8 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
 - `crosscheck-amm-getamountout` — GP.11.7 tri-stack `AmmMath.getAmountOut`
   fixture corpus (the swap-execution corpus went with the Workstream AX
   L1-AMM excision).
-- `faultproof-amm-commit` — GP.11.8 AMM state-root commitment
-  integration + GP.11.10 `ammDisabled` kill-switch mirror (28 cases).
+- `faultproof-state-root` — the published root moves with every
+  sub-state, and the bridge mirror fields round-trip.
 - `deployments-gas-pool-example` — GP.7.4 end-to-end genesis ratification.
 - `bridge-chain-accounting` — CA §7.6.4 / §7.6.5 chain conservation,
   solvency, and the unconditional escrow identity (closes m-16).

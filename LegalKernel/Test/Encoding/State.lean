@@ -198,8 +198,8 @@ def decoderAcceptsCanonicalMap : TestCase := {
     the separation is load-bearing: the narrow head truncates modulo
     `2^64`, which a wei-denominated balance crosses at ~18.45 ETH.  A
     decoder that accepted either width would let a peer re-encode the
-    same logical balance two ways, and `commitState` hashes exactly
-    these bytes — so the state root would stop binding the ledger.
+    same logical balance two ways, and a balance cell commits to
+    exactly these bytes — so the state root would stop binding the ledger.
     Fail closed on the tag instead. -/
 def decoderRejectsNarrowHeadBalance : TestCase := {
   name := "decoder rejects a balance on the narrow uint head"
@@ -233,7 +233,7 @@ def decoderRoundtripsBalanceAtNarrowOverflow : TestCase := {
 /-- Two balances differing by exactly `2^64` must encode to distinct
     bytes.  This is the direct inversion of the defect: under the
     narrow head these two states produced byte-identical encodings,
-    so `commitState` mapped them to one commitment. -/
+    so one commitment stood for both. -/
 def encoderSeparatesBalancesDifferingByNarrowModulus : TestCase := {
   name := "balances differing by 2^64 encode distinctly"
   body := do

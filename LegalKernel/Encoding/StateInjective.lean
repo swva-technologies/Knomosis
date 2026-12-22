@@ -372,6 +372,7 @@ theorem State.Equiv.outer_isSome_eq {s₁ s₂ : State} (h : State.Equiv s₁ s�
     inner-map side by `Std.TreeMap.Equiv.rfl` after unifying both
     `bm` witnesses (`s.balances[r]? = some bm₁` and `s.balances[r]? =
     some bm₂` jointly force `bm₁ = bm₂`). -/
+@[api]
 theorem State.Equiv.refl (s : State) : State.Equiv s s :=
   ⟨fun _ => Iff.rfl, fun _ _ _ h₁ h₂ => by
     rw [h₁] at h₂
@@ -859,6 +860,7 @@ private theorem keyRegistry_pair_proj_injective :
 
     Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.4
     EI.4.a). -/
+@[api]
 theorem KeyRegistry.encodeMap_injective
     (kr₁ kr₂ : KeyRegistry)
     (h_len₁ : kr₁.toList.length < 256 ^ 8)

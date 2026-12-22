@@ -32,10 +32,7 @@ it is the largest remaining piece of the state-root swap.
   * **The nonce.**  `Action.writeCells` declares `.nonce signer` on all
     twenty-five variants and the advance is the same on every one —
     `pre + 1` — so the derivation is a single proof rather than
-    twenty-five.  It is also the cell the L1 gets most conspicuously
-    wrong today: the step-VM handlers read and emit BALANCE cells only,
-    which `faultproof-stepvm-coherence`'s `OBLIGATION: stepVMHash
-    ignores the nonce cell it must write` pins directly.
+    twenty-five.
   * **The epoch budget**, for every actor, spec and bytes.
     `productionApplyBudget_epochBudgets_eq` names the value the advance
     produces — which
@@ -108,12 +105,8 @@ Solidity mirror of these functions and the corpus column that pins the
 two stacks against each other.
 
 **Which decoder.**  This module decodes with `Encodable.decode`, whose
-round-trip is `Encoding.nat_roundtrip`.  The L1 mirrors it with
-`StepVMCoherence.decodeCellNat`, whose agreement with the CBE head is
-a cross-stack concern the step-VM corpus already pins.  Splitting them
-this way keeps the semantic content — "the nonce advances by one at
-the signer, on every action" — provable in Lean without a
-bitwise-OR-versus-sum bridge that says nothing about the kernel.
+round-trip is `Encoding.nat_roundtrip`; the step-VM corpus pins the L1's
+decoder against it.
 
 This module is **not** part of the trusted computing base.
 -/
@@ -207,7 +200,7 @@ theorem decode_nonceCell (es : ExtendedState) (a : ActorId)
     `productionApplyBudget` puts there — with no access to the
     post-state, and no dependence on the action beyond the signer.
 
-    Composed with `stepMultiFold_eq_commit_post`, it is
+    Composed with `verifierPostRootMulti_complete`, it is
     the piece that carries the fold's guarantee across to a party
     holding only a root. -/
 theorem deriveNonceCellValue_correct
@@ -485,11 +478,18 @@ theorem decode_epochBudgetCell (es : ExtendedState) (a : ActorId)
     | _ => none) = _
   rw [Encoding.nat_roundtrip _ _ h_bal]
 
+/-- Read the budget policy out of its cell's bytes; `none` on bytes that
+    are not exactly one policy. -/
+def decodeBudgetPolicyCellValue (value : ByteArray) : Option Authority.BudgetPolicy :=
+  match Encodable.decode (T := Authority.BudgetPolicy) value.data.toList with
+  | .ok (policy, []) => some policy
+  | _                => none
+
 /-- **The verifier's epoch-budget WRITE, in bytes.**
 
     The byte-level counterpart of `deriveEpochBudget_correct`: three
     proven cells in, one canonical cell value out, equal to what
-    `stepFunction` leaves at the target.  The policy cell is the
+    the production advance leaves at the target.  The policy cell is the
     PRE-state's, so the epoch is advanced here before it is read.
 
     `Option` and fail-closed throughout, like the nonce's — a
@@ -498,16 +498,13 @@ theorem decode_epochBudgetCell (es : ExtendedState) (a : ActorId)
 def deriveEpochBudgetCellValue (policyValue signerValue targetValue : ByteArray)
     (action : Action) (signer : ActorId) (l2LogIndex : Nat) (target : ActorId) :
     Option ByteArray :=
-  match Encodable.decode (T := Authority.BudgetPolicy) policyValue.data.toList with
-  | .ok (policy, []) =>
-    match decodeEpochBudgetCellValue signerValue,
-          decodeEpochBudgetCellValue targetValue with
-    | some signerPre, some targetPre =>
-        some (encodeEpochBudgetCellValue
-          (deriveEpochBudget (policy.advanceEpoch l2LogIndex) signerPre targetPre
-            action signer target))
-    | _, _ => none
-  | _ => none
+  match decodeBudgetPolicyCellValue policyValue, decodeEpochBudgetCellValue signerValue,
+        decodeEpochBudgetCellValue targetValue with
+  | some policy, some signerPre, some targetPre =>
+      some (encodeEpochBudgetCellValue
+        (deriveEpochBudget (policy.advanceEpoch l2LogIndex) signerPre targetPre
+          action signer target))
+  | _, _, _ => none
 
 /-- The budget-policy cell's bytes decode to the policy they encode.
 
@@ -519,9 +516,11 @@ def deriveEpochBudgetCellValue (policyValue signerValue targetValue : ByteArray)
 theorem decode_budgetPolicyCell (es : ExtendedState)
     (h_val : ∀ ft ac ce el, es.budgetPolicy = .bounded ft ac ce el →
       ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac) :
-    Encodable.decode (T := Authority.BudgetPolicy)
-        (getCellValue es .budgetPolicy).data.toList
-      = .ok (es.budgetPolicy, []) := by
+    decodeBudgetPolicyCellValue (getCellValue es .budgetPolicy) = some es.budgetPolicy := by
+  suffices h : Encodable.decode (T := Authority.BudgetPolicy)
+      (getCellValue es .budgetPolicy).data.toList = .ok (es.budgetPolicy, []) by
+    unfold decodeBudgetPolicyCellValue
+    rw [h]
   show Encodable.decode (T := Authority.BudgetPolicy)
     (ByteArray.mk (Encodable.encode
       (T := Authority.BudgetPolicy) es.budgetPolicy).toArray).data.toList = _
@@ -542,9 +541,8 @@ theorem decode_budgetPolicyCell (es : ExtendedState)
     advanced.  `none` on bytes that are not exactly one policy. -/
 def deriveBudgetPolicyCellValue (policyValue : ByteArray) (l2LogIndex : Nat) :
     Option ByteArray :=
-  match Encodable.decode (T := Authority.BudgetPolicy) policyValue.data.toList with
-  | .ok (policy, []) => some (budgetPolicyCellValue (policy.advanceEpoch l2LogIndex))
-  | _                => none
+  (decodeBudgetPolicyCellValue policyValue).map fun policy =>
+    budgetPolicyCellValue (policy.advanceEpoch l2LogIndex)
 
 /-- **The verifier's budget-policy write is the sequencer's, in bytes.**
     No action writes the policy, so the epoch advance is the whole of
@@ -554,10 +552,9 @@ theorem deriveBudgetPolicyCellValue_correct
     (h_val : ∀ ft ac ce el, es.budgetPolicy = .bounded ft ac ce el →
       ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac) :
     deriveBudgetPolicyCellValue (getCellValue es .budgetPolicy) idx
-      = some (getCellValue (stepFunction es st idx) .budgetPolicy) := by
+      = some (getCellValue (productionApplyBudget (es.withAdvancedEpoch idx) st idx) .budgetPolicy) := by
   unfold deriveBudgetPolicyCellValue
   rw [decode_budgetPolicyCell es h_val, getCellValue_budgetPolicy']
-  unfold stepFunction
   rw [productionApplyBudget_budgetPolicy]
   rfl
 
@@ -566,7 +563,7 @@ theorem deriveBudgetPolicyCellValue_correct
     `deriveEpochBudget_correct` composed with the three cells' codecs:
     what an L1 derives from the proven `.budgetPolicy`, the proven
     `.epochBudget signer` and the target's own cell is byte-for-byte
-    what `stepFunction` leaves at the target.
+    what the production advance leaves at the target.
 
     The hypotheses are all CBE-head bounds plus the decoder's
     `1 ≤ actionCost` gate — deployment facts, not assumptions about the
@@ -586,7 +583,7 @@ theorem deriveEpochBudgetCellValue_correct
         (getCellValue es (.epochBudget st.signer))
         (getCellValue es (.epochBudget a))
         st.action st.signer idx a
-      = some (getCellValue (stepFunction es st idx) (.epochBudget a)) := by
+      = some (getCellValue (productionApplyBudget (es.withAdvancedEpoch idx) st idx) (.epochBudget a)) := by
   unfold deriveEpochBudgetCellValue
   rw [decode_budgetPolicyCell es h_val,
       decode_epochBudgetCell es st.signer h_se h_sb,

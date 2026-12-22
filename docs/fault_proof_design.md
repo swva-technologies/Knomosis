@@ -173,7 +173,7 @@ The new assumption is satisfied in strictly more scenarios.
 The multi-step content (`disagreement_persists_along_trace`) and
 the convergence theorem (#231) ranged over the vacuous
 `ResponseTrace` and were deleted by remediation unit GM.1; their
-replacement is workstream EP's.
+replacement is workstream RF's.
 
 **Scope: the bridge ledger is inside the per-step fault proof.**
 The per-step reference transition is `stepFunction`
@@ -191,71 +191,39 @@ nonces (`StepWrites.sol`, pinned by `recordWriteGoldens`).
 
 ---
 
-## 6. Why witness-state cell proofs (vs Merkle-path SMT)?
+## 6. Why a compressed tree and one proof format?
 
-**Status: the SMT form SHIPPED and the witness-state form is
-retired.**  Workstreams SC.1–SC.3 landed the sparse-Merkle-tree
-cell proofs (`FaultProof/Smt.lean`, `SmtCellVerifier.sol`),
-`commitExtendedState` became the SMT cell root, the wire carries
-`proofData` (bitmask ‖ siblings) with no witness state, and the
-`witnessCommit` word was deleted from all three stacks (it was a
-claim only a holder of the whole `ExtendedState` could check and a
-responder could set freely).  The cross-stack soundness gap this
-section describes below is therefore CLOSED — the L1 verifies each
-opening against the running root instead of trusting a `cellValue`
-field.  The section is kept as the design rationale for why the
-witness-state form came first.
+The L1 holds a 32-byte root and nothing else, so it must recompute the
+post-state root from the cells a step writes and a proof.  A hash of the
+encoded state cannot be updated that way; a Merkle tree can.
 
-The plan §12.2 specifies SMT-based cell commitments for L1
-gas optimisation.  The first-pass implementation used
-**witness-state cell proofs**: each `CellProof` carried the
-full witness `ExtendedState`, and the Lean verifier re-hashed
-the witness to compare against the public commit.
+**The keys are hashed cell identities**, 256 bits long, so nobody can
+steer two cells into one long shared path cheaply.  A plain sparse tree
+over such keys charges 256 hashes per path at any size.  Here a subtree
+that holds one entry has that entry's leaf as its hash, so a path costs
+about log2 N hashes: the terminal step went from 1 206 501 to 467 416
+gas when the tree changed.
 
-**Why witness-state first?**
+**The kind is part of the hash.**  A leaf is
+`cut(keccak(key ‖ keccak(value))) ‖ 01`, a node
+`cut(keccak(left ‖ right)) ‖ 02`, where `cut` keeps 31 bytes, and the
+empty subtree is 32 zero bytes.  A leaf can therefore never be passed
+off as a node, and a verifier sees whether a sibling is a leaf that
+floated up.
 
-  * **Mathematically clean** at the Lean level.  Lean's
-    `verifyCellProof` checks both `commitExtendedState
-    witnessState = commit` AND `getCellValue witnessState
-    cellTag = cellValue`.  Under `CollisionFree hashBytes`,
-    the two checks together bind the cellValue to the public
-    commit (Lean theorems #221 + #222 are provable in a few
-    lines).
-  * **Simpler proofs.**  The witness-state form makes #221
-    (verifier completeness) and #222 (soundness) provable
-    in a few lines.  The SMT form requires the full per-cell-
-    tag SMT lemma chain.
+**Absence needs a neighbour.**  A lone leaf floats past empty levels
+without recording how far, so next to an empty opened half it could be
+the leaf of the cell claimed absent.  The verifier refuses it there and
+the prover opens that neighbour by key.
 
-**Cross-stack soundness gap (acknowledged).**  The Lean-side
-verifier re-hashes the full witness state; the Solidity-side
-`KnomosisStepVM` cannot afford to do so on L1 (gas-prohibitive).
-Solidity only checks `witnessCommit == preStateCommit` and
-trusts the proof's `cellValue` field — i.e., the Solidity
-side has the FIRST binding check but not the SECOND.
+**One proof opens everything.**  The step's cells, the signer's registry
+cell and the disputed action all use `SmtMultiProof`.  A single-cell
+opening is the case of one cell.
 
-For an honest responding party submitting canonical cell
-values, both sides reach the same conclusion.  An adversarial
-responder could in principle submit a cellProof whose
-`witnessCommit` matches `preStateCommit` (legit binding) but
-whose `cellValue` is forged (a lie about the cell content);
-Lean's verifier rejects this, but Solidity's accepts.  The
-gap closes when SMT-form cell proofs ship (`StepVMMerkle.sol`
-provides the skeleton).
-
-**Mitigations** for the current shipping form:
-
-  * **Off-chain audit.**  Deployments should audit cell-proof
-    submissions to challenge games, flagging any anomalous
-    cellValue patterns.  The L1 contract emits per-game
-    events that off-chain observers can cross-check against
-    the canonical L2 state.
-  * **Cross-stack fixture corpus.**  WU H.10.1 fixtures
-    validate the honest case at every per-Action variant.
-
-**Cost (SMT path, future).** L1 gas is O(log N) instead of
-O(state size).  Production deployments with large state must
-upgrade to SMT-form before going to mainnet; the cross-stack
-fixture corpus closes the loop.
+The proofs are `SmtMultiProof.root_proveCells` (an honest proof walks to
+the root), `opens_of_root` (a proof that does so opens the tree's own
+cells), `opened_unique` and `root_of_agree` (the same proof yields the
+post-state root), in `LegalKernel/FaultProof/SmtProof.lean`.
 
 ---
 
@@ -293,10 +261,9 @@ have since shipped:
     game state machine, honest strategy, L1 watcher, EIP-1559
     submitter, persistence, chaos suite, 50-trace cross-stack
     corpus; batch-aware since Workstream SB).
-  * **SMT-form cell proofs** — **shipped** (SC.1–SC.3 + the
-    deduplicating pre-root multiproof; see §6's status note).
+  * **Merkle cell proofs** — **shipped** (§6).
   * **Cross-stack fixture corpus expansion** — the seed corpora
-    grew into the 278-entry step-VM corpus + the multiproof /
+    grew into the step-VM, multiproof,
     actions-root / batch-chain corpora; deployment-time runs
     typically extend these with deployment-specific traffic
     patterns.
@@ -316,8 +283,7 @@ divisor real:
     (ruling R5) — the caller cannot mis-link the chain, and the
     genesis anchor is written by the constructor.
   * **The chain folds one `actionsRoot` per batch** (R8) — the
-    cell-SMT family reused verbatim (soundness and completeness were
-    already proved; the on-chain verifier already existed), with the
+    state tree's format and verifier reused, with the
     leaf binding the action's 65-byte signature (R7) so the terminal
     step authenticates what was actually signed, not just what was
     claimed.
@@ -340,7 +306,7 @@ divisor real:
 
 Measured (`gas_pool_runbook.md` §9.5): 238 963 gas per batch
 submission ⇒ ≈239 gas (~2.2¢) of amortised L1 per action at a
-batch of 1 000; the dispute path (1 206 393-gas terminate incl. the
+batch of 1 000; the dispute path (467 416-gas terminate incl. the
 inclusion proof AND the F-A signature check) is paid only when a
 batch is disputed, by the party the bond economics already price.
 
@@ -358,9 +324,9 @@ second deferral here (the standing audit-22 MAJOR) — is built:
 `GameState.actionsRoot` anchors the disputed batch's root,
 `terminateOnSingleStep` carries the responder's inclusion proof and
 refuses an unauthenticated step (`.error .actionNotInBatch`,
-mirroring the L1 revert), and the upgraded composite
-`anchored_challenger_wins` states kernel-truthfulness over the
-batch-committed spelling via `actionProof_binds_action`.
+mirroring the L1 revert), and `anchored_challenger_wins` proves that a
+sequencer defending a false root loses whatever it submits, the
+responder's action being the batch's by `actionProof_binds_action`.
 
 ---
 

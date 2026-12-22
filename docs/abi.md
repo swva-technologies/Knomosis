@@ -30,6 +30,17 @@ the cited Lean / Solidity / Rust code; this document tracks it.
 > bootstrap fresh"; for research-stage software this is acceptable
 > and was the explicit choice in the audit-3 plan.
 
+> **Log format version 2 (remediation plan RX.5).**  The fourth byte of a
+> frame's magic is the log format version, and it is `0x02`.  An entry's
+> `postStateHash` and a snapshot's `stateHash` are the state root
+> (`commitExtendedState`), where they were a hash of the state's
+> encoding.  Logs of the earlier format start each frame with `"KNOM"`.
+> Every reader refuses them without changing the file (Lean:
+> `FrameError.version`; Rust: `TailError::BadMagic`).  Migration: no
+> deployment exists, so discard the old log and its sidecars and
+> bootstrap fresh; an old snapshot fails to restore
+> (`hashMismatch`) and is discarded too.
+
 > **256-bit amount ABI break (finding C-3).**  Value-carrying fields
 > — balances, transfer / mint / burn / reward amounts, deposit and
 > withdrawal amounts, fee splits, gas amounts and the budget→gas rate
@@ -129,8 +140,9 @@ A Knomosis log file is a sequence of **frames**, each containing one
 
 Field details:
 
-  * **MAGIC** (4 bytes): the ASCII string `"KNOM"`.  Byte values:
-    `0x4B 0x4E 0x4F 0x4D`.  Exact match required.
+  * **MAGIC** (4 bytes): the ASCII string `"KNO"` and the log format
+    version, `2`.  Byte values: `0x4B 0x4E 0x4F 0x02`.  Exact match
+    required.
   * **LENGTH** (8 LE bytes): the byte count of the PAYLOAD, encoded
     as an unsigned little-endian 64-bit integer.
   * **PAYLOAD**: the canonical CBE encoding of one `LogEntry` (see
@@ -159,8 +171,8 @@ implementation (`knomosis` / `knomosis-replay`) uses FNV-1a-64.
 
 A reader MUST validate frames in this order:
 
-  1. **MAGIC check.**  Reject with `badMagic` if the first 4 bytes
-     don't match `"KNOM"`.
+  1. **MAGIC check.**  Reject with `badMagic` if the first 3 bytes
+     are not `"KNO"`, and with `version` if the fourth is not `0x02`.
   2. **LENGTH bound.**  Reject with `truncated` if fewer than
      `LENGTH + 8` bytes remain after the length field (need
      enough for payload + trailer).
@@ -185,9 +197,17 @@ The frame layout's design intent is *atomic-or-detectable*:
     won't match), or TRAILER (if the crash was inside the
     trailer).
 
-The Phase-5 reader's `loadAndTruncate` operation walks the file
-frame-by-frame, stopping at the first failure and truncating the
-file to the byte offset of that frame.  Crash-consistency
+The runtime's startup reader, `loadAndTruncate`, walks the file
+frame-by-frame and stops at the first failure.  If the failure is a torn
+append, it truncates the file to the byte offset of that frame.  A torn
+append is a frame cut short by the end of the file with no complete
+frame after it, or a frame written up to some byte with nothing but zeros
+from there to the end, because the filesystem extended the file and
+never wrote the data.  Any
+other bad frame is corruption, or a log of another version, and may have
+accepted entries after it: the log is refused and the file is left as it
+is (`BootstrapError.logCorrupt`, with the offset).  The commands that
+only read a log apply the same rule without truncating.  Crash-consistency
 acceptance: 1000 randomized crash points → 1000 successful
 recoveries.
 
@@ -211,8 +231,9 @@ Encoded as the concatenation of:
      `0x02 :: <8 LE bytes length=32> :: <32 hash bytes>`.
   2. **signedAction** (CBE structure): the `SignedAction` encoding
      from §4 below.
-  3. **postStateHash** (CBE bytestring): the 32-byte hash of the
-     post-application `ExtendedState`'s CBE encoding.  Same
+  3. **postStateHash** (CBE bytestring): the 32-byte state root of
+     the post-application `ExtendedState` (`commitExtendedState`, the
+     root submitted to L1).  A replay recomputes and checks it.  Same
      fixed-width contract as `prevHash`.
 
 ## 4. The `SignedAction` CBE Encoding
@@ -720,8 +741,8 @@ Snapshot := [stateHash, encodedState, logIndex, seedHash]
 
 Encoded as the concatenation of:
 
-  1. **stateHash** (CBE bytestring, 32 bytes payload after
-     Audit-3.1).
+  1. **stateHash** (CBE bytestring, 32 bytes payload): the state
+     root (`commitExtendedState`) of the encoded state.
   2. **encodedState** (CBE bytestring, variable length): the CBE
      encoding of the `ExtendedState`, length-prefixed as a
      bytestring (so a snapshot reader can skip past it without
@@ -942,10 +963,8 @@ Output format (stdout):
   * `knomosis replay-up-to` — replays only the first `IDX` log
     entries and prints the **fault-proof extended-state commitment**
     (`FaultProof.commitExtendedState`, 64 hex chars) of that prefix —
-    the canonical commit the observer's truth oracle defends.  This is
-    NOT the same value as `replay`'s final-state hash (`hashEncodable`);
-    an ABI consumer computing `IDX`-prefix commits must use
-    `commitExtendedState`, not the plain state hash.
+    the canonical commit the observer's truth oracle defends, and the
+    `postStateHash` of entry `IDX - 1`.
   * `knomosis export-terminate-bundle` (Workstream H) — emits the
     fault-proof terminate bundle at log index `IDX`.
   * `knomosis extract-events` (RH-D / GP.6.3) — reads `LogEntry`
@@ -957,15 +976,15 @@ Output format (stdout):
     gas-pool deployment end-to-end and prints its trace.
   * `knomosis process` — bootstrap diagnostic, then one line per
     processed action (`[idx] OK (n events)` or `[idx] FAIL
-    (<error>)`), then `final state hash: <hex>`, then optionally
+    (<error>)`), then `final state root: <hex>`, then optionally
     a confirmation line if `OUT` was provided.
   * `knomosis replay` — one line `parsed N entries`, then either
-    `final state hash: <hex>` on success or `replay failed:
+    `final state root: <hex>` on success or `replay failed:
     <repr>` on stderr with exit 1.
   * `knomosis bootstrap` — diagnostic block including log index,
-    prev hash, state hash; optionally a `warning: truncated
+    prev hash, state root; optionally a `warning: truncated
     partial tail` line on stderr when the log was torn.
-  * `knomosis snapshot` — diagnostic block including state hash, log
+  * `knomosis snapshot` — diagnostic block including state root, log
     index, and confirmation of the snapshot file write.
   * `knomosis withdrawal-proof` (Workstream D.2) — `leaf : <hex>`,
     `index : <decimal>`, `siblings:` followed by 64 indented
@@ -1070,13 +1089,15 @@ Output format (one or two lines):
   * `REPLAY_ERROR <repr>` on a replay-time failure.
   * `SNAPSHOT_ERROR <repr>` when a requested snapshot fails to
     restore (decoded but `stateHash` did not match the recomputed
-    hash, etc.).
+    root, etc.).
   * `SNAPSHOT_DECODE_ERROR <repr>` when the snapshot bytes don't
     parse (corrupt / truncated / wrong type / missing file).
   * `SNAPSHOT_INDEX_OVERRUN snap_index=N log_entries=M` when the
     snapshot's `logIndex` exceeds the log file's entry count
     (deployment-level inconsistency: snapshot taken at a point
     the log no longer covers).
+  * `LOG_CORRUPT offset=<byte> <repr>` (exit 1) when a frame that is
+    not a torn append is bad (§2.4).
   * `LOG_TRUNCATED entries=<count>` (info line, written before
     the success / error line) when the log file had a partial
     tail; replay still proceeds against the recovered prefix.
@@ -3019,11 +3040,11 @@ contract `docs/api/gateway.openapi.yaml` and
     contracts (the Workstream-E five, E.1 – E.5; the
     Workstream-H/SB fault-proof five, §15.1; and the GP.11.10
     `KnomosisAmmDisasterRecoveryMultisig`).
-  * `solidity/src/lib/*.sol` — the 16 cross-cutting libraries:
+  * `solidity/src/lib/*.sol` — the 15 cross-cutting libraries:
     `ActionsRoot`, `AmmMath`, `CBEDecode`, `CBEEncode`, `CREATE3`,
-    `KnomosisChainId`, `KnomosisEip712`, `LogChain`, `Secp256k1`,
-    `SignInput`, `SmtCellVerifier`, `SmtMultiVerifier`,
-    `SmtVerifier`, `StepPlan`, `StepVMMerkle`, `StepWrites`.
+    `KnomosisChainId`, `KnomosisEip712`, `LogChain`,
+    `PolicyTableDecode`, `Secp256k1`, `SignInput`, `SmtMultiVerifier`, `SmtVerifier`, `StepPlan`,
+    `StepWrites`.
   * Genesis Plan §8.7 (Persistence and Logging)
   * Genesis Plan §8.8 (Canonical Encoding)
   * Genesis Plan §13.2 (Repository Layout — for the file paths above)
@@ -3069,18 +3090,16 @@ as re-cut by Workstream SB (batched submission):
 
 Plus the cross-cutting libraries:
 
-  * `solidity/src/lib/StepVMMerkle.sol` — Per-cell Merkle
-    proof verification for the L1 step VM.
+  * `solidity/src/lib/SmtMultiVerifier.sol` — The state tree's hashes
+    and its multiproof verifier.
   * `solidity/src/lib/ActionsRoot.sol` — The per-batch actions-root
-    tree (the cell-SMT family instantiated at `K = V = bytes32`):
+    tree (the state tree's hashes over per-action keys):
     key derivation, the signature-bound leaf commit, the inclusion
     verifier, and the genesis chain seed.  Lean mirror:
     `LegalKernel.FaultProof.ActionsRoot`; corpus:
     `actions_root.json`.
   * `solidity/src/lib/LogChain.sol` — The batched submission hash
-    chain (`nextEntryHash`) and the unsigned action-triple commit
-    (`actionCommit`, the prefix construction the batch leaf
-    extends).  Corpus: `batch_chain.json`.
+    chain (`nextEntryHash`).  Corpus: `batch_chain.json`.
 
 All contracts immutable per Workstream-E §20 discipline.
 
@@ -3125,9 +3144,8 @@ All contracts immutable per Workstream-E §20 discipline.
     `keccak256(abi.encode(bytes32(0), genesisStateCommit, bytes32(0)))`
     = `ActionsRoot.genesisChainSeed`).
 
-    `actionsRoot` is the SMT root over the batch's per-action
-    SIGNATURE-BOUND commitments (the cell-SMT family verbatim, depth
-    256): entry `n`'s key is
+    `actionsRoot` is the root over the batch's per-action
+    SIGNATURE-BOUND commitments, in the state tree's format: entry `n`'s key is
     `keccak256("knomosis.actionsRoot" ‖ uint64BE n)` and its leaf
     value is `keccak256(uint8 kind ‖ uint64BE signer ‖ fields ‖ sig)`
     with the FIXED 65-byte signature suffix (ruling R7).  Lean
@@ -3173,12 +3191,12 @@ All contracts immutable per Workstream-E §20 discipline.
     Rust mirrors, instead of charging the responder for a move the
     game could never absorb).
   * `respondToMidpoint(uint256 gameId, bool agree)`
-  * `terminateOnSingleStep(uint256 gameId, uint8 actionKind, bytes actionFields, uint64 signer, bytes actionSig, bytes actionProof, OpenedCell[] opened, bytes gapMask, bytes siblings)`
+  * `terminateOnSingleStep(uint256 gameId, uint8 actionKind, bytes actionFields, uint64 signer, bytes actionSig, Proof actionProof, OpenedCell[] opened, Proof proof, bytes registryValue, Proof registryProof)`
     — no `claimedPostCommit` argument: the contract computes the
     post-state ROOT from the step and compares it against the on-chain
     `g.high.commit`, so the claim is not the caller's to make.  It
-    also takes no `l2LogIndex`: the contract reads `g.high.idx`, which
-    is the index the disputed action produced.  The signed action is
+    also takes no `l2LogIndex`: the contract reads `g.low.idx`, the
+    disputed entry's log index and the one its leaf opens at.  The signed action is
     authenticated by INCLUSION PROOF before dispatch (ruling R7): its
     leaf commit
     `keccak256(actionKind ‖ uint64BE signer ‖ actionFields ‖ actionSig)`
@@ -3189,8 +3207,10 @@ All contracts immutable per Workstream-E §20 discipline.
     disputed step's own index under the entry-count convention —
     under the DISPUTED batch record's `actionsRoot`, read via the
     game's immutable `g.disputedLogIndex`, never a caller-supplied
-    batch id.  `actionProof` is the standard SMT wire
-    (`bitmask(32) ‖ siblings(N×32)`).  Reverts `ActionNotInBatch` if
+    batch id.  `actionProof` opens that one leaf.
+    `registryValue` and `registryProof` open the signer's registry cell
+    against `g.low.commit`; the value is empty when the signer is
+    unregistered.  Reverts `ActionNotInBatch` if
     the action is not the one the sequencer committed when it
     published the batch.
   * `claimTimeout(uint256 gameId)`
@@ -3206,7 +3226,7 @@ All contracts immutable per Workstream-E §20 discipline.
 
 `KnomosisStepVMRoot`:
 
-  * `executeStepToRootMulti(bytes32 preStateRoot, uint8 actionKind, bytes actionFields, uint64 signer, uint256 l2LogIndex, OpenedCell[] opened, bytes gapMask, bytes siblings) pure returns (bytes32 postStateRoot)` — `actionKind` is the frozen `Action` dispatcher index (`0..25`; `StepWrites.isAdjudicable` refuses the retired 23 like a never-assigned kind AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `actionFields` is the per-variant `actionFieldsForL1` byte layout; `signer` is the action signer's `ActorId`; `l2LogIndex` is the index the step produces, which `withdraw`'s pending-withdrawal record carries.
+  * `executeStepToRootMulti(bytes32 preStateRoot, uint8 actionKind, bytes actionFields, uint64 signer, uint256 l2LogIndex, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — `actionKind` is the frozen `Action` dispatcher index (`0..25`; `StepWrites.isAdjudicable` refuses the retired 23 like a never-assigned kind AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `actionFields` is the per-variant `actionFieldsForL1` byte layout; `signer` is the action signer's `ActorId`; `l2LogIndex` is the index the step produces, which `withdraw`'s pending-withdrawal record carries.
   * `widestFrontier(bytes probeFields) pure returns (uint256)` — the
     largest frontier any adjudicable action produces, derived from
     `StepWrites.deriveWriteSet` rather than restated.  `assertConsistent`
@@ -3217,8 +3237,7 @@ All contracts immutable per Workstream-E §20 discipline.
 
   **The bundle is a DEDUPLICATING PRE-ROOT MULTIPROOF.**  `opened` is
   the step's FRONTIER — every cell it touches, opened ONCE against
-  `preStateRoot` — and `gapMask` + `siblings` are the single sibling
-  list all of them share.
+  `preStateRoot` — and `proof` is the one proof all of them share.
 
   `OpenedCell` is the ABI tuple
   `(uint8 cellKind, uint256 keyA, uint256 keyB, bytes preValue)`.
@@ -3250,23 +3269,33 @@ All contracts immutable per Workstream-E §20 discipline.
   is the distinctness check, so a bundle naming one cell twice fails
   before any hashing.
 
-  `gapMask` — one bit per gap, LSB-first within each byte, set iff
-  that gap's sibling is drawn from `siblings` rather than being the
-  canonical empty sub-tree at its level.  Its length is EXACTLY
-  `ceil(G/8)` for the gap count `G = (256 + 1) − m + Σ divs` the KEY
-  SET implies, and `siblings` is exactly `32 * popcount(gapMask)`
-  bytes.  Both are derived before a byte of the wire is read, so a
-  truncated proof reverts (`MultiProofMaskLength`,
-  `MultiProofSiblingCount`) rather than being padded out with a
-  placeholder hash and walked to some other root.  A set bit past the
-  last gap reverts too (`MultiProofPadding`), closing a malleability
-  slot.
+  `Proof` is `SmtMultiVerifier.Proof`, the ABI tuple
+  `(bytes gapMask, bytes32[] siblings, (bytes32 key, bytes32 valueHash)[] witnesses)`.
+  A GAP is a level where only one half of the tree holds an opened cell;
+  the other half's root comes from the proof.
+
+  * `gapMask` — one bit per gap in walk order, LSB-first within each
+    byte, set iff the gap's sibling is not an empty subtree.
+  * `siblings` — those siblings, in gap order.
+  * `witnesses` — neighbours opened beside absent cells: a lone leaf
+    next to an empty opened half could be the leaf of the very cell
+    claimed absent, so the walk refuses it as a sibling
+    (`MultiProofLoneLeaf`) and the proof opens it by key instead.  A
+    witness counts against the cap on opened cells.
+
+  The number of gaps follows from the opened keys, so the walk knows the
+  proof's exact shape: a mask that is not `ceil(gaps / 8)` bytes, a set
+  bit past the last gap, or a sibling count other than the number of set
+  bits reverts (`MultiProofMaskLength`, `MultiProofPadding`,
+  `MultiProofSiblingCount`).
 
   The JSON wire form (`knomosis export-terminate-bundle`, the Rust
-  observer's `TerminateBundle`) spells these `opened_cells` /
-  `gap_mask_hex` / `siblings_hex`, lowercase hex without the `0x`
-  prefix; the cross-stack corpus spells them `cells` / `gapMaskHex` /
-  `siblingsHex`, `0x`-prefixed.
+  observer's `TerminateBundle`) spells these `opened_cells` and `proof`,
+  an object of `gap_mask_hex`, `siblings_hex` and `witnesses_hex`:
+  concatenated lowercase hex without the `0x` prefix.  `action_proof`
+  and `registry_proof` have the same form.  The cross-stack corpora spell
+  the fields `gapMaskHex`, `siblingsHex` and `witnessesHex`,
+  `0x`-prefixed.
 
   **There is no `witnessCommit` word.**  It carried
   `commitExtendedState` of the state the value was read from — a claim
@@ -3446,13 +3475,7 @@ EI.7 extended by GP.11.8 / GP.11.10, in
 `LegalKernel/Encoding/BridgeInjective.lean`) ship under
 `#print axioms` ⊆ `[propext, Classical.choice, Quot.sound]`.
 
-**Wire-format note.**  The BOLD/kill-switch segments are append-only
-extensions of the v1.2 three-segment form: the encoding factorises as
-`bridgeStateEncodeBase ++ bridgeStateEncodeMirrorSuffix`
-(`bridgeState_encode_factored`), and at genesis mirror defaults the
-suffix is a fixed constant, which is what makes the v1.2 migration
-deterministic (`bridgeState_commit_extends_v1_2` in
-`LegalKernel/FaultProof/Commit.lean`).  The `ammReserve*` excision
+**Wire-format note.**  The `ammReserve*` excision
 is a BREAKING wire change riding the pre-deployment 0.14.0 — no
 persisted deployment existed to migrate.  Snapshots and state
 commitments produced under a different segment set are not
@@ -3644,9 +3667,9 @@ load-bearing entries:
     L1 contracts).
   * `LegalKernel/Bridge/*.lean` (Lean-side surfaces).
   * `solidity/src/contracts/*.sol` (L1 contracts).
-  * `solidity/src/lib/*.sol` (the 16 shared libraries — the
+  * `solidity/src/lib/*.sol` (the 15 shared libraries — the
     load-bearing ones being `KnomosisEip712`, `CBEDecode`,
-    `CBEEncode`, `SmtVerifier`, `SmtCellVerifier`,
-    `SmtMultiVerifier`, `CREATE3`, `StepVMMerkle`, `StepWrites`,
+    `CBEEncode`, `SmtVerifier`, `SmtMultiVerifier`, `CREATE3`,
+    `StepWrites`,
     `ActionsRoot`, and `LogChain`; the full set is the §14
     references entry).

@@ -362,6 +362,23 @@ theorem natFromBytesLE_append_natToBytesLE
     congr 1
     omega
 
+/-- A `k`-byte read is below `256 ^ k`. -/
+theorem natFromBytesLE_lt : ∀ (k : Nat) (s rest : Stream) (n : Nat),
+    natFromBytesLE s k = .ok (n, rest) → n < 256 ^ k
+  | 0,     _,      _, _, h => by
+    simp only [natFromBytesLE, Except.ok.injEq, Prod.mk.injEq] at h; omega
+  | _ + 1, [],     _, _, h => by simp [natFromBytesLE] at h
+  | k + 1, b :: s, _, _, h => by
+    simp only [natFromBytesLE] at h
+    split at h
+    · next high rest' h_hi =>
+      simp only [Except.ok.injEq, Prod.mk.injEq] at h
+      have := natFromBytesLE_lt k s rest' high h_hi
+      have := b.toNat_lt
+      have : (256 : Nat) ^ (k + 1) = 256 ^ k * 256 := Nat.pow_succ ..
+      omega
+    · cases h
+
 /-- Headline round-trip: encoding `(major, n)` and decoding under the
     same major returns `(n, "")` for any `n < 2^64`.  Direct
     consequence of `natFromBytesLE_natToBytesLE` and the head-byte
@@ -440,19 +457,6 @@ theorem cborAmountHeadRoundtrip (n : Nat) (h : n < 256 ^ 32) :
     cborAmountHeadDecode (cborAmountHeadEncode n) = .ok (n, []) := by
   have := cborAmountHeadRoundtrip_append n [] h
   simpa using this
-
-/-- Amount-head injectivity: two in-range values with equal encodings
-    are equal.  The `EI.1`-tier lemma the amount-carrying encoders build
-    on, exactly as `cborHeadEncode_injective` serves the 8-byte head. -/
-theorem cborAmountHeadEncode_injective
-    {n₁ n₂ : Nat} (h₁ : n₁ < 256 ^ 32) (h₂ : n₂ < 256 ^ 32)
-    (h : cborAmountHeadEncode n₁ = cborAmountHeadEncode n₂) : n₁ = n₂ := by
-  have d₁ := cborAmountHeadRoundtrip n₁ h₁
-  have d₂ := cborAmountHeadRoundtrip n₂ h₂
-  rw [h] at d₁
-  have heq : (Except.ok (n₁, ([] : Stream)) : Except DecodeError (Nat × Stream))
-           = Except.ok (n₂, []) := d₁.symm.trans d₂
-  exact (Prod.mk.injEq _ _ _ _).mp (Except.ok.inj heq) |>.1
 
 /-- A 256-bit amount head never collides with an 8-byte uint head: the
     leading type byte differs (`cbeTagAmount` vs `cbeTagUint`).  This is

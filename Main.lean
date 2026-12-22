@@ -27,7 +27,7 @@ its first argument (plus the `help` alias):
                           written to it (handy for CI).
   * `knomosis replay LOG`   — replay `LOG` against the empty genesis state
                           using the `unrestricted` policy and print the
-                          final state hash.  Equivalent to
+                          final state root.  Equivalent to
                           `knomosis-replay LOG`.
   * `knomosis bootstrap LOG` — load + truncate `LOG`, replay it, then print
                           the runtime state and final hash.  Used by
@@ -252,7 +252,7 @@ def warnIfFallbackHash (allowFallback : Bool) : IO Unit := do
 /-- Subcommand: `knomosis process LOG IN [OUT]`.  Loads `LOG` (truncating
     any partial tail), replays it, then processes each `SignedAction`
     in `IN`, appending log entries to `LOG`.  If `OUT` is provided,
-    writes the final state hash to it. -/
+    writes the final state root to it. -/
 def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     (outputPath : Option System.FilePath)
     (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
@@ -302,30 +302,42 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
           failures := failures + 1
         idx := idx + 1
       -- 4. Print final hash.
-      let finalHash := hashEncodable rs'.state
-      IO.println s!"final state hash: {bytesHex finalHash}"
+      let finalHash := rs'.root
+      IO.println s!"final state root: {bytesHex finalHash}"
       -- 5. Optionally write hash to output file.
       if let some out := outputPath then
         IO.FS.writeBinFile out (ByteArray.mk finalHash.toList.toArray)
         IO.println s!"wrote final hash to {out}"
       if failures = 0 then pure 0 else pure 1
 
+/-- Read the log and hand its entries to `k`.  Warns about a torn append
+    at its end, which is not part of the log; refuses a log with any other
+    bad frame (exit 1). -/
+def withLogEntries (cmd : String) (logPath : System.FilePath)
+    (k : List LogEntry → IO UInt32) : IO UInt32 := do
+  match ← readAllEntries logPath with
+  | .error c =>
+    IO.eprintln s!"knomosis {cmd}: log refused at byte {c.offset}: {repr c.error}"
+    return 1
+  | .ok (entries, _, torn?) =>
+    if let some err := torn? then
+      IO.eprintln s!"warning: log has partial tail ({repr err})"
+    k entries
+
 /-- Subcommand: `knomosis replay LOG`.  Replays `LOG` and prints the
-    final state hash.  AR.2.6: `deploymentId` is threaded so the
+    final state root.  AR.2.6: `deploymentId` is threaded so the
     replay's admissibility check uses the same domain-separated
     signing input as the runtime that produced the log. -/
 def cmdReplay (logPath : System.FilePath)
     (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
   let run := cfg.runtimeConfig deploymentId
   IO.println s!"replaying log {logPath}"
-  let (entries, _, frameErr?) ← readAllEntries logPath
-  if let some err := frameErr? then
-    IO.eprintln s!"warning: log has partial tail ({repr err})"
+  withLogEntries "replay" logPath fun entries => do
   IO.println s!"  parsed {entries.length} entries"
   match replayWith run.verify run.deploymentId run.policy cfg.genesis entries
           run.pricing with
   | .ok finalState =>
-    IO.println s!"  final state hash: {bytesHex (hashEncodable finalState)}"
+    IO.println s!"  final state root: {bytesHex finalState.root}"
     pure 0
   | .error e =>
     IO.eprintln s!"  replay failed: {repr e}"
@@ -349,7 +361,7 @@ def cmdBootstrap (logPath : System.FilePath)
     IO.println s!"bootstrap OK"
     IO.println s!"  log index: {rs.logIndex}"
     IO.println s!"  prev hash: {bytesHex rs.prevHash}"
-    IO.println s!"  state hash: {bytesHex (hashEncodable rs.state)}"
+    IO.println s!"  state root: {bytesHex rs.root}"
     pure 0
 
 /-- Subcommand: `knomosis snapshot LOG SNAP_PATH`.  Replays `LOG`, then
@@ -365,9 +377,9 @@ def cmdSnapshot (logPath : System.FilePath) (snapPath : System.FilePath)
     IO.eprintln s!"bootstrap failed: {repr e}"
     pure 1
   | .ok (rs, _) =>
-    let snap := takeSnapshot rs.state rs.prevHash rs.logIndex
+    let snap := takeSnapshot rs.toCommittedState rs.prevHash rs.logIndex
     saveSnapshot snapPath snap
-    IO.println s!"  state hash:  {bytesHex snap.stateHash}"
+    IO.println s!"  state root:  {bytesHex snap.stateHash}"
     IO.println s!"  log index:   {snap.logIndex}"
     IO.println s!"  wrote {snapPath}"
     pure 0
@@ -380,11 +392,9 @@ def cmdSnapshot (logPath : System.FilePath) (snapPath : System.FilePath)
     export (exit 1).  Exit 2 when `idx` is past the end of the log. -/
 def withReplayedPrefix (cmd : String) (logPath : System.FilePath) (idx : Nat)
     (cfg : LogConfig) (deploymentId : ByteArray)
-    (k : List LogEntry → ExtendedState → IO UInt32) : IO UInt32 := do
+    (k : List LogEntry → CommittedState → IO UInt32) : IO UInt32 := do
   let run := cfg.runtimeConfig deploymentId
-  let (entries, _, frameErr?) ← readAllEntries logPath
-  if let some err := frameErr? then
-    IO.eprintln s!"warning: log has partial tail ({repr err})"
+  withLogEntries cmd logPath fun entries => do
   if idx > entries.length then
     IO.eprintln s!"knomosis {cmd}: idx {idx} > log length {entries.length}"
     return 2
@@ -393,7 +403,7 @@ def withReplayedPrefix (cmd : String) (logPath : System.FilePath) (idx : Nat)
   | .error e =>
     IO.eprintln s!"knomosis {cmd}: replay failed: {repr e}"
     return 1
-  | .ok st => k entries st
+  | .ok cs => k entries cs
 
 /-- Subcommand: `knomosis replay-up-to LOG IDX`.  Replays the log
     prefix `entries[0..idx]` against the genesis state via
@@ -422,10 +432,10 @@ def cmdReplayUpTo (logPath : System.FilePath) (idxStr : String)
   let some idx := idxStr.toNat?
     | IO.eprintln s!"knomosis replay-up-to: idx '{idxStr}' is not a Nat"
       return 2
-  withReplayedPrefix "replay-up-to" logPath idx cfg deploymentId fun _ st => do
+  withReplayedPrefix "replay-up-to" logPath idx cfg deploymentId fun _ cs => do
     -- Exactly 64 hex characters and a newline: the observer's
     -- `SubprocessTruthOracle` parses this output.
-    IO.println (bytesHex (LegalKernel.FaultProof.commitExtendedState st))
+    IO.println (bytesHex cs.root)
     return 0
 
 /-- Subcommand: `knomosis export-terminate-bundle LOG IDX
@@ -445,14 +455,10 @@ def cmdReplayUpTo (logPath : System.FilePath) (idxStr : String)
     action against the submitted record.
 
     The off-chain observer (`knomosis-faultproof-observer`) consumes
-    this JSON to construct calldata for the L1 contract's
-    `terminateOnSingleStep(uint256, uint8, bytes, uint64,
-    CellProof[], bytes32)` entry point.
+    this JSON to construct the calldata of the L1 contract's
+    `terminateOnSingleStep`.
 
-    Output: a single JSON object on stdout containing
-    `action_kind`, `action_fields_hex`, `signer`,
-    `expected_post_commit_hex`, and `cell_proofs` (an array of
-    cell-proof objects).  See
+    Output: a single JSON object on stdout; see
     `LegalKernel/FaultProof/TerminateBundle.lean` for the
     canonical wire format.
 
@@ -479,7 +485,8 @@ def cmdExportTerminateBundle (logPath : System.FilePath) (idxStr : String)
                       '{prevEndStr}' '{endStr}' are not Nats"
         return 2
   withReplayedPrefix "export-terminate-bundle" logPath idx cfg deploymentId
-      fun entries preState => do
+      fun entries before => do
+    let preState := before.state
     let some entry := entries[idx]?
       | IO.eprintln s!"knomosis export-terminate-bundle: idx {idx} >= log length \
                       {entries.length}"
@@ -529,11 +536,11 @@ def cmdExportBatch (logPath : System.FilePath) (prevEndStr endStr : String)
                   [{prevEnd}, {endIdx}) — END must exceed PREV_END"
     return 2
   withReplayedPrefix "export-batch" logPath endIdx cfg deploymentId
-      fun entries postState => do
+      fun entries post => do
     IO.println
       (LegalKernel.FaultProof.TerminateBundle.formatBatchExportJson prevEnd endIdx
-        (LegalKernel.FaultProof.commitExtendedState postState)
-        (LegalKernel.FaultProof.actionsRoot prevEnd ((entries.take endIdx).drop prevEnd)))
+        post.root
+        (LegalKernel.FaultProof.actionsRoot LegalKernel.Runtime.hashBytes prevEnd ((entries.take endIdx).drop prevEnd)))
     return 0
 where
   /-- The exit for bounds that are not numbers. -/
@@ -562,9 +569,7 @@ def cmdExportActionProof (logPath : System.FilePath)
     (prevEndStr endStr idxStr : String) : IO UInt32 := do
   match prevEndStr.toNat?, endStr.toNat?, idxStr.toNat? with
   | some prevEnd, some endIdx, some idx =>
-    let (entries, _, frameErr?) ← readAllEntries logPath
-    if let some err := frameErr? then
-      IO.eprintln s!"warning: log has partial tail ({repr err})"
+    withLogEntries "export-action-proof" logPath fun entries => do
     match LegalKernel.FaultProof.TerminateBundle.buildBatchBinding
         entries prevEnd endIdx idx with
     | none =>
@@ -749,7 +754,7 @@ def cmdHelp : IO UInt32 := do
   IO.println "Where:"
   IO.println "  LOG       path to the append-only transition log."
   IO.println "  IN        path to a binary file of concatenated SignedAction CBE records."
-  IO.println "  OUT       optional path to write the final state hash (32 bytes)."
+  IO.println "  OUT       optional path to write the final state root (32 bytes)."
   IO.println "  SNAP_PATH path to write or read the snapshot file."
   IO.println "  ID        a `WithdrawalId` (Nat) to look up in the snapshot."
   IO.println "  IDX       a `LogIndex` (Nat) for the replay-up-to subcommand."
@@ -837,12 +842,12 @@ partial def readExactOrEof (h : IO.FS.Stream) (need : Nat)
         s!"extract-events: stdin EOF after {acc.size}/{need} bytes (truncated request)"
   readExactOrEof h need (acc ++ chunk)
 
-/-- The streaming request/response loop.  Threads `(state, prevHash,
+/-- The streaming request/response loop.  Threads `(cs, prevHash,
     idx)` across stdin frames; returns the process exit code. -/
 partial def extractEventsLoop
     (stdin stdout : IO.FS.Stream) (deploymentId : ByteArray)
     (policy : AuthorityPolicy) (pricing : BudgetPricing)
-    (state : ExtendedState) (prevHash : ContentHash) (idx : Nat) : IO UInt32 := do
+    (cs : CommittedState) (prevHash : ContentHash) (idx : Nat) : IO UInt32 := do
   match (← readExactOrEof stdin 12) with
   | none => return 0   -- clean EOF at a frame boundary: done.
   | some header =>
@@ -865,17 +870,17 @@ partial def extractEventsLoop
           IO.eprintln s!"extract-events: {residual.length} trailing byte(s) in frame at seq {seq}"
           return 1
         else
-          match extractEventsStepWith Verify deploymentId policy state prevHash entry idx
+          match extractEventsStepWith Verify deploymentId policy cs prevHash entry idx
                   pricing with
           | .error err =>
             IO.eprintln s!"extract-events: replay failed at idx {idx} (seq {seq}): {repr err}"
             return 1
-          | .ok (newState, events) =>
+          | .ok (next, events) =>
             -- Pure, unit-tested wire encoding (see EventStream).
             stdout.write (encodeExtractResponse seq events)
             stdout.flush
             extractEventsLoop stdin stdout deploymentId policy pricing
-              newState (LogEntry.hash entry) (idx + 1)
+              next (LogEntry.hash entry) (idx + 1)
 
 /-- Subcommand: `knomosis extract-events --log LOG`.  Streams the
     deployment-facing `Event`s for each `LogEntry` frame supplied on
@@ -901,7 +906,7 @@ def cmdExtractEvents (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 :=
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
   extractEventsLoop stdin stdout deploymentId run.policy
-    run.pricing cfg.genesis zeroHash 0
+    run.pricing (.of cfg.genesis) zeroHash 0
 
 /-- Parsed global-flag bundle.  Carries the boolean / optional flag
     values plus the residual argument list (with recognised global

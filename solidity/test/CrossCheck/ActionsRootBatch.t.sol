@@ -6,6 +6,7 @@ pragma solidity 0.8.36;
 
 import {ActionsRoot} from "src/lib/ActionsRoot.sol";
 import {LogChain} from "src/lib/LogChain.sol";
+import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
 
 /// @title ActionsRootBatchProxy
@@ -26,9 +27,9 @@ contract ActionsRootBatchProxy {
         bytes32 root,
         uint64 n,
         bytes32 commit,
-        bytes calldata proofData
+        SmtMultiVerifier.Proof calldata proof
     ) external pure returns (bool) {
-        return ActionsRoot.verifyActionInclusion(root, n, commit, proofData);
+        return ActionsRoot.verifyActionInclusion(root, n, commit, proof);
     }
 }
 
@@ -74,7 +75,7 @@ contract ActionsRootBatchCrossCheck is CrossCheckFramework {
             return;
         }
         string memory raw = readFixture(FIXTURE);
-        _requireIdentifier(raw, ".identifier", "knomosis/actions-root/v1");
+        _requireIdentifier(raw, ".identifier", "knomosis/actions-root/v2");
         _requireKeccakLinked(raw, ".isKeccak256Linked");
         uint256 nBatches = vm.parseJsonUint(raw, ".count");
         assertGt(nBatches, 0, "empty corpus");
@@ -84,39 +85,42 @@ contract ActionsRootBatchCrossCheck is CrossCheckFramework {
                 vm.parseJsonBytes32(raw, string.concat(bb, ".actionsRootHex"));
             uint256 n = vm.parseJsonUint(raw, string.concat(bb, ".count"));
             for (uint256 i = 0; i < n; i++) {
-                string memory e =
-                    string.concat(bb, ".entries[", vm.toString(i), "]");
-                beginEntry(e);
-                uint64 idx = uint64(
-                    vm.parseJsonUint(raw, string.concat(e, ".absoluteIndex")));
-                // The key is DERIVED from the index, never read from
-                // the wire; the corpus column pins the derivation.
-                checkEq(
-                    ActionsRoot.actionKey(idx),
-                    vm.parseJsonBytes32(raw, string.concat(e, ".actionKeyHex")),
-                    "re-derived action key"
-                );
-                bytes32 commit = proxy.actionLeafCommit(
-                    uint8(vm.parseJsonUint(
-                        raw, string.concat(e, ".actionKindByte"))),
-                    uint64(vm.parseJsonUint(raw, string.concat(e, ".signerNat"))),
-                    vm.parseJsonBytes(raw, string.concat(e, ".actionFieldsHex")),
-                    vm.parseJsonBytes(raw, string.concat(e, ".sigHex"))
-                );
-                checkEq(
-                    commit,
-                    vm.parseJsonBytes32(
-                        raw, string.concat(e, ".expectedActionLeafHex")),
-                    "re-derived signature-bound leaf commit"
-                );
-                checkTrue(
-                    proxy.verifyActionInclusion(
-                        root, idx, commit,
-                        vm.parseJsonBytes(raw, string.concat(e, ".proofDataHex"))),
-                    "inclusion proof must verify"
-                );
+                _checkEntry(raw, root, string.concat(bb, ".entries[", vm.toString(i), "]"));
             }
         }
+    }
+
+    /// @dev The batch entry at `e`, against its batch root.
+    function _checkEntry(string memory raw, bytes32 root, string memory e) private {
+        beginEntry(e);
+        uint64 idx = uint64(
+            vm.parseJsonUint(raw, string.concat(e, ".absoluteIndex")));
+        // The key is DERIVED from the index, never read from
+        // the wire; the corpus column pins the derivation.
+        checkEq(
+            ActionsRoot.actionKey(idx),
+            vm.parseJsonBytes32(raw, string.concat(e, ".actionKeyHex")),
+            "re-derived action key"
+        );
+        bytes32 commit = proxy.actionLeafCommit(
+            uint8(vm.parseJsonUint(
+                raw, string.concat(e, ".actionKindByte"))),
+            uint64(vm.parseJsonUint(raw, string.concat(e, ".signerNat"))),
+            vm.parseJsonBytes(raw, string.concat(e, ".actionFieldsHex")),
+            vm.parseJsonBytes(raw, string.concat(e, ".sigHex"))
+        );
+        checkEq(
+            commit,
+            vm.parseJsonBytes32(
+                raw, string.concat(e, ".expectedActionLeafHex")),
+            "re-derived signature-bound leaf commit"
+        );
+        checkTrue(
+            proxy.verifyActionInclusion(
+                root, idx, commit,
+                loadTreeProof(raw, string.concat(e, ".proof"))),
+            "inclusion proof must verify"
+        );
     }
 
     /// @notice The negative rows refuse: a forged commit under the
@@ -138,7 +142,7 @@ contract ActionsRootBatchCrossCheck is CrossCheckFramework {
                     uint64(vm.parseJsonUint(
                         raw, string.concat(e, ".absoluteIndex"))),
                     vm.parseJsonBytes32(raw, string.concat(e, ".commitHex")),
-                    vm.parseJsonBytes(raw, string.concat(e, ".proofDataHex"))),
+                    loadTreeProof(raw, string.concat(e, ".proof"))),
                 "negative row must refuse"
             );
         }

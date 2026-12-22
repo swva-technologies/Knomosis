@@ -689,7 +689,7 @@ an `apply_bridge_admissible_with` chain the mirrors are frozen at
 their chain-entry values; they change ONLY at attested-snapshot /
 genesis boundaries, where the deployment's ingest layer rebuilds the
 `BridgeState` from observed L1 state and the commitment scheme
-(`commitBridgeState`, with `commitBridgeState_reflects_ammDisabled`)
+(`commitExtendedState`, whose root determines the `ammDisabled` cell)
 binds the published value.  A sequencer therefore cannot smuggle a
 mirror flip into the middle of a committed action batch — the
 fault-proof game re-executes the batch through this very function. -/
@@ -814,7 +814,7 @@ inductive BridgeAdmittedTrace
     trace of bridge-aware admitted steps, all four mirror fields —
     including the `ammDisabled` kill switch — are exactly their
     chain-entry values.  Together with
-    `commitBridgeState_reflects_ammDisabled` (the commitment binding),
+    `commitExtendedStateWith_determines_cells` (the commitment binding),
     this pins the mirror lifecycle end-to-end: in-batch the mirrors
     cannot move; across batches the published commitment cannot lie
     about them. -/

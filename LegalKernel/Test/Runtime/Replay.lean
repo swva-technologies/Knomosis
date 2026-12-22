@@ -72,7 +72,7 @@ def syntheticEntry : LogEntry :=
 /-- `replayWith` under the production verifier and no deployment id. -/
 def replay (g : ExtendedState) (entries : List LogEntry) :
     Except ReplayError ExtendedState :=
-  replayWith Verify ByteArray.empty policy g entries
+  (replayWith Verify ByteArray.empty policy g entries).map (·.state)
 
 /-- Empty-log replay returns genesis. -/
 def replayEmpty : TestCase := {
@@ -140,10 +140,10 @@ def replayFromSeedEmpty : TestCase := {
   name := "replayFromSeedWith [] returns seed state"
   body := do
     let seed := hashStream [0x42]
-    match replayFromSeedWith Verify ByteArray.empty policy seed genesis [] with
+    match replayFromSeedWith Verify ByteArray.empty policy seed (.of genesis) [] with
     | .ok finalState =>
       assertEq (LegalKernel.getBalance genesis.base 1 1)
-        (LegalKernel.getBalance finalState.base 1 1) "balance preserved"
+        (LegalKernel.getBalance finalState.state.base 1 1) "balance preserved"
     | .error e => throw <| IO.userError s!"unexpected error: {repr e}"
 }
 
@@ -154,7 +154,7 @@ def replayFromSeedChainBroken : TestCase := {
   body := do
     let seed := hashStream [0x42]
     -- syntheticEntry's prevHash is zeroHash, which differs from `seed`.
-    match replayFromSeedWith Verify ByteArray.empty policy seed genesis [syntheticEntry] with
+    match replayFromSeedWith Verify ByteArray.empty policy seed (.of genesis) [syntheticEntry] with
     | .ok _ =>
       throw <| IO.userError "BUG: accepted chain-broken entry"
     | .error (.chainBroken 0) => pure ()

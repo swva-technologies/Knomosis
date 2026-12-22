@@ -46,7 +46,7 @@ and `statement_check` holds it there.
 | `SignedAction.depositId?` | CB.5 | The deposit id of a `deposit` or `depositWithFee`, `none` otherwise |
 | `BridgeGenesisOk bridged es` | CB.3 | `WithdrawalsMonotonic es` and, for every `r ∈ bridged`, `totalWithdrawn es r + TotalSupply es.base r = totalDeposited es r` |
 | `genesisWithKeys keys` | CB.3 | `genesisExtended` with the registry seeded from `keys`, as the binary's `--genesis-key` does; the empty registry of `genesisExtended` admits nothing |
-| `HeadRoom p k` | BD.3 | `k` more steps from replay point `p` cannot overflow an 8-byte head: the log index, each map's size (four new balance entries per step, two budget cells, one of anything else), each nonce and the budget epoch (corrected 2026-12-22) |
+| `HeadRoom p k` | BD.3 | `k` more steps from replay point `p` cannot overflow an 8-byte head: the log index, each nonce and the budget epoch (corrected 2026-12-22; the map sizes left with the commitment that needed them) |
 
 ## Questions for the reviewer
 
@@ -606,8 +606,12 @@ theorem canonicalBounds_of_runtimeReachable (cfg : RuntimeConfig)
   approved, `HeadRoom` read the state alone and allowed one new entry
   per step, and the statement was false: a withdrawal records the log
   index, which a state does not bound, and a swap writes four balance
-  entries.  `HeadRoom` now takes the replay point and the per-step
-  rates in the vocabulary table.
+  entries.  `HeadRoom` takes the replay point.
+- **Reduced 2026-12-22** (awaiting approval).  `CanonicalBounds` loses
+  the twelve length and framed-size fields that only the retired
+  concatenated commitment read, and `HeadRoom` loses the map sizes that
+  discharged them.  The theorem's text is unchanged; it assumes less
+  and concludes the thirteen bounds a cell read or write needs.
 
 ### `stateCellsWellFormed_of_runtimeReachable`
 status: approved · unit: BD.3

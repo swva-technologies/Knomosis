@@ -8,24 +8,14 @@
 -/
 
 /-
-LegalKernel.Test.FaultProof.MultiProof — the merged walk on a real
-state.
+LegalKernel.Test.FaultProof.MultiProof: one proof for many cells
+(`FaultProof/{SmtWalk,SmtProof,MultiProof}.lean`).
 
-`multiWalk_eq_smtRootListAux` says the honest bundle reaches the tree's
-root and consumes exactly the siblings it carries.  These tests run it
-on a populated `ExtendedState`, which catches definitional drift the
-elaborator cannot, and exercise the three things a value-level check
-can see and a theorem statement cannot:
-
-  * the walk reaches `commitExtendedState` from cells that include an
-    ABSENT one, which is the common case (crediting a fresh actor) and
-    the case a present-only formulation would have silently excluded;
-  * the wire is SHORTER than the chained encoding for the same cells,
-    which is the entire economic claim;
-  * a wire one sibling short is REFUSED rather than padded — the
-    chained verifier substitutes `PADDING_HASH` and walks on, and the
-    length being derivable from the key set is what lets this one say
-    no.
+The walk runs on a populated state and on trees whose shape is chosen so
+that every branch of it is taken.  The refusals are the point: an absent
+cell beside a lone leaf must name that leaf, a wire of the wrong shape is
+refused rather than padded, and no edit of an honest proof still walks to
+the root it was built for.
 -/
 
 import LegalKernel.FaultProof.CellStore
@@ -35,287 +25,275 @@ import LegalKernel.Test.Framework
 open LegalKernel
 open LegalKernel.FaultProof
 open LegalKernel.Authority
+open LegalKernel.Bridge
+open LegalKernel.Runtime
 open LegalKernel.Test
 
 namespace LegalKernel.Test.FaultProof.MultiProof
 
-/-- A state with live entries, so the walk has something to reconstruct. -/
+/-- A state with live entries. -/
 def base : ExtendedState :=
   let st : LegalKernel.State :=
     { balances := (∅ : Std.TreeMap ResourceId BalanceMap compare).insert 1
                     (((∅ : BalanceMap).insert 7 100).insert 8 40) }
   { ExtendedState.empty with base := st }
 
-/-- The cells a `transfer` step opens, plus one the state does NOT hold
-    — `balance 1 9` is a fresh actor, whose opening starts from the
-    canonical empty leaf rather than a hash of an absent marker. -/
+/-- The cells a transfer opens; `balance 1 9` is a fresh actor's, which
+    the state does not hold. -/
 def cells : List CellTag :=
-  frontierOf [.balance 1 7, .balance 1 8, .balance 1 9, .nonce 7]
+  frontierOf hashBytes [.balance 1 7, .balance 1 8, .balance 1 9, .nonce 7]
 
-/-- Those cells as opened leaves, with the leaf each one actually has. -/
-def opened : List OpenedLeaf :=
-  cells.map (fun t => (smtCellKey t, cellLeaf t (getCellValue base t)))
+/-- A 32-byte key with first byte `a` and last byte `b`. -/
+def key (a b : UInt8) : ByteArray :=
+  ByteArray.mk ((Array.replicate 32 (0 : UInt8)).set! 0 a |>.set! 31 b)
+
+/-- An entry opened at its own value. -/
+def opened (e : ByteArray × ByteArray) : OpenedCell := (e.1, some (hashBytes e.2))
+
+/-- Twenty entries spread over the tree. -/
+def tree : SmtEntries :=
+  (List.range 20).map (fun i =>
+    (hashBytes (ByteArray.mk #[UInt8.ofNat i]), ByteArray.mk #[UInt8.ofNat i, 1]))
+
+/-- The bytes of an optional root. -/
+def bytes (r : Option ByteArray) : Option (List UInt8) := r.map ByteArray.toList
+
+/-- The root of a tree, as the walk returns it. -/
+def rootOf (entries : SmtEntries) : Option (List UInt8) :=
+  bytes (some (smtRoot hashBytes smtDepth entries))
 
 /-- Tests. -/
 def tests : List TestCase :=
-  [ { name := "the merged walk reaches the published root"
+  [ { name := "a state's proof walks to its published root"
     , body := do
-        let entries := stateCellEntries base
-        match multiWalk smtDepth opened (multiSiblings smtDepth entries opened) with
-        | none => assertEq (expected := "some") (actual := "none") "the walk completes"
-        | some (root, rest) =>
-            assertEq (expected := (commitExtendedState base).toList)
-              (actual := root.toList) "the walk reaches commitExtendedState"
-            assertEq (expected := 0) (actual := rest.length)
-              "and consumes every sibling it carries"
+        let p := proveStateCells hashBytes base cells
+        let root := bytes (some (commitExtendedState base))
+        assertEq (expected := root) (actual := bytes (p.root hashBytes true (openedOf hashBytes base cells)))
+          "strictly"
+        assertEq (expected := root) (actual := bytes (p.root hashBytes false (openedOf hashBytes base cells)))
+          "and without the refusal"
     }
-  , { name := "an absent cell opens like any other"
+  , { name := "an absent cell opens as absent"
     , body := do
-        -- `balance 1 9` is not in the state, so its entry is dropped
-        -- from `stateCellEntries` and its leaf is the canonical empty
-        -- one.  A formulation that only handled present cells would
-        -- have excluded the commonest step there is.
         assertEq (expected := (canonicalAbsentValue (.balance 1 9)).toList)
           (actual := (getCellValue base (.balance 1 9)).toList) "the cell is absent"
-        assertEq (expected := (emptyRootAt 0).toList)
-          (actual := (cellLeaf (.balance 1 9) (getCellValue base (.balance 1 9))).toList)
-          "and its leaf is the canonical empty one"
-    }
-  , { name := "the merged wire is shorter than the chained one"
-    , body := do
-        let entries := stateCellEntries base
-        let merged := (multiSiblings smtDepth entries opened).length
-        -- The chained encoding carries one full path per opening.
-        let chained := opened.foldl
-          (fun acc o => acc + (canonicalSiblings smtDepth entries o.1).length) 0
-        assertEq (expected := true) (actual := merged < chained)
-          "the merged wire is strictly shorter"
-        assertEq (expected := smtDepth * opened.length) (actual := chained)
-          "the chained wire is one full path per opening"
-    }
-  , { name := "a wire one sibling short is refused, not padded"
-    , body := do
-        let entries := stateCellEntries base
-        let sibs := multiSiblings smtDepth entries opened
-        -- Drop the last sibling.  The chained verifier substitutes
-        -- `PADDING_HASH` here and keeps walking; this one runs out and
-        -- says so, because the length it expects is a function of the
-        -- key set rather than of the wire.
-        let short_ := sibs.take (sibs.length - 1)
         assertEq (expected := true)
-          (actual := (multiWalk smtDepth opened short_).isNone)
-          "a short wire is refused"
-        -- ...and a wire with a trailing EXTRA is not silently accepted
-        -- either: the walk returns the remainder, and completeness
-        -- demands it be empty.
-        match multiWalk smtDepth opened (sibs ++ [ByteArray.mk #[0]]) with
-        | none => assertEq (expected := "some") (actual := "none") "extra parses"
-        | some (_, rest) =>
-            assertEq (expected := 1) (actual := rest.length)
-              "the extra sibling is left over rather than consumed"
+          (actual := (openedAt hashBytes (.balance 1 9) (getCellValue base (.balance 1 9))).2.isNone)
+          "and opens to no digest"
     }
-  , { name := "one opened cell is the single-cell opening"
+  , { name := "one proof serves both roots"
     , body := do
-        -- The compatibility pin: at m = 1 the multiproof's sibling list
-        -- IS `canonicalSiblings`, so the wire is a widening of
-        -- `proofData` rather than a break.
-        let _pin : ∀ (d : Nat) (entries : SmtEntries) (k leaf : ByteArray),
-            multiSiblings d entries [(k, leaf)] = canonicalSiblings d entries k :=
-          multiSiblings_single
-        let entries := stateCellEntries base
-        let t : CellTag := .nonce 7
-        let one : OpenedLeaf := (smtCellKey t, cellLeaf t (getCellValue base t))
-        assertEq (expected := (canonicalSiblings smtDepth entries one.1).map ByteArray.toList)
-          (actual := (multiSiblings smtDepth entries [one]).map ByteArray.toList)
-          "the single-cell wire is the canonical path"
-        assertEq (expected := smtDepth)
-          (actual := (multiSiblings smtDepth entries [one]).length)
-          "and it is one sibling per level"
+        let ts : List CellTag := frontierOf hashBytes [.nonce 7, .balance 1 9]
+        let post := setCell (setCell base (.nonce 7) (natCellValue 4)) (.balance 1 9)
+          (natCellValue 12)
+        let p := proveStateCells hashBytes base ts
+        assertEq (expected := bytes (some (commitExtendedState base)))
+          (actual := bytes (p.root hashBytes true (openedOf hashBytes base ts))) "the pre-state's root"
+        assertEq (expected := bytes (some (commitExtendedState post)))
+          (actual := bytes (p.root hashBytes false (openedOf hashBytes post ts))) "the post-state's root"
+        assert (commitExtendedState base != commitExtendedState post) "the write moved the root"
     }
-  , { name := "one wire serves both roots"
+  , { name := "a write can empty a cell"
     , body := do
-        -- M3's claim, run rather than asserted.  A step writes the
-        -- signer's nonce; build the wire from the PRE-state and fold
-        -- the POST-state's leaves through it.  If the sibling reuse
-        -- were unsound this would land somewhere that is not a root.
-        let post := setCell base (.nonce 7) (natCellValue 4)
-        let ts : List CellTag := frontierOf [.nonce 7]
-        let sibs := multiSiblings smtDepth (stateCellEntries base) (openedOf base ts)
-        match multiWalk smtDepth (openedOf base ts) sibs with
-        | none => assertEq (expected := "some") (actual := "none") "pre side folds"
-        | some (r, _) =>
-            assertEq (expected := (commitExtendedState base).toList) (actual := r.toList)
-              "the pre-values reach the pre-state's root"
-        match multiWalk smtDepth (openedOf post ts) sibs with
-        | none => assertEq (expected := "some") (actual := "none") "post side folds"
-        | some (r, rest) =>
-            assertEq (expected := (commitExtendedState post).toList) (actual := r.toList)
-              "the post-values reach the POST-state's root, from the same wire"
-            assertEq (expected := 0) (actual := rest.length) "and consume it all"
-        -- The negative control: the two roots differ, so the test above
-        -- is not passing because nothing moved.
-        assertEq (expected := true)
-          (actual := (commitExtendedState base).toList != (commitExtendedState post).toList)
-          "the write moved the root"
+        let ts : List CellTag := [.balance 1 8]
+        let post := setCell base (.balance 1 8) (canonicalAbsentValue (.balance 1 8))
+        assertEq (expected := bytes (some (commitExtendedState post)))
+          (actual := bytes ((proveStateCells hashBytes base ts).root hashBytes false (openedOf hashBytes post ts)))
+          "the emptied cell leaves the tree"
     }
-  , { name := "the wire ignores the leaves it opens"
+  , { name := "every subset of a tree opens, present or absent"
     , body := do
-        -- `multiSiblings_key_congr` at the value level: same cells,
-        -- different state, identical wire.  This is what makes "one
-        -- wire, two roots" a sentence about the SAME bytes.
-        let post := setCell base (.nonce 7) (natCellValue 4)
-        let ts : List CellTag := frontierOf [.nonce 7]
-        assertEq
-          (expected := (multiSiblings smtDepth (stateCellEntries base)
-                          (openedOf base ts)).map ByteArray.toList)
-          (actual := (multiSiblings smtDepth (stateCellEntries base)
-                          (openedOf post ts)).map ByteArray.toList)
-          "the wire is a function of the cells, not their values"
+        let absent : List OpenedCell :=
+          (List.range 6).map (fun i => (hashBytes (ByteArray.mk #[UInt8.ofNat i, 9]), none))
+        for n in [1, 2, 3, 7, 20] do
+          for m in [0, 1, 6] do
+            let cs := (tree.take n).map opened ++ absent.take m
+            assertEq (expected := rootOf tree)
+              (actual := bytes ((proveCells hashBytes tree cs).root hashBytes true cs))
+              s!"{n} present and {m} absent"
     }
-  , { name := "the compressed wire round-trips"
+  , { name := "the empty tree opens an absent cell"
     , body := do
-        let entries := stateCellEntries base
-        let gaps := multiSiblings smtDepth entries opened
-        let levels := multiGapLevels smtDepth opened
-        assertEq (expected := gaps.length) (actual := levels.length)
-          "one level per gap"
-        let wire := buildMultiProof levels gaps
-        assertEq (expected := gaps.map ByteArray.toList)
-          (actual := (expandMultiProof levels wire).map ByteArray.toList)
-          "expand ∘ build is the identity on the gap list"
-        -- ...and the walk accepts the expansion, so the compression is
-        -- transparent to the verifier.
-        match multiWalk smtDepth opened (expandMultiProof levels wire) with
-        | none => assertEq (expected := "some") (actual := "none") "the walk completes"
-        | some (r, rest) =>
-            assertEq (expected := (commitExtendedState base).toList) (actual := r.toList)
-              "and reaches the published root"
-            assertEq (expected := 0) (actual := rest.length) "consuming it all"
+        let cs : List OpenedCell := [(key 1 1, none)]
+        let p := proveCells hashBytes [] cs
+        assertEq (expected := rootOf []) (actual := bytes (p.root hashBytes true cs)) "the root"
+        assertEq (expected := (0, 0)) (actual := (p.siblings.size, p.witnesses.length))
+          "from an empty mask alone"
     }
-  , { name := "the wire drops the canonical-empty siblings"
+  , { name := "an absent cell beside a lone leaf names the leaf"
     , body := do
-        let entries := stateCellEntries base
-        let gaps := multiSiblings smtDepth entries opened
-        let levels := multiGapLevels smtDepth opened
-        let wire := buildMultiProof levels gaps
-        -- This is the compression's whole point: a gap whose sibling is
-        -- the canonical empty sub-tree costs a cleared bit, not 32
-        -- bytes.  On a sparse state that is nearly all of them.
-        assertEq (expected := true) (actual := wire.siblings.size < gaps.length)
-          "the wire carries fewer siblings than there are gaps"
-        assertEq (expected := (levels.length + 7) / 8)
-          (actual := wire.gapMask.size) "the mask is one bit per gap"
+        -- The tree is one leaf, so its root is that leaf and an absent
+        -- cell's path meets it as a sibling at the level the keys part.
+        let e := (key 0 1, ByteArray.mk #[5])
+        let cs : List OpenedCell := [(key 0 0, none)]
+        let p := proveCells hashBytes [e] cs
+        assertEq (expected := [e.1.toList]) (actual := p.witnesses.map (·.1.toList)) "the witness"
+        assertEq (expected := rootOf [e]) (actual := bytes (p.root hashBytes true cs)) "accepted"
+        -- Sent as a bare sibling, the leaf could be the opened cell's own
+        -- value passing for a neighbour's.
+        let gaps := multiSiblings hashBytes smtDepth [e] cs
+        let bare := buildMultiProof [] gaps
+        assertEq (expected := none) (actual := bytes (bare.root hashBytes true cs))
+          "refused without the witness"
+        assertEq (expected := rootOf [e]) (actual := bytes (bare.root hashBytes false cs))
+          "by the strict walk alone"
     }
-  , { name := "at one opened cell the gap index is the level"
+  , { name := "a live cell cannot be opened as absent"
     , body := do
-        -- The compatibility pin, on the WIRE rather than the sibling
-        -- list.  A single-cell multiproof has one gap per level in
-        -- level order, so its mask is indexed exactly as
-        -- `SmtCellProof.bitmask` is — which is what makes the encoding
-        -- a widening of `proofData` rather than a break.
-        let _pin : ∀ (d : Nat) (k leaf : ByteArray),
-            multiGapLevels d [(k, leaf)] = (List.range d).reverse.reverse :=
-          multiGapLevels_single
-        let t : CellTag := .nonce 7
-        let one : OpenedLeaf := (smtCellKey t, cellLeaf t (getCellValue base t))
-        assertEq (expected := List.range smtDepth)
-          (actual := multiGapLevels smtDepth [one])
-          "the gap levels are 0, 1, …, 255 in order"
-        let wire := buildMultiProof (multiGapLevels smtDepth [one])
-          (multiSiblings smtDepth (stateCellEntries base) [one])
-        assertEq (expected := 32) (actual := wire.gapMask.size)
-          "so the mask is 32 bytes, exactly as a single-cell proof's is"
+        let e := (key 0 1, ByteArray.mk #[5])
+        -- The attack the refusal stops: claim the live cell is absent and
+        -- offer its own leaf as the sibling at some level.
+        for g in [0, 100, 255] do
+          let gaps := (List.replicate smtDepth emptyHash).set g
+            (leafHash hashBytes e.1 (hashBytes e.2))
+          let forged := buildMultiProof [] gaps
+          assertEq (expected := rootOf [e])
+            (actual := bytes (forged.root hashBytes false [(e.1, none)])) "would reach the root"
+          assertEq (expected := none)
+            (actual := bytes (forged.root hashBytes true [(e.1, none)])) s!"gap {g} is refused"
+        -- As a witness it is the opened key twice.
+        let twice : SmtMultiProof :=
+          { buildMultiProof [] [] with witnesses := [(e.1, hashBytes e.2)] }
+        assertEq (expected := none) (actual := bytes (twice.root hashBytes true [(e.1, none)]))
+          "a witness for the opened key is refused"
     }
-  , { name := "the wire's shape is derived, so truncation is refused"
+  , { name := "a wire of another shape is refused"
     , body := do
-        let entries := stateCellEntries base
-        let gaps := multiSiblings smtDepth entries opened
-        let levels := multiGapLevels smtDepth opened
-        let wire := buildMultiProof levels gaps
-        -- The honest wire fits the shape the KEY SET implies.  Nothing
-        -- about the wire was consulted to compute that shape.
-        assertEq (expected := true) (actual := wire.isWellFormedFor levels)
-          "the honest wire is well-formed for its derived levels"
-        -- Drop a sibling: the count no longer matches the mask's
-        -- popcount.  A single-cell verifier pads here and keeps
-        -- walking; this one has a count to check against.
-        let shortWire : SmtMultiProof :=
-          { gapMask := wire.gapMask, siblings := wire.siblings.pop }
-        assertEq (expected := false) (actual := shortWire.isWellFormedFor levels)
-          "a wire one sibling short is refused"
-        -- Set a padding bit past the last gap: the mask's tail cannot
-        -- smuggle a sibling in.
-        let padded : SmtMultiProof :=
-          { gapMask := setBitmaskBit wire.gapMask (levels.length + 1)
-          , siblings := wire.siblings }
-        assertEq (expected := false) (actual := padded.isWellFormedFor levels)
-          "a bit past the last gap is refused"
-        -- The encoding's length is the mask plus 32 per sibling, which
-        -- is the shape an L1 validates before walking.
-        assertEq (expected := wire.gapMask.size + 32 * wire.siblings.size)
-          (actual := wire.toWireBytes.size) "the wire encodes to its declared length"
+        let cs := (tree.take 3).map opened
+        let p := proveCells hashBytes tree cs
+        let n := gapCount smtDepth (cs ++ p.witnessCells)
+        assertEq (expected := true) (actual := p.isWellFormedFor n) "the honest wire fits"
+        let bad : List (String × SmtMultiProof) :=
+          [ ("a sibling short", { p with siblings := p.siblings.pop })
+          , ("a sibling over", { p with siblings := p.siblings.push emptyHash })
+          , ("a mask byte over", { p with gapMask := p.gapMask ++ ByteArray.mk #[0] })
+          , ("a mask byte short", { p with gapMask := p.gapMask.extract 0 (p.gapMask.size - 1) })
+          , ("a 31-byte sibling",
+              { p with siblings := p.siblings.set! 0 ((p.siblings[0]!).extract 0 31) })
+          , ("a 31-byte witness key",
+              { p with witnesses := [(emptyHash.extract 0 31, emptyHash)] }) ]
+        for (label, q) in bad do
+          assertEq (expected := none) (actual := bytes (q.root hashBytes true cs)) label
+        assertEq (expected := none) (actual := bytes (p.root hashBytes true [])) "nothing opened"
+        assertEq (expected := none) (actual := bytes (p.root hashBytes true (cs ++ cs.take 1)))
+          "a cell opened twice"
     }
-  , { name := "completeness is pinned at the term level"
+  , { name := "a mask bit past the last gap is refused"
     , body := do
-        let _pin : ∀ (entries : SmtEntries) (opened : List OpenedLeaf),
-            opened ≠ [] → LeavesCoherent smtDepth entries opened →
-            BitsDistinctBelow smtDepth opened →
-            multiWalk smtDepth opened (multiSiblings smtDepth entries opened)
-              = some (smtRootListAux smtDepth entries, []) :=
-          multiWalk_eq_smtRootListAux
-        let _pinPost : ∀ (es es' : ExtendedState) (ts : List CellTag),
-            openedOf es' ts ≠ [] →
-            AgreeOffOpened (openedOf es' ts) (stateCellEntries es) (stateCellEntries es') →
-            BitsDistinctBelow smtDepth (stateCellEntries es) →
-            BitsDistinctBelow smtDepth (stateCellEntries es') →
-            LeavesCoherent smtDepth (stateCellEntries es') (openedOf es' ts) →
-            BitsDistinctBelow smtDepth (openedOf es' ts) →
-            multiWalk smtDepth (openedOf es' ts)
-                (multiSiblings smtDepth (stateCellEntries es) (openedOf es ts))
-              = some (commitExtendedState es', []) :=
-          multiFold_eq_commit_post
-        assertEq (expected := true) (actual := true) "signatures elaborate"
+        -- One cell of a one-entry tree: 256 gaps leave no padding, so
+        -- open two that part low enough to leave some.
+        let a := (key 0 0, ByteArray.mk #[1])
+        let b := (key 1 0, ByteArray.mk #[2])
+        let cs := [opened a, opened b]
+        let p := proveCells hashBytes [a, b] cs
+        let n := gapCount smtDepth cs
+        assert (n % 8 != 0) "the mask has padding"
+        assertEq (expected := rootOf [a, b]) (actual := bytes (p.root hashBytes true cs)) "honest"
+        assertEq (expected := none)
+          (actual := bytes ({ p with gapMask := setBitmaskBit p.gapMask n }.root hashBytes true cs))
+          "a padding bit"
     }
-  , { name := "the codec's round-trip is pinned at the term level"
+  , { name := "no edit of an honest proof reaches the root"
     , body := do
-        -- The value-level round-trip above, as a theorem.  It is NOT
-        -- what the fold's soundness rests on — `multiFold_eq_commit_post`
-        -- is stated on the EXPANDED sibling list, so a codec bug could
-        -- only make an honest wire fail to expand, never make a
-        -- dishonest one verify.  What it buys is the other direction: a
-        -- correct defender cannot lose to a formatting accident.
-        let _roundTrip : ∀ (levels : List Nat) (gaps : List ByteArray),
-            gaps.length = levels.length →
-            expandMultiProof levels (buildMultiProof levels gaps) = gaps :=
-          expandMultiProof_buildMultiProof
-        let _shape : ∀ (levels : List Nat) (gaps : List ByteArray),
-            (∀ g < levels.length, (gaps[g]!).size = 32) →
-            (buildMultiProof levels gaps).isWellFormedFor levels = true :=
-          isWellFormedFor_buildMultiProof
-        let _mask : ∀ (levels : List Nat) (gaps : List ByteArray) (g : Nat),
-            g < levels.length →
-            (buildMultiProof levels gaps).gapBit g = keptOf levels gaps g :=
-          gapBit_buildMultiProof
-        assertEq (expected := true) (actual := true) "signatures elaborate"
+        let cs := (tree.take 2).map opened
+        let p := proveCells hashBytes tree cs
+        let root := rootOf tree
+        for i in List.range p.siblings.size do
+          let q := { p with siblings := p.siblings.set! i (hashBytes (p.siblings[i]!)) }
+          assert (bytes (q.root hashBytes true cs) != root) s!"sibling {i} moved"
+        let other := cs.set 0 ((cs[0]!).1, some (hashBytes (ByteArray.mk #[42])))
+        assert (bytes (p.root hashBytes true other) != root) "another value"
+        assert (bytes (p.root hashBytes true (cs.set 0 ((cs[0]!).1, none))) != root) "no value"
+        assert (bytes (p.root hashBytes true (cs.set 0 (key 3 3, (cs[0]!).2))) != root)
+          "another key"
     }
-  , { name := "the built wire passes the shape check it will be judged by"
+  , { name := "the wire carries only the siblings that hold something"
     , body := do
-        -- The value-level companion: an honest sequencer's wire is
-        -- accepted by the very predicate `verifierPostRootMulti` uses to
-        -- refuse a malformed one.  Without this the refusal could be
-        -- refusing everything.
-        let entries := stateCellEntries base
-        let gaps := multiSiblings smtDepth entries opened
-        let levels := multiGapLevels smtDepth opened
-        let wire := buildMultiProof levels gaps
-        assertEq (expected := true) (actual := wire.isWellFormedFor levels)
-          "the honest wire is well-formed for its own gap levels"
-        -- The negative control: one sibling short and the same
-        -- predicate refuses.
-        let short : SmtMultiProof :=
-          { wire with siblings := wire.siblings.pop }
-        assertEq (expected := false) (actual := short.isWellFormedFor levels)
-          "...and a wire one sibling short is not"
+        let cs := (tree.take 1).map opened
+        let p := proveCells hashBytes tree cs
+        assertEq (expected := smtDepth) (actual := gapCount smtDepth cs) "one gap per level"
+        assert (p.siblings.size ≤ 12) "a path among 20 entries is a few siblings"
+        assertEq (expected := 32) (actual := p.gapMask.size) "and one mask bit per gap"
+    }
+  , { name := "one cell opens on its own"
+    , body := do
+        let root := commitExtendedState base
+        for t in [CellTag.balance 1 7, .balance 1 9, .nonce 7] do
+          let p := proveStateCells hashBytes base [t]
+          assertEq (expected := true)
+            (actual := verifyStateCell hashBytes root t (getCellValue base t) p) s!"{repr t}"
+          assertEq (expected := false)
+            (actual := verifyStateCell hashBytes root t (natCellValue 777) p) s!"{repr t} at another value"
+          assertEq (expected := false)
+            (actual := verifyStateCell hashBytes root (.nonce 8) (natCellValue 777) p) "at another cell"
+    }
+  , { name := "API: proof signatures"
+    , body := do
+        let _roundTrip : ∀ (ws : List (ByteArray × ByteArray)) (gaps : List ByteArray),
+            expandMultiProof gaps.length (buildMultiProof ws gaps) = gaps :=
+          @expandMultiProof_buildMultiProof
+        let _complete : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (strict : Bool)
+            (entries : SmtEntries) (opened : List OpenedCell), opened ≠ [] →
+            (∀ o ∈ opened, Opens H entries o) →
+            BitsDistinctBelow smtDepth opened → BitsDistinctBelow smtDepth entries →
+            (∀ o ∈ opened, o.1.size = 32) → (∀ e ∈ entries, e.1.size = 32) →
+            (proveCells H entries opened).root H strict opened
+              = some (smtRoot H smtDepth entries) :=
+          @SmtMultiProof.root_proveCells
+        let _sound : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ {p : SmtMultiProof}
+            {entries : SmtEntries} {opened : List OpenedCell},
+            p.root H true opened = some (smtRoot H smtDepth entries) →
+            BitsDistinctBelow smtDepth entries →
+            (∀ o ∈ opened, o.1.size = 32) → (∀ e ∈ entries, e.1.size = 32) →
+            CollisionFreeOn (p.preimages H opened ++ smtPreimages H smtDepth entries)
+              (cutHash H) →
+            (∀ o ∈ opened ++ p.witnessCells, Opens H entries o) ∧
+              expandMultiProof (gapCount smtDepth (opened ++ p.witnessCells)) p
+                = multiSiblings H smtDepth entries (opened ++ p.witnessCells) :=
+          @SmtMultiProof.opens_of_root
+        let _unique : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ {p q : SmtMultiProof}
+            {r : ByteArray} {o₁ o₂ : List OpenedCell},
+            p.root H true o₁ = some r → q.root H true o₂ = some r →
+            (∀ o ∈ o₁, o.1.size = 32) → (∀ o ∈ o₂, o.1.size = 32) →
+            CollisionFreeOn (p.preimages H o₁ ++ q.preimages H o₂) (cutHash H) →
+            ∀ {k : ByteArray} {v₁ v₂ : Option ByteArray},
+            (k, v₁) ∈ o₁ → (k, v₂) ∈ o₂ → v₁ = v₂ :=
+          @SmtMultiProof.opened_unique
+        let _both : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ {p : SmtMultiProof}
+            {entries entries' : SmtEntries} {opened opened' : List OpenedCell},
+            p.root H true opened = some (smtRoot H smtDepth entries) → opened ≠ [] →
+            BitsDistinctBelow smtDepth entries → BitsDistinctBelow smtDepth entries' →
+            (∀ o ∈ opened, o.1.size = 32) →
+            (∀ e ∈ entries, e.1.size = 32) → (∀ e ∈ entries', e.1.size = 32) →
+            opened'.map Prod.fst = opened.map Prod.fst →
+            (∀ o ∈ opened', Opens H entries' o) → AgreeOffOpened opened entries entries' →
+            CollisionFreeOn (p.preimages H opened ++ smtPreimages H smtDepth entries)
+              (cutHash H) →
+            p.root H false opened' = some (smtRoot H smtDepth entries') :=
+          @SmtMultiProof.root_of_agree
+        let _post : ∀ {H : ByteArray → ByteArray}, Hash32 H →
+            ∀ (es es' : ExtendedState) (ts : List CellTag), ts ≠ [] →
+            (∀ t : CellTag, t ∉ ts → getCellValue es' t = getCellValue es t) →
+            BitsDistinctBelow smtDepth (stateCellEntries H es) →
+            BitsDistinctBelow smtDepth (stateCellEntries H es') →
+            (∀ t ∈ ts, ∀ u, getCellValue es' u ≠ canonicalAbsentValue u →
+              smtCellKey H u = smtCellKey H t → u = t) →
+            (ts.map (smtCellKey H)).Nodup →
+            (proveStateCells H es ts).root H false (openedOf H es' ts)
+              = some (commitExtendedStateWith H es') :=
+          @multiFold_eq_commit_post
+        let _cell : ∀ {H : ByteArray → ByteArray}, Hash32 H →
+            ∀ (es : ExtendedState) (t : CellTag) (value : ByteArray) (p : SmtMultiProof),
+            BitsDistinctBelow smtDepth (stateCellEntries H es) →
+            (∀ u, getCellValue es u ≠ canonicalAbsentValue u →
+              smtCellKey H u = smtCellKey H t → u = t) →
+            CollisionFreeOn (value :: getCellValue es t ::
+              (p.preimages H [openedAt H t value] ++
+                smtPreimages H smtDepth (stateCellEntries H es))) (cutHash H) →
+            verifyStateCell H (commitExtendedStateWith H es) t value p = true →
+            value = getCellValue es t :=
+          @verifyStateCell_sound
+        pure ()
     }
   ]
 

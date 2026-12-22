@@ -24,8 +24,9 @@ proves what the refusal means where it matters:
   * `runtimeFold_skips_crossing`: a submission stream that contains the
     action reaches the state it reaches without it, so the crossing
     write is a no-op;
-  * `budgetGateAdmits_false_of_width`: the fault-proof core refuses it
-    too, so a sequencer cannot publish a root that includes it;
+  * `FaultProof.stepFunction_of_crossing`: the adjudicated step is a
+    no-op too, so a sequencer that publishes a root including the write
+    loses the dispute;
   * `runtimeStep_budgetsFit` and `runtimeStep_nextWdId_fits`: every
     accepted step keeps the two accumulating fields, the epoch budgets
     and the withdrawal counter, under their 8-byte heads.
@@ -53,6 +54,14 @@ open LegalKernel.Bridge
     rw [hpol] at happ
     exact (of_guard_eq_some happ).1
 
+/-- An accepted action's fields fit the encodings that carry them. -/
+theorem fieldsBounded_of_runtimeStep_ok {cfg : RuntimeConfig} {es es' : ExtendedState}
+    {idx : Nat} {st : SignedAction} (hok : runtimeStep cfg es idx st = .ok es') :
+    Encoding.Action.fieldsBounded st.action := by
+  have h := widthGate_of_runtimeStep_ok cfg es es' idx st hok
+  simp only [widthGate, widthGateAt, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact h.1.1.1
+
 /-- An action the width gate refuses never produces a state. -/
 @[api] theorem runtimeStep_refused_of_width (cfg : RuntimeConfig) (es : ExtendedState)
     (idx : Nat) (st : SignedAction)
@@ -77,15 +86,6 @@ open LegalKernel.Bridge
   constructor
   · simp only [runtimeFold, he]
   · simp only [runtimeFoldLogged, he]
-
-/-- The fault-proof core refuses what the runtime refuses: the same
-    gate is in `budgetGateAdmits`. -/
-@[api] theorem budgetGateAdmits_false_of_width (es : ExtendedState) (st : SignedAction)
-    (pricing : BudgetPricing) (hcross : widthGate st.action st.signer es = false) :
-    FaultProof.budgetGateAdmits es st pricing = false := by
-  unfold FaultProof.budgetGateAdmits
-  cases es.budgetPolicy
-  simp [hcross]
 
 /-! ## Preservation -/
 
@@ -160,8 +160,9 @@ private theorem budgetGrant_fits (es : ExtendedState) (action : Action) (signer 
     (hle : ∀ a, ebs.currentBudget a currentEpoch freeTier
       ≤ es.epochBudgets.currentBudget a currentEpoch freeTier) :
     BudgetsFit (FaultProof.budgetGrant signer action freeTier currentEpoch ebs) := by
-  have hcredit : budgetCreditFits action signer es = true := by
-    unfold widthGate at hgate
+  have hcredit : budgetCreditFits action signer es.budgetPolicy
+      (fun a => es.epochBudgets[a]?.getD ActorBudget.empty) = true := by
+    unfold widthGate widthGateAt at hgate
     simp only [Bool.and_eq_true] at hgate
     exact hgate.2
   unfold budgetCreditFits at hcredit
@@ -215,8 +216,8 @@ private theorem budgetGrant_fits (es : ExtendedState) (action : Action) (signer 
   have hbr : (es.withAdvancedEpoch idx).bridge = es.bridge := rfl
   show (applyActionToBridgeState (es.withAdvancedEpoch idx).bridge st.action idx).nextWdId
     < 256 ^ 8
-  have hwd : withdrawalIdFits st.action (es.withAdvancedEpoch idx) = true := by
-    unfold widthGate at hgate
+  have hwd : withdrawalIdFits st.action (es.withAdvancedEpoch idx).bridge.nextWdId = true := by
+    unfold widthGate widthGateAt at hgate
     simp only [Bool.and_eq_true] at hgate
     exact hgate.1.2
   unfold withdrawalIdFits at hwd

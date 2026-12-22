@@ -118,7 +118,7 @@ instance AmountBounded.decidable (s : State) (r : ResourceId) (a : ActorId)
     **Bounding against `s` is exact, not conservative.**  The fold
     writes progressively, so the naive reading is that a later
     recipient should be bounded against the partially-updated state.
-    It need not be: `bulkRecipients_nodup_keys` says the recipients
+    It need not be: `bulkRecipients_keys_pairwise_ne` says the recipients
     are pairwise distinct, so each write lands on a cell no other
     iteration touches and every recipient's pre-credit balance is
     still the one `s` holds.

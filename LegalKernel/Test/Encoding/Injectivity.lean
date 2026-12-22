@@ -45,7 +45,6 @@ import LegalKernel.Encoding.State
 import LegalKernel.Encoding.StateInjective
 import LegalKernel.Encoding.LocalPolicyInjective
 import LegalKernel.Encoding.BridgeInjective
-import LegalKernel.FaultProof.Commit
 
 namespace LegalKernel.Test.Encoding
 namespace InjectivityTests
@@ -54,7 +53,6 @@ open Std
 open LegalKernel
 open LegalKernel.Authority
 open LegalKernel.Encoding
-open LegalKernel.FaultProof
 
 /-! ## Shared fixtures
 
@@ -1588,76 +1586,6 @@ def test_bridgeState_encode_distinguishes : TestCase := {
     assert (e1 != e2) "BridgeState.encode collided on distinct nextWdId"
 }
 
-/-! ### EI.8 — Composition theorem -/
-
-/-- Term-level API stability for `ExtendedState.extEq`. -/
-def test_extendedState_extEq_api : TestCase := {
-  name := "ExtendedState.extEq definition is invokable"
-  body := do
-    let _proof : ∀ (es₁ es₂ : LegalKernel.Authority.ExtendedState),
-        ExtendedState.extEq es₁ es₂ ↔
-          State.Equiv es₁.base es₂.base ∧
-          es₁.nonces.next.Equiv es₂.nonces.next ∧
-          es₁.registry.Equiv es₂.registry ∧
-          es₁.localPolicies.Equiv es₂.localPolicies ∧
-          es₁.bridge.consumed.Equiv es₂.bridge.consumed ∧
-          es₁.bridge.pending.Equiv es₂.bridge.pending ∧
-          es₁.bridge.nextWdId = es₂.bridge.nextWdId ∧
-          es₁.bridge.boldCircuitClosed = es₂.bridge.boldCircuitClosed ∧
-          es₁.bridge.boldTvlCap = es₂.bridge.boldTvlCap ∧
-          es₁.bridge.boldTotalLockedValue = es₂.bridge.boldTotalLockedValue ∧
-          es₁.bridge.ammDisabled = es₂.bridge.ammDisabled :=
-      fun _ _ => Iff.rfl
-    pure ()
-}
-
-/-- `ExtendedState.extEq.refl` reflexivity check on the genesis state. -/
-def test_extendedState_extEq_refl_empty : TestCase := {
-  name := "ExtendedState.extEq.refl holds on the empty fixture"
-  body := do
-    let es : LegalKernel.Authority.ExtendedState := LegalKernel.Authority.ExtendedState.empty
-    let _h : ExtendedState.extEq es es := ExtendedState.extEq.refl es
-    pure ()
-}
-
-/-- `ExtendedState.extEq.refl` reflexivity check on a non-trivial
-    fixture — exercises every per-sub-state `Equiv.refl`/`State.Equiv.refl`
-    arm with non-empty data. -/
-def test_extendedState_extEq_refl_nonEmpty : TestCase := {
-  name := "ExtendedState.extEq.refl holds on a non-trivial fixture"
-  body := do
-    -- Build a non-trivial ExtendedState by writing one balance cell
-    -- and one nonce-ledger entry on top of `empty`.
-    let es : LegalKernel.Authority.ExtendedState :=
-      { LegalKernel.Authority.ExtendedState.empty with
-        base    := LegalKernel.setBalance
-                     ({ balances := ∅ } : LegalKernel.State)
-                     (1 : ResourceId) (5 : ActorId) (100 : Amount)
-        nonces  :=
-          { next := (∅ : Std.TreeMap ActorId Nonce compare).insert
-                       (5 : ActorId) (3 : Nonce) } }
-    -- Reflexivity must hold on this non-empty fixture; the witness
-    -- exercises `State.Equiv.refl` on a balance-populated `base` and
-    -- `Std.TreeMap.Equiv.rfl` on a one-entry `nonces.next`.
-    let _h : ExtendedState.extEq es es := ExtendedState.extEq.refl es
-    pure ()
-}
-
-/-- Term-level API stability for the composition theorem
-    (closes CLAUDE.md footnote 1). -/
-def test_commitExtendedState_subcommits_extensional_eq_api : TestCase := {
-  name := "commitExtendedState_subcommits_extensional_eq API stability"
-  body := do
-    let _proof : ∀ (es₁ es₂ : LegalKernel.Authority.ExtendedState),
-        LegalKernel.Bridge.CollisionFreeOn
-          (extendedStateCommitPreimages es₁ es₂) LegalKernel.Runtime.hashBytes →
-        ExtendedState.CanonicalBounds es₁ → ExtendedState.CanonicalBounds es₂ →
-        commitExtendedStateConcat es₁ = commitExtendedStateConcat es₂ →
-        ExtendedState.extEq es₁ es₂ :=
-      commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free
-    pure ()
-}
-
 /-! ## Suite registration
 
 `tests` accumulates all EI sub-unit test cases.  The four
@@ -1747,16 +1675,6 @@ def test_amountHead_never_aliases_uint_head : TestCase := {
         s!"amount head must not equal the uint head for {n}"
     let _proof : ∀ a b : Nat, encodeAmount a ≠ Encodable.encode (T := Nat) b :=
       encodeAmount_ne_encodeNat
-    pure ()
-}
-
-/-- Term-level API stability for `encodeAmount_injective`. -/
-def test_encodeAmount_injective_api : TestCase := {
-  name := "encodeAmount_injective API stability"
-  body := do
-    let _proof : ∀ (n₁ n₂ : Nat), n₁ < 256 ^ 32 → n₂ < 256 ^ 32 →
-        encodeAmount n₁ = encodeAmount n₂ → n₁ = n₂ :=
-      encodeAmount_injective
     pure ()
 }
 
@@ -1870,17 +1788,11 @@ def tests : List TestCase :=
   , test_bridgeState_encode_injective_api
   , test_bridgeState_encode_distinguishes
   , test_bridgeState_encode_distinguishes_ammDisabled
-    -- EI.8 — Composition theorem + ExtendedState.extEq.
-  , test_extendedState_extEq_api
-  , test_extendedState_extEq_refl_empty
-  , test_extendedState_extEq_refl_nonEmpty
-  , test_commitExtendedState_subcommits_extensional_eq_api
     -- C-1 groundwork — the 128-bit `cbeTagAmount` head.
   , test_amountHead_separates_the_2_64_collision
   , test_amountHead_separates_the_2_128_collision
   , test_amountHead_roundtrips_above_2_64
   , test_amountHead_never_aliases_uint_head
-  , test_encodeAmount_injective_api
   ]
 
 end InjectivityTests

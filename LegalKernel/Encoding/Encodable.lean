@@ -259,19 +259,6 @@ theorem amount_roundtrip_empty (n : Nat) (h : n < 256 ^ 32) :
     decodeAmount (encodeAmount n) = .ok (n, []) :=
   cborAmountHeadRoundtrip n h
 
-/-- Amount injectivity: in-range amounts with equal encodings are
-    equal.  The bound is `2^256` — the width of an EVM word, and the
-    same ceiling `Laws.maxAmount` enforces as a precondition conjunct
-    on every crediting law.  It is not merely out of reach (the entire
-    ETH supply is about `2^87` wei) but proved unreachable, by
-    `FaultProof.canonicalBounds_base_amt_of_reachable`; the earlier
-    `2^64` and `2^128` heads were moved without ever establishing the
-    ceiling, which is how the same defect recurred one modulus up. -/
-theorem encodeAmount_injective (n₁ n₂ : Nat)
-    (h₁ : n₁ < 256 ^ 32) (h₂ : n₂ < 256 ^ 32)
-    (h : encodeAmount n₁ = encodeAmount n₂) : n₁ = n₂ :=
-  cborAmountHeadEncode_injective h₁ h₂ h
-
 /-- An encoded amount is never an encoded `Nat`: the leading type byte
     differs.  Keeps a widened amount field from aliasing an adjacent
     identifier field in a concatenated layout. -/

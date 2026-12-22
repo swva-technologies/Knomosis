@@ -51,11 +51,35 @@ abstract contract SignedActionProbe is Test {
         uint64 signer,
         uint64 nonce,
         bytes32 deploymentId
-    ) internal pure returns (bytes memory) {
-        bytes32 digest = SignInput.signingDigest(
-            actionKind, actionFields, signer, nonce,
-            abi.encodePacked(deploymentId));
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(PROBE_SK, digest);
+    ) internal view returns (bytes memory) {
+        return signActionWith(
+            PROBE_SK, actionKind, actionFields, signer, nonce, deploymentId);
+    }
+
+    /// @notice `signAction` by any key.
+    function signActionWith(
+        uint256 secret,
+        uint8 actionKind,
+        bytes memory actionFields,
+        uint64 signer,
+        uint64 nonce,
+        bytes32 deploymentId
+    ) internal view returns (bytes memory) {
+        bytes32 digest = this.actionDigest(
+            actionKind, actionFields, signer, nonce, abi.encodePacked(deploymentId));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(secret, digest);
         return abi.encodePacked(r, s, v);
+    }
+
+    /// @dev External because the library reads the fields as calldata.
+    function actionDigest(
+        uint8 actionKind,
+        bytes calldata actionFields,
+        uint64 signer,
+        uint64 nonce,
+        bytes calldata deploymentId
+    ) external pure returns (bytes32) {
+        return SignInput.signingDigest(
+            actionKind, actionFields, signer, nonce, deploymentId);
     }
 }

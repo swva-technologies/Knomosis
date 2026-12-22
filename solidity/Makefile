@@ -16,6 +16,12 @@ test:
 test-cross-stack:
 	forge test --match-path 'test/CrossCheck/*'
 
+# Regenerate every Lean-emitted corpus under real keccak and fail if a
+# committed byte moves (the regenerated files are left to commit).
+.PHONY: corpus-check
+corpus-check:
+	../scripts/verify_keccak_crossstack.sh --corpus-only
+
 # Line/statement/branch/function coverage.
 #
 # `--ir-minimum` is REQUIRED: the production contracts (e.g.
