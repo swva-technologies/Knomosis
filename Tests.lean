@@ -204,7 +204,6 @@ import LegalKernel.Test.FaultProof.EventEmission
 import LegalKernel.Test.FaultProof.Witness
 import LegalKernel.Test.FaultProof.Verify
 import LegalKernel.Test.FaultProof.Trust
-import LegalKernel.Test.FaultProof.PerVariantCoherence
 import LegalKernel.Test.FaultProof.EncodeInjectivity
 import LegalKernel.Test.FaultProof.AbsentCellCreation
 import LegalKernel.Test.FaultProof.GameTransitionEdgeCases
@@ -512,8 +511,6 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.Verify.tests)
   failed := failed + (← runAll "faultproof-trust"
                                     LegalKernel.Test.FaultProof.Trust.tests)
-  failed := failed + (← runAll "faultproof-pervariant-coherence"
-                                    LegalKernel.Test.FaultProof.PerVariantCoherence.tests)
   failed := failed + (← runAll "faultproof-encode-injectivity"
                                     LegalKernel.Test.FaultProof.EncodeInjectivity.tests)
   failed := failed + (← runAll "faultproof-absent-cell-creation"

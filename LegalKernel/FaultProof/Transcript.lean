@@ -36,17 +36,6 @@ open LegalKernel.Authority
 open LegalKernel.Disputes
 open LegalKernel.Runtime
 
-/-! ## The retired `applyCellWrites` alias
-
-This module used to re-export `applyCellWrites_to_state`
-(`Coherence.lean`) under the name `applyCellWrites`, together with a
-determinism lemma `Coherence.lean` already proved.  Both are gone.
-The alias described a per-cell write primitive it was not — the whole-
-step advance takes a signed action, not a cell and a value — and the
-genuine per-cell primitive now exists as `CellWrites.applyCellWrites`,
-which folds a `(cell, value)` list.  A second name for the same
-function bought nothing, and the one it bought was wrong. -/
-
 /-! ## `extractRequiredCells` — projection helper -/
 
 /-- Project the list of `CellTag`s the L1 step VM needs proofs
@@ -158,7 +147,7 @@ def chainKernelStepApplyFromLog
   | e :: rest =>
     let step := buildKernelStep es e.signedAction startIdx
     step :: chainKernelStepApplyFromLog
-              (applyCellWrites_to_state es e.signedAction startIdx)
+              (productionApplyBudget es e.signedAction startIdx)
               (startIdx + 1) rest
 
 /-- The empty-log reduction. -/
@@ -173,7 +162,7 @@ theorem chainKernelStepApplyFromLog_length
   | nil => rfl
   | cons e rest ih =>
     simp [chainKernelStepApplyFromLog]
-    exact ih (applyCellWrites_to_state es e.signedAction i) (i + 1)
+    exact ih (productionApplyBudget es e.signedAction i) (i + 1)
 
 /-- The canonical chain's first step's pre-commit matches the
     initial state's commit. -/
@@ -206,10 +195,10 @@ theorem chainKernelStepApplyFromLog_isLegalTranscript
     show isLegalTranscript (commitExtendedState es)
            (buildKernelStep es e.signedAction i ::
             chainKernelStepApplyFromLog
-              (applyCellWrites_to_state es e.signedAction i) (i + 1) rest)
+              (productionApplyBudget es e.signedAction i) (i + 1) rest)
     refine ⟨buildKernelStep_preStateCommit es e.signedAction i, ?_⟩
     rw [buildKernelStep_postStateCommit, recomputeCommitment_def]
-    exact ih (applyCellWrites_to_state es e.signedAction i) (i + 1)
+    exact ih (productionApplyBudget es e.signedAction i) (i + 1)
 
 end FaultProof
 end LegalKernel

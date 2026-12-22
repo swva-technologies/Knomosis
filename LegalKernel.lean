@@ -321,7 +321,6 @@ import LegalKernel.FaultProof.Step
 import LegalKernel.FaultProof.Game
 import LegalKernel.FaultProof.Witness
 import LegalKernel.FaultProof.Coherence
-import LegalKernel.FaultProof.PerVariantCoherence
 import LegalKernel.FaultProof.EncodeInjectivity
 import LegalKernel.FaultProof.AbsentCellCreation
 import LegalKernel.FaultProof.GameTransitionEdgeCases

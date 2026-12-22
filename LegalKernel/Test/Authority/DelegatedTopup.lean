@@ -886,61 +886,6 @@ def lawFreezePreservingNonEmpty : TestCase := {
 
 /-! ## Term-level API stability for the audit-pass theorems -/
 
-/-- `coherence_topUpActionBudgetFor` is term-level callable. -/
-def coherenceApi : TestCase := {
-  name := "GP.3.4: coherence_topUpActionBudgetFor API stable"
-  body := do
-    let _ :
-        ∀ (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
-          (gasResource : LegalKernel.ResourceId) (gasAmount : LegalKernel.Amount)
-          (budgetIncrement : Nat) (poolActor signer : LegalKernel.ActorId)
-          (nonce : LegalKernel.Authority.Nonce) (sig : ByteArray) (l2LogIndex : Nat),
-          LegalKernel.FaultProof.recomputeCommitment es
-              {
-                action :=
-                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gasResource
-                    gasAmount budgetIncrement poolActor,
-                signer := signer, nonce := nonce, sig := sig }
-              l2LogIndex =
-            LegalKernel.FaultProof.commitExtendedState
-              (LegalKernel.FaultProof.productionApplyBudget es
-                {
-                  action :=
-                    LegalKernel.Authority.Action.topUpActionBudgetFor recipient gasResource
-                      gasAmount budgetIncrement poolActor,
-                  signer := signer, nonce := nonce, sig := sig }
-                l2LogIndex) :=
-      @LegalKernel.FaultProof.coherence_topUpActionBudgetFor
-    assert true "API exists"
-}
-
-/-- `cellwrites_topUpActionBudgetFor` is term-level callable. -/
-def cellwritesApi : TestCase := {
-  name := "GP.3.4: cellwrites_topUpActionBudgetFor API stable"
-  body := do
-    let _ :
-        ∀ (es : LegalKernel.Authority.ExtendedState) (recipient : LegalKernel.ActorId)
-          (gasResource : LegalKernel.ResourceId) (gasAmount : LegalKernel.Amount)
-          (budgetIncrement : Nat) (poolActor signer : LegalKernel.ActorId)
-          (nonce : LegalKernel.Authority.Nonce) (sig : ByteArray) (l2LogIndex : Nat),
-          LegalKernel.FaultProof.applyCellWrites_to_state es
-              {
-                action :=
-                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gasResource
-                    gasAmount budgetIncrement poolActor,
-                signer := signer, nonce := nonce, sig := sig }
-              l2LogIndex =
-            LegalKernel.FaultProof.productionApplyBudget es
-              {
-                action :=
-                  LegalKernel.Authority.Action.topUpActionBudgetFor recipient gasResource
-                    gasAmount budgetIncrement poolActor,
-                signer := signer, nonce := nonce, sig := sig }
-              l2LogIndex :=
-      @LegalKernel.FaultProof.cellwrites_topUpActionBudgetFor
-    assert true "API exists"
-}
-
 /-- `delegatedTopUp_signer_budget_consumed` is term-level callable. -/
 def signerBudgetConsumedApi : TestCase := {
   name := "GP.3.4: delegatedTopUp_signer_budget_consumed API stable"
@@ -1317,8 +1262,6 @@ def tests : List TestCase :=
   , bridgeSignerBudgetConsumedApi
   , bridgeBudgetLocalityApi
   , bridgeAgreementApi
-  , coherenceApi
-  , cellwritesApi
   , lawConservativeInstance
   , lawLocalToInstance
   , actionRegistryPreservingInstance

@@ -9,12 +9,8 @@
 
 /-
 LegalKernel.Test.FaultProof.Coherence — value-level tests for the
-multi-step kernel-step chain coherence theorem (Workstream H
-WU H.1.3d, theorem #253).
-
-Exercises `foldStepApplyOverLog`, the per-step bridge to
-`kernelOnlyApply`, and the chain-level coherence with
-`kernelOnlyReplay`.
+per-step reference commitment and its divergence from the dispute
+pipeline's analytical replay on bridge actions.
 -/
 
 import LegalKernel.FaultProof.Coherence
@@ -77,98 +73,9 @@ private def topUpActionBudgetLogEntry : LogEntry :=
   , signedAction   := topUpActionBudgetSignedAction
   , postStateHash  := ByteArray.empty }
 
-/-- Tests for the `foldStepApplyOverLog` chain function and its
-    coherence with `kernelOnlyReplay`. -/
+/-- Tests for `recomputeCommitment` and the replay it is not. -/
 def tests : List TestCase :=
-  [ -- ===== Reduction lemmas =====
-    { name := "foldStepApplyOverLog on empty log is identity"
-    , body := do
-        let es := ExtendedState.empty
-        let result := foldStepApplyOverLog es 0 []
-        -- `result = es` definitionally (per `foldStepApplyOverLog_nil`).
-        let _ := foldStepApplyOverLog_nil es 0
-        let _ := result
-        assert true "empty log is identity by definition"
-    }
-  , { name := "foldStepApplyOverLog cons reduction is sequential"
-    , body := do
-        let es := ExtendedState.empty
-        let e := trivialLogEntry
-        let rest : List LogEntry := []
-        -- foldStepApplyOverLog es (e :: rest) =
-        --   foldStepApplyOverLog (applyCellWrites_to_state es e.sa) rest
-        let _ := foldStepApplyOverLog_cons es 0 e rest
-        assert true "cons reduction holds by definition"
-    }
-  , -- ===== Per-step bridge =====
-    { name := "applyCellWrites_to_state advances the bridge sub-state"
-    , body := do
-        -- The inverted statement.  This used to assert agreement with
-        -- `kernelOnlyApply`, which leaves the bridge ledger alone —
-        -- true of the analytical replay, and the exact reason the
-        -- per-step game could not adjudicate a deposit.  The
-        -- reference now records it.
-        let es := ExtendedState.empty
-        let entry := trivialLogEntry
-        let _ := applyCellWrites_to_state_bridge es entry.signedAction 0
-        assert true "per-step bridge theorem provable"
-    }
-  , -- ===== Value-level chain coherence =====
-    { name := "foldStepApplyOverLog empty equals kernelOnlyReplay empty"
-    , body := do
-        let es := ExtendedState.empty
-        let log : List LogEntry := []
-        -- foldStepApplyOverLog es [] = es = kernelOnlyReplay es []
-        -- via foldStepApplyOverLog_eq_kernelOnlyReplay.
-        let lhs := foldStepApplyOverLog es 0 log
-        let rhs := productionReplayBudget es 0 (log.map (·.signedAction))
-        -- We can't BEq ExtendedState directly, but commits are
-        -- canonical 32-byte arrays.  Compare via commits.
-        assertEq (expected := commitExtendedState rhs)
-                 (actual := commitExtendedState lhs)
-                 "empty-log chain coherence at commit level"
-    }
-  , { name := "foldStepApplyOverLog singleton equals kernelOnlyReplay singleton"
-    , body := do
-        let es := ExtendedState.empty
-        let log := [trivialLogEntry]
-        let lhs := foldStepApplyOverLog es 0 log
-        let rhs := productionReplayBudget es 0 (log.map (·.signedAction))
-        assertEq (expected := commitExtendedState rhs)
-                 (actual := commitExtendedState lhs)
-                 "singleton-log chain coherence at commit level"
-    }
-  , { name := "foldStepApplyOverLog 3-element chain equals kernelOnlyReplay"
-    , body := do
-        let es := ExtendedState.empty
-        let log := [trivialLogEntry, trivialLogEntry, trivialLogEntry]
-        let lhs := foldStepApplyOverLog es 0 log
-        let rhs := productionReplayBudget es 0 (log.map (·.signedAction))
-        assertEq (expected := commitExtendedState rhs)
-                 (actual := commitExtendedState lhs)
-                 "3-element chain coherence at commit level"
-    }
-  , -- ===== Commit-level chain coherence theorem =====
-    { name := "recomputeCommitment chain coherence API stable"
-    , body := do
-        let _proof : ∀ (es : ExtendedState) (i : Nat) (log : List LogEntry),
-            commitExtendedState (foldStepApplyOverLog es i log) =
-            commitExtendedState
-              (productionReplayBudget es i (log.map (·.signedAction))) :=
-          recomputeCommitment_chain_coherent_with_productionReplayBudget
-        pure ()
-    }
-  , -- ===== Per-step coherence theorem (#225) =====
-    { name := "recomputeCommitment per-step coherence API stable"
-    , body := do
-        let _proof : ∀ (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat),
-            recomputeCommitment es st l2LogIndex
-              = commitExtendedState (productionApplyBudget es st l2LogIndex) :=
-          recomputeCommitment_coherent_with_productionApplyBudget
-        pure ()
-    }
-  , -- ===== `recomputeCommitment` is deterministic =====
-    { name := "recomputeCommitment is deterministic"
+  [ { name := "recomputeCommitment is deterministic"
     , body := do
         let es := ExtendedState.empty
         let st := trivialSignedAction
@@ -377,19 +284,6 @@ def tests : List TestCase :=
         let _t : ∀ (genesis : ExtendedState) (entries : List LogEntry),
                    (kernelOnlyReplay genesis entries).bridge = genesis.bridge :=
           kernelOnlyReplay_preserves_bridge
-        pure ()
-    }
-  , { name := "applyCellWrites_to_state_bridge: term-level API"
-    , body := do
-        -- The INVERTED statement.  This used to pin
-        -- `(applyCellWrites_to_state es st).bridge = es.bridge` — the
-        -- fault-proof scope boundary that held the bridge ledger
-        -- constant across every adjudicated step, and therefore made
-        -- the game unable to settle a deposit.
-        let _t : ∀ (es : ExtendedState) (st : SignedAction) (i : Nat),
-                   (applyCellWrites_to_state es st i).bridge
-                     = LegalKernel.Bridge.applyActionToBridgeState es.bridge st.action i :=
-          applyCellWrites_to_state_bridge
         pure ()
     }
   ]

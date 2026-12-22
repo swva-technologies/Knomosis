@@ -13,28 +13,19 @@ semantic core for the fault-proof layer.
 
 ## Why this exists
 
-`FaultProof/Coherence.lean`'s semantic core
-`applyCellWrites_to_state` is `kernelOnlyApply`, the dispute
-pipeline's analytical replay.  That function deliberately models
-neither bridge nor budget effects — its own comments say so — while
-the runtime advances state through
-`Bridge.apply_bridge_admissible_with_budget`, whose bridge leg
-records consumed deposits and appends pending withdrawals.
+The runtime advances state through
+`Bridge.apply_bridge_admissible_with_budget`, whose bridge leg records
+consumed deposits and appends pending withdrawals.  The dispute
+pipeline's replay (`kernelOnlyApply`) models neither bridge nor budget
+effects, so for a deposit the two produce different states with
+different roots, and the published root follows the runtime.  The
+fault-proof layer therefore refers to this module's functions.
 
-For a deposit the two therefore produce DIFFERENT states with
-different roots.  That is invisible today, because nothing compares
-a step-VM output against a real state root; it becomes an
-adjudication error the moment the state-root swap makes exactly that
-comparison, on every bridge action.  An honest sequencer's published
-root would not match what the game computes — the same class of
-failure B-3 exists to remove, reached by a different route.
-
-The obstacle to using the production stepper as the reference is
-that it is *guarded*: `apply_bridge_admissible_with` takes a
+The production stepper cannot be the reference directly because it is
+*guarded*: `apply_bridge_admissible_with` takes a
 `BridgeAdmissibleWith` witness, so it is not a total function of
-`(state, action)` and cannot be the step VM's reference directly.
-`productionApply` is the total function it computes, and
-`apply_bridge_admissible_with_eq_productionApply` is the proof that
+`(state, action)`.  `productionApply` is the total function it
+computes, and `apply_bridge_admissible_with_eq_productionApply` proves
 the two agree wherever the guarded form is defined.
 
 ## Scope
@@ -297,36 +288,6 @@ theorem productionApply_marks_deposit_consumed
   unfold productionApply
   rw [h]
   rfl
-
-/-! ## Multi-step
-
-`kernelOnlyReplay` is `entries.foldl kernelOnlyApply genesis` — no
-index to thread, because `kernelOnlyApply` has no bridge leg that
-needs one.  The production advance does, and the index it wants is
-the entry's own position in the log, so the production replay is a
-fold that counts. -/
-
-/-- The production advance folded over a log, threading the L2 log
-    index from `startIdx`.  This is what a chain of adjudicated steps
-    computes, and the target the fault-proof layer's multi-step
-    coherence is stated against. -/
-def productionReplayBudget (es : ExtendedState) (startIdx : Nat) :
-    List SignedAction → ExtendedState
-  | []        => es
-  | st :: rest =>
-      productionReplayBudget (productionApplyBudget es st startIdx)
-        (startIdx + 1) rest
-
-/-- The empty-log reduction. -/
-theorem productionReplayBudget_nil (es : ExtendedState) (i : Nat) :
-    productionReplayBudget es i [] = es := rfl
-
-/-- The cons-step reduction: one production advance at `i`, then the
-    rest from `i + 1`. -/
-theorem productionReplayBudget_cons
-    (es : ExtendedState) (i : Nat) (st : SignedAction) (rest : List SignedAction) :
-    productionReplayBudget es i (st :: rest)
-      = productionReplayBudget (productionApplyBudget es st i) (i + 1) rest := rfl
 
 /-- The bridge sub-state after one production advance.  Stated because
     the fault-proof layer used to assert the OPPOSITE — that its

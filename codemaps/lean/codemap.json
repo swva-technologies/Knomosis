@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "5afb7c4b33789ec3592466d6b46fcaadf22a60336368b869d3af7c92d2922746"
+    "source_digest": "f7ec01e477f77ad365eec225ecbd1a73ea93b466f577181a96a05e8079135ac0"
   },
   "summary": {
-    "module_count": 396,
-    "declaration_count": 6668
+    "module_count": 394,
+    "declaration_count": 6598
   },
   "modules": [
     {
@@ -695,13 +695,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 350,
+          "line": 349,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 366,
+          "line": 365,
           "called": [
             "LegalKernel"
           ]
@@ -23085,18 +23085,18 @@
     {
       "module": "LegalKernel.FaultProof.Coherence",
       "path": "LegalKernel/FaultProof/Coherence.lean",
-      "declaration_count": 16,
+      "declaration_count": 6,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 57,
+          "line": 30,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "FaultProof",
-          "line": 58,
+          "line": 31,
           "called": [
             "LegalKernel.Authority",
             "LegalKernel.Runtime"
@@ -23104,68 +23104,21 @@
         },
         {
           "kind": "def",
-          "name": "applyCellWrites_to_state",
-          "line": 87,
+          "name": "recomputeCommitment",
+          "line": 47,
           "called": [
             "ExtendedState",
             "SignedAction",
+            "StateCommit",
+            "commitExtendedState",
             "es",
             "productionApplyBudget"
           ]
         },
         {
-          "kind": "def",
-          "name": "recomputeCommitment",
-          "line": 100,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "StateCommit",
-            "applyCellWrites_to_state",
-            "commitExtendedState",
-            "es"
-          ]
-        },
-        {
           "kind": "theorem",
           "name": "recomputeCommitment_def",
-          "line": 112,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "applyCellWrites_to_state",
-            "commitExtendedState",
-            "es",
-            "recomputeCommitment"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "applyCellWrites_to_state_total",
-          "line": 123,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "applyCellWrites_to_state",
-            "es"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "recomputeCommitment_extensional",
-          "line": 130,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "applyCellWrites_to_state",
-            "es",
-            "recomputeCommitment"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "recomputeCommitment_coherent_with_productionApplyBudget",
-          "line": 160,
+          "line": 59,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -23176,81 +23129,9 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "applyCellWrites_to_state_bridge",
-          "line": 173,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget_bridge"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "foldStepApplyOverLog",
-          "line": 189,
-          "called": [
-            "ExtendedState",
-            "LogEntry",
-            "applyCellWrites_to_state",
-            "es"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "foldStepApplyOverLog_nil",
-          "line": 197,
-          "called": [
-            "ExtendedState",
-            "es",
-            "foldStepApplyOverLog"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "foldStepApplyOverLog_cons",
-          "line": 202,
-          "called": [
-            "ExtendedState",
-            "LogEntry",
-            "applyCellWrites_to_state",
-            "es",
-            "foldStepApplyOverLog"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "foldStepApplyOverLog_eq_productionReplayBudget",
-          "line": 215,
-          "called": [
-            "ExtendedState",
-            "LogEntry",
-            "applyCellWrites_to_state",
-            "es",
-            "foldStepApplyOverLog",
-            "productionReplayBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "recomputeCommitment_chain_coherent_with_productionReplayBudget",
-          "line": 229,
-          "called": [
-            "ExtendedState",
-            "LogEntry",
-            "commitExtendedState",
-            "es",
-            "foldStepApplyOverLog",
-            "foldStepApplyOverLog_eq_productionReplayBudget",
-            "productionReplayBudget"
-          ]
-        },
-        {
           "kind": "def",
           "name": "buildCellProofsForAction",
-          "line": 260,
+          "line": 89,
           "called": [
             "CellProofBundle",
             "ExtendedState",
@@ -23262,7 +23143,7 @@
         {
           "kind": "theorem",
           "name": "buildCellProofsForAction_verifies",
-          "line": 266,
+          "line": 95,
           "called": [
             "ExtendedState",
             "FaultProof",
@@ -27089,878 +26970,6 @@
       ]
     },
     {
-      "module": "LegalKernel.FaultProof.PerVariantCoherence",
-      "path": "LegalKernel/FaultProof/PerVariantCoherence.lean",
-      "declaration_count": 53,
-      "declarations": [
-        {
-          "kind": "namespace",
-          "name": "LegalKernel",
-          "line": 54,
-          "called": []
-        },
-        {
-          "kind": "namespace",
-          "name": "FaultProof",
-          "line": 55,
-          "called": [
-            "LegalKernel.Authority",
-            "LegalKernel.Runtime"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "signedActionToLogEntry",
-          "line": 63,
-          "called": [
-            "LogEntry",
-            "SignedAction"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "recomputeCommitment_eq_productionApplyBudget",
-          "line": 73,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_transfer",
-          "line": 84,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "receiver",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget",
-            "sender",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_mint",
-          "line": 97,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "commitExtendedState",
-            "es",
-            "mint",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_burn",
-          "line": 110,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "burn",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_freezeResource",
-          "line": 123,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "commitExtendedState",
-            "es",
-            "freezeResource",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_replaceKey",
-          "line": 136,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_reward",
-          "line": 149,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget",
-            "reward"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_distributeOthers",
-          "line": 162,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "commitExtendedState",
-            "distributeOthers",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_proportionalDilute",
-          "line": 175,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "proportionalDilute",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_dispute",
-          "line": 188,
-          "called": [
-            "ActorId",
-            "Dispute",
-            "ExtendedState",
-            "Nonce",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_disputeWithdraw",
-          "line": 201,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "LogIndex",
-            "Nonce",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_verdict",
-          "line": 214,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "Verdict",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_rollback",
-          "line": 227,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "LogIndex",
-            "Nonce",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_registerIdentity",
-          "line": 240,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_deposit",
-          "line": 253,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "commitExtendedState",
-            "deposit",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_withdraw",
-          "line": 267,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget",
-            "sender",
-            "withdraw"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_declareLocalPolicy",
-          "line": 281,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "commitExtendedState",
-            "es",
-            "policy",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_revokeLocalPolicy",
-          "line": 294,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_faultProofChallenge",
-          "line": 306,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "LogIndex",
-            "Nonce",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_faultProofResolution",
-          "line": 323,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "LogIndex",
-            "Nonce",
-            "commitExtendedState",
-            "es",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_depositWithFee",
-          "line": 340,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "budgetGrant",
-            "commitExtendedState",
-            "depositWithFee",
-            "es",
-            "poolActor",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_topUpActionBudget",
-          "line": 360,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "commitExtendedState",
-            "es",
-            "gasResource",
-            "poolActor",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget",
-            "topUpActionBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_topUpActionBudgetFor",
-          "line": 384,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "commitExtendedState",
-            "es",
-            "gasResource",
-            "poolActor",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget",
-            "topUpActionBudgetFor"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_claimBudgetRefund",
-          "line": 404,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "claimBudgetRefund",
-            "commitExtendedState",
-            "es",
-            "gasResource",
-            "poolActor",
-            "productionApplyBudget",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "coherence_reclaimAmmReserves",
-          "line": 422,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "commitExtendedState",
-            "es",
-            "poolActor",
-            "productionApplyBudget",
-            "reclaimAmmReserves",
-            "recomputeCommitment",
-            "recomputeCommitment_eq_productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "applyCellWrites_eq_productionApplyBudget",
-          "line": 445,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_transfer",
-          "line": 451,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget",
-            "receiver",
-            "sender",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_mint",
-          "line": 464,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "mint",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_burn",
-          "line": 477,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "burn",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_freezeResource",
-          "line": 490,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "freezeResource",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_replaceKey",
-          "line": 503,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_reward",
-          "line": 516,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget",
-            "reward"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_distributeOthers",
-          "line": 529,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "distributeOthers",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_proportionalDilute",
-          "line": 542,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget",
-            "proportionalDilute"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_dispute",
-          "line": 555,
-          "called": [
-            "ActorId",
-            "Dispute",
-            "ExtendedState",
-            "Nonce",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_disputeWithdraw",
-          "line": 568,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "LogIndex",
-            "Nonce",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_verdict",
-          "line": 581,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "Verdict",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_rollback",
-          "line": 594,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "LogIndex",
-            "Nonce",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_registerIdentity",
-          "line": 607,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_deposit",
-          "line": 620,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "deposit",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_withdraw",
-          "line": 634,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget",
-            "sender",
-            "withdraw"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_declareLocalPolicy",
-          "line": 648,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "policy",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_revokeLocalPolicy",
-          "line": 661,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_faultProofChallenge",
-          "line": 673,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "LogIndex",
-            "Nonce",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_faultProofResolution",
-          "line": 690,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "LogIndex",
-            "Nonce",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_depositWithFee",
-          "line": 706,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "budgetGrant",
-            "depositWithFee",
-            "es",
-            "poolActor",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_topUpActionBudget",
-          "line": 724,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "gasResource",
-            "poolActor",
-            "productionApplyBudget",
-            "topUpActionBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_topUpActionBudgetFor",
-          "line": 745,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "gasResource",
-            "poolActor",
-            "productionApplyBudget",
-            "topUpActionBudgetFor"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_claimBudgetRefund",
-          "line": 766,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "claimBudgetRefund",
-            "es",
-            "gasResource",
-            "poolActor",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "cellwrites_reclaimAmmReserves",
-          "line": 786,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "FaultProof",
-            "LegalKernel",
-            "Nonce",
-            "ResourceId",
-            "applyCellWrites_eq_productionApplyBudget",
-            "applyCellWrites_to_state",
-            "es",
-            "poolActor",
-            "productionApplyBudget",
-            "reclaimAmmReserves"
-          ]
-        }
-      ]
-    },
-    {
       "module": "LegalKernel.FaultProof.PolicyTableAdjudicable",
       "path": "LegalKernel/FaultProof/PolicyTableAdjudicable.lean",
       "declaration_count": 6,
@@ -28053,18 +27062,18 @@
     {
       "module": "LegalKernel.FaultProof.ProductionApply",
       "path": "LegalKernel/FaultProof/ProductionApply.lean",
-      "declaration_count": 18,
+      "declaration_count": 15,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 56,
+          "line": 47,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "FaultProof",
-          "line": 57,
+          "line": 48,
           "called": [
             "LegalKernel.Authority",
             "LegalKernel.Bridge",
@@ -28074,7 +27083,7 @@
         {
           "kind": "def",
           "name": "signedActionEntry",
-          "line": 68,
+          "line": 59,
           "called": [
             "LogEntry",
             "SignedAction"
@@ -28083,7 +27092,7 @@
         {
           "kind": "theorem",
           "name": "applyActionToRegistry_eq_inlined",
-          "line": 85,
+          "line": 76,
           "called": [
             "Action",
             "KeyRegistry",
@@ -28093,7 +27102,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_with_eq_kernelOnlyApply",
-          "line": 96,
+          "line": 87,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -28110,7 +27119,7 @@
         {
           "kind": "theorem",
           "name": "kernelOnlyApply_bridge",
-          "line": 107,
+          "line": 98,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -28121,7 +27130,7 @@
         {
           "kind": "def",
           "name": "productionApply",
-          "line": 121,
+          "line": 112,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -28134,7 +27143,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_eq_productionApply",
-          "line": 132,
+          "line": 123,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -28152,7 +27161,7 @@
         {
           "kind": "def",
           "name": "budgetGrant",
-          "line": 162,
+          "line": 153,
           "called": [
             "Action",
             "ActorId",
@@ -28166,7 +27175,7 @@
         {
           "kind": "def",
           "name": "budgetGateAdmits",
-          "line": 177,
+          "line": 168,
           "called": [
             "BudgetPricing",
             "ExtendedState",
@@ -28188,7 +27197,7 @@
         {
           "kind": "def",
           "name": "productionApplyBudget",
-          "line": 194,
+          "line": 185,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -28204,7 +27213,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_eq",
-          "line": 220,
+          "line": 211,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -28235,7 +27244,7 @@
         {
           "kind": "theorem",
           "name": "productionApply_eq_kernelOnlyApply_of_non_bridge",
-          "line": 273,
+          "line": 264,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -28255,7 +27264,7 @@
         {
           "kind": "theorem",
           "name": "productionApply_marks_deposit_consumed",
-          "line": 289,
+          "line": 280,
           "called": [
             "ActorId",
             "Amount",
@@ -28270,42 +27279,9 @@
           ]
         },
         {
-          "kind": "def",
-          "name": "productionReplayBudget",
-          "line": 312,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "es",
-            "productionApplyBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "productionReplayBudget_nil",
-          "line": 320,
-          "called": [
-            "ExtendedState",
-            "es",
-            "productionReplayBudget"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "productionReplayBudget_cons",
-          "line": 325,
-          "called": [
-            "ExtendedState",
-            "SignedAction",
-            "es",
-            "productionApplyBudget",
-            "productionReplayBudget"
-          ]
-        },
-        {
           "kind": "theorem",
           "name": "productionApplyBudget_bridge",
-          "line": 334,
+          "line": 295,
           "called": [
             "ExtendedState",
             "FaultProof",
@@ -33973,7 +32949,7 @@
         {
           "kind": "def",
           "name": "extractRequiredCells",
-          "line": 54,
+          "line": 43,
           "called": [
             "Action.requiredCells",
             "CellTag",
@@ -33983,7 +32959,7 @@
         {
           "kind": "def",
           "name": "Action.requiredCellProofs",
-          "line": 63,
+          "line": 52,
           "called": [
             "CellProofBundle",
             "ExtendedState",
@@ -33995,7 +32971,7 @@
         {
           "kind": "theorem",
           "name": "Action.requiredCellProofs_size",
-          "line": 69,
+          "line": 58,
           "called": [
             "Action.requiredCellProofs",
             "ExtendedState",
@@ -34008,7 +32984,7 @@
         {
           "kind": "structure",
           "name": "NonMembershipProof",
-          "line": 82,
+          "line": 71,
           "called": [
             "CellTag",
             "ExtendedState"
@@ -34017,7 +32993,7 @@
         {
           "kind": "def",
           "name": "NonMembershipProof.build",
-          "line": 95,
+          "line": 84,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -34029,7 +33005,7 @@
         {
           "kind": "def",
           "name": "isLegalTranscript",
-          "line": 107,
+          "line": 96,
           "called": [
             "KernelStep",
             "StateCommit"
@@ -34038,7 +33014,7 @@
         {
           "kind": "instance",
           "name": "instDecidableIsLegalTranscript",
-          "line": 116,
+          "line": 105,
           "called": [
             "KernelStep",
             "StateCommit",
@@ -34048,7 +33024,7 @@
         {
           "kind": "theorem",
           "name": "isLegalTranscript_nil",
-          "line": 130,
+          "line": 119,
           "called": [
             "StateCommit",
             "isLegalTranscript"
@@ -34057,7 +33033,7 @@
         {
           "kind": "theorem",
           "name": "isLegalTranscript_singleton",
-          "line": 135,
+          "line": 124,
           "called": [
             "KernelStep",
             "StateCommit",
@@ -34067,21 +33043,21 @@
         {
           "kind": "def",
           "name": "chainKernelStepApplyFromLog",
-          "line": 154,
+          "line": 143,
           "called": [
             "ExtendedState",
             "KernelStep",
             "LogEntry",
-            "applyCellWrites_to_state",
             "buildKernelStep",
             "es",
+            "productionApplyBudget",
             "step"
           ]
         },
         {
           "kind": "theorem",
           "name": "chainKernelStepApplyFromLog_empty",
-          "line": 164,
+          "line": 153,
           "called": [
             "ExtendedState",
             "chainKernelStepApplyFromLog",
@@ -34091,19 +33067,19 @@
         {
           "kind": "theorem",
           "name": "chainKernelStepApplyFromLog_length",
-          "line": 168,
+          "line": 157,
           "called": [
             "ExtendedState",
             "LogEntry",
-            "applyCellWrites_to_state",
             "chainKernelStepApplyFromLog",
-            "es"
+            "es",
+            "productionApplyBudget"
           ]
         },
         {
           "kind": "theorem",
           "name": "chainKernelStepApplyFromLog_first_preCommit",
-          "line": 179,
+          "line": 168,
           "called": [
             "ExtendedState",
             "LogEntry",
@@ -34115,13 +33091,12 @@
         {
           "kind": "theorem",
           "name": "chainKernelStepApplyFromLog_isLegalTranscript",
-          "line": 189,
+          "line": 178,
           "called": [
             "ExtendedState",
             "FaultProof",
             "LegalKernel",
             "LogEntry",
-            "applyCellWrites_to_state",
             "buildKernelStep",
             "buildKernelStep_postStateCommit",
             "buildKernelStep_preStateCommit",
@@ -34129,6 +33104,7 @@
             "commitExtendedState",
             "es",
             "isLegalTranscript",
+            "productionApplyBudget",
             "recomputeCommitment_def"
           ]
         }
@@ -45308,7 +44284,7 @@
     {
       "module": "LegalKernel.Test.Authority.DelegatedTopup",
       "path": "LegalKernel/Test/Authority/DelegatedTopup.lean",
-      "declaration_count": 74,
+      "declaration_count": 72,
       "declarations": [
         {
           "kind": "namespace",
@@ -46273,32 +45249,8 @@
         },
         {
           "kind": "def",
-          "name": "coherenceApi",
-          "line": 889,
-          "called": [
-            "TestCase",
-            "assert",
-            "es",
-            "gasResource",
-            "poolActor"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "cellwritesApi",
-          "line": 917,
-          "called": [
-            "TestCase",
-            "assert",
-            "es",
-            "gasResource",
-            "poolActor"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "signerBudgetConsumedApi",
-          "line": 944,
+          "line": 889,
           "called": [
             "TestCase",
             "actionCost",
@@ -46311,7 +45263,7 @@
         {
           "kind": "def",
           "name": "budgetLocalityApi",
-          "line": 985,
+          "line": 930,
           "called": [
             "TestCase",
             "actionCost",
@@ -46325,7 +45277,7 @@
         {
           "kind": "def",
           "name": "bridgeRequiresApi",
-          "line": 1029,
+          "line": 974,
           "called": [
             "TestCase",
             "actionCost",
@@ -46337,7 +45289,7 @@
         {
           "kind": "def",
           "name": "bridgeGrantsApi",
-          "line": 1067,
+          "line": 1012,
           "called": [
             "TestCase",
             "actionCost",
@@ -46349,7 +45301,7 @@
         {
           "kind": "def",
           "name": "bridgeSignerBudgetConsumedApi",
-          "line": 1109,
+          "line": 1054,
           "called": [
             "TestCase",
             "actionCost",
@@ -46361,7 +45313,7 @@
         {
           "kind": "def",
           "name": "bridgeBudgetLocalityApi",
-          "line": 1151,
+          "line": 1096,
           "called": [
             "TestCase",
             "actionCost",
@@ -46374,7 +45326,7 @@
         {
           "kind": "def",
           "name": "bridgeAgreementApi",
-          "line": 1196,
+          "line": 1141,
           "called": [
             "TestCase",
             "assert",
@@ -46385,7 +45337,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 1260,
+          "line": 1205,
           "called": [
             "DelegatedTopup",
             "LegalKernel.Test.Authority",
@@ -46419,9 +45371,7 @@
             "bridgeRequiresApi",
             "bridgeSignerBudgetConsumedApi",
             "budgetLocalityApi",
-            "cellwritesApi",
             "clauseRoundTrips",
-            "coherenceApi",
             "consentEmptyWhitelist",
             "consentFalseByDefault",
             "consentFalseForNonListed",
@@ -65136,13 +64086,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.FaultProof.Coherence",
-          "line": 29,
+          "line": 25,
           "called": []
         },
         {
           "kind": "def",
           "name": "trivialSignedAction",
-          "line": 33,
+          "line": 29,
           "called": [
             "SignedAction",
             "freezeResource"
@@ -65151,7 +64101,7 @@
         {
           "kind": "def",
           "name": "trivialLogEntry",
-          "line": 40,
+          "line": 36,
           "called": [
             "LogEntry",
             "trivialSignedAction"
@@ -65160,7 +64110,7 @@
         {
           "kind": "def",
           "name": "depositWithFeeSignedAction",
-          "line": 50,
+          "line": 46,
           "called": [
             "SignedAction",
             "depositWithFee"
@@ -65169,7 +64119,7 @@
         {
           "kind": "def",
           "name": "topUpActionBudgetSignedAction",
-          "line": 61,
+          "line": 57,
           "called": [
             "SignedAction",
             "topUpActionBudget"
@@ -65178,7 +64128,7 @@
         {
           "kind": "def",
           "name": "depositWithFeeLogEntry",
-          "line": 68,
+          "line": 64,
           "called": [
             "LogEntry",
             "depositWithFeeSignedAction"
@@ -65187,7 +64137,7 @@
         {
           "kind": "def",
           "name": "topUpActionBudgetLogEntry",
-          "line": 74,
+          "line": 70,
           "called": [
             "LogEntry",
             "topUpActionBudgetSignedAction"
@@ -65196,7 +64146,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 81,
+          "line": 76,
           "called": [
             "Action",
             "ExtendedState",
@@ -65205,8 +64155,6 @@
             "LogEntry",
             "SignedAction",
             "TestCase",
-            "applyCellWrites_to_state",
-            "applyCellWrites_to_state_bridge",
             "assert",
             "assertEq",
             "base",
@@ -65219,22 +64167,15 @@
             "entries",
             "es",
             "es0",
-            "foldStepApplyOverLog",
-            "foldStepApplyOverLog_cons",
-            "foldStepApplyOverLog_nil",
             "genesis",
             "kernelOnlyApply",
             "kernelOnlyApply_preserves_bridge",
             "kernelOnlyReplay",
             "kernelOnlyReplay_preserves_bridge",
             "productionApplyBudget",
-            "productionReplayBudget",
             "recomputeCommitment",
-            "recomputeCommitment_chain_coherent_with_productionReplayBudget",
-            "recomputeCommitment_coherent_with_productionApplyBudget",
             "topUpActionBudgetLogEntry",
             "topUpActionBudgetSignedAction",
-            "trivialLogEntry",
             "trivialSignedAction"
           ]
         }
@@ -65824,71 +64765,6 @@
             "smtDepth",
             "smtRootListAux",
             "stateCellEntries"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "LegalKernel.Test.FaultProof.PerVariantCoherence",
-      "path": "LegalKernel/Test/FaultProof/PerVariantCoherence.lean",
-      "declaration_count": 2,
-      "declarations": [
-        {
-          "kind": "namespace",
-          "name": "LegalKernel.Test.FaultProof.PerVariantCoherence",
-          "line": 24,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "tests",
-          "line": 27,
-          "called": [
-            "LegalKernel.Test.FaultProof.PerVariantCoherence",
-            "TestCase",
-            "assert",
-            "cellwrites_burn",
-            "cellwrites_declareLocalPolicy",
-            "cellwrites_deposit",
-            "cellwrites_depositWithFee",
-            "cellwrites_dispute",
-            "cellwrites_disputeWithdraw",
-            "cellwrites_distributeOthers",
-            "cellwrites_faultProofChallenge",
-            "cellwrites_faultProofResolution",
-            "cellwrites_freezeResource",
-            "cellwrites_mint",
-            "cellwrites_proportionalDilute",
-            "cellwrites_registerIdentity",
-            "cellwrites_replaceKey",
-            "cellwrites_revokeLocalPolicy",
-            "cellwrites_reward",
-            "cellwrites_rollback",
-            "cellwrites_topUpActionBudget",
-            "cellwrites_transfer",
-            "cellwrites_verdict",
-            "cellwrites_withdraw",
-            "coherence_burn",
-            "coherence_declareLocalPolicy",
-            "coherence_deposit",
-            "coherence_depositWithFee",
-            "coherence_dispute",
-            "coherence_disputeWithdraw",
-            "coherence_distributeOthers",
-            "coherence_faultProofChallenge",
-            "coherence_faultProofResolution",
-            "coherence_freezeResource",
-            "coherence_mint",
-            "coherence_proportionalDilute",
-            "coherence_registerIdentity",
-            "coherence_replaceKey",
-            "coherence_revokeLocalPolicy",
-            "coherence_reward",
-            "coherence_rollback",
-            "coherence_topUpActionBudget",
-            "coherence_transfer",
-            "coherence_verdict",
-            "coherence_withdraw"
           ]
         }
       ]
@@ -81489,7 +80365,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 249,
+          "line": 248,
           "called": [
             "failed",
             "runAll"

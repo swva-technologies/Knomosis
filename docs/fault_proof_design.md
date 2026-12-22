@@ -173,20 +173,16 @@ The new assumption is satisfied in strictly more scenarios.
 The multi-step content (`disagreement_persists_along_trace`) and
 the convergence theorem (#231) ranged over the vacuous
 `ResponseTrace` and were deleted by remediation unit GM.1; their
-replacement is workstream EP's.  With the
-coherence theorem (#225:
-`recomputeCommitment_coherent_with_productionApplyBudget`), these
-establish the trust-model upgrade at the type level.
+replacement is workstream EP's.
 
 **Scope: the bridge ledger is inside the per-step fault proof.**
 The per-step reference transition is `productionApplyBudget`
 (`FaultProof/ProductionApply.lean`; `recomputeCommitment =
-commitExtendedState ∘ productionApplyBudget`,
-`recomputeCommitment_coherent_with_productionApplyBudget`), the
+commitExtendedState ∘ productionApplyBudget`), the
 production semantics including the bridge ledger: a `deposit` /
 `depositWithFee` step marks its `depositId` consumed and a
 `withdraw` step creates the pending cell keyed by the pre-state's
-`nextWdId` (`applyCellWrites_to_state_bridge`).  The cell space
+`nextWdId` (`productionApplyBudget_bridge`).  The cell space
 covers all seven `ExtendedState` fields, so the L1 step VM
 (`KnomosisStepVMRoot.executeStepToRootMulti`) re-derives the bridge
 cells of a disputed step exactly as it re-derives balances and
