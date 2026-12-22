@@ -791,7 +791,7 @@ question.
     backing).**
 
 **Status.**  RESOLVED in favour of (c) by the owner on 2026-12-22:
-bonded turns drawn from L1 randomness, with an open fallback
+bonded turns drawn from L1 randomness, with the L1 queue open to anyone
 (`remediation_plan.md` §10.8, workstream SQ).  (a) describes the code
 until SQ lands.
 

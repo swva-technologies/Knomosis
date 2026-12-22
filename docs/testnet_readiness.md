@@ -195,8 +195,8 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       (`LegalKernel.Bridge.ReceiptVerifiedClaim` + the Rust mirror);
       *enable* it before the pool holds material value (economic
       analysis §4 / IC-6).
-- [ ] Open sequencing live: three independent sequencers and the open
-      fallback exercised (plan SQ.5; OQ-H-2 resolved 2026-12-22).
+- [ ] Open sequencing live: three independent sequencers, then none,
+      with relayed batches carrying the chain (plan SQ.5; OQ-H-2 resolved 2026-12-22).
 
 ### 3.7 Client integration (Licio / gateway)
 - [ ] `knomosis-gateway` fronting host + event-subscribe + indexer for the

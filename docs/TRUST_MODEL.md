@@ -21,8 +21,8 @@ are properties of the code, not of a running system.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **One sequencer** | A single key orders and submits every batch (`KnomosisStateRootSubmission.sequencer`, immutable).  It can censor and it can halt. | SQ.2–SQ.5 (anyone with a bond takes turns drawn from L1 randomness, and anyone may post when the holder misses its deadline); DA.6a–c bound what the holder of a turn can censor |
-| **One attestor key on the withdrawal path** | `KnomosisBridge` pays `withdrawWithProof` against roots signed by the immutable `attestor` (`KnomosisBridge.sol`), not against roots the fault proof has confirmed.  The fault proof is not on the funds path. | BF.1 (withdrawals read the confirmed root), BF.2 (attestor, `submitStateRoot`, `revertToPriorRoot` and the rollback authority removed) |
+| **One sequencer** | A single key orders and submits every batch (`KnomosisStateRootSubmission.sequencer`, immutable).  It can censor and it can halt. | SQ.2–SQ.5 (anyone with a bond takes turns drawn from L1 randomness); DA.6a–d bound what the holder of a turn can censor and carry the chain, alone or in relayed batches, when every holder is silent |
+| **One attestor key on the withdrawal path** | `KnomosisBridge` pays `withdrawWithProof` against roots signed by the immutable `attestor` (`KnomosisBridge.sol`), not against roots the fault proof has confirmed.  The fault proof is not on the funds path. | BF.1 (withdrawals read the settled root), BF.2 (attestor, `submitStateRoot`, `revertToPriorRoot` and the rollback authority removed) |
 
 ### Privileged roles (inventory)
 
@@ -50,7 +50,7 @@ same discipline.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **A quorum of each emergency role** | The three reversible emergency roles are M-of-N multisigs, so one stolen key can no longer pause BOLD deposits, move the BOLD cap or halt submission; a colluding quorum can, and no role can be rotated without a migration. | BF.6a (every role in the inventory is deleted, the multisigs and signed migrations included; fixed limits and public triggers replace them), BF.6b (the L2 paths they fed).  What replaces this trust is stated by those units: with no role left, nobody can pause or rescue the contracts, so a bug in them is unrecoverable, and no deployment holds real money before MV.2 proves the refutation path |
+| **A quorum of each emergency role** | The three reversible emergency roles are M-of-N multisigs, so one stolen key can no longer pause BOLD deposits, move the BOLD cap or halt submission; a colluding quorum can, and no role can be rotated without a migration. | BF.6a (every role in the inventory is deleted, the multisigs and signed migrations included; fixed limits and public triggers replace them), BF.6b (the L2 paths they fed).  What replaces this trust is stated by those units: with no role left, nobody can pause or rescue the contracts, so a bug that pays out wrongly is unrecoverable, and no deployment holds real money before MV.2 proves the refutation path and MV.3 the other contracts that hold or release funds.  A chain that only stops settling is covered by a fixed rule: after 30 days anyone may close the bridge, and users are paid from the last settled state (BF.8a, BF.8b) |
 
 ## Data availability and censorship
 
@@ -63,7 +63,7 @@ same discipline.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **That the first challenger is honest** | The dispute game is single-challenger: one game per root.  A spoiler can open the game on a false root and play it badly, locking out an honest challenger.  Until DG ships, one honest observer is not enough. | RF.3 (every final claim is true if one watcher acts in time), DG.1a–DG.1b (anyone deletes a false claim in one transaction, with no game to lock), DG.5 (permanent attack suite) |
+| **That the first challenger is honest** | The dispute game is single-challenger: one game per root.  A spoiler can open the game on a false root and play it badly, locking out an honest challenger.  Until DG ships, one honest observer is not enough. | RF.3 (every settled root is true if one watcher acts in time), DG.1a–DG.1b (anyone deletes a false claim in one transaction, with no game to lock), DG.5 (permanent attack suite) |
 | **That the one-step verifier is sound** | `stepMultiFold_eq_commit_post` proves completeness (the honest bundle reaches the honest root); soundness enters `anchored_challenger_wins` as the hypothesis `h_truthful`, which nothing discharges. | VS (`verifierPostRootMulti_sound`, no soundness hypothesis) |
 | **That every admitted action was admissible** | Terminate adjudicates execution, not admission: an inadmissible action in a committed batch is not adjudicated as a no-op on L1. | AD (a user-signed `mint` in a committed batch adjudicates as a no-op on all three stacks) |
 | **That no committed action makes the step verifier revert** | An unknown or unsupported action kind, fields of the wrong length and a signature that is not 65 bytes make the L1 step verifier revert instead of doing nothing, so a step over such an action cannot be settled on its merits (register REM-07). | AD.2c (every slot has a result, in one total function), AD.6 (its mirrors), MV.2 (a verdict on every input, proved) |
@@ -72,7 +72,7 @@ same discipline.
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **Hand-written Solidity and Rust mirrors** | The L1 verifier and the Rust runtime re-implement the Lean model by hand.  `executeStepToRootMulti` is checked against Lean on twenty corpus probes; no mirror is proved equal to its Lean specification. | MX (generated differential corpus over every adjudicable kind), MV.1 (the step derivations proved equal to their Lean specification; required for M4), MV.2 (the whole refutation path; required for M5) |
+| **Hand-written Solidity and Rust mirrors** | The L1 verifier and the Rust runtime re-implement the Lean model by hand.  `executeStepToRootMulti` is checked against Lean on twenty corpus probes; no mirror is proved equal to its Lean specification. | MX (generated differential corpus over every adjudicable kind), MV.1 (the step derivations proved equal to their Lean specification; required for M4), MV.2 (the whole refutation path) and MV.3 (the claim chain, inbox, payout, sale and exit), both required for M5 |
 | **That the SMT core's theorems are stated once for any hash** | `hashBytes` is opaque (HP.1), so every hash-conditioned theorem already holds for keccak-256; but the SMT walk, roots and keys are still defined over `hashBytes` itself rather than an explicit `H`, so the verifier proofs VS and RF build on are not yet stated once over an arbitrary 32-byte hash. | HP.4a (generic layer), HP.4b (generic restatement, after SP1 review) |
 | **The Lean compiler and the extern shims** | Proofs are about the Lean terms; the binary is what the Lean compiler emits plus the C/Rust adaptors behind `@[extern]` (`knomosis_verify_ecdsa`, the keccak hash).  `hash-check` / `verify-check` and `scripts/verify_release_crypto.sh` check that the production adaptors are linked; nothing proves the compiler or the adaptors correct. | Named assumption; stays (plan §15.1) |
 | **The Rust host, gateway, indexer and observer** | They are tested, not verified. | Named assumption; stays (plan §15.1) |

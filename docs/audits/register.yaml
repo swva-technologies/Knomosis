@@ -1419,6 +1419,57 @@
     - file: solidity/src/lib/ActionsRoot.sol
     - note: "Found by the 2026-12-22 refutation trial: 233 of the 256 kind bytes, short fields and over-long fields were run; the signature length and the opaque kinds were read, not run. A revert hides a false root under one-transaction refutation. AD.2c decides every slot by one total function and AD.6 mirrors it"
 
+- id: REM-08
+  source: docs/planning/remediation_plan.md
+  title: "With budget refunds on, budget bought with BOLD can be refunded in ETH, so BOLD deposits drain the gas pool's ETH at the configured prices"
+  severity: major
+  status: open
+  owner: RX.10
+  evidence:
+    - file: LegalKernel/Bridge/Admissible.lean
+    - decl: apply_bridge_admissible_with_budget
+    - note: "Run on 2026-12-22: a 100 BOLD deposit with a 50% fee, then one refund, took 50 of the pool's 100 ETH at 1 gwei a unit on both legs. Refunds are off by default. Posters paid in ETH for charges bought in BOLD would open the same gap with refunds off, so RX.10 sells budget for ETH only and deletes refunds"
+
+- id: REM-09
+  source: docs/planning/remediation_plan.md
+  title: "A deposit grants budget for its whole fee, the share that goes to the swap pool included, so the gas pool can hold less than the unspent budgets were sold for"
+  severity: major
+  status: open
+  owner: RX.10
+  evidence:
+    - file: solidity/src/contracts/KnomosisBridge.sol
+    - note: "Run on 2026-12-22 against the Lean model: with an 80% seed share a 50 ETH fee adds 10 ETH to the gas pool and grants budget for 50. Affects deployments with a seed share above zero; exploitable for ETH only while refunds are on. RX.10 grants from the gas pool's share alone"
+
+- id: REM-10
+  source: docs/planning/remediation_plan.md
+  title: "registerIdentity is authorised by the one bridge key, which can therefore give any account without a key a key of its choosing"
+  severity: major
+  status: open
+  owner: AD.8
+  evidence:
+    - decl: Action.isBridgeOnly
+    - note: "No unit deleted this power before 2026-12-22. AD.8 deletes the action and the bridge actor's key; an account's bound L1 address sets its first key through the queue"
+
+- id: REM-11
+  source: docs/planning/remediation_plan.md
+  title: "The bridge's deposit limit adds ETH and BOLD amounts as if they were one unit"
+  severity: medium
+  status: open
+  owner: BF.7
+  evidence:
+    - file: solidity/src/contracts/KnomosisBridge.sol
+    - note: "totalLockedValue is one counter for both assets, so the limit bounds neither value. BF.7 gives each asset its own limit and schedule"
+
+- id: REM-12
+  source: docs/planning/remediation_plan.md
+  title: "A top-up is capped at 1,000,000 units, less than one action slot is planned to cost once L1 gas passes about 83 gwei, so a user could not buy enough budget to act"
+  severity: medium
+  status: open
+  owner: RX.10
+  evidence:
+    - decl: MAX_TOPUP_BUDGET_PER_ACTION
+    - note: "Run on 2026-12-22: a top-up of 1,000,000 units is accepted and one of 1,200,000 refused. Reached only once the price of a slot follows L1 gas (SQ.7a). RX.10 deletes the cap; the width of the amount bounds it"
+
 # ---------------------------------------------------------------- owed witnesses (TR.4)
 #
 # Headlines tagged @[headline_owed]: stated, not yet witnessed by the vacuity
