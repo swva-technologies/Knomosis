@@ -239,6 +239,7 @@ import LegalKernel.Runtime.GenesisKeySidecar
 import LegalKernel.Runtime.Decide
 import LegalKernel.Runtime.Step
 import LegalKernel.Runtime.Reachable
+import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream

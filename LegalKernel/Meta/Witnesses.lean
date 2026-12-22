@@ -30,6 +30,7 @@ import LegalKernel.Disputes.Filing
 import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Bridge.RuntimePoolDrain
+import LegalKernel.Runtime.ExtTransition
 
 /-!
 # Non-vacuity witnesses for the non-trusted headlines
@@ -459,9 +460,12 @@ theorem deposit_never_reapplied_witness : witness_type% Runtime.deposit_never_re
 /-- A verifier that accepts every signature. -/
 abbrev acceptAll : PublicKey → ByteArray → Signature → Bool := fun _ _ _ => true
 
-/-- The empty state with actor `7` registered. -/
+/-- The empty state with actor `7` registered and a free tier of 10
+    actions. -/
 def nonceWitnessGenesis : ExtendedState :=
-  { ExtendedState.empty with registry := KeyRegistry.empty.register 7 ByteArray.empty }
+  { ExtendedState.empty with
+    registry := KeyRegistry.empty.register 7 ByteArray.empty
+    budgetPolicy := .bounded 10 1 1 }
 
 /-- Actor `7` freezing resource `0` at nonce `n`. -/
 def freezeAt (n : Nat) : SignedAction :=
@@ -499,5 +503,59 @@ theorem expectsNonce_le_of_reachableIn_witness :
   ⟨acceptAll, AuthorityPolicy.unrestricted, ByteArray.empty, 3, nonceWitnessGenesis, _,
     .step (freezeAt 0) 0 nonceWitness_adm0 (.step (freezeAt 1) 1 nonceWitness_adm1
       (.step (freezeAt 2) 2 nonceWitness_adm2 (.refl _))), 7, trivial⟩
+
+
+/-! ## KR.6: the kernel's theorems over `ExtendedState` -/
+
+/-- A transition whose precondition never holds. -/
+def refusedExt : Runtime.ExtTransition := ⟨fun _ => False, fun _ => inferInstance, id⟩
+
+/-- A transition whose precondition always holds. -/
+def acceptedExt : Runtime.ExtTransition := ⟨fun _ => True, fun _ => inferInstance, id⟩
+
+/-- `refusedExt` at the empty state. -/
+@[witness_for Runtime.ext_impl_noop_if_not_pre]
+theorem ext_impl_noop_if_not_pre_witness :
+    witness_type% Runtime.ext_impl_noop_if_not_pre :=
+  ⟨ExtendedState.empty, refusedExt, fun h => h, trivial⟩
+
+/-- `acceptedExt` at the empty state. -/
+@[witness_for Runtime.ext_impl_refines_spec]
+theorem ext_impl_refines_spec_witness :
+    witness_type% Runtime.ext_impl_refines_spec :=
+  ⟨ExtendedState.empty, acceptedExt, trivial, trivial⟩
+
+/-- The configuration of the three-step nonce witness, as a runtime. -/
+def acceptAllCfg : Runtime.RuntimeConfig :=
+  { verify := acceptAll, policy := AuthorityPolicy.unrestricted, deploymentId := ByteArray.empty }
+
+/-- Actor `7`'s first freeze passes the runtime's precondition. -/
+theorem firstFreezeAdmitted :
+    (Runtime.runtimeTransition acceptAllCfg 0 (freezeAt 0)).pre nonceWitnessGenesis :=
+  ⟨nonceWitness_adm0, by decide⟩
+
+/-- The runtime's own transitions preserve the amount bound from a
+    genesis with no balances. -/
+@[witness_for Runtime.ext_invariant_preservation]
+theorem ext_invariant_preservation_witness :
+    witness_type% Runtime.ext_invariant_preservation :=
+  ⟨fun t => ∃ idx st, t = Runtime.runtimeTransition acceptAllCfg idx st, BalancesBounded,
+    nonceWitnessGenesis, balancesBounded_genesis _ rfl,
+    fun es t ⟨idx, st, ht⟩ hb hpre => by
+      subst ht; exact Runtime.balancesBounded_runtimeTransition _ _ _ _ hb hpre,
+    _, .step _ _ ⟨0, freezeAt 0, rfl⟩ .refl firstFreezeAdmitted, trivial⟩
+
+/-- The budget leg accepts actor `7`'s first freeze. -/
+theorem firstFreezeBudgeted :
+    (apply_bridge_admissible_with_budget acceptAll AuthorityPolicy.unrestricted ByteArray.empty
+      (acceptAllCfg.effectiveState nonceWitnessGenesis 0) (freezeAt 0) 0 nonceWitness_adm0
+      {}).isSome = true := by decide
+
+/-- Actor `7`'s first freeze is accepted by the runtime. -/
+@[witness_for Runtime.runtimeStep_ext]
+theorem runtimeStep_ext_witness : witness_type% Runtime.runtimeStep_ext :=
+  ⟨acceptAllCfg, nonceWitnessGenesis, _, 0, freezeAt 0,
+    (Runtime.runtimeStep_ok_iff _ _ _ _ _).2 ⟨nonceWitness_adm0,
+      (Option.some_get firstFreezeBudgeted).symm⟩, trivial⟩
 
 end LegalKernel.Meta.Witnesses

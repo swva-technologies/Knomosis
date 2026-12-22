@@ -2137,6 +2137,19 @@ and the log index alone (`LegalKernel/Runtime/Step.lean`).
    TCB's `invariant_preservation` quantifies over every transition, which
    this bound does not survive, so the lift goes through the shadow trace
    rather than through it.
+5. The kernel's guarantees over the whole state
+   (`LegalKernel/Runtime/ExtTransition.lean`, KR.6).  The TCB theorems
+   are small by design: they speak about `Transition` over `State`.
+   `ExtTransition` has the same `pre` / `decPre` / `apply_impl` shape
+   over `ExtendedState`, with the same three theorems proved for it
+   (`ext_impl_noop_if_not_pre`, `ext_impl_refines_spec`,
+   `ext_invariant_preservation` over a set of transitions, as
+   `ReachableViaLaws`), and every accepted runtime step is one guarded
+   step of the runtime's own transition, whose precondition is the
+   step's admissibility (`runtimeStep_ext`).  The guarantee is that no
+   `ExtendedState` change happens without an admissibility proof term.
+   The runtime's transitions preserve the amount bound
+   (`balancesBounded_runtimeTransition`).
 
 ### 8.8 Canonical Encoding
 
@@ -7768,6 +7781,8 @@ section reference.
 | `nonce_never_reused`                | 8.5.2   | no `(signer, nonce)` pair is logged twice on a runtime trace | proved (CB.5)      |
 | `deposit_never_reapplied`           | 8.5.2   | no L1 deposit id is credited twice on a runtime trace     | proved (CB.5)         |
 | `runtimeStep_base_eq_apply_certified` | 8.7   | a runtime step's base state is `apply_certified` of its certificate | proved (KR.1, KR.3) |
+| `ext_impl_noop_if_not_pre`, `ext_impl_refines_spec`, `ext_invariant_preservation` | 8.7 | the kernel's no-silent-illegality, refinement and invariant theorems over `ExtendedState` | proved (KR.6) |
+| `runtimeStep_ext`                   | 8.7     | every accepted runtime step is a guarded `ExtTransition` step | proved (KR.6) |
 | `admissibleReachable_of_runtimeReachable` | 8.7 | every runtime trace has an admissible shadow agreeing off the budget fields | proved (KR.4) |
 | `balancesBounded_of_runtimeReachable` | 8.7   | every balance the runtime reaches stays under the amount head | proved (KR.5) |
 | `chain_conserves`                   | 15D     | withdrawn + supply = deposited at every bridged resource, over every runtime trace under `BridgeBackedPolicy` | proved (CB.3) |

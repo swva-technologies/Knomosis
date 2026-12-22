@@ -334,6 +334,10 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | C-3 | Credits stay under the head's modulus, inductively | `FaultProof.balancesBounded_apply_impl` | `FaultProof/BoundsReachable.lean` |
 | C-3 | Trace-length bound on the 8-byte heads | `FaultProof.expectsNonce_le_of_reachableIn` | `FaultProof/BoundsReachable.lean` |
 | C-3 | CanonicalBounds.base_amt is discharged, not assumed | `FaultProof.canonicalBounds_base_amt_of_reachable` | `FaultProof/BoundsReachable.lean` |
+| KR.6 | No silent illegality over the extended state | `Runtime.ext_impl_noop_if_not_pre` | `Runtime/ExtTransition.lean` |
+| KR.6 | Refinement over the extended state | `Runtime.ext_impl_refines_spec` | `Runtime/ExtTransition.lean` |
+| KR.6 | Invariant preservation over the extended state | `Runtime.ext_invariant_preservation` | `Runtime/ExtTransition.lean` |
+| KR.6 | Every runtime step is a guarded extended transition | `Runtime.runtimeStep_ext` | `Runtime/ExtTransition.lean` |
 | Phase 3 | No signed action is logged twice | `Runtime.nonce_never_reused` | `Runtime/ReplayProtection.lean` |
 | E-C | No L1 deposit is credited twice | `Runtime.deposit_never_reapplied` | `Runtime/ReplayProtection.lean` |
 | CA | Chain bridge conservation | `Bridge.chain_conserves` | `Bridge/RuntimeAccounting.lean` |

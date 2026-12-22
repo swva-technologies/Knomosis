@@ -369,6 +369,43 @@ status: baseline
             x9 ∈ Std.TreeMap.toList x7.snd → x9.snd < 256 ^ 32
 ```
 
+## LegalKernel.Runtime.ext_impl_noop_if_not_pre
+status: approved
+```lean
+∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 : LegalKernel.Runtime.ExtTransition),
+  ¬x1.pre x0 → LegalKernel.Runtime.ext_step_impl x0 x1 = x0
+```
+
+## LegalKernel.Runtime.ext_impl_refines_spec
+status: approved
+```lean
+∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 : LegalKernel.Runtime.ExtTransition),
+  x1.pre x0 → LegalKernel.Runtime.ext_step_impl x0 x1 = x1.apply_impl x0
+```
+
+## LegalKernel.Runtime.ext_invariant_preservation
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.ExtTransition → Prop) (x1 : LegalKernel.Authority.ExtendedState → Prop)
+  (x2 : LegalKernel.Authority.ExtendedState),
+  x1 x2 →
+    (∀ (x4 : LegalKernel.Authority.ExtendedState) (x5 : LegalKernel.Runtime.ExtTransition),
+        x0 x5 → x1 x4 → x5.pre x4 → x1 (LegalKernel.Runtime.ext_step_impl x4 x5)) →
+      ∀ (x5 : LegalKernel.Authority.ExtendedState),
+        LegalKernel.Runtime.ExtReachable x0 x2 x5 → x1 x5
+```
+
+## LegalKernel.Runtime.runtimeStep_ext
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Authority.ExtendedState) (x3 : Nat)
+  (x4 : LegalKernel.Authority.SignedAction),
+  LegalKernel.Runtime.runtimeStep x0 x1 x3 x4 = Except.ok x2 →
+    ∃ x6,
+      x6.pre (x0.effectiveState x1 x3) ∧
+        x2 = LegalKernel.Runtime.ext_step_impl (x0.effectiveState x1 x3) x6
+```
+
 ## LegalKernel.Runtime.nonce_never_reused
 status: approved
 ```lean
