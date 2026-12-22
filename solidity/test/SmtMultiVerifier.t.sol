@@ -6,333 +6,293 @@ pragma solidity 0.8.36;
 
 import {Test} from "forge-std/Test.sol";
 
-import {SmtCellVerifier} from "src/lib/SmtCellVerifier.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 
-/// @title SmtMultiVerifierProxy
-/// @notice External wrapper so the calldata-typed parameters arrive as
-///         calldata.
-contract SmtMultiVerifierProxy {
-    function multiWalk(
-        uint256[] calldata sorted,
-        bytes32[] calldata leaves,
-        bytes calldata gapMask,
-        bytes calldata siblings
-    ) external pure returns (bytes32) {
-        uint256[] memory s = sorted;
-        bytes32[] memory l = leaves;
-        return SmtMultiVerifier.multiWalk(
-            s, l, gapMask, siblings, SmtCellVerifier.precomputeEmptySubtreeHashes());
-    }
-
-    function recomputeRootFromLeaf(bytes calldata key, bytes32 leaf, bytes calldata proofData)
-        external
-        pure
-        returns (bytes32)
-    {
-        return SmtCellVerifier.recomputeRootFromLeaf(key, leaf, proofData);
-    }
-
-    function pathIndex(bytes32 key) external pure returns (uint256) {
-        return SmtMultiVerifier.pathIndex(key);
-    }
-
-    function gapCount(uint256[] calldata sorted) external pure returns (uint256) {
-        uint256[] memory s = sorted;
-        return SmtMultiVerifier.gapCount(s);
-    }
-
-    function divLevel(uint256 a, uint256 b) external pure returns (uint256) {
-        return SmtMultiVerifier.divLevel(a, b);
-    }
-}
-
 /// @title SmtMultiVerifierTest
-/// @notice The merged walk, and the refusals its derived shape buys.
+/// @notice The merged walk against a reference tree, and each refusal.
 ///
-/// @dev    **The pin is transitive.**  At ONE opened cell a multiproof
-///         degenerates to a single-cell opening — 256 gaps, one per
-///         level, a 32-byte mask indexed exactly as
-///         `SmtCellProof.bitmask` is.  So `multiWalk` on a one-cell
-///         bundle must equal `SmtCellVerifier.recomputeRootFromLeaf` on
-///         the same path, and THAT is already pinned to Lean
-///         byte-for-byte by `smt_cell_proof.json`.  Agreement here
-///         therefore ties the multiproof to the Lean reference without
-///         inventing a second fixture corpus — and it is a real check,
-///         because the two walk the tree by completely different
-///         mechanisms (a level loop against a leaf-ordered stack scan).
-///
-///         Lean's `multiSiblings_single` and `multiGapLevels_single`
-///         are the same statement on the other stack.
+/// @dev    The reference is Lean's top-down recursion (`smtRoot`,
+///         `multiSiblings`, `gapWitnesses`) written out over `path`
+///         words, so it shares no code and no traversal order with the
+///         walk it checks.
 contract SmtMultiVerifierTest is Test {
-    SmtMultiVerifierProxy internal p;
+    struct Entry {
+        uint256 path;
+        bytes32 value;
+    }
 
-    /// @dev A key with bits set in both halves, so the walk takes both
-    ///      the left- and right-child branches rather than one side.
-    bytes32 internal constant KEY =
-        0xa3f100000000000000000000000000000000000000000000000000000000005c;
-    bytes32 internal constant LEAF = keccak256("leaf");
+    bytes32[] private gaps;
+    SmtMultiVerifier.Witness[] private wits;
 
-    function setUp() public {
-        p = new SmtMultiVerifierProxy();
+    /// @notice The walk behind a calldata boundary.
+    function walk(
+        SmtMultiVerifier.Cell[] calldata cells,
+        SmtMultiVerifier.Proof calldata proof
+    ) external pure returns (bytes32 preRoot, bytes32 postRoot) {
+        return SmtMultiVerifier.roots(cells, proof);
     }
 
     /* ---------------------------------------------------------- */
-    /* The path index                                             */
+    /* The reference                                              */
     /* ---------------------------------------------------------- */
 
-    /// @notice `pathIndex` bit `d` is the tree's key bit `d`.
-    ///
-    /// @dev    The tree reads a path from the root down, which is Lean
-    ///         bit indices 255 … 0, which is uint256 positions 0 … 255.
-    ///         Reversing makes that MSB-first, so path order is a plain
-    ///         compare.  Checked against the byte-wise reader the walk
-    ///         used to use, over every level.
-    function test_pathIndex_bit_is_the_key_bit() public view {
-        uint256 r = p.pathIndex(KEY);
-        bytes memory k = abi.encodePacked(KEY);
-        for (uint256 d = 0; d < 256; d++) {
-            assertEq(
-                (r >> d) & 1,
-                SmtCellVerifier.readKeyBitMSBFirst(k, d),
-                string.concat("bit ", vm.toString(d))
-            );
-        }
+    /// @dev `pathIndex` is its own inverse.
+    function _key(uint256 path) private pure returns (bytes32) {
+        return bytes32(SmtMultiVerifier.pathIndex(bytes32(path)));
     }
 
-    /// @notice Divergence is the most significant differing bit.
-    function test_divLevel_is_the_msb_of_the_difference() public view {
-        assertEq(p.divLevel(1, 0), 0, "differ at bit 0");
-        assertEq(p.divLevel(1 << 200, 0), 200, "differ at bit 200");
-        assertEq(p.divLevel((1 << 200) | 3, (1 << 200) | 1), 1, "shared prefix ignored");
+    function _tag(bytes32 a, bytes32 b, uint256 kind) private pure returns (bytes32) {
+        return bytes32((uint256(keccak256(abi.encode(a, b))) & ~uint256(0xff)) | kind);
     }
 
-    /* ---------------------------------------------------------- */
-    /* The gap count                                              */
-    /* ---------------------------------------------------------- */
-
-    /// @notice One opened cell has one gap per level.
-    function test_gapCount_single_is_the_depth() public view {
-        uint256[] memory one = new uint256[](1);
-        one[0] = p.pathIndex(KEY);
-        assertEq(p.gapCount(one), 256, "m = 1 gives 256 gaps");
+    function _leaf(Entry memory e) private pure returns (bytes32) {
+        return _tag(_key(e.path), e.value, 1);
     }
 
-    /// @notice Two cells diverging at `d` give `255 + d` gaps.
-    ///
-    /// @dev    `2d` below the split, none AT it — a merge reads no
-    ///         sibling — and `255 - d` above.  That "none at the split"
-    ///         is the whole compression, and the arithmetic is the one
-    ///         the plan first got wrong (a merge consumes TWO active
-    ///         slots, not one).
-    function test_gapCount_pair_matches_the_closed_form() public view {
-        for (uint256 d = 1; d < 250; d += 37) {
-            uint256[] memory two = new uint256[](2);
-            two[0] = 0;
-            two[1] = uint256(1) << d;
-            assertEq(p.gapCount(two), 255 + d, string.concat("divergence ", vm.toString(d)));
-        }
-    }
-
-    /* ---------------------------------------------------------- */
-    /* The transitive pin                                         */
-    /* ---------------------------------------------------------- */
-
-    /// @dev A proof whose mask has a set bit every `stride` levels, with
-    ///      exactly that many siblings — an EXACT-count proof, which is
-    ///      what the multiproof requires and the single-cell verifier
-    ///      merely tolerates.
-    function _exactProof(uint256 stride)
-        internal
+    /// @dev The half of `es` whose bit `d` is `bit`.
+    function _half(Entry[] memory es, uint256 d, uint256 bit)
+        private
         pure
-        returns (bytes memory mask, bytes memory sibs)
+        returns (Entry[] memory out)
     {
-        mask = new bytes(32);
-        uint256 n = 0;
-        for (uint256 d = 0; d < 256; d += stride) {
-            mask[d >> 3] = bytes1(uint8(mask[d >> 3]) | (uint8(1) << (d & 7)));
-            n++;
-        }
-        sibs = new bytes(0);
-        for (uint256 i = 0; i < n; i++) {
-            sibs = bytes.concat(sibs, keccak256(abi.encodePacked("sib", i)));
+        uint256 n;
+        for (uint256 i = 0; i < es.length; i++) if ((es[i].path >> d) & 1 == bit) n++;
+        out = new Entry[](n);
+        n = 0;
+        for (uint256 i = 0; i < es.length; i++) {
+            if ((es[i].path >> d) & 1 == bit) out[n++] = es[i];
         }
     }
 
-    /// @notice **One opened cell walks exactly as a single-cell opening
-    ///         does.**
-    function test_single_cell_matches_the_pinned_verifier() public view {
-        for (uint256 stride = 1; stride <= 64; stride *= 4) {
-            (bytes memory mask, bytes memory sibs) = _exactProof(stride);
+    /// @dev Lean's `smtRoot`.  Levels with one empty half are looped over
+    ///      rather than recursed into, for the EVM's stack: the entries
+    ///      split at bit `s`, and above it the node climbs beside empty
+    ///      siblings.
+    function _root(Entry[] memory es, uint256 d) private pure returns (bytes32 h) {
+        if (es.length == 0) return 0;
+        if (es.length == 1) return _leaf(es[0]);
+        uint256 s = d - 1;
+        while (_half(es, s, 0).length == 0 || _half(es, s, 1).length == 0) s--;
+        h = _tag(_root(_half(es, s, 0), s), _root(_half(es, s, 1), s), 2);
+        for (uint256 l = s + 1; l < d; l++) {
+            h = (es[0].path >> l) & 1 == 1 ? _tag(0, h, 2) : _tag(h, 0, 2);
+        }
+    }
 
-            uint256[] memory sorted = new uint256[](1);
-            sorted[0] = p.pathIndex(KEY);
-            bytes32[] memory leaves = new bytes32[](1);
-            leaves[0] = LEAF;
+    /// @dev Lean's `gapWitnesses` or, unless `witness`, its
+    ///      `multiSiblings`, whose gaps come deepest first.
+    function _prove(Entry[] memory es, Entry[] memory opened, uint256 d, bool witness) private {
+        bytes32[] memory own = new bytes32[](d);
+        uint256 n;
+        while (d > 0) {
+            d--;
+            Entry[] memory low = _half(opened, d, 0);
+            Entry[] memory high = _half(opened, d, 1);
+            if (low.length > 0 && high.length > 0) {
+                _prove(_half(es, d, 0), low, d, witness);
+                _prove(_half(es, d, 1), high, d, witness);
+                break;
+            }
+            uint256 side = high.length > 0 ? 1 : 0;
+            Entry[] memory other = _half(es, d, 1 - side);
+            es = _half(es, d, side);
+            if (!witness) {
+                own[n++] = _root(other, d);
+            } else if (es.length == 0 && other.length == 1) {
+                wits.push(SmtMultiVerifier.Witness(_key(other[0].path), other[0].value));
+            }
+        }
+        while (n > 0) gaps.push(own[--n]);
+    }
 
-            assertEq(
-                p.multiWalk(sorted, leaves, mask, sibs),
-                p.recomputeRootFromLeaf(abi.encodePacked(KEY), LEAF, bytes.concat(mask, sibs)),
-                string.concat("stride ", vm.toString(stride))
-            );
+    /// @dev The honest proof that opens `opened` in `es`.
+    function _proofOf(Entry[] memory es, Entry[] memory opened)
+        private
+        returns (SmtMultiVerifier.Proof memory proof)
+    {
+        delete gaps;
+        delete wits;
+        _prove(es, opened, 256, true);
+        Entry[] memory all = new Entry[](opened.length + wits.length);
+        for (uint256 i = 0; i < all.length; i++) {
+            all[i] = i < opened.length
+                ? opened[i]
+                : Entry(SmtMultiVerifier.pathIndex(wits[i - opened.length].key), 0);
+        }
+        _prove(es, all, 256, false);
+        proof.witnesses = wits;
+        proof.gapMask = new bytes((gaps.length + 7) / 8);
+        uint256 n;
+        for (uint256 g = 0; g < gaps.length; g++) if (gaps[g] != 0) n++;
+        proof.siblings = new bytes32[](n);
+        n = 0;
+        for (uint256 g = 0; g < gaps.length; g++) {
+            if (gaps[g] == 0) continue;
+            proof.siblings[n++] = gaps[g];
+            proof.gapMask[g / 8] |= bytes1(uint8(1 << (g % 8)));
         }
     }
 
     /* ---------------------------------------------------------- */
-    /* Refusals the derived shape buys                            */
+    /* Agreement                                                  */
     /* ---------------------------------------------------------- */
 
-    /// @notice A wire one sibling short is REFUSED, not padded.
-    ///
-    /// @dev    The single-cell verifier substitutes a padding hash here
-    ///         and keeps walking, reaching a root the tree does not
-    ///         have.  This one knows how many siblings to expect before
-    ///         it reads any, so it can say no.
-    function test_short_wire_is_refused() public {
-        (bytes memory mask, bytes memory sibs) = _exactProof(8);
-        uint256[] memory sorted = new uint256[](1);
-        sorted[0] = p.pathIndex(KEY);
-        bytes32[] memory leaves = new bytes32[](1);
-        leaves[0] = LEAF;
+    /// @dev Paths that share long prefixes as often as not, so merges,
+    ///      node climbs and lone leaves happen at every depth.
+    function _path(uint256 seed, uint256 i) private pure returns (uint256) {
+        uint256 r = uint256(keccak256(abi.encode(seed, i)));
+        if (i == 0 || r & 3 == 0) return uint256(keccak256(abi.encode(r)));
+        return _path(seed, (r >> 8) % i) ^ (uint256(1) << ((r >> 16) & 255));
+    }
 
-        bytes memory short_ = new bytes(sibs.length - 32);
-        for (uint256 i = 0; i < short_.length; i++) short_[i] = sibs[i];
+    /// @notice **The walk reaches the reference tree's roots**, before
+    ///         and after a write to every opened cell, live or absent.
+    function testFuzz_the_walk_reaches_both_roots(uint256 seed) public {
+        uint256 total = 1 + seed % 12;
+        uint256 m = 1 + (seed >> 8) % (total < 8 ? total : 8);
+        // Entry `i` is opened when `i < m`; its value is absent on a
+        // side where its digest is zero.
+        Entry[] memory opened = new Entry[](m);
+        Entry[] memory pre = new Entry[](total);
+        Entry[] memory post = new Entry[](total);
+        SmtMultiVerifier.Cell[] memory cells = new SmtMultiVerifier.Cell[](m);
+        uint256 nPre;
+        uint256 nPost;
+        for (uint256 i = 0; i < total; i++) {
+            uint256 r = uint256(keccak256(abi.encode(seed, "value", i)));
+            Entry memory a = Entry(_path(seed, i), r & 1 == 0 ? bytes32(0) : bytes32(r));
+            Entry memory b = Entry(a.path, r & 2 == 0 ? bytes32(0) : keccak256(abi.encode(r)));
+            for (uint256 j = 0; j < i; j++) vm.assume(_path(seed, j) != a.path);
+            if (i < m) {
+                opened[i] = a;
+                cells[i] = SmtMultiVerifier.Cell(
+                    a.path, a.value == 0 ? bytes32(0) : _leaf(a), b.value == 0 ? bytes32(0) : _leaf(b));
+            } else {
+                b = a;
+            }
+            if (a.value != 0) pre[nPre++] = a;
+            if (b.value != 0) post[nPost++] = b;
+        }
+        assembly {
+            mstore(pre, nPre)
+            mstore(post, nPost)
+        }
+        (bytes32 preRoot, bytes32 postRoot) = this.walk(cells, _proofOf(pre, opened));
+        assertEq(preRoot, _root(pre, 256), "pre root");
+        assertEq(postRoot, _root(post, 256), "post root");
+    }
 
+    /// @notice `pathIndex` puts Lean's `keyBit key d` at bit `d`.
+    function testFuzz_pathIndex_bit_is_the_key_bit(bytes32 key, uint8 d) public pure {
+        uint256 bit = (uint256(uint8(key[d / 8])) >> (7 - d % 8)) & 1;
+        assertEq((SmtMultiVerifier.pathIndex(key) >> d) & 1, bit);
+    }
+
+    /// @notice `msb` is the position of the highest set bit.
+    function testFuzz_msb(uint256 x, uint8 d) public pure {
+        x = (uint256(1) << d) | (x & ((uint256(1) << d) - 1));
+        assertEq(SmtMultiVerifier.msb(x), d);
+    }
+
+    /* ---------------------------------------------------------- */
+    /* Refusals                                                   */
+    /* ---------------------------------------------------------- */
+
+    /// @dev Three entries whose paths first part at bits 200 and 3, with
+    ///      the first two opened: 258 gaps, one of them a sibling.
+    function _case()
+        private
+        returns (SmtMultiVerifier.Cell[] memory cells, SmtMultiVerifier.Proof memory proof)
+    {
+        Entry[] memory es = new Entry[](3);
+        es[0] = Entry(0, keccak256("a"));
+        es[1] = Entry(1 << 3, keccak256("b"));
+        es[2] = Entry(1 << 200, keccak256("c"));
+        Entry[] memory opened = new Entry[](2);
+        cells = new SmtMultiVerifier.Cell[](2);
+        for (uint256 i = 0; i < 2; i++) {
+            opened[i] = es[i];
+            cells[i] = SmtMultiVerifier.Cell(es[i].path, _leaf(es[i]), _leaf(es[i]));
+        }
+        proof = _proofOf(es, opened);
+        (bytes32 root,) = this.walk(cells, proof);
+        assertEq(root, _root(es, 256), "the honest case walks");
+        assertEq(proof.gapMask.length, 33, "258 gaps");
+        assertEq(proof.siblings.length, 1, "one sibling");
+    }
+
+    /// @notice One sibling too few, or one too many.
+    function test_sibling_count_is_exact() public {
+        (SmtMultiVerifier.Cell[] memory cells, SmtMultiVerifier.Proof memory proof) = _case();
+        bytes32 s = proof.siblings[0];
+        proof.siblings = new bytes32[](0);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                SmtMultiVerifier.MultiProofSiblingCount.selector, sibs.length, short_.length)
-        );
-        p.multiWalk(sorted, leaves, mask, short_);
+            abi.encodeWithSelector(SmtMultiVerifier.MultiProofSiblingCount.selector, 1, 0));
+        this.walk(cells, proof);
+        proof.siblings = new bytes32[](2);
+        proof.siblings[0] = s;
+        vm.expectRevert(
+            abi.encodeWithSelector(SmtMultiVerifier.MultiProofSiblingCount.selector, 1, 2));
+        this.walk(cells, proof);
     }
 
-    /// @notice A mask bit past the last gap is refused.
-    ///
-    /// @dev    With one cell every bit is a real gap, so the padding
-    ///         case needs a cell count whose gap total is not a multiple
-    ///         of eight — two cells diverging at level 1 give 256 gaps
-    ///         plus... the point is that the final byte's spare bits are
-    ///         checked rather than ignored.
+    /// @notice A mask of any other length.
+    function test_mask_length_is_exact() public {
+        (SmtMultiVerifier.Cell[] memory cells, SmtMultiVerifier.Proof memory proof) = _case();
+        proof.gapMask = bytes.concat(proof.gapMask, hex"00");
+        vm.expectRevert(
+            abi.encodeWithSelector(SmtMultiVerifier.MultiProofMaskLength.selector, 33, 34));
+        this.walk(cells, proof);
+    }
+
+    /// @notice A bit past the last gap.
     function test_padding_bit_is_refused() public {
-        uint256[] memory sorted = new uint256[](2);
-        sorted[0] = 0;
-        sorted[1] = 1 << 3; // divergence at level 3 => 255 + 3 = 258 gaps
-        bytes32[] memory leaves = new bytes32[](2);
-        leaves[0] = LEAF;
-        leaves[1] = keccak256("leaf2");
-
-        uint256 g = p.gapCount(sorted);
-        assertEq(g, 258, "the probe's gap count");
-        bytes memory mask = new bytes((g + 7) / 8); // 33 bytes, 6 spare bits
-        // Set a bit past the last gap.
-        mask[g >> 3] = bytes1(uint8(1) << (g & 7));
-
-        vm.expectRevert(
-            abi.encodeWithSelector(SmtMultiVerifier.MultiProofPadding.selector, g)
-        );
-        p.multiWalk(sorted, leaves, mask, new bytes(0));
+        (SmtMultiVerifier.Cell[] memory cells, SmtMultiVerifier.Proof memory proof) = _case();
+        proof.gapMask[32] |= 0x04;
+        vm.expectRevert(SmtMultiVerifier.MultiProofPadding.selector);
+        this.walk(cells, proof);
     }
 
-    /// @notice A duplicate cell is refused, and by the ORDER check.
-    ///
-    /// @dev    Strict ascent is distinctness as well as ordering, so the
-    ///         same comparison that rejects an out-of-order bundle
-    ///         rejects one naming a cell twice.  That is the same-cell
-    ///         defence: under a pre-root multiproof a duplicate has no
-    ///         wire representation.
+    /// @notice One cell twice, both opened or one of them a witness.
     function test_duplicate_cell_is_refused() public {
-        uint256[] memory sorted = new uint256[](2);
-        sorted[0] = p.pathIndex(KEY);
-        sorted[1] = p.pathIndex(KEY);
-        bytes32[] memory leaves = new bytes32[](2);
-        leaves[0] = LEAF;
-        leaves[1] = LEAF;
-
+        (SmtMultiVerifier.Cell[] memory cells, SmtMultiVerifier.Proof memory proof) = _case();
+        proof.witnesses = new SmtMultiVerifier.Witness[](1);
+        proof.witnesses[0] = SmtMultiVerifier.Witness(_key(cells[0].path), keccak256("a"));
         vm.expectRevert(
-            abi.encodeWithSelector(SmtMultiVerifier.MultiProofNotStrictlySorted.selector, 0)
-        );
-        p.multiWalk(sorted, leaves, new bytes(32), new bytes(0));
-    }
-
-    /// @notice An out-of-order bundle is refused.
-    function test_unsorted_bundle_is_refused() public {
-        uint256[] memory sorted = new uint256[](2);
-        sorted[0] = 1 << 3;
-        sorted[1] = 0;
-        bytes32[] memory leaves = new bytes32[](2);
-        leaves[0] = LEAF;
-        leaves[1] = keccak256("leaf2");
-
+            abi.encodeWithSelector(SmtMultiVerifier.MultiProofDuplicateCell.selector, cells[0].path));
+        this.walk(cells, proof);
+        delete proof.witnesses;
+        cells[1] = cells[0];
         vm.expectRevert(
-            abi.encodeWithSelector(SmtMultiVerifier.MultiProofNotStrictlySorted.selector, 0)
-        );
-        p.multiWalk(sorted, leaves, new bytes(33), new bytes(0));
+            abi.encodeWithSelector(SmtMultiVerifier.MultiProofDuplicateCell.selector, cells[0].path));
+        this.walk(cells, proof);
     }
 
-    /// @notice A mask of the wrong length is refused.
-    function test_wrong_mask_length_is_refused() public {
-        uint256[] memory sorted = new uint256[](1);
-        sorted[0] = p.pathIndex(KEY);
-        bytes32[] memory leaves = new bytes32[](1);
-        leaves[0] = LEAF;
-
+    /// @notice Nothing opened, and more than the walk's bound.
+    function test_cell_count_bounds() public {
+        SmtMultiVerifier.Proof memory proof;
+        vm.expectRevert(SmtMultiVerifier.MultiProofEmpty.selector);
+        this.walk(new SmtMultiVerifier.Cell[](0), proof);
+        uint256 n = SmtMultiVerifier.MAX_OPENED_CELLS + 1;
         vm.expectRevert(
-            abi.encodeWithSelector(SmtMultiVerifier.MultiProofMaskLength.selector, 32, 31)
-        );
-        p.multiWalk(sorted, leaves, new bytes(31), new bytes(0));
+            abi.encodeWithSelector(SmtMultiVerifier.MultiProofTooManyCells.selector, n));
+        this.walk(new SmtMultiVerifier.Cell[](n), proof);
     }
 
-    /* ---------------------------------------------------------- */
-    /* The merge                                                  */
-    /* ---------------------------------------------------------- */
-
-    /// @notice **Two cells sharing a sub-tree cost fewer gaps than two
-    ///         separate openings.**  The economy, measured.
-    function test_merging_saves_gaps() public view {
-        uint256[] memory two = new uint256[](2);
-        two[0] = 0;
-        two[1] = 1 << 200;
-        // Two separate single-cell proofs would carry 512 gaps.
-        assertEq(p.gapCount(two), 455, "the merged wire carries 455");
-        assertEq(p.gapCount(two) < 512, true, "fewer than two full paths");
-    }
-
-    /// @notice The merged walk of two cells reaches the root an explicit
-    ///         two-path fold reaches.
-    ///
-    /// @dev    Built by hand rather than by the library, so this is an
-    ///         independent check of the stack scan's arithmetic: climb
-    ///         each leaf to the divergence level through canonical empty
-    ///         siblings, combine, then climb the merged node to the top.
-    function test_two_cells_reach_the_hand_built_root() public view {
-        uint256 dLevel = 5;
-        uint256[] memory sorted = new uint256[](2);
-        sorted[0] = 0;
-        sorted[1] = uint256(1) << dLevel;
-        bytes32[] memory leaves = new bytes32[](2);
-        leaves[0] = keccak256("a");
-        leaves[1] = keccak256("b");
-
-        bytes32[256] memory empties = SmtCellVerifier.precomputeEmptySubtreeHashes();
-
-        // Left leaf: bits 0..dLevel-1 are all zero, so it is always the
-        // LEFT child and the sibling is the canonical empty sub-tree.
-        bytes32 lo = leaves[0];
-        for (uint256 d = 0; d < dLevel; d++) lo = keccak256(abi.encodePacked(lo, empties[d]));
-        // Right leaf: same, since only bit `dLevel` is set.
-        bytes32 hi = leaves[1];
-        for (uint256 d = 0; d < dLevel; d++) hi = keccak256(abi.encodePacked(hi, empties[d]));
-        // They merge at `dLevel`: left then right, no sibling read.
-        bytes32 cur = keccak256(abi.encodePacked(lo, hi));
-        // Then climb: bits above `dLevel` are zero in both.
-        for (uint256 d = dLevel + 1; d < 256; d++) {
-            cur = keccak256(abi.encodePacked(cur, empties[d]));
-        }
-
-        uint256 g = p.gapCount(sorted);
-        assertEq(
-            p.multiWalk(sorted, leaves, new bytes((g + 7) / 8), new bytes(0)),
-            cur,
-            "the stack scan reaches the hand-built root"
-        );
+    /// @notice **A live cell opened as absent** with its own leaf as the
+    ///         sibling, at any level: the forgery the lone-leaf refusal
+    ///         is for.
+    function testFuzz_a_live_cell_does_not_open_as_absent(uint8 level) public {
+        Entry memory e = Entry(uint256(keccak256("live")), keccak256("v"));
+        SmtMultiVerifier.Cell[] memory cells = new SmtMultiVerifier.Cell[](1);
+        cells[0].path = e.path;
+        SmtMultiVerifier.Proof memory proof;
+        proof.gapMask = new bytes(32);
+        proof.gapMask[level / 8] = bytes1(uint8(1 << (level % 8)));
+        proof.siblings = new bytes32[](1);
+        proof.siblings[0] = _leaf(e);
+        vm.expectRevert(
+            abi.encodeWithSelector(SmtMultiVerifier.MultiProofLoneLeaf.selector, level));
+        this.walk(cells, proof);
     }
 }

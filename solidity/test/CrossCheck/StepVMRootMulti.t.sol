@@ -13,23 +13,12 @@ import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
 ///
 /// @dev    `executeStepToRootMulti` adjudicates a step from a
 ///         deduplicating pre-root multiproof: one opening per CELL
-///         against the pre-root with a shared sibling list, rather
-///         than the retired `executeStepToRoot`'s one per WRITE
-///         against a running root.
+///         against the pre-root, with one proof for all.
 ///
 ///         The agreement is against LEAN: the corpus's
 ///         `multiProofGoldens` column is what says this stack's merged
 ///         walk and Lean's `verifierPostRootMulti` compute the same
-///         root, over the same twenty probes the retired chained entry
-///         point was checked on.
-///
-///         While both entry points existed this suite also asserted
-///         they agreed WITH EACH OTHER — the check that distinguished
-///         "the multiproof works" from "the multiproof and the chained
-///         fold both work, differently".  It passed on all twenty
-///         probes, and it retired with its second operand; the corpus
-///         keeps the same evidence one layer up, since Lean asserts
-///         the two columns agree before it publishes either.
+///         root.
 ///
 ///         **Every corpus walk here reports EVERY failing probe**, not
 ///         the first.  A fail-fast walk understates a break: when the
@@ -45,11 +34,8 @@ import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
 ///         The negative controls are where the design actually differs.
 ///         A duplicate cell is not representable (strict ascent after
 ///         the sort is the distinctness check); a permutation is
-///         ACCEPTED and reaches the identical root, which is the
-///         chained path's `test_reordered_bundle_reverts` inverted on
-///         purpose; and a short wire is refused rather than padded,
-///         which is the property the single-cell verifier does not
-///         have.
+///         ACCEPTED and reaches the identical root; and a short wire is
+///         refused rather than padded.
 contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     /// @dev The subject.  Deployed rather than linked so the calldata
     ///      boundary is real — the entry point takes `calldata` arrays
@@ -285,32 +271,21 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         this.probe(input);
     }
 
-    /// @notice **A wire short by one sibling is rejected, not padded.**
-    ///
-    /// @dev    The property `SmtCellVerifier.recomputeRootFromLeaf` does
-    ///         not have: it substitutes a padding hash when the wire
-    ///         runs short and keeps walking, so a truncated proof is a
-    ///         silent reinterpretation reaching SOME root.  Here the
-    ///         sibling count is derived from the key set before a byte
-    ///         is read.
+    /// @notice A proof short by one sibling is refused.
     function test_a_truncated_wire_reverts() public {
         if (!fixtureExists(STEP_VM_FIXTURE)) {
             _skipWithReason("fixture missing");
             return;
         }
         string memory raw = readFixture(STEP_VM_FIXTURE);
-        string memory base = _probeWithSiblings(raw);
-        bytes memory sibs = probeSiblings(raw, base);
-        bytes memory short_ = new bytes(sibs.length - 32);
-        for (uint256 b = 0; b < short_.length; b++) short_[b] = sibs[b];
-        ProbeInput memory input = loadProbeInput(raw, base);
-        input.siblings = short_;
+        ProbeInput memory input = loadProbeInput(raw, _probeWithSiblings(raw));
+        uint256 n = input.proof.siblings.length;
+        bytes32[] memory short_ = new bytes32[](n - 1);
+        for (uint256 i = 0; i < n - 1; i++) short_[i] = input.proof.siblings[i];
+        input.proof.siblings = short_;
         vm.expectRevert(
             abi.encodeWithSelector(
-                SmtMultiVerifier.MultiProofSiblingCount.selector,
-                sibs.length, short_.length
-            )
-        );
+                SmtMultiVerifier.MultiProofSiblingCount.selector, n, n - 1));
         this.probe(input);
     }
 
@@ -333,7 +308,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
                     StepWrites.ActionNotAdjudicable.selector, kinds[i])
             );
             vmRoot.executeStepToRootMulti(
-                bytes32(0), kinds[i], hex"", 7, 0, none_, hex"", hex"");
+                bytes32(0), kinds[i], hex"", 7, 0, none_, _singleEntryProof());
         }
     }
 
@@ -430,8 +405,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
             input.signer,
             input.logIndex,
             input.cells,
-            input.gapMask,
-            input.siblings
+            input.proof
         );
     }
 
@@ -506,8 +480,11 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         if (s == SmtMultiVerifier.MultiProofEmpty.selector) {
             return _withArgs("MultiProofEmpty", err);
         }
-        if (s == SmtMultiVerifier.MultiProofNotStrictlySorted.selector) {
-            return _withArgs("MultiProofNotStrictlySorted", err);
+        if (s == SmtMultiVerifier.MultiProofDuplicateCell.selector) {
+            return _withArgs("MultiProofDuplicateCell", err);
+        }
+        if (s == SmtMultiVerifier.MultiProofLoneLeaf.selector) {
+            return _withArgs("MultiProofLoneLeaf", err);
         }
         if (s == SmtMultiVerifier.MultiProofMaskLength.selector) {
             return _withArgs("MultiProofMaskLength", err);
@@ -592,7 +569,9 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         uint256 n = vm.parseJsonUint(raw, ".multiProofGoldensCount");
         for (uint256 i = 0; i < n; i++) {
             string memory base = multiProbeBase(i);
-            if (probeSiblings(raw, base).length > 0) return base;
+            if (loadTreeProof(raw, string.concat(base, ".proof")).siblings.length > 0) {
+                return base;
+            }
         }
         revert("no multiproof probe carries a sibling");
     }

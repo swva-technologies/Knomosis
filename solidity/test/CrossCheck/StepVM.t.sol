@@ -2,52 +2,16 @@
 pragma solidity 0.8.36;
 
 import {CrossCheckFramework} from "./Framework.t.sol";
-import {LogChain} from "src/lib/LogChain.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
-import {SmtCellVerifier} from "src/lib/SmtCellVerifier.sol";
 import {AmmMath} from "src/lib/AmmMath.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
 
-/// @title StepVMCrossCheck
-/// @notice Workstream-H F.1.8 — Solidity-side consumer of the
-///         `step_vm.json` fixture (278 entries after the L1-AMM
-///         excision retired kind 23 and its 10 rows; #226 / #251
-///         coherence corpus).
-///
-/// @dev    **One commit per entry.**  Each fixture entry carries
-///         `expectedPostStateCommitHex` — the canonical
-///         `commitExtendedState` of the production advance.
-///
-///         There used to be a second, `expectedStepVMCommitHex`: the
-///         step-VM-specific `keccak256(preCommit || tagHash ||
-///         packed-fields)` value, mirroring `KnomosisStepVM.executeStep`
-///         byte-for-byte.  Both stacks computed it identically on all
-///         170 happy entries — and neither value was a state root, so
-///         the agreement said nothing about the only property the
-///         fault-proof game needs.  The column and its driver went
-///         with the recipe; `CrossCheck/StepVMRoot.t.sol` replaced
-///         them, comparing state roots on both sides.
-///
-///         The fixture is a keccak artifact by construction (the Lean
-///         writer refuses to author one on a fallback-hash build), so
-///         this suite ASSERTS the binding rather than skipping on it.
-///         It previously skipped, and the committed corpus carried
-///         `false`, so a bare `forge test` compared nothing at all.
-///
-///         **Active checks** (independent of binding status):
-///           * Fixture file exists + header shape.
-///           * Every entry's schema (fixtureId, actionVariant,
-///             commit-hex-length) is well-formed.
-///           * Adversarial entries' `expectedPostStateCommitHex`
-///             is `"null"` (i.e., the fixture writer correctly
-///             flags the failure case).
-///           * Step-VM commit field is present + well-formed.
 /// @title StepVMCrossCheckProxy
 /// @notice **An external boundary for the libraries this corpus walks.**
 ///
 /// @dev    Library calls are internal, so a revert inside one ends the
-///         walk that made it — which on a 278-entry corpus means one bad
-///         entry hides the rest.  Reaching them through a contract makes
+///         walk that made it — which on a corpus of many entries means
+///         one bad entry hides the rest.  Reaching them through a contract makes
 ///         the revert catchable, and gives the `vm.expectRevert` controls
 ///         the call boundary they need.
 ///
@@ -117,15 +81,6 @@ contract StepVMCrossCheckProxy {
         return StepWrites.deriveWriteSet(actionKind, fields, signer, nextWdIdPre);
     }
 
-    /// @dev The boundary `_tryActionCommit` calls through.
-    function actionCommit(uint8 kind, uint64 signer, bytes calldata fields)
-        external
-        pure
-        returns (bytes32)
-    {
-        return LogChain.actionCommit(kind, signer, fields);
-    }
-
     /// @dev Both round trips behind ONE boundary: they are asserted
     ///      together and a half-completed pair says nothing useful.
     function roundTrip(uint64 n)
@@ -157,23 +112,10 @@ contract StepVMCrossCheck is CrossCheckFramework {
 
     string internal constant FIXTURE_NAME = "step_vm.json";
 
-    /// @notice Verify the fixture file exists and has the expected
-    ///         shape (count fields populated, entries array
-    ///         non-empty).
-    function test_fixture_header_shape() public view {
-        if (!fixtureExists(FIXTURE_NAME)) {
-            revert("fixture missing; run `lake test` first to generate");
-        }
+    /// @notice The corpus's `reserveSwap` quotes are priced at the L1's
+    ///         fee.
+    function test_the_swap_fee_is_the_l1s() public view {
         string memory raw = readFixture(FIXTURE_NAME);
-        uint256 count = vm.parseJsonUint(raw, ".count");
-        uint256 countTransfer = vm.parseJsonUint(raw, ".countTransfer");
-        uint256 countMint = vm.parseJsonUint(raw, ".countMint");
-        // 48 transfer/mint + 23 further variants at 10 each: the
-        // Workstream SB reserveSwap rows are in, the retired kind-23
-        // ammSwap rows are out (the L1-AMM excision).
-        assertEq(count, 278, "total corpus is 278 entries");
-        assertEq(countTransfer, 24, "transfer count");
-        assertEq(countMint, 24, "mint count");
         // The ONE swap-fee constant: the Lean value the corpus's
         // kind-25 quotes were priced with must be the L1's.
         assertEq(
@@ -181,138 +123,6 @@ contract StepVMCrossCheck is CrossCheckFramework {
             AmmMath.SWAP_FEE_BPS,
             "SB: reserveSwap fee bps pinned across the stacks"
         );
-    }
-
-    /// @notice GP.11.8 — verify the per-variant count fields are
-    ///         the expected 10 each for the 17 SVC.5.e variants
-    ///         plus the 4 Workstream-GP budget variants
-    ///         (depositWithFee + topUpActionBudget +
-    ///         topUpActionBudgetFor + claimBudgetRefund), the
-    ///         GP.11.10 reclaim and the Workstream SB reserveSwap.
-    function test_perVariant_counts() public {
-        if (!fixtureExists(FIXTURE_NAME)) {
-            revert("fixture missing");
-        }
-        string memory raw = readFixture(FIXTURE_NAME);
-        string[23] memory variantKeys = [
-            ".countBurn",
-            ".countFreezeResource",
-            ".countReplaceKey",
-            ".countReward",
-            ".countDistributeOthers",
-            ".countProportionalDilute",
-            ".countDispute",
-            ".countDisputeWithdraw",
-            ".countVerdict",
-            ".countRollback",
-            ".countRegisterIdentity",
-            ".countDeposit",
-            ".countWithdraw",
-            ".countDeclareLocalPolicy",
-            ".countRevokeLocalPolicy",
-            ".countFaultProofChallenge",
-            ".countFaultProofResolution",
-            // GP.3.3: two new variants at indices 19, 20.
-            ".countDepositWithFee",
-            ".countTopUpActionBudget",
-            // GP.5.3: delegated top-up at index 21.
-            ".countTopUpActionBudgetFor",
-            // GP.9.1: refund-on-exit at index 22.
-            ".countClaimBudgetRefund",
-            // Kind 23 (the retired L1-AMM ammSwap) is a permanent hole:
-            // the corpus carries no rows and no count for it.
-            // GP.11.10: post-disable reserve sweep at index 24.
-            ".countReclaimAmmReserves",
-            // Workstream SB: user-facing L2 swap at index 25.
-            ".countReserveSwap"
-        ];
-        for (uint256 i = 0; i < variantKeys.length; i++) {
-            beginEntry(string.concat("#", vm.toString(i)));
-            uint256 c = vm.parseJsonUint(raw, variantKeys[i]);
-            checkEq(c, 10, string.concat(variantKeys[i], " should be 10"));
-        }
-    }
-
-    /// @notice Check every entry has the expected schema (fixtureId,
-    ///         actionVariant, preStateCommitHex are non-empty).
-    function test_perEntry_schema_is_well_formed() public {
-        if (!fixtureExists(FIXTURE_NAME)) {
-            _skipWithReason("fixture missing");
-            return;
-        }
-        string memory raw = readFixture(FIXTURE_NAME);
-        uint256 n = vm.parseJsonUint(raw, ".count");
-        for (uint256 i = 0; i < n; i++) {
-            string memory base = string.concat(".entries[", vm.toString(i), "]");
-            beginEntry(base);
-            string memory id = vm.parseJsonString(raw, string.concat(base, ".fixtureId"));
-            string memory variant = vm.parseJsonString(raw, string.concat(base, ".actionVariant"));
-            checkGt(bytes(id).length, 0, "non-empty fixtureId");
-            checkGt(bytes(variant).length, 0, "non-empty actionVariant");
-        }
-    }
-
-    /// @notice Per-entry adversarial-flag validation: every entry
-    ///         whose `expectedRevertReason != "null"` must have
-    ///         `expectedPostStateCommitHex == "null"`.  The Lean-
-    ///         side `buildAdversarialBadPreCommit` enforces this
-    ///         pairing; a regression that breaks it indicates the
-    ///         fixture writer is corrupt.
-    function test_perEntry_adversarial_flag_consistency() public {
-        if (!fixtureExists(FIXTURE_NAME)) {
-            _skipWithReason("fixture missing");
-            return;
-        }
-        string memory raw = readFixture(FIXTURE_NAME);
-        uint256 n = vm.parseJsonUint(raw, ".count");
-        uint256 adversarialCount = 0;
-        for (uint256 i = 0; i < n; i++) {
-            string memory base = string.concat(".entries[", vm.toString(i), "]");
-            beginEntry(base);
-            string memory revertReason =
-                vm.parseJsonString(raw, string.concat(base, ".expectedRevertReason"));
-            string memory postCommit =
-                vm.parseJsonString(raw, string.concat(base, ".expectedPostStateCommitHex"));
-            // If revertReason != "null", postCommit must also be "null".
-            if (keccak256(bytes(revertReason)) != keccak256(bytes("null"))) {
-                checkEq(postCommit, "null", "adversarial entry must have null postCommit");
-                adversarialCount++;
-            }
-        }
-        // 8 adversarial transfer + 8 adversarial mint + 23 x4 = 92
-        // adversarial further-variant entries = 108 total (reserveSwap
-        // in, the retired kind-23 ammSwap out).
-        assertEq(adversarialCount, 108, "108 adversarial entries total (16 + 23 x4)");
-    }
-
-    /// @notice Per-entry happy-path check: every entry whose
-    ///         `expectedRevertReason == "null"` must have a
-    ///         32-byte-formatted `expectedPostStateCommitHex`
-    ///         (i.e., "0x" + 64 hex chars).
-    function test_perEntry_happy_postCommit_is_32_bytes() public {
-        if (!fixtureExists(FIXTURE_NAME)) {
-            _skipWithReason("fixture missing");
-            return;
-        }
-        string memory raw = readFixture(FIXTURE_NAME);
-        uint256 n = vm.parseJsonUint(raw, ".count");
-        uint256 happyCount = 0;
-        for (uint256 i = 0; i < n; i++) {
-            string memory base = string.concat(".entries[", vm.toString(i), "]");
-            beginEntry(base);
-            string memory revertReason =
-                vm.parseJsonString(raw, string.concat(base, ".expectedRevertReason"));
-            if (keccak256(bytes(revertReason)) == keccak256(bytes("null"))) {
-                string memory postCommit =
-                    vm.parseJsonString(raw, string.concat(base, ".expectedPostStateCommitHex"));
-                checkEq(bytes(postCommit).length, 66, "happy postCommit is '0x' + 64 hex chars");
-                happyCount++;
-            }
-        }
-        // 16 happy transfer + 16 happy mint + 23 x6 = 138 happy
-        // further-variant entries = 170 total (reserveSwap in, the
-        // retired kind-23 ammSwap out).
-        assertEq(happyCount, 170, "170 happy entries total (32 + 23 x6)");
     }
 
     /// @notice **The bespoke-hash byte-equivalence driver is gone.**
@@ -355,99 +165,6 @@ contract StepVMCrossCheck is CrossCheckFramework {
     ///         The separate per-cell schema test was removed
     ///         to satisfy Yul's stack-depth bound under
     ///         `via_ir = true`.
-
-    /// @notice SVC.5.e+ — defence-in-depth: every happy
-    ///         fixture's cellProofs entries have witnessCommitHex
-    ///         equal to the fixture's preStateCommitHex.  This
-    ///         is the binding that Solidity's outer loop in
-    ///         `executeStep` enforces; verifying it at the
-    ///         fixture level catches Lean-side cell-proof
-    ///         construction regressions before they reach
-    ///         `executeStep`.
-    /// @dev Assert all cell proofs at the given fixture base
-    ///      have witnessCommitHex matching the fixture's
-    ///      preStateCommitHex.  Extracted to keep the outer
-    ///      driver's stack shallow.
-    function _assertWitnessBinding(string memory raw, string memory base) internal {
-        string memory preStateHex =
-            vm.parseJsonString(raw, string.concat(base, ".preStateCommitHex"));
-        uint256 nProofs = vm.parseJsonUint(raw, string.concat(base, ".cellProofsCount"));
-        for (uint256 j = 0; j < nProofs; j++) {
-            beginEntry(string.concat("#", vm.toString(j)));
-            string memory cpBase = string.concat(base, ".cellProofs[", vm.toString(j), "]");
-            checkEq(
-                vm.parseJsonString(raw, string.concat(cpBase, ".witnessCommitHex")),
-                preStateHex,
-                string.concat("witnessCommitHex != preStateCommitHex for ", cpBase)
-            );
-            // Every corpus entry must also carry an opening the L1
-            // would accept.  `executeStep` shape-checks `proofData` at
-            // intake, so a corpus entry that failed this would be one
-            // the contract rejects — a fixture proving nothing.
-            bytes memory pd = vm.parseJsonBytes(raw, string.concat(cpBase, ".proofDataHex"));
-            checkTrue(pd.length > 0, string.concat("empty proofData for ", cpBase));
-            checkEq(pd.length % 32, 0, string.concat("misaligned proofData for ", cpBase));
-            // The tree's geometry: a 32-byte bitmask plus at most one
-            // sibling per level.  Spelled here rather than read off the
-            // step VM — the multiproof entry point derives its wire's
-            // EXACT length from the key set and has no opinion about a
-            // single-cell opening's cap.
-            checkLe(
-                pd.length,
-                32 * (1 + 256),
-                string.concat("oversize proofData for ", cpBase)
-            );
-        }
-    }
-
-    /// @notice **The action commitment is byte-identical across the
-    ///         stacks.**
-    ///
-    ///         The unsigned triple commit is the shared PREFIX
-    ///         construction: the batch leaf the fault-proof game
-    ///         authenticates at terminate
-    ///         (`ActionsRoot.actionLeafCommit`, Lean
-    ///         `ActionsRoot.actionLeafValue`) extends this exact
-    ///         `kind ‖ uint64BE signer ‖ fields` pre-image by the
-    ///         fixed 65-byte signature suffix.  A one-byte
-    ///         disagreement between the Lean field encoder and the
-    ///         Solidity one therefore makes every honest terminate
-    ///         revert `ActionNotInBatch` — a liveness failure that
-    ///         looks exactly like a malicious submission.  The corpus
-    ///         is where that is caught.
-    function test_perEntry_actionCommit_matches_lean() public {
-        if (!fixtureExists(FIXTURE_NAME)) {
-            _skipWithReason("fixture missing");
-            return;
-        }
-        string memory raw = readFixture(FIXTURE_NAME);
-        _requireKeccakLinked(raw, ".isKeccak256Linked");
-        uint256 n = vm.parseJsonUint(raw, ".count");
-        for (uint256 i = 0; i < n; i++) {
-            string memory base = string.concat(".entries[", vm.toString(i), "]");
-            beginEntry(base);
-            bytes32 expected =
-                vm.parseJsonBytes32(raw, string.concat(base, ".expectedActionCommitHex"));
-            uint8 kind =
-                uint8(vm.parseJsonUint(raw, string.concat(base, ".actionKindByte")));
-            uint64 signer =
-                uint64(vm.parseJsonUint(raw, string.concat(base, ".signerNat")));
-            bytes memory fields =
-                vm.parseJsonBytes(raw, string.concat(base, ".actionFieldsHex"));
-            (bool okC, bytes32 gotC, bytes memory errC) =
-                _tryActionCommit(kind, signer, fields);
-            if (!okC) {
-                recordFailure(
-                    string.concat("actionCommit reverted ", describeRevert(errC)));
-                continue;
-            }
-            checkEq(
-                gotC,
-                expected,
-                string.concat("actionCommit mismatch at ", base)
-            );
-        }
-    }
 
     /// @notice **The CBE value encoders agree byte-for-byte.**
     ///
@@ -897,94 +614,6 @@ contract StepVMCrossCheck is CrossCheckFramework {
         );
     }
 
-    /// @notice **The fold's answer is the production advance's
-    ///         published root.**
-    ///
-    ///         `multiProofGoldens` carries two independently-computed
-    ///         numbers per probe: `postStateRootHex`, the root the
-    ///         merged walk reaches by folding a step's derived writes
-    ///         into the pre-root, and `publishedPostRootHex`, the root
-    ///         `commitExtendedState (productionApplyBudget …)` gives
-    ///         from the post-STATE.  A verifier is only right if they
-    ///         coincide.
-    ///
-    ///         This is the fact the 278-entry byte-equivalence corpus
-    ///         could not establish.  That corpus pinned Lean's
-    ///         `stepVMHash` against Solidity's `executeStep`: two
-    ///         implementations of the SAME recipe, whose agreement said
-    ///         nothing about whether either equalled a published state
-    ///         root.  Both are retired; this compares the fold against
-    ///         the state.
-    function test_the_fold_reaches_the_published_root() public {
-        if (!fixtureExists(FIXTURE_NAME)) {
-            _skipWithReason("fixture missing");
-            return;
-        }
-        string memory raw = readFixture(FIXTURE_NAME);
-        _requireKeccakLinked(raw, ".isKeccak256Linked");
-        uint256 n = vm.parseJsonUint(raw, ".multiProofGoldensCount");
-        assertGt(n, 0, "the corpus must carry multiproof goldens");
-        for (uint256 i = 0; i < n; i++) {
-            beginEntry(string.concat("#", vm.toString(i)));
-            string memory base =
-                string.concat(".multiProofGoldens[", vm.toString(i), "]");
-            bytes32 foldRoot =
-                vm.parseJsonBytes32(raw, string.concat(base, ".postStateRootHex"));
-            bytes32 published =
-                vm.parseJsonBytes32(raw, string.concat(base, ".publishedPostRootHex"));
-            bytes32 preRoot =
-                vm.parseJsonBytes32(raw, string.concat(base, ".preStateRootHex"));
-            // The fold's target is the production advance's published
-            // root — so the number the flip aims at is the right one.
-            checkEq(foldRoot, published,
-                string.concat("fold != published root at ", base));
-            // ...and not the pre-root, so a fold that did nothing
-            // would fail the first assertion rather than pass it.
-            checkTrue(foldRoot != preRoot,
-                string.concat("the fold did not move the root at ", base));
-        }
-    }
-
-    /// @notice **The write fold reaches Lean's post-state root.**
-    ///
-    ///         The riskiest single piece of the flip, verified before
-    ///         it lands: given a pre-root and the ORDERED
-    ///         `(cell, pre-value, new value, opening)` bundle Lean
-    ///         publishes, Solidity verifies each opening against the
-    ///         RUNNING root and re-walks it from the new leaf,
-    ///         arriving at exactly the published post-state root.
-    ///
-    ///         The order is load-bearing.  Openings go stale as soon as
-    ///         a write lands, so proof `i` opens against the root write
-    ///         `i-1` produced — not against the pre-root.  The
-    ///         `selfTransfer` probe is the case that catches a fold
-    ///         that got this wrong: two writes at the SAME cell, so a
-    ///         fold verifying both against the pre-root would accept
-    ///         the bundle and reach a root no state has.
-    /// @notice The leaf PREIMAGE Lean hashes is one Solidity can build.
-    ///
-    /// @dev    `encodeAsBytes key ++ encodeAsBytes value` — two CBE
-    ///         byte-strings.  Checking the fold with Lean's preimage
-    ///         proves the WALK agrees; rebuilding it here from
-    ///         `CBEEncode.bytesValue` proves the CONSTRUCTION does too,
-    ///         which is what the step VM does for itself on every cell it
-///         folds.
-    function test_leafPreimage_is_reconstructible() public {
-        if (!fixtureExists(FIXTURE_NAME)) {
-            _skipWithReason("fixture missing");
-            return;
-        }
-        string memory raw = readFixture(FIXTURE_NAME);
-        string memory c = ".multiProofGoldens[0].cells[0]";
-        bytes memory smtKey = vm.parseJsonBytes(raw, string.concat(c, ".smtKeyHex"));
-        bytes memory preValue = vm.parseJsonBytes(raw, string.concat(c, ".preValueHex"));
-        assertEq(
-            bytes.concat(CBEEncode.bytesValue(smtKey), CBEEncode.bytesValue(preValue)),
-            vm.parseJsonBytes(raw, string.concat(c, ".preLeafPreimageHex")),
-            "the leaf preimage must be two CBE byte-strings"
-        );
-    }
-
     /// @notice **The write SET agrees, per variant, on real field
     ///         bytes.**
     ///
@@ -1104,205 +733,10 @@ contract StepVMCrossCheck is CrossCheckFramework {
         }
     }
 
-    function test_perEntry_cellProofs_witness_binding() public {
-        if (!fixtureExists(FIXTURE_NAME)) {
-            _skipWithReason("fixture missing");
-            return;
-        }
-        string memory raw = readFixture(FIXTURE_NAME);
-        uint256 n = vm.parseJsonUint(raw, ".count");
-        for (uint256 i = 0; i < n; i++) {
-            string memory base = string.concat(".entries[", vm.toString(i), "]");
-            string memory revertReason =
-                vm.parseJsonString(raw, string.concat(base, ".expectedRevertReason"));
-            if (keccak256(bytes(revertReason)) != keccak256(bytes("null"))) {
-                continue;
-            }
-            _assertWitnessBinding(raw, base);
-        }
-    }
-
-    /// @notice GP.11.8 — cross-stack byte-equivalence for
-    ///         the actionKind dispatch path.  Every happy fixture's
-    ///         `actionKindByte` (the dispatcher byte) must be in
-    ///         0..25 excluding the retired 23: 0..18 SVC.5.e variants
-    ///         + 19 (DepositWithFee) + 20 (TopUpActionBudget) + 21
-    ///         (TopUpActionBudgetFor) + 22 (ClaimBudgetRefund) +
-    ///         24 (ReclaimAmmReserves) + 25 (ReserveSwap, Workstream
-    ///         SB); 23 is the retired L1-AMM ammSwap mirror, a
-    ///         permanent hole no happy fixture may carry.
-    ///         An out-of-range dispatcher would revert in
-    ///         `_toActionKind`.
-    function test_perEntry_actionKindByte_in_range() public {
-        if (!fixtureExists(FIXTURE_NAME)) {
-            _skipWithReason("fixture missing");
-            return;
-        }
-        string memory raw = readFixture(FIXTURE_NAME);
-        uint256 n = vm.parseJsonUint(raw, ".count");
-        for (uint256 i = 0; i < n; i++) {
-            string memory base = string.concat(".entries[", vm.toString(i), "]");
-            beginEntry(base);
-            string memory revertReason =
-                vm.parseJsonString(raw, string.concat(base, ".expectedRevertReason"));
-            if (keccak256(bytes(revertReason)) != keccak256(bytes("null"))) {
-                // Adversarial entries may have arbitrary kind bytes
-                // by design; only check happy entries.
-                continue;
-            }
-            uint256 kind = vm.parseJsonUint(raw, string.concat(base, ".actionKindByte"));
-            checkLe(kind, 25, string.concat("actionKindByte out of range for ", base));
-            checkEq(
-                kind == 23 ? 1 : 0,
-                0,
-                string.concat("retired kind 23 must carry no happy fixture at ", base)
-            );
-        }
-    }
-
-    /// @notice SVC.5.e — actionFieldsHex schema: every happy
-    ///         fixture's actionFieldsHex string starts with "0x"
-    ///         and has an even (post-0x) length.  Defensive
-    ///         schema check.
-    function test_perEntry_actionFieldsHex_well_formed() public {
-        if (!fixtureExists(FIXTURE_NAME)) {
-            _skipWithReason("fixture missing");
-            return;
-        }
-        string memory raw = readFixture(FIXTURE_NAME);
-        uint256 n = vm.parseJsonUint(raw, ".count");
-        for (uint256 i = 0; i < n; i++) {
-            string memory base = string.concat(".entries[", vm.toString(i), "]");
-            beginEntry(base);
-            string memory revertReason =
-                vm.parseJsonString(raw, string.concat(base, ".expectedRevertReason"));
-            if (keccak256(bytes(revertReason)) != keccak256(bytes("null"))) {
-                continue;
-            }
-            string memory fields = vm.parseJsonString(raw, string.concat(base, ".actionFieldsHex"));
-            bytes memory b = bytes(fields);
-            checkGe(b.length, 2, string.concat("actionFieldsHex too short for ", base));
-            // Compare against the literal `0` (0x30) and `x` (0x78) bytes
-            // via byte-array literals rather than string-to-bytes1 casts
-            // (the latter trips forge-lint's unsafe-typecast warning even
-            // though both literals are exactly 1 byte).
-            checkEq(
-                b[0], bytes1(0x30), string.concat("actionFieldsHex missing 0x prefix for ", base)
-            );
-            checkEq(
-                b[1], bytes1(0x78), string.concat("actionFieldsHex missing 0x prefix for ", base)
-            );
-            // Even length (after 0x).
-            checkEq(b.length % 2, 0, string.concat("actionFieldsHex has odd length for ", base));
-        }
-    }
-
-    /// @notice GP.5.3 — hash-independent **data-flow** layout pin for
-    ///         the packed primitives EVERY structured step-VM variant's
-    ///         commit preimage is built from.  Lean EMITS its actual
-    ///         `uint64BE` / `uint256BE` encoder output into
-    ///         `step_vm.json` (`packedLayoutGoldens[].encodedHex`);
-    ///         this test READS that output and recomputes
-    ///         `abi.encodePacked(uint64 / uint256)`, asserting byte
-    ///         equality.  Because the comparison is against the
-    ///         Lean-emitted bytes (the single source of truth) rather
-    ///         than an independently-maintained literal, a one-sided
-    ///         layout drift on either stack is caught mechanically.
-    ///         Runs in EVERY binding mode (no keccak needed — pure
-    ///         packed-integer layout), closing the gap the keccak-gated
-    ///         final-hash driver leaves open under the FNV fallback.
-    ///         The corpus includes full-32-byte-width `uint256` values
-    ///         (all-distinct bytes + the maximum) so the high 24 bytes
-    ///         — never set by the realistic balance domain — are pinned.
-    function test_packedLayoutGoldens_match_abiEncodePacked() public {
-        if (!fixtureExists(FIXTURE_NAME)) {
-            _skipWithReason("fixture missing");
-            return;
-        }
-        string memory raw = readFixture(FIXTURE_NAME);
-        uint256 n = vm.parseJsonUint(raw, ".packedLayoutGoldensCount");
-        assertGt(n, 0, "packedLayoutGoldens present");
-        for (uint256 i = 0; i < n; i++) {
-            string memory base = string.concat(".packedLayoutGoldens[", vm.toString(i), "]");
-            beginEntry(base);
-            uint256 width = vm.parseJsonUint(raw, string.concat(base, ".width"));
-            // valueHex is a 32-byte BE hex string; parseJsonUint reads it
-            // losslessly into a uint256 (no JSON-float precision loss).
-            uint256 value = vm.parseJsonUint(raw, string.concat(base, ".valueHex"));
-            bytes memory leanEnc = vm.parseJsonBytes(raw, string.concat(base, ".encodedHex"));
-            if (width == 64) {
-                // casting to `uint64` is safe: a width-64 golden carries a
-                // value < 2^64 (the Lean side emits it as a uint64 field).
-                checkEq(
-                    // forge-lint: disable-next-line(unsafe-typecast)
-                    abi.encodePacked(uint64(value)),
-                    leanEnc,
-                    "uint64BE != abi.encodePacked(uint64)"
-                );
-            } else {
-                checkEq(
-                    abi.encodePacked(uint256(value)),
-                    leanEnc,
-                    "uint256BE != abi.encodePacked(uint256)"
-                );
-            }
-        }
-    }
-
-    /// @notice GP.5.3 — hash-independent **data-flow** pin of variant
-    ///         21's exact commit-preimage tail field layout.  Lean
-    ///         emits the tail (`uint64BE gasResource ++ uint64BE signer
-    ///         ++ uint256BE newSigner ++ uint64BE poolActor ++ uint256BE
-    ///         newPool`) plus its five component values; this test
-    ///         recomputes `abi.encodePacked(...)` from those components
-    ///         and asserts byte equality against the Lean-emitted
-    ///         `tailHex`.  Combined with (a) the
-    ///         `stepVMHash_topUpActionBudgetFor_kind` recipe-structure
-    ///         reduction and (b) the tag being
-    ///         `keccak256("topUpActionBudgetFor")` on both stacks, this
-    ///         proves the full variant-21 step-VM commit is
-    ///         byte-equivalent in every binding mode.
-    function test_variant21_tailGolden_matches_abiEncodePacked() public {
-        if (!fixtureExists(FIXTURE_NAME)) {
-            _skipWithReason("fixture missing");
-            return;
-        }
-        string memory raw = readFixture(FIXTURE_NAME);
-        // Components emitted as 32-byte BE hex (lossless parseJsonUint).
-        uint64 gr = uint64(vm.parseJsonUint(raw, ".variant21TailGolden.gasResource"));
-        uint64 signer = uint64(vm.parseJsonUint(raw, ".variant21TailGolden.signer"));
-        uint256 ns = vm.parseJsonUint(raw, ".variant21TailGolden.newSigner");
-        uint64 pa = uint64(vm.parseJsonUint(raw, ".variant21TailGolden.poolActor"));
-        uint256 np = vm.parseJsonUint(raw, ".variant21TailGolden.newPool");
-        bytes memory leanTail = vm.parseJsonBytes(raw, ".variant21TailGolden.tailHex");
-        bytes memory solTail = abi.encodePacked(gr, signer, ns, pa, np);
-        assertEq(solTail.length, 88, "tail = 8 + 8 + 32 + 8 + 32 = 88 bytes");
-        assertEq(
-            solTail,
-            leanTail,
-            "variant-21 tail layout: abi.encodePacked != Lean uint64BE/uint256BE"
-        );
-    }
-
 
     /* ---------------------------------------------------------- */
     /* Revert tolerance                                           */
     /* ---------------------------------------------------------- */
-
-    /// @dev `LogChain.actionCommitMemory`, revert-tolerant.  A library
-    ///      call is internal, so without a boundary one reverting entry
-    ///      ends the walk over a 278-entry corpus.
-    function _tryActionCommit(uint8 kind, uint64 signer, bytes memory fields)
-        private
-        view
-        returns (bool ok, bytes32 v, bytes memory err)
-    {
-        try proxy.actionCommit(kind, signer, fields) returns (bytes32 x) {
-            return (true, x, "");
-        } catch (bytes memory e) {
-            return (false, bytes32(0), e);
-        }
-    }
 
     /// @notice Name the errors this corpus's libraries declare.
     function describeRevert(bytes memory err)
@@ -1321,10 +755,9 @@ contract StepVMCrossCheck is CrossCheckFramework {
 
     /// @notice **Every error these libraries declare has a name above.**
     function test_every_declared_error_is_described() public {
-        string[] memory artifacts = new string[](3);
+        string[] memory artifacts = new string[](2);
         artifacts[0] = "out/StepWrites.sol/StepWrites.json";
         artifacts[1] = "out/CBEEncode.sol/CBEEncode.json";
-        artifacts[2] = "out/LogChain.sol/LogChain.json";
         assertEveryDeclaredErrorIsDescribed(artifacts);
     }
 

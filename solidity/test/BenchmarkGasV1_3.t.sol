@@ -12,8 +12,6 @@ import {KnomosisFaultProofGame} from "src/contracts/KnomosisFaultProofGame.sol";
 import {KnomosisStateRootSubmission} from "src/contracts/KnomosisStateRootSubmission.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {ActionsRoot} from "src/lib/ActionsRoot.sol";
-import {CBEEncode} from "src/lib/CBEEncode.sol";
-import {SmtCellVerifier} from "src/lib/SmtCellVerifier.sol";
 import {SmtVerifier} from "src/lib/SmtVerifier.sol";
 import {SignedActionProbe} from "test/utils/SignedActionProbe.sol";
 import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
@@ -43,7 +41,7 @@ contract InactiveMigration {
 ///         approval shapes, the BOLD circuit-breaker surface, the AMM kill
 ///         switch, the Liquity auto-trigger paths, and the
 ///         `withdrawWithProof` exit legs) plus the fault proof's
-///         terminal step (`KnomosisStepVMRoot.executeStepToRoot`, in
+///         terminal step (`KnomosisStepVMRoot.executeStepToRootMulti`, in
 ///         both its distinct-cell and duplicate-cell shapes), so
 ///         deployments can budget L1-gas costs and review can spot
 ///         performance regressions.
@@ -1048,13 +1046,11 @@ contract BenchmarkGasV1_3DisasterRecoveryTest is BenchmarkGasV1_3Base {
 /// @dev    Not a v1.3 bridge operation, and here for a reason the rest
 ///         of the suite makes obvious by contrast: every other L1
 ///         operation a deployment pays for is measured, and the one
-///         whose cost is dominated by a 256-level Merkle walk per
-///         opening was not.  That is the operation a challenger and a
+///         whose cost is dominated by calldata and the Merkle walk
+///         was not.  That is the operation a challenger and a
 ///         defender each pay to settle a game, so it is the one whose
 ///         calldata and hashing budget an operator most needs, and the
-///         one any change to the opening discipline
-///         (`docs/dev_history/state_root_merkleisation_plan.md` §6) must
-///         be measured against.
+///         one any change to the state tree must be measured against.
 ///
 ///         Two probes rather than one, because the cost is not a single
 ///         number: `transfer` opens five DISTINCT cells, while
@@ -1091,17 +1087,8 @@ contract BenchmarkGasV1_3StepVMRootTest is BenchmarkGasV1_3Base, StepVMRootProbe
         multiDuplicateBase = findMultiProbeBase(raw, "selfTransfer");
     }
 
-    /// @notice `executeStepToRootMulti` over the SAME distinct-cell
-    ///         step, opened as a deduplicating pre-root multiproof.
-    ///
-    /// @dev    Paired with `executeStepToRoot_distinctCells` so the two
-    ///         opening disciplines are measured on one scenario rather
-    ///         than compared across two.  This is the majority case —
-    ///         most steps write distinct cells — and it is where the
-    ///         multiproof's structural wins (one root check, order-free
-    ///         bundles, a derived wire length) have to be paid for
-    ///         rather than granted: the merge only absorbs the top few
-    ///         levels of five 256-level paths.
+    /// @notice `executeStepToRootMulti` over a step that writes distinct
+    ///         cells, which is the majority case.
     function test_gas_executeStepToRootMulti_distinctCells() public {
         _bench(
             "executeStepToRootMulti_distinctCells",
@@ -1115,13 +1102,7 @@ contract BenchmarkGasV1_3StepVMRootTest is BenchmarkGasV1_3Base, StepVMRootProbe
 
     /// @notice `executeStepToRootMulti` over the duplicate-cell step.
     ///
-    /// @dev    The shape the dedup exists for.  The chained fold pays a
-    ///         full second opening — 256 levels verified and 256
-    ///         re-walked — to land the value the first write already
-    ///         did; here the cell appears once and the second walk is
-    ///         simply gone.  The delta against
-    ///         `executeStepToRoot_duplicateCell` is the measurement
-    ///         `state_root_merkleisation_plan.md` §6 asked for.
+    /// @dev    The shape the dedup exists for: the cell appears once.
     function test_gas_executeStepToRootMulti_duplicateCell() public {
         _bench(
             "executeStepToRootMulti_duplicateCell",
@@ -1302,8 +1283,7 @@ contract BenchmarkGasV1_3BatchSubmissionTest is BenchmarkGasV1_3Base {
 ///         sequencer pays to defend a batch.  Driven by the corpus's
 ///         `transfer` probe (a real pre-root/action/wire/post-root
 ///         quintuple); the batch tree is the single-leaf cell SMT,
-///         so the inclusion wire is its minimal shape (a 32-byte
-///         zero bitmask, no siblings).
+///         so its inclusion proof is one empty gap per level.
 contract BenchmarkGasV1_3TerminateInclusionTest is
     BenchmarkGasV1_3Base,
     StepVMRootProbeHarness,
@@ -1414,8 +1394,7 @@ contract BenchmarkGasV1_3TerminateInclusionTest is
                     _testSig(),
                     _singleEntryProof(),
                     probe.cells,
-                    probe.gapMask,
-                    probe.siblings,
+                    probe.proof,
                     probe.registryValue,
                     probe.registryProof
                 )
@@ -1440,8 +1419,7 @@ contract BenchmarkGasV1_3TerminateInclusionTest is
             _testSig(),
             _singleEntryProof(),
             probe.cells,
-            probe.gapMask,
-            probe.siblings,
+            probe.proof,
             probe.registryValue,
             probe.registryProof
         );
@@ -1471,41 +1449,17 @@ contract BenchmarkGasV1_3TerminateInclusionTest is
             probe.signerNonce, DEPLOYMENT_ID);
     }
 
-    /// @dev The single-leaf batch tree's inclusion proof: an all-zero
-    ///      32-byte bitmask and no siblings.
-    function _singleEntryProof() private pure returns (bytes memory) {
-        return new bytes(32);
-    }
-
-    /// @dev The actions root of a batch holding ONE action at absolute
-    ///      index 0 — the cell SMT with a single leaf, every path
-    ///      sibling the canonical empty sub-tree (the same spelling
-    ///      the batch-game cross-check suite pins against
-    ///      `ActionsRoot.verifyActionInclusion`).
+    /// @dev The actions root of a batch holding the probe's action.
     function _probeActionsRoot(ProbeInput memory probe)
         private
         view
-        returns (bytes32 root)
+        returns (bytes32)
     {
-        bytes32 leafCommit = keccak256(
+        return _singleLeafActionsRoot(0, keccak256(
             abi.encodePacked(
                 probe.actionKind, probe.signer, probe.actionFields, _testSig()
             )
-        );
-        bytes memory keyBytes = abi.encodePacked(ActionsRoot.actionKey(0));
-        root = keccak256(
-            bytes.concat(
-                CBEEncode.bytesValue(keyBytes),
-                CBEEncode.bytesValue(abi.encodePacked(leafCommit))
-            )
-        );
-        bytes32[256] memory empties =
-            SmtCellVerifier.precomputeEmptySubtreeHashes();
-        for (uint256 d = 0; d < 256; d++) {
-            root = SmtCellVerifier.readKeyBitMSBFirst(keyBytes, d) == 1
-                ? keccak256(abi.encodePacked(empties[d], root))
-                : keccak256(abi.encodePacked(root, empties[d]));
-        }
+        ));
     }
 
     /// @dev Roll past the per-move step interval.

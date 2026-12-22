@@ -6,6 +6,7 @@ pragma solidity 0.8.36;
 
 import {AmmMath} from "./AmmMath.sol";
 import {CBEEncode} from "./CBEEncode.sol";
+import {SmtMultiVerifier} from "./SmtMultiVerifier.sol";
 
 /// @title StepWrites
 /// @notice The L1 mirror of `LegalKernel.FaultProof.VerifierWrites` —
@@ -1220,6 +1221,41 @@ library StepWrites {
         returns (bool)
     {
         return keccak256(value) == keccak256(canonicalAbsentValue(cellKind));
+    }
+
+    /// @notice A cell's key in the state tree: Lean's `smtCellKey`.
+    ///
+    /// @dev    **Callers derive the key, never accept one.**  An opening
+    ///         speaks about the leaf its key names, so a supplied key
+    ///         would let the opening of one cell pass for another's.
+    ///
+    ///         The pre-image is Lean's `cellKeyPreimageOf`: 65 bytes,
+    ///         `kind (1) ‖ keyA (32, BE) ‖ keyB (32, BE)`.  It is hashed
+    ///         rather than packed because Lean's deposit and withdrawal
+    ///         ids are unbounded naturals.
+    ///
+    /// @param  cellKind the cell-kind discriminator (0..14).
+    /// @param  keyA     resource / actor / deposit id / withdrawal id;
+    ///                  0 for the singletons.
+    /// @param  keyB     the actor of a balance cell; 0 otherwise.
+    function cellKey(uint8 cellKind, uint256 keyA, uint256 keyB)
+        internal
+        pure
+        returns (bytes32)
+    {
+        return keccak256(abi.encodePacked(cellKind, keyA, keyB));
+    }
+
+    /// @notice A cell's hash in the state tree: the empty hash where the
+    ///         value is the canonical absent one, else its leaf.
+    ///         Mirrors Lean's `openedHash` of `openedAt`.
+    function cellLeaf(uint8 cellKind, bytes32 key, bytes memory value)
+        internal
+        pure
+        returns (bytes32)
+    {
+        if (isCanonicallyAbsent(cellKind, value)) return bytes32(0);
+        return SmtMultiVerifier.leafHash(key, keccak256(value));
     }
 
     /// @notice The epoch-budget cell's post-value, in canonical bytes.

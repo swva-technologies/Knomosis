@@ -5,8 +5,7 @@
 pragma solidity 0.8.36;
 
 import {ActionsRoot} from "src/lib/ActionsRoot.sol";
-import {CBEEncode} from "src/lib/CBEEncode.sol";
-import {SmtCellVerifier} from "src/lib/SmtCellVerifier.sol";
+import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisDisputeVerifierV2} from "src/contracts/KnomosisDisputeVerifierV2.sol";
 import {KnomosisFaultProofGame} from "src/contracts/KnomosisFaultProofGame.sol";
@@ -81,13 +80,12 @@ contract BatchGameCrossCheck is
     uint64 private probeSigner;
     bytes32 private probePostRoot;
     KnomosisStepVMRoot.OpenedCell[] private probeCells;
-    bytes private probeGapMask;
-    bytes private probeSiblings;
+    SmtMultiVerifier.Proof private probeProof;
     /// @dev F-A: the signer's pre-state nonce and registry cell +
     ///      opening, which terminate resolves the public key from.
     uint64 private probeSignerNonce;
     bytes private probeRegistryValue;
-    bytes private probeRegistryProof;
+    SmtMultiVerifier.Proof private probeRegistryProof;
 
     /// @dev Load `multiProofGoldens[0]` (a `transfer`): a real
     ///      (pre-root, action, frontier, wire, post-root) quintuple.
@@ -105,14 +103,12 @@ contract BatchGameCrossCheck is
         probeFields = vm.parseJsonBytes(raw, string.concat(base, ".actionFieldsHex"));
         probeSigner =
             uint64(vm.parseJsonUint(raw, string.concat(base, ".signerNat")));
-        probeGapMask = vm.parseJsonBytes(raw, string.concat(base, ".gapMaskHex"));
-        probeSiblings = vm.parseJsonBytes(raw, string.concat(base, ".siblingsHex"));
+        probeProof = loadTreeProof(raw, string.concat(base, ".proof"));
         probeSignerNonce = uint64(
             vm.parseJsonUint(raw, string.concat(base, ".signerNonceNat")));
         probeRegistryValue =
             vm.parseJsonBytes(raw, string.concat(base, ".registryValueHex"));
-        probeRegistryProof =
-            vm.parseJsonBytes(raw, string.concat(base, ".registryProofHex"));
+        probeRegistryProof = loadTreeProof(raw, string.concat(base, ".registryProof"));
         uint256 n = vm.parseJsonUint(raw, string.concat(base, ".cellCount"));
         for (uint256 i = 0; i < n; i++) {
             string memory c = string.concat(base, ".cells[", vm.toString(i), "]");
@@ -249,35 +245,6 @@ contract BatchGameCrossCheck is
             abi.encodePacked(actionKind, signer, actionFields, actionSig));
     }
 
-    /// @dev The actions root of a batch holding ONE action, at
-    ///      absolute index `actionIdx` — the cell-SMT with a single
-    ///      leaf, every path sibling the canonical empty sub-tree.
-    ///      Its matching inclusion proof is `_singleEntryProof()`.
-    function _singleLeafActionsRoot(uint64 actionIdx, bytes32 leafCommit)
-        private
-        pure
-        returns (bytes32 root)
-    {
-        bytes memory keyBytes =
-            abi.encodePacked(ActionsRoot.actionKey(actionIdx));
-        root = keccak256(bytes.concat(
-            CBEEncode.bytesValue(keyBytes),
-            CBEEncode.bytesValue(abi.encodePacked(leafCommit))));
-        bytes32[256] memory empties =
-            SmtCellVerifier.precomputeEmptySubtreeHashes();
-        for (uint256 d = 0; d < 256; d++) {
-            root = SmtCellVerifier.readKeyBitMSBFirst(keyBytes, d) == 1
-                ? keccak256(abi.encodePacked(empties[d], root))
-                : keccak256(abi.encodePacked(root, empties[d]));
-        }
-    }
-
-    /// @dev The single-leaf tree's inclusion proof: an all-zero
-    ///      32-byte bitmask and no siblings.
-    function _singleEntryProof() private pure returns (bytes memory) {
-        return new bytes(32);
-    }
-
     /// @dev The probe action's actions root: a batch whose entry 0 is
     ///      the probe's signed action.
     function _probeActionsRoot() private view returns (bytes32) {
@@ -355,7 +322,7 @@ contract BatchGameCrossCheck is
         game.terminateOnSingleStep(
             gameId, probeKind, probeFields, probeSigner,
             otherSig, _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
 
         // The batch-bound signed action adjudicates and wins.
@@ -363,7 +330,7 @@ contract BatchGameCrossCheck is
         game.terminateOnSingleStep(
             gameId, probeKind, probeFields, probeSigner,
             _testSig(), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
 
         // Registry effects of the sequencer win: cleared (not
@@ -438,7 +405,7 @@ contract BatchGameCrossCheck is
         game.terminateOnSingleStep(
             gameId, probeKind, probeFields, probeSigner,
             _testSig(), _singleEntryProof(),
-            _cells(), probeGapMask, probeSiblings,
+            _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
 
         // Registry effects of the challenger win: slashed, reverted,
