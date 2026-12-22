@@ -625,5 +625,5 @@ fn fixture_replay_pattern() {
 
 // Budget admission over the wire is decided by the Lean kernel alone;
 // its end-to-end test drives the real `knomosis` binary through
-// `CommandKernel` (`knomosis-l1-ingest/tests/lean_budget_over_wire.rs`,
+// `PersistentKernel` (`knomosis-l1-ingest/tests/lean_budget_over_wire.rs`,
 // run by `scripts/verify_secp256k1_link.sh`).

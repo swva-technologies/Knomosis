@@ -20,9 +20,8 @@
 //! | `--tls-cert <PATH>`    | optional | PEM-encoded TLS cert (requires `--tls-key`)          |
 //! | `--tls-key <PATH>`     | optional | PEM-encoded TLS key (requires `--tls-cert`)          |
 //! | `--tls-listen <ADDR>`  | optional | TLS-on-TCP listen address (requires cert/key)        |
-//! | `--knomosis-binary <PATH>`| optional | Path to knomosis binary for `CommandKernel`             |
-//! | `--knomosis-log <PATH>`   | optional | Persistent log file for `CommandKernel`              |
-//! | `--knomosis-work-dir <P>` | optional | Temp work dir for `CommandKernel` (defaults next to LOG) |
+//! | `--knomosis-binary <PATH>`| optional | Path to the knomosis binary (the Lean kernel)        |
+//! | `--knomosis-log <PATH>`   | optional | The log the kernel writes and serves                |
 //! | `--deployment-id <H>`  | optional | Hex-encoded deployment id passed to knomosis binary     |
 //! | `--genesis-key <A:HEX>`| optional | Genesis key registry entry, repeatable (forwarded to knomosis) |
 //! | `--budget-policy bounded`| optional | Enable the GP.6.2 per-actor budget admission gate    |
@@ -131,13 +130,10 @@ pub struct Config {
     pub tls_key: Option<PathBuf>,
     /// Unix-socket path (if configured).
     pub unix_socket: Option<PathBuf>,
-    /// Path to the `knomosis` binary (for `CommandKernel`).
+    /// Path to the `knomosis` binary (for `PersistentKernel`).
     pub knomosis_binary: Option<PathBuf>,
     /// Path to the persistent log file.
     pub knomosis_log: Option<PathBuf>,
-    /// Temp work directory for per-request files.  Defaults to
-    /// `<knomosis-log dir>/knomosis-host-work/`.
-    pub knomosis_work_dir: Option<PathBuf>,
     /// Hex-encoded deployment id (no `0x` prefix).
     pub deployment_id: Option<String>,
     /// Maximum queue depth.
@@ -169,7 +165,7 @@ pub struct Config {
     /// only): drive a `--knomosis-binary` built against the fallback
     /// hash or verifier.  Without it the host refuses to start unless
     /// the binary's `hash-check` and `verify-check` both pass
-    /// ([`crate::kernel::command::CommandKernel::check_production_crypto`]).
+    /// ([`crate::kernel::persistent::PersistentKernel::start`]).
     pub allow_fallback_crypto: bool,
     /// `--genesis-key <ACTOR:PUBKEYHEX>` values (repeatable), each
     /// normalised to lowercase `actor:hex` with a 33-byte
@@ -273,7 +269,6 @@ impl Config {
             unix_socket: None,
             knomosis_binary: None,
             knomosis_log: None,
-            knomosis_work_dir: None,
             deployment_id: None,
             max_queue_depth: crate::queue::DEFAULT_MAX_QUEUE_DEPTH,
             max_concurrent_connections: crate::listener::DEFAULT_MAX_CONCURRENT_CONNECTIONS,
@@ -351,8 +346,7 @@ impl Config {
     /// `--gas-pool-eth-cap` or `--gas-pool-bold-cap` is supplied (a
     /// missing cap defaults to `0`, i.e. that leg cannot drain); `None`
     /// when neither is supplied (gas pool disabled).  Forwarded to the
-    /// `CommandKernel` via `with_gas_pool_policy`, which passes the two
-    /// caps to the `knomosis` binary's gas-pool genesis wiring.
+    /// `knomosis` binary's gas-pool genesis wiring.
     #[must_use]
     pub fn gas_pool_caps(&self) -> Option<(u64, u64)> {
         match (self.gas_pool_eth_cap, self.gas_pool_bold_cap) {
@@ -365,7 +359,7 @@ impl Config {
     /// flag was supplied: `Some` with the binary's defaults for every
     /// flag left out (refund rate 0, price 1, cap 0), `None` when none
     /// was (the binary then runs its own identical defaults).  Forwarded
-    /// to the `CommandKernel` via `with_budget_pricing`.
+    /// to the binary.
     #[must_use]
     pub fn budget_pricing(&self) -> Option<BudgetPricing> {
         let any = [
@@ -417,7 +411,7 @@ impl Config {
     }
 
     /// Returns true if a kernel implementation is configured
-    /// (either MockKernel via `--mock` or CommandKernel via
+    /// (either MockKernel via `--mock` or PersistentKernel via
     /// `--knomosis-binary` + `--knomosis-log`).
     #[must_use]
     pub fn has_kernel_choice(&self) -> bool {
@@ -843,12 +837,6 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
                     .ok_or_else(|| ParseError::MissingValue("--knomosis-log".into()))?;
                 cfg.knomosis_log = Some(PathBuf::from(value));
             }
-            "--knomosis-work-dir" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--knomosis-work-dir".into()))?;
-                cfg.knomosis_work_dir = Some(PathBuf::from(value));
-            }
             "--deployment-id" => {
                 let value = iter
                     .next()
@@ -1145,8 +1133,7 @@ pub fn help_text(program_name: &str) -> String {
          Kernel (at least one required):\n\
          \x20 --mock                    Use in-memory MockKernel (test / dev only)\n\
          \x20 --knomosis-binary <PATH>     Path to the `knomosis` binary\n\
-         \x20 --knomosis-log <PATH>        Persistent log file shared across requests\n\
-         \x20 --knomosis-work-dir <PATH>   Per-request temp work directory\n\
+         \x20 --knomosis-log <PATH>        The log the kernel writes and serves\n\
          \x20 --deployment-id <HEX>     32-byte deployment id (hex) passed to knomosis\n\
          \x20 --genesis-key <A:HEX>     Register actor A's 33-byte compressed secp256k1 key\n\
          \x20                           in the genesis registry (repeatable)\n\

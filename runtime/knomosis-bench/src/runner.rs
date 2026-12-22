@@ -101,10 +101,8 @@ use crate::histogram::Histogram;
 /// that without bounds is a DoS surface when running against
 /// `--connect <ADDR>` targets the operator does not control.
 ///
-/// 64 KiB matches `knomosis_host::kernel::command::MAX_SUBPROCESS_OUTPUT`,
-/// which is the largest legitimate reason the production
-/// `CommandKernel` will emit (captured subprocess stderr).  Anything
-/// larger is either a misbehaving / malicious server or a future
+/// A kernel's reasons are a few words, so anything
+/// larger than 64 KiB is either a misbehaving / malicious server or a future
 /// kernel that needs the bound bumped intentionally.
 pub const MAX_REASON_BYTES: usize = 64 * 1024;
 
@@ -1258,8 +1256,7 @@ mod tests {
     }
 
     /// `MAX_REASON_BYTES` is documented; pin to catch accidental
-    /// drift.  Mirrors the knomosis-host `MAX_SUBPROCESS_OUTPUT` cap
-    /// (the largest legitimate reason `CommandKernel` will emit).
+    /// drift.
     #[test]
     fn max_reason_bytes_pinned() {
         assert_eq!(MAX_REASON_BYTES, 64 * 1024);

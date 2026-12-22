@@ -946,11 +946,11 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "`CommandKernel` waits for the `knomosis` child to exit before draining its piped stderr — a pipe-capacity block stalls the entire single-threaded host for the full 60 s timeout"
   severity: major
-  status: open
+  status: closed
   owner: CK.2
   evidence:
-    - file: runtime/knomosis-host/src/kernel.rs
-    - note: "CommandKernel still reads stderr after wait_with_timeout; CK.2 drains it on its own thread in the persistent kernel"
+    - test: runtime/knomosis-kernel-process/tests/misbehaving_kernel.rs::a_flood_on_stderr_does_not_stall_the_reply
+    - note: "One long-lived kernel process replaces the per-action spawn; its stderr is drained on its own thread"
 
 - id: A22-29
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first

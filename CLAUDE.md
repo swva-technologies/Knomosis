@@ -359,10 +359,6 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | M | The wire is blind to entries off the frontier | `FaultProof.multiSiblings_congr` | `FaultProof/SmtWalk.lean` |
 | M | The wire is blind to the leaves | `FaultProof.multiSiblings_key_congr` | `FaultProof/SmtWalk.lean` |
 | CK.5 | The incremental root is the published root | `FaultProof.incrementalRoot_eq_commitExtendedState` | `FaultProof/StateTree.lean` |
-| CA | Chain bridge conservation | `Bridge.chain_conserves` | `Bridge/RuntimeAccounting.lean` |
-| CA | Chain bridge solvency | `Bridge.chain_solvent` | `Bridge/RuntimeAccounting.lean` |
-| CA | §7.6.4 escrow identity | `Bridge.chain_accounting_equation` | `Bridge/RuntimeAccounting.lean` |
-| GP.7.3 | Pool drain bounded along a runtime trace | `Bridge.pool_drain_bounded_on_runtime_trace` | `Bridge/RuntimePoolDrain.lean` |
 | M | The wire round-trips | `FaultProof.expandMultiProof_buildMultiProof` | `FaultProof/SmtProof.lean` |
 | M | An honest wire passes the shape check | `FaultProof.isWellFormedFor_buildMultiProof` | `FaultProof/SmtProof.lean` |
 | M | An honest proof walks to the root | `FaultProof.SmtMultiProof.root_proveCells` | `FaultProof/SmtProof.lean` |
@@ -374,6 +370,10 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | M | Verifier soundness | `FaultProof.verifierPostRootMulti_sound` | `FaultProof/Terminate.lean` |
 | M | Refusal means a bad bundle | `FaultProof.verifierPostRootMulti_eq_none_iff` | `FaultProof/Terminate.lean` |
 | M | Verifier completeness | `FaultProof.verifierPostRootMulti_complete` | `FaultProof/Terminate.lean` |
+| CA | Chain bridge conservation | `Bridge.chain_conserves` | `Bridge/RuntimeAccounting.lean` |
+| CA | Chain bridge solvency | `Bridge.chain_solvent` | `Bridge/RuntimeAccounting.lean` |
+| CA | §7.6.4 escrow identity | `Bridge.chain_accounting_equation` | `Bridge/RuntimeAccounting.lean` |
+| GP.7.3 | Pool drain bounded along a runtime trace | `Bridge.pool_drain_bounded_on_runtime_trace` | `Bridge/RuntimePoolDrain.lean` |
 | H | Each response halves the range | `FaultProof.range_halves_on_response_agree`, `FaultProof.range_halves_on_response_disagree` | `FaultProof/Game.lean` |
 | SB | Terminate settles only authenticated actions | `FaultProof.terminate_ok_requires_authentication` | `FaultProof/Settlement.lean` |
 | H | Honest challenger wins | `FaultProof.honest_challenger_wins_against_invalid_state_root` | `FaultProof/Settlement.lean` |
@@ -410,7 +410,7 @@ modifying any non-TCB property needs one reviewer.
 | SB, AX | Batched submission; L1-AMM excision (the L2 pool is the one venue; `Action` 8–11, 17, 18, 23 and `Event` 5–7, 13–15, 21 are permanent holes) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open; the GP.8.5 v2 receipt gate is built, not wired (AD.7) |
-| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 98 closed, 5 superseded, 8 accepted, 15 open (3 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
+| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 99 closed, 5 superseded, 8 accepted, 14 open (2 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
 | — | Post-audit remediation (`docs/planning/remediation_plan.md`) | Phase 0 complete; Phase 1 in progress; M1 to M5 ahead |
 | 7 | Genesis Plan phase 7: advanced capabilities | Frozen until M4 |
 
@@ -448,7 +448,7 @@ growth is expected; nothing pins them):
 | Surface | Tests | Canonical query |
 |---------|-------|-----------------|
 | Lean | ~3 235 in 170 suites | `lake test` |
-| Rust | ~2 483 across 13 crates | `cd runtime && cargo test --workspace` |
+| Rust | ~2 483 across 14 crates | `cd runtime && cargo test --workspace` |
 | Solidity | ~920 in 65 forge suites | `cd solidity && forge test` |
 
 A bare `lake test` runs on the FALLBACK hash, where the hash-dependent

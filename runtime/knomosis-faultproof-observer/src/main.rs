@@ -24,8 +24,10 @@
 //!   * 75 — transient failure (exhausted retries).
 
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use knomosis_cli_common::exit::OperatorExitCode;
+use knomosis_kernel_process::KernelCommand;
 use knomosis_l1_ingest::key::BridgeActorKey;
 use knomosis_l1_ingest::source::json_rpc::JsonRpcL1Source;
 use tracing::{error, info};
@@ -36,9 +38,7 @@ use knomosis_faultproof_observer::jsonrpc_submitter::{JsonRpcSubmitter, JsonRpcS
 use knomosis_faultproof_observer::observer::{Observer, ObserverConfig};
 use knomosis_faultproof_observer::persistence::Persistence;
 use knomosis_faultproof_observer::state_reader::{GameStateReader, OwnedContractGameReader};
-use knomosis_faultproof_observer::strategy::{
-    MemoryTruthOracle, SubprocessTruthOracle, TerminateBundleOracle, TruthOracle,
-};
+use knomosis_faultproof_observer::strategy::{KernelOracle, MemoryTruthOracle, TruthOracle};
 use knomosis_faultproof_observer::submitter::mock::MockSubmitter;
 use knomosis_faultproof_observer::watcher::WatcherConfig;
 
@@ -134,31 +134,11 @@ fn run(cfg: &CliConfig) -> Result<(), ObserverError> {
         max_broadcast_attempts: cfg.max_broadcast_attempts,
     };
 
-    // Build the truth oracle.  When both `--knomosis-binary` and
-    // `--knomosis-log` are supplied, the observer wires up the
-    // production `SubprocessTruthOracle` that shells out to
-    // `knomosis replay-up-to <log> <idx>` per bisection move.  The
-    // knomosis binary's `--deployment-id <hex>` flag is supplied
-    // automatically from `cfg.deployment_id` so cross-deployment-
-    // replay defence is enforced uniformly.  When the flags are
-    // omitted, the observer falls back to the empty
-    // `MemoryTruthOracle` (cannot play moves; passive event-
-    // watcher only) — a combination `CliConfig::validate` permits
-    // ONLY without `--chain-id`: the production-submitter branch
-    // below can therefore rely on the oracle being armed (a
-    // broadcast-capable observer that could only defer moves is
-    // rejected fail-closed at CLI parse time).
-    //
-    // Audit-pass-4-round-6 fix: previously the `MemoryTruthOracle`
-    // was hardcoded regardless of operator intent, making the
-    // `SubprocessTruthOracle` dead code and the production
-    // observer unable to play moves.
-    //
-    // Returns `Box<dyn TruthOracle>` so we have a single concrete
-    // type to thread through the rest of the run() function — see
-    // the `impl<T: TruthOracle + ?Sized> TruthOracle for Box<T>`
-    // blanket impl in `strategy.rs`.
-    let oracle: Box<dyn TruthOracle> = build_truth_oracle(cfg);
+    let kernel = build_kernel_oracle(cfg);
+    let oracle: Box<dyn TruthOracle> = match &kernel {
+        Some(kernel) => Box::new(Arc::clone(kernel)),
+        None => Box::new(MemoryTruthOracle::new()),
+    };
 
     // Build the submitter.  When `--chain-id` is supplied,
     // wire up the production `JsonRpcSubmitter` (signs +
@@ -205,8 +185,8 @@ fn run(cfg: &CliConfig) -> Result<(), ObserverError> {
                 "JSON-RPC submitter active; chain_id cross-check OK",
             );
             let mut observer = Observer::new(observer_cfg, source, submitter, oracle, persistence)?;
-            if let Some(bundle_oracle) = build_terminate_bundle_oracle(cfg) {
-                observer = observer.with_terminate_bundle_oracle(bundle_oracle);
+            if let Some(kernel) = kernel {
+                observer = observer.with_terminate_bundle_oracle(Box::new(kernel));
             }
             observer = observer.with_state_reader(build_state_reader(cfg)?);
             if let Some(start) = cfg.start_block {
@@ -241,8 +221,8 @@ fn run(cfg: &CliConfig) -> Result<(), ObserverError> {
             );
             let submitter = MockSubmitter::new();
             let mut observer = Observer::new(observer_cfg, source, submitter, oracle, persistence)?;
-            if let Some(bundle_oracle) = build_terminate_bundle_oracle(cfg) {
-                observer = observer.with_terminate_bundle_oracle(bundle_oracle);
+            if let Some(kernel) = kernel {
+                observer = observer.with_terminate_bundle_oracle(Box::new(kernel));
             }
             // The mock-submitter path does not broadcast, but it must
             // still hydrate: an operator running in observation mode
@@ -285,66 +265,27 @@ fn build_state_reader(
     )))
 }
 
-/// Construct the production truth oracle from the parsed CLI
-/// config.  Returns a [`Box<dyn TruthOracle>`] so the rest of
-/// `run()` can stay generic-free.
+/// The kernel that answers the observer's questions, when
+/// `--knomosis-binary` and `--knomosis-log` name it.  It runs under the
+/// observer's own deployment id, so a log of another deployment does not
+/// replay.
 ///
-/// When both `--knomosis-binary` and `--knomosis-log` are supplied,
-/// returns a [`SubprocessTruthOracle`] pre-configured with the
-/// knomosis binary path, the log path, and the deployment-id flag
-/// (sourced from `cfg.deployment_id` so cross-deployment-replay
-/// defence is enforced uniformly).
-///
-/// Otherwise returns an empty [`MemoryTruthOracle`] — the
-/// observer detects this via [`HonestMoveError::TruthOracleMissed`]
-/// at move time and logs a "deferring move" warning; no incorrect
-/// moves are submitted.  This is the dev / read-only mode, and it is
-/// only reachable WITHOUT `--chain-id`: `CliConfig::validate` rejects
-/// a production (broadcasting) observer with no truth oracle
-/// fail-closed, so the mock-submitter path is the only consumer of
-/// the empty-oracle fallback.
-fn build_truth_oracle(cfg: &CliConfig) -> Box<dyn TruthOracle> {
-    if let (Some(knomosis), Some(log_path)) = (&cfg.knomosis_binary, &cfg.knomosis_log_path) {
-        // Format the deployment-id as 64-char lowercase hex via
-        // the workspace's pre-audited `hex` crate (knomosis's
-        // `--deployment-id` parser accepts hex with optional `0x`
-        // prefix; we emit unprefixed).
-        let deployment_id_hex = hex::encode(cfg.deployment_id);
-        info!(
-            knomosis_binary = %knomosis.display(),
-            knomosis_log = %log_path.display(),
-            "SubprocessTruthOracle active; observer can play bisection moves",
-        );
-        Box::new(
-            SubprocessTruthOracle::new(knomosis.clone(), log_path.clone())
-                .with_flag("--deployment-id", deployment_id_hex),
-        )
-    } else {
-        info!(
-            "running with empty MemoryTruthOracle (no --knomosis-binary supplied; \
-             observer will defer moves — passive event-watcher mode)"
-        );
-        Box::new(MemoryTruthOracle::new())
-    }
-}
-
-/// Construct the terminate-bundle oracle from CLI config.
-///
-/// Returns `Some` when both `--knomosis-binary` and `--knomosis-log`
-/// are supplied; otherwise returns `None` and the observer
-/// remains in defer-terminate mode.
-fn build_terminate_bundle_oracle(
-    cfg: &CliConfig,
-) -> Option<Box<dyn TerminateBundleOracle + Send + Sync>> {
-    if let (Some(knomosis), Some(log_path)) = (&cfg.knomosis_binary, &cfg.knomosis_log_path) {
-        let deployment_id_hex = hex::encode(cfg.deployment_id);
-        Some(Box::new(
-            SubprocessTruthOracle::new(knomosis.clone(), log_path.clone())
-                .with_flag("--deployment-id", deployment_id_hex),
-        ))
-    } else {
-        None
-    }
+/// Without one the observer only watches: it defers every move.
+/// `CliConfig::validate` allows that only without `--chain-id`, so an
+/// observer that broadcasts always has a kernel.
+fn build_kernel_oracle(cfg: &CliConfig) -> Option<Arc<KernelOracle>> {
+    let (Some(knomosis), Some(log_path)) = (&cfg.knomosis_binary, &cfg.knomosis_log_path) else {
+        info!("no --knomosis-binary: watching only, every move is deferred");
+        return None;
+    };
+    info!(
+        knomosis_binary = %knomosis.display(),
+        knomosis_log = %log_path.display(),
+        "playing with the kernel's answers",
+    );
+    let mut command = KernelCommand::new(knomosis, log_path);
+    command.flag(["--deployment-id", &hex::encode(cfg.deployment_id)]);
+    Some(Arc::new(KernelOracle::new(command)))
 }
 
 /// Map the `--log-level` string to a `tracing::Level`.  Unknown

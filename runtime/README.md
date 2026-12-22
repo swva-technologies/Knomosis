@@ -69,11 +69,16 @@ it needs.  Current state:
     Listens on TCP / TLS-on-TCP (via `rustls` + `aws-lc-rs`) /
     Unix-socket and accepts length-prefixed CBE-encoded
     `SignedAction` frames; forwards each to a `Kernel`
-    implementation (`MockKernel` for tests, `CommandKernel` that
-    spawns the knomosis binary per request for MVP production use)
-    and returns a verdict byte + optional UTF-8 reason.  Bounded
+    implementation (`MockKernel` for tests, `PersistentKernel` over
+    one long-lived `knomosis serve` process) and returns a verdict byte + optional UTF-8 reason.  Bounded
     mpsc queue with `Busy` overflow strategy.  See
     `docs/abi.md` §10 for the full wire-format spec.
+  * **`knomosis-kernel-process`** — the client of `knomosis serve`
+    (`docs/abi.md` §8.2).  Library.  Starts the process, frames
+    requests, bounds each answer in time and size, drains stderr on
+    its own thread and replaces a process that fails.  Used by
+    `knomosis-host` (writer) and `knomosis-faultproof-observer`
+    (read-only).
   * **`knomosis-event-subscribe`** — RH-D event-subscription
     server.  Library + binary.  Tails Knomosis's transition log,
     extracts deployment-facing events via the Lean `knomosis`
@@ -147,10 +152,9 @@ it needs.  Current state:
     with the batch bounds supplied, it additionally carries the
     disputed action's batch binding (Workstream SB): the
     signature the leaf commit hashes and the inclusion wire
-    against the submitted batch's actions root.  The Lean
-    `knomosis replay-up-to LOG IDX` subcommand provides the
-    in-production truth function the `SubprocessTruthOracle`
-    shells out to.
+    against the submitted batch's actions root.  In
+    production both the truth function and the bundles come from
+    one `knomosis serve --read-only` process (`KernelOracle`).
   * **`knomosis-gateway`** — Workstream GW synchronous HTTP/JSON +
     Server-Sent-Events gateway.  Library + binary.  Fronts the
     knomosis-host submit surface, the knomosis-event-subscribe
@@ -246,7 +250,8 @@ runtime/
 │   │   ├── main.rs                  — binary entry point + CLI parser
 │   │   ├── config.rs                — CLI flag parsing + validation
 │   │   ├── frame.rs                 — wire-frame parser (4-byte BE len)
-│   │   ├── kernel.rs                — Kernel trait + MockKernel + CommandKernel
+│   │   ├── kernel.rs                — Kernel trait + MockKernel
+│   │   ├── kernel/persistent.rs     — PersistentKernel (`knomosis serve`)
 │   │   ├── listener.rs              — TCP / TLS / Unix listener impls
 │   │   ├── queue.rs                 — bounded mpsc queue + Busy overflow
 │   │   ├── server.rs                — orchestrator wiring
@@ -256,6 +261,9 @@ runtime/
 │       ├── integration.rs           — end-to-end TCP request/response
 │       ├── integration_unix.rs      — end-to-end Unix-socket tests
 │       └── property.rs              — proptest invariants
+│
+├── knomosis-kernel-process/            — client of `knomosis serve`
+│                                       (library)
 │
 ├── knomosis-l1-ingest/                 — RH-B L1 event watcher daemon
 │   ├── Cargo.toml
@@ -373,7 +381,7 @@ cd runtime/
 # downloads the pinned 1.97 stable channel via rustup.
 cargo build --workspace --all-targets
 
-# Run every member crate's tests (~2 483 across the 13 crates).
+# Run every member crate's tests (~2 483 across the 14 crates).
 # `cargo test --workspace` is the canonical query; per-crate
 # breakdowns are recorded in CLAUDE.md's "Current development
 # status" section.
@@ -432,7 +440,7 @@ The binary uses knomosis-host's MockKernel by default (returns Ok
 in `O(µs)` per submission); this isolates the host's framing /
 queue / worker overhead from any kernel-level cost.  Bench against
 the real Lean kernel by pointing `--connect` at a separately-spawned
-knomosis-host running with the production `CommandKernel`.
+knomosis-host running with the production `PersistentKernel`.
 
 ### Regenerating cross-stack fixtures
 

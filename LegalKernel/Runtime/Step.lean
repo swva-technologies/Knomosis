@@ -85,7 +85,7 @@ inductive ProcessError where
       `depositWithFee_signerCheck`, `topUpActionBudgetFor_gate`).
       Distinguished from `notAdmissible` so the runtime can surface
       the wire-stable `"InsufficientBudget"` reason (OQ-GP-3) across
-      the `knomosis-host` `CommandKernel` boundary instead of a
+      the `knomosis serve` boundary (`docs/abi.md` §8.2) instead of a
       generic exit-status string. -/
   | budgetRejected
   deriving Repr, DecidableEq

@@ -438,8 +438,8 @@ lane (`ci-rust.yml`):
     `knomosis-host` (RH-C): a TCP / TLS-on-TCP / Unix-socket
     listener that accepts length-prefixed CBE-encoded
     `SignedAction` frames and forwards them to a `Kernel`
-    implementation (`CommandKernel` spawning the `knomosis`
-    binary; `MockKernel` for tests).  The on-wire contract is
+    implementation (`PersistentKernel` over one `knomosis serve`
+    process; `MockKernel` for tests).  The on-wire contract is
     `docs/abi.md` §10.  QUIC, named in the original WU sketch,
     was not pursued.
   * **Rust event subscription protocol (WU 5.7)** — shipped as

@@ -105,6 +105,7 @@ tempfile = { workspace = true }
 # in-process `knomosis-host`.  Acyclic: knomosis-host does not depend on
 # this crate.
 knomosis-host = { path = "../knomosis-host" }
+knomosis-kernel-process = { path = "../knomosis-kernel-process" }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

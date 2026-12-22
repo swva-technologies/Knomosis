@@ -145,8 +145,7 @@ impl ObserverConfig {
 /// constructing terminate-on-single-step calldata.  Without one,
 /// the observer falls back to deferring terminate moves (logs a
 /// loud warning).  Production deployments wire a
-/// [`crate::strategy::SubprocessTruthOracle`] that ALSO implements
-/// [`TerminateBundleOracle`] via the shared subprocess pattern.
+/// [`crate::strategy::KernelOracle`], which is both oracles.
 pub struct Observer<S: L1Source, Sub: Submitter, T: TruthOracle> {
     config: ObserverConfig,
     watcher: Watcher<S>,
@@ -385,12 +384,9 @@ impl<S: L1Source, Sub: Submitter, T: TruthOracle> Observer<S, Sub, T> {
     /// # Examples
     ///
     /// ```ignore
-    /// let oracle = SubprocessTruthOracle::new(knomosis, log)
-    ///     .with_flag("--deployment-id", "00...00");
-    /// let bundle_oracle = SubprocessTruthOracle::new(knomosis, log)
-    ///     .with_flag("--deployment-id", "00...00");
-    /// let observer = Observer::new(cfg, src, sub, oracle, persistence)?
-    ///     .with_terminate_bundle_oracle(Box::new(bundle_oracle));
+    /// let kernel = Arc::new(KernelOracle::new(KernelCommand::new(knomosis, log)));
+    /// let observer = Observer::new(cfg, src, sub, Arc::clone(&kernel), persistence)?
+    ///     .with_terminate_bundle_oracle(Box::new(kernel));
     /// ```
     #[must_use]
     pub fn with_terminate_bundle_oracle(

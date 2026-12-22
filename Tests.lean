@@ -133,6 +133,7 @@ import LegalKernel.Test.Runtime.GenesisKeySidecar
 import LegalKernel.Test.Runtime.LogConfig
 import LegalKernel.Test.Runtime.BridgeAdmission
 import LegalKernel.Test.Runtime.ExtractEvents
+import LegalKernel.Test.Runtime.Serve
 import LegalKernel.Test.Bridge.VerifyAdaptor
 import LegalKernel.Test.Bridge.HashAdaptor
 import LegalKernel.Test.Bridge.Eip712
@@ -341,6 +342,7 @@ def runSuites : IO UInt32 := do
                                     Runtime.BridgeAdmission.tests)
   failed := failed + (← runAll "runtime-extract-events"
                                     Runtime.ExtractEvents.tests)
+  failed := failed + (← runAll "runtime-serve"                 Runtime.Serve.tests)
   failed := failed + (← runAll "property-encoding"
                                     Properties.Encoding.tests)
   failed := failed + (← runAll "property-bridge"

@@ -123,18 +123,14 @@ pub struct CliConfig {
     pub chain_id: Option<u64>,
     /// Optional path to the `knomosis` binary.  When `Some(p)` AND
     /// `knomosis_log_path` is also `Some(_)`, the observer wires up
-    /// the production [`crate::strategy::SubprocessTruthOracle`]
-    /// — shells out to `knomosis replay-up-to <log> <idx>` to
-    /// compute the canonical state commit at each log index.
+    /// the production [`crate::strategy::KernelOracle`], a read-only
+    /// `knomosis serve` process that answers with the canonical state
+    /// commit at each log index.
     /// When `None`, the observer falls back to the empty
     /// [`crate::strategy::MemoryTruthOracle`] (cannot play moves;
-    /// passive event-watcher only).  Audit-pass-4-round-6 fix:
-    /// previously the memory oracle was always used regardless
-    /// of operator intent, making the `SubprocessTruthOracle`
-    /// dead code and the observer unable to play moves in
-    /// production.
+    /// passive event-watcher only).
     pub knomosis_binary: Option<PathBuf>,
-    /// Path to the knomosis log file consumed by `replay-up-to`.
+    /// Path to the knomosis log file the kernel follows.
     /// Required when `knomosis_binary` is `Some(_)`, ignored
     /// otherwise.
     pub knomosis_log_path: Option<PathBuf>,
@@ -555,15 +551,14 @@ OPTIONS:
                                 NOT broadcast to L1).
     --knomosis-binary <PATH>       Path to the `knomosis` executable.  When
                                 supplied with --knomosis-log, the observer
-                                wires up the production SubprocessTruthOracle
-                                (shells out to `knomosis replay-up-to` per
-                                bisection move).  When omitted, the
+                                runs it as its kernel (`knomosis serve
+                                --read-only`) and plays with its answers.  When omitted, the
                                 observer uses the empty MemoryTruthOracle
                                 (cannot play moves; passive event-watcher
                                 only — logs FaultProofGameOpened etc.
                                 but never bisects or settles).
-    --knomosis-log <PATH>          Path to the knomosis log file consumed by
-                                `knomosis replay-up-to`.  Required when
+    --knomosis-log <PATH>          Path to the knomosis log file the kernel
+                                follows.  Required when
                                 --knomosis-binary is supplied.
     --log-level <LEVEL>         tracing filter (default: info)
     -h, --help                  Print this help text

@@ -703,7 +703,7 @@ knomosis verify-check
       (deployment gate: exit 0 iff a production-grade
        signature verifier is linked; exit 1 on the
        Lean-opaque fallback — F-2)
-knomosis [GLOBAL_FLAGS] process                 LOG IN [OUT]
+knomosis [GLOBAL_FLAGS] serve [--read-only]     LOG
 knomosis [GLOBAL_FLAGS] replay                  LOG
 knomosis [GLOBAL_FLAGS] bootstrap               LOG
 knomosis [GLOBAL_FLAGS] snapshot                LOG SNAP_PATH
@@ -805,12 +805,6 @@ sidecar, so a reader needs none of the producer's flags.
 Argument semantics:
 
   * `LOG`        — path to the append-only log file.
-  * `IN`         — path to a binary file of concatenated
-                   `SignedAction` CBE records (no framing —
-                   each record's CBE encoding terminates exactly
-                   at the next record's start).
-  * `OUT`        — optional; path to write the final 32-byte
-                   `ContentHash` (Audit-3.1 fixed-width).
   * `SNAP_PATH`  — path to write or read the `Snapshot` encoding.
   * `ID`         — a `WithdrawalId` (Nat) to look up in the
                    snapshot's `bridge.pending` map (Workstream D.2).
@@ -852,10 +846,7 @@ Output format (stdout):
     stdin/stdout frame protocol.
   * `knomosis gas-pool-demo` (GP.7.4) — runs the worked unified
     gas-pool deployment end-to-end and prints its trace.
-  * `knomosis process` — bootstrap diagnostic, then one line per
-    processed action (`[idx] OK (n events)` or `[idx] FAIL
-    (<error>)`), then `final state root: <hex>`, then optionally
-    a confirmation line if `OUT` was provided.
+  * `knomosis serve` — the framed protocol of §8.2.
   * `knomosis replay` — one line `parsed N entries`, then either
     `final state root: <hex>` on success or `replay failed:
     <repr>` on stderr with exit 1.
@@ -897,6 +888,44 @@ representation; production deployments serialise the proof to
 the wire format expected by `KnomosisBridge.sol` (Workstream E.1.3),
 which is a concatenation of `leaf || siblings[0] || siblings[1]
 || ... || siblings[63]` plus a fixed-width index encoding.
+
+### 8.2 The kernel process (`knomosis serve`)
+
+`knomosis serve [--read-only] LOG` replays `LOG` once, keeps the state in
+memory and answers requests until stdin closes, so the cost of an action
+does not grow with the log (`LegalKernel/Runtime/Serve.lean`; the Rust
+client is `runtime/knomosis-kernel-process`).
+
+**Frames.**  Both directions carry frames: a 4-byte big-endian length,
+then that many bytes.  The process first sends one **ready** frame:
+status `0` followed by the number of log entries (u64 BE).  Each request
+then gets exactly one reply, in order.  Diagnostics go to stderr, which
+the client must drain.
+
+| Request byte | Body (integers are u64 BE) | Answer on success |
+|---|---|---|
+| `0` submit | CBE `SignedAction` | empty; the entry is on disk |
+| `1` state root | `IDX` | the output of `replay-up-to` |
+| `2` terminate bundle | `IDX`, or `IDX PREV_END END` | the output of `export-terminate-bundle` |
+| `3` batch export | `PREV_END END` | the output of `export-batch` |
+| `4` action proof | `PREV_END END IDX` | the output of `export-action-proof` |
+
+A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
+`2` malformed request.  A refused submission's text is
+`InsufficientBudget` (§10.2.2), `NotAdmissible`, or `ReadOnly`.  A
+request frame longer than 64 KiB ends the process with exit 1.
+
+**Writer.**  Without `--read-only` the process holds an exclusive lock on
+the log; a second writer refuses to start.  Every 256 entries it keeps
+the state, so a query about an old index replays at most 255 entries,
+and writes `<LOG>.snapshot`.  A restart loads the snapshot and replays
+the entries after it, at least one, which checks that the snapshot
+belongs to this log and configuration; an unusable snapshot is reported
+and the log is replayed from genesis.
+
+**Reader.**  With `--read-only` the process follows a log that another
+process appends to, answers the queries and refuses submissions.  It
+replays the log itself and never reads the snapshot.
 
 ## 9. The Audit CLI (`knomosis-replay`) ABI
 
@@ -1105,7 +1134,7 @@ commits to.  The stage ladder is a strict total order:
 **Per-kernel commitment.**  Each kernel implementation declares
 `ok_admission_stage` — the stage at which it emits `Verdict::Ok`:
 
-  * `MockKernel`, `CommandKernel`: declare `Finalized`.
+  * `MockKernel`, `PersistentKernel`: declare `Finalized`.
     Synchronous admission is canonical; the wire `Ok` is the
     final word.
   * A future `ConsensusKernel` that waits for consensus before
@@ -1151,28 +1180,17 @@ reason string; the verdict byte is unchanged, so `PROTOCOL_VERSION`
 is unchanged and pre-GP clients keep working.
 
 The reason string is emitted by the Lean kernel reached through
-`CommandKernel`, the only budget gate (`apply_bridge_admissible_with_budget`,
+`PersistentKernel`, the only budget gate (`apply_bridge_admissible_with_budget`,
 enabled by the `--budget-policy bounded --free-tier N
---action-cost C --current-epoch E` flags the `CommandKernel`
+--action-cost C --current-epoch E` flags the `PersistentKernel`
 forwards).  The gate chain opens with the
 width gate (`Authority.widthGate`), which refuses an action whose
 fields, credited budget or withdrawal id would overflow the
 fixed-width heads the state root commits to.  Its `none` outcome surfaces as
 `ProcessError.budgetRejected` (`LegalKernel/Runtime/Loop.lean`),
-which the `knomosis process` subcommand prints on **stderr** as a
-structured marker line
-
-```text
-    knomosis-reason: InsufficientBudget
-```
-
-`CommandKernel` lifts the first `knomosis-reason: <TOKEN>` line off
-the subprocess's stderr into the response reason, so a budget
-rejection reaches clients as the wire-stable `InsufficientBudget`
-rather than the generic `knomosis exited with status N`.  A
-non-zero exit with no marker keeps the raw-stderr / generic reason
-(the verdict byte is correct in every case).  Base-admissibility
-failures (`ProcessError.notAdmissible`) emit no marker.
+which `knomosis serve` answers as a refusal with that text (§8.2) and
+the host passes on unchanged.  Base-admissibility failures
+(`ProcessError.notAdmissible`) carry the reason `NotAdmissible`.
 
 The host keeps no budget ledger of its own and re-implements no part
 of the gate: the in-memory `MockKernel` enforces no budget.  The
@@ -1195,7 +1213,7 @@ fixed for the life of a log.  Two on-disk / CLI facts follow:
     `N = 0` (default) keeps the epoch fixed.  The flag seeds the
     genesis policy; from there the state root commits to the length, so
     the fault-proof verifier advances the same epochs.  The `knomosis` binary,
-    the `knomosis-host` daemon, and `CommandKernel` all accept the flag.
+    and the `knomosis-host` daemon both accept the flag.
   * **`<LOG>.budgetcfg` sidecar.**  When a deployment uses a
     NON-default budget config, the `knomosis` binary writes a one-line
     sidecar next to the log on first successful bootstrap:
@@ -1223,9 +1241,9 @@ life of a log:
   * **Flags (`--gas-pool-eth-cap N` / `--gas-pool-bold-cap M`).**
     Supplying EITHER enables the gas pool (a missing cap defaults to
     `0`, i.e. that leg cannot drain).  The `knomosis` binary, the
-    `knomosis-host` daemon, and `CommandKernel` all accept the flags;
+    and the `knomosis-host` daemon both accept the flags;
     the binary threads them through every log-touching subcommand
-    (`process` / `replay` / `bootstrap` / `snapshot` / `replay-up-to` /
+    (`serve` / `replay` / `bootstrap` / `snapshot` / `replay-up-to` /
     `export-terminate-bundle` / `export-batch` / `extract-events`).
   * **`<LOG>.gaspoolcfg` sidecar.**  When the gas pool is enabled, the
     `knomosis` binary writes a one-line sidecar next to the log on
@@ -1453,18 +1471,15 @@ Five further flags complete the daemon's CLI surface
   * `--mock` — serve the in-memory `MockKernel` (tests / demos).
     Mutually exclusive with `--knomosis-binary`.
   * `--knomosis-binary <PATH>` + `--knomosis-log <PATH>` — serve
-    the `CommandKernel`: shell out to the `knomosis` CLI at
-    `<PATH>` against the append-only log file (both flags are
+    the `PersistentKernel`: one `knomosis serve` process of the
+    binary at `<PATH>`, holding the log's state (§8.2; both flags are
     required together).  Before serving, the host runs the binary's
     `hash-check` and `verify-check` deploy gates and exits non-zero
     if either fails, so a binary built on the fallback hash or the
     reject-all verifier never serves a deployment.
   * `--insecure-allow-fallback-crypto` — skip that start-up check and
-    pass `--allow-fallback-hash` to each call (tests and local
+    pass `--allow-fallback-hash` to the kernel (tests and local
     development only).
-  * `--knomosis-work-dir <PATH>` — the `CommandKernel`'s temp
-    directory for per-request files (default:
-    `<knomosis-log dir>/knomosis-host-work/`).
 
 ### 10.4 Backpressure
 
@@ -1704,12 +1719,10 @@ handler can flip the flag for graceful drain.
   * Kernel abstraction: `runtime/knomosis-host/src/kernel.rs`
     (`Kernel` trait with `ok_admission_stage` method;
     `SubscribableKernel` extension trait for streaming kernels;
-    `MockKernel` for tests, `CommandKernel` for production-ish
-    use; future `ConsensusKernel` will declare `Sequenced` and
+    `MockKernel` for tests, `PersistentKernel` over
+    `knomosis serve` (§8.2) for deployments; future `ConsensusKernel` will declare `Sequenced` and
     implement `SubscribableKernel` to emit later stage
-    transitions; future `ServeKernel` will talk to a long-
-    running `knomosis serve` Lean-side subcommand once that work
-    unit lands).
+    transitions).
   * Client mirror: `runtime/knomosis-l1-ingest/src/submitter.rs`
     (`RawTcpSubmitter` is the shipped canonical client — it speaks
     this section's raw-TCP wire format, byte-pinned against the

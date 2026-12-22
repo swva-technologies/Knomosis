@@ -21,6 +21,9 @@
 #                                  exports `knomosis_hash_bytes` /
 #                                  `knomosis_hash_stream` /
 #                                  `knomosis_hash_identifier`).
+#   * `knomosis-kernel-process`     — client of the long-lived
+#                                  `knomosis serve` process: framing,
+#                                  deadlines, stderr drain, restarts.
 #   * `knomosis-l1-ingest`          — fully implemented (RH-B: L1
 #                                  event ingestor + bridge-actor
 #                                  signer + JSONL state +
@@ -29,7 +32,7 @@
 #                                  TLS / Unix-socket network
 #                                  adaptor with bounded mpsc queue,
 #                                  Busy backpressure, Kernel trait
-#                                  + MockKernel/CommandKernel impls).
+#                                  + MockKernel/PersistentKernel impls).
 #   * `knomosis-event-subscribe`    — fully implemented (RH-D: log-tail
 #                                  + extractor + subscriber registry
 #                                  + bounded-lag eviction + wire-
@@ -69,6 +72,7 @@ members = [
     "knomosis-cli-common",
     "knomosis-verify-secp256k1",
     "knomosis-hash-keccak256",
+    "knomosis-kernel-process",
     "knomosis-host",
     "knomosis-l1-ingest",
     "knomosis-event-subscribe",

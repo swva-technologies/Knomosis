@@ -9,7 +9,7 @@ LegalKernel.Runtime.BudgetSidecar — GP.6.2 budget-config persistence.
 
 The per-actor budget gate's configuration (`BudgetPolicy`,
 which carries the epoch length) participates in every log entry's
-post-state hash.  An operator who restarts `knomosis process` /
+post-state hash.  An operator who restarts `knomosis serve` /
 `replay` with a DIFFERENT budget config than the one a log was
 created under therefore hits an opaque `postStateHash` mismatch deep
 in replay.  To turn that into a CLEAR, actionable error, the runtime

@@ -35,6 +35,7 @@ path = "src/lib.rs"
 
 [dependencies]
 knomosis-cli-common = { workspace = true }
+knomosis-kernel-process = { path = "../knomosis-kernel-process" }
 knomosis-storage = { path = "../knomosis-storage" }
 # `knomosis-l1-ingest` is consumed for its sliding-window re-org tracker
 # (`reorg::{ReorgWindow, BlockHeader, AdvanceOutcome, ReorgError}`)

@@ -27,7 +27,7 @@
 //! enum and lets each kernel declare its
 //! [`crate::kernel::Kernel::ok_admission_stage`]:
 //!
-//!   * **Centralized kernels** (`MockKernel`, `CommandKernel`)
+//!   * **Centralized kernels** (`MockKernel`, `PersistentKernel`)
 //!     declare `Finalized` — `Verdict::Ok` means "no further
 //!     state transitions can change this action's outcome under
 //!     the deployment's trust model."

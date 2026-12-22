@@ -24,12 +24,9 @@
 //!   * [`kernel`] — `Kernel` trait + two implementations:
 //!     - `mock::MockKernel` for tests and dev (configurable
 //!       per-request verdict; records every submission).
-//!     - `command::CommandKernel` for production-ish use; spawns
-//!       the `knomosis` binary per request, treating exit code 0 as
-//!       `Ok` and anything else as `NotAdmissible`.  Heavy but
-//!       correct.  See the [`kernel::command`] module's docstring
-//!       for the architectural notes on the future
-//!       long-running-subprocess optimization.
+//!     - `persistent::PersistentKernel`, the Lean kernel: one
+//!       long-lived `knomosis serve` process, restarted when it
+//!       fails.
 //!   * [`admission`] — typed `AdmissionStage` ladder (`Received`
 //!     < `LocallyAdmitted` < `Sequenced` < `Finalized`) and
 //!     `AdmissionReceipt` struct.  Lets the kernel API carry
@@ -37,7 +34,7 @@
 //!     format byte for `Verdict::Ok`; forward-compatible with
 //!     decentralized sequencing.
 //!   * [`budget`] — the budget-policy flag type (GP.6.2) that
-//!     `config` parses and `CommandKernel` forwards to the Lean
+//!     `config` parses and `PersistentKernel` forwards to the Lean
 //!     `knomosis` binary, which alone decides budget admission
 //!     (`InsufficientBudget` under `Verdict::NotAdmissible`).
 //!   * [`queue`] — the worker queue(s).  `BoundedQueue` wraps a
@@ -105,7 +102,7 @@
 //!   4. **No `unsafe`.**  `unsafe_code = "forbid"` workspace lint.
 //!      The host is a pure-Rust orchestrator; FFI is delegated to
 //!      the `Kernel` implementation (which is itself in safe Rust
-//!      for the per-request `CommandKernel`).
+//!      for the `PersistentKernel`).
 //!   5. **No `panic`.**  The host handles every error path
 //!      explicitly.  A connection-level error is logged and the
 //!      connection closed; a worker-level error halts the worker
@@ -216,15 +213,6 @@
 //!
 //! ## What this crate does NOT provide
 //!
-//!   * **A long-running knomosis subprocess** (`knomosis serve` mode).
-//!     The current `CommandKernel` spawns `knomosis process` per
-//!     request, which re-loads the log file every time.  This is
-//!     O(log size) per request and only suitable for low-throughput
-//!     deployments.  The canonical optimization is a future
-//!     `knomosis serve` Lean-side subcommand that reads CBE frames
-//!     from stdin and writes verdicts to stdout, eliminating the
-//!     per-request bootstrap cost.  Documented in
-//!     `docs/dev_history/rust_host_runtime_plan.md` §RH-C closeout.
 //!   * **An HTTP/1.1 compatibility shim.**  The canonical wire
 //!     format is the raw TCP length-prefixed protocol per the
 //!     plan §RH-C.1.  The existing

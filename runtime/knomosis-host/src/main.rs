@@ -9,15 +9,14 @@
 //!
 //! See [`knomosis_host::lib`] for the architectural overview.
 
-use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use knomosis_cli_common::exit::OperatorExitCode;
 use knomosis_host::config::{help_text, parse_args, Config, ConfigError, ParseError};
-use knomosis_host::kernel::command::{CommandKernel, CommandKernelError};
 use knomosis_host::kernel::mock::MockKernel;
+use knomosis_host::kernel::persistent::{KernelSettings, PersistentKernel, PersistentKernelError};
 use knomosis_host::kernel::Kernel;
 use knomosis_host::listener::tcp::TcpListener;
 use knomosis_host::listener::tls::TlsListener;
@@ -25,6 +24,7 @@ use knomosis_host::listener::HandlerConfig;
 use knomosis_host::server::{Server, ServerConfigBuilder};
 use knomosis_host::tls::TlsConfigBuilder;
 use knomosis_host::{HOST_IDENTIFIER, PROTOCOL_VERSION};
+use knomosis_kernel_process::KernelCommand;
 use tracing::{error, info, warn, Level};
 
 #[cfg(unix)]
@@ -174,7 +174,7 @@ fn main() -> ExitCode {
 ///
 /// Per the validation rules: either `use_mock_kernel = true`
 /// (MockKernel) or `knomosis_binary` + `knomosis_log` are both set
-/// (CommandKernel).  The validation step has already gated out
+/// (PersistentKernel).  The validation step has already gated out
 /// the inconsistent cases.
 fn build_kernel(cfg: &Config) -> Result<Box<dyn Kernel>, KernelBuildError> {
     if cfg.use_mock_kernel {
@@ -197,71 +197,25 @@ fn build_kernel(cfg: &Config) -> Result<Box<dyn Kernel>, KernelBuildError> {
             .knomosis_log
             .clone()
             .ok_or(KernelBuildError::MissingKnomosisLog)?;
-        let work_dir = cfg
-            .knomosis_work_dir
-            .clone()
-            .unwrap_or_else(|| default_work_dir(&log));
-        info!(
-            binary = ?binary,
-            log = ?log,
-            work_dir = ?work_dir,
-            "constructing CommandKernel"
-        );
-        let mut kernel = CommandKernel::new(binary, log, work_dir)?;
         if cfg.allow_fallback_crypto {
             warn!(
                 "--insecure-allow-fallback-crypto: driving a kernel that may be built on the \
                  FALLBACK hash or verifier; never use this for a deployment"
             );
-            kernel = kernel.with_fallback_crypto_allowed();
         }
-        // CK.3: refuse a binary that fails its own deploy gates
-        // (`hash-check`, `verify-check`) before serving anything.
-        kernel.check_production_crypto()?;
-        if let Some(hex) = cfg.deployment_id.as_ref() {
-            kernel = kernel.with_deployment_id(hex.clone());
-        }
-        // GP.6.2: forward the budget policy so the Lean admission gate
-        // enforces it (see `CommandKernel::with_budget_policy`).
-        if let Some(policy) = cfg.budget_policy() {
-            info!(?policy, "forwarding budget policy to CommandKernel");
-            kernel = kernel.with_budget_policy(policy);
-        }
-        // GP.7.4: forward the unified-gas-pool caps so the Lean genesis
-        // declares `gasPoolPolicy` + intersects `gasPoolAuthorityPolicy`
-        // (see `CommandKernel::with_gas_pool_policy`).
-        if let Some((eth_cap, bold_cap)) = cfg.gas_pool_caps() {
-            info!(
-                eth_cap,
-                bold_cap, "forwarding gas-pool caps to CommandKernel"
-            );
-            kernel = kernel.with_gas_pool_policy(eth_cap, bold_cap);
-        }
-        // GP.9.1 / CB.6: forward the budget price list so the Lean
-        // admission gate prices top-ups and refunds (see
-        // `CommandKernel::with_budget_pricing`).
-        if let Some(pricing) = cfg.budget_pricing() {
-            info!(?pricing, "forwarding budget price list to CommandKernel");
-            kernel = kernel.with_budget_pricing(pricing);
-        }
-        if !cfg.genesis_keys.is_empty() {
-            info!(
-                count = cfg.genesis_keys.len(),
-                "forwarding the genesis key registry"
-            );
-            kernel = kernel.with_genesis_keys(cfg.genesis_keys.clone());
-        }
-        Ok(Box::new(kernel))
-    }
-}
-
-/// Default work directory derivation: alongside the log file
-/// (same parent directory), with the suffix `-host-work`.
-fn default_work_dir(log: &std::path::Path) -> PathBuf {
-    if let Some(parent) = log.parent() {
-        parent.join("knomosis-host-work")
-    } else {
-        PathBuf::from("knomosis-host-work")
+        let settings = KernelSettings {
+            deployment_id: cfg.deployment_id.clone(),
+            budget_policy: cfg.budget_policy(),
+            gas_pool: cfg.gas_pool_caps(),
+            budget_pricing: cfg.budget_pricing(),
+            genesis_keys: cfg.genesis_keys.clone(),
+            allow_fallback_crypto: cfg.allow_fallback_crypto,
+        };
+        info!(?binary, ?log, ?settings, "starting the kernel");
+        Ok(Box::new(PersistentKernel::start(
+            KernelCommand::new(binary, log),
+            &settings,
+        )?))
     }
 }
 
@@ -272,8 +226,8 @@ enum KernelBuildError {
     MissingKnomosisBinary,
     #[error("--knomosis-log missing (validation bug)")]
     MissingKnomosisLog,
-    #[error("CommandKernel construction failed: {0}")]
-    CommandKernel(#[from] CommandKernelError),
+    #[error("the kernel cannot serve: {0}")]
+    Kernel(#[from] PersistentKernelError),
 }
 
 // Silence: validation should ensure ConfigError isn't reached.
@@ -367,8 +321,8 @@ mod tests {
     }
 
     /// A stand-in `knomosis` binary: a shell script that exits with
-    /// `hash_status` on `hash-check`, `verify_status` on `verify-check`
-    /// and 0 otherwise.
+    /// `hash_status` on `hash-check`, `verify_status` on `verify-check`,
+    /// and otherwise says it is ready, with an empty log, and waits.
     ///
     /// A child process writes the file.  Were this process to write it,
     /// a child another test forks meanwhile would hold the descriptor
@@ -379,7 +333,9 @@ mod tests {
         let path = dir.join("knomosis");
         let script = format!(
             "#!/bin/sh\ncase \"$1\" in\n  hash-check) exit {hash_status} ;;\n  \
-             verify-check) exit {verify_status} ;;\nesac\nexit 0\n"
+             verify-check) exit {verify_status} ;;\nesac\n\
+             printf '\\000\\000\\000\\011\\000\\000\\000\\000\\000\\000\\000\\000\\000'\n\
+             cat > /dev/null\n"
         );
         let status = std::process::Command::new("/bin/sh")
             .args(["-c", "printf '%s' \"$1\" > \"$0\" && chmod 755 \"$0\""])

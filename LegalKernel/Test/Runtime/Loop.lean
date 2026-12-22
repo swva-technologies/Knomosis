@@ -17,9 +17,6 @@ We exercise:
     `logIndex = 0` and `prevHash = zeroHash`.
   * `processSignedAction` rejects an inadmissible action (the
     Verify stub returns false) with `notAdmissible`.
-  * `processBatch` threads the runtime state through multiple
-    actions correctly (every entry produces either an `OK` or a
-    `notAdmissible` result).
   * Determinism: `processPure` is a pure function of its inputs.
 
 **Verify-opaque caveat.**  See `Test/Runtime/Replay.lean` for the
@@ -97,33 +94,6 @@ def processInadmissible : TestCase := {
         throw <| IO.userError "BUG: file written despite admissibility failure"
     | .error .budgetRejected =>
       throw <| IO.userError "BUG: base-inadmissible action mis-reported as .budgetRejected"
-}
-
-/-- `processBatch` threads state through multiple inadmissible
-    actions, returning a list of `notAdmissible` results in the
-    same order. -/
-def processBatchAllReject : TestCase := {
-  name := "processBatch returns one rejection per inadmissible action"
-  body := do
-    let path := System.FilePath.mk "/tmp/knomosis-test-loop-batch.bin"
-    if (← path.pathExists) then
-      IO.FS.removeFile path
-    let rs : RuntimeState :=
-      { CommittedState.of genesis with
-        policy := policy, prevHash := zeroHash
-      , logIndex := 0, logPath := path
-      , deploymentId := ByteArray.empty }
-    let actions := [transferAction, transferAction, transferAction]
-    let (rs', results) ← processBatch rs actions
-    assertEq (3 : Nat) results.length "result count"
-    assertEq (0 : Nat) rs'.logIndex "logIndex unchanged"
-    -- Verify all rejections.
-    let mut rejections := 0
-    for r in results do
-      match r with
-      | .error _ => rejections := rejections + 1
-      | .ok _ => pure ()
-    assertEq (3 : Nat) rejections "all three rejected"
 }
 
 /-- `processPure` is deterministic: equal inputs yield equal
@@ -484,7 +454,7 @@ def processPureBudgetGatedAPI : TestCase := {
 
 /-- All tests. -/
 def tests : List TestCase :=
-  [bootstrapEmpty, processInadmissible, processBatchAllReject,
+  [bootstrapEmpty, processInadmissible,
    processPureDeterministic, processPureRejection,
    bootstrapTwiceIdempotent, bootstrapFromSnapshotSurfacesSnapshotError,
    bootstrapFromSnapshotIndexOverrun, bootstrapFromSnapshotEmptyTail,

@@ -222,6 +222,9 @@ import LegalKernel.Runtime.CanonicalReachable
 import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
+import LegalKernel.Runtime.History
+import LegalKernel.Runtime.LogQuery
+import LegalKernel.Runtime.Serve
 import LegalKernel.Runtime.CommittedState
 import LegalKernel.Runtime.Snapshot
 import LegalKernel.Runtime.AttestedSnapshot

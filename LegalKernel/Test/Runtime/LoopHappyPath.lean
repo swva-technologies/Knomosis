@@ -22,7 +22,6 @@ This suite covers:
   * A single transfer admissible chain (mint → transfer → balance check).
   * Cross-actor isolation under happy-path admissibility (two actors,
     independent nonce advancement).
-  * Multi-action chain via `processBatchWith`.
   * The runtime's log-append + replay round-trip under `mockVerify`.
 -/
 

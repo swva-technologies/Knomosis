@@ -668,67 +668,6 @@ status: approved
             (LegalKernel.FaultProof.stepFunction x2 x3 x4)
 ```
 
-## LegalKernel.Bridge.chain_conserves
-status: approved
-```lean
-∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
-  (x2 : LegalKernel.Authority.PolicyTable),
-  x0.policy = x2.toPolicy →
-    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
-      ∀ (x5 x6 : LegalKernel.Runtime.ReplayPoint),
-        LegalKernel.Runtime.RuntimeReachable x0 x5 x6 →
-          LegalKernel.Bridge.BridgeGenesisOk x1 x5.state →
-            LegalKernel.Bridge.BridgeGenesisOk x1 x6.state
-```
-
-## LegalKernel.Bridge.chain_solvent
-status: approved
-```lean
-∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
-  (x2 : LegalKernel.Authority.PolicyTable),
-  x0.policy = x2.toPolicy →
-    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
-      ∀ (x5 : LegalKernel.Authority.ExtendedState),
-        LegalKernel.Bridge.BridgeGenesisOk x1 x5 →
-          ∀ (x7 : List LegalKernel.Authority.SignedAction) (x8 : LegalKernel.ResourceId),
-            x8 ∈ x1 →
-              LegalKernel.Bridge.totalWithdrawn (LegalKernel.Runtime.runtimeReplay x0 x5 x7) x8 ≤
-                LegalKernel.Bridge.totalDeposited (LegalKernel.Runtime.runtimeReplay x0 x5 x7) x8
-```
-
-## LegalKernel.Bridge.chain_accounting_equation
-status: approved
-```lean
-∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
-  (x2 : LegalKernel.Authority.PolicyTable),
-  x0.policy = x2.toPolicy →
-    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
-      ∀ (x5 : LegalKernel.Authority.ExtendedState),
-        LegalKernel.Bridge.BridgeGenesisOk x1 x5 →
-          ∀ (x7 : List LegalKernel.Authority.SignedAction) (x8 : LegalKernel.ResourceId),
-            x8 ∈ x1 →
-              have x10 := LegalKernel.Runtime.runtimeReplay x0 x5 x7;
-              LegalKernel.Bridge.totalDeposited x10 x8 =
-                LegalKernel.Bridge.totalWithdrawn x10 x8 +
-                  LegalKernel.Bridge.bridgeEscrowBalance x10 x8
-```
-
-## LegalKernel.Bridge.pool_drain_bounded_on_runtime_trace
-status: approved
-```lean
-∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Amount)
-  (x3 : LegalKernel.ResourceId),
-  (∀ (x4 : LegalKernel.Authority.Action),
-      x0.policy.authorized LegalKernel.Bridge.gasPoolActor x4 →
-        LegalKernel.Bridge.gasPoolActorAuthorized x1 x2 LegalKernel.Bridge.gasPoolActor x4) →
-    LegalKernel.Bridge.PoolPricedPolicy x0.policy x3 →
-      ∀ (x6 x7 : LegalKernel.Runtime.ReplayPoint),
-        LegalKernel.Runtime.RuntimeReachable x0 x6 x7 →
-          LegalKernel.getBalance x6.state.base x3 LegalKernel.Bridge.gasPoolActor ≤
-            LegalKernel.getBalance x7.state.base x3 LegalKernel.Bridge.gasPoolActor +
-              (x7.idx - x6.idx) * LegalKernel.Bridge.pricedDrainCap x1 x2 x0.pricing x3
-```
-
 ## LegalKernel.FaultProof.expandMultiProof_buildMultiProof
 status: approved
 ```lean
@@ -969,6 +908,67 @@ status: approved
                   Option.some
                     (LegalKernel.FaultProof.commitExtendedStateWith x0
                       (LegalKernel.FaultProof.stepFunction x2 x3 x4))
+```
+
+## LegalKernel.Bridge.chain_conserves
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
+  (x2 : LegalKernel.Authority.PolicyTable),
+  x0.policy = x2.toPolicy →
+    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
+      ∀ (x5 x6 : LegalKernel.Runtime.ReplayPoint),
+        LegalKernel.Runtime.RuntimeReachable x0 x5 x6 →
+          LegalKernel.Bridge.BridgeGenesisOk x1 x5.state →
+            LegalKernel.Bridge.BridgeGenesisOk x1 x6.state
+```
+
+## LegalKernel.Bridge.chain_solvent
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
+  (x2 : LegalKernel.Authority.PolicyTable),
+  x0.policy = x2.toPolicy →
+    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
+      ∀ (x5 : LegalKernel.Authority.ExtendedState),
+        LegalKernel.Bridge.BridgeGenesisOk x1 x5 →
+          ∀ (x7 : List LegalKernel.Authority.SignedAction) (x8 : LegalKernel.ResourceId),
+            x8 ∈ x1 →
+              LegalKernel.Bridge.totalWithdrawn (LegalKernel.Runtime.runtimeReplay x0 x5 x7) x8 ≤
+                LegalKernel.Bridge.totalDeposited (LegalKernel.Runtime.runtimeReplay x0 x5 x7) x8
+```
+
+## LegalKernel.Bridge.chain_accounting_equation
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
+  (x2 : LegalKernel.Authority.PolicyTable),
+  x0.policy = x2.toPolicy →
+    LegalKernel.Authority.BridgeBackedPolicy x1 x2 →
+      ∀ (x5 : LegalKernel.Authority.ExtendedState),
+        LegalKernel.Bridge.BridgeGenesisOk x1 x5 →
+          ∀ (x7 : List LegalKernel.Authority.SignedAction) (x8 : LegalKernel.ResourceId),
+            x8 ∈ x1 →
+              have x10 := LegalKernel.Runtime.runtimeReplay x0 x5 x7;
+              LegalKernel.Bridge.totalDeposited x10 x8 =
+                LegalKernel.Bridge.totalWithdrawn x10 x8 +
+                  LegalKernel.Bridge.bridgeEscrowBalance x10 x8
+```
+
+## LegalKernel.Bridge.pool_drain_bounded_on_runtime_trace
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Amount)
+  (x3 : LegalKernel.ResourceId),
+  (∀ (x4 : LegalKernel.Authority.Action),
+      x0.policy.authorized LegalKernel.Bridge.gasPoolActor x4 →
+        LegalKernel.Bridge.gasPoolActorAuthorized x1 x2 LegalKernel.Bridge.gasPoolActor x4) →
+    LegalKernel.Bridge.PoolPricedPolicy x0.policy x3 →
+      ∀ (x6 x7 : LegalKernel.Runtime.ReplayPoint),
+        LegalKernel.Runtime.RuntimeReachable x0 x6 x7 →
+          LegalKernel.getBalance x6.state.base x3 LegalKernel.Bridge.gasPoolActor ≤
+            LegalKernel.getBalance x7.state.base x3 LegalKernel.Bridge.gasPoolActor +
+              (x7.idx - x6.idx) * LegalKernel.Bridge.pricedDrainCap x1 x2 x0.pricing x3
 ```
 
 ## LegalKernel.FaultProof.range_halves_on_response_agree

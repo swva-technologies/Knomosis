@@ -3703,24 +3703,21 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
   (`crashConsistencyTruncation`) and a multi-cut sweep
   (`crashConsistencySweep`) covering 6 prefix lengths from 1 byte
   to a near-complete frame.
-- WU 5.4: **complete (Lean side and Rust side; production
-  subprocess kernel deferred to a future `knomosis serve` Lean
-  subcommand)**.  `runtime/knomosis-host/` implements the Rust
+- WU 5.4: **complete (Lean side and Rust side)**.  `runtime/knomosis-host/` implements the Rust
   network adaptor (TCP / TLS / Unix-socket listener, bounded
   mpsc queue with `Busy` backpressure, `Kernel` trait + two
   implementations: `MockKernel` for tests / dev and
-  `CommandKernel` that spawns `knomosis process` per request).
+  `PersistentKernel`, which keeps one `knomosis serve` process
+  alive).
   Wire-format specification finalised in `docs/abi.md` §10
   with the new `Verdict::Busy = 3` byte; engineering plan and
   closeout in `docs/dev_history/rust_host_runtime_plan.md` §RH-C.
   140 new tests (110 lib + 12 TCP integration + 7 Unix-socket
   integration + 11 property) bring the Rust workspace total to
-  483.  The `CommandKernel` is heavy (O(log size) per request
-  because `knomosis process` re-loads the log file every time);
-  the canonical production-grade optimization is a future
-  `knomosis serve` Lean-side subcommand that reads CBE frames
-  from stdin and writes verdicts to stdout — deferred to a
-  future PR.
+  483.  `knomosis serve` (`LegalKernel/Runtime/Serve.lean`,
+  `docs/abi.md` §8.2) holds the state in memory, so an action costs
+  the same at any log length; `History.stateAt_eq_replayWith` proves
+  that a state it answers from is the replay of the log's prefix.
 - WU 5.5: `LegalKernel/Runtime/Replay.lean` ships `replayWith`
   (genesis + log → final state) and `replayFromSeedWith` (start
   from a snapshot's seed hash + state).  The `knomosis-replay` binary in `Replay.lean` /
@@ -6201,7 +6198,7 @@ choice: `GasPoolConfig` + the `*OfConfig` builders gate the genesis on
 an `Option` (`none` = the pre-GP.7.4 genesis, `some ⟨mEth, mBold⟩` =
 both halves wired), and the generic `knomosis` subcommands expose
 `--gas-pool-eth-cap` / `--gas-pool-bold-cap` flags that build the
-gas-pool genesis (state + policy) and thread it through `process` /
+gas-pool genesis (state + policy) and thread it through `serve` /
 `replay` / `bootstrap` / `snapshot` / `replay-up-to` /
 `export-terminate-bundle` / `export-batch` / `extract-events`.  Because the gas-pool genesis
 `localPolicies` declaration participates in every log entry's
@@ -6209,8 +6206,8 @@ post-state hash, the config is persisted to a `<log>.gaspoolcfg`
 sidecar (`Runtime/GasPoolSidecar.lean`, mirroring the GP.6.2 budget
 sidecar) and every log-touching command runs under it
 (`Runtime/LogConfig.lean`): a differing cap is refused, a forgotten one
-is read back.  The Rust `knomosis-host` `CommandKernel`
-forwards the two caps to the spawned `knomosis` binary, so a deployment
+is read back.  The Rust `knomosis-host` `PersistentKernel`
+forwards the two caps to its `knomosis` process, so a deployment
 run through the network host enforces the same discipline.  Two
 completeness theorems pin the residual surface:
 `gasPoolGenesisPolicy_rejects_over_cap_eth` / `_bold` (the

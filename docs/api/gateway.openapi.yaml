@@ -939,7 +939,7 @@ components:
         budgetPolicy: { $ref: '#/components/schemas/BudgetPolicyEcho' }
         kernel:
           type: string
-          description: Kernel implementation behind the host (e.g. CommandKernel).
+          description: Kernel implementation behind the host (e.g. PersistentKernel).
     BudgetPolicyEcho:
       type: object
       required: [freeTier, actionCost, epochLength, gasPoolActor]

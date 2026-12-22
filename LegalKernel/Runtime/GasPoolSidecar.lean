@@ -16,7 +16,7 @@ A GP-enabled deployment declares `gasPoolPolicy mEth mBold` for
 `gasPoolActor` in its genesis `localPolicies` (the state half of the
 GP.7.4 wiring).  Because `localPolicies` is part of the encoded
 `ExtendedState`, it participates in every log entry's post-state hash.
-An operator who restarts `knomosis process` / `replay` with a DIFFERENT
+An operator who restarts `knomosis serve` / `replay` with a DIFFERENT
 gas-pool config — or with the gas pool disabled — than the one a log was
 created under therefore hits an opaque `postStateHash` mismatch deep in
 replay.  To turn that into a CLEAR, actionable error, the runtime

@@ -475,7 +475,7 @@ fn log_fair_summary(kernel_id: &str, stats: &DrrStats, reason: &'static str) {
 /// worker alive for subsequent submissions.
 ///
 /// `AssertUnwindSafe` is correct here: the kernel's only mutable
-/// state is behind a `Mutex` (MockKernel, CommandKernel both lock
+/// state is behind a `Mutex` (MockKernel, PersistentKernel both lock
 /// for every call), and our `lock().unwrap_or_else(|p|
 /// p.into_inner())` poison-recovery pattern tolerates a panicked
 /// lock-holder.  A panic mid-submit may leave the mutex poisoned,
