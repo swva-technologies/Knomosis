@@ -61,28 +61,21 @@ GW_LISTEN="${GW_LISTEN:-127.0.0.1:8080}"
 GW_TOKEN="${GW_TOKEN:-}"
 GW_CORS_ORIGIN="${GW_CORS_ORIGIN:-}"   # e.g. http://localhost:5173 for browser-direct
 
-# Per-actor budget policy.  DEFAULT = OFF (ungated): the host assembles NO
-# budget gate, so a signed action is admitted on its §8.2 precondition +
-# signature alone — a test actor needs no budget to submit (exactly what Licio
-# needs out of the box).
-#
-# CRITICAL: knomosis-host assembles a BOUNDED policy whenever ANY of
-# --free-tier / --action-cost / --current-epoch is passed (config.rs
-# ::budget_policy -> any_sub), and `mk_bounded(free_tier=0, action_cost=1)` is
-# DENY-ALL (a fresh actor has 0 budget and needs 1).  So those flags are
-# emitted ONLY when an operator explicitly opts in with BUDGET_POLICY=bounded.
-# (--epoch-length alone does NOT enable a gate.)
-BUDGET_POLICY="${BUDGET_POLICY:-}"        # "" = ungated (default) · "bounded" = per-actor budgets
+# Per-actor budget policy, the genesis policy of the log.  The kernel always
+# gates on one: a genesis without these flags is `bounded 0 1 0 0`, which
+# refuses every action but the bridge actor's.  CURRENT_EPOCH starts at 1 so a
+# fresh actor (last seen in epoch 0) is raised to the free tier; every
+# EPOCH_LENGTH accepted actions open a new epoch.
+FREE_TIER="${FREE_TIER:-1000}"            # per-epoch free budget
+ACTION_COST="${ACTION_COST:-1}"           # per-action budget cost
+CURRENT_EPOCH="${CURRENT_EPOCH:-1}"       # genesis epoch
+EPOCH_LENGTH="${EPOCH_LENGTH:-1000}"      # accepted actions per epoch (0 = never replenish)
 
 # Fallback crypto.  knomosis-host refuses a KNOMOSIS_BIN whose `hash-check` or
 # `verify-check` fails (a plain `lake build` binary: FNV hash, reject-all
 # verifier).  Build the release binary with scripts/verify_release_crypto.sh, or
 # set ALLOW_FALLBACK_CRYPTO=1 for a local smoke run (never for a deployment).
 ALLOW_FALLBACK_CRYPTO="${ALLOW_FALLBACK_CRYPTO:-0}"
-FREE_TIER="${FREE_TIER:-1000}"            # per-epoch free budget    (bounded mode only)
-ACTION_COST="${ACTION_COST:-1}"           # per-action budget cost   (bounded mode only)
-CURRENT_EPOCH="${CURRENT_EPOCH:-0}"       # genesis epoch            (bounded mode only)
-EPOCH_LENGTH="${EPOCH_LENGTH:-0}"         # action-clock epoch length (0 = no replenish)
 GAS_POOL_ACTOR="${GAS_POOL_ACTOR:-}"
 # Genesis key registry.  Admission requires a registered signer, so a
 # deployment whose genesis registers no key admits nothing.  The bridge
@@ -233,18 +226,11 @@ wait_file() {  # path, timeout_s — wait for a file to exist (e.g. the indexer 
 # ---------------------------------------------------------------------------
 # Launch the core L2 stack (dependency order)
 # ---------------------------------------------------------------------------
-# Budget-gate flags — EMPTY unless BUDGET_POLICY=bounded (see the note above).
-# Passing any budget sub-flag to the host enables a gate, so the default
-# (ungated) path passes none of them.
-HOST_BUDGET=(); SUB_BUDGET=(); GW_BUDGET=()
-if [ "${BUDGET_POLICY}" = "bounded" ]; then
-    HOST_BUDGET=(--budget-policy bounded --free-tier "${FREE_TIER}" --action-cost "${ACTION_COST}" --current-epoch "${CURRENT_EPOCH}" --epoch-length "${EPOCH_LENGTH}")
-    SUB_BUDGET=(--budget-policy bounded --free-tier "${FREE_TIER}" --action-cost "${ACTION_COST}" --current-epoch "${CURRENT_EPOCH}" --epoch-length "${EPOCH_LENGTH}")
-    GW_BUDGET=(--free-tier "${FREE_TIER}" --action-cost "${ACTION_COST}" --epoch-length "${EPOCH_LENGTH}")
-    log "budget policy: BOUNDED (free-tier=${FREE_TIER}, action-cost=${ACTION_COST})"
-else
-    log "budget policy: OFF (ungated) — actions admitted on precondition + signature alone."
-fi
+# The budget policy (see the note above): the host and the subscriber seed the
+# same genesis with it, and the gateway renders budgets from it.
+GENESIS_BUDGET=(--budget-policy bounded --free-tier "${FREE_TIER}" --action-cost "${ACTION_COST}" --current-epoch "${CURRENT_EPOCH}" --epoch-length "${EPOCH_LENGTH}")
+GW_BUDGET=(--free-tier "${FREE_TIER}" --action-cost "${ACTION_COST}" --epoch-length "${EPOCH_LENGTH}")
+log "budget policy: free-tier=${FREE_TIER}, action-cost=${ACTION_COST}, epoch-length=${EPOCH_LENGTH}"
 
 HOST_ARGS=(
     --listen "${HOST_ADDR}"
@@ -257,7 +243,7 @@ if [ "${ALLOW_FALLBACK_CRYPTO}" = "1" ]; then
     log "WARNING: ALLOW_FALLBACK_CRYPTO=1, the host will drive a fallback-crypto kernel"
     HOST_ARGS+=(--insecure-allow-fallback-crypto)
 fi
-if [ ${#HOST_BUDGET[@]} -gt 0 ]; then HOST_ARGS+=("${HOST_BUDGET[@]}"); fi
+HOST_ARGS+=("${GENESIS_BUDGET[@]}")
 ALL_GENESIS_KEYS=()
 if [ -n "${BRIDGE_ACTOR_KEYSTORE}" ]; then
     BRIDGE_GENESIS_KEY="$("${RUST_BIN_DIR}/knomosis-l1-ingest" --print-genesis-key "${BRIDGE_ACTOR_KEYSTORE}")" \
@@ -278,7 +264,7 @@ SUB_ARGS=(
     --knomosis-binary "${KNOMOSIS_BIN}"
     --deployment-id "${DEPLOYMENT_ID}"
 )
-if [ ${#SUB_BUDGET[@]} -gt 0 ]; then SUB_ARGS+=("${SUB_BUDGET[@]}"); fi
+SUB_ARGS+=("${GENESIS_BUDGET[@]}")
 spawn event-subscribe "${RUST_BIN_DIR}/knomosis-event-subscribe" "${SUB_ARGS[@]}"
 wait_tcp "${SUBSCRIBE_ADDR}" || die "event-subscribe did not open ${SUBSCRIBE_ADDR}"
 
@@ -297,7 +283,7 @@ GW_ARGS=(
     --auth-token-file "${TOKEN_FILE}"
     --deployment-id "${DEPLOYMENT_ID}"
 )
-if [ ${#GW_BUDGET[@]} -gt 0 ]; then GW_ARGS+=("${GW_BUDGET[@]}"); fi
+GW_ARGS+=("${GW_BUDGET[@]}")
 [ -n "${GAS_POOL_ACTOR}" ] && GW_ARGS+=(--gas-pool-actor "${GAS_POOL_ACTOR}")
 [ -n "${GW_CORS_ORIGIN}" ] && GW_ARGS+=(--cors-origin "${GW_CORS_ORIGIN}")
 GW_ARGS+=(--l2-chain-id "${L2_CHAIN_ID}")   # required (validated at manifest parse)
