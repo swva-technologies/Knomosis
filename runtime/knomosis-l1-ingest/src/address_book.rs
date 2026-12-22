@@ -18,7 +18,7 @@
 //!
 //!   * [`AddressBook::lookup`] — read-only `O(log n)` forward
 //!     lookup.  Returns `None` for unknown addresses.
-//!   * [`AddressBook::assign`] — assigns `next_actor_id` to a
+//!   * [`AddressBook::try_assign`] — assigns `next_actor_id` to a
 //!     previously-unknown address, bumping the counter.
 //!     `O(log n)` insertion.
 //!
@@ -153,7 +153,7 @@ impl AddressBook {
         self.reverse.get(&id).copied()
     }
 
-    /// Errors surfaced by [`AddressBook::assign`].
+    /// Errors surfaced by [`AddressBook::try_assign`].
     ///
     /// `Overflow` fires if the book's monotone counter has
     /// reached `u64::MAX` and another fresh assignment is
@@ -177,23 +177,6 @@ impl AddressBook {
         self.reverse.insert(fresh, *addr);
         self.next_actor_id = next;
         Ok((fresh, true))
-    }
-
-    /// Convenience wrapper for [`Self::try_assign`] that panics
-    /// on overflow.  Preserved for code paths that prove
-    /// (statically or by precondition) that overflow cannot
-    /// occur — typically the cross-stack fixture generator and
-    /// replay code.
-    ///
-    /// Production callers (the watcher) MUST use `try_assign`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the book's monotone counter has reached
-    /// `u64::MAX`.
-    pub fn assign(&mut self, addr: &EthAddress) -> (ActorId, bool) {
-        self.try_assign(addr)
-            .expect("AddressBook::assign: monotone counter exhausted (next_actor_id == u64::MAX)")
     }
 
     /// The next actor id this book will issue.  Diagnostic only.
@@ -248,7 +231,7 @@ mod tests {
     fn first_assign_is_fresh() {
         let mut book = AddressBook::new();
         let addr = EthAddress::from_bytes(&[1u8; 20]).unwrap();
-        let (id, is_new) = book.assign(&addr);
+        let (id, is_new) = book.try_assign(&addr).unwrap();
         assert_eq!(id, 4);
         assert!(is_new);
         assert_eq!(book.len(), 1);
@@ -262,8 +245,8 @@ mod tests {
     fn second_assign_is_idempotent() {
         let mut book = AddressBook::new();
         let addr = EthAddress::from_bytes(&[1u8; 20]).unwrap();
-        let (id1, _) = book.assign(&addr);
-        let (id2, is_new) = book.assign(&addr);
+        let (id1, _) = book.try_assign(&addr).unwrap();
+        let (id2, is_new) = book.try_assign(&addr).unwrap();
         assert_eq!(id1, id2);
         assert!(!is_new);
         assert_eq!(book.len(), 1);
@@ -277,9 +260,9 @@ mod tests {
         let a = EthAddress::from_bytes(&[1u8; 20]).unwrap();
         let b = EthAddress::from_bytes(&[2u8; 20]).unwrap();
         let c = EthAddress::from_bytes(&[3u8; 20]).unwrap();
-        let (id_a, _) = book.assign(&a);
-        let (id_b, _) = book.assign(&b);
-        let (id_c, _) = book.assign(&c);
+        let (id_a, _) = book.try_assign(&a).unwrap();
+        let (id_b, _) = book.try_assign(&b).unwrap();
+        let (id_c, _) = book.try_assign(&c).unwrap();
         assert_eq!(id_a, 4);
         assert_eq!(id_b, 5);
         assert_eq!(id_c, 6);
@@ -291,7 +274,7 @@ mod tests {
     fn lookup_after_assign() {
         let mut book = AddressBook::new();
         let addr = EthAddress::from_bytes(&[0xabu8; 20]).unwrap();
-        let (id, _) = book.assign(&addr);
+        let (id, _) = book.try_assign(&addr).unwrap();
         assert_eq!(book.lookup(&addr), Some(id));
     }
 
@@ -300,7 +283,7 @@ mod tests {
     fn reverse_after_assign() {
         let mut book = AddressBook::new();
         let addr = EthAddress::from_bytes(&[0xab; 20]).unwrap();
-        let (id, _) = book.assign(&addr);
+        let (id, _) = book.try_assign(&addr).unwrap();
         assert_eq!(book.lookup_reverse(id), Some(addr));
     }
 
@@ -312,7 +295,7 @@ mod tests {
         assert_eq!(BRIDGE_ACTOR_ID, 0);
         let mut book = AddressBook::new();
         let addr = EthAddress::from_bytes(&[0u8; 20]).unwrap();
-        let (id, _) = book.assign(&addr);
+        let (id, _) = book.try_assign(&addr).unwrap();
         assert_ne!(
             id, BRIDGE_ACTOR_ID,
             "assign must never issue the bridge actor id"
@@ -350,7 +333,7 @@ mod tests {
         assert!(GAS_POOL_ACTOR_ID < genesis);
         assert!(SEQUENCER_ACTOR_ID < genesis);
         let addr = EthAddress::from_bytes(&[0xau8; 20]).unwrap();
-        let (id, _) = book.assign(&addr);
+        let (id, _) = book.try_assign(&addr).unwrap();
         assert_eq!(id, INITIAL_NEXT_ACTOR_ID);
         assert_ne!(id, BRIDGE_ACTOR_ID);
         assert_ne!(id, GAS_POOL_ACTOR_ID);
@@ -380,7 +363,7 @@ mod tests {
         let mut book = AddressBook::new();
         assert!(AMM_RESERVE_ACTOR_ID < book.next_actor_id());
         let addr = EthAddress::from_bytes(&[0xab; 20]).unwrap();
-        let (id, _) = book.assign(&addr);
+        let (id, _) = book.try_assign(&addr).unwrap();
         assert_ne!(id, AMM_RESERVE_ACTOR_ID);
         assert!(book.lookup_reverse(AMM_RESERVE_ACTOR_ID).is_none());
     }
@@ -406,7 +389,7 @@ mod tests {
         // Drive 64 distinct fresh registrations.
         for i in 0..64u8 {
             let addr = EthAddress::from_bytes(&[i.wrapping_add(1); 20]).unwrap();
-            let (id, is_new) = book.assign(&addr);
+            let (id, is_new) = book.try_assign(&addr).unwrap();
             assert!(is_new, "each distinct address is a fresh assignment");
             // The issued id is at or above the genesis floor ...
             assert!(
@@ -437,9 +420,9 @@ mod tests {
         let mut book = AddressBook::new();
         let a = EthAddress::from_bytes(&[1u8; 20]).unwrap();
         let b = EthAddress::from_bytes(&[2u8; 20]).unwrap();
-        let (id_a, _) = book.assign(&a);
+        let (id_a, _) = book.try_assign(&a).unwrap();
         assert_eq!(book.lookup(&a), Some(id_a));
-        let (id_b, _) = book.assign(&b);
+        let (id_b, _) = book.try_assign(&b).unwrap();
         // `a`'s id is unchanged.
         assert_eq!(book.lookup(&a), Some(id_a));
         // `b`'s id is fresh.
@@ -476,17 +459,6 @@ mod tests {
         assert!(book.lookup(&addr).is_none());
     }
 
-    /// `assign` (the panic-on-overflow shim) panics rather than
-    /// silently corrupting the book.
-    #[test]
-    #[should_panic(expected = "monotone counter exhausted")]
-    fn assign_panics_on_overflow() {
-        let mut book = AddressBook::new();
-        unsafe_inject_counter(&mut book, ActorId::MAX);
-        let addr = EthAddress::from_bytes(&[0xaa; 20]).unwrap();
-        let _ = book.assign(&addr);
-    }
-
     /// `try_assign` returning Err leaves the book unmutated —
     /// the post-rejection book passes the same invariant checks
     /// as a fresh book.
@@ -496,8 +468,8 @@ mod tests {
         // Pre-load with some valid assignments.
         let a = EthAddress::from_bytes(&[1u8; 20]).unwrap();
         let b = EthAddress::from_bytes(&[2u8; 20]).unwrap();
-        let (id_a, _) = book.assign(&a);
-        let (id_b, _) = book.assign(&b);
+        let (id_a, _) = book.try_assign(&a).unwrap();
+        let (id_b, _) = book.try_assign(&b).unwrap();
         assert_eq!(id_a, 4);
         assert_eq!(id_b, 5);
         // Now corrupt the counter.

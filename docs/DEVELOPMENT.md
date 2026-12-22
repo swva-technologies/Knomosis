@@ -91,7 +91,7 @@ source ~/.elan/env            # put lean/lake on PATH for the current shell
 
 ```bash
 lake test                                   # Lean — ~3 235 tests across 170 suites
-(cd runtime  && cargo test --workspace)     # Rust — ~2 483 tests across the 14-crate workspace
+(cd runtime  && cargo test --workspace)     # Rust — ~2 483 tests across the 13-crate workspace
 (cd solidity && forge test)                 # Solidity — ~920 tests across 65 suites
 ```
 
@@ -121,7 +121,7 @@ Solidity mirror (L1 contracts)          Rust mirror (host runtime)
 | `Deployments/` | Lean | Worked example deployments |
 | `Tools/` | Lean | Non-Lex audit binaries + shared `Tools.Common` library |
 | `Main.lean`, `Replay.lean`, `Tests.lean` | Lean | The `knomosis` CLI, the `knomosis-replay` audit binary, the `lake test` driver |
-| `runtime/` | Rust | 14-crate Cargo workspace (host runtime + crypto adaptors + observers + gateway), plus the separate nightly-only `fuzz/` workspace |
+| `runtime/` | Rust | 13-crate Cargo workspace (host runtime + crypto adaptors + observers + gateway), plus the separate nightly-only `fuzz/` workspace |
 | `solidity/` | Solidity | 11 contracts + 16 libraries + 7 interfaces (Foundry project) |
 | `scripts/` | Bash/Python | `setup.sh`, codemap regen, cross-stack orchestration, economic simulation |
 | `codemaps/` | JSON | Generated per-language navigation maps (a CI gate) |
@@ -445,10 +445,7 @@ Run these gates from `runtime/` before pushing any Rust change — they mirror
 cd runtime
 cargo fmt --all -- --check                              # style gate (run first)
 cargo build --workspace --all-targets --locked          # compile gate
-cargo test --workspace --locked                          # ~2 483 tests, 14 crates
-# Cross-stack fixture drift — CI runs this between test and clippy; required
-# whenever you touch the GP.6.1 fee-split encoder or its generator:
-cargo run --example gen_fee_split_fixtures --locked -- --check tests/cross-stack/l1_ingest_fee_split.cxsf
+cargo test --workspace --locked                          # ~2 483 tests, 13 crates
 cargo clippy --workspace --all-targets --locked -- -D warnings   # every lint is an error
 ```
 
@@ -467,10 +464,11 @@ Workspace conventions:
 - Centralised dependency versions live in `[workspace.dependencies]`; member
   crates reference them with `dependency.workspace = true`.
 
-The Rust CI workflow is **path-filtered** to `runtime/**` (plus one shared
-fixture), so Lean-only PRs do not trigger it. To regenerate a cross-stack
-fixture corpus, use the per-crate `examples/gen_*` generators (deterministic;
-commit the resulting `.cxsf` files) — see `runtime/README.md`.
+The Rust CI workflow is **path-filtered** to `runtime/**`, the Lean sources (its
+tests run the compiled `knomosis`) and the corpora Lean writes. To regenerate a cross-stack
+fixture corpus, run `lake test` with `KNOMOSIS_FIXTURES_OVERWRITE=1`, or
+`./scripts/verify_keccak_crossstack.sh` for the hash-dependent ones: see
+`runtime/tests/cross-stack/README.md`.
 
 Two further Rust lanes ride their own workflows rather than the
 `--workspace` gates:
@@ -1266,7 +1264,7 @@ knomosis/
 ├── Deployments/Examples/    worked example deployments
 ├── Tools/                   audit-binary libraries + Tools.Common
 ├── solidity/                Foundry L1 mirror (contracts, libs, interfaces, tests)
-├── runtime/                 Rust host-runtime Cargo workspace (14 crates
+├── runtime/                 Rust host-runtime Cargo workspace (13 crates
 │                            + the separate nightly-only fuzz/ workspace)
 ├── scripts/                 setup.sh, codemap regen, cross-stack scripts, econ sim
 ├── codemaps/                generated per-language navigation maps (CI gate)

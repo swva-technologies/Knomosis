@@ -22,8 +22,9 @@ import {CrossCheckFramework} from "./Framework.t.sol";
 ///         reconstructs BOTH from `(kind, fieldsHex, signer, nonce,
 ///         deploymentIdHex)` alone, so a transcoder that mis-parses
 ///         an offset, swaps an endianness, drops a field, or
-///         mis-assembles the envelope diverges on at least one of the
-///         30 entries covering every frozen kind 0..25.
+///         mis-assembles the envelope diverges on at least one entry.
+///         The corpus holds hand-written rows and generated ones of
+///         every live kind, drawn over the whole width of each field.
 ///
 ///         Hash-INDEPENDENT: the corpus pins bytes, not digests —
 ///         `SignInput.signingDigest` is `keccak256` of the pinned
@@ -34,7 +35,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         "test/CrossCheck/fixtures/signing_input.json";
 
     /// The corpus schema this suite is written against.
-    string internal constant IDENTIFIER = "knomosis-faultproof/signing-input/v1";
+    string internal constant IDENTIFIER = "knomosis-faultproof/signing-input/v2";
 
     /// Exposes the library's revert paths to `vm.expectRevert` via an
     /// external call boundary.

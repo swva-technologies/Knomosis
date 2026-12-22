@@ -5977,11 +5977,10 @@ verdicts match byte-for-byte.
 `docs/dev_history/ethereum_integration_plan.md` §10 and §11, the
 cross-stack scope is expandable:
 
-  * Workstream RH-A's Rust crypto-adaptor cross-stack corpus
-    (`runtime/tests/cross-stack/ecdsa_secp256k1.cxsf`,
-    `runtime/tests/cross-stack/keccak256.cxsf`) ratifies the
-    Lean ↔ Rust agreement for the `Verify` / `hashBytes`
-    swap-points.
+  * The two crypto adaptors answer to published vectors, not to a
+    corpus this project writes: Project Wycheproof for `Verify` and
+    the Keccak team's known answers for `hashBytes`
+    (`runtime/tests/cross-stack/README.md`).
   * Workstream-F.4 property-based test extension scopes Lean
     `Plausible` fuzzing into the same corpus pipeline.
   * Workstream-F.3 testnet acceptance dry-run

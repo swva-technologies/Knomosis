@@ -591,12 +591,8 @@ fn kernel_panic_does_not_stall_host() {
     join_server(stop, handle);
 }
 
-/// Cross-stack-style: a binary fixture corpus of `(payload bytes,
-/// expected verdict byte)` records can be replayed against the
-/// host with a configurable `MockKernel`.  This test demonstrates
-/// the pattern; the production cross-stack corpus lives at
-/// `runtime/tests/cross-stack/knomosis_host.cxsf` (added in a follow-up
-/// PR once the Lean reference verdict generator is wired).
+/// Each verdict the kernel returns for a payload reaches the client that
+/// sent it.
 #[test]
 fn fixture_replay_pattern() {
     // Hand-coded fixture: three (payload, verdict) records.

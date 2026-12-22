@@ -5,15 +5,8 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! Known-vector cross-stack tests for `knomosis-verify-secp256k1`.
-//!
-//! These tests cover well-known reference vectors from external
-//! sources (Ethereum / SEC1 examples) and act as a third-party
-//! cross-check against the in-repo fixture corpus.  The corpus
-//! (`runtime/tests/cross-stack/ecdsa_secp256k1.cxsf`) is generated
-//! by `examples/gen_ecdsa_fixtures.rs`; the tests here are
-//! independent of that generator so a regression in the generator
-//! cannot silently mask a regression in the verifier.
+//! Hand-written vectors for `knomosis-verify-secp256k1`, beside the
+//! published ones in `tests/wycheproof.rs`.
 
 use hex::FromHex;
 use knomosis_verify_secp256k1::verify;
@@ -28,8 +21,7 @@ fn hex_to_array<const N: usize>(s: &str) -> [u8; N] {
 
 /// SEC1-style worked example.  This is a known-good (pk, msg, sig)
 /// triple produced by `k256` at test-vector generation time with a
-/// fixed secret key.  Re-derived independently so the test does
-/// not depend on the `gen_ecdsa_fixtures` example's output.
+/// fixed secret key.
 ///
 /// Provenance: signing the message
 /// `0x0000000000000000000000000000000000000000000000000000000000000001`

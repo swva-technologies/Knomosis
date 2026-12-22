@@ -790,7 +790,7 @@ mod tests {
     /// for each of the three `(ptr, len)` pairs independently —
     /// instead of dereferencing.  (The positive control that
     /// well-formed calls reach the verifier and return `1` on valid
-    /// signatures is the `tests/cross_stack.rs` corpus.)
+    /// signatures is `tests/wycheproof.rs`.)
     #[test]
     #[allow(unsafe_code)] // exercises the raw C-ABI guard itself
     fn raw_null_pointer_inputs_rejected() {

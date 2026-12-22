@@ -70,8 +70,8 @@
 //!     `build.rs`); the symbols are exported by the
 //!     `c/lean_shim.c` shim.
 //!   * **`staticlib`** — for static-link integration tests.
-//!   * **`rlib`** — consumed by Rust callers (the fixture
-//!     generator, future host crates).
+//!   * **`rlib`** — consumed by Rust callers (tests,
+//!     future host crates).
 //!
 //! For Rust callers, the safe API surface is the [`keccak256`]
 //! function plus the streaming primitives in `hash`.

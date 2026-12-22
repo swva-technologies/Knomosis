@@ -7,15 +7,10 @@
 # Rust host-runtime workspace manifest.  Houses the stack specified
 # in `docs/dev_history/rust_host_runtime_plan.md` §2.2.  Each member
 # crate corresponds to one sub-workstream (RH-A through RH-G);
-# `knomosis-cross-stack` is a shared dev-only fixture loader (per §4
-# RH-H step 4); `knomosis-cli-common` is a shared runtime library.
+# `knomosis-cli-common` is a shared runtime library.
 #
 # Member-crate maturity (current landing — RH-E):
 #
-#   * `knomosis-cross-stack`        — fully implemented (the
-#                                  load-bearing fixture loader other
-#                                  crates dev-dep on for cross-stack
-#                                  equivalence).
 #   * `knomosis-cli-common`         — fully implemented (shared CLI /
 #                                  logging helpers).
 #   * `knomosis-verify-secp256k1`   — fully implemented (RH-A.1: ECDSA
@@ -72,7 +67,6 @@ resolver = "2"
 members = [
     "knomosis-amount",
     "knomosis-cli-common",
-    "knomosis-cross-stack",
     "knomosis-verify-secp256k1",
     "knomosis-hash-keccak256",
     "knomosis-host",
@@ -247,7 +241,6 @@ rusqlite = { version = "0.44", default-features = false, features = ["bundled", 
 # Workspace-internal crates (other members depend on these via the
 # `workspace = true` shorthand).
 knomosis-cli-common = { path = "knomosis-cli-common" }
-knomosis-cross-stack = { path = "knomosis-cross-stack" }
 knomosis-verify-secp256k1 = { path = "knomosis-verify-secp256k1" }
 
 # CI / release profile.  `lto = "thin"` keeps release builds reasonably

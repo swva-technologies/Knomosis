@@ -18,8 +18,7 @@
 //! the conventional path (`<repo>/.lake/build/bin/knomosis`).  If
 //! the binary is absent (e.g., a Rust-only CI run without a
 //! Lean toolchain), the test SKIPS with a clear message rather
-//! than failing.  This matches the existing knomosis-cross-stack
-//! crate's pattern.
+//! than failing.
 //!
 //! ## Why both mock + real tests
 //!

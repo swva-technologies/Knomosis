@@ -19,21 +19,11 @@
 //!
 //! ## The mathematical contract
 //!
-//! For every `IngestedEvent` `e` and `AddressBook` `b`:
-//!
-//! ```text
-//! let (b', maybe_unsigned) = ingest(&mut b, e, current_nonce);
-//! ```
-//!
-//! must match the Lean side's
-//!
-//! ```text
-//! let (b', maybe_unsigned) := Bridge.Ingest.ingest b current_nonce e
-//! ```
-//!
-//! **byte-by-byte after CBE encoding**.  The cross-stack
-//! `FixtureKind::L1Ingest` corpus enforces this contract for the
-//! variants the ingestor actually emits.
+//! For every `IngestedEvent` and `AddressBook`, [`preview_ingest`]
+//! followed by [`commit_assignment`] yields the action (byte for byte
+//! after CBE encoding) and the address book that Lean's
+//! `Bridge.Ingest.ingest` yields.  `tests/lean_ingest.rs` replays the
+//! Lean-authored corpus `l1_ingest.json` against this pair.
 //!
 //! ## The 3 cases
 //!
@@ -41,7 +31,7 @@
 //!
 //!   1. **First-time registration** (event is RegisteredECDSA;
 //!      address book has no prior mapping):
-//!      - Assign a fresh `ActorId` via `AddressBook::assign`.
+//!      - Assign a fresh `ActorId` via `AddressBook::try_assign`.
 //!      - Emit `Action::RegisterIdentity { actor: fresh_id, pk }`.
 //!   2. **Rotation** (event is RegisteredECDSA; address book has
 //!      a prior mapping):
@@ -62,8 +52,8 @@
 //! so the Lean-mirror contract above is untouched when the watcher's
 //! `materialise_deposits` flag is off (the default; fail-closed).
 //! The emitted deposit `Action`s themselves ARE Lean-pinned — their
-//! CBE bytes ride the same `encoding::encode_action` the cross-stack
-//! corpus verifies against `Encoding.Action.encode` for tags 13/19.
+//! CBE bytes ride the same `encoding::encode_action` that
+//! `tests/lean_encoders.rs` verifies against `Encoding.Action.encode` for tags 13/19.
 //! Lean's `Bridge.Ingest.ingest` docstring reserves exactly this
 //! translation for the deposit workstream; the Rust extension is
 //! that landing.
@@ -158,16 +148,13 @@ pub enum Translated {
 /// caller commits (via [`commit_assignment`]) only after
 /// successful submission to `knomosis-host`.
 ///
-/// This is the bug-fixing alternative to the previous
-/// `ingest(&mut book, ...)` API — that API mutated the book
-/// eagerly, which left the book in a half-updated state if
-/// submission failed.  On retry (in-memory or after restart),
-/// the watcher would emit `ReplaceKey` instead of
-/// `RegisterIdentity`, silently corrupting the L2 identity
+/// The book is left alone because a submission can fail: a book already
+/// holding the assignment would turn the retry into a `ReplaceKey`
+/// instead of a `RegisterIdentity`, silently corrupting the L2 identity
 /// stream.
 ///
 /// Matches Lean's `Bridge.Ingest.ingest` byte-for-byte under
-/// CBE encoding (verified by the cross-stack fixture corpus).
+/// CBE encoding (`tests/lean_ingest.rs`).
 pub fn preview_ingest(
     book: &AddressBook,
     event: &IngestedEvent,
@@ -464,50 +451,6 @@ pub fn commit_assignment(
     Ok(assigned)
 }
 
-/// **Deprecated** eager-mutation translation, retained for the
-/// fixture-generation example and for cross-stack regression
-/// tests that build the corpus from scratch.  Production code
-/// must use [`preview_ingest`] + [`commit_assignment`] to avoid
-/// the state-corruption bug documented on `preview_ingest`.
-///
-/// Matches Lean's `Bridge.Ingest.ingest` byte-for-byte under
-/// CBE encoding (verified by the cross-stack fixture corpus).
-///
-/// # Panics
-///
-/// Panics if the address-book commit fails with `Overflow`
-/// (counter reached `u64::MAX`).  This is unreachable on any
-/// realistic input — the cross-stack fixtures use at most ~16
-/// addresses, well below the bound — but the panic is louder
-/// than silently swallowing the error.  Production callers
-/// MUST use `preview_ingest` + `commit_assignment` which
-/// returns `Result` instead.
-pub fn ingest(
-    book: &mut AddressBook,
-    event: &IngestedEvent,
-    current_nonce: Nonce,
-) -> Option<UnsignedAction> {
-    match preview_ingest(book, event, current_nonce) {
-        Translated::NoAction => None,
-        Translated::Emit(action) => Some(action),
-        Translated::EmitWithAssignment {
-            action,
-            address,
-            new_actor_id,
-        } => {
-            // Panic on commit error — unreachable for the
-            // controlled inputs `ingest` is used with (tests,
-            // fixture generator).  The previous `let _ =`
-            // pattern silently swallowed `Overflow` and
-            // `ExpectedIdMismatch`, which would have hidden
-            // bugs.
-            commit_assignment(book, &address, new_actor_id)
-                .expect("ingest: address-book commit failed");
-            Some(action)
-        }
-    }
-}
-
 /// Common path for `RegisteredECDSA` events.  Looks up the address; if unknown,
 /// PREVIEWS a fresh-id assignment without mutating; if known,
 /// emits `ReplaceKey` (no mutation needed).
@@ -564,11 +507,31 @@ pub enum TranslationError {
 
 #[cfg(test)]
 mod tests {
-    use super::{ingest, UnsignedAction};
-    use crate::action::Amount;
-    use crate::action::{Action, EthAddress};
+    use super::{commit_assignment, preview_ingest, Translated, UnsignedAction};
+    use crate::action::{Action, Amount, EthAddress, Nonce};
     use crate::address_book::{AddressBook, BRIDGE_ACTOR_ID};
     use crate::events::IngestedEvent;
+
+    /// Translate and commit, as the watcher does after a submission the
+    /// host accepts.
+    fn ingest(
+        book: &mut AddressBook,
+        event: &IngestedEvent,
+        nonce: Nonce,
+    ) -> Option<UnsignedAction> {
+        match preview_ingest(book, event, nonce) {
+            Translated::NoAction => None,
+            Translated::Emit(action) => Some(action),
+            Translated::EmitWithAssignment {
+                action,
+                address,
+                new_actor_id,
+            } => {
+                commit_assignment(book, &address, new_actor_id).unwrap();
+                Some(action)
+            }
+        }
+    }
 
     /// First-time `RegisteredECDSA` emits `RegisterIdentity` with
     /// a fresh actor id.
@@ -1032,9 +995,7 @@ mod tests {
 
     // ---- SB.9 deposit materialisation ----
 
-    use super::{
-        amount_from_be_bytes, deposit_id_from_receipt, preview_ingest_materialising, Translated,
-    };
+    use super::{amount_from_be_bytes, deposit_id_from_receipt, preview_ingest_materialising};
     use crate::address_book::GAS_POOL_ACTOR_ID;
 
     /// A 32-byte big-endian amount holding `v` in the low 16 bytes.

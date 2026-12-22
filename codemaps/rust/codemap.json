@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "85741f824067e7fef10ceec229e8a24617ac9e093c8b50316a09a8de1174b6c0"
+    "source_digest": "f80cedaf760ce547673576d2193d818b7f0e1ae1ecb1fa9364e268ae7c6133fc"
   },
   "summary": {
-    "module_count": 197,
-    "declaration_count": 6162
+    "module_count": 188,
+    "declaration_count": 5971
   },
   "modules": [
     {
@@ -32,6 +32,7 @@
           "name": "FuzzLog",
           "line": 32,
           "called": [
+            "address",
             "block_number"
           ]
         },
@@ -45,6 +46,7 @@
             "FuzzLog",
             "RawLog",
             "_",
+            "address",
             "block_number",
             "decode_event",
             "get",
@@ -953,8 +955,7 @@
           "name": "ParseError",
           "line": 223,
           "called": [
-            "error",
-            "kind"
+            "error"
           ]
         },
         {
@@ -1005,7 +1006,6 @@
           "called": [
             "ParseError",
             "_",
-            "kind",
             "parse"
           ]
         },
@@ -1017,7 +1017,6 @@
             "ParseError",
             "_",
             "hex",
-            "kind",
             "parse"
           ]
         },
@@ -1028,7 +1027,6 @@
           "called": [
             "ParseError",
             "_",
-            "kind",
             "parse"
           ]
         },
@@ -1039,7 +1037,6 @@
           "called": [
             "ParseError",
             "_",
-            "kind",
             "parse"
           ]
         },
@@ -1055,6 +1052,7 @@
             "addr",
             "parse",
             "path",
+            "rest",
             "unix"
           ]
         },
@@ -2332,7 +2330,9 @@
           "kind": "enum",
           "name": "BenchmarkRunError",
           "line": 122,
-          "called": []
+          "called": [
+            "Run"
+          ]
         },
         {
           "kind": "fn",
@@ -3466,7 +3466,6 @@
             "Err",
             "ReadKind",
             "SubmissionError",
-            "kind",
             "len",
             "read"
           ]
@@ -4066,7 +4065,6 @@
             "flush",
             "handle",
             "header",
-            "kind",
             "len",
             "listener",
             "load",
@@ -4367,656 +4365,6 @@
           "called": [
             "locate_cross_stack_dir",
             "path"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "runtime::knomosis-cross-stack::src::lib",
-      "path": "runtime/knomosis-cross-stack/src/lib.rs",
-      "declaration_count": 59,
-      "declarations": [
-        {
-          "kind": "const",
-          "name": "MAGIC",
-          "line": 79,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "FORMAT_VERSION",
-          "line": 83,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "MAX_RECORD_BYTES",
-          "line": 92,
-          "called": []
-        },
-        {
-          "kind": "enum",
-          "name": "FixtureKind",
-          "line": 102,
-          "called": []
-        },
-        {
-          "kind": "impl",
-          "name": "FixtureKind",
-          "line": 143,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "from_tag",
-          "line": 154,
-          "called": [
-            "tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "to_tag",
-          "line": 169,
-          "called": []
-        },
-        {
-          "kind": "struct",
-          "name": "FixtureRecord",
-          "line": 186,
-          "called": []
-        },
-        {
-          "kind": "impl",
-          "name": "FixtureRecord",
-          "line": 194,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "new",
-          "line": 197,
-          "called": []
-        },
-        {
-          "kind": "struct",
-          "name": "FixtureFile",
-          "line": 208,
-          "called": [
-            "FixtureKind",
-            "FixtureRecord",
-            "kind",
-            "records"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "FixtureFile",
-          "line": 213,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "new",
-          "line": 216,
-          "called": [
-            "FixtureKind",
-            "kind",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "from_records",
-          "line": 225,
-          "called": [
-            "FixtureKind",
-            "FixtureRecord",
-            "kind",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "kind",
-          "line": 231,
-          "called": [
-            "FixtureKind"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "records",
-          "line": 237,
-          "called": [
-            "FixtureRecord"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "push",
-          "line": 242,
-          "called": [
-            "FixtureRecord",
-            "record",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "load",
-          "line": 247,
-          "called": [
-            "LoaderError",
-            "bytes",
-            "path",
-            "source"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "from_bytes",
-          "line": 265,
-          "called": [
-            "Err",
-            "FORMAT_VERSION",
-            "LoaderError",
-            "MAGIC",
-            "_",
-            "bytes",
-            "count",
-            "cursor",
-            "kind",
-            "len",
-            "min",
-            "push",
-            "read_record",
-            "read_u32_be_at",
-            "record",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "to_bytes",
-          "line": 330,
-          "called": [
-            "FORMAT_VERSION",
-            "MAGIC",
-            "iter",
-            "kind",
-            "len",
-            "r",
-            "record",
-            "records",
-            "saturating_add",
-            "to_be_bytes",
-            "to_tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "write_to",
-          "line": 365,
-          "called": [
-            "LoaderError",
-            "flush",
-            "path",
-            "source",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "read_u32_be_at",
-          "line": 395,
-          "called": [
-            "bytes",
-            "checked_add",
-            "get",
-            "next",
-            "offset",
-            "ok"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "read_record",
-          "line": 404,
-          "called": [
-            "Err",
-            "FixtureRecord",
-            "LoaderError",
-            "MAX_RECORD_BYTES",
-            "_",
-            "bytes",
-            "checked_add",
-            "cursor",
-            "len",
-            "read_u32_be_at",
-            "to_vec"
-          ]
-        },
-        {
-          "kind": "enum",
-          "name": "LoaderError",
-          "line": 476,
-          "called": [
-            "MAGIC",
-            "count",
-            "error",
-            "path",
-            "source"
-          ]
-        },
-        {
-          "kind": "mod",
-          "name": "tests",
-          "line": 548,
-          "called": [
-            "FORMAT_VERSION",
-            "FixtureFile",
-            "FixtureKind",
-            "FixtureRecord",
-            "LoaderError",
-            "MAGIC",
-            "MAX_RECORD_BYTES"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "sample_records",
-          "line": 554,
-          "called": [
-            "FixtureRecord",
-            "to_vec"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "roundtrip_preserves_records",
-          "line": 564,
-          "called": [
-            "bytes",
-            "sample_records",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "roundtrip_via_disk",
-          "line": 573,
-          "called": [
-            "path",
-            "sample_records",
-            "write_to"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "empty_fixture_roundtrips",
-          "line": 584,
-          "called": [
-            "bytes",
-            "kind",
-            "len",
-            "records",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "custom_kind_roundtrips",
-          "line": 594,
-          "called": [
-            "bytes",
-            "kind",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "format_version_is_in_header",
-          "line": 606,
-          "called": [
-            "FORMAT_VERSION",
-            "bytes",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "rejects_truncated_header",
-          "line": 615,
-          "called": [
-            "Err"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "rejects_bad_magic",
-          "line": 625,
-          "called": [
-            "Err",
-            "bytes",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "rejects_unsupported_version",
-          "line": 638,
-          "called": [
-            "Err",
-            "bytes",
-            "to_be_bytes",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "rejects_truncated_input_payload",
-          "line": 653,
-          "called": [
-            "Err",
-            "FORMAT_VERSION",
-            "MAGIC",
-            "bytes",
-            "to_be_bytes",
-            "to_tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "rejects_truncated_input_length_prefix",
-          "line": 676,
-          "called": [
-            "Err",
-            "FORMAT_VERSION",
-            "MAGIC",
-            "bytes",
-            "to_be_bytes",
-            "to_tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "rejects_truncated_expected_length_prefix",
-          "line": 701,
-          "called": [
-            "Err",
-            "FORMAT_VERSION",
-            "MAGIC",
-            "bytes",
-            "to_be_bytes",
-            "to_tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "rejects_truncated_expected_payload",
-          "line": 725,
-          "called": [
-            "Err",
-            "FORMAT_VERSION",
-            "MAGIC",
-            "bytes",
-            "to_be_bytes",
-            "to_tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "rejects_oversize_input_record",
-          "line": 748,
-          "called": [
-            "Err",
-            "FORMAT_VERSION",
-            "MAGIC",
-            "MAX_RECORD_BYTES",
-            "bytes",
-            "to_be_bytes",
-            "to_tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "rejects_oversize_expected_record",
-          "line": 775,
-          "called": [
-            "Err",
-            "FORMAT_VERSION",
-            "MAGIC",
-            "MAX_RECORD_BYTES",
-            "bytes",
-            "to_be_bytes",
-            "to_tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "rejects_trailing_bytes",
-          "line": 801,
-          "called": [
-            "Err",
-            "bytes",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "kind_tag_roundtrips",
-          "line": 813,
-          "called": [
-            "kind",
-            "to_tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "l1_ingest_fee_split_tag_is_six_and_distinct",
-          "line": 836,
-          "called": [
-            "len",
-            "to_tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "l1_ingest_bold_tag_is_seven_and_distinct",
-          "line": 858,
-          "called": [
-            "len",
-            "to_tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "retired_amm_swap_tag_eight_is_a_hole",
-          "line": 887,
-          "called": [
-            "to_tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "push_appends_in_order",
-          "line": 894,
-          "called": [
-            "fixture",
-            "len",
-            "push",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "zero_length_record_roundtrips",
-          "line": 906,
-          "called": [
-            "bytes",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "load_missing_file_returns_io_error",
-          "line": 918,
-          "called": [
-            "Err",
-            "path"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "encoding_is_deterministic",
-          "line": 932,
-          "called": [
-            "sample_records",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "any_truncation_returns_typed_error",
-          "line": 945,
-          "called": [
-            "len",
-            "sample_records",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "single_bit_flips_in_lengths_are_safe",
-          "line": 963,
-          "called": [
-            "_",
-            "bytes",
-            "clone",
-            "len",
-            "min",
-            "sample_records",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "varied_size_records_roundtrip",
-          "line": 982,
-          "called": [
-            "records",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "record_bytes_are_byte_identical",
-          "line": 1000,
-          "called": [
-            "clone",
-            "push",
-            "record",
-            "records",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "published_constants",
-          "line": 1024,
-          "called": [
-            "FORMAT_VERSION",
-            "MAGIC",
-            "MAX_RECORD_BYTES"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "huge_count_rejected_without_oom",
-          "line": 1037,
-          "called": [
-            "Err",
-            "FORMAT_VERSION",
-            "MAGIC",
-            "bytes",
-            "to_be_bytes",
-            "to_tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "record_order_preserved",
-          "line": 1064,
-          "called": [
-            "records",
-            "to_bytes",
-            "to_vec"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "loader_error_is_send_sync",
-          "line": 1084,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "assert_send_sync",
-          "line": 1085,
-          "called": [
-            "LoaderError"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "magic_is_four_bytes",
-          "line": 1093,
-          "called": [
-            "MAGIC",
-            "len"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "runtime::knomosis-cross-stack::tests::integration",
-      "path": "runtime/knomosis-cross-stack/tests/integration.rs",
-      "declaration_count": 3,
-      "declarations": [
-        {
-          "kind": "fn",
-          "name": "simulated_hash",
-          "line": 21,
-          "called": [
-            "iter"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "downstream_crate_consumption_pattern",
-          "line": 32,
-          "called": [
-            "FixtureRecord",
-            "clone",
-            "fixture",
-            "iter",
-            "kind",
-            "len",
-            "record",
-            "records",
-            "simulated_hash",
-            "to_bytes",
-            "to_vec"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fixture_file_is_self_describing",
-          "line": 72,
-          "called": [
-            "kind",
-            "to_bytes"
           ]
         }
       ]
@@ -7370,7 +6718,6 @@
           "called": [
             "error",
             "from",
-            "kind",
             "max"
           ]
         },
@@ -7402,7 +6749,6 @@
             "KIND_SUBSCRIBE",
             "_",
             "header",
-            "kind",
             "read",
             "read_exact_or_truncated",
             "resume_from"
@@ -7480,7 +6826,6 @@
             "OutboundFrame",
             "_",
             "header",
-            "kind",
             "last_delivered_seq",
             "max",
             "min",
@@ -7639,7 +6984,6 @@
           "called": [
             "Err",
             "cursor",
-            "kind",
             "read_inbound"
           ]
         },
@@ -7904,7 +7248,6 @@
           "called": [
             "Err",
             "WouldBlockReader",
-            "kind",
             "read_inbound"
           ]
         },
@@ -8400,7 +7743,6 @@
             "error",
             "handle",
             "handle_connection",
-            "kind",
             "listener",
             "load",
             "min",
@@ -8516,7 +7858,6 @@
           "called": [
             "Err",
             "_",
-            "kind",
             "read",
             "stream"
           ]
@@ -10025,7 +9366,6 @@
           "name": "Entry",
           "line": 64,
           "called": [
-            "kind",
             "tag"
           ]
         },
@@ -10086,7 +9426,6 @@
           "called": [
             "bytes",
             "decode_hex",
-            "kind",
             "load_fixture",
             "peek_event_tag",
             "read",
@@ -10100,7 +9439,6 @@
           "called": [
             "bytes",
             "decode_hex",
-            "kind",
             "load_fixture",
             "name",
             "tag"
@@ -11892,6 +11230,7 @@
           "called": [
             "EthAddress",
             "RawLog",
+            "address",
             "block_number",
             "decode_event"
           ]
@@ -11903,6 +11242,7 @@
           "called": [
             "EthAddress",
             "RawLog",
+            "address",
             "block_number",
             "decode_event"
           ]
@@ -11999,6 +11339,7 @@
           "called": [
             "EthAddress",
             "RawLog",
+            "address",
             "block_number",
             "expect_data_len",
             "expect_topics"
@@ -12011,6 +11352,7 @@
           "called": [
             "EthAddress",
             "RawLog",
+            "address",
             "block_number",
             "decode_event",
             "event",
@@ -12027,6 +11369,7 @@
           "called": [
             "EthAddress",
             "RawLog",
+            "address",
             "block_number",
             "commit",
             "decode_event",
@@ -12045,6 +11388,7 @@
           "called": [
             "EthAddress",
             "RawLog",
+            "address",
             "block_number",
             "decode_event",
             "event",
@@ -12063,6 +11407,7 @@
           "called": [
             "EthAddress",
             "RawLog",
+            "address",
             "block_number",
             "decode_event",
             "event",
@@ -12081,6 +11426,7 @@
           "called": [
             "EthAddress",
             "RawLog",
+            "address",
             "block_number",
             "decode_event",
             "hash",
@@ -12097,6 +11443,7 @@
           "called": [
             "EthAddress",
             "RawLog",
+            "address",
             "block_number",
             "decode_event",
             "event",
@@ -12113,6 +11460,7 @@
           "called": [
             "EthAddress",
             "RawLog",
+            "address",
             "block_number",
             "decode_event",
             "hash",
@@ -12135,6 +11483,7 @@
           "called": [
             "EthAddress",
             "RawLog",
+            "address",
             "block_number",
             "decode_event",
             "hash"
@@ -12147,6 +11496,7 @@
           "called": [
             "EthAddress",
             "RawLog",
+            "address",
             "block_number",
             "decode_event",
             "hash"
@@ -13829,7 +13179,6 @@
             "push",
             "read",
             "recorded",
-            "split",
             "total"
           ]
         },
@@ -15115,6 +14464,7 @@
           "line": 2315,
           "called": [
             "RawLog",
+            "address",
             "block_number",
             "config",
             "fresh_observer",
@@ -19316,7 +18666,6 @@
             "len",
             "selector",
             "signature",
-            "split",
             "start"
           ]
         },
@@ -20145,6 +19494,7 @@
             "EthAddress",
             "RawLog",
             "WatcherConfig",
+            "address",
             "block_number",
             "events",
             "game_id",
@@ -20170,6 +19520,7 @@
             "EthAddress",
             "RawLog",
             "WatcherConfig",
+            "address",
             "block_number",
             "events",
             "hash",
@@ -20625,6 +19976,7 @@
             "EthAddress",
             "RawLog",
             "TopicHash",
+            "address",
             "block_number",
             "game_id",
             "hash",
@@ -20639,6 +19991,7 @@
             "EthAddress",
             "RawLog",
             "TopicHash",
+            "address",
             "block_number",
             "game_id",
             "hash",
@@ -21785,13 +21138,13 @@
         {
           "kind": "fn",
           "name": "locate_knomosis_binary",
-          "line": 40,
+          "line": 39,
           "called": []
         },
         {
           "kind": "fn",
           "name": "real_knomosis_replay_up_to_empty_log",
-          "line": 72,
+          "line": 71,
           "called": [
             "_",
             "bytes",
@@ -21807,7 +21160,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_replay_up_to_out_of_range",
-          "line": 132,
+          "line": 131,
           "called": [
             "commit",
             "commit_at",
@@ -21820,7 +21173,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_replay_up_to_missing_log",
-          "line": 154,
+          "line": 153,
           "called": [
             "_",
             "commit_at",
@@ -21833,7 +21186,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_replay_up_to_deterministic",
-          "line": 173,
+          "line": 172,
           "called": [
             "commit_at",
             "locate_knomosis_binary",
@@ -21877,7 +21230,6 @@
             "clone",
             "handle",
             "handle_request",
-            "kind",
             "listener",
             "load",
             "local_addr",
@@ -21937,7 +21289,8 @@
           "line": 131,
           "called": [
             "ok",
-            "parse"
+            "parse",
+            "rest"
           ]
         },
         {
@@ -23163,7 +22516,8 @@
           "called": [
             "EXEMPT_PATHS",
             "_",
-            "is_empty"
+            "is_empty",
+            "rest"
           ]
         },
         {
@@ -24119,8 +23473,7 @@
             "is_empty",
             "is_valid_origin",
             "ok",
-            "push",
-            "split"
+            "push"
           ]
         },
         {
@@ -24721,9 +24074,7 @@
           "kind": "fn",
           "name": "parse",
           "line": 72,
-          "called": [
-            "split"
-          ]
+          "called": []
         },
         {
           "kind": "fn",
@@ -25579,7 +24930,6 @@
           "name": "one_u64",
           "line": 387,
           "called": [
-            "kind",
             "to_be_bytes"
           ]
         },
@@ -25623,7 +24973,6 @@
             "_",
             "addr",
             "handle",
-            "kind",
             "listener",
             "load",
             "local_addr",
@@ -26167,7 +25516,6 @@
             "poll",
             "position",
             "record",
-            "records",
             "records_after",
             "ring",
             "start",
@@ -26786,7 +26134,6 @@
             "_",
             "addr",
             "handle",
-            "kind",
             "listener",
             "load",
             "local_addr",
@@ -27133,7 +26480,6 @@
             "capacity",
             "push",
             "rec",
-            "records",
             "ring"
           ]
         },
@@ -28123,9 +27469,7 @@
           "kind": "fn",
           "name": "is_timeout",
           "line": 278,
-          "called": [
-            "kind"
-          ]
+          "called": []
         },
         {
           "kind": "mod",
@@ -28177,7 +27521,6 @@
           "name": "one_u64",
           "line": 333,
           "called": [
-            "kind",
             "to_be_bytes"
           ]
         },
@@ -28223,7 +27566,6 @@
             "encode",
             "frame",
             "handle",
-            "kind",
             "listener",
             "load",
             "local_addr",
@@ -28393,7 +27735,6 @@
             "TcpListener",
             "_",
             "error",
-            "kind",
             "listener",
             "load",
             "min",
@@ -28838,7 +28179,6 @@
             "is_tchar",
             "next",
             "reject",
-            "split",
             "strip_eol"
           ]
         },
@@ -28890,8 +28230,7 @@
             "name",
             "parse",
             "reject",
-            "set_first",
-            "split"
+            "set_first"
           ]
         },
         {
@@ -28909,7 +28248,6 @@
             "RequestError",
             "_",
             "body",
-            "kind",
             "len",
             "min",
             "read",
@@ -29204,7 +28542,6 @@
           "line": 1554,
           "called": [
             "checked_sub",
-            "kind",
             "read"
           ]
         },
@@ -29253,7 +28590,6 @@
             "budget",
             "checked_sub",
             "iter",
-            "kind",
             "len",
             "push",
             "read"
@@ -29745,7 +29081,7 @@
             "parse",
             "path",
             "resource",
-            "split"
+            "rest"
           ]
         },
         {
@@ -29761,7 +29097,7 @@
             "pool",
             "query_param",
             "resource",
-            "split"
+            "rest"
           ]
         },
         {
@@ -29794,8 +29130,7 @@
           "name": "query_param",
           "line": 460,
           "called": [
-            "key",
-            "split"
+            "key"
           ]
         },
         {
@@ -29804,8 +29139,7 @@
           "line": 471,
           "called": [
             "is_empty",
-            "key",
-            "split"
+            "key"
           ]
         },
         {
@@ -30840,7 +30174,8 @@
             "is_empty",
             "len",
             "next_request_id",
-            "nonce"
+            "nonce",
+            "rest"
           ]
         },
         {
@@ -32287,7 +31622,6 @@
           "line": 164,
           "called": [
             "ResponseError",
-            "kind",
             "read_exact"
           ]
         },
@@ -32326,6 +31660,7 @@
             "encode",
             "push",
             "read_verdict_response",
+            "rest",
             "verdict"
           ]
         },
@@ -32452,7 +31787,6 @@
             "into_outcome",
             "next",
             "signed_action",
-            "split",
             "to_vec",
             "with_detail"
           ]
@@ -33043,9 +32377,7 @@
           "kind": "fn",
           "name": "is_timeout",
           "line": 238,
-          "called": [
-            "kind"
-          ]
+          "called": []
         },
         {
           "kind": "enum",
@@ -33121,7 +32453,6 @@
             "_",
             "addr",
             "handle",
-            "kind",
             "listener",
             "load",
             "local_addr",
@@ -33796,7 +33127,8 @@
           "line": 681,
           "called": [
             "CONTRACT_VERSION",
-            "is_empty"
+            "is_empty",
+            "rest"
           ]
         }
       ]
@@ -33832,7 +33164,6 @@
           "name": "Entry",
           "line": 63,
           "called": [
-            "kind",
             "tag"
           ]
         },
@@ -33901,7 +33232,6 @@
             "get",
             "insert",
             "iter",
-            "kind",
             "load_fixture",
             "render_event",
             "tag"
@@ -34155,7 +33485,8 @@
             "len",
             "next",
             "ok",
-            "parse"
+            "parse",
+            "rest"
           ]
         },
         {
@@ -34279,7 +33610,6 @@
             "encode",
             "flush",
             "handle",
-            "kind",
             "listener",
             "load",
             "local_addr",
@@ -34484,7 +33814,6 @@
             "addr",
             "frame",
             "handle",
-            "kind",
             "listener",
             "load",
             "local_addr",
@@ -34973,65 +34302,6 @@
       ]
     },
     {
-      "module": "runtime::knomosis-hash-keccak256::examples::gen_keccak256_fixtures",
-      "path": "runtime/knomosis-hash-keccak256/examples/gen_keccak256_fixtures.rs",
-      "declaration_count": 4,
-      "declarations": [
-        {
-          "kind": "fn",
-          "name": "main",
-          "line": 48,
-          "called": [
-            "Err",
-            "build_corpus",
-            "default_output_path",
-            "fixture",
-            "iter",
-            "keccak256",
-            "len",
-            "record",
-            "records",
-            "to_bytes",
-            "to_vec",
-            "write_to"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "default_output_path",
-          "line": 100,
-          "called": [
-            "push"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "build_corpus",
-          "line": 110,
-          "called": [
-            "FixtureRecord",
-            "_",
-            "len",
-            "make_record",
-            "push",
-            "records",
-            "state",
-            "to_vec"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "make_record",
-          "line": 198,
-          "called": [
-            "FixtureRecord",
-            "keccak256",
-            "to_vec"
-          ]
-        }
-      ]
-    },
-    {
       "module": "runtime::knomosis-hash-keccak256::src::hash",
       "path": "runtime/knomosis-hash-keccak256/src/hash.rs",
       "declaration_count": 39,
@@ -35461,60 +34731,6 @@
       ]
     },
     {
-      "module": "runtime::knomosis-hash-keccak256::tests::cross_stack",
-      "path": "runtime/knomosis-hash-keccak256/tests/cross_stack.rs",
-      "declaration_count": 4,
-      "declarations": [
-        {
-          "kind": "fn",
-          "name": "fixture_path",
-          "line": 18,
-          "called": [
-            "push"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fixture_file_loads",
-          "line": 28,
-          "called": [
-            "fixture",
-            "fixture_path",
-            "kind",
-            "len",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fixture_records_match_keccak256",
-          "line": 46,
-          "called": [
-            "fixture",
-            "fixture_path",
-            "iter",
-            "keccak256",
-            "len",
-            "record",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "all_records_have_32byte_digests",
-          "line": 72,
-          "called": [
-            "fixture",
-            "fixture_path",
-            "iter",
-            "len",
-            "record",
-            "records"
-          ]
-        }
-      ]
-    },
-    {
       "module": "runtime::knomosis-hash-keccak256::tests::integration",
       "path": "runtime/knomosis-hash-keccak256/tests/integration.rs",
       "declaration_count": 1,
@@ -35531,6 +34747,34 @@
       ]
     },
     {
+      "module": "runtime::knomosis-hash-keccak256::tests::keccak_kat",
+      "path": "runtime/knomosis-hash-keccak256/tests/keccak_kat.rs",
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "kind": "const",
+          "name": "KNOWN_ANSWERS",
+          "line": 16,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "published_answers_match",
+          "line": 19,
+          "called": [
+            "KNOWN_ANSWERS",
+            "count",
+            "is_empty",
+            "keccak256",
+            "key",
+            "len",
+            "next",
+            "parse"
+          ]
+        }
+      ]
+    },
+    {
       "module": "runtime::knomosis-hash-keccak256::tests::known_vectors",
       "path": "runtime/knomosis-hash-keccak256/tests/known_vectors.rs",
       "declaration_count": 11,
@@ -35538,7 +34782,7 @@
         {
           "kind": "fn",
           "name": "expect_keccak",
-          "line": 25,
+          "line": 19,
           "called": [
             "_",
             "keccak256",
@@ -35548,7 +34792,7 @@
         {
           "kind": "fn",
           "name": "empty_input",
-          "line": 39,
+          "line": 33,
           "called": [
             "expect_keccak"
           ]
@@ -35556,7 +34800,7 @@
         {
           "kind": "fn",
           "name": "abc",
-          "line": 48,
+          "line": 42,
           "called": [
             "expect_keccak"
           ]
@@ -35564,7 +34808,7 @@
         {
           "kind": "fn",
           "name": "fox_lowercase",
-          "line": 60,
+          "line": 54,
           "called": [
             "expect_keccak"
           ]
@@ -35572,7 +34816,7 @@
         {
           "kind": "fn",
           "name": "fox_capital",
-          "line": 73,
+          "line": 67,
           "called": [
             "expect_keccak"
           ]
@@ -35580,7 +34824,7 @@
         {
           "kind": "fn",
           "name": "zero32",
-          "line": 84,
+          "line": 78,
           "called": [
             "expect_keccak"
           ]
@@ -35588,7 +34832,7 @@
         {
           "kind": "fn",
           "name": "zero128",
-          "line": 93,
+          "line": 87,
           "called": [
             "expect_keccak"
           ]
@@ -35596,7 +34840,7 @@
         {
           "kind": "fn",
           "name": "zero_byte",
-          "line": 102,
+          "line": 96,
           "called": [
             "expect_keccak"
           ]
@@ -35604,7 +34848,7 @@
         {
           "kind": "fn",
           "name": "input_135_bytes",
-          "line": 113,
+          "line": 107,
           "called": [
             "keccak256",
             "knomosis_hash_keccak256_finalize",
@@ -35616,7 +34860,7 @@
         {
           "kind": "fn",
           "name": "input_136_bytes",
-          "line": 132,
+          "line": 126,
           "called": [
             "keccak256",
             "knomosis_hash_keccak256_finalize",
@@ -35627,7 +34871,7 @@
         {
           "kind": "fn",
           "name": "input_137_bytes",
-          "line": 153,
+          "line": 147,
           "called": [
             "iter",
             "keccak256",
@@ -36373,8 +35617,7 @@
             "parse",
             "parse_genesis_key",
             "push",
-            "scheduler",
-            "split"
+            "scheduler"
           ]
         },
         {
@@ -38984,7 +38227,6 @@
           "called": [
             "Err",
             "WouldBlockReader",
-            "kind",
             "read_frame"
           ]
         },
@@ -39942,7 +39184,6 @@
             "genesis_keys",
             "is_empty",
             "key",
-            "kind",
             "knomosis_binary",
             "lock",
             "log_path",
@@ -41272,7 +40513,6 @@
             "drop",
             "error",
             "handle",
-            "kind",
             "load",
             "max",
             "name",
@@ -41362,7 +40602,6 @@
             "flush",
             "handle",
             "handle_single_connection",
-            "kind",
             "load",
             "name",
             "ok",
@@ -41453,7 +40692,6 @@
             "error",
             "handle",
             "handle_tls_connection",
-            "kind",
             "load",
             "name",
             "saturating_add",
@@ -41572,7 +40810,6 @@
           "called": [
             "checked_sub",
             "idle_server_stream",
-            "kind",
             "read",
             "server"
           ]
@@ -41624,7 +40861,6 @@
           "line": 1275,
           "called": [
             "Err",
-            "kind",
             "path"
           ]
         },
@@ -41653,7 +40889,6 @@
             "flush",
             "handle",
             "handle_single_unix_connection",
-            "kind",
             "load",
             "name",
             "ok",
@@ -41678,7 +40913,6 @@
           "called": [
             "Err",
             "error",
-            "kind",
             "path"
           ]
         },
@@ -44544,7 +43778,7 @@
         {
           "kind": "fn",
           "name": "fixture_replay_pattern",
-          "line": 600,
+          "line": 596,
           "called": [
             "Verdict",
             "_",
@@ -44646,7 +43880,6 @@
           "called": [
             "Err",
             "_",
-            "kind",
             "path"
           ]
         },
@@ -46651,7 +45884,6 @@
           "called": [
             "error",
             "from",
-            "kind",
             "max",
             "read"
           ]
@@ -46736,7 +45968,6 @@
             "ServerFrame",
             "_",
             "head",
-            "kind",
             "last_delivered_seq",
             "max",
             "read",
@@ -46825,7 +46056,6 @@
           "line": 412,
           "called": [
             "contains",
-            "kind",
             "max",
             "read"
           ]
@@ -50083,7 +49313,6 @@
           "name": "Entry",
           "line": 57,
           "called": [
-            "kind",
             "tag"
           ]
         },
@@ -50145,7 +49374,6 @@
             "decode_event",
             "decode_hex",
             "encode_event",
-            "kind",
             "load_fixture",
             "tag"
           ]
@@ -50160,7 +49388,6 @@
             "decode_event",
             "decode_hex",
             "is_gas_pool_family",
-            "kind",
             "load_fixture",
             "resource",
             "signer",
@@ -50200,7 +49427,6 @@
           "name": "control_frame",
           "line": 67,
           "called": [
-            "kind",
             "push",
             "to_be_bytes"
           ]
@@ -51316,7 +50542,6 @@
           "name": "encode_control",
           "line": 65,
           "called": [
-            "kind",
             "push",
             "to_be_bytes"
           ]
@@ -51459,7 +50684,6 @@
             "bind_listener",
             "client",
             "frame",
-            "kind",
             "listener",
             "read_frame",
             "run_mock_server",
@@ -51530,151 +50754,6 @@
       ]
     },
     {
-      "module": "runtime::knomosis-l1-ingest::examples::gen_fee_split_fixtures",
-      "path": "runtime/knomosis-l1-ingest/examples/gen_fee_split_fixtures.rs",
-      "declaration_count": 8,
-      "declarations": [
-        {
-          "kind": "const",
-          "name": "RESOURCE_ID_ETH",
-          "line": 116,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "RESOURCE_ID_BOLD",
-          "line": 117,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "FIXED_RECIPIENT",
-          "line": 124,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "FIXED_POOL_ACTOR",
-          "line": 125,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "FIXED_DEPOSIT_ID",
-          "line": 126,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "main",
-          "line": 128,
-          "called": [
-            "Err",
-            "_",
-            "args",
-            "build_fixture",
-            "fixture",
-            "get",
-            "len",
-            "records",
-            "to_bytes",
-            "write_to"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "build_fixture",
-          "line": 204,
-          "called": [
-            "FIXED_DEPOSIT_ID",
-            "FIXED_POOL_ACTOR",
-            "FIXED_RECIPIENT",
-            "FeeSplitInput",
-            "FixtureFile",
-            "RESOURCE_ID_BOLD",
-            "RESOURCE_ID_ETH",
-            "fixture",
-            "push_entry"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "push_entry",
-          "line": 399,
-          "called": [
-            "FeeSplitInput",
-            "FixtureFile",
-            "action",
-            "encode_action",
-            "encode_fee_split_input",
-            "fixture",
-            "push",
-            "to_action"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "runtime::knomosis-l1-ingest::examples::gen_ingest_fixtures",
-      "path": "runtime/knomosis-l1-ingest/examples/gen_ingest_fixtures.rs",
-      "declaration_count": 3,
-      "declarations": [
-        {
-          "kind": "fn",
-          "name": "main",
-          "line": 46,
-          "called": [
-            "FixtureInput",
-            "actor",
-            "addr",
-            "address_book",
-            "amount",
-            "args",
-            "assign",
-            "block_number",
-            "clone",
-            "event",
-            "fixture",
-            "get",
-            "ingest",
-            "len",
-            "push",
-            "push_record",
-            "records",
-            "snapshot",
-            "write_to"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "snapshot",
-          "line": 312,
-          "called": [
-            "AddressBook",
-            "EthAddress",
-            "addr",
-            "id",
-            "lookup_reverse",
-            "next_actor_id",
-            "push"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "push_record",
-          "line": 330,
-          "called": [
-            "FixtureFile",
-            "FixtureInput",
-            "encode_expected",
-            "encode_input",
-            "fixture",
-            "push"
-          ]
-        }
-      ]
-    },
-    {
       "module": "runtime::knomosis-l1-ingest::src::action",
       "path": "runtime/knomosis-l1-ingest/src/action.rs",
       "declaration_count": 28,
@@ -51682,61 +50761,61 @@
         {
           "kind": "type",
           "name": "ActorId",
-          "line": 75,
+          "line": 74,
           "called": []
         },
         {
           "kind": "type",
           "name": "ResourceId",
-          "line": 79,
+          "line": 78,
           "called": []
         },
         {
           "kind": "type",
           "name": "Amount",
-          "line": 89,
+          "line": 88,
           "called": []
         },
         {
           "kind": "type",
           "name": "Nonce",
-          "line": 93,
+          "line": 92,
           "called": []
         },
         {
           "kind": "type",
           "name": "DepositId",
-          "line": 97,
+          "line": 96,
           "called": []
         },
         {
           "kind": "type",
           "name": "WithdrawalId",
-          "line": 101,
+          "line": 100,
           "called": []
         },
         {
           "kind": "struct",
           "name": "EthAddress",
-          "line": 110,
+          "line": 109,
           "called": []
         },
         {
           "kind": "impl",
           "name": "EthAddress",
-          "line": 112,
+          "line": 111,
           "called": []
         },
         {
           "kind": "const",
           "name": "ZERO",
-          "line": 114,
+          "line": 113,
           "called": []
         },
         {
           "kind": "fn",
           "name": "from_bytes",
-          "line": 119,
+          "line": 118,
           "called": [
             "bytes",
             "len"
@@ -51745,13 +50824,13 @@
         {
           "kind": "fn",
           "name": "as_bytes",
-          "line": 130,
+          "line": 129,
           "called": []
         },
         {
           "kind": "fn",
           "name": "to_hex",
-          "line": 137,
+          "line": 136,
           "called": [
             "hex_nibble",
             "push"
@@ -51760,19 +50839,19 @@
         {
           "kind": "struct",
           "name": "PublicKey",
-          "line": 154,
+          "line": 153,
           "called": []
         },
         {
           "kind": "impl",
           "name": "PublicKey",
-          "line": 156,
+          "line": 155,
           "called": []
         },
         {
           "kind": "fn",
           "name": "from_bytes",
-          "line": 159,
+          "line": 158,
           "called": [
             "bytes",
             "to_vec"
@@ -51781,13 +50860,13 @@
         {
           "kind": "fn",
           "name": "as_bytes",
-          "line": 165,
+          "line": 164,
           "called": []
         },
         {
           "kind": "enum",
           "name": "Action",
-          "line": 179,
+          "line": 178,
           "called": [
             "ActorId",
             "Amount",
@@ -51803,19 +50882,19 @@
         {
           "kind": "impl",
           "name": "Action",
-          "line": 423,
+          "line": 422,
           "called": []
         },
         {
           "kind": "fn",
           "name": "tag",
-          "line": 427,
+          "line": 426,
           "called": []
         },
         {
           "kind": "fn",
           "name": "hex_nibble",
-          "line": 455,
+          "line": 454,
           "called": [
             "_"
           ]
@@ -51823,7 +50902,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 464,
+          "line": 463,
           "called": [
             "Action",
             "EthAddress",
@@ -51833,7 +50912,7 @@
         {
           "kind": "fn",
           "name": "tags_match_lean_frozen_table",
-          "line": 470,
+          "line": 469,
           "called": [
             "actor",
             "amount",
@@ -51844,7 +50923,7 @@
         {
           "kind": "fn",
           "name": "gp_family_tags_pairwise_distinct",
-          "line": 628,
+          "line": 627,
           "called": [
             "len",
             "r",
@@ -51854,13 +50933,13 @@
         {
           "kind": "fn",
           "name": "eth_address_from_bytes_rejects_wrong_length",
-          "line": 664,
+          "line": 663,
           "called": []
         },
         {
           "kind": "fn",
           "name": "eth_address_roundtrip",
-          "line": 674,
+          "line": 673,
           "called": [
             "addr",
             "as_bytes"
@@ -51869,7 +50948,7 @@
         {
           "kind": "fn",
           "name": "eth_address_hex_format",
-          "line": 685,
+          "line": 684,
           "called": [
             "addr",
             "hex",
@@ -51880,7 +50959,7 @@
         {
           "kind": "fn",
           "name": "eth_address_zero",
-          "line": 701,
+          "line": 700,
           "called": [
             "as_bytes",
             "to_hex"
@@ -51889,7 +50968,7 @@
         {
           "kind": "fn",
           "name": "public_key_roundtrip",
-          "line": 708,
+          "line": 707,
           "called": [
             "as_bytes"
           ]
@@ -51899,7 +50978,7 @@
     {
       "module": "runtime::knomosis-l1-ingest::src::address_book",
       "path": "runtime/knomosis-l1-ingest/src/address_book.rs",
-      "declaration_count": 35,
+      "declaration_count": 33,
       "declarations": [
         {
           "kind": "struct",
@@ -52028,19 +51107,8 @@
         },
         {
           "kind": "fn",
-          "name": "assign",
-          "line": 193,
-          "called": [
-            "ActorId",
-            "EthAddress",
-            "addr",
-            "try_assign"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "next_actor_id",
-          "line": 200,
+          "line": 183,
           "called": [
             "ActorId"
           ]
@@ -52048,19 +51116,19 @@
         {
           "kind": "fn",
           "name": "len",
-          "line": 206,
+          "line": 189,
           "called": []
         },
         {
           "kind": "fn",
           "name": "is_empty",
-          "line": 212,
+          "line": 195,
           "called": []
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 218,
+          "line": 201,
           "called": [
             "AMM_RESERVE_ACTOR_ID",
             "ActorId",
@@ -52075,7 +51143,7 @@
         {
           "kind": "fn",
           "name": "new_book_is_empty",
-          "line": 228,
+          "line": 211,
           "called": [
             "INITIAL_NEXT_ACTOR_ID",
             "is_empty",
@@ -52086,7 +51154,7 @@
         {
           "kind": "fn",
           "name": "lookup_unknown_is_none",
-          "line": 237,
+          "line": 220,
           "called": [
             "addr",
             "lookup"
@@ -52095,77 +51163,77 @@
         {
           "kind": "fn",
           "name": "first_assign_is_fresh",
-          "line": 247,
+          "line": 230,
           "called": [
             "addr",
-            "assign",
             "id",
             "len",
-            "next_actor_id"
+            "next_actor_id",
+            "try_assign"
           ]
         },
         {
           "kind": "fn",
           "name": "second_assign_is_idempotent",
-          "line": 261,
+          "line": 244,
           "called": [
             "_",
             "addr",
-            "assign",
             "len",
-            "next_actor_id"
+            "next_actor_id",
+            "try_assign"
           ]
         },
         {
           "kind": "fn",
           "name": "distinct_addresses_get_distinct_ids",
-          "line": 274,
+          "line": 257,
           "called": [
             "_",
-            "assign",
-            "next_actor_id"
+            "next_actor_id",
+            "try_assign"
           ]
         },
         {
           "kind": "fn",
           "name": "lookup_after_assign",
-          "line": 290,
+          "line": 273,
           "called": [
             "_",
             "addr",
-            "assign",
             "id",
-            "lookup"
+            "lookup",
+            "try_assign"
           ]
         },
         {
           "kind": "fn",
           "name": "reverse_after_assign",
-          "line": 299,
+          "line": 282,
           "called": [
             "_",
             "addr",
-            "assign",
             "id",
-            "lookup_reverse"
+            "lookup_reverse",
+            "try_assign"
           ]
         },
         {
           "kind": "fn",
           "name": "bridge_actor_id_is_reserved",
-          "line": 310,
+          "line": 293,
           "called": [
             "BRIDGE_ACTOR_ID",
             "_",
             "addr",
-            "assign",
-            "id"
+            "id",
+            "try_assign"
           ]
         },
         {
           "kind": "fn",
           "name": "gas_pool_and_sequencer_ids_are_reserved",
-          "line": 332,
+          "line": 315,
           "called": [
             "BRIDGE_ACTOR_ID",
             "GAS_POOL_ACTOR_ID",
@@ -52173,16 +51241,16 @@
             "SEQUENCER_ACTOR_ID",
             "_",
             "addr",
-            "assign",
             "id",
             "lookup_reverse",
-            "next_actor_id"
+            "next_actor_id",
+            "try_assign"
           ]
         },
         {
           "kind": "fn",
           "name": "amm_reserve_id_is_reserved",
-          "line": 371,
+          "line": 354,
           "called": [
             "AMM_RESERVE_ACTOR_ID",
             "BRIDGE_ACTOR_ID",
@@ -52190,16 +51258,16 @@
             "SEQUENCER_ACTOR_ID",
             "_",
             "addr",
-            "assign",
             "id",
             "lookup_reverse",
-            "next_actor_id"
+            "next_actor_id",
+            "try_assign"
           ]
         },
         {
           "kind": "fn",
           "name": "assign_chain_never_issues_reserved_id",
-          "line": 396,
+          "line": 379,
           "called": [
             "AMM_RESERVE_ACTOR_ID",
             "BRIDGE_ACTOR_ID",
@@ -52207,28 +51275,28 @@
             "INITIAL_NEXT_ACTOR_ID",
             "SEQUENCER_ACTOR_ID",
             "addr",
-            "assign",
             "contains",
             "id",
             "lookup_reverse",
             "next_actor_id",
-            "r"
+            "r",
+            "try_assign"
           ]
         },
         {
           "kind": "fn",
           "name": "assign_preserves_other_addresses",
-          "line": 435,
+          "line": 418,
           "called": [
             "_",
-            "assign",
-            "lookup"
+            "lookup",
+            "try_assign"
           ]
         },
         {
           "kind": "fn",
           "name": "try_assign_rejects_overflow",
-          "line": 455,
+          "line": 438,
           "called": [
             "Err",
             "addr",
@@ -52240,22 +51308,10 @@
         },
         {
           "kind": "fn",
-          "name": "assign_panics_on_overflow",
-          "line": 482,
-          "called": [
-            "_",
-            "addr",
-            "assign",
-            "unsafe_inject_counter"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "try_assign_failure_does_not_corrupt_book",
-          "line": 493,
+          "line": 465,
           "called": [
             "_",
-            "assign",
             "lookup",
             "next_actor_id",
             "try_assign",
@@ -52265,7 +51321,7 @@
         {
           "kind": "fn",
           "name": "unsafe_inject_counter",
-          "line": 524,
+          "line": 496,
           "called": [
             "ActorId",
             "AddressBook",
@@ -53031,6 +52087,7 @@
           "called": [
             "EthAddress",
             "TopicHash",
+            "address",
             "block_number"
           ]
         },
@@ -53365,6 +52422,7 @@
           "called": [
             "Err",
             "RawLog",
+            "address",
             "block_number",
             "decode_event"
           ]
@@ -53375,6 +52433,7 @@
           "line": 991,
           "called": [
             "RawLog",
+            "address",
             "block_number",
             "decode_event"
           ]
@@ -53408,6 +52467,7 @@
           "called": [
             "RawLog",
             "actor",
+            "address",
             "block_number",
             "hash",
             "key",
@@ -53434,6 +52494,7 @@
           "called": [
             "Err",
             "RawLog",
+            "address",
             "block_number",
             "decode_event",
             "event",
@@ -53448,6 +52509,7 @@
             "RawLog",
             "_",
             "actor",
+            "address",
             "as_bytes",
             "block_number",
             "decode_event",
@@ -53461,6 +52523,7 @@
           "called": [
             "RawLog",
             "_",
+            "address",
             "amount",
             "as_bytes",
             "block_number",
@@ -53476,6 +52539,7 @@
           "called": [
             "RawLog",
             "_",
+            "address",
             "as_bytes",
             "block_number",
             "decode_event",
@@ -53489,6 +52553,7 @@
           "line": 1278,
           "called": [
             "RawLog",
+            "address",
             "block_number",
             "decode_event",
             "hash",
@@ -53502,6 +52567,7 @@
           "called": [
             "Err",
             "RawLog",
+            "address",
             "block_number",
             "decode_event",
             "event",
@@ -53514,6 +52580,7 @@
           "line": 1334,
           "called": [
             "RawLog",
+            "address",
             "block_number",
             "decode_event",
             "hash"
@@ -53526,6 +52593,7 @@
           "called": [
             "Err",
             "RawLog",
+            "address",
             "block_number",
             "decode_event",
             "event",
@@ -53539,6 +52607,7 @@
           "called": [
             "RawLog",
             "_",
+            "address",
             "as_bytes",
             "block_number",
             "decode_event",
@@ -53573,747 +52642,6 @@
           "called": [
             "actor",
             "block_number"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "runtime::knomosis-l1-ingest::src::fixture",
-      "path": "runtime/knomosis-l1-ingest/src/fixture.rs",
-      "declaration_count": 65,
-      "declarations": [
-        {
-          "kind": "const",
-          "name": "EVENT_TAG_REGISTERED_ECDSA",
-          "line": 71,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "EVENT_TAG_REVOKED",
-          "line": 72,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "EVENT_TAG_DEPOSIT_INITIATED",
-          "line": 73,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "EVENT_TAG_DEPOSIT_WITH_FEE",
-          "line": 74,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "EVENT_TAG_AMM_DISABLED",
-          "line": 75,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "MAX_DECODED_ADDRESS_BOOK_ENTRIES",
-          "line": 83,
-          "called": []
-        },
-        {
-          "kind": "enum",
-          "name": "FixtureError",
-          "line": 87,
-          "called": [
-            "error",
-            "offset",
-            "tag",
-            "total"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "FixtureInput",
-          "line": 122,
-          "called": [
-            "EthAddress",
-            "IngestedEvent",
-            "address_book",
-            "event"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "encode_input",
-          "line": 139,
-          "called": [
-            "EVENT_TAG_AMM_DISABLED",
-            "EVENT_TAG_DEPOSIT_INITIATED",
-            "EVENT_TAG_DEPOSIT_WITH_FEE",
-            "EVENT_TAG_REGISTERED_ECDSA",
-            "EVENT_TAG_REVOKED",
-            "FixtureError",
-            "FixtureInput",
-            "_",
-            "actor",
-            "addr",
-            "address_book",
-            "amount",
-            "as_bytes",
-            "block_number",
-            "event",
-            "id",
-            "len",
-            "push",
-            "to_be_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "decode_input",
-          "line": 262,
-          "called": [
-            "Err",
-            "EthAddress",
-            "FixtureError",
-            "FixtureInput",
-            "MAX_DECODED_ADDRESS_BOOK_ENTRIES",
-            "_",
-            "addr",
-            "address_book",
-            "bytes",
-            "cursor",
-            "decode_event",
-            "event",
-            "id",
-            "len",
-            "min",
-            "push",
-            "read_bytes",
-            "read_u128_be",
-            "read_u64_be",
-            "remaining",
-            "saturating_sub"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "decode_event",
-          "line": 307,
-          "called": [
-            "EVENT_TAG_AMM_DISABLED",
-            "EVENT_TAG_DEPOSIT_INITIATED",
-            "EVENT_TAG_DEPOSIT_WITH_FEE",
-            "EVENT_TAG_REGISTERED_ECDSA",
-            "EVENT_TAG_REVOKED",
-            "Err",
-            "EthAddress",
-            "FixtureError",
-            "IngestedEvent",
-            "_",
-            "actor",
-            "amount",
-            "block_number",
-            "bytes",
-            "cursor",
-            "get",
-            "offset",
-            "read_bytes",
-            "read_u32_be",
-            "read_u64_be",
-            "tag",
-            "to_vec"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "read_u32_be",
-          "line": 430,
-          "called": [
-            "FixtureError",
-            "bytes",
-            "cursor",
-            "read_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "read_u64_be",
-          "line": 437,
-          "called": [
-            "FixtureError",
-            "bytes",
-            "cursor",
-            "read_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "read_u128_be",
-          "line": 444,
-          "called": [
-            "FixtureError",
-            "bytes",
-            "cursor",
-            "read_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "read_bytes",
-          "line": 451,
-          "called": [
-            "Err",
-            "FixtureError",
-            "bytes",
-            "checked_add",
-            "cursor",
-            "end",
-            "len",
-            "offset",
-            "start"
-          ]
-        },
-        {
-          "kind": "enum",
-          "name": "FixtureExpected",
-          "line": 470,
-          "called": [
-            "nonce",
-            "signer"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "encode_expected",
-          "line": 494,
-          "called": [
-            "UnsignedAction",
-            "_",
-            "action",
-            "len",
-            "nonce",
-            "signer",
-            "to_be_bytes"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "FeeSplitInput",
-          "line": 573,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "MAX_BUDGET_PER_DEPOSIT",
-          "line": 598,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "FEE_SPLIT_INPUT_BYTES",
-          "line": 602,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "_",
-          "line": 610,
-          "called": [
-            "FEE_SPLIT_INPUT_BYTES"
-          ]
-        },
-        {
-          "kind": "impl",
-          "name": "FeeSplitInput",
-          "line": 615,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "split",
-          "line": 653,
-          "called": [
-            "MAX_BUDGET_PER_DEPOSIT",
-            "checked_mul",
-            "min",
-            "saturating_sub"
-          ]
-        },
-        {
-          "kind": "const",
-          "name": "MAX_ADMISSIBLE_FEE_BPS",
-          "line": 707,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "to_action",
-          "line": 732,
-          "called": [
-            "r",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "encode_fee_split_input",
-          "line": 764,
-          "called": [
-            "FEE_SPLIT_INPUT_BYTES",
-            "FeeSplitInput",
-            "len",
-            "to_be_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "decode_fee_split_input",
-          "line": 793,
-          "called": [
-            "Err",
-            "FEE_SPLIT_INPUT_BYTES",
-            "FeeSplitInput",
-            "FixtureError",
-            "bytes",
-            "len",
-            "offset",
-            "total"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "decode_expected",
-          "line": 840,
-          "called": [
-            "Err",
-            "FixtureError",
-            "FixtureExpected",
-            "bytes",
-            "cursor",
-            "len",
-            "nonce",
-            "offset",
-            "read_bytes",
-            "read_u128_be",
-            "read_u32_be",
-            "read_u64_be",
-            "signer",
-            "tag",
-            "to_vec"
-          ]
-        },
-        {
-          "kind": "mod",
-          "name": "tests",
-          "line": 867,
-          "called": [
-            "Action",
-            "EthAddress",
-            "FixtureError",
-            "FixtureExpected",
-            "FixtureInput",
-            "PublicKey",
-            "decode_expected",
-            "decode_input",
-            "encode_expected",
-            "encode_input"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "sample_registered_ecdsa",
-          "line": 877,
-          "called": [
-            "IngestedEvent",
-            "actor",
-            "block_number"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "registered_ecdsa_round_trip",
-          "line": 889,
-          "called": [
-            "FixtureInput",
-            "address_book",
-            "decode_input",
-            "encode_input",
-            "event",
-            "sample_registered_ecdsa"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "revoked_round_trip",
-          "line": 902,
-          "called": [
-            "FixtureInput",
-            "actor",
-            "address_book",
-            "block_number",
-            "decode_input",
-            "encode_input",
-            "event"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "deposit_initiated_round_trip",
-          "line": 923,
-          "called": [
-            "FixtureInput",
-            "address_book",
-            "amount",
-            "block_number",
-            "decode_input",
-            "encode_input",
-            "event"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "amm_disabled_roundtrip",
-          "line": 946,
-          "called": [
-            "FixtureInput",
-            "address_book",
-            "block_number",
-            "bytes",
-            "decode_input",
-            "encode_input",
-            "event"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "deposit_with_fee_round_trip",
-          "line": 966,
-          "called": [
-            "FixtureInput",
-            "address_book",
-            "block_number",
-            "decode_input",
-            "encode_input",
-            "event"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "truncated_input_returns_unexpected_end",
-          "line": 992,
-          "called": [
-            "Err",
-            "FixtureInput",
-            "address_book",
-            "decode_input",
-            "encode_input",
-            "event",
-            "len",
-            "sample_registered_ecdsa"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "unknown_event_tag_returns_error",
-          "line": 1008,
-          "called": [
-            "Err",
-            "bytes",
-            "decode_input",
-            "tag"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "expected_none_round_trip",
-          "line": 1018,
-          "called": [
-            "decode_expected",
-            "encode_expected"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "expected_some_round_trip",
-          "line": 1027,
-          "called": [
-            "UnsignedAction",
-            "_",
-            "action",
-            "actor",
-            "clone",
-            "decode_expected",
-            "encode_expected",
-            "nonce",
-            "signer"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "encoding_deterministic",
-          "line": 1059,
-          "called": [
-            "FixtureInput",
-            "address_book",
-            "encode_input",
-            "event",
-            "sample_registered_ecdsa"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "decode_input_rejects_huge_address_book_length",
-          "line": 1076,
-          "called": [
-            "Err",
-            "bytes",
-            "contains",
-            "decode_input",
-            "push",
-            "to_be_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "decode_input_rejects_at_threshold",
-          "line": 1103,
-          "called": [
-            "Err",
-            "_",
-            "bytes",
-            "decode_input",
-            "push",
-            "to_be_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "decode_input_accepts_at_threshold_but_fails_on_truncation",
-          "line": 1124,
-          "called": [
-            "Err",
-            "bytes",
-            "decode_input",
-            "push",
-            "to_be_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "sample_fee_split",
-          "line": 1145,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "encode_fee_split_input_length",
-          "line": 1160,
-          "called": [
-            "len",
-            "sample_fee_split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_input_round_trip",
-          "line": 1169,
-          "called": [
-            "sample_fee_split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_input_truncated_returns_unexpected_end",
-          "line": 1178,
-          "called": [
-            "Err",
-            "len",
-            "sample_fee_split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_input_oversized_returns_trailing_bytes",
-          "line": 1193,
-          "called": [
-            "Err",
-            "push",
-            "sample_fee_split",
-            "total"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_input_exact_length_decodes_cleanly",
-          "line": 1211,
-          "called": [
-            "len",
-            "sample_fee_split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_canonical_sample",
-          "line": 1225,
-          "called": [
-            "budget",
-            "pool",
-            "sample_fee_split",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_zero_fee",
-          "line": 1239,
-          "called": [
-            "budget",
-            "pool",
-            "sample_fee_split",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_max_fee_50_percent",
-          "line": 1253,
-          "called": [
-            "_",
-            "pool",
-            "sample_fee_split",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_residue_favours_user",
-          "line": 1268,
-          "called": [
-            "_",
-            "pool",
-            "sample_fee_split",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_budget_clamp",
-          "line": 1285,
-          "called": [
-            "_",
-            "budget",
-            "sample_fee_split",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_conservation_boundary",
-          "line": 1300,
-          "called": [
-            "_",
-            "pool",
-            "sample_fee_split",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_to_action_produces_correct_constructor",
-          "line": 1315,
-          "called": [
-            "_",
-            "action",
-            "r",
-            "sample_fee_split",
-            "split",
-            "to_action"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_to_action_rejects_oversized",
-          "line": 1346,
-          "called": [
-            "sample_fee_split",
-            "to_action"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_to_action_rejects_over_max_bps",
-          "line": 1366,
-          "called": [
-            "_",
-            "pool",
-            "split",
-            "to_action"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_overflow_path_rejects_without_panic",
-          "line": 1417,
-          "called": [
-            "_",
-            "budget",
-            "pool",
-            "split",
-            "to_action"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_encodable_boundary_is_exact_and_conserves",
-          "line": 1452,
-          "called": [
-            "budget",
-            "pool",
-            "split",
-            "to_action"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_resource_id_does_not_affect_arithmetic",
-          "line": 1481,
-          "called": [
-            "sample_fee_split",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "max_budget_per_deposit_constitutional_pin",
-          "line": 1497,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_input_decode_explicit_bytes",
-          "line": 1506,
-          "called": [
-            "bytes",
-            "len",
-            "to_be_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_input_encoding_deterministic",
-          "line": 1539,
-          "called": [
-            "sample_fee_split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_division_by_zero_yields_zero_like_lean",
-          "line": 1556,
-          "called": [
-            "_",
-            "budget",
-            "sample_fee_split",
-            "split"
           ]
         }
       ]
@@ -54441,7 +52769,6 @@
             "PRIVATE_KEY_LEN",
             "bytes",
             "check_key_file_permissions",
-            "kind",
             "len",
             "path",
             "read_exact",
@@ -54468,8 +52795,7 @@
             "_",
             "bytes",
             "len",
-            "to_byte",
-            "to_bytes"
+            "to_byte"
           ]
         },
         {
@@ -54742,120 +53068,114 @@
     {
       "module": "runtime::knomosis-l1-ingest::src::lib",
       "path": "runtime/knomosis-l1-ingest/src/lib.rs",
-      "declaration_count": 22,
+      "declaration_count": 21,
       "declarations": [
         {
           "kind": "mod",
           "name": "action",
-          "line": 159,
+          "line": 138,
           "called": []
         },
         {
           "kind": "mod",
           "name": "address_book",
-          "line": 160,
+          "line": 139,
           "called": []
         },
         {
           "kind": "mod",
           "name": "encoding",
-          "line": 161,
+          "line": 140,
           "called": []
         },
         {
           "kind": "mod",
           "name": "events",
-          "line": 162,
-          "called": []
-        },
-        {
-          "kind": "mod",
-          "name": "fixture",
-          "line": 163,
+          "line": 141,
           "called": []
         },
         {
           "kind": "mod",
           "name": "key",
-          "line": 164,
+          "line": 142,
           "called": []
         },
         {
           "kind": "mod",
           "name": "policy_table",
-          "line": 165,
+          "line": 143,
           "called": []
         },
         {
           "kind": "mod",
           "name": "receipt_verifier",
-          "line": 166,
+          "line": 144,
           "called": []
         },
         {
           "kind": "mod",
           "name": "reorg",
-          "line": 167,
+          "line": 145,
           "called": []
         },
         {
           "kind": "mod",
           "name": "sequencer_claim",
-          "line": 168,
+          "line": 146,
           "called": []
         },
         {
           "kind": "mod",
           "name": "source",
-          "line": 169,
+          "line": 147,
           "called": []
         },
         {
           "kind": "mod",
           "name": "state",
-          "line": 170,
+          "line": 148,
           "called": []
         },
         {
           "kind": "mod",
           "name": "submitter",
-          "line": 171,
+          "line": 149,
           "called": []
         },
         {
           "kind": "mod",
           "name": "translation",
-          "line": 172,
+          "line": 150,
           "called": []
         },
         {
           "kind": "mod",
           "name": "watcher",
-          "line": 173,
+          "line": 151,
           "called": []
         },
         {
           "kind": "const",
           "name": "CRATE_NAME",
-          "line": 176,
+          "line": 154,
           "called": []
         },
         {
           "kind": "const",
           "name": "INGEST_IDENTIFIER",
-          "line": 182,
+          "line": 160,
           "called": []
         },
         {
           "kind": "const",
           "name": "PROTOCOL_VERSION",
-          "line": 188,
+          "line": 166,
           "called": []
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 191,
+          "line": 169,
           "called": [
             "CRATE_NAME",
             "INGEST_IDENTIFIER",
@@ -54865,7 +53185,7 @@
         {
           "kind": "fn",
           "name": "crate_name_constant",
-          "line": 196,
+          "line": 174,
           "called": [
             "CRATE_NAME"
           ]
@@ -54873,7 +53193,7 @@
         {
           "kind": "fn",
           "name": "identifier_constant",
-          "line": 202,
+          "line": 180,
           "called": [
             "INGEST_IDENTIFIER"
           ]
@@ -54881,7 +53201,7 @@
         {
           "kind": "fn",
           "name": "protocol_version_constant",
-          "line": 208,
+          "line": 186,
           "called": [
             "PROTOCOL_VERSION"
           ]
@@ -55199,8 +53519,7 @@
           "name": "KindGrant",
           "line": 58,
           "called": [
-            "Amount",
-            "kind"
+            "Amount"
           ]
         },
         {
@@ -55363,7 +53682,6 @@
             "amount",
             "boolean",
             "count",
-            "kind",
             "option_uints",
             "push",
             "r",
@@ -55500,7 +53818,6 @@
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
-            "kind",
             "len",
             "push",
             "r",
@@ -55524,8 +53841,7 @@
             "Err",
             "PolicyTableError",
             "ascending",
-            "iter",
-            "kind"
+            "iter"
           ]
         },
         {
@@ -55634,7 +53950,6 @@
             "PolicyRule",
             "PolicyTable",
             "default",
-            "kind",
             "rule",
             "signer"
           ]
@@ -55671,7 +53986,6 @@
             "decode",
             "default",
             "encode",
-            "kind",
             "push",
             "rule",
             "sample"
@@ -57694,8 +56008,7 @@
           "line": 530,
           "called": [
             "name",
-            "next",
-            "split"
+            "next"
           ]
         },
         {
@@ -57853,6 +56166,7 @@
             "RawLog",
             "SourceError",
             "TopicHash",
+            "address",
             "as_str",
             "block_hash",
             "block_number",
@@ -58095,6 +56409,7 @@
           "called": [
             "BlockHeader",
             "RawLog",
+            "address",
             "block_number",
             "clone",
             "hash",
@@ -58111,6 +56426,7 @@
           "called": [
             "BlockHeader",
             "RawLog",
+            "address",
             "block_number",
             "hash",
             "insert",
@@ -58136,6 +56452,7 @@
           "called": [
             "BlockHeader",
             "RawLog",
+            "address",
             "block_number",
             "hash",
             "insert",
@@ -58194,6 +56511,7 @@
             "ActorId",
             "AddressAssignment",
             "HexBytes",
+            "address",
             "block_hash",
             "block_number",
             "default",
@@ -58207,7 +56525,8 @@
           "line": 214,
           "called": [
             "ActorId",
-            "HexBytes"
+            "HexBytes",
+            "address"
           ]
         },
         {
@@ -58355,6 +56674,7 @@
             "WatcherState",
             "_",
             "addr",
+            "address",
             "address_book",
             "block_hash",
             "block_number",
@@ -58453,6 +56773,7 @@
           "called": [
             "HexBytes",
             "StateRecord",
+            "address",
             "r"
           ]
         },
@@ -58478,6 +56799,7 @@
             "HexBytes",
             "_",
             "addr",
+            "address",
             "address_book",
             "append",
             "block_hash",
@@ -58500,6 +56822,7 @@
             "Err",
             "HexBytes",
             "_",
+            "address",
             "append",
             "contains",
             "path"
@@ -58513,6 +56836,7 @@
             "Err",
             "HexBytes",
             "_",
+            "address",
             "append",
             "contains",
             "path"
@@ -58527,6 +56851,7 @@
             "Err",
             "HexBytes",
             "_",
+            "address",
             "append",
             "block_hash",
             "contains",
@@ -58554,6 +56879,7 @@
           "called": [
             "HexBytes",
             "_",
+            "address",
             "address_book",
             "append",
             "len",
@@ -58666,6 +56992,7 @@
             "AddressAssignment",
             "HexBytes",
             "StateRecord",
+            "address",
             "block_hash",
             "contains",
             "next_nonce",
@@ -58693,6 +57020,7 @@
             "HexBytes",
             "_",
             "addr",
+            "address",
             "address_book",
             "append",
             "block_hash",
@@ -58711,6 +57039,7 @@
             "AddressAssignment",
             "HexBytes",
             "_",
+            "address",
             "address_book",
             "append",
             "block_hash",
@@ -58727,6 +57056,7 @@
           "called": [
             "Err",
             "HexBytes",
+            "address",
             "contains",
             "path"
           ]
@@ -58738,6 +57068,7 @@
           "called": [
             "Err",
             "HexBytes",
+            "address",
             "contains",
             "path"
           ]
@@ -58749,6 +57080,7 @@
           "called": [
             "HexBytes",
             "_",
+            "address",
             "address_book",
             "clone",
             "len",
@@ -58765,6 +57097,7 @@
             "Err",
             "HexBytes",
             "_",
+            "address",
             "append",
             "block_hash",
             "contains",
@@ -59520,7 +57853,7 @@
         {
           "kind": "struct",
           "name": "UnsignedAction",
-          "line": 105,
+          "line": 95,
           "called": [
             "Action",
             "ActorId",
@@ -59533,13 +57866,13 @@
         {
           "kind": "impl",
           "name": "UnsignedAction",
-          "line": 118,
+          "line": 108,
           "called": []
         },
         {
           "kind": "const",
           "name": "SIGNER",
-          "line": 121,
+          "line": 111,
           "called": [
             "ActorId",
             "BRIDGE_ACTOR_ID"
@@ -59548,18 +57881,19 @@
         {
           "kind": "enum",
           "name": "Translated",
-          "line": 127,
+          "line": 117,
           "called": [
             "ActorId",
             "EthAddress",
             "UnsignedAction",
-            "action"
+            "action",
+            "address"
           ]
         },
         {
           "kind": "fn",
           "name": "preview_ingest",
-          "line": 170,
+          "line": 157,
           "called": [
             "AddressBook",
             "IngestedEvent",
@@ -59573,13 +57907,13 @@
         {
           "kind": "enum",
           "name": "MaterialiseError",
-          "line": 227,
+          "line": 214,
           "called": []
         },
         {
           "kind": "fn",
           "name": "deposit_id_from_receipt",
-          "line": 245,
+          "line": 232,
           "called": [
             "DepositId"
           ]
@@ -59587,7 +57921,7 @@
         {
           "kind": "fn",
           "name": "amount_from_be_bytes",
-          "line": 269,
+          "line": 256,
           "called": [
             "_",
             "bytes"
@@ -59596,7 +57930,7 @@
         {
           "kind": "fn",
           "name": "preview_ingest_materialising",
-          "line": 300,
+          "line": 287,
           "called": [
             "AddressBook",
             "GAS_POOL_ACTOR_ID",
@@ -59616,7 +57950,7 @@
         {
           "kind": "fn",
           "name": "materialise_deposit_for",
-          "line": 372,
+          "line": 359,
           "called": [
             "Action",
             "ActorId",
@@ -59626,6 +57960,7 @@
             "Translated",
             "UnsignedAction",
             "action",
+            "address",
             "build",
             "lookup",
             "next_actor_id",
@@ -59636,7 +57971,7 @@
         {
           "kind": "enum",
           "name": "CommitError",
-          "line": 401,
+          "line": 388,
           "called": [
             "ActorId",
             "error"
@@ -59645,7 +57980,7 @@
         {
           "kind": "impl",
           "name": "From<crate::address_book::AssignError> for CommitError",
-          "line": 426,
+          "line": 413,
           "called": [
             "CommitError"
           ]
@@ -59653,41 +57988,27 @@
         {
           "kind": "fn",
           "name": "from",
-          "line": 427,
+          "line": 414,
           "called": []
         },
         {
           "kind": "fn",
           "name": "commit_assignment",
-          "line": 451,
+          "line": 438,
           "called": [
             "ActorId",
             "AddressBook",
             "CommitError",
             "Err",
             "EthAddress",
+            "address",
             "try_assign"
           ]
         },
         {
           "kind": "fn",
-          "name": "ingest",
-          "line": 484,
-          "called": [
-            "AddressBook",
-            "IngestedEvent",
-            "Nonce",
-            "UnsignedAction",
-            "action",
-            "commit_assignment",
-            "event",
-            "preview_ingest"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "preview_registration",
-          "line": 513,
+          "line": 456,
           "called": [
             "AddressBook",
             "EthAddress",
@@ -59697,6 +58018,7 @@
             "UnsignedAction",
             "action",
             "actor",
+            "address",
             "lookup",
             "next_actor_id",
             "nonce",
@@ -59706,7 +58028,7 @@
         {
           "kind": "enum",
           "name": "TranslationError",
-          "line": 557,
+          "line": 500,
           "called": [
             "error"
           ]
@@ -59714,20 +58036,41 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 565,
+          "line": 508,
           "called": [
             "Action",
             "AddressBook",
+            "Amount",
             "BRIDGE_ACTOR_ID",
             "EthAddress",
+            "Nonce",
+            "Translated",
             "UnsignedAction",
-            "ingest"
+            "commit_assignment",
+            "preview_ingest"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "ingest",
+          "line": 516,
+          "called": [
+            "AddressBook",
+            "IngestedEvent",
+            "Nonce",
+            "UnsignedAction",
+            "action",
+            "address",
+            "commit_assignment",
+            "event",
+            "nonce",
+            "preview_ingest"
           ]
         },
         {
           "kind": "fn",
           "name": "first_time_registration_emits_register_identity",
-          "line": 575,
+          "line": 538,
           "called": [
             "BRIDGE_ACTOR_ID",
             "_",
@@ -59747,7 +58090,7 @@
         {
           "kind": "fn",
           "name": "rotation_emits_replace_key",
-          "line": 604,
+          "line": 567,
           "called": [
             "_",
             "action",
@@ -59764,7 +58107,7 @@
         {
           "kind": "fn",
           "name": "revoked_emits_no_action",
-          "line": 643,
+          "line": 606,
           "called": [
             "actor",
             "block_number",
@@ -59776,7 +58119,7 @@
         {
           "kind": "fn",
           "name": "deposit_emits_no_action",
-          "line": 661,
+          "line": 624,
           "called": [
             "amount",
             "block_number",
@@ -59788,7 +58131,7 @@
         {
           "kind": "fn",
           "name": "deposit_with_fee_emits_no_action",
-          "line": 684,
+          "line": 647,
           "called": [
             "block_number",
             "event",
@@ -59799,7 +58142,7 @@
         {
           "kind": "fn",
           "name": "deposit_with_fee_bold_emits_no_action",
-          "line": 710,
+          "line": 673,
           "called": [
             "block_number",
             "event",
@@ -59810,7 +58153,7 @@
         {
           "kind": "fn",
           "name": "signer_is_always_bridge_actor",
-          "line": 739,
+          "line": 702,
           "called": [
             "BRIDGE_ACTOR_ID",
             "actor",
@@ -59824,7 +58167,7 @@
         {
           "kind": "fn",
           "name": "other_address_lookup_preserved",
-          "line": 776,
+          "line": 739,
           "called": [
             "_",
             "actor",
@@ -59836,7 +58179,7 @@
         {
           "kind": "fn",
           "name": "distinct_registrations_distinct_ids",
-          "line": 804,
+          "line": 767,
           "called": [
             "_",
             "actor",
@@ -59848,7 +58191,7 @@
         {
           "kind": "fn",
           "name": "nonce_passes_through",
-          "line": 838,
+          "line": 801,
           "called": [
             "actor",
             "addr",
@@ -59861,12 +58204,13 @@
         {
           "kind": "fn",
           "name": "preview_ingest_does_not_mutate_book",
-          "line": 857,
+          "line": 820,
           "called": [
             "Translated",
             "_",
             "action",
             "actor",
+            "address",
             "block_number",
             "event",
             "len",
@@ -59878,10 +58222,11 @@
         {
           "kind": "fn",
           "name": "preview_then_commit_materialises_assignment",
-          "line": 892,
+          "line": 855,
           "called": [
             "Translated",
             "actor",
+            "address",
             "block_number",
             "commit_assignment",
             "event",
@@ -59892,11 +58237,12 @@
         {
           "kind": "fn",
           "name": "preview_without_commit_allows_register_retry",
-          "line": 922,
+          "line": 885,
           "called": [
             "Translated",
             "action",
             "actor",
+            "address",
             "block_number",
             "event",
             "is_empty",
@@ -59906,11 +58252,12 @@
         {
           "kind": "fn",
           "name": "preview_rotation_does_not_emit_assignment",
-          "line": 980,
+          "line": 943,
           "called": [
             "Translated",
             "action",
             "actor",
+            "address",
             "block_number",
             "commit_assignment",
             "preview_ingest"
@@ -59919,7 +58266,7 @@
         {
           "kind": "fn",
           "name": "preview_revoked_returns_no_action",
-          "line": 1019,
+          "line": 982,
           "called": [
             "Translated",
             "actor",
@@ -59934,7 +58281,7 @@
         {
           "kind": "fn",
           "name": "be_amount",
-          "line": 1040,
+          "line": 1001,
           "called": [
             "to_be_bytes"
           ]
@@ -59942,7 +58289,7 @@
         {
           "kind": "fn",
           "name": "deposit_event",
-          "line": 1048,
+          "line": 1009,
           "called": [
             "EthAddress",
             "IngestedEvent",
@@ -59953,7 +58300,7 @@
         {
           "kind": "fn",
           "name": "deposit_id_is_receipt_prefix_big_endian",
-          "line": 1072,
+          "line": 1033,
           "called": [
             "deposit_id_from_receipt"
           ]
@@ -59961,7 +58308,7 @@
         {
           "kind": "fn",
           "name": "materialised_eth_deposit_round_trip",
-          "line": 1083,
+          "line": 1044,
           "called": [
             "BRIDGE_ACTOR_ID",
             "_",
@@ -59981,7 +58328,7 @@
         {
           "kind": "fn",
           "name": "materialised_fee_split_deposit_round_trip",
-          "line": 1112,
+          "line": 1073,
           "called": [
             "BRIDGE_ACTOR_ID",
             "GAS_POOL_ACTOR_ID",
@@ -60001,9 +58348,10 @@
         {
           "kind": "fn",
           "name": "materialised_deposit_unregistered_depositor_assigns_fresh_id",
-          "line": 1159,
+          "line": 1120,
           "called": [
             "action",
+            "address",
             "be_amount",
             "deposit_event",
             "event",
@@ -60015,7 +58363,7 @@
         {
           "kind": "fn",
           "name": "materialised_deposit_id_is_reorg_stable",
-          "line": 1192,
+          "line": 1153,
           "called": [
             "be_amount",
             "deposit_event",
@@ -60026,7 +58374,7 @@
         {
           "kind": "fn",
           "name": "materialised_amount_above_the_retired_ceiling_is_carried_exactly",
-          "line": 1218,
+          "line": 1179,
           "called": [
             "action",
             "amount",
@@ -60041,7 +58389,7 @@
         {
           "kind": "fn",
           "name": "materialised_amount_u128_max_passes",
-          "line": 1246,
+          "line": 1207,
           "called": [
             "amount_from_be_bytes",
             "be_amount"
@@ -60050,7 +58398,7 @@
         {
           "kind": "fn",
           "name": "materialising_preview_delegates_non_deposit_events",
-          "line": 1256,
+          "line": 1217,
           "called": [
             "actor",
             "block_number",
@@ -60271,6 +58619,7 @@
             "IngestedEvent",
             "WatcherError",
             "action",
+            "address",
             "address_book",
             "append",
             "as_bytes",
@@ -60396,6 +58745,7 @@
           "called": [
             "RawLog",
             "actor",
+            "address",
             "block_number",
             "hash",
             "identity_addr",
@@ -60568,6 +58918,7 @@
           "called": [
             "BlockHeader",
             "RawLog",
+            "address",
             "block_number",
             "bridge_addr",
             "clone",
@@ -60593,6 +58944,7 @@
           "called": [
             "BlockHeader",
             "RawLog",
+            "address",
             "block_number",
             "bridge_addr",
             "clone",
@@ -60753,6 +59105,7 @@
           "line": 1445,
           "called": [
             "RawLog",
+            "address",
             "block_number",
             "bridge_addr",
             "hash",
@@ -60868,680 +59221,6 @@
       ]
     },
     {
-      "module": "runtime::knomosis-l1-ingest::tests::cross_stack",
-      "path": "runtime/knomosis-l1-ingest/tests/cross_stack.rs",
-      "declaration_count": 4,
-      "declarations": [
-        {
-          "kind": "fn",
-          "name": "l1_ingest_corpus_round_trip",
-          "line": 67,
-          "called": [
-            "_",
-            "action",
-            "addr",
-            "address_book",
-            "assign",
-            "decode_expected",
-            "decode_input",
-            "encode_action",
-            "event",
-            "fixture",
-            "ingest",
-            "is_empty",
-            "iter",
-            "kind",
-            "nonce",
-            "path",
-            "record",
-            "records",
-            "signer"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "l1_ingest_corpus_coverage",
-          "line": 141,
-          "called": [
-            "fixture",
-            "len",
-            "path",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "l1_ingest_corpus_input_round_trips",
-          "line": 156,
-          "called": [
-            "decode_input",
-            "encode_input",
-            "fixture",
-            "iter",
-            "path",
-            "record",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "l1_ingest_preview_and_ingest_agree",
-          "line": 181,
-          "called": [
-            "Translated",
-            "_",
-            "action",
-            "addr",
-            "address_book",
-            "assign",
-            "commit_assignment",
-            "decode_input",
-            "event",
-            "fixture",
-            "id",
-            "ingest",
-            "iter",
-            "lookup_reverse",
-            "next_actor_id",
-            "path",
-            "preview_ingest",
-            "record",
-            "records"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "runtime::knomosis-l1-ingest::tests::cross_stack_bold",
-      "path": "runtime/knomosis-l1-ingest/tests/cross_stack_bold.rs",
-      "declaration_count": 24,
-      "declarations": [
-        {
-          "kind": "const",
-          "name": "EXPECTED_RECORD_BYTES",
-          "line": 73,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "ACTION_HALF_BYTES",
-          "line": 78,
-          "called": []
-        },
-        {
-          "kind": "type",
-          "name": "PairingKey",
-          "line": 83,
-          "called": []
-        },
-        {
-          "kind": "type",
-          "name": "PairingSlot",
-          "line": 88,
-          "called": []
-        },
-        {
-          "kind": "type",
-          "name": "SplitTriple",
-          "line": 92,
-          "called": []
-        },
-        {
-          "kind": "struct",
-          "name": "FeeSplitView",
-          "line": 99,
-          "called": [
-            "budget"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "corpus_path",
-          "line": 107,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "recompute_budget_tail",
-          "line": 118,
-          "called": [
-            "encode_u64",
-            "tail"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_corpus_round_trip",
-          "line": 129,
-          "called": [
-            "ACTION_HALF_BYTES",
-            "EXPECTED_RECORD_BYTES",
-            "_",
-            "action",
-            "corpus_path",
-            "decode_fee_split_input",
-            "encode_action",
-            "fixture",
-            "hex",
-            "is_empty",
-            "iter",
-            "kind",
-            "len",
-            "recompute_budget_tail",
-            "record",
-            "records",
-            "split",
-            "to_action"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_corpus_coverage_threshold",
-          "line": 207,
-          "called": [
-            "corpus_path",
-            "decode_fee_split_input",
-            "fixture",
-            "len",
-            "record",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_corpus_mathematical_soundness",
-          "line": 239,
-          "called": [
-            "MAX_BUDGET_PER_DEPOSIT",
-            "budget",
-            "checked_add",
-            "corpus_path",
-            "decode_fee_split_input",
-            "fixture",
-            "iter",
-            "pool",
-            "record",
-            "records",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_corpus_budget_mutation_matches",
-          "line": 276,
-          "called": [
-            "ACTION_HALF_BYTES",
-            "EXPECTED_RECORD_BYTES",
-            "_",
-            "corpus_path",
-            "decode_fee_split_input",
-            "fixture",
-            "hex",
-            "iter",
-            "len",
-            "recompute_budget_tail",
-            "record",
-            "records",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_corpus_resource_parametric_equivalence",
-          "line": 348,
-          "called": [
-            "ACTION_HALF_BYTES",
-            "EXPECTED_RECORD_BYTES",
-            "PairingKey",
-            "PairingSlot",
-            "_",
-            "clone",
-            "corpus_path",
-            "decode_fee_split_input",
-            "fixture",
-            "iter",
-            "key",
-            "len",
-            "record",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_corpus_grid_resource_agnosticism",
-          "line": 441,
-          "called": [
-            "PairingKey",
-            "SplitTriple",
-            "_",
-            "corpus_path",
-            "decode_fee_split_input",
-            "fixture",
-            "key",
-            "record",
-            "records",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_corpus_usd_calibration_parity",
-          "line": 500,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "CALIB_RATE_ETH",
-          "line": 503,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "CALIB_RATE_BOLD",
-          "line": 504,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "CALIB_RATIO",
-          "line": 505,
-          "called": [
-            "CALIB_RATE_BOLD",
-            "CALIB_RATE_ETH",
-            "FeeSplitView",
-            "_",
-            "budget",
-            "corpus_path",
-            "decode_fee_split_input",
-            "fixture",
-            "record",
-            "records",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_corpus_clamp_coverage",
-          "line": 593,
-          "called": [
-            "MAX_BUDGET_PER_DEPOSIT",
-            "_",
-            "budget",
-            "corpus_path",
-            "decode_fee_split_input",
-            "fixture",
-            "record",
-            "records",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_corpus_all_records_are_deposit_with_fee",
-          "line": 614,
-          "called": [
-            "EXPECTED_RECORD_BYTES",
-            "corpus_path",
-            "fixture",
-            "iter",
-            "len",
-            "record",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_corpus_input_round_trips",
-          "line": 642,
-          "called": [
-            "corpus_path",
-            "decode_fee_split_input",
-            "encode_fee_split_input",
-            "fixture",
-            "iter",
-            "record",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "hex",
-          "line": 658,
-          "called": [
-            "bytes",
-            "len",
-            "nibble",
-            "push"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "nibble",
-          "line": 668,
-          "called": [
-            "_"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "bold_corpus_file_is_canonical",
-          "line": 689,
-          "called": [
-            "corpus_path",
-            "fixture",
-            "to_bytes"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "runtime::knomosis-l1-ingest::tests::cross_stack_fee_split",
-      "path": "runtime/knomosis-l1-ingest/tests/cross_stack_fee_split.rs",
-      "declaration_count": 12,
-      "declarations": [
-        {
-          "kind": "type",
-          "name": "PairingKey",
-          "line": 67,
-          "called": []
-        },
-        {
-          "kind": "type",
-          "name": "PairingSlot",
-          "line": 71,
-          "called": []
-        },
-        {
-          "kind": "type",
-          "name": "SplitTriple",
-          "line": 75,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "corpus_path",
-          "line": 79,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_corpus_round_trip",
-          "line": 90,
-          "called": [
-            "action",
-            "corpus_path",
-            "decode_fee_split_input",
-            "encode_action",
-            "fixture",
-            "is_empty",
-            "iter",
-            "kind",
-            "record",
-            "records",
-            "to_action"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_corpus_coverage_threshold",
-          "line": 127,
-          "called": [
-            "corpus_path",
-            "decode_fee_split_input",
-            "fixture",
-            "len",
-            "record",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_corpus_mathematical_soundness",
-          "line": 158,
-          "called": [
-            "MAX_BUDGET_PER_DEPOSIT",
-            "budget",
-            "checked_add",
-            "corpus_path",
-            "decode_fee_split_input",
-            "fixture",
-            "iter",
-            "pool",
-            "record",
-            "records",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_corpus_resource_parametric_equivalence",
-          "line": 196,
-          "called": [
-            "PairingKey",
-            "PairingSlot",
-            "_",
-            "clone",
-            "corpus_path",
-            "decode_fee_split_input",
-            "fixture",
-            "iter",
-            "key",
-            "len",
-            "record",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_corpus_eth_bold_split_parity",
-          "line": 265,
-          "called": [
-            "PairingKey",
-            "SplitTriple",
-            "_",
-            "corpus_path",
-            "decode_fee_split_input",
-            "fixture",
-            "key",
-            "record",
-            "records",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_corpus_input_round_trips",
-          "line": 310,
-          "called": [
-            "corpus_path",
-            "decode_fee_split_input",
-            "encode_fee_split_input",
-            "fixture",
-            "iter",
-            "record",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_corpus_encoder_deterministic",
-          "line": 328,
-          "called": [
-            "action",
-            "corpus_path",
-            "decode_fee_split_input",
-            "encode_action",
-            "fixture",
-            "iter",
-            "record",
-            "records",
-            "to_action"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fee_split_corpus_all_records_are_deposit_with_fee",
-          "line": 343,
-          "called": [
-            "corpus_path",
-            "fixture",
-            "iter",
-            "len",
-            "record",
-            "records"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "runtime::knomosis-l1-ingest::tests::cross_stack_lean_action",
-      "path": "runtime/knomosis-l1-ingest/tests/cross_stack_lean_action.rs",
-      "declaration_count": 13,
-      "declarations": [
-        {
-          "kind": "const",
-          "name": "EXPECTED_FIXTURE_IDENTIFIER",
-          "line": 58,
-          "called": []
-        },
-        {
-          "kind": "struct",
-          "name": "Header",
-          "line": 69,
-          "called": [
-            "count",
-            "identifier"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Entry",
-          "line": 106,
-          "called": [
-            "kind",
-            "r"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "Fixture",
-          "line": 139,
-          "called": [
-            "Entry",
-            "Header",
-            "header"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "locate_fixture",
-          "line": 146,
-          "called": [
-            "fixture"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "load_fixture",
-          "line": 177,
-          "called": [
-            "Fixture",
-            "bytes",
-            "fixture",
-            "locate_fixture",
-            "path"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "decode_hex",
-          "line": 205,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "entry_to_action",
-          "line": 228,
-          "called": [
-            "Action",
-            "Entry",
-            "as_str",
-            "kind",
-            "name",
-            "r",
-            "req"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "lean_action_corpus_byte_equivalence",
-          "line": 333,
-          "called": [
-            "action",
-            "count",
-            "decode_hex",
-            "encode_action",
-            "entry_to_action",
-            "fixture",
-            "header",
-            "iter",
-            "len",
-            "load_fixture"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "lean_action_corpus_coverage",
-          "line": 366,
-          "called": [
-            "as_str",
-            "fixture",
-            "header",
-            "kind",
-            "load_fixture"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "lean_action_corpus_identifier_matches",
-          "line": 415,
-          "called": [
-            "EXPECTED_FIXTURE_IDENTIFIER",
-            "fixture",
-            "header",
-            "identifier",
-            "load_fixture"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "lean_action_corpus_max_budget_constant_agrees",
-          "line": 434,
-          "called": [
-            "MAX_BUDGET_PER_DEPOSIT",
-            "fixture",
-            "header",
-            "load_fixture"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "lean_action_corpus_leading_tag_per_kind",
-          "line": 451,
-          "called": [
-            "as_str",
-            "bytes",
-            "decode_hex",
-            "fixture",
-            "kind",
-            "len",
-            "load_fixture",
-            "tag"
-          ]
-        }
-      ]
-    },
-    {
       "module": "runtime::knomosis-l1-ingest::tests::cross_stack_policy_table",
       "path": "runtime/knomosis-l1-ingest/tests/cross_stack_policy_table.rs",
       "declaration_count": 16,
@@ -61596,8 +59275,7 @@
           "name": "GrantEntry",
           "line": 72,
           "called": [
-            "CapEntry",
-            "kind"
+            "CapEntry"
           ]
         },
         {
@@ -61658,7 +59336,6 @@
             "id",
             "ids",
             "iter",
-            "kind",
             "resource"
           ]
         },
@@ -61757,6 +59434,7 @@
           "called": [
             "RawLog",
             "actor",
+            "address",
             "block_number",
             "hash",
             "identity_addr",
@@ -62018,14 +59696,292 @@
       ]
     },
     {
+      "module": "runtime::knomosis-l1-ingest::tests::lean_encoders",
+      "path": "runtime/knomosis-l1-ingest/tests/lean_encoders.rs",
+      "declaration_count": 15,
+      "declarations": [
+        {
+          "kind": "const",
+          "name": "CORPUS",
+          "line": 22,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "EXPECTED_IDENTIFIER",
+          "line": 23,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "NOT_ENCODED_HERE",
+          "line": 27,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Corpus",
+          "line": 30,
+          "called": [
+            "Header",
+            "Row",
+            "header"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Header",
+          "line": 36,
+          "called": [
+            "count",
+            "identifier"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Row",
+          "line": 43,
+          "called": [
+            "nonce",
+            "signer"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "bytes",
+          "line": 56,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Fields",
+          "line": 62,
+          "called": []
+        },
+        {
+          "kind": "impl",
+          "name": "Fields<'_>",
+          "line": 64,
+          "called": [
+            "Fields",
+            "_"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "take",
+          "line": 65,
+          "called": [
+            "head",
+            "tail"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "id",
+          "line": 71,
+          "called": [
+            "take"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "amount",
+          "line": 75,
+          "called": [
+            "Amount",
+            "take"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "rest",
+          "line": 79,
+          "called": [
+            "to_vec"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "action",
+          "line": 85,
+          "called": [
+            "Action",
+            "Fields",
+            "_",
+            "actor",
+            "amount",
+            "id",
+            "is_empty",
+            "r",
+            "rest",
+            "take"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "every_row_encodes_to_the_lean_bytes",
+          "line": 183,
+          "called": [
+            "CORPUS",
+            "Corpus",
+            "EXPECTED_IDENTIFIER",
+            "NOT_ENCODED_HERE",
+            "action",
+            "bytes",
+            "contains",
+            "count",
+            "encode_action",
+            "encode_signed_action",
+            "header",
+            "identifier",
+            "len",
+            "nonce",
+            "path",
+            "signer",
+            "signing_input"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-l1-ingest::tests::lean_ingest",
+      "path": "runtime/knomosis-l1-ingest/tests/lean_ingest.rs",
+      "declaration_count": 11,
+      "declarations": [
+        {
+          "kind": "const",
+          "name": "CORPUS",
+          "line": 23,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "EXPECTED_IDENTIFIER",
+          "line": 24,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Corpus",
+          "line": 27,
+          "called": [
+            "Run",
+            "identifier"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Run",
+          "line": 34,
+          "called": [
+            "Step"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Step",
+          "line": 41,
+          "called": [
+            "Emitted",
+            "Event",
+            "event",
+            "next_actor_id",
+            "tag"
+          ]
+        },
+        {
+          "kind": "enum",
+          "name": "Event",
+          "line": 55,
+          "called": [
+            "amount",
+            "resource"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Emitted",
+          "line": 73,
+          "called": [
+            "nonce",
+            "signer"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "bytes",
+          "line": 79,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "address",
+          "line": 83,
+          "called": [
+            "EthAddress",
+            "bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "event",
+          "line": 89,
+          "called": [
+            "EthAddress",
+            "Event",
+            "IngestedEvent",
+            "actor",
+            "address",
+            "amount",
+            "block_number",
+            "bytes",
+            "parse",
+            "resource",
+            "to_be_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "every_run_translates_as_lean_does",
+          "line": 141,
+          "called": [
+            "CORPUS",
+            "Corpus",
+            "EXPECTED_IDENTIFIER",
+            "Emitted",
+            "_",
+            "action",
+            "addr",
+            "address",
+            "commit_assignment",
+            "encode_action",
+            "event",
+            "identifier",
+            "is_empty",
+            "iter",
+            "len",
+            "lookup",
+            "next_actor_id",
+            "nonce",
+            "path",
+            "preview_ingest",
+            "r",
+            "run",
+            "signer"
+          ]
+        }
+      ]
+    },
+    {
       "module": "runtime::knomosis-l1-ingest::tests::property",
       "path": "runtime/knomosis-l1-ingest/tests/property.rs",
-      "declaration_count": 18,
+      "declaration_count": 15,
       "declarations": [
         {
           "kind": "fn",
           "name": "encode_action_deterministic",
-          "line": 27,
+          "line": 25,
           "called": [
             "action",
             "actor",
@@ -62035,7 +59991,7 @@
         {
           "kind": "fn",
           "name": "encode_action_distinguishes_distinct_register_identities",
-          "line": 44,
+          "line": 42,
           "called": [
             "actor",
             "encode_action"
@@ -62044,7 +60000,7 @@
         {
           "kind": "fn",
           "name": "signing_input_non_empty",
-          "line": 67,
+          "line": 65,
           "called": [
             "action",
             "bytes",
@@ -62058,7 +60014,7 @@
         {
           "kind": "fn",
           "name": "signing_input_distinguishes_deployments",
-          "line": 81,
+          "line": 79,
           "called": [
             "action",
             "nonce",
@@ -62070,7 +60026,7 @@
         {
           "kind": "fn",
           "name": "signing_input_distinguishes_nonces",
-          "line": 98,
+          "line": 96,
           "called": [
             "action",
             "r",
@@ -62081,56 +60037,28 @@
         {
           "kind": "fn",
           "name": "address_book_monotone",
-          "line": 115,
+          "line": 113,
           "called": [
             "addr",
-            "assign",
-            "id"
+            "id",
+            "try_assign"
           ]
         },
         {
           "kind": "fn",
           "name": "address_book_lookup_after_assign",
-          "line": 132,
+          "line": 130,
           "called": [
             "_",
             "addr",
-            "assign",
-            "lookup"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "translate_first_time_registers_address",
-          "line": 146,
-          "called": [
-            "actor",
-            "addr",
-            "block_number",
-            "event",
-            "ingest",
             "lookup",
-            "nonce"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "translate_revoked_returns_none",
-          "line": 169,
-          "called": [
-            "actor",
-            "addr",
-            "block_number",
-            "event",
-            "ingest",
-            "is_empty",
-            "nonce"
+            "try_assign"
           ]
         },
         {
           "kind": "fn",
           "name": "encode_deposit_with_fee_deterministic",
-          "line": 195,
+          "line": 148,
           "called": [
             "action",
             "encode_action",
@@ -62141,7 +60069,7 @@
         {
           "kind": "fn",
           "name": "encode_deposit_with_fee_resource_parametric",
-          "line": 232,
+          "line": 185,
           "called": [
             "encode_action",
             "len",
@@ -62151,7 +60079,7 @@
         {
           "kind": "fn",
           "name": "encode_top_up_action_budget_deterministic",
-          "line": 270,
+          "line": 223,
           "called": [
             "action",
             "encode_action",
@@ -62161,7 +60089,7 @@
         {
           "kind": "fn",
           "name": "encode_top_up_action_budget_for_deterministic",
-          "line": 294,
+          "line": 247,
           "called": [
             "action",
             "encode_action",
@@ -62171,28 +60099,15 @@
         {
           "kind": "fn",
           "name": "top_up_variants_byte_distinct",
-          "line": 322,
+          "line": 275,
           "called": [
             "encode_action"
           ]
         },
         {
           "kind": "fn",
-          "name": "fee_split_arithmetic_invariants",
-          "line": 358,
-          "called": [
-            "FeeSplitInput",
-            "MAX_BUDGET_PER_DEPOSIT",
-            "budget",
-            "checked_add",
-            "pool",
-            "split"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "reorg_window_linear_advance",
-          "line": 386,
+          "line": 307,
           "called": [
             "BlockHeader",
             "advance",
@@ -62206,12 +60121,13 @@
         {
           "kind": "fn",
           "name": "decode_event_never_panics_on_arbitrary_input",
-          "line": 418,
+          "line": 339,
           "called": [
             "EthAddress",
             "IngestedEvent",
             "RawLog",
             "_",
+            "address",
             "block_number",
             "decode_event"
           ]
@@ -62219,12 +60135,13 @@
         {
           "kind": "fn",
           "name": "decode_event_with_valid_topic0_never_panics_on_adversarial_payload",
-          "line": 451,
+          "line": 372,
           "called": [
             "EthAddress",
             "IngestedEvent",
             "RawLog",
             "_",
+            "address",
             "block_number",
             "decode_event",
             "hash"
@@ -62381,7 +60298,6 @@
             "_",
             "clone",
             "handle",
-            "kind",
             "listener",
             "load",
             "local_addr",
@@ -62472,6 +60388,7 @@
           "line": 149,
           "called": [
             "Value",
+            "address",
             "block_hash",
             "json"
           ]
@@ -62499,6 +60416,7 @@
             "BLOCK_HASH",
             "EthAddress",
             "REQUESTED",
+            "address",
             "json",
             "len",
             "log_entry",
@@ -66619,173 +64537,6 @@
       ]
     },
     {
-      "module": "runtime::knomosis-verify-secp256k1::examples::gen_ecdsa_fixtures",
-      "path": "runtime/knomosis-verify-secp256k1/examples/gen_ecdsa_fixtures.rs",
-      "declaration_count": 15,
-      "declarations": [
-        {
-          "kind": "const",
-          "name": "KEY_COUNT",
-          "line": 80,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "MSGS_PER_KEY",
-          "line": 84,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "SECP256K1_N_BE",
-          "line": 88,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "main",
-          "line": 93,
-          "called": [
-            "Err",
-            "build_corpus",
-            "default_output_path",
-            "fixture",
-            "iter",
-            "len",
-            "parse_input",
-            "record",
-            "records",
-            "to_bytes",
-            "verify",
-            "write_to"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "default_output_path",
-          "line": 152,
-          "called": [
-            "push"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "build_corpus",
-          "line": 175,
-          "called": [
-            "FixtureRecord",
-            "MESSAGE_LEN",
-            "SIGNATURE_LEN",
-            "build_valid_vectors",
-            "make_record",
-            "push",
-            "records",
-            "to_high_s"
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "ValidVector",
-          "line": 227,
-          "called": [
-            "MESSAGE_LEN",
-            "PUBKEY_LEN",
-            "SIGNATURE_LEN"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "build_valid_vectors",
-          "line": 240,
-          "called": [
-            "KEY_COUNT",
-            "MSGS_PER_KEY",
-            "PUBKEY_LEN",
-            "SIGNATURE_LEN",
-            "ValidVector",
-            "as_bytes",
-            "derive_key",
-            "derive_msg",
-            "len",
-            "push",
-            "sign_prehash",
-            "signature",
-            "to_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "derive_key",
-          "line": 293,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "derive_msg",
-          "line": 315,
-          "called": [
-            "MESSAGE_LEN"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "to_high_s",
-          "line": 332,
-          "called": [
-            "SECP256K1_N_BE",
-            "SIGNATURE_LEN"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "make_record",
-          "line": 364,
-          "called": [
-            "FixtureRecord",
-            "len",
-            "to_be_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "parse_input",
-          "line": 383,
-          "called": [
-            "cursor",
-            "len",
-            "read_slice",
-            "read_u16_be"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "read_u16_be",
-          "line": 398,
-          "called": [
-            "bytes",
-            "checked_add",
-            "cursor",
-            "get",
-            "next",
-            "ok"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "read_slice",
-          "line": 406,
-          "called": [
-            "bytes",
-            "checked_add",
-            "cursor",
-            "get",
-            "len",
-            "next"
-          ]
-        }
-      ]
-    },
-    {
       "module": "runtime::knomosis-verify-secp256k1::src::lib",
       "path": "runtime/knomosis-verify-secp256k1/src/lib.rs",
       "declaration_count": 8,
@@ -66793,7 +64544,7 @@
         {
           "kind": "mod",
           "name": "verify",
-          "line": 126,
+          "line": 127,
           "called": [
             "ETH_V_EVEN_Y",
             "ETH_V_ODD_Y",
@@ -66811,25 +64562,25 @@
         {
           "kind": "const",
           "name": "CRATE_NAME",
-          "line": 139,
+          "line": 140,
           "called": []
         },
         {
           "kind": "const",
           "name": "ADAPTOR_IDENTIFIER",
-          "line": 149,
+          "line": 150,
           "called": []
         },
         {
           "kind": "fn",
           "name": "lean_ffi_built",
-          "line": 160,
+          "line": 161,
           "called": []
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 165,
+          "line": 166,
           "called": [
             "ADAPTOR_IDENTIFIER",
             "CRATE_NAME",
@@ -66842,7 +64593,7 @@
         {
           "kind": "fn",
           "name": "crate_name_constant",
-          "line": 172,
+          "line": 173,
           "called": [
             "CRATE_NAME"
           ]
@@ -66850,7 +64601,7 @@
         {
           "kind": "fn",
           "name": "adaptor_identifier_matches_lean_constant",
-          "line": 181,
+          "line": 182,
           "called": [
             "ADAPTOR_IDENTIFIER"
           ]
@@ -66858,7 +64609,7 @@
         {
           "kind": "fn",
           "name": "length_constants_re_exported",
-          "line": 193,
+          "line": 194,
           "called": [
             "MESSAGE_LEN",
             "PUBKEY_LEN",
@@ -67298,8 +65049,7 @@
             "WIRE_SIGNATURE_LEN",
             "finalize",
             "key",
-            "to_byte",
-            "to_bytes"
+            "to_byte"
           ]
         },
         {
@@ -67423,7 +65173,6 @@
             "test_key",
             "test_pk",
             "to_byte",
-            "to_bytes",
             "verify_signed_message",
             "wire_sign"
           ]
@@ -67470,8 +65219,7 @@
             "WIRE_SIGNATURE_LEN",
             "finalize",
             "key",
-            "to_byte",
-            "to_bytes"
+            "to_byte"
           ]
         },
         {
@@ -67490,86 +65238,6 @@
       ]
     },
     {
-      "module": "runtime::knomosis-verify-secp256k1::tests::cross_stack",
-      "path": "runtime/knomosis-verify-secp256k1/tests/cross_stack.rs",
-      "declaration_count": 6,
-      "declarations": [
-        {
-          "kind": "fn",
-          "name": "fixture_path",
-          "line": 21,
-          "called": [
-            "push"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fixture_file_loads",
-          "line": 32,
-          "called": [
-            "fixture",
-            "fixture_path",
-            "kind",
-            "len",
-            "records"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "fixture_records_match_verifier",
-          "line": 52,
-          "called": [
-            "accept_count",
-            "fixture",
-            "fixture_path",
-            "iter",
-            "len",
-            "parse_input",
-            "record",
-            "records",
-            "verify"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "parse_input",
-          "line": 107,
-          "called": [
-            "cursor",
-            "len",
-            "read_slice",
-            "read_u16_be"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "read_u16_be",
-          "line": 122,
-          "called": [
-            "bytes",
-            "checked_add",
-            "cursor",
-            "get",
-            "next",
-            "ok"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "read_slice",
-          "line": 130,
-          "called": [
-            "bytes",
-            "checked_add",
-            "cursor",
-            "get",
-            "len",
-            "next"
-          ]
-        }
-      ]
-    },
-    {
       "module": "runtime::knomosis-verify-secp256k1::tests::known_vectors",
       "path": "runtime/knomosis-verify-secp256k1/tests/known_vectors.rs",
       "declaration_count": 9,
@@ -67577,7 +65245,7 @@
         {
           "kind": "fn",
           "name": "hex_to_array",
-          "line": 20,
+          "line": 13,
           "called": [
             "len"
           ]
@@ -67585,75 +65253,69 @@
         {
           "kind": "fn",
           "name": "known_good_signature_verifies",
-          "line": 39,
+          "line": 31,
           "called": [
             "as_bytes",
             "len",
             "sign_prehash",
-            "to_bytes",
             "verify"
           ]
         },
         {
           "kind": "fn",
           "name": "wrong_key_does_not_verify",
-          "line": 66,
+          "line": 58,
           "called": [
             "as_bytes",
             "sign_prehash",
-            "to_bytes",
             "verify"
           ]
         },
         {
           "kind": "fn",
           "name": "message_tampering_rejected",
-          "line": 88,
+          "line": 80,
           "called": [
             "as_bytes",
             "sign_prehash",
-            "to_bytes",
             "verify"
           ]
         },
         {
           "kind": "fn",
           "name": "high_s_rejected",
-          "line": 110,
+          "line": 102,
           "called": [
             "as_bytes",
             "hex_to_array",
             "sign_prehash",
-            "to_bytes",
             "verify"
           ]
         },
         {
           "kind": "fn",
           "name": "zero_r_rejected",
-          "line": 168,
+          "line": 160,
           "called": [
             "as_bytes",
             "sign_prehash",
-            "to_bytes",
             "verify"
           ]
         },
         {
           "kind": "fn",
           "name": "zero_s_rejected",
-          "line": 189,
+          "line": 181,
           "called": [
             "as_bytes",
             "sign_prehash",
-            "to_bytes",
             "verify"
           ]
         },
         {
           "kind": "fn",
           "name": "empty_inputs_rejected",
-          "line": 210,
+          "line": 202,
           "called": [
             "verify"
           ]
@@ -67661,11 +65323,10 @@
         {
           "kind": "fn",
           "name": "batch_roundtrip_with_bit_flips",
-          "line": 220,
+          "line": 212,
           "called": [
             "as_bytes",
             "sign_prehash",
-            "to_bytes",
             "verify"
           ]
         }
@@ -67738,7 +65399,6 @@
             "MESSAGE_LEN",
             "as_bytes",
             "sign_prehash",
-            "to_bytes",
             "verify"
           ]
         },
@@ -67750,7 +65410,71 @@
             "MESSAGE_LEN",
             "as_bytes",
             "sign_prehash",
-            "to_bytes",
+            "verify"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-verify-secp256k1::tests::wycheproof",
+      "path": "runtime/knomosis-verify-secp256k1/tests/wycheproof.rs",
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "kind": "const",
+          "name": "VECTORS",
+          "line": 23,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Vectors",
+          "line": 28,
+          "called": [
+            "Group"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Group",
+          "line": 35,
+          "called": [
+            "Case",
+            "PublicKey",
+            "tests"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "PublicKey",
+          "line": 42,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Case",
+          "line": 48,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "is_high_s",
+          "line": 56,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "wycheproof_verdicts_match",
+          "line": 61,
+          "called": [
+            "VECTORS",
+            "Vectors",
+            "as_bytes",
+            "as_str",
+            "is_high_s",
+            "key",
+            "tests",
+            "total",
             "verify"
           ]
         }

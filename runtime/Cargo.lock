@@ -486,14 +486,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "knomosis-cross-stack"
-version = "0.14.17"
-dependencies = [
- "tempfile",
- "thiserror",
-]
-
-[[package]]
 name = "knomosis-event-subscribe"
 version = "0.14.17"
 dependencies = [
@@ -515,7 +507,6 @@ dependencies = [
  "hex",
  "k256",
  "knomosis-cli-common",
- "knomosis-cross-stack",
  "knomosis-event-subscribe",
  "knomosis-l1-ingest",
  "knomosis-storage",
@@ -577,7 +568,6 @@ version = "0.14.17"
 dependencies = [
  "cc",
  "hex",
- "knomosis-cross-stack",
  "proptest",
  "sha3",
 ]
@@ -622,7 +612,6 @@ dependencies = [
  "k256",
  "knomosis-amount",
  "knomosis-cli-common",
- "knomosis-cross-stack",
  "knomosis-host",
  "knomosis-verify-secp256k1",
  "proptest",
@@ -655,8 +644,9 @@ dependencies = [
  "cc",
  "hex",
  "k256",
- "knomosis-cross-stack",
  "proptest",
+ "serde",
+ "serde_json",
  "sha3",
  "subtle",
 ]

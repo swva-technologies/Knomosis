@@ -51,8 +51,7 @@
 //! `Deposit` / `DepositWithFee` (the materialised L1 deposit
 //! credits; see `translation::preview_ingest_materialising`).
 //! Every other constructor's tag definition is included so the
-//! byte-level encoder can validate decoded fixtures via the full
-//! tag table and future work units extend this enum without
+//! byte-level encoder covers the full tag table and future work units extend this enum without
 //! breaking ABI.
 //!
 //! `Withdraw` (tag 14) is sketched here for forward-compatibility;
@@ -70,7 +69,7 @@
 //! reference `LegalKernel.Encoding.Action.encode a` (under the
 //! `Action.fieldsBounded` precondition).  This equality is the
 //! load-bearing cross-stack property; it is checked by every
-//! record in `runtime/tests/cross-stack/l1_ingest.cxsf`.
+//! row of the Lean-authored corpus `tests/lean_encoders.rs` reads.
 
 /// 64-bit ActorId — abbreviation for Lean's `Authority.ActorId`.
 pub type ActorId = u64;

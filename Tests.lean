@@ -124,6 +124,7 @@ import LegalKernel.Test.Runtime.BudgetSidecar
 import LegalKernel.Test.Runtime.GasPoolSidecar
 import LegalKernel.Test.Runtime.AmmReserveSidecar
 import LegalKernel.Test.Gen.Case
+import LegalKernel.Test.Gen.Wire
 import LegalKernel.Test.Gen.Distribution
 import LegalKernel.Test.Gen.Rng
 import LegalKernel.Test.Gen.StepCorpus
@@ -159,7 +160,7 @@ import LegalKernel.Test.Bridge.CrossCheck.Keccak256
 import LegalKernel.Test.Bridge.CrossCheck.DepositReceiptHash
 import LegalKernel.Test.Bridge.CrossCheck.DepositFeeSplit
 import LegalKernel.Test.Bridge.CrossCheck.DepositFeeSplitBold
-import LegalKernel.Test.Bridge.CrossCheck.DepositWithFeeAction
+import LegalKernel.Test.Bridge.CrossCheck.Ingest
 import LegalKernel.Test.Bridge.CrossCheck.SigningInput
 import LegalKernel.Test.Bridge.CrossCheck.BoldDeposit
 import LegalKernel.Test.Bridge.CrossCheck.AmmMath
@@ -403,8 +404,7 @@ def runSuites : IO UInt32 := do
                                     Bridge.CrossCheck.DepositFeeSplit.tests)
   failed := failed + (← runAll "crosscheck-deposit-fee-split-bold"
                                     Bridge.CrossCheck.DepositFeeSplitBold.tests)
-  failed := failed + (← runAll "crosscheck-deposit-with-fee-action"
-                                    Bridge.CrossCheck.DepositWithFeeAction.tests)
+  failed := failed + (← runAll "crosscheck-ingest"  Bridge.CrossCheck.Ingest.tests)
   failed := failed + (← runAll "crosscheck-signing-input"
                                     Bridge.CrossCheck.SigningInput.tests)
   failed := failed + (← runAll "crosscheck-bold-deposit"

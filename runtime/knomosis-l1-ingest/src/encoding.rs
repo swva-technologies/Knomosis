@@ -215,8 +215,8 @@ pub enum EncodeError {
 /// `EncodeError` if any field violates `Action.fieldsBounded`.
 ///
 /// Byte-equivalence to Lean's `Encoding.Action.encode` is the
-/// load-bearing cross-stack contract; verified by every
-/// `FixtureKind::L1Ingest` corpus record.
+/// load-bearing cross-stack contract; verified over
+/// generated actions of every kind by `tests/lean_encoders.rs`.
 ///
 /// # Errors
 ///
@@ -1010,8 +1010,8 @@ mod tests {
     /// the kernel's signature-verification path.
     ///
     /// Hand-calculated expected bytes (153 = 6 × 9 + 3 × 33; the
-    /// Lean twin is the `deposit_with_fee_action.json` canonical
-    /// vector):
+    /// Lean twin is the `depositWithFee:canonical` row of
+    /// `signing_input.json`):
     ///
     ///   * Tag 19 (uint): `[0x00, 0x13, 0, 0, 0, 0, 0, 0, 0]`
     ///   * r 0 (uint): `[0x00, 0x00, 0, 0, 0, 0, 0, 0, 0]`

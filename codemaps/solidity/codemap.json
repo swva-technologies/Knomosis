@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "ab5d4265cf2f405b60c12261f409012af62c3f54ebc6ca2ed1f5e609ff1aefe6"
+    "source_digest": "51e735b6c01f21be790c2a60fefe76d63d7877baa4039427340eb834687293bc"
   },
   "summary": {
     "module_count": 104,
@@ -11855,7 +11855,7 @@
         {
           "kind": "contract",
           "name": "SigningInputCrossCheck",
-          "line": 31,
+          "line": 32,
           "called": [
             "CrossCheckFramework",
             "SignInputCaller"
@@ -11864,7 +11864,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 42,
+          "line": 43,
           "called": [
             "SignInputCaller"
           ]
@@ -11872,13 +11872,13 @@
         {
           "kind": "function",
           "name": "_fixture",
-          "line": 46,
+          "line": 47,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_cbe_action_transcode_matches_lean",
-          "line": 52,
+          "line": 53,
           "called": [
             "_fixture",
             "_requireIdentifier",
@@ -11888,7 +11888,7 @@
         {
           "kind": "function",
           "name": "test_signing_input_assembly_matches_lean",
-          "line": 80,
+          "line": 81,
           "called": [
             "_fixture",
             "_requireIdentifier",
@@ -11899,37 +11899,37 @@
         {
           "kind": "function",
           "name": "test_unknown_and_retired_kinds_revert",
-          "line": 121,
+          "line": 122,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_truncated_structured_fields_revert",
-          "line": 133,
+          "line": 134,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_short_variable_trailer_reverts",
-          "line": 144,
+          "line": 145,
           "called": []
         },
         {
           "kind": "contract",
           "name": "SignInputCaller",
-          "line": 154,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "cbeAction",
           "line": 155,
           "called": []
         },
         {
           "kind": "function",
+          "name": "cbeAction",
+          "line": 156,
+          "called": []
+        },
+        {
+          "kind": "function",
           "name": "signingInput",
-          "line": 163,
+          "line": 164,
           "called": [
             "deploymentId"
           ]
@@ -11937,7 +11937,7 @@
         {
           "kind": "function",
           "name": "signingDigest",
-          "line": 173,
+          "line": 174,
           "called": [
             "deploymentId"
           ]

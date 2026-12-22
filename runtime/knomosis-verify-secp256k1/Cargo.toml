@@ -11,8 +11,8 @@
 # decomposition and `src/verify.rs` for the cryptographic core.
 #
 # Build artefacts:
-#   * `rlib`     — consumed by other Rust crates (tests, the
-#                  fixture-generator binary, future Rust callers).
+#   * `rlib`     — consumed by other Rust crates (tests,
+#                  future Rust callers).
 #   * `staticlib` — used for static-link integration tests.
 #   * `cdylib`   — the production artefact a Lean deployment links
 #                  against to wire `knomosis_verify_ecdsa` into the
@@ -44,16 +44,6 @@ path = "src/lib.rs"
 # without forcing a re-link.
 crate-type = ["cdylib", "staticlib", "rlib"]
 
-# RH-A.1.d fixture-corpus generator lives under `examples/` so it
-# can pick up the dev-only `knomosis-cross-stack` and the signing
-# features of `k256`.  Invoke via:
-#   cargo run --example gen_ecdsa_fixtures -- [output-path]
-# Re-generating the corpus is a deliberate developer action; the
-# committed `.cxsf` file is the canonical source for tests.
-[[example]]
-name = "gen_ecdsa_fixtures"
-path = "examples/gen_ecdsa_fixtures.rs"
-
 [dependencies]
 k256 = { workspace = true }
 # `sha3` supplies the keccak256 the WIRE verification path
@@ -65,15 +55,17 @@ sha3 = { workspace = true }
 subtle = { workspace = true }
 
 [dev-dependencies]
-knomosis-cross-stack = { workspace = true }
 # `k256` with `std` adds signing helpers (`SigningKey::sign_prehash`)
-# the fixture generator and known-vector tests need.  Production
+# the known-vector tests need, and `sha256` the digest the published
+# vectors use.  Production
 # code paths do not depend on these; the cdylib's compile path
 # uses the workspace-default `default-features = false` k256
 # (verify-only, no_std).
-k256 = { workspace = true, features = ["ecdsa", "arithmetic", "std"] }
+k256 = { workspace = true, features = ["ecdsa", "arithmetic", "sha256", "std"] }
 hex = { workspace = true }
 proptest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 
 [build-dependencies]
 # `cc` compiles the C shim that bridges Lean's `lean_object *`

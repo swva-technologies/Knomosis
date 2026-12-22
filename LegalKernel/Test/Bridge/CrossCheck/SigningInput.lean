@@ -8,34 +8,28 @@
 -/
 
 /-
-LegalKernel.Test.Bridge.CrossCheck.SigningInput — Workstream F-A
-(on-chain signature verification at terminate), phase FA.1.
+LegalKernel.Test.Bridge.CrossCheck.SigningInput — the encoder corpus
+(remediation plan MX.4; Workstream F-A).
 
-Generates the `signing_input.json` cross-stack fixture: for EVERY
-frozen `Action` constructor (indices 0..25), the packed L1 field
-layout (`actionFieldsForL1`), the canonical CBE action encoding
-(`Action.encode`), and the full §8.8.5 sign-input bytes
-(`Authority.signingInput`) for a fixed `(signer, nonce,
-deploymentId)` triple.
+Writes `signing_input.json`: for signed actions of every live kind, the
+packed L1 field layout (`actionFieldsForL1`), the canonical CBE action
+encoding (`Action.encode`), the §8.8.5 sign-input bytes
+(`Authority.signingInput`) and the CBE `SignedAction` the host accepts.
+The first rows are written by hand (one per constructor, plus corners);
+the rest are drawn by `Gen.wireSignedAction`, `rowsPerKind` of each kind,
+over the whole width of every field.
 
-**Why this fixture exists.**  The L1 fault-proof game's terminal step
-receives the disputed action as the packed `(kind, fields)` pair the
-batch leaf binds; VERIFYING the action's signature needs the digest
-the signer attested, which is `keccak256` of the CBE sign-input — a
-different encoding.  `solidity/src/lib/SignInput.sol` transcodes
-packed → CBE and assembles the sign-input on-chain; its consumer test
-(`solidity/test/CrossCheck/SigningInput.t.sol`) reconstructs each
-entry's sign-input bytes from `(kind, fieldsHex, signer, nonce,
-deploymentIdHex)` alone and asserts byte-equality against the
-Lean-computed `signingInputHex`.  A transcoder that mis-parses one
-offset, swaps an endianness, or drops a field diverges on at least
-one entry.
+Two encoders answer to it.  `solidity/src/lib/SignInput.sol` transcodes
+the packed fields the batch leaf binds into the sign-input whose digest
+the signature covers (`solidity/test/CrossCheck/SigningInput.t.sol`).
+`knomosis-l1-ingest`'s `encoding.rs` writes the CBE action, the
+sign-input and the signed action
+(`runtime/knomosis-l1-ingest/tests/lean_encoders.rs`).  Each rebuilds
+every row from `(kind, fieldsHex, signer, nonce, deploymentIdHex,
+sigHex)` alone.
 
-**Hash independence.**  The corpus carries the sign-input BYTES, not
-their digest — `keccak256` is native on the L1 side and the digest is
-a pure function of the bytes — so the fixture is byte-identical under
-the FNV fallback and the keccak build, and both consumers run
-unconditionally.
+The corpus carries bytes, never digests, so it is the same under the
+fallback hash and under keccak, and both consumers always run.
 
 This module is non-TCB.
 -/
@@ -43,6 +37,7 @@ This module is non-TCB.
 import LegalKernel
 import LegalKernel.Test.Framework
 import LegalKernel.Test.RetiredTags
+import LegalKernel.Test.Gen.Wire
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 
 namespace LegalKernel.Test.Bridge.CrossCheck
@@ -67,26 +62,34 @@ def maxU64 : Nat := 18446744073709551615
 
 /-! ## Entry builder -/
 
-/-- Build one fixture entry from an `Action` and a `(signer, nonce,
-    deploymentId)` triple.  Every derived column is computed by the
-    LEAN reference functions, so the Solidity consumer's agreement is
-    a genuine cross-stack differential. -/
-def mkEntry (category : String) (a : Action) (signer nonce : Nat)
-    (deploymentId : ByteArray := fixtureDeploymentId) : Json :=
-  let fields := StepVMCoherence.actionFieldsForL1 a
-  let cbe := ByteArray.mk (Encodable.encode (T := Action) a).toArray
-  let input :=
-    Authority.signingInput a (UInt64.ofNat signer) nonce deploymentId
+/-- The signature of the hand-written rows: the admitted length, every
+    byte distinct. -/
+def fixtureSig : ByteArray :=
+  ByteArray.mk (Array.ofFn (n := wireSignatureSize) fun i => i.val.toUInt8)
+
+/-- One row.  Every derived column is computed by the Lean reference
+    functions, never by the encoders under test. -/
+def mkRow (category : String) (st : SignedAction) (deploymentId : ByteArray) : Json :=
+  let cbe := ByteArray.mk (Encodable.encode (T := Action) st.action).toArray
   .obj
     [ ("category",        .str category)
-    , ("kind",            .num (StepVMCoherence.actionKindByte a).toNat)
-    , ("signer",          .num signer)
-    , ("nonce",           .num nonce)
+    , ("kind",            .num (StepVMCoherence.actionKindByte st.action).toNat)
+    , ("signer",          .num st.signer.toNat)
+    , ("nonce",           .num st.nonce)
     , ("deploymentIdHex", .str (hexFromBytes deploymentId))
-    , ("fieldsHex",       .str (hexFromBytes fields))
+    , ("sigHex",          .str (hexFromBytes st.sig))
+    , ("fieldsHex",       .str (hexFromBytes (StepVMCoherence.actionFieldsForL1 st.action)))
     , ("cbeActionHex",    .str (hexFromBytes cbe))
-    , ("signingInputHex", .str (hexFromBytes input))
+    , ("signingInputHex", .str (hexFromBytes
+        (Authority.signingInput st.action st.signer st.nonce deploymentId)))
+    , ("signedActionHex", .str (hexFromBytes
+        (ByteArray.mk (Encodable.encode (T := SignedAction) st).toArray)))
     ]
+
+/-- A hand-written row. -/
+def mkEntry (category : String) (action : Action) (signer nonce : Nat)
+    (deploymentId : ByteArray := fixtureDeploymentId) : Json :=
+  mkRow category { action, signer := UInt64.ofNat signer, nonce, sig := fixtureSig } deploymentId
 
 /-! ## Sample payloads for the opaque variants -/
 
@@ -105,7 +108,7 @@ def samplePk : ByteArray :=
 /-- One canonical entry per `Action` constructor, plus
     boundary rows: max-u64 identifiers and signer/nonce, a wide
     amount, an empty registry key, and the empty deployment id. -/
-def entries : List Json :=
+def handWritten : List Json :=
   [ mkEntry "transfer:canonical" (.transfer 1 7 8 30) 7 3
   , mkEntry "mint:canonical" (.mint 1 7 100) 0 0
   , mkEntry "burn:canonical" (.burn 1 7 5) 7 1
@@ -141,14 +144,31 @@ def entries : List Json :=
       (deploymentId := ByteArray.empty)
   ]
 
+/-- Generated rows of each live kind. -/
+def rowsPerKind : Nat := 8
+
+/-- The seed of the generated rows. -/
+def corpusSeed : Nat := 1
+
+/-- The generated rows with their signed actions, kind by kind. -/
+def generated : List (SignedAction × ByteArray) :=
+  (liveActionTags.flatMapM fun kind =>
+    Gen.replicateGen rowsPerKind do
+      pure (← Gen.wireSignedAction kind, ← Gen.wireDeploymentId)).run' corpusSeed
+
+/-- The whole corpus. -/
+def entries : List Json :=
+  handWritten ++ generated.mapIdx fun i (st, deploymentId) =>
+    mkRow s!"generated:{i}" st deploymentId
+
 /-- The fixture's JSON value: header + entries. -/
 def buildFixture : Json :=
   let header : Json := .obj
-    [ ("identifier", .str "knomosis-faultproof/signing-input/v1")
+    [ ("identifier", .str "knomosis-faultproof/signing-input/v2")
     , ("count",      .num entries.length)
     , ("domain",     .str Authority.signedActionDomain)
     , ("note",
-        .str "signingInputHex is Lean Authority.signingInput over (action, signer, nonce, deploymentId); SignInput.sol must reproduce it from (kind, fieldsHex, signer, nonce, deploymentIdHex) alone")
+        .str "cbeActionHex, signingInputHex and signedActionHex are Lean's; every encoder must reproduce them from (kind, fieldsHex, signer, nonce, deploymentIdHex, sigHex) alone")
     ]
   .obj [ ("header", header), ("entries", .arr entries) ]
 
@@ -157,15 +177,20 @@ def fixtureName : String := "signing_input.json"
 
 /-! ## Test cases -/
 
-/-- The suite: entry count, per-kind coverage, structural
+/-- The suite: the generated rows decode, per-kind coverage, structural
     consistency of every entry (the sign-input CONTAINS the CBE
     action, the domain prefix leads, the deployment id follows), and
     the fixture write. -/
 def tests : List TestCase :=
-  [ { name := "FA.1: signing_input fixture has 23 entries"
+  [ { name := "MX.4: every generated signed action is canonical and decodes back"
     , body := do
-        if entries.length ≠ 23 then
-          throw <| IO.userError s!"expected 23 entries, got {entries.length}"
+        for (st, _) in generated do
+          let bytes := Encodable.encode (T := SignedAction) st
+          match Encodable.decode (T := SignedAction) bytes with
+          | .ok (back, []) =>
+            if Encodable.encode (T := SignedAction) back ≠ bytes then
+              throw <| IO.userError "a generated signed action does not round-trip"
+          | _ => throw <| IO.userError "a generated signed action does not decode"
     }
   , { name := "FA.1: every live kind appears, and no retired one"
     , body := do

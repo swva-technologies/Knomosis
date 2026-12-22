@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "08cc5d712995532fb18b84bdbd3dd611cc3f1823a25e10ba5b9d4366b1d1dc08"
+    "source_digest": "24ee490084dce491d5acda9473a5a716fef21e84754429092476a9089cb5ab7a"
   },
   "summary": {
-    "module_count": 358,
-    "declaration_count": 5926
+    "module_count": 359,
+    "declaration_count": 5930
   },
   "modules": [
     {
@@ -387,7 +387,8 @@
             "ActorId",
             "ExtendedState",
             "applyExampleStep",
-            "es"
+            "es",
+            "steps"
           ]
         },
         {
@@ -479,7 +480,8 @@
             "exampleVerify",
             "mkExampleSignedAction",
             "processSignedActionWith",
-            "step"
+            "step",
+            "steps"
           ]
         },
         {
@@ -45405,12 +45407,12 @@
     {
       "module": "LegalKernel.Test.Bridge.CrossCheck.BoldDeposit",
       "path": "LegalKernel/Test/Bridge/CrossCheck/BoldDeposit.lean",
-      "declaration_count": 39,
+      "declaration_count": 35,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Bridge.CrossCheck",
-          "line": 92,
+          "line": 81,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -45420,49 +45422,49 @@
         {
           "kind": "namespace",
           "name": "BoldDeposit",
-          "line": 99,
+          "line": 88,
           "called": []
         },
         {
           "kind": "def",
           "name": "resourceIdEth",
-          "line": 104,
+          "line": 93,
           "called": []
         },
         {
           "kind": "def",
           "name": "resourceIdBold",
-          "line": 107,
+          "line": 96,
           "called": []
         },
         {
           "kind": "def",
           "name": "boldTokenAddr20",
-          "line": 113,
+          "line": 102,
           "called": []
         },
         {
           "kind": "def",
           "name": "fixedRecipient",
-          "line": 119,
+          "line": 108,
           "called": []
         },
         {
           "kind": "def",
           "name": "fixedPoolActor",
-          "line": 122,
+          "line": 111,
           "called": []
         },
         {
           "kind": "def",
           "name": "fixedDepositId",
-          "line": 128,
+          "line": 117,
           "called": []
         },
         {
           "kind": "def",
           "name": "actionBytes",
-          "line": 141,
+          "line": 130,
           "called": [
             "Action"
           ]
@@ -45470,7 +45472,7 @@
         {
           "kind": "def",
           "name": "budgetBytes",
-          "line": 146,
+          "line": 135,
           "called": [
             "ActorBudget"
           ]
@@ -45478,7 +45480,7 @@
         {
           "kind": "def",
           "name": "actionFor",
-          "line": 155,
+          "line": 144,
           "called": [
             "Action",
             "budgetGrant",
@@ -45490,7 +45492,7 @@
         {
           "kind": "def",
           "name": "recipientBudgetCell",
-          "line": 174,
+          "line": 163,
           "called": [
             "ActorBudget",
             "EpochBudgetState",
@@ -45501,7 +45503,7 @@
         {
           "kind": "def",
           "name": "recipientBudgetLedger",
-          "line": 183,
+          "line": 172,
           "called": [
             "EpochBudgetState",
             "budgetGrant",
@@ -45511,7 +45513,7 @@
         {
           "kind": "theorem",
           "name": "recipientBudgetCell_currentBudget",
-          "line": 192,
+          "line": 181,
           "called": [
             "budgetGrant",
             "fixedRecipient",
@@ -45521,7 +45523,7 @@
         {
           "kind": "theorem",
           "name": "recipientBudgetCell_matches_gate",
-          "line": 211,
+          "line": 200,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -45547,7 +45549,7 @@
         {
           "kind": "structure",
           "name": "Entry",
-          "line": 254,
+          "line": 243,
           "called": [
             "budgetGrant"
           ]
@@ -45555,7 +45557,7 @@
         {
           "kind": "def",
           "name": "mkEntry",
-          "line": 284,
+          "line": 273,
           "called": [
             "Entry",
             "actionBytes",
@@ -45568,31 +45570,31 @@
         {
           "kind": "def",
           "name": "maxU64",
-          "line": 310,
+          "line": 299,
           "called": []
         },
         {
           "kind": "def",
           "name": "amountGrid",
-          "line": 314,
+          "line": 303,
           "called": []
         },
         {
           "kind": "def",
           "name": "feeBpsGrid",
-          "line": 317,
+          "line": 306,
           "called": []
         },
         {
           "kind": "def",
           "name": "weiPerBudgetUnitGrid",
-          "line": 328,
+          "line": 317,
           "called": []
         },
         {
           "kind": "def",
           "name": "gridEntries",
-          "line": 335,
+          "line": 324,
           "called": [
             "Entry",
             "fixedDepositId",
@@ -45604,7 +45606,7 @@
         {
           "kind": "def",
           "name": "boundaryEntries",
-          "line": 352,
+          "line": 341,
           "called": [
             "Entry",
             "maxU64",
@@ -45616,37 +45618,37 @@
         {
           "kind": "def",
           "name": "calibRateEth",
-          "line": 394,
+          "line": 383,
           "called": []
         },
         {
           "kind": "def",
           "name": "calibRateBold",
-          "line": 398,
+          "line": 387,
           "called": []
         },
         {
           "kind": "def",
           "name": "calibRatio",
-          "line": 401,
+          "line": 390,
           "called": []
         },
         {
           "kind": "def",
           "name": "calibAmountEths",
-          "line": 405,
+          "line": 394,
           "called": []
         },
         {
           "kind": "def",
           "name": "calibFeeBps",
-          "line": 409,
+          "line": 398,
           "called": []
         },
         {
           "kind": "def",
           "name": "calibrationEntries",
-          "line": 419,
+          "line": 408,
           "called": [
             "Entry",
             "calibAmountEths",
@@ -45662,7 +45664,7 @@
         {
           "kind": "def",
           "name": "allEntries",
-          "line": 438,
+          "line": 427,
           "called": [
             "Entry",
             "boundaryEntries",
@@ -45673,7 +45675,7 @@
         {
           "kind": "def",
           "name": "toJsonEntry",
-          "line": 445,
+          "line": 434,
           "called": [
             "Entry",
             "Json",
@@ -45684,7 +45686,7 @@
         {
           "kind": "def",
           "name": "buildFixtureJson",
-          "line": 462,
+          "line": 451,
           "called": [
             "Json",
             "boldTokenAddr20",
@@ -45697,50 +45699,19 @@
         {
           "kind": "def",
           "name": "fixtureJsonName",
-          "line": 485,
+          "line": 474,
           "called": []
-        },
-        {
-          "kind": "def",
-          "name": "cxsfKindTag",
-          "line": 491,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "cxsfName",
-          "line": 494,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "encodeFeeSplitInput",
-          "line": 500,
-          "called": [
-            "Entry",
-            "beBytes",
-            "fixedPoolActor",
-            "fixedRecipient"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "cxsfRecords",
-          "line": 512,
-          "called": [
-            "encodeFeeSplitInput"
-          ]
         },
         {
           "kind": "def",
           "name": "clampActiveCount",
-          "line": 518,
+          "line": 479,
           "called": []
         },
         {
           "kind": "def",
           "name": "tests",
-          "line": 522,
+          "line": 483,
           "called": [
             "Action",
             "ActorId",
@@ -45761,13 +45732,9 @@
             "apply_admissible_with_budget",
             "budgetBytes",
             "budgetGrant",
-            "buildCxsf",
             "calibRateBold",
             "calibRateEth",
             "clampActiveCount",
-            "cxsfKindTag",
-            "cxsfName",
-            "cxsfRecords",
             "depositWithFee",
             "es",
             "fixedRecipient",
@@ -46551,149 +46518,6 @@
       ]
     },
     {
-      "module": "LegalKernel.Test.Bridge.CrossCheck.DepositWithFeeAction",
-      "path": "LegalKernel/Test/Bridge/CrossCheck/DepositWithFeeAction.lean",
-      "declaration_count": 13,
-      "declarations": [
-        {
-          "kind": "namespace",
-          "name": "LegalKernel.Test.Bridge.CrossCheck",
-          "line": 57,
-          "called": [
-            "LegalKernel",
-            "LegalKernel.Authority",
-            "LegalKernel.Test"
-          ]
-        },
-        {
-          "kind": "namespace",
-          "name": "DepositWithFeeAction",
-          "line": 64,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "maxBudgetPerDeposit",
-          "line": 74,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "encodeActionHex",
-          "line": 88,
-          "called": [
-            "Action",
-            "hexFromBytes"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "mkDepositWithFee",
-          "line": 97,
-          "called": [
-            "Action",
-            "Json",
-            "budgetGrant",
-            "depositWithFee",
-            "encodeActionHex",
-            "poolActor"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "mkTopUpActionBudget",
-          "line": 119,
-          "called": [
-            "Action",
-            "Json",
-            "encodeActionHex",
-            "gasResource",
-            "poolActor",
-            "topUpActionBudget"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "mkTopUpActionBudgetFor",
-          "line": 136,
-          "called": [
-            "Action",
-            "Json",
-            "encodeActionHex",
-            "gasResource",
-            "poolActor",
-            "topUpActionBudgetFor"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "mkClaimBudgetRefund",
-          "line": 154,
-          "called": [
-            "Action",
-            "Json",
-            "claimBudgetRefund",
-            "encodeActionHex",
-            "gasResource",
-            "poolActor"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "maxU64",
-          "line": 179,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "entries",
-          "line": 183,
-          "called": [
-            "Json",
-            "maxBudgetPerDeposit",
-            "maxU64",
-            "mkClaimBudgetRefund",
-            "mkDepositWithFee",
-            "mkTopUpActionBudget",
-            "mkTopUpActionBudgetFor"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "buildFixture",
-          "line": 221,
-          "called": [
-            "Json",
-            "entries",
-            "maxBudgetPerDeposit"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "fixtureName",
-          "line": 239,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "tests",
-          "line": 246,
-          "called": [
-            "Action",
-            "DepositWithFeeAction",
-            "LegalKernel.Test.Bridge.CrossCheck",
-            "TestCase",
-            "depositWithFee",
-            "encodeActionHex",
-            "entries",
-            "fields",
-            "fixtureName",
-            "maxBudgetPerDeposit"
-          ]
-        }
-      ]
-    },
-    {
       "module": "LegalKernel.Test.Bridge.CrossCheck.EcdsaVerify",
       "path": "LegalKernel/Test/Bridge/CrossCheck/EcdsaVerify.lean",
       "declaration_count": 16,
@@ -47056,7 +46880,7 @@
     {
       "module": "LegalKernel.Test.Bridge.CrossCheck.Framework",
       "path": "LegalKernel/Test/Bridge/CrossCheck/Framework.lean",
-      "declaration_count": 32,
+      "declaration_count": 26,
       "declarations": [
         {
           "kind": "namespace",
@@ -47233,61 +47057,14 @@
         },
         {
           "kind": "def",
-          "name": "beBytes",
-          "line": 367,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "cxsfFixturesDir",
-          "line": 378,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "cxsfFixturePath",
-          "line": 381,
-          "called": [
-            "cxsfFixturesDir"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "buildCxsf",
-          "line": 397,
-          "called": [
-            "beBytes",
-            "magic"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "writeBinFixtureWith",
-          "line": 419,
-          "called": [
-            "WriteFixtureMode",
-            "cxsfFixturePath"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "writeBinFixture",
-          "line": 436,
-          "called": [
-            "readWriteMode",
-            "writeBinFixtureWith"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "skipWithReason",
-          "line": 450,
+          "line": 359,
           "called": []
         },
         {
           "kind": "def",
           "name": "smokeFixture",
-          "line": 461,
+          "line": 370,
           "called": [
             "Json"
           ]
@@ -47295,13 +47072,13 @@
         {
           "kind": "def",
           "name": "smokeFixtureExpected",
-          "line": 468,
+          "line": 377,
           "called": []
         },
         {
           "kind": "def",
           "name": "tests",
-          "line": 475,
+          "line": 384,
           "called": [
             "LegalKernel.Test.Bridge.CrossCheck",
             "TestCase",
@@ -47529,6 +47306,117 @@
             "skipWithReason",
             "writeGoldens",
             "writeHashDependentGoldens"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Bridge.CrossCheck.Ingest",
+      "path": "LegalKernel/Test/Bridge/CrossCheck/Ingest.lean",
+      "declaration_count": 10,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Bridge.CrossCheck.Ingest",
+          "line": 30,
+          "called": [
+            "LegalKernel",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.Test",
+            "LegalKernel.Test.Bridge.CrossCheck"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Step",
+          "line": 41,
+          "called": [
+            "AddressBook",
+            "L1Event",
+            "UnsignedBridgeAction"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "steps",
+          "line": 51,
+          "called": [
+            "AddressBook",
+            "L1Event",
+            "Nonce",
+            "Step",
+            "ingest"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genRun",
+          "line": 59,
+          "called": [
+            "Step",
+            "steps"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "runs",
+          "line": 65,
+          "called": [
+            "Step",
+            "genRun"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "eventFields",
+          "line": 69,
+          "called": [
+            "Json",
+            "L1Event",
+            "hexFromBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "stepJson",
+          "line": 82,
+          "called": [
+            "Action",
+            "Json",
+            "Step",
+            "eventFields",
+            "hexFromBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "runJson",
+          "line": 92,
+          "called": [
+            "Json",
+            "Step",
+            "stepJson"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "buildFixture",
+          "line": 97,
+          "called": [
+            "Json",
+            "runJson"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 103,
+          "called": [
+            "LegalKernel.Test.Bridge.CrossCheck.Ingest",
+            "Step",
+            "TestCase",
+            "writeFixture"
           ]
         }
       ]
@@ -48351,7 +48239,8 @@
           "line": 175,
           "called": [
             "GameState",
-            "TraceStep"
+            "TraceStep",
+            "steps"
           ]
         },
         {
@@ -48436,7 +48325,8 @@
             "GameState",
             "GameTransition",
             "Trace",
-            "runSequence"
+            "runSequence",
+            "steps"
           ]
         },
         {
@@ -48962,12 +48852,12 @@
     {
       "module": "LegalKernel.Test.Bridge.CrossCheck.SigningInput",
       "path": "LegalKernel/Test/Bridge/CrossCheck/SigningInput.lean",
-      "declaration_count": 11,
+      "declaration_count": 17,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Bridge.CrossCheck",
-          "line": 47,
+          "line": 42,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -48978,50 +48868,70 @@
         {
           "kind": "namespace",
           "name": "SigningInput",
-          "line": 55,
+          "line": 50,
           "called": []
         },
         {
           "kind": "def",
           "name": "fixtureDeploymentId",
-          "line": 61,
+          "line": 56,
           "called": []
         },
         {
           "kind": "def",
           "name": "maxU64",
-          "line": 65,
+          "line": 60,
           "called": []
         },
         {
           "kind": "def",
-          "name": "mkEntry",
-          "line": 73,
+          "name": "fixtureSig",
+          "line": 66,
+          "called": [
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "mkRow",
+          "line": 71,
           "called": [
             "Action",
             "Json",
+            "SignedAction",
             "deploymentId",
-            "fields",
-            "fixtureDeploymentId",
             "hexFromBytes"
           ]
         },
         {
           "kind": "def",
+          "name": "mkEntry",
+          "line": 89,
+          "called": [
+            "Action",
+            "Json",
+            "deploymentId",
+            "fixtureDeploymentId",
+            "fixtureSig",
+            "mkRow"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "sampleRecipientL1",
-          "line": 93,
+          "line": 96,
           "called": []
         },
         {
           "kind": "def",
           "name": "samplePk",
-          "line": 99,
+          "line": 102,
           "called": []
         },
         {
           "kind": "def",
-          "name": "entries",
-          "line": 107,
+          "name": "handWritten",
+          "line": 110,
           "called": [
             "Json",
             "burn",
@@ -49048,8 +48958,41 @@
         },
         {
           "kind": "def",
+          "name": "rowsPerKind",
+          "line": 147,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "corpusSeed",
+          "line": 150,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "generated",
+          "line": 153,
+          "called": [
+            "SignedAction",
+            "corpusSeed",
+            "rowsPerKind"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "entries",
+          "line": 159,
+          "called": [
+            "Json",
+            "deploymentId",
+            "handWritten",
+            "mkRow"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "buildFixture",
-          "line": 144,
+          "line": 164,
           "called": [
             "Json",
             "entries"
@@ -49058,21 +49001,24 @@
         {
           "kind": "def",
           "name": "fixtureName",
-          "line": 155,
+          "line": 175,
           "called": []
         },
         {
           "kind": "def",
           "name": "tests",
-          "line": 163,
+          "line": 183,
           "called": [
             "LegalKernel.Test.Bridge.CrossCheck",
+            "SignedAction",
             "SigningInput",
             "TestCase",
+            "bytes",
             "bytesFromHex",
             "entries",
             "fields",
             "fixtureName",
+            "generated",
             "liveActionTags"
           ]
         }
@@ -51153,6 +51099,7 @@
             "mint",
             "reserveSwap",
             "runtimeStep",
+            "steps",
             "totalDeposited",
             "totalWithdrawn",
             "traceCfg",
@@ -59684,6 +59631,165 @@
             "hexFromBytes",
             "stepFunction",
             "uint256BE"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Gen.Wire",
+      "path": "LegalKernel/Test/Gen/Wire.lean",
+      "declaration_count": 11,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Gen",
+          "line": 27,
+          "called": [
+            "LegalKernel",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wireNat",
+          "line": 37,
+          "called": [
+            "Gen",
+            "range",
+            "replicateGen",
+            "weighted",
+            "word"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wireId",
+          "line": 44,
+          "called": [
+            "Gen",
+            "wireNat"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wireAmount",
+          "line": 47,
+          "called": [
+            "Amount",
+            "Gen",
+            "wireNat"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wireBytes",
+          "line": 50,
+          "called": [
+            "Gen",
+            "replicateGen",
+            "word"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wireAddress",
+          "line": 54,
+          "called": [
+            "EthAddress",
+            "Gen",
+            "ethAddressBound",
+            "wireNat"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wirePolicy",
+          "line": 59,
+          "called": [
+            "Gen",
+            "LocalPolicy",
+            "LocalPolicyClause",
+            "below",
+            "range",
+            "replicateGen",
+            "wireAmount",
+            "wireId",
+            "wireNat"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wireAction",
+          "line": 71,
+          "called": [
+            "Action",
+            "Gen",
+            "burn",
+            "claimBudgetRefund",
+            "deposit",
+            "depositWithFee",
+            "distributeOthers",
+            "freezeResource",
+            "mint",
+            "pick",
+            "proportionalDilute",
+            "reclaimAmmReserves",
+            "reserveSwap",
+            "reward",
+            "topUpActionBudget",
+            "topUpActionBudgetFor",
+            "transfer",
+            "wireAddress",
+            "wireAmount",
+            "wireBytes",
+            "wireId",
+            "wireNat",
+            "wirePolicy",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wireSignedAction",
+          "line": 98,
+          "called": [
+            "Gen",
+            "SignedAction",
+            "wireAction",
+            "wireBytes",
+            "wireId",
+            "wireNat",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wireDeploymentId",
+          "line": 103,
+          "called": [
+            "Gen",
+            "range",
+            "weighted",
+            "wireBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wireEvent",
+          "line": 110,
+          "called": [
+            "EthAddress",
+            "EthAddress.zero",
+            "Gen",
+            "L1Event",
+            "LegalKernel.Test.Gen",
+            "below",
+            "pick",
+            "wireAmount",
+            "wireBytes",
+            "wireId",
+            "wireNat"
           ]
         }
       ]
@@ -70930,6 +71036,7 @@
             "FenceError",
             "beginFenceMarker",
             "endFenceMarker",
+            "generated",
             "leadingWhitespace",
             "locateFence"
           ]
@@ -70941,6 +71048,7 @@
           "called": [
             "beginFenceMarker",
             "endFenceMarker",
+            "generated",
             "leadingWhitespace"
           ]
         },
@@ -72956,7 +73064,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 224,
+          "line": 225,
           "called": [
             "failed",
             "runAll"
