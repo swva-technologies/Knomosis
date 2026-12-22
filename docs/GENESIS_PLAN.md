@@ -5270,19 +5270,19 @@ and the residue.)
 The four modelling gaps that sat behind the old recipe are all
 resolved, each pinned as a test rather than left as prose:
 
-  * **The semantic core is production-faithful.**  It IS
-    `productionApplyBudget` (`LegalKernel.FaultProof.ProductionApply`),
-    proved faithful to `apply_bridge_admissible_with_budget` on both
-    legs, and the per-variant coherence theorems are stated against
-    it.
+  * **The semantic core is production-faithful.**  It is
+    `stepFunction` (`LegalKernel.FaultProof.ProductionApply`): the
+    epoch advance for the log index, then `productionApplyBudget`.
+    `runtimeStep_ok_eq` proves that an accepted runtime step computes
+    exactly this function.
   * **Every cell kind is derived, not just balances.**
     `LegalKernel.FaultProof.VerifierWrites` supplies each writable
-    cell's derivation from its proven pre-value — the nonce and
-    epoch-budget cells uniform across all twenty-five variants, the
+    cell's derivation from its proven pre-value — the budget-policy,
+    nonce and epoch-budget cells uniform across all twenty-five variants, the
     balances of the twelve variants that write one, and the
     registry / local-policy / bridge cells of the eight that write
     those — each with a `*_correct` theorem against
-    `getCellValue (productionApplyBudget …)`, mirrored byte-for-byte
+    `getCellValue (stepFunction …)`, mirrored byte-for-byte
     by `StepWrites` / `StepPlan` on the L1.
   * **The bulk pair is resolved by exclusion.**
     `FaultProof.FaultProofAdjudicable` is decidable and false on
@@ -6972,17 +6972,13 @@ both halves wired), and the generic `knomosis` subcommands expose
 `--gas-pool-eth-cap` / `--gas-pool-bold-cap` flags that build the
 gas-pool genesis (state + policy) and thread it through `process` /
 `replay` / `bootstrap` / `snapshot` / `replay-up-to` /
-`export-cell-proofs` / `export-terminate-bundle` / `extract-events`.
-(The `export-terminate-bundle` cross-check is load-bearing: its
-`claimedPostCommit` + `cellProofs` are computed against
-`commitExtendedState`, which includes `commitLocalPolicies`, so the
-gas-pool declaration affects the bundle.)  Because the gas-pool genesis
+`export-terminate-bundle` / `export-batch` / `extract-events`.  Because the gas-pool genesis
 `localPolicies` declaration participates in every log entry's
 post-state hash, the config is persisted to a `<log>.gaspoolcfg`
 sidecar (`Runtime/GasPoolSidecar.lean`, mirroring the GP.6.2 budget
-sidecar) and cross-checked on every log-touching command, so a
-forgotten / changed / disabled cap fails loudly rather than as an
-opaque hash mismatch.  The Rust `knomosis-host` `CommandKernel`
+sidecar) and every log-touching command runs under it
+(`Runtime/LogConfig.lean`): a differing cap is refused, a forgotten one
+is read back.  The Rust `knomosis-host` `CommandKernel`
 forwards the two caps to the spawned `knomosis` binary, so a deployment
 run through the network host enforces the same discipline.  Two
 completeness theorems pin the residual surface:
@@ -7775,6 +7771,8 @@ section reference.
 | `expectsNonce_strict_mono`          | 8.5.2   | `expectsNonce` strictly increases on application          | WU 3.5                |
 | `nonce_never_reused`                | 8.5.2   | no `(signer, nonce)` pair is logged twice on a runtime trace | proved (CB.5)      |
 | `deposit_never_reapplied`           | 8.5.2   | no L1 deposit id is credited twice on a runtime trace     | proved (CB.5)         |
+| `runtimeStep_ok_eq`                 | 8.7     | an accepted runtime step is the adjudicated `stepFunction`, epoch advance included | proved (RX.3a) |
+| `writeSetComplete_stepFunction`     | 15B.2   | a step's declared write set, led by the budget policy, covers every cell it changes | proved (RX.3a) |
 | `runtimeStep_base_eq_apply_certified` | 8.7   | a runtime step's base state is `apply_certified` of its certificate | proved (KR.1, KR.3) |
 | `ext_impl_noop_if_not_pre`, `ext_impl_refines_spec`, `ext_invariant_preservation` | 8.7 | the kernel's no-silent-illegality, refinement and invariant theorems over `ExtendedState` | proved (KR.6) |
 | `runtimeStep_ext`                   | 8.7     | every accepted runtime step is a guarded `ExtTransition` step | proved (KR.6) |

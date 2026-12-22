@@ -22,7 +22,6 @@
 //!   * `siblings_hex` — 32 bytes per set mask bit, checked here for
 //!     whole-sibling alignment and capped by length.
 //!
-//! The `CellProof` target next door fuzzes a single fixed-shape opening.
 //! What is specific here is the RELATIONSHIP between three
 //! independently-varying lengths: an array count, a bitmask, and a
 //! packed region whose size the bitmask implies.  A cap that reads the

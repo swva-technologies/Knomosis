@@ -236,6 +236,7 @@ import LegalKernel.Runtime.GasPoolSidecar
 import LegalKernel.Runtime.AmmReserveSidecar
 import LegalKernel.Runtime.BudgetPricingSidecar
 import LegalKernel.Runtime.GenesisKeySidecar
+import LegalKernel.Runtime.LogConfig
 import LegalKernel.Runtime.Decide
 import LegalKernel.Runtime.Step
 import LegalKernel.Runtime.Reachable
@@ -331,7 +332,6 @@ import LegalKernel.FaultProof.Strategy
 import LegalKernel.FaultProof.Honesty
 import LegalKernel.FaultProof.Settlement
 import LegalKernel.FaultProof.Trust
-import LegalKernel.FaultProof.TypedCellProof
 import LegalKernel.FaultProof.DisputeConfig
 import LegalKernel.FaultProof.MigrationFreeze
 import LegalKernel.FaultProof.Observer

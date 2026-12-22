@@ -59,21 +59,6 @@ def tests : List TestCase :=
         | .ok _ => throw <| IO.userError "BUG: corrupt sidecar loaded"
         IO.FS.removeFile (sidecarPath bad)
     }
-  , { name := "AmmReserveSidecar: the flag wins, else the sidecar is read back"
-    , body := do
-        let log ← tmpLog
-        match (← effective log none) with
-        | .ok none => pure ()
-        | _ => throw <| IO.userError "no flag, no sidecar: off"
-        match (← effective log (some {})) with
-        | .ok (some _) => pure ()
-        | _ => throw <| IO.userError "flag given: on"
-        writeSidecarIfAbsent log (some {})
-        match (← effective log none) with
-        | .ok (some _) => pure ()
-        | _ => throw <| IO.userError "BUG: a forgotten flag dropped the persisted setting"
-        IO.FS.removeFile (sidecarPath log)
-    }
   , { name := "AmmReserveSidecar: off writes nothing, and a write never clobbers"
     , body := do
         let log ← tmpLog

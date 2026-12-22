@@ -45,20 +45,6 @@ open LegalKernel.Authority
 open LegalKernel.Disputes
 open LegalKernel.Runtime
 
-/-! ## State-root verification -/
-
-/-- Detect whether a sequencer's state-root submission is
-    correct, given the runtime's canonical view.  Returns
-    `true` iff the runtime detects a fault (sequencer's commit
-    differs from the truthful commit at the claimed log
-    index). -/
-def detectFault
-    (genesis : ExtendedState) (log : List LogEntry)
-    (sequencerCommit : StateCommit) (logIndex : LogIndex) : Bool :=
-  let truthCommit :=
-    commitExtendedState (kernelOnlyReplay genesis (log.take logIndex))
-  decide (truthCommit ≠ sequencerCommit)
-
 /-! ## Cell-proof generation -/
 
 /-- Build the cell-proof bundle for a given action's required

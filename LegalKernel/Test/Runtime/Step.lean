@@ -19,6 +19,8 @@ import LegalKernel.Test.Runtime.LoopHappyPath
   (`runtimeStep`), the fold (`runtimeReplay`) and the replay tool
   (`replayWith`) reach the same state on the runtime fixtures of
   `LoopHappyPath`, including across budget-epoch boundaries.
+* The exported roots and terminate bundles are the runtime's own at
+  every log index (RX.4).
 * A rejected submission is skipped without consuming a log index.
 * The two rejection kinds are distinguished.
 * A fault-proof-only policy refuses a bulk action the same policy
@@ -72,7 +74,11 @@ def fixtures : List (String × ExtendedState × List (ExtendedState → SignedAc
       [ fun es => mkSignedAction (.transfer 1 10 20 1) 10 es
       , fun es => mkSignedAction (.transfer 1 10 20 1) 10 es
       , fun es => mkSignedAction (.transfer 1 20 10 1) 20 es
-      , fun _  => mkSignedAction (.transfer 1 20 10 1) 20 es0_oneShot ]) ]
+      , fun _  => mkSignedAction (.transfer 1 20 10 1) 20 es0_oneShot ])
+  , ("withdrawals (epochLength 1)", es0_ticking,
+      [ fun es => mkSignedAction (.withdraw 1 10 5 ⟨0xAB, by decide⟩) 10 es
+      , fun es => mkSignedAction (.withdraw 1 20 1 ⟨0xCD, by decide⟩) 20 es ])
+  ]
 
 /-- On every fixture the IO loop, `runtimeReplay` over the submissions,
     and `replayWith` over the written log agree on the final state, and
@@ -99,6 +105,50 @@ def loopFoldReplayAgree : TestCase := {
         assertEq (hashEncodable rs.state).toList (hashEncodable st).toList
           s!"{label}: replayWith = IO loop"
       if (← (System.FilePath.mk tmp).pathExists) then IO.FS.removeFile tmp
+}
+
+/-- RX.4: what the exporters publish for a log is what the runtime
+    committed to.  At every log index of every fixture, the replayed
+    prefix (`Main.lean`'s `withReplayedPrefix`) has the runtime state's
+    root, which is `canonicalCommitAt`; and the terminate bundle built
+    from it names the next runtime root and verifies against this one. -/
+def exportsMatchRuntime : TestCase := {
+  name := "RX.4: exported roots and bundles are the runtime's, at every log index"
+  body := do
+    for (label, genesis, mks) in fixtures do
+      let mut rs : RuntimeState :=
+        { policy := policy, state := genesis, prevHash := zeroHash, logIndex := 0
+        , logPath := System.FilePath.mk "/dev/null", deploymentId := testDeploymentId }
+      let mut log : List LogEntry := []
+      let mut roots : List FaultProof.StateCommit := [FaultProof.commitExtendedState genesis]
+      for mk in mks do
+        match runtimeStep cfg rs.state rs.logIndex (mk rs.state) with
+        | .error _ => pure ()
+        | .ok es' =>
+          let entry : LogEntry :=
+            { prevHash := rs.prevHash, signedAction := mk rs.state
+            , postStateHash := hashEncodable es' }
+          rs := rs.advance es' entry
+          log := log ++ [entry]
+          roots := roots ++ [FaultProof.commitExtendedState es']
+      for (root, idx) in roots.zipIdx do
+        let .ok preState := replayWith mockVerify testDeploymentId policy genesis (log.take idx)
+          | throw <| IO.userError s!"{label}: the prefix {idx} does not replay"
+        assertEq root.toList (FaultProof.commitExtendedState preState).toList
+          s!"{label}: exported root {idx} = runtime root"
+        assertEq root.toList (FaultProof.canonicalCommitAt cfg genesis log idx).toList
+          s!"{label}: canonicalCommitAt {idx} = runtime root"
+        match log[idx]?, roots[idx + 1]? with
+        | some entry, some post =>
+          let bundle := FaultProof.TerminateBundle.buildTerminateBundle preState entry idx
+          assertEq post.toList bundle.expectedPostCommit.toList
+            s!"{label}: bundle {idx} names the runtime's next root"
+          assertEq (some post.toList)
+            ((FaultProof.verifierPostRootMulti root entry.signedAction.action
+                entry.signedAction.signer idx
+                { cells := bundle.openedCells, proof := bundle.wire }).map (·.toList))
+            s!"{label}: bundle {idx} verifies against the exported pre-root"
+        | _, _ => pure ()
 }
 
 /-- The third fixture has rejections: the accepted count is strictly
@@ -219,12 +269,17 @@ def apiPins : TestCase := {
         (st : SignedAction), st ∈ runtimeFoldLogged cfg p l →
         ∃ (es : ExtendedState) (idx : Nat) (es' : ExtendedState),
           runtimeStep cfg es idx st = .ok es' := @runtimeFoldLogged_accepted
+    let _ : ∀ (cfg : RuntimeConfig) (genesis es' : ExtendedState) (entries : List LogEntry),
+        replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries cfg.pricing =
+          .ok es' →
+        runtimeReplay cfg genesis (entries.map (·.signedAction)) = es' :=
+      @replayWith_ok_eq_runtimeReplay
     pure ()
 }
 
 /-- All tests in this suite. -/
 def tests : List TestCase :=
-  [ loopFoldReplayAgree, rejectionsAreSkipped, rejectionKinds, faultProofOnlyExcludesBulk,
+  [ loopFoldReplayAgree, exportsMatchRuntime, rejectionsAreSkipped, rejectionKinds, faultProofOnlyExcludesBulk,
     apiPins ]
 
 end StepTests

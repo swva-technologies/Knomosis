@@ -80,7 +80,7 @@ import LegalKernel.FaultProof.Commit
 import LegalKernel.FaultProof.Observer
 import LegalKernel.FaultProof.StepVMCoherence
 import LegalKernel.FaultProof.Terminate
-import LegalKernel.Runtime.CellProofJson
+import LegalKernel.Runtime.HexFormat
 import LegalKernel.Runtime.LogFile
 
 namespace LegalKernel
@@ -144,10 +144,8 @@ structure TerminateBundle where
   /-- The step's FRONTIER: every cell the step opens, with its proven
       PRE-state value, in path order.
 
-      Replaced a `policyProof` + `cellProofs` pair.  The read-only
-      budget-policy cell is IN here rather than beside it — under a
-      multiproof a read is a write of the same value, so it is one more
-      cell and costs no separate walk.  And a cell the step writes
+      The budget-policy cell is in it on every step, because the epoch
+      may advance.  A cell the step writes
       twice (a self-transfer, which anyone can submit) appears ONCE:
       every opening is against the same root, so the second one carried
       no information the first did not.
@@ -262,8 +260,8 @@ theorem buildTerminateBundle_wire
     (stepMultiBundle es entry.signedAction).proof := rfl
 
 /-- **The bundle's cells are exactly the step's frontier** — the cells
-    the action writes plus the read-only budget policy, deduplicated
-    and in path order.
+    the action writes plus the budget policy, deduplicated and in path
+    order.
 
     The L1 re-derives that list and compares, so an observer that
     dropped a cell, added one, or named one twice fails the shape check
@@ -402,7 +400,7 @@ The Rust observer's `TerminateBundle` struct consumes this JSON
 shape; field names are snake_case to match serde-deserialize
 defaults. -/
 
-open LegalKernel.Runtime.CellProofJson
+open LegalKernel.Runtime.HexFormat
 
 /-- Format a `UInt8` as a decimal string (no `0x` prefix). -/
 def formatUInt8 (b : UInt8) : String :=
@@ -419,7 +417,7 @@ def formatUInt64 (n : UInt64) : String :=
     the same root and they share one sibling list, so a per-cell
     `proof_data` would be a field with nothing to put in it. -/
 def formatOpenedCellJson (c : CellTag × ByteArray) : String :=
-  let (kind, keyA, keyB) := LegalKernel.Runtime.CellProofJson.formatCellTag c.1
+  let (kind, keyA, keyB) := LegalKernel.Runtime.HexFormat.formatCellTag c.1
   let q := "\""
   String.join
     [ "{", q ++ "cell_kind" ++ q, ":", kind, ","

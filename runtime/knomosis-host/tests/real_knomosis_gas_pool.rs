@@ -75,8 +75,8 @@ fn run_stderr(bin: &std::path::Path, args: &[&str]) -> (Option<i32>, String) {
 
 /// `process` with gas-pool flags writes the `<log>.gaspoolcfg` sidecar,
 /// and a subsequent `replay` with the SAME caps replays cleanly (exit 0);
-/// a WRONG cap or a gas-pool-DISABLED run is rejected (exit 2) by the
-/// sidecar cross-check.
+/// a WRONG cap is rejected (exit 2) by the sidecar cross-check, and a
+/// run with no gas-pool flag reads the caps back.
 #[test]
 fn gas_pool_process_sidecar_and_replay_cross_check() {
     let Some(bin) = locate_knomosis_binary() else {
@@ -148,14 +148,10 @@ fn gas_pool_process_sidecar_and_replay_cross_check() {
         "replay with a wrong cap must be rejected (exit 2)"
     );
 
-    // 5. replay with the gas pool DISABLED (no flags) → exit 2 (the log
-    //    was created WITH the gas pool).
+    // 5. replay with no gas-pool flag → the caps are read back from the
+    //    sidecar, so the log replays under its own genesis.
     let code = run(&bin, &["--allow-fallback-hash", "replay", log_s]);
-    assert_eq!(
-        code,
-        Some(2),
-        "replay with the gas pool disabled must be rejected against an enabled log (exit 2)"
-    );
+    assert_eq!(code, Some(0), "replay without flags reads the caps back");
 }
 
 /// The gas-pool genesis (with the `gasPoolPolicy` declaration) yields a
@@ -214,13 +210,12 @@ fn gas_pool_genesis_distinct_from_plain() {
     );
 }
 
-/// `export-terminate-bundle` cross-checks the gas-pool sidecar BEFORE
-/// the idx check: a wrong / disabled gas-pool config against a gas-pool
-/// log is rejected with a `gas-pool-config error` (exit 2).  This guards
-/// the observer's terminate calldata, whose `claimedPostCommit` +
-/// `cellProofs` are computed against `commitExtendedState` (which
-/// includes the gas-pool `localPolicies` declaration) — so a mismatched
-/// config would build the bundle against the WRONG state commit.
+/// `export-terminate-bundle` runs under the log's own settings: a
+/// differing gas-pool cap is refused (exit 2) before anything is
+/// computed, and with no gas-pool flag the caps are read back from the
+/// sidecar.  The observer's terminate calldata is computed against
+/// `commitExtendedState`, which includes the gas-pool declaration, so a
+/// bundle built under other caps would be against the wrong root.
 #[test]
 fn gas_pool_export_terminate_bundle_config_checked() {
     let Some(bin) = locate_knomosis_binary() else {
@@ -274,7 +269,8 @@ fn gas_pool_export_terminate_bundle_config_checked() {
         "expected a gas-pool-config error, got stderr: {stderr}"
     );
 
-    // … and with the gas pool DISABLED (no flags) → same rejection.
+    // With no gas-pool flag the setting is the log's, so the command
+    // gets past it to the index check (the log is empty).
     let (code, stderr) = run_stderr(
         &bin,
         &[
@@ -284,13 +280,9 @@ fn gas_pool_export_terminate_bundle_config_checked() {
             "0",
         ],
     );
-    assert_eq!(
-        code,
-        Some(2),
-        "gas-pool-disabled export-terminate-bundle must exit 2"
-    );
+    assert_eq!(code, Some(2), "index 0 of an empty log must exit 2");
     assert!(
-        stderr.contains("gas-pool-config"),
-        "expected a gas-pool-config error, got stderr: {stderr}"
+        stderr.contains("idx 0 >= log length 0") && !stderr.contains("gas-pool-config"),
+        "expected the index error, got stderr: {stderr}"
     );
 }

@@ -180,7 +180,7 @@ lean_exe Tests where
 
 /-- The Phase-5 `knomosis` runtime executable (WU 5.1).  Multiplexes
     the runtime subcommands (`info`, `process`, `replay`, `bootstrap`,
-    `snapshot`, `withdrawal-proof`, `replay-up-to`, `export-cell-proofs`,
+    `snapshot`, `withdrawal-proof`, `replay-up-to`,
     `export-terminate-bundle`, and `extract-events` — the RH-D event
     extractor backend, GP.6.3) against an append-only log file at the
     path supplied on the command line.  See `Main.lean` for the

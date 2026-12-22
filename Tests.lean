@@ -129,6 +129,7 @@ import LegalKernel.Test.Gen.Distribution
 import LegalKernel.Test.Gen.Rng
 import LegalKernel.Test.Runtime.BudgetPricingSidecar
 import LegalKernel.Test.Runtime.GenesisKeySidecar
+import LegalKernel.Test.Runtime.LogConfig
 import LegalKernel.Test.Runtime.BridgeAdmission
 import LegalKernel.Test.Runtime.ExtractEvents
 import LegalKernel.Test.Disputes.Filing
@@ -227,7 +228,6 @@ import LegalKernel.Test.Integration.SnapshotBootstrap
 import LegalKernel.Test.Integration.AttestedSnapshotCli
 import LegalKernel.Test.Integration.ReplayCliFlags
 import LegalKernel.Test.Integration.ReplayUpToCli
-import LegalKernel.Test.Integration.ExportCellProofsCli
 import LegalKernel.Test.Integration.ExportTerminateBundleCli
 import LegalKernel.Test.Integration.ExportBatchCli
 -- Workstream SVC (step-VM cross-stack coherence).
@@ -359,6 +359,8 @@ def main : IO UInt32 := do
                                     Runtime.BudgetPricingSidecarTests.tests)
   failed := failed + (← runAll "runtime-genesis-key-sidecar"
                                     Runtime.GenesisKeySidecarTests.tests)
+  failed := failed + (← runAll "runtime-log-config"
+                                    Runtime.LogConfigTests.tests)
   failed := failed + (← runAll "runtime-bridge-admission"
                                     Runtime.BridgeAdmission.tests)
   failed := failed + (← runAll "runtime-extract-events"
@@ -554,8 +556,6 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.Integration.AttestedSnapshotCli.tests)
   failed := failed + (← runAll "integration-replay-up-to-cli"
                                     LegalKernel.Test.Integration.ReplayUpToCli.tests)
-  failed := failed + (← runAll "integration-export-cell-proofs-cli"
-                                    LegalKernel.Test.Integration.ExportCellProofsCli.tests)
   failed := failed + (← runAll "integration-export-terminate-bundle-cli"
                                     LegalKernel.Test.Integration.ExportTerminateBundleCli.tests)
   failed := failed + (← runAll "integration-export-batch-cli"

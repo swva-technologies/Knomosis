@@ -36,17 +36,6 @@ open LegalKernel.Authority
 open LegalKernel.Disputes
 open LegalKernel.Runtime
 
-/-! ## Truthful commit function -/
-
-/-- The truthful state-root function: given a genesis state and
-    a log, the canonical state-root commit at log index `idx` is
-    `commitExtendedState` of the state obtained by replaying the
-    log up to index `idx`. -/
-def truthfulCommit
-    (genesis : ExtendedState) (log : List LogEntry)
-    (idx : LogIndex) : StateCommit :=
-  commitExtendedState (kernelOnlyReplay genesis (log.take idx))
-
 /-! ## Honest-strategy definition
 
 The honest strategy maps a game state to the canonical move

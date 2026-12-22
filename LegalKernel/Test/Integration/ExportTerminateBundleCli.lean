@@ -12,7 +12,6 @@ import LegalKernel.FaultProof.Commit
 import LegalKernel.FaultProof.Observer
 import LegalKernel.FaultProof.StepVMCoherence
 import LegalKernel.FaultProof.TerminateBundle
-import LegalKernel.Runtime.CellProofJson
 
 /-!
 LegalKernel.Test.Integration.ExportTerminateBundleCli — SVC.3

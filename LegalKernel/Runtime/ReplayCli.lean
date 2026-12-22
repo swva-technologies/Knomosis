@@ -33,25 +33,8 @@ namespace LegalKernel.Runtime.ReplayCli
 open LegalKernel
 open LegalKernel.Authority
 open LegalKernel.Runtime
+open LegalKernel.Runtime.HexFormat
 open LegalKernel.Encoding
-
-/-- The empty genesis state used when no snapshot is provided. -/
-def replayGenesis : ExtendedState := ExtendedState.empty
-
-/-- Format a `ContentHash` (32 bytes after Audit-3.1 width
-    unification) as a hex string (64 chars on the post-Audit-3
-    canonical width).  Mirror of the `Main.lean` helper; duplicated
-    to keep the two binaries independent (each binary should be
-    readable in isolation). -/
-def formatHashHex (h : ContentHash) : String :=
-  let toHex (b : UInt8) : String :=
-    let hi := b.toNat / 16
-    let lo := b.toNat % 16
-    let toChar (n : Nat) : Char :=
-      if n < 10 then Char.ofNat (n + 48)
-               else Char.ofNat (n - 10 + 97)
-    String.ofList [toChar hi, toChar lo]
-  h.toList.foldl (fun acc b => acc ++ toHex b) ""
 
 /-- Print usage and exit. -/
 def usage : IO UInt32 := do
@@ -127,64 +110,21 @@ def runReplay (logPath : System.FilePath)
     (snapshotPath : Option System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
     (requiredAttestor : Option PublicKey := none) : IO UInt32 := do
-  -- Step 0 — deployment-config reconstruction.  The auditor has no CLI
-  -- config flags (unlike `knomosis replay`, which re-supplies them and
-  -- only cross-checks the sidecars).  It must instead RE-DERIVE the
-  -- producer's config from the persisted sidecars: the budget policy +
-  -- epoch length (`<LOG>.budgetcfg`), the gas-pool policy
-  -- (`<LOG>.gaspoolcfg`), the AMM-reserve setting (`<LOG>.ammreservecfg`),
-  -- the budget price list (`<LOG>.budgetpricingcfg`) and the genesis key registry
-  -- (`<LOG>.genesiskeys`).  All of them participate in the log's post-state hashes (the refund
-  -- rate additionally gates which `claimBudgetRefund` actions are
-  -- admissible), so without reconstructing them a config-bearing log
-  -- would be rejected or would replay to a divergent hash.  A corrupt
-  -- sidecar fails loudly — the auditor must never silently audit under
-  -- the wrong config.
-  let budgetCfg? ← match ← BudgetSidecar.load logPath with
+  -- Step 0: the producer's configuration, read back from the log's
+  -- sidecars (the auditor takes no configuration flags).  A corrupt
+  -- sidecar fails loudly: the auditor must never audit under another
+  -- configuration.
+  let cfg ← match ← LogConfig.resolve logPath {} with
     | .error msg => IO.println s!"CONFIG_ERROR {msg}"; return 1
     | .ok c => pure c
-  let gasPoolCfg? ← match ← GasPoolSidecar.load logPath with
-    | .error msg => IO.println s!"CONFIG_ERROR {msg}"; return 1
-    | .ok c => pure c
-  let pricing? ← match ← BudgetPricingSidecar.load logPath with
-    | .error msg => IO.println s!"CONFIG_ERROR {msg}"; return 1
-    | .ok c => pure c
-  let genesisKeys ← match ← GenesisKeySidecar.load logPath with
-    | .error msg => IO.println s!"CONFIG_ERROR {msg}"; return 1
-    | .ok keys => pure keys
-  let ammCfg? ← match ← AmmReserveSidecar.load logPath with
-    | .error msg => IO.println s!"CONFIG_ERROR {msg}"; return 1
-    | .ok c => pure c
-  -- Replay PARAMS (applied regardless of snapshot, since they are not
-  -- captured in the snapshot's state): the budget price list and the
-  -- deployment's policy table (PT.2, AD.5: the same
-  -- `Bridge.binaryTable` the producer admitted against, rebuilt
-  -- from the persisted gas-pool and AMM-reserve settings).
-  let pricing : Authority.BudgetPricing := pricing?.getD {}
-  let auditorPolicy : AuthorityPolicy :=
-    (Bridge.binaryTable gasPoolCfg? ammCfg?).toPolicy
-  -- The from-genesis seed STATE must carry the producer's budget policy +
-  -- gas-pool and AMM-reserve localPolicies; a snapshot already captures both in its
-  -- restored state (and its budget policy's `currentEpoch` may have
-  -- advanced past genesis), so the snapshot path below uses its state
-  -- as-is and only this from-genesis seed is reconstructed.
-  let reconstructedGenesis :=
-    GenesisKeySidecar.withGenesisKeys
-      (Bridge.ammReserveGenesisStateOfConfig
-        (Bridge.gasPoolGenesisStateOfConfig
-          ((budgetCfg?.map (fun bc =>
-              { replayGenesis with budgetPolicy := bc })).getD
-            replayGenesis)
-          gasPoolCfg?)
-        ammCfg?)
-      genesisKeys
+  let run := cfg.runtimeConfig deploymentId
   -- Step 1: optionally load the snapshot.  Fail fast on error.
   -- The seed triple is (seedHash, seedState, snapLogIndex); snapLogIndex
   -- is 0 when no snapshot is provided, otherwise the snapshot's
   -- recorded `logIndex` (used to slice the log to post-snapshot entries).
   let seedResult : Except String (ContentHash × ExtendedState × Nat) ←
     match snapshotPath with
-    | none => pure (Except.ok (zeroHash, reconstructedGenesis, 0))
+    | none => pure (Except.ok (zeroHash, cfg.genesis, 0))
     | some p => do
       match requiredAttestor with
       -- AR.3.2 / M-2: `--require-attestation <pk-hex>` was documented in
@@ -240,20 +180,15 @@ def runReplay (logPath : System.FilePath)
       pure 1
     else
       let tail := entries.drop snapLogIndex
-      -- Step 4: replay the post-snapshot tail.  AR.2.4: deploymentId
-      -- is threaded into the parameterised `replayFromSeedWith` so
-      -- cross-deployment-replay rejection is observable in the
-      -- auditor binary.  GP.9.1 auditor fix: the reconstructed
-      -- `auditorPolicy` (the deployment table) and the persisted
-      -- `pricing` is threaded so a config-bearing
-      -- log audits to the same state hash `knomosis replay` produces;
-      -- `snapLogIndex` is the absolute start index, so a snapshot
-      -- replay advances budget epochs from the correct base.
-      match replayFromSeedWith Verify deploymentId auditorPolicy seedHash
-              seedState tail snapLogIndex pricing with
+      -- Step 4: replay the post-snapshot tail.  A snapshot's state
+      -- already carries the genesis settings and the epoch it reached, so
+      -- only the policy and price list apply; `snapLogIndex` is the
+      -- absolute start index, so epochs advance from the right base.
+      match replayFromSeedWith run.verify run.deploymentId run.policy seedHash
+              seedState tail snapLogIndex run.pricing with
       | .ok finalState =>
         let h := hashEncodable finalState
-        IO.println s!"OK {formatHashHex h} via={hashImplementationIdentifier ()}"
+        IO.println s!"OK {bytesHex h} via={hashImplementationIdentifier ()}"
         pure 0
       | .error e =>
         IO.println s!"REPLAY_ERROR {repr e}"

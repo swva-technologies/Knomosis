@@ -153,7 +153,7 @@ approved all of the review's recommendations on 2026-12-17.
 |---|---|---|
 | CK.5 (incremental root) becomes the entry of RX.5a instead of a measured trigger | `smtRootListAux` rebuilds the tree from its cell list: about N x (256 - log2 N) hashes and 256 list partitions per root, so a per-action SMT root costs an estimated 0.1 to 0.25 s at 10^3 cells and over 10 s at 10^5. The 5 ms trigger would fire at once | RX.5a never ships an O(state) step; the §14 risk row is removed |
 | New RX.8a to RX.8c: a path-compressed commitment | With `smtDepth = 256` every written cell costs 256 hashes even incrementally (about 1,200 for a transfer). A subtree holding one entry hashing as that entry's domain-separated leaf stops each walk at the divergence depth, about log2 N levels | About 10x fewer hashes per write and shorter proofs. RX.8a sits between HP.4a and VS.1a so VS and MV prove the final walk once; M1 moves by about a week |
-| CK.1 keeps batch-boundary snapshots and serves the exporters | `replay-up-to`, `export-cell-proofs` and the terminate-bundle export replay from genesis on every query | A proof query replays at most one batch |
+| CK.1 keeps batch-boundary snapshots and serves the exporters | `replay-up-to`, `export-batch` and the terminate-bundle export replay from genesis on every query | A proof query replays at most one batch |
 | OP.2 gains CK.2 as an entry | The end-to-end harness must not run on the per-action spawn path | none |
 | CK.4 publishes a blob-space model | After BPO2 the network's target blob space is about 148 KB/s, roughly 740 actions per second at 200 bytes for every rollup combined; DA, not execution, is the ceiling | The throughput figure the README quotes is the binding one |
 | DA.0 sets byte targets; DA.1a encodes a compact projection | A `SignedAction` transfer is about 165 bytes on the wire (69-byte action, 9-byte signer and nonce, 65-byte signature plus framing); the sender, nonce and fixed-width identifiers are recoverable from cells the verifier already opens | About 85 bytes per transfer, roughly twice the actions per blob, and fewer KZG openings per dispute. DA.1a grows from M to L |
@@ -741,9 +741,7 @@ theorem verifierPostRootMulti_sound
     r' = commitExtendedStateWith H (stepFunction es st idx)
 ```
 
-`stepFunction` is `productionApplyBudget` until RX.3 lands and the
-epoch-folded step after it; VS.4 starts only after RX.3 so the
-statement is written once.  In words: whatever bundle a responder
+`stepFunction` is the epoch-folded step (RX.3a).  In words: whatever bundle a responder
 supplies, if the verifier accepts it against the true pre-root, the
 root it returns is the true post-root.
 
@@ -827,12 +825,12 @@ bundles cannot reproduce.
 | RX.3a | L | RX.1 | Lean: fold the epoch advance into the adjudicated step (detail below) | `runtimeStep_ok_eq` and the re-derived `writeSetComplete` merged; regression test passes |
 | RX.3b | M | RX.3a | Solidity: `StepWrites` and `KnomosisStepVMRoot` derive the budget-policy cell's post-value; the corpus gains epoch-boundary probes | Forge suite green on the regenerated corpus |
 | RX.3c | M | RX.3a | Rust: the observer's and exporter's bundle builders treat the policy cell as written | Cross-stack tests green |
-| RX.4 | M | RX.2 | `export-batch` and `export-terminate-bundle` compute states with `runtimeReplay`; the stale comments at `Main.lean:689` and `:786` go; `Witness.canonicalCommitAt` redefined over `runtimeReplay` | Regression test: the exported post-root for each fixture equals `commitExtendedState` of the runtime's state and the exported bundle verifies against the exported pre-root. This test fails on `main` today |
+| RX.4 | M | RX.2 | `export-batch` and `export-terminate-bundle` compute states with `runtimeReplay`; the stale comments at `Main.lean:689` and `:786` go; `Witness.canonicalCommitAt` redefined over `runtimeReplay`. Done (2026-12-22): every exporter replays through `replayWith` (`Main.lean` `withReplayedPrefix`), which `replayWith_ok_eq_runtimeReplay` identifies with `runtimeReplay`; the budget policy and the other four settings are resolved once per command by `Runtime/LogConfig.lean`; the duplicate `truthfulCommit`, `stateRootConsistent` and `detectFault` are deleted; the unused `export-cell-proofs` command is retired. | Regression test: the exported post-root for each fixture equals `commitExtendedState` of the runtime's state and the exported bundle verifies against the exported pre-root. This test fails on `main` today |
 | RX.5a | L | RX.2, CK.5 | The log's `postStateHash` becomes `commitExtendedState`, computed through CK.5's incremental root (detail below) | `knomosis-replay` verifies the SMT root per entry through the incremental root; per-action cost measured at 10^3, 10^4 and 10^5 live cells and independent of state size |
 | RX.5b | M | RX.5a | `docs/abi.md` log-format version bump with a migration note; Rust readers (event-subscribe, indexer, observer) and every log fixture regenerated | Rust workspace green; cross-stack log fixtures regenerated by one script |
 | RX.6 | M | RX.4 | Retire the replay path, not the core (detail below) | No non-test reference to `kernelOnlyReplay` remains |
 | RX.7 | M | RX.2 | Sidecars: state as theorems or documented trust what `BudgetSidecar`, `GasPoolSidecar` and `BudgetPricingSidecar` contribute to `RuntimeConfig`; prove that a restart from log plus sidecars reproduces `runtimeReplay` | Restart-equivalence test over a 1,000-action fixture |
-| RX.8a | L | HP.4a | Lean: path-compressed commitment (detail below). `smtRootListAuxWith` hashes a one-entry subtree as that entry's leaf; leaf and node hashes are domain-separated; the multiproof's gap mask and `gapCountClosed` follow; the SmtInjective and StateCellsInjective chains re-proved | `commitExtendedState_determines_cells`, `multiWalk_eq_smtRootListAux` and `smtRootListAux_perm_of_eq_under_collision_free` hold for the new tree with no statement weakened; corpus regenerated once |
+| RX.8a | L | HP.4a | Lean: path-compressed commitment (detail below). `smtRootListAuxWith` hashes a one-entry subtree as that entry's leaf; leaf and node hashes are domain-separated; the multiproof's gap mask and `gapCountClosed` follow; the SmtInjective and StateCellsInjective chains re-proved. The same change deletes the witness-state cell proofs, which no verifier reads since the multiproof replaced them (`CellProof` and `CellProofBundle` in `Cell.lean`, `Verify.lean`, `Transcript.lean`, `Coherence.buildCellProofsForAction`, `Step.lean`'s `KernelStep` chain, their `Encoding/KernelStep.lean` codecs and `Observer.buildObserverCellProofs`), and restates register item A19-m-6 without `subSteps`; the corpus writer still reads them, so they go when the corpus is regenerated | `commitExtendedState_determines_cells`, `multiWalk_eq_smtRootListAux` and `smtRootListAux_perm_of_eq_under_collision_free` hold for the new tree with no statement weakened; corpus regenerated once |
 | RX.8b | M | RX.8a | Solidity: `SmtMultiVerifier`, `SmtCellVerifier` and `StepVMMerkle` walk the compressed tree | Forge suites green on the regenerated corpus; gas baseline re-recorded, with the per-write saving published |
 | RX.8c | M | RX.8a | Rust: the observer's and exporter's proof builders and the `.cxsf` SMT corpora follow | Cross-stack tests green; MX.2 and MV.1 start on the final walk |
 
@@ -1368,7 +1366,7 @@ corpus loop checks that a post-commit is 32 bytes long.
 **Problem.**  `CommandKernel` (`knomosis-host/src/kernel.rs`) spawns a
 `knomosis` process per action under a global mutex and replays the
 whole log each time, so cost grows with log length.  The exporters
-(`replay-up-to`, `export-cell-proofs`, the terminate-bundle export)
+(`replay-up-to`, `export-batch`, the terminate-bundle export)
 also replay from genesis on every query.  It passes
 `--allow-fallback-hash` unconditionally (`kernel.rs:1294`) and drains
 stderr only after exit.  The published 7.5k operations per second is

@@ -9,7 +9,7 @@ LegalKernel.Test.Runtime.BudgetSidecar — GP.6.2 budget-config sidecar
 tests.  Covers the pure `encode` / `decode` round-trip (standing in
 for the closed-form theorem, which the string/Nat rendering makes
 disproportionately painful), the `isDefault` predicate, and the IO
-`checkConsistent` / `writeSidecarIfAbsent` orchestration.
+`load` / `writeSidecarIfAbsent` orchestration.
 -/
 
 import LegalKernel.Test.Framework
@@ -80,47 +80,21 @@ def budgetSidecarIsDefault : TestCase := {
 def tmpLog : IO System.FilePath := do
   pure (System.FilePath.mk s!"/tmp/knomosis-budgetsidecar-{(← IO.monoNanosNow)}.log")
 
-/-- `checkConsistent` is OK when no sidecar exists (the writer creates
-    it later). -/
-def budgetSidecarCheckAbsentOk : TestCase := {
-  name := "BudgetSidecar.checkConsistent: absent sidecar is OK"
-  body := do
-    let log ← tmpLog
-    let cfg : BudgetPolicy := .bounded 10 1 1 5
-    match (← checkConsistent log cfg) with
-    | .ok () => pure ()
-    | .error m => throw <| IO.userError s!"absent sidecar should be OK, got: {m}"
-}
-
 /-- A default config writes NO sidecar (preserving the pre-GP.6.2
-    on-disk footprint); a non-default config writes one, and a
-    subsequent matching check passes while a mismatched check fails. -/
-def budgetSidecarWriteAndCheck : TestCase := {
-  name := "BudgetSidecar.write/check: default skipped, non-default enforced"
+    on-disk footprint); a non-default config writes one. -/
+def budgetSidecarWrite : TestCase := {
+  name := "BudgetSidecar.writeSidecarIfAbsent: default skipped, non-default recorded"
   body := do
     -- Default config: no sidecar written.
     let logD ← tmpLog
     let defCfg : BudgetPolicy := .bounded 0 1 0 0
     writeSidecarIfAbsent logD defCfg
     assert (! (← (sidecarPath logD).pathExists)) "default config must not create a sidecar"
-    -- Non-default config: sidecar written; matching check OK.
+    -- Non-default config: sidecar written.
     let log ← tmpLog
     let cfg : BudgetPolicy := .bounded 10 1 1 3
     writeSidecarIfAbsent log cfg
     assert (← (sidecarPath log).pathExists) "non-default config must create a sidecar"
-    match (← checkConsistent log cfg) with
-    | .ok () => pure ()
-    | .error m => throw <| IO.userError s!"matching config should pass, got: {m}"
-    -- A DIFFERENT config (forgot a flag) is rejected with an error.
-    let wrong : BudgetPolicy := .bounded 99 1 1 3
-    match (← checkConsistent log wrong) with
-    | .ok () => throw <| IO.userError "BUG: mismatched config accepted"
-    | .error _ => pure ()
-    -- A different epoch length is also rejected.
-    let wrongEpoch : BudgetPolicy := .bounded 10 1 1 7
-    match (← checkConsistent log wrongEpoch) with
-    | .ok () => throw <| IO.userError "BUG: mismatched epoch length accepted"
-    | .error _ => pure ()
     -- Cleanup.
     IO.FS.removeFile (sidecarPath log)
 }
@@ -138,18 +112,6 @@ def budgetSidecarWriteIsIdempotent : TestCase := {
     match decode contents with
     | some persisted => assertEq cfg persisted "original config preserved (no clobber)"
     | none => throw <| IO.userError "sidecar became unreadable"
-    IO.FS.removeFile (sidecarPath log)
-}
-
-/-- A corrupt sidecar is rejected with an error (not silently ignored). -/
-def budgetSidecarCorruptRejected : TestCase := {
-  name := "BudgetSidecar.checkConsistent: corrupt sidecar is rejected"
-  body := do
-    let log ← tmpLog
-    IO.FS.writeFile (sidecarPath log) "garbage not a budget config\n"
-    match (← checkConsistent log (.bounded 10 1 1 3)) with
-    | .ok () => throw <| IO.userError "BUG: corrupt sidecar accepted"
-    | .error _ => pure ()
     IO.FS.removeFile (sidecarPath log)
 }
 
@@ -188,10 +150,8 @@ def tests : List TestCase :=
   , budgetSidecarTolerantDecode
   , budgetSidecarDecodeRejects
   , budgetSidecarIsDefault
-  , budgetSidecarCheckAbsentOk
-  , budgetSidecarWriteAndCheck
+  , budgetSidecarWrite
   , budgetSidecarWriteIsIdempotent
-  , budgetSidecarCorruptRejected
   , budgetSidecarLoad ]
 
 end LegalKernel.Test.Runtime.BudgetSidecarTests

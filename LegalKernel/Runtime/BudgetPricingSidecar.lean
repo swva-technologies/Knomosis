@@ -16,18 +16,17 @@ supplied by the operator through the `--wei-per-budget-unit-*`,
 The price list is NOT part of the committed state, but it decides which
 logged top-ups and refunds are admissible: a log produced under one
 price list replays differently under another.  To turn that into a
-CLEAR error, the runtime persists the price list next to the log and
-cross-checks it on every log-touching command (including the
-fault-proof oracle's `replay-up-to` / `export-cell-proofs`, so the
+CLEAR error, the runtime persists the price list next to the log, and
+every log-touching command runs under it (`Runtime.LogConfig`), so the
 off-chain observer never recomputes a state commit under the wrong
-prices), exactly as `BudgetSidecar` does for the budget config.
+prices.
 
   * **Sidecar path**: `<logPath>.budgetpricingcfg`.
   * **Format** (one line, ASCII): `knomosis-budget-pricing/v1
     <refundEth> <refundBold> <priceEth> <priceBold> <capEth> <capBold>`.
-  * **Check** (`checkConsistent`): if the sidecar exists, the current
-    price list MUST equal it, else a precise error names the expected
-    flags.  Absent sidecar ⇒ no constraint.
+  * **Read** (`load`): `Runtime.LogConfig.resolve` refuses a command
+    whose flags differ from the sidecar, and reads the setting back when
+    no flag gives it.
   * **Write** (`writeSidecarIfAbsent`): the writer (`process`) records
     the price list after a successful bootstrap, defaults included, so a
     log produced with refunds off cannot later be served by a
@@ -130,26 +129,6 @@ def load (logPath : System.FilePath) :
     | some p => pure (.ok (some p))
   else
     pure (.ok none)
-
-/-- IO: cross-check the current price list against any existing
-    sidecar.  Absent → `.ok ()`; present and equal → `.ok ()`; present
-    and different → `.error` naming the expected flags; corrupt or
-    retired → `.error`. -/
-def checkConsistent (logPath : System.FilePath) (current : BudgetPricing) :
-    IO (Except String Unit) := do
-  match ← load logPath with
-  | .error msg => pure (.error msg)
-  | .ok none => pure (.ok ())
-  | .ok (some persisted) =>
-    if persisted = current then
-      pure (.ok ())
-    else
-      pure (.error
-        s!"budget-pricing mismatch: this log was created with \
-           `{describeFlags persisted}`, but the current invocation uses \
-           `{describeFlags current}`.  Re-run with the original flags (the \
-           price list decides which top-ups and refunds are admissible; \
-           replaying under different prices rejects them and diverges).")
 
 /-- IO: write the sidecar iff it does NOT already exist.  Called by the
     writer (`process`) after a successful bootstrap; records the default

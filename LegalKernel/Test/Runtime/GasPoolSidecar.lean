@@ -13,7 +13,7 @@ config sidecar + config-driven genesis-wiring tests.
 
 Covers the pure `encode` / `decode` round-trip (the value-level
 stand-in for the closed-form theorem, à la `BudgetSidecar`), the IO
-`checkConsistent` / `writeSidecarIfAbsent` orchestration (including the
+`load` / `writeSidecarIfAbsent` orchestration (including the
 opt-out `none` ↔ no-sidecar discipline + the "log had the gas pool but
 this run disables it" rejection), and the `*OfConfig` opt-in genesis
 builders (`Bridge.gasPoolGenesisStateOfConfig` / `…PolicyOfConfig`).
@@ -76,48 +76,20 @@ def gasPoolSidecarDecodeRejects : TestCase := {
 def tmpLog : IO System.FilePath := do
   pure (System.FilePath.mk s!"/tmp/knomosis-gaspoolsidecar-{(← IO.monoNanosNow)}.log")
 
-/-- `checkConsistent` is OK when no sidecar exists, whether the gas pool
-    is enabled (`some`, the writer creates it later) or disabled
-    (`none`). -/
-def gasPoolSidecarCheckAbsentOk : TestCase := {
-  name := "GasPoolSidecar.checkConsistent: absent sidecar is OK (enabled or disabled)"
-  body := do
-    let log ← tmpLog
-    match (← checkConsistent log (some { maxDrainPerActionEth := 1000, maxDrainPerActionBold := 3000 })) with
-    | .ok () => pure ()
-    | .error m => throw <| IO.userError s!"absent sidecar (enabled) should be OK, got: {m}"
-    match (← checkConsistent log none) with
-    | .ok () => pure ()
-    | .error m => throw <| IO.userError s!"absent sidecar (disabled) should be OK, got: {m}"
-}
-
 /-- A disabled gas pool (`none`) writes NO sidecar (preserving the
-    pre-GP.7.4 on-disk footprint); an enabled config writes one, a
-    matching check passes, a mismatched check fails, and a
-    gas-pool-DISABLED run against an enabled log is rejected. -/
-def gasPoolSidecarWriteAndCheck : TestCase := {
-  name := "GasPoolSidecar.write/check: disabled skipped, enabled enforced"
+    pre-GP.7.4 on-disk footprint); an enabled config writes one. -/
+def gasPoolSidecarWrite : TestCase := {
+  name := "GasPoolSidecar.writeSidecarIfAbsent: disabled skipped, enabled recorded"
   body := do
     -- Disabled: no sidecar written.
     let logD ← tmpLog
     writeSidecarIfAbsent logD none
     assert (! (← (sidecarPath logD).pathExists)) "disabled gas pool must not create a sidecar"
-    -- Enabled: sidecar written; matching check OK.
+    -- Enabled: sidecar written.
     let log ← tmpLog
     let cfg : GasPoolConfig := { maxDrainPerActionEth := 1000, maxDrainPerActionBold := 3000 }
     writeSidecarIfAbsent log (some cfg)
     assert (← (sidecarPath log).pathExists) "enabled gas pool must create a sidecar"
-    match (← checkConsistent log (some cfg)) with
-    | .ok () => pure ()
-    | .error m => throw <| IO.userError s!"matching config should pass, got: {m}"
-    -- A DIFFERENT config (forgot/changed a cap) is rejected.
-    match (← checkConsistent log (some { maxDrainPerActionEth := 999, maxDrainPerActionBold := 3000 })) with
-    | .ok () => throw <| IO.userError "BUG: mismatched gas-pool config accepted"
-    | .error _ => pure ()
-    -- Disabling the gas pool on an enabled log is rejected.
-    match (← checkConsistent log none) with
-    | .ok () => throw <| IO.userError "BUG: gas-pool-disabled run accepted against an enabled log"
-    | .error _ => pure ()
     IO.FS.removeFile (sidecarPath log)
 }
 
@@ -134,18 +106,6 @@ def gasPoolSidecarWriteIsIdempotent : TestCase := {
     match decode contents with
     | some persisted => assertEq cfg persisted "original config preserved (no clobber)"
     | none => throw <| IO.userError "sidecar became unreadable"
-    IO.FS.removeFile (sidecarPath log)
-}
-
-/-- A corrupt sidecar is rejected with an error (not silently ignored). -/
-def gasPoolSidecarCorruptRejected : TestCase := {
-  name := "GasPoolSidecar.checkConsistent: corrupt sidecar is rejected"
-  body := do
-    let log ← tmpLog
-    IO.FS.writeFile (sidecarPath log) "garbage not a gas-pool config\n"
-    match (← checkConsistent log (some { maxDrainPerActionEth := 1000, maxDrainPerActionBold := 3000 })) with
-    | .ok () => throw <| IO.userError "BUG: corrupt sidecar accepted"
-    | .error _ => pure ()
     IO.FS.removeFile (sidecarPath log)
 }
 
@@ -223,10 +183,8 @@ def tests : List TestCase :=
   [ gasPoolSidecarRoundTrip
   , gasPoolSidecarTolerantDecode
   , gasPoolSidecarDecodeRejects
-  , gasPoolSidecarCheckAbsentOk
-  , gasPoolSidecarWriteAndCheck
+  , gasPoolSidecarWrite
   , gasPoolSidecarWriteIsIdempotent
-  , gasPoolSidecarCorruptRejected
   , gasPoolOfConfigNoneIsNoOp
   , gasPoolOfConfigSomeWiresBoth
   , gasPoolSidecarLoad ]

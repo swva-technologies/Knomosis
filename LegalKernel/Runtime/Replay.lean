@@ -301,5 +301,52 @@ machine (or at a separate time) to reproduce the runtime's
 theorem replay_empty (P : AuthorityPolicy) (genesis : ExtendedState) :
     replay P genesis [] = .ok genesis := rfl
 
+/-! ## The replay is the runtime's fold
+
+An accepted replay reached the state `runtimeReplay` reaches on the
+same submissions, so whatever is computed from it (the exporters' roots
+and bundles, the auditor's hash) is computed from the state the runtime
+committed to. -/
+
+/-- A replay that accepts every entry is `runtimeFold` over the logged
+    submissions, one index per entry.  Strategy: induction on the
+    entries; the accepting branch of `replayStepWith` is the accepting
+    branch of `runtimeStep`. -/
+theorem replayLoopWith_ok_eq_runtimeFold (cfg : RuntimeConfig) (idx : Nat)
+    (prevHash : ContentHash) (es es' : ExtendedState) (entries : List LogEntry)
+    (hok : replayLoopWith cfg.verify cfg.deploymentId cfg.policy cfg.pricing idx prevHash es
+             entries = .ok es') :
+    runtimeFold cfg ⟨idx, es⟩ (entries.map (·.signedAction)) = ⟨idx + entries.length, es'⟩ := by
+  induction entries generalizing idx prevHash es with
+  | nil => cases hok; rfl
+  | cons e rest ih =>
+    simp only [replayLoopWith] at hok
+    split at hok
+    · rename_i state' hstep
+      have hrun : runtimeStep cfg es idx e.signedAction = .ok state' := by
+        simp only [replayStepWith] at hstep
+        split at hstep
+        · cases hstep
+        · split at hstep
+          · rename_i nextState hnext
+            split at hstep
+            · cases hstep
+            · cases hstep; exact hnext
+          · cases hstep
+      simp only [List.map_cons, runtimeFold, hrun, List.length_cons]
+      rw [ih (idx + 1) _ state' hok]
+      simp only [ReplayPoint.mk.injEq, and_true]
+      omega
+    · cases hok
+
+/-- An accepted replay from genesis is `runtimeReplay`. -/
+@[api] theorem replayWith_ok_eq_runtimeReplay (cfg : RuntimeConfig)
+    (genesis es' : ExtendedState) (entries : List LogEntry)
+    (hok : replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries cfg.pricing =
+             .ok es') :
+    runtimeReplay cfg genesis (entries.map (·.signedAction)) = es' := by
+  unfold runtimeReplay
+  rw [replayLoopWith_ok_eq_runtimeFold cfg 0 zeroHash genesis es' entries hok]
+
 end Runtime
 end LegalKernel

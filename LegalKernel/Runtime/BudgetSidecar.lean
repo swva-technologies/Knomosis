@@ -13,8 +13,8 @@ post-state hash.  An operator who restarts `knomosis process` /
 `replay` with a DIFFERENT budget config than the one a log was
 created under therefore hits an opaque `postStateHash` mismatch deep
 in replay.  To turn that into a CLEAR, actionable error, the runtime
-persists the budget config in a sidecar file next to the log and
-cross-checks it on every log-touching command.
+persists the budget config in a sidecar file next to the log, and every
+log-touching command runs under it (`Runtime.LogConfig`).
 
 Design:
 
@@ -22,9 +22,9 @@ Design:
   * **Format** (one line, ASCII): `knomosis-budget/v1 <ft> <ac> <ce>
     <epochLength>` where the four fields are the bounded policy's
     `freeTier` / `actionCost` / `currentEpoch` and the epoch length.
-  * **Check** (`checkConsistent`): if the sidecar exists, the current
-    config MUST decode-equal it, else a precise error names the
-    expected flags.  Absent sidecar ⇒ no constraint.
+  * **Read** (`load`): `Runtime.LogConfig.resolve` refuses a command
+    whose flags differ from the sidecar, and reads the setting back when
+    no flag gives it.
   * **Write** (`writeSidecarIfAbsent`): the writer (`process`) records
     the config after a successful bootstrap, but ONLY for a
     non-default config — a default (`bounded 0 1 0 0`, no advancement)
@@ -94,47 +94,9 @@ def describeFlags : BudgetPolicy → String
     s!"--budget-policy bounded --free-tier {freeTier} --action-cost {actionCost} " ++
     s!"--current-epoch {currentEpoch} --epoch-length {epochLength}"
 
-/-- IO: cross-check the current config against any existing sidecar.
-
-    * Sidecar absent → `.ok ()` (no constraint; the writer creates it
-      later).
-    * Sidecar present + decodes + equals `current` → `.ok ()`.
-    * Sidecar present + decodes + differs → `.error` naming the
-      expected flags (the operator most likely forgot or changed a
-      budget flag on restart).
-    * Sidecar present + undecodable → `.error` (corrupt sidecar). -/
-def checkConsistent (logPath : System.FilePath) (current : BudgetPolicy) :
-    IO (Except String Unit) := do
-  let path := sidecarPath logPath
-  if ← path.pathExists then
-    let contents ← IO.FS.readFile path
-    match decode contents with
-    | none =>
-      pure (.error
-        s!"budget-config sidecar {path} is corrupt or unrecognised; \
-           expected `{magic} <freeTier> <actionCost> <currentEpoch> <epochLength>`")
-    | some persisted =>
-      if persisted = current then
-        pure (.ok ())
-      else
-        pure (.error
-          s!"budget-config mismatch: this log was created with \
-             `{describeFlags persisted}`, but the current invocation uses \
-             `{describeFlags current}`.  Re-run with the original budget \
-             flags (the budget config participates in the log's post-state \
-             hashes and cannot change for an existing log).")
-  else
-    pure (.ok ())
-
-/-- IO: LOAD the persisted budget config from the sidecar.  Unlike
-    `checkConsistent` (which compares a CLI-supplied config against disk),
-    this RECONSTRUCTS the config from disk — for the auditor path
-    (`knomosis-replay`), which has no budget flags and must re-derive the
-    genesis budget policy + epoch length the producer used (both
-    participate in every post-state hash).  Returns `ok none` when no
-    sidecar exists (default config), `ok (some cfg)` when it decodes, and
-    `error` when the sidecar is present but corrupt (the auditor must fail
-    loudly, never silently audit under the wrong policy). -/
+/-- IO: the persisted budget policy.  `ok none` when no sidecar exists
+    (the default policy), `ok (some p)` when it decodes, and an error
+    when it is corrupt (never silently run under another policy). -/
 def load (logPath : System.FilePath) :
     IO (Except String (Option BudgetPolicy)) := do
   let path := sidecarPath logPath

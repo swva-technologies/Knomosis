@@ -32,9 +32,8 @@ the state for one submitted `SignedAction` at log index `idx`:
 `Runtime.Loop.processSignedActionWith` is this function plus the log
 append, `Runtime.Loop.processPure` is it plus the log entry it would
 write, and `Runtime.Replay.replayStepWith` is it plus the chain and
-post-hash checks.  So the IO loop, the pure step and the replay tool
-cannot disagree on the state; RX.4 moves the exporter onto
-`runtimeReplay` as well.
+post-hash checks.  So the IO loop, the pure step, the replay tool and
+the exporters (which replay through it) cannot disagree on the state.
 
 `runtimeFold` folds `runtimeStep` over a submission list, skipping a
 rejected submission without consuming a log index, exactly as the

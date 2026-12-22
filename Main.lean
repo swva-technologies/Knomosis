@@ -9,7 +9,7 @@
 
 import LegalKernel
 import LegalKernel.FaultProof.TerminateBundle
-import LegalKernel.Runtime.CellProofJson
+import LegalKernel.Runtime.HexFormat
 import Deployments.Examples.GasPoolExample
 
 /-!
@@ -67,18 +67,8 @@ Genesis Plan §12 WU 5.1 acceptance criteria:
 open LegalKernel
 open LegalKernel.Authority
 open LegalKernel.Runtime
+open LegalKernel.Runtime.HexFormat
 open LegalKernel.Encoding
-
-/-- The `unrestricted` policy: every signer can issue every action.
-    Useful for demo / smoke testing; production deployments supply
-    their own policy. -/
-def demoPolicy : AuthorityPolicy := AuthorityPolicy.unrestricted
-
-/-- The empty genesis state: no balances, no nonces, no registry.
-    Production deployments build a richer genesis (founders
-    registered, initial mint, etc.) and persist its bytes
-    alongside the log file. -/
-def demoGenesis : ExtendedState := ExtendedState.empty
 
 /-- Decode a stream of concatenated `SignedAction` CBE records.
     Walks the stream, decoding one record at a time, until the
@@ -120,12 +110,6 @@ def readSignedActionsFromFile (path : System.FilePath) :
   let lst := bytes.toList
   pure (decodeSignedActionStream (lst.length + 1) lst [])
 
-/-- Format a `ContentHash` as a hex string (re-export from
-    `LegalKernel.Runtime.CellProofJson` for backward compatibility
-    of in-file callers). -/
-def formatHashHex (h : ContentHash) : String :=
-  LegalKernel.Runtime.CellProofJson.formatHashHex h
-
 /-- Subcommand: `knomosis info`.  Prints the runtime version and the
     hash-implementation identity (Audit-3.1).  Operators reading
     this output can tell at a glance whether a binary is running
@@ -155,8 +139,8 @@ def cmdPolicyTable (t : PolicyTable) (allowFallbackHash : Bool) : IO UInt32 := d
     else
       IO.eprintln "error: policy-table needs the keccak-256 hash adaptor; this binary runs the FNV fallback (--allow-fallback-hash to print anyway)"
       return 1
-  IO.println s!"encoding 0x{LegalKernel.Runtime.CellProofJson.bytesHex (Encoding.PolicyTable.encodeAsBytes t)}"
-  IO.println s!"hash 0x{LegalKernel.Runtime.CellProofJson.bytesHex (Encoding.PolicyTable.hash t)}"
+  IO.println s!"encoding 0x{bytesHex (Encoding.PolicyTable.encodeAsBytes t)}"
+  IO.println s!"hash 0x{bytesHex (Encoding.PolicyTable.hash t)}"
   return 0
 
 /-- Subcommand: `knomosis hash-check`.  The **deployment gate** for
@@ -271,37 +255,12 @@ def warnIfFallbackHash (allowFallback : Bool) : IO Unit := do
     writes the final state hash to it. -/
 def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     (outputPath : Option System.FilePath)
-    (deploymentId : ByteArray := ByteArray.empty)
-    (genesis : ExtendedState := demoGenesis)
-    (policy : AuthorityPolicy := demoPolicy)
-    (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (pricing : BudgetPricing := {})
-    (genesisKeys : List GenesisKeySidecar.GenesisKey := [])
-    (ammCfg : Option Bridge.AmmReserveConfig := none) : IO UInt32 := do
-  -- GP.6.2 / GP.7.4 / GP.9.1: cross-check the budget + gas-pool + refund-rate
-  -- configs against the persisted sidecars BEFORE bootstrap, so a config
-  -- mismatch yields a clear error rather than an opaque post-state-hash
-  -- mismatch (budget / gas-pool) or a silently-rejected refund (rate) in
-  -- replay.
-  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
-  | .error msg =>
-    IO.eprintln s!"budget-config error: {msg}"
-    return 2
-  | .ok () => pure ()
-  match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
-  | .error msg =>
-    IO.eprintln s!"gas-pool-config error: {msg}"
-    return 2
-  | .ok () => pure ()
-  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
-  | .error msg =>
-    IO.eprintln s!"budget-pricing error: {msg}"
-    return 2
-  | .ok () => pure ()
+    (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
+  let run := cfg.runtimeConfig deploymentId
   -- 1. Bootstrap: load existing log (if any), truncate partial tail.
   IO.println s!"bootstrapping from log {logPath}"
-  match (← bootstrap policy genesis logPath deploymentId
-            pricing) with
+  match (← bootstrap run.policy cfg.genesis logPath deploymentId
+            run.pricing) with
   | .error e =>
     IO.eprintln s!"bootstrap failed: {repr e}"
     pure 1
@@ -309,15 +268,9 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     if let some err := frameErr? then
       IO.eprintln s!"warning: truncated partial tail ({repr err})"
     IO.println s!"bootstrap OK ({rs.logIndex} entries)"
-    -- GP.6.2 / GP.7.4: bootstrap succeeded ⇒ the configs are consistent
-    -- with the (possibly empty) log; record them for future-restart
-    -- validation (no-op for a default budget config / disabled gas pool
-    -- or a pre-existing sidecar).
-    BudgetSidecar.writeSidecarIfAbsent logPath genesis.budgetPolicy
-    GasPoolSidecar.writeSidecarIfAbsent logPath gasPoolCfg
-    BudgetPricingSidecar.writeSidecarIfAbsent logPath pricing
-    GenesisKeySidecar.writeSidecarIfAbsent logPath genesisKeys
-    AmmReserveSidecar.writeSidecarIfAbsent logPath ammCfg
+    -- Bootstrap succeeded, so the configuration is the log's: record it
+    -- for every later command (`LogConfig.resolve`).
+    cfg.writeSidecarsIfAbsent logPath
     -- 2. Read the input SignedAction stream.
     match (← readSignedActionsFromFile inputPath) with
     | .error e =>
@@ -350,7 +303,7 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
         idx := idx + 1
       -- 4. Print final hash.
       let finalHash := hashEncodable rs'.state
-      IO.println s!"final state hash: {formatHashHex finalHash}"
+      IO.println s!"final state hash: {bytesHex finalHash}"
       -- 5. Optionally write hash to output file.
       if let some out := outputPath then
         IO.FS.writeBinFile out (ByteArray.mk finalHash.toList.toArray)
@@ -362,33 +315,17 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     replay's admissibility check uses the same domain-separated
     signing input as the runtime that produced the log. -/
 def cmdReplay (logPath : System.FilePath)
-    (deploymentId : ByteArray := ByteArray.empty)
-    (genesis : ExtendedState := demoGenesis)
-    (policy : AuthorityPolicy := demoPolicy)
-    (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (pricing : BudgetPricing := {}) : IO UInt32 := do
-  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
-  | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
-  | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
-  | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
-  | .ok () => pure ()
+    (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
+  let run := cfg.runtimeConfig deploymentId
   IO.println s!"replaying log {logPath}"
   let (entries, _, frameErr?) ← readAllEntries logPath
   if let some err := frameErr? then
     IO.eprintln s!"warning: log has partial tail ({repr err})"
   IO.println s!"  parsed {entries.length} entries"
-  -- AR.2.4 entry: route the admissibility check through the
-  -- deploymentId-aware variant.  The result is hashed identically
-  -- to the legacy path.  GP.9.1: thread the refund rate so a
-  -- refund-containing log replays under the producing rate.
-  match replayWith Verify deploymentId policy genesis entries
-          pricing with
+  match replayWith run.verify run.deploymentId run.policy cfg.genesis entries
+          run.pricing with
   | .ok finalState =>
-    IO.println s!"  final state hash: {formatHashHex (hashEncodable finalState)}"
+    IO.println s!"  final state hash: {bytesHex (hashEncodable finalState)}"
     pure 0
   | .error e =>
     IO.eprintln s!"  replay failed: {repr e}"
@@ -398,23 +335,11 @@ def cmdReplay (logPath : System.FilePath)
     truncates partial tails, and reports the final state.  AR.2.6:
     `deploymentId` is threaded into the `RuntimeState`. -/
 def cmdBootstrap (logPath : System.FilePath)
-    (deploymentId : ByteArray := ByteArray.empty)
-    (genesis : ExtendedState := demoGenesis)
-    (policy : AuthorityPolicy := demoPolicy)
-    (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (pricing : BudgetPricing := {}) : IO UInt32 := do
-  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
-  | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
-  | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
-  | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
-  | .ok () => pure ()
+    (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
+  let run := cfg.runtimeConfig deploymentId
   IO.println s!"bootstrapping from log {logPath}"
-  match (← bootstrap policy genesis logPath deploymentId
-            pricing) with
+  match (← bootstrap run.policy cfg.genesis logPath deploymentId
+            run.pricing) with
   | .error e =>
     IO.eprintln s!"bootstrap failed: {repr e}"
     pure 1
@@ -423,41 +348,52 @@ def cmdBootstrap (logPath : System.FilePath)
       IO.eprintln s!"warning: truncated partial tail ({repr err})"
     IO.println s!"bootstrap OK"
     IO.println s!"  log index: {rs.logIndex}"
-    IO.println s!"  prev hash: {formatHashHex rs.prevHash}"
-    IO.println s!"  state hash: {formatHashHex (hashEncodable rs.state)}"
+    IO.println s!"  prev hash: {bytesHex rs.prevHash}"
+    IO.println s!"  state hash: {bytesHex (hashEncodable rs.state)}"
     pure 0
 
 /-- Subcommand: `knomosis snapshot LOG SNAP_PATH`.  Replays `LOG`, then
     writes a snapshot to `SNAP_PATH`.  AR.2.6: `deploymentId` is
     threaded into the bootstrap step. -/
 def cmdSnapshot (logPath : System.FilePath) (snapPath : System.FilePath)
-    (deploymentId : ByteArray := ByteArray.empty)
-    (genesis : ExtendedState := demoGenesis)
-    (policy : AuthorityPolicy := demoPolicy)
-    (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (pricing : BudgetPricing := {}) : IO UInt32 := do
-  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
-  | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
-  | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
-  | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
-  | .ok () => pure ()
+    (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
+  let run := cfg.runtimeConfig deploymentId
   IO.println s!"taking snapshot from log {logPath}"
-  match (← bootstrap policy genesis logPath deploymentId
-            pricing) with
+  match (← bootstrap run.policy cfg.genesis logPath deploymentId
+            run.pricing) with
   | .error e =>
     IO.eprintln s!"bootstrap failed: {repr e}"
     pure 1
   | .ok (rs, _) =>
     let snap := takeSnapshot rs.state rs.prevHash rs.logIndex
     saveSnapshot snapPath snap
-    IO.println s!"  state hash:  {formatHashHex snap.stateHash}"
+    IO.println s!"  state hash:  {bytesHex snap.stateHash}"
     IO.println s!"  log index:   {snap.logIndex}"
     IO.println s!"  wrote {snapPath}"
     pure 0
+
+/-- Replay the first `idx` entries of the log and hand the log and the
+    state reached to `k`.  The replay is `replayWith`, the check the
+    `replay` command runs, so an exported state is one the runtime
+    reached (`replayWith_ok_eq_runtimeReplay`): an entry that is not
+    admissible, or whose recorded post-state hash differs, refuses the
+    export (exit 1).  Exit 2 when `idx` is past the end of the log. -/
+def withReplayedPrefix (cmd : String) (logPath : System.FilePath) (idx : Nat)
+    (cfg : LogConfig) (deploymentId : ByteArray)
+    (k : List LogEntry → ExtendedState → IO UInt32) : IO UInt32 := do
+  let run := cfg.runtimeConfig deploymentId
+  let (entries, _, frameErr?) ← readAllEntries logPath
+  if let some err := frameErr? then
+    IO.eprintln s!"warning: log has partial tail ({repr err})"
+  if idx > entries.length then
+    IO.eprintln s!"knomosis {cmd}: idx {idx} > log length {entries.length}"
+    return 2
+  match replayWith run.verify run.deploymentId run.policy cfg.genesis
+          (entries.take idx) run.pricing with
+  | .error e =>
+    IO.eprintln s!"knomosis {cmd}: replay failed: {repr e}"
+    return 1
+  | .ok st => k entries st
 
 /-- Subcommand: `knomosis replay-up-to LOG IDX`.  Replays the log
     prefix `entries[0..idx]` against the genesis state via
@@ -482,167 +418,15 @@ def cmdSnapshot (logPath : System.FilePath) (snapPath : System.FilePath)
     prefix; two invocations against the same log + idx produce
     the same commit byte-for-byte. -/
 def cmdReplayUpTo (logPath : System.FilePath) (idxStr : String)
-    (deploymentId : ByteArray := ByteArray.empty)
-    (genesis : ExtendedState := demoGenesis)
-    (policy : AuthorityPolicy := demoPolicy)
-    (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (pricing : BudgetPricing := {}) : IO UInt32 := do
-  -- GP.6.2 / GP.7.4 / GP.9.1: the observer's truth oracle relies on this
-  -- subcommand to compute the CANONICAL state commit.  A budget-, gas-pool-,
-  -- or refund-rate mismatch would silently yield a WRONG commit (the
-  -- genesis localPolicies + the gate inside `replayWith` both depend on
-  -- the config; an off-rate refund is rejected and dropped from the
-  -- prefix), so cross-check all three sidecars first and fail loudly
-  -- rather than letting the observer defend the wrong state root.
-  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
-  | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
-  | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
-  | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
-  | .ok () => pure ()
-  match idxStr.toNat? with
-  | none =>
-    IO.eprintln s!"knomosis replay-up-to: idx '{idxStr}' is not a Nat"
-    pure 2
-  | some idx =>
-    let (entries, _, frameErr?) ← readAllEntries logPath
-    if let some err := frameErr? then
-      IO.eprintln s!"warning: log has partial tail ({repr err})"
-    if idx > entries.length then
-      IO.eprintln
-        s!"knomosis replay-up-to: idx {idx} > log length {entries.length}"
-      pure 2
-    else
-      let prefix_ := entries.take idx
-      match replayWith Verify deploymentId policy genesis prefix_
-              pricing with
-      | .error e =>
-        IO.eprintln s!"replay-up-to failed: {repr e}"
-        pure 1
-      | .ok st =>
-        let commit := LegalKernel.FaultProof.commitExtendedState st
-        -- The commit is 32 bytes of hex (64 chars).  Print exactly
-        -- those + a newline; the Rust subprocess wrapper expects
-        -- the byte form to be parseable as such.
-        IO.println (formatHashHex commit)
-        pure 0
-
-/-- Re-export of the library `formatCellProofJson` so in-file
-    callers can use the unqualified name.  Definition lives in
-    `LegalKernel.Runtime.CellProofJson` to enable testing from
-    `LegalKernel.Test.Integration.ExportCellProofsCli`. -/
-def formatCellProofJson (p : LegalKernel.FaultProof.CellProof) : String :=
-  LegalKernel.Runtime.CellProofJson.formatCellProofJson p
-
-/-- Subcommand: `knomosis export-cell-proofs LOG IDX SIGNER`.
-
-    Replays the log prefix `entries[0..idx]` to obtain the
-    pre-state for the action at log index `idx`, decodes that
-    action (via `entries[idx]`), and emits the cell-proof bundle
-    for that action's required cells.
-
-    Output: a JSON array of cell-proof objects, one per line in
-    the bundle, terminated by a closing `]`.  The off-chain
-    observer's [`knomosis_faultproof_observer::submitter::CellProof`]
-    type consumes this format.
-
-    Exit codes:
-    * 0 — success.
-    * 1 — log parse error.
-    * 2 — idx out of range or signer not a Nat. -/
-def cmdExportCellProofs (logPath : System.FilePath) (idxStr : String)
-    (signerStr : String) (deploymentId : ByteArray := ByteArray.empty)
-    (genesis : ExtendedState := demoGenesis)
-    (policy : AuthorityPolicy := demoPolicy)
-    (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (pricing : BudgetPricing := {}) :
-    IO UInt32 := do
-  -- GP.6.2 / GP.7.4 / GP.9.1: like `replay-up-to`, the cell-proof bundle is
-  -- computed from a config-gated prefix replay, so a budget-, gas-pool-, or
-  -- refund-rate mismatch would build a bundle against the wrong pre-state.
-  -- Cross-check all three sidecars first.
-  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
-  | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
-  | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
-  | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
-  | .ok () => pure ()
-  match idxStr.toNat?, signerStr.toNat? with
-  | none, _ =>
-    IO.eprintln s!"knomosis export-cell-proofs: idx '{idxStr}' is not a Nat"
-    pure 2
-  | _, none =>
-    IO.eprintln s!"knomosis export-cell-proofs: signer '{signerStr}' is not a Nat"
-    pure 2
-  | some idx, some signerNat =>
-    let (entries, _, frameErr?) ← readAllEntries logPath
-    if let some err := frameErr? then
-      IO.eprintln s!"warning: log has partial tail ({repr err})"
-    if idx >= entries.length then
-      IO.eprintln
-        s!"knomosis export-cell-proofs: idx {idx} >= log length {entries.length}"
-      pure 2
-    else
-      let prefix_ := entries.take idx
-      match replayWith Verify deploymentId policy genesis prefix_
-              pricing with
-      | .error e =>
-        IO.eprintln
-          s!"knomosis export-cell-proofs: prefix replay failed at idx {idx} ({repr e})"
-        pure 1
-      | .ok preState =>
-      -- `Inhabited LogEntry` is not derived; use `Option`
-      -- accessor + match to defend.  The `idx < entries.length`
-      -- guard above ensures `entries[idx]?` is `some`.
-        match entries[idx]? with
-        | none =>
-          IO.eprintln "knomosis export-cell-proofs: internal error (idx within bounds but list access failed)"
-          pure 1
-        | some entry =>
-          let action := entry.signedAction.action
-          -- Audit-pass-4-round-4 HIGH fix: derive `signer` from the
-          -- LOG ENTRY's signed action, NOT from the CLI argument.
-          -- The CLI arg is preserved for backward-compat (operators
-          -- already typed it) but a mismatch surfaces as a typed
-          -- error: passing the wrong signer would build a bundle
-          -- whose cells point at an actor the action doesn't
-          -- mention, which the L1 step VM would reject AFTER the
-          -- operator paid gas.
-          --
-          -- Audit-pass-4-round-5 LOW fix: reject signerNat ≥ 2^64
-          -- explicitly so the operator gets a clear error rather
-          -- than a spurious "match" against a smaller entry signer
-          -- whose value happens to equal `signerNat % 2^64`.
-          if signerNat ≥ (1 <<< 64) then
-            IO.eprintln
-              s!"knomosis export-cell-proofs: signer {signerNat} exceeds u64::MAX; ActorIds are u64-sized."
-            return 2
-          -- ActorId = UInt64 abbreviation (per Kernel.lean:51).
-          let entrySigner : ActorId := entry.signedAction.signer
-          let cliSigner : ActorId := UInt64.ofNat signerNat
-          if entrySigner ≠ cliSigner then
-            IO.eprintln
-              s!"knomosis export-cell-proofs: signer mismatch (CLI supplied {cliSigner}, log entry has {entrySigner}).  Re-run with the correct SIGNER for log index {idx}."
-            pure 2
-          else
-            let signer : ActorId := entrySigner
-            let bundle :=
-              LegalKernel.FaultProof.Observer.buildObserverCellProofs preState action signer
-            -- Emit as a JSON array.
-            IO.println "["
-            let mut first := true
-            for p in bundle.proofs do
-              let leadIn := if first then "  " else ", "
-              IO.println s!"{leadIn}{formatCellProofJson p}"
-              first := false
-            IO.println "]"
-            pure 0
+    (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
+  let some idx := idxStr.toNat?
+    | IO.eprintln s!"knomosis replay-up-to: idx '{idxStr}' is not a Nat"
+      return 2
+  withReplayedPrefix "replay-up-to" logPath idx cfg deploymentId fun _ st => do
+    -- Exactly 64 hex characters and a newline: the observer's
+    -- `SubprocessTruthOracle` parses this output.
+    IO.println (bytesHex (LegalKernel.FaultProof.commitExtendedState st))
+    return 0
 
 /-- Subcommand: `knomosis export-terminate-bundle LOG IDX
     [PREV_END END]`.
@@ -674,92 +458,49 @@ def cmdExportCellProofs (logPath : System.FilePath) (idxStr : String)
 
     Exit codes:
     * 0 — success.
-    * 1 — log parse error.
-    * 2 — idx out of range, or a gas-pool-config mismatch. -/
+    * 1 — the log does not replay.
+    * 2 — idx out of range, malformed bounds, or a setting that
+      differs from the log's. -/
 def cmdExportTerminateBundle (logPath : System.FilePath) (idxStr : String)
-    (deploymentId : ByteArray := ByteArray.empty)
-    (genesis : ExtendedState := demoGenesis)
-    (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (batchArgs? : Option (String × String) := none) : IO UInt32 := do
-  let _ := deploymentId
-  -- GP.7.4: the terminate bundle's `expectedPostCommit` +
-  -- `cellProofs` are computed against `commitExtendedState preState`,
-  -- which INCLUDES `commitLocalPolicies` — so the gas-pool genesis
-  -- declaration (a `localPolicies` entry) affects the bundle.  A
-  -- mismatched / missing gas-pool config would build the bundle against
-  -- the WRONG state commit (which L1 would later reject), so cross-check
-  -- the sidecar and fail loudly here.  (The BUDGET config is deliberately
-  -- NOT checked: `commitExtendedState` excludes `budgetPolicy` /
-  -- `epochBudgets`, and `kernelOnlyReplay` runs no budget gate, so the
-  -- bundle is budget-config-independent.)
-  match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
-  | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match idxStr.toNat? with
-  | none =>
-    IO.eprintln s!"knomosis export-terminate-bundle: idx '{idxStr}' is not a Nat"
-    pure 2
-  | some idx =>
-    -- Workstream SB: optional batch bounds.  When supplied, the bundle
-    -- additionally carries the action's inclusion proof against the
-    -- batch's actionsRoot (the R7 leaf binds the signature, so the
-    -- signature rides along).  Parse both or neither.
-    let batchBounds? : Option (Nat × Nat) ← do
-      match batchArgs? with
-      | none => pure none
-      | some (prevEndStr, endStr) =>
-        match prevEndStr.toNat?, endStr.toNat? with
-        | some p, some e => pure (some (p, e))
-        | _, _ =>
-          IO.eprintln s!"knomosis export-terminate-bundle: batch bounds \
-                        '{prevEndStr}' '{endStr}' are not Nats"
-          pure none
-    if batchArgs?.isSome && batchBounds?.isNone then
+    (batchArgs? : Option (String × String))
+    (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
+  let some idx := idxStr.toNat?
+    | IO.eprintln s!"knomosis export-terminate-bundle: idx '{idxStr}' is not a Nat"
       return 2
-    let (entries, _, frameErr?) ← readAllEntries logPath
-    if let some err := frameErr? then
-      IO.eprintln s!"warning: log has partial tail ({repr err})"
-    if idx >= entries.length then
-      IO.eprintln
-        s!"knomosis export-terminate-bundle: idx {idx} >= log length {entries.length}"
-      pure 2
-    else
-      let prefix_ := entries.take idx
-      let preState := LegalKernel.Disputes.kernelOnlyReplay genesis prefix_
-      match entries[idx]? with
-      | none =>
-        IO.eprintln "knomosis export-terminate-bundle: internal error (idx within bounds but list access failed)"
-        pure 1
-      | some entry =>
-        -- The bundle is built AT the disputed index: `withdraw`'s
-        -- pending record carries the l2LogIndex, so the fold must
-        -- know which index it adjudicates.  (Previously defaulted to
-        -- 0, deriving the wrong pending-cell value — and hence the
-        -- wrong expected post root — for any withdraw past index 0.)
-        let bundle :=
-          LegalKernel.FaultProof.TerminateBundle.buildTerminateBundle
-            preState entry idx
-        -- The batch binding, when bounds were supplied.
-        let batch? ← do
-          match batchBounds? with
-          | none => pure (none : Option
-              LegalKernel.FaultProof.TerminateBundle.BatchBinding)
-          | some (prevEnd, endIdx) =>
-            match LegalKernel.FaultProof.TerminateBundle.buildBatchBinding
-                entries prevEnd endIdx idx with
-            | some b => pure (some b)
-            | none =>
-              IO.eprintln s!"knomosis export-terminate-bundle: idx {idx} is \
-                            not inside batch [{prevEnd}, {endIdx}) of a \
-                            {entries.length}-entry log"
-              pure none
-        if batchBounds?.isSome && batch?.isNone then
+  -- With batch bounds, the bundle also carries the action's inclusion
+  -- proof against the batch's actions root (Workstream SB).
+  let batchBounds? ← match batchArgs? with
+    | none => pure none
+    | some (prevEndStr, endStr) =>
+      match prevEndStr.toNat?, endStr.toNat? with
+      | some prevEnd, some endIdx => pure (some (prevEnd, endIdx))
+      | _, _ =>
+        IO.eprintln s!"knomosis export-terminate-bundle: batch bounds \
+                      '{prevEndStr}' '{endStr}' are not Nats"
+        return 2
+  withReplayedPrefix "export-terminate-bundle" logPath idx cfg deploymentId
+      fun entries preState => do
+    let some entry := entries[idx]?
+      | IO.eprintln s!"knomosis export-terminate-bundle: idx {idx} >= log length \
+                      {entries.length}"
+        return 2
+    let batch? ← match batchBounds? with
+      | none => pure none
+      | some (prevEnd, endIdx) =>
+        match LegalKernel.FaultProof.TerminateBundle.buildBatchBinding
+            entries prevEnd endIdx idx with
+        | some b => pure (some b)
+        | none =>
+          IO.eprintln s!"knomosis export-terminate-bundle: idx {idx} is \
+                        not inside batch [{prevEnd}, {endIdx}) of a \
+                        {entries.length}-entry log"
           return 2
-        let fixtureId := s!"log[{idx}]"
-        IO.println
-          (LegalKernel.FaultProof.TerminateBundle.formatTerminateBundleJson
-            fixtureId bundle batch?)
-        pure 0
+    IO.println
+      (LegalKernel.FaultProof.TerminateBundle.formatTerminateBundleJson
+        s!"log[{idx}]"
+        (LegalKernel.FaultProof.TerminateBundle.buildTerminateBundle preState entry idx)
+        batch?)
+    return 0
 
 /-- Subcommand: `knomosis export-batch LOG PREV_END END`
     (Workstream SB).
@@ -776,46 +517,29 @@ def cmdExportTerminateBundle (logPath : System.FilePath) (idxStr : String)
 
     Exit codes:
     * 0 — success.
-    * 1 — log parse error.
-    * 2 — malformed / out-of-range bounds, or a gas-pool-config
-      mismatch. -/
-def cmdExportBatch (logPath : System.FilePath)
-    (prevEndStr endStr : String)
-    (genesis : ExtendedState := demoGenesis)
-    (gasPoolCfg : Option Bridge.GasPoolConfig := none) : IO UInt32 := do
-  -- The state commit includes `commitLocalPolicies`, so the gas-pool
-  -- genesis declaration affects it — same cross-check as
-  -- export-terminate-bundle (and the budget config is likewise
-  -- irrelevant: `commitExtendedState` excludes it).
-  match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
-  | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match prevEndStr.toNat?, endStr.toNat? with
-  | some prevEnd, some endIdx =>
-    if prevEnd ≥ endIdx then
-      IO.eprintln s!"knomosis export-batch: empty batch \
-                    [{prevEnd}, {endIdx}) — END must exceed PREV_END"
-      return 2
-    let (entries, _, frameErr?) ← readAllEntries logPath
-    if let some err := frameErr? then
-      IO.eprintln s!"warning: log has partial tail ({repr err})"
-    if endIdx > entries.length then
-      IO.eprintln
-        s!"knomosis export-batch: end {endIdx} > log length {entries.length}"
-      return 2
-    let postState := LegalKernel.Disputes.kernelOnlyReplay genesis
-      (entries.take endIdx)
-    let stateCommit := LegalKernel.FaultProof.commitExtendedState postState
-    let batch := (entries.take endIdx).drop prevEnd
-    let root := LegalKernel.FaultProof.actionsRoot prevEnd batch
+    * 1 — the log does not replay.
+    * 2 — malformed / out-of-range bounds, or a setting that differs
+      from the log's. -/
+def cmdExportBatch (logPath : System.FilePath) (prevEndStr endStr : String)
+    (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
+  let some prevEnd := prevEndStr.toNat? | badBounds
+  let some endIdx := endStr.toNat? | badBounds
+  if prevEnd ≥ endIdx then
+    IO.eprintln s!"knomosis export-batch: empty batch \
+                  [{prevEnd}, {endIdx}) — END must exceed PREV_END"
+    return 2
+  withReplayedPrefix "export-batch" logPath endIdx cfg deploymentId
+      fun entries postState => do
     IO.println
-      (LegalKernel.FaultProof.TerminateBundle.formatBatchExportJson
-        prevEnd endIdx stateCommit root)
-    pure 0
-  | _, _ =>
-    IO.eprintln s!"knomosis export-batch: bounds '{prevEndStr}' \
-                  '{endStr}' are not Nats"
-    pure 2
+      (LegalKernel.FaultProof.TerminateBundle.formatBatchExportJson prevEnd endIdx
+        (LegalKernel.FaultProof.commitExtendedState postState)
+        (LegalKernel.FaultProof.actionsRoot prevEnd ((entries.take endIdx).drop prevEnd)))
+    return 0
+where
+  /-- The exit for bounds that are not numbers. -/
+  badBounds : IO UInt32 := do
+    IO.eprintln s!"knomosis export-batch: bounds '{prevEndStr}' '{endStr}' are not Nats"
+    return 2
 
 /-- Subcommand: `knomosis export-action-proof LOG PREV_END END IDX`
     (Workstream SB).
@@ -866,8 +590,8 @@ def cmdExportActionProof (logPath : System.FilePath)
     leaf bytes + index + 64 sibling hashes.  Suitable for piping to
     a Solidity test driver via stdout. -/
 def formatWithdrawalProof (proof : LegalKernel.Bridge.WithdrawalProof) : String :=
-  let leafHex := formatHashHex proof.leaf
-  let sibsHex := proof.siblings.toList.map formatHashHex
+  let leafHex := bytesHex proof.leaf
+  let sibsHex := proof.siblings.toList.map bytesHex
   let lines :=
     s!"leaf    : {leafHex}\n" ++
     s!"index   : {proof.index}\n" ++
@@ -898,7 +622,7 @@ def cmdWithdrawalProof (snapPath : System.FilePath) (idStr : String) :
         pure 1
       | some proof =>
         IO.println (formatWithdrawalProof proof)
-        IO.println s!"root    : {formatHashHex snap.bridgeWithdrawalRoot}"
+        IO.println s!"root    : {bytesHex snap.bridgeWithdrawalRoot}"
         pure 0
 
 set_option maxRecDepth 2048 in
@@ -926,7 +650,6 @@ def cmdHelp : IO UInt32 := do
   IO.println "  knomosis [GLOBAL_FLAGS] snapshot         LOG SNAP_PATH"
   IO.println "  knomosis [GLOBAL_FLAGS] withdrawal-proof SNAP_PATH ID"
   IO.println "  knomosis [GLOBAL_FLAGS] replay-up-to      LOG IDX"
-  IO.println "  knomosis [GLOBAL_FLAGS] export-cell-proofs LOG IDX SIGNER"
   IO.println "  knomosis [GLOBAL_FLAGS] export-terminate-bundle LOG IDX [PREV_END END]"
   IO.println "  knomosis [GLOBAL_FLAGS] export-batch      LOG PREV_END END"
   IO.println "  knomosis [GLOBAL_FLAGS] export-action-proof LOG PREV_END END IDX"
@@ -961,13 +684,10 @@ def cmdHelp : IO UInt32 := do
   IO.println "        actor's free tier (OQ-GP-4, L2-action-clock).  Seeds the"
   IO.println "        genesis budget policy, which the state root commits to,"
   IO.println "        so replay and the fault-proof verifier reproduce every"
-  IO.println "        epoch.  The same budget flags MUST be"
-  IO.println "        supplied across restarts (like --deployment-id).  A"
-  IO.println "        non-default budget config is persisted to a"
-  IO.println "        `<LOG>.budgetcfg` sidecar and cross-checked on every"
-  IO.println "        log-touching command, so a forgotten/changed flag fails"
-  IO.println "        with a clear `budget-config error` rather than an opaque"
-  IO.println "        post-state-hash mismatch."
+  IO.println "        epoch.  A non-default budget policy is persisted to the"
+  IO.println "        `<LOG>.budgetcfg` sidecar; a log-touching command with a"
+  IO.println "        different one is refused, and with no budget flag the"
+  IO.println "        policy is read back."
   IO.println "  --gas-pool-eth-cap <N>"
   IO.println "        Enable the GP.7.4 unified-gas-pool genesis wiring with an"
   IO.println "        ETH-leg (resource 0) per-action drain cap of N.  Declares"
@@ -1005,8 +725,7 @@ def cmdHelp : IO UInt32 := do
   IO.println "        `<LOG>.budgetpricingcfg` sidecar.  A log-touching command"
   IO.println "        with none of the six flags reads the price list back from"
   IO.println "        it; one with any of them must match it (they decide which"
-  IO.println "        top-ups and refunds are admissible), else it fails with a"
-  IO.println "        clear `budget-pricing error`."
+  IO.println "        top-ups and refunds are admissible)."
   IO.println "  --amm-reserve"
   IO.println "        Enable the Workstream-SB AMM-reserve genesis wiring:"
   IO.println "        declares ammReservePolicy for ammReserveActor (ActorId 3)"
@@ -1034,7 +753,6 @@ def cmdHelp : IO UInt32 := do
   IO.println "  SNAP_PATH path to write or read the snapshot file."
   IO.println "  ID        a `WithdrawalId` (Nat) to look up in the snapshot."
   IO.println "  IDX       a `LogIndex` (Nat) for the replay-up-to subcommand."
-  IO.println "  SIGNER    an `ActorId` (Nat) for the export-cell-proofs subcommand."
   IO.println "  PREV_END  a batch's exclusive lower bound: the entry count already"
   IO.println "            covered by earlier submissions (Workstream SB).  The"
   IO.println "            batch covers log indices [PREV_END, END)."
@@ -1169,36 +887,21 @@ partial def extractEventsLoop
     in (a future extension; the off-chain extractor today feeds frames
     from the start of the log).
 
-    **Budget-config discipline.**  Like `replay-up-to`, the `<LOG>`
-    path's budget sidecar is cross-checked so the events are
-    reconstructed under the SAME budget policy the log was produced
-    with; a mismatch fails loudly (exit 2) rather than emitting wrong
-    events.
+    **Configuration.**  The `<LOG>` path names the log whose settings
+    the replay runs under (`LogConfig.resolve`); the frames come from
+    stdin.
 
     **Verification.**  Replay re-checks each signed action via the
     production `Verify` (real verifier at link time; the Lean-level
     opaque returns `false`, so the dev binary rejects signed frames —
     `lake test` exercises the verify-parameterised core with
     `mockVerify`). -/
-def cmdExtractEvents (logPath : System.FilePath)
-    (deploymentId : ByteArray := ByteArray.empty)
-    (genesis : ExtendedState := demoGenesis)
-    (policy : AuthorityPolicy := demoPolicy)
-    (gasPoolCfg : Option Bridge.GasPoolConfig := none)
-    (pricing : BudgetPricing := {}) : IO UInt32 := do
-  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
-  | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
-  | .error msg => IO.eprintln s!"gas-pool-config error: {msg}"; return 2
-  | .ok () => pure ()
-  match (← BudgetPricingSidecar.checkConsistent logPath pricing) with
-  | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
-  | .ok () => pure ()
+def cmdExtractEvents (cfg : LogConfig) (deploymentId : ByteArray) : IO UInt32 := do
+  let run := cfg.runtimeConfig deploymentId
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
-  extractEventsLoop stdin stdout deploymentId policy
-    pricing genesis zeroHash 0
+  extractEventsLoop stdin stdout deploymentId run.policy
+    run.pricing cfg.genesis zeroHash 0
 
 /-- Parsed global-flag bundle.  Carries the boolean / optional flag
     values plus the residual argument list (with recognised global
@@ -1290,7 +993,7 @@ namespace GlobalFlags
 /-- The genesis budget policy implied by the parsed flags, if any.
 
     A policy is assembled when `--budget-policy bounded` is supplied
-    OR any of the three sub-flags is present (with `bounded` the only
+    OR any of the four sub-flags is present (with `bounded` the only
     mode).  `BudgetPolicy.mkBounded` clamps `actionCost` to `>= 1`,
     matching the Lean smart constructor and the Rust mirror.
 
@@ -1322,69 +1025,6 @@ def gasPoolConfig? (g : GlobalFlags) : Option Bridge.GasPoolConfig :=
     some { maxDrainPerActionEth := g.gasPoolEthCap.getD 0
          , maxDrainPerActionBold := g.gasPoolBoldCap.getD 0 }
 
-/-- The deployment's opt-in AMM-reserve config implied by the flags
-    (Workstream SB / GP.11.6): `some {}` when `--amm-reserve` is
-    supplied (the config carries no parameters today), `none`
-    otherwise (the AMM-reserve wiring is disabled, preserving the
-    pre-SB genesis byte-for-byte). -/
-def ammReserveConfig? (g : GlobalFlags) : Option Bridge.AmmReserveConfig :=
-  if g.ammReserveEnabled then some {} else none
-
-/-- The parsed `--genesis-key` entries, or the first malformed one. -/
-def genesisKeys? (g : GlobalFlags) : Except String (List GenesisKeySidecar.GenesisKey) :=
-  GenesisKeySidecar.parseEntries g.genesisKeySpecs
-
-/-- The parsed genesis keys (`[]` when a spec is malformed; `main`
-    refuses to run in that case before anything reads this). -/
-def genesisKeyList (g : GlobalFlags) : List GenesisKeySidecar.GenesisKey :=
-  match g.genesisKeys? with
-  | .ok keys => keys
-  | .error _ => []
-
-/-- The genesis `ExtendedState` to bootstrap / replay against: the demo
-    genesis with the parsed budget policy stamped in; — when the
-    deployment opts into the gas pool (GP.7.4) — `gasPoolPolicy`
-    declared for `gasPoolActor` in `localPolicies`; and — when it opts
-    into the AMM reserve (`--amm-reserve`, Workstream SB / GP.11.6) —
-    `ammReservePolicy` declared for `ammReserveActor`.  Every wiring is
-    a no-op when its flag is absent, so the default is the unchanged
-    demo genesis. -/
-def genesis (g : GlobalFlags) : ExtendedState :=
-  let budgetGenesis :=
-    match g.budgetPolicy? with
-    | some bp => { demoGenesis with budgetPolicy := bp }
-    | none => demoGenesis
-  GenesisKeySidecar.withGenesisKeys
-    (Bridge.ammReserveGenesisStateOfConfig
-      (Bridge.gasPoolGenesisStateOfConfig budgetGenesis g.gasPoolConfig?)
-      g.ammReserveConfig?)
-    g.genesisKeyList
-
-/-- The deployment `AuthorityPolicy` to admit against, as data: the
-    `Bridge.binaryTable` of the genesis flags (PT.2, AD.5, CB.2).
-    Without flags it is fault-proof-only and bridge-backed: every kind
-    but the unbacked supply movers (mint, burn, reward and the two bulk
-    actions), on every resource, each transfer, withdrawal, key
-    replacement and reserve swap only from its own principal (no law
-    binds a principal to its signer, so the table does); the gas pool
-    adds the pool actor's row (a capped transfer of its own funds to the
-    sequencer only), and the AMM reserve adds the reserve actor's row
-    (nothing) and binds every signer's `reserveSwap` to name
-    `ammReserveActor` as its reserve.
-    `Bridge.binaryTable_agrees` proves the table authorises exactly
-    what the hand-composed `Bridge.deploymentPolicy` does, minus the
-    unbacked supply movers and plus that signer binding,
-    `Bridge.binaryTable_bridgeBacked` that it
-    is bridge-backed for ETH and BOLD, and `knomosis policy-table`
-    prints its encoding and the hash a deployment manifest records. -/
-def policyTable (g : GlobalFlags) : PolicyTable :=
-  Bridge.binaryTable g.gasPoolConfig? g.ammReserveConfig?
-
-/-- The deployment policy: `policyTable` as the kernel's
-    `AuthorityPolicy`. -/
-def policy (g : GlobalFlags) : AuthorityPolicy :=
-  g.policyTable.toPolicy
-
 /-- `true` iff a `--budget-policy` value other than `"bounded"` was
     supplied (used to emit an operator warning). -/
 def hasUnknownBudgetMode (g : GlobalFlags) : Bool :=
@@ -1392,21 +1032,30 @@ def hasUnknownBudgetMode (g : GlobalFlags) : Bool :=
   | some m => m != "bounded"
   | none => false
 
-/-- Whether any of the six budget-pricing flags was given.  Without
-    one, a log-touching command reads the price list back from the log's
-    sidecar. -/
-def pricingFlagsGiven (g : GlobalFlags) : Bool :=
-  g.refundRateEth.isSome || g.refundRateBold.isSome || g.mintPriceEth.isSome ||
-    g.mintPriceBold.isSome || g.refundCapEth.isSome || g.refundCapBold.isSome
+/-- The budget price list the flags give, if any of the six pricing
+    flags is present (GP.9.1, CB.6).  A missing refund rate or cap is `0`
+    (refunds off on that leg), a missing mint price is `1`; a zero mint
+    price is an error. -/
+def pricing? (g : GlobalFlags) : Except String (Option BudgetPricing) :=
+  if g.refundRateEth.isSome || g.refundRateBold.isSome || g.mintPriceEth.isSome ||
+      g.mintPriceBold.isSome || g.refundCapEth.isSome || g.refundCapBold.isSome then
+    some <$> BudgetPricing.ofFlags
+      (g.refundRateEth.getD 0) (g.refundRateBold.getD 0)
+      (g.mintPriceEth.getD 1) (g.mintPriceBold.getD 1)
+      (g.refundCapEth.getD 0) (g.refundCapBold.getD 0)
+  else
+    .ok none
 
-/-- GP.9.1 / CB.6: the deployment's budget price list implied by the
-    flags.  A missing refund rate or cap is `0` (refunds off on that
-    leg), a missing mint price is `1`; a zero mint price is an error. -/
-def pricing (g : GlobalFlags) : Except String BudgetPricing :=
-  BudgetPricing.ofFlags
-    (g.refundRateEth.getD 0) (g.refundRateBold.getD 0)
-    (g.mintPriceEth.getD 1) (g.mintPriceBold.getD 1)
-    (g.refundCapEth.getD 0) (g.refundCapBold.getD 0)
+/-- The log settings the flags give; a setting without a flag is absent,
+    for `LogConfig.resolve` to read back.  An error names a malformed or
+    repeated `--genesis-key`, or a zero mint price: running under another
+    configuration than the operator meant would also persist it. -/
+def logConfig (g : GlobalFlags) : Except String LogConfig := do
+  return { budgetPolicy := g.budgetPolicy?
+           gasPool      := g.gasPoolConfig?
+           ammReserve   := if g.ammReserveEnabled then some {} else none
+           pricing      := ← g.pricing?
+           genesisKeys  := ← GenesisKeySidecar.parseEntries g.genesisKeySpecs }
 
 end GlobalFlags
 
@@ -1477,7 +1126,6 @@ def logPathOf? : List String → Option String
   | "process" :: log :: _ :: _ => some log
   | ["replay", log] | ["bootstrap", log] | ["snapshot", log, _] => some log
   | "replay-up-to" :: log :: _ => some log
-  | "export-cell-proofs" :: log :: _ => some log
   | "export-terminate-bundle" :: log :: _ => some log
   | "export-batch" :: log :: _ => some log
   | ["extract-events", "--log", log] => some log
@@ -1498,88 +1146,31 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln s!"error: {msg}"
     return 2
   | none => pure ()
-  -- A malformed or repeated `--genesis-key` is a hard error: running
-  -- under a different registry than intended would also persist it.
-  let genesisKeys ← match flags.genesisKeys? with
+  let given ← match flags.logConfig with
     | .error msg =>
       IO.eprintln s!"error: {msg}"
       return 2
-    | .ok keys => pure keys
-  -- The genesis registry participates in every post-state hash.  On a
-  -- log-touching subcommand, explicit `--genesis-key` flags must match
-  -- the log's sidecar; without flags the registry is the sidecar's, so
-  -- a reader (event extraction, the exporters) needs no copy of them.
-  let genesisKeys ← match logPathOf? flags.rest with
-    | none => pure genesisKeys
+    | .ok c => pure c
+  -- On a log-touching subcommand the settings are the log's: a flag must
+  -- agree with its sidecar, and a setting without a flag is read back.
+  let cfg ← match logPathOf? flags.rest with
+    | none => pure given
     | some log =>
-      let logPath := System.FilePath.mk log
-      if genesisKeys.isEmpty then
-        match (← GenesisKeySidecar.load logPath) with
-        | .error msg =>
-          IO.eprintln s!"genesis-key error: {msg}"
-          return 2
-        | .ok keys => pure keys
-      else
-        match (← GenesisKeySidecar.checkConsistent logPath genesisKeys) with
-        | .error msg =>
-          IO.eprintln s!"genesis-key error: {msg}"
-          return 2
-        | .ok () => pure genesisKeys
-  -- `--amm-reserve` changes the genesis state and the policy, so on a
-  -- log-touching subcommand without the flag the setting is read back
-  -- from the log's sidecar (PT.2), as the auditor does.
-  let flags ← match logPathOf? flags.rest with
-    | none => pure flags
-    | some log =>
-      match (← AmmReserveSidecar.effective (System.FilePath.mk log)
-                flags.ammReserveConfig?) with
+      match ← given.resolve (System.FilePath.mk log) with
       | .error msg =>
-        IO.eprintln s!"amm-reserve error: {msg}"
+        IO.eprintln s!"error: {msg}"
         return 2
-      | .ok cfg => pure { flags with ammReserveEnabled := cfg.isSome }
+      | .ok c => pure c
   let allowFallbackHash := flags.allowFallbackHash
   let depId? := flags.deploymentId
   let depId : ByteArray := depId?.getD ByteArray.empty
-  -- GP.6.2 / GP.7.4: assemble the genesis state (budget policy +,
-  -- when the gas pool is enabled, the `gasPoolPolicy` declaration),
-  -- the deployment `AuthorityPolicy` (narrowed by
-  -- `gasPoolAuthorityPolicy` when enabled), and the opt-in gas-pool config (for sidecar persistence)
-  -- from the parsed flags.
-  let genesis :=
-    GenesisKeySidecar.withGenesisKeys { flags with genesisKeySpecs := [] }.genesis genesisKeys
-  let policy := flags.policy
-  let gasPoolCfg := flags.gasPoolConfig?
-  -- GP.9.1 / CB.6: the deployment's budget price list (refund rates,
-  -- mint price floor, per-action refund cap), threaded into the runtime
-  -- and persisted to the `<log>.budgetpricingcfg` sidecar.
-  let pricing ← match flags.pricing with
-    | .ok p => pure p
-    | .error msg =>
-      IO.eprintln s!"budget-pricing error: {msg}"
-      return 2
-  -- With no pricing flag, a log-touching command runs under the price
-  -- list the log was produced with, read back from its sidecar, so a
-  -- reader that does not carry the producer's flags (event extraction,
-  -- the exporters, the event-subscribe daemon) agrees with it.  With a
-  -- flag, the per-command consistency check still refuses a mismatch.
-  let pricing ← match logPathOf? flags.rest with
-    | some log =>
-      if flags.pricingFlagsGiven then pure pricing
-      else
-        match (← BudgetPricingSidecar.load (System.FilePath.mk log)) with
-        | .error msg =>
-          IO.eprintln s!"budget-pricing error: {msg}"
-          return 2
-        | .ok none => pure pricing
-        | .ok (some p) => pure p
-    | none => pure pricing
   if flags.hasUnknownBudgetMode then
     IO.eprintln
       "warning: --budget-policy accepts only 'bounded'; ignoring unrecognised value (using genesis default budget policy)"
   match flags.rest with
   | [] => cmdHelp
   | ["info"] => cmdInfo
-  | ["policy-table"] => cmdPolicyTable flags.policyTable allowFallbackHash
+  | ["policy-table"] => cmdPolicyTable cfg.policyTable allowFallbackHash
   | ["hash-check"] => cmdHashCheck
   | ["verify-check"] => cmdVerifyCheck
   | ["help"] => cmdHelp
@@ -1597,51 +1188,46 @@ def main (args : List String) : IO UInt32 := do
     let out := match tail with
       | []      => none
       | o :: _  => some (System.FilePath.mk o)
-    cmdProcess (System.FilePath.mk log) (System.FilePath.mk inp) out depId genesis policy gasPoolCfg pricing
-      genesisKeys flags.ammReserveConfig?
+    cmdProcess (System.FilePath.mk log) (System.FilePath.mk inp) out cfg depId
   | ["replay", log]   => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdReplay (System.FilePath.mk log) depId genesis policy gasPoolCfg pricing
+    cmdReplay (System.FilePath.mk log) cfg depId
   | ["bootstrap", log] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdBootstrap (System.FilePath.mk log) depId genesis policy gasPoolCfg pricing
+    cmdBootstrap (System.FilePath.mk log) cfg depId
   | ["snapshot", log, snap] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdSnapshot (System.FilePath.mk log) (System.FilePath.mk snap) depId genesis policy gasPoolCfg pricing
+    cmdSnapshot (System.FilePath.mk log) (System.FilePath.mk snap) cfg depId
   | ["withdrawal-proof", snap, idStr] => do
     warnIfFallbackHash allowFallbackHash
     cmdWithdrawalProof (System.FilePath.mk snap) idStr
   | ["replay-up-to", log, idxStr] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdReplayUpTo (System.FilePath.mk log) idxStr depId genesis policy gasPoolCfg pricing
-  | ["export-cell-proofs", log, idxStr, signerStr] => do
-    warnIfFallbackHash allowFallbackHash
-    warnIfNoDeploymentId depId?
-    cmdExportCellProofs (System.FilePath.mk log) idxStr signerStr depId genesis policy gasPoolCfg pricing
+    cmdReplayUpTo (System.FilePath.mk log) idxStr cfg depId
   | ["export-terminate-bundle", log, idxStr] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdExportTerminateBundle (System.FilePath.mk log) idxStr depId genesis gasPoolCfg
+    cmdExportTerminateBundle (System.FilePath.mk log) idxStr none cfg depId
   | ["export-terminate-bundle", log, idxStr, prevEndStr, endStr] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdExportTerminateBundle (System.FilePath.mk log) idxStr depId genesis
-      gasPoolCfg (some (prevEndStr, endStr))
+    cmdExportTerminateBundle (System.FilePath.mk log) idxStr
+      (some (prevEndStr, endStr)) cfg depId
   | ["export-batch", log, prevEndStr, endStr] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdExportBatch (System.FilePath.mk log) prevEndStr endStr genesis gasPoolCfg
+    cmdExportBatch (System.FilePath.mk log) prevEndStr endStr cfg depId
   | ["export-action-proof", log, prevEndStr, endStr, idxStr] => do
     warnIfFallbackHash allowFallbackHash
     cmdExportActionProof (System.FilePath.mk log) prevEndStr endStr idxStr
-  | ["extract-events", "--log", log] => do
+  | ["extract-events", "--log", _] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdExtractEvents (System.FilePath.mk log) depId genesis policy gasPoolCfg pricing
+    cmdExtractEvents cfg depId
   | _ => do
     IO.eprintln "knomosis: unrecognised arguments; try `knomosis help`."
     pure 2

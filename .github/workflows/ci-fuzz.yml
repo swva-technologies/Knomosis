@@ -166,8 +166,6 @@ jobs:
             dict: ''
           - target: indexer_decode_event
             dict: fuzz/dictionaries/indexer.dict
-          - target: observer_cell_proof_json
-            dict: ''
           - target: observer_terminate_bundle_json
             dict: ''
     steps:
