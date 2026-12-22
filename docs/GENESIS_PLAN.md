@@ -2122,6 +2122,35 @@ Persistence is implemented at the *runtime* level (Section 12, Phase 5),
 not in the kernel. The kernel exposes the determinism property that
 makes replay possible.
 
+**The runtime is the kernel's relation.**  Replay is
+`runtimeReplay cfg genesis log`, a left fold of `runtimeStep`, which
+advances the budget epoch (`cfg.effectiveState`) and then runs the
+production bridge-admissible stepper; a rejected entry leaves the state
+and the log index alone (`LegalKernel/Runtime/Step.lean`).
+`LegalKernel/Runtime/Reachable.lean` ties this to the kernel:
+
+1. Every accepted step certifies its action
+   (`SignedAction.certify`), and the post-state's kernel component is
+   `apply_certified` of that certificate
+   (`runtimeStep_base_eq_apply_certified`), so `apply_certified_eq_step_impl`
+   governs it.
+2. `RuntimeReachable cfg p q` relates `ReplayPoint`s (log index and
+   state) along accepted steps; every replay is such a trace
+   (`runtime_trace_reachable`).
+3. The budget leg (epoch advance and budget consumption) touches only
+   `epochBudgets` and `budgetPolicy`.  `offBudget` resets those two
+   fields, and every runtime trace has an `AdmissibleReachable` shadow
+   (the unbudgeted stepper over every action) that agrees with it off
+   them (`admissibleReachable_of_runtimeReachable`), so a property of
+   the base state and the bridge ledger proved over
+   `AdmissibleReachable` holds of the runtime.  Its kernel states form
+   a TCB `Reachable` chain (`reachable_base_of_runtimeReachable`).
+4. Consequence: every balance of every state the runtime reaches stays
+   under the amount head (`balancesBounded_of_runtimeReachable`).  The
+   TCB's `invariant_preservation` quantifies over every transition, which
+   this bound does not survive, so the lift goes through the shadow trace
+   rather than through it.
+
 ### 8.8 Canonical Encoding
 
 **Gap.** Sections 8.2, 8.4, 8.5 require canonical byte encodings of
@@ -7745,6 +7774,9 @@ section reference.
 | `nonce_uniqueness`                  | 8.5.2   | two admissible actions by same signer have same nonce     | WU 3.7                |
 | `expectsNonce_strict_mono`          | 8.5.2   | `expectsNonce` strictly increases on application          | WU 3.5                |
 | `replay_impossible`                 | 8.5.2   | applied signed action cannot be admissible again          | WU 3.8                |
+| `runtimeStep_base_eq_apply_certified` | 8.7   | a runtime step's base state is `apply_certified` of its certificate | proved (KR.1, KR.3) |
+| `admissibleReachable_of_runtimeReachable` | 8.7 | every runtime trace has an admissible shadow agreeing off the budget fields | proved (KR.4) |
+| `balancesBounded_of_runtimeReachable` | 8.7   | every balance the runtime reaches stays under the amount head | proved (KR.5) |
 | `decode_encode_roundtrip`           | 8.8.6   | `decode (encode v) = .ok v`                               | WU 4.6                |
 | `encode_injective`                  | 8.8.6   | `encode v₁ = encode v₂ → v₁ = v₂`                         | WU 4.7                |
 | `RBMap.find?_insert_self`           | 8.3     | `(m.insert k v).find? k = some v`                         | WU 1.1                |
