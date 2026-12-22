@@ -182,7 +182,6 @@ import LegalKernel.Disputes.Evidence
 import LegalKernel.Disputes.Verdict
 import LegalKernel.Disputes.LawClassification
 import LegalKernel.Disputes.MonotonicDeployment
-import LegalKernel.Disputes.Rewards
 import LegalKernel.Disputes.Staking
 import LegalKernel.Encoding.LocalPolicy
 import LegalKernel.LocalPolicy.LawClassification

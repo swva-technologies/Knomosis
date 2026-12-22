@@ -134,7 +134,6 @@ import LegalKernel.Test.Disputes.Verdict
 import LegalKernel.Test.Disputes.EndToEnd
 import LegalKernel.Test.Disputes.LawClassification
 import LegalKernel.Test.Disputes.MonotonicDeployment
-import LegalKernel.Test.Disputes.Rewards
 import LegalKernel.Test.Disputes.Staking
 import LegalKernel.Test.Disputes.IncentivizedEndToEnd
 import LegalKernel.Test.Disputes.WitnessHelpers
@@ -364,7 +363,6 @@ def main : IO UInt32 := do
   failed := failed + (← runAll "disputes-e2e"      Disputes.EndToEndTests.tests)
   failed := failed + (← runAll "disputes-lawclass" Disputes.LawClassificationTests.tests)
   failed := failed + (← runAll "disputes-monodepl" Disputes.MonotonicDeploymentTests.tests)
-  failed := failed + (← runAll "disputes-rewards"  Disputes.RewardsTests.tests)
   failed := failed + (← runAll "disputes-staking"  Disputes.StakingTests.tests)
   failed := failed + (← runAll "disputes-incentivized-e2e"
                                     Disputes.IncentivizedEndToEndTests.tests)

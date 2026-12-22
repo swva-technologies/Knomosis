@@ -191,8 +191,8 @@ def verdictTests : List TestCase :=
           assert (v'.disputeId = fixtureVerdict.disputeId) "disputeId"
           assert (v'.outcome == fixtureVerdict.outcome) "outcome"
           assert (v'.rationale.toList = fixtureVerdict.rationale.toList) "rationale"
-          assert (v'.signers = fixtureVerdict.signers) "signers"
-          assert (v'.sigs.length = fixtureVerdict.sigs.length) "sigs length"
+          assert (v'.signatures.map Prod.fst = fixtureVerdict.signatures.map Prod.fst) "signers"
+          assert (v'.signatures.length = fixtureVerdict.signatures.length) "signatures length"
         | other => throw <| IO.userError s!"unexpected: {repr other}"
     }
   , { name := "Verdict: rejected outcome round-trips"
@@ -266,15 +266,6 @@ def verdictTests : List TestCase :=
         match Verdict.decode bytes with
         | .ok _ => throw <| IO.userError "decoder accepted unsorted signers"
         | .error _ => pure ()  -- expected: rejection
-    }
-  , { name := "Audit-3.5: signers + sigs back-compat accessors round-trip via signatures"
-      -- v.signers is signatures.map fst; v.sigs is signatures.map snd.
-      -- For canonical fixtureVerdict, signers = [1, 2] and sigs = [<AA>, <BB>].
-    , body := do
-        assertEq (expected := [(1 : ActorId), 2]) (actual := fixtureVerdict.signers)
-          "signers accessor"
-        assertEq (expected := [(⟨#[0xAA]⟩ : Signature), ⟨#[0xBB]⟩])
-                 (actual := fixtureVerdict.sigs) "sigs accessor"
     }
   -- AR.16 / m-17: explicit length-mismatch rejection.
   , { name := "AR.16: decoder rejects mismatched signer/signature list lengths"

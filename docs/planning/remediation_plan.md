@@ -210,6 +210,7 @@ These are settled and are not re-opened by this plan.
 | Cross-leg budget refunds (2026-12-21) | One refund leg: while refunds are on, exactly one gas leg pays them and top-ups are accepted on that leg only | CB.6; a per-leg refundable ledger (both legs open) stays possible later as a separate unit |
 | Unbacked supply movers in the binary (2026-12-22) | Refused on every resource: the binary has no issuer of new supply, and a future native token gets a named issuer row scoped to its resource | CB.2; the `--allow-bulk-actions` opt-out is deleted |
 | Dispute incentives (2026-12-22) | Loser bonds stay fully burned with the winner's gas refunded; no challenger share (self-challenge argument, §3.1 change log); watcher liveness is funded from protocol fees, independent of any dispute | DG.6 keeps the burn; DG.8 funds the watchers |
+| Dispute-reward helpers (2026-12-22) | `Disputes/Rewards.lean` and its suites are deleted, not wired in: they minted supply to pay challengers and adjudicators, which the burned-bond L1 game and the binary's refusal of `reward` both rule out | None; DG.8 owns watcher funding |
 
 ### 3.2 Ground rules for every unit
 

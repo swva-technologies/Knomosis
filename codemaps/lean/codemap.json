@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "bcdf3fcabb9f95a371f7a63fc65e3b49f21a1d7c876f527b92be6fa1535bdb73"
+    "source_digest": "33f00647457a0a9426c9840e1dc84133d772dcd1e160bf6526cc771b81105fb6"
   },
   "summary": {
-    "module_count": 388,
-    "declaration_count": 6585
+    "module_count": 386,
+    "declaration_count": 6519
   },
   "modules": [
     {
@@ -695,13 +695,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 347,
+          "line": 346,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 363,
+          "line": 362,
           "called": [
             "LegalKernel"
           ]
@@ -763,7 +763,7 @@
         {
           "kind": "def",
           "name": "Action.toTransition",
-          "line": 565,
+          "line": 562,
           "called": [
             "Action",
             "ActorId",
@@ -792,7 +792,7 @@
         {
           "kind": "theorem",
           "name": "Action.toTransition_topUpActionBudget",
-          "line": 658,
+          "line": 655,
           "called": [
             "Action.toTransition",
             "ActorId",
@@ -806,7 +806,7 @@
         {
           "kind": "theorem",
           "name": "Action.toTransition_topUpActionBudgetFor",
-          "line": 668,
+          "line": 665,
           "called": [
             "Action.toTransition",
             "ActorId",
@@ -820,7 +820,7 @@
         {
           "kind": "theorem",
           "name": "Action.toTransition_claimBudgetRefund",
-          "line": 680,
+          "line": 677,
           "called": [
             "Action.toTransition",
             "ActorId",
@@ -15999,685 +15999,6 @@
       ]
     },
     {
-      "module": "LegalKernel.Disputes.Rewards",
-      "path": "LegalKernel/Disputes/Rewards.lean",
-      "declaration_count": 49,
-      "declarations": [
-        {
-          "kind": "namespace",
-          "name": "LegalKernel",
-          "line": 47,
-          "called": []
-        },
-        {
-          "kind": "namespace",
-          "name": "Disputes",
-          "line": 48,
-          "called": [
-            "LegalKernel.Authority",
-            "LegalKernel.Runtime"
-          ]
-        },
-        {
-          "kind": "structure",
-          "name": "DisputeRewardPolicy",
-          "line": 68,
-          "called": [
-            "Amount",
-            "Dispute",
-            "EvidenceVerdict",
-            "LogEntry",
-            "ResourceId",
-            "Verdict"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "DisputeRewardPolicy.empty",
-          "line": 85,
-          "called": [
-            "DisputeRewardPolicy"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "DisputeRewardPolicy.flatChallengerReward",
-          "line": 92,
-          "called": [
-            "Amount",
-            "DisputeRewardPolicy",
-            "ResourceId"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "DisputeRewardPolicy.flatAdjudicatorReward",
-          "line": 103,
-          "called": [
-            "Amount",
-            "DisputeRewardPolicy",
-            "ResourceId"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "DisputeRewardPolicy.union",
-          "line": 116,
-          "called": [
-            "DisputeRewardPolicy"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "disputeRewardActions",
-          "line": 137,
-          "called": [
-            "Action",
-            "Dispute",
-            "DisputeRewardPolicy",
-            "LogEntry",
-            "Verdict",
-            "policy"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "disputeRewardActions_emits_only_rewards",
-          "line": 154,
-          "called": [
-            "Dispute",
-            "DisputeRewardPolicy",
-            "LogEntry",
-            "Verdict",
-            "disputeRewardActions",
-            "policy"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "disputeRewardActions_length_bound",
-          "line": 183,
-          "called": [
-            "Action",
-            "Dispute",
-            "DisputeRewardPolicy",
-            "LogEntry",
-            "Verdict",
-            "disputeRewardActions",
-            "policy"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "flatChallengerReward_rejected_no_reward",
-          "line": 208,
-          "called": [
-            "Amount",
-            "Dispute",
-            "DisputeRewardPolicy.flatChallengerReward",
-            "LogEntry",
-            "ResourceId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "flatChallengerReward_upheld_emits",
-          "line": 215,
-          "called": [
-            "Amount",
-            "Dispute",
-            "DisputeRewardPolicy.flatChallengerReward",
-            "LogEntry",
-            "ResourceId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "flatAdjudicatorReward_emits_for_every_verdict",
-          "line": 222,
-          "called": [
-            "Amount",
-            "DisputeRewardPolicy.flatAdjudicatorReward",
-            "LogEntry",
-            "ResourceId",
-            "Verdict"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "empty_no_actions",
-          "line": 229,
-          "called": [
-            "Dispute",
-            "DisputeRewardPolicy.empty",
-            "LogEntry",
-            "Verdict",
-            "disputeRewardActions"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "union_challenger_left_bias_some",
-          "line": 237,
-          "called": [
-            "Amount",
-            "Dispute",
-            "DisputeRewardPolicy",
-            "DisputeRewardPolicy.union",
-            "EvidenceVerdict",
-            "LogEntry",
-            "ResourceId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "union_challenger_left_bias_fallthrough",
-          "line": 251,
-          "called": [
-            "Dispute",
-            "DisputeRewardPolicy",
-            "DisputeRewardPolicy.union",
-            "EvidenceVerdict",
-            "LogEntry"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "union_adjudicator_left_bias_some",
-          "line": 267,
-          "called": [
-            "Amount",
-            "DisputeRewardPolicy",
-            "DisputeRewardPolicy.union",
-            "LogEntry",
-            "ResourceId",
-            "Verdict"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "union_adjudicator_left_bias_fallthrough",
-          "line": 281,
-          "called": [
-            "DisputeRewardPolicy",
-            "DisputeRewardPolicy.union",
-            "LogEntry",
-            "Verdict"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "applyVerdictWithRewardsUnchecked",
-          "line": 301,
-          "called": [
-            "Action",
-            "AuthorityPolicy",
-            "DisputeRewardPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "Verdict",
-            "VerdictError",
-            "disputeRewardActions",
-            "genesis"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "disputeRewardActionsMulti",
-          "line": 322,
-          "called": [
-            "Action",
-            "Dispute",
-            "DisputeRewardPolicy",
-            "LogEntry",
-            "Verdict",
-            "disputeRewardActions"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "applyVerdictWithRewardsMultiUnchecked",
-          "line": 329,
-          "called": [
-            "Action",
-            "AuthorityPolicy",
-            "DisputeRewardPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "Verdict",
-            "VerdictError",
-            "disputeRewardActionsMulti",
-            "genesis"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "applyVerdictWithRewards",
-          "line": 355,
-          "called": [
-            "Action",
-            "AuthorityPolicy",
-            "DisputeRewardPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "OraclePolicy",
-            "QuorumPolicy",
-            "Verdict",
-            "VerdictError",
-            "VerdictPassedStage3",
-            "applyVerdictWithRewardsUnchecked",
-            "genesis"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "applyVerdictWithRewardsMulti",
-          "line": 365,
-          "called": [
-            "Action",
-            "AuthorityPolicy",
-            "DisputeRewardPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "OraclePolicy",
-            "QuorumPolicy",
-            "Verdict",
-            "VerdictError",
-            "VerdictPassedStage3",
-            "applyVerdictWithRewardsMultiUnchecked",
-            "genesis"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "proposeAndApplyVerdictWithRewards",
-          "line": 381,
-          "called": [
-            "Action",
-            "AuthorityPolicy",
-            "DisputeRewardPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "OraclePolicy",
-            "QuorumPolicy",
-            "Verdict",
-            "VerdictError",
-            "VerdictPassedStage3",
-            "VerdictPassedStage3.of_proposeVerdict_ok_with_eq",
-            "applyVerdictWithRewards",
-            "genesis",
-            "proposeVerdict",
-            "proposeVerdict_ok_returns_input"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "proposeAndApplyVerdictWithRewardsMulti",
-          "line": 400,
-          "called": [
-            "Action",
-            "AuthorityPolicy",
-            "DisputeRewardPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "OraclePolicy",
-            "QuorumPolicy",
-            "Verdict",
-            "VerdictError",
-            "VerdictPassedStage3",
-            "VerdictPassedStage3.of_proposeVerdict_ok_with_eq",
-            "applyVerdictWithRewardsMulti",
-            "genesis",
-            "proposeVerdict",
-            "proposeVerdict_ok_returns_input"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "applyVerdictWithRewardsUnchecked_unknown_dispute",
-          "line": 418,
-          "called": [
-            "AuthorityPolicy",
-            "DisputeRewardPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "Verdict",
-            "applyVerdictWithRewardsUnchecked",
-            "genesis"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "applyVerdictWithRewards_eq_unchecked",
-          "line": 429,
-          "called": [
-            "AuthorityPolicy",
-            "DisputeRewardPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "OraclePolicy",
-            "QuorumPolicy",
-            "Verdict",
-            "VerdictPassedStage3",
-            "applyVerdictWithRewards",
-            "applyVerdictWithRewardsUnchecked",
-            "genesis"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "applyVerdictWithRewardsMulti_eq_unchecked",
-          "line": 439,
-          "called": [
-            "AuthorityPolicy",
-            "DisputeRewardPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "OraclePolicy",
-            "QuorumPolicy",
-            "Verdict",
-            "VerdictPassedStage3",
-            "applyVerdictWithRewardsMulti",
-            "applyVerdictWithRewardsMultiUnchecked",
-            "genesis"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "proposeAndApplyVerdictWithRewards_eq_when_proposed_ok",
-          "line": 449,
-          "called": [
-            "AuthorityPolicy",
-            "DisputeRewardPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "OraclePolicy",
-            "QuorumPolicy",
-            "Verdict",
-            "applyVerdictWithRewardsUnchecked",
-            "genesis",
-            "proposeAndApplyVerdictWithRewards",
-            "proposeVerdict"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "proposeAndApplyVerdictWithRewards_error_path",
-          "line": 470,
-          "called": [
-            "AuthorityPolicy",
-            "DisputeRewardPolicy",
-            "ExtendedState",
-            "LogEntry",
-            "OraclePolicy",
-            "QuorumPolicy",
-            "Verdict",
-            "VerdictError",
-            "genesis",
-            "proposeAndApplyVerdictWithRewards",
-            "proposeVerdict"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "disputeRewardActionsMulti_concat",
-          "line": 492,
-          "called": [
-            "Dispute",
-            "DisputeRewardPolicy",
-            "LogEntry",
-            "Verdict",
-            "disputeRewardActions",
-            "disputeRewardActionsMulti"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "disputeRewardActionsMulti_empty_no_actions",
-          "line": 499,
-          "called": [
-            "Dispute",
-            "LogEntry",
-            "Verdict",
-            "disputeRewardActionsMulti"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "disputeRewardActionsMulti_emits_only_rewards",
-          "line": 505,
-          "called": [
-            "Dispute",
-            "DisputeRewardPolicy",
-            "LogEntry",
-            "Verdict",
-            "disputeRewardActionsMulti",
-            "disputeRewardActions_emits_only_rewards"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "disputeRewardActionsMulti_length_bound",
-          "line": 524,
-          "called": [
-            "Dispute",
-            "DisputeRewardPolicy",
-            "LogEntry",
-            "Verdict",
-            "disputeRewardActions",
-            "disputeRewardActionsMulti",
-            "disputeRewardActions_length_bound"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "claimImpugnedAmount",
-          "line": 574,
-          "called": [
-            "Amount",
-            "DisputeClaim",
-            "LogEntry",
-            "burn",
-            "claimImpugnedIdx",
-            "distributeOthers",
-            "mint",
-            "proportionalDilute",
-            "reward",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "DisputeRewardPolicy.byClaimVariant",
-          "line": 593,
-          "called": [
-            "Amount",
-            "DisputeRewardPolicy",
-            "ResourceId"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "DisputeRewardPolicy.proportionalChallengerReward",
-          "line": 625,
-          "called": [
-            "Amount",
-            "DisputeRewardPolicy",
-            "ResourceId",
-            "claimImpugnedAmount"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "byClaimVariant_returns_none_on_rejected",
-          "line": 638,
-          "called": [
-            "Amount",
-            "Dispute",
-            "DisputeRewardPolicy.byClaimVariant",
-            "LogEntry",
-            "ResourceId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "proportionalChallengerReward_returns_none_on_rejected",
-          "line": 648,
-          "called": [
-            "Amount",
-            "Dispute",
-            "DisputeRewardPolicy.proportionalChallengerReward",
-            "LogEntry",
-            "ResourceId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "proportionalChallengerReward_value_correct",
-          "line": 657,
-          "called": [
-            "Amount",
-            "Dispute",
-            "DisputeRewardPolicy.proportionalChallengerReward",
-            "LogEntry",
-            "ResourceId",
-            "claimImpugnedAmount"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "proportionalChallengerReward_returns_none_on_amountless_impugned",
-          "line": 671,
-          "called": [
-            "Amount",
-            "Dispute",
-            "DisputeRewardPolicy.proportionalChallengerReward",
-            "LogEntry",
-            "ResourceId",
-            "claimImpugnedAmount"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "totalSignerStake",
-          "line": 685,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "ResourceId",
-            "es",
-            "getBalance"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "stakeWeightedAdjudicatorRewards",
-          "line": 712,
-          "called": [
-            "Action",
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "ResourceId",
-            "es",
-            "getBalance",
-            "reward",
-            "totalSignerStake"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "stakeWeightedAdjudicatorRewards_zero_pool_no_actions",
-          "line": 727,
-          "called": [
-            "ActorId",
-            "ExtendedState",
-            "ResourceId",
-            "es",
-            "stakeWeightedAdjudicatorRewards",
-            "totalSignerStake"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "stakeWeightedAdjudicatorRewards_zero_total_stake_no_actions",
-          "line": 741,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "ResourceId",
-            "es",
-            "stakeWeightedAdjudicatorRewards",
-            "totalSignerStake"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "stakeWeightedAdjudicatorRewards_emits_only_rewards",
-          "line": 750,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "ResourceId",
-            "es",
-            "getBalance",
-            "stakeWeightedAdjudicatorRewards",
-            "totalSignerStake"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "foldl_balance_acc_le",
-          "line": 776,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "ResourceId",
-            "es",
-            "getBalance"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "getBalance_le_totalSignerStake",
-          "line": 789,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "ResourceId",
-            "es",
-            "foldl_balance_acc_le",
-            "getBalance",
-            "totalSignerStake"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "stakeWeightedAdjudicatorRewards_each_le_pool",
-          "line": 828,
-          "called": [
-            "ActorId",
-            "Amount",
-            "Disputes",
-            "ExtendedState",
-            "LegalKernel",
-            "ResourceId",
-            "es",
-            "getBalance",
-            "getBalance_le_totalSignerStake",
-            "reward",
-            "stakeWeightedAdjudicatorRewards",
-            "totalSignerStake"
-          ]
-        }
-      ]
-    },
-    {
       "module": "LegalKernel.Disputes.Staking",
       "path": "LegalKernel/Disputes/Staking.lean",
       "declaration_count": 18,
@@ -16881,7 +16202,7 @@
     {
       "module": "LegalKernel.Disputes.Types",
       "path": "LegalKernel/Disputes/Types.lean",
-      "declaration_count": 20,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "namespace",
@@ -16958,46 +16279,9 @@
           ]
         },
         {
-          "kind": "def",
-          "name": "Verdict.signers",
-          "line": 279,
-          "called": [
-            "ActorId",
-            "Verdict"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "Verdict.sigs",
-          "line": 284,
-          "called": [
-            "Signature",
-            "Verdict"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "Verdict.signers_length_eq_sigs_length",
-          "line": 289,
-          "called": [
-            "Verdict",
-            "Verdict.signers",
-            "Verdict.sigs"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "Verdict.signers_length_eq_signatures_length",
-          "line": 296,
-          "called": [
-            "Verdict",
-            "Verdict.signers"
-          ]
-        },
-        {
           "kind": "inductive",
           "name": "DisputeStatus",
-          "line": 321,
+          "line": 286,
           "called": [
             "EvidenceVerdict"
           ]
@@ -17005,7 +16289,7 @@
         {
           "kind": "structure",
           "name": "DisputeRecord",
-          "line": 341,
+          "line": 306,
           "called": [
             "Dispute",
             "DisputeStatus",
@@ -17015,7 +16299,7 @@
         {
           "kind": "structure",
           "name": "OraclePolicy",
-          "line": 368,
+          "line": 333,
           "called": [
             "EvidenceVerdict",
             "LogIndex"
@@ -17024,7 +16308,7 @@
         {
           "kind": "def",
           "name": "OraclePolicy.alwaysRejects",
-          "line": 379,
+          "line": 344,
           "called": [
             "OraclePolicy"
           ]
@@ -17032,7 +16316,7 @@
         {
           "kind": "def",
           "name": "OraclePolicy.alwaysUpheld",
-          "line": 385,
+          "line": 350,
           "called": [
             "OraclePolicy"
           ]
@@ -17040,7 +16324,7 @@
         {
           "kind": "inductive",
           "name": "FilingError",
-          "line": 416,
+          "line": 381,
           "called": [
             "LogIndex"
           ]
@@ -17048,7 +16332,7 @@
         {
           "kind": "inductive",
           "name": "VerdictError",
-          "line": 491,
+          "line": 456,
           "called": [
             "Disputes",
             "LegalKernel",
@@ -17215,7 +16499,7 @@
         {
           "kind": "def",
           "name": "applyVerdictUnchecked",
-          "line": 506,
+          "line": 499,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17231,7 +16515,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdictUnchecked_rejected_no_change",
-          "line": 537,
+          "line": 530,
           "called": [
             "AuthorityPolicy",
             "Dispute",
@@ -17245,7 +16529,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdictUnchecked_inconclusive_no_change",
-          "line": 557,
+          "line": 550,
           "called": [
             "AuthorityPolicy",
             "Dispute",
@@ -17259,7 +16543,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdictUnchecked_unknown_dispute",
-          "line": 577,
+          "line": 570,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17271,7 +16555,7 @@
         {
           "kind": "def",
           "name": "applyVerdict",
-          "line": 612,
+          "line": 605,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17287,7 +16571,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_eq_unchecked",
-          "line": 625,
+          "line": 618,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17303,7 +16587,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_rejected_no_change",
-          "line": 641,
+          "line": 634,
           "called": [
             "AuthorityPolicy",
             "Dispute",
@@ -17323,7 +16607,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_inconclusive_no_change",
-          "line": 657,
+          "line": 650,
           "called": [
             "AuthorityPolicy",
             "Dispute",
@@ -17343,7 +16627,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_log_in_range",
-          "line": 687,
+          "line": 680,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17359,7 +16643,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_entry_is_dispute",
-          "line": 701,
+          "line": 694,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17375,13 +16659,13 @@
         {
           "kind": "theorem",
           "name": "List_idx_lt_of_getElem?_some",
-          "line": 736,
+          "line": 729,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "claimImpugnedIdx_in_range_when_upheld",
-          "line": 745,
+          "line": 738,
           "called": [
             "AuthorityPolicy",
             "DisputeRecord",
@@ -17403,7 +16687,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_dispute_open",
-          "line": 819,
+          "line": 812,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17422,7 +16706,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_outcome_matches",
-          "line": 850,
+          "line": 843,
           "called": [
             "AuthorityPolicy",
             "Dispute",
@@ -17441,7 +16725,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_under_witness_succeeds",
-          "line": 892,
+          "line": 885,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17468,7 +16752,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_unknownDispute_unreachable",
-          "line": 950,
+          "line": 943,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17485,7 +16769,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_alreadyDecided_unreachable",
-          "line": 963,
+          "line": 956,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17502,7 +16786,7 @@
         {
           "kind": "theorem",
           "name": "applyVerdict_replayFailed_unreachable",
-          "line": 975,
+          "line": 968,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17519,7 +16803,7 @@
         {
           "kind": "def",
           "name": "proposeAndApplyVerdict",
-          "line": 999,
+          "line": 992,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17539,7 +16823,7 @@
         {
           "kind": "theorem",
           "name": "proposeAndApplyVerdict_eq_applyVerdict_when_proposed_ok",
-          "line": 1018,
+          "line": 1011,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17555,7 +16839,7 @@
         {
           "kind": "theorem",
           "name": "proposeAndApplyVerdict_proposeVerdict_error_path",
-          "line": 1039,
+          "line": 1032,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -17572,7 +16856,7 @@
         {
           "kind": "theorem",
           "name": "proposeAndApplyVerdict_unknown_dispute",
-          "line": 1062,
+          "line": 1055,
           "called": [
             "AuthorityPolicy",
             "Disputes",
@@ -58714,18 +57998,18 @@
     {
       "module": "LegalKernel.Test.Disputes.IncentivizedEndToEnd",
       "path": "LegalKernel/Test/Disputes/IncentivizedEndToEnd.lean",
-      "declaration_count": 28,
+      "declaration_count": 25,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Disputes.IncentivizedEndToEndTests",
-          "line": 49,
+          "line": 44,
           "called": []
         },
         {
           "kind": "def",
           "name": "sender",
-          "line": 54,
+          "line": 49,
           "called": [
             "ActorId"
           ]
@@ -58733,7 +58017,7 @@
         {
           "kind": "def",
           "name": "receiver",
-          "line": 57,
+          "line": 52,
           "called": [
             "ActorId"
           ]
@@ -58741,7 +58025,7 @@
         {
           "kind": "def",
           "name": "challenger",
-          "line": 60,
+          "line": 55,
           "called": [
             "ActorId"
           ]
@@ -58749,7 +58033,7 @@
         {
           "kind": "def",
           "name": "adjudicator1",
-          "line": 63,
+          "line": 58,
           "called": [
             "ActorId"
           ]
@@ -58757,7 +58041,7 @@
         {
           "kind": "def",
           "name": "adjudicator2",
-          "line": 66,
+          "line": 61,
           "called": [
             "ActorId"
           ]
@@ -58765,7 +58049,7 @@
         {
           "kind": "def",
           "name": "adjudicator3",
-          "line": 69,
+          "line": 64,
           "called": [
             "ActorId"
           ]
@@ -58773,7 +58057,7 @@
         {
           "kind": "def",
           "name": "escrow",
-          "line": 73,
+          "line": 68,
           "called": [
             "ActorId"
           ]
@@ -58781,7 +58065,7 @@
         {
           "kind": "def",
           "name": "treasury",
-          "line": 77,
+          "line": 72,
           "called": [
             "ActorId"
           ]
@@ -58789,7 +58073,7 @@
         {
           "kind": "def",
           "name": "fundedGenesis",
-          "line": 84,
+          "line": 79,
           "called": [
             "ExtendedState",
             "NonceState.empty",
@@ -58806,7 +58090,7 @@
         {
           "kind": "def",
           "name": "plantedDispute",
-          "line": 97,
+          "line": 92,
           "called": [
             "Dispute",
             "challenger"
@@ -58815,7 +58099,7 @@
         {
           "kind": "def",
           "name": "preDisputeLog",
-          "line": 106,
+          "line": 101,
           "called": [
             "LogEntry",
             "receiver",
@@ -58826,7 +58110,7 @@
         {
           "kind": "def",
           "name": "plantedLog",
-          "line": 120,
+          "line": 115,
           "called": [
             "LogEntry",
             "challenger",
@@ -58837,7 +58121,7 @@
         {
           "kind": "def",
           "name": "upheldVerdict",
-          "line": 129,
+          "line": 124,
           "called": [
             "Verdict",
             "adjudicator1",
@@ -58848,7 +58132,7 @@
         {
           "kind": "def",
           "name": "rejectedVerdict",
-          "line": 136,
+          "line": 131,
           "called": [
             "Verdict",
             "upheldVerdict"
@@ -58857,7 +58141,7 @@
         {
           "kind": "def",
           "name": "Pall",
-          "line": 140,
+          "line": 135,
           "called": [
             "AuthorityPolicy",
             "AuthorityPolicy.unrestricted"
@@ -58865,25 +58149,17 @@
         },
         {
           "kind": "def",
-          "name": "upheldFlatRewardsTests",
-          "line": 145,
+          "name": "upheldRollbackTests",
+          "line": 140,
           "called": [
             "Amount",
-            "DisputeRewardPolicy.flatAdjudicatorReward",
-            "DisputeRewardPolicy.flatChallengerReward",
-            "DisputeRewardPolicy.union",
             "Pall",
             "TestCase",
-            "applyVerdictWithRewardsUnchecked",
             "assertEq",
-            "disputeRewardActions",
             "fundedGenesis",
             "getBalance",
-            "plantedDispute",
             "plantedLog",
-            "policy",
             "receiver",
-            "reward",
             "sender",
             "upheldVerdict"
           ]
@@ -58891,23 +58167,19 @@
         {
           "kind": "def",
           "name": "rejectedStakingTests",
-          "line": 198,
+          "line": 161,
           "called": [
             "Amount",
-            "DisputeRewardPolicy.flatChallengerReward",
             "Pall",
             "ResourceId",
             "StakingPolicy",
             "TestCase",
             "assertEq",
             "challenger",
-            "disputeRewardActions",
             "escrow",
             "fundedGenesis",
             "getBalance",
-            "plantedDispute",
             "plantedLog",
-            "policy",
             "rejectedVerdict",
             "sender",
             "stakeResolutionActions",
@@ -58917,7 +58189,7 @@
         {
           "kind": "def",
           "name": "disabledStakingTests",
-          "line": 233,
+          "line": 190,
           "called": [
             "StakingPolicy.disabled",
             "TestCase",
@@ -58934,41 +58206,8 @@
         },
         {
           "kind": "def",
-          "name": "stakeWeightedDistributionTests",
-          "line": 257,
-          "called": [
-            "ExtendedState.empty",
-            "TestCase",
-            "adjudicator1",
-            "adjudicator2",
-            "adjudicator3",
-            "assert",
-            "assertEq",
-            "fundedGenesis",
-            "reward",
-            "stakeWeightedAdjudicatorRewards"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "crossResourceBundleTests",
-          "line": 288,
-          "called": [
-            "DisputeRewardPolicy.flatAdjudicatorReward",
-            "DisputeRewardPolicy.flatChallengerReward",
-            "TestCase",
-            "assertEq",
-            "disputeRewardActionsMulti",
-            "plantedDispute",
-            "plantedLog",
-            "reward",
-            "upheldVerdict"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "eventEmissionTests",
-          "line": 312,
+          "line": 214,
           "called": [
             "Event.isRewardIssued",
             "ExtendedState",
@@ -58986,28 +58225,8 @@
         },
         {
           "kind": "def",
-          "name": "determinismTests",
-          "line": 337,
-          "called": [
-            "DisputeRewardPolicy.flatChallengerReward",
-            "TestCase",
-            "adjudicator1",
-            "adjudicator2",
-            "adjudicator3",
-            "assertEq",
-            "disputeRewardActions",
-            "fundedGenesis",
-            "plantedDispute",
-            "plantedLog",
-            "policy",
-            "stakeWeightedAdjudicatorRewards",
-            "upheldVerdict"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "frivolousDisputeTests",
-          "line": 357,
+          "line": 239,
           "called": [
             "StakingPolicy",
             "TestCase",
@@ -59024,7 +58243,7 @@
         {
           "kind": "def",
           "name": "qpZero",
-          "line": 390,
+          "line": 271,
           "called": [
             "QuorumPolicy",
             "adjudicator1",
@@ -59035,7 +58254,7 @@
         {
           "kind": "def",
           "name": "oracleDispute",
-          "line": 397,
+          "line": 278,
           "called": [
             "Dispute",
             "challenger"
@@ -59044,11 +58263,9 @@
         {
           "kind": "def",
           "name": "proposeAndApplyIncentivizedTests",
-          "line": 405,
+          "line": 286,
           "called": [
             "Amount",
-            "DisputeRewardPolicy.flatAdjudicatorReward",
-            "DisputeRewardPolicy.flatChallengerReward",
             "OraclePolicy.alwaysRejects",
             "Pall",
             "TestCase",
@@ -59056,10 +58273,7 @@
             "fundedGenesis",
             "getBalance",
             "plantedLog",
-            "policy",
             "proposeAndApplyVerdict",
-            "proposeAndApplyVerdictWithRewards",
-            "proposeAndApplyVerdictWithRewardsMulti",
             "qpZero",
             "receiver",
             "sender",
@@ -59069,19 +58283,16 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 450,
+          "line": 305,
           "called": [
             "LegalKernel.Test.Disputes.IncentivizedEndToEndTests",
             "TestCase",
-            "crossResourceBundleTests",
-            "determinismTests",
             "disabledStakingTests",
             "eventEmissionTests",
             "frivolousDisputeTests",
             "proposeAndApplyIncentivizedTests",
             "rejectedStakingTests",
-            "stakeWeightedDistributionTests",
-            "upheldFlatRewardsTests"
+            "upheldRollbackTests"
           ]
         }
       ]
@@ -59229,174 +58440,6 @@
             "constructibilityTests",
             "headlineApiTests",
             "valueLevelTests"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "LegalKernel.Test.Disputes.Rewards",
-      "path": "LegalKernel/Test/Disputes/Rewards.lean",
-      "declaration_count": 10,
-      "declarations": [
-        {
-          "kind": "namespace",
-          "name": "LegalKernel.Test.Disputes.RewardsTests",
-          "line": 36,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "fixtureDispute",
-          "line": 41,
-          "called": [
-            "Dispute",
-            "challenger"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "fixtureVerdictUpheld",
-          "line": 50,
-          "called": [
-            "Verdict"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "fixtureVerdictRejected",
-          "line": 55,
-          "called": [
-            "Verdict",
-            "fixtureVerdictUpheld"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "atomicConstructorTests",
-          "line": 61,
-          "called": [
-            "DisputeRewardPolicy.empty",
-            "DisputeRewardPolicy.flatAdjudicatorReward",
-            "DisputeRewardPolicy.flatChallengerReward",
-            "DisputeRewardPolicy.union",
-            "TestCase",
-            "assertEq",
-            "disputeRewardActions",
-            "fixtureDispute",
-            "fixtureVerdictRejected",
-            "fixtureVerdictUpheld",
-            "policy"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "apiStabilityTests",
-          "line": 108,
-          "called": [
-            "Amount",
-            "Dispute",
-            "DisputeRewardPolicy",
-            "DisputeRewardPolicy.empty",
-            "DisputeRewardPolicy.flatAdjudicatorReward",
-            "DisputeRewardPolicy.flatChallengerReward",
-            "EvidenceVerdict",
-            "LogEntry",
-            "ResourceId",
-            "TestCase",
-            "Verdict",
-            "disputeRewardActions",
-            "disputeRewardActions_emits_only_rewards",
-            "disputeRewardActions_length_bound",
-            "fixtureDispute",
-            "fixtureVerdictUpheld",
-            "other",
-            "policy",
-            "union_adjudicator_left_bias_fallthrough",
-            "union_adjudicator_left_bias_some",
-            "union_challenger_left_bias_fallthrough",
-            "union_challenger_left_bias_some"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "multiPolicyTests",
-          "line": 194,
-          "called": [
-            "DisputeRewardPolicy.flatAdjudicatorReward",
-            "DisputeRewardPolicy.flatChallengerReward",
-            "TestCase",
-            "assertEq",
-            "disputeRewardActions",
-            "disputeRewardActionsMulti",
-            "fixtureDispute",
-            "fixtureVerdictUpheld",
-            "policy"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "graduatedRewardTests",
-          "line": 223,
-          "called": [
-            "Amount",
-            "Dispute",
-            "DisputeRewardPolicy.byClaimVariant",
-            "DisputeRewardPolicy.proportionalChallengerReward",
-            "LogEntry",
-            "ResourceId",
-            "TestCase",
-            "assertEq",
-            "claimImpugnedAmount",
-            "disputeRewardActions",
-            "fixtureDispute",
-            "fixtureVerdictRejected",
-            "fixtureVerdictUpheld",
-            "freezeResource",
-            "other",
-            "policy",
-            "proportionalChallengerReward_returns_none_on_amountless_impugned",
-            "proportionalChallengerReward_value_correct",
-            "transfer"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "stakeWeightedTests",
-          "line": 343,
-          "called": [
-            "ActorId",
-            "Amount",
-            "ExtendedState",
-            "ExtendedState.empty",
-            "KeyRegistry.empty",
-            "NonceState.empty",
-            "ResourceId",
-            "TestCase",
-            "assertEq",
-            "base",
-            "emptyState",
-            "es",
-            "getBalance",
-            "getBalance_le_totalSignerStake",
-            "setBalance",
-            "stakeWeightedAdjudicatorRewards",
-            "stakeWeightedAdjudicatorRewards_each_le_pool",
-            "stakeWeightedAdjudicatorRewards_emits_only_rewards",
-            "totalSignerStake"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "tests",
-          "line": 407,
-          "called": [
-            "LegalKernel.Test.Disputes.RewardsTests",
-            "TestCase",
-            "apiStabilityTests",
-            "atomicConstructorTests",
-            "graduatedRewardTests",
-            "multiPolicyTests",
-            "stakeWeightedTests"
           ]
         }
       ]
@@ -60881,7 +59924,6 @@
             "Verdict.decode",
             "Verdict.fieldsBounded",
             "assert",
-            "assertEq",
             "fixtureVerdict",
             "other",
             "verdict_roundtrip_empty"
@@ -60890,7 +59932,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 307,
+          "line": 298,
           "called": [
             "LegalKernel.Test.Encoding.DisputesTests",
             "TestCase",
@@ -80557,7 +79599,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 246,
+          "line": 245,
           "called": [
             "failed",
             "runAll"

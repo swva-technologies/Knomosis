@@ -277,10 +277,7 @@ inductive Action
 
       Kernel-level effect: identity (compiles to
       `Laws.freezeResource 0`).  The L2 action is *advisory* — the
-      L1 contract is the authoritative game state.  The
-      `Disputes/Rewards.lean`-style policy hooks can still consume
-      this action's emission to compose challenger rewards on
-      successful resolution.
+      L1 contract is the authoritative game state.
 
       Why a binding hash rather than a `gameId : Nat` field:
       the L1 contract assigns gameIds at `initiateChallenge` time,

@@ -264,41 +264,6 @@ instance Verdict.canonical_decidable (v : Verdict) :
   unfold Verdict.canonical
   exact inferInstance
 
-/-! ### Audit-3.5 back-compat accessors
-
-Pre-Audit-3.5 the structure had separate `signers : List ActorId`
-and `sigs : List Signature` fields.  These accessors derive the
-old views from the new `signatures` field so downstream code
-that referred to `v.signers` / `v.sigs` continues to work
-unchanged.  By construction they are exactly
-`(v.signatures.unzip.1, v.signatures.unzip.2)`, equivalently
-`v.signatures.map Prod.fst` / `v.signatures.map Prod.snd`. -/
-
-/-- Audit-3.5 back-compat accessor: the actor IDs in the
-    signatures list, preserving order.  Equal to
-    `v.signatures.map Prod.fst`. -/
-def Verdict.signers (v : Verdict) : List ActorId :=
-  v.signatures.map Prod.fst
-
-/-- Audit-3.5 back-compat accessor: the signatures, preserving
-    order.  Equal to `v.signatures.map Prod.snd`. -/
-def Verdict.sigs (v : Verdict) : List Signature :=
-  v.signatures.map Prod.snd
-
-/-- Audit-3.5: signers and sigs always have equal length (both
-    derived from the same underlying signatures list). -/
-theorem Verdict.signers_length_eq_sigs_length (v : Verdict) :
-    v.signers.length = v.sigs.length := by
-  unfold Verdict.signers Verdict.sigs
-  rw [List.length_map, List.length_map]
-
-/-- Audit-3.5: `signers.length = signatures.length` (the underlying
-    pair list's length). -/
-theorem Verdict.signers_length_eq_signatures_length (v : Verdict) :
-    v.signers.length = v.signatures.length := by
-  unfold Verdict.signers
-  exact List.length_map ..
-
 /-! ## DisputeStatus
 
 Disputes go through three operational states:

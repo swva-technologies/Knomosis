@@ -1877,10 +1877,8 @@ case for honest senders) continue to decode under the
 post-amendment binary.  Pre-Audit-3.5 verdicts with non-
 canonical orderings now decode to `.error nonCanonical`.
 
-Back-compat accessors `Verdict.signers : List ActorId` and
-`Verdict.sigs : List Signature` derive the parallel-list views
-from `signatures` so existing code (e.g.
-`Disputes/Rewards.lean`) keeps working unchanged.
+The parallel `signers` / `sigs` views are not kept: callers read
+`signatures` directly.
 
 **Stage 4 — Verdict Application (`applyVerdict`).** If the verdict is
 `upheld`, the kernel applies a *rollback transition* whose effect is
@@ -4219,6 +4217,14 @@ anti-fraud staking; semantic event observability) without
 introducing any new kernel laws or breaking any existing
 invariant.
 
+**Retired (2026-12-22).**  The dispute-reward helpers of WUs 6.15,
+6.16 and 6.21 to 6.23 (`Disputes/Rewards.lean`) are deleted.  They
+minted supply to pay challengers and adjudicators; disputes now settle
+in the L1 game, where loser bonds are burned and no party profits
+(remediation plan §3.1, "Dispute incentives"), and the `knomosis`
+binary refuses `reward` on every resource.  The rows below record what
+was built.
+
 | WU  | Title                                                                             | Est | Depends on |
 |-----|-----------------------------------------------------------------------------------|-----|-----------|
 | 6.13| `IsConservative` / `IsMonotonic` instances for dispute action constructors         | 0.5 | 6.2, R.3  |
@@ -5903,7 +5909,9 @@ the same source file.  The legitimate in-namespace callers
 would invert the clean Verdict → Rewards layering.
 
 CL.3 lands the `protected` modifier instead — the strongest
-visibility that keeps that layering intact.  `protected` requires
+visibility that kept that layering intact (the reward helpers have
+since been deleted; the dispute test suites still drive the bypass
+directly, which is why it stays `protected`).  `protected` requires
 full namespace qualification at every call site (in-file ones
 included), so each use of the stage-4 bypass now spells out
 `Disputes.applyVerdictUnchecked`, making the bypass explicit and
