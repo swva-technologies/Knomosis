@@ -1108,6 +1108,65 @@ theorem claimBudgetRefund_gate_true_of_ne
     exact hleg.resolve_left (fun h => h hon)
   exact pricing.refundRate_pos_unique ha hb
 
+/-! ### The width gate
+
+Every cell the state root commits to is encoded under a fixed-width
+head, and a head that overflows drops high bits, so two states could
+share a root.  The gate below refuses, before anything is applied, an
+action that would push a field past its head.  It sits with the other
+budget gates rather than among the `BridgeAdmissibleWith` conjuncts
+because those are checked by the sequencer alone, while this chain is
+what the fault-proof core re-evaluates (`FaultProof.budgetGateAdmits`):
+a sequencer that skips the check loses the dispute. -/
+
+/-- The actor and amount an action credits to an epoch budget. -/
+def budgetCredit (action : Action) (signer : ActorId) : Option (ActorId × Nat) :=
+  match action with
+  | .depositWithFee _ recipient _ _ _ budgetGrant _ _ => some (recipient, budgetGrant)
+  | .topUpActionBudget _ _ budgetIncrement _ => some (signer, budgetIncrement)
+  | .topUpActionBudgetFor recipient _ _ budgetIncrement _ => some (recipient, budgetIncrement)
+  | _ => none
+
+/-- The credited budget still fits its 8-byte head.  Measured before
+    the signer's own consume, which only lowers the balance. -/
+def budgetCreditFits (action : Action) (signer : ActorId) (es : ExtendedState) : Bool :=
+  match es.budgetPolicy, budgetCredit action signer with
+  | .bounded freeTier _ currentEpoch, some (actor, amount) =>
+      decide (EpochBudgetState.currentBudget es.epochBudgets actor currentEpoch freeTier
+        + amount < 256 ^ 8)
+  | _, none => true
+
+/-- A registered key has the one length the verifier accepts. -/
+def registeredKeyFits (action : Action) : Bool :=
+  match action with
+  | .registerIdentity _ pk => decide (pk.size = compressedKeySize)
+  | .replaceKey _ pk => decide (pk.size = compressedKeySize)
+  | _ => true
+
+/-- The withdrawal counter still fits its 8-byte head after the bump. -/
+def withdrawalIdFits (action : Action) (es : ExtendedState) : Bool :=
+  match action with
+  | .withdraw _ _ _ _ => decide (es.bridge.nextWdId + 1 < 256 ^ 8)
+  | _ => true
+
+/-- **The width gate**: every field the action writes stays under the
+    head it is encoded with. -/
+def widthGate (action : Action) (signer : ActorId) (es : ExtendedState) : Bool :=
+  decide (Encoding.Action.fieldsBounded action) &&
+  registeredKeyFits action &&
+  withdrawalIdFits action es &&
+  budgetCreditFits action signer es
+
+/-- A refusal in front of a chain that itself refuses still refuses. -/
+theorem guard_eq_none {α : Type _} {b : Bool} {x : Option α} (h : x = none) :
+    (if ! b then none else x) = none := by
+  cases b <;> simp [h]
+
+/-- A guarded chain that succeeds passed its guard. -/
+theorem of_guard_eq_some {α : Type _} {b : Bool} {x : Option α} {y : α}
+    (h : (if ! b then none else x) = some y) : b = true ∧ x = some y := by
+  cases b <;> simp_all
+
 /-- GP.3.2 admission entry-point with budget-policy integration.
 
     Behaviour (under `BudgetPolicy.bounded freeTier actionCost currentEpoch`):
@@ -1157,16 +1216,18 @@ def apply_admissible_with_budget
     Option ExtendedState :=
   match es.budgetPolicy with
   | .bounded freeTier actionCost currentEpoch =>
-      -- GP.3.2 + GP.3.4 + GP.9.1 safety gates: five named action-
-      -- specific checks (gas-safety for `topUpActionBudget`, signer-
-      -- authority for `depositWithFee`, gas-safety + default-deny
+      -- BD.2a + GP.3.2 + GP.3.4 + GP.9.1 safety gates: the width gate
+      -- plus five named action-specific checks (gas-safety for
+      -- `topUpActionBudget`, signer-authority for `depositWithFee`, gas-safety + default-deny
       -- recipient-consent for the delegated `topUpActionBudgetFor`, the
       -- round-trip non-profitability seal tying a top-up's
       -- `budgetIncrement` to its `gasAmount` at the refund rate, and the
       -- rate-pin / pool-pin / free-tier-excluding-bound / solvency
       -- checks for the `claimBudgetRefund` refund-on-exit).  See helper
       -- docstrings for the per-attack-vector rationale.
-      if ! topUpActionBudget_gasCheck st.action st.signer es then
+      if ! widthGate st.action st.signer es then
+        none
+      else if ! topUpActionBudget_gasCheck st.action st.signer es then
         none
       else if ! depositWithFee_signerCheck st.action st.signer then
         none
@@ -1395,6 +1456,7 @@ private theorem consume_some_of_admit_non_bridge
     refundConsumeExtra_eq_zero_of_ne_refund st.action hne_refund
   unfold apply_admissible_with_budget at hsuc
   rw [hpolicy] at hsuc
+  replace hsuc := (of_guard_eq_some hsuc).2
   simp [hgas, hdep, hForGate, hRefGate, hExtra, hne_bridge,
     topUpPriceCheck_true_of_ne st.action ({} : BudgetPricing) hne_topup hne_topupFor] at hsuc
   cases hopt : EpochBudgetState.consume es.epochBudgets st.signer
@@ -1453,6 +1515,7 @@ theorem admission_consumes_budget_on_success
   have hgrant : es'.epochBudgets = ebs' := by
     unfold apply_admissible_with_budget at hsuc
     rw [hpolicy] at hsuc
+    replace hsuc := (of_guard_eq_some hsuc).2
     simp [hgas, hdep, hForGate, hRefGate, hExtra, hne_bridge, hconsume,
       topUpPriceCheck_true_of_ne st.action ({} : BudgetPricing) hne_topup hne_topupFor] at hsuc
     -- hsuc : { applied... epochBudgets := <match on st.action> } = es'
@@ -1508,6 +1571,7 @@ theorem admission_rejected_when_budget_zero
     apply_admissible_with_budget verify P d es st h = none := by
   unfold apply_admissible_with_budget
   rw [hpolicy]
+  apply guard_eq_none
   -- The new safety-gate adds an outer `if ! topUpActionBudget_gasCheck …`.
   -- Strategy: case-split on the Bool returned by the gas check.
   -- Both branches produce `none`:
@@ -1623,6 +1687,7 @@ theorem bridgeActor_budget_exempt
     | _ => es.epochBudgets := by
     unfold apply_admissible_with_budget at hsuc
     rw [hpolicy] at hsuc
+    replace hsuc := (of_guard_eq_some hsuc).2
     simp [hgas, hdep, hForGate, hRefGate, hbridge,
       topUpPriceCheck_true_of_ne st.action ({} : BudgetPricing) hne_topup hne_topupFor] at hsuc
     rw [← hsuc]
@@ -1695,6 +1760,7 @@ theorem depositWithFee_grants_budget
     EpochBudgetState.currentBudget es.epochBudgets recipient currentEpoch freeTier + budgetGrant := by
   unfold apply_admissible_with_budget at hsuc
   rw [hpolicy] at hsuc
+  replace hsuc := (of_guard_eq_some hsuc).2
   -- For depositWithFee: `topUpActionBudget_gasCheck`, the GP.3.4
   -- `topUpActionBudgetFor_gate`, and the GP.9.1 `claimBudgetRefund_gate`
   -- are vacuously `true` (and `refundConsumeExtra = 0`);
@@ -1748,6 +1814,7 @@ theorem depositWithFee_budget_locality
     EpochBudgetState.currentBudget es.epochBudgets other currentEpoch freeTier := by
   unfold apply_admissible_with_budget at hsuc
   rw [hpolicy] at hsuc
+  replace hsuc := (of_guard_eq_some hsuc).2
   -- Unfold the gates; for .depositWithFee, the gas check, the GP.3.4
   -- gate, and the GP.9.1 refund gate are vacuously `true` (and
   -- `refundConsumeExtra = 0`), and the signer check requires
@@ -1802,6 +1869,7 @@ theorem topUpActionBudget_net_budget_change
       - actionCost + budgetIncrement := by
   unfold apply_admissible_with_budget at hsuc
   rw [hpolicy] at hsuc
+  replace hsuc := (of_guard_eq_some hsuc).2
   -- The action is `.topUpActionBudget`, so `depositWithFee_signerCheck`
   -- reduces to `true` (the `| _ => true` arm).
   have hdep : depositWithFee_signerCheck
@@ -1892,6 +1960,7 @@ theorem topUpActionBudget_net_budget_change
       cases hpol : es.budgetPolicy with
       | bounded freeTier actionCost currentEpoch =>
           rw [hpol] at hsuc
+          replace hsuc := (of_guard_eq_some hsuc).2
           simp [depositWithFee_signerCheck, topUpActionBudgetFor_gate, hrt] at hsuc
 
 /-- **CB.6 mint price floor, self-funded.**  An admitted
@@ -1990,6 +2059,7 @@ theorem topUpActionBudget_net_budget_change
       cases hpol : es.budgetPolicy with
       | bounded freeTier actionCost currentEpoch =>
           rw [hpol] at hsuc
+          replace hsuc := (of_guard_eq_some hsuc).2
           simp [topUpActionBudget_gasCheck, depositWithFee_signerCheck, hrt] at hsuc
 
 /-- **CB.6 mint price floor, delegated.**  An admitted
@@ -2080,6 +2150,7 @@ theorem admission_locality_in_budget
   have hgrant : es'.epochBudgets = ebs' := by
     unfold apply_admissible_with_budget at hsuc
     rw [hpolicy] at hsuc
+    replace hsuc := (of_guard_eq_some hsuc).2
     simp [hgas, hdep, hForGate, hRefGate, hExtra, hne_bridge, hconsume,
       topUpPriceCheck_true_of_ne st.action ({} : BudgetPricing) hne_topup hne_topupFor] at hsuc
     cases hact : st.action with
@@ -2190,6 +2261,7 @@ theorem delegatedTopUp_requires_allowTopUpFrom
       ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩ h = none := by
   unfold apply_admissible_with_budget
   rw [hpolicy]
+  apply guard_eq_none
   -- The GP.3.4 gate is `decide(gas-safety) && consent`; with consent
   -- false the gate is false, so the `if ! gate then none` fires.
   have hgate : topUpActionBudgetFor_gate
@@ -2225,6 +2297,7 @@ theorem delegatedTopUp_grants_budget_to_recipient
     EpochBudgetState.currentBudget es.epochBudgets recipient currentEpoch freeTier + bi := by
   unfold apply_admissible_with_budget at hsuc
   rw [hpolicy] at hsuc
+  replace hsuc := (of_guard_eq_some hsuc).2
   have hgas : topUpActionBudget_gasCheck
       (.topUpActionBudgetFor recipient gr ga bi pa) signer es = true := rfl
   have hdep : depositWithFee_signerCheck
@@ -2302,6 +2375,7 @@ theorem delegatedTopUp_signer_budget_consumed
     EpochBudgetState.currentBudget es.epochBudgets signer currentEpoch freeTier - actionCost := by
   unfold apply_admissible_with_budget at hsuc
   rw [hpolicy] at hsuc
+  replace hsuc := (of_guard_eq_some hsuc).2
   have hgas : topUpActionBudget_gasCheck
       (.topUpActionBudgetFor recipient gr ga bi pa) signer es = true := rfl
   have hdep : depositWithFee_signerCheck
@@ -2355,6 +2429,7 @@ theorem delegatedTopUp_budget_locality
     EpochBudgetState.currentBudget es.epochBudgets other currentEpoch freeTier := by
   unfold apply_admissible_with_budget at hsuc
   rw [hpolicy] at hsuc
+  replace hsuc := (of_guard_eq_some hsuc).2
   have hgas : topUpActionBudget_gasCheck
       (.topUpActionBudgetFor recipient gr ga bi pa) signer es = true := rfl
   have hdep : depositWithFee_signerCheck
@@ -2461,6 +2536,7 @@ theorem admission_refund_consumes_budget
       (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor) = budgetUnits := rfl
   unfold apply_admissible_with_budget at hsuc
   rw [hpolicy] at hsuc
+  replace hsuc := (of_guard_eq_some hsuc).2
   simp only [topUpActionBudget_gasCheck, depositWithFee_signerCheck,
     topUpActionBudgetFor_gate, topUpPriceCheck, hgate, hextra, hsigner] at hsuc
   cases hopt : EpochBudgetState.consume es.epochBudgets signer currentEpoch freeTier

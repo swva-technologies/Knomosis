@@ -2137,6 +2137,27 @@ and the log index alone (`LegalKernel/Runtime/Step.lean`).
    TCB's `invariant_preservation` quantifies over every transition, which
    this bound does not survive, so the lift goes through the shadow trace
    rather than through it.
+5. The kernel's guarantees over the whole state
+   (`LegalKernel/Runtime/ExtTransition.lean`, KR.6).  The TCB theorems
+   are small by design: they speak about `Transition` over `State`.
+   `ExtTransition` has the same `pre` / `decPre` / `apply_impl` shape
+   over `ExtendedState`, with the same three theorems proved for it
+   (`ext_impl_noop_if_not_pre`, `ext_impl_refines_spec`,
+   `ext_invariant_preservation` over a set of transitions, as
+   `ReachableViaLaws`), and every accepted runtime step is one guarded
+   step of the runtime's own transition, whose precondition is the
+   step's admissibility (`runtimeStep_ext`).  The guarantee is that no
+   `ExtendedState` change happens without an admissibility proof term.
+   The runtime's transitions preserve the amount bound
+   (`balancesBounded_runtimeTransition`).
+6. No write overflows the encoding it is committed under.  The width
+   gate (`Authority.widthGate`) opens the budget gate chain, so the
+   runtime and the fault-proof core both refuse an action whose fields,
+   registered key, credited budget or withdrawal id would pass its
+   fixed-width head.  Such a submission is a no-op
+   (`runtimeFold_skips_crossing`, `LegalKernel/Runtime/WidthGate.lean`),
+   and accepted steps keep every budget and the withdrawal counter in
+   range (`runtimeStep_budgetsFit`, `runtimeStep_nextWdId_fits`).
 
 ### 8.8 Canonical Encoding
 
@@ -5955,10 +5976,9 @@ the dispute pipeline, the sequencer-stake escrow, and (under
 Workstream H) the interactive fault-proof game.  L2 carries the
 Lean kernel + non-TCB law layer + the bridge state.
 
-**Trust-model delta.**  The integration introduces five operational
+**Trust-model delta.**  The integration introduces four operational
 trust assumptions (EUF-CMA secp256k1, keccak256 collision-
-resistance, L1 finality, Solidity-contract correctness, EIP-1271
-contract correctness) and adds **zero** Lean-level axioms.  Every
+resistance, L1 finality, Solidity-contract correctness) and adds **zero** Lean-level axioms.  Every
 new opaque (`eip712Wrap`, etc.) ships as `opaque`, not `axiom`;
 `#print axioms` on every Workstream-E theorem returns a subset of
 `[propext, Classical.choice, Quot.sound]`.
@@ -6098,19 +6118,6 @@ to the relevant theorems.
     `initialize` / no admin role (§15D.8.2).  *Compiler pin:*
     `foundry.toml` pins `solc_version = "0.8.36"` with
     `evm_version = "shanghai"` and `via_ir = true`.
-  * **TA-2.5 EIP-1271 contract correctness.**  *Statement:* for
-    every smart-contract wallet `W` the deployment admits, `W`'s
-    `isValidSignature(bytes32 hash, bytes signature)` callback
-    returns the canonical `0x1626ba7e` magic value iff the
-    wallet's intent-set permits the signed message.  *Realised
-    by:* the `KnomosisIdentityRegistry.registerEIP1271` entry
-    point (`solidity/src/contracts/KnomosisIdentityRegistry.sol`),
-    which probes `isValidSignature(bytes32(0), "")` for the
-    canonical magic / explicit-invalid response at registration
-    time.  *Consumes:* the deployment-level guarantee that
-    contract-signed actions are user-authorised.  No Lean
-    theorem directly consumes TA-2.5; the assumption is fully
-    deployment-side.
 
 Cross-references: each assumption gets a `TA-2.X` block in
 `docs/extraction_notes.md` §2.X naming the exact `opaque` /
@@ -6587,11 +6594,11 @@ full per-contract inventory lives in `solidity/README.md` and
     `KnomosisBridge.revertToPriorRoot(...)` and
     `KnomosisSequencerStake.slash(...)`.
   * `KnomosisIdentityRegistry.sol` (E.3) — Mirror of the Lean
-    `KeyRegistry`.  Two register entry points: `registerECDSA`
+    `KeyRegistry`.  One register entry point, `registerECDSA`
     (verifies `keccak256(pubkey)[12:] == msg.sender` to prevent
-    front-running) and `registerEIP1271` (probes contract
-    wallets' `isValidSignature` callback for canonical
-    response).
+    front-running).  Contract wallets need no registration: they
+    act through the L1 forced-inclusion queue, which authorises an
+    entry by its caller's address (plan units DA.6a to DA.6c).
   * `KnomosisSequencerStake.sol` (E.4) — Sequencer's L1-bond
     escrow.  Slashable on upheld disputes:
     `slashRatioBps * stake / 10_000` goes to the challenger,
@@ -6781,9 +6788,10 @@ workstream.
      (`1-of-anyone-honest` replaces `M-of-N-adjudicators-
      honest`).  Cross-reference: §15B and
      `docs/dev_history/fault_proof_migration_plan.md`.
-  4. **ERC-4337 account abstraction.**  EIP-1271 (TA-2.5) is
-     in scope (smart-contract wallets); ERC-4337's
-     `UserOperation` envelope is not.  A future workstream
+  4. **ERC-4337 account abstraction.**  Smart-contract
+     wallets are in scope through the L1 forced-inclusion queue
+     (plan units DA.6a to DA.6c); ERC-4337's `UserOperation`
+     envelope is not.  A future workstream
      can add a parallel signing surface that wraps
      `UserOperation` over the existing EIP-712 envelope.
   5. **Cross-rollup interop.**  The `deploymentId` already
@@ -7768,6 +7776,10 @@ section reference.
 | `nonce_never_reused`                | 8.5.2   | no `(signer, nonce)` pair is logged twice on a runtime trace | proved (CB.5)      |
 | `deposit_never_reapplied`           | 8.5.2   | no L1 deposit id is credited twice on a runtime trace     | proved (CB.5)         |
 | `runtimeStep_base_eq_apply_certified` | 8.7   | a runtime step's base state is `apply_certified` of its certificate | proved (KR.1, KR.3) |
+| `ext_impl_noop_if_not_pre`, `ext_impl_refines_spec`, `ext_invariant_preservation` | 8.7 | the kernel's no-silent-illegality, refinement and invariant theorems over `ExtendedState` | proved (KR.6) |
+| `runtimeStep_ext`                   | 8.7     | every accepted runtime step is a guarded `ExtTransition` step | proved (KR.6) |
+| `runtimeFold_skips_crossing`, `budgetGateAdmits_false_of_width` | 8.7 | a write past its fixed-width head is a no-op in the runtime and refused by the fault-proof core | proved (BD.2a) |
+| `runtimeStep_budgetsFit`, `runtimeStep_nextWdId_fits` | 8.7 | accepted steps keep epoch budgets and the withdrawal counter under `2^64` | proved (BD.2a) |
 | `admissibleReachable_of_runtimeReachable` | 8.7 | every runtime trace has an admissible shadow agreeing off the budget fields | proved (KR.4) |
 | `balancesBounded_of_runtimeReachable` | 8.7   | every balance the runtime reaches stays under the amount head | proved (KR.5) |
 | `chain_conserves`                   | 15D     | withdrawn + supply = deposited at every bridged resource, over every runtime trace under `BridgeBackedPolicy` | proved (CB.3) |

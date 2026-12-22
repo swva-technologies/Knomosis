@@ -605,8 +605,8 @@ def apply_bridge_admissible_with_budget
     Option ExtendedState :=
   match es.budgetPolicy with
   | .bounded freeTier actionCost currentEpoch =>
-      -- GP.3.2 + GP.3.4 + GP.9.1 safety gates: five named action-
-      -- specific checks.  Mirrors the gates in
+      -- GP.3.2 + GP.3.4 + GP.9.1 safety gates: the width gate plus five
+      -- named action-specific checks.  Mirrors the gates in
       -- `Authority/SignedAction.lean`'s `apply_admissible_with_budget`
       -- exactly.  See those helpers' docstrings for the security
       -- rationale (four topUp attack vectors + the non-bridge
@@ -614,7 +614,9 @@ def apply_bridge_admissible_with_budget
       -- gas-safety + default-deny recipient-consent gate + the GP.9.1
       -- top-up → refund round-trip non-profitability seal + the GP.9.1
       -- refund rate-pin / pool-pin / free-tier-bound / solvency gate).
-      if ! topUpActionBudget_gasCheck st.action st.signer es then
+      if ! widthGate st.action st.signer es then
+        none
+      else if ! topUpActionBudget_gasCheck st.action st.signer es then
         none
       else if ! depositWithFee_signerCheck st.action st.signer then
         none
@@ -760,8 +762,9 @@ theorem apply_bridge_admissible_with_budget_preserves_amm_mirrors
   | bounded freeTier actionCost currentEpoch =>
     rw [hp] at happly
     dsimp only at happly
-    -- Walk the five gate `if`s; each `none` (then-)branch contradicts
+    -- Walk the six gate `if`s; each `none` (then-)branch contradicts
     -- `happly : none = some es'`.
+    replace happly := (of_guard_eq_some happly).2
     split at happly
     · exact absurd happly (by simp)
     split at happly
@@ -972,6 +975,9 @@ theorem apply_bridge_admissible_with_budget_epochBudgets_eq
   unfold apply_bridge_admissible_with_budget apply_admissible_with_budget
   cases es.budgetPolicy with
   | bounded freeTier actionCost currentEpoch =>
+    cases hw : widthGate st.action st.signer es with
+    | false => simp
+    | true =>
     cases hg1 : topUpActionBudget_gasCheck st.action st.signer es with
     | false => simp
     | true =>

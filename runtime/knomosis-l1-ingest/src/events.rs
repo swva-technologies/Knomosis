@@ -26,19 +26,18 @@
 //!
 //! ## Event signatures and topics
 //!
-//! The four event signatures the ingestor cares about, together
+//! The event signatures the ingestor cares about, together
 //! with their `keccak256` topic hashes (computed at construction
 //! time via `EventTopic::compute`):
 //!
 //!   * `RegisteredECDSA(address indexed actor, bytes pubkey)`
-//!   * `RegisteredEIP1271(address indexed actor, address contractSigner)`
 //!   * `Revoked(address indexed actor)`
 //!   * `DepositInitiated(address indexed depositor, uint64 indexed resourceId, address token, uint256 amount, uint64 depositorNonce, bytes32 receiptHash)`
 //!
 //! ## ABI decoding
 //!
 //! The implementation hand-rolls a minimal Ethereum ABI decoder
-//! covering exactly the field types the four events use:
+//! covering exactly the field types the events use:
 //!
 //!   * `address` — 32 bytes, left-padded.
 //!   * `bytes32` — 32 bytes, no padding.
@@ -53,6 +52,7 @@
 //! offset / length / truncation returns a typed [`DecodeError`].
 
 use crate::action::EthAddress;
+use crate::key::COMPRESSED_PUBKEY_LEN;
 
 /// A 32-byte topic hash.  Used both for event signatures (the
 /// `keccak256("EventName(type1,type2,...)")` digest) and for
@@ -67,13 +67,6 @@ pub type TopicHash = [u8; 32];
 pub const REGISTERED_ECDSA_TOPIC: TopicHash = [
     0xce, 0x31, 0xc5, 0x0c, 0x89, 0x2e, 0x89, 0x43, 0x2f, 0x74, 0x80, 0x0e, 0x82, 0x6e, 0x0b, 0xb0,
     0x76, 0xfe, 0x2a, 0x8b, 0x7d, 0xc9, 0x4c, 0xdc, 0xb4, 0x00, 0x48, 0x03, 0xab, 0x13, 0x71, 0x91,
-];
-
-/// Compile-time-pinned `keccak256` topic-0 hash for
-/// `RegisteredEIP1271(address,address)`.
-pub const REGISTERED_EIP1271_TOPIC: TopicHash = [
-    0x29, 0xd3, 0x16, 0xd1, 0xee, 0xe1, 0x86, 0x06, 0x1e, 0x97, 0x88, 0x0a, 0xfb, 0xfe, 0xb6, 0xc0,
-    0xbc, 0x62, 0x7f, 0x65, 0x15, 0x8f, 0xea, 0x15, 0x61, 0x80, 0x3e, 0x2a, 0xf9, 0xbd, 0xe7, 0x06,
 ];
 
 /// Compile-time-pinned `keccak256` topic-0 hash for `Revoked(address)`.
@@ -159,13 +152,11 @@ pub struct RawLog {
     pub log_index: u64,
 }
 
-/// One of the four Knomosis-recognised event topics.
+/// One of the Knomosis-recognised event topics.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EventTopic {
     /// `RegisteredECDSA(address indexed actor, bytes pubkey)`.
     RegisteredEcdsa,
-    /// `RegisteredEIP1271(address indexed actor, address contractSigner)`.
-    RegisteredEip1271,
     /// `Revoked(address indexed actor)`.
     Revoked,
     /// `DepositInitiated(address indexed depositor, uint64 indexed
@@ -196,7 +187,6 @@ impl EventTopic {
     pub const fn signature(self) -> &'static str {
         match self {
             Self::RegisteredEcdsa => "RegisteredECDSA(address,bytes)",
-            Self::RegisteredEip1271 => "RegisteredEIP1271(address,address)",
             Self::Revoked => "Revoked(address)",
             Self::DepositInitiated => {
                 // Note: this matches the canonical encoding of the
@@ -236,7 +226,6 @@ impl EventTopic {
     pub const fn hash(self) -> TopicHash {
         match self {
             Self::RegisteredEcdsa => REGISTERED_ECDSA_TOPIC,
-            Self::RegisteredEip1271 => REGISTERED_EIP1271_TOPIC,
             Self::Revoked => REVOKED_TOPIC,
             Self::DepositInitiated => DEPOSIT_INITIATED_TOPIC,
             Self::DepositWithFeeInitiated => DEPOSIT_WITH_FEE_INITIATED_TOPIC,
@@ -248,12 +237,11 @@ impl EventTopic {
     /// recognised.  Used by the decoder to dispatch on `topics[0]`.
     #[must_use]
     pub fn from_hash(hash: &TopicHash) -> Option<Self> {
-        // Iterate; the six variants make this O(6) hashes per
+        // Iterate; the five variants make this O(5) hashes per
         // log decode — at L1 block rates (`< 100` logs/block in
         // practice) this is negligible.
         for variant in [
             Self::RegisteredEcdsa,
-            Self::RegisteredEip1271,
             Self::Revoked,
             Self::DepositInitiated,
             Self::DepositWithFeeInitiated,
@@ -281,30 +269,11 @@ pub enum IngestedEvent {
     RegisteredEcdsa {
         /// The Ethereum address that registered.
         actor: EthAddress,
-        /// The registered public key bytes (uncompressed
-        /// 64-byte secp256k1 per the Solidity contract; the
-        /// Lean side accepts arbitrary byte sequences and the
-        /// translator passes them through).
+        /// The registered public key in the 33-byte SEC1-compressed
+        /// form the L2 verifier and the L2 width gate require.  The
+        /// contract logs the 64-byte uncompressed point;
+        /// [`decode_event`] compresses it.
         pubkey: Vec<u8>,
-        /// L1 block number.
-        block_number: u64,
-        /// L1 transaction hash.
-        tx_hash: TopicHash,
-        /// Log index within the transaction.
-        log_index: u64,
-    },
-    /// `RegisteredEIP1271` — a smart-contract signer registered.
-    /// The Lean side's `Bridge.Ingest.ingest` MVP scope does
-    /// **not** model contract signers separately; they emit
-    /// `RegisterIdentity` / `ReplaceKey` with the contract
-    /// address encoded as the pubkey (20-byte padded).  The
-    /// translator carries the contract address through as the
-    /// `pubkey` field for downstream encoding.
-    RegisteredEip1271 {
-        /// The Ethereum address that registered.
-        actor: EthAddress,
-        /// The contract signer's address.
-        contract_signer: EthAddress,
         /// L1 block number.
         block_number: u64,
         /// L1 transaction hash.
@@ -429,12 +398,6 @@ impl IngestedEvent {
                 log_index,
                 ..
             }
-            | Self::RegisteredEip1271 {
-                block_number,
-                tx_hash,
-                log_index,
-                ..
-            }
             | Self::Revoked {
                 block_number,
                 tx_hash,
@@ -467,7 +430,6 @@ impl IngestedEvent {
     pub fn variant_name(&self) -> &'static str {
         match self {
             Self::RegisteredEcdsa { .. } => "RegisteredECDSA",
-            Self::RegisteredEip1271 { .. } => "RegisteredEIP1271",
             Self::Revoked { .. } => "Revoked",
             Self::DepositInitiated { .. } => "DepositInitiated",
             Self::DepositWithFeeInitiated { .. } => "DepositWithFeeInitiated",
@@ -527,6 +489,13 @@ pub enum DecodeError {
         offset: usize,
         /// How many more bytes it needed.
         needed: usize,
+    },
+    /// A registered public key was not the 64-byte uncompressed
+    /// point `KnomosisIdentityRegistry.registerECDSA` insists on.
+    #[error("registered public key is {len} bytes; expected {UNCOMPRESSED_PUBKEY_LEN}")]
+    PublicKeyLength {
+        /// The length the event carried.
+        len: usize,
     },
     /// A `uint64`-typed field had non-zero high bits (the upper
     /// 24 bytes of its 32-byte ABI slot were not all zero).
@@ -651,6 +620,27 @@ fn decode_abi_bytes(data: &[u8], offset_pos: usize) -> Result<Vec<u8>, DecodeErr
     Ok(data[payload_start..payload_end].to_vec())
 }
 
+/// Byte length of an uncompressed secp256k1 point without its SEC1
+/// tag: the 32-byte big-endian x then y coordinate.  The contract
+/// hashes exactly these bytes to derive the registrant's address.
+const UNCOMPRESSED_PUBKEY_LEN: usize = 64;
+
+/// SEC1-compress the uncompressed point the L1 registry logs: the
+/// parity tag of y (`0x02` even, `0x03` odd) followed by x.
+///
+/// No curve check is needed: the contract requires the point to hash
+/// to `msg.sender`, so it is the key that signed the registration.
+fn compress_public_key(point: &[u8]) -> Result<Vec<u8>, DecodeError> {
+    if point.len() != UNCOMPRESSED_PUBKEY_LEN {
+        return Err(DecodeError::PublicKeyLength { len: point.len() });
+    }
+    let (x, y) = point.split_at(UNCOMPRESSED_PUBKEY_LEN / 2);
+    let mut compressed = Vec::with_capacity(COMPRESSED_PUBKEY_LEN);
+    compressed.push(0x02 | (y[y.len() - 1] & 1));
+    compressed.extend_from_slice(x);
+    Ok(compressed)
+}
+
 /// Top-level event decoder.  Returns:
 ///
 ///   * `Ok(Some(event))` — successfully decoded a known event.
@@ -681,30 +671,10 @@ pub fn decode_event(log: &RawLog) -> Result<Option<IngestedEvent>, DecodeError> 
                 });
             }
             let actor = decode_abi_address(&log.topics[1], "topic 1")?;
-            let pubkey = decode_abi_bytes(&log.data, 0)?;
+            let pubkey = compress_public_key(&decode_abi_bytes(&log.data, 0)?)?;
             Ok(Some(IngestedEvent::RegisteredEcdsa {
                 actor,
                 pubkey,
-                block_number: log.block_number,
-                tx_hash: log.tx_hash,
-                log_index: log.log_index,
-            }))
-        }
-        EventTopic::RegisteredEip1271 => {
-            // Topics: [signature_hash, actor].  Data: address contractSigner (padded).
-            if log.topics.len() != 2 {
-                return Err(DecodeError::TopicCountMismatch {
-                    event: "RegisteredEIP1271",
-                    expected: 2,
-                    actual: log.topics.len(),
-                });
-            }
-            let actor = decode_abi_address(&log.topics[1], "topic 1")?;
-            let slot = read_slot(&log.data, 0)?;
-            let contract_signer = decode_abi_address(&slot, "data offset 0")?;
-            Ok(Some(IngestedEvent::RegisteredEip1271 {
-                actor,
-                contract_signer,
                 block_number: log.block_number,
                 tx_hash: log.tx_hash,
                 log_index: log.log_index,
@@ -845,11 +815,10 @@ mod tests {
         out
     }
 
-    /// The six enumerated event topics.  Single source of truth for
+    /// The five enumerated event topics.  Single source of truth for
     /// the topic-iterating tests below.
-    const ALL_TOPICS: [EventTopic; 6] = [
+    const ALL_TOPICS: [EventTopic; 5] = [
         EventTopic::RegisteredEcdsa,
-        EventTopic::RegisteredEip1271,
         EventTopic::Revoked,
         EventTopic::DepositInitiated,
         EventTopic::DepositWithFeeInitiated,
@@ -1033,29 +1002,59 @@ mod tests {
     }
 
     /// `decode_event` on a fabricated `RegisteredECDSA` event
-    /// produces the expected `IngestedEvent`.
+    /// produces the expected `IngestedEvent`, with the key in the
+    /// compressed form `k256` itself derives from the same point.
     #[test]
     fn decode_event_registered_ecdsa() {
         let actor_bytes: [u8; 20] = [0xab; 20];
+        // 1*G and 2*G have even y, 6*G odd: both parity tags.
+        for scalar in [1u8, 2, 6] {
+            let mut secret = [0u8; 32];
+            secret[31] = scalar;
+            let key = k256::ecdsa::SigningKey::from_bytes(&secret.into()).unwrap();
+            let point = key.verifying_key().to_sec1_point(false);
+            let log = registration_log(&actor_bytes, &point.as_bytes()[1..]);
+            let expected = key.verifying_key().to_sec1_point(true);
+            assert_registration(&log, &actor_bytes, expected.as_bytes());
+        }
+    }
+
+    /// A key of any other length is refused, not passed on: the L2
+    /// would refuse it and the watcher would halt on the verdict.
+    #[test]
+    fn decode_event_registered_ecdsa_key_length() {
+        for len in [0usize, 20, 33, 63, 65] {
+            let log = registration_log(&[0xab; 20], &vec![7u8; len]);
+            assert_eq!(
+                decode_event(&log),
+                Err(DecodeError::PublicKeyLength { len })
+            );
+        }
+    }
+
+    /// A `RegisteredECDSA` log carrying `key` for `actor`.
+    fn registration_log(actor: &[u8; 20], key: &[u8]) -> RawLog {
         // Topic 1: address padded to 32 bytes.
         let mut actor_topic = [0u8; 32];
-        actor_topic[12..32].copy_from_slice(&actor_bytes);
-        // Data: bytes pubkey (3 bytes: 0x01 0x02 0x03).
-        let mut data = vec![0u8; 96];
-        data[31] = 32; // offset = 32
-        data[63] = 3; // length = 3
-        data[64] = 1;
-        data[65] = 2;
-        data[66] = 3;
-        let log = RawLog {
+        actor_topic[12..32].copy_from_slice(actor);
+        // Data: `bytes` = offset slot, length slot, padded payload.
+        let mut data = vec![0u8; 64 + key.len().div_ceil(32) * 32];
+        data[31] = 32;
+        data[63] = u8::try_from(key.len()).unwrap();
+        data[64..64 + key.len()].copy_from_slice(key);
+        RawLog {
             address: EthAddress::ZERO,
             topics: vec![EventTopic::RegisteredEcdsa.hash(), actor_topic],
             data,
             block_number: 100,
             tx_hash: [0x7a; 32],
             log_index: 5,
-        };
-        let decoded = decode_event(&log).unwrap().unwrap();
+        }
+    }
+
+    /// `log` decodes to a registration of `expected_key`.
+    fn assert_registration(log: &RawLog, actor_bytes: &[u8; 20], expected_key: &[u8]) {
+        let decoded = decode_event(log).unwrap().unwrap();
         match decoded {
             IngestedEvent::RegisteredEcdsa {
                 actor,
@@ -1064,8 +1063,8 @@ mod tests {
                 tx_hash,
                 log_index,
             } => {
-                assert_eq!(actor.as_bytes(), &actor_bytes);
-                assert_eq!(pubkey, vec![1, 2, 3]);
+                assert_eq!(actor.as_bytes(), actor_bytes);
+                assert_eq!(pubkey, expected_key);
                 assert_eq!(block_number, 100);
                 assert_eq!(tx_hash, [0x7a; 32]);
                 assert_eq!(log_index, 5);

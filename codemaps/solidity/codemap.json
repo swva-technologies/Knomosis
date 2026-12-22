@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "860bf54f5928c00a30f3855761fbd0790ac0a9f1f6aae6c6f60fe6374ae2a3d2"
+    "source_digest": "7c8159ce25f11eb0c76a20e3c944d46ffd2c863b92175f6a82a72b393af0a022"
   },
   "summary": {
     "module_count": 112,
-    "declaration_count": 2281
+    "declaration_count": 2258
   },
   "modules": [
     {
@@ -2619,12 +2619,12 @@
     {
       "module": "KnomosisIdentityRegistry",
       "path": "solidity/src/contracts/KnomosisIdentityRegistry.sol",
-      "declaration_count": 13,
+      "declaration_count": 11,
       "declarations": [
         {
           "kind": "contract",
           "name": "KnomosisIdentityRegistry",
-          "line": 32,
+          "line": 21,
           "called": [
             "IKnomosisIdentityRegistry"
           ]
@@ -2632,37 +2632,31 @@
         {
           "kind": "error",
           "name": "PubkeyAddressMismatch",
-          "line": 41,
+          "line": 30,
           "called": []
         },
         {
           "kind": "error",
           "name": "WrongPubkeyLength",
-          "line": 46,
-          "called": []
-        },
-        {
-          "kind": "error",
-          "name": "NotEip1271Conforming",
-          "line": 51,
+          "line": 35,
           "called": []
         },
         {
           "kind": "error",
           "name": "AlreadyRegistered",
-          "line": 54,
+          "line": 38,
           "called": []
         },
         {
           "kind": "error",
           "name": "NotRegistered",
-          "line": 57,
+          "line": 41,
           "called": []
         },
         {
           "kind": "error",
           "name": "ZeroVersionTag",
-          "line": 63,
+          "line": 47,
           "called": [
             "IdentityRecord",
             "deploymentId"
@@ -2671,7 +2665,7 @@
         {
           "kind": "constructor",
           "name": "constructor",
-          "line": 85,
+          "line": 69,
           "called": [
             "ZeroVersionTag",
             "deploymentId"
@@ -2680,40 +2674,30 @@
         {
           "kind": "function",
           "name": "registerECDSA",
-          "line": 96,
+          "line": 80,
           "called": [
             "AlreadyRegistered",
             "IdentityRecord",
             "PubkeyAddressMismatch",
             "RegisteredECDSA",
-            "WrongPubkeyLength"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "registerEIP1271",
-          "line": 125,
-          "called": [
-            "AlreadyRegistered",
-            "IdentityRecord",
-            "NotEip1271Conforming",
-            "RegisteredEIP1271",
-            "isValidSignature"
+            "WrongPubkeyLength",
+            "isRegistered"
           ]
         },
         {
           "kind": "function",
           "name": "revoke",
-          "line": 165,
+          "line": 108,
           "called": [
             "NotRegistered",
-            "Revoked"
+            "Revoked",
+            "isRegistered"
           ]
         },
         {
           "kind": "function",
           "name": "lookup",
-          "line": 174,
+          "line": 117,
           "called": [
             "IdentityRecord"
           ]
@@ -2721,7 +2705,7 @@
         {
           "kind": "function",
           "name": "isRegistered",
-          "line": 179,
+          "line": 122,
           "called": []
         }
       ]
@@ -4130,7 +4114,7 @@
     {
       "module": "IKnomosisIdentityRegistry",
       "path": "solidity/src/interfaces/IKnomosisIdentityRegistry.sol",
-      "declaration_count": 11,
+      "declaration_count": 8,
       "declarations": [
         {
           "kind": "interface",
@@ -4139,23 +4123,15 @@
           "called": []
         },
         {
-          "kind": "enum",
-          "name": "SignerKind",
+          "kind": "struct",
+          "name": "IdentityRecord",
           "line": 9,
           "called": []
         },
         {
-          "kind": "struct",
-          "name": "IdentityRecord",
-          "line": 15,
-          "called": [
-            "SignerKind"
-          ]
-        },
-        {
           "kind": "function",
           "name": "lookup",
-          "line": 22,
+          "line": 14,
           "called": [
             "IdentityRecord"
           ]
@@ -4163,43 +4139,31 @@
         {
           "kind": "function",
           "name": "isRegistered",
-          "line": 24,
+          "line": 16,
           "called": []
         },
         {
           "kind": "function",
           "name": "registerECDSA",
-          "line": 26,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "registerEIP1271",
-          "line": 28,
+          "line": 18,
           "called": []
         },
         {
           "kind": "function",
           "name": "revoke",
-          "line": 30,
+          "line": 20,
           "called": []
         },
         {
           "kind": "event",
           "name": "RegisteredECDSA",
-          "line": 32,
-          "called": []
-        },
-        {
-          "kind": "event",
-          "name": "RegisteredEIP1271",
-          "line": 33,
+          "line": 22,
           "called": []
         },
         {
           "kind": "event",
           "name": "Revoked",
-          "line": 34,
+          "line": 23,
           "called": []
         }
       ]
@@ -15701,60 +15665,12 @@
     {
       "module": "KnomosisIdentityRegistry.t",
       "path": "solidity/test/KnomosisIdentityRegistry.t.sol",
-      "declaration_count": 32,
+      "declaration_count": 14,
       "declarations": [
         {
           "kind": "contract",
-          "name": "MockEip1271AcceptAll",
-          "line": 12,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "isValidSignature",
-          "line": 13,
-          "called": []
-        },
-        {
-          "kind": "contract",
-          "name": "MockEip1271RejectAll",
-          "line": 23,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "isValidSignature",
-          "line": 24,
-          "called": []
-        },
-        {
-          "kind": "contract",
-          "name": "MockEip1271BadMagic",
-          "line": 32,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "isValidSignature",
-          "line": 33,
-          "called": []
-        },
-        {
-          "kind": "contract",
-          "name": "MockEip1271Reverter",
-          "line": 40,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "isValidSignature",
-          "line": 41,
-          "called": []
-        },
-        {
-          "kind": "contract",
           "name": "KnomosisIdentityRegistryTest",
-          "line": 46,
+          "line": 7,
           "called": [
             "KnomosisIdentityRegistry"
           ]
@@ -15762,25 +15678,19 @@
         {
           "kind": "event",
           "name": "RegisteredECDSA",
-          "line": 53,
-          "called": []
-        },
-        {
-          "kind": "event",
-          "name": "RegisteredEIP1271",
-          "line": 54,
+          "line": 14,
           "called": []
         },
         {
           "kind": "event",
           "name": "Revoked",
-          "line": 55,
+          "line": 15,
           "called": []
         },
         {
           "kind": "function",
           "name": "setUp",
-          "line": 66,
+          "line": 26,
           "called": [
             "KnomosisIdentityRegistry"
           ]
@@ -15788,19 +15698,19 @@
         {
           "kind": "function",
           "name": "test_constructor_sets_deploymentId",
-          "line": 90,
+          "line": 50,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_no_admin_role",
-          "line": 96,
+          "line": 56,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_registerECDSA_happy_path",
-          "line": 127,
+          "line": 87,
           "called": [
             "RegisteredECDSA"
           ]
@@ -15808,88 +15718,25 @@
         {
           "kind": "function",
           "name": "test_registerECDSA_revert_on_pubkey_address_mismatch",
-          "line": 145,
+          "line": 104,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_registerECDSA_revert_on_wrong_pubkey_length",
-          "line": 159,
+          "line": 118,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_registerECDSA_revert_on_re_registration",
-          "line": 167,
+          "line": 126,
           "called": []
-        },
-        {
-          "kind": "function",
-          "name": "test_registerEIP1271_happy_path_accept_all",
-          "line": 183,
-          "called": [
-            "MockEip1271AcceptAll",
-            "RegisteredEIP1271"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "test_registerEIP1271_happy_path_reject_all",
-          "line": 200,
-          "called": [
-            "MockEip1271RejectAll"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "test_registerEIP1271_revert_on_bad_magic",
-          "line": 210,
-          "called": [
-            "MockEip1271BadMagic"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "test_registerEIP1271_revert_on_reverter",
-          "line": 219,
-          "called": [
-            "MockEip1271Reverter"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "test_registerEIP1271_revert_on_zero_address",
-          "line": 228,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "test_registerEIP1271_revert_on_re_registration",
-          "line": 233,
-          "called": [
-            "MockEip1271AcceptAll"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "test_no_silent_kind_change_ECDSA_then_EIP1271",
-          "line": 251,
-          "called": [
-            "MockEip1271AcceptAll"
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "test_no_silent_kind_change_EIP1271_then_ECDSA",
-          "line": 263,
-          "called": [
-            "MockEip1271AcceptAll"
-          ]
         },
         {
           "kind": "function",
           "name": "test_revoke_clears_record",
-          "line": 279,
+          "line": 142,
           "called": [
             "Revoked"
           ]
@@ -15897,30 +15744,20 @@
         {
           "kind": "function",
           "name": "test_revoke_reverts_when_not_registered",
-          "line": 297,
+          "line": 158,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_revoke_then_re_register_ECDSA_passes",
-          "line": 305,
+          "line": 166,
           "called": []
         },
         {
           "kind": "function",
-          "name": "test_revoke_then_re_register_EIP1271_passes",
-          "line": 314,
-          "called": [
-            "MockEip1271AcceptAll"
-          ]
-        },
-        {
-          "kind": "function",
           "name": "test_revoke_does_not_touch_other_actors",
-          "line": 332,
-          "called": [
-            "MockEip1271AcceptAll"
-          ]
+          "line": 179,
+          "called": []
         }
       ]
     },

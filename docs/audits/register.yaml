@@ -782,31 +782,36 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "`LocalPolicyClause.capAmount`'s `max : Amount` is encoded on the 8-byte uint head, silently truncating wei-denominated caps mod 2^64"
   severity: major
-  status: open
+  status: closed
   owner: BD.2a
   evidence:
-    - file: LegalKernel/Encoding/LocalPolicy.lean
-    - note: "capAmount still rides the 8-byte uint head; the bound is enforced at decode only. BD.1/BD.2a decide the field's bound and route it through the amount head"
+    - decl: localPolicyClause_roundtrip
+    - suite: runtime-width-gate
+    - note: "BD.2a: capAmount rides the 33-byte amount head (bound 2^256), and widthGate refuses a declared policy that is not fieldsBounded"
 
 - id: A22-14
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "Epoch-budget cell truncates mod 2^64 into the canonical-absent value; the `eb_val` bound is neither enforced nor correctly justified (C-3 reproduced on the budget cell)"
   severity: major
-  status: open
+  status: closed
   owner: BD.2a
   evidence:
-    - file: LegalKernel/FaultProof/CellValue.lean
-    - note: "The epoch-budget cell encodes budgetBalance on the 8-byte head; BD.2a adds the ceiling as an admission conjunct (named in BD.2a's text)"
+    - decl: runtimeStep_budgetsFit
+    - decl: runtimeFold_skips_crossing
+    - suite: runtime-width-gate
+    - note: "BD.2a: budgetCreditFits refuses a grant that would lift a balance to 2^64, in the runtime and in budgetGateAdmits, so no reachable budget truncates"
 
 - id: A22-15
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "The epoch-budget cell rides the truncating 8-byte CBE head, so `commitExtendedState` is not injective in `budgetBalance` — and at `budgetBalance ≡ 0 (mod 2^64)` the cell disappears from the root entirely (C-3, unclosed for budgets)"
   severity: major
-  status: open
+  status: closed
   owner: BD.2a
   evidence:
-    - file: LegalKernel/FaultProof/CellValue.lean
-    - note: "Same truncation as the previous entry, stated as non-injectivity of commitExtendedState in budgetBalance"
+    - decl: runtimeStep_budgetsFit
+    - decl: runtimeFold_skips_crossing
+    - suite: runtime-width-gate
+    - note: "BD.2a: budgetCreditFits refuses a grant that would lift a balance to 2^64, in the runtime and in budgetGateAdmits, so no reachable budget truncates"
 
 - id: A22-16
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1131,11 +1136,12 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "`BoundsReachable`'s stated justification for leaving `eb_val` undischarged ('advances a nonce by one') is false for `budgetBalance`"
   severity: minor
-  status: open
+  status: closed
   owner: BD.2a
   evidence:
     - file: LegalKernel/FaultProof/BoundsReachable.lean
-    - note: "The module header still justifies eb_val by nonce advance; BD.2a bounds eb_val in the admission gate and the header follows"
+    - decl: runtimeStep_budgetsFit
+    - note: "BD.2a: the header separates the epoch half (trace) from the balance half (width gate)"
 
 - id: A22-47
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1368,6 +1374,26 @@
     - decl: binaryTable_agrees
     - suite: authority-policy-table
     - note: "Found while proving the CB.5 pool-drain bound. binaryRule self-binds transfer, replaceKey, withdraw and reserveSwap (signerBinding); the deployment table's rows already bound their signers"
+
+- id: REM-02
+  source: docs/planning/remediation_plan.md
+  title: "L1 ingest registered the 64-byte uncompressed key the registry logs, which the L2 verifier always rejects, so no user registered through L1 could sign on L2"
+  severity: major
+  status: closed
+  owner: BD.2a
+  evidence:
+    - file: runtime/knomosis-l1-ingest/src/events.rs
+    - note: "Found while adding the 33-byte key check. decode_event compresses the point (checked against k256 for both parities) and refuses any other length"
+
+- id: REM-03
+  source: docs/planning/remediation_plan.md
+  title: "revoke() on the L1 identity registry has no effect on L2: a key revoked on L1 can still sign on L2"
+  severity: major
+  status: open
+  owner: DA.6b
+  evidence:
+    - file: runtime/knomosis-l1-ingest/src/translation.rs
+    - note: "Revoked translates to no action, as in Lean Bridge.Ingest; docs/abi.md described a replaceKey-to-empty that nothing implements. DA.6a and DA.6b disable a key through the L1 queue and retire revoke()"
 
 # ---------------------------------------------------------------- owed witnesses (TR.4)
 #

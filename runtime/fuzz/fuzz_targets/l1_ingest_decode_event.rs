@@ -32,7 +32,7 @@ use libfuzzer_sys::fuzz_target;
 #[derive(Arbitrary, Debug)]
 struct FuzzLog {
     address: [u8; 20],
-    /// Selects `topic0`: `0..6` picks the matching real event-signature
+    /// Selects `topic0`: `0..5` picks the matching real event-signature
     /// hash so the deep decode arm is reachable; any other value leaves
     /// `topic0` to come from `extra_topics` (or none), exercising the
     /// unknown-topic and no-topics paths.
@@ -49,9 +49,8 @@ struct FuzzLog {
 }
 
 /// Every canonical event `topic0`, indexed by `topic0_selector`.
-const REAL_TOPICS: [EventTopic; 6] = [
+const REAL_TOPICS: [EventTopic; 5] = [
     EventTopic::RegisteredEcdsa,
-    EventTopic::RegisteredEip1271,
     EventTopic::Revoked,
     EventTopic::DepositInitiated,
     EventTopic::DepositWithFeeInitiated,

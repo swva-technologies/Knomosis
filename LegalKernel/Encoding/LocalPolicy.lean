@@ -50,8 +50,8 @@ open LegalKernel.Authority
 /-! ## §3.0 / §3.5 LocalPolicyClause field-bounds discipline
 
 Each clause declares a `fieldsBounded` predicate enforcing the
-per-list caps from §3.0 plus the canonical-encoding `< 2^64` bound
-on every Nat. -/
+per-list caps from §3.0 plus the canonical-encoding bound of the head
+each field rides: `< 2^64` for a tag, `< 2^256` for a wei amount. -/
 
 /-- The canonical-encoding bound on every numeric / list field of a
     `LocalPolicyClause`, plus the §3.0 per-list caps. -/
@@ -62,7 +62,7 @@ def LocalPolicyClause.fieldsBounded : LocalPolicyClause → Prop
   | .requireRecipientIn _ allow =>
       allow.length ≤ LocalPolicy.MAX_RECIPIENTS_PER_REQUIRE
   | .capAmount _ max           =>
-      max < 256 ^ 8
+      max < 256 ^ 32
   | .allowTopUpFrom delegates  =>
       delegates.length ≤ LocalPolicy.MAX_DELEGATES_PER_ALLOW
 
@@ -108,7 +108,7 @@ def LocalPolicyClause.encode : LocalPolicyClause → Stream
   | .capAmount r max           =>
       Encodable.encode (T := Nat) 2 ++
       Encodable.encode (T := Nat) r.toNat ++
-      Encodable.encode (T := Nat) max
+      encodeAmount max
   | .allowTopUpFrom delegates  =>
       Encodable.encode (T := Nat) 3 ++
       Encodable.encode (T := List ActorId) delegates
@@ -156,13 +156,14 @@ def LocalPolicyClause.decode (s : Stream) :
         .error (.invalidLength s!"requireRecipientIn resource {rN} exceeds 2^64")
     | .error e => .error e
   | .ok (2, s₁) =>
-    -- capAmount (resource, max).  The `max` field's `< 2^64` bound is
-    -- automatic from cborHeadDecode; the resource bound is checked here.
+    -- capAmount (resource, max).  `max` is a wei amount on the 33-byte
+    -- amount head, whose `< 2^256` bound is automatic from the decoder;
+    -- the resource bound is checked here.
     match Encodable.decode (T := Nat) s₁ with
     | .ok (rN, s₂) =>
       if h : rN < 18446744073709551616 then
         let _ := h
-        match Encodable.decode (T := Nat) s₂ with
+        match decodeAmount s₂ with
         | .ok (max, s₃) => .ok (.capAmount rN.toUInt64 max, s₃)
         | .error e => .error e
       else
@@ -288,18 +289,18 @@ theorem localPolicyClause_roundtrip
     have hRR : r.toNat.toUInt64 = r := UInt64.ofNat_toNat
     rw [hRR]
   | capAmount r max =>
-    -- h : LocalPolicyClause.fieldsBounded (.capAmount r max) = max < 2^64
-    have hMax : max < 256 ^ 8 := h
+    -- h : LocalPolicyClause.fieldsBounded (.capAmount r max) = max < 2^256
+    have hMax : max < 256 ^ 32 := h
     show LocalPolicyClause.decode
             (LocalPolicyClause.encode (.capAmount r max) ++ rest) = .ok _
     unfold LocalPolicyClause.encode LocalPolicyClause.decode
     rw [show
       Encodable.encode (T := Nat) 2 ++
         Encodable.encode (T := Nat) r.toNat ++
-        Encodable.encode (T := Nat) max ++ rest =
+        encodeAmount max ++ rest =
       Encodable.encode (T := Nat) 2 ++
         (Encodable.encode (T := Nat) r.toNat ++
-          (Encodable.encode (T := Nat) max ++ rest))
+          (encodeAmount max ++ rest))
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 2 _ (by decide)]
     dsimp only
@@ -314,7 +315,7 @@ theorem localPolicyClause_roundtrip
       have : r.toNat < 2 ^ 64 := UInt64.toNat_lt r
       omega
     rw [dif_pos hP]
-    rw [nat_roundtrip max rest hMax]
+    rw [amount_roundtrip max rest hMax]
     dsimp only
     show Except.ok (LocalPolicyClause.capAmount r.toNat.toUInt64 max, rest)
        = .ok (.capAmount r max, rest)
@@ -568,9 +569,11 @@ theorem localPolicyClause_encode_size_bound
   | capAmount r max =>
     show ((Encodable.encode (T := Nat) 2) ++
       (Encodable.encode (T := Nat) r.toNat) ++
-      (Encodable.encode (T := Nat) max)).length ≤ _
+      (encodeAmount max)).length ≤ _
     rw [List.length_append, List.length_append,
-        nat_encode_length, nat_encode_length, nat_encode_length]
+        nat_encode_length, nat_encode_length]
+    have : (encodeAmount max).length = 33 := by
+      simp [encodeAmount, cborAmountHeadEncode, natToBytesLE_length]
     omega
   | allowTopUpFrom delegates =>
     unfold LocalPolicyClause.fieldsBounded at h

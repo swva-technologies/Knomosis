@@ -85,18 +85,6 @@ def signatureSize : TestCase := {
   body := assertEq (expected := 65) (actual := ecdsaSignatureSize) "signature size"
 }
 
-/-- A SEC1-compressed public key is 33 bytes (1 prefix + 32 x). -/
-def pkCompressedSize : TestCase := {
-  name := "ecdsaPublicKeyCompressedSize = 33"
-  body := assertEq (expected := 33) (actual := ecdsaPublicKeyCompressedSize) "pk compressed"
-}
-
-/-- An uncompressed public key is 65 bytes. -/
-def pkUncompressedSize : TestCase := {
-  name := "ecdsaPublicKeyUncompressedSize = 65"
-  body := assertEq (expected := 65) (actual := ecdsaPublicKeyUncompressedSize) "pk uncompressed"
-}
-
 /-- The fallback identifier is distinct from the production
     identifier.  Catches a future bug where the production
     adaptor accidentally reports the fallback identifier. -/
@@ -343,7 +331,7 @@ def isLowSJustBelowAPI : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [ orderBytesShape, orderBytesEndpoints, signatureSize,
-    pkCompressedSize, pkUncompressedSize, identifiersDistinct,
+    identifiersDistinct,
     halfOrderEq, orderBytesDecodesToOrder, halfOrderMatchesEip2,
     lowSZero, lowSAtThreshold, lowSJustAboveThreshold, lowSJustBelowOrder,
     highSComplementSmallValue, highSComplementHalfOrder,

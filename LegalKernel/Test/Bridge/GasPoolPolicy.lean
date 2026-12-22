@@ -499,7 +499,7 @@ def tests : List TestCase :=
     }
   , { name := "GP.7.2: gasPoolPolicy_fieldsBounded term-level API"
     , body := do
-        let _f : (mE mB : Amount) → mE < 256 ^ 8 → mB < 256 ^ 8 →
+        let _f : (mE mB : Amount) → mE < 256 ^ 32 → mB < 256 ^ 32 →
                  Encoding.LocalPolicy.fieldsBounded (gasPoolPolicy mE mB) :=
           gasPoolPolicy_fieldsBounded
         pure ()
@@ -518,7 +518,7 @@ def tests : List TestCase :=
     }
   , { name := "GP.7.2: gasPoolPolicy_roundtrip term-level API"
     , body := do
-        let _f : (mE mB : Amount) → mE < 256 ^ 8 → mB < 256 ^ 8 →
+        let _f : (mE mB : Amount) → mE < 256 ^ 32 → mB < 256 ^ 32 →
                  Encoding.Encodable.decode (T := LocalPolicy)
                      (Encoding.Encodable.encode (gasPoolPolicy mE mB)) =
                    .ok (gasPoolPolicy mE mB, []) :=

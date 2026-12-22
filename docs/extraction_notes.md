@@ -282,47 +282,9 @@ name the precise swap-points and consuming theorems.
     There is **no in-place upgrade path**; the immutability
     discipline is load-bearing.
 
-#### TA-2.5 EIP-1271 contract-wallet correctness
-
-  * **Statement.**  For every smart-contract wallet `W` the
-    deployment admits, `W`'s
-    `isValidSignature(bytes32 hash, bytes signature)`
-    callback returns the canonical `0x1626ba7e` magic value
-    iff the wallet's intent-set permits the signed message.
-    The wallet itself is the authority for what its own
-    signers can sign.
-  * **Lean swap-point.**  None directly; EIP-1271 is
-    deployment-side.  The kernel's `Verify` opaque
-    (TA-2.1) is invoked for EOA-signed actions; contract-
-    signed actions defer to the wallet's L1 callback.
-  * **Production runtime adaptor.**  Not applicable
-    (Solidity-side).
-  * **L1 mirror.**  `KnomosisIdentityRegistry.registerEIP1271`
-    (`solidity/src/contracts/KnomosisIdentityRegistry.sol`)
-    probes the wallet's `isValidSignature(bytes32(0), "")`
-    callback at registration time and rejects wallets that
-    return non-canonical responses.  Per-signature
-    verification (when the wallet authorises a Knomosis
-    `SignedAction`) is performed by the dispute verifier's
-    `checkSignatureInvalid` machinery (which dispatches to
-    EIP-1271 when the registered key is a contract wallet).
-  * **Consuming Lean theorems.**  None directly (deployment-
-    side); the operational guarantee is that contract-signed
-    actions are user-authorised.
-  * **Originating workstream.**  Workstream A.1 (EIP-1271
-    opt-in) + Workstream E.3 (`registerEIP1271`).
-  * **Failure mode.**  A buggy or malicious EIP-1271 wallet
-    can authorise actions its nominal user did not intend.
-    The mitigation is that wallets must be opted in
-    explicitly (via `registerEIP1271`); the deployment
-    operator is responsible for vetting the wallet's source
-    + bytecode before admission.  EIP-1271 v2 (recursive
-    cross-contract auth) is explicitly out of scope
-    (§15D.10 #4).
-
 ### 2.6 Cross-references for TA-2.X
 
-The five TAs above are also documented in:
+The four TAs above are also documented in:
 
   * Genesis Plan §15D.2 (architectural framing).
   * `docs/abi.md` §16 (Ethereum ABI cross-reference).

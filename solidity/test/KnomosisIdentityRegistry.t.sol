@@ -1,48 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity ^0.8.36;
 
-import {Test} from "forge-std/Test.sol";
+import {Test, Vm} from "forge-std/Test.sol";
 import {KnomosisIdentityRegistry} from "src/contracts/KnomosisIdentityRegistry.sol";
 import {IKnomosisIdentityRegistry} from "src/interfaces/IKnomosisIdentityRegistry.sol";
-import {IERC1271} from "@openzeppelin/contracts/interfaces/IERC1271.sol";
-
-/// @title MockEip1271AcceptAll
-/// @notice EIP-1271 contract that returns the magic value
-///         (`0x1626ba7e`) for any signature.  Used to test the
-///         "permissive accept-everything" branch of registerEIP1271.
-contract MockEip1271AcceptAll is IERC1271 {
-    function isValidSignature(bytes32, bytes memory) external pure returns (bytes4) {
-        return 0x1626ba7e;
-    }
-}
-
-/// @title MockEip1271RejectAll
-/// @notice EIP-1271 contract that returns the canonical "invalid"
-///         response (`0x00000000`) on every probe.  This is the
-///         expected real-world EIP-1271 contract behaviour for the
-///         (bytes32(0), "") probe.
-contract MockEip1271RejectAll is IERC1271 {
-    function isValidSignature(bytes32, bytes memory) external pure returns (bytes4) {
-        return 0x00000000;
-    }
-}
-
-/// @title MockEip1271BadMagic
-/// @notice Returns a non-canonical magic value, which the registry
-///         must reject.
-contract MockEip1271BadMagic is IERC1271 {
-    function isValidSignature(bytes32, bytes memory) external pure returns (bytes4) {
-        return 0xdeadbeef;
-    }
-}
-
-/// @title MockEip1271Reverter
-/// @notice Reverts on every call.  Models a non-EIP-1271 contract.
-contract MockEip1271Reverter {
-    function isValidSignature(bytes32, bytes memory) external pure returns (bytes4) {
-        revert("nope");
-    }
-}
 
 contract KnomosisIdentityRegistryTest is Test {
     KnomosisIdentityRegistry private reg;
@@ -52,7 +13,6 @@ contract KnomosisIdentityRegistryTest is Test {
     // not let you `emit Interface.Event(...)`; re-declaring them
     // here is the canonical workaround.
     event RegisteredECDSA(address indexed actor, bytes pubkey);
-    event RegisteredEIP1271(address indexed actor, address contractSigner);
     event Revoked(address indexed actor);
 
     bytes32 private constant KNOMOSIS_VERSION = keccak256("knomosis/v1");
@@ -138,7 +98,6 @@ contract KnomosisIdentityRegistryTest is Test {
 
         assertTrue(reg.isRegistered(alice));
         IKnomosisIdentityRegistry.IdentityRecord memory rec = reg.lookup(alice);
-        assertEq(uint256(rec.kind), uint256(IKnomosisIdentityRegistry.SignerKind.ECDSA_EOA));
         assertEq(rec.pubkey, alicePubkey);
         assertEq(rec.registeredAt, uint64(block.number));
     }
@@ -178,102 +137,6 @@ contract KnomosisIdentityRegistryTest is Test {
     }
 
     // ------------------------------------------------------------------
-    // EIP-1271 registration
-    // ------------------------------------------------------------------
-
-    function test_registerEIP1271_happy_path_accept_all() public {
-        MockEip1271AcceptAll signer_ = new MockEip1271AcceptAll();
-        address user = makeAddr("contract-owner");
-
-        vm.prank(user);
-        vm.expectEmit(true, false, false, true);
-        emit RegisteredEIP1271(user, address(signer_));
-        reg.registerEIP1271(address(signer_));
-
-        IKnomosisIdentityRegistry.IdentityRecord memory rec = reg.lookup(user);
-        assertEq(
-            uint256(rec.kind),
-            uint256(IKnomosisIdentityRegistry.SignerKind.EIP1271_CONTRACT)
-        );
-        assertEq(rec.pubkey.length, 20);
-    }
-
-    function test_registerEIP1271_happy_path_reject_all() public {
-        MockEip1271RejectAll signer_ = new MockEip1271RejectAll();
-        address user = makeAddr("contract-owner-2");
-
-        vm.prank(user);
-        reg.registerEIP1271(address(signer_));
-
-        assertTrue(reg.isRegistered(user));
-    }
-
-    function test_registerEIP1271_revert_on_bad_magic() public {
-        MockEip1271BadMagic signer_ = new MockEip1271BadMagic();
-        address user = makeAddr("contract-owner-3");
-
-        vm.prank(user);
-        vm.expectRevert(KnomosisIdentityRegistry.NotEip1271Conforming.selector);
-        reg.registerEIP1271(address(signer_));
-    }
-
-    function test_registerEIP1271_revert_on_reverter() public {
-        MockEip1271Reverter signer_ = new MockEip1271Reverter();
-        address user = makeAddr("contract-owner-4");
-
-        vm.prank(user);
-        vm.expectRevert(KnomosisIdentityRegistry.NotEip1271Conforming.selector);
-        reg.registerEIP1271(address(signer_));
-    }
-
-    function test_registerEIP1271_revert_on_zero_address() public {
-        vm.expectRevert(KnomosisIdentityRegistry.NotEip1271Conforming.selector);
-        reg.registerEIP1271(address(0));
-    }
-
-    function test_registerEIP1271_revert_on_re_registration() public {
-        MockEip1271AcceptAll signer_ = new MockEip1271AcceptAll();
-        address user = makeAddr("contract-owner-5");
-
-        vm.startPrank(user);
-        reg.registerEIP1271(address(signer_));
-
-        vm.expectRevert(
-            abi.encodeWithSelector(KnomosisIdentityRegistry.AlreadyRegistered.selector, user)
-        );
-        reg.registerEIP1271(address(signer_));
-        vm.stopPrank();
-    }
-
-    // ------------------------------------------------------------------
-    // Cross-kind registration is forbidden
-    // ------------------------------------------------------------------
-
-    function test_no_silent_kind_change_ECDSA_then_EIP1271() public {
-        vm.startPrank(alice);
-        reg.registerECDSA(alicePubkey);
-
-        MockEip1271AcceptAll signer_ = new MockEip1271AcceptAll();
-        vm.expectRevert(
-            abi.encodeWithSelector(KnomosisIdentityRegistry.AlreadyRegistered.selector, alice)
-        );
-        reg.registerEIP1271(address(signer_));
-        vm.stopPrank();
-    }
-
-    function test_no_silent_kind_change_EIP1271_then_ECDSA() public {
-        MockEip1271AcceptAll signer_ = new MockEip1271AcceptAll();
-        vm.startPrank(alice);
-        reg.registerEIP1271(address(signer_));
-
-        vm.expectRevert(
-            abi.encodeWithSelector(KnomosisIdentityRegistry.AlreadyRegistered.selector, alice)
-        );
-        reg.registerECDSA(alicePubkey);
-        vm.stopPrank();
-    }
-
-    // ------------------------------------------------------------------
     // Revocation
     // ------------------------------------------------------------------
 
@@ -288,10 +151,8 @@ contract KnomosisIdentityRegistryTest is Test {
 
         assertFalse(reg.isRegistered(alice));
         IKnomosisIdentityRegistry.IdentityRecord memory rec = reg.lookup(alice);
-        assertEq(
-            uint256(rec.kind),
-            uint256(IKnomosisIdentityRegistry.SignerKind.UNREGISTERED)
-        );
+        assertEq(rec.pubkey.length, 0);
+        assertEq(rec.registeredAt, 0);
         vm.stopPrank();
     }
 
@@ -312,31 +173,18 @@ contract KnomosisIdentityRegistryTest is Test {
         vm.stopPrank();
     }
 
-    function test_revoke_then_re_register_EIP1271_passes() public {
-        MockEip1271AcceptAll signer_ = new MockEip1271AcceptAll();
-        vm.startPrank(alice);
-        reg.registerECDSA(alicePubkey);
-        reg.revoke();
-        reg.registerEIP1271(address(signer_));
-        IKnomosisIdentityRegistry.IdentityRecord memory rec = reg.lookup(alice);
-        assertEq(
-            uint256(rec.kind),
-            uint256(IKnomosisIdentityRegistry.SignerKind.EIP1271_CONTRACT)
-        );
-        vm.stopPrank();
-    }
-
     // ------------------------------------------------------------------
     // Cross-actor isolation
     // ------------------------------------------------------------------
 
     function test_revoke_does_not_touch_other_actors() public {
-        address bob = makeAddr("bob");
+        Vm.Wallet memory bobWallet = vm.createWallet("bob");
+        address bob = bobWallet.addr;
 
-        // Bob registers via EIP-1271.
-        MockEip1271AcceptAll bobSigner = new MockEip1271AcceptAll();
         vm.prank(bob);
-        reg.registerEIP1271(address(bobSigner));
+        reg.registerECDSA(
+            abi.encodePacked(bobWallet.publicKeyX, bobWallet.publicKeyY)
+        );
 
         // Alice registers + revokes.
         vm.startPrank(alice);

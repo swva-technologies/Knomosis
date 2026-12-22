@@ -362,6 +362,12 @@ theorem runtimeStep_ext (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Na
 - **Consumer.**  The README's guarantee: no `ExtendedState` change
   happens without an admissibility proof term.
 - **Notes.**  Non-TCB module; `Kernel.lean` is untouched.
+- **Approved change (2026-12-22, reviewer via Adam).**  `ExtReachable` and `h_step` range
+  over a set `T : ExtTransition → Prop`, as `ReachableViaLaws` does.
+  Over every transition only an invariant true of every state survives
+  `h_step` (an `ExtTransition` may write anything), so the approved
+  form could not be witnessed with `BalancesBounded`; over the
+  runtime's transitions it is.
 
 ---
 

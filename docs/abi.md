@@ -623,7 +623,7 @@ LocalPolicyClause.requireRecipientIn r allowed  →
   CBE-uint(1) ++ CBE-uint(r) ++ CBE-array(CBE-uint(a) for a in allowed)
 
 LocalPolicyClause.capAmount r max  →
-  CBE-uint(2) ++ CBE-uint(r) ++ CBE-uint(max)
+  CBE-uint(2) ++ CBE-uint(r) ++ CBE-amount(max)   -- 33-byte amount head
 
 LocalPolicyClause.allowTopUpFrom delegates  →
   CBE-uint(3) ++ CBE-array(CBE-uint(d) for d in delegates)
@@ -1260,7 +1260,10 @@ The reason string is emitted by the Lean kernel reached through
 `CommandKernel`, the only budget gate (`apply_bridge_admissible_with_budget`,
 enabled by the `--budget-policy bounded --free-tier N
 --action-cost C --current-epoch E` flags the `CommandKernel`
-forwards).  The budget gate's `none` outcome surfaces as
+forwards).  The gate chain opens with the
+width gate (`Authority.widthGate`), which refuses an action whose
+fields, credited budget or withdrawal id would overflow the
+fixed-width heads the state root commits to.  Its `none` outcome surfaces as
 `ProcessError.budgetRejected` (`LegalKernel/Runtime/Loop.lean`),
 which the `knomosis process` subcommand prints on **stderr** as a
 structured marker line
@@ -2752,9 +2755,9 @@ count stated:
     `DoubleApplyConcatBadCount(uint64 declared, uint64 expected)`
     (added by audit-3; rejects malformed
     `_runDoubleApplyFromConcat` blobs).
-  * `KnomosisIdentityRegistry` (6):
+  * `KnomosisIdentityRegistry` (5):
     `PubkeyAddressMismatch(address expected, address derived)`,
-    `WrongPubkeyLength(uint256 actual)`, `NotEip1271Conforming`,
+    `WrongPubkeyLength(uint256 actual)`,
     `AlreadyRegistered(address actor)`,
     `NotRegistered(address actor)`, `ZeroVersionTag`.
   * `KnomosisSequencerStake` (10): `NotSequencer`,
@@ -3362,9 +3365,9 @@ this section.
     truncating 8-byte uint encoding that let two distinct
     EthAddresses sharing low 64 bits collide on `signingInput`.
   * `Action.registerIdentity actor pk` encodes `pk` as a CBE
-    bytestring (33 bytes for SEC1-compressed secp256k1; the
-    `KnomosisIdentityRegistry.registerECDSA` callsite enforces the
-    33-byte length on L1).
+    bytestring of exactly 33 bytes, the SEC1-compressed secp256k1
+    key; admission refuses any other length here and in `replaceKey`
+    (`Authority.widthGate`).
 
 Constructor indices are pinned by the AR.5 regression tests
 (`LegalKernel/Test/Encoding/Action.lean` and
@@ -3583,15 +3586,17 @@ deposit events translate to no action, per the Lean-mirror default):
 
 **`KnomosisIdentityRegistry`:**
 
-  * `Registered(address indexed addr, bytes pubkey, uint64 indexed actorId)`
-    → `Action.registerIdentity actor pk` where:
-      - `actor` is the `AddressBook`-assigned `ActorId` for
-        `addr` (newly assigned if not present);
-      - `pk` is the SEC1-compressed (33-byte) public-key bytes.
-  * `Revoked(uint64 indexed actorId)` → `Action.replaceKey actor
-     emptyPubKey` (or a dedicated revocation pathway in v2; the
-     v1 mirror uses replaceKey-to-empty as the structural
-     revocation primitive).
+  * `RegisteredECDSA(address indexed actor, bytes pubkey)`
+    → `Action.registerIdentity actor pk`, or `Action.replaceKey actor pk`
+    for an address the `AddressBook` already knows, where:
+      - `actor` is the `AddressBook`-assigned `ActorId` for the
+        address (newly assigned if not present);
+      - `pk` is the 33-byte SEC1-compressed key.  The contract logs the
+        64-byte uncompressed point, because that is what hashes to the
+        registrant's address; the L1 decoder compresses it and refuses
+        any other length.
+  * `Revoked(address indexed actor)` → no L2 action today.  Key
+    revocation moves to the L1 queue (plan units DA.6a to DA.6c).
 
 The ABI selector + topic-hash pin lives in
 `runtime/knomosis-l1-ingest/src/events.rs`; the off-chain observer
@@ -3650,7 +3655,7 @@ load-bearing entries:
   * `docs/dev_history/ethereum_workstream_g_plan.md` (this WG.3
     deliverable's engineering plan).
   * `docs/extraction_notes.md` §2 (Ethereum trust assumptions
-    TA-2.1 – TA-2.5).
+    TA-2.1 – TA-2.4).
   * `solidity/README.md` (operator-facing developer guide for the
     L1 contracts).
   * `LegalKernel/Bridge/*.lean` (Lean-side surfaces).

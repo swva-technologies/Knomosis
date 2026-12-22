@@ -33,19 +33,18 @@
 //!
 //! **byte-by-byte after CBE encoding**.  The cross-stack
 //! `FixtureKind::L1Ingest` corpus enforces this contract for the
-//! variants the ingestor actually emits (RegisteredECDSA,
-//! optional RegisteredEIP1271 contract signer registration).
+//! variants the ingestor actually emits.
 //!
 //! ## The 3 cases
 //!
 //! Mirrors Lean's `ingest` function:
 //!
-//!   1. **First-time registration** (event is RegisteredECDSA or
-//!      RegisteredEIP1271; address book has no prior mapping):
+//!   1. **First-time registration** (event is RegisteredECDSA;
+//!      address book has no prior mapping):
 //!      - Assign a fresh `ActorId` via `AddressBook::assign`.
 //!      - Emit `Action::RegisterIdentity { actor: fresh_id, pk }`.
-//!   2. **Rotation** (event is RegisteredECDSA or
-//!      RegisteredEIP1271; address book has prior mapping):
+//!   2. **Rotation** (event is RegisteredECDSA; address book has
+//!      a prior mapping):
 //!      - Look up existing `ActorId`.
 //!      - Emit `Action::ReplaceKey { actor: existing_id, new_key: pk }`.
 //!      - Do NOT bump the address book counter.
@@ -177,23 +176,6 @@ pub fn preview_ingest(
     match event {
         IngestedEvent::RegisteredEcdsa { actor, pubkey, .. } => {
             let pk = PublicKey::from_bytes(pubkey);
-            preview_registration(book, actor, pk, current_nonce)
-        }
-        IngestedEvent::RegisteredEip1271 {
-            actor,
-            contract_signer,
-            ..
-        } => {
-            // The Lean side's `Bridge.Ingest.ingest` MVP scope
-            // does not distinguish contract signers from EOAs at
-            // the translation layer — both map to
-            // `RegisterIdentity` / `ReplaceKey` with the
-            // signer's address-as-pubkey encoding.  We use the
-            // 20-byte contract address as the "pubkey" payload.
-            // Downstream deployment-side `AuthorityPolicy`
-            // predicates classify the signer kind via the
-            // `KeyRegistry`'s `SignerKind` enum.
-            let pk = PublicKey::from_bytes(contract_signer.as_bytes());
             preview_registration(book, actor, pk, current_nonce)
         }
         IngestedEvent::Revoked { .. } => {
@@ -526,8 +508,7 @@ pub fn ingest(
     }
 }
 
-/// Common path for registration events (RegisteredECDSA and
-/// RegisteredEIP1271).  Looks up the address; if unknown,
+/// Common path for `RegisteredECDSA` events.  Looks up the address; if unknown,
 /// PREVIEWS a fresh-id assignment without mutating; if known,
 /// emits `ReplaceKey` (no mutation needed).
 fn preview_registration(
@@ -751,31 +732,6 @@ mod tests {
         let result = ingest(&mut book, &event, 0);
         assert!(result.is_none(), "BOLD fee-split deposit -> NoAction");
         assert!(book.is_empty());
-    }
-
-    /// `RegisteredEIP1271` translates analogously to
-    /// `RegisteredECDSA` but with the contract address as the
-    /// public key.
-    #[test]
-    fn eip1271_translates_via_contract_signer() {
-        let mut book = AddressBook::new();
-        let actor = EthAddress::from_bytes(&[4u8; 20]).unwrap();
-        let contract = EthAddress::from_bytes(&[5u8; 20]).unwrap();
-        let event = IngestedEvent::RegisteredEip1271 {
-            actor,
-            contract_signer: contract,
-            block_number: 1,
-            tx_hash: [0; 32],
-            log_index: 0,
-        };
-        let unsigned = ingest(&mut book, &event, 0).unwrap();
-        match &unsigned.action {
-            Action::RegisterIdentity { pk, .. } => {
-                // The pubkey payload is the 20-byte contract address.
-                assert_eq!(pk.as_bytes(), contract.as_bytes());
-            }
-            _ => panic!("expected RegisterIdentity"),
-        }
     }
 
     /// The signer of every emitted UnsignedAction is the bridge

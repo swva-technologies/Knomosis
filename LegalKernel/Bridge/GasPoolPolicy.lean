@@ -720,23 +720,22 @@ For GP.7.4 to declare `gasPoolPolicy` at genesis (a
 CBE codec and pass the §3.0 DoS bounds), the policy must satisfy
 `LocalPolicy.fieldsBounded`.  `gasPoolPolicy` has 5 clauses (≤ 64),
 two singleton recipient lists (≤ 64), and two `capAmount` clauses
-whose bound is `< 2^64`.  The theorem below discharges
-`fieldsBounded` exactly when both caps are below `2^64` — the
-realistic regime (a cap is a `UInt64`-range wei/BOLD amount).  This
+whose bound is `< 2^256`.  The theorem below discharges
+`fieldsBounded` exactly when both caps are below `2^256`, the width
+of every wei amount.  This
 is the prerequisite the genesis declaration's encode/round-trip
 rests on. -/
 
 /-- **Canonical boundedness.**  `gasPoolPolicy` satisfies
     `LocalPolicy.fieldsBounded` whenever both per-leg caps are below
-    `2^64` (`256 ^ 8`).  The clause count (5) and the singleton
+    `2^256` (`256 ^ 32`).  The clause count (5) and the singleton
     recipient lists are unconditionally within the §3.0 caps; the
     only data-dependent obligation is the `capAmount` bound, which
-    holds for any cap in `UInt64` range — the realistic regime for a
-    wei / BOLD-denominated per-action cap. -/
+    holds for any cap an EVM word can carry. -/
 theorem gasPoolPolicy_fieldsBounded
     (maxDrainPerActionEth maxDrainPerActionBold : Amount)
-    (hEth : maxDrainPerActionEth < 256 ^ 8)
-    (hBold : maxDrainPerActionBold < 256 ^ 8) :
+    (hEth : maxDrainPerActionEth < 256 ^ 32)
+    (hBold : maxDrainPerActionBold < 256 ^ 32) :
     Encoding.LocalPolicy.fieldsBounded
       (gasPoolPolicy maxDrainPerActionEth maxDrainPerActionBold) := by
   -- `fieldsBounded` is a conjunction: clause-count ≤ 64, and every
@@ -770,15 +769,15 @@ theorem gasPoolPolicy_fieldsBounded
     exact decide_eq_true (by omega)
 
 /-- **CBE round-trip.**  `gasPoolPolicy` round-trips through the LP.2
-    canonical encoder under the same `< 2^64` cap hypotheses: decoding
+    canonical encoder under the same `< 2^256` cap hypotheses: decoding
     `Encodable.encode gasPoolPolicy` reproduces the policy with an
     empty suffix.  This is the concrete genesis-declaration
     prerequisite (GP.7.4 will declare the policy via a
     `declareLocalPolicy` whose payload is exactly these bytes). -/
 theorem gasPoolPolicy_roundtrip
     (maxDrainPerActionEth maxDrainPerActionBold : Amount)
-    (hEth : maxDrainPerActionEth < 256 ^ 8)
-    (hBold : maxDrainPerActionBold < 256 ^ 8) :
+    (hEth : maxDrainPerActionEth < 256 ^ 32)
+    (hBold : maxDrainPerActionBold < 256 ^ 32) :
     Encodable.decode (T := LocalPolicy)
         (Encodable.encode
           (gasPoolPolicy maxDrainPerActionEth maxDrainPerActionBold)) =

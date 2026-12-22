@@ -37,20 +37,23 @@ fields are NOT, and the reason differs by field rather than being one
 missing lemma:
 
 * the `< 256 ^ 8` map-LENGTH fields (`base_outer_len`, `nonces_len`,
-  `registry_len`, …) and the `2^64` value fields (`nonces_val`,
-  `eb_val`) are bounded by *trace length*, not by any per-step
+  `registry_len`, …), the nonce values (`nonces_val`) and the epoch
+  half of `eb_val` are bounded by *trace length*, not by any per-step
   conjunct.  Each step adds at most a bounded number of entries and
   advances a nonce by one, so `2^64` is unreachable in any real trace
   — but "any real trace" is a statement about `n`, and the honest form
   is the step-indexed `AdmissibleReachableIn` below plus
   `expectsNonce_le_of_reachableIn`, which give the bound for
   `n < 2^64` rather than unconditionally.
-* the SIZE fields (`registry_size`, `lp_size`, `bs_cons_size`, …) are
-  bounded by the submitted payload, so they need an admission-layer
-  cap on action field widths, which no gate currently imposes.
+* the payload-sized fields (`registry_size`, `lp_size`, `lp_pol`,
+  `bs_cons_id`, …), the withdrawal counter and the balance half of
+  `eb_val` are bounded by neither: a payload is as wide as its sender
+  makes it, and a budget grows by whatever a grant adds, not by one per
+  step.  `Authority.widthGate` refuses a crossing write of any of them
+  (`Runtime/WidthGate.lean`).
 
-Both are recorded in `docs/audits/19-findings-and-followups.md` rather
-than papered over: a narrowed hypothesis is the honest record.
+`docs/planning/canonical_bounds.md` has the field-by-field table;
+assembling `CanonicalBounds` for reachable states is plan unit BD.3.
 
 This module is **not** part of the trusted computing base.
 -/

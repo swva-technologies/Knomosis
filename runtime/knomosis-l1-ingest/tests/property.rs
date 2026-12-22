@@ -465,7 +465,7 @@ proptest! {
 proptest! {
     #[test]
     fn decode_event_with_valid_topic0_never_panics_on_adversarial_payload(
-        which in 0usize..6,
+        which in 0usize..5,
         // Boundary payload lengths clustered around the ABI word size
         // (32) and the indexed-parameter counts the decoders read, so a
         // truncated / over-long / off-by-one data buffer is well
@@ -490,7 +490,6 @@ proptest! {
         // driven with adversarial data + arity.
         let variants = [
             EventTopic::RegisteredEcdsa,
-            EventTopic::RegisteredEip1271,
             EventTopic::Revoked,
             EventTopic::DepositInitiated,
             EventTopic::DepositWithFeeInitiated,
