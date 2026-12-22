@@ -8,7 +8,9 @@
 -/
 
 import LegalKernel.Runtime.LogConfig
+import LegalKernel.Runtime.Loop
 import LegalKernel.Test.Framework
+import LegalKernel.Test.MockCrypto
 
 /-!
 # Tests for `LegalKernel.Runtime.LogConfig` (remediation plan RX.4)
@@ -20,6 +22,8 @@ import LegalKernel.Test.Framework
 * A log without sidecars imposes nothing, and a corrupt sidecar is
   refused with or without flags.
 * The genesis state carries every setting.
+* A thousand-action run interrupted by restarts, each of which knows
+  only the log, reaches the uninterrupted run's state (RX.7).
 -/
 
 namespace LegalKernel.Test.Runtime.LogConfigTests
@@ -28,6 +32,7 @@ open LegalKernel
 open LegalKernel.Authority
 open LegalKernel.Runtime
 open LegalKernel.Test
+open LegalKernel.Test.MockCrypto
 
 /-- A unique log path for IO tests. -/
 def tmpLog : IO System.FilePath := do
@@ -62,6 +67,44 @@ def resolved (log : System.FilePath) (given : LogConfig) : IO LogConfig := do
   match ← given.resolve log with
   | .ok c => pure c
   | .error e => throw <| IO.userError s!"resolve refused: {e}"
+
+/-- The bridge actor and two users, with mock keys. -/
+def users : LogConfig :=
+  { full with
+      budgetPolicy := some (.bounded 100 1 1 50)
+    , genesisKeys := [(Bridge.bridgeActor, mockPubKey 0), (10, mockPubKey 10),
+                      (11, mockPubKey 11)] }
+
+/-- Submission `i`: deposits to fund the users, then transfers back and
+    forth, with a withdrawal every tenth, and an overdraft (refused,
+    so it takes no log index) every seventh. -/
+def submission (i : Nat) (es : ExtendedState) : SignedAction :=
+  let (action, signer) : Action × ActorId :=
+    if i < 2 then (.deposit 0 (if i = 0 then 10 else 11) 100000 i, Bridge.bridgeActor)
+    else
+      let (a, b) : ActorId × ActorId := if i % 2 = 0 then (10, 11) else (11, 10)
+      if i % 10 = 0 then (.withdraw 0 a 3 Bridge.EthAddress.zero, a)
+      else (.transfer 0 a b (if i % 7 = 0 then 10000000 else 5), a)
+  { action, signer, nonce := expectsNonce es signer
+  , sig := mockSign (mockPubKey signer.toNat) ByteArray.empty }
+
+/-- Submit `submission i` for `i` in `[lo, hi)`. -/
+def submitRange (rs0 : RuntimeState) (lo hi : Nat) : IO RuntimeState := do
+  let mut rs := rs0
+  for i in [lo:hi] do
+    match ← processSignedActionWith mockVerify rs.deploymentId rs (submission i rs.state) with
+    | .ok pr => rs := pr.state
+    | .error _ => pure ()
+  return rs
+
+/-- Bootstrap from the log at `log` with the settings `given`. -/
+def start (log : System.FilePath) (given : LogConfig) : IO RuntimeState := do
+  let c ← resolved log given
+  let run := c.runtimeConfig (ByteArray.mk #[7])
+  match ← bootstrapWith mockVerify run.policy c.genesis log run.deploymentId run.pricing with
+  | .ok (rs, none) => c.writeSidecarsIfAbsent log; pure rs
+  | .ok (_, some _) => throw <| IO.userError "the log has a torn tail"
+  | .error e => throw <| IO.userError s!"bootstrap failed: {repr e}"
 
 /-- Tests. -/
 def tests : List TestCase :=
@@ -122,6 +165,36 @@ def tests : List TestCase :=
         assertEq ExtendedState.empty.budgetPolicy d.budgetPolicy "default budget policy"
         assertEq 0 d.localPolicies.size "no declaration by default"
         assertEq 0 d.registry.size "no key by default"
+    }
+  , { name := "RX.7: restarts from log and sidecars are invisible over 1,000 actions"
+    , body := do
+        let log ← tmpLog
+        let straight ← submitRange (← start log users) 0 1000
+        cleanup log
+        IO.FS.removeFile log
+        let log ← tmpLog
+        let mut rs ← submitRange (← start log users) 0 100
+        for k in [1:10] do
+          -- A new process: it is given the path of the log and no flag.
+          rs ← submitRange (← start log {}) (100 * k) (100 * (k + 1))
+        assertEq straight.logIndex rs.logIndex "log length"
+        assert (straight.logIndex > 800 && straight.logIndex < 1000)
+          "most submissions are accepted and some are refused"
+        assertEq straight.prevHash.toList rs.prevHash.toList "log head hash"
+        assertEq (hashEncodable straight.state).toList (hashEncodable rs.state).toList "state"
+        cleanup log
+        IO.FS.removeFile log
+    }
+  , { name := "API pins"
+    , body := do
+        let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState)
+            (before after : List SignedAction),
+            ∃ es, replayWith cfg.verify cfg.deploymentId cfg.policy genesis
+                (runtimeLog cfg ⟨0, genesis⟩ zeroHash before) cfg.pricing = .ok es ∧
+              (runtimeFold cfg
+                  ⟨(runtimeLog cfg ⟨0, genesis⟩ zeroHash before).length, es⟩ after).state =
+                runtimeReplay cfg genesis (before ++ after) := @restart_resumes
+        pure ()
     }
   ]
 

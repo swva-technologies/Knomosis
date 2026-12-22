@@ -187,10 +187,7 @@ def processSignedActionWith
   -- function adds only the log append and the event extraction.
   match runtimeStep { rs.config verify with deploymentId := d } rs.state rs.logIndex st with
   | .ok newState =>
-    let entry : LogEntry :=
-      { prevHash      := rs.prevHash
-      , signedAction  := st
-      , postStateHash := hashEncodable newState }
+    let entry := acceptedEntry rs.prevHash st newState
     appendEntry rs.logPath entry
     let esEff := rs.state.withAdvancedEpoch rs.logIndex
     let events := extractEvents esEff newState st
@@ -226,10 +223,8 @@ and the post-snapshot log tail, replay only the tail.  Used by
 fresh replicas that catch up via snapshots rather than from
 genesis. -/
 
-/-- Errors during runtime bootstrap.  Distinguished from
-    `Snapshot.ReplicaError` (which covers replica startup) by
-    purpose: this enumerates failures of the runtime's own startup
-    path (load log → truncate partial tail → replay → ready). -/
+/-- Errors during runtime bootstrap (load log → truncate partial tail
+    → replay → ready), from genesis or from a snapshot. -/
 inductive BootstrapError where
   /-- The log file's contents failed to replay.  The `ReplayError`
       carries the failing index and reason. -/
@@ -293,13 +288,6 @@ def bootstrapWith
   -- GP.9.1: thread `refundRate` so a log that already contains admitted
   -- `claimBudgetRefund` actions reconstructs under the producing rate
   -- (a divergent rate would reject those entries during reconstruction).
-  -- AR.2.4: route through `replayWith` so the caller's `deploymentId`
-  -- reaches the signature domain separator.  The back-compat `replay`
-  -- alias hard-codes `ByteArray.empty`, so bootstrapping a log whose
-  -- entries were SIGNED under a non-empty deployment id would have
-  -- verified them against the wrong domain — the flag was accepted,
-  -- stored in the returned `RuntimeState`, and then ignored for the
-  -- one operation that consumes it.
   match replayWith verify deploymentId policy genesis entries pricing with
   | .ok finalState =>
     let prevHash :=
@@ -319,7 +307,7 @@ def bootstrapWith
     pure (.error (.replay e))
 
 /-- Bootstrap under the production `Verify`.  The back-compat alias of
-    [`bootstrapWith`], mirroring the `replay` / `replayWith` and
+    [`bootstrapWith`], mirroring the
     `processSignedAction` / `processSignedActionWith` pairs. -/
 def bootstrap
     (policy : AuthorityPolicy) (genesis : ExtendedState)
@@ -371,7 +359,7 @@ def bootstrapFromSnapshotWith
       -- must equal `LogEntry.hash entries[baseIdx-1]` (or
       -- `zeroHash` when `baseIdx = 0`).  Without this, the
       -- caller could supply a snapshot from a *different* log
-      -- timeline and `replayFromSeed` would happily walk the
+      -- timeline and `replayFromSeedWith` would happily walk the
       -- chain starting from the wrong root, producing an
       -- internally-consistent but operator-unintended state.
       -- O(1) check: a single 32-byte hash comparison.
@@ -389,11 +377,6 @@ def bootstrapFromSnapshotWith
         -- GP.6.2: resume epoch advancement at the ABSOLUTE `baseIdx`
         -- so a snapshot-restored replica's epochs match a
         -- from-genesis replay byte-for-byte.
-        -- Same two defects as `bootstrap` above, plus one more: the
-        -- back-compat `replayFromSeed` alias drops BOTH the deployment
-        -- id AND `refundRate`, so a post-snapshot tail containing
-        -- admitted `claimBudgetRefund` actions would be re-verified at
-        -- rate 0 and rejected.  `replayFromSeedWith` takes both.
         match replayFromSeedWith verify deploymentId policy seedHash state tail
                 baseIdx pricing with
         | .ok finalState =>
@@ -498,10 +481,7 @@ def processPure (rs : RuntimeState) (st : SignedAction) :
   -- the file append.
   match runtimeStep (rs.config Verify) rs.state rs.logIndex st with
   | .ok newState =>
-    let entry : LogEntry :=
-      { prevHash      := rs.prevHash
-      , signedAction  := st
-      , postStateHash := hashEncodable newState }
+    let entry := acceptedEntry rs.prevHash st newState
     let esEff := rs.state.withAdvancedEpoch rs.logIndex
     .ok (rs.advance newState entry, entry, extractEvents esEff newState st)
   | .error e => .error e

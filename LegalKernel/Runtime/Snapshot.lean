@@ -36,9 +36,6 @@ Phase 5 implementation:
     `(state, prevHash, index)` triple.
   * `Snapshot.encode` / `decode` provide the canonical bytes for
     on-disk persistence.
-  * `replicaFromSnapshot` is the headline operation: load
-    `(snapshot, log_after_snapshot_index)`, replay, return the
-    final state.
 
 This module is **not** part of the trusted computing base.  Bugs
 here can produce wrong replica states (a deployment-level
@@ -174,43 +171,6 @@ def restoreSnapshot (snap : Snapshot) :
       .error .hashMismatch
   | .error e => .error (.decode e)
 
-/-! ## Replica bootstrap from snapshot
-
-The headline operation: take a snapshot + log tail, produce the
-final state.  Acceptance criterion (Genesis Plan §13.2): the
-replica's final state matches that of a node that replayed from
-genesis.
-
-Implementation: restore the snapshot, then call
-`Replay.replayFromSeed` on the log tail. -/
-
-/-- Errors during replica bootstrap from a snapshot.  Disambiguated
-    from `Loop.BootstrapError` by name (`ReplicaError`) — they share
-    the `LegalKernel.Runtime` namespace, and replica bootstrap is
-    only one of two possible startup paths the runtime can take. -/
-inductive ReplicaError where
-  /-- Snapshot restoration failed. -/
-  | snapshot (e : SnapshotError)
-  /-- Replay of the post-snapshot log tail failed. -/
-  | replay (e : ReplayError)
-  deriving Repr
-
-/-- Bootstrap a fresh replica from `snap` plus the log entries
-    written *after* the snapshot was taken (i.e. log entries from
-    index `snap.logIndex` onwards).
-
-    Returns the final `ExtendedState` on success.  Failure can
-    come from either snapshot restoration or replay. -/
-def replicaFromSnapshot
-    (P : AuthorityPolicy) (snap : Snapshot) (logTail : List LogEntry) :
-    Except ReplicaError ExtendedState :=
-  match restoreSnapshot snap with
-  | .ok (state, seedHash, _idx) =>
-    match replayFromSeed P seedHash state logTail with
-    | .ok finalState => .ok finalState
-    | .error e       => .error (.replay e)
-  | .error e => .error (.snapshot e)
-
 /-! ## Snapshot file IO
 
 Convenience wrappers for persisting / loading snapshots from a
@@ -240,14 +200,6 @@ def loadSnapshot (path : System.FilePath) :
     pure (Encodable.decodeAllBytes (T := Snapshot) bytes)
   else
     pure (.error .unexpectedEof)
-
-/-! ## Determinism (the WU 5.12 acceptance gate)
-
-`takeSnapshot` is a function and trivially deterministic.  The
-acceptance "replica started from snapshot reaches the same final
-state as a fresh-replay-from-genesis replica" is the
-`replicaFromSnapshot` value-level test in
-`LegalKernel/Test/Runtime/Snapshot.lean`. -/
 
 end Runtime
 end LegalKernel

@@ -40,6 +40,26 @@ runs under the producer's configuration, and no command can replay a
 log under a different one.  With neither a flag nor a sidecar the
 default applies.
 
+**What a restart relies on (RX.7).**  `Runtime.restart_resumes`
+proves that replaying the runtime's log and continuing reaches the state
+of the uninterrupted run, for one fixed genesis state and
+`RuntimeConfig`.  The sidecars supply exactly that hypothesis, setting
+by setting:
+
+  * budget policy, gas-pool caps, AMM reserve, genesis keys: the genesis
+    state, and the gas-pool and AMM settings also the policy.  Every
+    log entry's post-state hash covers the genesis fields, so a lost or
+    altered sidecar makes the replay of a non-empty log fail rather than
+    diverge.
+  * price list: the admission rules only.  No state or hash covers it,
+    so its sidecar is trusted: it is written for every log, the default
+    list included, and altering it changes which submissions a restarted
+    runtime accepts (never the effect of one already logged, whose
+    amounts are in the action).
+
+The deployment id is not a sidecar.  Signatures cover it, so a wrong one
+makes the replay of a non-empty log fail.
+
 This module is not part of the trusted computing base.
 -/
 
@@ -107,6 +127,21 @@ def resolveSetting {α : Type} (given persisted : Option α)
   | none,   p      => .ok p
   | some g, none   => .ok (some g)
   | some g, some p => if agree g p then .ok (some g) else .error (mismatch p g)
+
+/-- A resolution that succeeds on a log with a recorded setting yields
+    the recorded one, for any faithful comparison: no flag can change
+    it. -/
+@[api] theorem resolveSetting_ok_persisted {α : Type} (given r : Option α) (p : α)
+    (agree : α → α → Bool) (mismatch : α → α → String)
+    (hagree : ∀ a b, agree a b = true → a = b)
+    (hok : resolveSetting given (some p) agree mismatch = .ok r) : r = some p := by
+  cases given with
+  | none => cases hok; rfl
+  | some g =>
+    simp only [resolveSetting] at hok
+    split at hok
+    · rename_i h; cases hok; rw [hagree g p h]
+    · cases hok
 
 /-- The refusal for a setting that differs from the log's. -/
 def mismatchError (name persisted given : String) : String :=

@@ -930,7 +930,7 @@ inductive Action
     the corresponding `Transition`.  It takes the signer, because some
     laws (the budget top-ups and refund claims) debit or credit the
     actor who signed.  Admission (`AdmissibleWith`, conjunct 5) and
-    execution (`kernelOnlyApply`) both call it, so the precondition
+    execution (`kernelCoreApply`) both call it, so the precondition
     admission checks is the one execution runs. -/
 def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   match a with
@@ -3929,10 +3929,9 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
   `knomosis serve` Lean-side subcommand that reads CBE frames
   from stdin and writes verdicts to stdout — deferred to a
   future PR.
-- WU 5.5: `LegalKernel/Runtime/Replay.lean` ships the `replay`
-  function (genesis + log → final state) + `replayHash` (final
-  hash only) + `replayFromSeed` (start from a snapshot's seed
-  hash + state).  The `knomosis-replay` binary in `Replay.lean` /
+- WU 5.5: `LegalKernel/Runtime/Replay.lean` ships `replayWith`
+  (genesis + log → final state) and `replayFromSeedWith` (start
+  from a snapshot's seed hash + state).  The `knomosis-replay` binary in `Replay.lean` /
   `lakefile.lean` is the audit-oriented standalone tool: a
   separate process that reproduces the runtime's state hash
   byte-for-byte by replaying the same log.  10 test cases.
@@ -3995,10 +3994,9 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
 - WU 5.12: `LegalKernel/Runtime/Snapshot.lean` ships the
   `Snapshot` record (`stateHash`, `encodedState`, `logIndex`,
   `seedHash`), `takeSnapshot` / `restoreSnapshot`, the file IO
-  helpers, and `replicaFromSnapshot` (the headline operation: a
-  fresh replica's snapshot + log-tail bootstrap path).  7 test
-  cases including round-trip, tampered-state rejection, and
-  empty-tail-bootstrap-equals-snapshot-state.
+  helpers; `Loop.bootstrapFromSnapshotWith` is a fresh replica's
+  snapshot + log-tail bootstrap path.  Test cases include
+  round-trip and tampered-state rejection.
 
 **Phase-5 deviations from §12 (documented).**
 
@@ -4128,8 +4126,8 @@ test green.
   Returns `DisputeRecord` with `status = open` on success.  16
   test cases.
 - WU 6.4: `LegalKernel/Disputes/Evidence.lean` ships
-  `kernelOnlyApply` / `kernelOnlyReplay` (the admissibility-blind
-  prefix-replay helper that bypasses the chain / admissibility /
+  `replayPrefix` (the admissibility-blind prefix replay,
+  `FaultProof.stepReplay`, which skips the chain, admissibility and
   post-hash checks of `Runtime.Replay.replay`, since the dispute
   pipeline must analyse logs whose runtime-time admissibility
   cannot be re-established) plus `checkPreconditionFalse`
@@ -4201,17 +4199,17 @@ test green.
 - **`replayPrefix` admissibility-blindness.**  The Genesis Plan
   §8.4.2 specifies "Replay log up to `idx`" without specifying
   the admissibility / chain checks `Runtime.Replay.replay`
-  performs.  Phase 6's `kernelOnlyReplay` deliberately bypasses
+  performs.  `FaultProof.stepReplay` deliberately bypasses
   those checks: the dispute pipeline must analyse logs whose
   runtime-time admissibility cannot be re-established (e.g.
   because keys have rotated since application, or because we are
   diagnosing whether the runtime should have rejected an entry
-  that it accepted).  The `kernelOnlyApply` helper applies each
-  entry's compiled transition via `step_impl`, which is a no-op
-  if the precondition fails — exactly matching the kernel's
-  "no silent illegality" property.  This is a *strict
-  generalisation* of `replay` (any chain that `replay` accepts
-  also passes `kernelOnlyReplay`); replay-style chain checks
+  that it accepted).  It applies `stepFunction`, the step the fault
+  proof adjudicates, to each entry; the kernel part is `step_impl`,
+  a no-op if the precondition fails, matching the kernel's "no
+  silent illegality" property.  On a log the runtime wrote it
+  reaches the runtime's state
+  (`Runtime.stepReplay_runtimeFoldLogged`); replay-style chain checks
   remain available via `Runtime.Replay.replay` for non-dispute
   callers.
 
@@ -5581,7 +5579,7 @@ Workstream H deviates from the plan's spec in a few places:
   * **Per-variant per-cell coherence theorems** are *omitted* in
     favour of the global #225 theorem.  The per-variant case
     analysis is structurally subsumed by the witness-state
-    design (the semantic core IS `kernelOnlyApply`).
+    design (the semantic core is `stepFunction`).
   * **Solidity-side per-cell SMT** (`SmtCellVerifier.sol`)
     ships gas-efficient `verifyCellProof` for the SMT path
     (Workstream SC.2); witness-state-bearing form remains
@@ -6400,7 +6398,7 @@ and a rollback to before a `withdraw` removes the
 `PendingWithdrawal` entry (the L1 redemption window has not yet
 opened, so no L1 funds were released).  These are direct
 consequences of the rollback's replay-from-log semantics
-(`replayFromSeed (entries.drop (impugnedIdx))`); no new
+(`replayFromSeedWith (entries.drop (impugnedIdx))`); no new
 correctness theorem is required.
 
 **L1 mirror.**  `KnomosisDisputeVerifier.sol` (v1, Workstream

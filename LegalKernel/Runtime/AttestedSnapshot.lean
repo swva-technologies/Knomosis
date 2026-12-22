@@ -229,8 +229,9 @@ inductive AttestedBootstrapError where
     `bootstrapFromAttestedSnapshot` alias below.
 
     Verifies the attestor signature against `attestorRegistry`
-    using `verify`, then delegates to `bootstrapFromSnapshot`
-    (which performs the AR.3.1 anchor check + the replay).
+    using `verify`, then delegates to `bootstrapFromSnapshotWith`
+    (which performs the AR.3.1 anchor check and replays the tail under
+    the same `verify` and the deployment's `pricing`).
 
     Production callers supply the deployment's attestor public-key
     registry as `attestorRegistry`; for cross-replica scenarios
@@ -243,7 +244,8 @@ def bootstrapFromAttestedSnapshotWith
     (attestorRegistry : KeyRegistry)
     (att : AttestedSnapshot)
     (logPath : System.FilePath)
-    (deploymentId : ByteArray := ByteArray.empty) :
+    (deploymentId : ByteArray := ByteArray.empty)
+    (pricing : BudgetPricing := {}) :
     IO (Except AttestedBootstrapError (RuntimeState × Option FrameError)) := do
   -- 1. Attestor-signature gate.
   if ¬ verifyAttestationWith verify attestorRegistry att then
@@ -251,7 +253,8 @@ def bootstrapFromAttestedSnapshotWith
   else
     -- 2. Delegate to the inner bootstrap (which carries the
     --    AR.3.1 anchor check).
-    match (← bootstrapFromSnapshot policy att.snap logPath deploymentId) with
+    match (← bootstrapFromSnapshotWith verify policy att.snap logPath deploymentId
+            pricing) with
     | .ok result => pure (.ok result)
     | .error e   => pure (.error (.inner e))
 
@@ -263,10 +266,11 @@ def bootstrapFromAttestedSnapshot
     (attestorRegistry : KeyRegistry)
     (att : AttestedSnapshot)
     (logPath : System.FilePath)
-    (deploymentId : ByteArray := ByteArray.empty) :
+    (deploymentId : ByteArray := ByteArray.empty)
+    (pricing : BudgetPricing := {}) :
     IO (Except AttestedBootstrapError (RuntimeState × Option FrameError)) :=
   bootstrapFromAttestedSnapshotWith Verify policy attestorRegistry
-                                    att logPath deploymentId
+                                    att logPath deploymentId pricing
 
 end Runtime
 end LegalKernel

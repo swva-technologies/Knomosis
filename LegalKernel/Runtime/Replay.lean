@@ -87,32 +87,16 @@ inductive ReplayError where
 
 /-! ## The replay function
 
-`replay genesisState policy entries` re-runs each log entry against
-the policy + initial state, producing the final state.  Returns an
-`Except` so callers can distinguish success from per-step
-diagnostics.
-
-AR.2.4 / M-1 amendment.  The replay-tool entry points
-(`replayStep` / `replayLoop` / `replay` / `replayFromSeed`)
-threaded the admissibility check through the back-compat
-`Admissible.decidable` alias (which fixes the deploymentId at
-`ByteArray.empty`).  This is unsound for cross-deployment auditing:
-a log signed under deployment `d₁` would be accepted by a replay
-tool checking under any other deployment.
-
-The `*With` family below is the resource-aware entry: each function
-takes the deploymentId explicitly and routes through
-`AdmissibleWith.decidable verify P d`.  The legacy non-`With`
-versions remain as in-tree helpers (used by tests that operate at
-the empty deploymentId), but the `knomosis-replay` audit binary
-(`Replay.lean` at the repository root) uses `replayWith` and
-refuses to start without an explicit `--deployment-id` flag. -/
+`replayWith` re-runs each log entry from the genesis state, under an
+explicit verifier, deployment id, policy and price list, and returns the
+final state or the first entry that fails and why.  The deployment id is
+always the caller's: a log signed under one deployment must not replay
+under another (AR.2.4). -/
 
 /-- Internal step (parameterised): apply one log entry to the
-    current replay state, producing the next state.  Same
-    semantics as `replayStep`, with the `verify` function and
-    deploymentId threaded explicitly so cross-deployment-replay
-    rejection becomes a first-class property.
+    current replay state, producing the next state.  The chain check
+    comes first, so a chain-broken entry never reaches admission; the
+    post-state hash is checked last.
 
     RB.3 (2026-05-22, bridge-aware runtime admission gate):
     dispatches on `BridgeAdmissibleWith` (not the weaker
@@ -158,25 +142,6 @@ def replayStepWith
     | .error _ =>
       .error (.notAdmissible idx)
 
-/-- Internal step: apply one log entry to the current replay state,
-    producing the next state.
-
-    Verifies (in order):
-      1. The entry's `prevHash` matches the predecessor hash chain.
-      2. The signed action is admissible at the current state.
-      3. The recomputed post-state hash matches the recorded one.
-
-    Each check fails fast with a precise diagnostic; the next
-    check only runs if the previous succeeded.  This ordering
-    matters: a chain-broken entry should never reach the
-    admissibility check (it might be a forgery designed to provoke
-    an admissibility-side-effect). -/
-def replayStep
-    (P : AuthorityPolicy) (state : ExtendedState) (prevHash : ContentHash)
-    (e : LogEntry) (idx : Nat) :
-    Except ReplayError ExtendedState :=
-  replayStepWith Verify ByteArray.empty P state prevHash e idx
-
 /-- Internal recursive replay (parameterised). -/
 def replayLoopWith
     (verify : PublicKey → ByteArray → Signature → Bool)
@@ -194,14 +159,6 @@ def replayLoopWith
     | .ok state'  =>
       replayLoopWith verify d P pricing (idx + 1) (LogEntry.hash e) state' rest
     | .error err  => .error err
-
-/-- Internal recursive replay: walk through the entries in order,
-    threading the running state and predecessor hash. -/
-def replayLoop
-    (P : AuthorityPolicy) :
-    Nat → ContentHash → ExtendedState → List LogEntry →
-    Except ReplayError ExtendedState :=
-  replayLoopWith Verify ByteArray.empty P
 
 /-- AR.2.4 — replay the log against the genesis state under policy
     `P` and deploymentId `d`.  Returns the final `ExtendedState`
@@ -222,27 +179,6 @@ def replayWith
     Except ReplayError ExtendedState :=
   replayLoopWith verify d P pricing 0 zeroHash genesis entries
 
-/-- Replay the log against the genesis state under policy `P`.
-
-    Returns the final `ExtendedState` on success.  On error, the
-    diagnostic carries the index where replay failed (counted from
-    0) and the failure type.
-
-    The starting predecessor hash is `zeroHash`: the first log
-    entry's `prevHash` field must be `zeroHash` for a fresh
-    deployment.  If the deployment started from a snapshot, the
-    caller passes the snapshot's seed hash via `replayFromSeed`
-    below.
-
-    AR.2.4: kept for back-compat with test harnesses that operate
-    at the empty deploymentId; `knomosis-replay` (the audit binary)
-    uses `replayWith` directly. -/
-def replay
-    (P : AuthorityPolicy) (genesis : ExtendedState) (entries : List LogEntry)
-    (pricing : BudgetPricing := {}) :
-    Except ReplayError ExtendedState :=
-  replayWith Verify ByteArray.empty P genesis entries pricing
-
 /-- AR.2.4 — parameterised seed-replay.  Like `replayWith` but
     starts from a non-genesis `(seedHash, seedState)`.  Used by
     the snapshot-bootstrap path when an attestor-supplied snapshot
@@ -260,46 +196,6 @@ def replayFromSeedWith
   -- same effective epochs as a from-genesis replay.  GP.9.1 / CB.6: `pricing`
   -- is threaded identically so refund admission is replay-deterministic.
   replayLoopWith verify d P pricing startIdx seedHash seedState entries
-
-/-- Like `replay`, but starts from a non-genesis seed hash and state.
-    Used by the snapshot tool (WU 5.12): a replica restored from a
-    snapshot resumes replay at the snapshot's `(seedHash, state)`
-    rather than from genesis.  AR.2.4 back-compat alias. -/
-def replayFromSeed
-    (P : AuthorityPolicy) (seedHash : ContentHash) (seedState : ExtendedState)
-    (entries : List LogEntry) (startIdx : Nat := 0) :
-    Except ReplayError ExtendedState :=
-  replayFromSeedWith Verify ByteArray.empty P seedHash seedState entries startIdx
-
-/-! ## Hash-only replay
-
-Sometimes the auditor only cares about the final `StateHash`
-(matching the runtime's recorded hash), not the full state.  This
-wrapper packages the `replay >>= hashEncodable` composition so the
-caller doesn't have to assemble it. -/
-
-/-- Replay that returns just the final `StateHash`.  Equivalent to
-    `(replay …).map hashEncodable`.  Used by the WU 5.5 binary's
-    primary output mode (the auditor sees only the hex hash, not
-    the underlying `ExtendedState`). -/
-def replayHash
-    (P : AuthorityPolicy) (genesis : ExtendedState) (entries : List LogEntry) :
-    Except ReplayError ContentHash :=
-  match replay P genesis entries with
-  | .ok finalState => .ok (hashEncodable finalState)
-  | .error e       => .error e
-
-/-! ## Determinism (the §8.7 / §10.4 acceptance gate)
-
-`replay` is a pure Lean function: same inputs → same output.  This
-is what allows an auditor running the replay tool on a separate
-machine (or at a separate time) to reproduce the runtime's
-`StateHash` byte-for-byte. -/
-
-/-- Empty-log replay returns the genesis state.  Trivial but
-    documents the acceptance condition for a fresh deployment. -/
-theorem replay_empty (P : AuthorityPolicy) (genesis : ExtendedState) :
-    replay P genesis [] = .ok genesis := rfl
 
 /-! ## The replay is the runtime's fold
 
@@ -347,6 +243,79 @@ theorem replayLoopWith_ok_eq_runtimeFold (cfg : RuntimeConfig) (idx : Nat)
     runtimeReplay cfg genesis (entries.map (·.signedAction)) = es' := by
   unfold runtimeReplay
   rw [replayLoopWith_ok_eq_runtimeFold cfg 0 zeroHash genesis es' entries hok]
+
+/-! ## A restart resumes the run (RX.7)
+
+The converse: the log the runtime writes replays without error, to the
+runtime's state.  A restart is `replayWith` on that log followed by more
+submissions, so it reaches the state an uninterrupted run reaches. -/
+
+/-- The entry for `st`, accepted into `es'` after an entry that hashes
+    to `prevHash`. -/
+def acceptedEntry (prevHash : ContentHash) (st : SignedAction) (es' : ExtendedState) :
+    LogEntry :=
+  { prevHash, signedAction := st, postStateHash := hashEncodable es' }
+
+/-- The log `processSignedActionWith` writes for a run of submissions
+    from `p`, after an entry that hashes to `prevHash`. -/
+def runtimeLog (cfg : RuntimeConfig) :
+    ReplayPoint → ContentHash → List SignedAction → List LogEntry
+  | _, _, [] => []
+  | p, prevHash, st :: rest =>
+    match runtimeStep cfg p.state p.idx st with
+    | .ok es' =>
+      let entry := acceptedEntry prevHash st es'
+      entry :: runtimeLog cfg ⟨p.idx + 1, es'⟩ (LogEntry.hash entry) rest
+    | .error _ => runtimeLog cfg p prevHash rest
+
+/-- The runtime's log replays to the runtime's state.  Strategy:
+    induction on the submissions; an accepted one passes the chain check
+    and the post-hash check by construction of its entry. -/
+theorem replayLoopWith_runtimeLog (cfg : RuntimeConfig) (p : ReplayPoint)
+    (prevHash : ContentHash) (l : List SignedAction) :
+    replayLoopWith cfg.verify cfg.deploymentId cfg.policy cfg.pricing p.idx prevHash p.state
+      (runtimeLog cfg p prevHash l) = .ok (runtimeFold cfg p l).state := by
+  induction l generalizing p prevHash with
+  | nil => rfl
+  | cons st rest ih =>
+    simp only [runtimeLog, runtimeFold]
+    cases hstep : runtimeStep cfg p.state p.idx st with
+    | error _ => exact ih p prevHash
+    | ok es' =>
+      simp only [replayLoopWith, replayStepWith, acceptedEntry, ne_eq, not_true_eq_false,
+        if_false, hstep]
+      exact ih ⟨p.idx + 1, es'⟩ _
+
+/-- One entry per index the fold consumes. -/
+theorem runtimeLog_length (cfg : RuntimeConfig) (p : ReplayPoint)
+    (prevHash : ContentHash) (l : List SignedAction) :
+    p.idx + (runtimeLog cfg p prevHash l).length = (runtimeFold cfg p l).idx := by
+  induction l generalizing p prevHash with
+  | nil => rfl
+  | cons st rest ih =>
+    simp only [runtimeLog, runtimeFold]
+    cases runtimeStep cfg p.state p.idx st with
+    | error _ => exact ih p prevHash
+    | ok es' =>
+      rw [← ih ⟨p.idx + 1, es'⟩ (LogEntry.hash (acceptedEntry prevHash st es'))]
+      simp only [List.length_cons]
+      omega
+
+/-- **A restart from the log is invisible.**  Whatever was submitted
+    before the restart, the log replays without error, and continuing
+    from the replayed state at the log's length reaches the state of the
+    uninterrupted run.  The configuration is the same on both sides:
+    that is what the log's sidecars contribute (`Runtime.LogConfig`). -/
+@[api] theorem restart_resumes (cfg : RuntimeConfig) (genesis : ExtendedState)
+    (before after : List SignedAction) :
+    ∃ es, replayWith cfg.verify cfg.deploymentId cfg.policy genesis
+              (runtimeLog cfg ⟨0, genesis⟩ zeroHash before) cfg.pricing = .ok es ∧
+      (runtimeFold cfg ⟨(runtimeLog cfg ⟨0, genesis⟩ zeroHash before).length, es⟩ after).state =
+        runtimeReplay cfg genesis (before ++ after) := by
+  refine ⟨_, replayLoopWith_runtimeLog cfg ⟨0, genesis⟩ zeroHash before, ?_⟩
+  have hlen := runtimeLog_length cfg ⟨0, genesis⟩ zeroHash before
+  simp only [Nat.zero_add] at hlen
+  rw [hlen, runtimeReplay_append]
 
 end Runtime
 end LegalKernel
