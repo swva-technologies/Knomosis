@@ -206,7 +206,7 @@ unprovable is now the case that closes by projection.
     Stated over `apply_impl` under the precondition rather than over
     `step_impl`, because that is where the content is; the `step_impl`
     form below adds only the no-op branch. -/
-@[headline_owed "C-3" "Credits stay under the head's modulus, inductively" "KR.5"]
+@[headline "C-3" "Credits stay under the head's modulus, inductively"]
 theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
     (hs : ∀ r a', LegalKernel.getBalance s r a' < Laws.maxAmount)
     (hpre : (Action.toTransition a signer).pre s) :
@@ -522,7 +522,7 @@ theorem balancesBounded_genesis (es : ExtendedState)
     The other twenty-four fields remain hypotheses; see this module's
     header for why they are a different problem (trace-length bounds
     and payload-width caps) rather than the same one left undone. -/
-@[headline_owed "C-3" "CanonicalBounds.base_amt is discharged, not assumed" "KR.5"]
+@[headline "C-3" "CanonicalBounds.base_amt is discharged, not assumed"]
 theorem canonicalBounds_base_amt_of_reachable
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState}

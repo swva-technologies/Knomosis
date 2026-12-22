@@ -372,6 +372,24 @@ theorem BridgeAdmissibleWith.toAdmissibleWith
     (h : BridgeAdmissibleWith verify P d es st) :
     AdmissibleWith verify P d es st := h.1
 
+/-- KR.1: bridge admissibility certifies the step's kernel transition.
+    The law `st.action` runs, with its signer threaded in, is legal at
+    `es.base`: conjunct 5 of `AdmissibleWith` is exactly its `pre`
+    (KR.2), so the certificate is a projection of the witness. -/
+def _root_.LegalKernel.Authority.SignedAction.certify
+    {verify : PublicKey → ByteArray → Signature → Bool}
+    {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState} {st : SignedAction}
+    (h : BridgeAdmissibleWith verify P d es st) : CertifiedTransition es.base where
+  t    := Action.toTransition st.action st.signer
+  cert := ⟨h.1.2.2.2.1⟩
+
+/-- KR.1: the certified transition is the one the step executes. -/
+@[api] theorem _root_.LegalKernel.Authority.SignedAction.certify_t
+    {verify : PublicKey → ByteArray → Signature → Bool}
+    {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState} {st : SignedAction}
+    (h : BridgeAdmissibleWith verify P d es st) :
+    (SignedAction.certify h).t = Action.toTransition st.action st.signer := rfl
+
 /-- The deposit-id-uniqueness conjunct for `.deposit`, projected. -/
 theorem BridgeAdmissibleWith.depositIdFresh
     {verify : PublicKey → ByteArray → Signature → Bool}
@@ -1179,6 +1197,29 @@ theorem apply_bridge_admissible_with_budget_base_bridge_eq
     repeat' split at hsuc
     all_goals first
       | (simp only [Option.some.injEq] at hsuc; subst hsuc; exact ⟨rfl, rfl⟩)
+      | simp at hsuc
+
+/-- The budget leg writes only `epochBudgets`: a successful budgeted
+    step is the unbudgeted bridge step with that one field replaced.
+    Strategy: the same exhaustive split as
+    `apply_bridge_admissible_with_budget_base_bridge_eq`; every `some`
+    leaf is a record update of `epochBudgets` alone. -/
+@[api] theorem apply_bridge_admissible_with_budget_eq_with_epochBudgets
+    (verify : PublicKey → ByteArray → Signature → Bool)
+    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
+    (st : SignedAction) (idx : Nat)
+    (h : BridgeAdmissibleWith verify P d es st)
+    {pricing : BudgetPricing}
+    {es' : ExtendedState}
+    (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es') :
+    es' = { apply_bridge_admissible_with verify P d es st idx h with
+              epochBudgets := es'.epochBudgets } := by
+  unfold apply_bridge_admissible_with_budget at hsuc
+  cases es.budgetPolicy with
+  | bounded freeTier actionCost currentEpoch =>
+    repeat' split at hsuc
+    all_goals first
+      | (simp only [Option.some.injEq] at hsuc; subst hsuc; rfl)
       | simp at hsuc
 
 /-! ## Bridge-aware (production-path) budget theorems (GP.3.2 + GP.3.4)

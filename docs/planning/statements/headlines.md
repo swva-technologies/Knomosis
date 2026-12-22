@@ -772,7 +772,7 @@ status: baseline
 ```
 
 ## LegalKernel.FaultProof.adjacent_divBelow_ne
-status: proposed
+status: approved
 ```lean
 ∀ (x0 x1 x2 : ByteArray) (x3 : Nat),
   LegalKernel.FaultProof.pathLess x0 x1 = Bool.true →

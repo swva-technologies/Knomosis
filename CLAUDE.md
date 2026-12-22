@@ -331,6 +331,8 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | EI.2–7 | Encoder injectivity ladder | `Encoding.BalanceMap.encode_injective`, `Encoding.State.encode_injective`, `Encoding.NonceState.encode_injective`, `Encoding.Bridge.DepositRecord.encode_injective`, `Encoding.Bridge.PendingWithdrawal.encode_injective`, `Encoding.Bridge.BridgeState.encode_injective` | `Encoding/StateInjective.lean`, `Encoding/BridgeInjective.lean` |
 | GP.7.2 | Gas-pool outflow capped | `Bridge.gasPoolPolicy_permits_transfer_iff` | `Bridge/GasPoolPolicy.lean` |
 | GP.11.6 | AMM reserve outflow restricted | `Bridge.ammReservePolicy_permits_iff` | `Bridge/AmmReservePolicy.lean` |
+| C-3 | Credits stay under the head's modulus, inductively | `FaultProof.balancesBounded_apply_impl` | `FaultProof/BoundsReachable.lean` |
+| C-3 | CanonicalBounds.base_amt is discharged, not assumed | `FaultProof.canonicalBounds_base_amt_of_reachable` | `FaultProof/BoundsReachable.lean` |
 | E-D | SMT verifier completeness | `Bridge.verifyProof_complete` | `Bridge/WithdrawalRoot.lean` |
 | B-3 | Writing one cell leaves the rest | `FaultProof.getCellValue_setCell_ne` | `FaultProof/CellStore.lean` |
 | GP.11.8 | Mirror state committed to bridge | `FaultProof.bridgeState_commit_includes_mirrorState` | `FaultProof/Commit.lean` |
@@ -362,6 +364,7 @@ carried as debt in `docs/audits/register.yaml` until it has one:
 | Phase 3 | Nonce uniqueness | `Authority.nonce_uniqueness` | `Authority/SignedAction.lean` | CB.5 |
 | Phase 3 | Replay impossible | `Authority.replay_impossible` | `Authority/SignedAction.lean` | CB.5 |
 | E-C | Deposit/withdraw replay impossible | `Bridge.deposit_replay_blocked_by_consumed` | `Bridge/Admissible.lean` | CB.5 |
+| C-3 | Trace-length bound on the 8-byte heads | `FaultProof.expectsNonce_le_of_reachableIn` | `FaultProof/BoundsReachable.lean` | CB.5 |
 | E-A | EIP-712 wrap injectivity | `Bridge.eip712Wrap_injective` | `Bridge/Eip712.lean` | HP.4b |
 | CA | Chain bridge conservation | `Bridge.bridge_chain_conserves` | `Bridge/ChainAccounting.lean` | CB.4 |
 | CA | Chain bridge solvency | `Bridge.bridgeReachable_solvent` | `Bridge/ChainAccounting.lean` | CB.4 |
@@ -378,9 +381,6 @@ carried as debt in `docs/audits/register.yaml` until it has one:
 | B-3 | Root observes exactly the cells | `FaultProof.commitExtendedState_eq_of_cells_agree` | `FaultProof/StateCellsInjective.lean` | VS.10 |
 | B-3 | Off-cell agreement discharges the update | `FaultProof.dropKey_stateCellEntries_perm_of_agree_off` | `FaultProof/StateCellsInjective.lean` | VS.10 |
 | B-3 | The canonical opening verifies | `FaultProof.verifyStateCellProof_buildStateCellProof` | `FaultProof/CellWrites.lean` | VS.10 |
-| C-3 | Credits stay under the head's modulus, inductively | `FaultProof.balancesBounded_apply_impl` | `FaultProof/BoundsReachable.lean` | KR.5 |
-| C-3 | Trace-length bound on the 8-byte heads | `FaultProof.expectsNonce_le_of_reachableIn` | `FaultProof/BoundsReachable.lean` | CB.5 |
-| C-3 | CanonicalBounds.base_amt is discharged, not assumed | `FaultProof.canonicalBounds_base_amt_of_reachable` | `FaultProof/BoundsReachable.lean` | KR.5 |
 | B-3 | Production-faithful semantic core | `FaultProof.apply_bridge_admissible_with_budget_eq` | `FaultProof/ProductionApply.lean` | AD.2b |
 | M | Merged walk = the reference root | `FaultProof.multiWalk_eq_smtRootListAux` | `FaultProof/MultiProof.lean` | VS.10 |
 | M | The wire is blind to entries off the frontier | `FaultProof.multiSiblings_congr` | `FaultProof/MultiProof.lean` | VS.10 |
@@ -446,7 +446,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.9`) is the single build identifier,
+`lakefile.lean`, currently `0.14.10`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

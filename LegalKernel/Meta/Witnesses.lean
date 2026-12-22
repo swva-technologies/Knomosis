@@ -23,6 +23,7 @@ import LegalKernel.FaultProof.SmtInjective
 import LegalKernel.FaultProof.Game
 import LegalKernel.FaultProof.CellWrites
 import LegalKernel.FaultProof.Terminate
+import LegalKernel.FaultProof.BoundsReachable
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.Disputes.Filing
 import LegalKernel.Runtime.LogFile
@@ -306,5 +307,33 @@ theorem range_halves_on_response_agree_witness :
 theorem range_halves_on_response_disagree_witness :
     witness_type% range_halves_on_response_disagree :=
   ⟨sampleGame, _, sampleClaim 2, rfl, rfl, rfl, rfl, trivial⟩
+
+/-- The empty extended state holds no balance, so every balance is
+    under the amount ceiling. -/
+theorem emptyBalancesBounded : BalancesBounded ExtendedState.empty :=
+  balancesBounded_genesis _ rfl
+
+/-- A mint of 5 into genesis: the credit's own conjunct bounds it. -/
+@[witness_for balancesBounded_apply_impl]
+theorem balancesBounded_apply_impl_witness :
+    witness_type% balancesBounded_apply_impl :=
+  ⟨.mint 0 1 5, 0, genesisState, emptyBalancesBounded, by decide, 0, 0, trivial⟩
+
+/-- Genesis after a mint of 5 to actor 1 in resource 0. -/
+def mintedState : ExtendedState :=
+  { ExtendedState.empty with
+    base := (Action.toTransition (.mint 0 1 5) 0).apply_impl genesisState }
+
+/-- The minted state is under the ceiling, by the headline itself. -/
+theorem mintedBalancesBounded : BalancesBounded mintedState :=
+  balancesBounded_apply_impl (.mint 0 1 5) 0 genesisState emptyBalancesBounded (by decide)
+
+/-- The minted state, reached from itself; it holds one balance entry. -/
+@[witness_for canonicalBounds_base_amt_of_reachable]
+theorem canonicalBounds_base_amt_of_reachable_witness :
+    witness_type% canonicalBounds_base_amt_of_reachable :=
+  ⟨fun _ _ _ => true, AuthorityPolicy.unrestricted, ByteArray.empty, mintedState,
+    mintedState, mintedBalancesBounded, .refl _, _, List.mem_cons_self, _, List.mem_cons_self,
+    trivial⟩
 
 end LegalKernel.Meta.Witnesses

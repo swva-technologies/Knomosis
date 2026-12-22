@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "d693a81994b4c8c8b6d1a186aa70f25d929e2ced0c36ca64daa7b2e7808d8159"
+    "source_digest": "c9dc7f70d766e73e05f6ba0bba108d67a8cca67efb118a24d1e9446b49293008"
   },
   "summary": {
-    "module_count": 384,
-    "declaration_count": 6524
+    "module_count": 386,
+    "declaration_count": 6560
   },
   "modules": [
     {
@@ -695,13 +695,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 345,
+          "line": 346,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 361,
+          "line": 362,
           "called": [
             "LegalKernel"
           ]
@@ -6460,7 +6460,7 @@
     {
       "module": "LegalKernel.Bridge.Admissible",
       "path": "LegalKernel/Bridge/Admissible.lean",
-      "declaration_count": 60,
+      "declaration_count": 63,
       "declarations": [
         {
           "kind": "namespace",
@@ -6595,9 +6595,40 @@
           ]
         },
         {
+          "kind": "def",
+          "name": "_root_.LegalKernel.Authority.SignedAction.certify",
+          "line": 378,
+          "called": [
+            "Action.toTransition",
+            "AuthorityPolicy",
+            "BridgeAdmissibleWith",
+            "CertifiedTransition",
+            "ExtendedState",
+            "PublicKey",
+            "Signature",
+            "SignedAction",
+            "es"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "_root_.LegalKernel.Authority.SignedAction.certify_t",
+          "line": 386,
+          "called": [
+            "Action.toTransition",
+            "AuthorityPolicy",
+            "BridgeAdmissibleWith",
+            "ExtendedState",
+            "PublicKey",
+            "Signature",
+            "SignedAction",
+            "es"
+          ]
+        },
+        {
           "kind": "theorem",
           "name": "BridgeAdmissibleWith.depositIdFresh",
-          "line": 375,
+          "line": 393,
           "called": [
             "ActorId",
             "Amount",
@@ -6616,7 +6647,7 @@
         {
           "kind": "theorem",
           "name": "BridgeAdmissibleWith.depositWithFeeIdFresh",
-          "line": 388,
+          "line": 406,
           "called": [
             "ActorId",
             "Amount",
@@ -6637,7 +6668,7 @@
         {
           "kind": "theorem",
           "name": "BridgeAdmissibleWith.registrationFresh",
-          "line": 403,
+          "line": 421,
           "called": [
             "ActorId",
             "AuthorityPolicy",
@@ -6652,7 +6683,7 @@
         {
           "kind": "theorem",
           "name": "BridgeAdmissibleWith.bridgeOnlySigner",
-          "line": 414,
+          "line": 432,
           "called": [
             "Action.isBridgeOnly",
             "AuthorityPolicy",
@@ -6668,7 +6699,7 @@
         {
           "kind": "theorem",
           "name": "BridgeAdmissibleWith.reclaimGate",
-          "line": 426,
+          "line": 444,
           "called": [
             "ActorId",
             "Amount",
@@ -6689,7 +6720,7 @@
         {
           "kind": "theorem",
           "name": "BridgeAdmissibleWith.reserveSwapGate",
-          "line": 440,
+          "line": 458,
           "called": [
             "ActorId",
             "Amount",
@@ -6707,7 +6738,7 @@
         {
           "kind": "theorem",
           "name": "BridgeAdmissibleWith.not_bulk_of_faultProofOnly",
-          "line": 456,
+          "line": 474,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6722,7 +6753,7 @@
         {
           "kind": "theorem",
           "name": "reclaim_inadmissible_while_amm_enabled",
-          "line": 469,
+          "line": 487,
           "called": [
             "ActorId",
             "Amount",
@@ -6741,7 +6772,7 @@
         {
           "kind": "theorem",
           "name": "reserveSwap_inadmissible_while_amm_disabled",
-          "line": 487,
+          "line": 505,
           "called": [
             "ActorId",
             "Amount",
@@ -6759,7 +6790,7 @@
         {
           "kind": "def",
           "name": "apply_bridge_admissible_with",
-          "line": 519,
+          "line": 537,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6776,7 +6807,7 @@
         {
           "kind": "def",
           "name": "apply_bridge_admissible_with_budget",
-          "line": 580,
+          "line": 598,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6807,7 +6838,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_with_preserves_bridge",
-          "line": 641,
+          "line": 659,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -6822,7 +6853,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_preserves_bridge",
-          "line": 650,
+          "line": 668,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -6835,7 +6866,7 @@
         {
           "kind": "def",
           "name": "BridgeState.AmmMirrorsEq",
-          "line": 679,
+          "line": 697,
           "called": [
             "BridgeState"
           ]
@@ -6843,7 +6874,7 @@
         {
           "kind": "theorem",
           "name": "BridgeState.AmmMirrorsEq.refl",
-          "line": 686,
+          "line": 704,
           "called": [
             "BridgeState",
             "BridgeState.AmmMirrorsEq"
@@ -6852,7 +6883,7 @@
         {
           "kind": "theorem",
           "name": "BridgeState.AmmMirrorsEq.trans",
-          "line": 691,
+          "line": 709,
           "called": [
             "BridgeState",
             "BridgeState.AmmMirrorsEq"
@@ -6861,7 +6892,7 @@
         {
           "kind": "theorem",
           "name": "applyActionToBridgeState_preserves_amm_mirrors",
-          "line": 703,
+          "line": 721,
           "called": [
             "Action",
             "BridgeState",
@@ -6872,7 +6903,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_preserves_amm_mirrors",
-          "line": 713,
+          "line": 731,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6890,7 +6921,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_preserves_amm_mirrors",
-          "line": 729,
+          "line": 747,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6911,7 +6942,7 @@
         {
           "kind": "inductive",
           "name": "BridgeAdmittedTrace",
-          "line": 778,
+          "line": 796,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6928,7 +6959,7 @@
         {
           "kind": "theorem",
           "name": "amm_mirrors_constant_over_admitted_trace",
-          "line": 799,
+          "line": 817,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmittedTrace",
@@ -6946,7 +6977,7 @@
         {
           "kind": "theorem",
           "name": "ammDisabled_constant_over_admitted_trace",
-          "line": 814,
+          "line": 832,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmittedTrace",
@@ -6960,7 +6991,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_base_agrees",
-          "line": 826,
+          "line": 844,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6977,7 +7008,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_nonces_agrees",
-          "line": 836,
+          "line": 854,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6993,7 +7024,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_registry_agrees",
-          "line": 846,
+          "line": 864,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -7009,7 +7040,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_preserves_bridge_for_non_bridge",
-          "line": 859,
+          "line": 877,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -7031,7 +7062,7 @@
         {
           "kind": "theorem",
           "name": "deposit_marks_consumed",
-          "line": 894,
+          "line": 912,
           "called": [
             "ActorId",
             "Amount",
@@ -7053,7 +7084,7 @@
         {
           "kind": "theorem",
           "name": "deposit_replay_blocked_by_consumed",
-          "line": 920,
+          "line": 938,
           "called": [
             "ActorId",
             "Amount",
@@ -7074,7 +7105,7 @@
         {
           "kind": "theorem",
           "name": "withdraw_bumps_nextWdId",
-          "line": 938,
+          "line": 956,
           "called": [
             "ActorId",
             "Amount",
@@ -7096,7 +7127,7 @@
         {
           "kind": "theorem",
           "name": "bridge_replay_impossible",
-          "line": 962,
+          "line": 980,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -7118,7 +7149,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_epochBudgets_eq",
-          "line": 1042,
+          "line": 1060,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -7144,7 +7175,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_none_iff",
-          "line": 1099,
+          "line": 1117,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -7163,7 +7194,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_kernel_epochBudgets",
-          "line": 1127,
+          "line": 1145,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -7182,7 +7213,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_base_bridge_eq",
-          "line": 1159,
+          "line": 1177,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -7202,8 +7233,28 @@
         },
         {
           "kind": "theorem",
+          "name": "apply_bridge_admissible_with_budget_eq_with_epochBudgets",
+          "line": 1206,
+          "called": [
+            "AuthorityPolicy",
+            "BridgeAdmissibleWith",
+            "BudgetPricing",
+            "ExtendedState",
+            "PublicKey",
+            "Signature",
+            "SignedAction",
+            "actionCost",
+            "apply_bridge_admissible_with",
+            "apply_bridge_admissible_with_budget",
+            "es",
+            "freeTier",
+            "pricing"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "admission_consumes_budget_on_success_bridge",
-          "line": 1202,
+          "line": 1243,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -7227,7 +7278,7 @@
         {
           "kind": "theorem",
           "name": "admission_rejected_when_budget_zero_bridge",
-          "line": 1227,
+          "line": 1268,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -7246,7 +7297,7 @@
         {
           "kind": "theorem",
           "name": "bridgeActor_budget_exempt_bridge",
-          "line": 1243,
+          "line": 1284,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -7270,7 +7321,7 @@
         {
           "kind": "theorem",
           "name": "depositWithFee_grants_budget_bridge",
-          "line": 1270,
+          "line": 1311,
           "called": [
             "ActorId",
             "Amount",
@@ -7296,7 +7347,7 @@
         {
           "kind": "theorem",
           "name": "depositWithFee_budget_locality_bridge",
-          "line": 1300,
+          "line": 1341,
           "called": [
             "ActorId",
             "Amount",
@@ -7323,7 +7374,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudget_net_budget_change_bridge",
-          "line": 1332,
+          "line": 1373,
           "called": [
             "ActorId",
             "Amount",
@@ -7348,7 +7399,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudget_roundtrip_not_profitable_bridge",
-          "line": 1368,
+          "line": 1409,
           "called": [
             "ActorId",
             "Amount",
@@ -7373,7 +7424,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudgetFor_roundtrip_not_profitable_bridge",
-          "line": 1395,
+          "line": 1436,
           "called": [
             "ActorId",
             "Amount",
@@ -7398,7 +7449,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudget_mint_priced_bridge",
-          "line": 1419,
+          "line": 1460,
           "called": [
             "ActorId",
             "Amount",
@@ -7423,7 +7474,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudgetFor_mint_priced_bridge",
-          "line": 1443,
+          "line": 1484,
           "called": [
             "ActorId",
             "Amount",
@@ -7448,7 +7499,7 @@
         {
           "kind": "theorem",
           "name": "admission_locality_in_budget_bridge",
-          "line": 1465,
+          "line": 1506,
           "called": [
             "ActorId",
             "AuthorityPolicy",
@@ -7474,7 +7525,7 @@
         {
           "kind": "theorem",
           "name": "delegatedTopUp_requires_allowTopUpFrom_bridge",
-          "line": 1495,
+          "line": 1536,
           "called": [
             "ActorId",
             "Amount",
@@ -7498,7 +7549,7 @@
         {
           "kind": "theorem",
           "name": "delegatedTopUp_grants_budget_to_recipient_bridge",
-          "line": 1513,
+          "line": 1554,
           "called": [
             "ActorId",
             "Amount",
@@ -7521,7 +7572,7 @@
         {
           "kind": "theorem",
           "name": "delegatedTopUp_signer_budget_consumed_bridge",
-          "line": 1536,
+          "line": 1577,
           "called": [
             "ActorId",
             "Amount",
@@ -7544,7 +7595,7 @@
         {
           "kind": "theorem",
           "name": "delegatedTopUp_budget_locality_bridge",
-          "line": 1559,
+          "line": 1600,
           "called": [
             "ActorId",
             "Amount",
@@ -7568,7 +7619,7 @@
         {
           "kind": "theorem",
           "name": "admission_refund_consumes_budget_bridge",
-          "line": 1603,
+          "line": 1644,
           "called": [
             "ActorId",
             "AuthorityPolicy",
@@ -7595,7 +7646,7 @@
         {
           "kind": "theorem",
           "name": "admission_refund_preserves_free_tier_bridge",
-          "line": 1636,
+          "line": 1677,
           "called": [
             "ActorId",
             "AuthorityPolicy",
@@ -40953,12 +41004,12 @@
     {
       "module": "LegalKernel.Meta.Witnesses",
       "path": "LegalKernel/Meta/Witnesses.lean",
-      "declaration_count": 46,
+      "declaration_count": 51,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Meta.Witnesses",
-          "line": 46,
+          "line": 47,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -40969,7 +41020,7 @@
         {
           "kind": "def",
           "name": "tenUnits",
-          "line": 60,
+          "line": 61,
           "called": [
             "State",
             "setBalance",
@@ -40979,7 +41030,7 @@
         {
           "kind": "theorem",
           "name": "transfer_conserves_witness",
-          "line": 64,
+          "line": 65,
           "called": [
             "tenUnits",
             "transfer_conserves"
@@ -40988,7 +41039,7 @@
         {
           "kind": "def",
           "name": "sampleAction",
-          "line": 68,
+          "line": 69,
           "called": [
             "Action",
             "action_roundtrip",
@@ -40998,7 +41049,7 @@
         {
           "kind": "theorem",
           "name": "action_roundtrip_witness",
-          "line": 72,
+          "line": 73,
           "called": [
             "action_encode_injective",
             "action_roundtrip",
@@ -41008,7 +41059,7 @@
         {
           "kind": "theorem",
           "name": "action_encode_injective_witness",
-          "line": 78,
+          "line": 79,
           "called": [
             "action_encode_injective",
             "sampleAction"
@@ -41017,7 +41068,7 @@
         {
           "kind": "def",
           "name": "sampleSigned",
-          "line": 82,
+          "line": 83,
           "called": [
             "SignedAction",
             "sampleAction",
@@ -41027,7 +41078,7 @@
         {
           "kind": "theorem",
           "name": "signedAction_roundtrip_witness",
-          "line": 87,
+          "line": 88,
           "called": [
             "sampleSigned",
             "signedAction_encode_injective",
@@ -41037,7 +41088,7 @@
         {
           "kind": "theorem",
           "name": "signedAction_encode_injective_witness",
-          "line": 92,
+          "line": 93,
           "called": [
             "sampleSigned",
             "signedAction_encode_injective"
@@ -41046,19 +41097,19 @@
         {
           "kind": "def",
           "name": "keyA",
-          "line": 98,
+          "line": 99,
           "called": []
         },
         {
           "kind": "def",
           "name": "keyB",
-          "line": 100,
+          "line": 101,
           "called": []
         },
         {
           "kind": "def",
           "name": "keyC",
-          "line": 102,
+          "line": 103,
           "called": [
             "pathLess_trans"
           ]
@@ -41066,7 +41117,7 @@
         {
           "kind": "theorem",
           "name": "pathLess_trans_witness",
-          "line": 107,
+          "line": 108,
           "called": [
             "keyA",
             "keyB",
@@ -41078,7 +41129,7 @@
         {
           "kind": "theorem",
           "name": "pathLess_total_witness",
-          "line": 113,
+          "line": 114,
           "called": [
             "expandMultiProof_buildMultiProof",
             "keyA",
@@ -41089,7 +41140,7 @@
         {
           "kind": "theorem",
           "name": "expandMultiProof_buildMultiProof_witness",
-          "line": 118,
+          "line": 119,
           "called": [
             "expandMultiProof_buildMultiProof",
             "isWellFormedFor_buildMultiProof"
@@ -41098,7 +41149,7 @@
         {
           "kind": "theorem",
           "name": "isWellFormedFor_buildMultiProof_witness",
-          "line": 124,
+          "line": 125,
           "called": [
             "getCellValue_setCell_ne",
             "isWellFormedFor_buildMultiProof"
@@ -41107,7 +41158,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_setCell_ne_witness",
-          "line": 134,
+          "line": 135,
           "called": [
             "base",
             "getCellValue_setCell_ne",
@@ -41117,7 +41168,7 @@
         {
           "kind": "theorem",
           "name": "total_supply_global_witness",
-          "line": 141,
+          "line": 142,
           "called": [
             "TotalSupplyEquals",
             "base",
@@ -41133,7 +41184,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_meta_action_independent_witness",
-          "line": 151,
+          "line": 152,
           "called": [
             "ExtendedState.empty",
             "localPolicy_meta_action_independent"
@@ -41142,7 +41193,7 @@
         {
           "kind": "def",
           "name": "sampleDispute",
-          "line": 156,
+          "line": 157,
           "called": [
             "Dispute"
           ]
@@ -41150,7 +41201,7 @@
         {
           "kind": "def",
           "name": "registeredState",
-          "line": 160,
+          "line": 161,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -41160,7 +41211,7 @@
         {
           "kind": "def",
           "name": "disputeEntry",
-          "line": 164,
+          "line": 165,
           "called": [
             "fileDispute_rejects_unknown_challenger",
             "sampleDispute"
@@ -41169,7 +41220,7 @@
         {
           "kind": "theorem",
           "name": "fileDispute_rejects_unknown_challenger_witness",
-          "line": 171,
+          "line": 172,
           "called": [
             "ExtendedState.empty",
             "fileDispute_rejects_indexOutOfRange",
@@ -41180,7 +41231,7 @@
         {
           "kind": "theorem",
           "name": "fileDispute_rejects_indexOutOfRange_witness",
-          "line": 177,
+          "line": 178,
           "called": [
             "fileDispute_rejects_duplicateDispute",
             "fileDispute_rejects_indexOutOfRange",
@@ -41191,7 +41242,7 @@
         {
           "kind": "theorem",
           "name": "fileDispute_rejects_duplicateDispute_witness",
-          "line": 183,
+          "line": 184,
           "called": [
             "BalanceMap.encode_injective",
             "claimSecondaryIdx",
@@ -41204,7 +41255,7 @@
         {
           "kind": "theorem",
           "name": "balanceMap_encode_injective_witness",
-          "line": 190,
+          "line": 191,
           "called": [
             "BalanceMap.encode_injective",
             "State.encode_injective"
@@ -41213,7 +41264,7 @@
         {
           "kind": "theorem",
           "name": "state_encode_injective_witness",
-          "line": 195,
+          "line": 196,
           "called": [
             "NonceState.encode_injective",
             "State.encode_injective"
@@ -41222,7 +41273,7 @@
         {
           "kind": "theorem",
           "name": "nonceState_encode_injective_witness",
-          "line": 200,
+          "line": 201,
           "called": [
             "NonceState.encode_injective"
           ]
@@ -41230,7 +41281,7 @@
         {
           "kind": "def",
           "name": "sampleDeposit",
-          "line": 204,
+          "line": 205,
           "called": [
             "DepositRecord"
           ]
@@ -41238,7 +41289,7 @@
         {
           "kind": "theorem",
           "name": "depositRecord_encode_injective_witness",
-          "line": 208,
+          "line": 209,
           "called": [
             "sampleDeposit"
           ]
@@ -41246,7 +41297,7 @@
         {
           "kind": "def",
           "name": "sampleWithdrawal",
-          "line": 213,
+          "line": 214,
           "called": [
             "EthAddress.zero",
             "PendingWithdrawal"
@@ -41255,7 +41306,7 @@
         {
           "kind": "theorem",
           "name": "pendingWithdrawal_encode_injective_witness",
-          "line": 217,
+          "line": 218,
           "called": [
             "sampleWithdrawal"
           ]
@@ -41263,7 +41314,7 @@
         {
           "kind": "theorem",
           "name": "bridgeState_encode_injective_witness",
-          "line": 223,
+          "line": 224,
           "called": [
             "bridgeState_mirror_genesis_suffix_const"
           ]
@@ -41271,7 +41322,7 @@
         {
           "kind": "theorem",
           "name": "bridgeState_mirror_genesis_suffix_const_witness",
-          "line": 229,
+          "line": 230,
           "called": [
             "bridgeState_commit_extends_v1_2",
             "bridgeState_mirror_genesis_suffix_const"
@@ -41280,7 +41331,7 @@
         {
           "kind": "theorem",
           "name": "bridgeState_commit_extends_v1_2_witness",
-          "line": 235,
+          "line": 236,
           "called": [
             "bridgeState_commit_extends_v1_2",
             "verifyProof_complete"
@@ -41289,7 +41340,7 @@
         {
           "kind": "theorem",
           "name": "verifyProof_complete_witness",
-          "line": 241,
+          "line": 242,
           "called": [
             "canonicalSiblings_walks_to_root",
             "sampleWithdrawal",
@@ -41299,7 +41350,7 @@
         {
           "kind": "theorem",
           "name": "canonicalSiblings_walks_to_root_witness",
-          "line": 248,
+          "line": 249,
           "called": [
             "BitsDistinctBelow",
             "canonicalSiblings_walks_to_root",
@@ -41309,7 +41360,7 @@
         {
           "kind": "theorem",
           "name": "smtRootListAux_perm_witness",
-          "line": 255,
+          "line": 256,
           "called": [
             "getCellValue_setCell_getCellValue",
             "smtRootListAux_perm"
@@ -41318,7 +41369,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_setCell_getCellValue_witness",
-          "line": 260,
+          "line": 261,
           "called": [
             "ExtendedState.empty",
             "adjacent_divBelow_ne",
@@ -41328,7 +41379,7 @@
         {
           "kind": "theorem",
           "name": "adjacent_divBelow_ne_witness",
-          "line": 272,
+          "line": 273,
           "called": [
             "adjacent_divBelow_ne",
             "keyA",
@@ -41340,7 +41391,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_key_congr_witness",
-          "line": 277,
+          "line": 278,
           "called": [
             "multiSiblings_key_congr",
             "plannedBalances_alias_consistent"
@@ -41349,7 +41400,7 @@
         {
           "kind": "theorem",
           "name": "plannedBalances_alias_consistent_witness",
-          "line": 282,
+          "line": 283,
           "called": [
             "plannedBalances_alias_consistent",
             "transfer"
@@ -41358,7 +41409,7 @@
         {
           "kind": "def",
           "name": "sampleClaim",
-          "line": 287,
+          "line": 288,
           "called": [
             "Claim"
           ]
@@ -41366,7 +41417,7 @@
         {
           "kind": "def",
           "name": "sampleGame",
-          "line": 290,
+          "line": 291,
           "called": [
             "GameState",
             "actionsRoot",
@@ -41380,7 +41431,7 @@
         {
           "kind": "theorem",
           "name": "range_halves_on_response_agree_witness",
-          "line": 299,
+          "line": 300,
           "called": [
             "range_halves_on_response_agree",
             "range_halves_on_response_disagree",
@@ -41391,12 +41442,72 @@
         {
           "kind": "theorem",
           "name": "range_halves_on_response_disagree_witness",
-          "line": 305,
+          "line": 306,
           "called": [
-            "LegalKernel.Meta.Witnesses",
             "range_halves_on_response_disagree",
             "sampleClaim",
             "sampleGame"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "emptyBalancesBounded",
+          "line": 312,
+          "called": [
+            "BalancesBounded",
+            "ExtendedState.empty",
+            "balancesBounded_apply_impl",
+            "balancesBounded_genesis"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "balancesBounded_apply_impl_witness",
+          "line": 317,
+          "called": [
+            "balancesBounded_apply_impl",
+            "emptyBalancesBounded",
+            "genesisState",
+            "mint"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "mintedState",
+          "line": 322,
+          "called": [
+            "Action.toTransition",
+            "ExtendedState",
+            "ExtendedState.empty",
+            "base",
+            "genesisState",
+            "mint"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "mintedBalancesBounded",
+          "line": 327,
+          "called": [
+            "BalancesBounded",
+            "balancesBounded_apply_impl",
+            "canonicalBounds_base_amt_of_reachable",
+            "emptyBalancesBounded",
+            "genesisState",
+            "mint",
+            "mintedState"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "canonicalBounds_base_amt_of_reachable_witness",
+          "line": 332,
+          "called": [
+            "AuthorityPolicy.unrestricted",
+            "LegalKernel.Meta.Witnesses",
+            "canonicalBounds_base_amt_of_reachable",
+            "mintedBalancesBounded",
+            "mintedState"
           ]
         }
       ]
@@ -43396,6 +43507,310 @@
             "extractEvents",
             "hashEncodable",
             "runtimeStep"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Runtime.Reachable",
+      "path": "LegalKernel/Runtime/Reachable.lean",
+      "declaration_count": 21,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 45,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Runtime",
+          "line": 46,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.FaultProof"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runtimeStep_base_eq_apply_certified",
+          "line": 62,
+          "called": [
+            "BridgeAdmissibleWith",
+            "ExtendedState",
+            "RuntimeConfig",
+            "SignedAction",
+            "apply_bridge_admissible_with_base",
+            "apply_bridge_admissible_with_budget_base_bridge_eq",
+            "apply_certified",
+            "apply_certified_eq_step_impl",
+            "base",
+            "cfg",
+            "es",
+            "runtimeStep",
+            "runtimeStep_ok_iff"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "offBudget",
+          "line": 78,
+          "called": [
+            "ExtendedState",
+            "es"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "AgreeOffBudget",
+          "line": 83,
+          "called": [
+            "ExtendedState",
+            "es",
+            "offBudget"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "AgreeOffBudget.refl",
+          "line": 87,
+          "called": [
+            "AgreeOffBudget",
+            "ExtendedState",
+            "es"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "AgreeOffBudget.symm",
+          "line": 90,
+          "called": [
+            "AgreeOffBudget",
+            "ExtendedState",
+            "es"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "AgreeOffBudget.trans",
+          "line": 94,
+          "called": [
+            "AgreeOffBudget",
+            "ExtendedState",
+            "es"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "agreeOffBudget_effectiveState",
+          "line": 99,
+          "called": [
+            "AgreeOffBudget",
+            "ExtendedState",
+            "RuntimeConfig",
+            "cfg",
+            "es"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "bridgeAdmissibleWith_iff_offBudget",
+          "line": 105,
+          "called": [
+            "AuthorityPolicy",
+            "BridgeAdmissibleWith",
+            "ExtendedState",
+            "PublicKey",
+            "Signature",
+            "SignedAction",
+            "es",
+            "offBudget"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "bridgeAdmissibleWith_congr_agreeOffBudget",
+          "line": 113,
+          "called": [
+            "AgreeOffBudget",
+            "AuthorityPolicy",
+            "BridgeAdmissibleWith",
+            "ExtendedState",
+            "PublicKey",
+            "Signature",
+            "SignedAction",
+            "bridgeAdmissibleWith_iff_offBudget",
+            "es",
+            "offBudget"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "offBudget_apply_bridge_admissible_with",
+          "line": 124,
+          "called": [
+            "AuthorityPolicy",
+            "BridgeAdmissibleWith",
+            "ExtendedState",
+            "PublicKey",
+            "Signature",
+            "SignedAction",
+            "apply_bridge_admissible_with",
+            "bridgeAdmissibleWith_iff_offBudget",
+            "es",
+            "offBudget"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "apply_bridge_admissible_with_congr_state",
+          "line": 134,
+          "called": [
+            "AuthorityPolicy",
+            "BridgeAdmissibleWith",
+            "ExtendedState",
+            "PublicKey",
+            "Signature",
+            "SignedAction",
+            "apply_bridge_admissible_with",
+            "es"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "apply_bridge_admissible_with_agreeOffBudget",
+          "line": 148,
+          "called": [
+            "AgreeOffBudget",
+            "AuthorityPolicy",
+            "BridgeAdmissibleWith",
+            "ExtendedState",
+            "PublicKey",
+            "Signature",
+            "SignedAction",
+            "apply_bridge_admissible_with",
+            "apply_bridge_admissible_with_congr_state",
+            "es",
+            "offBudget_apply_bridge_admissible_with"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "RuntimeReachable",
+          "line": 164,
+          "called": [
+            "ExtendedState",
+            "ReplayPoint",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "runtimeStep",
+            "step"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runtime_trace_reachable",
+          "line": 177,
+          "called": [
+            "ReplayPoint",
+            "RuntimeConfig",
+            "RuntimeReachable",
+            "SignedAction",
+            "cfg",
+            "runtimeFold",
+            "step"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runtimeStep_agreeOffBudget",
+          "line": 192,
+          "called": [
+            "AgreeOffBudget",
+            "BridgeAdmissibleWith",
+            "ExtendedState",
+            "RuntimeConfig",
+            "SignedAction",
+            "apply_bridge_admissible_with",
+            "apply_bridge_admissible_with_budget_eq_with_epochBudgets",
+            "cfg",
+            "es",
+            "runtimeStep",
+            "runtimeStep_ok_iff"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "admissibleReachable_of_runtimeReachable_from",
+          "line": 213,
+          "called": [
+            "AdmissibleReachable",
+            "AgreeOffBudget",
+            "BridgeAdmissibleWith",
+            "ExtendedState",
+            "ReplayPoint",
+            "RuntimeConfig",
+            "RuntimeReachable",
+            "agreeOffBudget_effectiveState",
+            "apply_bridge_admissible_with",
+            "apply_bridge_admissible_with_agreeOffBudget",
+            "bridgeAdmissibleWith_congr_agreeOffBudget",
+            "cfg",
+            "es",
+            "runtimeStep_agreeOffBudget",
+            "step"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "admissibleReachable_of_runtimeReachable",
+          "line": 237,
+          "called": [
+            "AdmissibleReachable",
+            "AgreeOffBudget",
+            "ReplayPoint",
+            "RuntimeConfig",
+            "RuntimeReachable",
+            "admissibleReachable_of_runtimeReachable_from",
+            "cfg",
+            "es"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "reachable_base_of_runtimeReachable",
+          "line": 251,
+          "called": [
+            "Reachable",
+            "Reachable.trans",
+            "ReplayPoint",
+            "RuntimeConfig",
+            "RuntimeReachable",
+            "apply_certified_eq_step_impl",
+            "cfg",
+            "runtimeStep_base_eq_apply_certified",
+            "step"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "balancesBounded_of_runtimeReachable",
+          "line": 272,
+          "called": [
+            "BalancesBounded",
+            "LegalKernel",
+            "ReplayPoint",
+            "Runtime",
+            "RuntimeConfig",
+            "RuntimeReachable",
+            "admissibleReachable_of_runtimeReachable",
+            "balancesBounded_of_admissibleReachable",
+            "base",
+            "cfg",
+            "es",
+            "offBudget"
           ]
         }
       ]
@@ -72566,6 +72981,144 @@
       ]
     },
     {
+      "module": "LegalKernel.Test.Runtime.Reachable",
+      "path": "LegalKernel/Test/Runtime/Reachable.lean",
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Runtime",
+          "line": 26,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "ReachableTests",
+          "line": 27,
+          "called": [
+            "LegalKernel",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.Runtime",
+            "LegalKernel.Test"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "cfg",
+          "line": 38,
+          "called": [
+            "RuntimeConfig",
+            "deploymentId",
+            "mockVerify",
+            "policy",
+            "testDeploymentId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "certifiedTransfer",
+          "line": 43,
+          "called": [
+            "Action.toTransition",
+            "BridgeAdmissibleWith",
+            "TestCase",
+            "apply_certified",
+            "assert",
+            "assertEq",
+            "base",
+            "cfg",
+            "es0",
+            "hashEncodable",
+            "mkSignedAction",
+            "runtimeStep",
+            "transfer"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "budgetLegOnly",
+          "line": 68,
+          "called": [
+            "BridgeAdmissibleWith",
+            "TestCase",
+            "apply_bridge_admissible_with",
+            "assert",
+            "assertEq",
+            "cfg",
+            "es0_oneShot",
+            "hashEncodable",
+            "mkSignedAction",
+            "offBudget",
+            "runtimeStep",
+            "transfer"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "apiPins",
+          "line": 92,
+          "called": [
+            "Action.toTransition",
+            "AgreeOffBudget",
+            "AgreeOffBudget.refl",
+            "AgreeOffBudget.symm",
+            "AgreeOffBudget.trans",
+            "AuthorityPolicy",
+            "BridgeAdmissibleWith",
+            "BudgetPricing",
+            "CertifiedTransition",
+            "ExtendedState",
+            "PublicKey",
+            "Reachable",
+            "ReplayPoint",
+            "RuntimeConfig",
+            "RuntimeReachable",
+            "Signature",
+            "SignedAction",
+            "TestCase",
+            "admissibleReachable_of_runtimeReachable",
+            "admissibleReachable_of_runtimeReachable_from",
+            "agreeOffBudget_effectiveState",
+            "apply_bridge_admissible_with",
+            "apply_bridge_admissible_with_agreeOffBudget",
+            "apply_bridge_admissible_with_budget",
+            "apply_bridge_admissible_with_budget_eq_with_epochBudgets",
+            "apply_bridge_admissible_with_congr_state",
+            "apply_certified",
+            "balancesBounded_of_runtimeReachable",
+            "base",
+            "bridgeAdmissibleWith_congr_agreeOffBudget",
+            "bridgeAdmissibleWith_iff_offBudget",
+            "cfg",
+            "es",
+            "offBudget",
+            "offBudget_apply_bridge_admissible_with",
+            "pricing",
+            "reachable_base_of_runtimeReachable",
+            "runtimeFold",
+            "runtimeStep",
+            "runtimeStep_agreeOffBudget",
+            "runtimeStep_base_eq_apply_certified",
+            "runtime_trace_reachable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 188,
+          "called": [
+            "LegalKernel.Test.Runtime",
+            "ReachableTests",
+            "TestCase",
+            "apiPins",
+            "budgetLegOnly",
+            "certifiedTransfer"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Test.Runtime.Replay",
       "path": "LegalKernel/Test/Runtime/Replay.lean",
       "declaration_count": 16,
@@ -79537,7 +80090,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 244,
+          "line": 245,
           "called": [
             "failed",
             "runAll"
