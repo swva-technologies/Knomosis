@@ -820,33 +820,32 @@ contract DeploySepolia is Script {
         );
         require(address(stake) == predS, "stake prediction mismatch");
 
-        address ammMultisig = address(0);
         if (functionalAmm) {
             KnomosisAmmDisasterRecoveryMultisig m = new KnomosisAmmDisasterRecoveryMultisig(
                 predB, cfg.ammMultisigSigners, cfg.ammMultisigThreshold
             );
             require(address(m) == predM, "multisig prediction mismatch");
-            ammMultisig = address(m);
+            d.ammMultisig = address(m);
         }
 
         // BF.3: the two BOLD roles, each an M-of-N role multisig confined to
         // its own bridge functions.
-        address boldBreakerMultisig = address(0);
-        address boldAdminMultisig = address(0);
         if (boldEnabled) {
             bytes4[] memory breakerSel = new bytes4[](2);
             breakerSel[0] = KnomosisBridge.closeBoldCircuit.selector;
             breakerSel[1] = KnomosisBridge.openBoldCircuit.selector;
-            boldBreakerMultisig = _deployRoleMultisig(
+            d.boldBreakerMultisig = _deployRoleMultisig(
                 address(bridge), breakerSel, cfg.boldBreaker, predBoldBreaker, "BOLD breaker"
             );
             bytes4[] memory adminSel = new bytes4[](1);
             adminSel[0] = KnomosisBridge.setBoldTvlCap.selector;
-            boldAdminMultisig = _deployRoleMultisig(
+            d.boldAdminMultisig = _deployRoleMultisig(
                 address(bridge), adminSel, cfg.boldAdmin, predBoldAdmin, "BOLD admin"
             );
-            require(bridge.boldCircuitBreaker() == boldBreakerMultisig, "bridge BOLD breaker mismatch");
-            require(bridge.boldAdmin() == boldAdminMultisig, "bridge BOLD admin mismatch");
+            require(
+                bridge.boldCircuitBreaker() == d.boldBreakerMultisig, "bridge BOLD breaker mismatch"
+            );
+            require(bridge.boldAdmin() == d.boldAdminMultisig, "bridge BOLD admin mismatch");
         }
 
         // Post-deploy invariants (the bidirectional-reference symmetry the
@@ -920,11 +919,11 @@ contract DeploySepolia is Script {
         bytes4[] memory subSel = new bytes4[](2);
         subSel[0] = KnomosisStateRootSubmission.haltSubmissions.selector;
         subSel[1] = KnomosisStateRootSubmission.resumeSubmissions.selector;
-        address submissionBreakerMultisig = _deployRoleMultisig(
+        d.submissionBreakerMultisig = _deployRoleMultisig(
             address(submission), subSel, cfg.submissionBreaker, predSubBreaker, "submission breaker"
         );
         require(
-            submission.submissionBreaker() == submissionBreakerMultisig,
+            submission.submissionBreaker() == d.submissionBreakerMultisig,
             "submission breaker mismatch"
         );
         require(
@@ -940,22 +939,16 @@ contract DeploySepolia is Script {
 
         vm.stopBroadcast();
 
-        d = Deployed({
-            registry: address(registry),
-            bridge: address(bridge),
-            disputeVerifier: address(verifier),
-            sequencerStake: address(stake),
-            ammMultisig: ammMultisig,
-            boldBreakerMultisig: boldBreakerMultisig,
-            boldAdminMultisig: boldAdminMultisig,
-            submissionBreakerMultisig: submissionBreakerMultisig,
-            stepVM: address(stepVM),
-            stateRootSubmission: address(submission),
-            disputeVerifierV2: address(verifierV2),
-            faultProofGame: address(game),
-            deploymentId: deploymentId,
-            boldEnabled: boldEnabled
-        });
+        d.registry = address(registry);
+        d.bridge = address(bridge);
+        d.disputeVerifier = address(verifier);
+        d.sequencerStake = address(stake);
+        d.stepVM = address(stepVM);
+        d.stateRootSubmission = address(submission);
+        d.disputeVerifierV2 = address(verifierV2);
+        d.faultProofGame = address(game);
+        d.deploymentId = deploymentId;
+        d.boldEnabled = boldEnabled;
 
         _logSummary(d);
         _writeManifest(cfg, d);

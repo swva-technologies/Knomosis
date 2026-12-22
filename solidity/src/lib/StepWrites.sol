@@ -84,19 +84,28 @@ library StepWrites {
     /* Decoding                                                   */
     /* ---------------------------------------------------------- */
 
-    /// @dev Read one CBE uint at `offset`.  Reverts on a wrong tag or
-    ///      a short buffer rather than reading past the end.
+    /// @dev The 32 bytes from `offset` on, least significant first.
+    function _readLittleEndian(bytes memory data, uint256 offset)
+        private
+        pure
+        returns (uint256)
+    {
+        uint256 word;
+        assembly ("memory-safe") {
+            word := mload(add(add(data, 0x20), offset))
+        }
+        return SmtMultiVerifier.reverseBytes(word);
+    }
+
+    /// @dev Read one CBE uint at `offset`.  Reverts on a wrong tag; the
+    ///      caller has checked the length of the whole value.
     function _readUint(bytes memory data, uint256 offset)
         private
         pure
         returns (uint256 v)
     {
-        if (data.length < offset + CBE_UINT_LEN) revert MalformedCellValue();
         if (uint8(data[offset]) != CBEEncode.CBE_TAG_UINT) revert MalformedCellValue();
-        // Little-endian, matching `CBEEncode` and `CBEDecode.readUint64LE`.
-        for (uint256 i = 0; i < 8; i++) {
-            v |= uint256(uint8(data[offset + 1 + i])) << (8 * i);
-        }
+        return uint64(_readLittleEndian(data, offset + 1));
     }
 
     /// @notice Decode a nonce cell.
@@ -119,11 +128,8 @@ library StepWrites {
         pure
         returns (uint256 v)
     {
-        if (data.length < offset + CBE_AMOUNT_LEN) revert MalformedCellValue();
         if (uint8(data[offset]) != CBEEncode.CBE_TAG_AMOUNT) revert MalformedCellValue();
-        for (uint256 i = 0; i < 32; i++) {
-            v |= uint256(uint8(data[offset + 1 + i])) << (8 * i);
-        }
+        return _readLittleEndian(data, offset + 1);
     }
 
     /// @notice Decode a balance cell.
@@ -150,18 +156,15 @@ library StepWrites {
     ///         `actionFieldsForL1`; a caller passing the wrong one
     ///         still decodes to a plausible number, which is why the
     ///         offsets are pinned by `writeSetGoldens` over the ACTUAL
-    ///         field bytes rather than reasoned about.
+    ///         field bytes rather than reasoned about.  `deriveWriteSet`
+    ///         has checked that the fields are long enough for their
+    ///         kind.
     function readFieldUint(bytes calldata fields, uint256 offset, uint256 width)
         internal
         pure
-        returns (uint256 v)
+        returns (uint256)
     {
-        if (fields.length < offset + width) {
-            revert ActionFieldsTooShort(0, fields.length);
-        }
-        for (uint256 i = 0; i < width; i++) {
-            v = (v << 8) | uint256(uint8(fields[offset + i]));
-        }
+        return uint256(bytes32(fields[offset:offset + width])) >> (256 - 8 * width);
     }
 
     /// @notice Decode an epoch-budget cell: two uints in sequence.
@@ -316,22 +319,6 @@ library StepWrites {
             }));
         }
         return (false, b);
-    }
-
-    /// @notice The extra consume a refund claim carries.
-    ///         Mirrors `Authority.refundConsumeExtra`.
-    /// @dev    `claimBudgetRefund` burns the budget units it is
-    ///         cashing out, on top of the action cost, which is what
-    ///         stops a refund from being a free round trip.
-    /// @param  actionKind the frozen dispatcher index.
-    /// @param  budgetUnits the claim's unit count (0 for other kinds).
-    function refundConsumeExtra(uint8 actionKind, uint256 budgetUnits)
-        internal
-        pure
-        returns (uint256)
-    {
-        // 22 = claimBudgetRefund.
-        return actionKind == 22 ? budgetUnits : 0;
     }
 
     /// @notice The grant's effect on ONE actor's budget.
@@ -798,22 +785,6 @@ library StepWrites {
     ///      cell.  That also makes them the cells an L1 ignoring its
     ///      declared writes is most obviously wrong about.
 
-    /// @notice `replaceKey` / `registerIdentity`'s registry write.
-    /// @dev    Routed through the CBE byte-string encoder, NOT emitted
-    ///         raw.  `PublicKey` is a bare byte array and
-    ///         `registerIdentity` accepts any value, so a registration
-    ///         with the EMPTY key would otherwise read exactly like an
-    ///         absent one — and registration is an admissibility gate,
-    ///         so those are different states.  The 9-byte head is
-    ///         present even for a zero-length payload.
-    function deriveRegistryCellValue(bytes memory key)
-        internal
-        pure
-        returns (bytes memory)
-    {
-        return CBEEncode.bytesValue(key);
-    }
-
     /// @notice `declareLocalPolicy`'s local-policy write: the action
     ///         fields, VERBATIM.
     ///
@@ -844,15 +815,14 @@ library StepWrites {
     /// @dev    The key is the fields' TAIL, after the 8-byte actor id
     ///         (`registry_key_is_action_fields_tail`), so this is
     ///         `CBEEncode.bytesValue` over a calldata slice — no key
-    ///         encoder either.
+    ///         encoder either.  The byte-string head keeps a
+    ///         registration with the empty key distinct from an absent
+    ///         one.
     function deriveRegistryFromFields(bytes calldata actionFields)
         internal
         pure
         returns (bytes memory)
     {
-        if (actionFields.length < 8) {
-            revert ActionFieldsTooShort(0, actionFields.length);
-        }
         return CBEEncode.bytesValue(actionFields[8:]);
     }
 
@@ -988,11 +958,9 @@ library StepWrites {
     function _fieldUint64(bytes calldata fields, uint256 offset)
         private
         pure
-        returns (uint64 v)
+        returns (uint64)
     {
-        for (uint256 i = 0; i < 8; i++) {
-            v = (v << 8) | uint64(uint8(fields[offset + i]));
-        }
+        return uint64(bytes8(fields[offset:offset + 8]));
     }
 
     /// @dev The nonce + epoch-budget pair every action writes, appended
@@ -1071,7 +1039,7 @@ library StepWrites {
             // depositId sits AFTER the 32-byte amount, at 48.
             out[3] = Cell({kind: 4, keyA: _fieldUint64(fields, 48), keyB: 0});
         } else if (actionKind == 14) {                  // withdraw
-            _need(actionKind, fields, 48);
+            _need(actionKind, fields, 68);
             out = new Cell[](5);
             out[0] = Cell({
                 kind: 0, keyA: _fieldUint64(fields, 0), keyB: _fieldUint64(fields, 8)});

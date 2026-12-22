@@ -128,9 +128,6 @@ contract KnomosisStepVMRoot {
     ///         position where only a write set cell can appear.
     error WriteSetMismatch(uint256 index);
 
-    /// @notice The frontier exceeds `MAX_CELL_OPENINGS`.
-    error TooManyCellOpenings(uint256 count);
-
     /// @notice A cell the step's frontier requires is not opened.
     /// @param  index the write-set position, or `type(uint256).max`
     ///         for the budget-policy cell.
@@ -244,13 +241,6 @@ contract KnomosisStepVMRoot {
         OpenedCell[] calldata opened,
         SmtMultiVerifier.Proof calldata proof
     ) external pure returns (bytes32 postStateRoot) {
-        if (opened.length > MAX_CELL_OPENINGS) {
-            revert TooManyCellOpenings(opened.length);
-        }
-        if (!StepWrites.isAdjudicable(actionKind)) {
-            revert StepWrites.ActionNotAdjudicable(actionKind);
-        }
-
         // 1. The write set, re-derived.  `nextWdIdPre` comes from the
         //    bundle for the same reason as in the chained path — it
         //    names WHICH pending cell `withdraw` writes — and a lie
@@ -392,10 +382,12 @@ contract KnomosisStepVMRoot {
         leaves = new SmtMultiVerifier.Cell[](m);
         bytes memory policyValue =
             _openedValue(opened, CELL_BUDGET_POLICY, 0, 0);
-        StepPlan.Plan memory plan =
-            _planMulti(actionKind, actionFields, signer, cells, opened);
+        StepPlan.Plan memory plan;
+        (plan.grants, plan.grantRecipient, plan.grantAmount, plan.refundExtra) =
+            StepPlan.planGrant(actionKind, actionFields, signer);
         bool fits = _writesFit(
             actionKind, actionFields, l2LogIndex, opened, policyValue, plan);
+        if (fits) _planMulti(plan, actionKind, actionFields, signer, cells, opened);
 
         for (uint256 i = 0; i < m; i++) {
             uint8 kind = opened[i].cellKind;
@@ -429,6 +421,10 @@ contract KnomosisStepVMRoot {
         bytes memory policyValue,
         StepPlan.Plan memory plan
     ) private pure returns (bool) {
+        // Read first, so that a malformed policy is refused whatever the
+        // action is.
+        StepWrites.BudgetPolicy memory policy =
+            StepWrites.budgetPolicyAt(policyValue, l2LogIndex);
         // replaceKey, registerIdentity: an actor id, then the key.
         if (actionKind == 4 || actionKind == 12) {
             return actionFields.length == 8 + COMPRESSED_KEY_SIZE;
@@ -438,13 +434,13 @@ contract KnomosisStepVMRoot {
         }
         if (!plan.grants) return true;
         return StepWrites.currentBudget(
-            StepWrites.budgetPolicyAt(policyValue, l2LogIndex),
+            policy,
             StepWrites.decodeActorBudget(
                 _openedValue(opened, CELL_EPOCH_BUDGET, plan.grantRecipient, 0))
         ) + plan.grantAmount <= type(uint64).max;
     }
 
-    /// @dev The per-variant plan, over PRE-STATE balance values read BY
+    /// @dev The plan's balances, over PRE-STATE balance values read BY
     ///      CELL.  Positions 0..3 of the WRITE SET are the balance
     ///      cells the plan's four slots belong to — position 3 exists
     ///      only for `reserveSwap` (kind 25), the four-balance-cell
@@ -452,12 +448,13 @@ contract KnomosisStepVMRoot {
     ///      three-leg split (kind 19, Workstream SB); every other
     ///      kind's plan is the familiar pair plus pass-through.
     function _planMulti(
+        StepPlan.Plan memory plan,
         uint8 actionKind,
         bytes calldata actionFields,
         uint64 signer,
         StepWrites.Cell[] memory cells,
         OpenedCell[] calldata opened
-    ) private pure returns (StepPlan.Plan memory plan) {
+    ) private pure {
         uint256 pre0 = _balancePreAt(cells, opened, 0);
         uint256 pre1 = _balancePreAt(cells, opened, 1);
         uint256 pre2 = _balancePreAt(cells, opened, 2);
@@ -465,8 +462,6 @@ contract KnomosisStepVMRoot {
         (plan.newBal0, plan.newBal1, plan.newBal2, plan.newBal3) =
             StepPlan.planBalances4(
                 actionKind, actionFields, signer, pre0, pre1, pre2, pre3);
-        (plan.grants, plan.grantRecipient, plan.grantAmount, plan.refundExtra) =
-            StepPlan.planGrant(actionKind, actionFields, signer);
     }
 
     /// @dev Write-set position `i`'s proven pre-value when it is a
@@ -555,12 +550,7 @@ contract KnomosisStepVMRoot {
         }
         if (kind == CELL_BRIDGE_PENDING) {
             // withdraw: r @0, sender @8, amount @16 (32), then the
-            // 20-byte L1 address at @48 — the address moved with the
-            // amount, so the length floor moves from 52 to 68.
-            if (actionFields.length < 68) {
-                revert StepWrites.ActionFieldsTooShort(
-                    actionKind, actionFields.length);
-            }
+            // 20-byte L1 address at @48.
             // The withdrawal id is the CELL KEY.  It is the
             // verifier's own — `deriveWriteSet` builds this cell from
             // the proven `.bridgeNextWdId` value, and the frontier is

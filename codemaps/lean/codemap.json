@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "cae8d9fc9973aa8ba1182544b381b4b38d2e2dade3aad628d001e3b03817a481"
+    "source_digest": "be03f0ec06a98b9a9bd6ff697027ef47aaea03a84e3378b7ef082da19c19af30"
   },
   "summary": {
     "module_count": 388,
-    "declaration_count": 6348
+    "declaration_count": 6350
   },
   "modules": [
     {
@@ -64375,6 +64375,7 @@
             "distributeOthers",
             "es",
             "freezeResource",
+            "full",
             "gasPoolActor",
             "genActor",
             "genAmountFor",
@@ -64403,7 +64404,7 @@
         {
           "kind": "structure",
           "name": "GenCase",
-          "line": 286,
+          "line": 293,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -64413,7 +64414,7 @@
         {
           "kind": "def",
           "name": "genConfig",
-          "line": 295,
+          "line": 302,
           "called": [
             "RuntimeConfig",
             "deploymentId",
@@ -64427,7 +64428,7 @@
         {
           "kind": "def",
           "name": "preferredSigner",
-          "line": 303,
+          "line": 310,
           "called": [
             "ActorId",
             "Gen",
@@ -64439,7 +64440,7 @@
         {
           "kind": "def",
           "name": "genCase",
-          "line": 310,
+          "line": 317,
           "called": [
             "Gen",
             "GenCase",
@@ -64459,7 +64460,7 @@
         {
           "kind": "def",
           "name": "genCases",
-          "line": 323,
+          "line": 330,
           "called": [
             "GenCase",
             "genCase",
@@ -64470,7 +64471,7 @@
         {
           "kind": "inductive",
           "name": "StepVerdict",
-          "line": 333,
+          "line": 340,
           "called": [
             "accepted"
           ]
@@ -64478,7 +64479,7 @@
         {
           "kind": "def",
           "name": "GenCase.verdict",
-          "line": 343,
+          "line": 350,
           "called": [
             "GenCase",
             "StepVerdict",
@@ -64490,7 +64491,7 @@
         {
           "kind": "def",
           "name": "GenCase.effective",
-          "line": 350,
+          "line": 357,
           "called": [
             "ExtendedState",
             "GenCase"
@@ -64499,7 +64500,7 @@
         {
           "kind": "def",
           "name": "GenCase.preHolds",
-          "line": 354,
+          "line": 361,
           "called": [
             "GenCase"
           ]
@@ -64507,7 +64508,7 @@
         {
           "kind": "def",
           "name": "GenCase.crossing",
-          "line": 359,
+          "line": 366,
           "called": [
             "GenCase",
             "widthGate"
@@ -64516,7 +64517,7 @@
         {
           "kind": "def",
           "name": "GenCase.frontier",
-          "line": 363,
+          "line": 370,
           "called": [
             "CellTag",
             "GenCase",
@@ -64527,7 +64528,7 @@
         {
           "kind": "def",
           "name": "GenCase.presentAbsent",
-          "line": 367,
+          "line": 374,
           "called": [
             "GenCase",
             "hashBytes",
@@ -64538,7 +64539,7 @@
         {
           "kind": "def",
           "name": "GenCase.duplicateCells",
-          "line": 373,
+          "line": 380,
           "called": [
             "GenCase",
             "verifierWriteCells"
@@ -64547,7 +64548,7 @@
         {
           "kind": "def",
           "name": "GenCase.epochBoundary",
-          "line": 378,
+          "line": 385,
           "called": [
             "GenCase",
             "LegalKernel.Test.Gen"
@@ -64768,12 +64769,12 @@
     {
       "module": "LegalKernel.Test.Gen.StepCorpus",
       "path": "LegalKernel/Test/Gen/StepCorpus.lean",
-      "declaration_count": 19,
+      "declaration_count": 21,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Gen.StepCorpus",
-          "line": 34,
+          "line": 36,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -64789,7 +64790,7 @@
         {
           "kind": "inductive",
           "name": "Abi",
-          "line": 48,
+          "line": 50,
           "called": [
             "bytes",
             "word"
@@ -64798,7 +64799,7 @@
         {
           "kind": "def",
           "name": "Abi.nat",
-          "line": 59,
+          "line": 61,
           "called": [
             "Abi",
             "uint256BE",
@@ -64808,7 +64809,7 @@
         {
           "kind": "def",
           "name": "Abi.isDynamic",
-          "line": 62,
+          "line": 64,
           "called": [
             "Abi",
             "word"
@@ -64817,7 +64818,7 @@
         {
           "kind": "def",
           "name": "Abi.encode",
-          "line": 70,
+          "line": 72,
           "called": [
             "Abi",
             "bytes",
@@ -64829,7 +64830,7 @@
         {
           "kind": "def",
           "name": "encodeSeq",
-          "line": 77,
+          "line": 79,
           "called": [
             "Abi",
             "uint256BE"
@@ -64838,13 +64839,13 @@
         {
           "kind": "inductive",
           "name": "Mutation",
-          "line": 92,
+          "line": 94,
           "called": []
         },
         {
           "kind": "def",
           "name": "mutations",
-          "line": 124,
+          "line": 134,
           "called": [
             "Mutation"
           ]
@@ -64852,7 +64853,7 @@
         {
           "kind": "def",
           "name": "forgeBytes",
-          "line": 130,
+          "line": 141,
           "called": [
             "Gen",
             "below",
@@ -64861,8 +64862,19 @@
         },
         {
           "kind": "def",
+          "name": "damageBytes",
+          "line": 150,
+          "called": [
+            "Gen",
+            "below",
+            "forgeBytes",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "openCells",
-          "line": 136,
+          "line": 162,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -64877,7 +64889,7 @@
         {
           "kind": "def",
           "name": "genOtherCell",
-          "line": 140,
+          "line": 166,
           "called": [
             "CellTag",
             "Gen",
@@ -64887,7 +64899,7 @@
         {
           "kind": "def",
           "name": "Mutation.apply",
-          "line": 145,
+          "line": 171,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -64897,6 +64909,7 @@
             "below",
             "canonicalAbsentValue",
             "cells",
+            "damageBytes",
             "empty",
             "es",
             "forgeBytes",
@@ -64905,29 +64918,43 @@
             "hashBytes",
             "openCells",
             "pick",
+            "smtCellKey",
             "uint256BE"
           ]
         },
         {
           "kind": "structure",
           "name": "Attempt",
-          "line": 202,
+          "line": 240,
           "called": [
             "MultiBundle",
             "Mutation",
             "StateCommit",
+            "fields",
             "shape"
           ]
         },
         {
           "kind": "def",
+          "name": "fieldKinds",
+          "line": 254,
+          "called": []
+        },
+        {
+          "kind": "def",
           "name": "attempts",
-          "line": 211,
+          "line": 259,
           "called": [
             "Attempt",
             "Gen",
             "GenCase",
+            "actionFieldsForL1",
+            "below",
             "commitExtendedState",
+            "fieldKinds",
+            "fields",
+            "hashBytes",
+            "openedAt",
             "shape",
             "stepMultiBundle",
             "verifierPostRootMulti"
@@ -64936,7 +64963,7 @@
         {
           "kind": "def",
           "name": "proofAbi",
-          "line": 220,
+          "line": 279,
           "called": [
             "Abi",
             "SmtMultiProof",
@@ -64947,7 +64974,7 @@
         {
           "kind": "def",
           "name": "attemptAbi",
-          "line": 225,
+          "line": 284,
           "called": [
             "Abi",
             "Attempt",
@@ -64962,25 +64989,21 @@
         {
           "kind": "def",
           "name": "caseLine",
-          "line": 236,
+          "line": 297,
           "called": [
             "Attempt",
             "GenCase",
-            "actionFieldsForL1",
             "actionKindByte",
             "attemptAbi",
-            "bytes",
-            "commitExtendedState",
             "encode",
             "hexFromBytes",
-            "uint256BE",
-            "word"
+            "uint256BE"
           ]
         },
         {
           "kind": "def",
           "name": "write",
-          "line": 248,
+          "line": 307,
           "called": [
             "Gen",
             "Rng.ofSeed",
@@ -64994,7 +65017,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 263,
+          "line": 322,
           "called": [
             "FaultProofAdjudicable",
             "LegalKernel.Test.Gen.StepCorpus",

@@ -349,7 +349,7 @@ cell.
 `Encodable Nat` is total and truncating, so a stored balance at or
 above `2^64` encodes as its residue and the published root goes blind
 to it — the C-3 shape.  The Solidity mirror does not truncate: it
-REVERTS (`CBEEncode._leBytes` → `CBEValueTooWide`).  The two stacks
+REVERTS (`CBEEncode.uintValue` → `CBEValueTooWide`).  The two stacks
 therefore disagree at the ceiling rather than merely losing precision,
 and by this file's own "a revert is not a verdict" reasoning the party
 whose turn it is would lose by timeout.  Reaching the ceiling needs a

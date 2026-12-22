@@ -85,39 +85,42 @@ contract ActionsRootBatchCrossCheck is CrossCheckFramework {
                 vm.parseJsonBytes32(raw, string.concat(bb, ".actionsRootHex"));
             uint256 n = vm.parseJsonUint(raw, string.concat(bb, ".count"));
             for (uint256 i = 0; i < n; i++) {
-                string memory e =
-                    string.concat(bb, ".entries[", vm.toString(i), "]");
-                beginEntry(e);
-                uint64 idx = uint64(
-                    vm.parseJsonUint(raw, string.concat(e, ".absoluteIndex")));
-                // The key is DERIVED from the index, never read from
-                // the wire; the corpus column pins the derivation.
-                checkEq(
-                    ActionsRoot.actionKey(idx),
-                    vm.parseJsonBytes32(raw, string.concat(e, ".actionKeyHex")),
-                    "re-derived action key"
-                );
-                bytes32 commit = proxy.actionLeafCommit(
-                    uint8(vm.parseJsonUint(
-                        raw, string.concat(e, ".actionKindByte"))),
-                    uint64(vm.parseJsonUint(raw, string.concat(e, ".signerNat"))),
-                    vm.parseJsonBytes(raw, string.concat(e, ".actionFieldsHex")),
-                    vm.parseJsonBytes(raw, string.concat(e, ".sigHex"))
-                );
-                checkEq(
-                    commit,
-                    vm.parseJsonBytes32(
-                        raw, string.concat(e, ".expectedActionLeafHex")),
-                    "re-derived signature-bound leaf commit"
-                );
-                checkTrue(
-                    proxy.verifyActionInclusion(
-                        root, idx, commit,
-                        loadTreeProof(raw, string.concat(e, ".proof"))),
-                    "inclusion proof must verify"
-                );
+                _checkEntry(raw, root, string.concat(bb, ".entries[", vm.toString(i), "]"));
             }
         }
+    }
+
+    /// @dev The batch entry at `e`, against its batch root.
+    function _checkEntry(string memory raw, bytes32 root, string memory e) private {
+        beginEntry(e);
+        uint64 idx = uint64(
+            vm.parseJsonUint(raw, string.concat(e, ".absoluteIndex")));
+        // The key is DERIVED from the index, never read from
+        // the wire; the corpus column pins the derivation.
+        checkEq(
+            ActionsRoot.actionKey(idx),
+            vm.parseJsonBytes32(raw, string.concat(e, ".actionKeyHex")),
+            "re-derived action key"
+        );
+        bytes32 commit = proxy.actionLeafCommit(
+            uint8(vm.parseJsonUint(
+                raw, string.concat(e, ".actionKindByte"))),
+            uint64(vm.parseJsonUint(raw, string.concat(e, ".signerNat"))),
+            vm.parseJsonBytes(raw, string.concat(e, ".actionFieldsHex")),
+            vm.parseJsonBytes(raw, string.concat(e, ".sigHex"))
+        );
+        checkEq(
+            commit,
+            vm.parseJsonBytes32(
+                raw, string.concat(e, ".expectedActionLeafHex")),
+            "re-derived signature-bound leaf commit"
+        );
+        checkTrue(
+            proxy.verifyActionInclusion(
+                root, idx, commit,
+                loadTreeProof(raw, string.concat(e, ".proof"))),
+            "inclusion proof must verify"
+        );
     }
 
     /// @notice The negative rows refuse: a forged commit under the

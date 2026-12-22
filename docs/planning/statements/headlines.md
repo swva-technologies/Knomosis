@@ -139,7 +139,7 @@ status: baseline
 ```
 
 ## LegalKernel.FaultProof.apply_bridge_admissible_with_budget_eq
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
   (x1 : LegalKernel.Authority.AuthorityPolicy) (x2 : ByteArray)
@@ -654,7 +654,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.runtimeStep_ext
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Authority.ExtendedState) (x3 : Nat)
   (x4 : LegalKernel.Authority.SignedAction),

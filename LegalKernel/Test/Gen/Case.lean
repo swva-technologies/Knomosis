@@ -216,7 +216,11 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
   let a ← weighted genActor [(3, pure signer), (1, genActor)]
   let b ← weighted genActor [(1, pure a), (4, genActor)]
   match kind with
-  | 0  => pure (.transfer r a b (← genAmountFor (bal r a)))
+  | 0  => do
+      -- Sometimes a receiver with little room left under the ceiling.
+      let full := actors.filter fun x => x ≠ a && bal r x > Laws.maxAmount / 2
+      let b ← weighted (pure b) [(3, pure b), (1, pick b full)]
+      pure (.transfer r a b (← genAmountFor (bal r a)))
   | 1  => pure (.mint r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)))
   | 2  => pure (.burn r a (← genAmountFor (bal r a)))
   | 3  => pure (.freezeResource r)
@@ -244,9 +248,12 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
   | 18 => pure (.faultProofResolution (← genBytes32) (← range 0 3) a (← range 0 5))
   | 19 => do
       let pool ← weighted genActor [(3, pure gasPoolActor), (1, genActor)]
-      let poolAmount ← range 0 10
+      let poolAmount ← weighted (range 0 10)
+        [(4, range 0 10), (1, do pure (Laws.maxAmount - 1 - (← below 3)))]
       pure (.depositWithFee r a pool (← range 0 40) poolAmount (← genSmall) (← range 0 7)
-              (← weighted (range 0 poolAmount) [(3, range 0 poolAmount), (1, pure (poolAmount + 1))]))
+              (← weighted (range 0 poolAmount)
+                [ (3, range 0 poolAmount), (1, pure poolAmount),
+                  (1, pure (min (poolAmount + 1) (Laws.maxAmount - 1))) ]))
   | 20 | 21 => do
       let pool ← weighted genActor [(3, pure gasPoolActor), (1, genActor)]
       let inc ← genSmall

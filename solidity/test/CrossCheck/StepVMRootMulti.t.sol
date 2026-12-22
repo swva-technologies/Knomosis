@@ -136,6 +136,8 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         /// @dev What was done to the honest bundle: an index into Lean's
         ///      `Mutation` list, 0 for the honest bundle itself.
         uint256 shape;
+        bytes32 preRoot;
+        bytes actionFields;
         KnomosisStepVMRoot.OpenedCell[] cells;
         SmtMultiVerifier.Proof proof;
         bool accepted;
@@ -146,9 +148,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     /// @notice One generated step.  Lean's `Gen.StepCorpus.caseLine`
     ///         writes its ABI encoding, one case per line.
     struct StepCase {
-        bytes32 preRoot;
         uint8 actionKind;
-        bytes actionFields;
         uint64 signer;
         uint256 logIndex;
         StepAttempt[] attempts;
@@ -208,7 +208,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         returns (string memory)
     {
         try vmRoot.executeStepToRootMulti(
-            c.preRoot, c.actionKind, c.actionFields, c.signer, c.logIndex, a.cells, a.proof
+            a.preRoot, c.actionKind, a.actionFields, c.signer, c.logIndex, a.cells, a.proof
         ) returns (bytes32 got) {
             if (!a.accepted) return "accepted what Lean refuses";
             if (got == a.postRoot) return "";
@@ -539,9 +539,6 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         if (s == KnomosisStepVMRoot.WriteSetMismatch.selector) {
             return _withArgs("WriteSetMismatch", err);
         }
-        if (s == KnomosisStepVMRoot.TooManyCellOpenings.selector) {
-            return _withArgs("TooManyCellOpenings", err);
-        }
         if (s == KnomosisStepVMRoot.FrontierMissingCell.selector) {
             return _withArgs("FrontierMissingCell", err);
         }
@@ -700,7 +697,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
             // casting to 'uint8' is safe because `& 0xFF` has already
             // reduced the operand to its low byte, so the cast is the
             // identity rather than a truncation.  Mirrors
-            // `CBEEncode._leBytes`, which this helper reproduces.
+            // `CBEEncode.uintValue`, which this helper reproduces.
             // forge-lint: disable-next-line(unsafe-typecast)
             out[1 + i] = bytes1(uint8(v & 0xFF));
             v >>= 8;

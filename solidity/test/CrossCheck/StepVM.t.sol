@@ -518,7 +518,7 @@ contract StepVMCrossCheck is CrossCheckFramework {
         bytes32 k = keccak256(bytes(kind));
         bytes memory got;
         if (k == keccak256("registry")) {
-            got = StepWrites.deriveRegistryCellValue(payload);
+            got = CBEEncode.bytesValue(payload);
         } else if (k == keccak256("revokedPolicy")) {
             got = StepWrites.deriveRevokedPolicyCellValue();
         } else if (k == keccak256("registryFromFields")) {

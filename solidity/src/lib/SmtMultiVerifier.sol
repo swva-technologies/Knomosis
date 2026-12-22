@@ -134,7 +134,7 @@ library SmtMultiVerifier {
     }
 
     /// @dev The word with its bytes reversed.
-    function reverseBytes(uint256 r) private pure returns (uint256) {
+    function reverseBytes(uint256 r) internal pure returns (uint256) {
         unchecked {
             r = ((r & M8) << 8) | ((r >> 8) & M8);
             r = ((r & M16) << 16) | ((r >> 16) & M16);

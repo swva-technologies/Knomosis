@@ -518,10 +518,10 @@ round trip (see §9.3).
 | Auto-trigger close (first branch, ETH, in shutdown) | 53 745 | 64 | ~$4.8 |
 | Auto-trigger close (last branch, rETH, in shutdown) | 69 001 | 64 | ~$6.2 |
 | Auto-trigger probe (no shutdown — reverts) | 47 205 | 64 | ~$4.2 |
-| `executeStepToRootMulti` (terminal step, 4 distinct cells + policy) | 261 799 | 9 800 | ~$23.6 |
-| `executeStepToRootMulti` (terminal step, one cell deduped to four) | 230 606 | 9 064 | ~$20.8 |
+| `executeStepToRootMulti` (terminal step, 4 distinct cells + policy) | 138 791 | 9 800 | ~$12.5 |
+| `executeStepToRootMulti` (terminal step, one cell deduped to four) | 124 895 | 9 064 | ~$11.2 |
 | `submitStateRoot` (one batched record; amortise over the batch size) | 241 085 | 1 368 | ~$21.7 |
-| `terminateOnSingleStep` (action inclusion proof + adjudicated step) | 467 416 | 14 964 | ~$42.1 |
+| `terminateOnSingleStep` (action inclusion proof + adjudicated step) | 314 804 | 14 964 | ~$28.3 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 9.3 Cost-structure observations

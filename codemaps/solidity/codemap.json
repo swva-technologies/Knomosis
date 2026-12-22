@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "3025c09321d186db0712267a38a7cfa01241b11ee189cb8907790b467bcd0ab7"
+    "source_digest": "33911750b4e0542d533eca8f5ee20447bb6b17daaed49124c9e9f6dbb0b173e0"
   },
   "summary": {
     "module_count": 105,
-    "declaration_count": 2100
+    "declaration_count": 2099
   },
   "modules": [
     {
@@ -210,7 +210,7 @@
         {
           "kind": "function",
           "name": "_logSummary",
-          "line": 967,
+          "line": 960,
           "called": [
             "Deployed"
           ]
@@ -218,7 +218,7 @@
         {
           "kind": "function",
           "name": "_writeManifest",
-          "line": 988,
+          "line": 981,
           "called": [
             "DeployConfig",
             "Deployed",
@@ -3738,7 +3738,7 @@
     {
       "module": "KnomosisStepVMRoot",
       "path": "solidity/src/contracts/KnomosisStepVMRoot.sol",
-      "declaration_count": 21,
+      "declaration_count": 20,
       "declarations": [
         {
           "kind": "contract",
@@ -3760,48 +3760,41 @@
         },
         {
           "kind": "error",
-          "name": "TooManyCellOpenings",
-          "line": 131,
-          "called": []
-        },
-        {
-          "kind": "error",
           "name": "FrontierMissingCell",
-          "line": 136,
+          "line": 133,
           "called": []
         },
         {
           "kind": "error",
           "name": "FrontierLengthMismatch",
-          "line": 139,
+          "line": 136,
           "called": []
         },
         {
           "kind": "error",
           "name": "PreRootMismatch",
-          "line": 143,
+          "line": 140,
           "called": []
         },
         {
           "kind": "function",
           "name": "assertConsistent",
-          "line": 156,
+          "line": 153,
           "called": []
         },
         {
           "kind": "function",
           "name": "widestFrontier",
-          "line": 182,
+          "line": 179,
           "called": []
         },
         {
           "kind": "function",
           "name": "executeStepToRootMulti",
-          "line": 237,
+          "line": 234,
           "called": [
             "OpenedCell",
             "PreRootMismatch",
-            "TooManyCellOpenings",
             "_leaves",
             "_nextWdIdPreMulti",
             "_requireFrontier"
@@ -3810,7 +3803,7 @@
         {
           "kind": "function",
           "name": "_nextWdIdPreMulti",
-          "line": 285,
+          "line": 275,
           "called": [
             "OpenedCell"
           ]
@@ -3818,7 +3811,7 @@
         {
           "kind": "function",
           "name": "_findOpened",
-          "line": 300,
+          "line": 290,
           "called": [
             "OpenedCell"
           ]
@@ -3826,7 +3819,7 @@
         {
           "kind": "function",
           "name": "_openedValue",
-          "line": 319,
+          "line": 309,
           "called": [
             "FrontierMissingCell",
             "OpenedCell",
@@ -3836,13 +3829,13 @@
         {
           "kind": "function",
           "name": "_frontierSize",
-          "line": 336,
+          "line": 326,
           "called": []
         },
         {
           "kind": "function",
           "name": "_requireFrontier",
-          "line": 362,
+          "line": 352,
           "called": [
             "FrontierLengthMismatch",
             "FrontierMissingCell",
@@ -3854,7 +3847,7 @@
         {
           "kind": "function",
           "name": "_leaves",
-          "line": 382,
+          "line": 372,
           "called": [
             "OpenedCell",
             "_deriveValueMulti",
@@ -3866,7 +3859,7 @@
         {
           "kind": "function",
           "name": "_writesFit",
-          "line": 423,
+          "line": 415,
           "called": [
             "OpenedCell",
             "_nextWdIdPreMulti",
@@ -3876,7 +3869,7 @@
         {
           "kind": "function",
           "name": "_planMulti",
-          "line": 453,
+          "line": 449,
           "called": [
             "OpenedCell",
             "_balancePreAt"
@@ -3885,7 +3878,7 @@
         {
           "kind": "function",
           "name": "_balancePreAt",
-          "line": 473,
+          "line": 468,
           "called": [
             "OpenedCell",
             "_openedValue"
@@ -3894,7 +3887,7 @@
         {
           "kind": "function",
           "name": "_deriveValueMulti",
-          "line": 494,
+          "line": 489,
           "called": [
             "OpenedCell",
             "WriteSetMismatch",
@@ -3905,7 +3898,7 @@
         {
           "kind": "function",
           "name": "_deriveConsumed",
-          "line": 583,
+          "line": 573,
           "called": []
         }
       ]
@@ -4566,19 +4559,19 @@
         {
           "kind": "library",
           "name": "CBEEncode",
-          "line": 44,
+          "line": 46,
           "called": []
         },
         {
           "kind": "error",
           "name": "CBEValueTooWide",
-          "line": 60,
+          "line": 62,
           "called": []
         },
         {
           "kind": "function",
-          "name": "_leBytes",
-          "line": 71,
+          "name": "_head",
+          "line": 69,
           "called": [
             "CBEValueTooWide"
           ]
@@ -4586,31 +4579,29 @@
         {
           "kind": "function",
           "name": "uintValue",
-          "line": 101,
+          "line": 82,
           "called": [
-            "_leBytes"
+            "_head"
           ]
         },
         {
           "kind": "function",
           "name": "amountValue",
-          "line": 118,
-          "called": [
-            "_leBytes"
-          ]
+          "line": 97,
+          "called": []
         },
         {
           "kind": "function",
           "name": "bytesValue",
-          "line": 132,
+          "line": 111,
           "called": [
-            "_leBytes"
+            "_head"
           ]
         },
         {
           "kind": "function",
           "name": "epochBudgetValue",
-          "line": 152,
+          "line": 131,
           "called": [
             "uintValue"
           ]
@@ -5000,7 +4991,7 @@
     {
       "module": "SignInput",
       "path": "solidity/src/lib/SignInput.sol",
-      "declaration_count": 11,
+      "declaration_count": 9,
       "declarations": [
         {
           "kind": "library",
@@ -5029,25 +5020,13 @@
         {
           "kind": "function",
           "name": "_u256BE",
-          "line": 80,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_tail",
-          "line": 91,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_slice",
-          "line": 103,
+          "line": 74,
           "called": []
         },
         {
           "kind": "function",
           "name": "_requireLen",
-          "line": 115,
+          "line": 79,
           "called": [
             "FieldsWrongLength"
           ]
@@ -5055,13 +5034,11 @@
         {
           "kind": "function",
           "name": "cbeAction",
-          "line": 131,
+          "line": 95,
           "called": [
             "FieldsWrongLength",
             "UnknownActionKind",
             "_requireLen",
-            "_slice",
-            "_tail",
             "_u256BE",
             "_u64BE"
           ]
@@ -5069,7 +5046,7 @@
         {
           "kind": "function",
           "name": "signingInput",
-          "line": 309,
+          "line": 273,
           "called": [
             "cbeAction",
             "deploymentId"
@@ -5078,7 +5055,7 @@
         {
           "kind": "function",
           "name": "signingDigest",
-          "line": 328,
+          "line": 292,
           "called": [
             "deploymentId",
             "signingInput"
@@ -5422,7 +5399,7 @@
     {
       "module": "StepWrites",
       "path": "solidity/src/lib/StepWrites.sol",
-      "declaration_count": 52,
+      "declaration_count": 51,
       "declarations": [
         {
           "kind": "library",
@@ -5450,16 +5427,23 @@
         },
         {
           "kind": "function",
+          "name": "_readLittleEndian",
+          "line": 87,
+          "called": []
+        },
+        {
+          "kind": "function",
           "name": "_readUint",
-          "line": 88,
+          "line": 101,
           "called": [
-            "MalformedCellValue"
+            "MalformedCellValue",
+            "_readLittleEndian"
           ]
         },
         {
           "kind": "function",
           "name": "decodeNonce",
-          "line": 106,
+          "line": 115,
           "called": [
             "MalformedCellValue",
             "_readUint"
@@ -5468,15 +5452,16 @@
         {
           "kind": "function",
           "name": "_readAmount",
-          "line": 116,
+          "line": 125,
           "called": [
-            "MalformedCellValue"
+            "MalformedCellValue",
+            "_readLittleEndian"
           ]
         },
         {
           "kind": "function",
           "name": "decodeAmount",
-          "line": 137,
+          "line": 143,
           "called": [
             "MalformedCellValue",
             "_readAmount"
@@ -5485,15 +5470,13 @@
         {
           "kind": "function",
           "name": "readFieldUint",
-          "line": 153,
-          "called": [
-            "ActionFieldsTooShort"
-          ]
+          "line": 161,
+          "called": []
         },
         {
           "kind": "function",
           "name": "decodeActorBudget",
-          "line": 167,
+          "line": 170,
           "called": [
             "ActorBudget",
             "MalformedCellValue",
@@ -5503,7 +5486,7 @@
         {
           "kind": "function",
           "name": "decodeBudgetPolicy",
-          "line": 187,
+          "line": 190,
           "called": [
             "BudgetPolicy",
             "MalformedCellValue",
@@ -5513,7 +5496,7 @@
         {
           "kind": "function",
           "name": "budgetPolicyAt",
-          "line": 208,
+          "line": 211,
           "called": [
             "BudgetPolicy",
             "decodeBudgetPolicy"
@@ -5522,7 +5505,7 @@
         {
           "kind": "function",
           "name": "deriveBudgetPolicyCellValue",
-          "line": 222,
+          "line": 225,
           "called": [
             "BudgetPolicy",
             "budgetPolicyAt"
@@ -5531,7 +5514,7 @@
         {
           "kind": "function",
           "name": "deriveNonce",
-          "line": 248,
+          "line": 251,
           "called": [
             "decodeNonce"
           ]
@@ -5539,7 +5522,7 @@
         {
           "kind": "function",
           "name": "_normalise",
-          "line": 262,
+          "line": 265,
           "called": [
             "ActorBudget"
           ]
@@ -5547,7 +5530,7 @@
         {
           "kind": "function",
           "name": "currentBudget",
-          "line": 279,
+          "line": 282,
           "called": [
             "ActorBudget",
             "BudgetPolicy",
@@ -5557,7 +5540,7 @@
         {
           "kind": "function",
           "name": "_topUp",
-          "line": 288,
+          "line": 291,
           "called": [
             "ActorBudget",
             "_normalise"
@@ -5566,7 +5549,7 @@
         {
           "kind": "function",
           "name": "_consume",
-          "line": 304,
+          "line": 307,
           "called": [
             "ActorBudget",
             "_normalise"
@@ -5574,14 +5557,8 @@
         },
         {
           "kind": "function",
-          "name": "refundConsumeExtra",
-          "line": 327,
-          "called": []
-        },
-        {
-          "kind": "function",
           "name": "applyGrantAt",
-          "line": 366,
+          "line": 353,
           "called": [
             "ActorBudget",
             "_topUp"
@@ -5590,7 +5567,7 @@
         {
           "kind": "function",
           "name": "deriveEpochBudget",
-          "line": 401,
+          "line": 388,
           "called": [
             "ActorBudget",
             "BudgetPolicy",
@@ -5601,13 +5578,13 @@
         {
           "kind": "function",
           "name": "creditFits",
-          "line": 475,
+          "line": 462,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveTransferBalances",
-          "line": 483,
+          "line": 470,
           "called": [
             "creditFits"
           ]
@@ -5615,7 +5592,7 @@
         {
           "kind": "function",
           "name": "deriveCreditBalance",
-          "line": 507,
+          "line": 494,
           "called": [
             "creditFits"
           ]
@@ -5623,13 +5600,13 @@
         {
           "kind": "function",
           "name": "deriveDebitBalance",
-          "line": 516,
+          "line": 503,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveDepositBalance",
-          "line": 533,
+          "line": 520,
           "called": [
             "creditFits"
           ]
@@ -5637,13 +5614,13 @@
         {
           "kind": "function",
           "name": "deriveChainPair",
-          "line": 551,
+          "line": 538,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveTopUpBalances",
-          "line": 572,
+          "line": 559,
           "called": [
             "creditFits",
             "deriveChainPair"
@@ -5652,7 +5629,7 @@
         {
           "kind": "function",
           "name": "deriveDepositWithFeeBalances",
-          "line": 616,
+          "line": 603,
           "called": [
             "creditFits"
           ]
@@ -5660,7 +5637,7 @@
         {
           "kind": "function",
           "name": "deriveReclaimBalances",
-          "line": 657,
+          "line": 644,
           "called": [
             "creditFits",
             "deriveChainPair"
@@ -5669,7 +5646,7 @@
         {
           "kind": "function",
           "name": "deriveReserveSwapBalances",
-          "line": 702,
+          "line": 689,
           "called": [
             "_reserveSwapDomainOk",
             "creditFits"
@@ -5678,51 +5655,43 @@
         {
           "kind": "function",
           "name": "_reserveSwapDomainOk",
-          "line": 771,
-          "called": []
-        },
-        {
-          "kind": "function",
-          "name": "deriveRegistryCellValue",
-          "line": 808,
+          "line": 758,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveDeclaredPolicyCellValue",
-          "line": 832,
+          "line": 803,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveRegistryFromFields",
-          "line": 847,
-          "called": [
-            "ActionFieldsTooShort"
-          ]
+          "line": 820,
+          "called": []
         },
         {
           "kind": "function",
           "name": "deriveRevokedPolicyCellValue",
-          "line": 866,
+          "line": 836,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveConsumedCellValue",
-          "line": 879,
+          "line": 849,
           "called": []
         },
         {
           "kind": "function",
           "name": "derivePendingCellValue",
-          "line": 910,
+          "line": 880,
           "called": []
         },
         {
           "kind": "function",
           "name": "deriveNextWdIdCellValue",
-          "line": 932,
+          "line": 902,
           "called": [
             "decodeNonce"
           ]
@@ -5730,37 +5699,37 @@
         {
           "kind": "struct",
           "name": "Cell",
-          "line": 945,
+          "line": 915,
           "called": []
         },
         {
           "kind": "error",
           "name": "ActionNotAdjudicable",
-          "line": 959,
+          "line": 929,
           "called": []
         },
         {
           "kind": "function",
           "name": "isAdjudicable",
-          "line": 975,
+          "line": 945,
           "called": []
         },
         {
           "kind": "error",
           "name": "ActionFieldsTooShort",
-          "line": 981,
+          "line": 951,
           "called": []
         },
         {
           "kind": "function",
           "name": "_fieldUint64",
-          "line": 987,
+          "line": 957,
           "called": []
         },
         {
           "kind": "function",
           "name": "_appendUniform",
-          "line": 1005,
+          "line": 973,
           "called": [
             "Cell"
           ]
@@ -5768,7 +5737,7 @@
         {
           "kind": "function",
           "name": "deriveWriteSet",
-          "line": 1031,
+          "line": 999,
           "called": [
             "ActionNotAdjudicable",
             "Cell",
@@ -5781,7 +5750,7 @@
         {
           "kind": "function",
           "name": "_need",
-          "line": 1157,
+          "line": 1125,
           "called": [
             "ActionFieldsTooShort"
           ]
@@ -5789,7 +5758,7 @@
         {
           "kind": "function",
           "name": "canonicalAbsentValue",
-          "line": 1188,
+          "line": 1156,
           "called": [
             "ActionNotAdjudicable"
           ]
@@ -5797,7 +5766,7 @@
         {
           "kind": "function",
           "name": "isCanonicallyAbsent",
-          "line": 1230,
+          "line": 1198,
           "called": [
             "canonicalAbsentValue"
           ]
@@ -5805,13 +5774,13 @@
         {
           "kind": "function",
           "name": "cellKey",
-          "line": 1253,
+          "line": 1221,
           "called": []
         },
         {
           "kind": "function",
           "name": "cellLeaf",
-          "line": 1264,
+          "line": 1232,
           "called": [
             "isCanonicallyAbsent"
           ]
@@ -5819,7 +5788,7 @@
         {
           "kind": "function",
           "name": "deriveEpochBudgetCellValue",
-          "line": 1277,
+          "line": 1245,
           "called": [
             "ActorBudget",
             "budgetPolicyAt",
@@ -6682,7 +6651,7 @@
     {
       "module": "BenchmarkGasV1_3.t",
       "path": "solidity/test/BenchmarkGasV1_3.t.sol",
-      "declaration_count": 76,
+      "declaration_count": 75,
       "declarations": [
         {
           "kind": "contract",
@@ -7335,7 +7304,7 @@
         {
           "kind": "function",
           "name": "setUp",
-          "line": 1310,
+          "line": 1318,
           "called": [
             "KnomosisFaultProofGame",
             "KnomosisStateRootSubmission",
@@ -7348,18 +7317,18 @@
             "loadProbeInput",
             "probe",
             "probePostRoot",
-            "readFixture"
+            "readFixture",
+            "signAction"
           ]
         },
         {
           "kind": "function",
           "name": "test_gas_terminateOnSingleStep_withInclusion",
-          "line": 1379,
+          "line": 1390,
           "called": [
             "ProbeInput",
             "_bench",
             "_singleEntryProof",
-            "_testSig",
             "loadProbeInput",
             "probe"
           ]
@@ -7367,41 +7336,28 @@
         {
           "kind": "function",
           "name": "test_sanity_terminateInclusionEffects",
-          "line": 1410,
+          "line": 1421,
           "called": [
             "ProbeInput",
             "_singleEntryProof",
-            "_testSig",
             "loadProbeInput",
             "probe"
           ]
         },
         {
           "kind": "function",
-          "name": "_testSig",
-          "line": 1444,
-          "called": [
-            "ProbeInput",
-            "loadProbeInput",
-            "probe",
-            "signAction"
-          ]
-        },
-        {
-          "kind": "function",
           "name": "_probeActionsRoot",
-          "line": 1452,
+          "line": 1451,
           "called": [
             "ProbeInput",
             "_singleLeafActionsRoot",
-            "_testSig",
             "probe"
           ]
         },
         {
           "kind": "function",
           "name": "_rollPastInterval",
-          "line": 1465,
+          "line": 1464,
           "called": []
         }
       ]
@@ -9955,7 +9911,7 @@
     {
       "module": "ActionsRootBatch.t",
       "path": "solidity/test/CrossCheck/ActionsRootBatch.t.sol",
-      "declaration_count": 9,
+      "declaration_count": 10,
       "declarations": [
         {
           "kind": "contract",
@@ -9997,21 +9953,29 @@
           "name": "test_every_batch_entry_verifies_by_inclusion",
           "line": 71,
           "called": [
+            "_checkEntry",
             "_requireIdentifier",
             "_requireKeccakLinked",
             "_skipWithReason",
-            "beginEntry",
-            "checkEq",
-            "checkTrue",
             "fixtureExists",
-            "loadTreeProof",
             "readFixture"
           ]
         },
         {
           "kind": "function",
+          "name": "_checkEntry",
+          "line": 93,
+          "called": [
+            "beginEntry",
+            "checkEq",
+            "checkTrue",
+            "loadTreeProof"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "test_negative_rows_refuse",
-          "line": 125,
+          "line": 128,
           "called": [
             "_requireKeccakLinked",
             "_skipWithReason",
@@ -10025,13 +9989,13 @@
         {
           "kind": "function",
           "name": "test_leaf_commit_rejects_non_65_byte_sig",
-          "line": 150,
+          "line": 153,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_batch_chain_fold_matches_lean",
-          "line": 164,
+          "line": 167,
           "called": [
             "_requireIdentifier",
             "_requireKeccakLinked",
@@ -10162,7 +10126,7 @@
     {
       "module": "BatchGame.t",
       "path": "solidity/test/CrossCheck/BatchGame.t.sol",
-      "declaration_count": 10,
+      "declaration_count": 9,
       "declarations": [
         {
           "kind": "contract",
@@ -10185,17 +10149,18 @@
         {
           "kind": "function",
           "name": "_loadProbe",
-          "line": 94,
+          "line": 101,
           "called": [
             "loadTreeProof",
             "probePostRoot",
-            "readFixture"
+            "readFixture",
+            "signAction"
           ]
         },
         {
           "kind": "function",
           "name": "setUp",
-          "line": 123,
+          "line": 133,
           "called": [
             "KnomosisBridge",
             "KnomosisDisputeVerifierV2",
@@ -10215,16 +10180,8 @@
         {
           "kind": "function",
           "name": "_cells",
-          "line": 215,
+          "line": 225,
           "called": []
-        },
-        {
-          "kind": "function",
-          "name": "_testSig",
-          "line": 228,
-          "called": [
-            "signAction"
-          ]
         },
         {
           "kind": "function",
@@ -10238,8 +10195,7 @@
           "line": 249,
           "called": [
             "_actionLeafCommit",
-            "_singleLeafActionsRoot",
-            "_testSig"
+            "_singleLeafActionsRoot"
           ]
         },
         {
@@ -10258,7 +10214,6 @@
             "_rollPastInterval",
             "_singleEntryProof",
             "_skipWithReason",
-            "_testSig",
             "fixtureExists",
             "probePostRoot",
             "sequencer"
@@ -10275,7 +10230,6 @@
             "_signStateRootAs",
             "_singleEntryProof",
             "_skipWithReason",
-            "_testSig",
             "bridge",
             "fixtureExists",
             "probePostRoot",
@@ -11958,7 +11912,7 @@
     {
       "module": "SigningInput.t",
       "path": "solidity/test/CrossCheck/SigningInput.t.sol",
-      "declaration_count": 10,
+      "declaration_count": 12,
       "declarations": [
         {
           "kind": "contract",
@@ -12033,6 +11987,22 @@
           "name": "cbeAction",
           "line": 153,
           "called": []
+        },
+        {
+          "kind": "function",
+          "name": "signingInput",
+          "line": 161,
+          "called": [
+            "deploymentId"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "signingDigest",
+          "line": 171,
+          "called": [
+            "deploymentId"
+          ]
         }
       ]
     },
@@ -12369,7 +12339,7 @@
         {
           "kind": "struct",
           "name": "StepCase",
-          "line": 147,
+          "line": 149,
           "called": [
             "StepAttempt"
           ]
@@ -12541,7 +12511,7 @@
         {
           "kind": "function",
           "name": "_withArgs",
-          "line": 610,
+          "line": 607,
           "called": [
             "_body",
             "name"
@@ -12550,7 +12520,7 @@
         {
           "kind": "function",
           "name": "test_every_declared_error_is_described",
-          "line": 628,
+          "line": 625,
           "called": [
             "assertEveryDeclaredErrorIsDescribed"
           ]
@@ -12558,13 +12528,13 @@
         {
           "kind": "function",
           "name": "_probeLabel",
-          "line": 644,
+          "line": 641,
           "called": []
         },
         {
           "kind": "function",
           "name": "_probeWithAtLeast",
-          "line": 654,
+          "line": 651,
           "called": [
             "multiProbeBase"
           ]
@@ -12572,7 +12542,7 @@
         {
           "kind": "function",
           "name": "_probeWithSiblings",
-          "line": 670,
+          "line": 667,
           "called": [
             "loadTreeProof",
             "multiProbeBase"
@@ -12581,7 +12551,7 @@
         {
           "kind": "function",
           "name": "_amountValue",
-          "line": 694,
+          "line": 691,
           "called": []
         }
       ]
@@ -14209,13 +14179,13 @@
         {
           "kind": "contract",
           "name": "MockStateRootSubmissionForGame",
-          "line": 19,
+          "line": 18,
           "called": []
         },
         {
           "kind": "struct",
           "name": "RootRecord",
-          "line": 20,
+          "line": 19,
           "called": [
             "deploymentId",
             "roots",
@@ -14225,7 +14195,7 @@
         {
           "kind": "function",
           "name": "setDeploymentId",
-          "line": 55,
+          "line": 54,
           "called": [
             "deploymentId"
           ]
@@ -14233,19 +14203,19 @@
         {
           "kind": "function",
           "name": "setReverted",
-          "line": 59,
+          "line": 58,
           "called": []
         },
         {
           "kind": "function",
           "name": "isStateRootReverted",
-          "line": 63,
+          "line": 62,
           "called": []
         },
         {
           "kind": "function",
           "name": "seedRoot",
-          "line": 84,
+          "line": 83,
           "called": [
             "RootRecord",
             "roots",
@@ -14255,7 +14225,7 @@
         {
           "kind": "function",
           "name": "markDisputed",
-          "line": 108,
+          "line": 107,
           "called": [
             "roots"
           ]
@@ -14263,7 +14233,7 @@
         {
           "kind": "function",
           "name": "clearDisputed",
-          "line": 114,
+          "line": 113,
           "called": [
             "roots"
           ]
@@ -14271,7 +14241,7 @@
         {
           "kind": "function",
           "name": "slashSequencerBond",
-          "line": 120,
+          "line": 119,
           "called": [
             "roots"
           ]
@@ -14279,31 +14249,31 @@
         {
           "kind": "function",
           "name": "revertStateRootsFrom",
-          "line": 132,
+          "line": 131,
           "called": []
         },
         {
           "kind": "receive",
           "name": "receive",
-          "line": 137,
+          "line": 136,
           "called": []
         },
         {
           "kind": "contract",
           "name": "RevertingReceiver",
-          "line": 143,
+          "line": 142,
           "called": []
         },
         {
           "kind": "receive",
           "name": "receive",
-          "line": 144,
+          "line": 143,
           "called": []
         },
         {
           "kind": "contract",
           "name": "KnomosisFaultProofGameTest",
-          "line": 152,
+          "line": 151,
           "called": [
             "CrossCheckFramework",
             "KnomosisFaultProofGame",
@@ -14317,14 +14287,16 @@
         {
           "kind": "struct",
           "name": "Probe",
-          "line": 201,
+          "line": 216,
           "called": []
         },
         {
           "kind": "function",
           "name": "_loadProbe",
-          "line": 217,
+          "line": 232,
           "called": [
+            "_probeCell",
+            "_sigFor",
             "loadTreeProof",
             "probePostRoot",
             "readFixture"
@@ -14332,10 +14304,17 @@
         },
         {
           "kind": "function",
+          "name": "_probeCell",
+          "line": 257,
+          "called": []
+        },
+        {
+          "kind": "function",
           "name": "_probe",
-          "line": 248,
+          "line": 271,
           "called": [
             "Probe",
+            "_probeCell",
             "loadTreeProof",
             "readFixture"
           ]
@@ -14343,19 +14322,19 @@
         {
           "kind": "function",
           "name": "_cells",
-          "line": 293,
+          "line": 308,
           "called": []
         },
         {
           "kind": "function",
           "name": "_sliceHead",
-          "line": 304,
+          "line": 319,
           "called": []
         },
         {
           "kind": "function",
           "name": "setUp",
-          "line": 313,
+          "line": 328,
           "called": [
             "KnomosisFaultProofGame",
             "KnomosisStepVMRoot",
@@ -14368,7 +14347,7 @@
         {
           "kind": "function",
           "name": "_seedUnboundRoot",
-          "line": 366,
+          "line": 381,
           "called": [
             "sequencer"
           ]
@@ -14376,18 +14355,17 @@
         {
           "kind": "function",
           "name": "_seedRootForAction",
-          "line": 381,
+          "line": 396,
           "called": [
             "_actionLeafCommit",
             "_singleLeafActionsRoot",
-            "_testSig",
             "sequencer"
           ]
         },
         {
           "kind": "function",
           "name": "_seedRootForAction2",
-          "line": 405,
+          "line": 420,
           "called": [
             "_actionLeafCommit",
             "_singleLeafActionsRoot",
@@ -14397,27 +14375,27 @@
         {
           "kind": "function",
           "name": "_forgedSig",
-          "line": 431,
+          "line": 446,
           "called": [
-            "digest"
+            "signActionWith"
           ]
         },
         {
           "kind": "function",
           "name": "_malleableMate",
-          "line": 447,
+          "line": 460,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_constructor_sets_immutables",
-          "line": 466,
+          "line": 479,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_constructor_rejects_zero_treasury",
-          "line": 475,
+          "line": 488,
           "called": [
             "KnomosisFaultProofGame"
           ]
@@ -14425,7 +14403,7 @@
         {
           "kind": "function",
           "name": "test_constructor_rejects_zero_stepVM",
-          "line": 482,
+          "line": 495,
           "called": [
             "KnomosisFaultProofGame"
           ]
@@ -14433,7 +14411,7 @@
         {
           "kind": "function",
           "name": "test_constructor_rejects_zero_stateRootSubmission",
-          "line": 489,
+          "line": 502,
           "called": [
             "KnomosisFaultProofGame"
           ]
@@ -14441,7 +14419,7 @@
         {
           "kind": "function",
           "name": "test_constructor_rejects_eoa_stateRootSubmission",
-          "line": 503,
+          "line": 516,
           "called": [
             "KnomosisFaultProofGame"
           ]
@@ -14449,13 +14427,13 @@
         {
           "kind": "function",
           "name": "test_constants_max_bisection_depth_is_64",
-          "line": 510,
+          "line": 523,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_constructor_rejects_timeout_le_step_interval",
-          "line": 518,
+          "line": 531,
           "called": [
             "KnomosisFaultProofGame"
           ]
@@ -14463,37 +14441,37 @@
         {
           "kind": "function",
           "name": "test_initiateChallenge_returns_gameId",
-          "line": 535,
+          "line": 548,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_initiateChallenge_marks_disputed_root",
-          "line": 547,
+          "line": 560,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_initiateChallenge_rejects_wrong_bond",
-          "line": 555,
+          "line": 568,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_initiateChallenge_rejects_no_dispute",
-          "line": 562,
+          "line": 575,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_initiateChallenge_rejects_duplicate_game",
-          "line": 570,
+          "line": 583,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_initiateChallenge_uses_canonical_sequencer",
-          "line": 589,
+          "line": 602,
           "called": [
             "sequencer"
           ]
@@ -14501,19 +14479,19 @@
         {
           "kind": "function",
           "name": "test_initiateChallenge_rejects_missing_root",
-          "line": 600,
+          "line": 613,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_initiateChallenge_rejects_unanchored_low_commit",
-          "line": 617,
+          "line": 630,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_initiateChallenge_rejects_unsubmitted_low_root",
-          "line": 639,
+          "line": 652,
           "called": [
             "sequencer"
           ]
@@ -14521,7 +14499,7 @@
         {
           "kind": "function",
           "name": "test_initiateChallenge_anchors_low_to_the_batch_start",
-          "line": 659,
+          "line": 672,
           "called": [
             "sequencer"
           ]
@@ -14529,33 +14507,25 @@
         {
           "kind": "function",
           "name": "test_initiateChallenge_rejects_a_reverted_disputed_record",
-          "line": 684,
+          "line": 697,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_initiateChallenge_rejects_inverted_range",
-          "line": 699,
+          "line": 712,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_initiateChallenge_rejects_equal_range",
-          "line": 711,
+          "line": 724,
           "called": []
         },
         {
           "kind": "function",
-          "name": "_testSig",
-          "line": 736,
-          "called": [
-            "_sigFor"
-          ]
-        },
-        {
-          "kind": "function",
           "name": "_sigFor",
-          "line": 745,
+          "line": 741,
           "called": [
             "signAction"
           ]
@@ -14563,18 +14533,17 @@
         {
           "kind": "function",
           "name": "_actionLeafCommit",
-          "line": 760,
+          "line": 756,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_terminate_single_step_honest_sequencer_wins",
-          "line": 782,
+          "line": 778,
           "called": [
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
-            "_testSig",
             "probePostRoot",
             "sequencer"
           ]
@@ -14582,7 +14551,7 @@
         {
           "kind": "function",
           "name": "test_terminate_withdraw_honest_sequencer_wins",
-          "line": 850,
+          "line": 846,
           "called": [
             "Probe",
             "_probe",
@@ -14595,13 +14564,12 @@
         {
           "kind": "function",
           "name": "test_terminate_rejects_a_substituted_action",
-          "line": 890,
+          "line": 887,
           "called": [
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
             "_sliceHead",
-            "_testSig",
             "probePostRoot",
             "sequencer"
           ]
@@ -14609,12 +14577,11 @@
         {
           "kind": "function",
           "name": "test_terminate_rejects_a_substituted_signer",
-          "line": 932,
+          "line": 929,
           "called": [
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
-            "_testSig",
             "probePostRoot",
             "sequencer"
           ]
@@ -14622,12 +14589,11 @@
         {
           "kind": "function",
           "name": "test_terminate_rejects_a_substituted_action_kind",
-          "line": 951,
+          "line": 948,
           "called": [
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
-            "_testSig",
             "probePostRoot",
             "sequencer"
           ]
@@ -14635,12 +14601,11 @@
         {
           "kind": "function",
           "name": "test_terminate_rejects_a_substituted_signature",
-          "line": 976,
+          "line": 973,
           "called": [
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
-            "_testSig",
             "probePostRoot",
             "sequencer"
           ]
@@ -14648,7 +14613,7 @@
         {
           "kind": "function",
           "name": "test_terminate_rejects_a_malformed_signature_width",
-          "line": 1013,
+          "line": 1010,
           "called": [
             "_cells",
             "_seedRootForAction",
@@ -14660,12 +14625,11 @@
         {
           "kind": "function",
           "name": "test_terminate_rejects_an_action_absent_from_the_batch",
-          "line": 1037,
+          "line": 1034,
           "called": [
             "_cells",
             "_seedUnboundRoot",
             "_singleEntryProof",
-            "_testSig",
             "probePostRoot",
             "sequencer"
           ]
@@ -14673,19 +14637,18 @@
         {
           "kind": "function",
           "name": "test_terminate_single_step_invalid_root_challenger_wins",
-          "line": 1059,
+          "line": 1056,
           "called": [
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
-            "_testSig",
             "sequencer"
           ]
         },
         {
           "kind": "function",
           "name": "test_terminate_forged_signature_loses",
-          "line": 1110,
+          "line": 1107,
           "called": [
             "_cells",
             "_forgedSig",
@@ -14698,7 +14661,7 @@
         {
           "kind": "function",
           "name": "test_terminate_forged_signature_is_a_no_op_not_a_loss",
-          "line": 1144,
+          "line": 1141,
           "called": [
             "_cells",
             "_forgedSig",
@@ -14710,7 +14673,7 @@
         {
           "kind": "function",
           "name": "test_terminate_unregistered_signer_loses",
-          "line": 1177,
+          "line": 1174,
           "called": [
             "Probe",
             "_probe",
@@ -14724,12 +14687,11 @@
         {
           "kind": "function",
           "name": "test_terminate_rejects_a_forged_registry_opening",
-          "line": 1214,
+          "line": 1211,
           "called": [
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
-            "_testSig",
             "probePostRoot",
             "sequencer"
           ]
@@ -14737,7 +14699,7 @@
         {
           "kind": "function",
           "name": "test_terminate_rejects_a_high_s_signature",
-          "line": 1254,
+          "line": 1251,
           "called": [
             "_cells",
             "_malleableMate",
@@ -14751,12 +14713,11 @@
         {
           "kind": "function",
           "name": "test_multi_round_bisection_then_terminate_sequencer_wins",
-          "line": 1290,
+          "line": 1287,
           "called": [
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
-            "_testSig",
             "probePostRoot",
             "sequencer"
           ]
@@ -14764,7 +14725,7 @@
         {
           "kind": "function",
           "name": "test_rechallenge_succeeds_after_settled_game_with_reassigned_high",
-          "line": 1388,
+          "line": 1385,
           "called": [
             "sequencer"
           ]
@@ -14772,19 +14733,19 @@
         {
           "kind": "function",
           "name": "test_claimTimeout_after_window_settles_against_sequencer",
-          "line": 1436,
+          "line": 1433,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_claimTimeout_distributes_bonds_95_5_split",
-          "line": 1450,
+          "line": 1447,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_settlement_not_bricked_by_reverting_treasury",
-          "line": 1491,
+          "line": 1488,
           "called": [
             "KnomosisFaultProofGame",
             "RevertingReceiver"
@@ -14793,31 +14754,31 @@
         {
           "kind": "function",
           "name": "test_withdraw_nothing_credited_reverts",
-          "line": 1524,
+          "line": 1521,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_claimTimeout_calls_slashSequencerBond_on_challenger_wins",
-          "line": 1530,
+          "line": 1527,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_claimTimeout_calls_revertStateRootsFrom_on_challenger_wins",
-          "line": 1549,
+          "line": 1546,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_claimTimeout_rejects_already_settled_game",
-          "line": 1563,
+          "line": 1560,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_submitMidpoint_sequencer_first_round",
-          "line": 1578,
+          "line": 1575,
           "called": [
             "sequencer"
           ]
@@ -14825,13 +14786,13 @@
         {
           "kind": "function",
           "name": "test_submitMidpoint_rejects_wrong_caller",
-          "line": 1588,
+          "line": 1585,
           "called": []
         },
         {
           "kind": "function",
           "name": "test_submitMidpoint_rejects_after_deadline",
-          "line": 1598,
+          "line": 1595,
           "called": [
             "sequencer"
           ]
@@ -14839,19 +14800,19 @@
         {
           "kind": "function",
           "name": "test_respondToMidpoint_rejects_without_pending",
-          "line": 1608,
+          "line": 1605,
           "called": []
         },
         {
           "kind": "function",
           "name": "_gameView",
-          "line": 1623,
+          "line": 1620,
           "called": []
         },
         {
           "kind": "function",
           "name": "_assertTurnParity",
-          "line": 1658,
+          "line": 1655,
           "called": [
             "_gameView"
           ]
@@ -14859,7 +14820,7 @@
         {
           "kind": "function",
           "name": "testFuzz_turn_parity_challenger_never_terminate_obligated",
-          "line": 1685,
+          "line": 1682,
           "called": [
             "_assertTurnParity",
             "_gameView",
@@ -18405,7 +18366,7 @@
     {
       "module": "SignedActionProbe",
       "path": "solidity/test/utils/SignedActionProbe.sol",
-      "declaration_count": 2,
+      "declaration_count": 4,
       "declarations": [
         {
           "kind": "abstract_contract",
@@ -18419,7 +18380,24 @@
           "line": 47,
           "called": [
             "deploymentId",
+            "signActionWith"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "signActionWith",
+          "line": 59,
+          "called": [
+            "deploymentId",
             "digest"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "actionDigest",
+          "line": 74,
+          "called": [
+            "deploymentId"
           ]
         }
       ]

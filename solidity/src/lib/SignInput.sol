@@ -67,53 +67,17 @@ library SignInput {
 
     /// @dev Read a big-endian uint64 at `offset` in `fields`.
     ///      Callers gate the length first.
-    function _u64BE(bytes memory fields, uint256 offset)
-        private
-        pure
-        returns (uint256 v)
-    {
-        for (uint256 i = 0; i < 8; i++) {
-            v = (v << 8) | uint256(uint8(fields[offset + i]));
-        }
+    function _u64BE(bytes calldata fields, uint256 offset) private pure returns (uint256) {
+        return uint64(bytes8(fields[offset:offset + 8]));
     }
 
     /// @dev Read a big-endian uint256 at `offset` in `fields`.
-    function _u256BE(bytes memory fields, uint256 offset)
-        private
-        pure
-        returns (uint256 v)
-    {
-        for (uint256 i = 0; i < 32; i++) {
-            v = (v << 8) | uint256(uint8(fields[offset + i]));
-        }
-    }
-
-    /// @dev Copy `fields[offset..]` into a fresh bytes value.
-    function _tail(bytes memory fields, uint256 offset)
-        private
-        pure
-        returns (bytes memory out)
-    {
-        out = new bytes(fields.length - offset);
-        for (uint256 i = 0; i < out.length; i++) {
-            out[i] = fields[offset + i];
-        }
-    }
-
-    /// @dev Copy `fields[offset..offset+len)` into a fresh bytes value.
-    function _slice(bytes memory fields, uint256 offset, uint256 len)
-        private
-        pure
-        returns (bytes memory out)
-    {
-        out = new bytes(len);
-        for (uint256 i = 0; i < len; i++) {
-            out[i] = fields[offset + i];
-        }
+    function _u256BE(bytes calldata fields, uint256 offset) private pure returns (uint256) {
+        return uint256(bytes32(fields[offset:offset + 32]));
     }
 
     /// @dev Revert unless `fields.length == expected`.
-    function _requireLen(uint8 kind, bytes memory fields, uint256 expected)
+    function _requireLen(uint8 kind, bytes calldata fields, uint256 expected)
         private
         pure
     {
@@ -129,7 +93,7 @@ library SignInput {
     /// @param  kind the frozen constructor index (`0..=25`).
     /// @param  fields the packed `actionFieldsForL1` bytes.
     /// @return the CBE action bytes.
-    function cbeAction(uint8 kind, bytes memory fields)
+    function cbeAction(uint8 kind, bytes calldata fields)
         internal
         pure
         returns (bytes memory)
@@ -171,7 +135,7 @@ library SignInput {
             return bytes.concat(
                 tag,
                 CBEEncode.uintValue(_u64BE(fields, 0)),
-                CBEEncode.bytesValue(_tail(fields, 8))
+                CBEEncode.bytesValue(fields[8:])
             );
         }
         if (
@@ -205,7 +169,7 @@ library SignInput {
                 CBEEncode.uintValue(_u64BE(fields, 0)),
                 CBEEncode.uintValue(_u64BE(fields, 8)),
                 CBEEncode.amountValue(_u256BE(fields, 16)),
-                CBEEncode.bytesValue(_slice(fields, 48, 20))
+                CBEEncode.bytesValue(fields[48:68])
             );
         }
         if (kind == 19) {
@@ -309,7 +273,7 @@ library SignInput {
     /// @return the sign-input bytes.
     function signingInput(
         uint8 kind,
-        bytes memory fields,
+        bytes calldata fields,
         uint64 signer,
         uint64 nonce,
         bytes memory deploymentId
@@ -328,7 +292,7 @@ library SignInput {
     ///         `(r, s, v)` recovers against (`docs/abi.md` §7.1).
     function signingDigest(
         uint8 kind,
-        bytes memory fields,
+        bytes calldata fields,
         uint64 signer,
         uint64 nonce,
         bytes memory deploymentId

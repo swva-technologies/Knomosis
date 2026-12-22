@@ -250,8 +250,20 @@ for ((done_cases = 0; done_cases < STEP_CASES; done_cases += STEP_BATCH)); do
     cat "${STEP_DIR}"/shard-* > "${STEP_DIR}/cases"
     ( cd solidity && KNOMOSIS_STEP_CORPUS=cache/step_corpus/cases \
         KNOMOSIS_STEP_CASES="${STEP_BATCH}" \
-        forge test --gas-limit 50000000000 --match-test test_generated_corpus_matches_lean )
+        forge test --gas-limit 500000000000 --match-test test_generated_corpus_matches_lean )
 done
+
+# ------------------------------------------------------------------
+# 7. What the last batch reaches (MX.3): every line and branch of the
+#    step verifier, on an instrumented build.
+# ------------------------------------------------------------------
+log "step-verifier corpus: coverage of the last ${STEP_BATCH} cases ..."
+( cd solidity && KNOMOSIS_STEP_CORPUS=cache/step_corpus/cases \
+    KNOMOSIS_STEP_CASES="${STEP_BATCH}" \
+    forge coverage --ir-minimum --gas-limit 500000000000 \
+        --match-test test_generated_corpus_matches_lean \
+        --report lcov --report-file cache/step_corpus/lcov.info
+  python3 scripts/check_step_coverage.py cache/step_corpus/lcov.info )
 rm -rf "${STEP_DIR}"
 
 log "PASSED — Lean<->EVM keccak256 byte-equivalence verified across all corpora."

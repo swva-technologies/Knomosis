@@ -1306,6 +1306,14 @@ contract BenchmarkGasV1_3TerminateInclusionTest is
 
     string internal raw;
     string internal probeBase;
+    /// @dev The probe action's REAL 65-byte wire signature
+    ///      `(r ‖ s ‖ v)` — hashed into the leaf per ruling R7 and
+    ///      VERIFIED by the F-A gate, so the benchmarked transaction
+    ///      measures the honest defence including the signature check
+    ///      (registry opening + decompression + ecrecover).
+    ///      Signed once in the setup: signing makes an external call,
+    ///      which would use up a pending `vm.prank`.
+    bytes private probeSig;
     uint256 internal gameId;
 
     function setUp() public {
@@ -1314,6 +1322,9 @@ contract BenchmarkGasV1_3TerminateInclusionTest is
         _requireKeccakLinked(raw, ".isKeccak256Linked");
         probeBase = findMultiProbeBase(raw, "transfer");
         ProbeInput memory probe = loadProbeInput(raw, probeBase);
+        probeSig = signAction(
+            probe.actionKind, probe.actionFields, probe.signer,
+            probe.signerNonce, DEPLOYMENT_ID);
 
         uint64 n = vm.getNonce(address(this));
         address predictedGame = vm.computeCreateAddress(address(this), n + 1);
@@ -1391,7 +1402,7 @@ contract BenchmarkGasV1_3TerminateInclusionTest is
                     probe.actionKind,
                     probe.actionFields,
                     probe.signer,
-                    _testSig(),
+                    probeSig,
                     _singleEntryProof(),
                     probe.cells,
                     probe.proof,
@@ -1416,7 +1427,7 @@ contract BenchmarkGasV1_3TerminateInclusionTest is
             probe.actionKind,
             probe.actionFields,
             probe.signer,
-            _testSig(),
+            probeSig,
             _singleEntryProof(),
             probe.cells,
             probe.proof,
@@ -1437,18 +1448,6 @@ contract BenchmarkGasV1_3TerminateInclusionTest is
         );
     }
 
-    /// @dev The probe action's REAL 65-byte wire signature
-    ///      `(r ‖ s ‖ v)` — hashed into the leaf per ruling R7 and
-    ///      VERIFIED by the F-A gate, so the benchmarked transaction
-    ///      measures the honest defence including the signature check
-    ///      (registry opening + decompression + ecrecover).
-    function _testSig() private view returns (bytes memory) {
-        ProbeInput memory probe = loadProbeInput(raw, probeBase);
-        return signAction(
-            probe.actionKind, probe.actionFields, probe.signer,
-            probe.signerNonce, DEPLOYMENT_ID);
-    }
-
     /// @dev The actions root of a batch holding the probe's action.
     function _probeActionsRoot(ProbeInput memory probe)
         private
@@ -1457,7 +1456,7 @@ contract BenchmarkGasV1_3TerminateInclusionTest is
     {
         return _singleLeafActionsRoot(0, keccak256(
             abi.encodePacked(
-                probe.actionKind, probe.signer, probe.actionFields, _testSig()
+                probe.actionKind, probe.signer, probe.actionFields, probeSig
             )
         ));
     }

@@ -84,6 +84,13 @@ contract BatchGameCrossCheck is
     /// @dev F-A: the signer's pre-state nonce and registry cell +
     ///      opening, which terminate resolves the public key from.
     uint64 private probeSignerNonce;
+    /// @dev The probe action's REAL 65-byte wire signature
+    ///      `(r ‖ s ‖ v)` — hashed into the leaf per ruling R7 AND
+    ///      verified by the F-A gate at terminate, under the key the
+    ///      corpus's pre-state registers for the probe signer.
+    ///      Signed once in the setup: signing makes an external call,
+    ///      which would use up a pending `vm.prank`.
+    bytes private probeSig;
     bytes private probeRegistryValue;
     SmtMultiVerifier.Proof private probeRegistryProof;
 
@@ -106,6 +113,9 @@ contract BatchGameCrossCheck is
         probeProof = loadTreeProof(raw, string.concat(base, ".proof"));
         probeSignerNonce = uint64(
             vm.parseJsonUint(raw, string.concat(base, ".signerNonceNat")));
+        probeSig = signAction(
+            probeKind, probeFields, probeSigner, probeSignerNonce,
+            DEPLOYMENT_ID);
         probeRegistryValue =
             vm.parseJsonBytes(raw, string.concat(base, ".registryValueHex"));
         probeRegistryProof = loadTreeProof(raw, string.concat(base, ".registryProof"));
@@ -222,16 +232,6 @@ contract BatchGameCrossCheck is
         for (uint256 i = 0; i < out.length; i++) out[i] = probeCells[i];
     }
 
-    /// @dev The probe action's REAL 65-byte wire signature
-    ///      `(r ‖ s ‖ v)` — hashed into the leaf per ruling R7 AND
-    ///      verified by the F-A gate at terminate, under the key the
-    ///      corpus's pre-state registers for the probe signer.
-    function _testSig() private view returns (bytes memory) {
-        return signAction(
-            probeKind, probeFields, probeSigner, probeSignerNonce,
-            DEPLOYMENT_ID);
-    }
-
     /// @dev `keccak256(kind ‖ uint64BE signer ‖ fields ‖ sig)` — the
     ///      test's own spelling of `ActionsRoot.actionLeafCommit`
     ///      (which takes calldata and cannot be handed memory bytes).
@@ -250,7 +250,7 @@ contract BatchGameCrossCheck is
     function _probeActionsRoot() private view returns (bytes32) {
         return _singleLeafActionsRoot(
             0,
-            _actionLeafCommit(probeKind, probeSigner, probeFields, _testSig()));
+            _actionLeafCommit(probeKind, probeSigner, probeFields, probeSig));
     }
 
     /// @dev Roll past the per-move step interval.
@@ -315,7 +315,7 @@ contract BatchGameCrossCheck is
 
         // The terminate is INCLUSION-AUTHENTICATED: the bound action
         // under a different signature does not open in the batch.
-        bytes memory otherSig = _testSig();
+        bytes memory otherSig = probeSig;
         otherSig[64] = otherSig[64] ^ bytes1(uint8(0xFF));
         vm.prank(sequencer);
         vm.expectRevert(KnomosisFaultProofGame.ActionNotInBatch.selector);
@@ -329,7 +329,7 @@ contract BatchGameCrossCheck is
         vm.prank(sequencer);
         game.terminateOnSingleStep(
             gameId, probeKind, probeFields, probeSigner,
-            _testSig(), _singleEntryProof(),
+            probeSig, _singleEntryProof(),
             _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
 
@@ -404,7 +404,7 @@ contract BatchGameCrossCheck is
         vm.prank(sequencer);
         game.terminateOnSingleStep(
             gameId, probeKind, probeFields, probeSigner,
-            _testSig(), _singleEntryProof(),
+            probeSig, _singleEntryProof(),
             _cells(), probeProof,
             probeRegistryValue, probeRegistryProof);
 

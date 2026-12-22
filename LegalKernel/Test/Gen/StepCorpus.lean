@@ -15,15 +15,17 @@ import LegalKernel.Test.Gen.Case
 LegalKernel.Test.Gen.StepCorpus — the generated step-verifier corpus
 (remediation plan §11.1 MX.2, Genesis Plan §15D.9).
 
-For each generated case: the pre-root, the action in its L1 form, and a
-list of attempts.  An attempt is a bundle and Lean's own verdict on it,
-`verifierPostRootMulti`: the post-root it reaches, or a refusal.  The
-first attempt is the honest bundle; the rest are mutations of it, one
-per `Mutation`.  `solidity/test/CrossCheck/StepVMRootMulti.t.sol` gives
+For each generated case: the action's kind and signer, its log index and a
+list of attempts.  An attempt is a pre-root, the action's field bytes, a
+bundle and Lean's own verdict on them, `verifierPostRootMulti`: the
+post-root it reaches, or a refusal.  The first attempt is the honest
+one; the rest are mutations of it, one per `Mutation`.  `solidity/test/CrossCheck/StepVMRootMulti.t.sol` gives
 each bundle to `executeStepToRootMulti` and compares.
 
 The three mutations that change the cell set carry an HONEST proof of
-the changed set, so only the frontier check can refuse them.
+the changed set, so only the frontier check can refuse them.  A
+damaged cell comes with the root of a tree that holds it, so only the
+decoders can.
 
 One case is one line: the ABI encoding of the consumer's `StepCase`,
 in hex.  The corpus is generated, read and discarded
@@ -119,19 +121,43 @@ inductive Mutation where
   | extraCell
   /-- One cell is exchanged for another, with an honest proof. -/
   | exchangedCell
+  /-- More witnesses than a proof may carry. -/
+  | tooManyWitnesses
+  /-- One opened cell is a witness as well. -/
+  | witnessedCell
+  /-- One cell's value is damaged, in the tree as well. -/
+  | damagedCell
+  /-- The action's field bytes are cut short. -/
+  | shortFields
   deriving Repr, DecidableEq
 
 /-- Every mutation, in the consumer's order. -/
 def mutations : List Mutation :=
   [ .honest, .permuted, .forgedValue, .forgedPresence, .shortWire, .longWire,
     .forgedSibling, .flippedMaskBit, .longMask, .wrongWitnesses, .repeatedCell,
-    .missingCell, .extraCell, .exchangedCell ]
+    .missingCell, .extraCell, .exchangedCell, .tooManyWitnesses, .witnessedCell,
+    .damagedCell, .shortFields ]
 
 /-- Change one byte of a non-empty string; add one to an empty string. -/
 def forgeBytes (bs : ByteArray) : Gen ByteArray := do
   let i ← below bs.size
   let d ← range 1 255
   pure (if bs.size = 0 then ⟨#[UInt8.ofNat d]⟩ else bs.set! i (bs.get! i ^^^ UInt8.ofNat d))
+
+/-- Damage a cell value where a decoder looks: a tag, a head of 9 bytes
+    set to zero or to a number near its greatest, or the length.  The
+    greatest itself is left out: a counter there would wrap, which
+    `ExtendedState.CanonicalBounds` rules out of every reached state. -/
+def damageBytes (bs : ByteArray) : Gen ByteArray := do
+  let head := 9 * (← below (bs.size / 9))
+  let fill (b : UInt8) : ByteArray :=
+    (List.range 8).foldl (fun acc i => if head + 1 + i < acc.size
+      then acc.set! (head + 1 + i) b else acc) bs
+  weighted (forgeBytes bs)
+    [ (2, pure (if bs.size = 0 then bs else bs.set! head 0xFF)),
+      (2, pure (fill 0)), (2, pure (fill 0xFE)),
+      (1, pure (bs.extract 0 (bs.size - 1))), (1, pure (bs.push 0)),
+      (1, forgeBytes bs) ]
 
 /-- `es`'s honest opening of `ts`. -/
 def openCells (es : ExtendedState) (ts : List CellTag) : MultiBundle :=
@@ -193,29 +219,62 @@ def Mutation.apply (es : ExtendedState) (b : MultiBundle) :
       let ts := b.cells.map Prod.fst
       pure (some (openCells es
         (sortCells ((← genOtherCell ts) :: ts.eraseIdx (← below ts.length)))))
+  | .tooManyWitnesses => do
+      let ws := (List.range 33).map fun i => (uint256BE i, uint256BE 1)
+      pure (some { b with proof := { b.proof with witnesses := ws } })
+  | .witnessedCell => do
+      let (t, v) ← pick (.budgetPolicy, .empty) b.cells
+      let ws := b.proof.witnesses ++ [(smtCellKey hashBytes t, hashBytes v)]
+      pure (some { b with proof := { b.proof with witnesses := ws } })
+  | .damagedCell => do
+      let i ← below b.cells.length
+      let some (t, v) := b.cells[i]? | pure none
+      pure (some { b with cells := b.cells.set i (t, ← damageBytes v) })
+  | .shortFields => pure (some b)
 where
   /-- The path order an honest proof is built in. -/
   sortCells (ts : List CellTag) : List CellTag := frontierOf hashBytes ts
 
 /-! ## Cases -/
 
-/-- A mutated bundle and Lean's verdict on it. -/
+/-- A mutated step and Lean's verdict on it. -/
 structure Attempt where
   /-- What was done to the honest bundle. -/
   shape : Mutation
+  /-- The pre-root it is claimed against. -/
+  preRoot : StateCommit
+  /-- The action's field bytes. -/
+  fields : ByteArray
   /-- The bundle. -/
   bundle : MultiBundle
   /-- The post-root the verifier reaches, or its refusal. -/
   verdict : Option StateCommit
 
-/-- Every attempt at a case. -/
+/-- The kinds the step verifier reads fields of, all of a fixed length
+    but for the key at the end of 4 and 12. -/
+def fieldKinds : List Nat := [0, 1, 2, 4, 5, 12, 13, 14, 19, 20, 21, 22, 24, 25]
+
+/-- Every attempt at a case.  Field bytes cut short are no action's, so
+    the verdict on them is a refusal, and a damaged cell is claimed
+    against the root its own proof reaches. -/
 def attempts (c : GenCase) : Gen (List Attempt) := do
   let b := stepMultiBundle c.es c.st
   let root := commitExtendedState c.es
+  let fields := actionFieldsForL1 c.st.action
+  let kind := c.st.action.tag
   mutations.filterMapM fun m => do
-    pure ((← m.apply c.es b).map fun b' =>
-      { shape := m, bundle := b'
-        verdict := verifierPostRootMulti root c.st.action c.st.signer c.idx b' })
+    let some b' ← m.apply c.es b | pure none
+    if m = .shortFields then
+      if kind ∉ fieldKinds then return none
+      let n ← below (if kind ∈ [4, 12] then 8 else fields.size)
+      return some { shape := m, preRoot := root, fields := fields.extract 0 n, bundle := b'
+                    verdict := none }
+    let root' := if m = .damagedCell then
+        (b'.proof.root hashBytes true
+          (b'.cells.map fun (t, v) => openedAt hashBytes t v)).getD root
+      else root
+    pure (some { shape := m, preRoot := root', fields, bundle := b'
+                 verdict := verifierPostRootMulti root' c.st.action c.st.signer c.idx b' })
 
 /-- A proof as the consumer's `SmtMultiVerifier.Proof`. -/
 def proofAbi (p : SmtMultiProof) : Abi :=
@@ -226,6 +285,8 @@ def proofAbi (p : SmtMultiProof) : Abi :=
 def attemptAbi (a : Attempt) : Abi :=
   .struct
     [ .nat (mutations.idxOf a.shape)
+    , .word a.preRoot
+    , .bytes a.fields
     , .array (a.bundle.cells.map fun (t, v) =>
         let (kind, keyA, keyB) := t.flatKey
         .struct [.nat kind, .nat keyA, .nat keyB, .bytes v])
@@ -236,9 +297,7 @@ def attemptAbi (a : Attempt) : Abi :=
 /-- A case as the consumer's `StepCase`, in hex. -/
 def caseLine (c : GenCase) (as : List Attempt) : String :=
   hexFromBytes <| uint256BE 32 ++ (Abi.struct
-    [ .word (commitExtendedState c.es)
-    , .nat (actionKindByte c.st.action).toNat
-    , .bytes (actionFieldsForL1 c.st.action)
+    [ .nat (actionKindByte c.st.action).toNat
     , .nat c.st.signer.toNat
     , .nat c.idx
     , .array (as.map attemptAbi) ]).encode
@@ -268,6 +327,8 @@ def tests : List TestCase :=
           let k := c.st.action.tag
           let published := commitExtendedState (stepFunction c.es c.st c.idx)
           for a in (attempts c).run' (k + c.idx) do
+            -- What a damaged cell leads to depends on the damage.
+            if a.shape = .damagedCell then continue
             let wanted := match a.shape with
               | .honest | .permuted => if FaultProofAdjudicable c.st.action then some published
                                        else none
