@@ -365,12 +365,22 @@ def onlyATornAppendIsDropped : TestCase := {
       loadAndTruncate path
     let flip (i : Nat) := log.modify i (· ^^^ 0x01)
     let second := frame.length
+    let zeros (n : Nat) : Stream := List.replicate n 0
     let refused : List (String × Stream × (FrameError → Bool)) :=
       [ ("a flipped payload byte", flip (second + 20), (· matches .badTrailer))
       , ("a flipped magic byte", flip second, (· matches .badMagic _))
       , ("the format before version 2", log.set (second + 3) 0x4D, (· matches .version 0x4D))
       , ("bytes that are not a frame", frame ++ frame ++ [0x99, 0x88, 0x77, 0x66, 0x55],
-         (· matches .badMagic _)) ]
+         (· matches .badMagic _))
+      -- What a crash leaves at the end excuses nothing further up.
+      , ("the format before version 2, then a zero-filled append",
+         log.set 3 0x4D ++ zeros frame.length, (· matches .version 0x4D))
+      , ("a flipped payload byte, then a zero-filled append",
+         flip (second + 20) ++ zeros frame.length, (· matches .badTrailer))
+      , ("a flipped magic byte, then a zero-filled append",
+         flip second ++ zeros frame.length, (· matches .badMagic _))
+      , ("a damaged length that runs past the end of the file",
+         log.set (second + 6) 0xFF, (· matches .truncated)) ]
     for (label, s, expected) in refused do
       match ← load s with
       | .ok _ => throw <| IO.userError s!"{label}: accepted"
@@ -378,9 +388,11 @@ def onlyATornAppendIsDropped : TestCase := {
       assertEq s (← IO.FS.readBinFile path).toList s!"{label}: the file is untouched"
     let torn : List (String × Stream) :=
       [ ("a frame cut short", frame ++ frame ++ frame.take 40)
-      , ("a frame that was never written", frame ++ frame ++ List.replicate frame.length 0)
-      , ("a frame written in part", frame ++ frame ++ frame.take 40 ++
-           List.replicate (frame.length - 40) 0) ]
+      , ("a frame that was never written", frame ++ frame ++ zeros frame.length) ] ++
+      -- Written up to `n` bytes, in the header, length, payload or trailer.
+      [2, 3, 5, 12, 40, frame.length - 5].map fun n =>
+        (s!"a frame written up to byte {n}",
+         frame ++ frame ++ frame.take n ++ zeros (frame.length - n))
     for (label, s) in torn do
       let (entries, err?) ← accepted (← load s)
       assertEq (2 : Nat) entries.length s!"{label}: the entries before it are kept"

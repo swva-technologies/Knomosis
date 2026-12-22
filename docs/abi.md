@@ -199,9 +199,11 @@ The frame layout's design intent is *atomic-or-detectable*:
 
 The runtime's startup reader, `loadAndTruncate`, walks the file
 frame-by-frame and stops at the first failure.  If the failure is a torn
-append (a frame cut short by the end of the file, or a file whose last 8
-bytes are zero because the filesystem extended it and never wrote the
-data), it truncates the file to the byte offset of that frame.  Any
+append, it truncates the file to the byte offset of that frame.  A torn
+append is a frame cut short by the end of the file with no complete
+frame after it, or a frame written up to some byte with nothing but zeros
+from there to the end, because the filesystem extended the file and
+never wrote the data.  Any
 other bad frame is corruption, or a log of another version, and may have
 accepted entries after it: the log is refused and the file is left as it
 is (`BootstrapError.logCorrupt`, with the offset).  The commands that

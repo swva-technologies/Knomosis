@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "33911750b4e0542d533eca8f5ee20447bb6b17daaed49124c9e9f6dbb0b173e0"
+    "source_digest": "643f82f2fedb8848408ce9bd5186f690629a4f07b7649daea569fc14fea33769"
   },
   "summary": {
     "module_count": 105,
@@ -16526,13 +16526,13 @@
         {
           "kind": "function",
           "name": "_path",
-          "line": 141,
+          "line": 143,
           "called": []
         },
         {
           "kind": "function",
           "name": "testFuzz_the_walk_reaches_both_roots",
-          "line": 149,
+          "line": 151,
           "called": [
             "Entry",
             "_leaf",
@@ -16544,19 +16544,19 @@
         {
           "kind": "function",
           "name": "testFuzz_pathIndex_bit_is_the_key_bit",
-          "line": 185,
+          "line": 187,
           "called": []
         },
         {
           "kind": "function",
           "name": "testFuzz_msb",
-          "line": 191,
+          "line": 193,
           "called": []
         },
         {
           "kind": "function",
           "name": "_case",
-          "line": 202,
+          "line": 204,
           "called": [
             "Entry",
             "_leaf",
@@ -16567,7 +16567,7 @@
         {
           "kind": "function",
           "name": "test_sibling_count_is_exact",
-          "line": 224,
+          "line": 226,
           "called": [
             "_case"
           ]
@@ -16575,7 +16575,7 @@
         {
           "kind": "function",
           "name": "test_mask_length_is_exact",
-          "line": 239,
+          "line": 241,
           "called": [
             "_case"
           ]
@@ -16583,7 +16583,7 @@
         {
           "kind": "function",
           "name": "test_padding_bit_is_refused",
-          "line": 248,
+          "line": 250,
           "called": [
             "_case"
           ]
@@ -16591,7 +16591,7 @@
         {
           "kind": "function",
           "name": "test_duplicate_cell_is_refused",
-          "line": 256,
+          "line": 258,
           "called": [
             "_case",
             "_key"
@@ -16600,13 +16600,13 @@
         {
           "kind": "function",
           "name": "test_cell_count_bounds",
-          "line": 271,
+          "line": 273,
           "called": []
         },
         {
           "kind": "function",
           "name": "testFuzz_a_live_cell_does_not_open_as_absent",
-          "line": 284,
+          "line": 286,
           "called": [
             "Entry",
             "_leaf"

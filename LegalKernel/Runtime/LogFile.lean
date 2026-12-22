@@ -457,13 +457,41 @@ structure LogCorruption where
   error  : FrameError
   deriving Repr
 
-/-- Whether the frame error that stopped the loader is what a crashed
-    append leaves: a frame cut short, or a file the filesystem extended
-    without writing its last bytes, which then read as zero.  A complete
-    log ends in the trailer hash of its last frame. -/
-def isTornAppend (bytes : ByteArray) : FrameError → Bool
-  | .truncated => true
-  | _          => (List.range 8).all fun i => bytes.get! (bytes.size - 1 - i) == 0
+/-- Whether every byte from `off` to the end of the file is zero. -/
+def zeroFrom (bytes : ByteArray) (off : Nat) : Bool :=
+  Nat.all (bytes.size - off) fun i _ => bytes.get! (off + i) == 0
+
+/-- Whether a complete frame starts anywhere from `off` on. -/
+def completeFrameFrom (bytes : ByteArray) (off : Nat) : Bool :=
+  Nat.any (bytes.size - off) fun i _ => (decodeFrameAt bytes (off + i)) matches .ok _
+
+/-- Whether the frame at `off`, which stopped the loader with this
+    error, is what a crashed append leaves at the end of a file: a frame
+    cut short, or one the filesystem made room for without writing its
+    last bytes, which then read as zero.
+
+    Each case looks at the frame itself, not at the end of the file
+    alone, so damage or another format further up is never excused by a
+    crash that followed it.  A frame that seems cut short because its
+    length field is damaged still has complete frames after it. -/
+def isTornAppend (bytes : ByteArray) (off : Nat) : FrameError → Bool
+  | .truncated => ! completeFrameFrom bytes (off + 1)
+  | .badMagic _ | .version _ => cutThenZero frameMagicBytes off
+  | .badTrailer =>
+      match natAtLE bytes (off + 4) 8 with
+      | some plen =>
+        let trailer := frameTrailer
+          ((List.range plen).map fun i => bytes.get! (off + 12 + i))
+        cutThenZero trailer (off + 12 + plen)
+      | none => false
+  | .payload _ => false
+where
+  /-- `want` is written at `pos` up to some byte, and the file is zero
+      from there on. -/
+  cutThenZero (want : Stream) (pos : Nat) : Bool :=
+    (List.range want.length).any fun k =>
+      (List.range k).all (fun i => some (bytes.get! (pos + i)) == want[i]?) &&
+        zeroFrom bytes (pos + k)
 
 /-- Decode a log file's bytes: the entries, the length of the file they
     take, and the error of the torn append after them, if any. -/
@@ -471,7 +499,7 @@ def decodeLog (bytes : ByteArray) :
     Except LogCorruption (List LogEntry × Nat × Option FrameError) :=
   match decodeAllFramesFrom bytes with
   | (entries, consumed, some err) =>
-    if isTornAppend bytes err then .ok (entries, consumed, some err)
+    if isTornAppend bytes consumed err then .ok (entries, consumed, some err)
     else .error ⟨consumed, err⟩
   | result => .ok result
 

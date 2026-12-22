@@ -153,7 +153,7 @@ status: approved
 ```
 
 ## LegalKernel.Bridge.eip712Wrap_injective
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -175,7 +175,7 @@ status: baseline
 ```
 
 ## LegalKernel.Bridge.verifyProof_sound
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -198,7 +198,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.smtRoot_perm
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -237,7 +237,7 @@ status: baseline
 ```
 
 ## LegalKernel.FaultProof.frontierShapeOk_nil_of_cons
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray} (x1 : LegalKernel.FaultProof.CellTag)
   (x2 : List LegalKernel.FaultProof.CellTag),
@@ -245,7 +245,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.keysSeparated_cellTags
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -253,7 +253,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.pathSorted_frontierOf
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -262,7 +262,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.frontierOf_keys_nodup
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -272,7 +272,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.smtRoot_perm_of_eq_under_collision_free
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -290,7 +290,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.multiSiblings_congr
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -304,7 +304,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.multiSiblings_key_congr
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray} {x1 x2 : Type} (x3 : Nat) (x4 : LegalKernel.FaultProof.SmtEntries)
   (x5 : List (ByteArray × x1)) (x6 : List (ByteArray × x2)),
@@ -314,7 +314,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.commitExtendedStateWith_determines_cells
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -332,7 +332,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.commitExtendedStateWith_eq_of_cells_agree
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -381,7 +381,7 @@ status: approved
 ```
 
 ## LegalKernel.FaultProof.incrementalRoot_eq_commitExtendedState
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -768,7 +768,7 @@ status: approved
 ```
 
 ## LegalKernel.FaultProof.expandMultiProof_buildMultiProof
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : List (ByteArray × ByteArray)) (x1 : List ByteArray),
   LegalKernel.FaultProof.expandMultiProof x1.length (LegalKernel.FaultProof.buildMultiProof x0 x1) =
@@ -776,7 +776,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.isWellFormedFor_buildMultiProof
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : List (ByteArray × ByteArray)) (x1 : List ByteArray),
   (∀ (x2 : Nat), x2 < x1.length → x1[x2]!.size = 32) →
@@ -785,7 +785,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.SmtMultiProof.root_proveCells
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -805,7 +805,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.SmtMultiProof.opens_of_root
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -831,7 +831,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.SmtMultiProof.opened_unique
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -850,7 +850,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.SmtMultiProof.root_of_agree
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -880,7 +880,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.multiFold_eq_commit_pre
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -904,7 +904,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.multiFold_eq_commit_post
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -943,7 +943,7 @@ status: baseline
 ```
 
 ## LegalKernel.FaultProof.verifierPostRootMulti_sound
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -963,7 +963,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.verifierPostRootMulti_eq_none_iff
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -987,7 +987,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.verifierPostRootMulti_complete
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -1036,7 +1036,7 @@ status: baseline
 ```
 
 ## LegalKernel.FaultProof.terminate_ok_requires_authentication
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray}
   {x1 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
@@ -1053,7 +1053,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.honest_challenger_wins_against_invalid_state_root
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -1087,7 +1087,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.anchored_challenger_wins
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -1129,7 +1129,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.honest_sequencer_wins
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →

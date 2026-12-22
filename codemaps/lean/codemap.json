@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "8a8adccb8ba45610920708065cc6beb8f42a138b55b4346c43b479e24489043f"
+    "source_digest": "e568f3745085790f18c818c713882c690a0236195c88b667af5d70d870cddbdf"
   },
   "summary": {
     "module_count": 388,
-    "declaration_count": 6350
+    "declaration_count": 6352
   },
   "modules": [
     {
@@ -41617,7 +41617,7 @@
     {
       "module": "LegalKernel.Runtime.LogFile",
       "path": "LegalKernel/Runtime/LogFile.lean",
-      "declaration_count": 36,
+      "declaration_count": 38,
       "declarations": [
         {
           "kind": "namespace",
@@ -41873,17 +41873,40 @@
         },
         {
           "kind": "def",
-          "name": "isTornAppend",
-          "line": 463,
+          "name": "zeroFrom",
+          "line": 460,
           "called": [
-            "FrameError",
             "bytes"
           ]
         },
         {
           "kind": "def",
+          "name": "completeFrameFrom",
+          "line": 464,
+          "called": [
+            "bytes",
+            "decodeFrameAt"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "isTornAppend",
+          "line": 476,
+          "called": [
+            "FrameError",
+            "Stream",
+            "bytes",
+            "completeFrameFrom",
+            "frameMagicBytes",
+            "frameTrailer",
+            "natAtLE",
+            "zeroFrom"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "decodeLog",
-          "line": 469,
+          "line": 497,
           "called": [
             "FrameError",
             "LogCorruption",
@@ -41897,7 +41920,7 @@
         {
           "kind": "def",
           "name": "appendEntry",
-          "line": 483,
+          "line": 511,
           "called": [
             "LogEntry",
             "bytes",
@@ -41907,7 +41930,7 @@
         {
           "kind": "def",
           "name": "readAllEntries",
-          "line": 492,
+          "line": 520,
           "called": [
             "FrameError",
             "LogCorruption",
@@ -41919,13 +41942,13 @@
         {
           "kind": "def",
           "name": "truncateFile",
-          "line": 517,
+          "line": 545,
           "called": []
         },
         {
           "kind": "def",
           "name": "loadAndTruncate",
-          "line": 541,
+          "line": 569,
           "called": [
             "FrameError",
             "LogCorruption",
@@ -41938,7 +41961,7 @@
         {
           "kind": "def",
           "name": "verifyChain",
-          "line": 566,
+          "line": 594,
           "called": [
             "ContentHash",
             "LogEntry",
@@ -41949,13 +41972,13 @@
         {
           "kind": "theorem",
           "name": "frameMagicBytes_length",
-          "line": 585,
+          "line": 613,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "frameTrailer_length",
-          "line": 588,
+          "line": 616,
           "called": [
             "Stream",
             "frameTrailer",
@@ -41965,7 +41988,7 @@
         {
           "kind": "theorem",
           "name": "encodeFrame_length",
-          "line": 596,
+          "line": 624,
           "called": [
             "LegalKernel",
             "LogEntry",
@@ -70056,7 +70079,7 @@
         {
           "kind": "def",
           "name": "emptyStreamDecode",
-          "line": 392,
+          "line": 404,
           "called": [
             "TestCase",
             "assertEq",
@@ -70067,7 +70090,7 @@
         {
           "kind": "def",
           "name": "partialTailConsumedIsExact",
-          "line": 407,
+          "line": 419,
           "called": [
             "TestCase",
             "assertEq",
@@ -70080,7 +70103,7 @@
         {
           "kind": "def",
           "name": "trailerLengthAPI",
-          "line": 420,
+          "line": 432,
           "called": [
             "Stream",
             "TestCase",
@@ -70091,7 +70114,7 @@
         {
           "kind": "def",
           "name": "offsetLoaderAgreesWithStreamLoader",
-          "line": 439,
+          "line": 451,
           "called": [
             "LogEntry",
             "LogEntry.hash",
@@ -70109,7 +70132,7 @@
         {
           "kind": "def",
           "name": "truncatePreservesTheRetainedPrefix",
-          "line": 484,
+          "line": 496,
           "called": [
             "TestCase",
             "assertEq",
@@ -70119,7 +70142,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 509,
+          "line": 521,
           "called": [
             "LegalKernel.Test.Runtime",
             "LogFileTests",

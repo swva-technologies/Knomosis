@@ -129,6 +129,8 @@ contract SmtMultiVerifierTest is Test {
         for (uint256 g = 0; g < gaps.length; g++) {
             if (gaps[g] == 0) continue;
             proof.siblings[n++] = gaps[g];
+            // A power of two is meant: bit `g % 8` of the byte.
+            // forge-lint: disable-next-line(incorrect-shift)
             proof.gapMask[g / 8] |= bytes1(uint8(1 << (g % 8)));
         }
     }
@@ -288,6 +290,8 @@ contract SmtMultiVerifierTest is Test {
         cells[0].path = e.path;
         SmtMultiVerifier.Proof memory proof;
         proof.gapMask = new bytes(32);
+        // A power of two is meant: bit `level % 8` of the byte.
+        // forge-lint: disable-next-line(incorrect-shift)
         proof.gapMask[level / 8] = bytes1(uint8(1 << (level % 8)));
         proof.siblings = new bytes32[](1);
         proof.siblings[0] = _leaf(e);
