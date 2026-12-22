@@ -730,7 +730,6 @@ anything.
 theorem verifierPostRootMulti_sound (hH : Hash32 H) (es : ExtendedState) (st : SignedAction)
     (idx : Nat) (b : MultiBundle) (r : StateCommit) (h_wf : StateCellsWellFormed es)
     (h_bounds : ExtendedState.CanonicalBounds es)     -- both hold on reachable states (BD.3)
-    (h_action : Action.fieldsBounded st.action)       -- the width gate (BD.2a) enforces it
     (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H))
     (h : verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer idx b
       = some r) :
@@ -1028,7 +1027,7 @@ commitment, the only thing that read them.
 |---|---|---|---|---|
 | BD.1 | S | none | Table of the 25 fields: which a law precondition bounds, which trace length bounds (`expectsNonce_le_of_reachableIn`), which nothing bounds | `docs/planning/canonical_bounds.md` reviewed |
 | BD.2a | M | BD.1, RX.1 | For fields bounded by nothing, add the bound to the relevant admission gate (payload-size caps, epoch-budget ceiling, withdrawal-id ceiling) as a conjunct of `pre`, including audit 22's epoch-budget 2^64 truncation | A crossing write is a no-op in Lean, by theorem. Done (2026-12-22): `Authority.widthGate` runs first in the budget gate chain, so the runtime and the fault-proof core (`budgetGateAdmits`) refuse the same actions; it requires `Action.fieldsBounded`, a 33-byte key, and room for the credited budget and the withdrawal counter. `Runtime/WidthGate.lean` proves the no-op (`runtimeFold_skips_crossing`) and that accepted steps keep budgets and the counter in range. `capAmount` moved to the amount head. L1 ingest now compresses the 64-byte key the registry logs (REM-02) |
-| BD.2b | M | BD.2a, MX.2 | The same conjuncts in Solidity and Rust, with generated corpus rows for each crossing | A crossing write is a no-op on all three stacks |
+| BD.2b | M | BD.2a, MX.2 | Done (2026-12-22): `stepFunction` is a no-op where `widthGate` refuses, `KnomosisStepVMRoot._writesFit` mirrors the gate, and the generator reaches a crossing for all six kinds that can make one. Rust evaluates no step since MX.5. The same conjuncts in Solidity and Rust, with generated corpus rows for each crossing | A crossing write is a no-op on all three stacks |
 | BD.3 | M | BD.2a, KR.4, SP2 | `canonicalBounds_of_runtimeReachable`: every field from `RuntimeReachable` and a bounded genesis; and `stateCellsWellFormed_of_runtimeReachable` (decided 2026-12-21).  Done (2026-12-22): `Runtime/CanonicalReachable.lean`; the first assumes room for the trace (`HeadRoom`, corrected in SP2), the second nothing but a well-formed start, and `commitExtendedState_determines_reached_cells` applies it.  VS.6 and GM.3 take both when they land | `commitExtendedState_determines_cells`, VS.6 and GM.3 lose their `CanonicalBounds` and `StateCellsWellFormed` hypotheses for reachable states |
 
 ### 9.6 GL: governance laws for Licio

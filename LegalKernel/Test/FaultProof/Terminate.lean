@@ -88,8 +88,8 @@ def probes : List (String × Authority.Action) :=
     -- claimant: the two orders are opposite, and a verifier that
     -- confused them computes the mirror of the law.
   , ("claimBudgetRefund",   .claimBudgetRefund 1 2 3 9)
-  , ("registerIdentity",    .registerIdentity 8 (ByteArray.mk #[1, 2, 3]))
-  , ("replaceKey",          .replaceKey 8 (ByteArray.mk #[0xAA, 0xBB]))
+  , ("registerIdentity",    .registerIdentity 8 (ByteArray.mk (Array.replicate 33 2)))
+  , ("replaceKey",          .replaceKey 8 (ByteArray.mk (Array.replicate 33 3)))
   , ("declareLocalPolicy",  .declareLocalPolicy Authority.LocalPolicy.empty)
   , ("revokeLocalPolicy",   .revokeLocalPolicy) ]
 
@@ -259,7 +259,6 @@ def coreTests : List TestCase :=
             ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat) (b : MultiBundle)
               (r : StateCommit),
             StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
-            Encoding.Action.fieldsBounded st.action →
             CollisionFreeOn (verifierPreimages H es st b) (cutHash H) →
             verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer idx b
               = some r →
@@ -440,10 +439,11 @@ def multiTests : List TestCase :=
 
 /-! ## The hypotheses of soundness are needed
 
-`verifierPostRootMulti_sound` assumes a collision-free hash, a state
-whose cell keys and values fit their encodings, and an action the log
-can carry.  Each case drops one and shows a bundle the verifier accepts
-at a root that is not the post-state's. -/
+`verifierPostRootMulti_sound` assumes a collision-free hash and a state
+whose cell keys and values fit their encodings.  Each case drops one and
+shows a bundle the verifier accepts at a root that is not the
+post-state's.  An action the log cannot carry needs no hypothesis: the
+width gate makes it a no-op. -/
 
 /-- Accepted, at a root that is not the post-state's. -/
 def steered (H : ByteArray → ByteArray) (es : ExtendedState) (st : SignedAction)
@@ -482,14 +482,18 @@ def necessityTests : List TestCase :=
         assert (steered H base st (claiming H base st (.balance 1 7) (enc 90)))
           "the false balance is accepted"
     }
-  , { name := "an action wider than a cell key steers the root"
+  , { name := "an action wider than a cell key steers nothing"
     , body := do
         -- The deposit id aliases one the state has consumed.
         let es := withDeposit narrowId
         let st := sign (.deposit 1 8 5 wideId)
         assert (!decide (Encoding.Action.fieldsBounded st.action)) "the action is too wide"
-        assert (steered hashBytes es st (claiming hashBytes es st (.bridgeConsumed wideId)
-          (getCellValue es (.bridgeConsumed narrowId)))) "the aliased record is accepted"
+        let b := claiming hashBytes es st (.bridgeConsumed wideId)
+          (getCellValue es (.bridgeConsumed narrowId))
+        assertEq (expected := some (commitExtendedState es))
+          (actual := verifierPostRootMulti (commitExtendedState es) st.action st.signer 0 b)
+          "the aliased record opens, and the step is a no-op"
+        assert (!steered hashBytes es st b) "so is the published one"
     }
   , { name := "a state key wider than its word steers the root"
     , body := do

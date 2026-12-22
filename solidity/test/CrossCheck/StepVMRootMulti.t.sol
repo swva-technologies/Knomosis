@@ -77,9 +77,11 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     /// @dev    The negative control for the agreements above: a
     ///         verifier returning its input unchanged would satisfy
     ///         both if the corpus's pre- and post-roots ever coincided.
-    ///         They never do — every variant advances the signer's
-    ///         nonce — so a no-op implementation fails loudly here,
-    ///         including on the probes whose LAW no-ops.
+    ///         They never do where the step runs — every variant
+    ///         advances the signer's nonce — so a no-op implementation
+    ///         fails loudly here, including on the probes whose LAW
+    ///         no-ops.  The one probe the width gate refuses is the
+    ///         control in the other direction: it moves nothing.
     function test_executeStepToRootMulti_moves_the_root() public {
         if (!fixtureExists(STEP_VM_FIXTURE)) {
             _skipWithReason("fixture missing");
@@ -92,8 +94,10 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
             string memory base = multiProbeBase(i);
             beginEntry(_probeLabel(raw, base));
             try this.probe(loadProbeInput(raw, base)) returns (bytes32 got) {
-                checkTrue(
-                    got != probePreRoot(raw, base), "the fold left the root alone");
+                bool refused = keccak256(
+                    bytes(vm.parseJsonString(raw, string.concat(base, ".variant")))
+                ) == keccak256("replaceKeyWrongLength");
+                checkEq(got == probePreRoot(raw, base), refused, "root left alone");
             } catch (bytes memory err) {
                 recordFailure(string.concat("reverted ", describeRevert(err)));
             }

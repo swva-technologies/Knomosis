@@ -952,17 +952,14 @@ status: proposed
       (x6 : LegalKernel.FaultProof.StateCommit),
       LegalKernel.FaultProof.StateCellsWellFormed x2 →
         LegalKernel.FaultProof.ExtendedState.CanonicalBounds x2 →
-          LegalKernel.Encoding.Action.fieldsBounded x3.action →
-            LegalKernel.Bridge.CollisionFreeOn
-                (LegalKernel.FaultProof.verifierPreimages x0 x2 x3 x5)
-                (LegalKernel.FaultProof.cutHash x0) →
-              LegalKernel.FaultProof.verifierPostRootMultiWith x0
-                    (LegalKernel.FaultProof.commitExtendedStateWith x0 x2) x3.action x3.signer x4
-                    x5 =
-                  Option.some x6 →
-                x6 =
-                  LegalKernel.FaultProof.commitExtendedStateWith x0
-                    (LegalKernel.FaultProof.stepFunction x2 x3 x4)
+          LegalKernel.Bridge.CollisionFreeOn (LegalKernel.FaultProof.verifierPreimages x0 x2 x3 x5)
+              (LegalKernel.FaultProof.cutHash x0) →
+            LegalKernel.FaultProof.verifierPostRootMultiWith x0
+                  (LegalKernel.FaultProof.commitExtendedStateWith x0 x2) x3.action x3.signer x4 x5 =
+                Option.some x6 →
+              x6 =
+                LegalKernel.FaultProof.commitExtendedStateWith x0
+                  (LegalKernel.FaultProof.stepFunction x2 x3 x4)
 ```
 
 ## LegalKernel.FaultProof.verifierPostRootMulti_eq_none_iff

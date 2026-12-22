@@ -36,8 +36,10 @@ top-up, budget gates), `Bridge/State.lean` (`markConsumed`,
 * **Gate** — `Authority.widthGate` refuses the action before anything
   is applied.  It runs first in the budget gate chain, which both the
   runtime (`apply_bridge_admissible_with_budget`) and the fault-proof
-  core (`budgetGateAdmits`) evaluate, so a crossing write is a no-op
-  (`Runtime.runtimeFold_skips_crossing`) and a sequencer that skips the
+  core (`budgetGateAdmits`) evaluate, and the adjudicated step evaluates
+  it too, so a crossing write is a no-op
+  (`Runtime.runtimeFold_skips_crossing`,
+  `FaultProof.stepFunction_of_crossing`) and a sequencer that skips the
   check loses the dispute.  BD.2a added it for the fields nothing
   bounded.
 
@@ -74,10 +76,14 @@ encodings since the cell root replaced the concatenated commitment
 * Gate: 4 fields (3, 4, 5, 9), plus `poolAmount` and
   `budgetGrant` in 6 and `budgetBalance` in 12.
 
-## What is left
+## Where the gate runs
 
-The Lean side is complete: the gate is BD.2a and the theorem is BD.3,
-which takes the "Trace" rows from `HeadRoom`, the "Gate" and "Law" rows
-from admission, and the "Genesis" rows from the canonical start.  BD.2b
-mirrors the gate in Solidity and Rust; until then the L1 step VM does
-not check the widths itself.
+The gate is BD.2a and the theorem is BD.3, which takes the "Trace" rows
+from `HeadRoom`, the "Gate" and "Law" rows from admission, and the
+"Genesis" rows from the canonical start.  BD.2b put the gate in the
+adjudicated step: `stepFunction` leaves the state alone where
+`widthGate` refuses (`stepFunction_of_crossing`), the Lean verifier
+evaluates the same `widthGateAt` on the cells its bundle opens, and
+`KnomosisStepVMRoot._writesFit` mirrors it, checked by the generated
+step corpus on every kind that can cross.  The Rust runtime evaluates no
+step, so it has nothing to mirror.

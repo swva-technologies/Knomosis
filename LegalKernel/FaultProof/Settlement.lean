@@ -144,8 +144,7 @@ theorem truthState_succ {cfg : RuntimeConfig} {genesis es' : ExtendedState}
   unfold kernelStepApply at h
   rw [h_pre, h_idx, h_action, h_signer] at h
   rw [truthRoot, truthState_succ h_entry h_admitted]
-  exact verifierPostRootMulti_sound hH _ st i step.bundle r h_wf h_bounds
-    (fieldsBounded_of_runtimeStep_ok h_admitted) h_cf h
+  exact verifierPostRootMulti_sound hH _ st i step.bundle r h_wf h_bounds h_cf h
 
 /-! ## The signature gate agrees with admission -/
 

@@ -113,13 +113,13 @@ def tests : List TestCase :=
                  , .mint 1 8 5
                  , .burn 1 8 5
                  , .freezeResource 1
-                 , .replaceKey 8 (ByteArray.mk #[9])
+                 , .replaceKey 8 (ByteArray.mk (Array.replicate 33 9))
                  , .reward 1 8 5
                  , .dispute probeDispute
                  , .disputeWithdraw 0
                  , .verdict probeVerdict
                  , .rollback 0
-                 , .registerIdentity 8 (ByteArray.mk #[9])
+                 , .registerIdentity 8 (ByteArray.mk (Array.replicate 33 9))
                  , .deposit 1 8 5 3
                  , .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
                  , .declareLocalPolicy Authority.LocalPolicy.empty
@@ -524,7 +524,7 @@ def tests : List TestCase :=
           assertEq (expected := (getCellValue post tag).toList)
             (actual := derived.toList)
             s!"derived {repr tag} ≠ the advance's for {repr action}"
-        let k := ByteArray.mk #[9, 9, 9]
+        let k := ByteArray.mk (Array.replicate 33 9)
         check (.replaceKey 7 k) (CellTag.registry 7) (deriveRegistryCellValue k)
         check (.registerIdentity 8 k) (CellTag.registry 8) (deriveRegistryCellValue k)
         check (.declareLocalPolicy Authority.LocalPolicy.empty)

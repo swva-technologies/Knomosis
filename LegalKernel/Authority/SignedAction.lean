@@ -1126,9 +1126,10 @@ head, and a head that overflows drops high bits, so two states could
 share a root.  The gate below refuses, before anything is applied, an
 action that would push a field past its head.  It sits with the other
 budget gates rather than among the `BridgeAdmissibleWith` conjuncts
-because those are checked by the sequencer alone, while this chain is
-what the fault-proof core re-evaluates (`FaultProof.budgetGateAdmits`):
-a sequencer that skips the check loses the dispute. -/
+because those are checked by the sequencer alone, while the terminal
+step evaluates this one too: `FaultProof.stepFunction` leaves the state
+alone where it refuses, so a sequencer that skips the check loses the
+dispute. -/
 
 /-- The actor and amount an action credits to an epoch budget. -/
 def budgetCredit (action : Action) (signer : ActorId) : Option (ActorId × Nat) :=
@@ -1139,11 +1140,13 @@ def budgetCredit (action : Action) (signer : ActorId) : Option (ActorId × Nat) 
   | _ => none
 
 /-- The credited budget still fits its 8-byte head.  Measured before
-    the signer's own consume, which only lowers the balance. -/
-def budgetCreditFits (action : Action) (signer : ActorId) (es : ExtendedState) : Bool :=
-  match es.budgetPolicy, budgetCredit action signer with
+    the signer's own consume, which only lowers the balance.  Reads the
+    credited actor's budget alone. -/
+def budgetCreditFits (action : Action) (signer : ActorId) (policy : BudgetPolicy)
+    (budgetOf : ActorId → ActorBudget) : Bool :=
+  match policy, budgetCredit action signer with
   | .bounded freeTier _ currentEpoch _, some (actor, amount) =>
-      decide (EpochBudgetState.currentBudget es.epochBudgets actor currentEpoch freeTier
+      decide (((budgetOf actor).normalise currentEpoch freeTier).budgetBalance
         + amount < 256 ^ 8)
   | _, none => true
 
@@ -1155,18 +1158,26 @@ def registeredKeyFits (action : Action) : Bool :=
   | _ => true
 
 /-- The withdrawal counter still fits its 8-byte head after the bump. -/
-def withdrawalIdFits (action : Action) (es : ExtendedState) : Bool :=
+def withdrawalIdFits (action : Action) (nextWdId : Nat) : Bool :=
   match action with
-  | .withdraw _ _ _ _ => decide (es.bridge.nextWdId + 1 < 256 ^ 8)
+  | .withdraw _ _ _ _ => decide (nextWdId + 1 < 256 ^ 8)
   | _ => true
+
+/-- The width gate, from the values it reads: the policy, the
+    withdrawal counter and the credited actor's budget.  The terminal
+    step evaluates it on the cells its bundle opens. -/
+def widthGateAt (action : Action) (signer : ActorId) (policy : BudgetPolicy) (nextWdId : Nat)
+    (budgetOf : ActorId → ActorBudget) : Bool :=
+  decide (Encoding.Action.fieldsBounded action) &&
+  registeredKeyFits action &&
+  withdrawalIdFits action nextWdId &&
+  budgetCreditFits action signer policy budgetOf
 
 /-- **The width gate**: every field the action writes stays under the
     head it is encoded with. -/
 def widthGate (action : Action) (signer : ActorId) (es : ExtendedState) : Bool :=
-  decide (Encoding.Action.fieldsBounded action) &&
-  registeredKeyFits action &&
-  withdrawalIdFits action es &&
-  budgetCreditFits action signer es
+  widthGateAt action signer es.budgetPolicy es.bridge.nextWdId
+    fun a => es.epochBudgets[a]?.getD ActorBudget.empty
 
 /-- A refusal in front of a chain that itself refuses still refuses. -/
 theorem guard_eq_none {α : Type _} {b : Bool} {x : Option α} (h : x = none) :

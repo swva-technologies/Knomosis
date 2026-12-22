@@ -115,6 +115,10 @@ contract KnomosisStepVMRoot {
     ///         annotating it as safe.
     uint8 internal constant MAX_ACTION_KIND = 25;
 
+    /// @notice The size of a compressed secp256k1 key, the one length a
+    ///         registered key may have.  Mirrors `compressedKeySize`.
+    uint256 internal constant COMPRESSED_KEY_SIZE = 33;
+
     /// @notice Field-buffer length `widestFrontier` probes with —
     ///         comfortably past the longest layout `actionFieldsForL1`
     ///         produces (`depositWithFee`'s 136 bytes, Workstream SB).
@@ -390,19 +394,54 @@ contract KnomosisStepVMRoot {
             _openedValue(opened, CELL_BUDGET_POLICY, 0, 0);
         StepPlan.Plan memory plan =
             _planMulti(actionKind, actionFields, signer, cells, opened);
+        bool fits = _writesFit(
+            actionKind, actionFields, l2LogIndex, opened, policyValue, plan);
 
         for (uint256 i = 0; i < m; i++) {
             uint8 kind = opened[i].cellKind;
             bytes32 key = StepWrites.cellKey(kind, opened[i].keyA, opened[i].keyB);
-            bytes memory newValue = _deriveValueMulti(
-                i, cells, opened, actionKind, actionFields,
-                signer, l2LogIndex, policyValue, plan);
+            bytes memory newValue = fits
+                ? _deriveValueMulti(
+                    i, cells, opened, actionKind, actionFields,
+                    signer, l2LogIndex, policyValue, plan)
+                : opened[i].preValue;
             leaves[i] = SmtMultiVerifier.Cell({
                 path: SmtMultiVerifier.pathIndex(key),
                 pre: StepWrites.cellLeaf(kind, key, opened[i].preValue),
                 post: StepWrites.cellLeaf(kind, key, newValue)
             });
         }
+    }
+
+    /// @dev Whether every field the action writes stays under the
+    ///      fixed-width head it is encoded with.  Where one does not, the
+    ///      whole step is a no-op, nonce and budget included: the runtime
+    ///      refuses the action, so no honest log holds it.
+    ///
+    ///      Mirrors `Authority.widthGateAt`.  Its remaining conjunct,
+    ///      `Action.fieldsBounded`, needs no check here: `actionFields`
+    ///      reads each field at its head's own width.
+    function _writesFit(
+        uint8 actionKind,
+        bytes calldata actionFields,
+        uint256 l2LogIndex,
+        OpenedCell[] calldata opened,
+        bytes memory policyValue,
+        StepPlan.Plan memory plan
+    ) private pure returns (bool) {
+        // replaceKey, registerIdentity: an actor id, then the key.
+        if (actionKind == 4 || actionKind == 12) {
+            return actionFields.length == 8 + COMPRESSED_KEY_SIZE;
+        }
+        if (actionKind == 14) {
+            return _nextWdIdPreMulti(opened) < type(uint64).max;
+        }
+        if (!plan.grants) return true;
+        return StepWrites.currentBudget(
+            StepWrites.budgetPolicyAt(policyValue, l2LogIndex),
+            StepWrites.decodeActorBudget(
+                _openedValue(opened, CELL_EPOCH_BUDGET, plan.grantRecipient, 0))
+        ) + plan.grantAmount <= type(uint64).max;
     }
 
     /// @dev The per-variant plan, over PRE-STATE balance values read BY

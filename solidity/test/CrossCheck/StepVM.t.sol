@@ -52,6 +52,15 @@ contract StepVMCrossCheckProxy {
         return StepWrites.deriveNonce(pre);
     }
 
+    /// @dev `expectRevert` needs an external call boundary.
+    function deriveBudgetPolicy(bytes memory pre, uint256 l2LogIndex)
+        external
+        pure
+        returns (bytes memory)
+    {
+        return StepWrites.deriveBudgetPolicyCellValue(pre, l2LogIndex);
+    }
+
     /// @dev Calldata boundaries for the two field-passthrough
     ///      derivations.
     function deriveRegistryFromFields(bytes calldata fields)
@@ -382,6 +391,18 @@ contract StepVMCrossCheck is CrossCheckFramework {
             CBEEncode.uintValue(42),
             "a well-formed nonce cell must still derive"
         );
+    }
+
+    /// @notice A policy cell with an action cost of zero is refused, as
+    ///         Lean's decoder refuses it: no policy has one, and
+    ///         adjudicating under it would make every action free.
+    function test_decodeBudgetPolicy_refuses_a_zero_action_cost() public {
+        bytes memory head = bytes.concat(CBEEncode.uintValue(0), CBEEncode.uintValue(5));
+        bytes memory tail = bytes.concat(CBEEncode.uintValue(0), CBEEncode.uintValue(0));
+        vm.expectRevert(StepWrites.MalformedCellValue.selector);
+        proxy.deriveBudgetPolicy(bytes.concat(head, CBEEncode.uintValue(0), tail), 1);
+        bytes memory priced = bytes.concat(head, CBEEncode.uintValue(1), tail);
+        assertEq(proxy.deriveBudgetPolicy(priced, 1), priced, "a priced policy decodes");
     }
 
     /// @notice **The per-variant balance derivations agree.**

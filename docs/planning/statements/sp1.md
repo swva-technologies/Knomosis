@@ -130,8 +130,8 @@ Proving the packet changed these entries.  Each statement in force is
 
 | Entry | Statement in force |
 |---|---|
-| `verifierPostRootMulti_sound` | Same conclusion; one hypothesis added, `Action.fieldsBounded st.action`. Without it the statement is false: a deposit id of 2^256 or more shares a cell key with a smaller one, and a bundle can present the wrong record (`Test/FaultProof/Terminate.lean` has the example). The runtime's width gate refuses such an action. Collision-freeness is of the 31-byte `cutHash H` (RX.8) |
-| `verifierPostRootMulti_complete` | Same conclusion, with the same added hypothesis; the collision hypothesis shrinks to the cell keys |
+| `verifierPostRootMulti_sound` | Same hypotheses and conclusion. `stepFunction` and the verifier both leave the state alone where the width gate refuses (BD.2b), so an action too wide for its cell keys needs no hypothesis. Collision-freeness is of the 31-byte `cutHash H` (RX.8) |
+| `verifierPostRootMulti_complete` | Same conclusion; one hypothesis added, `Action.fieldsBounded st.action`, which the runtime's width gate enforces; the collision hypothesis shrinks to the cell keys |
 | `verifierPostRootMulti_eq_none_iff` | Same form, with the same added hypothesis. `bundleShapeOk` has two checks instead of seven: the cells are the step's, and their claimed values walk to the pre-root. The others can never refuse, so the statement is stronger |
 | `bundleValueAt_of_accepted` | `bundleReads_of_shapeOk`: assumes only that the bundle opens against the pre-root, and also gives the counter |
 | `plannedBalances_of_accepted`, `derivedCellValue_of_accepted` | `plannedBalances_of_reads`, `derivedCellValue_of_reads`: for any bundle that reads the state |

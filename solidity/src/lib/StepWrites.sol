@@ -183,20 +183,22 @@ library StepWrites {
     ///         fields.  The tag is CHECKED rather than skipped — an
     ///         unknown one means a policy this verifier does not model,
     ///         and guessing at it would adjudicate under the wrong
-    ///         rules.
+    ///         rules.  So is an action cost of zero, which no policy
+    ///         has: Lean's constructor clamps it to one.
     function decodeBudgetPolicy(bytes memory value)
         internal
         pure
-        returns (BudgetPolicy memory)
+        returns (BudgetPolicy memory policy)
     {
         if (value.length != 5 * CBE_UINT_LEN) revert MalformedCellValue();
         if (_readUint(value, 0) != 0) revert MalformedCellValue();
-        return BudgetPolicy({
+        policy = BudgetPolicy({
             freeTier: _readUint(value, CBE_UINT_LEN),
             actionCost: _readUint(value, 2 * CBE_UINT_LEN),
             currentEpoch: _readUint(value, 3 * CBE_UINT_LEN),
             epochLength: _readUint(value, 4 * CBE_UINT_LEN)
         });
+        if (policy.actionCost == 0) revert MalformedCellValue();
     }
 
     /// @notice The policy the entry at `l2LogIndex` runs under: the
@@ -270,6 +272,17 @@ library StepWrites {
             });
         }
         return b;
+    }
+
+    /// @notice What an actor may still spend under `policy`: the proven
+    ///         cell, refreshed if its epoch has passed.
+    /// @dev    Mirrors the reading in `Authority.budgetCreditFits`.
+    function currentBudget(BudgetPolicy memory policy, ActorBudget memory b)
+        internal
+        pure
+        returns (uint256)
+    {
+        return _normalise(b, policy.currentEpoch, policy.freeTier).budgetBalance;
     }
 
     /// @dev `ActorBudget.topUp`: normalise, then credit.

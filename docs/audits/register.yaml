@@ -1238,21 +1238,23 @@
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "CBEEncode._leBytes reverts on values >= 2^64 where Lean's cborHeadEncode truncates, turning a no-op step into an un-adjudicable revert"
   severity: minor
-  status: open
+  status: closed
   owner: BD.2b
   evidence:
     - file: solidity/src/lib/CBEEncode.sol
-    - note: "Lean truncates the epoch-budget head mod 2^64 while Solidity reverts; BD.2a's ceiling makes the crossing a no-op and BD.2b mirrors it"
+    - file: solidity/src/contracts/KnomosisStepVMRoot.sol
+    - decl: LegalKernel.FaultProof.stepFunction_of_crossing
+    - suite: gen-step-corpus
 
 - id: A22-56
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
   title: "StepWrites.decodeBudgetPolicy omits Lean's actionCost != 0 canonicality gate, so the L1 adjudicates a policy the Lean verifier refuses"
   severity: minor
-  status: open
+  status: closed
   owner: RX.3b
   evidence:
     - file: solidity/src/lib/StepWrites.sol
-    - note: "decodeBudgetPolicy still accepts actionCost = 0, which Lean's decoder refuses; RX.3b rewrites this decoder's consumer (the policy cell becomes a written cell)"
+    - test: solidity/test/CrossCheck/StepVM.t.sol::test_decodeBudgetPolicy_refuses_a_zero_action_cost
 
 - id: A22-57
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder

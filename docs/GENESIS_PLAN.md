@@ -5518,8 +5518,10 @@ Workstream H deviates from the plan's spec in a few places:
     a refusal means the action is not adjudicable or the bundle does not
     open the step's cells against the pre-state root
     (`verifierPostRootMulti_eq_none_iff`).  The hypotheses are collision
-    resistance on the strings involved, the state's canonical bounds and
-    `Action.fieldsBounded`, which the runtime's width gate enforces.
+    resistance on the strings involved and the state's canonical bounds;
+    completeness and refusal also take `Action.fieldsBounded`, which the
+    runtime's width gate enforces.  A step the width gate refuses is a
+    no-op on both sides (`stepFunction_of_crossing`).
   * **Per-variant per-cell coherence theorems** are *omitted* in
     favour of the global #225 theorem: the semantic core is
     `stepFunction`, and `derivedCellValue_of_reads` covers every
@@ -7704,7 +7706,7 @@ section reference.
 | `runtimeStep_base_eq_apply_certified` | 8.7   | a runtime step's base state is `apply_certified` of its certificate | proved (KR.1, KR.3) |
 | `ext_impl_noop_if_not_pre`, `ext_impl_refines_spec`, `ext_invariant_preservation` | 8.7 | the kernel's no-silent-illegality, refinement and invariant theorems over `ExtendedState` | proved (KR.6) |
 | `runtimeStep_ext`                   | 8.7     | every accepted runtime step is a guarded `ExtTransition` step | proved (KR.6) |
-| `runtimeFold_skips_crossing`, `budgetGateAdmits_false_of_width` | 8.7 | a write past its fixed-width head is a no-op in the runtime and refused by the fault-proof core | proved (BD.2a) |
+| `runtimeFold_skips_crossing`, `stepFunction_of_crossing` | 8.7 | a write past its fixed-width head is a no-op in the runtime and in the adjudicated step | proved (BD.2a, BD.2b) |
 | `runtimeStep_budgetsFit`, `runtimeStep_nextWdId_fits` | 8.7 | accepted steps keep epoch budgets and the withdrawal counter under `2^64` | proved (BD.2a) |
 | `admissibleReachable_of_runtimeReachable` | 8.7 | every runtime trace has an admissible shadow agreeing off the budget fields | proved (KR.4) |
 | `balancesBounded_of_runtimeReachable` | 8.7   | every balance the runtime reaches stays under the amount head | proved (KR.5) |

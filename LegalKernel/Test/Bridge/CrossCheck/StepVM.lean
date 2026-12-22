@@ -375,7 +375,7 @@ def recordWriteGoldens : List Test.Bridge.CrossCheck.Json :=
 
 /-! ### The multiproof wire, per probe
 
-Twenty probes covering the shapes a verifier has to handle: the
+The probes, covering the shapes a verifier has to handle: the
 two-cell chain, its aliased case, the failing precondition, the
 state-keyed write, and each action-field-derived cell.
 
@@ -432,8 +432,10 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
     , ("topUpActionBudgetForSelf", .topUpActionBudgetFor signer 1 10 4 9)
     , ("topUpActionBudgetFor", .topUpActionBudgetFor 8 1 10 4 9)
     , ("claimBudgetRefund", .claimBudgetRefund 1 2 3 9)
-    , ("registerIdentity", .registerIdentity 8 (ByteArray.mk #[1, 2, 3]))
-    , ("replaceKey", .replaceKey 8 (ByteArray.mk #[0xAA, 0xBB]))
+    , ("registerIdentity", .registerIdentity 8 (ByteArray.mk (Array.replicate 33 2)))
+    , ("replaceKey", .replaceKey 8 (ByteArray.mk (Array.replicate 33 3)))
+      -- A key of the wrong length: the width gate makes the step a no-op.
+    , ("replaceKeyWrongLength", .replaceKey 8 (ByteArray.mk #[0xAA, 0xBB]))
     , ("declareLocalPolicy", .declareLocalPolicy Authority.LocalPolicy.empty)
     , ("revokeLocalPolicy", .revokeLocalPolicy) ]
   -- The F-A negative control: the SAME transfer over a state whose
@@ -611,9 +613,10 @@ def tests : List Test.TestCase :=
         -- a verifier that agreed with itself would still fail here.
         --
         -- ...and the fold is not the identity, which is what makes the
-        -- first assertion say something: every one of the twenty-five
-        -- variants advances the signer's nonce, so no probe's post-root
-        -- is its pre-root, including the two whose LAW no-ops.
+        -- first assertion say something: every variant advances the
+        -- signer's nonce, so a probe's post-root is not its pre-root, even
+        -- where the LAW no-ops.  The one exception is the action the width
+        -- gate refuses, which moves nothing.
         let get : Test.Bridge.CrossCheck.Json → String →
             Option Test.Bridge.CrossCheck.Json := fun j k =>
           match j with
@@ -628,7 +631,8 @@ def tests : List Test.TestCase :=
             some (.str pre) =>
             Test.assertEq (expected := published) (actual := fold)
               s!"{v}: the fold must land on the production advance's root"
-            Test.assert (fold != pre) s!"{v}: the fold must move the root"
+            Test.assert ((fold != pre) == (v != "replaceKeyWrongLength"))
+              s!"{v}: the fold must move the root unless the width gate refuses the action"
           | _, _, _, _ => throw <| IO.userError "malformed multiproof golden"
     }
   , { name := "every action kind has a write-set golden"

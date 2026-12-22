@@ -166,9 +166,9 @@ def apiPins : TestCase := {
         runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
           runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest :=
       @runtimeFold_skips_crossing
-    let _ : ∀ (es : ExtendedState) (st : SignedAction) (pricing : BudgetPricing),
-        widthGate st.action st.signer es = false →
-        FaultProof.budgetGateAdmits es st pricing = false := @budgetGateAdmits_false_of_width
+    let _ : ∀ {es : ExtendedState} {st : SignedAction} {idx : Nat},
+        widthGate st.action st.signer (es.withAdvancedEpoch idx) = false →
+        FaultProof.stepFunction es st idx = es := @FaultProof.stepFunction_of_crossing
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction)
         (freeTier actionCost currentEpoch epochLength : Nat),
         (es.withAdvancedEpoch idx).budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength →

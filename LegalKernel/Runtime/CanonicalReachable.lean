@@ -94,9 +94,9 @@ private theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState
 private theorem runtimeStep_gate (cfg : RuntimeConfig) (es es' : ExtendedState)
     (idx : Nat) (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
     Action.fieldsBounded st.action ∧ registeredKeyFits st.action = true ∧
-      withdrawalIdFits st.action es = true := by
+      withdrawalIdFits st.action es.bridge.nextWdId = true := by
   have hgate := widthGate_of_runtimeStep_ok cfg es es' idx st hok
-  unfold widthGate at hgate
+  unfold widthGate widthGateAt at hgate
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hgate
   exact ⟨hgate.1.1.1, hgate.1.1.2, hgate.1.2⟩
 
@@ -175,7 +175,7 @@ private theorem consumed_cases (bs : BridgeState) (action : Action) (idx : Nat)
 /-- A written pending map holds old withdrawals and one at the counter,
     logged at this step's index. -/
 private theorem pending_cases (es : ExtendedState) (action : Action) (idx : Nat)
-    (hb : Action.fieldsBounded action) (hw : withdrawalIdFits action es = true)
+    (hb : Action.fieldsBounded action) (hw : withdrawalIdFits action es.bridge.nextWdId = true)
     (w : WithdrawalId) (r : PendingWithdrawal)
     (hg : (applyActionToBridgeState es.bridge action idx).pending[w]? = some r) :
     es.bridge.pending[w]? = some r ∨
@@ -301,8 +301,9 @@ private theorem runtimeStep_seenFit (cfg : RuntimeConfig) (es es' : ExtendedStat
     (hpol : (es.withAdvancedEpoch idx).budgetPolicy = .bounded ft ac ce el)
     (hce : ce < 256 ^ 8) (h : SeenFit es.epochBudgets)
     (hok : runtimeStep cfg es idx st = .ok es') : SeenFit es'.epochBudgets := by
-  rw [runtimeStep_ok_eq cfg es es' idx st hok]
-  unfold stepFunction productionApplyBudget
+  rw [runtimeStep_ok_eq cfg es es' idx st hok,
+    stepFunction_of_width (widthGate_of_runtimeStep_ok cfg es es' idx st hok)]
+  unfold productionApplyBudget
   rw [hpol]
   dsimp only
   split

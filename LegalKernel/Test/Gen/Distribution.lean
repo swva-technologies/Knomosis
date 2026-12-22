@@ -28,7 +28,8 @@ and that it reaches every shape the MX corpora depend on:
 * step frontiers holding present and absent cells together;
 * duplicate-cell shapes (two writes naming one cell), for each kind
   that can produce one, and accepted;
-* epoch boundaries, accepted and refused.
+* epoch boundaries, accepted and refused;
+* writes past a fixed-width head, for every kind that can make one.
 -/
 
 open LegalKernel
@@ -56,6 +57,10 @@ def kindsWithPrecondition : List Nat := [0, 1, 2, 5, 6, 7, 13, 14, 19, 20, 21, 2
     whose recipient is the pool, a budget purchase or refund signed by
     or for the pool's own row, a reclaim or swap whose parties coincide. -/
 def kindsWithDuplicates : List Nat := [0, 19, 20, 21, 22, 24, 25]
+
+/-- The kinds that can write past a fixed-width head: the two that
+    register a key, a withdrawal, and the three that grant budget. -/
+def kindsWithWidths : List Nat := [4, 12, 14, 19, 20, 21]
 
 /-- The cases of kind `k`. -/
 def ofKind (k : Nat) : List GenCase := corpus.filter (·.st.action.tag == k)
@@ -111,6 +116,16 @@ def tests : List TestCase :=
           "no accepted step has a duplicate-cell shape"
         assert (corpus.all (fun c => !c.duplicateCells || c.st.action.tag ∈ kindsWithDuplicates))
           "a kind outside the list produced a duplicate"
+    }
+  , { name := "Gen: crossing writes for every kind that can make one"
+    , body := do
+        for k in liveKinds do
+          let ks := ofKind k
+          assert (ks.any (!·.crossing)) s!"kind {k}: every write crosses its width"
+          assert (ks.any (·.crossing) == kindsWithWidths.contains k)
+            s!"kind {k}: crossing writes {if k ∈ kindsWithWidths then "missing" else "unexpected"}"
+        assert (corpus.all (fun c => !c.crossing || c.verdict != .accepted))
+          "a crossing write was accepted"
     }
   , { name := "Gen: epoch boundaries, accepted and refused"
     , body := do

@@ -31,7 +31,10 @@ enough that two draws often touch the same cell.  Each sub-state is
 populated sparsely, so a cell a step opens is sometimes present and
 sometimes absent.  Balances are mostly small, sometimes exactly what
 an action needs, sometimes within a few units of `Laws.maxAmount`, so
-both outcomes of every arithmetic precondition occur.  Every one of
+both outcomes of every arithmetic precondition occur.  Epoch budgets and
+the withdrawal counter are sometimes within three of their 8-byte
+heads, and a registered key sometimes has a refused length, so the width
+gate refuses some cases of every kind it can refuse.  Every one of
 the twenty-five live action kinds is drawn with equal weight (index 23
 is the retired `ammSwap` and never drawn).  The signer is drawn first,
 usually the one the kind expects (the bridge actor for bridge-only
@@ -116,6 +119,17 @@ def genAmountFor (bal : Amount) : Gen Amount :=
 /-- A small `Nat` parameter (budget units, rates, grants). -/
 def genSmall : Gen Nat := weighted (pure 0) [(1, pure 0), (6, range 1 5), (1, range 6 50)]
 
+/-- A value written under an 8-byte head: usually small, sometimes within
+    two of the largest that fits. -/
+def genCounter (small : Nat) : Gen Nat :=
+  weighted (pure 0) [(7, range 0 small), (1, do pure (256 ^ 8 - 1 - (← below 3)))]
+
+/-- A key to register: usually of the one admitted length, sometimes a
+    byte short or empty. -/
+def genKey : Gen PublicKey := do
+  let key := mockPubKey (← range 100 200)
+  weighted (pure key) [(6, pure key), (1, pure (key.extract 0 32)), (1, pure ByteArray.empty)]
+
 /-- An L1 address. -/
 def genEthAddress : Gen EthAddress := do
   let k ← range 1 1000
@@ -153,7 +167,7 @@ def genState : Gen ExtendedState := do
   let mut budgets : EpochBudgetState := ∅
   for a in actors do
     if ← chance 1 2 then
-      budgets := budgets.insert a { lastSeenEpoch := ← range 0 3, budgetBalance := ← range 0 12 }
+      budgets := budgets.insert a { lastSeenEpoch := ← range 0 3, budgetBalance := ← genCounter 12 }
   let mut policies : LocalPolicies := ∅
   for a in actors.drop 4 do
     if ← chance 1 3 then policies := policies.insert a (← genLocalPolicy)
@@ -163,9 +177,9 @@ def genState : Gen ExtendedState := do
       consumed := consumed.insert d
         { resource := ← genResource, userAmount := ← range 0 40,
           poolAmount := ← range 0 10, budgetGrant := ← range 0 5 }
-  let nextWdId ← range 0 4
+  let nextWdId ← genCounter 4
   let mut pending : Std.TreeMap WithdrawalId PendingWithdrawal compare := ∅
-  for w in List.range nextWdId do
+  for w in List.range (min nextWdId 4) do
     if ← chance 1 2 then
       pending := pending.insert w
         { resource := ← genResource, recipient := ← genEthAddress,
@@ -206,7 +220,7 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
   | 1  => pure (.mint r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)))
   | 2  => pure (.burn r a (← genAmountFor (bal r a)))
   | 3  => pure (.freezeResource r)
-  | 4  => pure (.replaceKey a (mockPubKey (← range 100 200)))
+  | 4  => pure (.replaceKey a (← genKey))
   | 5  => pure (.reward r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)))
   | 6  => pure (.distributeOthers r a (← genAmountFor 10))
   | 7  => pure (.proportionalDilute r a (← genAmountFor 10))
@@ -221,7 +235,7 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
       -- Usually a first-time registration, which is all conjunct 7 admits.
       let fresh := actors.filter fun x => es.registry[x]?.isNone
       let who ← weighted genActor [(3, pick b fresh), (1, genActor)]
-      pure (.registerIdentity who (mockPubKey (← range 100 200)))
+      pure (.registerIdentity who (← genKey))
   | 13 => pure (.deposit r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)) (← range 0 7))
   | 14 => pure (.withdraw r a (← genAmountFor (bal r a)) (← genEthAddress))
   | 15 => pure (.declareLocalPolicy (← genLocalPolicy))
@@ -312,7 +326,7 @@ def genCases (seed n : Nat) : List GenCase := (replicateGen n genCase).run' seed
 /-! ## Classification
 
 What the distribution test counts: the kind, whether the kernel
-precondition held, the runtime's verdict, which opened cells exist in
+precondition held, whether a write would cross its width, the runtime's verdict, which opened cells exist in
 the pre-state, whether two of the step's writes name one cell, and
 whether the log index crosses an epoch boundary. -/
 
@@ -341,6 +355,10 @@ def GenCase.effective (c : GenCase) : ExtendedState := c.es.withAdvancedEpoch c.
 def GenCase.preHolds (c : GenCase) : Bool :=
   let t := c.st.action.toTransition c.st.signer
   @decide (t.pre c.effective.base) (t.decPre c.effective.base)
+
+/-- Whether the action writes past a fixed-width head. -/
+def GenCase.crossing (c : GenCase) : Bool :=
+  !widthGate c.st.action c.st.signer c.effective
 
 /-- The cells the step's multiproof opens. -/
 def GenCase.frontier (c : GenCase) : List CellTag :=

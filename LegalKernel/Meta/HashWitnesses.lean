@@ -385,7 +385,7 @@ theorem oneTransfer_collisionFree :
 @[witness_for verifierPostRootMulti_sound]
 theorem verifierPostRootMulti_sound_witness : witness_type% verifierPostRootMulti_sound :=
   ⟨checksumHash, checksumHash_size, oneHolder, oneTransfer, 0, oneTransferBundle, _,
-   oneHolder_wellFormed.1, oneHolder_canonical, by decide, oneTransfer_collisionFree,
+   oneHolder_wellFormed.1, oneHolder_canonical, oneTransfer_collisionFree,
    verifierPostRootMulti_complete checksumHash_size oneHolder oneTransfer 0 rfl
      oneHolder_wellFormed.1 oneHolder_canonical (by decide) oneTransfer_keys, trivial⟩
 
