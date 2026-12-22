@@ -21,12 +21,12 @@ claim is backed by a theorem or a test that would fail if the claim
 were false, then to a Sepolia testnet whose fault proof is the only
 thing that protects the bridge, and then to a production-ready, secure
 L2.  Publication comes after that and gates nothing.  It is organised
-as 26 workstreams in five phases, broken into 195 units of work.  No unit is larger
+as 26 workstreams in five phases, broken into 197 units of work.  No unit is larger
 than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
 
-The total is about 95 effort-weeks for one person working with agents.
+The total is about 96 effort-weeks for one person working with agents.
 Because agent-run lanes (mirrors, runtime, documentation, research)
 proceed while proof units wait on human statement review, the
 calendar estimate is shorter than the effort sum: the testnet
@@ -197,8 +197,9 @@ as history; this section replaces them.
 | New workstream SR: swaps clear in rounds at one price | With several sequencers, whoever orders swaps could sandwich them | `reserveSwap` is retired; SR can be dropped without touching the rest (§10.9) |
 | New units BF.6a, BF.6b and BF.7: every privileged role is deleted, and a fixed schedule raises the deposit limit | The emergency multisigs are trust the refutation makes unnecessary, or powers a fixed rule can replace | Nobody can rescue funds from a bug in the L1 contracts, which is why MV.2 gates M5 |
 | MV split: MV.1 as before (M4), new MV.2 (M5) proves the rest of the refutation path, with a verdict on every input and a gas bound | With no admin, a verifier bug is unrecoverable | No real money before MV.2 closes |
+| L1 cost control, added the same day: claims cover a fixed period of about an hour, turns lengthen from about 6 to about 30 minutes while L1 gas is high, and the budget cost of an action follows L1 gas (new units SQ.7a, SQ.7b) | Nearly all the L1 cost is a fixed charge per posting and per claim, so writing less often is what lowers it (table below); a price fixed at deployment leaves posters paying to work when gas rises | RF.0, SQ.0 and SQ.2 carry the two cadence rules; DG.7 measures both charges |
 | New unit RX.9: epochs follow L1 blocks | The epoch advance is keyed on the log index, so a no-op at the boundary slot would skip a refill | Budget refills no longer depend on what a sequencer puts in a slot |
-| 181 to 195 units, 23 to 26 workstreams, about 84 to about 95 effort-weeks (the total of about 86 quoted before this revision was 2 more than its workstreams summed to) | EP, exit mode and the smaller DG free about 4 weeks; the new work adds about 15 | M4 moves from about week 50 to about week 54 and M5 from about week 62 to about week 67. The design document first guessed a net cost of 1 to 5 weeks; sizing the units gives about 11 |
+| 181 to 197 units, 23 to 26 workstreams, about 84 to about 96 effort-weeks (the total of about 86 quoted before this revision was 2 more than its workstreams summed to) | EP, exit mode and the smaller DG free about 4 weeks; the new work adds about 16 | M4 moves from about week 50 to about week 54 and M5 from about week 62 to about week 67. The design document first guessed a net cost of 1 to 5 weeks; sizing the units gives about 12 |
 
 **Trial result.**  Total transaction gas for a segment of 8 slots, on a
 prototype contract with real KZG openings, signatures, policy checks
@@ -221,6 +222,18 @@ covered: the claimed roots, bond writes, queue and deposit reads, the
 budget gates, swap rounds, and the no-op handling itself.  About 4.5M
 gas is left for them, and DG.7 measures the finished path.  The
 prototype is unproved, and at 32.8 KB it has to be split to deploy.
+
+**L1 cost of running the chain.**  Estimates, not measurements: 100,000
+gas to post a turn and 200,000 to claim are guesses until DG.7, at 5
+gwei and an assumed $3,000 per ETH, with something posted in every turn.
+Blob space adds a few percent, because the EIP-7918 reserve price also
+follows L1 gas.  Servers, bonds and watcher funding are left out.
+
+| Cadence | L1 gas a day | Per action at 1,000 a day | Per action at 100,000 a day |
+|---|---|---|---|
+| Post and claim every 6 minutes | 72M | $1.08 | $0.011 |
+| Post every 6 minutes, claim hourly | 28.8M | $0.43 | $0.004 |
+| Post every 30 minutes, claim hourly | 9.6M | $0.14 | $0.001 |
 
 ---
 
@@ -261,7 +274,8 @@ These are settled and are not re-opened by this plan.
 | Contract wallets and key revocation (2026-12-22) | Through the L1 queue: an entry is authorised by its caller's L1 address, with no signature. No EIP-1271 check on L2 or in the fault proof (its answer can change between admission and dispute), and no separate wallet registration. A signing key is optional for a contract wallet: a queued `replaceKey` sets, replaces or disables it. Signed L2 actions cost budget only; queued ones cost L1 gas and the queue fee only | DA.6a to DA.6c; `registerEIP1271` is deleted; until the queue ships, contract wallets cannot act on L2 and an L1 revocation has no L2 effect (REM-03) |
 | Action size limits (2026-12-22) | A signed action encodes to at most 2,048 bytes and a stored policy to at most 1,024; dispute evidence and verdict rationales are 32-byte hashes with the text kept off-chain; an oversized action is a no-op, decided from its length alone. Splitting the check over several transactions was rejected (more dispute steps to prove, and later actions by the same account stay expensive); batching the blob openings through the EIP-2537 precompiles does not replace the limit (the design adopted later the same day needs both) | BD.4a, BD.4b, DA.0, DA.1a, AD.2a, DG.7 |
 | Early withdrawals (2026-12-22) | By sale only: the owner of a pending withdrawal names the highest fee they accept, and anyone may buy it on L1. No validity proof shortens the bridge's own wait: two reviews showed that a forged proof would drain depositors. Pools that buy on the strength of validity proofs can be built outside the bridge after M5, at their own risk | WD |
-| Sequencing (2026-12-22, was out of scope) | Bonded sequencers take turns of about 6 minutes, drawn from L1 randomness shortly ahead and weighted by bond; if the holder is silent for a few blocks anyone may post; L1 fixes the order | SQ |
+| Sequencing (2026-12-22, was out of scope) | Bonded sequencers take turns of about 6 minutes (longer when L1 gas is high), drawn from L1 randomness shortly ahead and weighted by bond; if the holder is silent for a few blocks anyone may post; L1 fixes the order | SQ |
+| L1 cost when gas is high (2026-12-22) | Roots are claimed once per fixed period of about an hour; turns last about 6 minutes normally and about 30 while L1 gas is high; the budget cost of an action follows L1 gas, with the gas pool saving in cheap periods. Data availability outside Ethereum was rejected: blobs are a few percent of the cost, and it would weaken security | RF.0, DG.1a, SQ.0, SQ.2, SQ.7a, SQ.7b |
 | Swap ordering (2026-12-22) | Swaps clear in rounds of two turns at one price, p = (Y + 2·Ty) / (X + 2·Tx) over the reserves recorded when the round opens, with orders refused that could move the price more than 2% | SR; the §3.3 freeze on new laws is lifted for these laws only |
 | Privileged roles (2026-12-22, reverses "emergency roles stay by design") | None. Every multisig, breaker, admin, adjudicator, attestor and signed migration is deleted; fixed limits and public triggers replace them | BF.2, BF.6a, BF.6b, BF.7 |
 | Condition for real money (2026-12-22) | The whole refutation path is proved equal to its Lean specification, including a verdict on every input inside the gas limit | MV.2 gates M5 |
@@ -352,7 +366,7 @@ these files.
 | SP2 | week 8 | RX.2, RX.3a; KR.1, KR.3 to KR.6; PT.1; CB.1, CB.3 to CB.5; BD.3 | Phase 1b proofs |
 | SP2g | week 11 | GL.2a, GL.2b, GL.4b | Governance-law proofs |
 | SP3 | week 19 | RF.1 to RF.3; DA.1, DA.6a; AD.2b, AD.2c, AD.3, AD.4, AD.5; BF.1 | Phase 2 refutation and admission proofs |
-| SP4 | week 28 | WD.1; SQ.1, SQ.6; SR.1 | Withdrawal-sale, sequencing and swap-round proofs |
+| SP4 | week 28 | WD.1; SQ.1, SQ.6, SQ.7a; SR.1 | Withdrawal-sale, sequencing and swap-round proofs |
 
 A statement that changes after approval goes back through review as a
 one-statement packet.
@@ -403,7 +417,7 @@ entries in the phase sections.
 | DG | Claim and refutation contracts, and the watcher | 2 | DG.1a: RF.1 | 5.6 | Spoiler and Sybil tests fail to finalise a false claim; contracts and watcher match the Lean model on generated runs; every worst case fits one transaction |
 | BF | Bridge and finality binding | 2 | BF.1: DG.1a interface | 3.4 | `withdrawWithProof` reads only a final claim; no address on L1 has a power the public lacks |
 | WD | Withdrawal sales | 2 | WD.1: BF.1 | 2 | A pending withdrawal can be bought once, on L1, before finality, and the bridge pays each withdrawal exactly once, to its current owner |
-| SQ | Open sequencing | 2 | SQ.0: RF.0 | 3.6 | Three independent sequencers run a network that keeps including actions when any of them stops, censors or equivocates |
+| SQ | Open sequencing | 2 | SQ.0: RF.0 | 4.4 | Three independent sequencers run a network that keeps including actions when any of them stops, censors or equivocates, and an L1 gas spike neither bankrupts posters nor changes the rules by hand |
 | SR | Swap rounds | 2 | SR.0: SQ.0 | 2.4 | Every order in a round gets the same price, by theorem, and `reserveSwap` is deleted |
 | OP | Operators, end-to-end run and production readiness | 2, 4 | DG.4, DA.5; OP.6: OP.4 | 4.5 | One anvil test runs deposit, posting, a false claim, its refutation, finality and withdrawal with real binaries; then the soak, the external audit and the readiness review close (M5) |
 | MX | Mirror differential testing | 3 | none | 4 | A generated corpus covers every adjudicable kind in both precondition outcomes; no silent skips in CI |
@@ -413,7 +427,7 @@ entries in the phase sections.
 | PB | Publication | 0, 4 | PB.1: none; PB.2: M5 | 3 | Paper A submitted with a reproducible artefact after M5; papers A2 and B drafted |
 | BA | Bulk distribution as an accumulator | after M5 | M5 | 1.6 | `distributeOthers` and `proportionalDilute` write O(1) cells, have no recipient cap, and are adjudicable on all three stacks |
 
-Total: about 95 weeks, of which about 22 are proof work gated on human
+Total: about 96 weeks, of which about 22 are proof work gated on human
 statement review and the rest can be run by agents in parallel lanes.
 
 ### 5.2 Dependency graph
@@ -490,7 +504,7 @@ flowchart LR
     DG3 --> DG5[DG.5 attack suite] --> BF2[BF.2 remove attestor] --> BF6[BF.6 delete every role]
     DG4 --> DG5
     BF1 --> WD[WD.1 to WD.4 withdrawal sales]
-    RF0 --> SQ0[SQ.0 design] --> SQ[SQ.1 to SQ.6 open sequencing]
+    RF0 --> SQ0[SQ.0 design] --> SQ[SQ.1 to SQ.7 open sequencing]
     DG2 --> SQ
     SQ0 --> SR[SR.0 to SR.3 swap rounds]
     DG4 --> OP2[OP.2 e2e]
@@ -1304,11 +1318,15 @@ about them; RF.0 does that before anything here is called new.
 - **Turn.**  A fixed window of L1 blocks.  Its action list is a
   function of L1 data: due queue entries and deposits, then blob slots
   (DA.6a).  Every slot has exactly one result (AD.2c).
-- **Claim.**  Anyone with a bond claims one whole turn, naming a parent
-  claim for the turn before.  A claim lists the state root after every
-  8 slots, about 4 bytes per slot.  One range per turn means that two
+- **Period.**  A fixed run of L1 blocks, about an hour, that holds a
+  whole number of turns: 10 at normal length, 2 at the length used when
+  L1 gas is high (§10.8).
+- **Claim.**  Anyone with a bond claims one whole period, naming a
+  parent claim for the period before.  A claim lists the state root after every
+  8 slots, about 4 bytes per slot.  One range per period means that two
   claims can be compared; overlapping ranges would let two true claims
-  block each other.
+  block each other.  A claim adds at most a period to the 7 days and
+  nothing to a withdrawal sale, whose buyer replays the blobs.
 - **Refutation.**  Anyone picks two neighbouring roots of a claim and
   re-runs the 8 slots between them on L1.  If the result differs from
   the second root, the claim and every claim built on it are deleted and
@@ -1342,7 +1360,7 @@ theorem refute_complete (es : ExtendedState) (slots : Fin 8 → SlotData)
 -- RF.3: every final claim is true
 theorem final_claim_true (run : Run) (hvalid : ValidRun run)
     (hwatch : WatcherActsWithin T run) :
-    ∀ c ∈ (final run).finalClaims, ∀ i, c.root i = trueRoot c.turn i
+    ∀ c ∈ (final run).finalClaims, ∀ i, c.root i = trueRoot c.period i
 ```
 
 `runSlots` folds `runtimeStep` over the slot results, so the protocol
@@ -1354,7 +1372,7 @@ runs out; that is the whole liveness assumption.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| RF.0 | M | PB.1, DA.0 | Design note: turn length and claim format, where the claimed roots live and how two are opened, the rival, parent and finality rules, late settlement (the 9-day pause and re-posting), segment size 8 with the trial's figures (§2.3) and the gas and size left for what it did not cover, the split of the refuter into contracts under 24 KB, and why BoLD and Dave were not chosen. T near 7 days (50,400 blocks at 12 seconds) sits inside the 18-day blob window with margin. Searches for prior single-round refutation protocols and their mechanisations | `docs/planning/refutation_protocol_design.md` reviewed before any Lean; `prior_art.md` §1 extended |
+| RF.0 | M | PB.1, DA.0 | Design note: the period, the turns inside it and the claim format, where the claimed roots live and how two are opened, the rival, parent and finality rules, late settlement (the 9-day pause and re-posting), segment size 8 with the trial's figures (§2.3) and the gas and size left for what it did not cover, the split of the refuter into contracts under 24 KB, and why BoLD and Dave were not chosen. T near 7 days (50,400 blocks at 12 seconds) sits inside the 18-day blob window with margin. Searches for prior single-round refutation protocols and their mechanisations | `docs/planning/refutation_protocol_design.md` reviewed before any Lean; `prior_art.md` §1 extended |
 | RF.1 | M | RF.0, SP3 | Executable model of claims, bonds, refutation, deletion of descendants, rivals and finality, with block height moving explicitly; a refutation is an abstract predicate here; `knomosis-rf-gen` emits runs with the expected observable state | The model is DG.3's oracle. Tag "model v1" freezes it for DG.1a |
 | RF.2a | M | RF.0, DA.2, AD.2a, AD.2c | `refuteSegment`: from opened slots and state-proof bundles for 8 slots to `refuted`, `upheld` or `badWitness`, with an action that runs past the segment read from the slots after it | Total by type; runs the generated corpus; DG.1b mirrors it |
 | RF.2b | L | RF.2a, AD.4, VS.7, SP3 | `refute_sound` and `refute_complete` | Merged with witnesses; the only place the step verifier enters the protocol proofs |
@@ -1395,18 +1413,18 @@ would shield a false root.  `FaultProofAdjudicable`
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| DG.1a | L | RF.1 (model v1) | `KnomosisClaimChain`: one claim range per turn, bonds, parents, rivals, deletion with descendants, finality, the late-settlement rules of RF.0, and a `confirmedStateRoot(claimId)` view; no proxy, no owner surface | Under 24 KB without size-limit flags; unit tests |
+| DG.1a | L | RF.1 (model v1) | `KnomosisClaimChain`: one claim range per period, bonds, parents, rivals, deletion with descendants, finality, the late-settlement rules of RF.0, and a `confirmedStateRoot(claimId)` view; no proxy, no owner surface | Under 24 KB without size-limit flags; unit tests |
 | DG.1b | L | DG.1a, RF.2a, DA.3 | `KnomosisRefuter`: opens two claimed roots and 8 slots, re-runs them through admission and the step verifier, and deletes the claim if they disagree; split into contracts under 24 KB (the trial's prototype is 32.8 KB) | A true segment is never refuted and a false one always is, on the generated corpus; unit tests |
 | DG.1c | S | DG.1b | Delete `KnomosisFaultProofGame` and the per-root game registry, with the two-party model in `Game.lean`, its traces and the observer's move code; `KnomosisStepVMRoot`'s step stays as the refuter's core | No reference to the two-party game in `solidity/src`, `LegalKernel` or `runtime` |
 | DG.2 | M | DG.1a | `KnomosisInbox`: posting actions is separate from claiming roots. It records each turn's blob hashes and slot count and accepts no state root; `KnomosisStateRootSubmission` is deleted | A poster cannot assert a root; a claim by the poster goes through the same path as anyone's |
 | DG.3 | M | DG.1b, RF.1 | Model-based testing: `knomosis-rf-gen` produces random adversarial runs with the expected observable state after every transaction; a forge harness replays each and compares every field | 500 runs per PR and 10,000 nightly; any divergence fails. DG.4a onward are not called done before this is green; a divergence it finds in DG.1a, DG.1b or DG.2 reopens that unit |
 | DG.4a | M | DG.1b, DA.4, RX.5a | Rust watcher: per-segment roots from the log, and the refutation bundle (cell proofs, claimed roots, state proofs) for any segment | Bundles from the Lean exporter and the watcher are byte-equal on the corpus |
-| DG.4b | M | DG.4a, DA.5 | Watch, replay, refute and claim: compares every claim with its own replay, refutes the first false root it finds, re-prices a stuck transaction, and claims a turn nobody has claimed truly | The watcher's decisions match the Lean watcher on DG.3's runs; A22-24 closes |
+| DG.4b | M | DG.4a, DA.5 | Watch, replay, refute and claim: compares every claim with its own replay, refutes the first false root it finds, re-prices a stuck transaction, and claims a period nobody has claimed truly | The watcher's decisions match the Lean watcher on DG.3's runs; A22-24 closes |
 | DG.4c | M | DG.4b | Port the chaos suite | Chaos suite green |
 | DG.5 | M | DG.3, DG.4b | Permanent attack suite: N Sybil false claims, a true claim with false descendants and the reverse, a claim that withholds its data, a false refutation, a tampered cell proof, a slot of every malformed shape AD.2c names, and claims placed to outlast the blob window | Each fails to finalise a false root and none deletes a true claim |
 | DG.6 | M | RF.4, DG.7 | Parameters: T (target near 7 days) and bond sizes from RF.4 and measured gas; a deleted claim's bond is burned and the refuter's measured gas is refunded (decided 2026-12-14), so no party profits from a refutation | Runbook section; the cap-audit gate covers the new constants; a forge test shows a refuter made whole and the claimant's bond destroyed |
-| DG.7 | M | DG.1b, AD.6 | Worst-case gas and size of the finished refutation, for a segment of every action kind, mixed segments and every malformed shape, at BD.4a's maximum action and policy sizes, AD.2a's maximum table, and state proofs ground at 2^64 hashes per cell; added to the GP.11.9 baseline | Every case is at most 15M gas and 120 KB, which leaves a margin under both limits (§2.3); the cost of defending a claim published. A case that misses reduces the segment size before DG.5 closes |
-| DG.8 | M | DG.6, SQ.2 | Watcher funding: the slot fees of SQ.2 and a fixed share of protocol fees pay the first correct claimant of each turn and standing watchers that run DG.4b, per period of demonstrated readiness and never from bonds, so a cheater cannot capture it; a design note sets the share, the readiness proof and the cost bound against RF.4's bond sizes, and states the self-challenge argument for leaving bonds fully burned | Design note reviewed; the payout path has forge tests showing it pays with no false claim open and pays nothing out of a burned bond |
+| DG.7 | M | DG.1b, AD.6 | Worst-case gas and size of the finished refutation, for a segment of every action kind, mixed segments and every malformed shape, at BD.4a's maximum action and policy sizes, AD.2a's maximum table, and state proofs ground at 2^64 hashes per cell; added to the GP.11.9 baseline. Also the fixed gas of posting a turn and of claiming a period, which §2.3 only estimates | Every case is at most 15M gas and 120 KB, which leaves a margin under both limits (§2.3); the cost of defending a claim published, and the §2.3 cost table regenerated from measured figures. A case that misses reduces the segment size before DG.5 closes |
+| DG.8 | M | DG.6, SQ.2 | Watcher funding: the slot fees of SQ.2 and a fixed share of protocol fees pay the first correct claimant of each period and standing watchers that run DG.4b, per period of demonstrated readiness and never from bonds, so a cheater cannot capture it; a design note sets the share, the readiness proof and the cost bound against RF.4's bond sizes, and states the self-challenge argument for leaving bonds fully burned | Design note reviewed; the payout path has forge tests showing it pays with no false claim open and pays nothing out of a burned bond |
 
 ### 10.5 BF: bridge and finality binding
 
@@ -1471,7 +1489,7 @@ to 10% a year.  Very large withdrawals may find no buyer.
 bounds its censorship but not its halting, and there is nobody to take
 over.
 
-**Design (2026-12-22).**  Turns last about 6 minutes.  The holder of a
+**Design (2026-12-22).**  Turns last about 6 minutes at normal L1 gas.  The holder of a
 turn is drawn from L1 randomness shortly ahead, weighted by bond.  If
 the holder posts nothing for a few blocks, anyone may post.  L1 inclusion
 fixes the order, so sequencers need no consensus among themselves.  A
@@ -1481,15 +1499,37 @@ not honour it loses its bond, unless an L1 queue entry made honouring it
 impossible.  One party with many bonds can hold several turns in a row;
 forced inclusion bounds the harm.
 
+**When L1 gas is high.**  The turns of a period all have the same length:
+about 6 minutes, or about 30 when the L1 base fee has been above a
+threshold fixed at deployment.  Three rules keep this safe.  The length
+is a function of L1 data that a contract can read, so no operator
+chooses it.  It is settled before the period opens, from an average over
+earlier blocks, so one expensive block cannot flip it.  Periods never
+move, so claim ranges do not depend on it.  Slow turns delay L1
+confirmation, queue entries, withdrawal sales and swaps; signed
+confirmations stay immediate.
+
+**Fees follow L1 gas.**  A budget unit keeps its fixed price in wei, and
+what moves is `actionCost`, the units an action costs, which already
+sits in the committed budget-policy cell.  Moving the cost rather than
+the unit price means that budget bought while gas was cheap does not buy
+the same number of actions when it is dear.  The cost is updated only at
+an epoch advance, from the same averaged base fee, within a floor, a
+ceiling and a largest step fixed at deployment.  The gas pool keeps the
+surplus of cheap periods and pays posters from it in dear ones, inside
+its proved drain bound.
+
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| SQ.0 | M | RF.0 | Design note: turn length, how far ahead the draw is known and what an L1 proposer can bias, bond size and exit delay, the silence threshold, slot limit and fee, what a confirmation promises and what voids it, how a sequencer builds on a turn that is not yet final on L1 | `docs/planning/open_sequencing_design.md` reviewed; SP4 prepared from it |
-| SQ.1 | M | SQ.0, DA.6a, SP4 | Lean model of turns: the holder as a function of L1 randomness and bonds, the fallback, slot limits | `order_from_l1`: the action list is determined by L1 data for every behaviour of every sequencer; `forced_included` holds with no assumption on who holds the turn |
-| SQ.2 | L | SQ.1, DG.2 | Solidity `KnomosisSequencerBond` and the inbox's posting rule: bond, exit delay, draw, fallback, slot limit and fee; replaces `KnomosisSequencerStake` | Forge tests against the Lean model's runs; no registration needs anyone's approval; A21-2.1 closes |
+| SQ.0 | M | RF.0 | Design note: turn length, how far ahead the draw is known and what an L1 proposer can bias, bond size and exit delay, the silence threshold, slot limit and fee, the base-fee average, threshold and long turn length, how a contract reads a past base fee and what a proposer can bias in it, the cost curve for `actionCost`, what a confirmation promises and what voids it, how a sequencer builds on a turn that is not yet final on L1 | `docs/planning/open_sequencing_design.md` reviewed; SP4 prepared from it |
+| SQ.1 | M | SQ.0, DA.6a, SP4 | Lean model of turns: the holder as a function of L1 randomness and bonds, the turn length as a function of L1 base fees, the fallback, slot limits | `order_from_l1`: the action list is determined by L1 data for every behaviour of every sequencer; `forced_included` holds with no assumption on who holds the turn |
+| SQ.2 | L | SQ.1, DG.2 | Solidity `KnomosisSequencerBond` and the inbox's posting rule: bond, exit delay, draw, turn length, fallback, slot limit and fee; replaces `KnomosisSequencerStake` | Forge tests against the Lean model's runs; every node derives the same turn boundaries across a change of length; no registration needs anyone's approval; A21-2.1 closes |
 | SQ.3 | M | SQ.2, RF.2a | Confirmations: a signed promise of a slot's content and position, and slashing by showing the promise beside the posted slot | A broken promise always slashes; one that a queue entry displaced never does |
 | SQ.4 | L | SQ.2, OP.1 | Poster and host for many sequencers: follow the turn schedule, build on the previous turn's posted slots, recover from an L1 reorganisation, forward requests to the holder | Two hosts that follow the same L1 agree on every root across a reorganisation |
 | SQ.5 | M | SQ.4 | Network test with three sequencers: one silent, one censoring, one that breaks a confirmation, then all three stopped and a member of the public posting | Runs in the nightly lane; every honest action is included within the bound SQ.0 states |
 | SQ.6 | M | SQ.1, CB.5, SP4 | The gas pool pays the poster of each turn instead of the one fixed `sequencerActor` | `pool_drain_bounded_on_runtime_trace` restated over many posters; a turn that posted nothing earns nothing |
+| SQ.7a | M | RX.9, SQ.6, SP4 | Lean: the epoch advance also sets `actionCost` in the budget-policy cell from the averaged L1 base fee, an input fixed by L1 like the epoch clock; floor, ceiling and largest step are deployment constants | `actionCost_within_bounds` on every reached state; `actionCost_from_l1`: no sequencer or signer can change it; the pool-drain bound of SQ.6 holds unchanged |
+| SQ.7b | M | SQ.7a, AD.6, MX.2 | The same update in the step verifier on all three stacks, the averaged base fee read on L1, and the current and next cost served by the gateway | Corpus rows for a rise, a fall and each bound; `scripts/economic_simulation.py` replays a gas spike and posters stay solvent inside the stated reserve |
 
 ### 10.9 SR: swap rounds
 
@@ -1504,7 +1544,7 @@ which is the pool's own price after the round.  An order is refused if
 it could push the price more than 2% from the opening price; an accepted
 order always fills, so nobody can move the price and cancel.  Each
 action touches a fixed number of cells.  Three limits remain: a swap
-takes 6 to 13 minutes, one-sided flow pays about twice today's price
+takes 6 to 13 minutes, and up to about an hour while turns are long, one-sided flow pays about twice today's price
 impact, and whoever orders last can still trade against outside markets.
 
 | Unit | Size | Entry | Deliverable | Exit |
@@ -1732,7 +1772,7 @@ certain, because MV.0 has not yet run.
 | 12 to 20 | KR.1, KR.3 to KR.6, CB, BD.3, GL.2a, GL.2b | BD.2a, BD.2b, BD.4a, BD.4b, AD.5, GL.1a to GL.1c, GL.3, CK.6, CK.7, BF.5 | DA.0, RF.0 design notes; LI.1 |
 | 20 to 24 | prepare SP3 | BF.3 | LI.3; SQ.0, SR.0 design notes |
 | 24 to 40 | DA.1b, DA.6a, RF.1, AD.2b, AD.2c, AD.4, RF.2b, RF.3, SQ.1, WD.1, SR.1, GL.4b; prepare SP4 (week 28) | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, AD.7, RF.2a, DG.1a, DG.1b, DG.2, DG.3, GL.4a | MV.1 |
-| 40 to 54 | RF.4, SQ.6, RX.9 | DA.5, DA.6b, DA.6c, DA.8, DG.1c, DG.4a to DG.8, BF.1, BF.2, BF.4, BF.6a, BF.6b, BF.7, WD.2 to WD.4, SQ.2 to SQ.5, SR.2, SR.3, OP.1 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, trust-model updates |
+| 40 to 54 | RF.4, SQ.6, RX.9, SQ.7a | DA.5, DA.6b, DA.6c, DA.8, DG.1c, DG.4a to DG.8, BF.1, BF.2, BF.4, BF.6a, BF.6b, BF.7, WD.2 to WD.4, SQ.2 to SQ.5, SQ.7b, SR.2, SR.3, OP.1 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, trust-model updates |
 | 54 to 67 | MV.2 | OP.6; OP.7 fixes as the report arrives | LI.4, OP.8 |
 | after M5 | | BA.1 to BA.3 | PB.2 to PB.5 |
 
@@ -1749,6 +1789,7 @@ certain, because MV.0 has not yet run.
 | The refuter reverts on some input nobody listed | Medium until MV.2 | A false root behind that input could become final and drain the bridge | AD.2c decides every slot by one total function; the generated corpus sends random bytes; DG.5 replays every known shape; MV.2 proves a verdict on every input before real money |
 | A bug in the L1 contracts is found after deployment | Low after MV.2 and OP.7 | With no privileged role nobody can pause or rescue; every depositor is exposed | Accepted by the owner on 2026-12-22 as the price of removing the multisigs; MV.2, the external audit and the rising deposit limit (BF.7) bound it |
 | MV.2 takes much longer than its estimate | High | M5 slips; the testnet does not | MV.0 names the route first; MV.2 starts while the soak and audit run; the claim is never weakened to ship |
+| L1 gas stays high while volume is low | Medium | Each action carries a large share of the fixed L1 cost, and fees rise | Hourly claims, long turns and `actionCost` that follows gas (§10.8); DG.7 replaces the estimates of §2.3 with measurements |
 | Few buyers for withdrawals | Medium | Users wait 7 days, or pay more than 0.2% | WD.4 ships a reference buyer; the fee limit belongs to the user; the docs quote the 7-day path first |
 | WD, SQ and SR together stretch the build past what one person can test | High | M4 slips | SR may be dropped alone (§10.9); WD and SQ each have one contract and one daemon, tested against their Lean models |
 | Blob tooling or fork parameters change during the work (BPO forks, PeerDAS wrapper) | Medium | DA rework | DA.0 pins a named fork; the blob maximum is configuration; `IActionSource` isolates blob code |
@@ -1886,11 +1927,11 @@ above uses the corrected fact.
 | BF | BF.1 (M), BF.2 (M), BF.3 (M), BF.4 (M), BF.5 (S), BF.6a (L), BF.6b (M), BF.7 (M) | 8 |
 | OP | OP.1 (L), OP.2 (L), OP.3 (L), OP.4 (M), OP.5 (M), OP.6 (M), OP.7 (L+), OP.8 (S) | 8 |
 | WD | WD.1 (L), WD.2 (M), WD.3 (M), WD.4 (M) | 4 |
-| SQ | SQ.0 (M), SQ.1 (M), SQ.2 (L), SQ.3 (M), SQ.4 (L), SQ.5 (M), SQ.6 (M) | 7 |
+| SQ | SQ.0 (M), SQ.1 (M), SQ.2 (L), SQ.3 (M), SQ.4 (L), SQ.5 (M), SQ.6 (M), SQ.7a (M), SQ.7b (M) | 9 |
 | SR | SR.0 (M), SR.1 (L), SR.2 (L), SR.3 (M) | 4 |
 | MX | MX.1 (L), MX.2 (L), MX.3 (M), MX.4 (L), MX.5 (S), MX.6 (S), MX.7 (M), MX.8 (M) | 8 |
 | CK | CK.1 (L), CK.2 (M), CK.3 (S), CK.4 (M), CK.5 (L), CK.6 (M), CK.7 (M) | 7 |
 | MV | MV.0 (M), MV.1 (L+), MV.2 (L+) | 3 |
 | LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S) | 6 |
 | BA | BA.1 (L), BA.2 (M), BA.3 (M) | 3 |
-| Total | | 195 |
+| Total | | 197 |
