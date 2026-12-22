@@ -9,6 +9,7 @@
 
 import LegalKernel.FaultProof.Commit
 import LegalKernel.FaultProof.StateCellsInjective
+import LegalKernel.FaultProof.StepWriteSets
 import LegalKernel.Runtime.Reachable
 import LegalKernel.Runtime.WidthGate
 
@@ -82,7 +83,7 @@ private theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState
     es'.registry = applyActionToRegistry es.registry st.action ∧
     es'.localPolicies = applyActionToLocalPolicies es.localPolicies st.signer st.action ∧
     es'.bridge = applyActionToBridgeState es.bridge st.action idx ∧
-    es'.budgetPolicy = (cfg.effectiveState es idx).budgetPolicy := by
+    es'.budgetPolicy = (es.withAdvancedEpoch idx).budgetPolicy := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   have heq := apply_bridge_admissible_with_budget_eq_with_epochBudgets _ _ _ _ _ _ h happ
   have hn := fun a => expectsNonce_admissible_step_le (idx := idx) h a
@@ -339,7 +340,7 @@ structure HeadRoom (p : ReplayPoint) (k : Nat) : Prop where
   /-- The budget cells. -/
   budgets : p.state.epochBudgets.size + 2 * k < 256 ^ 8
   /-- The budget epoch. -/
-  epoch : ∀ ft ac ce, p.state.budgetPolicy = .bounded ft ac ce → ce + k < 256 ^ 8
+  epoch : ∀ ft ac ce el, p.state.budgetPolicy = .bounded ft ac ce el → ce + k < 256 ^ 8
 
 /-- Room for a longer trace is room for a shorter one. -/
 @[api] theorem HeadRoom.mono {p : ReplayPoint} {k k' : Nat} (h : HeadRoom p k)
@@ -354,7 +355,7 @@ structure HeadRoom (p : ReplayPoint) (k : Nat) : Prop where
   consumed := by have := h.consumed; omega
   pending := by have := h.pending; omega
   budgets := by have := h.budgets; omega
-  epoch := fun ft ac ce hp => by have := h.epoch ft ac ce hp; omega
+  epoch := fun ft ac ce el hp => by have := h.epoch ft ac ce el hp; omega
 
 /-! ### Balances -/
 
@@ -540,46 +541,45 @@ private theorem seenFit_grant {n : Nat} {ebs : EpochBudgetState} (h : SeenFit n 
     actor's.  Strategy: the budgeted apply is a consume, unless the
     signer is the bridge, followed by at most one grant. -/
 private theorem runtimeStep_seenFit (cfg : RuntimeConfig) (es es' : ExtendedState)
-    (idx : Nat) (st : SignedAction) (ft ac ce n : Nat)
-    (hpol : (cfg.effectiveState es idx).budgetPolicy = .bounded ft ac ce)
+    (idx : Nat) (st : SignedAction) (ft ac ce el n : Nat)
+    (hpol : (es.withAdvancedEpoch idx).budgetPolicy = .bounded ft ac ce el)
     (hce : ce < 256 ^ 8) (h : SeenFit n es.epochBudgets)
     (hok : runtimeStep cfg es idx st = .ok es') : SeenFit (n + 2) es'.epochBudgets := by
   have mono : ∀ {ebs}, SeenFit (n + 1) ebs → SeenFit (n + 2) ebs :=
     fun h => ⟨Nat.le_succ_of_le h.1, h.2⟩
-  obtain ⟨hadm, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).mp hok
-  rw [apply_bridge_admissible_with_budget_eq] at happ
-  split at happ
-  · cases happ
-    unfold productionApplyBudget
-    rw [hpol]
-    dsimp only
-    split
-    · exact mono (seenFit_grant h _ _ _ _ hce)
-    · split
-      · rw [← apply_bridge_admissible_with_eq_productionApply _ _ _ _ _ _ hadm]
-        show SeenFit (n + 2) es.epochBudgets
-        exact ⟨Nat.le_add_right_of_le h.1, h.2⟩
-      · next hc => exact seenFit_grant (seenFit_consume h _ _ _ _ hce hc) _ _ _ _ hce
-  · cases happ
+  rw [runtimeStep_ok_eq cfg es es' idx st hok]
+  unfold stepFunction productionApplyBudget
+  rw [hpol]
+  dsimp only
+  split
+  · exact mono (seenFit_grant h _ _ _ _ hce)
+  · split
+    · have : (productionApply (es.withAdvancedEpoch idx) st idx).epochBudgets
+          = es.epochBudgets := by
+        unfold productionApply
+        exact kernelOnlyApply_epochBudgets _ st
+      rw [this]
+      exact ⟨Nat.le_add_right_of_le h.1, h.2⟩
+    · next hc => exact seenFit_grant (seenFit_consume h _ _ _ _ hce hc) _ _ _ _ hce
 
 /-! ## The canonical bounds, along a trace -/
 
 /-- The epoch advance keeps the free tier and the cost, and raises the
     epoch by at most one. -/
-private theorem effectiveState_policy (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat) :
-    ∃ ft ac ce ce', es.budgetPolicy = .bounded ft ac ce ∧
-      (cfg.effectiveState es idx).budgetPolicy = .bounded ft ac ce' ∧ ce' ≤ ce + 1 := by
+private theorem withAdvancedEpoch_policy (es : ExtendedState) (idx : Nat) :
+    ∃ ft ac ce ce' el, es.budgetPolicy = .bounded ft ac ce el ∧
+      (es.withAdvancedEpoch idx).budgetPolicy = .bounded ft ac ce' el ∧ ce' ≤ ce + 1 := by
   cases hp : es.budgetPolicy with
-  | bounded ft ac ce =>
-    have heff : (cfg.effectiveState es idx).budgetPolicy
-        = (BudgetPolicy.bounded ft ac ce).advanceEpoch cfg.epochLength idx := by
+  | bounded ft ac ce el =>
+    have heff : (es.withAdvancedEpoch idx).budgetPolicy
+        = (BudgetPolicy.bounded ft ac ce el).advanceEpoch idx := by
       rw [← hp]; rfl
     rw [heff]
     unfold BudgetPolicy.advanceEpoch
     dsimp only
     split
-    · exact ⟨ft, ac, ce, ce + 1, rfl, rfl, Nat.le_refl _⟩
-    · exact ⟨ft, ac, ce, ce, rfl, rfl, Nat.le_succ _⟩
+    · exact ⟨ft, ac, ce, ce + 1, el, rfl, rfl, Nat.le_refl _⟩
+    · exact ⟨ft, ac, ce, ce, el, rfl, rfl, Nat.le_succ _⟩
 
 /-- A registry write adds at most one key. -/
 private theorem registry_size_le (kr : KeyRegistry) (action : Action) :
@@ -622,9 +622,9 @@ private theorem headRoom_step (cfg : RuntimeConfig) (p : ReplayPoint) (es' : Ext
   obtain ⟨hbase, hnon, hnext, hr, hl, hbr, hbp⟩ := runtimeStep_fields cfg _ es' _ st hok
   obtain ⟨hres, hhold⟩ := growsBy_step_impl p.state.base st.action st.signer
   obtain ⟨hcons, hpend, _, _⟩ := bridge_grows p.state.bridge st.action p.idx
-  obtain ⟨ft, ac, ce, ce', hpol, hpol', hce⟩ := effectiveState_policy cfg p.state p.idx
-  have hep := hroom.epoch ft ac ce hpol
-  have hseen := runtimeStep_seenFit cfg _ es' _ st ft ac ce' _ hpol' (by omega)
+  obtain ⟨ft, ac, ce, ce', el, hpol, hpol', hce⟩ := withAdvancedEpoch_policy p.state p.idx
+  have hep := hroom.epoch ft ac ce el hpol
+  have hseen := runtimeStep_seenFit cfg _ es' _ st ft ac ce' el _ hpol' (by omega)
     (seenFit_of_canonical hc) hok
   have h₁ := hroom.index
   have h₂ := hroom.resources
@@ -639,7 +639,7 @@ private theorem headRoom_step (cfg : RuntimeConfig) (p : ReplayPoint) (es' : Ext
   have hrs := registry_size_le p.state.registry st.action
   have hls := policies_size_le p.state.localPolicies st.signer st.action
   have hbs := hseen.1
-  refine ⟨?_, ?_, fun r => ?_, ?_, fun a => ?_, ?_, ?_, ?_, ?_, ?_, fun ft₂ ac₂ ce₂ h => ?_⟩
+  refine ⟨?_, ?_, fun r => ?_, ?_, fun a => ?_, ?_, ?_, ?_, ?_, ?_, fun ft₂ ac₂ ce₂ el₂ h => ?_⟩
   · show p.idx + 1 + k ≤ _; omega
   · show es'.base.balances.size + _ < _; rw [hbase]; omega
   · show 9 + 42 * (holderCount es'.base r + 4 * k) < _
@@ -673,13 +673,13 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint)
   obtain ⟨hb, hk, hw⟩ := runtimeStep_gate cfg _ es' _ st hok
   obtain ⟨_, _, _, hr, hl, hbr, hbp⟩ := runtimeStep_fields cfg _ es' _ st hok
   obtain ⟨_, _, htvl, hlock⟩ := bridge_grows p.state.bridge st.action p.idx
-  obtain ⟨ft, ac, ce, ce', hpol, hpol', hce⟩ := effectiveState_policy cfg p.state p.idx
-  have hbp₀ := hc.bp_val ft ac ce hpol
-  have hep := hroom.epoch ft ac ce hpol
+  obtain ⟨ft, ac, ce, ce', el, hpol, hpol', hce⟩ := withAdvancedEpoch_policy p.state p.idx
+  have hbp₀ := hc.bp_val ft ac ce el hpol
+  have hep := hroom.epoch ft ac ce el hpol
   have hce' : ce' < 256 ^ 8 := by omega
-  have hseen := runtimeStep_seenFit cfg _ es' _ st ft ac ce' _ hpol' hce'
+  have hseen := runtimeStep_seenFit cfg _ es' _ st ft ac ce' el _ hpol' hce'
     (seenFit_of_canonical hc) hok
-  have hfit := runtimeStep_budgetsFit cfg _ es' _ st ft ac ce' hpol' hbp₀.1
+  have hfit := runtimeStep_budgetsFit cfg _ es' _ st ft ac ce' el hpol' hbp₀.1
     (fun a b hg => (hc.eb_val (a, b) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr hg)).2) hok
   have hbal : BalancesBounded es' :=
     balancesBounded_of_runtimeReachable cfg p ⟨p.idx + 1, es'⟩
@@ -777,7 +777,7 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint)
     eb_val := fun q hq => by
       have hg := TreeMap.mem_toList_iff_getElem?_eq_some.mp hq
       exact ⟨hseen.2 q.1 q.2 hg, hfit q.1 q.2 hg⟩
-    bp_val := fun ft₂ ac₂ ce₂ h => by
+    bp_val := fun ft₂ ac₂ ce₂ el₂ h => by
       rw [hbp, hpol'] at h
       cases h
       exact ⟨hbp₀.1, hbp₀.2.1, hce', hbp₀.2.2.2⟩ }

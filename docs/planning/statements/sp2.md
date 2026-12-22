@@ -35,7 +35,7 @@ and `statement_check` holds it there.
 |---|---|---|
 | `RuntimeConfig`, `runtimeStep`, `ReplayPoint`, `runtimeFold`, `runtimeFoldLogged`, `runtimeReplay` | RX.1, RX.2 | As merged in `Runtime/Step.lean` |
 | `epochLengthOf es` | RX.3a | The epoch length read from the committed `budgetPolicy` cell (decided 2026-12-14); `RuntimeConfig.epochLength` is removed |
-| `stepFunction es st idx` | RX.3a | `productionApplyBudget (es.withAdvancedEpoch (epochLengthOf es) idx) st idx`, as in SP1 |
+| `stepFunction es st idx` | RX.3a | `productionApplyBudget (es.withAdvancedEpoch idx) st idx`, where `withAdvancedEpoch` reads the epoch length from the committed `budgetPolicy` cell, as in SP1 |
 | `SignedAction.certify` | KR.1 | The `CertifiedTransition es.base` an admissibility proof yields |
 | `RuntimeReachable cfg p q` | KR.4 | Zero or more successful `runtimeStep`s from replay point `p` to `q` (question 1) |
 | `AgreeOffBudget es es'` | KR.4 | `es` and `es'` agree on every field but `epochBudgets` and `budgetPolicy` |
@@ -192,9 +192,8 @@ theorem writeSetComplete_stepFunction (es : ExtendedState) (st : SignedAction)
 - **Witness.**  No Prop hypotheses.
 - **Consumer.**  VS.4 and the verifier's frontier, now with the
   `budgetPolicy` cell in the write set.
-- **Notes.**  Replaces `writeSetComplete_productionApplyBudget` as the
-  B-3 headline; the old statement stays as the lemma at
-  `idx`-independent states.
+- **Notes.**  Replaces `writeSetComplete_productionApplyBudget`, which
+  is deleted.
 
 ---
 
@@ -231,8 +230,8 @@ theorem runtimeStep_base_eq_apply_certified (cfg : RuntimeConfig)
     (es es' : ExtendedState) (idx : Nat) (st : SignedAction)
     (hok : runtimeStep cfg es idx st = .ok es') :
     ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-            (cfg.effectiveState es idx) st,
-      es'.base = apply_certified (cfg.effectiveState es idx).base
+            (es.withAdvancedEpoch idx) st,
+      es'.base = apply_certified (es.withAdvancedEpoch idx).base
                    (SignedAction.certify h)
 ```
 
@@ -280,10 +279,10 @@ theorem runtimeStep_agreeOffBudget (cfg : RuntimeConfig)
     (es es' : ExtendedState) (idx : Nat) (st : SignedAction)
     (hok : runtimeStep cfg es idx st = .ok es') :
     ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-            (cfg.effectiveState es idx) st,
+            (es.withAdvancedEpoch idx) st,
       AgreeOffBudget es'
         (apply_bridge_admissible_with cfg.verify cfg.policy cfg.deploymentId
-          (cfg.effectiveState es idx) st idx h)
+          (es.withAdvancedEpoch idx) st idx h)
 ```
 
 - **Witness.**  The one-entry log of `runtimeReplay_snoc_ok`, and a
@@ -353,8 +352,8 @@ theorem ext_invariant_preservation (I : ExtendedState → Prop) (es0 : ExtendedS
 
 theorem runtimeStep_ext (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat)
     (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
-    ∃ t : ExtTransition, t.pre (cfg.effectiveState es idx) ∧
-      es' = ext_step_impl (cfg.effectiveState es idx) t
+    ∃ t : ExtTransition, t.pre (es.withAdvancedEpoch idx) ∧
+      es' = ext_step_impl (es.withAdvancedEpoch idx) t
 ```
 
 - **Witness.**  `ExtTransition` of the runtime-step suite's transfer;

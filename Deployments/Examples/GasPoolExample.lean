@@ -103,7 +103,7 @@ def exampleDeploymentId : ByteArray := ByteArray.mk #[0x67, 0x70, 0x37, 0x34]
     The free tier lets `gasPoolActor` (the sequencer's pool-control key,
     not budget-exempt) sign its capped claims; a production deployment
     calibrates the free tier to the sequencer's expected claim cadence. -/
-def exampleBudgetPolicy : BudgetPolicy := .bounded 100 1 1
+def exampleBudgetPolicy : BudgetPolicy := .bounded 100 1 1 0
 
 /-! ## Demo cryptography (toy verifier; NOT for production)
 
@@ -352,8 +352,7 @@ def runGasPoolExample : IO UInt32 := do
     , prevHash     := zeroHash
     , logIndex     := 0
     , logPath      := logPath
-    , deploymentId := exampleDeploymentId
-    , epochLength  := 0 }
+    , deploymentId := exampleDeploymentId }
   match (← processExampleSteps rs0 exampleSteps 0) with
   | .error e =>
     IO.eprintln s!"gas-pool-demo: {e}"
@@ -365,7 +364,7 @@ def runGasPoolExample : IO UInt32 := do
     -- Replay the persisted log to confirm the genesis wiring is
     -- deterministic across the process → log → replay round-trip.
     let (entries, _, _) ← readAllEntries logPath
-    match replayWith exampleVerify exampleDeploymentId examplePolicy exampleState entries 0 with
+    match replayWith exampleVerify exampleDeploymentId examplePolicy exampleState entries with
     | .ok replayed =>
       let hashesAgree := (hashEncodable replayed).toList = (hashEncodable fs).toList
       (try IO.FS.removeFile logPath catch _ => pure ())

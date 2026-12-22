@@ -95,7 +95,7 @@ private def settlementBase : ExtendedState :=
   , bridge        := LegalKernel.Bridge.BridgeState.empty
   , epochBudgets  := (∅ : EpochBudgetState).insert 7
                        { lastSeenEpoch := 2, budgetBalance := 50 }
-  , budgetPolicy  := .bounded 100 1 2 }
+  , budgetPolicy  := .bounded 100 1 2 0 }
 
 /-- The published root of `settlementBase` — the agreed `low`. -/
 private def oneCommit : StateCommit := commitExtendedState settlementBase

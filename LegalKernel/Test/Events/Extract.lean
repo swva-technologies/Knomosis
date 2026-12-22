@@ -159,7 +159,7 @@ def zeroActionCostEmitsNoBudgetConsumed : TestCase := {
   body := do
     -- Pre-state with budgetPolicy actionCost = 0.
     let pre : ExtendedState :=
-      { preStateOneHundred with budgetPolicy := .bounded 5 0 0 }
+      { preStateOneHundred with budgetPolicy := .bounded 5 0 0 0 }
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
     -- Non-bridge signer = 1, actionCost = 0.
@@ -181,8 +181,8 @@ def emitsBudgetConsumedAPI : TestCase := {
   body := do
     let _proof : ∀ (pre post : ExtendedState) (st : SignedAction) (actionCost : Nat),
         st.signer ≠ Bridge.bridgeActor →
-        (∃ freeTier currentEpoch,
-          pre.budgetPolicy = .bounded freeTier actionCost currentEpoch) →
+        (∃ freeTier currentEpoch epochLength,
+          pre.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength) →
         actionCost > 0 →
         (∀ gr bu w pa, st.action ≠ .claimBudgetRefund gr bu w pa) →
         Event.budgetConsumed st.signer actionCost ∈ extractEvents pre post st :=

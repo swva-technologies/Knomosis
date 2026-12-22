@@ -125,7 +125,7 @@ def tests : List TestCase :=
     }
   , { name := "GP.3.1: ExtendedState.empty budget policy is bounded"
     , body := do
-        let _proof : ExtendedState.empty.budgetPolicy = .bounded 0 1 0 :=
+        let _proof : ExtendedState.empty.budgetPolicy = .bounded 0 1 0 0 :=
           ExtendedState.genesis_has_bounded_budget_policy
         pure ()
     }

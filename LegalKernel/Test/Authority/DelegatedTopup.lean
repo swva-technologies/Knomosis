@@ -84,7 +84,7 @@ def mkBase (freeTier actionCost currentEpoch : Nat) : ExtendedState :=
   { base := base
   , nonces := NonceState.empty
   , registry := registry
-  , budgetPolicy := .bounded freeTier actionCost currentEpoch }
+  , budgetPolicy := .bounded freeTier actionCost currentEpoch 0 }
 
 /-- Set `recipient`'s declared local policy to a single
     `allowTopUpFrom delegates` clause (the GP.3.4 consent grant). -/
@@ -603,9 +603,9 @@ def grantsApi : TestCase := {
                 action :=
                   LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             ∀ (es' : LegalKernel.Authority.ExtendedState),
               LegalKernel.Authority.apply_admissible_with_budget verify P d es
                     {
@@ -644,9 +644,9 @@ def requiresApi : TestCase := {
                 action :=
                   LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             LegalKernel.Authority.delegatedTopUpConsentBool es recipient signer =
                 Bool.false →
               LegalKernel.Authority.apply_admissible_with_budget verify P d es
@@ -906,9 +906,9 @@ def signerBudgetConsumedApi : TestCase := {
                 action :=
                   LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             ∀ (es' : LegalKernel.Authority.ExtendedState),
               LegalKernel.Authority.apply_admissible_with_budget verify P d es
                     {
@@ -947,9 +947,9 @@ def budgetLocalityApi : TestCase := {
                 action :=
                   LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             ∀ (other : LegalKernel.ActorId),
               other ≠ signer →
                 other ≠ recipient →
@@ -991,9 +991,9 @@ def bridgeRequiresApi : TestCase := {
                 action :=
                   LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             LegalKernel.Authority.delegatedTopUpConsentBool es recipient signer =
                 Bool.false →
               LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
@@ -1029,9 +1029,9 @@ def bridgeGrantsApi : TestCase := {
                 action :=
                   LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             ∀ (es' : LegalKernel.Authority.ExtendedState),
               LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
                     {
@@ -1071,9 +1071,9 @@ def bridgeSignerBudgetConsumedApi : TestCase := {
                 action :=
                   LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             ∀ (es' : LegalKernel.Authority.ExtendedState),
               LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
                     {
@@ -1113,9 +1113,9 @@ def bridgeBudgetLocalityApi : TestCase := {
                 action :=
                   LegalKernel.Authority.Action.topUpActionBudgetFor recipient gr ga bi pa,
                 signer := signer, nonce := nonce, sig := sig })
-          (freeTier actionCost currentEpoch : Nat),
+          (freeTier actionCost currentEpoch epochLength : Nat),
           es.budgetPolicy =
-              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+              LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
             ∀ (other : LegalKernel.ActorId),
               other ≠ signer →
                 other ≠ recipient →

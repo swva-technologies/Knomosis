@@ -63,7 +63,7 @@ def es0 : ExtendedState :=
   -- Budget-enabled runtime path: give a non-zero free tier at an
   -- epoch strictly greater than the default cell epoch so the first
   -- admission normalises each signer's budget above zero.
-  , budgetPolicy := .bounded 10 1 1 }
+  , budgetPolicy := .bounded 10 1 1 0 }
 
 /-- Build a mockSign-valid `SignedAction` for the given action,
     signer (whose nonce is `expectsNonce es signer`), against
@@ -224,7 +224,7 @@ exhaustion (NOT on the upstream admissibility check). -/
     the test name + assertion make the security cost of any such
     change visible. -/
 def genesisDefaultDeniesAdmission : TestCase := {
-  name := "GP.3.2: ExtendedState.empty (.bounded 0 1 0) denies all admission via budget gate"
+  name := "GP.3.2: ExtendedState.empty (.bounded 0 1 0 0) denies all admission via budget gate"
   body := do
     -- Register actor 10 + fund a balance so admissibility passes at
     -- every conjunct EXCEPT the budget gate.
@@ -235,7 +235,7 @@ def genesisDefaultDeniesAdmission : TestCase := {
       -- the defaults bite.
       { base := base0, nonces := NonceState.empty, registry := registry }
     -- Confirm the default policy literally.
-    assertEq (BudgetPolicy.bounded 0 1 0) esGenesisDefault.budgetPolicy
+    assertEq (BudgetPolicy.bounded 0 1 0 0) esGenesisDefault.budgetPolicy
       "ExtendedState default budgetPolicy must be .bounded 0 1 0"
     -- Try to submit a valid (mock-signed, admissible-at-kernel)
     -- action.  The budget gate must reject.
@@ -266,13 +266,13 @@ def genesisDefaultDeniesAdmission : TestCase := {
     policy that grants exactly ONE budget unit per actor per epoch.
     Used by the GP.3.2 budget-exhaustion tests below. -/
 def es0_oneShot : ExtendedState :=
-  { es0 with budgetPolicy := .bounded 1 1 1 }
+  { es0 with budgetPolicy := .bounded 1 1 1 0 }
 
-/-- The first admissible action under `.bounded 1 1 1` succeeds:
+/-- The first admissible action under `.bounded 1 1 1 0` succeeds:
     the actor's normalised budget is `max 0 1 = 1`, consume 1 → 0,
     action applies. -/
 def budgetGateFirstActionSucceeds : TestCase := {
-  name := "GP.3.2: first action under .bounded 1 1 1 succeeds via processSignedActionWith"
+  name := "GP.3.2: first action under .bounded 1 1 1 0 succeeds via processSignedActionWith"
   body := do
     let tmp := s!"/tmp/knomosis-gp32-firstsuccess-{(← IO.monoNanosNow)}.log"
     let rs0 : RuntimeState :=
@@ -297,7 +297,7 @@ def budgetGateFirstActionSucceeds : TestCase := {
     signer's second action is rejected by the budget gate, even
     though signature + nonce would be valid. -/
 def budgetGateExhaustionRejects : TestCase := {
-  name := "GP.3.2: second action under .bounded 1 1 1 rejected by budget gate"
+  name := "GP.3.2: second action under .bounded 1 1 1 0 rejected by budget gate"
   body := do
     let tmp := s!"/tmp/knomosis-gp32-exhausted-{(← IO.monoNanosNow)}.log"
     let rs0 : RuntimeState :=
@@ -364,77 +364,66 @@ def budgetGateOtherActorUnaffected : TestCase := {
 /-! ## GP.6.2 epoch advancement (OQ-GP-4) -/
 
 /-- `BudgetPolicy.advanceEpoch` increments the epoch by one exactly
-    when `logIndex` crosses a positive multiple of `epochLength`;
-    `epochLength = 0` is the identity. -/
+    when `logIndex` crosses a positive multiple of the policy's
+    `epochLength`; `epochLength = 0` is the identity. -/
 def advanceEpochFormula : TestCase := {
   name := "GP.6.2: BudgetPolicy.advanceEpoch increments at epoch boundaries"
   body := do
-    let p : BudgetPolicy := .bounded 5 1 7
-    -- epochLength 0 -> identity at every index.
-    assertEq p (p.advanceEpoch 0 0) "epochLength 0 is identity (idx 0)"
-    assertEq p (p.advanceEpoch 0 100) "epochLength 0 is identity (idx 100)"
-    -- epochLength 3: advance at idx 3, 6, 9; not at 0, 1, 2, 4.
-    assertEq (BudgetPolicy.bounded 5 1 7) (p.advanceEpoch 3 0) "idx 0: base"
-    assertEq (BudgetPolicy.bounded 5 1 7) (p.advanceEpoch 3 1) "idx 1: base"
-    assertEq (BudgetPolicy.bounded 5 1 7) (p.advanceEpoch 3 2) "idx 2: base"
-    assertEq (BudgetPolicy.bounded 5 1 8) (p.advanceEpoch 3 3) "idx 3: +1"
-    assertEq (BudgetPolicy.bounded 5 1 7) (p.advanceEpoch 3 4) "idx 4: base"
-    assertEq (BudgetPolicy.bounded 5 1 8) (p.advanceEpoch 3 6) "idx 6: +1"
+    for idx in [0, 100] do
+      assertEq (BudgetPolicy.bounded 5 1 7 0) (BudgetPolicy.advanceEpoch (.bounded 5 1 7 0) idx)
+        s!"epochLength 0 is the identity (idx {idx})"
+    for (idx, epoch) in [(0, 7), (1, 7), (2, 7), (3, 8), (4, 7), (6, 8)] do
+      assertEq (BudgetPolicy.bounded 5 1 epoch 3)
+        (BudgetPolicy.advanceEpoch (.bounded 5 1 7 3) idx) s!"epochLength 3, idx {idx}"
 }
 
-/-- End-to-end epoch advancement: under `.bounded 1 1 1` with
-    `epochLength = 1`, every admitted action lands in a fresh epoch,
-    so the per-epoch free tier is lazily replenished and a SINGLE
-    actor can act repeatedly — whereas `budgetGateExhaustionRejects`
-    (the `epochLength = 0` default) shows the second action rejected.
+/-- `es0_oneShot` with one-entry epochs. -/
+def es0_ticking : ExtendedState :=
+  { es0 with budgetPolicy := .bounded 1 1 1 1 }
 
-    Also pins deterministic replay: the entry list replays to the
-    SAME final state hash under `epochLength = 1`, and FAILS under
-    `epochLength = 0` (the recorded epochs no longer match). -/
+/-- End-to-end epoch advancement: with one-entry epochs every admitted
+    action lands in a fresh epoch, so the per-epoch free tier is lazily
+    replenished and a SINGLE actor can act repeatedly — whereas
+    `budgetGateExhaustionRejects` (epoch length 0) shows the second
+    action rejected.
+
+    Each state is `stepFunction` of the one before, which is what the
+    dispute game adjudicates (`runtimeStep_ok_eq`; the second and third
+    entries cross a boundary).  The entry list replays to the same
+    final state, and fails from a genesis whose policy commits to
+    another epoch length. -/
 def epochAdvanceReplenishesAndReplays : TestCase := {
   name := "GP.6.2: epoch advancement replenishes free tier + replays deterministically"
   body := do
     let tmp := s!"/tmp/knomosis-gp62-epoch-{(← IO.monoNanosNow)}.log"
-    let rs0 : RuntimeState :=
+    let mut rs : RuntimeState :=
       { policy       := policy
-      , state        := es0_oneShot
+      , state        := es0_ticking
       , prevHash     := zeroHash
       , logIndex     := 0
       , logPath      := System.FilePath.mk tmp
-      , deploymentId := testDeploymentId
-      , epochLength  := 1 }
-    let st1 := mkSignedAction (.transfer 1 10 20 1) 10 es0_oneShot
-    match (← processSignedActionWith mockVerify testDeploymentId rs0 st1) with
-    | .error e => throw <| IO.userError s!"action 1 rejected: {repr e}"
-    | .ok pr1 =>
-      -- Without epoch advancement this 2nd action would be rejected
-      -- (budget exhausted); the epoch boundary at logIndex 1 refloors it.
-      let st2 := mkSignedAction (.transfer 1 10 20 1) 10 pr1.state.state
-      match (← processSignedActionWith mockVerify testDeploymentId pr1.state st2) with
-      | .error e => throw <| IO.userError s!"action 2 (replenished) rejected: {repr e}"
-      | .ok pr2 =>
-        let st3 := mkSignedAction (.transfer 1 10 20 1) 10 pr2.state.state
-        match (← processSignedActionWith mockVerify testDeploymentId pr2.state st3) with
-        | .error e => throw <| IO.userError s!"action 3 rejected: {repr e}"
-        | .ok pr3 =>
-          assertEq (expected := 3) (actual := pr3.state.logIndex)
-            "all 3 actions admitted under epochLength 1 (replenishment)"
-          let entries := [pr1.entry, pr2.entry, pr3.entry]
-          let finalHash := hashEncodable pr3.state.state
-          -- Replay with the SAME schedule reproduces the final hash.
-          match replayWith mockVerify testDeploymentId policy es0_oneShot entries 1 with
-          | .error e => throw <| IO.userError s!"replay (epochLength 1) failed: {repr e}"
-          | .ok st =>
-            assertEq finalHash.toList (hashEncodable st).toList
-              "replay with epochLength 1 reproduces the runtime final state"
-          -- Replay with a DIFFERENT schedule (0) must fail loudly
-          -- (the recorded epochs no longer match) — never silently
-          -- diverge.
-          match replayWith mockVerify testDeploymentId policy es0_oneShot entries 0 with
-          | .ok _ =>
-            throw <| IO.userError
-              "BUG: replaying an epochLength-1 log under epochLength 0 must fail"
-          | .error _ => pure ()
+      , deploymentId := testDeploymentId }
+    let mut entries : List LogEntry := []
+    for i in [0, 1, 2] do
+      let st := mkSignedAction (.transfer 1 10 20 1) 10 rs.state
+      match (← processSignedActionWith mockVerify testDeploymentId rs st) with
+      | .error e => throw <| IO.userError s!"action {i} rejected: {repr e}"
+      | .ok pr =>
+        assertEq (hashEncodable (FaultProof.stepFunction rs.state st i)).toList
+          (hashEncodable pr.state.state).toList s!"entry {i} is stepFunction of the state before"
+        assertEq (BudgetPolicy.bounded 1 1 (1 + i) 1) pr.state.state.budgetPolicy
+          s!"entry {i} ran in epoch {1 + i}"
+        rs := pr.state
+        entries := entries ++ [pr.entry]
+    match replayWith mockVerify testDeploymentId policy es0_ticking entries with
+    | .error e => throw <| IO.userError s!"replay failed: {repr e}"
+    | .ok st =>
+      assertEq (hashEncodable rs.state).toList (hashEncodable st).toList
+        "replay reproduces the runtime final state"
+    match replayWith mockVerify testDeploymentId policy es0_oneShot entries with
+    | .ok _ =>
+      throw <| IO.userError "BUG: a genesis with another epoch length replayed the log"
+    | .error _ => pure ()
     IO.FS.removeFile tmp
 }
 
@@ -462,7 +451,7 @@ def esRefund : ExtendedState :=
   , nonces := NonceState.empty
   , registry := KeyRegistry.empty.register refundClaimant (mockPubKey refundClaimant.toNat)
   , epochBudgets := EpochBudgetState.empty.topUp refundClaimant 0 0 100
-  , budgetPolicy := .bounded 10 1 0 }
+  , budgetPolicy := .bounded 10 1 0 0 }
 
 /-- The deployment's active ETH-leg refund rate (5 wei / budget unit;
     refunds disabled at every other resource). -/

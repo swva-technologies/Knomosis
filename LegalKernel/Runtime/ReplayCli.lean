@@ -156,11 +156,10 @@ def runReplay (logPath : System.FilePath)
     | .error msg => IO.println s!"CONFIG_ERROR {msg}"; return 1
     | .ok c => pure c
   -- Replay PARAMS (applied regardless of snapshot, since they are not
-  -- captured in the snapshot's state): epoch length, budget price list, and the
+  -- captured in the snapshot's state): the budget price list and the
   -- deployment's policy table (PT.2, AD.5: the same
   -- `Bridge.binaryTable` the producer admitted against, rebuilt
   -- from the persisted gas-pool and AMM-reserve settings).
-  let epochLength : Nat := (budgetCfg?.map (·.epochLength)).getD 0
   let pricing : Authority.BudgetPricing := pricing?.getD {}
   let auditorPolicy : AuthorityPolicy :=
     (Bridge.binaryTable gasPoolCfg? ammCfg?).toPolicy
@@ -174,7 +173,7 @@ def runReplay (logPath : System.FilePath)
       (Bridge.ammReserveGenesisStateOfConfig
         (Bridge.gasPoolGenesisStateOfConfig
           ((budgetCfg?.map (fun bc =>
-              { replayGenesis with budgetPolicy := BudgetSidecar.toPolicy bc })).getD
+              { replayGenesis with budgetPolicy := bc })).getD
             replayGenesis)
           gasPoolCfg?)
         ammCfg?)
@@ -246,12 +245,12 @@ def runReplay (logPath : System.FilePath)
       -- cross-deployment-replay rejection is observable in the
       -- auditor binary.  GP.9.1 auditor fix: the reconstructed
       -- `auditorPolicy` (the deployment table) and the persisted
-      -- `epochLength` / `refundRate` are threaded so a config-bearing
+      -- `pricing` is threaded so a config-bearing
       -- log audits to the same state hash `knomosis replay` produces;
       -- `snapLogIndex` is the absolute start index, so a snapshot
       -- replay advances budget epochs from the correct base.
       match replayFromSeedWith Verify deploymentId auditorPolicy seedHash
-              seedState tail snapLogIndex epochLength pricing with
+              seedState tail snapLogIndex pricing with
       | .ok finalState =>
         let h := hashEncodable finalState
         IO.println s!"OK {formatHashHex h} via={hashImplementationIdentifier ()}"

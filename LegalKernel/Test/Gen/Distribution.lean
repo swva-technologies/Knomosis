@@ -46,7 +46,7 @@ def corpus : List GenCase := genCases seed 3000
 
 /-- A case's inputs as text, for comparing two draws. -/
 def fingerprint (c : GenCase) : String :=
-  s!"{reprStr c.es}|{reprStr c.st.action}|{c.st.signer}|{c.st.nonce}|{c.st.sig.toList}|{c.idx}|{c.epochLength}"
+  s!"{reprStr c.es}|{reprStr c.st.action}|{c.st.signer}|{c.st.nonce}|{c.st.sig.toList}|{c.idx}"
 
 /-- The kinds whose transition has a real precondition: every kind
     whose `toTransition` is a law other than `freezeResource`. -/
@@ -117,7 +117,8 @@ def tests : List TestCase :=
         let bs := corpus.filter (·.epochBoundary)
         assert (bs.any (·.verdict == .accepted)) "no accepted step at an epoch boundary"
         assert (bs.any (·.verdict != .accepted)) "no refused step at an epoch boundary"
-        assert (corpus.any (fun c => c.epochLength > 0 && !c.epochBoundary))
+        assert (corpus.any (fun c =>
+            (match c.es.budgetPolicy with | .bounded _ _ _ el => el > 0) && !c.epochBoundary))
           "no step inside an epoch"
     }
   ]

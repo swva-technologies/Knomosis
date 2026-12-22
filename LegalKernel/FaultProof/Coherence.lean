@@ -47,7 +47,7 @@ open LegalKernel.Runtime
     withdrawal. -/
 def recomputeCommitment
     (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) : StateCommit :=
-  commitExtendedState (productionApplyBudget es st l2LogIndex)
+  commitExtendedState (stepFunction es st l2LogIndex)
 
 /-! ## Reduction lemmas -/
 
@@ -60,7 +60,7 @@ def recomputeCommitment
 theorem recomputeCommitment_def
     (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) :
     recomputeCommitment es st l2LogIndex
-      = commitExtendedState (productionApplyBudget es st l2LogIndex) := rfl
+      = commitExtendedState (stepFunction es st l2LogIndex) := rfl
 
 /-! ## The canonical cell-proof bundle
 

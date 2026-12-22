@@ -22,8 +22,8 @@ RX.1 and RX.2.
 the state for one submitted `SignedAction` at log index `idx`:
 
 1. advance the budget epoch for `idx`
-   (`ExtendedState.withAdvancedEpoch`, the identity when
-   `cfg.epochLength = 0`);
+   (`ExtendedState.withAdvancedEpoch`, which reads the epoch length
+   from the committed budget policy);
 2. decide `BridgeAdmissibleWith` on the advanced state;
 3. apply the budget-gated bridge-aware step
    (`apply_bridge_admissible_with_budget`), whose `none` is a budget
@@ -54,8 +54,7 @@ open LegalKernel.Bridge
 /-! ## Configuration -/
 
 /-- Everything `runtimeStep` needs besides the state: the deployment's
-    authority policy and identifier, its budget-epoch schedule, its
-    trusted refund rate and the signature verifier (`Verify` in
+    authority policy and identifier, its trusted refund rate and the signature verifier (`Verify` in
     production, `mockVerify` in tests).  None of it is state: a
     restart re-reads it from flags and sidecars (RX.7). -/
 structure RuntimeConfig where
@@ -65,8 +64,6 @@ structure RuntimeConfig where
   policy       : AuthorityPolicy
   /-- The deployment identifier bound into every signing input. -/
   deploymentId : ByteArray
-  /-- Admitted log entries per budget epoch; `0` disables advancement. -/
-  epochLength  : Nat := 0
   /-- The trusted per-resource budget-to-gas refund rate (GP.9.1). -/
   pricing : BudgetPricing := {}
 
@@ -96,18 +93,12 @@ inductive ProcessError where
 
 /-! ## The step -/
 
-/-- The state the admission gate and the step see for an action at log
-    index `idx`: the committed state with its budget epoch advanced. -/
-def RuntimeConfig.effectiveState (cfg : RuntimeConfig) (es : ExtendedState)
-    (idx : Nat) : ExtendedState :=
-  es.withAdvancedEpoch cfg.epochLength idx
-
 /-- The runtime's one pure step: epoch advance, admission decision and
     budgeted bridge-aware apply for the `SignedAction` `st` submitted
     at log index `idx`. -/
 def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
     (st : SignedAction) : Except ProcessError ExtendedState :=
-  let esEff := cfg.effectiveState es idx
+  let esEff := es.withAdvancedEpoch idx
   if h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId esEff st then
     match apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
             esEff st idx h cfg.pricing with
@@ -124,19 +115,19 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
     (idx : Nat) (st : SignedAction) :
     runtimeStep cfg es idx st = .ok es' ↔
       ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-              (cfg.effectiveState es idx) st,
+              (es.withAdvancedEpoch idx) st,
         apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
-          (cfg.effectiveState es idx) st idx h cfg.pricing = some es' := by
+          (es.withAdvancedEpoch idx) st idx h cfg.pricing = some es' := by
   unfold runtimeStep
   by_cases hAdm : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-                    (cfg.effectiveState es idx) st
+                    (es.withAdvancedEpoch idx) st
   · rw [dif_pos hAdm]
     constructor
     · intro hok
       refine ⟨hAdm, ?_⟩
       revert hok
       cases apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
-              (cfg.effectiveState es idx) st idx hAdm cfg.pricing with
+              (es.withAdvancedEpoch idx) st idx hAdm cfg.pricing with
       | none => intro hok; cases hok
       | some x => intro hok; cases hok; rfl
     · rintro ⟨_, happ⟩

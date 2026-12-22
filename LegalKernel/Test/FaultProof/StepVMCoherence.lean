@@ -623,7 +623,7 @@ def tests : List TestCase :=
         let es : ExtendedState :=
           { ExtendedState.empty with
               base := LegalKernel.setBalance ExtendedState.empty.base 1 signer 100
-            , budgetPolicy := .bounded 10 3 1 }
+            , budgetPolicy := .bounded 10 3 1 0 }
         -- The cell moves exactly when the consume SUCCEEDS, which is
         -- what admission requires — so on the adjudication path (where
         -- L2 admission already happened) it always moves.  At epoch 0
@@ -670,7 +670,7 @@ def tests : List TestCase :=
           , sig := ByteArray.empty }
         let es : ExtendedState :=
           { ExtendedState.empty with
-              budgetPolicy := .bounded 10 3 0
+              budgetPolicy := .bounded 10 3 0 0
             , epochBudgets := (∅ : EpochBudgetState).insert signer
                                 { lastSeenEpoch := 0, budgetBalance := 50 } }
         let viaBudget := productionApplyBudget es st 0

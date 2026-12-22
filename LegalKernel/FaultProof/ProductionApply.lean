@@ -169,7 +169,7 @@ def budgetGrant (signer : ActorId) (action : Action)
 def budgetGateAdmits (es : ExtendedState) (st : SignedAction)
     (pricing : BudgetPricing) : Bool :=
   match es.budgetPolicy with
-  | .bounded freeTier actionCost currentEpoch =>
+  | .bounded freeTier actionCost currentEpoch _ =>
       widthGate st.action st.signer es &&
       topUpActionBudget_gasCheck st.action st.signer es &&
       depositWithFee_signerCheck st.action st.signer &&
@@ -186,7 +186,7 @@ def budgetGateAdmits (es : ExtendedState) (st : SignedAction)
 def productionApplyBudget (es : ExtendedState) (st : SignedAction)
     (l2LogIndex : Nat) : ExtendedState :=
   match es.budgetPolicy with
-  | .bounded freeTier actionCost currentEpoch =>
+  | .bounded freeTier actionCost currentEpoch _ =>
       let applied := productionApply es st l2LogIndex
       if st.signer = bridgeActor then
         { applied with
@@ -221,7 +221,7 @@ theorem apply_bridge_admissible_with_budget_eq
        else none) := by
   unfold apply_bridge_admissible_with_budget budgetGateAdmits productionApplyBudget
   cases _h_pol : es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch =>
+  | bounded freeTier actionCost currentEpoch epochLength =>
     -- Peel the six gates in order; each false arm is `none` on both
     -- sides, and the surviving arm splits on the bridgeActor
     -- exemption and then on the consume.
@@ -303,7 +303,7 @@ theorem productionApplyBudget_bridge
   -- a match on a non-constructor, so generalise it rather than
   -- hoping for iota.
   cases h_pol : es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch =>
+  | bounded freeTier actionCost currentEpoch epochLength =>
     simp only []
     by_cases h : st.signer = bridgeActor
     · simp only [if_pos h]
@@ -312,6 +312,16 @@ theorem productionApplyBudget_bridge
                     freeTier (actionCost + refundConsumeExtra st.action) with
       | none   => simp only []
       | some _ => simp only []
+
+/-! ## The adjudicated step -/
+
+/-- **One step of the chain**: the epoch advance for log index
+    `l2LogIndex`, then the production advance.  This is the function
+    the runtime computes when it accepts (`Runtime.runtimeStep_ok_eq`)
+    and the one the terminal step adjudicates. -/
+def stepFunction (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) :
+    ExtendedState :=
+  productionApplyBudget (es.withAdvancedEpoch l2LogIndex) st l2LogIndex
 
 end FaultProof
 end LegalKernel

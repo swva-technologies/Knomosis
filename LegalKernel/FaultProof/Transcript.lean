@@ -147,7 +147,7 @@ def chainKernelStepApplyFromLog
   | e :: rest =>
     let step := buildKernelStep es e.signedAction startIdx
     step :: chainKernelStepApplyFromLog
-              (productionApplyBudget es e.signedAction startIdx)
+              (stepFunction es e.signedAction startIdx)
               (startIdx + 1) rest
 
 /-- The empty-log reduction. -/
@@ -162,7 +162,7 @@ theorem chainKernelStepApplyFromLog_length
   | nil => rfl
   | cons e rest ih =>
     simp [chainKernelStepApplyFromLog]
-    exact ih (productionApplyBudget es e.signedAction i) (i + 1)
+    exact ih (stepFunction es e.signedAction i) (i + 1)
 
 /-- The canonical chain's first step's pre-commit matches the
     initial state's commit. -/
@@ -195,10 +195,10 @@ theorem chainKernelStepApplyFromLog_isLegalTranscript
     show isLegalTranscript (commitExtendedState es)
            (buildKernelStep es e.signedAction i ::
             chainKernelStepApplyFromLog
-              (productionApplyBudget es e.signedAction i) (i + 1) rest)
+              (stepFunction es e.signedAction i) (i + 1) rest)
     refine ⟨buildKernelStep_preStateCommit es e.signedAction i, ?_⟩
     rw [buildKernelStep_postStateCommit, recomputeCommitment_def]
-    exact ih (productionApplyBudget es e.signedAction i) (i + 1)
+    exact ih (stepFunction es e.signedAction i) (i + 1)
 
 end FaultProof
 end LegalKernel

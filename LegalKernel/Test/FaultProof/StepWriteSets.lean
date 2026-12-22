@@ -54,7 +54,7 @@ def base : ExtendedState :=
   , bridge        := { LegalKernel.Bridge.BridgeState.empty with nextWdId := 5 }
   , epochBudgets  := (∅ : EpochBudgetState).insert 7
                        { lastSeenEpoch := 2, budgetBalance := 50 }
-  , budgetPolicy  := .bounded 100 1 2 }
+  , budgetPolicy  := .bounded 100 1 2 0 }
 
 /-- A minimal dispute, for the kernel-identity dispute actions. -/
 def probeDispute : LegalKernel.Disputes.Dispute :=
@@ -85,13 +85,13 @@ def probes : List CellTag :=
   , .bridgeConsumed 77, .bridgePending 99
   , .bridgeBoldCircuitClosed, .bridgeBoldTvlCap
   , .bridgeBoldTotalLockedValue, .bridgeAmmDisabled
-  , .epochBudget 20, .budgetPolicy ]
+  , .epochBudget 20 ]
 
 /-- Check every probe survives one advance of `a`, and that the probe
     really is outside the declared write set. -/
 def checkComplete (a : Authority.Action) : IO Unit := do
   let st := sign a
-  let post := productionApplyBudget base st 0
+  let post := stepFunction base st 0
   let declared := Authority.Action.writeCellsAt base a 7
   for t in probes do
     if declared.contains t then
@@ -137,7 +137,7 @@ def tests : List TestCase :=
         -- Without this, the completeness tests above would pass
         -- against an advance that did nothing at all.
         let st := sign (.transfer 1 7 8 30)
-        let post := productionApplyBudget base st 0
+        let post := stepFunction base st 0
         for t in [CellTag.balance 1 7, .balance 1 8, .nonce 7, .epochBudget 7] do
           assert ((getCellValue post t).toList != (getCellValue base t).toList)
             s!"declared cell {repr t} did NOT move"
@@ -147,7 +147,7 @@ def tests : List TestCase :=
         -- The cell `Action.writeCells` cannot name, because its key is
         -- `es.bridge.nextWdId` rather than a field of the action.
         let wd : Authority.Action := .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
-        let post := productionApplyBudget base (sign wd) 0
+        let post := stepFunction base (sign wd) 0
         let allocated : CellTag := .bridgePending base.bridge.nextWdId
         assert ((getCellValue post allocated).toList
                   != (getCellValue base allocated).toList)
@@ -170,13 +170,13 @@ def tests : List TestCase :=
         -- `Laws.bulkRecipients`, so nothing escapes.
         --
         -- Value-level rather than a restatement of
-        -- `writeSetComplete_productionApplyBudget`: the theorem
+        -- `writeSetComplete_stepFunction`: the theorem
         -- quantifies over all cells, and a probe over concrete
         -- recipients catches an enumeration that drifted from the
         -- fold's own order or filter.
         for bulk in [Authority.Action.distributeOthers 1 7 30,
                      .proportionalDilute 1 7 30] do
-          let post := productionApplyBudget base (sign bulk) 0
+          let post := stepFunction base (sign bulk) 0
           let declared := Authority.Action.writeCellsAt base bulk 7
           let escaped := [CellTag.balance 1 7, .balance 1 8, .balance 1 9,
                           .balance 1 20, .balance 2 8].filter (fun t =>
@@ -195,31 +195,33 @@ def tests : List TestCase :=
         let bulk : Authority.Action := .distributeOthers 1 7 30
         let declared := Authority.Action.writeCellsAt base bulk 7
         let recipients := Laws.bulkRecipients base.base 1 7
-        assertEq (expected := recipients.length + 2)
+        assertEq (expected := recipients.length + 3)
           (actual := declared.length)
-          "declared = nonce + epochBudget + one cell per recipient"
+          "declared = policy + nonce + epochBudget + one cell per recipient"
         -- The excluded actor is not credited, so it is not written.
         assert (!declared.contains (CellTag.balance 1 7))
           "the excluded actor must not be in the write set"
     }
-  , { name := "the budget policy survives every advance"
+  , { name := "the budget policy moves at an epoch boundary and nowhere else"
     , body := do
-        -- No `Action` writes the deployment's policy.  Checked at the
-        -- value level because `productionApplyBudget` reads it, and a
-        -- read-then-write-back would be easy to introduce by accident.
+        -- No action writes the policy; the epoch advance does, so the
+        -- cell is declared on every step.
+        let ticking : ExtendedState := { base with budgetPolicy := .bounded 100 1 2 4 }
         for a in [Authority.Action.transfer 1 7 8 30, .mint 1 8 5,
                   .topUpActionBudget 1 5 2 9, .withdraw 1 7 5
                     LegalKernel.Bridge.EthAddress.zero] do
-          let post := productionApplyBudget base (sign a) 0
-          assertEq (expected := (getCellValue base .budgetPolicy).toList)
-            (actual := (getCellValue post .budgetPolicy).toList)
-            s!"{repr a} moved the budget policy"
+          assert ((Authority.Action.writeCellsAt ticking a 7).contains .budgetPolicy)
+            s!"{repr a} must declare the policy cell"
+          for (idx, epoch) in [(0, 2), (3, 2), (4, 3), (5, 2)] do
+            assertEq (expected := BudgetPolicy.bounded 100 1 epoch 4)
+              (actual := (stepFunction ticking (sign a) idx).budgetPolicy)
+              s!"{repr a} at index {idx}"
     }
   , { name := "OBLIGATION: a bulk write set is not verifiable from the root"
     , body := do
         -- **The write set is complete; a VERIFIER cannot check that.**
         --
-        -- `writeSetComplete_productionApplyBudget` says the advance
+        -- `writeSetComplete_stepFunction` says the advance
         -- moves no cell `writeCellsAt` omits.  That is a statement
         -- about the HONEST bundle.  An L1 holding only the pre-root
         -- and a submitted bundle checks the openings it is given — and
@@ -238,7 +240,7 @@ def tests : List TestCase :=
         -- not authorise them.  See
         -- `docs/dev_history/state_root_merkleisation_plan.md` §4 step 3.
         let bulk : Authority.Action := .distributeOthers 1 7 30
-        let post := productionApplyBudget base (sign bulk) 0
+        let post := stepFunction base (sign bulk) 0
         let ts := Authority.Action.writeCellsAt base bulk 7
         -- Drop the LAST declared cell.  Every remaining opening is
         -- untouched, so the short bundle's own wire is consistent.
@@ -291,7 +293,7 @@ def tests : List TestCase :=
         -- call.  Pinned here as the Lean-side expectation the L1 must
         -- match.
         let noop : Authority.Action := .transfer 1 7 8 999999999
-        let post := productionApplyBudget base (sign noop) 0
+        let post := stepFunction base (sign noop) 0
         -- The base state is untouched: no balance moved.
         assertEq (expected := (getCellValue base (CellTag.balance 1 7)).toList)
           (actual := (getCellValue post (CellTag.balance 1 7)).toList)
@@ -319,7 +321,7 @@ def tests : List TestCase :=
                       , .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
                       , .distributeOthers 1 7 30 ] do
           let st := sign action
-          let post := productionApplyBudget base st 0
+          let post := stepFunction base st 0
           match deriveNonceCellValue (getCellValue base (CellTag.nonce st.signer)) with
           | some derived =>
             assertEq
@@ -361,13 +363,13 @@ def tests : List TestCase :=
         -- actor who could not afford the step.
         let policyOf (es : ExtendedState) : Nat × Nat × Nat :=
           match es.budgetPolicy with
-          | .bounded ft ac ce => (ft, ac, ce)
+          | .bounded ft ac ce _ => (ft, ac, ce)
         let (freeTier, actionCost, currentEpoch) := policyOf base
         for action in [ Authority.Action.transfer 1 7 8 30
                       , .topUpActionBudget 1 5 2 9
                       , .mint 1 8 5 ] do
           let st := sign action
-          let post := productionApplyBudget base st 0
+          let post := stepFunction base st 0
           let expected : EpochBudgetState :=
             if st.signer = LegalKernel.Bridge.bridgeActor then
               budgetGrant st.signer st.action freeTier currentEpoch base.epochBudgets
@@ -384,9 +386,9 @@ def tests : List TestCase :=
         -- The refused-consume branch, reached by a policy whose free
         -- tier cannot cover the cost.  Without this the loop above only
         -- ever exercises the succeeding consume.
-        let starved : ExtendedState := { base with budgetPolicy := .bounded 0 9999 3 }
+        let starved : ExtendedState := { base with budgetPolicy := .bounded 0 9999 3 0 }
         let st := sign (Authority.Action.transfer 1 7 8 30)
-        let post := productionApplyBudget starved st 0
+        let post := stepFunction starved st 0
         assertEq
           (expected := (starved.epochBudgets[st.signer]?.getD
             ActorBudget.empty).budgetBalance)
@@ -409,12 +411,12 @@ def tests : List TestCase :=
           , (.topUpActionBudgetFor 8 1 5 2 9, 7) ]
         for (action, target) in cases do
           let st := sign action
-          let post := productionApplyBudget base st 0
+          let post := stepFunction base st 0
           match deriveEpochBudgetCellValue
                   (getCellValue base CellTag.budgetPolicy)
                   (getCellValue base (CellTag.epochBudget st.signer))
                   (getCellValue base (CellTag.epochBudget target))
-                  st.action st.signer target with
+                  st.action st.signer 0 target with
           | some derived =>
             assertEq
               (expected := (getCellValue post (CellTag.epochBudget target)).toList)
@@ -431,16 +433,16 @@ def tests : List TestCase :=
         -- against the SIGNER's budget but gates the write to EVERY
         -- actor, so a grant recipient must NOT be credited on a step
         -- the signer could not afford.
-        let starved : ExtendedState := { base with budgetPolicy := .bounded 0 9999 3 }
+        let starved : ExtendedState := { base with budgetPolicy := .bounded 0 9999 3 0 }
         let action : Authority.Action := .topUpActionBudgetFor 8 1 5 2 9
         let st := sign action
-        let post := productionApplyBudget starved st 0
+        let post := stepFunction starved st 0
         for target in [(7 : ActorId), 8] do
           match deriveEpochBudgetCellValue
                   (getCellValue starved CellTag.budgetPolicy)
                   (getCellValue starved (CellTag.epochBudget st.signer))
                   (getCellValue starved (CellTag.epochBudget target))
-                  st.action st.signer target with
+                  st.action st.signer 0 target with
           | some derived =>
             assertEq
               (expected := (getCellValue starved (CellTag.epochBudget target)).toList)
@@ -462,7 +464,7 @@ def tests : List TestCase :=
         let read := stateBalanceReader base
         let check (action : Authority.Action)
             (derived : Option (List ((ResourceId × ActorId) × Nat))) : IO Unit := do
-          let post := productionApplyBudget base (sign action) 0
+          let post := stepFunction base (sign action) 0
           match derived with
           | some ws =>
             for ((r, a), v) in ws do
@@ -517,7 +519,7 @@ def tests : List TestCase :=
         -- wrong about, since the value is right there in the calldata.
         let check (action : Authority.Action) (tag : CellTag)
             (derived : ByteArray) : IO Unit := do
-          let post := productionApplyBudget base (sign action) 0
+          let post := stepFunction base (sign action) 0
           assertEq (expected := (getCellValue post tag).toList)
             (actual := derived.toList)
             s!"derived {repr tag} ≠ the advance's for {repr action}"
@@ -583,7 +585,7 @@ def tests : List TestCase :=
         -- bundle's shape before hashing anything.
         let a : Authority.Action := .transfer 1 7 8 30
         assertEq
-          (expected := (Authority.Action.writeCells a 7).map
+          (expected := (CellTag.budgetPolicy :: Authority.Action.writeCells a 7).map
             (fun t => repr t |>.pretty))
           (actual := (Authority.Action.writeCellsAt base a 7).map
             (fun t => repr t |>.pretty))
@@ -623,8 +625,8 @@ def tests : List TestCase :=
         -- reintroduced the hypotheses would fail HERE rather than
         -- quietly narrowing what the game can adjudicate.
         let _complete : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
-            WriteSetComplete es (productionApplyBudget es st idx) st.action st.signer :=
-          writeSetComplete_productionApplyBudget
+            WriteSetComplete es (stepFunction es st idx) st.action st.signer :=
+          writeSetComplete_stepFunction
         let _nonce : ∀ (es : ExtendedState) (action : Authority.Action) (signer : ActorId),
             CellTag.nonce signer ∈ Authority.Action.writeCellsAt es action signer :=
           mem_writeCellsAt_nonce

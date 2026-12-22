@@ -270,53 +270,14 @@ def Action.stateWriteCells (es : ExtendedState) : Action → ActorId → List Ce
       (Laws.bulkRecipients es.base r excluded).map (fun p => .balance r p.1)
   | _,                 _ => []
 
-/-- **The complete cell-write set**: the static declaration plus the
-    state-keyed cells.  This is what a fault proof must open, and what
-    `WriteSetComplete` is stated against. -/
+/-- **The complete cell-write set of a step**: the budget policy, whose
+    epoch every step may advance (`BudgetPolicy.advanceEpoch`), then the
+    action's static declaration, then its state-keyed cells.  This is
+    what a fault proof must open, and what `WriteSetComplete` is stated
+    against. -/
 def Action.writeCellsAt (es : ExtendedState) (a : Action) (signer : ActorId) :
     List CellTag :=
-  a.writeCells signer ++ a.stateWriteCells es signer
-
-/-- Away from `withdraw` and the two bulk variants the complete set IS
-    the static one, so the other twenty-two pay nothing for the split. -/
-theorem Action.writeCellsAt_eq_writeCells (es : ExtendedState) (a : Action)
-    (signer : ActorId)
-    (h : ∀ r sender amount rcp, a ≠ .withdraw r sender amount rcp)
-    (h_bulk₁ : ∀ r excluded amount, a ≠ .distributeOthers r excluded amount)
-    (h_bulk₂ : ∀ r excluded amount, a ≠ .proportionalDilute r excluded amount) :
-    a.writeCellsAt es signer = a.writeCells signer := by
-  unfold Action.writeCellsAt Action.stateWriteCells
-  cases hact : a with
-  | withdraw r sender amount rcp => exact absurd hact (h r sender amount rcp)
-  | distributeOthers r e amt => exact absurd hact (h_bulk₁ r e amt)
-  | proportionalDilute r e amt => exact absurd hact (h_bulk₂ r e amt)
-  | _ => exact List.append_nil _
-
-/-- At a bulk variant the complete set is the static one plus one
-    balance cell per recipient, in the order both laws fold. -/
-theorem Action.writeCellsAt_distributeOthers (es : ExtendedState)
-    (r : ResourceId) (excluded : ActorId) (amount : Amount) (signer : ActorId) :
-    (Action.distributeOthers r excluded amount).writeCellsAt es signer =
-      [.nonce signer, .epochBudget signer] ++
-        (Laws.bulkRecipients es.base r excluded).map (fun p => .balance r p.1) :=
-  rfl
-
-/-- ...and the same at `proportionalDilute`. -/
-theorem Action.writeCellsAt_proportionalDilute (es : ExtendedState)
-    (r : ResourceId) (excluded : ActorId) (totalReward : Amount) (signer : ActorId) :
-    (Action.proportionalDilute r excluded totalReward).writeCellsAt es signer =
-      [.nonce signer, .epochBudget signer] ++
-        (Laws.bulkRecipients es.base r excluded).map (fun p => .balance r p.1) :=
-  rfl
-
-/-- And at `withdraw` it is the static set plus exactly the allocated
-    pending cell. -/
-theorem Action.writeCellsAt_withdraw (es : ExtendedState)
-    (r : ResourceId) (sender : ActorId) (amount : Amount)
-    (rcp : LegalKernel.Bridge.EthAddress) (signer : ActorId) :
-    (Action.withdraw r sender amount rcp).writeCellsAt es signer =
-      [.balance r sender, .nonce signer, .epochBudget signer, .bridgeNextWdId,
-       .bridgePending es.bridge.nextWdId] := rfl
+  .budgetPolicy :: a.writeCells signer ++ a.stateWriteCells es signer
 
 /-- The complete cell set an action touches: read-only ++ writes.
     The L1 step VM expects a `CellProofBundle` of exactly this

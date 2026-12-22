@@ -345,6 +345,9 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | GP.11.8 | v1.2 backward compatibility | `FaultProof.bridgeState_commit_extends_v1_2` | `FaultProof/Commit.lean` |
 | B-3 | Canonical path walks to the root | `FaultProof.canonicalSiblings_walks_to_root` | `FaultProof/SmtInjective.lean` |
 | B-3 | The root is order-independent | `FaultProof.smtRootListAux_perm` | `FaultProof/SmtInjective.lean` |
+| B-3 | Writing one cell leaves the rest | `FaultProof.getCellValue_setCell_ne` | `FaultProof/CellStore.lean` |
+| B-3 | setCell round-trips the reader | `FaultProof.getCellValue_setCell_getCellValue` | `FaultProof/CellWrites.lean` |
+| B-3 | A step's write set is complete | `FaultProof.writeSetComplete_stepFunction` | `FaultProof/StepWriteSets.lean` |
 | BD.3 | Reached states have well-formed cells | `Runtime.stateCellsWellFormed_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
 | BD.3 | Reached states keep the canonical bounds | `Runtime.canonicalBounds_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
 | Phase 3 | No signed action is logged twice | `Runtime.nonce_never_reused` | `Runtime/ReplayProtection.lean` |
@@ -353,9 +356,6 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | CA | Chain bridge solvency | `Bridge.chain_solvent` | `Bridge/RuntimeAccounting.lean` |
 | CA | §7.6.4 escrow identity | `Bridge.chain_accounting_equation` | `Bridge/RuntimeAccounting.lean` |
 | GP.7.3 | Pool drain bounded along a runtime trace | `Bridge.pool_drain_bounded_on_runtime_trace` | `Bridge/RuntimePoolDrain.lean` |
-| B-3 | Writing one cell leaves the rest | `FaultProof.getCellValue_setCell_ne` | `FaultProof/CellStore.lean` |
-| B-3 | setCell round-trips the reader | `FaultProof.getCellValue_setCell_getCellValue` | `FaultProof/CellWrites.lean` |
-| B-3 | A step's write set is complete | `FaultProof.writeSetComplete_productionApplyBudget` | `FaultProof/StepWriteSets.lean` |
 | M | Adjacent divergences are distinct | `FaultProof.adjacent_divBelow_ne` | `FaultProof/Frontier.lean` |
 | M | Path order is a strict total order | `FaultProof.pathLess_total`, `FaultProof.pathLess_trans` | `FaultProof/Frontier.lean` |
 | M | An empty bundle is refused | `FaultProof.frontierShapeOk_nil_of_cons` | `FaultProof/Frontier.lean` |

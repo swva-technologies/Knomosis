@@ -557,7 +557,7 @@ def extractEvents
       []  -- bridgeActor exemption (GP.3.2.c / OQ-GP-6)
     else
       match preState.budgetPolicy with
-      | .bounded _freeTier actionCost _currentEpoch =>
+      | .bounded _freeTier actionCost _currentEpoch _epochLength =>
         -- GP.9.1: a `claimBudgetRefund` consumes `actionCost +
         -- budgetUnits` (the retired purchased budget ON TOP of the
         -- per-action cost), exactly matching the admission gate's
@@ -894,7 +894,7 @@ actions never emit `budgetConsumed` because the bridgeActor is
 exempt from consumption per GP.3.2.c / OQ-GP-6. -/
 
 /-- GP.6.4: a non-bridge signer's admitted action under a
-    `.bounded freeTier actionCost _` policy with `actionCost > 0`
+    `.bounded freeTier actionCost _ _` policy with `actionCost > 0`
     emits a `budgetConsumed signer actionCost` event in the
     output list.  Hypotheses:
       * `h_not_bridge`: the signer is NOT the bridgeActor.
@@ -906,12 +906,12 @@ exempt from consumption per GP.3.2.c / OQ-GP-6. -/
 theorem extractEvents_emits_budgetConsumed_for_non_bridge_signer
     (pre post : ExtendedState) (st : SignedAction) (actionCost : Nat)
     (h_not_bridge : st.signer ≠ Bridge.bridgeActor)
-    (h_policy : ∃ freeTier currentEpoch,
-      pre.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (h_policy : ∃ freeTier currentEpoch epochLength,
+      pre.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (h_cost : actionCost > 0)
     (hne_refund : ∀ gr bu w pa, st.action ≠ .claimBudgetRefund gr bu w pa) :
     Event.budgetConsumed st.signer actionCost ∈ extractEvents pre post st := by
-  obtain ⟨freeTier, currentEpoch, h_eq⟩ := h_policy
+  obtain ⟨freeTier, currentEpoch, epochLength, h_eq⟩ := h_policy
   -- GP.9.1: off the refund path the refund-extra `budgetUnits` is `0`,
   -- so the consume amount is exactly `actionCost`.
   have hmatch : (match st.action with

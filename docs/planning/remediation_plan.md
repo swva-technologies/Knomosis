@@ -847,18 +847,18 @@ post-root therefore differ at every epoch boundary.  RX.3a first adds a
 regression test that shows the disagreement on `main`, then fixes it.
 
 - **Chosen design.**  The adjudicated step becomes
-  `stepFunction cfg es st idx := productionApplyBudget
-  (es.withAdvancedEpoch cfg.epochLength idx) st idx`, and the
-  verifier derives the policy cell's post-value as
-  `advanceEpoch policyValue epochLength idx` instead of copying it.
+  `stepFunction es st idx := productionApplyBudget
+  (es.withAdvancedEpoch idx) st idx`, and the verifier derives the
+  policy cell's post-value as `policyValue.advanceEpoch idx` instead of
+  copying it.
 - **Where `epochLength` lives (decided 2026-12-14).**  The verifier
   must know it.  It moves into the committed `budgetPolicy` cell, so
   the root binds it and no sidecar can disagree with the chain.  This
   changes the cell's encoding and regenerates the corpus once.
-  `RuntimeConfig.epochLength` is read from the committed cell, and the
-  `--epoch-length` flag only seeds genesis.
+  `RuntimeConfig` carries no epoch length, and the `--epoch-length`
+  flag only seeds genesis.
 - **Theorems.**  `runtimeStep_ok_eq : runtimeStep cfg es idx st = .ok es'
-  → es' = stepFunction cfg es st idx`;
+  → es' = stepFunction es st idx`;
   `writeSetComplete_stepFunction`, the existing proof extended by the
   policy cell; `derivedCellValue_correct` extended to the policy cell.
 - **Exit.**  The regression test passes, the policy cell write is in

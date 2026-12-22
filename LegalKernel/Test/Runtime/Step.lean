@@ -38,9 +38,8 @@ open LegalKernel.Test.MockCrypto
 open LegalKernel.Test.Runtime.LoopHappyPath
 
 /-- The step configuration of the `LoopHappyPath` fixtures. -/
-def cfg (epochLength : Nat) : RuntimeConfig :=
-  { verify := mockVerify, policy := policy, deploymentId := testDeploymentId,
-    epochLength := epochLength }
+def cfg : RuntimeConfig :=
+  { verify := mockVerify, policy := policy, deploymentId := testDeploymentId }
 
 /-- Run `processSignedActionWith` over the actions `mk` builds from the
     successive states, returning the final runtime state and every
@@ -57,19 +56,19 @@ def runLoop (rs0 : RuntimeState) (mks : List (ExtendedState → SignedAction)) :
     | .error _ => pure ()
   return (rs, sent)
 
-/-- The fixture runs: (genesis, epochLength, actions).  Each action is
+/-- The fixture runs: (genesis, actions).  Each action is
     built against the state it is submitted at, so its nonce is
     fresh; the third run resubmits a stale action, which is rejected. -/
-def fixtures : List (String × ExtendedState × Nat × List (ExtendedState → SignedAction)) :=
-  [ ("transfer chain", es0, 0,
+def fixtures : List (String × ExtendedState × List (ExtendedState → SignedAction)) :=
+  [ ("transfer chain", es0,
       [ fun es => mkSignedAction (.transfer 1 10 20 5) 10 es
       , fun es => mkSignedAction (.transfer 1 20 10 3) 20 es
       , fun es => mkSignedAction (.transfer 1 10 20 1) 10 es ])
-  , ("epoch boundaries (epochLength 1)", es0_oneShot, 1,
+  , ("epoch boundaries (epochLength 1)", es0_ticking,
       [ fun es => mkSignedAction (.transfer 1 10 20 1) 10 es
       , fun es => mkSignedAction (.transfer 1 10 20 1) 10 es
       , fun es => mkSignedAction (.transfer 1 10 20 1) 10 es ])
-  , ("budget exhaustion and a stale resubmission", es0_oneShot, 0,
+  , ("budget exhaustion and a stale resubmission", es0_oneShot,
       [ fun es => mkSignedAction (.transfer 1 10 20 1) 10 es
       , fun es => mkSignedAction (.transfer 1 10 20 1) 10 es
       , fun es => mkSignedAction (.transfer 1 20 10 1) 20 es
@@ -81,21 +80,20 @@ def fixtures : List (String × ExtendedState × Nat × List (ExtendedState → S
 def loopFoldReplayAgree : TestCase := {
   name := "RX.1/RX.2: IO loop, runtimeReplay and replayWith agree on every fixture"
   body := do
-    for (label, genesis, epochLength, mks) in fixtures do
+    for (label, genesis, mks) in fixtures do
       let tmp := s!"/tmp/knomosis-rx-step-{(← IO.monoNanosNow)}.log"
       let rs0 : RuntimeState :=
         { policy := policy, state := genesis, prevHash := zeroHash, logIndex := 0
-        , logPath := System.FilePath.mk tmp, deploymentId := testDeploymentId
-        , epochLength := epochLength }
+        , logPath := System.FilePath.mk tmp, deploymentId := testDeploymentId }
       let (rs, sent) ← runLoop rs0 mks
-      let folded := runtimeFold (cfg epochLength) ⟨0, genesis⟩ sent
+      let folded := runtimeFold cfg ⟨0, genesis⟩ sent
       assertEq (hashEncodable rs.state).toList (hashEncodable folded.state).toList
         s!"{label}: runtimeReplay = IO loop"
       assertEq rs.logIndex folded.idx s!"{label}: fold index = log length"
       let (entries, _, err?) ← readAllEntries (System.FilePath.mk tmp)
       assert err?.isNone s!"{label}: the log decodes cleanly"
       assertEq rs.logIndex entries.length s!"{label}: one log entry per acceptance"
-      match replayWith mockVerify testDeploymentId policy genesis entries epochLength with
+      match replayWith mockVerify testDeploymentId policy genesis entries with
       | .error e => throw <| IO.userError s!"{label}: replayWith failed: {repr e}"
       | .ok st =>
         assertEq (hashEncodable rs.state).toList (hashEncodable st).toList
@@ -109,17 +107,17 @@ def rejectionsAreSkipped : TestCase := {
   name := "RX.2: a rejected submission is skipped without consuming an index"
   body := do
     let st1 := mkSignedAction (.transfer 1 10 20 1) 10 es0_oneShot
-    -- Under `.bounded 1 1 1` with no epoch advance, the second action by
+    -- Under `.bounded 1 1 1 0` with no epoch advance, the second action by
     -- actor 10 is budget-rejected; actor 20's action is then accepted
     -- at index 1, not 2.
-    match runtimeStep (cfg 0) es0_oneShot 0 st1 with
+    match runtimeStep cfg es0_oneShot 0 st1 with
     | .error e => throw <| IO.userError s!"first action rejected: {repr e}"
     | .ok es1 =>
       let st2 := mkSignedAction (.transfer 1 10 20 1) 10 es1
       let st3 := mkSignedAction (.transfer 1 20 10 1) 20 es1
-      let p := runtimeFold (cfg 0) ⟨0, es0_oneShot⟩ [st1, st2, st3]
+      let p := runtimeFold cfg ⟨0, es0_oneShot⟩ [st1, st2, st3]
       assertEq 2 p.idx "two of three accepted"
-      match runtimeStep (cfg 0) es1 1 st3 with
+      match runtimeStep cfg es1 1 st3 with
       | .error e => throw <| IO.userError s!"third action rejected: {repr e}"
       | .ok es3 =>
         assertEq (hashEncodable es3).toList (hashEncodable p.state).toList
@@ -132,15 +130,15 @@ def rejectionKinds : TestCase := {
   name := "RX.1: runtimeStep classifies budget and admissibility rejections"
   body := do
     -- Genesis default `.bounded 0 1 0`: admissible, but no budget.
-    let esDeny : ExtendedState := { es0 with budgetPolicy := .bounded 0 1 0 }
+    let esDeny : ExtendedState := { es0 with budgetPolicy := .bounded 0 1 0 0 }
     let st := mkSignedAction (.transfer 1 10 20 1) 10 esDeny
-    match runtimeStep (cfg 0) esDeny 0 st with
+    match runtimeStep cfg esDeny 0 st with
     | .error .budgetRejected => pure ()
     | .error e => throw <| IO.userError s!"expected budgetRejected, got {repr e}"
     | .ok _ => throw <| IO.userError "BUG: deny-all budget admitted an action"
     -- A wrong nonce fails base admissibility.
     let stale := { st with nonce := st.nonce + 7 }
-    match runtimeStep (cfg 0) es0 0 stale with
+    match runtimeStep cfg es0 0 stale with
     | .error .notAdmissible => pure ()
     | .error e => throw <| IO.userError s!"expected notAdmissible, got {repr e}"
     | .ok _ => throw <| IO.userError "BUG: a wrong nonce was admitted"
@@ -153,9 +151,9 @@ def faultProofOnlyExcludesBulk : TestCase := {
   body := do
     let bulk := mkSignedAction (.distributeOthers 1 10 1) 10 es0
     let xfer := mkSignedAction (.transfer 1 10 20 1) 10 es0
-    let fpCfg : RuntimeConfig := { cfg 0 with policy := { policy with faultProofOnly := true } }
+    let fpCfg : RuntimeConfig := { cfg with policy := { policy with faultProofOnly := true } }
     -- Negative control: without the flag the bulk action is admitted.
-    match runtimeStep (cfg 0) es0 0 bulk with
+    match runtimeStep cfg es0 0 bulk with
     | .ok _ => pure ()
     | .error e => throw <| IO.userError s!"control: bulk action rejected: {repr e}"
     match runtimeStep fpCfg es0 0 bulk with
@@ -171,11 +169,11 @@ def faultProofOnlyExcludesBulk : TestCase := {
       "the fold's index counts the logged submissions"
     -- Without the flag the bulk action is logged, which spends the
     -- nonce, so the transfer behind it is stale and skipped.
-    assertEq [6] ((runtimeFoldLogged (cfg 0) ⟨0, es0⟩ [bulk, xfer]).map (·.action.tag))
+    assertEq [6] ((runtimeFoldLogged cfg ⟨0, es0⟩ [bulk, xfer]).map (·.action.tag))
       "without the flag the bulk action is the logged one"
     -- The binary's table: fault-proof-only and bridge-backed.
     let binCfg : RuntimeConfig :=
-      { cfg 0 with policy := (Bridge.binaryTable none none).toPolicy }
+      { cfg with policy := (Bridge.binaryTable none none).toPolicy }
     match runtimeStep binCfg es0 0 bulk with
     | .error .notAdmissible => pure ()
     | _ => throw <| IO.userError "BUG: the binary's table admitted distributeOthers"
@@ -196,9 +194,9 @@ def apiPins : TestCase := {
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
         runtimeStep cfg es idx st = .ok es' ↔
           ∃ h : Bridge.BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-                  (cfg.effectiveState es idx) st,
+                  (es.withAdvancedEpoch idx) st,
             Bridge.apply_bridge_admissible_with_budget cfg.verify cfg.policy
-              cfg.deploymentId (cfg.effectiveState es idx) st idx h cfg.pricing =
+              cfg.deploymentId (es.withAdvancedEpoch idx) st idx h cfg.pricing =
               some es' := @runtimeStep_ok_iff
     let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l₁ l₂ : List SignedAction),
         runtimeFold cfg p (l₁ ++ l₂) = runtimeFold cfg (runtimeFold cfg p l₁) l₂ :=

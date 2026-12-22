@@ -42,7 +42,7 @@ private def base : ExtendedState :=
   , bridge        := { LegalKernel.Bridge.BridgeState.empty with nextWdId := 5 }
   , epochBudgets  := (∅ : EpochBudgetState).insert 7
                        { lastSeenEpoch := 2, budgetBalance := 50 }
-  , budgetPolicy  := .bounded 100 1 2 }
+  , budgetPolicy  := .bounded 100 1 2 0 }
 
 private def someSignedAction : SignedAction :=
   { action := .transfer 1 7 8 30, signer := 7, nonce := 3, sig := ByteArray.empty }

@@ -52,7 +52,7 @@ def es0 : ExtendedState :=
   , nonces := NonceState.empty
   , registry := (KeyRegistry.empty.register gasPoolActor (mockPubKey gasPoolActor.toNat)).register
       stranger (mockPubKey stranger.toNat)
-  , budgetPolicy := .bounded 10 1 1 }
+  , budgetPolicy := .bounded 10 1 1 0 }
 
 /-- A runtime configuration under `policy`. -/
 def cfgOf (policy : AuthorityPolicy) : RuntimeConfig :=

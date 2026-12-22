@@ -165,7 +165,7 @@ private def cellProofForFixtureFromCellProof (p : CellProof) :
     succeed, so the fixtures cover the divergence they exist to
     cover. -/
 private def fixtureBase : ExtendedState :=
-  { ExtendedState.empty with budgetPolicy := .bounded 100 1 1 }
+  { ExtendedState.empty with budgetPolicy := .bounded 100 1 1 0 }
 
 /-- Build a pre-state with one or more `(actor, balance)` entries
     on a single resource.  Other sub-states stay empty. -/
@@ -1549,7 +1549,7 @@ def uniformWriteGoldens : List Test.Bridge.CrossCheck.Json :=
     , ("topUpActionBudgetFor", .topUpActionBudgetFor 8 1 5 2 9)
     , ("claimBudgetRefund",   .claimBudgetRefund 1 2 3 9)
       -- A GRANTING variant whose grant is ZERO.  `fixtureBase`'s policy
-      -- is `.bounded 100 1 1` and actor 8 holds no budget cell, so
+      -- is `.bounded 100 1 1 0` and actor 8 holds no budget cell, so
       -- `lastSeenEpoch 0 < 1` and `topUp … 0` is `normalise`: the cell
       -- moves to `{1, 100}` and becomes PRESENT in the tree.  A verifier
       -- that reads "amount is zero" as "no grant" leaves it canonically

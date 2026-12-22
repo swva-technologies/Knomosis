@@ -269,7 +269,7 @@ theorem getCellValue_setCell_getCellValue_witness :
   ⟨ExtendedState.empty, ExtendedState.empty, .nonce 1,
    by
      constructor <;> first
-       | (intro _ _ _ h; cases h; decide)
+       | (intro _ _ _ _ h; cases h; decide)
        | witness_fill,
    by witness_fill, trivial⟩
 
@@ -403,7 +403,7 @@ def witnessGenesis : ExtendedState :=
   , nonces := NonceState.empty
   , registry := ((KeyRegistry.empty.register gasPoolActor ByteArray.empty).register
       bridgeActor ByteArray.empty).register 7 ByteArray.empty
-  , budgetPolicy := .bounded 10 1 1 }
+  , budgetPolicy := .bounded 10 1 1 0 }
 
 /-- Three capped pool transfers to the sequencer, and between them actor
     `7`'s attempt to transfer the pool's balance to itself. -/
@@ -453,7 +453,7 @@ theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis w
   bs_totalLocked := by decide
   eb_len := by decide
   eb_val := by decide
-  bp_val := fun _ _ _ h => by cases h; decide
+  bp_val := fun _ _ _ _ h => by cases h; decide
 
 /-- The pool genesis has room for a million actions. -/
 theorem witnessGenesisHeadRoom : Runtime.HeadRoom ⟨0, witnessGenesis⟩ 1000000 where
@@ -479,7 +479,7 @@ theorem witnessGenesisHeadRoom : Runtime.HeadRoom ⟨0, witnessGenesis⟩ 100000
   consumed := by decide
   pending := by decide
   budgets := by decide
-  epoch := fun _ _ _ h => by cases h; decide
+  epoch := fun _ _ _ _ h => by cases h; decide
 
 /-- The pool genesis along `poolWitnessLog`, whose fold logs at most its
     four entries. -/
@@ -545,7 +545,7 @@ abbrev acceptAll : PublicKey → ByteArray → Signature → Bool := fun _ _ _ =
 def nonceWitnessGenesis : ExtendedState :=
   { ExtendedState.empty with
     registry := KeyRegistry.empty.register 7 ByteArray.empty
-    budgetPolicy := .bounded 10 1 1 }
+    budgetPolicy := .bounded 10 1 1 0 }
 
 /-- Actor `7` freezing resource `0` at nonce `n`. -/
 def freezeAt (n : Nat) : SignedAction :=
@@ -628,7 +628,7 @@ theorem ext_invariant_preservation_witness :
 /-- The budget leg accepts actor `7`'s first freeze. -/
 theorem firstFreezeBudgeted :
     (apply_bridge_admissible_with_budget acceptAll AuthorityPolicy.unrestricted ByteArray.empty
-      (acceptAllCfg.effectiveState nonceWitnessGenesis 0) (freezeAt 0) 0 nonceWitness_adm0
+      (nonceWitnessGenesis.withAdvancedEpoch 0) (freezeAt 0) 0 nonceWitness_adm0
       {}).isSome = true := by decide
 
 /-- Actor `7`'s first freeze is accepted by the runtime. -/

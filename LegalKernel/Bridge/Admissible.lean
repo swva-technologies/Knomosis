@@ -604,7 +604,7 @@ def apply_bridge_admissible_with_budget
     (pricing : BudgetPricing := {}) :
     Option ExtendedState :=
   match es.budgetPolicy with
-  | .bounded freeTier actionCost currentEpoch =>
+  | .bounded freeTier actionCost currentEpoch _ =>
       -- GP.3.2 + GP.3.4 + GP.9.1 safety gates: the width gate plus five
       -- named action-specific checks.  Mirrors the gates in
       -- `Authority/SignedAction.lean`'s `apply_admissible_with_budget`
@@ -759,7 +759,7 @@ theorem apply_bridge_admissible_with_budget_preserves_amm_mirrors
     BridgeState.AmmMirrorsEq es'.bridge es.bridge := by
   unfold apply_bridge_admissible_with_budget at happly
   cases hp : es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch =>
+  | bounded freeTier actionCost currentEpoch epochLength =>
     rw [hp] at happly
     dsimp only at happly
     -- Walk the six gate `if`s; each `none` (then-)branch contradicts
@@ -974,7 +974,7 @@ theorem apply_bridge_admissible_with_budget_epochBudgets_eq
   -- := X }.epochBudgets` reduces to `X` regardless of `_`.
   unfold apply_bridge_admissible_with_budget apply_admissible_with_budget
   cases es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch =>
+  | bounded freeTier actionCost currentEpoch epochLength =>
     cases hw : widthGate st.action st.signer es with
     | false => simp
     | true =>
@@ -1089,7 +1089,7 @@ theorem apply_bridge_admissible_with_budget_base_bridge_eq
     es'.bridge = (apply_bridge_admissible_with verify P d es st idx h).bridge := by
   unfold apply_bridge_admissible_with_budget at hsuc
   cases es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch =>
+  | bounded freeTier actionCost currentEpoch epochLength =>
     -- Exhaustively split the control flow (three safety gates, the
     -- bridgeActor branch, the consume match) in `hsuc`.  Every `none`
     -- leaf contradicts `hsuc = some es'`; every `some` leaf returns
@@ -1118,7 +1118,7 @@ theorem apply_bridge_admissible_with_budget_base_bridge_eq
               epochBudgets := es'.epochBudgets } := by
   unfold apply_bridge_admissible_with_budget at hsuc
   cases es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch =>
+  | bounded freeTier actionCost currentEpoch epochLength =>
     repeat' split at hsuc
     all_goals first
       | (simp only [Option.some.injEq] at hsuc; subst hsuc; rfl)
@@ -1147,8 +1147,8 @@ theorem admission_consumes_budget_on_success_bridge
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState}
     {st : SignedAction} (idx : Nat) {h : BridgeAdmissibleWith verify P d es st}
-    {freeTier actionCost currentEpoch : Nat}
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    {freeTier actionCost currentEpoch epochLength : Nat}
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hne_bridge : st.signer ≠ Bridge.bridgeActor)
     (hne_dep : ∀ r recipient poolActor ua pa bg dep sa,
       st.action ≠ .depositWithFee r recipient poolActor ua pa bg dep sa)
@@ -1172,15 +1172,15 @@ theorem admission_rejected_when_budget_zero_bridge
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hne_bridge : st.signer ≠ Bridge.bridgeActor)
     (hbudget : EpochBudgetState.currentBudget es.epochBudgets st.signer currentEpoch freeTier
                   < actionCost) :
     apply_bridge_admissible_with_budget verify P d es st idx h = none := by
   rw [apply_bridge_admissible_with_budget_none_iff]
   exact admission_rejected_when_budget_zero verify P d es st h.toAdmissibleWith
-    freeTier actionCost currentEpoch hpolicy hne_bridge hbudget
+    freeTier actionCost currentEpoch epochLength hpolicy hne_bridge hbudget
 
 /-- GP.3.2.g (bridge mirror) — a bridgeActor-signed action leaves
     bridgeActor's own budget unchanged on the production path. -/
@@ -1188,8 +1188,8 @@ theorem bridgeActor_budget_exempt_bridge
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hbridge : st.signer = Bridge.bridgeActor)
     (hne_topup : ∀ gr ga bi pa, st.action ≠ .topUpActionBudget gr ga bi pa)
     (hne_topupFor : ∀ recipient gr ga bi pa,
@@ -1206,7 +1206,7 @@ theorem bridgeActor_budget_exempt_bridge
     apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es st idx h hsuc
   rw [← heb]
   exact bridgeActor_budget_exempt verify P d es st h.toAdmissibleWith
-    freeTier actionCost currentEpoch hpolicy hbridge hne_topup hne_topupFor hne_refund
+    freeTier actionCost currentEpoch epochLength hpolicy hbridge hne_topup hne_topupFor hne_refund
     hne_dep_to_bridge hk
 
 /-- GP.3.2.g (bridge mirror) — a successful `depositWithFee` on the
@@ -1222,8 +1222,8 @@ theorem depositWithFee_grants_budget_bridge
             ⟨.depositWithFee r recipient poolActor userAmount poolAmount
                               budgetGrant depositId seedAmount, signer, nonce,
               sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es
               ⟨.depositWithFee r recipient poolActor userAmount poolAmount
@@ -1237,7 +1237,7 @@ theorem depositWithFee_grants_budget_bridge
   rw [← heb]
   exact depositWithFee_grants_budget verify P d es r recipient poolActor userAmount poolAmount
     budgetGrant depositId seedAmount signer nonce sig h.toAdmissibleWith freeTier
-    actionCost currentEpoch hpolicy hk
+    actionCost currentEpoch epochLength hpolicy hk
 
 /-- GP.3.2.g (bridge mirror) — a successful `depositWithFee` on the
     production path changes no actor's budget except the recipient's. -/
@@ -1252,8 +1252,8 @@ theorem depositWithFee_budget_locality_bridge
             ⟨.depositWithFee r recipient poolActor userAmount poolAmount
                               budgetGrant depositId seedAmount, signer, nonce,
               sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (other : ActorId) (hne_other : other ≠ recipient)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es
@@ -1268,7 +1268,7 @@ theorem depositWithFee_budget_locality_bridge
   rw [← heb]
   exact depositWithFee_budget_locality verify P d es r recipient poolActor userAmount poolAmount
     budgetGrant depositId seedAmount signer nonce sig h.toAdmissibleWith freeTier
-    actionCost currentEpoch hpolicy other hne_other hk
+    actionCost currentEpoch epochLength hpolicy other hne_other hk
 
 /-- GP.3.2.h (bridge mirror) — a successful self-`topUpActionBudget` on
     the production path produces a net budget change of
@@ -1282,8 +1282,8 @@ theorem topUpActionBudget_net_budget_change_bridge
     (h : BridgeAdmissibleWith verify P d es
             ⟨.topUpActionBudget gasResource gasAmount budgetIncrement poolActor,
               signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hne_bridge : signer ≠ Bridge.bridgeActor)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es
@@ -1297,7 +1297,7 @@ theorem topUpActionBudget_net_budget_change_bridge
   rw [← heb]
   exact topUpActionBudget_net_budget_change verify P d es gasResource gasAmount budgetIncrement
     poolActor signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch
-    hpolicy hne_bridge hk
+    epochLength hpolicy hne_bridge hk
 
 /-- **GP.9.1 round-trip non-profitability (bridge mirror, self-funded).**
     The production-path counterpart of
@@ -1410,8 +1410,8 @@ theorem admission_locality_in_budget_bridge
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hne_bridge : st.signer ≠ Bridge.bridgeActor)
     (hne_dep : ∀ r recipient poolActor ua pa bg dep sa,
       st.action ≠ .depositWithFee r recipient poolActor ua pa bg dep sa)
@@ -1428,7 +1428,7 @@ theorem admission_locality_in_budget_bridge
     apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es st idx h hsuc
   rw [← heb]
   exact admission_locality_in_budget verify P d es st h.toAdmissibleWith
-    freeTier actionCost currentEpoch hpolicy hne_bridge hne_dep hne_topup hne_topupFor
+    freeTier actionCost currentEpoch epochLength hpolicy hne_bridge hne_dep hne_topup hne_topupFor
     hne_refund other hne hk
 
 /-! ### GP.3.4 delegated-top-up (production-path mirrors) -/
@@ -1443,14 +1443,14 @@ theorem delegatedTopUp_requires_allowTopUpFrom_bridge
     (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es
             ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (h_no_consent : delegatedTopUpConsentBool es recipient signer = false) :
     apply_bridge_admissible_with_budget verify P d es
       ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩ idx h = none := by
   rw [apply_bridge_admissible_with_budget_none_iff]
   exact delegatedTopUp_requires_allowTopUpFrom verify P d es recipient gr ga bi pa
-    signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch hpolicy h_no_consent
+    signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch epochLength hpolicy h_no_consent
 
 /-- GP.3.4.g (bridge mirror) — a successful delegated top-up on the
     production path credits the recipient's budget by `budgetIncrement`. -/
@@ -1461,8 +1461,8 @@ theorem delegatedTopUp_grants_budget_to_recipient_bridge
     (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es
             ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es
               ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩ idx h
@@ -1473,7 +1473,7 @@ theorem delegatedTopUp_grants_budget_to_recipient_bridge
     apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
   rw [← heb]
   exact delegatedTopUp_grants_budget_to_recipient verify P d es recipient gr ga bi pa
-    signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch hpolicy hk
+    signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch epochLength hpolicy hk
 
 /-- GP.3.4.g (bridge mirror) — a successful delegated top-up on the
     production path consumes the signer's budget by `actionCost`. -/
@@ -1484,8 +1484,8 @@ theorem delegatedTopUp_signer_budget_consumed_bridge
     (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es
             ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es
               ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩ idx h
@@ -1496,7 +1496,7 @@ theorem delegatedTopUp_signer_budget_consumed_bridge
     apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
   rw [← heb]
   exact delegatedTopUp_signer_budget_consumed verify P d es recipient gr ga bi pa
-    signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch hpolicy hk
+    signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch epochLength hpolicy hk
 
 /-- GP.3.4.g (bridge mirror) — a successful delegated top-up on the
     production path changes only the recipient's and signer's budgets. -/
@@ -1507,8 +1507,8 @@ theorem delegatedTopUp_budget_locality_bridge
     (signer : ActorId) (nonce : Nonce) (sig : Signature) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es
             ⟨.topUpActionBudgetFor recipient gr ga bi pa, signer, nonce, sig⟩)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (other : ActorId) (hne_signer : other ≠ signer) (hne_recipient : other ≠ recipient)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es
@@ -1520,7 +1520,7 @@ theorem delegatedTopUp_budget_locality_bridge
     apply_bridge_admissible_with_budget_kernel_epochBudgets verify P d es _ idx h hsuc
   rw [← heb]
   exact delegatedTopUp_budget_locality verify P d es recipient gr ga bi pa
-    signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch hpolicy
+    signer nonce sig h.toAdmissibleWith freeTier actionCost currentEpoch epochLength hpolicy
     other hne_signer hne_recipient hk
 
 /-! ### GP.9.1 refund-on-exit — bridge (production-path) mirrors
@@ -1553,8 +1553,8 @@ theorem admission_refund_consumes_budget_bridge
             ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
               signer, nonce, sig⟩)
     (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hsigner : signer ≠ Bridge.bridgeActor)
     (hgate : claimBudgetRefund_gate
               (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
@@ -1571,7 +1571,7 @@ theorem admission_refund_consumes_budget_bridge
   rw [← heb]
   exact admission_refund_consumes_budget verify P d es gasResource budgetUnits
     weiPerBudgetUnit poolActor signer nonce sig h.toAdmissibleWith pricing
-    freeTier actionCost currentEpoch hpolicy hsigner hgate hk
+    freeTier actionCost currentEpoch epochLength hpolicy hsigner hgate hk
 
 /-- GP.9.1 (bridge mirror) — a `claimBudgetRefund` admitted on the
     production path leaves the claimant's post-state `currentBudget` at
@@ -1586,8 +1586,8 @@ theorem admission_refund_preserves_free_tier_bridge
             ⟨.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor,
               signer, nonce, sig⟩)
     (pricing : BudgetPricing)
-    (freeTier actionCost currentEpoch : Nat)
-    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch)
+    (freeTier actionCost currentEpoch epochLength : Nat)
+    (hpolicy : es.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength)
     (hsigner : signer ≠ Bridge.bridgeActor)
     (hgate : claimBudgetRefund_gate
               (.claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor)
@@ -1602,7 +1602,7 @@ theorem admission_refund_preserves_free_tier_bridge
   rw [← heb]
   exact admission_refund_preserves_free_tier verify P d es gasResource budgetUnits
     weiPerBudgetUnit poolActor signer nonce sig h.toAdmissibleWith pricing
-    freeTier actionCost currentEpoch hpolicy hsigner hgate hk
+    freeTier actionCost currentEpoch epochLength hpolicy hsigner hgate hk
 
 end Bridge
 end LegalKernel

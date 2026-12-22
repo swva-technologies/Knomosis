@@ -9,6 +9,7 @@
 
 import LegalKernel.Runtime.Step
 import LegalKernel.FaultProof.BoundsReachable
+import LegalKernel.FaultProof.ProductionApply
 import LegalKernel.Meta.Attributes
 
 /-!
@@ -50,6 +51,22 @@ open LegalKernel.Authority
 open LegalKernel.Bridge
 open LegalKernel.FaultProof
 
+/-! ## RX.3a: an accepted step is the adjudicated step -/
+
+/-- **An accepted step is `stepFunction`**, the function the terminal
+    step of a dispute adjudicates, epoch advance included.  Strategy:
+    the gates choose between the production advance and a refusal
+    (`apply_bridge_admissible_with_budget_eq`), and an accepted step
+    was not refused. -/
+@[api] theorem runtimeStep_ok_eq (cfg : RuntimeConfig) (es es' : ExtendedState)
+    (idx : Nat) (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
+    es' = stepFunction es st idx := by
+  obtain ⟨_, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
+  rw [apply_bridge_admissible_with_budget_eq] at happ
+  split at happ
+  · exact (Option.some.inj happ).symm
+  · cases happ
+
 /-! ## KR.3: a runtime step is a certified kernel step -/
 
 /-- KR.3: the kernel state after a successful runtime step is the
@@ -64,8 +81,8 @@ open LegalKernel.FaultProof
     (es es' : ExtendedState) (idx : Nat) (st : SignedAction)
     (hok : runtimeStep cfg es idx st = .ok es') :
     ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-            (cfg.effectiveState es idx) st,
-      es'.base = apply_certified (cfg.effectiveState es idx).base
+            (es.withAdvancedEpoch idx) st,
+      es'.base = apply_certified (es.withAdvancedEpoch idx).base
                    (SignedAction.certify h) := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   refine ⟨h, ?_⟩
@@ -77,7 +94,7 @@ open LegalKernel.FaultProof
 
 /-- `es` with its two budget fields reset to their defaults. -/
 def offBudget (es : ExtendedState) : ExtendedState :=
-  { es with epochBudgets := EpochBudgetState.empty, budgetPolicy := .bounded 0 1 0 }
+  { es with epochBudgets := EpochBudgetState.empty, budgetPolicy := .bounded 0 1 0 0 }
 
 /-- Two states agree on every field but `epochBudgets` and
     `budgetPolicy`. -/
@@ -97,8 +114,8 @@ def AgreeOffBudget (es es' : ExtendedState) : Prop :=
     AgreeOffBudget es₁ es₃ := Eq.trans h₁₂ h₂₃
 
 /-- The epoch advance writes only `budgetPolicy`. -/
-@[api] theorem agreeOffBudget_effectiveState (cfg : RuntimeConfig) (es : ExtendedState)
-    (idx : Nat) : AgreeOffBudget es (cfg.effectiveState es idx) := rfl
+@[api] theorem agreeOffBudget_withAdvancedEpoch (es : ExtendedState)
+    (idx : Nat) : AgreeOffBudget es (es.withAdvancedEpoch idx) := rfl
 
 /-- Bridge admissibility reads no budget field.  Strategy: every
     conjunct reads a field `offBudget` keeps, so the predicate at `es`
@@ -194,10 +211,10 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint �
     (es es' : ExtendedState) (idx : Nat) (st : SignedAction)
     (hok : runtimeStep cfg es idx st = .ok es') :
     ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-            (cfg.effectiveState es idx) st,
+            (es.withAdvancedEpoch idx) st,
       AgreeOffBudget es'
         (apply_bridge_admissible_with cfg.verify cfg.policy cfg.deploymentId
-          (cfg.effectiveState es idx) st idx h) := by
+          (es.withAdvancedEpoch idx) st idx h) := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   refine ⟨h, ?_⟩
   have heq := apply_bridge_admissible_with_budget_eq_with_epochBudgets _ _ _ _ _ _ h happ
@@ -221,8 +238,8 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint �
   | @step p q st es' hok _ ih =>
     intro a ha
     obtain ⟨hEff, hagree⟩ := runtimeStep_agreeOffBudget cfg p.state es' p.idx st hok
-    have haEff : AgreeOffBudget a (cfg.effectiveState p.state p.idx) :=
-      ha.trans (agreeOffBudget_effectiveState cfg p.state p.idx)
+    have haEff : AgreeOffBudget a (p.state.withAdvancedEpoch p.idx) :=
+      ha.trans (agreeOffBudget_withAdvancedEpoch p.state p.idx)
     have hA : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId a st :=
       (bridgeAdmissibleWith_congr_agreeOffBudget haEff).2 hEff
     have hnextAgree :

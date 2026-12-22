@@ -154,15 +154,14 @@ def bootstrapVerifiesNonEmptyLogUnderItsDeploymentId : TestCase := {
       , registry     := ExtendedState.empty.registry.insert 10 pk
         -- A free tier the single transfer can pay for; the default
         -- policy admits nothing.
-      , budgetPolicy := .bounded 5 1 1 }
+      , budgetPolicy := .bounded 5 1 1 0 }
     let rs0 : RuntimeState :=
       { policy       := AuthorityPolicy.unrestricted
       , state        := genesis
       , prevHash     := zeroHash
       , logIndex     := 0
       , logPath      := path
-      , deploymentId := deploymentId1
-      , epochLength  := 0 }
+      , deploymentId := deploymentId1 }
     -- One transfer, signed under deployment 1's domain.
     let action : Action := .transfer 1 10 20 5
     let msg := Authority.signingInput action 10 0 deploymentId1

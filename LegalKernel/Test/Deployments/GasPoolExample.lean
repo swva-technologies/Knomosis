@@ -223,7 +223,7 @@ def tests : List TestCase :=
                 EpochBudgetState.currentBudget exampleState.epochBudgets userActor 1 100 + 50 :=
               depositWithFee_grants_budget_bridge exampleVerify examplePolicy exampleDeploymentId
                 exampleState 0 userActor gasPoolActor 9000 1000 50 1 0 bridgeActor nonce sig 0 h
-                100 1 1 rfl hsuc
+                100 1 1 0 rfl hsuc
             -- Value side: fresh recipient budget = free tier (100); after the grant, 150.
             assertEq (expected := (100 : Nat))
               (actual := EpochBudgetState.currentBudget exampleState.epochBudgets userActor 1 100)
@@ -464,9 +464,9 @@ def tests : List TestCase :=
                       LegalKernel.Authority.Action.depositWithFee r recipient poolActor
                         userAmount poolAmount budgetGrant depositId seedAmount,
                     signer := signer, nonce := nonce, sig := sig })
-              (freeTier actionCost currentEpoch : Nat),
+              (freeTier actionCost currentEpoch epochLength : Nat),
               es.budgetPolicy =
-                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch →
+                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
                 ∀ (es' : LegalKernel.Authority.ExtendedState),
                   LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
                         {

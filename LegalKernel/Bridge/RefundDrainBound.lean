@@ -149,16 +149,16 @@ theorem step_impl_drain_le_of_apply_drain_le
           exfalso
           unfold apply_bridge_admissible_with_budget at hsuc
           cases hpol : es.budgetPolicy with
-          | bounded freeTier actionCost currentEpoch =>
+          | bounded freeTier actionCost currentEpoch epochLength =>
               rw [hpol] at hsuc
               replace hsuc := (of_guard_eq_some hsuc).2
               simp [topUpActionBudget_gasCheck, depositWithFee_signerCheck,
                 topUpActionBudgetFor_gate, topUpPriceCheck, hg] at hsuc
     cases hpol : es.budgetPolicy with
-    | bounded freeTier actionCost currentEpoch =>
+    | bounded freeTier actionCost currentEpoch epochLength =>
         obtain ⟨_, _, _, _, _, _, _, _, _, hcap⟩ :=
           (claimBudgetRefund_gate_characterization gasResource budgetUnits weiPerBudgetUnit
-            poolActor signer es pricing freeTier actionCost currentEpoch hpol).mp hgate
+            poolActor signer es pricing freeTier actionCost currentEpoch epochLength hpol).mp hgate
         exact Nat.le_trans
           (refund_step_drain_le verify P d es gasResource budgetUnits weiPerBudgetUnit
             poolActor signer nonce sig gasResource h.toAdmissibleWith)

@@ -86,7 +86,7 @@ private theorem runtimeStep_nonce (cfg : RuntimeConfig) (es es' : ExtendedState)
       ∀ a, expectsNonce es a ≤ expectsNonce es' a := by
   obtain ⟨h, hagree⟩ := runtimeStep_agreeOffBudget cfg es es' idx st hok
   have hn : es'.nonces = (apply_bridge_admissible_with cfg.verify cfg.policy
-      cfg.deploymentId (cfg.effectiveState es idx) st idx h).nonces := by
+      cfg.deploymentId (es.withAdvancedEpoch idx) st idx h).nonces := by
     have h0 := congrArg ExtendedState.nonces hagree
     exact h0
   have hpost : ∀ a, expectsNonce es' a =

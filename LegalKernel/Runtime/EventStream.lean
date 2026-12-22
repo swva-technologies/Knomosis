@@ -64,10 +64,8 @@ open LegalKernel.Events
     derives from the `(pre, post, signedAction)` triple — exactly the
     list `Loop.processPure` returns for the same entry.
 
-    `epochLength` advances the budget epoch identically to the
-    producing runtime (`0` ⇒ no advancement).  On any replay failure
-    (chain break, inadmissible entry, post-hash mismatch) the
-    `ReplayError` propagates unchanged.
+    On any replay failure (chain break, inadmissible entry, post-hash
+    mismatch) the `ReplayError` propagates unchanged.
 
     # Errors
 
@@ -77,20 +75,20 @@ def extractEventsStepWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray)
     (P : AuthorityPolicy) (state : ExtendedState) (prevHash : ContentHash)
-    (e : LogEntry) (idx : Nat) (epochLength : Nat := 0)
+    (e : LogEntry) (idx : Nat)
     (pricing : BudgetPricing := {}) :
     Except ReplayError (ExtendedState × List Event) :=
   -- GP.9.1 / CB.6: thread `pricing` so extraction re-replays a refund under
   -- the producing rate (else a logged `claimBudgetRefund` is rejected
   -- here and its events are silently dropped).
-  match replayStepWith verify d P state prevHash e idx epochLength pricing with
+  match replayStepWith verify d P state prevHash e idx pricing with
   | .error err => .error err
   | .ok nextState =>
     -- `replayStepWith` validated the entry and produced `nextState`
     -- from the epoch-advanced pre-state below; recompute that exact
     -- pre-state so the extracted events match `Loop.processPure`'s
     -- `extractEvents esEff newState st` byte-for-byte.
-    let esEff := state.withAdvancedEpoch epochLength idx
+    let esEff := state.withAdvancedEpoch idx
     .ok (nextState, extractEvents esEff nextState e.signedAction)
 
 /-- `extractEventsStepWith` agrees with `replayStepWith` on the
@@ -100,12 +98,12 @@ def extractEventsStepWith
 theorem extractEventsStepWith_state_eq_replayStepWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray) (P : AuthorityPolicy) (state : ExtendedState)
-    (prevHash : ContentHash) (e : LogEntry) (idx : Nat) (epochLength : Nat)
+    (prevHash : ContentHash) (e : LogEntry) (idx : Nat)
     (pricing : BudgetPricing := {}) :
-    (extractEventsStepWith verify d P state prevHash e idx epochLength pricing).map Prod.fst =
-    replayStepWith verify d P state prevHash e idx epochLength pricing := by
+    (extractEventsStepWith verify d P state prevHash e idx pricing).map Prod.fst =
+    replayStepWith verify d P state prevHash e idx pricing := by
   unfold extractEventsStepWith
-  cases replayStepWith verify d P state prevHash e idx epochLength pricing <;> rfl
+  cases replayStepWith verify d P state prevHash e idx pricing <;> rfl
 
 /-! ## `extract-events` wire framing (RH-D / GP.6.3)
 

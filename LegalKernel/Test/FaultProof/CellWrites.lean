@@ -48,7 +48,7 @@ def base : ExtendedState :=
   , registry      := (∅ : KeyRegistry).insert 7 (ByteArray.mk #[1, 2, 3])
   , epochBudgets  := (∅ : EpochBudgetState).insert 7
                        { lastSeenEpoch := 2, budgetBalance := 50 }
-  , budgetPolicy  := .bounded 10 3 4 }
+  , budgetPolicy  := .bounded 10 3 4 0 }
 
 /-- A transfer-shaped write list: debit 7, credit 8, bump the nonce. -/
 def transferWrites : List CellWrite :=

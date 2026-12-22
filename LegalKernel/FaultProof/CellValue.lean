@@ -79,7 +79,7 @@ def canonicalAbsentValue : CellTag → ByteArray
       ((Encodable.encode (T := Nat) 0) ++ (Encodable.encode (T := Nat) 0)).toArray
   | .budgetPolicy               =>
     ByteArray.mk (Encodable.encode (T := Authority.BudgetPolicy)
-      (.bounded 0 0 0)).toArray
+      (.bounded 0 0 0 0)).toArray
 
 /-! ## `getCellValue` (§12.1.2 helper) -/
 

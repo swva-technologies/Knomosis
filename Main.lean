@@ -273,7 +273,6 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     (outputPath : Option System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
     (genesis : ExtendedState := demoGenesis)
-    (epochLength : Nat := 0)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
     (pricing : BudgetPricing := {})
@@ -284,8 +283,7 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
   -- mismatch yields a clear error rather than an opaque post-state-hash
   -- mismatch (budget / gas-pool) or a silently-rejected refund (rate) in
   -- replay.
-  let cfg := BudgetSidecar.ofPolicy genesis.budgetPolicy epochLength
-  match (← BudgetSidecar.checkConsistent logPath cfg) with
+  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
   | .error msg =>
     IO.eprintln s!"budget-config error: {msg}"
     return 2
@@ -302,7 +300,7 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
   | .ok () => pure ()
   -- 1. Bootstrap: load existing log (if any), truncate partial tail.
   IO.println s!"bootstrapping from log {logPath}"
-  match (← bootstrap policy genesis logPath deploymentId epochLength
+  match (← bootstrap policy genesis logPath deploymentId
             pricing) with
   | .error e =>
     IO.eprintln s!"bootstrap failed: {repr e}"
@@ -315,7 +313,7 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
     -- with the (possibly empty) log; record them for future-restart
     -- validation (no-op for a default budget config / disabled gas pool
     -- or a pre-existing sidecar).
-    BudgetSidecar.writeSidecarIfAbsent logPath cfg
+    BudgetSidecar.writeSidecarIfAbsent logPath genesis.budgetPolicy
     GasPoolSidecar.writeSidecarIfAbsent logPath gasPoolCfg
     BudgetPricingSidecar.writeSidecarIfAbsent logPath pricing
     GenesisKeySidecar.writeSidecarIfAbsent logPath genesisKeys
@@ -366,12 +364,10 @@ def cmdProcess (logPath : System.FilePath) (inputPath : System.FilePath)
 def cmdReplay (logPath : System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
     (genesis : ExtendedState := demoGenesis)
-    (epochLength : Nat := 0)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
     (pricing : BudgetPricing := {}) : IO UInt32 := do
-  match (← BudgetSidecar.checkConsistent logPath
-            (BudgetSidecar.ofPolicy genesis.budgetPolicy epochLength)) with
+  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
   | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
   | .ok () => pure ()
   match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
@@ -389,7 +385,7 @@ def cmdReplay (logPath : System.FilePath)
   -- deploymentId-aware variant.  The result is hashed identically
   -- to the legacy path.  GP.9.1: thread the refund rate so a
   -- refund-containing log replays under the producing rate.
-  match replayWith Verify deploymentId policy genesis entries epochLength
+  match replayWith Verify deploymentId policy genesis entries
           pricing with
   | .ok finalState =>
     IO.println s!"  final state hash: {formatHashHex (hashEncodable finalState)}"
@@ -404,12 +400,10 @@ def cmdReplay (logPath : System.FilePath)
 def cmdBootstrap (logPath : System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
     (genesis : ExtendedState := demoGenesis)
-    (epochLength : Nat := 0)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
     (pricing : BudgetPricing := {}) : IO UInt32 := do
-  match (← BudgetSidecar.checkConsistent logPath
-            (BudgetSidecar.ofPolicy genesis.budgetPolicy epochLength)) with
+  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
   | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
   | .ok () => pure ()
   match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
@@ -419,7 +413,7 @@ def cmdBootstrap (logPath : System.FilePath)
   | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
   | .ok () => pure ()
   IO.println s!"bootstrapping from log {logPath}"
-  match (← bootstrap policy genesis logPath deploymentId epochLength
+  match (← bootstrap policy genesis logPath deploymentId
             pricing) with
   | .error e =>
     IO.eprintln s!"bootstrap failed: {repr e}"
@@ -439,12 +433,10 @@ def cmdBootstrap (logPath : System.FilePath)
 def cmdSnapshot (logPath : System.FilePath) (snapPath : System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
     (genesis : ExtendedState := demoGenesis)
-    (epochLength : Nat := 0)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
     (pricing : BudgetPricing := {}) : IO UInt32 := do
-  match (← BudgetSidecar.checkConsistent logPath
-            (BudgetSidecar.ofPolicy genesis.budgetPolicy epochLength)) with
+  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
   | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
   | .ok () => pure ()
   match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
@@ -454,7 +446,7 @@ def cmdSnapshot (logPath : System.FilePath) (snapPath : System.FilePath)
   | .error msg => IO.eprintln s!"budget-pricing error: {msg}"; return 2
   | .ok () => pure ()
   IO.println s!"taking snapshot from log {logPath}"
-  match (← bootstrap policy genesis logPath deploymentId epochLength
+  match (← bootstrap policy genesis logPath deploymentId
             pricing) with
   | .error e =>
     IO.eprintln s!"bootstrap failed: {repr e}"
@@ -492,7 +484,6 @@ def cmdSnapshot (logPath : System.FilePath) (snapPath : System.FilePath)
 def cmdReplayUpTo (logPath : System.FilePath) (idxStr : String)
     (deploymentId : ByteArray := ByteArray.empty)
     (genesis : ExtendedState := demoGenesis)
-    (epochLength : Nat := 0)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
     (pricing : BudgetPricing := {}) : IO UInt32 := do
@@ -503,8 +494,7 @@ def cmdReplayUpTo (logPath : System.FilePath) (idxStr : String)
   -- the config; an off-rate refund is rejected and dropped from the
   -- prefix), so cross-check all three sidecars first and fail loudly
   -- rather than letting the observer defend the wrong state root.
-  match (← BudgetSidecar.checkConsistent logPath
-            (BudgetSidecar.ofPolicy genesis.budgetPolicy epochLength)) with
+  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
   | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
   | .ok () => pure ()
   match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
@@ -527,7 +517,7 @@ def cmdReplayUpTo (logPath : System.FilePath) (idxStr : String)
       pure 2
     else
       let prefix_ := entries.take idx
-      match replayWith Verify deploymentId policy genesis prefix_ epochLength
+      match replayWith Verify deploymentId policy genesis prefix_
               pricing with
       | .error e =>
         IO.eprintln s!"replay-up-to failed: {repr e}"
@@ -566,7 +556,6 @@ def formatCellProofJson (p : LegalKernel.FaultProof.CellProof) : String :=
 def cmdExportCellProofs (logPath : System.FilePath) (idxStr : String)
     (signerStr : String) (deploymentId : ByteArray := ByteArray.empty)
     (genesis : ExtendedState := demoGenesis)
-    (epochLength : Nat := 0)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
     (pricing : BudgetPricing := {}) :
@@ -575,8 +564,7 @@ def cmdExportCellProofs (logPath : System.FilePath) (idxStr : String)
   -- computed from a config-gated prefix replay, so a budget-, gas-pool-, or
   -- refund-rate mismatch would build a bundle against the wrong pre-state.
   -- Cross-check all three sidecars first.
-  match (← BudgetSidecar.checkConsistent logPath
-            (BudgetSidecar.ofPolicy genesis.budgetPolicy epochLength)) with
+  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
   | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
   | .ok () => pure ()
   match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
@@ -602,7 +590,7 @@ def cmdExportCellProofs (logPath : System.FilePath) (idxStr : String)
       pure 2
     else
       let prefix_ := entries.take idx
-      match replayWith Verify deploymentId policy genesis prefix_ epochLength
+      match replayWith Verify deploymentId policy genesis prefix_
               pricing with
       | .error e =>
         IO.eprintln
@@ -956,7 +944,7 @@ def cmdHelp : IO UInt32 := do
   IO.println "  --budget-policy bounded"
   IO.println "        Enable the per-actor epoch-budget admission gate (GP.6.2)."
   IO.println "        Refine with the three sub-flags below; omitting all four"
-  IO.println "        keeps the deny-all genesis default (.bounded 0 1 0)."
+  IO.println "        keeps the deny-all genesis default (.bounded 0 1 0 0)."
   IO.println "  --free-tier <N>"
   IO.println "        Per-epoch budget floor a normalised actor cell is raised to."
   IO.println "  --action-cost <C>"
@@ -970,9 +958,10 @@ def cmdHelp : IO UInt32 := do
   IO.println "        Admitted log entries per budget epoch (default 0 = no"
   IO.println "        advancement).  With N > 0 the effective epoch advances by"
   IO.println "        one every N admitted actions, lazily replenishing each"
-  IO.println "        actor's free tier (OQ-GP-4, L2-action-clock).  Threaded"
-  IO.println "        into the budget gate deterministically, so replay"
-  IO.println "        reproduces every epoch.  The same budget flags MUST be"
+  IO.println "        actor's free tier (OQ-GP-4, L2-action-clock).  Seeds the"
+  IO.println "        genesis budget policy, which the state root commits to,"
+  IO.println "        so replay and the fault-proof verifier reproduce every"
+  IO.println "        epoch.  The same budget flags MUST be"
   IO.println "        supplied across restarts (like --deployment-id).  A"
   IO.println "        non-default budget config is persisted to a"
   IO.println "        `<LOG>.budgetcfg` sidecar and cross-checked on every"
@@ -1133,7 +1122,7 @@ partial def readExactOrEof (h : IO.FS.Stream) (need : Nat)
 /-- The streaming request/response loop.  Threads `(state, prevHash,
     idx)` across stdin frames; returns the process exit code. -/
 partial def extractEventsLoop
-    (stdin stdout : IO.FS.Stream) (deploymentId : ByteArray) (epochLength : Nat)
+    (stdin stdout : IO.FS.Stream) (deploymentId : ByteArray)
     (policy : AuthorityPolicy) (pricing : BudgetPricing)
     (state : ExtendedState) (prevHash : ContentHash) (idx : Nat) : IO UInt32 := do
   match (← readExactOrEof stdin 12) with
@@ -1159,7 +1148,7 @@ partial def extractEventsLoop
           return 1
         else
           match extractEventsStepWith Verify deploymentId policy state prevHash entry idx
-                  epochLength pricing with
+                  pricing with
           | .error err =>
             IO.eprintln s!"extract-events: replay failed at idx {idx} (seq {seq}): {repr err}"
             return 1
@@ -1167,7 +1156,7 @@ partial def extractEventsLoop
             -- Pure, unit-tested wire encoding (see EventStream).
             stdout.write (encodeExtractResponse seq events)
             stdout.flush
-            extractEventsLoop stdin stdout deploymentId epochLength policy pricing
+            extractEventsLoop stdin stdout deploymentId policy pricing
               newState (LogEntry.hash entry) (idx + 1)
 
 /-- Subcommand: `knomosis extract-events --log LOG`.  Streams the
@@ -1193,12 +1182,11 @@ partial def extractEventsLoop
     `mockVerify`). -/
 def cmdExtractEvents (logPath : System.FilePath)
     (deploymentId : ByteArray := ByteArray.empty)
-    (genesis : ExtendedState := demoGenesis) (epochLength : Nat := 0)
+    (genesis : ExtendedState := demoGenesis)
     (policy : AuthorityPolicy := demoPolicy)
     (gasPoolCfg : Option Bridge.GasPoolConfig := none)
     (pricing : BudgetPricing := {}) : IO UInt32 := do
-  match (← BudgetSidecar.checkConsistent logPath
-            (BudgetSidecar.ofPolicy genesis.budgetPolicy epochLength)) with
+  match (← BudgetSidecar.checkConsistent logPath genesis.budgetPolicy) with
   | .error msg => IO.eprintln s!"budget-config error: {msg}"; return 2
   | .ok () => pure ()
   match (← GasPoolSidecar.checkConsistent logPath gasPoolCfg) with
@@ -1209,7 +1197,7 @@ def cmdExtractEvents (logPath : System.FilePath)
   | .ok () => pure ()
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
-  extractEventsLoop stdin stdout deploymentId epochLength policy
+  extractEventsLoop stdin stdout deploymentId policy
     pricing genesis zeroHash 0
 
 /-- Parsed global-flag bundle.  Carries the boolean / optional flag
@@ -1311,11 +1299,14 @@ namespace GlobalFlags
 def budgetPolicy? (g : GlobalFlags) : Option BudgetPolicy :=
   match g.budgetMode with
   | some "bounded" =>
-    some (BudgetPolicy.mkBounded (g.freeTier.getD 0) (g.actionCost.getD 1) (g.currentEpoch.getD 0))
+    some (BudgetPolicy.mkBounded (g.freeTier.getD 0) (g.actionCost.getD 1) (g.currentEpoch.getD 0)
+      (g.epochLength.getD 0))
   | some _ => none
   | none =>
-    if g.freeTier.isSome || g.actionCost.isSome || g.currentEpoch.isSome then
-      some (BudgetPolicy.mkBounded (g.freeTier.getD 0) (g.actionCost.getD 1) (g.currentEpoch.getD 0))
+    if g.freeTier.isSome || g.actionCost.isSome || g.currentEpoch.isSome ||
+        g.epochLength.isSome then
+      some (BudgetPolicy.mkBounded (g.freeTier.getD 0) (g.actionCost.getD 1) (g.currentEpoch.getD 0)
+      (g.epochLength.getD 0))
     else
       none
 
@@ -1400,11 +1391,6 @@ def hasUnknownBudgetMode (g : GlobalFlags) : Bool :=
   match g.budgetMode with
   | some m => m != "bounded"
   | none => false
-
-/-- The epoch-advancement length to thread into the runtime
-    (`0` = no advancement). -/
-def epochLengthValue (g : GlobalFlags) : Nat :=
-  g.epochLength.getD 0
 
 /-- Whether any of the six budget-pricing flags was given.  Without
     one, a log-touching command reads the price list back from the log's
@@ -1557,14 +1543,12 @@ def main (args : List String) : IO UInt32 := do
   -- GP.6.2 / GP.7.4: assemble the genesis state (budget policy +,
   -- when the gas pool is enabled, the `gasPoolPolicy` declaration),
   -- the deployment `AuthorityPolicy` (narrowed by
-  -- `gasPoolAuthorityPolicy` when enabled), the epoch-advancement
-  -- schedule, and the opt-in gas-pool config (for sidecar persistence)
+  -- `gasPoolAuthorityPolicy` when enabled), and the opt-in gas-pool config (for sidecar persistence)
   -- from the parsed flags.
   let genesis :=
     GenesisKeySidecar.withGenesisKeys { flags with genesisKeySpecs := [] }.genesis genesisKeys
   let policy := flags.policy
   let gasPoolCfg := flags.gasPoolConfig?
-  let epochLength := flags.epochLengthValue
   -- GP.9.1 / CB.6: the deployment's budget price list (refund rates,
   -- mint price floor, per-action refund cap), threaded into the runtime
   -- and persisted to the `<log>.budgetpricingcfg` sidecar.
@@ -1613,31 +1597,31 @@ def main (args : List String) : IO UInt32 := do
     let out := match tail with
       | []      => none
       | o :: _  => some (System.FilePath.mk o)
-    cmdProcess (System.FilePath.mk log) (System.FilePath.mk inp) out depId genesis epochLength policy gasPoolCfg pricing
+    cmdProcess (System.FilePath.mk log) (System.FilePath.mk inp) out depId genesis policy gasPoolCfg pricing
       genesisKeys flags.ammReserveConfig?
   | ["replay", log]   => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdReplay (System.FilePath.mk log) depId genesis epochLength policy gasPoolCfg pricing
+    cmdReplay (System.FilePath.mk log) depId genesis policy gasPoolCfg pricing
   | ["bootstrap", log] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdBootstrap (System.FilePath.mk log) depId genesis epochLength policy gasPoolCfg pricing
+    cmdBootstrap (System.FilePath.mk log) depId genesis policy gasPoolCfg pricing
   | ["snapshot", log, snap] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdSnapshot (System.FilePath.mk log) (System.FilePath.mk snap) depId genesis epochLength policy gasPoolCfg pricing
+    cmdSnapshot (System.FilePath.mk log) (System.FilePath.mk snap) depId genesis policy gasPoolCfg pricing
   | ["withdrawal-proof", snap, idStr] => do
     warnIfFallbackHash allowFallbackHash
     cmdWithdrawalProof (System.FilePath.mk snap) idStr
   | ["replay-up-to", log, idxStr] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdReplayUpTo (System.FilePath.mk log) idxStr depId genesis epochLength policy gasPoolCfg pricing
+    cmdReplayUpTo (System.FilePath.mk log) idxStr depId genesis policy gasPoolCfg pricing
   | ["export-cell-proofs", log, idxStr, signerStr] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdExportCellProofs (System.FilePath.mk log) idxStr signerStr depId genesis epochLength policy gasPoolCfg pricing
+    cmdExportCellProofs (System.FilePath.mk log) idxStr signerStr depId genesis policy gasPoolCfg pricing
   | ["export-terminate-bundle", log, idxStr] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
@@ -1657,7 +1641,7 @@ def main (args : List String) : IO UInt32 := do
   | ["extract-events", "--log", log] => do
     warnIfFallbackHash allowFallbackHash
     warnIfNoDeploymentId depId?
-    cmdExtractEvents (System.FilePath.mk log) depId genesis epochLength policy gasPoolCfg pricing
+    cmdExtractEvents (System.FilePath.mk log) depId genesis policy gasPoolCfg pricing
   | _ => do
     IO.eprintln "knomosis: unrecognised arguments; try `knomosis help`."
     pure 2

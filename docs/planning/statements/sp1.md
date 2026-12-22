@@ -46,7 +46,7 @@ relies on (each a deliverable of the unit named):
 | `multiWalkPreimagesWith H d opened sibs` | VS.1a | Every string `multiWalkWith H d opened sibs` hashes, adversary siblings included, in walk order |
 | `verifierPreimagesWith H es st b` | VS.6 | Both walks' pre-images for bundle `b`, the cell-identity pre-images of the derived frontier, and `stateCommitSmtPreimagesWith H es es` |
 | `verifierPostRootMultiWith H` | HP.4a | `verifierPostRootMulti` over `H` |
-| `stepFunction es st idx` | RX.3a | `productionApplyBudget (es.withAdvancedEpoch (epochLengthOf es) idx) st idx`, the epoch length read from the committed `budgetPolicy` cell (decided 2026-12-14) |
+| `stepFunction es st idx` | RX.3a | `productionApplyBudget (es.withAdvancedEpoch idx) st idx`, the epoch length read from the committed `budgetPolicy` cell (decided 2026-12-14) |
 | `registryOpeningPreimages es signer v p` | GM.3 | The pre-images `verifyStateCellProof` hashes for the registry opening, with the true state's |
 | `truthRoot cfg genesis log k` | GM.3 | `commitExtendedState (runtimeReplay cfg genesis (log.take k))` (RX.2) |
 

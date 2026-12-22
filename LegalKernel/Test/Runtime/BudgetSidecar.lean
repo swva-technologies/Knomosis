@@ -15,6 +15,7 @@ disproportionately painful), the `isDefault` predicate, and the IO
 import LegalKernel.Test.Framework
 import LegalKernel.Runtime.BudgetSidecar
 
+open LegalKernel.Authority
 open LegalKernel.Runtime
 open LegalKernel.Runtime.BudgetSidecar
 open LegalKernel.Test
@@ -22,12 +23,12 @@ open LegalKernel.Test
 namespace LegalKernel.Test.Runtime.BudgetSidecarTests
 
 /-- A representative spread of configs (default, single-field, multi-byte). -/
-def sampleConfigs : List BudgetConfig :=
-  [ { freeTier := 0, actionCost := 1, currentEpoch := 0, epochLength := 0 }
-  , { freeTier := 10, actionCost := 1, currentEpoch := 1, epochLength := 0 }
-  , { freeTier := 5, actionCost := 3, currentEpoch := 7, epochLength := 100 }
-  , { freeTier := 1000000, actionCost := 2, currentEpoch := 4294967296, epochLength := 64 }
-  , { freeTier := 18446744073709551615, actionCost := 1, currentEpoch := 0, epochLength := 1 } ]
+def sampleConfigs : List BudgetPolicy :=
+  [ .bounded 0 1 0 0
+  , .bounded 10 1 1 0
+  , .bounded 5 3 7 100
+  , .bounded 1000000 2 4294967296 64
+  , .bounded 18446744073709551615 1 0 1 ]
 
 /-- `decode (encode c) = some c` across the sample spread (value-level
     stand-in for the round-trip theorem). -/
@@ -44,7 +45,7 @@ def budgetSidecarRoundTrip : TestCase := {
 def budgetSidecarTolerantDecode : TestCase := {
   name := "BudgetSidecar.decode tolerates whitespace / CRLF"
   body := do
-    let expected : BudgetConfig := { freeTier := 5, actionCost := 3, currentEpoch := 7, epochLength := 9 }
+    let expected : BudgetPolicy := .bounded 5 3 7 9
     assertEq (some expected) (decode s!"{magic} 5 3 7 9\n") "trailing newline"
     assertEq (some expected) (decode s!"{magic} 5 3 7 9\r\n") "CRLF"
     assertEq (some expected) (decode s!"{magic}  5   3 7   9  ") "extra spaces"
@@ -59,17 +60,19 @@ def budgetSidecarDecodeRejects : TestCase := {
     assert (decode s!"{magic} 1 1 1 0 0" |>.isNone) "too many fields rejected"
     assert (decode s!"{magic} 1 x 1 0" |>.isNone) "non-Nat field rejected"
     assert (decode "" |>.isNone) "empty rejected"
+    -- A zero action cost is clamped, as the flag parser clamps it.
+    assertEq (some (.bounded 1 1 0 0)) (decode s!"{magic} 1 0 0 0") "zero cost clamped"
 }
 
 /-- `isDefault` is true only for `bounded 0 1 0` + no advancement. -/
 def budgetSidecarIsDefault : TestCase := {
   name := "BudgetSidecar.isDefault detects the genesis-default config"
   body := do
-    assert (isDefault { freeTier := 0, actionCost := 1, currentEpoch := 0, epochLength := 0 })
+    assert (isDefault (.bounded 0 1 0 0))
       "default config"
-    assert (! isDefault { freeTier := 1, actionCost := 1, currentEpoch := 0, epochLength := 0 })
+    assert (! isDefault (.bounded 1 1 0 0))
       "non-default freeTier"
-    assert (! isDefault { freeTier := 0, actionCost := 1, currentEpoch := 0, epochLength := 5 })
+    assert (! isDefault (.bounded 0 1 0 5))
       "non-default epochLength"
 }
 
@@ -78,12 +81,12 @@ def tmpLog : IO System.FilePath := do
   pure (System.FilePath.mk s!"/tmp/knomosis-budgetsidecar-{(← IO.monoNanosNow)}.log")
 
 /-- `checkConsistent` is OK when no sidecar exists (the writer creates
-    it later); `ofPolicy` builds the config from a policy. -/
+    it later). -/
 def budgetSidecarCheckAbsentOk : TestCase := {
   name := "BudgetSidecar.checkConsistent: absent sidecar is OK"
   body := do
     let log ← tmpLog
-    let cfg := ofPolicy (.bounded 10 1 1) 5
+    let cfg : BudgetPolicy := .bounded 10 1 1 5
     match (← checkConsistent log cfg) with
     | .ok () => pure ()
     | .error m => throw <| IO.userError s!"absent sidecar should be OK, got: {m}"
@@ -97,24 +100,24 @@ def budgetSidecarWriteAndCheck : TestCase := {
   body := do
     -- Default config: no sidecar written.
     let logD ← tmpLog
-    let defCfg := ofPolicy (.bounded 0 1 0) 0
+    let defCfg : BudgetPolicy := .bounded 0 1 0 0
     writeSidecarIfAbsent logD defCfg
     assert (! (← (sidecarPath logD).pathExists)) "default config must not create a sidecar"
     -- Non-default config: sidecar written; matching check OK.
     let log ← tmpLog
-    let cfg := ofPolicy (.bounded 10 1 1) 3
+    let cfg : BudgetPolicy := .bounded 10 1 1 3
     writeSidecarIfAbsent log cfg
     assert (← (sidecarPath log).pathExists) "non-default config must create a sidecar"
     match (← checkConsistent log cfg) with
     | .ok () => pure ()
     | .error m => throw <| IO.userError s!"matching config should pass, got: {m}"
     -- A DIFFERENT config (forgot a flag) is rejected with an error.
-    let wrong := ofPolicy (.bounded 99 1 1) 3
+    let wrong : BudgetPolicy := .bounded 99 1 1 3
     match (← checkConsistent log wrong) with
     | .ok () => throw <| IO.userError "BUG: mismatched config accepted"
     | .error _ => pure ()
     -- A different epoch length is also rejected.
-    let wrongEpoch := ofPolicy (.bounded 10 1 1) 7
+    let wrongEpoch : BudgetPolicy := .bounded 10 1 1 7
     match (← checkConsistent log wrongEpoch) with
     | .ok () => throw <| IO.userError "BUG: mismatched epoch length accepted"
     | .error _ => pure ()
@@ -127,10 +130,10 @@ def budgetSidecarWriteIsIdempotent : TestCase := {
   name := "BudgetSidecar.writeSidecarIfAbsent does not clobber"
   body := do
     let log ← tmpLog
-    let cfg := ofPolicy (.bounded 10 1 1) 3
+    let cfg : BudgetPolicy := .bounded 10 1 1 3
     writeSidecarIfAbsent log cfg
     -- A second write with a DIFFERENT config must not overwrite.
-    writeSidecarIfAbsent log (ofPolicy (.bounded 99 9 9) 9)
+    writeSidecarIfAbsent log (.bounded 99 9 9 9)
     let contents ← IO.FS.readFile (sidecarPath log)
     match decode contents with
     | some persisted => assertEq cfg persisted "original config preserved (no clobber)"
@@ -144,7 +147,7 @@ def budgetSidecarCorruptRejected : TestCase := {
   body := do
     let log ← tmpLog
     IO.FS.writeFile (sidecarPath log) "garbage not a budget config\n"
-    match (← checkConsistent log (ofPolicy (.bounded 10 1 1) 3)) with
+    match (← checkConsistent log (.bounded 10 1 1 3)) with
     | .ok () => throw <| IO.userError "BUG: corrupt sidecar accepted"
     | .error _ => pure ()
     IO.FS.removeFile (sidecarPath log)
@@ -164,7 +167,7 @@ def budgetSidecarLoad : TestCase := {
     | .ok (some c) => throw <| IO.userError s!"absent sidecar should load as none, got {repr c}"
     | .error m => throw <| IO.userError s!"absent sidecar should be ok none, got error: {m}"
     let log ← tmpLog
-    let cfg := ofPolicy (.bounded 10 1 1) 5
+    let cfg : BudgetPolicy := .bounded 10 1 1 5
     writeSidecarIfAbsent log cfg
     match (← load log) with
     | .ok (some c) => assertEq cfg c "load recovers the persisted config"

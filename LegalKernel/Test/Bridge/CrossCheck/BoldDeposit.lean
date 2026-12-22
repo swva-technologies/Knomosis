@@ -221,7 +221,7 @@ theorem recipientBudgetCell_matches_gate
                               budgetGrant depositId seedAmount, signer, nonce,
               sig⟩)
     (actionCost : Nat)
-    (hpolicy : es.budgetPolicy = .bounded 0 actionCost 0)
+    (hpolicy : es.budgetPolicy = .bounded 0 actionCost 0 0)
     -- The corpus always credits the fixed recipient (`fixedRecipient`).
     (hrecip : recipient = UInt64.ofNat fixedRecipient)
     -- The corpus models a genesis-empty pre-state: the recipient has
@@ -247,7 +247,7 @@ theorem recipientBudgetCell_matches_gate
   -- `recipient` by `UInt64.ofNat fixedRecipient` everywhere.)
   rw [depositWithFee_grants_budget verify P d es r (UInt64.ofNat fixedRecipient) poolActor
         userAmount poolAmount budgetGrant depositId seedAmount signer nonce sig h
-        0 actionCost 0 hpolicy hsuc, hpre, Nat.zero_add]
+        0 actionCost 0 0 hpolicy hsuc, hpre, Nat.zero_add]
 
 /-! ## Fixture entry type -/
 
@@ -842,7 +842,7 @@ def tests : List TestCase :=
                 ⟨.depositWithFee r recipient poolActor userAmount poolAmount
                   budgetGrant depositId seedAmount, signer, nonce, sig⟩)
               (actionCost : Nat)
-              (_hpolicy : es.budgetPolicy = .bounded 0 actionCost 0)
+              (_hpolicy : es.budgetPolicy = .bounded 0 actionCost 0 0)
               (_hrecip : recipient = UInt64.ofNat fixedRecipient)
               (_hpre : EpochBudgetState.currentBudget es.epochBudgets recipient 0 0 = 0)
               {es' : ExtendedState}

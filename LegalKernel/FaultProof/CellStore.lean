@@ -514,24 +514,24 @@ theorem getCellValue_setCell_bridgeAmmDisabled (es : ExtendedState) (b : Bool) :
     cannot hold, and the hypothesis records that rather than working
     around it. -/
 theorem getCellValue_setCell_budgetPolicy (es : ExtendedState)
-    (freeTier actionCost currentEpoch : Nat)
+    (freeTier actionCost currentEpoch epochLength : Nat)
     (h_ft : freeTier < 256 ^ 8) (h_ac : actionCost < 256 ^ 8)
-    (h_ce : currentEpoch < 256 ^ 8) (h_pos : 1 ≤ actionCost) :
+    (h_ce : currentEpoch < 256 ^ 8) (h_el : epochLength < 256 ^ 8) (h_pos : 1 ≤ actionCost) :
     getCellValue
         (setCell es .budgetPolicy
-          (budgetPolicyCellValue (.bounded freeTier actionCost currentEpoch)))
+          (budgetPolicyCellValue (.bounded freeTier actionCost currentEpoch epochLength)))
         .budgetPolicy
-      = budgetPolicyCellValue (.bounded freeTier actionCost currentEpoch) := by
+      = budgetPolicyCellValue (.bounded freeTier actionCost currentEpoch epochLength) := by
   -- Stated on the UNFOLDED stream: `budgetPolicyCellValue` is in the
   -- `simp only` set below, so a hypothesis phrased over the folded
   -- form stops matching the moment the goal unfolds.
   have hd : Encodable.decode (T := Authority.BudgetPolicy)
       (Encodable.encode (T := Authority.BudgetPolicy)
-        (Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch))
-      = .ok (Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch, []) := by
+        (Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength))
+      = .ok (Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength, []) := by
     simpa using
-      Encoding.budgetPolicy_bounded_roundtrip freeTier actionCost currentEpoch []
-        h_ft h_ac h_ce h_pos
+      Encoding.budgetPolicy_bounded_roundtrip freeTier actionCost currentEpoch epochLength []
+        h_ft h_ac h_ce h_el h_pos
   simp only [setCell, budgetPolicyCellValue, hd, getCellValue_budgetPolicy']
 
 end FaultProof

@@ -2111,7 +2111,7 @@ makes replay possible.
 
 **The runtime is the kernel's relation.**  Replay is
 `runtimeReplay cfg genesis log`, a left fold of `runtimeStep`, which
-advances the budget epoch (`cfg.effectiveState`) and then runs the
+advances the budget epoch (`ExtendedState.withAdvancedEpoch`) and then runs the
 production bridge-admissible stepper; a rejected entry leaves the state
 and the log index alone (`LegalKernel/Runtime/Step.lean`).
 `LegalKernel/Runtime/Reachable.lean` ties this to the kernel:

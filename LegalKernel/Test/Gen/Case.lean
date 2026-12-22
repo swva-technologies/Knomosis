@@ -173,6 +173,7 @@ def genState : Gen ExtendedState := do
       boldCircuitClosed := ← chance 1 8,
       ammDisabled := ← chance 1 4 }
   let policy := BudgetPolicy.bounded (← range 0 3) (← range 1 2) (← range 0 3)
+    (← pick 0 [0, 1, 2, 3, 4])
   pure { base, nonces, registry, bridge, localPolicies := policies,
          epochBudgets := budgets, budgetPolicy := policy }
 
@@ -274,13 +275,11 @@ structure GenCase where
   st          : SignedAction
   /-- Its log index. -/
   idx         : Nat
-  /-- The deployment's budget-epoch length (`0` disables advancement). -/
-  epochLength : Nat
 
-/-- The runtime configuration a case runs under. -/
-def GenCase.config (c : GenCase) : RuntimeConfig :=
+/-- The runtime configuration every case runs under. -/
+def genConfig : RuntimeConfig :=
   { verify := mockVerify, policy := genPolicy, deploymentId := genDeploymentId,
-    epochLength := c.epochLength, pricing := genPricing }
+    pricing := genPricing }
 
 /-- The signer a kind is usually submitted by: the bridge actor for the
     bridge-only kinds (`Action.isBridgeOnly`), a user for the budget
@@ -298,13 +297,12 @@ def genCase : Gen GenCase := do
   let kind ← pick 0 liveKinds
   let signer ← weighted genActor [(7, preferredSigner kind), (3, genActor)]
   let action ← genActionOfKind es signer kind
-  let epochLength ← pick 0 [0, 1, 2, 3, 4]
   let idx ← range 0 12
-  let expected := expectsNonce (es.withAdvancedEpoch epochLength idx) signer
+  let expected := expectsNonce (es.withAdvancedEpoch idx) signer
   let nonce ← weighted (pure expected) [(9, pure expected), (1, do pure (expected + (← range 1 2)))]
   let sig ← weighted (pure (mockSign ByteArray.empty ByteArray.empty))
     [(19, pure (mockSign ByteArray.empty ByteArray.empty)), (1, pure ByteArray.empty)]
-  pure { es, st := { action, signer, nonce, sig }, idx, epochLength }
+  pure { es, st := { action, signer, nonce, sig }, idx }
 
 /-- The first `n` cases of the stream `seed` names. -/
 def genCases (seed n : Nat) : List GenCase := (replicateGen n genCase).run' seed
@@ -328,13 +326,13 @@ inductive StepVerdict where
 
 /-- The runtime's verdict on `c`. -/
 def GenCase.verdict (c : GenCase) : StepVerdict :=
-  match runtimeStep c.config c.es c.idx c.st with
+  match runtimeStep genConfig c.es c.idx c.st with
   | .ok _ => .accepted
   | .error .notAdmissible => .notAdmissible
   | .error .budgetRejected => .budgetRejected
 
 /-- The state the step sees: the pre-state with its epoch advanced. -/
-def GenCase.effective (c : GenCase) : ExtendedState := c.config.effectiveState c.es c.idx
+def GenCase.effective (c : GenCase) : ExtendedState := c.es.withAdvancedEpoch c.idx
 
 /-- Whether the kernel precondition of the action holds at the
     effective state. -/

@@ -234,7 +234,7 @@ def applyTests : List TestCase :=
     , body := do
         let es : ExtendedState :=
           { fundedExtendedState with
-            budgetPolicy := .bounded 0 1 0
+            budgetPolicy := .bounded 0 1 0 0
             epochBudgets := EpochBudgetState.empty }
         let consumed :=
           EpochBudgetState.consume es.epochBudgets 10 0 0 1
@@ -246,7 +246,7 @@ def applyTests : List TestCase :=
         let budgets := EpochBudgetState.topUp EpochBudgetState.empty 10 0 0 2
         let es : ExtendedState :=
           { fundedExtendedState with
-            budgetPolicy := .bounded 0 1 0
+            budgetPolicy := .bounded 0 1 0 0
             epochBudgets := budgets }
         let consumed :=
           EpochBudgetState.consume es.epochBudgets 10 0 0 1
