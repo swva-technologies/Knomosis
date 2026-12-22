@@ -176,9 +176,10 @@ the convergence theorem (#231) ranged over the vacuous
 replacement is workstream EP's.
 
 **Scope: the bridge ledger is inside the per-step fault proof.**
-The per-step reference transition is `productionApplyBudget`
+The per-step reference transition is `stepFunction`
 (`FaultProof/ProductionApply.lean`; `recomputeCommitment =
-commitExtendedState ∘ productionApplyBudget`), the
+commitExtendedState ∘ stepFunction`): the epoch advance for the log
+index, then `productionApplyBudget`, the
 production semantics including the bridge ledger: a `deposit` /
 `depositWithFee` step marks its `depositId` consumed and a
 `withdraw` step creates the pending cell keyed by the pre-state's

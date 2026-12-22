@@ -199,44 +199,15 @@ def tests : List TestCase :=
           "the static declaration omits the allocated cell"
         assert (complete.contains (.bridgePending 5))
           "the complete set names it, keyed by the pre-state's counter"
-        assertEq (expected := static.length + 1) (actual := complete.length)
-          "and adds exactly one cell"
-        -- Every OTHER variant pays nothing for the split.
+        assertEq (expected := static.length + 2) (actual := complete.length)
+          "and adds it and the budget policy"
+        -- Every OTHER variant adds the budget policy alone.
         for a in [Authority.Action.transfer 1 7 8 5, .mint 1 7 5, .freezeResource 1,
                   .deposit 1 7 5 3, .reserveSwap 1 2 7 5 1 3] do
-          assertEq (expected := (Authority.Action.writeCells a 7).map (fun t => repr t |>.pretty))
+          assertEq (expected := (CellTag.budgetPolicy :: Authority.Action.writeCells a 7).map
+              (fun t => repr t |>.pretty))
             (actual := (Authority.Action.writeCellsAt seeded a 7).map (fun t => repr t |>.pretty))
             s!"writeCellsAt widened a non-withdraw action: {repr a}"
-    }
-  , { name := "identity-advance completeness on a nonce-and-budget-only step"
-    , body := do
-        -- `writeSetComplete_of_identity_advance` at the value level.
-        -- The post-state moves exactly the two cells every action
-        -- writes; every other cell must read unchanged, which is what
-        -- the lemma asserts and what the L1 relies on when it holds
-        -- openings for those two alone.
-        let post : ExtendedState :=
-          { base with
-              nonces := { next := base.nonces.next.insert 7 4 }
-            , epochBudgets := base.epochBudgets.insert 7
-                { lastSeenEpoch := 4, budgetBalance := 7 } }
-        let action : Authority.Action := .freezeResource 1
-        for t in [CellTag.balance 1 7, .balance 1 8, .nonce 8, .registry 7
-                 , .localPolicy 7, .bridgeConsumed 3, .bridgePending 4
-                 , .bridgeNextWdId, .bridgeAmmDisabled, .epochBudget 8
-                 , .budgetPolicy] do
-          assert (!(Authority.Action.writeCellsAt base action 7).contains t)
-            s!"probe {repr t} must be outside the write set"
-          assertEq (expected := (getCellValue base t).toList)
-            (actual := (getCellValue post t).toList)
-            s!"advance moved undeclared cell {repr t}"
-        -- And the two declared ones really did move, so the test is
-        -- not passing because nothing happened.
-        assert ((getCellValue post (.nonce 7)).toList != (getCellValue base (.nonce 7)).toList)
-          "the nonce moved"
-        assert ((getCellValue post (.epochBudget 7)).toList
-                  != (getCellValue base (.epochBudget 7)).toList)
-          "the budget moved"
     }
   , { name := "the canonical opening verifies against its own root"
     , body := do

@@ -222,16 +222,11 @@ fn build_kernel(cfg: &Config) -> Result<Box<dyn Kernel>, KernelBuildError> {
         if let Some(hex) = cfg.deployment_id.as_ref() {
             kernel = kernel.with_deployment_id(hex.clone());
         }
-        // GP.6.2: forward the budget policy + epoch schedule so the
-        // Lean admission gate enforces them (see
-        // `CommandKernel::with_budget_policy` / `with_epoch_length`).
+        // GP.6.2: forward the budget policy so the Lean admission gate
+        // enforces it (see `CommandKernel::with_budget_policy`).
         if let Some(policy) = cfg.budget_policy() {
             info!(?policy, "forwarding budget policy to CommandKernel");
             kernel = kernel.with_budget_policy(policy);
-        }
-        if let Some(n) = cfg.budget_epoch_length {
-            info!(epoch_length = n, "forwarding epoch length to CommandKernel");
-            kernel = kernel.with_epoch_length(n);
         }
         // GP.7.4: forward the unified-gas-pool caps so the Lean genesis
         // declares `gasPoolPolicy` + intersects `gasPoolAuthorityPolicy`
@@ -348,7 +343,7 @@ mod tests {
     /// what its response sequence says (MX.5).
     #[test]
     fn build_kernel_mock_with_budget_flags_keeps_no_ledger() {
-        let mut cfg = mock_budget_config(); // .bounded 1 1 1
+        let mut cfg = mock_budget_config(); // .bounded 1 1 1 1
         cfg.budget_epoch_length = Some(1);
         cfg.validate().unwrap();
         let kernel = build_kernel(&cfg).unwrap();

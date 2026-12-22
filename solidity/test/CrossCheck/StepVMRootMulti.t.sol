@@ -114,6 +114,29 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         }
     }
 
+    /// @notice **The epoch advance is part of the step**: a probe on an
+    ///         epoch boundary, replayed at the next index, reaches
+    ///         another root.
+    ///
+    /// @dev    The agreement test above fixes the root at the boundary;
+    ///         this fixes that the log index is what moved it, so a
+    ///         verifier copying the policy cell cannot pass both.
+    function test_the_epoch_boundary_moves_the_policy_cell() public {
+        if (!fixtureExists(STEP_VM_FIXTURE)) {
+            _skipWithReason("fixture missing");
+            return;
+        }
+        string memory raw = readFixture(STEP_VM_FIXTURE);
+        _requireKeccakLinked(raw, ".isKeccak256Linked");
+        string memory base = findMultiProbeBase(raw, "transferEpochBoundary");
+        ProbeInput memory input = loadProbeInput(raw, base);
+        assertEq(this.probe(input), probePostRoot(raw, base), "boundary root");
+        input.logIndex += 1;
+        assertTrue(
+            this.probe(input) != probePostRoot(raw, base),
+            "an index inside the epoch must not reach the boundary's root");
+    }
+
     /* ---------------------------------------------------------- */
     /* The relaxation                                             */
     /* ---------------------------------------------------------- */

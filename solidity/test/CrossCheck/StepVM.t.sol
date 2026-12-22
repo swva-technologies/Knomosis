@@ -569,7 +569,7 @@ contract StepVMCrossCheck is CrossCheckFramework {
         }
     }
 
-    /// @notice **The two cells every action writes are derived
+    /// @notice **The three cells every step writes are derived
     ///         identically on both stacks.**
     ///
     ///         `stepVMHash` reads and emits BALANCE cells only, while
@@ -616,6 +616,14 @@ contract StepVMCrossCheck is CrossCheckFramework {
             vm.parseJsonBytes(raw, string.concat(base, ".noncePostHex")),
             string.concat("nonce derivation mismatch at ", base)
         );
+        // The budget policy: the epoch advances at a boundary.
+        assertEq(
+            StepWrites.deriveBudgetPolicyCellValue(
+                vm.parseJsonBytes(raw, string.concat(base, ".policyHex")),
+                vm.parseJsonUint(raw, string.concat(base, ".l2LogIndex"))),
+            vm.parseJsonBytes(raw, string.concat(base, ".policyPostHex")),
+            string.concat("budget-policy derivation mismatch at ", base)
+        );
         // The epoch budget: policy + signer's budget + target's budget.
         assertEq(
             StepWrites.deriveEpochBudgetCellValue(
@@ -627,7 +635,8 @@ contract StepVMCrossCheck is CrossCheckFramework {
                 vm.parseJsonBool(raw, string.concat(base, ".grants")),
                 uint64(vm.parseJsonUint(raw, string.concat(base, ".grantRecipient"))),
                 vm.parseJsonUint(raw, string.concat(base, ".grantAmount")),
-                vm.parseJsonUint(raw, string.concat(base, ".refundExtra"))
+                vm.parseJsonUint(raw, string.concat(base, ".refundExtra")),
+                vm.parseJsonUint(raw, string.concat(base, ".l2LogIndex"))
             ),
             vm.parseJsonBytes(raw, string.concat(base, ".targetBudgetPostHex")),
             string.concat("epoch-budget derivation mismatch at ", base)

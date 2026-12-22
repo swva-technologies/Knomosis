@@ -166,7 +166,7 @@ def coreTests : List TestCase :=
         for (name, a) in probes do
           assertEq
             (expected := (a.writeCellsAt base 7).map (fun t => t.kindIndex))
-            (actual := (verifierWriteCells a 7 base.bridge.nextWdId).map
+            (actual := (.budgetPolicy :: verifierWriteCells a 7 base.bridge.nextWdId).map
                          (fun t => t.kindIndex))
             s!"{name}: the derived cell list must be the complete one"
     }
@@ -514,24 +514,19 @@ def multiTests : List TestCase :=
           let st := sign a
           -- The retired shape, reconstructed from the cell list and the
           -- surviving opening builder: one 32-byte bitmask plus
-          -- siblings per WRITE, and a separate opening for the
-          -- read-only policy cell.  Rebuilt rather than measured
+          -- siblings per WRITE.  Rebuilt rather than measured
           -- through the old helpers, which went with the verifier that
           -- consumed them.
           let chained :=
             (st.action.writeCellsAt base st.signer).foldl
-              (fun acc t => acc + (buildStateCellProof base t).toWireBytes.size)
-              (buildStateCellProof base .budgetPolicy).toWireBytes.size
+              (fun acc t => acc + (buildStateCellProof base t).toWireBytes.size) 0
           let multi := (stepMultiBundle base st).proof.toWireBytes.size
           assertEq (expected := true) (actual := multi < chained)
             s!"{name}: multiproof {multi} bytes vs chained {chained}"
     }
   , { name := "the frontier includes the policy cell"
     , body := do
-        -- Under the chained fold the read-only budget policy needed its
-        -- own opening and its own 256-level walk, because it is a read
-        -- among writes.  Here a read is a write of the same value, so
-        -- it is one more cell in the frontier and one fewer walk.
+        -- Every step may advance the epoch, so every step writes it.
         let f := multiFrontierOf (.transfer 1 7 8 30) 7 0
         assertEq (expected := true)
           (actual := f.any (fun t => smtCellKey t == smtCellKey .budgetPolicy))

@@ -93,7 +93,7 @@ def tests : List TestCase :=
   , { name := "an empty opening bundle is REFUSED"
     , body := do
         -- It used to verify vacuously.  The multiproof frontier always
-        -- leads with the read-only budget-policy cell, so it is never
+        -- leads with the budget-policy cell, so it is never
         -- empty and an empty submission fails the shape check before a
         -- byte of the wire is read.
         let empty : KernelStep := { firstStep with

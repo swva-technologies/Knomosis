@@ -91,8 +91,8 @@ contract KnomosisStepVMRoot {
         bytes preValue;
     }
 
-    /// @notice The budget-policy cell kind.  Read-only, and the one
-    ///         cell every step reads without writing.
+    /// @notice The budget-policy cell kind.  Every step writes it: the
+    ///         epoch may advance.
     uint8 internal constant CELL_BUDGET_POLICY = 14;
     /// @notice The nonce cell kind.
     uint8 internal constant CELL_NONCE = 1;
@@ -115,7 +115,7 @@ contract KnomosisStepVMRoot {
     /// @dev    Checked against the write set itself by
     ///         [`widestFrontier`] rather than restated: the cap must
     ///         exceed the widest write set any adjudicable variant
-    ///         produces, plus the read-only policy cell.
+    ///         produces, plus the budget-policy cell.
     uint256 public constant MAX_CELL_OPENINGS = 32;
 
     /// @notice The highest frozen `Action` dispatcher index.
@@ -143,7 +143,7 @@ contract KnomosisStepVMRoot {
 
     /// @notice A cell the step's frontier requires is not opened.
     /// @param  index the write-set position, or `type(uint256).max`
-    ///         for the read-only budget-policy cell.
+    ///         for the budget-policy cell.
     error FrontierMissingCell(uint256 index);
 
     /// @notice The frontier's size is not the one the key set implies.
@@ -183,7 +183,7 @@ contract KnomosisStepVMRoot {
 
     /// @notice The widest frontier any adjudicable action can produce:
     ///         the largest write set over the frozen kinds, plus the
-    ///         read-only budget-policy cell.
+    ///         budget-policy cell.
     ///
     /// @dev    `probeFields` is a zero buffer long enough to satisfy
     ///         every variant's field-length requirement.  Only the
@@ -243,10 +243,8 @@ contract KnomosisStepVMRoot {
     ///             is refused rather than padded out with a placeholder
     ///             hash and walked to some other root.
     ///
-    ///         The read-only policy cell stops being special: it joins
-    ///         the frontier as a cell written to its own value, so it
-    ///         needs no separate opening and no separate 256-level
-    ///         walk.  A read is a write of the same value.
+    ///         The budget-policy cell is in the frontier like the rest:
+    ///         `l2LogIndex` may open a new epoch, which writes it.
     ///
     ///         Mirrors Lean's `verifierPostRootMulti` / `stepMultiPostRoot`;
     ///         pinned cross-stack by the corpus's `multiProofGoldens`.
@@ -363,8 +361,9 @@ contract KnomosisStepVMRoot {
     /// @dev How many DISTINCT cells the step's frontier holds: the
     ///      write set deduplicated, plus the budget policy.
     ///
-    ///      The policy never collides with a write — no adjudicable
-    ///      action writes cell kind 14 — so it contributes exactly one.
+    ///      The policy never collides with an action's write — no
+    ///      adjudicable action names cell kind 14 — so it contributes
+    ///      exactly one.
     function _frontierSize(StepWrites.Cell[] memory cells)
         private
         pure
@@ -473,14 +472,9 @@ contract KnomosisStepVMRoot {
                 StepWrites.isCanonicallyAbsent(opened[i].cellKind, opened[i].preValue),
                 _leafPreimage(smtKey, opened[i].preValue)
             );
-            // The policy cell is a READ: its post-value is its
-            // pre-value, so its leaf is unchanged and it contributes to
-            // both folds identically.
-            bytes memory newValue = opened[i].cellKind == CELL_BUDGET_POLICY
-                ? opened[i].preValue
-                : _deriveValueMulti(
-                    i, cells, opened, actionKind, actionFields,
-                    signer, l2LogIndex, policyValue, plan);
+            bytes memory newValue = _deriveValueMulti(
+                i, cells, opened, actionKind, actionFields,
+                signer, l2LogIndex, policyValue, plan);
             postLeaves[p] = StepVMMerkle.cellLeafHash(
                 StepWrites.isCanonicallyAbsent(opened[i].cellKind, newValue),
                 _leafPreimage(smtKey, newValue)
@@ -580,8 +574,11 @@ contract KnomosisStepVMRoot {
                 opened[i].preValue,
                 signer, uint64(opened[i].keyA),
                 plan.grants, plan.grantRecipient, plan.grantAmount,
-                plan.refundExtra
+                plan.refundExtra, l2LogIndex
             );
+        }
+        if (kind == CELL_BUDGET_POLICY) {
+            return StepWrites.deriveBudgetPolicyCellValue(policyValue, l2LogIndex);
         }
         if (kind == CELL_REGISTRY) {
             return StepWrites.deriveRegistryFromFields(actionFields);

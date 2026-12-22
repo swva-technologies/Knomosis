@@ -1059,7 +1059,7 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         //
         // `widestFrontier` is the probe because it exists only on the
         // multiproof build and its answer is checkable: the widest
-        // adjudicable write set plus the read-only policy cell, which
+        // adjudicable write set plus the budget-policy cell, which
         // must fit the opening cap the same contract publishes.  The
         // probe buffer carries slack over the step VM's own
         // `PROBE_FIELD_BYTES` floor (160 since the Workstream SB

@@ -87,8 +87,7 @@ def tests : List TestCase :=
     }
   , { name := "buildTerminateBundle: the frontier is the step's"
     , body := do
-        -- The written cells plus the read-only budget policy,
-        -- deduplicated.  Not `writeCellsAt`'s length: a self-transfer
+        -- The action's cells plus the budget policy, deduplicated.  Not `writeCellsAt`'s length: a self-transfer
         -- writes one cell twice and opens it once, and the policy cell
         -- is on the frontier rather than beside it.
         let bundle := buildTerminateBundle exampleState exampleEntry
@@ -298,8 +297,8 @@ def tests : List TestCase :=
   , { name := "buildTerminateBundle_openedCells_tags API stable"
     , body := do
         -- The SHAPE the L1 re-derives and compares against: the
-        -- step's frontier, which is the written cells plus the
-        -- read-only budget policy, deduplicated and in path order.
+        -- step's frontier, which is the action's cells plus the
+        -- budget policy, deduplicated and in path order.
         -- Its chained predecessor stated `writeCellsAt`'s list, which
         -- names a duplicated cell twice and the policy not at all.
         let _proof : ∀ (es : ExtendedState) (entry : LogEntry) (idx : Nat),
