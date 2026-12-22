@@ -124,19 +124,14 @@ theorem uint64BE_size (n : Nat) : (uint64BE n).size = 8 := by
   rfl
 
 set_option maxHeartbeats 1000000 in
-/-- `uint64BE` is injective below `2 ^ 64`.
+/-- **`uint64BE` determines its argument modulo `2 ^ 64`.**
 
     Proof strategy: byte-equality of the two encodings yields the
     eight big-endian byte equations; rewriting shifts as division and
     the `0xFF` mask as `% 256` turns them into linear div/mod facts
-    `omega` can combine with the width bounds to conclude `n₁ = n₂`.
-
-    The bound is not decorative — `uint64BE` truncates above it
-    (`uint64BE (2 ^ 64) = uint64BE 0`), which is exactly why every
-    consumer either carries a `< 2 ^ 64` hypothesis or reads the
-    value out of a `UInt64`. -/
-theorem uint64BE_inj {n₁ n₂ : Nat} (h₁ : n₁ < 2 ^ 64) (h₂ : n₂ < 2 ^ 64)
-    (h : uint64BE n₁ = uint64BE n₂) : n₁ = n₂ := by
+    `omega` can combine. -/
+theorem uint64BE_mod {n₁ n₂ : Nat} (h : uint64BE n₁ = uint64BE n₂) :
+    n₁ % 2 ^ 64 = n₂ % 2 ^ 64 := by
   -- ByteArray → Array → List → per-byte equations.
   unfold uint64BE at h
   injection h with harr
@@ -166,9 +161,16 @@ theorem uint64BE_inj {n₁ n₂ : Nat} (h₁ : n₁ < 2 ^ 64) (h₂ : n₂ < 2 ^
              show (0xFF : Nat) = 2 ^ 8 - 1 from rfl,
              Nat.and_two_pow_sub_one_eq_mod] at m7 m6 m5 m4 m3 m2 m1 m0
   -- Stage 2: pows → numerals so `omega` sees plain div/mod facts.
-  simp only [Nat.reducePow] at m7 m6 m5 m4 m3 m2 m1 m0 h₁ h₂
-  -- Eight base-256 digit equations + the width bounds pin the value.
+  simp only [Nat.reducePow] at m7 m6 m5 m4 m3 m2 m1 m0 ⊢
   omega
+
+/-- `uint64BE` is injective below `2 ^ 64`.  It truncates above
+    (`uint64BE (2 ^ 64) = uint64BE 0`), so every consumer carries the
+    bound or reads the value out of a `UInt64`. -/
+theorem uint64BE_inj {n₁ n₂ : Nat} (h₁ : n₁ < 2 ^ 64) (h₂ : n₂ < 2 ^ 64)
+    (h : uint64BE n₁ = uint64BE n₂) : n₁ = n₂ := by
+  have := uint64BE_mod h
+  rwa [Nat.mod_eq_of_lt h₁, Nat.mod_eq_of_lt h₂] at this
 
 /-- Size of `uint256BE` is exactly 32. -/
 theorem uint256BE_size (n : Nat) : (uint256BE n).size = 32 := by

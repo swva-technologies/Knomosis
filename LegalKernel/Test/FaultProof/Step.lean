@@ -26,6 +26,7 @@ import LegalKernel.Test.Framework
 
 open LegalKernel
 open LegalKernel.FaultProof
+open LegalKernel.Runtime (hashBytes)
 open LegalKernel.Authority
 open LegalKernel.Test
 
@@ -48,7 +49,7 @@ private def someSignedAction : SignedAction :=
   { action := .transfer 1 7 8 30, signer := 7, nonce := 3, sig := ByteArray.empty }
 
 /-- The canonical step from `base`, and the state it advances to. -/
-private def firstStep : KernelStep := buildKernelStep base someSignedAction 0
+private def firstStep : KernelStep := buildKernelStep hashBytes base someSignedAction 0
 
 private def afterFirst : ExtendedState :=
   productionApplyBudget base someSignedAction 0
@@ -59,7 +60,7 @@ def tests : List TestCase :=
     , body := do
         -- The step VM's whole job, on a real step.  It is `some`, and
         -- it is the root the honest sequencer publishes.
-        match kernelStepApply firstStep with
+        match kernelStepApply hashBytes firstStep with
         | none   => assert false "the canonical step must apply"
         | some c =>
           assertEq (expected := (commitExtendedState afterFirst).toList)
@@ -74,8 +75,8 @@ def tests : List TestCase :=
         -- nonsense and check the output ignores it.
         let lying : KernelStep := { firstStep with
           postStateCommit := ByteArray.mk (Array.replicate 32 (0xEE : UInt8)) }
-        assertEq (expected := kernelStepApply firstStep |>.map ByteArray.toList)
-          (actual := kernelStepApply lying |>.map ByteArray.toList)
+        assertEq (expected := kernelStepApply hashBytes firstStep |>.map ByteArray.toList)
+          (actual := kernelStepApply hashBytes lying |>.map ByteArray.toList)
           "the claim must not influence the computed root"
     }
   , { name := "an empty opening bundle is REFUSED"
@@ -86,13 +87,13 @@ def tests : List TestCase :=
         -- byte of the wire is read.
         let empty : KernelStep := { firstStep with
           bundle := { firstStep.bundle with cells := [] } }
-        assertEq (expected := true) (actual := (kernelStepApply empty).isNone)
+        assertEq (expected := true) (actual := (kernelStepApply hashBytes empty).isNone)
           "an empty bundle must not apply"
     }
   , { name := "API stability: kernelStepApply is the verifier"
     , body := do
         let _proof : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
-            kernelStepApply (buildKernelStep es st idx)
+            kernelStepApply hashBytes (buildKernelStep hashBytes es st idx)
               = verifierPostRootMulti (commitExtendedState es) st.action
                   st.signer idx (stepMultiBundle es st) :=
           fun es st idx => kernelStepApply_canonical es st idx

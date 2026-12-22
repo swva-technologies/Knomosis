@@ -1022,121 +1022,162 @@ status: baseline
           x1.range.high.idx - x1.range.low.idx ≤ (x0.range.high.idx - x0.range.low.idx + 1) / 2
 ```
 
-## LegalKernel.FaultProof.honest_challenger_wins_against_invalid_state_root
-status: proposed
-```lean
-∀ (x0 : LegalKernel.Disputes.LogIndex → LegalKernel.FaultProof.StateCommit)
-  (x1 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
-  (x2 x3 : LegalKernel.FaultProof.GameState) (x4 : LegalKernel.FaultProof.KernelStep)
-  (x5 : LegalKernel.FaultProof.SmtMultiProof) (x6 : ByteArray)
-  (x7 : LegalKernel.FaultProof.SmtMultiProof),
-  x2.status = LegalKernel.FaultProof.GameStatus.inProgress →
-    x2.range.isSingleStep →
-      x2.pendingMidpoint = Option.none →
-        ByteArray.size x4.signedAction.sig = 65 →
-          LegalKernel.FaultProof.verifyActionProof x2.actionsRoot x2.range.low.idx
-                (LegalKernel.FaultProof.actionLeafValue x4.signedAction) x5 =
-              Bool.true →
-            x4.preStateCommit = x2.range.low.commit →
-              x4.l2LogIndex = x2.range.low.idx →
-                x2.turn = LegalKernel.FaultProof.TurnSide.sequencer →
-                  LegalKernel.FaultProof.settlementDisagreement x0 x2 →
-                    LegalKernel.FaultProof.kernelStepApply x4 = Option.some (x0 x2.range.high.idx) →
-                      LegalKernel.FaultProof.verifyStateCell LegalKernel.Runtime.hashBytes
-                            x2.range.low.commit
-                            (LegalKernel.FaultProof.CellTag.registry x4.signedAction.signer) x6 x7 =
-                          Bool.true →
-                        LegalKernel.FaultProof.signatureAdmissible x1 x2.deploymentId x4 x6 =
-                            Bool.true →
-                          LegalKernel.FaultProof.applyTransitionWith x1 x2
-                                (LegalKernel.FaultProof.GameTransition.terminateOnSingleStep x4 x5
-                                  x6 x7) =
-                              Except.ok x3 →
-                            x3.status = LegalKernel.FaultProof.GameStatus.challengerWon
-```
-
 ## LegalKernel.FaultProof.terminate_ok_requires_authentication
 status: proposed
 ```lean
-∀ {x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
-  {x1 x2 : LegalKernel.FaultProof.GameState} {x3 : LegalKernel.FaultProof.KernelStep}
-  {x4 : LegalKernel.FaultProof.SmtMultiProof} {x5 : ByteArray}
-  {x6 : LegalKernel.FaultProof.SmtMultiProof},
-  LegalKernel.FaultProof.applyTransitionWith x0 x1
-        (LegalKernel.FaultProof.GameTransition.terminateOnSingleStep x3 x4 x5 x6) =
-      Except.ok x2 →
-    ByteArray.size x3.signedAction.sig = 65 ∧
-      LegalKernel.FaultProof.verifyActionProof x1.actionsRoot x1.range.low.idx
-          (LegalKernel.FaultProof.actionLeafValue x3.signedAction) x4 =
+∀ {x0 : ByteArray → ByteArray}
+  {x1 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool}
+  {x2 x3 : LegalKernel.FaultProof.GameState} {x4 : LegalKernel.FaultProof.KernelStep}
+  {x5 : LegalKernel.FaultProof.SmtMultiProof} {x6 : ByteArray}
+  {x7 : LegalKernel.FaultProof.SmtMultiProof},
+  LegalKernel.FaultProof.applyTransitionWith x0 x1 x2
+        (LegalKernel.FaultProof.GameTransition.terminateOnSingleStep x4 x5 x6 x7) =
+      Except.ok x3 →
+    ByteArray.size x4.signedAction.sig = 65 ∧
+      LegalKernel.FaultProof.verifyActionProof x0 x2.actionsRoot x2.range.low.idx
+          (LegalKernel.FaultProof.actionLeafValue x0 x4.signedAction) x5 =
         Bool.true
+```
+
+## LegalKernel.FaultProof.honest_challenger_wins_against_invalid_state_root
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Runtime.RuntimeConfig) (x3 x4 : LegalKernel.Authority.ExtendedState)
+      (x5 : List LegalKernel.Authority.SignedAction) (x6 x7 : LegalKernel.FaultProof.GameState)
+      (x8 : LegalKernel.FaultProof.KernelStep) (x9 x10 : LegalKernel.FaultProof.SmtMultiProof)
+      (x11 : ByteArray),
+      x6.turn = LegalKernel.FaultProof.TurnSide.sequencer →
+        LegalKernel.FaultProof.inDisagreementWithTruth
+            (LegalKernel.FaultProof.truthRoot x0 x2 x3 x5) x6 →
+          x5[x6.range.low.idx]? = Option.some x8.signedAction →
+            LegalKernel.Runtime.runtimeStep x2
+                  (LegalKernel.FaultProof.truthState x2 x3 x5 x6.range.low.idx) x6.range.low.idx
+                  x8.signedAction =
+                Except.ok x4 →
+              LegalKernel.FaultProof.StateCellsWellFormed
+                  (LegalKernel.FaultProof.truthState x2 x3 x5 x6.range.low.idx) →
+                LegalKernel.FaultProof.ExtendedState.CanonicalBounds
+                    (LegalKernel.FaultProof.truthState x2 x3 x5 x6.range.low.idx) →
+                  x6.deploymentId = x2.deploymentId →
+                    LegalKernel.Bridge.CollisionFreeOn
+                        (LegalKernel.FaultProof.terminatePreimages x0
+                          (LegalKernel.FaultProof.truthState x2 x3 x5 x6.range.low.idx)
+                          x8.signedAction x8.bundle x11 x10)
+                        (LegalKernel.FaultProof.cutHash x0) →
+                      LegalKernel.FaultProof.applyTransitionWith x0 x2.verify x6
+                            (LegalKernel.FaultProof.GameTransition.terminateOnSingleStep x8 x9 x11
+                              x10) =
+                          Except.ok x7 →
+                        x7.status = LegalKernel.FaultProof.GameStatus.challengerWon
 ```
 
 ## LegalKernel.FaultProof.anchored_challenger_wins
 status: proposed
 ```lean
-∀ (x0 : LegalKernel.Disputes.LogIndex → LegalKernel.FaultProof.StateCommit)
-  (x1 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
-  (x2 x3 : LegalKernel.FaultProof.GameState) (x4 : LegalKernel.FaultProof.KernelStep)
-  (x5 x6 : LegalKernel.FaultProof.SmtMultiProof) (x7 : ByteArray)
-  (x8 : LegalKernel.FaultProof.SmtMultiProof) (x9 : UInt8) (x10 : Nat) (x11 x12 : ByteArray),
-  x2.turn = LegalKernel.FaultProof.TurnSide.sequencer →
-    LegalKernel.FaultProof.settlementDisagreement x0 x2 →
-      x10 < 2 ^ 64 →
-        x12.size = 65 →
-          LegalKernel.FaultProof.verifyActionProof x2.actionsRoot x2.range.low.idx
-                (LegalKernel.Runtime.hashBytes
-                  (LegalKernel.FaultProof.actionLeafPreimage x9 x10 x11 x12))
-                x6 =
-              Bool.true →
-            LegalKernel.Bridge.CollisionFreeOn
-                (LegalKernel.FaultProof.actionLeafPreimage
-                    (LegalKernel.FaultProof.StepVMCoherence.actionKindByte x4.signedAction.action)
-                    (UInt64.toNat x4.signedAction.signer)
-                    (LegalKernel.FaultProof.StepVMCoherence.actionFieldsForL1
-                      x4.signedAction.action)
-                    x4.signedAction.sig ::
-                  LegalKernel.FaultProof.actionLeafPreimage x9 x10 x11 x12 ::
-                    LegalKernel.Runtime.hashBytes
-                        (LegalKernel.FaultProof.actionLeafPreimage
-                          (LegalKernel.FaultProof.StepVMCoherence.actionKindByte
-                            x4.signedAction.action)
-                          (UInt64.toNat x4.signedAction.signer)
-                          (LegalKernel.FaultProof.StepVMCoherence.actionFieldsForL1
-                            x4.signedAction.action)
-                          x4.signedAction.sig) ::
-                      LegalKernel.Runtime.hashBytes
-                          (LegalKernel.FaultProof.actionLeafPreimage x9 x10 x11 x12) ::
-                        (LegalKernel.FaultProof.actionProofPreimages x2.range.low.idx
-                            (LegalKernel.Runtime.hashBytes
-                              (LegalKernel.FaultProof.actionLeafPreimage
-                                (LegalKernel.FaultProof.StepVMCoherence.actionKindByte
-                                  x4.signedAction.action)
-                                (UInt64.toNat x4.signedAction.signer)
-                                (LegalKernel.FaultProof.StepVMCoherence.actionFieldsForL1
-                                  x4.signedAction.action)
-                                x4.signedAction.sig))
-                            x5 ++
-                          LegalKernel.FaultProof.actionProofPreimages x2.range.low.idx
-                            (LegalKernel.Runtime.hashBytes
-                              (LegalKernel.FaultProof.actionLeafPreimage x9 x10 x11 x12))
-                            x6))
-                (LegalKernel.FaultProof.cutHash LegalKernel.Runtime.hashBytes) →
-              (∀ (x19 : LegalKernel.Authority.SignedAction)
-                  (x20 : LegalKernel.FaultProof.MultiBundle),
-                  LegalKernel.FaultProof.StepVMCoherence.actionKindByte x19.action = x9 →
-                    UInt64.toNat x19.signer = x10 →
-                      LegalKernel.FaultProof.StepVMCoherence.actionFieldsForL1 x19.action = x11 →
-                        x19.sig = x12 →
-                          ∀ (x25 : LegalKernel.FaultProof.StateCommit),
-                            LegalKernel.FaultProof.verifierPostRootMulti x2.range.low.commit
-                                  x19.action x19.signer x2.range.low.idx x20 =
-                                Option.some x25 →
-                              x25 = x0 x2.range.high.idx) →
-                LegalKernel.FaultProof.signatureAdmissible x1 x2.deploymentId x4 x7 = Bool.true →
-                  LegalKernel.FaultProof.applyTransitionWith x1 x2
-                        (LegalKernel.FaultProof.GameTransition.terminateOnSingleStep x4 x5 x7 x8) =
-                      Except.ok x3 →
-                    x3.status = LegalKernel.FaultProof.GameStatus.challengerWon
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Runtime.RuntimeConfig) (x3 x4 : LegalKernel.Authority.ExtendedState)
+      (x5 : List LegalKernel.Authority.SignedAction) (x6 x7 : LegalKernel.FaultProof.GameState)
+      (x8 : LegalKernel.FaultProof.KernelStep) (x9 x10 x11 : LegalKernel.FaultProof.SmtMultiProof)
+      (x12 : ByteArray) (x13 : LegalKernel.Authority.SignedAction),
+      x6.turn = LegalKernel.FaultProof.TurnSide.sequencer →
+        LegalKernel.FaultProof.inDisagreementWithTruth
+            (LegalKernel.FaultProof.truthRoot x0 x2 x3 x5) x6 →
+          x5[x6.range.low.idx]? = Option.some x13 →
+            ByteArray.size x13.sig = 65 →
+              LegalKernel.FaultProof.verifyActionProof x0 x6.actionsRoot x6.range.low.idx
+                    (LegalKernel.FaultProof.actionLeafValue x0 x13) x10 =
+                  Bool.true →
+                LegalKernel.Runtime.runtimeStep x2
+                      (LegalKernel.FaultProof.truthState x2 x3 x5 x6.range.low.idx) x6.range.low.idx
+                      x13 =
+                    Except.ok x4 →
+                  LegalKernel.FaultProof.StateCellsWellFormed
+                      (LegalKernel.FaultProof.truthState x2 x3 x5 x6.range.low.idx) →
+                    LegalKernel.FaultProof.ExtendedState.CanonicalBounds
+                        (LegalKernel.FaultProof.truthState x2 x3 x5 x6.range.low.idx) →
+                      x6.deploymentId = x2.deploymentId →
+                        LegalKernel.Bridge.CollisionFreeOn
+                            (LegalKernel.FaultProof.actionBindingPreimages x0 x6.range.low.idx
+                              x8.signedAction x13 x9 x10)
+                            (LegalKernel.FaultProof.cutHash x0) →
+                          LegalKernel.Bridge.CollisionFreeOn
+                              (LegalKernel.FaultProof.terminatePreimages x0
+                                (LegalKernel.FaultProof.truthState x2 x3 x5 x6.range.low.idx) x13
+                                x8.bundle x12 x11)
+                              (LegalKernel.FaultProof.cutHash x0) →
+                            LegalKernel.FaultProof.applyTransitionWith x0 x2.verify x6
+                                  (LegalKernel.FaultProof.GameTransition.terminateOnSingleStep x8 x9
+                                    x12 x11) =
+                                Except.ok x7 →
+                              x7.status = LegalKernel.FaultProof.GameStatus.challengerWon
+```
+
+## LegalKernel.FaultProof.honest_sequencer_wins
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Runtime.RuntimeConfig) (x3 x4 : LegalKernel.Authority.ExtendedState)
+      (x5 : List LegalKernel.Authority.SignedAction) (x6 : LegalKernel.FaultProof.GameState)
+      (x7 : LegalKernel.Authority.SignedAction) (x8 : LegalKernel.FaultProof.SmtMultiProof),
+      x6.status = LegalKernel.FaultProof.GameStatus.inProgress →
+        x6.range.isSingleStep →
+          x6.pendingMidpoint = Option.none →
+            x6.turn = LegalKernel.FaultProof.TurnSide.sequencer →
+              x6.range.low.commit = LegalKernel.FaultProof.truthRoot x0 x2 x3 x5 x6.range.low.idx →
+                x6.range.high.commit =
+                    LegalKernel.FaultProof.truthRoot x0 x2 x3 x5 x6.range.high.idx →
+                  x5[x6.range.low.idx]? = Option.some x7 →
+                    ByteArray.size x7.sig = 65 →
+                      LegalKernel.FaultProof.verifyActionProof x0 x6.actionsRoot x6.range.low.idx
+                            (LegalKernel.FaultProof.actionLeafValue x0 x7) x8 =
+                          Bool.true →
+                        LegalKernel.FaultProof.FaultProofAdjudicable x7.action = Bool.true →
+                          LegalKernel.Runtime.runtimeStep x2
+                                (LegalKernel.FaultProof.truthState x2 x3 x5 x6.range.low.idx)
+                                x6.range.low.idx x7 =
+                              Except.ok x4 →
+                            LegalKernel.FaultProof.StateCellsWellFormed
+                                (LegalKernel.FaultProof.truthState x2 x3 x5 x6.range.low.idx) →
+                              LegalKernel.FaultProof.ExtendedState.CanonicalBounds
+                                  (LegalKernel.FaultProof.truthState x2 x3 x5 x6.range.low.idx) →
+                                x6.deploymentId = x2.deploymentId →
+                                  LegalKernel.Bridge.CollisionFreeOn
+                                      (List.map LegalKernel.FaultProof.cellKeyPreimage
+                                        (LegalKernel.FaultProof.stepCells
+                                          (LegalKernel.FaultProof.truthState x2 x3 x5
+                                            x6.range.low.idx)
+                                          x7
+                                          (LegalKernel.FaultProof.truthState x2 x3 x5
+                                                x6.range.low.idx).bridge.nextWdId))
+                                      x0 →
+                                    LegalKernel.FaultProof.applyTransitionWith x0 x2.verify x6
+                                        (LegalKernel.FaultProof.GameTransition.terminateOnSingleStep
+                                          (LegalKernel.FaultProof.buildKernelStep x0
+                                            (LegalKernel.FaultProof.truthState x2 x3 x5
+                                              x6.range.low.idx)
+                                            x7 x6.range.low.idx)
+                                          x8
+                                          (LegalKernel.FaultProof.getCellValue
+                                            (LegalKernel.FaultProof.truthState x2 x3 x5
+                                              x6.range.low.idx)
+                                            (LegalKernel.FaultProof.CellTag.registry x7.signer))
+                                          (LegalKernel.FaultProof.proveStateCells x0
+                                            (LegalKernel.FaultProof.truthState x2 x3 x5
+                                              x6.range.low.idx)
+                                            [LegalKernel.FaultProof.CellTag.registry x7.signer])) =
+                                      Except.ok
+                                        { sequencer := x6.sequencer, challenger := x6.challenger,
+                                          range := x6.range, pendingMidpoint := x6.pendingMidpoint,
+                                          depth := x6.depth, turn := x6.turn,
+                                          sequencerBond := x6.sequencerBond,
+                                          challengerBond := x6.challengerBond,
+                                          status := LegalKernel.FaultProof.GameStatus.sequencerWon,
+                                          deploymentId := x6.deploymentId,
+                                          actionsRoot := x6.actionsRoot }
 ```
 
 ## LegalKernel.impl_refines_spec

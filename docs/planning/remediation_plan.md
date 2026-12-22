@@ -778,7 +778,7 @@ fallback is weaker only in proof elegance, not in the statement.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
-| GM.3 | M | VS.6, VS.8, RX.2 | Restate the terminal arm as two corollaries over `kernelStepApply` (`Step.lean:118`): an accepted terminate yields `truth (idx + 1)`, and an honest responder always has an accepting bundle for an adjudicable action. `honest_challenger_wins_against_invalid_state_root` (`Settlement.lean:257`) and `anchored_challenger_wins` (`Settlement.lean:420`) lose `h_truthful`; `truth` is fixed to `commitExtendedState ∘ runtimeReplay cfg genesis` rather than an arbitrary function | Neither theorem has a soundness hypothesis; both have witnesses |
+| GM.3 | M | VS.6, VS.8, RX.2 | Done (2026-12-22). `kernelStepApply_eq_truthRoot`: an accepted step lands on the true root, whatever its bundle. `honest_challenger_wins_against_invalid_state_root` and `anchored_challenger_wins` have no assumption about the verifier; `honest_sequencer_wins` is new. Truth is `truthRoot`: every entry runs at its own index and a refused one is a no-op, which is the replay on a log the runtime wrote (`truthState_eq_runtimeReplay`). `actionFieldsForL1_injective` recovers the action from the batch leaf. Found and fixed REM-04: the game ran the disputed step one index late | Headlines, witnessed on a three-transfer dispute (`Meta/HashWitnesses.lean`) |
 
 ---
 

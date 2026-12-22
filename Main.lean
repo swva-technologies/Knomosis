@@ -529,7 +529,7 @@ def cmdExportBatch (logPath : System.FilePath) (prevEndStr endStr : String)
     IO.println
       (LegalKernel.FaultProof.TerminateBundle.formatBatchExportJson prevEnd endIdx
         (LegalKernel.FaultProof.commitExtendedState postState)
-        (LegalKernel.FaultProof.actionsRoot prevEnd ((entries.take endIdx).drop prevEnd)))
+        (LegalKernel.FaultProof.actionsRoot LegalKernel.Runtime.hashBytes prevEnd ((entries.take endIdx).drop prevEnd)))
     return 0
 where
   /-- The exit for bounds that are not numbers. -/

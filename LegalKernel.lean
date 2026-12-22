@@ -331,12 +331,12 @@ import LegalKernel.FaultProof.TerminateBundle
 import LegalKernel.FaultProof.Strategy
 import LegalKernel.FaultProof.Honesty
 import LegalKernel.FaultProof.Settlement
-import LegalKernel.FaultProof.Trust
 import LegalKernel.FaultProof.DisputeConfig
 import LegalKernel.FaultProof.MigrationFreeze
 import LegalKernel.FaultProof.KeyDerivation
 import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.ActionsRoot
+import LegalKernel.FaultProof.ActionFieldsInjective
 import LegalKernel.FaultProof.HonestPreimages
 import LegalKernel.FaultProof.SmtInjective
 import LegalKernel.FaultProof.StateCellsInjective

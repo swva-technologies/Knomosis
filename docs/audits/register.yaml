@@ -857,7 +857,7 @@
     - decl: verifierPostRootMulti_sound
     - decl: verifierPostRootMulti_complete
     - decl: verifierPostRootMulti_eq_none_iff
-    - note: "Whatever bundle is submitted, an accepted one returns the true post-root; discharging the settlement theorems' hypothesis with it is GM.3 (DEBT-witness-GM.3)"
+    - note: "Whatever bundle is submitted, an accepted one returns the true post-root; the settlement theorems use it instead of assuming it (GM.3)"
 
 - id: A22-20
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1498,10 +1498,9 @@
   source: CLAUDE.md#type-level-design-properties
   title: "3 headline(s) owe a non-vacuity witness to GM.3"
   severity: medium
-  status: open
+  status: closed
   owner: GM.3
   evidence:
-    - decl: honest_challenger_wins_against_invalid_state_root
-    - decl: terminate_ok_requires_authentication
-    - decl: anchored_challenger_wins
-    - note: "Witness blocked until GM.3: GM.3 restates the terminal arm over kernelStepApply; a terminated game with an accepting bundle is its witness"
+    - decl: honest_challenger_wins_against_invalid_state_root_witness
+    - decl: terminate_ok_requires_authentication_witness
+    - decl: anchored_challenger_wins_witness

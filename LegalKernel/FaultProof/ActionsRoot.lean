@@ -53,6 +53,8 @@ open LegalKernel.Runtime
 open LegalKernel.Authority
 open LegalKernel.Encoding
 
+variable {H : ByteArray → ByteArray}
+
 /-! ## Key derivation -/
 
 /-- Domain-separation tag for batch action keys.  Hashing the tagged
@@ -66,21 +68,21 @@ def actionKeyDomain : ByteArray :=
 /-- The SMT key of log index `n` inside a batch's actions root:
     `hashBytes (actionKeyDomain ++ uint64BE n)` — the `smtCellKey`
     recipe over the absolute log index. -/
-def actionKey (n : Nat) : ByteArray :=
-  LegalKernel.Runtime.hashBytes (actionKeyDomain ++ StepVMCoherence.uint64BE n)
+def actionKey (H : ByteArray → ByteArray) (n : Nat) : ByteArray :=
+  H (actionKeyDomain ++ StepVMCoherence.uint64BE n)
 
 /-- The pre-image `actionKey` hashes; named so collision-freeness
     hypotheses can list it. -/
 def actionKeyPreimage (n : Nat) : ByteArray :=
   actionKeyDomain ++ StepVMCoherence.uint64BE n
 
-/-- `actionKey` is `hashBytes` of its pre-image. -/
+/-- `actionKey` is the hash of its pre-image. -/
 theorem actionKey_eq_hash_preimage (n : Nat) :
-    actionKey n = LegalKernel.Runtime.hashBytes (actionKeyPreimage n) := rfl
+    actionKey H n = H (actionKeyPreimage n) := rfl
 
 /-- Action keys are exactly 32 bytes. -/
-theorem actionKey_size (n : Nat) : (actionKey n).size = 32 :=
-  LegalKernel.Runtime.hashBytes_size _
+theorem actionKey_size (hH : Bridge.Hash32 H) (n : Nat) : (actionKey H n).size = 32 :=
+  hH _
 
 /-! ## Leaf values -/
 
@@ -95,15 +97,15 @@ def actionLeafPreimage (kind : UInt8) (signer : Nat)
 
 /-- The 32-byte leaf commit of a signed action: `hashBytes` over
     `actionLeafPreimage` of its L1 field layout plus its signature. -/
-def actionLeafValue (st : SignedAction) : ByteArray :=
-  LegalKernel.Runtime.hashBytes
+def actionLeafValue (H : ByteArray → ByteArray) (st : SignedAction) : ByteArray :=
+  H
     (actionLeafPreimage (StepVMCoherence.actionKindByte st.action)
       st.signer.toNat (StepVMCoherence.actionFieldsForL1 st.action) st.sig)
 
 /-- Leaf commits are exactly 32 bytes. -/
-theorem actionLeafValue_size (st : SignedAction) :
-    (actionLeafValue st).size = 32 :=
-  LegalKernel.Runtime.hashBytes_size _
+theorem actionLeafValue_size (hH : Bridge.Hash32 H) (st : SignedAction) :
+    (actionLeafValue H st).size = 32 :=
+  hH _
 
 /-! ## The batch entry list and its root -/
 
@@ -112,49 +114,52 @@ theorem actionLeafValue_size (st : SignedAction) :
     and valued at that entry's leaf commit.  The caller passes the
     batch SLICE of the log (`entries[prevEnd..end)` in submission
     terms), not the whole log. -/
-def batchActionEntries : Nat → List Runtime.LogEntry → SmtEntries
+def batchActionEntries (H : ByteArray → ByteArray) : Nat → List Runtime.LogEntry → SmtEntries
   | _, [] => []
   | first, e :: rest =>
-    (actionKey first, actionLeafValue e.signedAction)
-      :: batchActionEntries (first + 1) rest
+    (actionKey H first, actionLeafValue H e.signedAction)
+      :: batchActionEntries H (first + 1) rest
 
 /-- The batch's actions root: the canonical cell-SMT root of its
     entry list at full depth.  This is the 32-byte word
     `submitStateRoot` folds into the chain in place of the retired
     per-action commit. -/
-def actionsRoot (first : Nat) (entries : List Runtime.LogEntry) : ByteArray :=
-  smtRoot hashBytes smtDepth (batchActionEntries first entries)
+def actionsRoot (H : ByteArray → ByteArray) (first : Nat)
+    (entries : List Runtime.LogEntry) : ByteArray :=
+  smtRoot H smtDepth (batchActionEntries H first entries)
 
 /-- The actions root is always 32 bytes. -/
-theorem actionsRoot_size (first : Nat) (entries : List Runtime.LogEntry) :
-    (actionsRoot first entries).size = 32 :=
-  smtRoot_size hashBytes_size _ _
+theorem actionsRoot_size (hH : Bridge.Hash32 H) (first : Nat) (entries : List Runtime.LogEntry) :
+    (actionsRoot H first entries).size = 32 :=
+  smtRoot_size hH _ _
 
 /-! ## Proof construction and verification -/
 
 /-- An action opened at a log index: its key and its leaf commit's
     digest.  Always present: every index inside a batch carries exactly
     one action. -/
-def openedAction (n : Nat) (commit : ByteArray) : OpenedCell :=
-  (actionKey n, some (hashBytes commit))
+def openedAction (H : ByteArray → ByteArray) (n : Nat) (commit : ByteArray) : OpenedCell :=
+  (actionKey H n, some (H commit))
 
 /-- The inclusion proof for absolute log index `n` against the batch
     starting at `first`. -/
-def buildActionProof (first : Nat) (entries : List Runtime.LogEntry) (n : Nat) :
+def buildActionProof (H : ByteArray → ByteArray) (first : Nat) (entries : List Runtime.LogEntry)
+    (n : Nat) :
     SmtMultiProof :=
-  proveCells hashBytes (batchActionEntries first entries)
-    [(actionKey n, entries[n - first]?.map (fun e => hashBytes (actionLeafValue e.signedAction)))]
+  proveCells H (batchActionEntries H first entries)
+    [(actionKey H n, entries[n - first]?.map (fun e => H (actionLeafValue H e.signedAction)))]
 
 /-- Verify an inclusion proof: does `commit` open at log index `n`
     against `root`? -/
-def verifyActionProof (root : ByteArray) (n : Nat) (commit : ByteArray)
+def verifyActionProof (H : ByteArray → ByteArray) (root : ByteArray) (n : Nat) (commit : ByteArray)
     (proof : SmtMultiProof) : Bool :=
-  proof.root hashBytes true [openedAction n commit] == some root
+  proof.root H true [openedAction H n commit] == some root
 
 /-- The pre-images `verifyActionProof` hashes. -/
-def actionProofPreimages (n : Nat) (commit : ByteArray) (proof : SmtMultiProof) :
+def actionProofPreimages (H : ByteArray → ByteArray) (n : Nat) (commit : ByteArray)
+    (proof : SmtMultiProof) :
     List ByteArray :=
-  proof.preimages hashBytes [openedAction n commit]
+  proof.preimages H [openedAction H n commit]
 
 /-! ## Key distinctness
 
@@ -202,8 +207,8 @@ theorem actionKey_ne_of_ne {n₁ n₂ : Nat}
     (h₁ : n₁ < 2 ^ 64) (h₂ : n₂ < 2 ^ 64) (h_ne : n₁ ≠ n₂)
     (h_cf : Bridge.CollisionFreeOn
       [actionKeyPreimage n₁, actionKeyPreimage n₂]
-      LegalKernel.Runtime.hashBytes) :
-    actionKey n₁ ≠ actionKey n₂ := by
+      H) :
+    actionKey H n₁ ≠ actionKey H n₂ := by
   intro h_eq
   exact h_ne (actionKeyPreimage_inj h₁ h₂
     (h_cf.apply (by simp) (by simp) h_eq))
@@ -213,8 +218,8 @@ theorem actionKey_ne_of_ne {n₁ n₂ : Nat}
 theorem key_of_mem_batchActionEntries
     (first : Nat) (entries : List Runtime.LogEntry)
     (p : ByteArray × ByteArray)
-    (h : p ∈ batchActionEntries first entries) :
-    ∃ n, first ≤ n ∧ n < first + entries.length ∧ p.1 = actionKey n := by
+    (h : p ∈ batchActionEntries H first entries) :
+    ∃ n, first ≤ n ∧ n < first + entries.length ∧ p.1 = actionKey H n := by
   induction entries generalizing first with
   | nil => cases h
   | cons e rest ih =>
@@ -225,13 +230,13 @@ theorem key_of_mem_batchActionEntries
       exact ⟨n, by omega, by simp; omega, h_key⟩
 
 /-- Every entry key is 32 bytes (it is a `hashBytes` output). -/
-theorem batchActionEntries_keys_size
+theorem batchActionEntries_keys_size (hH : Bridge.Hash32 H)
     (first : Nat) (entries : List Runtime.LogEntry) :
-    ∀ p ∈ batchActionEntries first entries, p.1.size = 32 := by
+    ∀ p ∈ batchActionEntries H first entries, p.1.size = 32 := by
   intro p hp
   obtain ⟨n, -, -, h_key⟩ := key_of_mem_batchActionEntries first entries p hp
   rw [h_key]
-  exact actionKey_size n
+  exact actionKey_size hH n
 
 /-- The batch's entry keys are pairwise distinct, given the index
     range fits in 64 bits and collision-freeness over the batch's key
@@ -241,8 +246,8 @@ theorem batchActionEntries_keys_pairwise_ne
     (h_range : first + entries.length ≤ 2 ^ 64)
     (h_cf : Bridge.CollisionFreeOn
       (batchKeyPreimages first entries.length)
-      LegalKernel.Runtime.hashBytes) :
-    (batchActionEntries first entries).Pairwise (fun a b => a.1 ≠ b.1) := by
+      H) :
+    (batchActionEntries H first entries).Pairwise (fun a b => a.1 ≠ b.1) := by
   induction entries generalizing first with
   | nil => exact List.Pairwise.nil
   | cons e rest ih =>
@@ -261,7 +266,7 @@ theorem batchActionEntries_keys_pairwise_ne
         actionKeyPreimage_mem_batchKeyPreimages _ _ _ (by omega) (by omega)
       have h_pair_cf : Bridge.CollisionFreeOn
           [actionKeyPreimage first, actionKeyPreimage n]
-          LegalKernel.Runtime.hashBytes := by
+          H := by
         intro x hx y hy h_hash
         have hx' : x ∈ batchKeyPreimages first (rest.length + 1) := by
           rcases List.mem_cons.mp hx with rfl | hx1
@@ -287,15 +292,15 @@ theorem batchActionEntries_keys_pairwise_ne
 
 /-- The `BitsDistinctBelow` hypothesis for a batch, discharged from
     the range bound and pre-image collision-freeness. -/
-theorem batchActionEntries_bitsDistinct
+theorem batchActionEntries_bitsDistinct (hH : Bridge.Hash32 H)
     (first : Nat) (entries : List Runtime.LogEntry)
     (h_range : first + entries.length ≤ 2 ^ 64)
     (h_cf : Bridge.CollisionFreeOn
       (batchKeyPreimages first entries.length)
-      LegalKernel.Runtime.hashBytes) :
-    BitsDistinctBelow smtDepth (batchActionEntries first entries) :=
+      H) :
+    BitsDistinctBelow smtDepth (batchActionEntries H first entries) :=
   bitsDistinctBelow_of_keys_pairwise_ne
-    (batchActionEntries_keys_size first entries)
+    (batchActionEntries_keys_size hH first entries)
     (batchActionEntries_keys_pairwise_ne first entries h_range h_cf)
 
 /-! ## Completeness -/
@@ -304,8 +309,8 @@ theorem batchActionEntries_bitsDistinct
 theorem mem_batchActionEntries
     (first : Nat) (entries : List Runtime.LogEntry)
     (i : Nat) (e : Runtime.LogEntry) (h : entries[i]? = some e) :
-    (actionKey (first + i), actionLeafValue e.signedAction)
-      ∈ batchActionEntries first entries := by
+    (actionKey H (first + i), actionLeafValue H e.signedAction)
+      ∈ batchActionEntries H first entries := by
   induction entries generalizing first i with
   | nil => simp at h
   | cons hd rest ih =>
@@ -325,45 +330,45 @@ theorem mem_batchActionEntries
 /-- **Completeness.**  The proof built for an in-batch action verifies
     against the batch's published root. -/
 @[api]
-theorem verifyActionProof_buildActionProof
+theorem verifyActionProof_buildActionProof (hH : Bridge.Hash32 H)
     (first : Nat) (entries : List Runtime.LogEntry)
     (i : Nat) (e : Runtime.LogEntry) (h_get : entries[i]? = some e)
     (h_range : first + entries.length ≤ 2 ^ 64)
-    (h_cf : Bridge.CollisionFreeOn (batchKeyPreimages first entries.length) hashBytes) :
-    verifyActionProof (actionsRoot first entries) (first + i) (actionLeafValue e.signedAction)
-      (buildActionProof first entries (first + i)) = true := by
-  have h_mem := mem_batchActionEntries first entries i e h_get
+    (h_cf : Bridge.CollisionFreeOn (batchKeyPreimages first entries.length) H) :
+    verifyActionProof H (actionsRoot H first entries) (first + i) (actionLeafValue H e.signedAction)
+      (buildActionProof H first entries (first + i)) = true := by
+  have h_mem := mem_batchActionEntries (H := H) first entries i e h_get
   unfold verifyActionProof buildActionProof
   rw [Nat.add_sub_cancel_left, h_get]
-  refine beq_iff_eq.mpr (SmtMultiProof.root_proveCells hashBytes_size true _
-    [openedAction (first + i) (actionLeafValue e.signedAction)] (by simp) ?_
-    (List.pairwise_singleton _ _) (batchActionEntries_bitsDistinct first entries h_range h_cf)
-    ?_ (batchActionEntries_keys_size first entries))
+  refine beq_iff_eq.mpr (SmtMultiProof.root_proveCells hH true _
+    [openedAction H (first + i) (actionLeafValue H e.signedAction)] (by simp) ?_
+    (List.pairwise_singleton _ _) (batchActionEntries_bitsDistinct hH first entries h_range h_cf)
+    ?_ (batchActionEntries_keys_size hH first entries))
   · intro o ho
     rw [List.mem_singleton.mp ho]
     exact opens_of_mem h_mem
   · intro o ho
     rw [List.mem_singleton.mp ho]
-    exact actionKey_size _
+    exact actionKey_size hH _
 
 /-! ## Soundness -/
 
 /-- **No value substitution.**  At most one commit verifies at a given
     `(root, index)` pair, whatever the root is, under collision-freeness
     over the pre-images the two proofs hash. -/
-theorem actionProof_no_value_substitution
+theorem actionProof_no_value_substitution (hH : Bridge.Hash32 H)
     (root : ByteArray) (n : Nat) (c₁ c₂ : ByteArray) (proof₁ proof₂ : SmtMultiProof)
     (h_cf : Bridge.CollisionFreeOn
-      (c₁ :: c₂ :: (actionProofPreimages n c₁ proof₁ ++ actionProofPreimages n c₂ proof₂))
-      (cutHash hashBytes))
-    (h_verify₁ : verifyActionProof root n c₁ proof₁ = true)
-    (h_verify₂ : verifyActionProof root n c₂ proof₂ = true) :
+      (c₁ :: c₂ :: (actionProofPreimages H n c₁ proof₁ ++ actionProofPreimages H n c₂ proof₂))
+      (cutHash H))
+    (h_verify₁ : verifyActionProof H root n c₁ proof₁ = true)
+    (h_verify₂ : verifyActionProof H root n c₂ proof₂ = true) :
     c₁ = c₂ := by
-  have h_size : ∀ c, ∀ o ∈ [openedAction n c], o.1.size = 32 := by
+  have h_size : ∀ c, ∀ o ∈ [openedAction H n c], o.1.size = 32 := by
     intro c o ho
     rw [List.mem_singleton.mp ho]
-    exact actionKey_size n
-  have h_hash := SmtMultiProof.opened_unique hashBytes_size
+    exact actionKey_size hH n
+  have h_hash := SmtMultiProof.opened_unique hH
     (beq_iff_eq.mp h_verify₁) (beq_iff_eq.mp h_verify₂) (h_size c₁) (h_size c₂)
     (h_cf.mono (fun _ hx => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx)))
     (List.mem_singleton.mpr rfl) (List.mem_singleton.mpr rfl)
@@ -402,49 +407,6 @@ theorem actionLeafPreimage_inj
   obtain ⟨h_f, h_sig⟩ :=
     byteArray_append_inj_left f₁ sig₁ f₂ sig₂ h_tail (by omega)
   exact ⟨h_k, h_s, h_f, h_sig⟩
-
-/-- **The authentication guarantee the terminal step rests on.**  If
-    two signed-action spellings both open at the same `(root, index)`
-    — each as the hash of its packed leaf pre-image — then they are
-    the SAME spelling: same kind, same signer, same L1 fields, same
-    signature.
-
-    A responding party therefore cannot settle a game by substituting
-    a different action (or a different signature) than the one the
-    batch committed at the disputed index.  Composes
-    `actionProof_no_value_substitution` (one commit per `(root, n)`)
-    with collision-freeness (one pre-image per commit) and
-    `actionLeafPreimage_inj` (one spelling per pre-image). -/
-theorem actionProof_binds_action
-    (root : ByteArray) (n : Nat)
-    {k₁ k₂ : UInt8} {s₁ s₂ : Nat} {f₁ f₂ sig₁ sig₂ : ByteArray}
-    (h_s₁ : s₁ < 2 ^ 64) (h_s₂ : s₂ < 2 ^ 64)
-    (h_sig₁ : sig₁.size = 65) (h_sig₂ : sig₂.size = 65)
-    (proof₁ proof₂ : SmtMultiProof)
-    (h_cf : Bridge.CollisionFreeOn
-      (actionLeafPreimage k₁ s₁ f₁ sig₁ :: actionLeafPreimage k₂ s₂ f₂ sig₂ ::
-        hashBytes (actionLeafPreimage k₁ s₁ f₁ sig₁) ::
-        hashBytes (actionLeafPreimage k₂ s₂ f₂ sig₂) ::
-        (actionProofPreimages n (hashBytes (actionLeafPreimage k₁ s₁ f₁ sig₁)) proof₁ ++
-          actionProofPreimages n (hashBytes (actionLeafPreimage k₂ s₂ f₂ sig₂)) proof₂))
-      (cutHash hashBytes))
-    (h_verify₁ : verifyActionProof root n
-      (LegalKernel.Runtime.hashBytes (actionLeafPreimage k₁ s₁ f₁ sig₁))
-      proof₁ = true)
-    (h_verify₂ : verifyActionProof root n
-      (LegalKernel.Runtime.hashBytes (actionLeafPreimage k₂ s₂ f₂ sig₂))
-      proof₂ = true) :
-    k₁ = k₂ ∧ s₁ = s₂ ∧ f₁ = f₂ ∧ sig₁ = sig₂ := by
-  have h_commit_eq :
-      LegalKernel.Runtime.hashBytes (actionLeafPreimage k₁ s₁ f₁ sig₁) =
-      LegalKernel.Runtime.hashBytes (actionLeafPreimage k₂ s₂ f₂ sig₂) :=
-    actionProof_no_value_substitution root n _ _ proof₁ proof₂
-      (h_cf.mono (fun _ hz => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hz)))
-      h_verify₁ h_verify₂
-  have h_pre_eq :
-      actionLeafPreimage k₁ s₁ f₁ sig₁ = actionLeafPreimage k₂ s₂ f₂ sig₂ :=
-    hash_inj_of_cutHash h_cf (by simp) (by simp) h_commit_eq
-  exact actionLeafPreimage_inj h_s₁ h_s₂ h_sig₁ h_sig₂ h_pre_eq
 
 /-! ## The batch chain -/
 

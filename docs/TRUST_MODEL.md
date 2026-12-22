@@ -64,8 +64,7 @@ same discipline.
 | You trust | Why, today | Removed by |
 |---|---|---|
 | **That the first challenger is honest** | The dispute game is single-challenger: one game per root.  A spoiler can open the game on a false root and play it badly, locking out an honest challenger.  Until DG ships, one honest observer is not enough. | DG.5 (permanent attack suite over the all-vs-all protocol: spoiler, Sybil rivals, staller) |
-| **That the dispute game inherits the verifier's soundness** | The one-step verifier is proved sound, complete and exact about its refusals (`verifierPostRootMulti_sound`, `_complete`, `_eq_none_iff`), but `anchored_challenger_wins` still takes the verifier's truthfulness as the hypothesis `h_truthful` instead of using that proof. | GM.3 |
-| **That every admitted action was admissible** | Terminate adjudicates execution, not admission: an inadmissible action in a committed batch is not adjudicated as a no-op on L1. | AD (a user-signed `mint` in a committed batch adjudicates as a no-op on all three stacks) |
+| **That every admitted action was admissible** | Terminate adjudicates execution, not admission: an inadmissible action in a committed batch is not adjudicated as a no-op on L1.  The settlement theorems (`anchored_challenger_wins`, `honest_sequencer_wins`) therefore assume the disputed entry was admitted (`h_admitted`). | AD (a user-signed `mint` in a committed batch adjudicates as a no-op on all three stacks) |
 
 ## Code and mirrors
 

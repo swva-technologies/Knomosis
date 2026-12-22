@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "a64ae24fefb4d117a8d3e89b209a222194b6153f1af4762292429d641ea64e1d"
+    "source_digest": "79fe64f9bdb8ed30252a204e0568e02bdf92bcc366275ae95edbac16030bb386"
   },
   "summary": {
-    "module_count": 384,
-    "declaration_count": 6212
+    "module_count": 383,
+    "declaration_count": 6246
   },
   "modules": [
     {
@@ -15100,7 +15100,8 @@
           "line": 198,
           "called": [
             "DisputeStatus",
-            "EvidenceVerdict"
+            "EvidenceVerdict",
+            "outcome"
           ]
         },
         {
@@ -15122,7 +15123,8 @@
           "line": 250,
           "called": [
             "EvidenceVerdict",
-            "applyWithdraw"
+            "applyWithdraw",
+            "outcome"
           ]
         },
         {
@@ -15740,7 +15742,8 @@
             "ActorId",
             "EvidenceVerdict",
             "LogIndex",
-            "Signature"
+            "Signature",
+            "outcome"
           ]
         },
         {
@@ -15765,7 +15768,8 @@
           "name": "DisputeStatus",
           "line": 286,
           "called": [
-            "EvidenceVerdict"
+            "EvidenceVerdict",
+            "outcome"
           ]
         },
         {
@@ -17416,7 +17420,8 @@
             "Signature",
             "Stream",
             "Verdict",
-            "actorsStrictlyAscending"
+            "actorsStrictlyAscending",
+            "outcome"
           ]
         },
         {
@@ -17485,6 +17490,7 @@
             "list_roundtrip_bounded",
             "mk",
             "nat_roundtrip",
+            "outcome",
             "signature_elem_roundtripIn"
           ]
         },
@@ -21083,9 +21089,188 @@
       ]
     },
     {
+      "module": "LegalKernel.FaultProof.ActionFieldsInjective",
+      "path": "LegalKernel/FaultProof/ActionFieldsInjective.lean",
+      "declaration_count": 14,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 23,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "FaultProof",
+          "line": 24,
+          "called": [
+            "H",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "StepVMCoherence"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "uint256BE_limbs",
+          "line": 32,
+          "called": [
+            "uint256BE",
+            "uint64BE"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "uint256BE_inj",
+          "line": 38,
+          "called": [
+            "byteArray_append_inj_left",
+            "uint256BE",
+            "uint256BE_limbs",
+            "uint64BE_mod",
+            "uint64BE_size"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "peel_id",
+          "line": 52,
+          "called": [
+            "byteArray_append_inj_left",
+            "uint64BE",
+            "uint64BE_inj",
+            "uint64BE_size"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "peel_nat",
+          "line": 58,
+          "called": [
+            "byteArray_append_inj_left",
+            "uint64BE",
+            "uint64BE_inj",
+            "uint64BE_size"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "last_nat",
+          "line": 64,
+          "called": [
+            "uint64BE",
+            "uint64BE_inj"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "peel_amount",
+          "line": 68,
+          "called": [
+            "byteArray_append_inj_left",
+            "uint256BE",
+            "uint256BE_inj",
+            "uint256BE_size"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "peel_encoded",
+          "line": 74,
+          "called": [
+            "Encodable",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "stream_of_bytes",
+          "line": 84,
+          "called": [
+            "Stream"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "bytes_append",
+          "line": 89,
+          "called": [
+            "Stream",
+            "uint256BE",
+            "uint64BE"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "actionFieldsForL1_injective",
+          "line": 99,
+          "called": [
+            "Action",
+            "Action.fieldsBounded",
+            "actionFieldsForL1",
+            "actionKindByte",
+            "byteArray_encode_injective",
+            "byteArray_roundtrip",
+            "bytes_append",
+            "dispute_encode_injective",
+            "last_nat",
+            "localPolicy_encode_injective",
+            "nat_encode_injective",
+            "nat_roundtrip",
+            "peel_amount",
+            "peel_encoded",
+            "peel_id",
+            "peel_nat",
+            "stream_of_bytes",
+            "uint256BE_inj",
+            "uint64BE_inj",
+            "verdict_encode_injective"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "actionBindingPreimages",
+          "line": 141,
+          "called": [
+            "H",
+            "SignedAction",
+            "SmtMultiProof",
+            "actionFieldsForL1",
+            "actionKindByte",
+            "actionLeafPreimage",
+            "actionLeafValue",
+            "actionProofPreimages"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "actionProof_binds_action",
+          "line": 155,
+          "called": [
+            "Action.fieldsBounded",
+            "CollisionFreeOn",
+            "FaultProof",
+            "H",
+            "Hash32",
+            "LegalKernel",
+            "SignedAction",
+            "SmtMultiProof",
+            "actionBindingPreimages",
+            "actionFieldsForL1_injective",
+            "actionLeafPreimage_inj",
+            "actionLeafValue",
+            "actionProof_no_value_substitution",
+            "cutHash",
+            "hash_inj_of_cutHash",
+            "verifyActionProof"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.FaultProof.ActionsRoot",
       "path": "LegalKernel/FaultProof/ActionsRoot.lean",
-      "declaration_count": 32,
+      "declaration_count": 31,
       "declarations": [
         {
           "kind": "namespace",
@@ -21098,6 +21283,7 @@
           "name": "FaultProof",
           "line": 49,
           "called": [
+            "H",
             "LegalKernel.Authority",
             "LegalKernel.Runtime"
           ]
@@ -21105,21 +21291,22 @@
         {
           "kind": "def",
           "name": "actionKeyDomain",
-          "line": 62,
+          "line": 64,
           "called": []
         },
         {
           "kind": "def",
           "name": "actionKey",
-          "line": 68,
+          "line": 70,
           "called": [
+            "H",
             "actionKeyDomain"
           ]
         },
         {
           "kind": "def",
           "name": "actionKeyPreimage",
-          "line": 73,
+          "line": 75,
           "called": [
             "actionKeyDomain"
           ]
@@ -21127,8 +21314,9 @@
         {
           "kind": "theorem",
           "name": "actionKey_eq_hash_preimage",
-          "line": 77,
+          "line": 79,
           "called": [
+            "H",
             "actionKey",
             "actionKeyPreimage"
           ]
@@ -21136,15 +21324,16 @@
         {
           "kind": "theorem",
           "name": "actionKey_size",
-          "line": 81,
+          "line": 83,
           "called": [
+            "H",
             "actionKey"
           ]
         },
         {
           "kind": "def",
           "name": "actionLeafPreimage",
-          "line": 91,
+          "line": 93,
           "called": [
             "fields"
           ]
@@ -21152,8 +21341,9 @@
         {
           "kind": "def",
           "name": "actionLeafValue",
-          "line": 97,
+          "line": 99,
           "called": [
+            "H",
             "SignedAction",
             "actionLeafPreimage"
           ]
@@ -21161,8 +21351,9 @@
         {
           "kind": "theorem",
           "name": "actionLeafValue_size",
-          "line": 103,
+          "line": 105,
           "called": [
+            "H",
             "SignedAction",
             "actionLeafValue"
           ]
@@ -21170,8 +21361,9 @@
         {
           "kind": "def",
           "name": "batchActionEntries",
-          "line": 114,
+          "line": 116,
           "called": [
+            "H",
             "SmtEntries",
             "actionKey",
             "actionLeafValue"
@@ -21180,11 +21372,11 @@
         {
           "kind": "def",
           "name": "actionsRoot",
-          "line": 124,
+          "line": 126,
           "called": [
+            "H",
             "batchActionEntries",
             "entries",
-            "hashBytes",
             "smtDepth",
             "smtRoot"
           ]
@@ -21192,62 +21384,62 @@
         {
           "kind": "theorem",
           "name": "actionsRoot_size",
-          "line": 128,
+          "line": 131,
           "called": [
+            "H",
             "actionsRoot",
             "entries",
-            "hashBytes_size",
             "smtRoot_size"
           ]
         },
         {
           "kind": "def",
           "name": "openedAction",
-          "line": 137,
+          "line": 140,
           "called": [
+            "H",
             "OpenedCell",
-            "actionKey",
-            "hashBytes"
+            "actionKey"
           ]
         },
         {
           "kind": "def",
           "name": "buildActionProof",
-          "line": 142,
+          "line": 145,
           "called": [
+            "H",
             "SmtMultiProof",
             "actionKey",
             "actionLeafValue",
             "batchActionEntries",
             "entries",
-            "hashBytes",
             "proveCells"
           ]
         },
         {
           "kind": "def",
           "name": "verifyActionProof",
-          "line": 149,
+          "line": 153,
           "called": [
+            "H",
             "SmtMultiProof",
-            "hashBytes",
             "openedAction"
           ]
         },
         {
           "kind": "def",
           "name": "actionProofPreimages",
-          "line": 154,
+          "line": 158,
           "called": [
+            "H",
             "SmtMultiProof",
-            "hashBytes",
             "openedAction"
           ]
         },
         {
           "kind": "def",
           "name": "batchKeyPreimages",
-          "line": 170,
+          "line": 175,
           "called": [
             "actionKeyPreimage"
           ]
@@ -21255,7 +21447,7 @@
         {
           "kind": "theorem",
           "name": "actionKeyPreimage_mem_batchKeyPreimages",
-          "line": 176,
+          "line": 181,
           "called": [
             "actionKeyPreimage",
             "batchKeyPreimages"
@@ -21264,7 +21456,7 @@
         {
           "kind": "theorem",
           "name": "actionKeyPreimage_inj",
-          "line": 189,
+          "line": 194,
           "called": [
             "actionKeyDomain",
             "actionKeyPreimage",
@@ -21274,8 +21466,9 @@
         {
           "kind": "theorem",
           "name": "actionKey_ne_of_ne",
-          "line": 200,
+          "line": 205,
           "called": [
+            "H",
             "actionKey",
             "actionKeyPreimage",
             "actionKeyPreimage_inj"
@@ -21284,8 +21477,9 @@
         {
           "kind": "theorem",
           "name": "key_of_mem_batchActionEntries",
-          "line": 212,
+          "line": 217,
           "called": [
+            "H",
             "actionKey",
             "batchActionEntries",
             "entries"
@@ -21294,8 +21488,9 @@
         {
           "kind": "theorem",
           "name": "batchActionEntries_keys_size",
-          "line": 227,
+          "line": 232,
           "called": [
+            "H",
             "actionKey_size",
             "batchActionEntries",
             "entries",
@@ -21305,8 +21500,9 @@
         {
           "kind": "theorem",
           "name": "batchActionEntries_keys_pairwise_ne",
-          "line": 238,
+          "line": 243,
           "called": [
+            "H",
             "actionKeyPreimage",
             "actionKeyPreimage_mem_batchKeyPreimages",
             "actionKey_ne_of_ne",
@@ -21319,9 +21515,10 @@
         {
           "kind": "theorem",
           "name": "batchActionEntries_bitsDistinct",
-          "line": 289,
+          "line": 294,
           "called": [
             "BitsDistinctBelow",
+            "H",
             "batchActionEntries",
             "batchActionEntries_keys_pairwise_ne",
             "batchActionEntries_keys_size",
@@ -21334,8 +21531,9 @@
         {
           "kind": "theorem",
           "name": "mem_batchActionEntries",
-          "line": 303,
+          "line": 308,
           "called": [
+            "H",
             "actionKey",
             "actionLeafValue",
             "batchActionEntries",
@@ -21345,8 +21543,9 @@
         {
           "kind": "theorem",
           "name": "verifyActionProof_buildActionProof",
-          "line": 327,
+          "line": 332,
           "called": [
+            "H",
             "SmtMultiProof.root_proveCells",
             "actionKey_size",
             "actionLeafValue",
@@ -21356,8 +21555,6 @@
             "batchKeyPreimages",
             "buildActionProof",
             "entries",
-            "hashBytes",
-            "hashBytes_size",
             "mem_batchActionEntries",
             "openedAction",
             "opens_of_mem",
@@ -21367,15 +21564,14 @@
         {
           "kind": "theorem",
           "name": "actionProof_no_value_substitution",
-          "line": 353,
+          "line": 358,
           "called": [
+            "H",
             "SmtMultiProof",
             "SmtMultiProof.opened_unique",
             "actionKey_size",
             "actionProofPreimages",
             "cutHash",
-            "hashBytes",
-            "hashBytes_size",
             "hash_inj_of_cutHash",
             "openedAction",
             "verifyActionProof"
@@ -21384,32 +21580,16 @@
         {
           "kind": "theorem",
           "name": "actionLeafPreimage_inj",
-          "line": 377,
+          "line": 382,
           "called": [
             "actionLeafPreimage",
             "byteArray_append_inj_left"
           ]
         },
         {
-          "kind": "theorem",
-          "name": "actionProof_binds_action",
-          "line": 417,
-          "called": [
-            "SmtMultiProof",
-            "actionLeafPreimage",
-            "actionLeafPreimage_inj",
-            "actionProofPreimages",
-            "actionProof_no_value_substitution",
-            "cutHash",
-            "hashBytes",
-            "hash_inj_of_cutHash",
-            "verifyActionProof"
-          ]
-        },
-        {
           "kind": "def",
           "name": "genesisChainSeed",
-          "line": 455,
+          "line": 417,
           "called": [
             "genesisStateCommit"
           ]
@@ -21417,7 +21597,7 @@
         {
           "kind": "def",
           "name": "batchChainFold",
-          "line": 463,
+          "line": 425,
           "called": [
             "FaultProof",
             "LegalKernel",
@@ -23543,9 +23723,11 @@
           "name": "applyTransitionWith",
           "line": 400,
           "called": [
+            "Action.fieldsBounded",
             "GameError",
             "GameState",
             "GameTransition",
+            "H",
             "MAX_BISECTION_DEPTH",
             "PublicKey",
             "Signature",
@@ -23562,7 +23744,7 @@
         {
           "kind": "abbrev",
           "name": "applyTransition",
-          "line": 574,
+          "line": 579,
           "called": [
             "GameError",
             "GameState",
@@ -23573,7 +23755,7 @@
         {
           "kind": "def",
           "name": "pendingMidpointInRange",
-          "line": 582,
+          "line": 587,
           "called": [
             "GameState"
           ]
@@ -23581,7 +23763,7 @@
         {
           "kind": "instance",
           "name": "instDecidablePendingMidpointInRange",
-          "line": 589,
+          "line": 594,
           "called": [
             "GameState",
             "pendingMidpointInRange"
@@ -23590,7 +23772,7 @@
         {
           "kind": "def",
           "name": "turnAlignedWithPending",
-          "line": 616,
+          "line": 621,
           "called": [
             "GameState"
           ]
@@ -23598,7 +23780,7 @@
         {
           "kind": "instance",
           "name": "instDecidableTurnAlignedWithPending",
-          "line": 619,
+          "line": 624,
           "called": [
             "GameState",
             "turnAlignedWithPending"
@@ -23607,7 +23789,7 @@
         {
           "kind": "theorem",
           "name": "turn_aligned_of_start",
-          "line": 630,
+          "line": 635,
           "called": [
             "GameState",
             "turnAlignedWithPending"
@@ -23616,7 +23798,7 @@
         {
           "kind": "theorem",
           "name": "turn_aligned_preserved",
-          "line": 640,
+          "line": 645,
           "called": [
             "GameState",
             "GameTransition",
@@ -23631,7 +23813,7 @@
         {
           "kind": "theorem",
           "name": "terminate_owner_is_sequencer",
-          "line": 744,
+          "line": 749,
           "called": [
             "GameState",
             "turnAlignedWithPending"
@@ -23640,7 +23822,7 @@
         {
           "kind": "def",
           "name": "gameWellFormed",
-          "line": 763,
+          "line": 768,
           "called": [
             "GameState",
             "MAX_BISECTION_DEPTH",
@@ -23650,7 +23832,7 @@
         {
           "kind": "instance",
           "name": "instDecidableGameWellFormed",
-          "line": 773,
+          "line": 778,
           "called": [
             "GameState",
             "gameWellFormed"
@@ -23659,7 +23841,7 @@
         {
           "kind": "theorem",
           "name": "applyTransition_respondAgree_shape",
-          "line": 788,
+          "line": 793,
           "called": [
             "Claim",
             "GameState",
@@ -23671,7 +23853,7 @@
         {
           "kind": "theorem",
           "name": "applyTransition_respondDisagree_shape",
-          "line": 809,
+          "line": 814,
           "called": [
             "Claim",
             "GameState",
@@ -23683,19 +23865,19 @@
         {
           "kind": "theorem",
           "name": "nat_sub_lt_sub_left",
-          "line": 827,
+          "line": 832,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "nat_sub_lt_sub_right",
-          "line": 833,
+          "line": 838,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "range_narrows_on_response_agree",
-          "line": 841,
+          "line": 846,
           "called": [
             "Claim",
             "GameState",
@@ -23707,7 +23889,7 @@
         {
           "kind": "theorem",
           "name": "range_narrows_on_response_disagree",
-          "line": 858,
+          "line": 863,
           "called": [
             "Claim",
             "GameState",
@@ -23719,13 +23901,13 @@
         {
           "kind": "theorem",
           "name": "midpoint_halves",
-          "line": 891,
+          "line": 896,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "range_halves_on_response_agree",
-          "line": 899,
+          "line": 904,
           "called": [
             "Claim",
             "DisputedRange.midpointIdx",
@@ -23738,7 +23920,7 @@
         {
           "kind": "theorem",
           "name": "range_halves_on_response_disagree",
-          "line": 917,
+          "line": 922,
           "called": [
             "Claim",
             "DisputedRange.midpointIdx",
@@ -23751,7 +23933,7 @@
         {
           "kind": "theorem",
           "name": "submitMidpoint_installs_canonical",
-          "line": 936,
+          "line": 941,
           "called": [
             "DisputedRange",
             "DisputedRange.midpointIdx",
@@ -24004,13 +24186,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 34,
+          "line": 32,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "FaultProof",
-          "line": 35,
+          "line": 33,
           "called": [
             "LegalKernel.Authority"
           ]
@@ -24018,7 +24200,7 @@
         {
           "kind": "def",
           "name": "inDisagreementWithTruth",
-          "line": 53,
+          "line": 51,
           "called": [
             "LogIndex",
             "StateCommit"
@@ -24027,7 +24209,7 @@
         {
           "kind": "instance",
           "name": "instDecidableInDisagreementWithTruth",
-          "line": 61,
+          "line": 59,
           "called": [
             "LogIndex",
             "StateCommit",
@@ -24037,7 +24219,7 @@
         {
           "kind": "theorem",
           "name": "disagreement_persists_on_agree",
-          "line": 87,
+          "line": 85,
           "called": [
             "Claim",
             "LogIndex",
@@ -24050,7 +24232,7 @@
         {
           "kind": "theorem",
           "name": "disagreement_persists_on_disagree",
-          "line": 111,
+          "line": 109,
           "called": [
             "Claim",
             "LogIndex",
@@ -24063,7 +24245,7 @@
         {
           "kind": "theorem",
           "name": "applyTransition_sequencer_timeout_settles",
-          "line": 142,
+          "line": 140,
           "called": [
             "applyTransition",
             "applyTransitionWith"
@@ -24072,7 +24254,7 @@
         {
           "kind": "theorem",
           "name": "honest_challenger_wins_via_sequencer_timeout",
-          "line": 161,
+          "line": 159,
           "called": [
             "applyTransition",
             "applyTransition_sequencer_timeout_settles"
@@ -24081,7 +24263,7 @@
         {
           "kind": "theorem",
           "name": "honest_challenger_wins_per_round",
-          "line": 207,
+          "line": 205,
           "called": [
             "Claim",
             "FaultProof",
@@ -25153,164 +25335,233 @@
     {
       "module": "LegalKernel.FaultProof.Settlement",
       "path": "LegalKernel/FaultProof/Settlement.lean",
-      "declaration_count": 13,
+      "declaration_count": 21,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 47,
+          "line": 39,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "FaultProof",
-          "line": 48,
+          "line": 40,
           "called": [
-            "LegalKernel.Authority"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "terminate_responder_wins_when_step_reproduces_high",
-          "line": 82,
-          "called": [
-            "GameState",
-            "KernelStep",
-            "PublicKey",
-            "Signature",
-            "SmtMultiProof",
-            "actionLeafValue",
-            "applyTransitionWith",
-            "challenger",
-            "kernelStepApply",
-            "signatureAdmissible",
-            "step",
-            "verifyActionProof",
-            "verifyStateCell"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "terminate_responder_loses_when_step_differs",
-          "line": 119,
-          "called": [
-            "GameState",
-            "KernelStep",
-            "PublicKey",
-            "Signature",
-            "SmtMultiProof",
-            "StateCommit",
-            "actionLeafValue",
-            "applyTransitionWith",
-            "challenger",
-            "kernelStepApply",
-            "signatureAdmissible",
-            "step",
-            "verifyActionProof",
-            "verifyStateCell"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "terminate_responder_with_invalid_proofs_loses",
-          "line": 153,
-          "called": [
-            "GameState",
-            "KernelStep",
-            "PublicKey",
-            "Signature",
-            "SmtMultiProof",
-            "actionLeafValue",
-            "applyTransitionWith",
-            "challenger",
-            "kernelStepApply",
-            "step",
-            "verifyActionProof",
-            "verifyStateCell"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "terminate_responder_with_wrong_prestate_loses",
-          "line": 190,
-          "called": [
-            "GameState",
-            "KernelStep",
-            "PublicKey",
-            "Signature",
-            "SmtMultiProof",
-            "actionLeafValue",
-            "applyTransitionWith",
-            "challenger",
-            "step",
-            "verifyActionProof"
+            "H",
+            "LegalKernel.Authority",
+            "LegalKernel.Runtime"
           ]
         },
         {
           "kind": "def",
-          "name": "settlementDisagreement",
-          "line": 233,
+          "name": "truthState",
+          "line": 56,
           "called": [
-            "GameState",
+            "ExtendedState",
             "LogIndex",
-            "StateCommit"
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "genesis",
+            "runtimeStep"
           ]
         },
         {
-          "kind": "instance",
-          "name": "instDecidableSettlementDisagreement",
-          "line": 240,
+          "kind": "def",
+          "name": "truthRoot",
+          "line": 68,
           "called": [
-            "GameState",
+            "ExtendedState",
+            "H",
             "LogIndex",
+            "RuntimeConfig",
+            "SignedAction",
             "StateCommit",
-            "settlementDisagreement"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "honest_challenger_wins_against_invalid_state_root",
-          "line": 260,
-          "called": [
-            "GameState",
-            "KernelStep",
-            "LogIndex",
-            "PublicKey",
-            "Signature",
-            "SmtMultiProof",
-            "StateCommit",
-            "actionLeafValue",
-            "applyTransitionWith",
-            "kernelStepApply",
-            "settlementDisagreement",
-            "signatureAdmissible",
-            "step",
-            "terminate_responder_loses_when_step_differs",
-            "verifyActionProof",
-            "verifyStateCell"
+            "cfg",
+            "commitExtendedStateWith",
+            "genesis",
+            "truthState"
           ]
         },
         {
           "kind": "theorem",
-          "name": "honest_challenger_wins_of_turn_aligned",
-          "line": 308,
+          "name": "truthState_succ",
+          "line": 74,
           "called": [
-            "GameState",
+            "ExtendedState",
+            "LogIndex",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "genesis",
+            "runtimeStep",
+            "runtimeStep_ok_eq",
+            "stepFunction",
+            "truthState"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "truthState_eq_runtimeReplay",
+          "line": 87,
+          "called": [
+            "ExtendedState",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "genesis",
+            "runtimeFold",
+            "runtimeFold_append",
+            "runtimeFold_idx_le",
+            "runtimeReplay",
+            "runtimeReplay_snoc_ok",
+            "runtimeStep",
+            "truthState"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "kernelStepApply_eq_truthRoot",
+          "line": 128,
+          "called": [
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "H",
             "KernelStep",
             "LogIndex",
+            "RuntimeConfig",
+            "SignedAction",
+            "StateCellsWellFormed",
+            "StateCommit",
+            "cfg",
+            "cutHash",
+            "fieldsBounded_of_runtimeStep_ok",
+            "genesis",
+            "kernelStepApply",
+            "runtimeStep",
+            "step",
+            "truthRoot",
+            "truthState",
+            "truthState_succ",
+            "verifierPostRootMulti_sound",
+            "verifierPreimages"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "terminatePreimages",
+          "line": 153,
+          "called": [
+            "ExtendedState",
+            "H",
+            "MultiBundle",
+            "SignedAction",
+            "SmtMultiProof",
+            "es",
+            "getCellValue",
+            "openedAt",
+            "verifierPreimages"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "encode_key_ne_nil",
+          "line": 162,
+          "called": [
+            "cborHeadEncode_length",
+            "encodeBytesList"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "registered_of_runtimeStep_ok",
+          "line": 169,
+          "called": [
+            "ExtendedState",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "es",
+            "expectsNonce",
+            "runtimeStep",
+            "runtimeStep_ok_iff",
+            "signingInput"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "signatureAdmissible_of_admitted",
+          "line": 182,
+          "called": [
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "KernelStep",
+            "RuntimeConfig",
+            "SignedAction",
+            "bundleValueAt",
+            "byteArray_roundtrip_empty",
+            "cfg",
+            "encode_key_ne_nil",
+            "es",
+            "expectsNonce",
+            "expectsNonce_lt_of_canonicalBounds",
+            "frontierNonce",
+            "getCellValue",
+            "nat_roundtrip_empty",
+            "registered_of_runtimeStep_ok",
+            "registryCellKey",
+            "registry_size_lt_of_canonicalBounds",
+            "runtimeStep",
+            "signatureAdmissible",
+            "step"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "nonce_mem_frontier",
+          "line": 212,
+          "called": [
+            "Action.writeCells",
+            "ExtendedState",
+            "H",
+            "KeyInjectiveOn",
+            "SignedAction",
+            "es",
+            "mem_frontierOf_of_mem",
+            "multiFrontierOf",
+            "verifierWriteCells"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "outcome",
+          "line": 224,
+          "called": [
+            "GameStatus",
+            "TurnSide",
+            "challenger"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "terminate_ok_inversion",
+          "line": 235,
+          "called": [
+            "Action.fieldsBounded",
+            "DisputedRange.isSingleStep",
+            "GameState",
+            "H",
+            "KernelStep",
             "PublicKey",
             "Signature",
             "SmtMultiProof",
-            "StateCommit",
             "actionLeafValue",
             "applyTransitionWith",
-            "honest_challenger_wins_against_invalid_state_root",
             "kernelStepApply",
-            "settlementDisagreement",
+            "outcome",
             "signatureAdmissible",
             "step",
-            "terminate_owner_is_sequencer",
-            "turnAlignedWithPending",
             "verifyActionProof",
             "verifyStateCell"
           ]
@@ -25318,9 +25569,10 @@
         {
           "kind": "theorem",
           "name": "terminate_ok_requires_authentication",
-          "line": 368,
+          "line": 290,
           "called": [
             "GameState",
+            "H",
             "KernelStep",
             "PublicKey",
             "Signature",
@@ -25328,50 +25580,205 @@
             "actionLeafValue",
             "applyTransitionWith",
             "step",
+            "terminate_ok_inversion",
             "verifyActionProof"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "registry_key_apart",
+          "line": 305,
+          "called": [
+            "ExtendedState",
+            "H",
+            "KeyInjectiveOn",
+            "PublicKey",
+            "SignedAction",
+            "canonicalAbsentValue",
+            "encode_key_ne_nil",
+            "es",
+            "getCellValue",
+            "mem_stateCellTags_of_live",
+            "smtCellKey",
+            "stepCells"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "terminate_challengerWon",
+          "line": 321,
+          "called": [
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "GameState",
+            "H",
+            "KernelStep",
+            "RuntimeConfig",
+            "SignedAction",
+            "SmtMultiProof",
+            "StateCellsWellFormed",
+            "applyTransitionWith",
+            "bundleNextWdId_lt",
+            "bundleReads_of_shapeOk",
+            "bundleShapeOk_of_kernelStepApply",
+            "cfg",
+            "collisionFreeOn_stepCells",
+            "cutHash",
+            "fieldsBounded_of_runtimeStep_ok",
+            "genesis",
+            "inDisagreementWithTruth",
+            "kernelStepApply_eq_truthRoot",
+            "nonce_mem_frontier",
+            "registered_of_runtimeStep_ok",
+            "registry_key_apart",
+            "runtimeStep",
+            "signatureAdmissible_of_admitted",
+            "stateCellEntries_distinct",
+            "step",
+            "stepCells_keyInjective",
+            "terminatePreimages",
+            "terminate_ok_inversion",
+            "truthRoot",
+            "truthState",
+            "verifierPreimages",
+            "verifyStateCell_sound"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "honest_challenger_wins_against_invalid_state_root",
+          "line": 381,
+          "called": [
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "GameState",
+            "H",
+            "KernelStep",
+            "RuntimeConfig",
+            "SignedAction",
+            "SmtMultiProof",
+            "StateCellsWellFormed",
+            "applyTransitionWith",
+            "cfg",
+            "cutHash",
+            "genesis",
+            "inDisagreementWithTruth",
+            "runtimeStep",
+            "step",
+            "terminatePreimages",
+            "terminate_challengerWon",
+            "truthRoot",
+            "truthState"
           ]
         },
         {
           "kind": "theorem",
           "name": "anchored_challenger_wins",
-          "line": 425,
+          "line": 410,
           "called": [
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
             "GameState",
+            "H",
             "KernelStep",
-            "LogIndex",
-            "MultiBundle",
-            "PublicKey",
-            "Signature",
+            "RuntimeConfig",
             "SignedAction",
             "SmtMultiProof",
-            "StateCommit",
-            "actionLeafPreimage",
+            "StateCellsWellFormed",
+            "actionBindingPreimages",
             "actionLeafValue",
-            "actionProofPreimages",
             "actionProof_binds_action",
             "applyTransitionWith",
+            "cfg",
             "cutHash",
-            "kernelStepApply",
-            "settlementDisagreement",
-            "signatureAdmissible",
+            "fieldsBounded_of_runtimeStep_ok",
+            "genesis",
+            "inDisagreementWithTruth",
+            "runtimeStep",
             "step",
-            "terminate_ok_requires_authentication",
-            "verifierPostRootMulti",
+            "terminatePreimages",
+            "terminate_challengerWon",
+            "terminate_ok_inversion",
+            "truthRoot",
+            "truthState",
             "verifyActionProof"
           ]
         },
         {
           "kind": "theorem",
-          "name": "inDisagreementWithTruth_implies_settlementDisagreement",
-          "line": 570,
+          "name": "honest_terminate_settles",
+          "line": 444,
           "called": [
-            "FaultProof",
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "FaultProofAdjudicable",
             "GameState",
+            "H",
+            "RuntimeConfig",
+            "SignedAction",
+            "SmtMultiProof",
+            "StateCellsWellFormed",
+            "actionLeafValue",
+            "applyTransitionWith",
+            "buildKernelStep",
+            "bundleReads_stepMultiBundle",
+            "cellKeyPreimage",
+            "cfg",
+            "commitExtendedStateWith",
+            "fieldsBounded_of_runtimeStep_ok",
+            "genesis",
+            "getCellValue",
+            "kernelStepApply",
+            "nonce_mem_frontier",
+            "outcome",
+            "proveStateCells",
+            "registered_of_runtimeStep_ok",
+            "registry_key_apart",
+            "runtimeStep",
+            "signatureAdmissible_of_admitted",
+            "stateCellEntries_distinct",
+            "step",
+            "stepCells",
+            "stepCells_keyInjective",
+            "truthRoot",
+            "truthState",
+            "truthState_succ",
+            "verifierPostRootMulti_complete",
+            "verifyActionProof",
+            "verifyStateCell_proveStateCells"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "honest_sequencer_wins",
+          "line": 506,
+          "called": [
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "FaultProof",
+            "FaultProofAdjudicable",
+            "GameState",
+            "H",
             "LegalKernel",
-            "LogIndex",
-            "StateCommit",
-            "inDisagreementWithTruth",
-            "settlementDisagreement"
+            "RuntimeConfig",
+            "SignedAction",
+            "SmtMultiProof",
+            "StateCellsWellFormed",
+            "actionLeafValue",
+            "applyTransitionWith",
+            "buildKernelStep",
+            "cellKeyPreimage",
+            "cfg",
+            "genesis",
+            "getCellValue",
+            "honest_terminate_settles",
+            "outcome",
+            "proveStateCells",
+            "runtimeStep",
+            "stepCells",
+            "truthRoot",
+            "truthState",
+            "verifyActionProof"
           ]
         }
       ]
@@ -28189,7 +28596,7 @@
     {
       "module": "LegalKernel.FaultProof.Step",
       "path": "LegalKernel/FaultProof/Step.lean",
-      "declaration_count": 9,
+      "declaration_count": 10,
       "declarations": [
         {
           "kind": "namespace",
@@ -28202,13 +28609,14 @@
           "name": "FaultProof",
           "line": 35,
           "called": [
+            "H",
             "LegalKernel.Authority"
           ]
         },
         {
           "kind": "structure",
           "name": "KernelStep",
-          "line": 51,
+          "line": 53,
           "called": [
             "MultiBundle",
             "SignedAction",
@@ -28218,30 +28626,47 @@
         {
           "kind": "def",
           "name": "kernelStepApply",
-          "line": 94,
+          "line": 96,
           "called": [
+            "H",
             "KernelStep",
             "StateCommit",
             "step",
-            "verifierPostRootMulti"
+            "verifierPostRootMultiWith"
           ]
         },
         {
           "kind": "theorem",
           "name": "kernelStepApply_eq_claim_iff_correct",
-          "line": 103,
+          "line": 105,
           "called": [
+            "H",
             "KernelStep",
             "kernelStepApply",
             "step",
-            "verifierPostRootMulti"
+            "verifierPostRootMultiWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "bundleShapeOk_of_kernelStepApply",
+          "line": 113,
+          "called": [
+            "H",
+            "KernelStep",
+            "StateCommit",
+            "bundleShapeOk",
+            "kernelStepApply",
+            "step",
+            "verifierPostRootMultiWith"
           ]
         },
         {
           "kind": "theorem",
           "name": "kernelStepApply_empty_bundle_refused",
-          "line": 113,
+          "line": 125,
           "called": [
+            "H",
             "SignedAction",
             "SmtMultiProof",
             "StateCommit",
@@ -28249,7 +28674,6 @@
             "cells",
             "frontierShapeOk_nil_of_cons",
             "kernelStepApply",
-            "verifierPostRootMulti",
             "verifierPostRootMultiWith",
             "verifierWriteCells"
           ]
@@ -28257,8 +28681,9 @@
         {
           "kind": "instance",
           "name": "instDecidableKernelStepApplySome",
-          "line": 128,
+          "line": 140,
           "called": [
+            "H",
             "KernelStep",
             "StateCommit",
             "kernelStepApply",
@@ -28268,32 +28693,34 @@
         {
           "kind": "def",
           "name": "buildKernelStep",
-          "line": 138,
+          "line": 150,
           "called": [
             "ExtendedState",
+            "H",
             "KernelStep",
             "SignedAction",
-            "commitExtendedState",
+            "commitExtendedStateWith",
             "es",
-            "recomputeCommitment",
-            "stepMultiBundle"
+            "stepFunction",
+            "stepMultiBundleWith"
           ]
         },
         {
           "kind": "theorem",
           "name": "kernelStepApply_canonical",
-          "line": 157,
+          "line": 169,
           "called": [
             "ExtendedState",
             "FaultProof",
+            "H",
             "LegalKernel",
             "SignedAction",
             "buildKernelStep",
-            "commitExtendedState",
+            "commitExtendedStateWith",
             "es",
             "kernelStepApply",
-            "stepMultiBundle",
-            "verifierPostRootMulti"
+            "stepMultiBundleWith",
+            "verifierPostRootMultiWith"
           ]
         }
       ]
@@ -28301,7 +28728,7 @@
     {
       "module": "LegalKernel.FaultProof.StepVMCoherence",
       "path": "LegalKernel/FaultProof/StepVMCoherence.lean",
-      "declaration_count": 12,
+      "declaration_count": 13,
       "declarations": [
         {
           "kind": "namespace",
@@ -28348,16 +28775,25 @@
         },
         {
           "kind": "theorem",
-          "name": "uint64BE_inj",
-          "line": 137,
+          "name": "uint64BE_mod",
+          "line": 132,
           "called": [
             "uint64BE"
           ]
         },
         {
           "kind": "theorem",
+          "name": "uint64BE_inj",
+          "line": 169,
+          "called": [
+            "uint64BE",
+            "uint64BE_mod"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "uint256BE_size",
-          "line": 173,
+          "line": 175,
           "called": [
             "uint256BE"
           ]
@@ -28365,7 +28801,7 @@
         {
           "kind": "def",
           "name": "actionKindByte",
-          "line": 181,
+          "line": 183,
           "called": [
             "Action",
             "burn",
@@ -28388,7 +28824,7 @@
         {
           "kind": "def",
           "name": "actionFieldsForL1",
-          "line": 252,
+          "line": 254,
           "called": [
             "Action",
             "Dispute",
@@ -28422,7 +28858,7 @@
         {
           "kind": "def",
           "name": "l1NextEntryHash",
-          "line": 390,
+          "line": 392,
           "called": [
             "actionsRoot"
           ]
@@ -28430,7 +28866,7 @@
         {
           "kind": "theorem",
           "name": "l1NextEntryHash_size",
-          "line": 395,
+          "line": 397,
           "called": [
             "FaultProof",
             "LegalKernel",
@@ -30506,7 +30942,8 @@
             "actionsRoot",
             "buildActionProof",
             "entries",
-            "entry"
+            "entry",
+            "hashBytes"
           ]
         },
         {
@@ -30529,7 +30966,8 @@
             "actionsRoot",
             "buildBatchBinding",
             "entries",
-            "entry"
+            "entry",
+            "hashBytes"
           ]
         },
         {
@@ -30544,7 +30982,8 @@
             "actionLeafValue",
             "buildBatchBinding",
             "entries",
-            "entry"
+            "entry",
+            "hashBytes"
           ]
         },
         {
@@ -30642,69 +31081,6 @@
             "formatProofJson",
             "formatUInt64",
             "formatUInt8"
-          ]
-        }
-      ]
-    },
-    {
-      "module": "LegalKernel.FaultProof.Trust",
-      "path": "LegalKernel/FaultProof/Trust.lean",
-      "declaration_count": 6,
-      "declarations": [
-        {
-          "kind": "namespace",
-          "name": "LegalKernel",
-          "line": 30,
-          "called": []
-        },
-        {
-          "kind": "namespace",
-          "name": "FaultProof",
-          "line": 31,
-          "called": [
-            "LegalKernel.Authority",
-            "LegalKernel.Runtime"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "terminal_disagreement_implies_sequencer_claim_wrong",
-          "line": 58,
-          "called": [
-            "LogIndex",
-            "StateCommit",
-            "inDisagreementWithTruth"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "sequencer_high_truthful_breaks_disagreement",
-          "line": 69,
-          "called": [
-            "LogIndex",
-            "StateCommit",
-            "inDisagreementWithTruth"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "state_root_invalidity_inequality",
-          "line": 90,
-          "called": [
-            "LogIndex",
-            "StateCommit"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "disagreement_to_state_root_invalidity",
-          "line": 102,
-          "called": [
-            "FaultProof",
-            "LegalKernel",
-            "LogIndex",
-            "StateCommit",
-            "inDisagreementWithTruth"
           ]
         }
       ]
@@ -36077,7 +36453,7 @@
     {
       "module": "LegalKernel.Meta.HashWitnesses",
       "path": "LegalKernel/Meta/HashWitnesses.lean",
-      "declaration_count": 40,
+      "declaration_count": 63,
       "declarations": [
         {
           "kind": "namespace",
@@ -36088,6 +36464,7 @@
             "LegalKernel.Authority",
             "LegalKernel.Bridge",
             "LegalKernel.FaultProof",
+            "LegalKernel.Runtime",
             "collisionFreeOn_checksumHash"
           ]
         },
@@ -36389,7 +36766,7 @@
         {
           "kind": "def",
           "name": "oneHolder",
-          "line": 197,
+          "line": 198,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -36399,7 +36776,7 @@
         {
           "kind": "def",
           "name": "oneHolderEmptied",
-          "line": 203,
+          "line": 206,
           "called": [
             "ExtendedState",
             "base",
@@ -36409,7 +36786,7 @@
         {
           "kind": "theorem",
           "name": "oneHolder_wellFormed",
-          "line": 208,
+          "line": 211,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -36421,7 +36798,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedStateWith_determines_cells_witness",
-          "line": 215,
+          "line": 218,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -36435,7 +36812,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedStateWith_eq_of_cells_agree_witness",
-          "line": 222,
+          "line": 225,
           "called": [
             "CollisionFreeOn",
             "checksumHash",
@@ -36455,7 +36832,7 @@
         {
           "kind": "def",
           "name": "oneTransfer",
-          "line": 240,
+          "line": 243,
           "called": [
             "SignedAction",
             "transfer"
@@ -36464,7 +36841,7 @@
         {
           "kind": "theorem",
           "name": "oneHolder_canonical",
-          "line": 244,
+          "line": 247,
           "called": [
             "ExtendedState.CanonicalBounds",
             "oneHolder"
@@ -36473,7 +36850,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_keys",
-          "line": 260,
+          "line": 263,
           "called": [
             "CollisionFreeOn",
             "cellKeyPreimage",
@@ -36488,7 +36865,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_complete_witness",
-          "line": 267,
+          "line": 270,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -36503,7 +36880,7 @@
         {
           "kind": "abbrev",
           "name": "oneTransferCells",
-          "line": 272,
+          "line": 275,
           "called": [
             "CellTag",
             "checksumHash",
@@ -36513,7 +36890,7 @@
         {
           "kind": "abbrev",
           "name": "oneTransferBundle",
-          "line": 276,
+          "line": 279,
           "called": [
             "MultiBundle",
             "checksumHash",
@@ -36525,7 +36902,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_keyInjective",
-          "line": 280,
+          "line": 283,
           "called": [
             "KeyInjectiveOn",
             "checksumHash",
@@ -36541,7 +36918,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_pre_witness",
-          "line": 286,
+          "line": 289,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -36560,7 +36937,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_post_witness",
-          "line": 296,
+          "line": 299,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -36582,53 +36959,75 @@
         },
         {
           "kind": "theorem",
-          "name": "oneTransfer_collisionFree",
-          "line": 313,
+          "name": "honestTerminate_collisionFree",
+          "line": 317,
           "called": [
             "CellTag",
             "CollisionFreeOn",
+            "ExtendedState",
+            "H",
+            "KeyInjectiveOn",
+            "PublicKey",
+            "SignedAction",
             "bitsDistinctBelow_openedOf",
             "bundleNextWdId",
             "bundleReads_stepMultiBundle",
-            "bundleValueAt",
             "canonicalAbsentValue",
             "cellKeyPreimage",
             "checksumHash",
             "checksumHash_size",
+            "checksumsSeparate",
             "claimedOpenings",
             "collisionFreeOn_checksumHash",
             "cutHash",
-            "empty",
+            "es",
             "floatPairs",
             "frontierOf_cons_ne_nil",
             "frontierOf_keys_nodup",
             "getCellValue",
             "mem_frontierOf",
             "mem_stateCellTags_of_live",
-            "oneHolder",
-            "oneTransfer",
-            "oneTransferBundle",
-            "oneTransferCells",
-            "oneTransfer_keyInjective",
+            "multiFrontierOf",
             "openedOf",
             "openedOf_key_size",
             "opens_openedOf",
             "preimages_proveCells_subset",
+            "proveStateCells",
+            "registry_key_apart",
+            "smtCellKey",
             "smtDepth",
             "smtPreimages",
             "stateCellEntries",
             "stateCellEntries_bitsDistinct_of_live",
             "stateCellEntries_key_size",
             "stepCells",
-            "verifierPostRootMulti_sound",
+            "stepMultiBundleWith",
+            "terminatePreimages",
             "verifierPreimages",
             "verifierWriteCells"
           ]
         },
         {
           "kind": "theorem",
+          "name": "oneTransfer_collisionFree",
+          "line": 367,
+          "called": [
+            "CollisionFreeOn",
+            "checksumHash",
+            "cutHash",
+            "honestTerminate_collisionFree",
+            "oneHolder",
+            "oneTransfer",
+            "oneTransferBundle",
+            "oneTransfer_keyInjective",
+            "verifierPostRootMulti_sound",
+            "verifierPreimages"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "verifierPostRootMulti_sound_witness",
-          "line": 357,
+          "line": 376,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -36647,9 +37046,8 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_eq_none_iff_witness",
-          "line": 365,
+          "line": 384,
           "called": [
-            "LegalKernel.Meta.Witnesses",
             "checksumHash",
             "checksumHash_size",
             "oneHolder",
@@ -36659,6 +37057,353 @@
             "oneTransferBundle",
             "oneTransfer_collisionFree",
             "verifierPostRootMulti_eq_none_iff"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "disputeCfg",
+          "line": 397,
+          "called": [
+            "AuthorityPolicy.unrestricted",
+            "RuntimeConfig",
+            "deploymentId",
+            "policy"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "transferAt",
+          "line": 402,
+          "called": [
+            "SignedAction",
+            "oneTransfer"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "disputeLog",
+          "line": 406,
+          "called": [
+            "SignedAction",
+            "transferAt"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "disputeBatch",
+          "line": 409,
+          "called": [
+            "LogEntry"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "disputeState",
+          "line": 413,
+          "called": [
+            "ExtendedState",
+            "disputeCfg",
+            "disputeLog",
+            "oneHolder",
+            "truthState"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "disputeGame",
+          "line": 417,
+          "called": [
+            "GameState",
+            "actionsRoot",
+            "challenger",
+            "checksumHash",
+            "deploymentId",
+            "disputeBatch",
+            "disputeCfg",
+            "disputeLog",
+            "oneHolder",
+            "range",
+            "truthRoot"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "disputeActionProof",
+          "line": 427,
+          "called": [
+            "SmtMultiProof",
+            "buildActionProof",
+            "checksumHash",
+            "disputeBatch"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "dispute_admitted",
+          "line": 430,
+          "called": [
+            "disputeCfg",
+            "disputeState",
+            "runtimeStep",
+            "transferAt"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "disputeState_wellFormed",
+          "line": 437,
+          "called": [
+            "CellTag.KeyBounded",
+            "StateCellsWellFormed",
+            "disputeState"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "dispute_committed",
+          "line": 442,
+          "called": [
+            "actionLeafValue",
+            "actionsRoot",
+            "checksumHash",
+            "checksumHash_size",
+            "collisionFreeOn_of_cutHash",
+            "disputeActionProof",
+            "disputeBatch",
+            "transferAt",
+            "verifyActionProof",
+            "verifyActionProof_buildActionProof"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "disputeState_canonical",
+          "line": 450,
+          "called": [
+            "ExtendedState.CanonicalBounds",
+            "disputeState"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "dispute_keys",
+          "line": 468,
+          "called": [
+            "CollisionFreeOn",
+            "cellKeyPreimage",
+            "checksumHash",
+            "collisionFreeOn_of_cutHash",
+            "disputeState",
+            "stepCells",
+            "transferAt"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "dispute_keyInjective",
+          "line": 474,
+          "called": [
+            "KeyInjectiveOn",
+            "checksumHash",
+            "disputeState",
+            "disputeState_wellFormed",
+            "dispute_keys",
+            "stepCells",
+            "stepCells_keyInjective",
+            "transferAt"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "dispute_collisionFree",
+          "line": 479,
+          "called": [
+            "CollisionFreeOn",
+            "checksumHash",
+            "cutHash",
+            "disputeState",
+            "dispute_keyInjective",
+            "getCellValue",
+            "honestTerminate_collisionFree",
+            "proveStateCells",
+            "stepMultiBundleWith",
+            "terminatePreimages",
+            "transferAt"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "disputeStep",
+          "line": 488,
+          "called": [
+            "KernelStep",
+            "buildKernelStep",
+            "checksumHash",
+            "disputeState",
+            "transferAt",
+            "truthRoot",
+            "truthState"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "dispute_settles",
+          "line": 494,
+          "called": [
+            "applyTransitionWith",
+            "checksumHash",
+            "checksumHash_size",
+            "disputeActionProof",
+            "disputeCfg",
+            "disputeGame",
+            "disputeLog",
+            "disputeState",
+            "disputeState_canonical",
+            "disputeState_wellFormed",
+            "disputeStep",
+            "dispute_admitted",
+            "dispute_committed",
+            "dispute_keys",
+            "getCellValue",
+            "honest_terminate_settles",
+            "oneHolder",
+            "outcome",
+            "proveStateCells",
+            "transferAt",
+            "truthRoot"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "dispute_disagree",
+          "line": 509,
+          "called": [
+            "checksumHash",
+            "disputeCfg",
+            "disputeGame",
+            "disputeLog",
+            "inDisagreementWithTruth",
+            "oneHolder",
+            "terminate_ok_requires_authentication",
+            "truthRoot"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "terminate_ok_requires_authentication_witness",
+          "line": 516,
+          "called": [
+            "checksumHash",
+            "disputeActionProof",
+            "disputeGame",
+            "disputeStep",
+            "dispute_settles",
+            "honest_challenger_wins_against_invalid_state_root",
+            "terminate_ok_requires_authentication"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "honest_challenger_wins_against_invalid_state_root_witness",
+          "line": 523,
+          "called": [
+            "checksumHash",
+            "checksumHash_size",
+            "disputeActionProof",
+            "disputeCfg",
+            "disputeGame",
+            "disputeLog",
+            "disputeState_canonical",
+            "disputeState_wellFormed",
+            "disputeStep",
+            "dispute_admitted",
+            "dispute_collisionFree",
+            "dispute_disagree",
+            "dispute_settles",
+            "honest_challenger_wins_against_invalid_state_root",
+            "oneHolder"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "dispute_action_collisionFree",
+          "line": 532,
+          "called": [
+            "CollisionFreeOn",
+            "actionBindingPreimages",
+            "actionKey_size",
+            "actionLeafPreimage",
+            "actionLeafValue",
+            "anchored_challenger_wins",
+            "batchActionEntries",
+            "batchActionEntries_bitsDistinct",
+            "batchActionEntries_keys_size",
+            "checksumHash",
+            "checksumHash_size",
+            "collisionFreeOn_checksumHash",
+            "collisionFreeOn_of_cutHash",
+            "cutHash",
+            "disputeActionProof",
+            "disputeBatch",
+            "empty",
+            "entries",
+            "floatPairs",
+            "mem_batchActionEntries",
+            "opened",
+            "openedAction",
+            "opens_of_mem",
+            "preimages_proveCells_subset",
+            "smtDepth",
+            "smtPreimages",
+            "transferAt"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "anchored_challenger_wins_witness",
+          "line": 563,
+          "called": [
+            "anchored_challenger_wins",
+            "checksumHash",
+            "checksumHash_size",
+            "disputeActionProof",
+            "disputeCfg",
+            "disputeGame",
+            "disputeLog",
+            "disputeState_canonical",
+            "disputeState_wellFormed",
+            "disputeStep",
+            "dispute_action_collisionFree",
+            "dispute_admitted",
+            "dispute_collisionFree",
+            "dispute_committed",
+            "dispute_disagree",
+            "dispute_settles",
+            "honest_sequencer_wins",
+            "oneHolder",
+            "transferAt"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "honest_sequencer_wins_witness",
+          "line": 572,
+          "called": [
+            "LegalKernel.Meta.Witnesses",
+            "checksumHash",
+            "checksumHash_size",
+            "disputeActionProof",
+            "disputeCfg",
+            "disputeGame",
+            "disputeLog",
+            "disputeState_canonical",
+            "disputeState_wellFormed",
+            "dispute_admitted",
+            "dispute_committed",
+            "dispute_keys",
+            "honest_sequencer_wins",
+            "oneHolder",
+            "transferAt"
           ]
         }
       ]
@@ -41617,7 +42362,7 @@
     {
       "module": "LegalKernel.Runtime.WidthGate",
       "path": "LegalKernel/Runtime/WidthGate.lean",
-      "declaration_count": 14,
+      "declaration_count": 15,
       "declarations": [
         {
           "kind": "namespace",
@@ -41655,7 +42400,7 @@
         },
         {
           "kind": "theorem",
-          "name": "runtimeStep_refused_of_width",
+          "name": "fieldsBounded_of_runtimeStep_ok",
           "line": 56,
           "called": [
             "ExtendedState",
@@ -41670,8 +42415,23 @@
         },
         {
           "kind": "theorem",
+          "name": "runtimeStep_refused_of_width",
+          "line": 64,
+          "called": [
+            "ExtendedState",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "es",
+            "runtimeStep",
+            "widthGate",
+            "widthGate_of_runtimeStep_ok"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "runtimeFold_skips_crossing",
-          "line": 70,
+          "line": 78,
           "called": [
             "ReplayPoint",
             "RuntimeConfig",
@@ -41686,7 +42446,7 @@
         {
           "kind": "theorem",
           "name": "budgetGateAdmits_false_of_width",
-          "line": 82,
+          "line": 90,
           "called": [
             "BudgetPricing",
             "ExtendedState",
@@ -41698,7 +42458,7 @@
         {
           "kind": "def",
           "name": "BudgetsFit",
-          "line": 92,
+          "line": 100,
           "called": [
             "ActorBudget",
             "ActorId",
@@ -41708,7 +42468,7 @@
         {
           "kind": "theorem",
           "name": "currentBudget_fits",
-          "line": 97,
+          "line": 105,
           "called": [
             "ActorId",
             "BudgetsFit",
@@ -41719,7 +42479,7 @@
         {
           "kind": "theorem",
           "name": "budgetsFit_insert",
-          "line": 110,
+          "line": 118,
           "called": [
             "ActorBudget",
             "ActorId",
@@ -41730,7 +42490,7 @@
         {
           "kind": "theorem",
           "name": "budgetsFit_topUp",
-          "line": 123,
+          "line": 131,
           "called": [
             "ActorId",
             "BudgetsFit",
@@ -41742,7 +42502,7 @@
         {
           "kind": "theorem",
           "name": "consume_fits",
-          "line": 130,
+          "line": 138,
           "called": [
             "ActorId",
             "BudgetsFit",
@@ -41756,7 +42516,7 @@
         {
           "kind": "theorem",
           "name": "budgetGrant_fits",
-          "line": 155,
+          "line": 163,
           "called": [
             "Action",
             "ActorId",
@@ -41774,7 +42534,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_budgetsFit",
-          "line": 177,
+          "line": 185,
           "called": [
             "BudgetsFit",
             "ExtendedState",
@@ -41794,7 +42554,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_nextWdId_fits",
-          "line": 207,
+          "line": 215,
           "called": [
             "ExtendedState",
             "LegalKernel",
@@ -45555,7 +46315,9 @@
           "kind": "def",
           "name": "sampleVerdict",
           "line": 56,
-          "called": []
+          "called": [
+            "outcome"
+          ]
         },
         {
           "kind": "def",
@@ -48159,7 +48921,8 @@
           "name": "Entry",
           "line": 79,
           "called": [
-            "Outcome"
+            "Outcome",
+            "outcome"
           ]
         },
         {
@@ -48199,7 +48962,8 @@
           "called": [
             "Entry",
             "Outcome",
-            "bytesOfHex"
+            "bytesOfHex",
+            "outcome"
           ]
         },
         {
@@ -49173,7 +49937,8 @@
           "line": 120,
           "called": [
             "Direction",
-            "ExpectedOutcome"
+            "ExpectedOutcome",
+            "outcome"
           ]
         },
         {
@@ -49251,7 +50016,8 @@
             "ExpectedOutcome",
             "computeDigest",
             "migrationDomainSeparator",
-            "migrationStructHash"
+            "migrationStructHash",
+            "outcome"
           ]
         },
         {
@@ -49748,7 +50514,8 @@
           "called": [
             "GameError",
             "GameState",
-            "GameTransition"
+            "GameTransition",
+            "outcome"
           ]
         },
         {
@@ -49820,7 +50587,8 @@
             "GameState",
             "GameTransition",
             "TraceStep",
-            "applyTransition"
+            "applyTransition",
+            "outcome"
           ]
         },
         {
@@ -50430,7 +51198,9 @@
           "kind": "def",
           "name": "sampleVerdict",
           "line": 101,
-          "called": []
+          "called": [
+            "outcome"
+          ]
         },
         {
           "kind": "def",
@@ -50708,6 +51478,7 @@
             "freezeResource",
             "minimalDispute",
             "mint",
+            "outcome",
             "probes",
             "proportionalDilute",
             "reclaimAmmReserves",
@@ -51733,7 +52504,9 @@
           "kind": "def",
           "name": "sampleVerdict",
           "line": 70,
-          "called": []
+          "called": [
+            "outcome"
+          ]
         },
         {
           "kind": "def",
@@ -54203,6 +54976,7 @@
             "genesis",
             "getBalance",
             "other",
+            "outcome",
             "plantedDispute",
             "plantedLog",
             "preDisputeLog",
@@ -54223,6 +54997,7 @@
             "genesis",
             "getBalance",
             "other",
+            "outcome",
             "plantedLog",
             "proposeAndApplyVerdict",
             "qpZero",
@@ -54638,7 +55413,8 @@
             "actor1",
             "disputeAgainst1",
             "disputeEntry",
-            "fixtureLogEntry"
+            "fixtureLogEntry",
+            "outcome"
           ]
         },
         {
@@ -54800,7 +55576,8 @@
             "Verdict",
             "adjudicator1",
             "adjudicator2",
-            "adjudicator3"
+            "adjudicator3",
+            "outcome"
           ]
         },
         {
@@ -54809,6 +55586,7 @@
           "line": 131,
           "called": [
             "Verdict",
+            "outcome",
             "upheldVerdict"
           ]
         },
@@ -54996,7 +55774,8 @@
           "name": "fixtureVerdict",
           "line": 45,
           "called": [
-            "Verdict"
+            "Verdict",
+            "outcome"
           ]
         },
         {
@@ -55195,7 +55974,8 @@
           "name": "upheldVerdict",
           "line": 79,
           "called": [
-            "Verdict"
+            "Verdict",
+            "outcome"
           ]
         },
         {
@@ -55204,6 +55984,7 @@
           "line": 85,
           "called": [
             "Verdict",
+            "outcome",
             "upheldVerdict"
           ]
         },
@@ -55213,6 +55994,7 @@
           "line": 89,
           "called": [
             "Verdict",
+            "outcome",
             "upheldVerdict"
           ]
         },
@@ -55440,7 +56222,8 @@
           "line": 100,
           "called": [
             "EvidenceVerdict",
-            "Verdict"
+            "Verdict",
+            "outcome"
           ]
         },
         {
@@ -55456,6 +56239,7 @@
             "baseEs",
             "oracleUphold",
             "other",
+            "outcome",
             "proposeVerdict",
             "qpSingleton",
             "transferThenDisputeLog"
@@ -55479,6 +56263,7 @@
             "es",
             "genesis",
             "other",
+            "outcome",
             "transferThenDisputeLog",
             "verdictAgainstDispute1"
           ]
@@ -55496,6 +56281,7 @@
             "baseEs",
             "bytes",
             "countVerifiedSignatures",
+            "outcome",
             "qpSingleton",
             "verdictDomain",
             "verdictSigningInput"
@@ -55555,6 +56341,7 @@
             "genesis",
             "oracleUphold",
             "other",
+            "outcome",
             "proposeAndApplyVerdict",
             "proposeAndApplyVerdict_eq_applyVerdict_when_proposed_ok",
             "proposeAndApplyVerdict_proposeVerdict_error_path",
@@ -55705,7 +56492,8 @@
           "name": "fixVerdict",
           "line": 170,
           "called": [
-            "Verdict"
+            "Verdict",
+            "outcome"
           ]
         },
         {
@@ -56259,7 +57047,9 @@
           "kind": "def",
           "name": "sampleVerdict",
           "line": 655,
-          "called": []
+          "called": [
+            "outcome"
+          ]
         },
         {
           "kind": "def",
@@ -56586,7 +57376,8 @@
           "name": "fixtureVerdict",
           "line": 173,
           "called": [
-            "Verdict"
+            "Verdict",
+            "outcome"
           ]
         },
         {
@@ -56617,6 +57408,7 @@
             "bytes",
             "fixtureVerdict",
             "other",
+            "outcome",
             "verdict_roundtrip_empty"
           ]
         },
@@ -60132,6 +60924,7 @@
             "es",
             "genesisChainSeed",
             "hashBytes",
+            "hashBytes_size",
             "seed",
             "terminate_owner_is_sequencer",
             "turnAlignedWithPending",
@@ -60930,18 +61723,18 @@
     {
       "module": "LegalKernel.Test.FaultProof.Settlement",
       "path": "LegalKernel/Test/FaultProof/Settlement.lean",
-      "declaration_count": 22,
+      "declaration_count": 21,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.FaultProof.Settlement",
-          "line": 44,
+          "line": 30,
           "called": []
         },
         {
           "kind": "def",
           "name": "acceptingVerify",
-          "line": 57,
+          "line": 43,
           "called": [
             "PublicKey",
             "Signature"
@@ -60950,7 +61743,7 @@
         {
           "kind": "def",
           "name": "rejectingVerify",
-          "line": 62,
+          "line": 48,
           "called": [
             "PublicKey",
             "Signature"
@@ -60959,15 +61752,7 @@
         {
           "kind": "def",
           "name": "twoCommit",
-          "line": 66,
-          "called": [
-            "StateCommit"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "threeCommit",
-          "line": 73,
+          "line": 52,
           "called": [
             "StateCommit"
           ]
@@ -60975,7 +61760,7 @@
         {
           "kind": "def",
           "name": "settlementBase",
-          "line": 88,
+          "line": 67,
           "called": [
             "ActorId",
             "BalanceMap",
@@ -60991,7 +61776,7 @@
         {
           "kind": "def",
           "name": "oneCommit",
-          "line": 101,
+          "line": 80,
           "called": [
             "StateCommit",
             "commitExtendedState",
@@ -61001,7 +61786,7 @@
         {
           "kind": "def",
           "name": "singleStepRange",
-          "line": 105,
+          "line": 84,
           "called": [
             "DisputedRange",
             "oneCommit",
@@ -61011,13 +61796,13 @@
         {
           "kind": "def",
           "name": "testSig",
-          "line": 112,
+          "line": 91,
           "called": []
         },
         {
           "kind": "def",
           "name": "trivialSignedAction",
-          "line": 116,
+          "line": 95,
           "called": [
             "SignedAction",
             "testSig",
@@ -61027,7 +61812,7 @@
         {
           "kind": "def",
           "name": "settlementLogEntry",
-          "line": 125,
+          "line": 104,
           "called": [
             "trivialSignedAction"
           ]
@@ -61035,26 +61820,28 @@
         {
           "kind": "def",
           "name": "settlementActionsRoot",
-          "line": 131,
+          "line": 110,
           "called": [
             "actionsRoot",
+            "hashBytes",
             "settlementLogEntry"
           ]
         },
         {
           "kind": "def",
           "name": "settlementActionProof",
-          "line": 135,
+          "line": 114,
           "called": [
             "SmtMultiProof",
             "buildActionProof",
+            "hashBytes",
             "settlementLogEntry"
           ]
         },
         {
           "kind": "def",
           "name": "settlementRegistryValue",
-          "line": 141,
+          "line": 120,
           "called": [
             "getCellValue",
             "settlementBase"
@@ -61063,7 +61850,7 @@
         {
           "kind": "def",
           "name": "settlementRegistryProof",
-          "line": 146,
+          "line": 125,
           "called": [
             "SmtMultiProof",
             "hashBytes",
@@ -61074,7 +61861,7 @@
         {
           "kind": "def",
           "name": "challengerRespondingGame",
-          "line": 151,
+          "line": 130,
           "called": [
             "GameState",
             "actionsRoot",
@@ -61088,7 +61875,7 @@
         {
           "kind": "def",
           "name": "sequencerRespondingGame",
-          "line": 166,
+          "line": 145,
           "called": [
             "GameState",
             "actionsRoot",
@@ -61102,11 +61889,12 @@
         {
           "kind": "def",
           "name": "stepClaiming",
-          "line": 187,
+          "line": 166,
           "called": [
             "KernelStep",
             "StateCommit",
             "buildKernelStep",
+            "hashBytes",
             "settlementBase",
             "trivialSignedAction"
           ]
@@ -61114,7 +61902,7 @@
         {
           "kind": "def",
           "name": "computedFor",
-          "line": 200,
+          "line": 179,
           "called": [
             "StateCommit",
             "commitExtendedState",
@@ -61126,7 +61914,7 @@
         {
           "kind": "def",
           "name": "matchingGame",
-          "line": 205,
+          "line": 184,
           "called": [
             "GameState",
             "TurnSide",
@@ -61139,7 +61927,7 @@
         {
           "kind": "def",
           "name": "mismatchGame",
-          "line": 213,
+          "line": 192,
           "called": [
             "GameState",
             "TurnSide",
@@ -61149,42 +61937,26 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 217,
+          "line": 196,
           "called": [
             "ExtendedState",
             "GameState",
-            "KernelStep",
             "KeyRegistry",
             "LegalKernel.Test.FaultProof.Settlement",
-            "LogIndex",
-            "MultiBundle",
-            "PublicKey",
-            "Signature",
             "SignedAction",
-            "SmtMultiProof",
-            "StateCommit",
             "TestCase",
             "acceptingVerify",
-            "actionLeafPreimage",
             "actionLeafValue",
-            "actionProofPreimages",
-            "anchored_challenger_wins",
             "applyTransition",
             "applyTransitionWith",
             "assert",
             "assertEq",
             "buildKernelStep",
             "challenger",
-            "challengerRespondingGame",
             "commitExtendedState",
             "computedFor",
-            "cutHash",
             "getCellValue",
             "hashBytes",
-            "honest_challenger_wins_against_invalid_state_root",
-            "inDisagreementWithTruth",
-            "inDisagreementWithTruth_implies_settlementDisagreement",
-            "kernelStepApply",
             "matchingGame",
             "mismatchGame",
             "oneCommit",
@@ -61193,22 +61965,13 @@
             "rejectingVerify",
             "settlementActionProof",
             "settlementBase",
-            "settlementDisagreement",
             "settlementRegistryProof",
             "settlementRegistryValue",
-            "signatureAdmissible",
             "step",
             "stepClaiming",
-            "terminate_ok_requires_authentication",
-            "terminate_responder_loses_when_step_differs",
-            "terminate_responder_wins_when_step_reproduces_high",
-            "threeCommit",
             "transfer",
             "trivialSignedAction",
-            "twoCommit",
-            "verifierPostRootMulti",
-            "verifyActionProof",
-            "verifyStateCell"
+            "twoCommit"
           ]
         }
       ]
@@ -61503,13 +62266,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.FaultProof.Step",
-          "line": 31,
+          "line": 32,
           "called": []
         },
         {
           "kind": "def",
           "name": "base",
-          "line": 34,
+          "line": 35,
           "called": [
             "ActorId",
             "BalanceMap",
@@ -61524,7 +62287,7 @@
         {
           "kind": "def",
           "name": "someSignedAction",
-          "line": 46,
+          "line": 47,
           "called": [
             "SignedAction",
             "transfer"
@@ -61533,18 +62296,19 @@
         {
           "kind": "def",
           "name": "firstStep",
-          "line": 50,
+          "line": 51,
           "called": [
             "KernelStep",
             "base",
             "buildKernelStep",
+            "hashBytes",
             "someSignedAction"
           ]
         },
         {
           "kind": "def",
           "name": "afterFirst",
-          "line": 52,
+          "line": 53,
           "called": [
             "ExtendedState",
             "base",
@@ -61555,7 +62319,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 56,
+          "line": 57,
           "called": [
             "ExtendedState",
             "KernelStep",
@@ -61571,6 +62335,7 @@
             "empty",
             "es",
             "firstStep",
+            "hashBytes",
             "kernelStepApply",
             "kernelStepApply_canonical",
             "stepMultiBundle",
@@ -61684,7 +62449,9 @@
           "kind": "def",
           "name": "probeVerdict",
           "line": 65,
-          "called": []
+          "called": [
+            "outcome"
+          ]
         },
         {
           "kind": "def",
@@ -62137,81 +62904,6 @@
       ]
     },
     {
-      "module": "LegalKernel.Test.FaultProof.Trust",
-      "path": "LegalKernel/Test/FaultProof/Trust.lean",
-      "declaration_count": 6,
-      "declarations": [
-        {
-          "kind": "namespace",
-          "name": "LegalKernel.Test.FaultProof.Trust",
-          "line": 23,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "constantTruth",
-          "line": 27,
-          "called": [
-            "LogIndex",
-            "StateCommit"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "asymmetricTruth",
-          "line": 32,
-          "called": [
-            "LogIndex",
-            "StateCommit"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "trivialGameState",
-          "line": 36,
-          "called": [
-            "actionsRoot",
-            "challenger",
-            "deploymentId",
-            "range"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "disagreeingGameState",
-          "line": 53,
-          "called": [
-            "actionsRoot",
-            "challenger",
-            "deploymentId",
-            "range"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "tests",
-          "line": 70,
-          "called": [
-            "LegalKernel.Test.FaultProof.Trust",
-            "LogIndex",
-            "StateCommit",
-            "TestCase",
-            "assert",
-            "assertEq",
-            "asymmetricTruth",
-            "constantTruth",
-            "disagreeingGameState",
-            "disagreement_to_state_root_invalidity",
-            "inDisagreementWithTruth",
-            "sequencer_high_truthful_breaks_disagreement",
-            "state_root_invalidity_inequality",
-            "terminal_disagreement_implies_sequencer_claim_wrong",
-            "trivialGameState"
-          ]
-        }
-      ]
-    },
-    {
       "module": "LegalKernel.Test.FaultProof.Witness",
       "path": "LegalKernel/Test/FaultProof/Witness.lean",
       "declaration_count": 2,
@@ -62565,6 +63257,7 @@
             "getBalance",
             "mint",
             "mockPubKey",
+            "outcome",
             "pick",
             "proportionalDilute",
             "range",
@@ -63312,6 +64005,7 @@
             "formatActionProofExportJson",
             "formatBatchExportJson",
             "formatTerminateBundleJson",
+            "hashBytes",
             "log6",
             "setBalance",
             "verifyActionProof",
@@ -72245,7 +72939,8 @@
           "line": 179,
           "called": [
             "TestCase",
-            "challenger"
+            "challenger",
+            "outcome"
           ]
         },
         {
@@ -76099,7 +76794,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 239,
+          "line": 238,
           "called": [
             "failed",
             "runAll"

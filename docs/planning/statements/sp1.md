@@ -138,6 +138,32 @@ Proving the packet changed these entries.  Each statement in force is
 | `frontier_covers_writes` | `stepCells_keyInjective`, `stepFunction_off_frontier` and `mem_stepCells_of_live` |
 | `honest_bundle_accepted` | Withdrawn: `verifierPostRootMulti_complete` names the bundle |
 
+## Restated by the GM.3 proofs (2026-12-22)
+
+The settlement entries are stated over every `H` with 32-byte outputs,
+since a witness needs a hash the kernel can run.  Three points differ
+from the packet:
+
+- **The truth function.**  The packet's `runtimeReplay (log.take k)` is
+  wrong for a log with a refused entry: the replay's index does not move
+  past it, so later entries would run at the wrong index.  `truthRoot`
+  runs every entry at its own index and makes a refused one a no-op.  On
+  a log the runtime wrote the two agree (`truthState_eq_runtimeReplay`).
+- **A width check in the game.**  The batch leaf keeps each field modulo
+  its width, so the model's terminal step also refuses an action too wide
+  for the layout.  L1 calldata cannot carry one.
+- **The signature width.**  `anchored_challenger_wins` assumes the
+  committed signature is 65 bytes, the only width the verifier adaptor
+  accepts.
+
+| Entry | Statement in force |
+|---|---|
+| `kernelStepApply_eq_truthRoot` | As approved, for a step that has the entry's action and signer: the verifier reads neither the nonce nor the signature |
+| `honest_challenger_wins_against_invalid_state_root` | As approved, without the status, single-step and pending hypotheses: a step that settles implies them. The verifier is `cfg.verify` directly |
+| `anchored_challenger_wins` | As approved, with the signature width |
+| `terminate_ok_requires_authentication` | Unchanged, over `H` |
+| `honest_sequencer_wins` | New: when both ends of the range are true roots, the step built from the state itself is accepted and settles for the sequencer |
+
 ---
 
 ## HP.4b: the hash-generic SMT core

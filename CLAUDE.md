@@ -375,6 +375,10 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | M | Refusal means a bad bundle | `FaultProof.verifierPostRootMulti_eq_none_iff` | `FaultProof/Terminate.lean` |
 | M | Verifier completeness | `FaultProof.verifierPostRootMulti_complete` | `FaultProof/Terminate.lean` |
 | H | Each response halves the range | `FaultProof.range_halves_on_response_agree`, `FaultProof.range_halves_on_response_disagree` | `FaultProof/Game.lean` |
+| SB | Terminate settles only authenticated actions | `FaultProof.terminate_ok_requires_authentication` | `FaultProof/Settlement.lean` |
+| H | Honest challenger wins | `FaultProof.honest_challenger_wins_against_invalid_state_root` | `FaultProof/Settlement.lean` |
+| SB | Anchored challenger wins | `FaultProof.anchored_challenger_wins` | `FaultProof/Settlement.lean` |
+| H | Honest sequencer wins | `FaultProof.honest_sequencer_wins` | `FaultProof/Settlement.lean` |
 
 Stated but not yet witnessed — each owes a non-vacuity witness to
 the named unit of `docs/planning/remediation_plan.md`, and is
@@ -383,9 +387,6 @@ carried as debt in `docs/audits/register.yaml` until it has one:
 | Tier | Property | Headline theorem | File | Witness owed by |
 |------|----------|------------------|------|-----------------|
 | B-3 | Production-faithful semantic core | `FaultProof.apply_bridge_admissible_with_budget_eq` | `FaultProof/ProductionApply.lean` | AD.2b |
-| H | Honest challenger wins | `FaultProof.honest_challenger_wins_against_invalid_state_root` | `FaultProof/Settlement.lean` | GM.3 |
-| SB | Terminate settles only authenticated actions | `FaultProof.terminate_ok_requires_authentication` | `FaultProof/Settlement.lean` | GM.3 |
-| SB | Anchored challenger wins | `FaultProof.anchored_challenger_wins` | `FaultProof/Settlement.lean` | GM.3 |
 
 <!-- headline-table:end -->
 

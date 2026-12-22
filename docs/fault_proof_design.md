@@ -324,9 +324,9 @@ second deferral here (the standing audit-22 MAJOR) — is built:
 `GameState.actionsRoot` anchors the disputed batch's root,
 `terminateOnSingleStep` carries the responder's inclusion proof and
 refuses an unauthenticated step (`.error .actionNotInBatch`,
-mirroring the L1 revert), and the upgraded composite
-`anchored_challenger_wins` states kernel-truthfulness over the
-batch-committed spelling via `actionProof_binds_action`.
+mirroring the L1 revert), and `anchored_challenger_wins` proves that a
+sequencer defending a false root loses whatever it submits, the
+responder's action being the batch's by `actionProof_binds_action`.
 
 ---
 

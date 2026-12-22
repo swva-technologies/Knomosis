@@ -1036,7 +1036,7 @@ is the one place the argument needs the hash not to collide. -/
 
 /-- A counter read from a bundle fits the 8-byte head it was read
     from. -/
-private theorem bundleNextWdId_lt (b : MultiBundle) : bundleNextWdId b < 256 ^ 8 := by
+theorem bundleNextWdId_lt (b : MultiBundle) : bundleNextWdId b < 256 ^ 8 := by
   unfold bundleNextWdId
   split
   · decide
@@ -1143,7 +1143,7 @@ theorem stepCells_keyInjective (es : ExtendedState) (st : SignedAction) (n : Nat
     (verifierWriteCells_keyBounded _ _ _ h_action h_n t) (h_wf t)
 
 /-- The key pre-images are among those a verdict depends on. -/
-private theorem collisionFreeOn_stepCells {es : ExtendedState} {st : SignedAction}
+theorem collisionFreeOn_stepCells {es : ExtendedState} {st : SignedAction}
     {b : MultiBundle} (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H)) :
     CollisionFreeOn ((stepCells es st (bundleNextWdId b)).map cellKeyPreimage) H :=
   (collisionFreeOn_of_cutHash h_cf).mono fun _ hx => by

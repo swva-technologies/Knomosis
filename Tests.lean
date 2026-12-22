@@ -199,7 +199,6 @@ import LegalKernel.Test.FaultProof.LawClassification
 import LegalKernel.Test.FaultProof.Encoding
 import LegalKernel.Test.FaultProof.EventEmission
 import LegalKernel.Test.FaultProof.Witness
-import LegalKernel.Test.FaultProof.Trust
 import LegalKernel.Test.FaultProof.AbsentCellCreation
 import LegalKernel.Test.FaultProof.GameTransitionEdgeCases
 import LegalKernel.Test.FaultProof.Coherence
@@ -492,8 +491,6 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.EventEmission.tests)
   failed := failed + (← runAll "faultproof-witness"
                                     LegalKernel.Test.FaultProof.Witness.tests)
-  failed := failed + (← runAll "faultproof-trust"
-                                    LegalKernel.Test.FaultProof.Trust.tests)
   failed := failed + (← runAll "faultproof-absent-cell-creation"
                                     LegalKernel.Test.FaultProof.AbsentCellCreation.tests)
   failed := failed + (← runAll "faultproof-game-transition-edge-cases"

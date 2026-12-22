@@ -5329,25 +5329,26 @@ single composite statement at the settlement boundary:
     under one honest response.
   * `honest_challenger_wins_via_sequencer_timeout` (#269) — if
     the sequencer times out, the challenger wins.
-  * `honest_challenger_responds_truthfully_wins` (settlement) —
-    when the challenger is the responding party at single-step
-    termination, a truthful step gives a `challengerWon` verdict.
-  * `sequencer_responding_with_disputed_high_loses` (settlement)
-    — when the sequencer is the responding party at single-step
-    termination, the kernel's deterministic output refutes their
-    disputed claim.
-  * `honest_challenger_wins_against_invalid_state_root` (#232,
-    composite) — the load-bearing composite trust-model upgrade
-    theorem; unifies the per-branch settlement results into a
-    single proposition over both response sides.
+  * `anchored_challenger_wins` (settlement, `FaultProof/Settlement.lean`):
+    once a dispute is down to one log entry, a sequencer defending a
+    false root loses, whatever action, bundle and registry opening it
+    submits.  `honest_challenger_wins_against_invalid_state_root` is the
+    form that names the entry directly.
+  * `honest_sequencer_wins` (settlement): a sequencer defending a true
+    root wins with the step built from its own state.
 
-Combined with the per-step coherence (#225) — and, for the
-multi-round half, workstream EP's convergence statement (the #231
-chain was vacuous and is deleted) — an honest challenger always wins against a
-sequencer who has published an invalid state root — in the Lean
-model AND in the deployed game: since the terminal step computes a
-state root (§15B.2), the settlement boundary is reached, and the
-end-to-end challenger-win path is exercised on the real contract
+The truth both sides are measured against is `truthRoot`: the published
+root of the state the runtime reaches when every log entry runs at its
+own index and a refused entry changes nothing.  On a log the runtime
+wrote, that is its replay (`truthState_eq_runtimeReplay`).  Neither
+result assumes anything about the L1 verifier; its soundness and
+completeness are theorems (§15B.2).  Both still assume the disputed
+entry is one the runtime admits, until the verifier adjudicates
+admission itself (`docs/planning/remediation_plan.md`, AD.4).  The
+multi-round half is workstream EP's convergence statement.
+
+The deployed game reaches the same boundary: the end-to-end
+challenger-win path is exercised on the real contract
 quadruple (`solidity/test/CrossCheck/BatchGame.t.sol`, driven by a
 corpus probe, with the R6 forwarding landing the revert on the
 bridge's own reverted range).  Turn parity is additionally proved:
@@ -5367,13 +5368,12 @@ the `terminateOnSingleStep` transition takes the responder's
 inclusion proof, and the arm refuses an unauthenticated step
 (`.error .actionNotInBatch` — the model of the L1 revert, retryable
 rather than a loss).  `terminate_ok_requires_authentication`
-inverts the arm, and the upgraded composite
-`anchored_challenger_wins` derives the responder's action spelling
-from the batch-committed one via `actionProof_binds_action`, so
-kernel-truthfulness is hypothesised about the COMMITTED
-`(kind, signer, fields, sig)` tuple rather than about a step of the
-responder's choosing — the action-substitution attack the audit-22
-MAJOR described is unprovable in the anchored model.
+inverts the arm, and `anchored_challenger_wins` derives the
+responder's action, signer and signature from the batch-committed ones
+(`actionProof_binds_action`, over the injectivity of the L1 field
+layout, `actionFieldsForL1_injective`), so a substituted action cannot
+settle.  The layout keeps a field modulo its width, so the arm also
+refuses an action too wide for it: L1 calldata cannot carry one.
 
 ### 15B.5 L1 contract surface
 

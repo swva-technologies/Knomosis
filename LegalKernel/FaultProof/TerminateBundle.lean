@@ -332,11 +332,11 @@ def buildBatchBinding (entries : List LogEntry)
         { prevEnd     := prevEnd
         , endIndex    := endIndex
         , idx         := idx
-        , actionsRoot := actionsRoot prevEnd batch
-        , actionKey   := actionKey idx
-        , leafCommit  := actionLeafValue entry.signedAction
+        , actionsRoot := actionsRoot hashBytes prevEnd batch
+        , actionKey   := actionKey hashBytes idx
+        , leafCommit  := actionLeafValue hashBytes entry.signedAction
         , actionSig   := entry.signedAction.sig
-        , actionProof := buildActionProof prevEnd batch idx }
+        , actionProof := buildActionProof hashBytes prevEnd batch idx }
   else
     none
 
@@ -354,7 +354,7 @@ theorem buildBatchBinding_actionsRoot
     (entries : List LogEntry) (prevEnd endIndex idx : Nat)
     (b : BatchBinding)
     (h : buildBatchBinding entries prevEnd endIndex idx = some b) :
-    b.actionsRoot = actionsRoot prevEnd ((entries.take endIndex).drop prevEnd) := by
+    b.actionsRoot = actionsRoot hashBytes prevEnd ((entries.take endIndex).drop prevEnd) := by
   unfold buildBatchBinding at h
   by_cases hb : prevEnd ≤ idx ∧ idx < endIndex ∧ endIndex ≤ entries.length
   · rw [if_pos hb] at h
@@ -375,8 +375,8 @@ theorem buildBatchBinding_binds_entry
     (entry : LogEntry) (b : BatchBinding)
     (he : entries[idx]? = some entry)
     (h : buildBatchBinding entries prevEnd endIndex idx = some b) :
-    b.actionKey = actionKey idx ∧
-    b.leafCommit = actionLeafValue entry.signedAction ∧
+    b.actionKey = actionKey hashBytes idx ∧
+    b.leafCommit = actionLeafValue hashBytes entry.signedAction ∧
     b.actionSig = entry.signedAction.sig := by
   unfold buildBatchBinding at h
   by_cases hb : prevEnd ≤ idx ∧ idx < endIndex ∧ endIndex ≤ entries.length

@@ -37,6 +37,8 @@ namespace FaultProof
 
 open LegalKernel.Authority
 
+variable {H : ByteArray → ByteArray}
+
 /-! ## `KernelStep` (§12.1.1) -/
 
 /-- The inputs and outputs of one kernel step.  Sufficient for
@@ -92,8 +94,8 @@ A responder supplies openings, not values. -/
     `step.postStateCommit` is deliberately **not** consulted: it is
     the claim under dispute, and a function that returned it would
     make the single-step adjudication self-affirming. -/
-def kernelStepApply (step : KernelStep) : Option StateCommit :=
-  verifierPostRootMulti step.preStateCommit step.signedAction.action
+def kernelStepApply (H : ByteArray → ByteArray) (step : KernelStep) : Option StateCommit :=
+  verifierPostRootMultiWith H step.preStateCommit step.signedAction.action
     step.signedAction.signer step.l2LogIndex step.bundle
 
 /-- `kernelStepApply` agrees with the claim exactly when the claim is
@@ -102,11 +104,21 @@ def kernelStepApply (step : KernelStep) : Option StateCommit :=
     folding it into the definition is what made the adjudication
     vacuous. -/
 theorem kernelStepApply_eq_claim_iff_correct (step : KernelStep) :
-    kernelStepApply step = some step.postStateCommit ↔
-      verifierPostRootMulti step.preStateCommit step.signedAction.action
+    kernelStepApply H step = some step.postStateCommit ↔
+      verifierPostRootMultiWith H step.preStateCommit step.signedAction.action
         step.signedAction.signer step.l2LogIndex
         step.bundle = some step.postStateCommit :=
   Iff.rfl
+
+/-- A step that returns a root was given a well-shaped bundle. -/
+theorem bundleShapeOk_of_kernelStepApply {step : KernelStep} {r : StateCommit}
+    (h : kernelStepApply H step = some r) :
+    bundleShapeOk H step.preStateCommit step.signedAction.action
+      step.signedAction.signer step.bundle = true := by
+  unfold kernelStepApply verifierPostRootMultiWith at h
+  split at h
+  · next h_ok => exact (Bool.and_eq_true_iff.mp h_ok).2
+  · cases h
 
 /-- **An empty bundle is refused.**  Every step writes the signer's
     nonce and epoch budget, so the verifier's cell list is never empty
@@ -114,11 +126,11 @@ theorem kernelStepApply_eq_claim_iff_correct (step : KernelStep) :
 theorem kernelStepApply_empty_bundle_refused
     (pre : StateCommit) (sa : SignedAction) (claim : StateCommit)
     (idx : Nat) (wire : SmtMultiProof) :
-    kernelStepApply
+    kernelStepApply H
         { preStateCommit := pre, signedAction := sa,
           postStateCommit := claim, l2LogIndex := idx,
           bundle := { cells := [], proof := wire } } = none := by
-  unfold kernelStepApply verifierPostRootMulti verifierPostRootMultiWith
+  unfold kernelStepApply verifierPostRootMultiWith
   -- The frontier leads with the budget-policy cell on every variant, so
   -- it is never empty and an empty submission fails the shape check.
   simp [bundleShapeOk, verifierWriteCells, frontierShapeOk_nil_of_cons]
@@ -128,7 +140,7 @@ theorem kernelStepApply_empty_bundle_refused
 /-- Named decidable instance for `kernelStepApply step = some commit`. -/
 instance instDecidableKernelStepApplySome
     (step : KernelStep) (commit : StateCommit) :
-    Decidable (kernelStepApply step = some commit) :=
+    Decidable (kernelStepApply H step = some commit) :=
   inferInstance
 
 /-! ## The canonical `KernelStep` -/
@@ -136,13 +148,13 @@ instance instDecidableKernelStepApplySome
 /-- The canonical `KernelStep` derived from a pre-state + signed
     action.  This is what the responding party builds for
     `terminateOnSingleStep`. -/
-def buildKernelStep
+def buildKernelStep (H : ByteArray → ByteArray) 
     (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) : KernelStep where
-  preStateCommit  := commitExtendedState es
+  preStateCommit  := commitExtendedStateWith H es
   signedAction    := st
-  postStateCommit := recomputeCommitment es st l2LogIndex
+  postStateCommit := commitExtendedStateWith H (stepFunction es st l2LogIndex)
   l2LogIndex      := l2LogIndex
-  bundle          := stepMultiBundle es st
+  bundle          := stepMultiBundleWith H es st
 
 /-- **The canonical step's `kernelStepApply` IS the verifier on the
     honest bundle.**
@@ -157,9 +169,9 @@ def buildKernelStep
     root the honest sequencer published. -/
 theorem kernelStepApply_canonical
     (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) :
-    kernelStepApply (buildKernelStep es st l2LogIndex) =
-      verifierPostRootMulti (commitExtendedState es) st.action st.signer
-        l2LogIndex (stepMultiBundle es st) := rfl
+    kernelStepApply H (buildKernelStep H es st l2LogIndex) =
+      verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer
+        l2LogIndex (stepMultiBundleWith H es st) := rfl
 
 end FaultProof
 end LegalKernel
