@@ -187,8 +187,7 @@ theorem smtRootListAuxWith_perm_of_eq_under_collision_free
 - **Witness.**  Two distinct two-entry lists that are permutations of
   each other, `H` from `exists_uniformOutputSize_collisionFreeOn` on
   the concrete pre-image list.
-- **Consumer.**  `commitExtendedStateWith_determines_cells`; EP.1's
-  history-commitment binding.
+- **Consumer.**  `commitExtendedStateWith_determines_cells`.
 - **Notes.**  The `hashBytes` form keeps its current statement and
   becomes a one-line instance.  After RX.8a the tree is
   path-compressed; the statement is unchanged, which is RX.8a's exit.
@@ -257,7 +256,7 @@ theorem commitExtendedStateWith_determines_cells
 - **Witness.**  Two states differing in a balance cell's encoding
   history but not its value (so the hypotheses hold with `es ≠ es'` as
   structures).
-- **Consumer.**  VS.1a, EP.1.
+- **Consumer.**  VS.1a, RF.2b.
 
 ### `exists_uniformOutputSize_collisionFreeOn`
 status: superseded · unit: HP.4b
@@ -272,7 +271,7 @@ theorem exists_uniformOutputSize_collisionFreeOn
 - **Witness.**  No Prop hypothesis beyond the cardinality bound, which
   `decide` discharges on any concrete list; the theorem is itself the
   witness source for every generic statement in this packet.
-- **Consumer.**  Every `@[witness_for]` in HP.4b, VS.10 and EP.1.
+- **Consumer.**  Every `@[witness_for]` in HP.4b, VS.10 and RF.2b.
 - **Notes.**  The bound is necessary: a 32-byte codomain has `2^256`
   values, so no such `H` is injective on more distinct strings.  It
   generalises `exists_uniformOutputSize_collisionFreeOn_of_ne`, which
@@ -496,7 +495,7 @@ theorem verifierPostRootMulti_sound
   every hypothesis, `checksumHash` for `H`,
   and one negative control per hypothesis in which dropping it lets a
   constructed collision steer the root.
-- **Consumer.**  GM.3, AD.4, EP.4.  Tagged `@[headline]` (tier M,
+- **Consumer.**  GM.3, AD.4, RF.2b.  Tagged `@[headline]` (tier M,
   "Verifier soundness").
 - **Notes.**  The bundle is universally quantified: whatever a
   responder submits, an accepted bundle returns the true post-root.
@@ -546,7 +545,7 @@ theorem verifierPostRootMulti_eq_none_iff
 
 - **Witness.**  One bundle per failing conjunct of `bundleShapeOk`,
   plus a non-adjudicable action with the honest bundle.
-- **Consumer.**  GM.3, EP.4; MX.3's generated refusal rows.
+- **Consumer.**  GM.3, RF.2b; MX.3's generated refusal rows.
 - **Notes.**  `bundleShapeOkWith` is new (question 4): the conjunction
   of the frontier-shape, pre-value, plan, length, wire-shape, pre-root
   and exact-consumption checks, in the order the verifier makes them.
@@ -568,8 +567,8 @@ theorem honest_bundle_accepted
 ```
 
 - **Witness.**  The VS.10 state and action.
-- **Consumer.**  EP.4 (an honest edge can always be confirmed).
-- **Notes.**  A corollary of VS.7 kept separate because EP.4 needs
+- **Consumer.**  RF.2b (an honest edge can always be confirmed).
+- **Notes.**  A corollary of VS.7 kept separate because RF.2b needs
   only existence and should not depend on the bundle's form.
 
 ### `gapCount_eq_gapCountClosed`
@@ -668,7 +667,7 @@ theorem honest_challenger_wins_against_invalid_state_root
 - **Witness.**  The `kernelStepApply_eq_truthRoot` log with a
   fabricated high endpoint, the game driven to single-step by honest
   bisection.
-- **Consumer.**  EP.4's two-party reduction; `TRUST_MODEL.md`.
+- **Consumer.**  RF.2b's segment theorems; `TRUST_MODEL.md`.
 - **Notes.**  Compared with today: `truth` is `truthRoot`, the low
   endpoint is required to be true (the bisection invariant), and
   `h_kernel_truthful` is gone (VS.6 discharges it).  `h_sig`,
@@ -725,7 +724,7 @@ theorem anchored_challenger_wins
 
 - **Witness.**  As above, with the batch's action root built from the
   log.
-- **Consumer.**  EP.4; `TRUST_MODEL.md`.
+- **Consumer.**  RF.2b; `TRUST_MODEL.md`.
 - **Notes.**  `h_truthful` (quantified over every bundle) is gone:
   VS.6 discharges it.  The raw-spelling arguments of today's statement
   (`trueKind`, `trueSigner`, `trueFields`, `trueSig`) become one

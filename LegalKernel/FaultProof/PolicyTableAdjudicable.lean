@@ -29,7 +29,7 @@ complement of `FaultProofAdjudicable`.  From it:
 * `runtimeStep_ok_adjudicable` and `runtimeFoldLogged_adjudicable`:
   so every action the runtime accepts, and therefore every entry of its
   log, is one the one-step fault proof can settle.  This is the
-  honest-sequencer precondition of the dispute game (plan EP.4),
+  honest-sequencer precondition of a dispute (plan RF.2b),
   discharged rather than assumed.
 
 Genesis Plan §8.2 (policy) and §7.5 (fault proofs); remediation plan

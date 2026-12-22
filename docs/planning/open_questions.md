@@ -96,7 +96,7 @@ question becomes necessary for a workstream to proceed.
 | **Before P7.A lands** | OQ-P7-A-1 (delegation depth) | P7.A.7 |
 | **Before P7.B lands** | OQ-P7-B-1 (FROST flavour) | P7.B.1 |
 | **Before P7.C lands** | OQ-P7-C-1 (proof-system choice) | P7.C.1 |
-| **Long-term** | OQ-H-2 (multi-sequencer), OQ-H-3 (ZK timing), OQ-H-4 (L1Attestation soundness lift) | future H follow-ups |
+| **Long-term** | OQ-H-3 (ZK timing), OQ-H-4 (L1Attestation soundness lift) | future H follow-ups |
 
 A question with a clear recommendation may be acted on under
 that recommendation without explicit ratification.  A question
@@ -179,7 +179,7 @@ OQ-CA-1 (L1EscrowLedger type ownership)
 | OQ-LX-8 | `Action.revokeKey` kernel addition | OPEN | Before LX3.3 | (b) Ship the constructor |
 | OQ-LX-9 | Signer-identity strengthening lift to kernel | OPEN | Before LX2.5 | (a) Shim only |
 | OQ-H-1 | SMT cell-proof scheme variants | RESOLVED | (resolved) | (a) Depth 256 uniform |
-| OQ-H-2 | Multi-sequencer support (OQ3) | OPEN | Demand-driven | (a) Single-sequencer for MVP |
+| OQ-H-2 | Multi-sequencer support (OQ3) | RESOLVED | (resolved — owner decision 2026-12-22) | (c) Permissionless, bonded: plan workstream SQ |
 | OQ-H-3 | ZK Phase 3 timing | OPEN | Long-term | (a) Stay optimistic for v1 |
 | OQ-H-4 | L1AttestationSemantics deployment model | OPEN | Long-term | (a) Operational ratification for v1 |
 | OQ-P7-1 | Phase 7 sub-workstream prioritisation | OPEN | Per release cycle | Demand-driven; P7.A + P7.F first |
@@ -777,7 +777,7 @@ verifier.
 
 ---
 
-### OQ-H-2 — Multi-sequencer support (OQ3, deferred)
+### OQ-H-2 — Multi-sequencer support (OQ3)
 
 **Context.**  Single-sequencer is MVP.  Multi-sequencer
 (round-robin or permissionless) is a deployment-level scaling
@@ -790,9 +790,10 @@ question.
   - (c) **Permissionless sequencing (with cryptoeconomic
     backing).**
 
-**Recommendation.**  (a) for MVP.  (b) when demand justifies.
-
-**Status.**  OPEN.
+**Status.**  RESOLVED in favour of (c) by the owner on 2026-12-22:
+bonded turns drawn from L1 randomness, with the L1 queue open to anyone
+(`remediation_plan.md` §10.8, workstream SQ).  (a) describes the code
+until SQ lands.
 
 ---
 
@@ -816,7 +817,7 @@ production-grade SNARK infrastructure.
 
 ### OQ-H-4 — L1AttestationSemantics deployment model
 
-**Context.**  CLAUDE.md footnote 2: the (GM.1-deleted, EP-rebuilt)
+**Context.**  CLAUDE.md footnote 2: the (GM.1-deleted, RF-rebuilt)
 `faultProof_challenger_won_implies_state_root_wrong` theorem
 relied on `L1AttestationSemantics` (a deployment-level
 assumption).  Today: cross-stack corpus ratifies operationally.

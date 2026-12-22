@@ -173,7 +173,7 @@ The new assumption is satisfied in strictly more scenarios.
 The multi-step content (`disagreement_persists_along_trace`) and
 the convergence theorem (#231) ranged over the vacuous
 `ResponseTrace` and were deleted by remediation unit GM.1; their
-replacement is workstream EP's.
+replacement is workstream RF's.
 
 **Scope: the bridge ledger is inside the per-step fault proof.**
 The per-step reference transition is `stepFunction`

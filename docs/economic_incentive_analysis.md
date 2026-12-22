@@ -25,7 +25,7 @@
 state root loses the terminal step whatever it submits, and each response
 halves the disputed range (`range_halves_on_response_*`), so the game
 length is logarithmic in the batch width (the multi-round statement
-is workstream EP's).  That
+is workstream RF's).  That
 guarantees **safety conditional on someone honest playing**.  It does
 **not** establish that anyone *will* play, that playing is profitable,
 or that the cost of *defending against frivolous play* is bounded below
@@ -183,7 +183,7 @@ embedded L1 AMM was excised before any deployment existed, which
 | # | Risk | Status / recommendation |
 |---|------|--------------------------|
 | E-1 | **Parameter sizing is a deployment responsibility, not a proof.** Bonds, stakes, caps, fees are immutable constructor values; incentive-compatibility (IC-1…IC-6) depends entirely on choosing them correctly. | **`docs/deployment_parameters.md`** is the per-parameter sizing guide (every immutable constructor value → its IC condition + guard + guidance); the **calibration harness is shipped** — `scripts/economic_simulation.py` turns IC-1…IC-6 into a swept numeric envelope (min incentive-compatible bond per depth × gas price, anti-spam stake floor, v1-vs-v2 pool over-payment). |
-| E-2 | **Single-sequencer trust** for liveness + the honour-system reimbursement. | Inherent to the v1 design; the fault-proof game bounds *safety* loss; decentralised sequencing (multi-sequencer, OQ-H-2) and v2 receipt-verified claims (GP.8.5) are the de-trusting path. |
+| E-2 | **Single-sequencer trust** for liveness + the honour-system reimbursement. | Inherent to the v1 design; the fault-proof game bounds *safety* loss; open sequencing (plan workstream SQ, adopted 2026-12-22) and v2 receipt-verified claims (GP.8.5) are the de-trusting path. |
 | E-3 | **Watchtower liveness** (IC-3) — safety degrades to "honest party must watch in time". | Operationally guarantee ≥1 independent observer; monitor `BISECTION_RESPONSE_TIMEOUT` headroom. |
 | E-4 | **MEV / ordering.**  The sequencer orders L2 actions; the fair-queuing scheduler (FQ/GP.8 Track A) bounds *burst-starvation*, not value-extractive reordering. | Out of scope for the safety proofs; analyse per-deployment; document the ordering policy. |
 | E-5 | **No formal mechanism-design proof.**  IC-1…IC-6 are argued, not mechanised. | **Quantified** by `scripts/economic_simulation.py`: a deterministic simulation of the fault-proof game + dispute staking + gas pool, with a sensitivity sweep over (bond, trace-depth, gas-price) and `--assert` invariant checks (a green run confirms IC-1/IC-2/IC-5/IC-6 hold across the grid).  Not a *mechanised* proof (it is a numeric model, not a Lean theorem), but it removes the "invented numbers" gap E-1 warned of and is CI-runnable. |
