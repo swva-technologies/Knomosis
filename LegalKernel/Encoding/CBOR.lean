@@ -362,6 +362,23 @@ theorem natFromBytesLE_append_natToBytesLE
     congr 1
     omega
 
+/-- A `k`-byte read is below `256 ^ k`. -/
+theorem natFromBytesLE_lt : ∀ (k : Nat) (s rest : Stream) (n : Nat),
+    natFromBytesLE s k = .ok (n, rest) → n < 256 ^ k
+  | 0,     _,      _, _, h => by
+    simp only [natFromBytesLE, Except.ok.injEq, Prod.mk.injEq] at h; omega
+  | _ + 1, [],     _, _, h => by simp [natFromBytesLE] at h
+  | k + 1, b :: s, _, _, h => by
+    simp only [natFromBytesLE] at h
+    split at h
+    · next high rest' h_hi =>
+      simp only [Except.ok.injEq, Prod.mk.injEq] at h
+      have := natFromBytesLE_lt k s rest' high h_hi
+      have := b.toNat_lt
+      have : (256 : Nat) ^ (k + 1) = 256 ^ k * 256 := Nat.pow_succ ..
+      omega
+    · cases h
+
 /-- Headline round-trip: encoding `(major, n)` and decoding under the
     same major returns `(n, "")` for any `n < 2^64`.  Direct
     consequence of `natFromBytesLE_natToBytesLE` and the head-byte

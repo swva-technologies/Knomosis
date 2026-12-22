@@ -23,7 +23,7 @@ a pending withdrawal or removes a registry entry inside one step.
 
 **The obligation.**  `WriteSetComplete pre post action signer` says
 the advance moves no cell `Action.writeCellsAt` omits.  That is the
-hypothesis `stepMultiPostRoot_eq_commit_post` (`Terminate.lean`) takes —
+hypothesis `verifierPostRootMulti_complete` (`Terminate.lean`) takes —
 via `agreeOffOpened_openedOf` — so it is what makes the merged walk's
 "one wire, two roots" argument sound: a cell the frontier does not
 open is a cell the step does not move, hence a sibling both roots

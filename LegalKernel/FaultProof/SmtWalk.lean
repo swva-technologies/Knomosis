@@ -1075,7 +1075,7 @@ theorem smtRoot_congr_of_agree (hH : Hash32 H) {α : Type} {d : Nat}
 
 /-- **The gaps are blind to entries off the opened cells**: the wire of
     one tree serves every tree that differs from it only there. -/
-@[headline_owed "M" "The wire is blind to entries off the frontier" "VS.10"]
+@[headline "M" "The wire is blind to entries off the frontier"]
 theorem multiSiblings_congr (hH : Hash32 H) {α : Type} :
     ∀ (d : Nat) (e e' : SmtEntries) (opened : List (ByteArray × α)),
       AgreeOffOpened opened e e' → BitsDistinctBelow d e → BitsDistinctBelow d e' →

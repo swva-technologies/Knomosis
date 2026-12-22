@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "82e8ff79f4faf9f98491acd2b28b05c254c42b11f85f59a0c943be467ed38cf3"
+    "source_digest": "86cccf5767fb81d6d3bbfcc6a2395a659cf46940375da6f6f9c15359245403bb"
   },
   "summary": {
     "module_count": 384,
-    "declaration_count": 6167
+    "declaration_count": 6212
   },
   "modules": [
     {
@@ -16865,7 +16865,7 @@
     {
       "module": "LegalKernel.Encoding.CBOR",
       "path": "LegalKernel/Encoding/CBOR.lean",
-      "declaration_count": 27,
+      "declaration_count": 28,
       "declarations": [
         {
           "kind": "namespace",
@@ -17000,8 +17000,17 @@
         },
         {
           "kind": "theorem",
+          "name": "natFromBytesLE_lt",
+          "line": 365,
+          "called": [
+            "Stream",
+            "natFromBytesLE"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "cborHeadRoundtrip",
-          "line": 368,
+          "line": 385,
           "called": [
             "cborHeadDecode",
             "cborHeadEncode",
@@ -17011,7 +17020,7 @@
         {
           "kind": "theorem",
           "name": "cborHeadRoundtrip_append",
-          "line": 379,
+          "line": 396,
           "called": [
             "Stream",
             "cborHeadDecode",
@@ -17022,7 +17031,7 @@
         {
           "kind": "def",
           "name": "cborAmountHeadEncode",
-          "line": 402,
+          "line": 419,
           "called": [
             "Stream",
             "cbeTagAmount",
@@ -17032,7 +17041,7 @@
         {
           "kind": "def",
           "name": "cborAmountHeadDecode",
-          "line": 412,
+          "line": 429,
           "called": [
             "DecodeError",
             "Stream",
@@ -17043,7 +17052,7 @@
         {
           "kind": "theorem",
           "name": "cborAmountHeadEncode_length",
-          "line": 423,
+          "line": 440,
           "called": [
             "cborAmountHeadEncode",
             "natToBytesLE_length"
@@ -17052,7 +17061,7 @@
         {
           "kind": "theorem",
           "name": "cborAmountHeadRoundtrip_append",
-          "line": 430,
+          "line": 447,
           "called": [
             "Stream",
             "cborAmountHeadDecode",
@@ -17063,7 +17072,7 @@
         {
           "kind": "theorem",
           "name": "cborAmountHeadRoundtrip",
-          "line": 438,
+          "line": 455,
           "called": [
             "cborAmountHeadDecode",
             "cborAmountHeadEncode",
@@ -17073,7 +17082,7 @@
         {
           "kind": "theorem",
           "name": "cborAmountHeadEncode_ne_cborHeadEncode",
-          "line": 447,
+          "line": 464,
           "called": [
             "cbeTagAmount",
             "cbeTagUint",
@@ -17084,7 +17093,7 @@
         {
           "kind": "theorem",
           "name": "cborHeadEncode_injective",
-          "line": 470,
+          "line": 487,
           "called": [
             "DecodeError",
             "Encoding",
@@ -24635,8 +24644,8 @@
             "canonicalAbsentValue",
             "es",
             "getCellValue",
-            "getCellValue_of_not_mem",
             "mem_stateCellEntries_of_ne_absent",
+            "mem_stateCellTags_of_live",
             "openedAt",
             "openedOf",
             "opens_of_mem",
@@ -24659,8 +24668,8 @@
             "canonicalAbsentValue",
             "es",
             "getCellValue",
-            "getCellValue_of_not_mem",
             "mem_stateCellEntries_of_ne_absent",
+            "mem_stateCellTags_of_live",
             "openedAt",
             "smtCellKey",
             "stateCellEntries",
@@ -24679,8 +24688,8 @@
             "H",
             "canonicalAbsentValue",
             "getCellValue",
-            "getCellValue_of_not_mem",
             "mem_stateCellEntries_of_ne_absent",
+            "mem_stateCellTags_of_live",
             "openedAt",
             "openedOf",
             "smtCellKey",
@@ -24692,7 +24701,7 @@
         {
           "kind": "theorem",
           "name": "bitsDistinctBelow_openedOf",
-          "line": 149,
+          "line": 147,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -24711,7 +24720,7 @@
         {
           "kind": "def",
           "name": "proveStateCells",
-          "line": 160,
+          "line": 158,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -24726,7 +24735,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_pre",
-          "line": 168,
+          "line": 166,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -24735,8 +24744,10 @@
             "Hash32",
             "SmtMultiProof.root_proveCells",
             "bitsDistinctBelow_openedOf",
+            "canonicalAbsentValue",
             "commitExtendedStateWith",
             "es",
+            "getCellValue",
             "openedOf",
             "openedOf_key_size",
             "opens_openedOf",
@@ -24744,8 +24755,7 @@
             "smtCellKey",
             "smtDepth",
             "stateCellEntries",
-            "stateCellEntries_key_size",
-            "stateCellTags"
+            "stateCellEntries_key_size"
           ]
         },
         {
@@ -24761,6 +24771,7 @@
             "SmtMultiProof.root_proveCells_of_agree",
             "agreeOffOpened_openedOf",
             "bitsDistinctBelow_openedOf",
+            "canonicalAbsentValue",
             "commitExtendedStateWith",
             "es",
             "getCellValue",
@@ -24772,14 +24783,13 @@
             "smtCellKey",
             "smtDepth",
             "stateCellEntries",
-            "stateCellEntries_key_size",
-            "stateCellTags"
+            "stateCellEntries_key_size"
           ]
         },
         {
           "kind": "def",
           "name": "verifyStateCell",
-          "line": 205,
+          "line": 207,
           "called": [
             "CellTag",
             "H",
@@ -24791,13 +24801,14 @@
         {
           "kind": "theorem",
           "name": "verifyStateCell_proveStateCells",
-          "line": 211,
+          "line": 213,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
             "ExtendedState",
             "H",
             "Hash32",
+            "canonicalAbsentValue",
             "commitExtendedStateWith",
             "es",
             "getCellValue",
@@ -24806,14 +24817,13 @@
             "smtCellKey",
             "smtDepth",
             "stateCellEntries",
-            "stateCellTags",
             "verifyStateCell"
           ]
         },
         {
           "kind": "theorem",
           "name": "verifyStateCell_sound",
-          "line": 222,
+          "line": 225,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -24825,6 +24835,7 @@
             "LegalKernel",
             "SmtMultiProof",
             "SmtMultiProof.opens_of_root",
+            "canonicalAbsentValue",
             "collisionFreeOn_of_cutHash",
             "commitExtendedStateWith",
             "cutHash",
@@ -24838,7 +24849,6 @@
             "smtPreimages",
             "stateCellEntries",
             "stateCellEntries_key_size",
-            "stateCellTags",
             "verifyStateCell"
           ]
         }
@@ -27767,7 +27777,7 @@
     {
       "module": "LegalKernel.FaultProof.StateCellsInjective",
       "path": "LegalKernel/FaultProof/StateCellsInjective.lean",
-      "declaration_count": 25,
+      "declaration_count": 27,
       "declarations": [
         {
           "kind": "namespace",
@@ -27923,9 +27933,23 @@
           ]
         },
         {
+          "kind": "theorem",
+          "name": "mem_stateCellTags_of_live",
+          "line": 348,
+          "called": [
+            "CellTag",
+            "ExtendedState",
+            "canonicalAbsentValue",
+            "es",
+            "getCellValue",
+            "getCellValue_of_not_mem",
+            "stateCellTags"
+          ]
+        },
+        {
           "kind": "def",
           "name": "StateCellsWellFormed",
-          "line": 357,
+          "line": 362,
           "called": [
             "ExtendedState",
             "es",
@@ -27935,7 +27959,7 @@
         {
           "kind": "def",
           "name": "stateCellKeyPreimages",
-          "line": 361,
+          "line": 366,
           "called": [
             "ExtendedState",
             "cellKeyPreimage",
@@ -27946,7 +27970,7 @@
         {
           "kind": "def",
           "name": "stateCommitSmtPreimages",
-          "line": 366,
+          "line": 371,
           "called": [
             "ExtendedState",
             "H",
@@ -27960,7 +27984,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_key_size",
-          "line": 375,
+          "line": 380,
           "called": [
             "ExtendedState",
             "H",
@@ -27974,7 +27998,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_keys_pairwise_ne",
-          "line": 382,
+          "line": 387,
           "called": [
             "CellTag",
             "CollisionFreeOn",
@@ -27991,16 +28015,13 @@
         },
         {
           "kind": "theorem",
-          "name": "stateCellEntries_bitsDistinct",
-          "line": 407,
+          "name": "stateCellEntries_bitsDistinct_of_live",
+          "line": 410,
           "called": [
             "BitsDistinctBelow",
-            "CellTag",
-            "CollisionFreeOn",
             "ExtendedState",
             "H",
             "Hash32",
-            "StateCellsWellFormed",
             "bitsDistinctBelow_of_keys_pairwise_ne",
             "canonicalAbsentValue",
             "es",
@@ -28009,10 +28030,30 @@
             "smtDepth",
             "stateCellEntries",
             "stateCellEntries_key_size",
+            "stateCellTags_nodup"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "stateCellEntries_bitsDistinct",
+          "line": 424,
+          "called": [
+            "BitsDistinctBelow",
+            "CollisionFreeOn",
+            "ExtendedState",
+            "H",
+            "Hash32",
+            "StateCellsWellFormed",
+            "canonicalAbsentValue",
+            "es",
+            "getCellValue",
+            "mem_stateCellTags_of_live",
+            "smtDepth",
+            "stateCellEntries",
+            "stateCellEntries_bitsDistinct_of_live",
             "stateCellEntries_keys_pairwise_ne",
             "stateCellKeyPreimages",
-            "stateCellTags",
-            "stateCellTags_nodup"
+            "stateCellTags"
           ]
         },
         {
@@ -28078,7 +28119,7 @@
             "cutHash",
             "es",
             "getCellValue",
-            "getCellValue_of_not_mem",
+            "mem_stateCellTags_of_live",
             "stateCellEntries_perm_of_commitSmt_eq",
             "stateCellKeyPreimages",
             "stateCellTags",
@@ -28204,11 +28245,13 @@
             "SignedAction",
             "SmtMultiProof",
             "StateCommit",
+            "bundleShapeOk",
             "cells",
             "frontierShapeOk_nil_of_cons",
             "kernelStepApply",
             "verifierPostRootMulti",
-            "verifierPostRootMultiWith"
+            "verifierPostRootMultiWith",
+            "verifierWriteCells"
           ]
         },
         {
@@ -29203,7 +29246,7 @@
     {
       "module": "LegalKernel.FaultProof.Terminate",
       "path": "LegalKernel/FaultProof/Terminate.lean",
-      "declaration_count": 32,
+      "declaration_count": 51,
       "declarations": [
         {
           "kind": "namespace",
@@ -29224,7 +29267,7 @@
         {
           "kind": "def",
           "name": "verifierWriteCells",
-          "line": 76,
+          "line": 77,
           "called": [
             "Action",
             "ActorId",
@@ -29235,7 +29278,7 @@
         {
           "kind": "theorem",
           "name": "verifierWriteCells_eq_writeCellsAt",
-          "line": 91,
+          "line": 92,
           "called": [
             "Action",
             "Action.stateWriteCells",
@@ -29254,7 +29297,7 @@
         {
           "kind": "def",
           "name": "plannedBalances",
-          "line": 114,
+          "line": 115,
           "called": [
             "Action",
             "ActorId",
@@ -29291,7 +29334,7 @@
         {
           "kind": "def",
           "name": "plannedBalanceAt",
-          "line": 157,
+          "line": 158,
           "called": [
             "ActorId",
             "ResourceId",
@@ -29301,7 +29344,7 @@
         {
           "kind": "abbrev",
           "name": "CellValueReader",
-          "line": 168,
+          "line": 169,
           "called": [
             "CellTag"
           ]
@@ -29309,7 +29352,7 @@
         {
           "kind": "def",
           "name": "derivedCellValue",
-          "line": 176,
+          "line": 177,
           "called": [
             "Action",
             "ActorId",
@@ -29336,7 +29379,7 @@
         {
           "kind": "theorem",
           "name": "plannedBalances_alias_consistent",
-          "line": 243,
+          "line": 244,
           "called": [
             "Action",
             "ActorId",
@@ -29376,7 +29419,7 @@
         {
           "kind": "structure",
           "name": "MultiBundle",
-          "line": 295,
+          "line": 296,
           "called": [
             "CellTag",
             "SmtMultiProof",
@@ -29386,7 +29429,7 @@
         {
           "kind": "def",
           "name": "bundleValueAt",
-          "line": 307,
+          "line": 308,
           "called": [
             "CellTag",
             "MultiBundle"
@@ -29395,7 +29438,7 @@
         {
           "kind": "def",
           "name": "bundleBalanceReader",
-          "line": 314,
+          "line": 315,
           "called": [
             "BalanceReader",
             "MultiBundle",
@@ -29405,7 +29448,7 @@
         {
           "kind": "def",
           "name": "bundleNextWdId",
-          "line": 324,
+          "line": 325,
           "called": [
             "MultiBundle",
             "bundleValueAt"
@@ -29414,7 +29457,7 @@
         {
           "kind": "def",
           "name": "multiFrontierOf",
-          "line": 334,
+          "line": 335,
           "called": [
             "Action",
             "ActorId",
@@ -29426,8 +29469,26 @@
         },
         {
           "kind": "def",
+          "name": "bundleShapeOk",
+          "line": 342,
+          "called": [
+            "Action",
+            "ActorId",
+            "H",
+            "MultiBundle",
+            "StateCommit",
+            "bundleNextWdId",
+            "bundleValueAt",
+            "frontierOf",
+            "frontierShapeOk",
+            "openedAt",
+            "verifierWriteCells"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "verifierPostRootMultiWith",
-          "line": 339,
+          "line": 351,
           "called": [
             "Action",
             "ActorId",
@@ -29437,20 +29498,18 @@
             "StateCommit",
             "bundleBalanceReader",
             "bundleNextWdId",
+            "bundleShapeOk",
             "bundleValueAt",
-            "cells",
             "derivedCellValue",
-            "frontierShapeOk",
             "multiFrontierOf",
             "openedAt",
-            "plannedBalances",
-            "verifierWriteCells"
+            "plannedBalances"
           ]
         },
         {
           "kind": "def",
           "name": "verifierPostRootMulti",
-          "line": 376,
+          "line": 381,
           "called": [
             "Action",
             "ActorId",
@@ -29463,7 +29522,7 @@
         {
           "kind": "def",
           "name": "stepMultiBundleWith",
-          "line": 396,
+          "line": 401,
           "called": [
             "ExtendedState",
             "H",
@@ -29479,7 +29538,7 @@
         {
           "kind": "def",
           "name": "stepMultiBundle",
-          "line": 402,
+          "line": 407,
           "called": [
             "ExtendedState",
             "H",
@@ -29491,17 +29550,31 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "bundleValueAt_stepMultiBundle",
-          "line": 418,
+          "kind": "def",
+          "name": "BundleReads",
+          "line": 420,
           "called": [
-            "CellTag",
+            "ExtendedState",
+            "H",
+            "MultiBundle",
+            "SignedAction",
+            "bundleValueAt",
+            "es",
+            "getCellValue",
+            "multiFrontierOf"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "bundleReads_stepMultiBundle",
+          "line": 426,
+          "called": [
+            "BundleReads",
             "ExtendedState",
             "H",
             "SignedAction",
             "bundleValueAt",
             "es",
-            "getCellValue",
             "multiFrontierOf",
             "stepMultiBundleWith"
           ]
@@ -29509,7 +29582,7 @@
         {
           "kind": "theorem",
           "name": "mem_multiFrontierOf_of_writeCells",
-          "line": 465,
+          "line": 466,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -29539,40 +29612,42 @@
         },
         {
           "kind": "theorem",
-          "name": "bundleBalanceReader_stepMultiBundle",
-          "line": 491,
+          "name": "bundleBalanceReader_of_reads",
+          "line": 490,
           "called": [
             "ActorId",
+            "BundleReads",
             "ExtendedState",
             "ExtendedState.CanonicalBounds",
             "H",
+            "MultiBundle",
             "ResourceId",
             "SignedAction",
             "bundleBalanceReader",
-            "bundleValueAt_stepMultiBundle",
             "es",
             "getBalance_lt_of_canonicalBounds",
             "getCellValue",
             "multiFrontierOf",
-            "stateBalanceReader",
-            "stepMultiBundleWith"
+            "stateBalanceReader"
           ]
         },
         {
           "kind": "theorem",
-          "name": "plannedBalances_stepMultiBundle",
-          "line": 522,
+          "name": "plannedBalances_of_reads",
+          "line": 520,
           "called": [
             "Action.writeCells",
             "ActorId",
+            "BundleReads",
             "ExtendedState",
             "ExtendedState.CanonicalBounds",
             "H",
             "KeyInjectiveOn",
+            "MultiBundle",
             "ResourceId",
             "SignedAction",
             "bundleBalanceReader",
-            "bundleBalanceReader_stepMultiBundle",
+            "bundleBalanceReader_of_reads",
             "burn",
             "claimBudgetRefund",
             "deposit",
@@ -29600,7 +29675,6 @@
             "reward",
             "sender",
             "stateBalanceReader",
-            "stepMultiBundleWith",
             "topUpActionBudget",
             "topUpActionBudgetFor",
             "transfer",
@@ -29611,7 +29685,7 @@
         {
           "kind": "theorem",
           "name": "mem_vwc_of_mem_frontier",
-          "line": 618,
+          "line": 615,
           "called": [
             "Action",
             "ActorId",
@@ -29619,14 +29693,13 @@
             "H",
             "mem_frontierOf",
             "multiFrontierOf",
-            "verifierWriteCells",
             "withdraw"
           ]
         },
         {
           "kind": "theorem",
           "name": "plannedBalanceAt_correct",
-          "line": 643,
+          "line": 639,
           "called": [
             "Action.writeCells",
             "ActorId",
@@ -29673,16 +29746,18 @@
         },
         {
           "kind": "theorem",
-          "name": "derivedCellValue_correct",
-          "line": 819,
+          "name": "derivedCellValue_of_reads",
+          "line": 814,
           "called": [
             "Action.writeCells",
             "ActorId",
+            "BundleReads",
             "CellTag",
             "ExtendedState",
             "ExtendedState.CanonicalBounds",
             "H",
             "KeyInjectiveOn",
+            "MultiBundle",
             "ResourceId",
             "SignedAction",
             "actorBudget_bounded_of_canonicalBounds",
@@ -29690,7 +29765,6 @@
             "bridgeNextWdId_cases",
             "budgetGrant",
             "bundleValueAt",
-            "bundleValueAt_stepMultiBundle",
             "deposit",
             "depositWithFee",
             "deriveBudgetPolicyCellValue_correct",
@@ -29729,7 +29803,6 @@
             "registry_cases",
             "stateBalanceReader",
             "stepFunction",
-            "stepMultiBundleWith",
             "verifierWriteCells",
             "withdraw"
           ]
@@ -29737,7 +29810,7 @@
         {
           "kind": "theorem",
           "name": "plannedBalances_stateBalanceReader_isSome",
-          "line": 973,
+          "line": 967,
           "called": [
             "Action",
             "ActorId",
@@ -29764,7 +29837,7 @@
         {
           "kind": "theorem",
           "name": "mapM_eq_openedOf",
-          "line": 1001,
+          "line": 995,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -29778,99 +29851,486 @@
         {
           "kind": "theorem",
           "name": "verifierWriteCells_bundleNextWdId",
-          "line": 1012,
+          "line": 1008,
           "called": [
             "Action.writeCells",
             "ExtendedState",
             "ExtendedState.CanonicalBounds",
-            "H",
-            "KeyInjectiveOn",
+            "MultiBundle",
             "SignedAction",
             "bundleNextWdId",
-            "bundleValueAt_stepMultiBundle",
+            "bundleValueAt",
             "es",
-            "mem_multiFrontierOf_of_writeCells",
-            "stepMultiBundleWith",
+            "getCellValue",
             "verifierWriteCells",
             "withdraw"
           ]
         },
         {
+          "kind": "theorem",
+          "name": "bundleNextWdId_lt",
+          "line": 1038,
+          "called": [
+            "MultiBundle",
+            "bundleNextWdId",
+            "cbeTagUint",
+            "cborHeadDecode",
+            "natFromBytesLE_lt"
+          ]
+        },
+        {
           "kind": "def",
-          "name": "stepMultiPostRootWith",
-          "line": 1037,
+          "name": "claimedOpenings",
+          "line": 1054,
+          "called": [
+            "CellTag",
+            "H",
+            "MultiBundle",
+            "OpenedCell",
+            "bundleValueAt",
+            "empty",
+            "openedAt"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "mapM_claimed",
+          "line": 1059,
+          "called": [
+            "CellTag",
+            "H",
+            "MultiBundle",
+            "OpenedCell",
+            "bundleValueAt",
+            "claimedOpenings",
+            "openedAt"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "claims_of_shapeOk",
+          "line": 1081,
+          "called": [
+            "Action",
+            "ActorId",
+            "H",
+            "MultiBundle",
+            "StateCommit",
+            "bundleNextWdId",
+            "bundleShapeOk",
+            "bundleValueAt",
+            "claimedOpenings",
+            "mapM_claimed",
+            "multiFrontierOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "stepCells",
+          "line": 1095,
+          "called": [
+            "CellTag",
+            "ExtendedState",
+            "SignedAction",
+            "es",
+            "stateCellTags",
+            "verifierWriteCells"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "verifierPreimages",
+          "line": 1102,
           "called": [
             "ExtendedState",
             "H",
+            "MultiBundle",
+            "SignedAction",
+            "bundleNextWdId",
+            "bundleValueAt",
+            "cellKeyPreimage",
+            "claimedOpenings",
+            "empty",
+            "es",
+            "getCellValue",
+            "multiFrontierOf",
+            "smtDepth",
+            "smtPreimages",
+            "stateCellEntries",
+            "stepCells"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierWriteCells_keyBounded",
+          "line": 1112,
+          "called": [
+            "Action",
+            "Action.fieldsBounded",
+            "Action.writeCells",
+            "ActorId",
+            "CellTag.KeyBounded",
+            "CellTag.keyParts",
+            "key",
+            "verifierWriteCells"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "stepCells_keyInjective",
+          "line": 1136,
+          "called": [
+            "Action.fieldsBounded",
+            "CollisionFreeOn",
+            "ExtendedState",
+            "H",
+            "KeyInjectiveOn",
+            "SignedAction",
+            "StateCellsWellFormed",
+            "cellKeyPreimage",
+            "es",
+            "keyInjectiveOn_of_collisionFree",
+            "stepCells",
+            "verifierWriteCells_keyBounded"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "collisionFreeOn_stepCells",
+          "line": 1145,
+          "called": [
+            "CollisionFreeOn",
+            "ExtendedState",
+            "H",
+            "MultiBundle",
+            "SignedAction",
+            "bundleNextWdId",
+            "cellKeyPreimage",
+            "collisionFreeOn_of_cutHash",
+            "cutHash",
+            "es",
+            "stepCells",
+            "verifierPreimages"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "collisionFreeOn_walk",
+          "line": 1152,
+          "called": [
+            "CollisionFreeOn",
+            "ExtendedState",
+            "H",
+            "MultiBundle",
+            "SignedAction",
+            "bundleNextWdId",
+            "claimedOpenings",
+            "cutHash",
+            "es",
+            "multiFrontierOf",
+            "smtDepth",
+            "smtPreimages",
+            "stateCellEntries",
+            "verifierPreimages"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "stateCellEntries_distinct",
+          "line": 1162,
+          "called": [
+            "BitsDistinctBelow",
+            "ExtendedState",
+            "H",
+            "Hash32",
+            "KeyInjectiveOn",
+            "SignedAction",
+            "es",
+            "mem_stateCellTags_of_live",
+            "smtDepth",
+            "stateCellEntries",
+            "stateCellEntries_bitsDistinct_of_live",
+            "stepCells"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "bundleReads_of_shapeOk",
+          "line": 1172,
+          "called": [
+            "Action.fieldsBounded",
+            "BundleReads",
+            "CollisionFreeOn",
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "H",
+            "Hash32",
+            "MultiBundle",
+            "SignedAction",
+            "SmtMultiProof.opens_of_root",
+            "StateCellsWellFormed",
+            "bundleNextWdId",
+            "bundleNextWdId_lt",
+            "bundleShapeOk",
+            "bundleValueAt",
+            "claims_of_shapeOk",
+            "collisionFreeOn_of_cutHash",
+            "collisionFreeOn_stepCells",
+            "collisionFreeOn_walk",
+            "commitExtendedStateWith",
+            "cutHash",
+            "es",
+            "getCellValue",
+            "mem_frontierOf",
+            "mem_frontierOf_of_mem",
+            "mem_stateCellTags_of_live",
+            "multiFrontierOf",
+            "openedAt",
+            "opens_getCellValue",
+            "smtCellKey_size",
+            "stateCellEntries_distinct",
+            "stateCellEntries_key_size",
+            "stepCells_keyInjective",
+            "verifierPreimages",
+            "verifierWriteCells",
+            "verifierWriteCells_bundleNextWdId"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMultiWith_of_reads",
+          "line": 1211,
+          "called": [
+            "BundleReads",
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "FaultProofAdjudicable",
+            "H",
+            "KeyInjectiveOn",
+            "MultiBundle",
             "SignedAction",
             "StateCommit",
+            "budgetPolicy_mem_multiFrontierOf",
+            "bundleNextWdId",
+            "bundleShapeOk",
+            "derivedCellValue_of_reads",
+            "es",
+            "frontierOf",
+            "mapM_eq_openedOf",
+            "mem_multiFrontierOf_of_writeCells",
+            "multiFrontierOf",
+            "openedOf",
+            "plannedBalances_of_reads",
+            "plannedBalances_stateBalanceReader_isSome",
+            "stepFunction",
+            "verifierPostRootMultiWith",
+            "verifierWriteCells",
+            "verifierWriteCells_bundleNextWdId"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "stepFunction_off_frontier",
+          "line": 1234,
+          "called": [
+            "CellTag",
+            "ExtendedState",
+            "FaultProofAdjudicable",
+            "H",
+            "KeyInjectiveOn",
+            "SignedAction",
+            "es",
+            "getCellValue",
+            "mem_frontierOf_of_mem",
+            "multiFrontierOf",
+            "stepFunction",
+            "verifierWriteCells",
+            "verifierWriteCells_eq_writeCellsAt",
+            "writeSetComplete_stepFunction"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "mem_stepCells_of_live",
+          "line": 1244,
+          "called": [
+            "CellTag",
+            "ExtendedState",
+            "FaultProofAdjudicable",
+            "H",
+            "KeyInjectiveOn",
+            "SignedAction",
+            "canonicalAbsentValue",
+            "es",
+            "getCellValue",
+            "mem_frontierOf",
+            "mem_stateCellTags_of_live",
+            "multiFrontierOf",
+            "stepCells",
+            "stepFunction",
+            "stepFunction_off_frontier",
+            "verifierWriteCells"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMultiWith_of_shapeOk",
+          "line": 1256,
+          "called": [
+            "Action.fieldsBounded",
+            "CollisionFreeOn",
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "FaultProofAdjudicable",
+            "H",
+            "Hash32",
+            "MultiBundle",
+            "SignedAction",
+            "SmtMultiProof.root_of_agree",
+            "StateCellsWellFormed",
+            "agreeOffOpened_openedOf",
+            "bundleNextWdId",
+            "bundleNextWdId_lt",
+            "bundleReads_of_shapeOk",
+            "bundleShapeOk",
+            "claimedOpenings",
+            "claims_of_shapeOk",
+            "collisionFreeOn_stepCells",
+            "collisionFreeOn_walk",
+            "commitExtendedStateWith",
+            "cutHash",
+            "es",
+            "frontierOf",
+            "frontierOf_cons_ne_nil",
+            "mem_frontierOf",
+            "mem_stepCells_of_live",
+            "multiFrontierOf",
+            "openedOf",
+            "openedOf_key_size",
+            "openedOf_keys_eq",
+            "opens_openedOf",
+            "stateCellEntries_bitsDistinct_of_live",
+            "stateCellEntries_distinct",
+            "stateCellEntries_key_size",
+            "stateCellTags",
+            "stepCells",
+            "stepCells_keyInjective",
+            "stepFunction",
+            "stepFunction_off_frontier",
+            "verifierPostRootMultiWith",
+            "verifierPostRootMultiWith_of_reads",
+            "verifierPreimages"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_sound",
+          "line": 1301,
+          "called": [
+            "Action.fieldsBounded",
+            "CollisionFreeOn",
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "FaultProofAdjudicable",
+            "H",
+            "Hash32",
+            "MultiBundle",
+            "SignedAction",
+            "StateCellsWellFormed",
+            "StateCommit",
+            "bundleShapeOk",
+            "commitExtendedStateWith",
+            "cutHash",
+            "es",
+            "stepFunction",
+            "verifierPostRootMultiWith",
+            "verifierPostRootMultiWith_of_shapeOk",
+            "verifierPreimages"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_eq_none_iff",
+          "line": 1323,
+          "called": [
+            "Action.fieldsBounded",
+            "CollisionFreeOn",
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "FaultProofAdjudicable",
+            "H",
+            "Hash32",
+            "MultiBundle",
+            "SignedAction",
+            "StateCellsWellFormed",
+            "bundleShapeOk",
+            "commitExtendedStateWith",
+            "cutHash",
+            "es",
+            "verifierPostRootMultiWith",
+            "verifierPostRootMultiWith_of_shapeOk",
+            "verifierPreimages"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_complete",
+          "line": 1349,
+          "called": [
+            "Action.fieldsBounded",
+            "BundleReads",
+            "CollisionFreeOn",
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "FaultProofAdjudicable",
+            "H",
+            "Hash32",
+            "SignedAction",
+            "StateCellsWellFormed",
+            "bundleReads_stepMultiBundle",
+            "bundleShapeOk",
+            "cellKeyPreimage",
             "commitExtendedStateWith",
             "es",
+            "frontierOf_cons_ne_nil",
+            "frontierOf_keys_nodup",
+            "frontierShapeOk_frontierOf",
+            "mapM_eq_openedOf",
+            "mem_frontierOf",
+            "mem_multiFrontierOf_of_writeCells",
+            "mem_stateCellTags_of_live",
+            "mem_stepCells_of_live",
+            "multiFold_eq_commit_post",
+            "multiFold_eq_commit_pre",
+            "multiFrontierOf",
+            "stateCellEntries_bitsDistinct_of_live",
+            "stateCellEntries_distinct",
+            "stateCellTags",
+            "stepCells",
+            "stepCells_keyInjective",
+            "stepFunction",
+            "stepFunction_off_frontier",
             "stepMultiBundleWith",
-            "verifierPostRootMultiWith"
+            "verifierPostRootMultiWith",
+            "verifierPostRootMultiWith_of_reads",
+            "verifierWriteCells",
+            "verifierWriteCells_bundleNextWdId"
           ]
         },
         {
           "kind": "def",
           "name": "stepMultiPostRoot",
-          "line": 1043,
+          "line": 1393,
           "called": [
             "ExtendedState",
-            "SignedAction",
-            "StateCommit",
-            "es",
-            "hashBytes",
-            "stepMultiPostRootWith"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "stepMultiPostRoot_eq_commit_post",
-          "line": 1062,
-          "called": [
-            "BitsDistinctBelow",
-            "CellTag",
-            "ExtendedState",
-            "ExtendedState.CanonicalBounds",
             "FaultProof",
-            "FaultProofAdjudicable",
-            "H",
-            "Hash32",
-            "KeyInjectiveOn",
             "LegalKernel",
             "SignedAction",
-            "WriteSetComplete",
-            "budgetPolicy_mem_multiFrontierOf",
-            "bundleNextWdId",
-            "bundleValueAt_stepMultiBundle",
-            "commitExtendedStateWith",
-            "derivedCellValue_correct",
+            "StateCommit",
+            "commitExtendedState",
             "es",
-            "frontierOf",
-            "frontierOf_cons_ne_nil",
-            "frontierOf_keys_nodup",
-            "frontierShapeOk",
-            "frontierShapeOk_frontierOf",
-            "getCellValue",
-            "mapM_eq_openedOf",
-            "mem_frontierOf_of_mem",
-            "multiFold_eq_commit_post",
-            "multiFold_eq_commit_pre",
-            "multiFrontierOf",
-            "plannedBalances_stateBalanceReader_isSome",
-            "plannedBalances_stepMultiBundle",
-            "proveStateCells",
-            "smtCellKey",
-            "smtDepth",
-            "stateCellEntries",
-            "stateCellTags",
-            "stepFunction",
-            "stepMultiBundleWith",
-            "stepMultiPostRootWith",
-            "verifierPostRootMultiWith",
-            "verifierWriteCells",
-            "verifierWriteCells_bundleNextWdId",
-            "verifierWriteCells_eq_writeCellsAt"
+            "stepMultiBundle",
+            "verifierPostRootMulti"
           ]
         }
       ]
@@ -35617,7 +36077,7 @@
     {
       "module": "LegalKernel.Meta.HashWitnesses",
       "path": "LegalKernel/Meta/HashWitnesses.lean",
-      "declaration_count": 23,
+      "declaration_count": 40,
       "declarations": [
         {
           "kind": "namespace",
@@ -35833,7 +36293,6 @@
           "line": 135,
           "called": [
             "SmtMultiProof.opened_unique",
-            "SmtMultiProof.root_of_agree",
             "SmtMultiProof.root_proveCells",
             "bitsDistinct_of_decide",
             "checksumHash",
@@ -35855,18 +36314,71 @@
           ]
         },
         {
+          "kind": "def",
+          "name": "changedEntries",
+          "line": 157,
+          "called": [
+            "SmtEntries",
+            "entry"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "changedEntries_distinct",
+          "line": 160,
+          "called": [
+            "BitsDistinctBelow",
+            "bitsDistinct_of_decide",
+            "changedEntries",
+            "smtDepth"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "changedEntries_agree",
+          "line": 164,
+          "called": [
+            "AgreeOffOpened",
+            "changedEntries",
+            "entry",
+            "key",
+            "multiSiblings_congr",
+            "opening",
+            "threeEntries"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "multiSiblings_congr_witness",
+          "line": 174,
+          "called": [
+            "SmtMultiProof.root_of_agree",
+            "changedEntries",
+            "changedEntries_agree",
+            "changedEntries_distinct",
+            "checksumHash",
+            "checksumHash_size",
+            "multiSiblings_congr",
+            "opening",
+            "smtDepth",
+            "threeEntries",
+            "threeEntries_distinct"
+          ]
+        },
+        {
           "kind": "theorem",
           "name": "root_of_agree_witness",
-          "line": 158,
+          "line": 180,
           "called": [
             "SmtMultiProof.root_of_agree",
             "SmtMultiProof.root_proveCells",
             "bitsDistinct_of_decide",
+            "changedEntries",
+            "changedEntries_agree",
+            "changedEntries_distinct",
             "checksumHash",
             "checksumHash_size",
-            "entry",
             "honest_collisionFree",
-            "key",
             "opening",
             "present_opens",
             "proveCells",
@@ -35877,7 +36389,7 @@
         {
           "kind": "def",
           "name": "oneHolder",
-          "line": 179,
+          "line": 197,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -35887,7 +36399,7 @@
         {
           "kind": "def",
           "name": "oneHolderEmptied",
-          "line": 185,
+          "line": 203,
           "called": [
             "ExtendedState",
             "base",
@@ -35897,7 +36409,7 @@
         {
           "kind": "theorem",
           "name": "oneHolder_wellFormed",
-          "line": 190,
+          "line": 208,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -35909,15 +36421,244 @@
         {
           "kind": "theorem",
           "name": "commitExtendedStateWith_determines_cells_witness",
-          "line": 197,
+          "line": 215,
+          "called": [
+            "checksumHash",
+            "checksumHash_size",
+            "commitExtendedStateWith_determines_cells",
+            "commitExtendedStateWith_eq_of_cells_agree",
+            "oneHolder",
+            "oneHolderEmptied",
+            "oneHolder_wellFormed"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "commitExtendedStateWith_eq_of_cells_agree_witness",
+          "line": 222,
+          "called": [
+            "CollisionFreeOn",
+            "checksumHash",
+            "checksumHash_size",
+            "collisionFreeOn_of_cutHash",
+            "commitExtendedStateWith_determines_cells",
+            "commitExtendedStateWith_eq_of_cells_agree",
+            "cutHash",
+            "es",
+            "oneHolder",
+            "oneHolderEmptied",
+            "oneHolder_wellFormed",
+            "stateCellEntries_bitsDistinct",
+            "stateCommitSmtPreimages"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "oneTransfer",
+          "line": 240,
+          "called": [
+            "SignedAction",
+            "transfer"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "oneHolder_canonical",
+          "line": 244,
+          "called": [
+            "ExtendedState.CanonicalBounds",
+            "oneHolder"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "oneTransfer_keys",
+          "line": 260,
+          "called": [
+            "CollisionFreeOn",
+            "cellKeyPreimage",
+            "checksumHash",
+            "collisionFreeOn_of_cutHash",
+            "oneHolder",
+            "oneTransfer",
+            "stepCells",
+            "verifierPostRootMulti_complete"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_complete_witness",
+          "line": 267,
+          "called": [
+            "checksumHash",
+            "checksumHash_size",
+            "oneHolder",
+            "oneHolder_canonical",
+            "oneHolder_wellFormed",
+            "oneTransfer",
+            "oneTransfer_keys",
+            "verifierPostRootMulti_complete"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "oneTransferCells",
+          "line": 272,
+          "called": [
+            "CellTag",
+            "checksumHash",
+            "multiFrontierOf"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "oneTransferBundle",
+          "line": 276,
+          "called": [
+            "MultiBundle",
+            "checksumHash",
+            "oneHolder",
+            "oneTransfer",
+            "stepMultiBundleWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "oneTransfer_keyInjective",
+          "line": 280,
+          "called": [
+            "KeyInjectiveOn",
+            "checksumHash",
+            "multiFold_eq_commit_pre",
+            "oneHolder",
+            "oneHolder_wellFormed",
+            "oneTransfer",
+            "oneTransfer_keys",
+            "stepCells",
+            "stepCells_keyInjective"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "multiFold_eq_commit_pre_witness",
+          "line": 286,
+          "called": [
+            "checksumHash",
+            "checksumHash_size",
+            "frontierOf_cons_ne_nil",
+            "frontierOf_keys_nodup",
+            "mem_frontierOf",
+            "mem_stateCellTags_of_live",
+            "multiFold_eq_commit_post",
+            "multiFold_eq_commit_pre",
+            "oneHolder",
+            "oneTransferCells",
+            "oneTransfer_keyInjective",
+            "stateCellEntries_distinct"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "multiFold_eq_commit_post_witness",
+          "line": 296,
+          "called": [
+            "checksumHash",
+            "checksumHash_size",
+            "frontierOf_cons_ne_nil",
+            "frontierOf_keys_nodup",
+            "mem_frontierOf",
+            "mem_stepCells_of_live",
+            "multiFold_eq_commit_post",
+            "oneHolder",
+            "oneTransfer",
+            "oneTransferCells",
+            "oneTransfer_keyInjective",
+            "stateCellEntries_bitsDistinct_of_live",
+            "stateCellEntries_distinct",
+            "stateCellTags",
+            "stepFunction",
+            "stepFunction_off_frontier"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "oneTransfer_collisionFree",
+          "line": 313,
+          "called": [
+            "CellTag",
+            "CollisionFreeOn",
+            "bitsDistinctBelow_openedOf",
+            "bundleNextWdId",
+            "bundleReads_stepMultiBundle",
+            "bundleValueAt",
+            "canonicalAbsentValue",
+            "cellKeyPreimage",
+            "checksumHash",
+            "checksumHash_size",
+            "claimedOpenings",
+            "collisionFreeOn_checksumHash",
+            "cutHash",
+            "empty",
+            "floatPairs",
+            "frontierOf_cons_ne_nil",
+            "frontierOf_keys_nodup",
+            "getCellValue",
+            "mem_frontierOf",
+            "mem_stateCellTags_of_live",
+            "oneHolder",
+            "oneTransfer",
+            "oneTransferBundle",
+            "oneTransferCells",
+            "oneTransfer_keyInjective",
+            "openedOf",
+            "openedOf_key_size",
+            "opens_openedOf",
+            "preimages_proveCells_subset",
+            "smtDepth",
+            "smtPreimages",
+            "stateCellEntries",
+            "stateCellEntries_bitsDistinct_of_live",
+            "stateCellEntries_key_size",
+            "stepCells",
+            "verifierPostRootMulti_sound",
+            "verifierPreimages",
+            "verifierWriteCells"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_sound_witness",
+          "line": 357,
+          "called": [
+            "checksumHash",
+            "checksumHash_size",
+            "oneHolder",
+            "oneHolder_canonical",
+            "oneHolder_wellFormed",
+            "oneTransfer",
+            "oneTransferBundle",
+            "oneTransfer_collisionFree",
+            "oneTransfer_keys",
+            "verifierPostRootMulti_complete",
+            "verifierPostRootMulti_eq_none_iff",
+            "verifierPostRootMulti_sound"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "verifierPostRootMulti_eq_none_iff_witness",
+          "line": 365,
           "called": [
             "LegalKernel.Meta.Witnesses",
             "checksumHash",
             "checksumHash_size",
-            "commitExtendedStateWith_determines_cells",
             "oneHolder",
-            "oneHolderEmptied",
-            "oneHolder_wellFormed"
+            "oneHolder_canonical",
+            "oneHolder_wellFormed",
+            "oneTransfer",
+            "oneTransferBundle",
+            "oneTransfer_collisionFree",
+            "verifierPostRootMulti_eq_none_iff"
           ]
         }
       ]
@@ -60179,7 +60920,6 @@
             "smtPreimages",
             "smtRoot",
             "stateCellEntries",
-            "stateCellTags",
             "tree",
             "verifyStateCell",
             "verifyStateCell_sound"
@@ -61062,18 +61802,18 @@
     {
       "module": "LegalKernel.Test.FaultProof.Terminate",
       "path": "LegalKernel/Test/FaultProof/Terminate.lean",
-      "declaration_count": 11,
+      "declaration_count": 17,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.FaultProof.Terminate",
-          "line": 34,
+          "line": 35,
           "called": []
         },
         {
           "kind": "def",
           "name": "base",
-          "line": 40,
+          "line": 41,
           "called": [
             "ActorId",
             "BalanceMap",
@@ -61088,7 +61828,7 @@
         {
           "kind": "def",
           "name": "sign",
-          "line": 55,
+          "line": 56,
           "called": [
             "SignedAction"
           ]
@@ -61096,7 +61836,7 @@
         {
           "kind": "def",
           "name": "probes",
-          "line": 63,
+          "line": 64,
           "called": [
             "burn",
             "claimBudgetRefund",
@@ -61114,7 +61854,7 @@
         {
           "kind": "def",
           "name": "runProbe",
-          "line": 95,
+          "line": 96,
           "called": [
             "StateCommit",
             "base",
@@ -61125,71 +61865,58 @@
         {
           "kind": "def",
           "name": "coreTests",
-          "line": 106,
+          "line": 107,
           "called": [
-            "ActorId",
-            "BitsDistinctBelow",
-            "CellTag",
+            "CollisionFreeOn",
             "ExtendedState",
             "ExtendedState.CanonicalBounds",
             "FaultProofAdjudicable",
             "H",
-            "KeyInjectiveOn",
+            "Hash32",
             "MultiBundle",
-            "ResourceId",
             "SignedAction",
+            "StateCellsWellFormed",
             "StateCommit",
             "TestCase",
-            "WriteSetComplete",
             "assertEq",
             "base",
-            "budgetPolicy_mem_multiFrontierOf",
             "bundleBalanceReader",
-            "bundleBalanceReader_stepMultiBundle",
+            "bundleShapeOk",
             "bundleValueAt",
-            "bundleValueAt_stepMultiBundle",
             "cellKeyPreimage",
             "commitExtendedState",
             "commitExtendedStateWith",
+            "cutHash",
             "derivedCellValue",
-            "derivedCellValue_correct",
             "es",
             "getCellValue",
             "hashBytes",
-            "keyInjectiveOn_of_collisionFree",
-            "mem_multiFrontierOf_of_writeCells",
             "multiFrontierOf",
             "openedOf",
-            "plannedBalanceAt",
-            "plannedBalanceAt_correct",
             "plannedBalances",
-            "plannedBalances_stateBalanceReader_isSome",
-            "plannedBalances_stepMultiBundle",
             "probes",
-            "productionApplyBudget",
             "proveStateCells",
             "runProbe",
             "sign",
-            "smtCellKey",
-            "smtDepth",
             "stateBalanceReader",
-            "stateCellEntries",
-            "stateCellTags",
+            "stepCells",
             "stepFunction",
             "stepMultiBundle",
             "stepMultiBundleWith",
             "stepMultiPostRoot",
-            "stepMultiPostRootWith",
-            "stepMultiPostRoot_eq_commit_post",
             "transfer",
-            "verifierPostRootMulti",
+            "verifierPostRootMultiWith",
+            "verifierPostRootMulti_complete",
+            "verifierPostRootMulti_eq_none_iff",
+            "verifierPostRootMulti_sound",
+            "verifierPreimages",
             "verifierWriteCells"
           ]
         },
         {
           "kind": "def",
           "name": "zeroGapWire",
-          "line": 378,
+          "line": 302,
           "called": [
             "SmtMultiProof",
             "buildMultiProof"
@@ -61198,13 +61925,13 @@
         {
           "kind": "def",
           "name": "setMaskBit",
-          "line": 382,
+          "line": 306,
           "called": []
         },
         {
           "kind": "def",
           "name": "probeGaps",
-          "line": 388,
+          "line": 312,
           "called": [
             "SmtMultiProof",
             "base",
@@ -61218,7 +61945,7 @@
         {
           "kind": "def",
           "name": "multiTests",
-          "line": 393,
+          "line": 317,
           "called": [
             "MultiBundle",
             "TestCase",
@@ -61247,13 +61974,94 @@
         },
         {
           "kind": "def",
+          "name": "steered",
+          "line": 448,
+          "called": [
+            "ExtendedState",
+            "H",
+            "MultiBundle",
+            "SignedAction",
+            "commitExtendedStateWith",
+            "es",
+            "stepFunction",
+            "verifierPostRootMultiWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "claiming",
+          "line": 455,
+          "called": [
+            "CellTag",
+            "ExtendedState",
+            "H",
+            "MultiBundle",
+            "SignedAction",
+            "cells",
+            "es",
+            "stepMultiBundleWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "narrowId",
+          "line": 462,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "wideId",
+          "line": 463,
+          "called": [
+            "narrowId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "withDeposit",
+          "line": 466,
+          "called": [
+            "ExtendedState",
+            "base",
+            "budgetGrant"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "necessityTests",
+          "line": 472,
+          "called": [
+            "ExtendedState",
+            "H",
+            "TestCase",
+            "assert",
+            "base",
+            "claiming",
+            "deposit",
+            "es",
+            "getCellValue",
+            "hashBytes",
+            "narrowId",
+            "setBalance",
+            "sign",
+            "steered",
+            "stepMultiBundle",
+            "stepMultiBundleWith",
+            "transfer",
+            "wideId",
+            "withDeposit"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "tests",
-          "line": 517,
+          "line": 511,
           "called": [
             "LegalKernel.Test.FaultProof.Terminate",
             "TestCase",
             "coreTests",
-            "multiTests"
+            "multiTests",
+            "necessityTests"
           ]
         }
       ]

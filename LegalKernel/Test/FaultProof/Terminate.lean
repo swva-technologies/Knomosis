@@ -28,6 +28,7 @@ import LegalKernel.Test.Framework
 
 open LegalKernel
 open LegalKernel.Runtime (hashBytes)
+open LegalKernel.Bridge (Hash32 CollisionFreeOn)
 open LegalKernel.FaultProof
 open LegalKernel.Authority
 open LegalKernel.Test
@@ -107,13 +108,8 @@ def runProbe (a : Authority.Action) : Option StateCommit :=
 def coreTests : List TestCase :=
   [ { name := "the verifier reaches the published post-root on every probe"
     , body := do
-        -- Against the STATE, not against another verifier.  This used
-        -- to compare `stepMultiPostRoot` with the retired chained fold — the
-        -- chained fold — which made the assertion "two verifiers
-        -- agree" rather than "the verifier is right".  The target is
-        -- now `commitExtendedState` of the state the step produces,
-        -- computed independently of anything the fold does, which is
-        -- also the statement `stepMultiPostRoot_eq_commit_post` proves.
+        -- The target is computed from the state the step produces,
+        -- independently of anything the fold does.
         for (name, a) in probes do
           let st := sign a
           let expected := commitExtendedState (stepFunction base st 0)
@@ -167,7 +163,7 @@ def coreTests : List TestCase :=
         for (name, a) in probes do
           assertEq
             (expected := (a.writeCellsAt base 7).map (fun t => t.kindIndex))
-            (actual := (.budgetPolicy :: verifierWriteCells a 7 base.bridge.nextWdId).map
+            (actual := (verifierWriteCells a 7 base.bridge.nextWdId).map
                          (fun t => t.kindIndex))
             s!"{name}: the derived cell list must be the complete one"
     }
@@ -176,8 +172,6 @@ def coreTests : List TestCase :=
         -- The bridge between `bundleValueAt` — a lookup over a
         -- SUBMITTED list — and `getCellValue`, which is what every
         -- `VerifierWrites` correctness theorem is stated against.
-        -- Checked value-level on every probe, and pinned as a theorem
-        -- below.
         for (name, a) in probes do
           let st := sign a
           let b := stepMultiBundle base st
@@ -185,14 +179,6 @@ def coreTests : List TestCase :=
             assertEq (expected := some (getCellValue base t).toList)
               (actual := (bundleValueAt b t).map ByteArray.toList)
               s!"{name}: the bundle must read back the state at every frontier cell"
-    }
-  , { name := "API stability: the honest bundle reads back the state"
-    , body := do
-        let _proof : ∀ (es : ExtendedState) (st : SignedAction) (t : CellTag),
-            t ∈ multiFrontierOf hashBytes st.action st.signer es.bridge.nextWdId →
-            bundleValueAt (stepMultiBundle es st) t = some (getCellValue es t) :=
-          fun es st t h => bundleValueAt_stepMultiBundle es st t h
-        pure ()
     }
   , { name := "the honest bundle plans what the state plans"
     , body := do
@@ -220,50 +206,6 @@ def coreTests : List TestCase :=
         assertEq (expected := some 0) (actual := stateBalanceReader base 2 99)
           "...while the state's reader defaults it, which is the difference"
     }
-  , { name := "API stability: the honest bundle plans what the state plans"
-    , body := do
-        let _reader : ∀ {H : ByteArray → ByteArray}, ∀ (es : ExtendedState) (st : SignedAction),
-            ExtendedState.CanonicalBounds es → ∀ (r : ResourceId) (a : ActorId),
-            CellTag.balance r a ∈
-              multiFrontierOf H st.action st.signer es.bridge.nextWdId →
-            bundleBalanceReader (stepMultiBundleWith H es st) r a
-              = stateBalanceReader es r a :=
-          @bundleBalanceReader_stepMultiBundle
-        let _plan : ∀ {H : ByteArray → ByteArray}, ∀ (es : ExtendedState) (st : SignedAction),
-            ExtendedState.CanonicalBounds es →
-            KeyInjectiveOn H (.budgetPolicy ::
-              verifierWriteCells st.action st.signer es.bridge.nextWdId) →
-            plannedBalances (bundleBalanceReader (stepMultiBundleWith H es st))
-                st.action st.signer
-              = plannedBalances (stateBalanceReader es) st.action st.signer :=
-          @plannedBalances_stepMultiBundle
-        pure ()
-    }
-  , { name := "API stability: a written cell is an opened cell"
-    , body := do
-        -- The membership bridge the congruence runs on, and the place
-        -- the collision hypothesis actually does work: without
-        -- `KeyInjectiveOn` the frontier could collapse two different
-        -- cells and a write to the collapsed one would be invisible.
-        let _writes : ∀ {H : ByteArray → ByteArray}, ∀ (es : ExtendedState) (st : SignedAction),
-            KeyInjectiveOn H (.budgetPolicy ::
-              verifierWriteCells st.action st.signer es.bridge.nextWdId) →
-            ∀ (t : CellTag), t ∈ st.action.writeCells st.signer →
-            t ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId :=
-          @mem_multiFrontierOf_of_writeCells
-        let _policy : ∀ {H : ByteArray → ByteArray}, ∀ (es : ExtendedState) (st : SignedAction),
-            KeyInjectiveOn H (.budgetPolicy ::
-              verifierWriteCells st.action st.signer es.bridge.nextWdId) →
-            CellTag.budgetPolicy ∈
-              multiFrontierOf H st.action st.signer es.bridge.nextWdId :=
-          @budgetPolicy_mem_multiFrontierOf
-        let _cf : ∀ {H : ByteArray → ByteArray}, ∀ (ts : List CellTag),
-            LegalKernel.Bridge.CollisionFreeOn (ts.map cellKeyPreimage)
-              H →
-            (∀ t ∈ ts, t.KeyBounded) → KeyInjectiveOn H ts :=
-          @keyInjectiveOn_of_collisionFree
-        pure ()
-    }
   , { name := "the derived value is the post-state's, at every frontier cell"
     , body := do
         -- The composition, value-level: for every probe and every cell
@@ -282,31 +224,6 @@ def coreTests : List TestCase :=
                 (actual := (derivedCellValue (bundleValueAt b)
                   (getCellValue base .budgetPolicy) a 7 0 plan t).map ByteArray.toList)
                 s!"{name}: the derivation must reach the post-state at {repr t}"
-    }
-  , { name := "API stability: the derived value is the post-state's"
-    , body := do
-        let _proof : ∀ {H : ByteArray → ByteArray}, ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
-            ExtendedState.CanonicalBounds es →
-            KeyInjectiveOn H (.budgetPolicy ::
-              verifierWriteCells st.action st.signer es.bridge.nextWdId) →
-            ∀ (t : CellTag),
-            t ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId →
-            ∀ (plan : List ((ResourceId × ActorId) × Nat)),
-            plannedBalances (stateBalanceReader es) st.action st.signer = some plan →
-            derivedCellValue (bundleValueAt (stepMultiBundleWith H es st))
-                (getCellValue es .budgetPolicy) st.action st.signer idx plan t
-              = some (getCellValue (stepFunction es st idx) t) :=
-          @derivedCellValue_correct
-        let _plan : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat)
-            (r : ResourceId) (x : ActorId),
-            CellTag.balance r x ∈ st.action.writeCells st.signer →
-            ∀ (plan : List ((ResourceId × ActorId) × Nat)),
-            plannedBalances (stateBalanceReader es) st.action st.signer = some plan →
-            plannedBalanceAt plan r x
-              = some (LegalKernel.getBalance
-                  (productionApplyBudget es st idx).base r x) :=
-          plannedBalanceAt_correct
-        pure ()
     }
   , { name := "the honest merged fold lands on the published post-root"
     , body := do
@@ -336,31 +253,38 @@ def coreTests : List TestCase :=
               (openedOf hashBytes base ts)).map ByteArray.toList)
             s!"{name}: the same wire must reproduce the pre-root"
     }
-  , { name := "API stability: the honest bundle lands on the post-root"
+  , { name := "API stability: soundness, completeness and refusal"
     , body := do
-        let _post : ∀ {H : ByteArray → ByteArray}, LegalKernel.Bridge.Hash32 H → ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
-            FaultProofAdjudicable st.action = true → ExtendedState.CanonicalBounds es →
-            KeyInjectiveOn H (.budgetPolicy ::
-              verifierWriteCells st.action st.signer es.bridge.nextWdId) →
-            WriteSetComplete es (stepFunction es st idx) st.action st.signer →
-            BitsDistinctBelow smtDepth (stateCellEntries H es) →
-            BitsDistinctBelow smtDepth (stateCellEntries H (stepFunction es st idx)) →
-            (∀ t ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId,
-              ∀ u ∈ stateCellTags es, smtCellKey H u = smtCellKey H t → u = t) →
-            (∀ t ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId,
-              ∀ u ∈ stateCellTags (stepFunction es st idx),
-              smtCellKey H u = smtCellKey H t → u = t) →
-            stepMultiPostRootWith H es st idx = some (commitExtendedStateWith H (stepFunction es st idx)) :=
-          @stepMultiPostRoot_eq_commit_post
-        let _total : ∀ (es : ExtendedState) (a : Authority.Action) (signer : ActorId),
-            ∃ plan, plannedBalances (stateBalanceReader es) a signer = some plan :=
-          plannedBalances_stateBalanceReader_isSome
-        pure ()
-    }
-  , { name := "API stability: the verifier's signature"
-    , body := do
-        let _proof : StateCommit → Authority.Action → ActorId → Nat →
-            MultiBundle → Option StateCommit := verifierPostRootMulti
+        let _sound : ∀ {H : ByteArray → ByteArray}, Hash32 H →
+            ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat) (b : MultiBundle)
+              (r : StateCommit),
+            StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
+            Encoding.Action.fieldsBounded st.action →
+            CollisionFreeOn (verifierPreimages H es st b) (cutHash H) →
+            verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer idx b
+              = some r →
+            r = commitExtendedStateWith H (stepFunction es st idx) :=
+          @verifierPostRootMulti_sound
+        let _complete : ∀ {H : ByteArray → ByteArray}, Hash32 H →
+            ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
+            FaultProofAdjudicable st.action = true →
+            StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
+            Encoding.Action.fieldsBounded st.action →
+            CollisionFreeOn ((stepCells es st es.bridge.nextWdId).map cellKeyPreimage) H →
+            verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer idx
+                (stepMultiBundleWith H es st)
+              = some (commitExtendedStateWith H (stepFunction es st idx)) :=
+          @verifierPostRootMulti_complete
+        let _refuses : ∀ {H : ByteArray → ByteArray}, Hash32 H →
+            ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat) (b : MultiBundle),
+            StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
+            Encoding.Action.fieldsBounded st.action →
+            CollisionFreeOn (verifierPreimages H es st b) (cutHash H) →
+            (verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer idx b
+                = none ↔
+              FaultProofAdjudicable st.action = false ∨
+                bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer b = false) :=
+          @verifierPostRootMulti_eq_none_iff
         pure ()
     }
   ]
@@ -514,7 +438,77 @@ def multiTests : List TestCase :=
     }
   ]
 
+/-! ## The hypotheses of soundness are needed
+
+`verifierPostRootMulti_sound` assumes a collision-free hash, a state
+whose cell keys and values fit their encodings, and an action the log
+can carry.  Each case drops one and shows a bundle the verifier accepts
+at a root that is not the post-state's. -/
+
+/-- Accepted, at a root that is not the post-state's. -/
+def steered (H : ByteArray → ByteArray) (es : ExtendedState) (st : SignedAction)
+    (b : MultiBundle) : Bool :=
+  match verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer 0 b with
+  | some r => r != commitExtendedStateWith H (stepFunction es st 0)
+  | none   => false
+
+/-- The honest bundle of `es` with cell `t`'s value replaced. -/
+def claiming (H : ByteArray → ByteArray) (es : ExtendedState) (st : SignedAction) (t : CellTag)
+    (v : ByteArray) : MultiBundle :=
+  let b := stepMultiBundleWith H es st
+  { b with cells := b.cells.map fun c => if c.1 == t then (t, v) else c }
+
+/-- Two deposit ids that agree modulo `2 ^ 256`, the width of a cell
+    key. -/
+def narrowId : Nat := 9
+@[inherit_doc narrowId] def wideId : Nat := 2 ^ 256 + narrowId
+
+/-- `base` with one consumed deposit. -/
+def withDeposit (d : Nat) : ExtendedState :=
+  { base with bridge := { base.bridge with
+      consumed := base.bridge.consumed.insert d
+        { resource := 1, userAmount := 5, poolAmount := 0, budgetGrant := 0 } } }
+
+/-- Tests for the necessity of each hypothesis. -/
+def necessityTests : List TestCase :=
+  [ { name := "a colliding hash steers the root"
+    , body := do
+        -- `H` gives actor 7's balance of 100 and a false one of 90 the
+        -- same digest, so the bundle can claim either.
+        let enc (n : Nat) := ByteArray.mk (Encoding.encodeAmount n).toArray
+        let H := fun x => hashBytes (if x == enc 90 then enc 100 else x)
+        let st := sign (.transfer 1 7 8 30)
+        assert (!steered H base st (stepMultiBundleWith H base st)) "the honest bundle is right"
+        assert (steered H base st (claiming H base st (.balance 1 7) (enc 90)))
+          "the false balance is accepted"
+    }
+  , { name := "an action wider than a cell key steers the root"
+    , body := do
+        -- The deposit id aliases one the state has consumed.
+        let es := withDeposit narrowId
+        let st := sign (.deposit 1 8 5 wideId)
+        assert (!decide (Encoding.Action.fieldsBounded st.action)) "the action is too wide"
+        assert (steered hashBytes es st (claiming hashBytes es st (.bridgeConsumed wideId)
+          (getCellValue es (.bridgeConsumed narrowId)))) "the aliased record is accepted"
+    }
+  , { name := "a state key wider than its word steers the root"
+    , body := do
+        let es := withDeposit wideId
+        let st := sign (.deposit 1 8 5 narrowId)
+        assert (steered hashBytes es st (claiming hashBytes es st (.bridgeConsumed narrowId)
+          (getCellValue es (.bridgeConsumed wideId)))) "the aliased record is accepted"
+    }
+  , { name := "a balance wider than its head steers the root"
+    , body := do
+        -- The cell encodes the balance modulo `2 ^ 256`, so the honest
+        -- bundle itself reads 5 and the transfer looks unfunded.
+        let es : ExtendedState := { base with base := setBalance base.base 1 7 (2 ^ 256 + 5) }
+        let st := sign (.transfer 1 7 8 30)
+        assert (steered hashBytes es st (stepMultiBundle es st)) "the no-op is accepted"
+    }
+  ]
+
 /-- Tests. -/
-def tests : List TestCase := coreTests ++ multiTests
+def tests : List TestCase := coreTests ++ multiTests ++ necessityTests
 
 end LegalKernel.Test.FaultProof.Terminate

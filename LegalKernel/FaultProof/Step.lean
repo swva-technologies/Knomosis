@@ -121,7 +121,7 @@ theorem kernelStepApply_empty_bundle_refused
   unfold kernelStepApply verifierPostRootMulti verifierPostRootMultiWith
   -- The frontier leads with the budget-policy cell on every variant, so
   -- it is never empty and an empty submission fails the shape check.
-  simp [frontierShapeOk_nil_of_cons]
+  simp [bundleShapeOk, verifierWriteCells, frontierShapeOk_nil_of_cons]
 
 /-! ## Decidability -/
 
@@ -153,7 +153,7 @@ def buildKernelStep
     argument, and the openings are the ones
     `TerminateBundle.buildTerminateBundle` emits.
 
-    `stepMultiPostRoot_eq_commit_post` says that verifier lands on the
+    `verifierPostRootMulti_complete` says that verifier lands on the
     root the honest sequencer published. -/
 theorem kernelStepApply_canonical
     (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) :

@@ -271,18 +271,22 @@ def tests : List TestCase :=
               (cutHash H) →
             p.root H false opened' = some (smtRoot H smtDepth entries') :=
           @SmtMultiProof.root_of_agree
-        let _post : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (es es' : ExtendedState) (ts : List CellTag), ts ≠ [] →
+        let _post : ∀ {H : ByteArray → ByteArray}, Hash32 H →
+            ∀ (es es' : ExtendedState) (ts : List CellTag), ts ≠ [] →
             (∀ t : CellTag, t ∉ ts → getCellValue es' t = getCellValue es t) →
             BitsDistinctBelow smtDepth (stateCellEntries H es) →
             BitsDistinctBelow smtDepth (stateCellEntries H es') →
-            (∀ t ∈ ts, ∀ u ∈ stateCellTags es', smtCellKey H u = smtCellKey H t → u = t) →
+            (∀ t ∈ ts, ∀ u, getCellValue es' u ≠ canonicalAbsentValue u →
+              smtCellKey H u = smtCellKey H t → u = t) →
             (ts.map (smtCellKey H)).Nodup →
             (proveStateCells H es ts).root H false (openedOf H es' ts)
               = some (commitExtendedStateWith H es') :=
           @multiFold_eq_commit_post
-        let _cell : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (es : ExtendedState) (t : CellTag) (value : ByteArray) (p : SmtMultiProof),
+        let _cell : ∀ {H : ByteArray → ByteArray}, Hash32 H →
+            ∀ (es : ExtendedState) (t : CellTag) (value : ByteArray) (p : SmtMultiProof),
             BitsDistinctBelow smtDepth (stateCellEntries H es) →
-            (∀ u ∈ stateCellTags es, smtCellKey H u = smtCellKey H t → u = t) →
+            (∀ u, getCellValue es u ≠ canonicalAbsentValue u →
+              smtCellKey H u = smtCellKey H t → u = t) →
             CollisionFreeOn (value :: getCellValue es t ::
               (p.preimages H [openedAt H t value] ++
                 smtPreimages H smtDepth (stateCellEntries H es))) (cutHash H) →

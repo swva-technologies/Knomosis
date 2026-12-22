@@ -5496,9 +5496,20 @@ Workstream H deviates from the plan's spec in a few places:
     opened half it could be the leaf of a cell claimed absent.  The
     verifier refuses it there, and the prover opens that neighbour as a
     witness.
+  * **The one-step verifier is sound, complete and exact about its
+    refusals** (`FaultProof/Terminate.lean`).  Whoever built the bundle,
+    if the verifier accepts it against the true pre-state root then the
+    root it returns is that of `stepFunction`
+    (`verifierPostRootMulti_sound`); the honest bundle for an
+    adjudicable step is accepted (`verifierPostRootMulti_complete`); and
+    a refusal means the action is not adjudicable or the bundle does not
+    open the step's cells against the pre-state root
+    (`verifierPostRootMulti_eq_none_iff`).  The hypotheses are collision
+    resistance on the strings involved, the state's canonical bounds and
+    `Action.fieldsBounded`, which the runtime's width gate enforces.
   * **Per-variant per-cell coherence theorems** are *omitted* in
     favour of the global #225 theorem: the semantic core is
-    `stepFunction`, and `derivedCellValue_correct` covers every
+    `stepFunction`, and `derivedCellValue_of_reads` covers every
     variant's cells at once.
   * **Witness implication (#233) requires deployment assumption.**
     (Its composed form `faultProof_challenger_won_implies_state_root_wrong`

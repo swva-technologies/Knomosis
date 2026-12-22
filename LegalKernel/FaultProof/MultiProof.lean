@@ -78,19 +78,19 @@ theorem openedOf_key_size (hH : Hash32 H) (es : ExtendedState) (ts : List CellTa
     as absent exactly when the tree holds no entry at its key, which
     needs no live cell to share that key. -/
 theorem opens_openedOf (es : ExtendedState) (ts : List CellTag)
-    (h_key : ∀ t ∈ ts, ∀ u ∈ stateCellTags es, smtCellKey H u = smtCellKey H t → u = t) :
+    (h_key : ∀ t ∈ ts, ∀ u, getCellValue es u ≠ canonicalAbsentValue u →
+      smtCellKey H u = smtCellKey H t → u = t) :
     ∀ o ∈ openedOf H es ts, Opens H (stateCellEntries H es) o := by
   intro o ho
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp ho
   by_cases h_abs : getCellValue es t = canonicalAbsentValue t
   · simp only [openedAt, if_pos h_abs, Opens]
     intro v h_v
-    obtain ⟨u, hu, h_eq, hu_ne⟩ := stateCellEntries_spec es _ h_v
-    have h_u : u = t := h_key t ht u hu (congrArg Prod.fst h_eq).symm
+    obtain ⟨u, _, h_eq, hu_ne⟩ := stateCellEntries_spec es _ h_v
+    have h_u : u = t := h_key t ht u hu_ne (congrArg Prod.fst h_eq).symm
     exact hu_ne (h_u ▸ h_abs)
   · simp only [openedAt, if_neg h_abs]
-    have h_tag : t ∈ stateCellTags es :=
-      Classical.byContradiction fun h_c => h_abs (getCellValue_of_not_mem es t h_c)
+    have h_tag : t ∈ stateCellTags es := mem_stateCellTags_of_live es t h_abs
     exact opens_of_mem (mem_stateCellEntries_of_ne_absent es t h_tag h_abs)
 
 /-- **A cell opened against a state's tree holds what the state reads.**
@@ -99,7 +99,8 @@ theorem opens_openedOf (es : ExtendedState) (ts : List CellTag)
     The key hypothesis covers live cells only, and the digest one covers
     the two values. -/
 theorem opens_getCellValue (es : ExtendedState) (t : CellTag) (value : ByteArray)
-    (h_key : ∀ u ∈ stateCellTags es, smtCellKey H u = smtCellKey H t → u = t)
+    (h_key : ∀ u, getCellValue es u ≠ canonicalAbsentValue u →
+      smtCellKey H u = smtCellKey H t → u = t)
     (h_cf : CollisionFreeOn [value, getCellValue es t] H)
     (h : Opens H (stateCellEntries H es) (openedAt H t value)) :
     value = getCellValue es t := by
@@ -107,12 +108,11 @@ theorem opens_getCellValue (es : ExtendedState) (t : CellTag) (value : ByteArray
   · simp only [openedAt, if_pos h_v, Opens] at h
     refine Classical.byContradiction fun h_ne => ?_
     have h_live : getCellValue es t ≠ canonicalAbsentValue t := fun h_a => h_ne (h_v.trans h_a.symm)
-    have h_tag : t ∈ stateCellTags es :=
-      Classical.byContradiction fun h_c => h_live (getCellValue_of_not_mem es t h_c)
+    have h_tag : t ∈ stateCellTags es := mem_stateCellTags_of_live es t h_live
     exact h _ (mem_stateCellEntries_of_ne_absent es t h_tag h_live)
   · simp only [openedAt, if_neg h_v, Opens] at h
     obtain ⟨v, h_mem, h_hash⟩ := h
-    obtain ⟨u, hu, h_eq, _⟩ := stateCellEntries_spec es _ h_mem
+    obtain ⟨u, _, h_eq, hu⟩ := stateCellEntries_spec es _ h_mem
     have h_u : u = t := h_key u hu (congrArg Prod.fst h_eq).symm
     have h_val : v = getCellValue es t := h_u ▸ congrArg Prod.snd h_eq
     rw [h_val] at h_hash
@@ -134,16 +134,14 @@ theorem agreeOffOpened_openedOf (pre post : ExtendedState) (ts : List CellTag)
     obtain ⟨u, _, rfl, hu_ne⟩ := stateCellEntries_spec pre p h_pre
     have h_eq := h_agree u (h_off u rfl)
     have hu_ne' : getCellValue post u ≠ canonicalAbsentValue u := by rw [h_eq]; exact hu_ne
-    have h_tag : u ∈ stateCellTags post :=
-      Classical.byContradiction fun h_c => hu_ne' (getCellValue_of_not_mem post u h_c)
+    have h_tag : u ∈ stateCellTags post := mem_stateCellTags_of_live post u hu_ne'
     have := mem_stateCellEntries_of_ne_absent (H := H) post u h_tag hu_ne'
     rwa [h_eq] at this
   · intro h_post
     obtain ⟨u, _, rfl, hu_ne⟩ := stateCellEntries_spec post p h_post
     have h_eq := h_agree u (h_off u rfl)
     rw [h_eq] at hu_ne ⊢
-    exact mem_stateCellEntries_of_ne_absent pre u
-      (Classical.byContradiction fun h_c => hu_ne (getCellValue_of_not_mem pre u h_c)) hu_ne
+    exact mem_stateCellEntries_of_ne_absent pre u (mem_stateCellTags_of_live pre u hu_ne) hu_ne
 
 /-- **The opened cells are distinguishable** when their keys are distinct:
     a frontier's are (`frontierOf_keys_nodup`). -/
@@ -165,10 +163,12 @@ def proveStateCells (H : ByteArray → ByteArray) (es : ExtendedState) (ts : Lis
 /-- **The pre-state's root**: the honest proof walks the state's own
     values to its published root, under the strict walk a verifier
     runs. -/
-@[headline_owed "M" "One wire, two roots" "VS.10"]
-theorem multiFold_eq_commit_pre (hH : Hash32 H) (es : ExtendedState) (ts : List CellTag) (h_ne : ts ≠ [])
+@[headline "M" "One wire, two roots"]
+theorem multiFold_eq_commit_pre (hH : Hash32 H) (es : ExtendedState) (ts : List CellTag)
+    (h_ne : ts ≠ [])
     (h_wf : BitsDistinctBelow smtDepth (stateCellEntries H es))
-    (h_key : ∀ t ∈ ts, ∀ u ∈ stateCellTags es, smtCellKey H u = smtCellKey H t → u = t)
+    (h_key : ∀ t ∈ ts, ∀ u, getCellValue es u ≠ canonicalAbsentValue u →
+      smtCellKey H u = smtCellKey H t → u = t)
     (h_nodup : (ts.map (smtCellKey H)).Nodup) :
     (proveStateCells H es ts).root H true (openedOf H es ts)
       = some (commitExtendedStateWith H es) :=
@@ -182,12 +182,14 @@ theorem multiFold_eq_commit_pre (hH : Hash32 H) (es : ExtendedState) (ts : List 
     The statement the L1 needs: one proof, built from the pre-state
     alone, walks the values a step leaves at `ts` to the root of the
     state the step produces. -/
-@[headline_owed "M" "One wire, two roots" "VS.10"]
-theorem multiFold_eq_commit_post (hH : Hash32 H) (es es' : ExtendedState) (ts : List CellTag) (h_ne : ts ≠ [])
+@[headline "M" "One wire, two roots"]
+theorem multiFold_eq_commit_post (hH : Hash32 H) (es es' : ExtendedState) (ts : List CellTag)
+    (h_ne : ts ≠ [])
     (h_agree : ∀ t : CellTag, t ∉ ts → getCellValue es' t = getCellValue es t)
     (h_wf : BitsDistinctBelow smtDepth (stateCellEntries H es))
     (h_wf' : BitsDistinctBelow smtDepth (stateCellEntries H es'))
-    (h_key : ∀ t ∈ ts, ∀ u ∈ stateCellTags es', smtCellKey H u = smtCellKey H t → u = t)
+    (h_key : ∀ t ∈ ts, ∀ u, getCellValue es' u ≠ canonicalAbsentValue u →
+      smtCellKey H u = smtCellKey H t → u = t)
     (h_nodup : (ts.map (smtCellKey H)).Nodup) :
     (proveStateCells H es ts).root H false (openedOf H es' ts)
       = some (commitExtendedStateWith H es') :=
@@ -211,7 +213,8 @@ def verifyStateCell (H : ByteArray → ByteArray) (root : StateCommit) (t : Cell
 @[api]
 theorem verifyStateCell_proveStateCells (hH : Hash32 H) (es : ExtendedState) (t : CellTag)
     (h_wf : BitsDistinctBelow smtDepth (stateCellEntries H es))
-    (h_key : ∀ u ∈ stateCellTags es, smtCellKey H u = smtCellKey H t → u = t) :
+    (h_key : ∀ u, getCellValue es u ≠ canonicalAbsentValue u →
+      smtCellKey H u = smtCellKey H t → u = t) :
     verifyStateCell H (commitExtendedStateWith H es) t (getCellValue es t) (proveStateCells H es [t])
       = true :=
   beq_iff_eq.mpr (multiFold_eq_commit_pre hH es [t] (by simp) h_wf
@@ -222,7 +225,8 @@ theorem verifyStateCell_proveStateCells (hH : Hash32 H) (es : ExtendedState) (t 
 @[api]
 theorem verifyStateCell_sound (hH : Hash32 H) (es : ExtendedState) (t : CellTag) (value : ByteArray)
     (p : SmtMultiProof) (h_wf : BitsDistinctBelow smtDepth (stateCellEntries H es))
-    (h_key : ∀ u ∈ stateCellTags es, smtCellKey H u = smtCellKey H t → u = t)
+    (h_key : ∀ u, getCellValue es u ≠ canonicalAbsentValue u →
+      smtCellKey H u = smtCellKey H t → u = t)
     (h_cf : CollisionFreeOn (value :: getCellValue es t ::
       (p.preimages H [openedAt H t value] ++
         smtPreimages H smtDepth (stateCellEntries H es))) (cutHash H))

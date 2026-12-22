@@ -122,7 +122,7 @@ elab "#assert_canonical_axioms " id:ident : command => do
 #assert_canonical_axioms LegalKernel.FaultProof.SmtMultiProof.root_proveCells
 #assert_canonical_axioms LegalKernel.FaultProof.SmtMultiProof.opens_of_root
 #assert_canonical_axioms LegalKernel.FaultProof.SmtMultiProof.root_of_agree
-#assert_canonical_axioms LegalKernel.FaultProof.stepMultiPostRoot_eq_commit_post
+#assert_canonical_axioms LegalKernel.FaultProof.verifierPostRootMulti_sound
 #assert_canonical_axioms LegalKernel.FaultProof.writeSetComplete_stepFunction
 #assert_canonical_axioms LegalKernel.FaultProof.expandMultiProof_buildMultiProof
 #assert_canonical_axioms LegalKernel.FaultProof.pathSorted_frontierOf

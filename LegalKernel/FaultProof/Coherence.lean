@@ -14,7 +14,7 @@ LegalKernel.FaultProof.Coherence — the per-step reference commitment
 `recomputeCommitment es st idx` is the commitment of the state one
 step produces: `commitExtendedState` of `productionApplyBudget`, the
 total form of the runtime's entry point.  The L1 step VM reaches the
-same root cell by cell (`Terminate.stepMultiPostRoot_eq_commit_post`), and
+same root cell by cell (`Terminate.verifierPostRootMulti_complete`), and
 the cross-stack corpus checks the two byte for byte.
 
 This module is **not** part of the trusted computing base.

@@ -773,7 +773,7 @@ theorem mem_writeCellsAt_epochBudget_topUpFor
 
     This is what `docs/dev_history/state_root_merkleisation_plan.md` §4A
     asks for on the Lean side.  Composed with
-    `stepMultiPostRoot_eq_commit_post`, it says the L1's fold of a
+    `verifierPostRootMulti_complete`, it says the L1's fold of a
     step's proven writes lands on exactly the root an honest sequencer
     publishes — the property the fault-proof game has never had and
     cannot adjudicate without.

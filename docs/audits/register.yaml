@@ -122,7 +122,7 @@
   status: closed
   owner: H
   evidence:
-    - decl: stepMultiPostRoot_eq_commit_post
+    - decl: verifierPostRootMulti_complete
     - test: solidity/src/contracts/KnomosisStepVMRoot.sol::executeStepToRootMulti
     - suite: faultproof-terminate
 
@@ -478,7 +478,7 @@
   status: superseded
   owner: H
   evidence:
-    - decl: stepMultiPostRoot_eq_commit_post
+    - decl: verifierPostRootMulti_complete
     - note: "The rfl-class coherence is no longer what the game relies on; the multiproof fold is"
 
 - id: A19-i-8
@@ -851,11 +851,13 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "No theorem connects `verifierPostRootMulti` to the true post-state root in either direction; the settlement theorems' load-bearing hypothesis is never discharged"
   severity: major
-  status: open
+  status: closed
   owner: VS.6
   evidence:
-    - decl: stepMultiPostRoot_eq_commit_post
-    - note: "No theorem relates verifierPostRootMulti to the true post-root; VS.6 (soundness) and VS.7 (completeness) are exactly that"
+    - decl: verifierPostRootMulti_sound
+    - decl: verifierPostRootMulti_complete
+    - decl: verifierPostRootMulti_eq_none_iff
+    - note: "Whatever bundle is submitted, an accepted one returns the true post-root; discharging the settlement theorems' hypothesis with it is GM.3 (DEBT-witness-GM.3)"
 
 - id: A22-20
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1447,18 +1449,17 @@
   source: CLAUDE.md#type-level-design-properties
   title: "9 headline(s) owe a non-vacuity witness to VS.10"
   severity: medium
-  status: open
+  status: closed
   owner: VS.10
   evidence:
-    - decl: commitExtendedStateWith_eq_of_cells_agree
-    - decl: multiSiblings_congr
-    - decl: multiFold_eq_commit_post
-    - decl: multiFold_eq_commit_pre
-    - decl: bundleValueAt_stepMultiBundle
-    - decl: plannedBalances_stepMultiBundle
-    - decl: derivedCellValue_correct
-    - decl: stepMultiPostRoot_eq_commit_post
-    - note: "Witness blocked until VS.10: VS.10 supplies a concrete state, action and bundle meeting every hypothesis, with checksumHash for H"
+    - decl: commitExtendedStateWith_eq_of_cells_agree_witness
+    - decl: multiSiblings_congr_witness
+    - decl: multiFold_eq_commit_post_witness
+    - decl: multiFold_eq_commit_pre_witness
+    - decl: verifierPostRootMulti_sound_witness
+    - decl: verifierPostRootMulti_complete_witness
+    - decl: verifierPostRootMulti_eq_none_iff_witness
+    - note: "The four honest-bundle headlines are replaced by the verifier's soundness, completeness and refusal theorems; the witnesses run one transfer under checksumHash, and Test/FaultProof/Terminate.lean shows each hypothesis necessary"
 
 - id: DEBT-witness-KR.5
   source: CLAUDE.md#type-level-design-properties

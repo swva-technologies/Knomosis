@@ -25,8 +25,8 @@ hypothesis or conclusion changes.  When a theorem lands tagged
 `statement_check` holds it there.
 
 `status:` is `approved` for every entry a statement reviewer signed off
-on 2026-12-21 (review record below), or `superseded` where RX.8 has since
-changed the statement (table below).
+on 2026-12-21 (review record below), or `superseded` where RX.8 or the
+VS proofs have since changed the statement (tables below).
 
 ## Vocabulary
 
@@ -122,6 +122,21 @@ that was reviewed; the statements in force are in `headlines.md`, each
 | `multiWalkWith_sound_single` | `verifyStateCell_sound` |
 | `multiWalkWith_sound`, `multiWalkWith_siblings_canonical` | `SmtMultiProof.opens_of_root`, one theorem with both conclusions |
 | `gapCount_eq_gapCountClosed` | Withdrawn: no verifier uses a closed form any more |
+
+## Restated by the VS proofs (2026-12-22)
+
+Proving the packet changed these entries.  Each statement in force is
+`proposed` in `headlines.md` until a reviewer approves it.
+
+| Entry | Statement in force |
+|---|---|
+| `verifierPostRootMulti_sound` | Same conclusion; one hypothesis added, `Action.fieldsBounded st.action`. Without it the statement is false: a deposit id of 2^256 or more shares a cell key with a smaller one, and a bundle can present the wrong record (`Test/FaultProof/Terminate.lean` has the example). The runtime's width gate refuses such an action. Collision-freeness is of the 31-byte `cutHash H` (RX.8) |
+| `verifierPostRootMulti_complete` | Same conclusion, with the same added hypothesis; the collision hypothesis shrinks to the cell keys |
+| `verifierPostRootMulti_eq_none_iff` | Same form, with the same added hypothesis. `bundleShapeOk` has two checks instead of seven: the cells are the step's, and their claimed values walk to the pre-root. The others can never refuse, so the statement is stronger |
+| `bundleValueAt_of_accepted` | `bundleReads_of_shapeOk`: assumes only that the bundle opens against the pre-root, and also gives the counter |
+| `plannedBalances_of_accepted`, `derivedCellValue_of_accepted` | `plannedBalances_of_reads`, `derivedCellValue_of_reads`: for any bundle that reads the state |
+| `frontier_covers_writes` | `stepCells_keyInjective`, `stepFunction_off_frontier` and `mem_stepCells_of_live` |
+| `honest_bundle_accepted` | Withdrawn: `verifierPostRootMulti_complete` names the bundle |
 
 ---
 
@@ -333,7 +348,7 @@ theorem multiWalkWith_siblings_canonical
   requires the walk to consume the wire exactly.
 
 ### `bundleValueAt_of_accepted`
-status: approved · unit: VS.3
+status: superseded · unit: VS.3
 
 ```lean
 theorem bundleValueAt_of_accepted
@@ -360,7 +375,7 @@ theorem bundleValueAt_of_accepted
   values are decoded.
 
 ### `plannedBalances_of_accepted`
-status: approved · unit: VS.4
+status: superseded · unit: VS.4
 
 ```lean
 theorem plannedBalances_of_accepted
@@ -379,7 +394,7 @@ theorem plannedBalances_of_accepted
 - **Consumer.**  `derivedCellValue_of_accepted`.
 
 ### `derivedCellValue_of_accepted`
-status: approved · unit: VS.4
+status: superseded · unit: VS.4
 
 ```lean
 theorem derivedCellValue_of_accepted
@@ -406,7 +421,7 @@ theorem derivedCellValue_of_accepted
   waits for RX.3a.
 
 ### `frontier_covers_writes`
-status: approved · unit: VS.5
+status: superseded · unit: VS.5
 
 ```lean
 theorem frontier_covers_writes
@@ -436,7 +451,7 @@ theorem frontier_covers_writes
   post-state's other cells are the pre-state's (second conjunct).
 
 ### `verifierPostRootMulti_sound`
-status: approved · unit: VS.6 · headline
+status: superseded · unit: VS.6 · headline
 
 ```lean
 theorem verifierPostRootMulti_sound
@@ -465,7 +480,7 @@ theorem verifierPostRootMulti_sound
   (plan §8, M1 exit).
 
 ### `verifierPostRootMulti_complete`
-status: approved · unit: VS.7 · headline
+status: superseded · unit: VS.7 · headline
 
 ```lean
 theorem verifierPostRootMulti_complete
@@ -489,7 +504,7 @@ theorem verifierPostRootMulti_complete
   side conditions; the walk itself is complete for every `H`.
 
 ### `verifierPostRootMulti_eq_none_iff`
-status: approved · unit: VS.8
+status: superseded · unit: VS.8
 
 ```lean
 theorem verifierPostRootMulti_eq_none_iff
@@ -511,7 +526,7 @@ theorem verifierPostRootMulti_eq_none_iff
   and exact-consumption checks, in the order the verifier makes them.
 
 ### `honest_bundle_accepted`
-status: approved · unit: VS.8
+status: superseded · unit: VS.8
 
 ```lean
 theorem honest_bundle_accepted

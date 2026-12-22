@@ -200,7 +200,7 @@ theorem decode_nonceCell (es : ExtendedState) (a : ActorId)
     `productionApplyBudget` puts there — with no access to the
     post-state, and no dependence on the action beyond the signer.
 
-    Composed with `stepMultiPostRoot_eq_commit_post`, it is
+    Composed with `verifierPostRootMulti_complete`, it is
     the piece that carries the fold's guarantee across to a party
     holding only a root. -/
 theorem deriveNonceCellValue_correct

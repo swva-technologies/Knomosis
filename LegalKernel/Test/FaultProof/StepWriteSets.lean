@@ -638,7 +638,7 @@ def tests : List TestCase :=
             (productionApplyBudget es st idx).budgetPolicy = es.budgetPolicy :=
           productionApplyBudget_budgetPolicy
         -- The fold-level statement now lives on the multiproof
-        -- (`stepMultiPostRoot_eq_commit_post`, pinned in
+        -- (`verifierPostRootMulti_complete`, pinned in
         -- `faultproof-terminate`); what belongs HERE is the per-variant
         -- obligation it consumes, which is `_complete` above.
         pure ()

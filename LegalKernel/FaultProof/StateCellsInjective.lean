@@ -345,6 +345,11 @@ theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
   | bridgeAmmDisabled => exact absurd (singleton_tags_enumerated es _ (by decide)) h
   | budgetPolicy => exact absurd (singleton_tags_enumerated es _ (by decide)) h
 
+/-- A cell that holds a value is enumerated. -/
+theorem mem_stateCellTags_of_live (es : ExtendedState) (t : CellTag)
+    (h : getCellValue es t ≠ canonicalAbsentValue t) : t ∈ stateCellTags es :=
+  Classical.byContradiction fun h_c => h (getCellValue_of_not_mem es t h_c)
+
 /-! ## Well-formedness and the pre-image set
 
 Two side conditions, both real rather than decorative.  The key
@@ -401,40 +406,35 @@ theorem stateCellEntries_keys_pairwise_ne (es₁ es₂ : ExtendedState)
   · rw [List.mem_singleton.mp hx']
     exact List.mem_map_of_mem h₂
 
-/-- The entry list is `BitsDistinctBelow` at full depth — the
-    hypothesis `smtRoot_perm_of_eq_under_collision_free`
-    consumes, discharged from tag distinctness plus key
-    injectivity. -/
+/-- The entries are separated as soon as the cells that hold a value have
+    distinct keys: the others contribute no entry. -/
+theorem stateCellEntries_bitsDistinct_of_live (hH : Hash32 H) (es : ExtendedState)
+    (h : ∀ t u, getCellValue es t ≠ canonicalAbsentValue t →
+      getCellValue es u ≠ canonicalAbsentValue u → smtCellKey H t = smtCellKey H u → t = u) :
+    BitsDistinctBelow smtDepth (stateCellEntries H es) := by
+  refine bitsDistinctBelow_of_keys_pairwise_ne (stateCellEntries_key_size hH es) ?_
+  unfold stateCellEntries
+  refine List.pairwise_filterMap.mpr ((stateCellTags_nodup es).imp ?_)
+  intro a b h_ne x hx y hy
+  dsimp only at hx hy
+  split at hx <;> split at hy <;> cases hx <;> cases hy
+  exact fun h_eq => h_ne (h a b ‹_› ‹_› h_eq)
+
+/-- `stateCellEntries_bitsDistinct_of_live` for either of two
+    well-formed states whose key pre-images do not collide. -/
 theorem stateCellEntries_bitsDistinct (hH : Hash32 H) (es₁ es₂ : ExtendedState)
     (h_wf₁ : StateCellsWellFormed es₁) (h_wf₂ : StateCellsWellFormed es₂)
     (h_cf : CollisionFreeOn (stateCellKeyPreimages es₁ es₂) H)
     (es : ExtendedState) (h_es : es = es₁ ∨ es = es₂) :
     BitsDistinctBelow smtDepth (stateCellEntries H es) := by
-  refine bitsDistinctBelow_of_keys_pairwise_ne (stateCellEntries_key_size hH es) ?_
-  have h_sub : ∀ t ∈ stateCellTags es, t ∈ stateCellTags es₁ ++ stateCellTags es₂ := by
-    intro t ht
+  have h_sub : ∀ t, getCellValue es t ≠ canonicalAbsentValue t →
+      t ∈ stateCellTags es₁ ++ stateCellTags es₂ := fun t ht => by
+    have h_mem := mem_stateCellTags_of_live es t ht
     rcases h_es with rfl | rfl
-    · exact List.mem_append_left _ ht
-    · exact List.mem_append_right _ ht
-  -- The entries are the tags' images under a partial map, so
-  -- distinctness descends from tag distinctness: two entries come
-  -- from two distinct tags, and distinct tags have distinct keys.
-  unfold stateCellEntries
-  refine List.pairwise_filterMap.mpr
-    (List.Pairwise.imp_of_mem ?_ (stateCellTags_nodup es))
-  intro a b ha hb h_ne x hx y hy
-  -- Read the key off each side's `some`.
-  have h_key : ∀ (t : CellTag) (z : ByteArray × ByteArray),
-      (if getCellValue es t = canonicalAbsentValue t then none
-       else some (smtCellKey H t, getCellValue es t)) = some z → z.1 = smtCellKey H t := by
-    intro t z hz
-    by_cases h_abs : getCellValue es t = canonicalAbsentValue t
-    · rw [if_pos h_abs] at hz; exact absurd hz (by simp)
-    · rw [if_neg h_abs] at hz; rw [← Option.some.inj hz]
-  rw [h_key a x hx, h_key b y hy]
-  intro h_eq
-  exact h_ne (stateCellEntries_keys_pairwise_ne es₁ es₂ h_wf₁ h_wf₂ h_cf
-    (h_sub a ha) (h_sub b hb) h_eq)
+    · exact List.mem_append_left _ h_mem
+    · exact List.mem_append_right _ h_mem
+  exact stateCellEntries_bitsDistinct_of_live hH es fun t u ht hu =>
+    stateCellEntries_keys_pairwise_ne es₁ es₂ h_wf₁ h_wf₂ h_cf (h_sub t ht) (h_sub u hu)
 
 /-! ## The determination theorem -/
 
@@ -519,12 +519,12 @@ theorem commitExtendedStateWith_determines_cells (hH : Hash32 H) (es₁ es₂ : 
     · -- Absent on the left, present on the right: impossible, since
       -- the reverse transfer carries the right's value to the left.
       have h_mem₂ : t ∈ stateCellTags es₂ :=
-        Classical.byContradiction fun h_c => h₂ (getCellValue_of_not_mem es₂ t h_c)
+        mem_stateCellTags_of_live es₂ t h₂
       exact absurd
         ((cell_transfer es₂ es₁ h_wf₂ h_wf₁ h_cf_key' h_perm.symm t h_mem₂ h₂).trans h₁)
         h₂
   · have h_mem₁ : t ∈ stateCellTags es₁ :=
-      Classical.byContradiction fun h_c => h₁ (getCellValue_of_not_mem es₁ t h_c)
+      mem_stateCellTags_of_live es₁ t h₁
     exact cell_transfer es₁ es₂ h_wf₁ h_wf₂ h_cf_key h_perm t h_mem₁ h₁
 
 /-! ## The root observes exactly the cells -/
@@ -582,7 +582,7 @@ theorem stateCellEntries_perm_of_cells_agree
     decorative — the depth-0 leaf case of `smtRoot` drops a
     bucket holding two entries, so a root over indistinguishable
     entries is not determined by the entries at all. -/
-@[headline_owed "B-3" "Root observes exactly the cells" "VS.10"]
+@[headline "B-3" "Root observes exactly the cells"]
 theorem commitExtendedStateWith_eq_of_cells_agree
     (hH : Hash32 H) (es₁ es₂ : ExtendedState)
     (h_wf₁ : BitsDistinctBelow smtDepth (stateCellEntries H es₁))

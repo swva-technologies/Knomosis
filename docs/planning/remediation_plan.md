@@ -73,7 +73,7 @@ to close one of them or to keep it closed.
 2. **The game theorems are vacuous and verifier soundness is assumed.**
    `ResponseTrace` (`FaultProof/Convergence.lean:40`) has no inhabitant
    of length 2 or more, so every multi-round convergence theorem is
-   vacuous past one round.  `stepMultiPostRoot_eq_commit_post` proves
+   vacuous past one round.  `verifierPostRootMulti_complete` proves
    completeness only; `anchored_challenger_wins` takes soundness as the
    hypothesis `h_truthful`, which nothing discharges.
 3. **Hash-conditioned theorems are about FNV.**  `hashBytes`
@@ -719,39 +719,33 @@ since unfolding exposes the table-threaded core; no statement changed.)
 
 ### 8.2 VS: verifier soundness
 
-**Problem.**  `stepMultiPostRoot_eq_commit_post` (`Terminate.lean:1195`)
-proves completeness: the honest bundle folds to the published
-post-root.  Nothing proves the converse.  A fault-proof verifier with
-completeness and no soundness has not been shown to reject anything.
+**Problem.**  Before this workstream only completeness was proved: the
+honest bundle folds to the published post-root.  A fault-proof verifier
+with completeness and no soundness has not been shown to reject
+anything.
 
 **Target statement (VS.6).**
 
 ```lean
-theorem verifierPostRootMulti_sound
-    (H : ByteArray → ByteArray) (hH : ∀ b, (H b).size = 32)
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
-    (b : MultiBundle) (r' : StateCommit)
-    (hwf : StateCellsWellFormed es)
-    (hbd : es.CanonicalBounds)                     -- removed for reachable states by BD.3
-    (hcf : CollisionFreeOn
-             (verifierPreimagesWith H es st b) H)    -- every string the run hashes,
-                                                     -- plus the true tree's
-    (hv  : verifierPostRootMultiWith H (commitExtendedStateWith H es)
-             st.action st.signer idx b = some r') :
-    r' = commitExtendedStateWith H (stepFunction es st idx)
+theorem verifierPostRootMulti_sound (hH : Hash32 H) (es : ExtendedState) (st : SignedAction)
+    (idx : Nat) (b : MultiBundle) (r : StateCommit) (h_wf : StateCellsWellFormed es)
+    (h_bounds : ExtendedState.CanonicalBounds es)     -- both hold on reachable states (BD.3)
+    (h_action : Action.fieldsBounded st.action)       -- the width gate (BD.2a) enforces it
+    (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H))
+    (h : verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer idx b
+      = some r) :
+    r = commitExtendedStateWith H (stepFunction es st idx)
 ```
 
-`stepFunction` is the epoch-folded step (RX.3a).  In words: whatever bundle a responder
-supplies, if the verifier accepts it against the true pre-root, the
-root it returns is the true post-root.
+In words: whatever bundle a responder supplies, if the verifier accepts
+it against the true pre-root, the root it returns is the true post-root.
 
-`verifierPreimagesWith H es st b` is a new definition: the leaves and
-node concatenations the verifier's two walks hash (including the
-adversary's siblings), the cell-identity strings `smtCellKeyWith`
-hashes for the derived frontier, and `stateCommitSmtPreimages`-style
-pre-images of the true state.  Including the adversary's strings is
-the point: a responder who makes the verifier accept a false root has
-exhibited a collision inside that set.
+`verifierPreimages H es st b` is every string the argument needs not to
+collide: what the bundle's proof hashes (the responder's siblings
+included), what the true tree hashes, the cell keys, and the claimed and
+true values.  Including the responder's strings is the point: a
+responder who makes the verifier accept a false root has exhibited a
+collision inside that set.
 
 **Proof plan.**
 
@@ -760,13 +754,13 @@ exhibited a collision inside that set.
 | VS.1a | M | HP.4a, RX.8a, SP1 | Done (2026-12-22) with RX.8a: `verifyStateCell_sound` (`MultiProof.lean`), the one-cell case of VS.1b | |
 | VS.1b | L | VS.1a | Done (2026-12-22) with RX.8a: `SmtMultiProof.opens_of_root` (`SmtProof.lean`): a proof that walks strictly to a tree's root opened every cell, its own witnesses included, to what the tree holds, absent cells included | Proved on the tree, over every `H` with 32-byte outputs; the induction is `multiWalk_sound` (`SmtWalk.lean`) |
 | VS.2 | M | VS.1b | Done (2026-12-22) with RX.8a: the second conclusion of `SmtMultiProof.opens_of_root` (the proof carries exactly the tree's gaps), and its use, `SmtMultiProof.root_of_agree` (the same proof yields the post-state root) | |
-| VS.3 | S | VS.2 | `bundleValueAt_of_accepted`: for an accepted bundle, `bundleValueAt b t = some (getCellValue es t)` on every derived frontier tag | Generalises `bundleValueAt_stepMultiBundle` (`Terminate.lean:523`) from the honest bundle to any accepted one |
-| VS.4 | M | VS.3, RX.3a | `plannedBalances_of_accepted`, `derivedCellValue_of_accepted`: the verifier's derived post-values equal `getCellValue (stepFunction …) t` | Composes VS.3 with `derivedCellValue_correct` (`Terminate.lean:921`) and the reader congruence `multiSiblings_congr` |
-| VS.5 | M | VS.3 | `frontier_covers_writes`: the frontier derived from `(a, signer, bundleNextWdId b)` contains every cell the step writes; and the key side conditions of `stepMultiPostRoot_eq_commit_post` (`KeyInjectiveOn`, both `BitsDistinctBelow` facts, `h_key`) follow from `hcf` and `hH` | First shows `bundleNextWdId b = es.bridge.nextWdId` via VS.3, then uses `writeSetComplete_productionApplyBudget` (`StepWriteSets.lean:778`). The key facts hold because the cell-identity strings are inside `verifierPreimagesWith` and 32-byte keys that differ differ in some bit below 256 |
-| VS.6 | M | VS.2, VS.4, VS.5 | Assemble `verifierPostRootMulti_sound` | Discharges all six side conditions of `stepMultiPostRoot_eq_commit_post` once; the assembled corollary does not exist today |
-| VS.7 | S | VS.6 | `verifierPostRootMulti_complete`: with the same hypotheses, the honest bundle `stepMultiBundle es st` is accepted and returns the true post-root | Restates existing completeness so the pair is matched |
-| VS.8 | M | VS.6 | `verifierPostRootMulti_eq_none_iff`: `none` exactly when `¬ FaultProofAdjudicable a` or the bundle fails a named shape predicate; `honest_bundle_accepted`: an adjudicable step always has an accepting bundle | Feeds GM.3 and EP.4 |
-| VS.10 | M | VS.6 | Witnesses and negative controls: a concrete state, action and bundle satisfying every hypothesis of VS.6 (with `checksumHash` for `H`); one test per hypothesis in which dropping it lets a constructed collision steer the root | Vacuity gate green; each hypothesis shown necessary |
+| VS.3 | S | VS.2 | Done (2026-12-22): `bundleReads_of_shapeOk` (`Terminate.lean`): a bundle that opens against the state's root carries the state's own value at every cell the step writes, and its counter names those cells | `BundleReads` is the one property the rest needs; the honest bundle has it by construction (`bundleReads_stepMultiBundle`) |
+| VS.4 | M | VS.3, RX.3a | Done (2026-12-22): `plannedBalances_of_reads`, `derivedCellValue_of_reads`: for any bundle that reads the state, the derived post-values are `getCellValue (stepFunction …) t` | Replace the two honest-bundle versions |
+| VS.5 | M | VS.3 | Done (2026-12-22): `stepCells_keyInjective` (the written cells and the pre-state's have distinct keys), `stepFunction_off_frontier`, `mem_stepCells_of_live` (the post-state's cells are among them) | Needs `Action.fieldsBounded`: a deposit id of 2^256 or more aliases another cell's key. The width gate (BD.2a) refuses such an action before the log |
+| VS.6 | M | VS.2, VS.4, VS.5 | Done (2026-12-22): `verifierPostRootMulti_sound` | Headline, witnessed |
+| VS.7 | S | VS.6 | Done (2026-12-22): `verifierPostRootMulti_complete`: the honest bundle for an adjudicable step is accepted at the true post-root | Headline, witnessed; assumes only that the cell keys do not collide |
+| VS.8 | M | VS.6 | Done (2026-12-22): `verifierPostRootMulti_eq_none_iff`: `none` exactly when the action is not adjudicable or `bundleShapeOk` fails (the cells are the step's, and their claimed values walk to the pre-root). No later check can refuse | Headline, witnessed. An accepting bundle exists by VS.7, so `honest_bundle_accepted` is not a separate theorem |
+| VS.10 | M | VS.6 | Done (2026-12-22): witnesses for VS.6 to VS.8 on one transfer under `checksumHash` (`Meta/HashWitnesses.lean`), and one test per hypothesis in which dropping it lets a bundle steer the root (`Test/FaultProof/Terminate.lean`) | `hH` has no such test: it is a fact about every 32-byte hash (`hashBytes_size`), not an assumption |
 | VS.11 | S | VS.1b | Withdrawn (2026-12-22): RX.8 removed the closed form it was about. Lean's verifier checks the proof's shape against `gapCount`, and `SmtMultiVerifier.sol` counts the gaps as it walks (audit 22, A22-45) | |
 
 (VS.9 of the draft is now part of GM.3.)
@@ -858,7 +852,7 @@ regression test that shows the disagreement on `main`, then fixes it.
 - **Theorems.**  `runtimeStep_ok_eq : runtimeStep cfg es idx st = .ok es'
   → es' = stepFunction es st idx`;
   `writeSetComplete_stepFunction`, the existing proof extended by the
-  policy cell; `derivedCellValue_correct` extended to the policy cell.
+  policy cell; `derivedCellValue_of_reads` extended to the policy cell.
 - **Exit.**  The regression test passes, the policy cell write is in
   the frontier on all three stacks, and the corpus includes probes on
   both sides of an epoch boundary.
@@ -1668,7 +1662,7 @@ above uses the corrected fact.
 | 5 | Axiom gate pins 48 theorems; `count_sorries` scans 3 files | Confirmed: 48 `#assert_canonical_axioms` in `LegalKernel/Test/AxiomFootprint.lean`; `Tools/Common.lean:37` lists 3 files | QG.1 as drafted |
 | 6 | Epoch advance needs reconciling with the fault proof | Stronger than stated: `withAdvancedEpoch` rewrites the committed `budgetPolicy` cell, which `verifierPostRootMulti` (`FaultProof/Terminate.lean:431`) copies as read-only, so the roots disagree at every epoch boundary when `epochLength > 0` | RX.3 is a correctness fix with a regression test first; it gates VS.4 |
 | 7 | `kernelOnlyReplay` and `kernelOnlyApply` can be retired | Only the replay can: `productionApply` (`FaultProof/ProductionApply.lean:121`) is defined through `kernelOnlyApply` | RX.6 rewritten |
-| 8 | `stepMultiPostRoot_eq_commit_post` has side conditions VS must discharge | Six hypotheses, three of them key-injectivity facts (`KeyInjectiveOn`, two `BitsDistinctBelow`, `h_key`) beyond `WriteSetComplete` | VS.5 discharges the key facts from `hcf` |
+| 8 | The fold's completeness theorem had side conditions VS must discharge | Six hypotheses, three of them key-injectivity facts beyond `WriteSetComplete` | VS.5 discharged them; `verifierPostRootMulti_complete` has none of them |
 | 9 | Accounting covers deposit-and-withdraw chains only | Confirmed: `BridgeReachable` (`Bridge/Reachable.lean:93`); and `AdmissibleReachable` (`FaultProof/BoundsReachable.lean:294`) steps with the unbudgeted stepper | KR.4 adds the projection lemma that lets CB and BD reuse existing results |
 | 10 | `CanonicalBounds` has 25 fields | Confirmed: `FaultProof/Commit.lean:708` | BD as drafted |
 | 11 | Four scheduled workflows are disabled | Confirmed; their state is GitHub's `disabled_inactivity`, which recurs on schedule-only workflows | QG.5 adds push and PR triggers |
