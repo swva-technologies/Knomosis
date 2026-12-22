@@ -26,8 +26,7 @@
 //!   2. Two distinct first-time registrations (ids 4 + 5).
 //!   3. First-time + rotation (`RegisterIdentity` then
 //!      `ReplaceKey` for the same address).
-//!   4. `RegisteredEIP1271` first-time → `RegisterIdentity`
-//!      with the contract-signer's address as the pubkey.
+//!   4. `RegisteredEIP1271` → no action (a contract has no key).
 //!   5. `Revoked` → `None`.
 //!   6. `DepositInitiated` → `None`.
 //!   7. Edge: empty pubkey (RegisteredECDSA with `pubkey = []`).
@@ -158,7 +157,7 @@ fn main() {
     }
 
     // ---------------------------------------------------------------
-    // Case 4: RegisteredEIP1271 first-time
+    // Case 4: RegisteredEIP1271 → None
     // ---------------------------------------------------------------
     {
         let mut book = AddressBook::new();

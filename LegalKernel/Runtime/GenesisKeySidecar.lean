@@ -54,9 +54,6 @@ open LegalKernel.Authority
 /-- A genesis registry entry: an actor and its public key. -/
 abbrev GenesisKey : Type := ActorId × PublicKey
 
-/-- The length of a SEC1-compressed secp256k1 public key. -/
-def compressedKeyLength : Nat := 33
-
 /-- The magic prefix identifying a v1 genesis-key sidecar line. -/
 def magic : String := "knomosis-genesiskeys/v1"
 
@@ -99,7 +96,7 @@ def encodeHex (b : ByteArray) : String :=
     rejects every other shape, so a registry entry of another shape
     could never verify a signature. -/
 def isCompressedKey (pk : PublicKey) : Bool :=
-  pk.size == compressedKeyLength && (pk.get! 0 == 0x02 || pk.get! 0 == 0x03)
+  pk.size == compressedKeySize && (pk.get! 0 == 0x02 || pk.get! 0 == 0x03)
 
 /-- Parse one `ACTOR:PUBKEYHEX` entry.  The error names what is wrong. -/
 def parseEntry (s : String) : Except String GenesisKey :=

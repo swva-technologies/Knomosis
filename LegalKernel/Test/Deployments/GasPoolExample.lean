@@ -546,8 +546,8 @@ def tests : List TestCase :=
         -- encodability of the declared policy.
         let _t22 :
             ∀ (maxDrainPerActionEth maxDrainPerActionBold : LegalKernel.Amount),
-              maxDrainPerActionEth < 256 ^ 8 →
-                maxDrainPerActionBold < 256 ^ 8 →
+              maxDrainPerActionEth < 256 ^ 32 →
+                maxDrainPerActionBold < 256 ^ 32 →
                   LegalKernel.Encoding.Encodable.decode
                       (LegalKernel.Encoding.Encodable.encode
                         (LegalKernel.Bridge.gasPoolPolicy maxDrainPerActionEth

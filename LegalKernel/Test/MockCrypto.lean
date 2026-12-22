@@ -75,15 +75,15 @@ def mockSign (_pk : PublicKey) (_msg : ByteArray) : Signature :=
   ByteArray.mk
     ((List.replicate 64 (0 : UInt8)).set 0 0xFF).toArray
 
-/-- A canonical mock public key for actor `id`: 32 bytes
-    encoding the actor id in the first 8 LE bytes; remaining
-    bytes zero.  `mockVerify` ignores `pk`, but the registry
+/-- A canonical mock public key for actor `id`, shaped like the
+    compressed keys admission requires: the `0x02` parity prefix, the
+    actor id in the next 8 LE bytes, the rest zero.  `mockVerify` ignores `pk`, but the registry
     needs *some* `PublicKey` value per registered actor. -/
 def mockPubKey (id : Nat) : PublicKey :=
   let head := (List.range 8).map fun i =>
     (UInt8.ofNat ((id / (256 ^ i)) % 256))
   let tail := List.replicate 24 (0 : UInt8)
-  ByteArray.mk (head ++ tail).toArray
+  ByteArray.mk (0x02 :: head ++ tail).toArray
 
 /-! ## Self-tests for the mock primitives
 

@@ -146,7 +146,7 @@ theorem apply_bridge_admissible_with_eq_productionApply
 actually calls (`Runtime/Loop.lean:220`, `:558`).  On top of the
 bridge-aware advance it mutates `epochBudgets`: a grant for the three
 budget-granting actions, and a consume for every signer except
-`bridgeActor`.  It returns `Option ExtendedState` because five
+`bridgeActor`.  It returns `Option ExtendedState` because six
 admission gates can refuse — which is exactly why its total form has
 to separate "what it computes when it admits" from "whether it
 admits".
@@ -171,7 +171,7 @@ def budgetGrant (signer : ActorId) (action : Action)
       ebs.topUp recipient currentEpoch freeTier inc
   | _ => ebs
 
-/-- Whether the five admission gates plus the consume succeed.  Split
+/-- Whether the six admission gates plus the consume succeed.  Split
     out from the computation because the step VM needs what the
     advance produces, not whether admission would have allowed it —
     admission already happened on L2. -/
@@ -179,6 +179,7 @@ def budgetGateAdmits (es : ExtendedState) (st : SignedAction)
     (pricing : BudgetPricing) : Bool :=
   match es.budgetPolicy with
   | .bounded freeTier actionCost currentEpoch =>
+      widthGate st.action st.signer es &&
       topUpActionBudget_gasCheck st.action st.signer es &&
       depositWithFee_signerCheck st.action st.signer &&
       topUpActionBudgetFor_gate st.action st.signer es &&
@@ -230,20 +231,22 @@ theorem apply_bridge_admissible_with_budget_eq
   unfold apply_bridge_admissible_with_budget budgetGateAdmits productionApplyBudget
   cases _h_pol : es.budgetPolicy with
   | bounded freeTier actionCost currentEpoch =>
-    -- Peel the five gates in order; each false arm is `none` on both
+    -- Peel the six gates in order; each false arm is `none` on both
     -- sides, and the surviving arm splits on the bridgeActor
     -- exemption and then on the consume.
+    by_cases g₀ : widthGate st.action st.signer es
+    case neg => simp [g₀]
     by_cases g₁ : topUpActionBudget_gasCheck st.action st.signer es
-    case neg => simp [g₁]
+    case neg => simp [g₀, g₁]
     by_cases g₂ : depositWithFee_signerCheck st.action st.signer
-    case neg => simp [g₁, g₂]
+    case neg => simp [g₀, g₁, g₂]
     by_cases g₃ : topUpActionBudgetFor_gate st.action st.signer es
-    case neg => simp [g₁, g₂, g₃]
+    case neg => simp [g₀, g₁, g₂, g₃]
     by_cases g₄ : topUpPriceCheck st.action pricing
-    case neg => simp [g₁, g₂, g₃, g₄]
+    case neg => simp [g₀, g₁, g₂, g₃, g₄]
     by_cases g₅ : claimBudgetRefund_gate st.action st.signer es pricing
-    case neg => simp [g₁, g₂, g₃, g₄, g₅]
-    simp only [g₁, g₂, g₃, g₄, g₅, Bool.true_and, Bool.and_true]
+    case neg => simp [g₀, g₁, g₂, g₃, g₄, g₅]
+    simp only [g₀, g₁, g₂, g₃, g₄, g₅, Bool.true_and, Bool.and_true]
     by_cases hb : st.signer = bridgeActor
     · simp only [hb, if_pos, decide_true, Bool.true_or]
       rw [apply_bridge_admissible_with_eq_productionApply]

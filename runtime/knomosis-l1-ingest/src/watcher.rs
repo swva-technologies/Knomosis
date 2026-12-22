@@ -765,11 +765,14 @@ mod tests {
     /// Construct a synthesised RegisteredECDSA log.
     fn build_registered_ecdsa_log(
         actor: [u8; 20],
-        pubkey: &[u8],
+        label: &[u8],
         block_number: u64,
         log_index: u64,
         tx_hash: [u8; 32],
     ) -> RawLog {
+        // The contract logs a 64-byte point; `label` fills its front.
+        let mut pubkey = [0u8; 64];
+        pubkey[..label.len()].copy_from_slice(label);
         let mut actor_topic = [0u8; 32];
         actor_topic[12..32].copy_from_slice(&actor);
         // ABI-encode the bytes field: offset header + length + payload.
@@ -783,10 +786,8 @@ mod tests {
         let len = pubkey.len() as u64;
         len_be[24..32].copy_from_slice(&len.to_be_bytes());
         data.extend_from_slice(&len_be);
-        // payload, padded to 32-byte alignment
-        data.extend_from_slice(pubkey);
-        let padding = (32 - (pubkey.len() % 32)) % 32;
-        data.extend_from_slice(&vec![0u8; padding]);
+        // payload (already 32-byte aligned)
+        data.extend_from_slice(&pubkey);
         RawLog {
             address: identity_addr(),
             topics: vec![EventTopic::RegisteredEcdsa.hash(), actor_topic],
@@ -887,7 +888,10 @@ mod tests {
             crate::action::Action::RegisterIdentity { actor, pk } => {
                 // Fresh registration is issued id 4 post-GP.11.5.
                 assert_eq!(*actor, 4);
-                assert_eq!(pk.as_bytes(), &[0x02, 0xab, 0xcd]);
+                // The logged x coordinate behind its parity tag (y = 0,
+                // even).
+                assert_eq!(pk.as_bytes().len(), crate::key::COMPRESSED_PUBKEY_LEN);
+                assert_eq!(pk.as_bytes()[..4], [0x02, 0x02, 0xab, 0xcd]);
             }
             _ => panic!("expected RegisterIdentity"),
         }

@@ -2150,6 +2150,14 @@ and the log index alone (`LegalKernel/Runtime/Step.lean`).
    `ExtendedState` change happens without an admissibility proof term.
    The runtime's transitions preserve the amount bound
    (`balancesBounded_runtimeTransition`).
+6. No write overflows the encoding it is committed under.  The width
+   gate (`Authority.widthGate`) opens the budget gate chain, so the
+   runtime and the fault-proof core both refuse an action whose fields,
+   registered key, credited budget or withdrawal id would pass its
+   fixed-width head.  Such a submission is a no-op
+   (`runtimeFold_skips_crossing`, `LegalKernel/Runtime/WidthGate.lean`),
+   and accepted steps keep every budget and the withdrawal counter in
+   range (`runtimeStep_budgetsFit`, `runtimeStep_nextWdId_fits`).
 
 ### 8.8 Canonical Encoding
 
@@ -7783,6 +7791,8 @@ section reference.
 | `runtimeStep_base_eq_apply_certified` | 8.7   | a runtime step's base state is `apply_certified` of its certificate | proved (KR.1, KR.3) |
 | `ext_impl_noop_if_not_pre`, `ext_impl_refines_spec`, `ext_invariant_preservation` | 8.7 | the kernel's no-silent-illegality, refinement and invariant theorems over `ExtendedState` | proved (KR.6) |
 | `runtimeStep_ext`                   | 8.7     | every accepted runtime step is a guarded `ExtTransition` step | proved (KR.6) |
+| `runtimeFold_skips_crossing`, `budgetGateAdmits_false_of_width` | 8.7 | a write past its fixed-width head is a no-op in the runtime and refused by the fault-proof core | proved (BD.2a) |
+| `runtimeStep_budgetsFit`, `runtimeStep_nextWdId_fits` | 8.7 | accepted steps keep epoch budgets and the withdrawal counter under `2^64` | proved (BD.2a) |
 | `admissibleReachable_of_runtimeReachable` | 8.7 | every runtime trace has an admissible shadow agreeing off the budget fields | proved (KR.4) |
 | `balancesBounded_of_runtimeReachable` | 8.7   | every balance the runtime reaches stays under the amount head | proved (KR.5) |
 | `chain_conserves`                   | 15D     | withdrawn + supply = deposited at every bridged resource, over every runtime trace under `BridgeBackedPolicy` | proved (CB.3) |

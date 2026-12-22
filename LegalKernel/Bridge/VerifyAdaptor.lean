@@ -35,11 +35,8 @@ module captures the Lean-visible contract:
     the secp256k1 curve order constant (`secp256k1Order`) and the
     half-curve-order constant (`secp256k1HalfOrder`) that the
     adaptor uses to reject high-s signatures.
-  * We export the expected sizes (`ecdsaSignatureSize`,
-    `ecdsaPublicKeyCompressedSize`,
-    `ecdsaPublicKeyUncompressedSize`) so downstream code (and
-    fuzzers) can produce well-shaped fixtures without re-deriving
-    the magic numbers.
+  * We export the signature size (`ecdsaSignatureSize`); the public
+    key size is `Authority.compressedKeySize`, which admission checks.
 
 This module is **not** part of the trusted computing base.  Bugs
 here are documentation drift; the kernel's authority guarantees
@@ -50,7 +47,6 @@ Coverage map:
 
   * §5.1 (WU A.1) — `secp256k1Order`, `secp256k1HalfOrder`,
     `secp256k1OrderBytes`, `ecdsaSignatureSize`,
-    `ecdsaPublicKeyCompressedSize`, `ecdsaPublicKeyUncompressedSize`,
     `verifyAdaptorIdentifier`,
     `isLowS`, `isLowSDecidable`.
   * §12.14 (test obligations) — exercised via
@@ -123,16 +119,6 @@ def secp256k1OrderBytes : ByteArray :=
     other length is rejected. -/
 def ecdsaSignatureSize : Nat := 65
 
-/-- The byte length of a SEC1 compressed secp256k1 public key:
-    1 prefix byte (0x02 / 0x03 indicating y parity) + 32 x-coordinate
-    bytes.  The Rust adaptor accepts both compressed and
-    uncompressed keys. -/
-def ecdsaPublicKeyCompressedSize : Nat := 33
-
-/-- The byte length of a SEC1 uncompressed secp256k1 public key:
-    1 prefix byte (0x04) + 32 x-coordinate bytes + 32 y-coordinate
-    bytes. -/
-def ecdsaPublicKeyUncompressedSize : Nat := 65
 
 /-- Implementation identifier the Rust adaptor returns from the
     runtime introspection symbol (mirrors `knomosis_hash_identifier`

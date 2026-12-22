@@ -151,6 +151,7 @@ theorem step_impl_drain_le_of_apply_drain_le
           cases hpol : es.budgetPolicy with
           | bounded freeTier actionCost currentEpoch =>
               rw [hpol] at hsuc
+              replace hsuc := (of_guard_eq_some hsuc).2
               simp [topUpActionBudget_gasCheck, depositWithFee_signerCheck,
                 topUpActionBudgetFor_gate, topUpPriceCheck, hg] at hsuc
     cases hpol : es.budgetPolicy with

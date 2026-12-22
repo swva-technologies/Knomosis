@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "08c07895a423b88083a7c68292683fb489469b7207c1c81371dfa577f594bd5a"
+    "source_digest": "83fdd36bd2445f5c774fd21673c0e9ac016e9d4977ef7e31e4f816ad28cc7dff"
   },
   "summary": {
-    "module_count": 392,
-    "declaration_count": 6573
+    "module_count": 394,
+    "declaration_count": 6605
   },
   "modules": [
     {
@@ -695,13 +695,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 348,
+          "line": 349,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 364,
+          "line": 365,
           "called": [
             "LegalKernel"
           ]
@@ -1436,7 +1436,7 @@
     {
       "module": "LegalKernel.Authority.Crypto",
       "path": "LegalKernel/Authority/Crypto.lean",
-      "declaration_count": 9,
+      "declaration_count": 10,
       "declarations": [
         {
           "kind": "namespace",
@@ -1457,9 +1457,15 @@
           "called": []
         },
         {
+          "kind": "def",
+          "name": "compressedKeySize",
+          "line": 59,
+          "called": []
+        },
+        {
           "kind": "abbrev",
           "name": "Signature",
-          "line": 58,
+          "line": 63,
           "called": [
             "PublicKey"
           ]
@@ -1467,13 +1473,13 @@
         {
           "kind": "abbrev",
           "name": "Nonce",
-          "line": 87,
+          "line": 92,
           "called": []
         },
         {
           "kind": "opaque",
           "name": "Verify",
-          "line": 157,
+          "line": 162,
           "called": [
             "PublicKey",
             "Signature"
@@ -1482,19 +1488,19 @@
         {
           "kind": "abbrev",
           "name": "SigningInput",
-          "line": 179,
+          "line": 184,
           "called": []
         },
         {
           "kind": "def",
           "name": "signedActionDomain",
-          "line": 195,
+          "line": 200,
           "called": []
         },
         {
           "kind": "def",
           "name": "signedActionDomainBytes",
-          "line": 199,
+          "line": 204,
           "called": [
             "Authority",
             "LegalKernel"
@@ -2799,7 +2805,7 @@
     {
       "module": "LegalKernel.Authority.SignedAction",
       "path": "LegalKernel/Authority/SignedAction.lean",
-      "declaration_count": 115,
+      "declaration_count": 122,
       "declarations": [
         {
           "kind": "namespace",
@@ -3309,8 +3315,80 @@
         },
         {
           "kind": "def",
+          "name": "budgetCredit",
+          "line": 1122,
+          "called": [
+            "Action",
+            "ActorId",
+            "budgetGrant",
+            "depositWithFee",
+            "topUpActionBudget",
+            "topUpActionBudgetFor"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "budgetCreditFits",
+          "line": 1131,
+          "called": [
+            "Action",
+            "ActorId",
+            "ExtendedState",
+            "budgetCredit",
+            "es",
+            "freeTier"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "registeredKeyFits",
+          "line": 1139,
+          "called": [
+            "Action",
+            "compressedKeySize"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "withdrawalIdFits",
+          "line": 1146,
+          "called": [
+            "Action",
+            "ExtendedState",
+            "es",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "widthGate",
+          "line": 1153,
+          "called": [
+            "Action",
+            "ActorId",
+            "ExtendedState",
+            "budgetCreditFits",
+            "es",
+            "registeredKeyFits",
+            "withdrawalIdFits"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "guard_eq_none",
+          "line": 1160,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "of_guard_eq_some",
+          "line": 1165,
+          "called": []
+        },
+        {
+          "kind": "def",
           "name": "apply_admissible_with_budget",
-          "line": 1151,
+          "line": 1210,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -3334,13 +3412,14 @@
             "topUpActionBudgetFor",
             "topUpActionBudgetFor_gate",
             "topUpActionBudget_gasCheck",
-            "topUpPriceCheck"
+            "topUpPriceCheck",
+            "widthGate"
           ]
         },
         {
           "kind": "def",
           "name": "apply_admissible",
-          "line": 1230,
+          "line": 1291,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -3354,7 +3433,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_base",
-          "line": 1246,
+          "line": 1307,
           "called": [
             "Action.toTransition",
             "Admissible",
@@ -3370,7 +3449,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_base_topUpActionBudget",
-          "line": 1260,
+          "line": 1321,
           "called": [
             "ActorId",
             "Admissible",
@@ -3390,7 +3469,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_base_topUpActionBudgetFor",
-          "line": 1275,
+          "line": 1336,
           "called": [
             "ActorId",
             "Admissible",
@@ -3410,7 +3489,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_registry",
-          "line": 1287,
+          "line": 1348,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -3424,7 +3503,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_after_apply_admissible_other",
-          "line": 1299,
+          "line": 1360,
           "called": [
             "ActorId",
             "Admissible",
@@ -3443,7 +3522,7 @@
         {
           "kind": "theorem",
           "name": "consume_some_of_admit_non_bridge",
-          "line": 1362,
+          "line": 1423,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -3462,6 +3541,7 @@
             "depositWithFee_signerCheck_true_of_ne_depositWithFee",
             "es",
             "freeTier",
+            "of_guard_eq_some",
             "poolActor",
             "refundConsumeExtra",
             "refundConsumeExtra_eq_zero_of_ne_refund",
@@ -3477,7 +3557,7 @@
         {
           "kind": "theorem",
           "name": "admission_consumes_budget_on_success",
-          "line": 1418,
+          "line": 1480,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -3502,6 +3582,7 @@
             "freeTier",
             "freezeResource",
             "mint",
+            "of_guard_eq_some",
             "poolActor",
             "proportionalDilute",
             "reclaimAmmReserves",
@@ -3523,7 +3604,7 @@
         {
           "kind": "theorem",
           "name": "admission_rejected_when_budget_zero",
-          "line": 1498,
+          "line": 1561,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -3538,6 +3619,7 @@
             "depositWithFee_signerCheck",
             "es",
             "freeTier",
+            "guard_eq_none",
             "refundConsumeExtra",
             "topUpActionBudgetFor_gate",
             "topUpActionBudget_gasCheck",
@@ -3547,7 +3629,7 @@
         {
           "kind": "theorem",
           "name": "bridgeActor_budget_exempt",
-          "line": 1567,
+          "line": 1631,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -3571,6 +3653,7 @@
             "freeTier",
             "freezeResource",
             "mint",
+            "of_guard_eq_some",
             "poolActor",
             "proportionalDilute",
             "reclaimAmmReserves",
@@ -3590,7 +3673,7 @@
         {
           "kind": "theorem",
           "name": "depositWithFee_grants_budget",
-          "line": 1675,
+          "line": 1740,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -3609,6 +3692,7 @@
             "depositWithFee_signerCheck",
             "es",
             "freeTier",
+            "of_guard_eq_some",
             "poolActor",
             "refundConsumeExtra",
             "topUpActionBudgetFor_gate",
@@ -3619,7 +3703,7 @@
         {
           "kind": "theorem",
           "name": "depositWithFee_budget_locality",
-          "line": 1727,
+          "line": 1793,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -3638,6 +3722,7 @@
             "depositWithFee_signerCheck",
             "es",
             "freeTier",
+            "of_guard_eq_some",
             "other",
             "poolActor",
             "refundConsumeExtra",
@@ -3649,7 +3734,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudget_net_budget_change",
-          "line": 1783,
+          "line": 1850,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -3669,6 +3754,7 @@
             "freeTier",
             "gasResource",
             "getBalance",
+            "of_guard_eq_some",
             "poolActor",
             "refundConsumeExtra",
             "topUpActionBudget",
@@ -3680,7 +3766,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudget_priced",
-          "line": 1859,
+          "line": 1927,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -3698,6 +3784,7 @@
             "es",
             "freeTier",
             "gasResource",
+            "of_guard_eq_some",
             "poolActor",
             "pricing",
             "topUpActionBudget",
@@ -3708,7 +3795,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudget_mint_priced",
-          "line": 1900,
+          "line": 1969,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -3732,7 +3819,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudget_roundtrip_not_profitable",
-          "line": 1939,
+          "line": 2008,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -3756,7 +3843,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudgetFor_priced",
-          "line": 1960,
+          "line": 2029,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -3774,6 +3861,7 @@
             "es",
             "freeTier",
             "gasResource",
+            "of_guard_eq_some",
             "poolActor",
             "pricing",
             "topUpActionBudgetFor",
@@ -3784,7 +3872,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudgetFor_mint_priced",
-          "line": 1998,
+          "line": 2068,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -3808,7 +3896,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudgetFor_roundtrip_not_profitable",
-          "line": 2023,
+          "line": 2093,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -3832,7 +3920,7 @@
         {
           "kind": "theorem",
           "name": "admission_locality_in_budget",
-          "line": 2045,
+          "line": 2115,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -3858,6 +3946,7 @@
             "freeTier",
             "freezeResource",
             "mint",
+            "of_guard_eq_some",
             "other",
             "poolActor",
             "proportionalDilute",
@@ -3880,7 +3969,7 @@
         {
           "kind": "theorem",
           "name": "replenishment_via_epoch_advance",
-          "line": 2133,
+          "line": 2204,
           "called": [
             "ActorId",
             "EpochBudgetState",
@@ -3890,7 +3979,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudgetFor_gate_true_facts",
-          "line": 2153,
+          "line": 2224,
           "called": [
             "ActorId",
             "Amount",
@@ -3907,7 +3996,7 @@
         {
           "kind": "theorem",
           "name": "delegatedTopUp_requires_allowTopUpFrom",
-          "line": 2178,
+          "line": 2249,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -3924,6 +4013,7 @@
             "depositWithFee_signerCheck",
             "es",
             "freeTier",
+            "guard_eq_none",
             "topUpActionBudgetFor",
             "topUpActionBudgetFor_gate",
             "topUpActionBudget_gasCheck"
@@ -3932,7 +4022,7 @@
         {
           "kind": "theorem",
           "name": "delegatedTopUp_grants_budget_to_recipient",
-          "line": 2210,
+          "line": 2282,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -3949,6 +4039,7 @@
             "depositWithFee_signerCheck",
             "es",
             "freeTier",
+            "of_guard_eq_some",
             "refundConsumeExtra",
             "topUpActionBudgetFor",
             "topUpActionBudgetFor_gate",
@@ -3960,7 +4051,7 @@
         {
           "kind": "theorem",
           "name": "delegatedTopUp_signer_balance_debited",
-          "line": 2265,
+          "line": 2338,
           "called": [
             "ActorId",
             "Admissible",
@@ -3981,7 +4072,7 @@
         {
           "kind": "theorem",
           "name": "delegatedTopUp_signer_budget_consumed",
-          "line": 2287,
+          "line": 2360,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -3998,6 +4089,7 @@
             "depositWithFee_signerCheck",
             "es",
             "freeTier",
+            "of_guard_eq_some",
             "refundConsumeExtra",
             "topUpActionBudgetFor",
             "topUpActionBudgetFor_gate",
@@ -4009,7 +4101,7 @@
         {
           "kind": "theorem",
           "name": "delegatedTopUp_budget_locality",
-          "line": 2339,
+          "line": 2413,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -4026,6 +4118,7 @@
             "depositWithFee_signerCheck",
             "es",
             "freeTier",
+            "of_guard_eq_some",
             "other",
             "refundConsumeExtra",
             "topUpActionBudgetFor",
@@ -4038,7 +4131,7 @@
         {
           "kind": "theorem",
           "name": "claimBudgetRefund_gate_characterization",
-          "line": 2405,
+          "line": 2480,
           "called": [
             "ActorId",
             "BudgetPricing",
@@ -4058,7 +4151,7 @@
         {
           "kind": "theorem",
           "name": "admission_refund_consumes_budget",
-          "line": 2433,
+          "line": 2508,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -4077,6 +4170,7 @@
             "es",
             "freeTier",
             "gasResource",
+            "of_guard_eq_some",
             "poolActor",
             "pricing",
             "refundConsumeExtra",
@@ -4088,7 +4182,7 @@
         {
           "kind": "theorem",
           "name": "admission_refund_preserves_free_tier",
-          "line": 2483,
+          "line": 2559,
           "called": [
             "ActorId",
             "AdmissibleWith",
@@ -4115,7 +4209,7 @@
         {
           "kind": "theorem",
           "name": "refund_rejected_when_pool_not_canonical",
-          "line": 2522,
+          "line": 2598,
           "called": [
             "ActorId",
             "BudgetPricing",
@@ -4135,7 +4229,7 @@
         {
           "kind": "theorem",
           "name": "refund_rejected_when_non_canonical_resource",
-          "line": 2544,
+          "line": 2620,
           "called": [
             "ActorId",
             "BudgetPricing",
@@ -4155,7 +4249,7 @@
         {
           "kind": "theorem",
           "name": "refund_rejected_when_rate_mismatch",
-          "line": 2564,
+          "line": 2640,
           "called": [
             "ActorId",
             "BudgetPricing",
@@ -4175,7 +4269,7 @@
         {
           "kind": "theorem",
           "name": "refund_rejected_when_over_refundable",
-          "line": 2582,
+          "line": 2658,
           "called": [
             "ActorId",
             "BudgetPricing",
@@ -4195,7 +4289,7 @@
         {
           "kind": "theorem",
           "name": "refund_rejected_when_pool_insolvent",
-          "line": 2601,
+          "line": 2677,
           "called": [
             "ActorId",
             "BudgetPricing",
@@ -4216,7 +4310,7 @@
         {
           "kind": "theorem",
           "name": "refund_rejected_over_cap",
-          "line": 2620,
+          "line": 2696,
           "called": [
             "ActorId",
             "BudgetPricing",
@@ -4236,7 +4330,7 @@
         {
           "kind": "theorem",
           "name": "refund_rejected_when_rate_disabled",
-          "line": 2642,
+          "line": 2718,
           "called": [
             "ActorId",
             "BudgetPricing",
@@ -4256,7 +4350,7 @@
         {
           "kind": "theorem",
           "name": "nonce_isolation",
-          "line": 2670,
+          "line": 2746,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -4269,7 +4363,7 @@
         {
           "kind": "theorem",
           "name": "replaceKey_updates_registry",
-          "line": 2681,
+          "line": 2757,
           "called": [
             "ActorId",
             "Admissible",
@@ -4289,7 +4383,7 @@
         {
           "kind": "theorem",
           "name": "non_registry_mutating_preserves_registry",
-          "line": 2705,
+          "line": 2781,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -4319,7 +4413,7 @@
         {
           "kind": "theorem",
           "name": "non_replaceKey_preserves_registry",
-          "line": 2756,
+          "line": 2832,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -4333,7 +4427,7 @@
         {
           "kind": "theorem",
           "name": "replaceKey_other_actor_untouched",
-          "line": 2767,
+          "line": 2843,
           "called": [
             "ActorId",
             "Admissible",
@@ -4353,7 +4447,7 @@
         {
           "kind": "theorem",
           "name": "registerIdentity_updates_registry",
-          "line": 2788,
+          "line": 2864,
           "called": [
             "ActorId",
             "Admissible",
@@ -4373,7 +4467,7 @@
         {
           "kind": "theorem",
           "name": "registerIdentity_other_actor_untouched",
-          "line": 2805,
+          "line": 2881,
           "called": [
             "ActorId",
             "Admissible",
@@ -4393,7 +4487,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_meta_action_independent",
-          "line": 2854,
+          "line": 2930,
           "called": [
             "Action",
             "ActorId",
@@ -4407,7 +4501,7 @@
         {
           "kind": "theorem",
           "name": "localPolicyPermits_no_policy",
-          "line": 2871,
+          "line": 2947,
           "called": [
             "Action",
             "ActorId",
@@ -4420,7 +4514,7 @@
         {
           "kind": "theorem",
           "name": "declareLocalPolicy_updates_localPolicies",
-          "line": 2895,
+          "line": 2971,
           "called": [
             "ActorId",
             "Admissible",
@@ -4441,7 +4535,7 @@
         {
           "kind": "theorem",
           "name": "revokeLocalPolicy_clears_localPolicies",
-          "line": 2913,
+          "line": 2989,
           "called": [
             "ActorId",
             "Admissible",
@@ -4461,7 +4555,7 @@
         {
           "kind": "theorem",
           "name": "non_meta_preserves_localPolicies",
-          "line": 2929,
+          "line": 3005,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -4491,7 +4585,7 @@
         {
           "kind": "theorem",
           "name": "localPolicies_other_actor_untouched",
-          "line": 2968,
+          "line": 3044,
           "called": [
             "ActorId",
             "Admissible",
@@ -4524,7 +4618,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_localPolicies",
-          "line": 3016,
+          "line": 3092,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -4538,7 +4632,7 @@
         {
           "kind": "class",
           "name": "RegistryPreserving",
-          "line": 3059,
+          "line": 3135,
           "called": [
             "Action",
             "KeyRegistry",
@@ -4548,7 +4642,7 @@
         {
           "kind": "instance",
           "name": "transfer_registryPreserving",
-          "line": 3077,
+          "line": 3153,
           "called": [
             "ActorId",
             "Amount",
@@ -4562,7 +4656,7 @@
         {
           "kind": "instance",
           "name": "mint_registryPreserving",
-          "line": 3083,
+          "line": 3159,
           "called": [
             "ActorId",
             "Amount",
@@ -4574,7 +4668,7 @@
         {
           "kind": "instance",
           "name": "burn_registryPreserving",
-          "line": 3089,
+          "line": 3165,
           "called": [
             "ActorId",
             "Amount",
@@ -4586,7 +4680,7 @@
         {
           "kind": "instance",
           "name": "freezeResource_registryPreserving",
-          "line": 3095,
+          "line": 3171,
           "called": [
             "RegistryPreserving",
             "ResourceId",
@@ -4596,7 +4690,7 @@
         {
           "kind": "instance",
           "name": "reward_registryPreserving",
-          "line": 3100,
+          "line": 3176,
           "called": [
             "ActorId",
             "Amount",
@@ -4608,7 +4702,7 @@
         {
           "kind": "instance",
           "name": "distributeOthers_registryPreserving",
-          "line": 3106,
+          "line": 3182,
           "called": [
             "ActorId",
             "Amount",
@@ -4620,7 +4714,7 @@
         {
           "kind": "instance",
           "name": "proportionalDilute_registryPreserving",
-          "line": 3112,
+          "line": 3188,
           "called": [
             "ActorId",
             "Amount",
@@ -4632,7 +4726,7 @@
         {
           "kind": "instance",
           "name": "dispute_registryPreserving",
-          "line": 3118,
+          "line": 3194,
           "called": [
             "RegistryPreserving"
           ]
@@ -4640,7 +4734,7 @@
         {
           "kind": "instance",
           "name": "disputeWithdraw_registryPreserving",
-          "line": 3123,
+          "line": 3199,
           "called": [
             "RegistryPreserving"
           ]
@@ -4648,7 +4742,7 @@
         {
           "kind": "instance",
           "name": "verdict_registryPreserving",
-          "line": 3128,
+          "line": 3204,
           "called": [
             "RegistryPreserving"
           ]
@@ -4656,7 +4750,7 @@
         {
           "kind": "instance",
           "name": "rollback_registryPreserving",
-          "line": 3133,
+          "line": 3209,
           "called": [
             "RegistryPreserving"
           ]
@@ -4664,7 +4758,7 @@
         {
           "kind": "instance",
           "name": "deposit_registryPreserving",
-          "line": 3138,
+          "line": 3214,
           "called": [
             "ActorId",
             "Amount",
@@ -4676,7 +4770,7 @@
         {
           "kind": "instance",
           "name": "withdraw_registryPreserving",
-          "line": 3145,
+          "line": 3221,
           "called": [
             "ActorId",
             "Amount",
@@ -4689,7 +4783,7 @@
         {
           "kind": "instance",
           "name": "declareLocalPolicy_registryPreserving",
-          "line": 3153,
+          "line": 3229,
           "called": [
             "LocalPolicy",
             "RegistryPreserving",
@@ -4699,7 +4793,7 @@
         {
           "kind": "instance",
           "name": "revokeLocalPolicy_registryPreserving",
-          "line": 3158,
+          "line": 3234,
           "called": [
             "RegistryPreserving"
           ]
@@ -4707,7 +4801,7 @@
         {
           "kind": "instance",
           "name": "faultProofChallenge_registryPreserving",
-          "line": 3165,
+          "line": 3241,
           "called": [
             "RegistryPreserving"
           ]
@@ -4715,7 +4809,7 @@
         {
           "kind": "instance",
           "name": "faultProofResolution_registryPreserving",
-          "line": 3171,
+          "line": 3247,
           "called": [
             "ActorId",
             "RegistryPreserving"
@@ -4724,7 +4818,7 @@
         {
           "kind": "instance",
           "name": "depositWithFee_registryPreserving",
-          "line": 3181,
+          "line": 3257,
           "called": [
             "ActorId",
             "Amount",
@@ -4738,7 +4832,7 @@
         {
           "kind": "instance",
           "name": "topUpActionBudget_registryPreserving",
-          "line": 3193,
+          "line": 3269,
           "called": [
             "ActorId",
             "Amount",
@@ -4752,7 +4846,7 @@
         {
           "kind": "instance",
           "name": "topUpActionBudgetFor_registryPreserving",
-          "line": 3203,
+          "line": 3279,
           "called": [
             "ActorId",
             "Amount",
@@ -4766,7 +4860,7 @@
         {
           "kind": "instance",
           "name": "claimBudgetRefund_registryPreserving",
-          "line": 3213,
+          "line": 3289,
           "called": [
             "ActorId",
             "RegistryPreserving",
@@ -4779,7 +4873,7 @@
         {
           "kind": "instance",
           "name": "reclaimAmmReserves_registryPreserving",
-          "line": 3222,
+          "line": 3298,
           "called": [
             "ActorId",
             "Amount",
@@ -4792,7 +4886,7 @@
         {
           "kind": "instance",
           "name": "reserveSwap_registryPreserving",
-          "line": 3229,
+          "line": 3305,
           "called": [
             "ActorId",
             "Amount",
@@ -6646,13 +6740,14 @@
             "topUpActionBudgetFor",
             "topUpActionBudgetFor_gate",
             "topUpActionBudget_gasCheck",
-            "topUpPriceCheck"
+            "topUpPriceCheck",
+            "widthGate"
           ]
         },
         {
           "kind": "theorem",
           "name": "apply_admissible_with_preserves_bridge",
-          "line": 659,
+          "line": 661,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -6667,7 +6762,7 @@
         {
           "kind": "theorem",
           "name": "apply_admissible_preserves_bridge",
-          "line": 668,
+          "line": 670,
           "called": [
             "Admissible",
             "AuthorityPolicy",
@@ -6680,7 +6775,7 @@
         {
           "kind": "def",
           "name": "BridgeState.AmmMirrorsEq",
-          "line": 697,
+          "line": 699,
           "called": [
             "BridgeState"
           ]
@@ -6688,7 +6783,7 @@
         {
           "kind": "theorem",
           "name": "BridgeState.AmmMirrorsEq.refl",
-          "line": 704,
+          "line": 706,
           "called": [
             "BridgeState",
             "BridgeState.AmmMirrorsEq"
@@ -6697,7 +6792,7 @@
         {
           "kind": "theorem",
           "name": "BridgeState.AmmMirrorsEq.trans",
-          "line": 709,
+          "line": 711,
           "called": [
             "BridgeState",
             "BridgeState.AmmMirrorsEq"
@@ -6706,7 +6801,7 @@
         {
           "kind": "theorem",
           "name": "applyActionToBridgeState_preserves_amm_mirrors",
-          "line": 721,
+          "line": 723,
           "called": [
             "Action",
             "BridgeState",
@@ -6717,7 +6812,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_preserves_amm_mirrors",
-          "line": 731,
+          "line": 733,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6735,7 +6830,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_preserves_amm_mirrors",
-          "line": 747,
+          "line": 749,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6750,13 +6845,14 @@
             "apply_bridge_admissible_with_preserves_amm_mirrors",
             "es",
             "freeTier",
+            "of_guard_eq_some",
             "pricing"
           ]
         },
         {
           "kind": "inductive",
           "name": "BridgeAdmittedTrace",
-          "line": 796,
+          "line": 799,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6773,7 +6869,7 @@
         {
           "kind": "theorem",
           "name": "amm_mirrors_constant_over_admitted_trace",
-          "line": 817,
+          "line": 820,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmittedTrace",
@@ -6791,7 +6887,7 @@
         {
           "kind": "theorem",
           "name": "ammDisabled_constant_over_admitted_trace",
-          "line": 832,
+          "line": 835,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmittedTrace",
@@ -6805,7 +6901,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_base_agrees",
-          "line": 844,
+          "line": 847,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6822,7 +6918,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_nonces_agrees",
-          "line": 854,
+          "line": 857,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6838,7 +6934,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_registry_agrees",
-          "line": 864,
+          "line": 867,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6854,7 +6950,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_preserves_bridge_for_non_bridge",
-          "line": 877,
+          "line": 880,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6876,7 +6972,7 @@
         {
           "kind": "theorem",
           "name": "withdraw_bumps_nextWdId",
-          "line": 911,
+          "line": 914,
           "called": [
             "ActorId",
             "Amount",
@@ -6898,7 +6994,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_epochBudgets_eq",
-          "line": 956,
+          "line": 959,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6918,13 +7014,14 @@
             "refundConsumeExtra",
             "topUpActionBudgetFor_gate",
             "topUpActionBudget_gasCheck",
-            "topUpPriceCheck"
+            "topUpPriceCheck",
+            "widthGate"
           ]
         },
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_none_iff",
-          "line": 1013,
+          "line": 1019,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6943,7 +7040,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_kernel_epochBudgets",
-          "line": 1041,
+          "line": 1047,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6962,7 +7059,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_base_bridge_eq",
-          "line": 1073,
+          "line": 1079,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -6983,7 +7080,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_eq_with_epochBudgets",
-          "line": 1102,
+          "line": 1108,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -7003,7 +7100,7 @@
         {
           "kind": "theorem",
           "name": "admission_consumes_budget_on_success_bridge",
-          "line": 1139,
+          "line": 1145,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -7027,7 +7124,7 @@
         {
           "kind": "theorem",
           "name": "admission_rejected_when_budget_zero_bridge",
-          "line": 1164,
+          "line": 1170,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -7046,7 +7143,7 @@
         {
           "kind": "theorem",
           "name": "bridgeActor_budget_exempt_bridge",
-          "line": 1180,
+          "line": 1186,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -7070,7 +7167,7 @@
         {
           "kind": "theorem",
           "name": "depositWithFee_grants_budget_bridge",
-          "line": 1207,
+          "line": 1213,
           "called": [
             "ActorId",
             "Amount",
@@ -7096,7 +7193,7 @@
         {
           "kind": "theorem",
           "name": "depositWithFee_budget_locality_bridge",
-          "line": 1237,
+          "line": 1243,
           "called": [
             "ActorId",
             "Amount",
@@ -7123,7 +7220,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudget_net_budget_change_bridge",
-          "line": 1269,
+          "line": 1275,
           "called": [
             "ActorId",
             "Amount",
@@ -7148,7 +7245,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudget_roundtrip_not_profitable_bridge",
-          "line": 1305,
+          "line": 1311,
           "called": [
             "ActorId",
             "Amount",
@@ -7173,7 +7270,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudgetFor_roundtrip_not_profitable_bridge",
-          "line": 1332,
+          "line": 1338,
           "called": [
             "ActorId",
             "Amount",
@@ -7198,7 +7295,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudget_mint_priced_bridge",
-          "line": 1356,
+          "line": 1362,
           "called": [
             "ActorId",
             "Amount",
@@ -7223,7 +7320,7 @@
         {
           "kind": "theorem",
           "name": "topUpActionBudgetFor_mint_priced_bridge",
-          "line": 1380,
+          "line": 1386,
           "called": [
             "ActorId",
             "Amount",
@@ -7248,7 +7345,7 @@
         {
           "kind": "theorem",
           "name": "admission_locality_in_budget_bridge",
-          "line": 1402,
+          "line": 1408,
           "called": [
             "ActorId",
             "AuthorityPolicy",
@@ -7274,7 +7371,7 @@
         {
           "kind": "theorem",
           "name": "delegatedTopUp_requires_allowTopUpFrom_bridge",
-          "line": 1432,
+          "line": 1438,
           "called": [
             "ActorId",
             "Amount",
@@ -7298,7 +7395,7 @@
         {
           "kind": "theorem",
           "name": "delegatedTopUp_grants_budget_to_recipient_bridge",
-          "line": 1450,
+          "line": 1456,
           "called": [
             "ActorId",
             "Amount",
@@ -7321,7 +7418,7 @@
         {
           "kind": "theorem",
           "name": "delegatedTopUp_signer_budget_consumed_bridge",
-          "line": 1473,
+          "line": 1479,
           "called": [
             "ActorId",
             "Amount",
@@ -7344,7 +7441,7 @@
         {
           "kind": "theorem",
           "name": "delegatedTopUp_budget_locality_bridge",
-          "line": 1496,
+          "line": 1502,
           "called": [
             "ActorId",
             "Amount",
@@ -7368,7 +7465,7 @@
         {
           "kind": "theorem",
           "name": "admission_refund_consumes_budget_bridge",
-          "line": 1540,
+          "line": 1546,
           "called": [
             "ActorId",
             "AuthorityPolicy",
@@ -7395,7 +7492,7 @@
         {
           "kind": "theorem",
           "name": "admission_refund_preserves_free_tier_bridge",
-          "line": 1573,
+          "line": 1579,
           "called": [
             "ActorId",
             "AuthorityPolicy",
@@ -10210,7 +10307,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolPolicy_fieldsBounded",
-          "line": 735,
+          "line": 734,
           "called": [
             "Amount",
             "gasPoolPolicy",
@@ -10221,7 +10318,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolPolicy_roundtrip",
-          "line": 777,
+          "line": 776,
           "called": [
             "Amount",
             "LocalPolicy",
@@ -10234,7 +10331,7 @@
         {
           "kind": "def",
           "name": "gasPoolActorAuthorized",
-          "line": 851,
+          "line": 850,
           "called": [
             "Action",
             "ActorId",
@@ -10251,7 +10348,7 @@
         {
           "kind": "instance",
           "name": "gasPoolActorAuthorized_decidable",
-          "line": 863,
+          "line": 862,
           "called": [
             "Action",
             "ActorId",
@@ -10265,7 +10362,7 @@
         {
           "kind": "def",
           "name": "gasPoolAuthorityPolicy",
-          "line": 880,
+          "line": 879,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -10277,7 +10374,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_rejects_meta",
-          "line": 890,
+          "line": 889,
           "called": [
             "Amount",
             "gasPoolActor",
@@ -10289,7 +10386,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_rejects_non_transfer",
-          "line": 906,
+          "line": 905,
           "called": [
             "Action",
             "Action.tag",
@@ -10303,7 +10400,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_authorizes_sequencer_eth",
-          "line": 922,
+          "line": 921,
           "called": [
             "Amount",
             "gasPoolActor",
@@ -10317,7 +10414,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_authorizes_sequencer_bold",
-          "line": 936,
+          "line": 935,
           "called": [
             "Amount",
             "gasPoolActor",
@@ -10331,7 +10428,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_rejects_off_gas_legs",
-          "line": 949,
+          "line": 948,
           "called": [
             "ActorId",
             "Amount",
@@ -10348,7 +10445,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_rejects_non_sequencer",
-          "line": 964,
+          "line": 963,
           "called": [
             "ActorId",
             "Amount",
@@ -10366,7 +10463,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_rejects_non_pool_sender",
-          "line": 983,
+          "line": 982,
           "called": [
             "ActorId",
             "Amount",
@@ -10383,7 +10480,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_other_actors_unrestricted",
-          "line": 997,
+          "line": 996,
           "called": [
             "Action",
             "ActorId",
@@ -10400,7 +10497,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolAuthorityPolicy_intersect_rejects_meta",
-          "line": 1012,
+          "line": 1011,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -10414,7 +10511,7 @@
         {
           "kind": "def",
           "name": "gasPoolGenesisState",
-          "line": 1066,
+          "line": 1065,
           "called": [
             "Amount",
             "ExtendedState",
@@ -10428,7 +10525,7 @@
         {
           "kind": "def",
           "name": "gasPoolGenesisPolicy",
-          "line": 1076,
+          "line": 1075,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -10440,7 +10537,7 @@
         {
           "kind": "structure",
           "name": "GasPoolGenesis",
-          "line": 1086,
+          "line": 1085,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -10450,7 +10547,7 @@
         {
           "kind": "def",
           "name": "gasPoolGenesis",
-          "line": 1099,
+          "line": 1098,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -10468,7 +10565,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisState_declares_policy",
-          "line": 1111,
+          "line": 1110,
           "called": [
             "Amount",
             "ExtendedState",
@@ -10484,7 +10581,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisState_preserves_other_localPolicies",
-          "line": 1124,
+          "line": 1123,
           "called": [
             "ActorId",
             "Amount",
@@ -10501,7 +10598,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisState_preserves_kernel_substates",
-          "line": 1139,
+          "line": 1138,
           "called": [
             "Amount",
             "ExtendedState",
@@ -10515,7 +10612,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_meta",
-          "line": 1159,
+          "line": 1158,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -10529,7 +10626,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_other_actors_unrestricted",
-          "line": 1172,
+          "line": 1171,
           "called": [
             "Action",
             "ActorId",
@@ -10545,7 +10642,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_non_pool_sender",
-          "line": 1186,
+          "line": 1185,
           "called": [
             "ActorId",
             "Amount",
@@ -10564,7 +10661,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_off_gas_legs",
-          "line": 1201,
+          "line": 1200,
           "called": [
             "ActorId",
             "Amount",
@@ -10583,7 +10680,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_non_sequencer",
-          "line": 1215,
+          "line": 1214,
           "called": [
             "ActorId",
             "Amount",
@@ -10603,7 +10700,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_non_transfer",
-          "line": 1230,
+          "line": 1229,
           "called": [
             "Action",
             "Action.tag",
@@ -10619,7 +10716,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_authorizes_sequencer_eth",
-          "line": 1244,
+          "line": 1243,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -10635,7 +10732,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_authorizes_sequencer_bold",
-          "line": 1255,
+          "line": 1254,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -10651,7 +10748,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesis_wires_both_halves",
-          "line": 1280,
+          "line": 1279,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -10668,7 +10765,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_over_cap_eth",
-          "line": 1301,
+          "line": 1300,
           "called": [
             "ActorId",
             "Amount",
@@ -10685,7 +10782,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_rejects_over_cap_bold",
-          "line": 1314,
+          "line": 1313,
           "called": [
             "ActorId",
             "Amount",
@@ -10702,7 +10799,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicy_bars_self_declaration",
-          "line": 1354,
+          "line": 1353,
           "called": [
             "Amount",
             "AuthorityPolicy",
@@ -10717,7 +10814,7 @@
         {
           "kind": "structure",
           "name": "GasPoolConfig",
-          "line": 1374,
+          "line": 1373,
           "called": [
             "Amount",
             "maxDrainPerActionBold",
@@ -10727,7 +10824,7 @@
         {
           "kind": "def",
           "name": "gasPoolGenesisStateOfConfig",
-          "line": 1384,
+          "line": 1383,
           "called": [
             "ExtendedState",
             "GasPoolConfig",
@@ -10739,7 +10836,7 @@
         {
           "kind": "def",
           "name": "gasPoolGenesisPolicyOfConfig",
-          "line": 1392,
+          "line": 1391,
           "called": [
             "AuthorityPolicy",
             "GasPoolConfig",
@@ -10750,7 +10847,7 @@
         {
           "kind": "def",
           "name": "gasPoolGenesisOfConfig",
-          "line": 1400,
+          "line": 1399,
           "called": [
             "AuthorityPolicy",
             "ExtendedState",
@@ -10766,7 +10863,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisStateOfConfig_none",
-          "line": 1407,
+          "line": 1406,
           "called": [
             "ExtendedState",
             "es",
@@ -10776,7 +10873,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicyOfConfig_none",
-          "line": 1411,
+          "line": 1410,
           "called": [
             "AuthorityPolicy",
             "gasPoolGenesisPolicyOfConfig"
@@ -10785,7 +10882,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisStateOfConfig_some_declares_policy",
-          "line": 1417,
+          "line": 1416,
           "called": [
             "ExtendedState",
             "GasPoolConfig",
@@ -10800,7 +10897,7 @@
         {
           "kind": "theorem",
           "name": "gasPoolGenesisPolicyOfConfig_some_rejects_meta",
-          "line": 1426,
+          "line": 1425,
           "called": [
             "AuthorityPolicy",
             "Bridge",
@@ -12695,6 +12792,7 @@
             "gasPoolActor",
             "gasResource",
             "getBalance",
+            "of_guard_eq_some",
             "poolActor",
             "pool_nondecreasing_of_does_not_debit",
             "pricing",
@@ -12707,7 +12805,7 @@
         {
           "kind": "def",
           "name": "pricedDrainCap",
-          "line": 177,
+          "line": 178,
           "called": [
             "Amount",
             "BudgetPricing",
@@ -12721,7 +12819,7 @@
         {
           "kind": "theorem",
           "name": "priced_step_drain_le",
-          "line": 185,
+          "line": 186,
           "called": [
             "Action.doesNotDebitPoolAt",
             "Action.poolOutflowPricedAt",
@@ -13471,12 +13569,12 @@
     {
       "module": "LegalKernel.Bridge.VerifyAdaptor",
       "path": "LegalKernel/Bridge/VerifyAdaptor.lean",
-      "declaration_count": 19,
+      "declaration_count": 17,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Bridge",
-          "line": 69,
+          "line": 65,
           "called": [
             "LegalKernel.Authority"
           ]
@@ -13484,13 +13582,13 @@
         {
           "kind": "def",
           "name": "secp256k1Order",
-          "line": 99,
+          "line": 95,
           "called": []
         },
         {
           "kind": "def",
           "name": "secp256k1HalfOrder",
-          "line": 104,
+          "line": 100,
           "called": [
             "secp256k1Order"
           ]
@@ -13498,43 +13596,31 @@
         {
           "kind": "def",
           "name": "secp256k1OrderBytes",
-          "line": 110,
+          "line": 106,
           "called": []
         },
         {
           "kind": "def",
           "name": "ecdsaSignatureSize",
-          "line": 123,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "ecdsaPublicKeyCompressedSize",
-          "line": 129,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "ecdsaPublicKeyUncompressedSize",
-          "line": 134,
+          "line": 119,
           "called": []
         },
         {
           "kind": "def",
           "name": "verifyAdaptorIdentifier",
-          "line": 142,
+          "line": 128,
           "called": []
         },
         {
           "kind": "def",
           "name": "fallbackVerifyAdaptorIdentifier",
-          "line": 150,
+          "line": 136,
           "called": []
         },
         {
           "kind": "def",
           "name": "verifyImplementationIdentifierFallback",
-          "line": 158,
+          "line": 144,
           "called": [
             "fallbackVerifyAdaptorIdentifier"
           ]
@@ -13542,7 +13628,7 @@
         {
           "kind": "def",
           "name": "verifyImplementationIdentifier",
-          "line": 170,
+          "line": 156,
           "called": [
             "verifyImplementationIdentifierFallback"
           ]
@@ -13550,7 +13636,7 @@
         {
           "kind": "def",
           "name": "isProductionVerify",
-          "line": 177,
+          "line": 163,
           "called": [
             "fallbackVerifyAdaptorIdentifier",
             "verifyImplementationIdentifier"
@@ -13559,7 +13645,7 @@
         {
           "kind": "def",
           "name": "isLowS",
-          "line": 201,
+          "line": 187,
           "called": [
             "secp256k1HalfOrder"
           ]
@@ -13567,7 +13653,7 @@
         {
           "kind": "instance",
           "name": "isLowSDecidable",
-          "line": 206,
+          "line": 192,
           "called": [
             "secp256k1HalfOrder"
           ]
@@ -13575,7 +13661,7 @@
         {
           "kind": "theorem",
           "name": "secp256k1HalfOrder_eq",
-          "line": 220,
+          "line": 206,
           "called": [
             "secp256k1HalfOrder",
             "secp256k1Order"
@@ -13584,13 +13670,13 @@
         {
           "kind": "theorem",
           "name": "secp256k1OrderBytes_size",
-          "line": 224,
+          "line": 210,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "isLowS_zero",
-          "line": 227,
+          "line": 213,
           "called": [
             "isLowS",
             "secp256k1HalfOrder"
@@ -13599,7 +13685,7 @@
         {
           "kind": "theorem",
           "name": "isLowS_at_threshold",
-          "line": 234,
+          "line": 220,
           "called": [
             "isLowS",
             "secp256k1HalfOrder"
@@ -13608,7 +13694,7 @@
         {
           "kind": "theorem",
           "name": "isLowS_just_below_order",
-          "line": 242,
+          "line": 228,
           "called": [
             "LegalKernel.Bridge",
             "isLowS",
@@ -18932,7 +19018,8 @@
           "called": [
             "ActorId",
             "LocalPolicyClause",
-            "Stream"
+            "Stream",
+            "encodeAmount"
           ]
         },
         {
@@ -18944,13 +19031,14 @@
             "DecodeError",
             "LocalPolicyClause",
             "Stream",
+            "decodeAmount",
             "other"
           ]
         },
         {
           "kind": "instance",
           "name": "instEncodableLocalPolicyClause",
-          "line": 185,
+          "line": 186,
           "called": [
             "Encodable",
             "LocalPolicyClause",
@@ -18963,7 +19051,7 @@
         {
           "kind": "theorem",
           "name": "nat_elem_roundtripIn",
-          "line": 193,
+          "line": 194,
           "called": [
             "ElemRoundtripIn",
             "nat_roundtrip"
@@ -18972,7 +19060,7 @@
         {
           "kind": "theorem",
           "name": "actorId_elem_roundtrip",
-          "line": 205,
+          "line": 206,
           "called": [
             "ActorId",
             "ElemRoundtrip",
@@ -18982,7 +19070,7 @@
         {
           "kind": "theorem",
           "name": "localPolicyClause_roundtrip",
-          "line": 214,
+          "line": 215,
           "called": [
             "ActorId",
             "LocalPolicyClause",
@@ -18991,6 +19079,8 @@
             "LocalPolicyClause.fieldsBounded",
             "Stream",
             "actorId_elem_roundtrip",
+            "amount_roundtrip",
+            "encodeAmount",
             "list_roundtrip",
             "list_roundtrip_bounded",
             "nat_elem_roundtripIn",
@@ -19000,7 +19090,7 @@
         {
           "kind": "theorem",
           "name": "localPolicyClause_roundtrip_empty",
-          "line": 349,
+          "line": 350,
           "called": [
             "LocalPolicyClause",
             "LocalPolicyClause.fieldsBounded",
@@ -19010,7 +19100,7 @@
         {
           "kind": "theorem",
           "name": "localPolicyClause_encode_injective",
-          "line": 357,
+          "line": 358,
           "called": [
             "DecodeError",
             "LocalPolicyClause",
@@ -19022,7 +19112,7 @@
         {
           "kind": "def",
           "name": "LocalPolicy.encode",
-          "line": 378,
+          "line": 379,
           "called": [
             "LocalPolicy",
             "LocalPolicyClause",
@@ -19032,7 +19122,7 @@
         {
           "kind": "def",
           "name": "LocalPolicy.decode",
-          "line": 388,
+          "line": 389,
           "called": [
             "DecodeError",
             "LocalPolicy",
@@ -19043,7 +19133,7 @@
         {
           "kind": "instance",
           "name": "instEncodableLocalPolicy",
-          "line": 399,
+          "line": 400,
           "called": [
             "Encodable",
             "LocalPolicy",
@@ -19056,7 +19146,7 @@
         {
           "kind": "theorem",
           "name": "localPolicyClause_elem_roundtripIn",
-          "line": 404,
+          "line": 405,
           "called": [
             "ElemRoundtripIn",
             "LocalPolicyClause",
@@ -19067,7 +19157,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_roundtrip",
-          "line": 419,
+          "line": 420,
           "called": [
             "LocalPolicy",
             "LocalPolicy.decode",
@@ -19081,7 +19171,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_roundtrip_empty",
-          "line": 440,
+          "line": 441,
           "called": [
             "LocalPolicy",
             "LocalPolicy.fieldsBounded",
@@ -19091,7 +19181,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_encode_injective",
-          "line": 447,
+          "line": 448,
           "called": [
             "DecodeError",
             "LocalPolicy",
@@ -19103,7 +19193,7 @@
         {
           "kind": "theorem",
           "name": "cborHeadEncode_length",
-          "line": 483,
+          "line": 484,
           "called": [
             "cborHeadEncode",
             "natToBytesLE_length"
@@ -19112,7 +19202,7 @@
         {
           "kind": "theorem",
           "name": "nat_encode_length",
-          "line": 489,
+          "line": 490,
           "called": [
             "cborHeadEncode_length"
           ]
@@ -19120,7 +19210,7 @@
         {
           "kind": "theorem",
           "name": "actorId_encode_length",
-          "line": 494,
+          "line": 495,
           "called": [
             "ActorId",
             "cborHeadEncode_length"
@@ -19129,7 +19219,7 @@
         {
           "kind": "theorem",
           "name": "encodeList_length_le",
-          "line": 502,
+          "line": 503,
           "called": [
             "Encodable",
             "cborHeadEncode_length",
@@ -19139,13 +19229,13 @@
         {
           "kind": "def",
           "name": "MAX_CLAUSE_ENCODE_BYTES",
-          "line": 537,
+          "line": 538,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "localPolicyClause_encode_size_bound",
-          "line": 541,
+          "line": 542,
           "called": [
             "ActorId",
             "LocalPolicyClause",
@@ -19153,14 +19243,17 @@
             "LocalPolicyClause.fieldsBounded",
             "MAX_CLAUSE_ENCODE_BYTES",
             "actorId_encode_length",
+            "cborAmountHeadEncode",
+            "encodeAmount",
             "encodeList_length_le",
+            "natToBytesLE_length",
             "nat_encode_length"
           ]
         },
         {
           "kind": "theorem",
           "name": "LocalPolicy.encode_size_bound",
-          "line": 593,
+          "line": 596,
           "called": [
             "LocalPolicy",
             "LocalPolicy.encode",
@@ -19176,7 +19269,7 @@
         {
           "kind": "def",
           "name": "encodeSortedPairs",
-          "line": 637,
+          "line": 640,
           "called": [
             "Encodable",
             "Stream",
@@ -19187,7 +19280,7 @@
         {
           "kind": "def",
           "name": "LocalPolicy.encodeAsBytes",
-          "line": 651,
+          "line": 654,
           "called": [
             "LocalPolicy",
             "LocalPolicy.encode"
@@ -19196,7 +19289,7 @@
         {
           "kind": "def",
           "name": "LocalPolicies.encodeMap",
-          "line": 656,
+          "line": 659,
           "called": [
             "LocalPolicies",
             "LocalPolicy.encodeAsBytes",
@@ -19207,7 +19300,7 @@
         {
           "kind": "def",
           "name": "decodeNPairs",
-          "line": 663,
+          "line": 666,
           "called": [
             "DecodeError",
             "Encodable",
@@ -19217,13 +19310,13 @@
         {
           "kind": "def",
           "name": "keysStrictlyAscending",
-          "line": 681,
+          "line": 684,
           "called": []
         },
         {
           "kind": "def",
           "name": "LocalPolicies.decodeMap",
-          "line": 693,
+          "line": 696,
           "called": [
             "ActorId",
             "DecodeError",
@@ -19242,7 +19335,7 @@
         {
           "kind": "instance",
           "name": "instEncodableLocalPolicies",
-          "line": 720,
+          "line": 723,
           "called": [
             "Encodable",
             "LocalPolicies",
@@ -19255,7 +19348,7 @@
         {
           "kind": "theorem",
           "name": "localPolicies_encodeMap_deterministic_of_equiv",
-          "line": 727,
+          "line": 730,
           "called": [
             "Encoding",
             "LegalKernel",
@@ -21728,13 +21821,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 61,
+          "line": 64,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "FaultProof",
-          "line": 62,
+          "line": 65,
           "called": [
             "LegalKernel.Authority",
             "LegalKernel.Bridge"
@@ -21743,7 +21836,7 @@
         {
           "kind": "def",
           "name": "BalancesBounded",
-          "line": 78,
+          "line": 81,
           "called": [
             "ExtendedState",
             "es"
@@ -21752,7 +21845,7 @@
         {
           "kind": "theorem",
           "name": "canonicalBounds_base_amt_of_balancesBounded",
-          "line": 87,
+          "line": 90,
           "called": [
             "BalancesBounded",
             "ExtendedState",
@@ -21762,7 +21855,7 @@
         {
           "kind": "theorem",
           "name": "balancesBounded_setBalance",
-          "line": 108,
+          "line": 111,
           "called": [
             "ActorId",
             "ResourceId",
@@ -21775,7 +21868,7 @@
         {
           "kind": "theorem",
           "name": "balancesBounded_setBalance_sub",
-          "line": 128,
+          "line": 131,
           "called": [
             "ActorId",
             "ResourceId",
@@ -21787,7 +21880,7 @@
         {
           "kind": "theorem",
           "name": "balancesBounded_setBalance_self",
-          "line": 138,
+          "line": 141,
           "called": [
             "ActorId",
             "ResourceId",
@@ -21799,7 +21892,7 @@
         {
           "kind": "theorem",
           "name": "balancesBounded_bulk_foldl",
-          "line": 163,
+          "line": 166,
           "called": [
             "ActorId",
             "Amount",
@@ -21813,7 +21906,7 @@
         {
           "kind": "theorem",
           "name": "balancesBounded_apply_impl",
-          "line": 206,
+          "line": 209,
           "called": [
             "Action",
             "Action.toTransition",
@@ -21846,7 +21939,7 @@
         {
           "kind": "theorem",
           "name": "balancesBounded_step_impl",
-          "line": 271,
+          "line": 274,
           "called": [
             "Action",
             "Action.toTransition",
@@ -21859,7 +21952,7 @@
         {
           "kind": "inductive",
           "name": "AdmissibleReachable",
-          "line": 289,
+          "line": 292,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -21876,7 +21969,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_admissible_step_le",
-          "line": 362,
+          "line": 365,
           "called": [
             "ActorId",
             "AuthorityPolicy",
@@ -21897,7 +21990,7 @@
         {
           "kind": "inductive",
           "name": "AdmissibleReachableIn",
-          "line": 389,
+          "line": 392,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -21914,7 +22007,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_le_of_reachableIn",
-          "line": 410,
+          "line": 413,
           "called": [
             "ActorId",
             "AdmissibleReachableIn",
@@ -21932,7 +22025,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_lt_of_reachableIn",
-          "line": 440,
+          "line": 443,
           "called": [
             "ActorId",
             "AdmissibleReachableIn",
@@ -21948,7 +22041,7 @@
         {
           "kind": "theorem",
           "name": "balancesBounded_admissible_step",
-          "line": 451,
+          "line": 454,
           "called": [
             "AuthorityPolicy",
             "BalancesBounded",
@@ -21966,7 +22059,7 @@
         {
           "kind": "theorem",
           "name": "balancesBounded_of_admissibleReachable",
-          "line": 468,
+          "line": 471,
           "called": [
             "AdmissibleReachable",
             "AuthorityPolicy",
@@ -21982,7 +22075,7 @@
         {
           "kind": "theorem",
           "name": "balancesBounded_genesis",
-          "line": 479,
+          "line": 482,
           "called": [
             "BalancesBounded",
             "ExtendedState",
@@ -21992,7 +22085,7 @@
         {
           "kind": "theorem",
           "name": "canonicalBounds_base_amt_of_reachable",
-          "line": 504,
+          "line": 507,
           "called": [
             "AdmissibleReachable",
             "AuthorityPolicy",
@@ -28079,13 +28172,14 @@
             "refundConsumeExtra",
             "topUpActionBudgetFor_gate",
             "topUpActionBudget_gasCheck",
-            "topUpPriceCheck"
+            "topUpPriceCheck",
+            "widthGate"
           ]
         },
         {
           "kind": "def",
           "name": "productionApplyBudget",
-          "line": 193,
+          "line": 194,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -28101,7 +28195,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_eq",
-          "line": 219,
+          "line": 220,
           "called": [
             "AuthorityPolicy",
             "BridgeAdmissibleWith",
@@ -28125,13 +28219,14 @@
             "refundConsumeExtra",
             "topUpActionBudgetFor_gate",
             "topUpActionBudget_gasCheck",
-            "topUpPriceCheck"
+            "topUpPriceCheck",
+            "widthGate"
           ]
         },
         {
           "kind": "theorem",
           "name": "productionApply_eq_kernelOnlyApply_of_non_bridge",
-          "line": 270,
+          "line": 273,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -28151,7 +28246,7 @@
         {
           "kind": "theorem",
           "name": "productionApply_marks_deposit_consumed",
-          "line": 286,
+          "line": 289,
           "called": [
             "ActorId",
             "Amount",
@@ -28168,7 +28263,7 @@
         {
           "kind": "def",
           "name": "productionReplayBudget",
-          "line": 309,
+          "line": 312,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -28179,7 +28274,7 @@
         {
           "kind": "theorem",
           "name": "productionReplayBudget_nil",
-          "line": 317,
+          "line": 320,
           "called": [
             "ExtendedState",
             "es",
@@ -28189,7 +28284,7 @@
         {
           "kind": "theorem",
           "name": "productionReplayBudget_cons",
-          "line": 322,
+          "line": 325,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -28201,7 +28296,7 @@
         {
           "kind": "theorem",
           "name": "productionApplyBudget_bridge",
-          "line": 331,
+          "line": 334,
           "called": [
             "ExtendedState",
             "FaultProof",
@@ -42079,7 +42174,7 @@
     {
       "module": "LegalKernel.Runtime.GenesisKeySidecar",
       "path": "LegalKernel/Runtime/GenesisKeySidecar.lean",
-      "declaration_count": 21,
+      "declaration_count": 20,
       "declarations": [
         {
           "kind": "namespace",
@@ -42101,32 +42196,26 @@
         },
         {
           "kind": "def",
-          "name": "compressedKeyLength",
+          "name": "magic",
           "line": 57,
           "called": []
         },
         {
           "kind": "def",
-          "name": "magic",
-          "line": 60,
-          "called": []
-        },
-        {
-          "kind": "def",
           "name": "sidecarPath",
-          "line": 64,
+          "line": 61,
           "called": []
         },
         {
           "kind": "def",
           "name": "nibbleOf",
-          "line": 68,
+          "line": 65,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeHexChars",
-          "line": 76,
+          "line": 73,
           "called": [
             "nibbleOf"
           ]
@@ -42134,7 +42223,7 @@
         {
           "kind": "def",
           "name": "decodeHex",
-          "line": 85,
+          "line": 82,
           "called": [
             "decodeHexChars"
           ]
@@ -42142,13 +42231,13 @@
         {
           "kind": "def",
           "name": "hexDigit",
-          "line": 89,
+          "line": 86,
           "called": []
         },
         {
           "kind": "def",
           "name": "encodeHex",
-          "line": 93,
+          "line": 90,
           "called": [
             "hexDigit"
           ]
@@ -42156,16 +42245,16 @@
         {
           "kind": "def",
           "name": "isCompressedKey",
-          "line": 100,
+          "line": 97,
           "called": [
             "PublicKey",
-            "compressedKeyLength"
+            "compressedKeySize"
           ]
         },
         {
           "kind": "def",
           "name": "parseEntry",
-          "line": 104,
+          "line": 101,
           "called": [
             "GenesisKey",
             "decodeHex",
@@ -42175,7 +42264,7 @@
         {
           "kind": "def",
           "name": "parseEntries",
-          "line": 122,
+          "line": 119,
           "called": [
             "GenesisKey",
             "actors",
@@ -42185,7 +42274,7 @@
         {
           "kind": "def",
           "name": "registryOf",
-          "line": 129,
+          "line": 126,
           "called": [
             "GenesisKey",
             "KeyRegistry",
@@ -42195,7 +42284,7 @@
         {
           "kind": "def",
           "name": "withGenesisKeys",
-          "line": 135,
+          "line": 132,
           "called": [
             "ExtendedState",
             "GenesisKey",
@@ -42205,7 +42294,7 @@
         {
           "kind": "def",
           "name": "encode",
-          "line": 141,
+          "line": 138,
           "called": [
             "GenesisKey",
             "entries",
@@ -42215,7 +42304,7 @@
         {
           "kind": "def",
           "name": "decode",
-          "line": 147,
+          "line": 144,
           "called": [
             "GenesisKey",
             "entries",
@@ -42226,7 +42315,7 @@
         {
           "kind": "def",
           "name": "describeFlags",
-          "line": 158,
+          "line": 155,
           "called": [
             "GenesisKey",
             "registryOf"
@@ -42235,7 +42324,7 @@
         {
           "kind": "def",
           "name": "checkConsistent",
-          "line": 167,
+          "line": 164,
           "called": [
             "GenesisKey",
             "decode",
@@ -42246,7 +42335,7 @@
         {
           "kind": "def",
           "name": "load",
-          "line": 188,
+          "line": 185,
           "called": [
             "GenesisKey",
             "decode",
@@ -42256,7 +42345,7 @@
         {
           "kind": "def",
           "name": "writeSidecarIfAbsent",
-          "line": 199,
+          "line": 196,
           "called": [
             "GenesisKey",
             "LegalKernel.Runtime.GenesisKeySidecar",
@@ -44167,6 +44256,207 @@
             "runtimeReplay",
             "runtimeReplay_append",
             "runtimeStep"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Runtime.WidthGate",
+      "path": "LegalKernel/Runtime/WidthGate.lean",
+      "declaration_count": 14,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 35,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Runtime",
+          "line": 36,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "widthGate_of_runtimeStep_ok",
+          "line": 45,
+          "called": [
+            "ExtendedState",
+            "RuntimeConfig",
+            "SignedAction",
+            "actionCost",
+            "apply_bridge_admissible_with_budget",
+            "cfg",
+            "es",
+            "freeTier",
+            "of_guard_eq_some",
+            "runtimeStep",
+            "runtimeStep_ok_iff",
+            "widthGate"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runtimeStep_refused_of_width",
+          "line": 56,
+          "called": [
+            "ExtendedState",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "es",
+            "runtimeStep",
+            "widthGate",
+            "widthGate_of_runtimeStep_ok"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runtimeFold_skips_crossing",
+          "line": 70,
+          "called": [
+            "ReplayPoint",
+            "RuntimeConfig",
+            "SignedAction",
+            "cfg",
+            "runtimeFold",
+            "runtimeFoldLogged",
+            "runtimeStep_refused_of_width",
+            "widthGate"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "budgetGateAdmits_false_of_width",
+          "line": 82,
+          "called": [
+            "BudgetPricing",
+            "ExtendedState",
+            "SignedAction",
+            "es",
+            "pricing",
+            "widthGate"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "BudgetsFit",
+          "line": 92,
+          "called": [
+            "ActorBudget",
+            "ActorId",
+            "EpochBudgetState"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "currentBudget_fits",
+          "line": 97,
+          "called": [
+            "ActorId",
+            "BudgetsFit",
+            "EpochBudgetState",
+            "now"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "budgetsFit_insert",
+          "line": 110,
+          "called": [
+            "ActorBudget",
+            "ActorId",
+            "BudgetsFit",
+            "EpochBudgetState"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "budgetsFit_topUp",
+          "line": 123,
+          "called": [
+            "ActorId",
+            "BudgetsFit",
+            "EpochBudgetState",
+            "budgetsFit_insert",
+            "now"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "consume_fits",
+          "line": 130,
+          "called": [
+            "ActorId",
+            "BudgetsFit",
+            "EpochBudgetState",
+            "budgetsFit_insert",
+            "consume",
+            "currentBudget_fits",
+            "now"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "budgetGrant_fits",
+          "line": 155,
+          "called": [
+            "Action",
+            "ActorId",
+            "BudgetsFit",
+            "EpochBudgetState",
+            "ExtendedState",
+            "actionCost",
+            "budgetCreditFits",
+            "budgetsFit_topUp",
+            "es",
+            "freeTier",
+            "widthGate"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runtimeStep_budgetsFit",
+          "line": 177,
+          "called": [
+            "BudgetsFit",
+            "ExtendedState",
+            "RuntimeConfig",
+            "SignedAction",
+            "actionCost",
+            "budgetGrant_fits",
+            "cfg",
+            "consume_fits",
+            "es",
+            "freeTier",
+            "runtimeStep",
+            "runtimeStep_ok_iff",
+            "widthGate_of_runtimeStep_ok"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runtimeStep_nextWdId_fits",
+          "line": 207,
+          "called": [
+            "ExtendedState",
+            "LegalKernel",
+            "Runtime",
+            "RuntimeConfig",
+            "SignedAction",
+            "applyActionToBridgeState",
+            "apply_bridge_admissible_with_budget_base_bridge_eq",
+            "cfg",
+            "es",
+            "runtimeStep",
+            "runtimeStep_ok_iff",
+            "widthGate",
+            "widthGate_of_runtimeStep_ok",
+            "withdrawalIdFits"
           ]
         }
       ]
@@ -56512,7 +56802,7 @@
     {
       "module": "LegalKernel.Test.Bridge.VerifyAdaptor",
       "path": "LegalKernel/Test/Bridge/VerifyAdaptor.lean",
-      "declaration_count": 27,
+      "declaration_count": 25,
       "declarations": [
         {
           "kind": "namespace",
@@ -56561,28 +56851,8 @@
         },
         {
           "kind": "def",
-          "name": "pkCompressedSize",
-          "line": 88,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "ecdsaPublicKeyCompressedSize"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "pkUncompressedSize",
-          "line": 94,
-          "called": [
-            "TestCase",
-            "assertEq",
-            "ecdsaPublicKeyUncompressedSize"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "identifiersDistinct",
-          "line": 102,
+          "line": 90,
           "called": [
             "TestCase",
             "fallbackVerifyAdaptorIdentifier",
@@ -56592,7 +56862,7 @@
         {
           "kind": "def",
           "name": "halfOrderEq",
-          "line": 111,
+          "line": 99,
           "called": [
             "TestCase",
             "assertEq",
@@ -56603,7 +56873,7 @@
         {
           "kind": "def",
           "name": "orderBytesDecodesToOrder",
-          "line": 123,
+          "line": 111,
           "called": [
             "TestCase",
             "assertEq",
@@ -56613,7 +56883,7 @@
         {
           "kind": "def",
           "name": "halfOrderMatchesEip2",
-          "line": 134,
+          "line": 122,
           "called": [
             "TestCase",
             "assertEq",
@@ -56623,7 +56893,7 @@
         {
           "kind": "def",
           "name": "lowSZero",
-          "line": 145,
+          "line": 133,
           "called": [
             "TestCase",
             "assertEq",
@@ -56633,7 +56903,7 @@
         {
           "kind": "def",
           "name": "lowSAtThreshold",
-          "line": 151,
+          "line": 139,
           "called": [
             "TestCase",
             "assertEq",
@@ -56644,7 +56914,7 @@
         {
           "kind": "def",
           "name": "lowSJustAboveThreshold",
-          "line": 158,
+          "line": 146,
           "called": [
             "TestCase",
             "assertEq",
@@ -56655,7 +56925,7 @@
         {
           "kind": "def",
           "name": "lowSJustBelowOrder",
-          "line": 167,
+          "line": 155,
           "called": [
             "TestCase",
             "assertEq",
@@ -56666,7 +56936,7 @@
         {
           "kind": "def",
           "name": "highSComplementSmallValue",
-          "line": 182,
+          "line": 170,
           "called": [
             "TestCase",
             "assertEq",
@@ -56677,7 +56947,7 @@
         {
           "kind": "def",
           "name": "highSComplementHalfOrder",
-          "line": 196,
+          "line": 184,
           "called": [
             "TestCase",
             "assertEq",
@@ -56689,7 +56959,7 @@
         {
           "kind": "def",
           "name": "productionVerifyRejectsAtLeanLevel",
-          "line": 222,
+          "line": 210,
           "called": [
             "PublicKey",
             "Signature",
@@ -56700,7 +56970,7 @@
         {
           "kind": "def",
           "name": "mockAcceptsCanonical",
-          "line": 251,
+          "line": 239,
           "called": [
             "TestCase",
             "mockPubKey",
@@ -56711,7 +56981,7 @@
         {
           "kind": "def",
           "name": "mockRejectsCorrupt",
-          "line": 264,
+          "line": 252,
           "called": [
             "TestCase",
             "mockPubKey",
@@ -56722,7 +56992,7 @@
         {
           "kind": "def",
           "name": "mockRejectsWrongSize",
-          "line": 286,
+          "line": 274,
           "called": [
             "TestCase",
             "mockPubKey",
@@ -56732,7 +57002,7 @@
         {
           "kind": "def",
           "name": "halfOrderEqAPI",
-          "line": 302,
+          "line": 290,
           "called": [
             "TestCase",
             "secp256k1HalfOrder",
@@ -56743,7 +57013,7 @@
         {
           "kind": "def",
           "name": "orderBytesSizeAPI",
-          "line": 311,
+          "line": 299,
           "called": [
             "TestCase",
             "secp256k1OrderBytes_size"
@@ -56752,7 +57022,7 @@
         {
           "kind": "def",
           "name": "isLowSZeroAPI",
-          "line": 319,
+          "line": 307,
           "called": [
             "TestCase",
             "isLowS",
@@ -56762,7 +57032,7 @@
         {
           "kind": "def",
           "name": "isLowSAtThresholdAPI",
-          "line": 327,
+          "line": 315,
           "called": [
             "TestCase",
             "isLowS",
@@ -56773,7 +57043,7 @@
         {
           "kind": "def",
           "name": "isLowSJustBelowAPI",
-          "line": 335,
+          "line": 323,
           "called": [
             "TestCase",
             "isLowS",
@@ -56784,7 +57054,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 343,
+          "line": 331,
           "called": [
             "LegalKernel.Test.Bridge",
             "TestCase",
@@ -56809,8 +57079,6 @@
             "orderBytesEndpoints",
             "orderBytesShape",
             "orderBytesSizeAPI",
-            "pkCompressedSize",
-            "pkUncompressedSize",
             "productionVerifyRejectsAtLeanLevel",
             "signatureSize"
           ]
@@ -63902,7 +64170,8 @@
             "es0",
             "extendedStateCommitPreimages",
             "extendedStatePreimage",
-            "genesisState"
+            "genesisState",
+            "withBudget"
           ]
         }
       ]
@@ -73739,6 +74008,215 @@
       ]
     },
     {
+      "module": "LegalKernel.Test.Runtime.WidthGate",
+      "path": "LegalKernel/Test/Runtime/WidthGate.lean",
+      "declaration_count": 15,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Runtime",
+          "line": 24,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "WidthGateTests",
+          "line": 25,
+          "called": [
+            "LegalKernel",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.Meta.Witnesses",
+            "LegalKernel.Runtime",
+            "LegalKernel.Test",
+            "acceptAllCfg",
+            "nonceWitnessGenesis"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "keyOf",
+          "line": 35,
+          "called": [
+            "PublicKey"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "withBudget",
+          "line": 38,
+          "called": [
+            "ExtendedState",
+            "nonceWitnessGenesis"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "withNextId",
+          "line": 44,
+          "called": [
+            "ExtendedState",
+            "nonceWitnessGenesis"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "keyLength",
+          "line": 49,
+          "called": [
+            "TestCase",
+            "assert",
+            "keyOf",
+            "mk",
+            "nonceWitnessGenesis",
+            "widthGate"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "policyWidth",
+          "line": 60,
+          "called": [
+            "LocalPolicyClause",
+            "TestCase",
+            "assert",
+            "nonceWitnessGenesis",
+            "widthGate"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "capEncoding",
+          "line": 73,
+          "called": [
+            "LocalPolicyClause",
+            "TestCase",
+            "assert"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "depositWidths",
+          "line": 86,
+          "called": [
+            "TestCase",
+            "assert",
+            "bridgeActor",
+            "deposit",
+            "depositWithFee",
+            "gasPoolActor",
+            "nonceWitnessGenesis",
+            "widthGate"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "budgetCeiling",
+          "line": 104,
+          "called": [
+            "Action",
+            "ActorId",
+            "TestCase",
+            "assert",
+            "bridgeActor",
+            "depositWithFee",
+            "gasPoolActor",
+            "mk",
+            "topUpActionBudget",
+            "topUpActionBudgetFor",
+            "widthGate",
+            "withBudget"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "withdrawalCounter",
+          "line": 117,
+          "called": [
+            "Action",
+            "TestCase",
+            "assert",
+            "widthGate",
+            "withNextId",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "declareCap",
+          "line": 126,
+          "called": [
+            "SignedAction"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "crossingIsNoOp",
+          "line": 132,
+          "called": [
+            "ActorId",
+            "TestCase",
+            "acceptAllCfg",
+            "assert",
+            "assertEq",
+            "declareCap",
+            "es",
+            "expectsNonce",
+            "nonceWitnessGenesis",
+            "runtimeFold",
+            "runtimeStep"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "apiPins",
+          "line": 152,
+          "called": [
+            "BudgetPricing",
+            "BudgetsFit",
+            "ExtendedState",
+            "ReplayPoint",
+            "RuntimeConfig",
+            "SignedAction",
+            "TestCase",
+            "actionCost",
+            "budgetGateAdmits_false_of_width",
+            "cfg",
+            "es",
+            "freeTier",
+            "pricing",
+            "runtimeFold",
+            "runtimeFoldLogged",
+            "runtimeFold_skips_crossing",
+            "runtimeStep",
+            "runtimeStep_budgetsFit",
+            "runtimeStep_nextWdId_fits",
+            "runtimeStep_refused_of_width",
+            "widthGate",
+            "widthGate_of_runtimeStep_ok"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 184,
+          "called": [
+            "LegalKernel.Test.Runtime",
+            "TestCase",
+            "WidthGateTests",
+            "apiPins",
+            "budgetCeiling",
+            "capEncoding",
+            "crossingIsNoOp",
+            "depositWidths",
+            "keyLength",
+            "policyWidth",
+            "withdrawalCounter"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Test.Tools.AuditBinaries",
       "path": "LegalKernel/Test/Tools/AuditBinaries.lean",
       "declaration_count": 10,
@@ -80129,7 +80607,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 247,
+          "line": 248,
           "called": [
             "failed",
             "runAll"

@@ -54,6 +54,11 @@ namespace Authority
     new scheme: only the runtime adaptor changes. -/
 abbrev PublicKey : Type := ByteArray
 
+/-- The byte length of the one public-key form the production verifier
+    accepts: a SEC1-compressed secp256k1 point, a `0x02` / `0x03` parity
+    prefix followed by the 32-byte x-coordinate. -/
+def compressedKeySize : Nat := 33
+
 /-- An opaque signature.  Same comments as `PublicKey`: opaque bytes,
     deployment-defined parsing. -/
 abbrev Signature : Type := ByteArray

@@ -372,6 +372,7 @@ carried as debt in `docs/audits/register.yaml` until it has one:
 
 | Tier | Property | Headline theorem | File | Witness owed by |
 |------|----------|------------------|------|-----------------|
+| B-3 | Production-faithful semantic core | `FaultProof.apply_bridge_admissible_with_budget_eq` | `FaultProof/ProductionApply.lean` | AD.2b |
 | E-A | EIP-712 wrap injectivity | `Bridge.eip712Wrap_injective` | `Bridge/Eip712.lean` | HP.4b |
 | E-D | SMT verifier soundness | `Bridge.verifyProof_sound` | `Bridge/WithdrawalRoot.lean` | HP.4b |
 | SC.1 | SMT cell-proof soundness | `FaultProof.smtCellProof_sound_under_collision_free` | `FaultProof/Smt.lean` | HP.4b |
@@ -384,7 +385,6 @@ carried as debt in `docs/audits/register.yaml` until it has one:
 | B-3 | Root observes exactly the cells | `FaultProof.commitExtendedState_eq_of_cells_agree` | `FaultProof/StateCellsInjective.lean` | VS.10 |
 | B-3 | Off-cell agreement discharges the update | `FaultProof.dropKey_stateCellEntries_perm_of_agree_off` | `FaultProof/StateCellsInjective.lean` | VS.10 |
 | B-3 | The canonical opening verifies | `FaultProof.verifyStateCellProof_buildStateCellProof` | `FaultProof/CellWrites.lean` | VS.10 |
-| B-3 | Production-faithful semantic core | `FaultProof.apply_bridge_admissible_with_budget_eq` | `FaultProof/ProductionApply.lean` | AD.2b |
 | M | Merged walk = the reference root | `FaultProof.multiWalk_eq_smtRootListAux` | `FaultProof/MultiProof.lean` | VS.10 |
 | M | The wire is blind to entries off the frontier | `FaultProof.multiSiblings_congr` | `FaultProof/MultiProof.lean` | VS.10 |
 | M | One wire, two roots | `FaultProof.multiFold_eq_commit_post`, `FaultProof.multiFold_eq_commit_pre` | `FaultProof/MultiProof.lean` | VS.10 |
@@ -418,7 +418,7 @@ modifying any non-TCB property needs one reviewer.
 | SB, AX | Batched submission; L1-AMM excision (the L2 pool is the one venue; `Action` 23 / `Event` 21 are permanent holes) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open; the GP.8.5 v2 receipt gate is built, not wired (AD.7) |
-| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 87 closed, 5 superseded, 8 accepted, 26 open (9 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
+| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 91 closed, 5 superseded, 8 accepted, 22 open (6 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
 | — | Post-audit remediation (`docs/planning/remediation_plan.md`) | Phase 0 complete; Phase 1 in progress; M1 to M5 ahead |
 | 7 | Genesis Plan phase 7: advanced capabilities | Frozen until M4 |
 
@@ -449,7 +449,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.12`) is the single build identifier,
+`lakefile.lean`, currently `0.14.13`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

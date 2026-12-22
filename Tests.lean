@@ -118,6 +118,7 @@ import LegalKernel.Test.Runtime.Step
 import LegalKernel.Test.Runtime.Reachable
 import LegalKernel.Test.Runtime.ReplayProtection
 import LegalKernel.Test.Runtime.ExtTransition
+import LegalKernel.Test.Runtime.WidthGate
 import LegalKernel.Test.Bridge.RuntimeAccounting
 import LegalKernel.Test.Runtime.BudgetSidecar
 import LegalKernel.Test.Runtime.GasPoolSidecar
@@ -344,6 +345,7 @@ def main : IO UInt32 := do
   failed := failed + (← runAll "runtime-reachable" Runtime.ReachableTests.tests)
   failed := failed + (← runAll "runtime-replay-protection" Runtime.ReplayProtectionTests.tests)
   failed := failed + (← runAll "runtime-ext-transition" Runtime.ExtTransitionTests.tests)
+  failed := failed + (← runAll "runtime-width-gate" Runtime.WidthGateTests.tests)
   failed := failed + (← runAll "bridge-runtime-accounting" Bridge.RuntimeAccountingTests.tests)
   failed := failed + (← runAll "runtime-budget-sidecar"
                                     Runtime.BudgetSidecarTests.tests)

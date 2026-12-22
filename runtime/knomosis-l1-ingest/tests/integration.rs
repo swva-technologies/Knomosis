@@ -52,11 +52,14 @@ fn test_key() -> BridgeActorKey {
 /// Build a synthesized RegisteredECDSA log.
 fn build_registered_ecdsa_log(
     actor: [u8; 20],
-    pubkey: &[u8],
+    label: &[u8],
     block_number: u64,
     log_index: u64,
     tx_hash: [u8; 32],
 ) -> RawLog {
+    // The contract logs a 64-byte point; `label` fills its front.
+    let mut pubkey = [0u8; 64];
+    pubkey[..label.len()].copy_from_slice(label);
     let mut actor_topic = [0u8; 32];
     actor_topic[12..32].copy_from_slice(&actor);
     // ABI-encode the bytes field: offset + length + payload.
@@ -68,9 +71,7 @@ fn build_registered_ecdsa_log(
     let len = pubkey.len() as u64;
     len_be[24..32].copy_from_slice(&len.to_be_bytes());
     data.extend_from_slice(&len_be);
-    data.extend_from_slice(pubkey);
-    let padding = (32 - (pubkey.len() % 32)) % 32;
-    data.extend_from_slice(&vec![0u8; padding]);
+    data.extend_from_slice(&pubkey);
     RawLog {
         address: identity_addr(),
         topics: vec![EventTopic::RegisteredEcdsa.hash(), actor_topic],
@@ -229,10 +230,9 @@ fn run_until_target_block() {
     assert!(watcher.last_confirmed_block().is_some());
 }
 
-/// End-to-end with a `RegisteredEIP1271` event: contract-signer
-/// registration translates to `RegisterIdentity` with the
-/// 20-byte contract address as the pubkey payload (matching the
-/// translator's documented behaviour).
+/// End-to-end with a `RegisteredEIP1271` event: a contract signer
+/// has no key the L2 verifier could use, so nothing is submitted and
+/// the address book is unchanged, but the event is not retried.
 #[test]
 fn end_to_end_eip1271_registration() {
     let temp = tempfile::tempdir().unwrap();
@@ -264,21 +264,9 @@ fn end_to_end_eip1271_registration() {
     let mut watcher = WatcherLoop::new(config, source, submitter, test_key(), &state_path).unwrap();
     let processed = watcher.run_iteration().unwrap();
     assert_eq!(processed, 1);
-    let recorded = watcher.submitter().recorded();
-    assert_eq!(recorded.len(), 1);
-    match &recorded[0].unsigned.action {
-        knomosis_l1_ingest::action::Action::RegisterIdentity { actor: id, pk } => {
-            // Fresh registration is issued id 4 post-GP.11.5.
-            assert_eq!(*id, 4);
-            // The pubkey payload is the 20-byte contract signer
-            // address (per the translator's EIP-1271 mapping).
-            assert_eq!(pk.as_bytes(), &contract_signer);
-        }
-        other => panic!("expected RegisterIdentity, got {other:?}"),
-    }
-    // Address book has the (actor, 4) mapping.
+    assert!(watcher.submitter().recorded().is_empty());
     let addr = knomosis_l1_ingest::action::EthAddress::from_bytes(&actor).unwrap();
-    assert_eq!(watcher.address_book().lookup(&addr), Some(4));
+    assert_eq!(watcher.address_book().lookup(&addr), None);
 }
 
 /// When the operator configures `bridge_contract ==
