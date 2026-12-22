@@ -22,8 +22,6 @@ across all 11 GP.3.2 theorems:
   * `topUpActionBudget_net_budget_change`
   * `admission_locality_in_budget`
   * `replenishment_via_epoch_advance`
-  * `nonce_uniqueness_preserved`
-  * `replay_impossible_preserved`
 
 Plus term-level API stability checks ensuring the theorem
 signatures survive future refactors.
@@ -283,13 +281,13 @@ def replenishmentViaEpochAdvance : TestCase := {
     assert (cb ≥ 10) s!"epoch advance floored at freeTier (got {cb}, expected ≥ 10)"
 }
 
-/-! ## GP.3.2.j — nonce_uniqueness_preserved and replay_impossible_preserved
+/-! ## GP.3.2.j — replay protection across the budget gate
 
-The existing nonce-protection theorems carry through the budget gate. -/
+Nonce protection carries through the budget gate. -/
 
 /-- The same SignedAction cannot be admitted twice. -/
 def replayImpossiblePreserved : TestCase := {
-  name := "GP.3.2.j: replay_impossible_preserved (same action twice rejected)"
+  name := "GP.3.2.j: the same action twice is rejected"
   body := do
     let es := mkExtendedState (freeTier := 5) (actionCost := 1) (currentEpoch := 1)
     let st := mkSignedAction (.transfer 1 10 20 30) 10 es
@@ -1099,46 +1097,6 @@ def replenishmentAPI : TestCase := {
     pure ()
 }
 
-/-- `nonce_uniqueness_preserved` is term-level callable. -/
-def nonceUniquenessAPI : TestCase := {
-  name := "nonce_uniqueness_preserved API stability"
-  body := do
-    let _proof :
-        ∀
-          (verify :
-            LegalKernel.Authority.PublicKey →
-              ByteArray → LegalKernel.Authority.Signature → Bool)
-          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-          (es : LegalKernel.Authority.ExtendedState)
-          (st₁ st₂ : LegalKernel.Authority.SignedAction),
-          LegalKernel.Authority.AdmissibleWith verify P d es st₁ →
-            LegalKernel.Authority.AdmissibleWith verify P d es st₂ →
-              st₁.signer = st₂.signer → st₁.nonce = st₂.nonce :=
-      @nonce_uniqueness_preserved
-    pure ()
-}
-
-/-- `replay_impossible_preserved` is term-level callable. -/
-def replayImpossibleAPI : TestCase := {
-  name := "replay_impossible_preserved API stability"
-  body := do
-    let _proof :
-        ∀
-          (verify :
-            LegalKernel.Authority.PublicKey →
-              ByteArray → LegalKernel.Authority.Signature → Bool)
-          (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-          (es : LegalKernel.Authority.ExtendedState)
-          (st : LegalKernel.Authority.SignedAction)
-          (h : LegalKernel.Authority.AdmissibleWith verify P d es st)
-          (es' : LegalKernel.Authority.ExtendedState),
-          LegalKernel.Authority.apply_admissible_with_budget verify P d es st h =
-              Option.some es' →
-            ¬LegalKernel.Authority.AdmissibleWith verify P d es' st :=
-      @replay_impossible_preserved
-    pure ()
-}
-
 /-- The seven GP.3.2 budget theorems now have bridge-aware
     (production-path) analogues in `Bridge/Admissible.lean`, all lifted
     DRY through the budget-gate agreement lemma.  This pins their
@@ -1558,12 +1516,11 @@ def topUpActionBudgetZeroIncrement : TestCase := {
 
 /-! ## Cross-state-field locality (regression coverage) -/
 
-/-- Value-level proof of `nonce_uniqueness_preserved`: two distinct
-    admissible SignedActions by the same signer share the same nonce
-    (because both equal `expectsNonce es signer`).  Pins the theorem
-    at the value level (the existing test was only term-level). -/
+/-- Two distinct admissible SignedActions by the same signer share the
+    same nonce (both equal `expectsNonce es signer`), across the budget
+    gate. -/
 def nonceUniquenessAcrossBudgetGate : TestCase := {
-  name := "GP.3.2.j: nonce_uniqueness_preserved (value-level)"
+  name := "GP.3.2.j: one nonce per signer across the budget gate"
   body := do
     let es := mkExtendedState (freeTier := 5) (actionCost := 1) (currentEpoch := 1)
     -- Two distinct actions, both by actor 10, both with nonce 0.
@@ -1572,14 +1529,11 @@ def nonceUniquenessAcrossBudgetGate : TestCase := {
     -- Both should be AdmissibleWith.
     if h1 : AdmissibleWith mockVerify policy testDeploymentId es st1 then
       if h2 : AdmissibleWith mockVerify policy testDeploymentId es st2 then
-        -- Term-level proof: feed the witnesses into the theorem and
-        -- bind the result.  Elaboration succeeds iff the theorem's
-        -- signature matches.  Value-level check: st1.nonce == st2.nonce.
+        -- Both are admissible, so both carry the signer's expected nonce.
         let _proof : st1.nonce = st2.nonce :=
-          nonce_uniqueness_preserved mockVerify policy testDeploymentId es
-            st1 st2 h1 h2 rfl
+          (admissibleWith_nonce h1).trans (admissibleWith_nonce h2).symm
         assertEq (expected := st1.nonce) (actual := st2.nonce)
-          "st1 and st2 share the same nonce (nonce_uniqueness_preserved)"
+          "st1 and st2 share the same nonce"
       else
         throw <| IO.userError "st2 AdmissibleWith unexpectedly false"
     else
@@ -1693,8 +1647,6 @@ def tests : List TestCase :=
   , topUpActionBudgetNetChangeAPI
   , admissionLocalityAPI
   , replenishmentAPI
-  , nonceUniquenessAPI
-  , replayImpossibleAPI
   , bridgeBudgetTheoremsAPI
   ]
 

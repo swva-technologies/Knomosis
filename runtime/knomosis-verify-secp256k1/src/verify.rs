@@ -39,8 +39,9 @@
 //! order).  This is the EIP-2 / BIP-62 canonical-form requirement.
 //! Without it, an adversary can take any valid signature `(r, s)`
 //! and produce a second valid signature `(r, n - s)` for the same
-//! `(pk, msg)` pair — a malleability attack that would break the
-//! kernel's `replay_impossible` precondition.
+//! `(pk, msg)` pair — a malleability attack that mints a second
+//! transaction for one signed action (the runtime still logs only one,
+//! `nonce_never_reused`).
 //!
 //! `k256` exposes `is_high()` on `Scalar`; we use it to detect
 //! high-s and reject.  The check is constant-time (per

@@ -93,7 +93,7 @@ paths:
           * ParseError    → 400
 
         Idempotency: re-submitting the same signed action is safe — the kernel's
-        nonce-consumption (`replay_impossible`) makes a replay a deterministic
+        nonce-consumption (`nonce_never_reused`) makes a replay a deterministic
         `NotAdmissible`. Supply `Idempotency-Key` so the gateway can dedup
         in-flight retries.
       parameters:

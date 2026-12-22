@@ -12,32 +12,25 @@ LegalKernel.Bridge.RefundDrainBound — the gas-pool drain bound with the
 refund outflow included (Genesis Plan §6.10, GP.7.3 and GP.9.1;
 remediation plan CB.6, audit 22 finding A22-12).
 
-The GP.7.3 bound `pool_drain_bounded_by_action_count_per_resource`
-(`Bridge/PoolDrainBound.lean`) runs over `PoolBoundedTrace`, whose steps
-are kernel steps (`apply_admissible_with`) and whose non-pool steps
-carry, as a HYPOTHESIS, that they do not lower the pool.  A refund
-(`claimBudgetRefund`, signed by a user, paid by the pool) is exactly a
-non-pool step that lowers the pool, so it could not occur in such a
-trace and the bound said nothing about the refund outflow.
-
-This module bounds both outflows over the production entry the runtime
-actually executes, `apply_bridge_admissible_with_budget … pricing`:
+A refund (`claimBudgetRefund`, signed by a user, paid by the pool) is
+a step not signed by the pool that still lowers the pool.  This module
+bounds both outflows, the pool's own transfers and the refunds, for
+one step of the production entry the runtime executes,
+`apply_bridge_admissible_with_budget … pricing`:
 
   * `refund_step_drain_le` — a kernel refund step lowers the pool's
     leg-`rLeg` balance by at most its payout `budgetUnits ×
     weiPerBudgetUnit`, and not at all off its own leg or pool;
   * `refund_step_drain_le_cap` — on the production entry the CB.6 gate
     caps that payout at `pricing.refundCap rLeg`;
-  * `PricedPoolTrace` — admitted production steps under one price list,
-    each either signed by the pool (and authorised by the gas-pool
-    policy), a refund, or an action that does not debit the pool
-    (`Action.doesNotDebitPoolAt`, a structural property of the action
-    and its signer, not an assumption about the state);
-  * `pool_drain_bounded_with_refunds` — over `n` such steps the pool's
-    leg-`rLeg` balance falls by at most `n × max (legCap …) (refundCap
-    rLeg)`;
-  * `refund_drain_bounded_by_action_count` — with the gas-pool caps at
-    zero, the refund outflow alone is at most `n × refundCap rLeg`.
+  * `priced_step_drain_le` — a step that is pool-signed (and authorised
+    by the gas-pool policy), a refund, a reserve reclaim, or an action
+    that does not debit the pool (`Action.poolOutflowPricedAt`, a
+    structural property of the action and its signer) lowers the pool's
+    leg-`rLeg` balance by at most `pricedDrainCap`.
+
+`Bridge/RuntimePoolDrain.lean` folds the step bound over the runtime's
+own trace (`pool_drain_bounded_on_runtime_trace`, the GP.7.3 headline).
 -/
 
 import LegalKernel.Bridge.PoolDrainBound
@@ -52,16 +45,15 @@ open LegalKernel.Authority
     of its start). -/
 private theorem le_sub_add (b k : Nat) : b ≤ (b - k) + k := by omega
 
-/-- The induction step of the trace bound, over `Nat`. -/
-private theorem priced_trace_arith (a b c x C : Nat)
-    (h1 : a ≤ b + x) (h2 : b ≤ c + C) : a ≤ c + (x + C) := by omega
-
 /-- The non-pool steps a priced trace admits: any action that does not
     debit the pool at `rLeg` (`Action.doesNotDebitPoolAt`), plus every
-    refund, whose outflow the admission gate caps.  Structural in the
-    action and its signer. -/
+    refund, whose outflow the admission gate caps, and every reserve
+    reclaim, whose swept actor bridge admission pins to
+    `ammReserveActor` (conjunct 9).  Structural in the action and its
+    signer. -/
 def Action.poolOutflowPricedAt (rLeg : ResourceId) (signer : ActorId) : Action → Prop
   | .claimBudgetRefund _ _ _ _ => True
+  | .reclaimAmmReserves _ _ _ _ => True
   | a => Action.doesNotDebitPoolAt rLeg signer a
 
 /-- A precondition-gated step lowers a cell by at most `k` when its
@@ -217,76 +209,21 @@ def pricedDrainCap (mEth mBold : Amount) (pricing : BudgetPricing) (rLeg : Resou
         exact Nat.le_trans
           (refund_step_drain_le_cap verify P d es gr bu w pa signer nonce sig rLeg idx pricing h hsuc)
           (Nat.add_le_add_left (Nat.le_max_right _ _) _)
+    | reclaimAmmReserves r amount reserveActor poolActor =>
+        -- Admission pins the swept actor to the reserve, which is not
+        -- the pool, so the sweep only credits the pool.
+        have hres : reserveActor = ammReserveActor :=
+          (h.2.2.2.2.2.1 r amount reserveActor poolActor rfl).1
+        have hsafe : Action.doesNotDebitPoolAt rLeg signer
+            (.reclaimAmmReserves r amount reserveActor poolActor) :=
+          Or.inr (by rw [hres]; decide)
+        exact Nat.le_trans
+          (pool_nondecreasing_of_does_not_debit_budget verify P d es _ rLeg idx h hsuc hsafe)
+          (Nat.le_add_right _ _)
     | _ =>
         exact Nat.le_trans
           (pool_nondecreasing_of_does_not_debit_budget verify P d es _ rLeg idx h hsuc hp)
           (Nat.le_add_right _ _)
-
-/-- A trace of `n` successful production steps (`apply_bridge_admissible_
-    with_budget` under one price list) from `es0`, each pool-signed and
-    authorised by the gas-pool policy, a refund, or an action that does
-    not debit the pool at `rLeg`. -/
-inductive PricedPoolTrace (mEth mBold : Amount) (rLeg : ResourceId) (pricing : BudgetPricing)
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState) :
-    Nat → ExtendedState → Prop where
-  /-- The empty trace. -/
-  | refl : PricedPoolTrace mEth mBold rLeg pricing verify P d es0 0 es0
-  /-- Extend a trace by one successful production step. -/
-  | step {n : Nat} {es es' : ExtendedState} (st : SignedAction) (idx : Nat)
-      (hprev : PricedPoolTrace mEth mBold rLeg pricing verify P d es0 n es)
-      (h : BridgeAdmissibleWith verify P d es st)
-      (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es')
-      (hpool : st.signer = gasPoolActor →
-          gasPoolActorAuthorized mEth mBold gasPoolActor st.action)
-      (hpriced : st.signer ≠ gasPoolActor →
-          Action.poolOutflowPricedAt rLeg st.signer st.action) :
-      PricedPoolTrace mEth mBold rLeg pricing verify P d es0 (n + 1) es'
-
-/-- **The gas-pool drain bound, refunds included.**  Across `n`
-    successful production steps of a `PricedPoolTrace`, `gasPoolActor`'s
-    leg-`rLeg` balance falls by at most `n × pricedDrainCap`: the
-    gas-pool authority cap bounds the pool's own transfers, the CB.6
-    refund cap bounds each refund, and every other step leaves the pool
-    alone.  Unlike `pool_drain_bounded_by_action_count_per_resource`, no
-    step's effect on the pool is assumed. -/
-@[api] theorem pool_drain_bounded_with_refunds
-    (mEth mBold : Amount) (rLeg : ResourceId) (pricing : BudgetPricing)
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState)
-    (n : Nat) (es' : ExtendedState)
-    (h : PricedPoolTrace mEth mBold rLeg pricing verify P d es0 n es') :
-    getBalance es0.base rLeg gasPoolActor ≤
-      getBalance es'.base rLeg gasPoolActor + n * pricedDrainCap mEth mBold pricing rLeg := by
-  induction h with
-  | refl => simp
-  | step st idx _hprev hadm hsuc hpool hpriced ih =>
-      have hstep := priced_step_drain_le verify P d _ st mEth mBold rLeg idx pricing hadm hsuc
-        hpool hpriced
-      rw [Nat.succ_mul]
-      exact priced_trace_arith _ _ _ _ _ ih hstep
-
-/-- **The refund outflow alone.**  With the gas-pool authority caps at
-    zero, the pool's leg-`rLeg` balance falls by at most `n ×
-    pricing.refundCap rLeg` across `n` priced production steps: each
-    refund is held to the per-action cap. -/
-@[api] theorem refund_drain_bounded_by_action_count
-    (rLeg : ResourceId) (pricing : BudgetPricing)
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState)
-    (n : Nat) (es' : ExtendedState)
-    (h : PricedPoolTrace 0 0 rLeg pricing verify P d es0 n es') :
-    getBalance es0.base rLeg gasPoolActor ≤
-      getBalance es'.base rLeg gasPoolActor + n * pricing.refundCap rLeg := by
-  have hb := pool_drain_bounded_with_refunds 0 0 rLeg pricing verify P d es0 n es' h
-  have hcap : pricedDrainCap 0 0 pricing rLeg = pricing.refundCap rLeg := by
-    unfold pricedDrainCap
-    have hleg : legCap 0 0 rLeg = 0 := by
-      unfold legCap; split <;> rfl
-    rw [hleg]
-    exact Nat.zero_max _
-  rw [hcap] at hb
-  exact hb
 
 end Bridge
 end LegalKernel

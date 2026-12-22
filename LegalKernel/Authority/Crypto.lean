@@ -105,9 +105,9 @@ The contract:
     pure Lean `opaque`.
   * **EUF-CMA.**  The deployment-supplied implementation is
     existentially-unforgeable under chosen-message attack.  This is a
-    *cryptographic* assumption, not a Lean theorem; the Phase-3 proofs
-    of `replay_impossible` and `nonce_uniqueness` do not depend on
-    it.
+    *cryptographic* assumption, not a Lean theorem; the replay
+    theorems (`Runtime.nonce_never_reused`,
+    `Runtime.deposit_never_reapplied`) do not depend on it.
   * **No assumption on shape.**  The kernel does not require that
     `pk`, `msg`, or `sig` have any particular length or format.
 
@@ -166,7 +166,7 @@ predicate can refer to "the message under signature".  We declare it
 as `opaque` for now; Phase 4 supplies a concrete (CBOR-based)
 implementation.
 
-The Phase-3 proofs of `nonce_uniqueness` and `replay_impossible` do
+The replay theorems (`Runtime.nonce_never_reused`) do
 not depend on the encoding's structure — they reason purely about
 nonces — so leaving this opaque costs nothing.  Phase 4's
 `canonicalEncode_injective` theorem will then provide the byte-level

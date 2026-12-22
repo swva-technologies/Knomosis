@@ -101,8 +101,9 @@ required to change it).
 
 **Mechanism (verified — `GasPoolPolicy.lean`, GP.7.3).** Pool outflow is
 capped per action (`maxDrainPerAction{Eth,Bold}`) to `sequencerActor`
-only, and `pool_drain_bounded_by_action_count` proves the leg-`r`
-balance falls by ≤ `n × legCap` across `n` admitted claims.  The v1
+only, and `pool_drain_bounded_on_runtime_trace` proves the leg-`r`
+balance falls by ≤ `n × pricedDrainCap` across `n` logged steps of any
+runtime trace, refunds included.  The v1
 reimbursement is **honour-system**: `amount` is *not* proven to equal
 real L1 gas spent (§2.9 of the GP.8 plan).
 

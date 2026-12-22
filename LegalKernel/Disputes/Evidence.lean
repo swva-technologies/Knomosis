@@ -401,8 +401,8 @@ Verify `log[idx₁].nonce = log[idx₂].nonce`, both signed by the same
 actor, with `idx₁ ≠ idx₂`.  Returns `upheld` iff all three
 conditions hold.
 
-The §8.5 `replay_impossible` theorem rules this out under a
-correctly-functioning kernel; an `upheld` `doubleApply` is
+`Runtime.nonce_never_reused` rules this out for every log the
+runtime writes; an `upheld` `doubleApply` is
 therefore a kernel-runtime bug. -/
 
 /-- WU 6.8 verifier: `doubleApply` claim.  Returns `upheld` iff

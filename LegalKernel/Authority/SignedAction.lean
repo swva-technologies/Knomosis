@@ -14,8 +14,7 @@ apply_admissible, and the §8.5 replay-protection theorems.
 Phase 3 WU 3.6, 3.7, 3.8, and 3.10.  Defines the runtime-facing
 `SignedAction` (an `Action` plus signer / nonce / signature), the
 five-condition `Admissible` predicate (§8.2), the single guarded
-entry point `apply_admissible`, and the headline theorems
-`nonce_uniqueness` and `replay_impossible`.  Also lands the
+entry point `apply_admissible`.  Also lands the
 authority-layer effect of the `replaceKey` action: `apply_admissible`
 post-processes a successful `replaceKey` by mutating the
 `ExtendedState.registry` field.
@@ -23,8 +22,9 @@ post-processes a successful `replaceKey` by mutating the
 Coverage map:
 
   * WU 3.6 — `SignedAction` structure, `Admissible` predicate.
-  * WU 3.7 — `apply_admissible` entry point, `nonce_uniqueness`.
-  * WU 3.8 — `replay_impossible` headline theorem.
+  * WU 3.7 — `apply_admissible` entry point.
+  * WU 3.8 — replay protection, now proved over runtime traces by
+              `Runtime.nonce_never_reused`.
   * WU 3.10 — `replaceKey` authority-layer effect via
               `apply_admissible_registry_update`.
 
@@ -42,11 +42,6 @@ The deployment-facing API exposed here:
     state-advance path; takes the admissibility witness as a
     dependent proof argument so that no admissibility check can be
     skipped.
-  * `nonce_uniqueness` — any two admissible signed actions by the
-    same signer carry the SAME nonce (the signer's next-expected
-    one); no admissible action exists at any other nonce.
-  * `replay_impossible` — a successfully applied signed action is
-    not admissible at the post-state.
 -/
 
 import LegalKernel.Kernel
@@ -329,7 +324,7 @@ def AdmissibleWith
     The witness `pk` is therefore never quantified over the (infinite)
     key space at runtime; it is read off the registry.  This instance is
     what lets a deployment driver fold a list of `SignedAction`s through
-    the admission gate executably (e.g. `Bridge.applyTrace`) and what
+    the admission gate executably (e.g. `Runtime.runtimeFold`) and what
     makes the `if h : AdmissibleWith …` test idiom reduce. -/
 instance instDecidableAdmissibleWith
     (verify : PublicKey → ByteArray → Signature → Bool)
@@ -387,17 +382,6 @@ theorem admissible_authorized
   obtain ⟨hAuth, _, _, _, _⟩ := h
   exact hAuth
 
-/-- Extract condition 4: the signed nonce matches the actor's
-    next-expected nonce.
-
-    LP.6 robustness: rewritten using `obtain`. -/
-theorem admissible_nonce
-    {P : AuthorityPolicy} {es : ExtendedState} {st : SignedAction}
-    (h : Admissible P es st) :
-    st.nonce = expectsNonce es st.signer := by
-  obtain ⟨_, hNonce, _, _, _⟩ := h
-  exact hNonce
-
 /-- Extract conditions 1 + 3: the signer is registered with some
     key `pk` and the signature verifies under that key (using the
     production `Verify` and the empty deploymentId — the back-compat
@@ -428,7 +412,7 @@ theorem admissibleWith_signer_registered_and_signed
   obtain ⟨_, _, hSig, _, _⟩ := h
   exact hSig
 
-/-- GP.3.2: the parameterised analogue of `admissible_nonce`.
+/-- GP.3.2: the nonce extractor for `AdmissibleWith`.
     Extract condition 4 (the nonce match) from an
     `AdmissibleWith verify P d` witness. -/
 theorem admissibleWith_nonce
@@ -1048,7 +1032,7 @@ theorem refundConsumeExtra_eq_zero_of_ne_refund (action : Action)
         most the deployment's cap on that leg, so the gas pool's
         refund outflow is bounded per admitted action exactly as the
         gas-pool authority caps bound its other outflow
-        (`Bridge.pool_drain_bounded_with_refunds`).  The cap defaults
+        (`Bridge.pool_drain_bounded_on_runtime_trace`).  The cap defaults
         to `0`, which admits no refund: enabling refunds takes an
         explicit cap.
 
@@ -1252,8 +1236,7 @@ def apply_admissible
 
 /-! ## Properties of `apply_admissible`
 
-These are mechanical observations that downstream theorems
-(`nonce_uniqueness`, `replay_impossible`) consume. -/
+These are mechanical observations about the entry point's effect. -/
 
 /-- The post-application `base` state equals the kernel transition's
     `apply_impl` applied to the pre-state's `base`, for every action:
@@ -1331,53 +1314,6 @@ theorem expectsNonce_after_apply_admissible_other
     from expectsNonce_advance_other _ st.signer a' hne]
   rfl
 
-/-- The signer's expected nonce after `apply_admissible` is exactly
-    one greater than before.  Holds regardless of the action variant:
-    `advanceNonce` is called on the (post-base-modified) state, and
-    the nonce field is untouched by the `base`, `registry`, and
-    `localPolicies` updates. -/
-theorem expectsNonce_after_apply_admissible
-    (P : AuthorityPolicy) (es : ExtendedState)
-    (st : SignedAction) (h : Admissible P es st) :
-    expectsNonce (apply_admissible P es st h) st.signer =
-    expectsNonce es st.signer + 1 := by
-  unfold apply_admissible apply_admissible_with
-  -- LP.5: the registry- and localPolicies-update steps don't touch
-  -- `nonces`, and changing `base` doesn't touch `nonces` either.  So
-  -- `expectsNonce` after `apply_admissible` reduces (via structure-eta
-  -- projection) to `expectsNonce` after `advanceNonce` on the base-
-  -- modified ES.  Abstracted via `_` so the post-base value can be
-  -- any expression (covering both the legacy `apply_impl` path and
-  -- the GP.2.3 `step_impl` path).
-  show ((advanceNonce { es with base := _ } st.signer).nonces.next[st.signer]?.getD 0)
-    = expectsNonce es st.signer + 1
-  -- expectsNonce_strict_mono lifted via the structure-eta argument.
-  rw [show
-    (advanceNonce
-        ({ base := _, nonces := es.nonces, registry := es.registry,
-            bridge := es.bridge, localPolicies := es.localPolicies,
-            epochBudgets := es.epochBudgets, budgetPolicy := es.budgetPolicy }
-          : ExtendedState) st.signer).nonces.next[st.signer]?.getD 0
-    = expectsNonce
-        ({ base := _, nonces := es.nonces, registry := es.registry,
-            bridge := es.bridge, localPolicies := es.localPolicies,
-            epochBudgets := es.epochBudgets, budgetPolicy := es.budgetPolicy }
-          : ExtendedState) st.signer + 1
-    from expectsNonce_strict_mono _ st.signer]
-  -- expectsNonce on a state with only `base` modified equals expectsNonce on the
-  -- original state (nonces field unchanged).
-  rfl
-
-/-- An admissible action's nonce equals the pre-application
-    `expectsNonce`.  Alias for `admissible_nonce`; kept for the
-    older arity-explicit form used by the headline replay-protection
-    proofs below. -/
-theorem admissible_nonce_eq
-    (P : AuthorityPolicy) (es : ExtendedState)
-    (st : SignedAction) (h : Admissible P es st) :
-    st.nonce = expectsNonce es st.signer :=
-  admissible_nonce h
-
 /-! ## GP.3.2 admission-gate theorems (Workstream GP §15E v1.0)
 
 The headline theorems characterising `apply_admissible_with_budget`'s
@@ -1409,10 +1345,6 @@ slice of the gate's behaviour:
     `lastSeenEpoch < currentEpoch` sees `currentBudget ≥ freeTier`,
     so a fresh epoch auto-replenishes (the budget normalisation
     floor).
-  * `nonce_uniqueness_preserved` / `replay_impossible_preserved` —
-    the existing `nonce_uniqueness` and `replay_impossible`
-    theorems lift transparently across the budget gate (the budget
-    gate is downstream of the nonce check).
 
 All theorems are formulated against the kernel-only
 `apply_admissible_with_budget`.  Their bridge-aware mirrors for the
@@ -2205,130 +2137,6 @@ theorem replenishment_via_epoch_advance
     ebs.currentBudget a now ft ≥ ft :=
   EpochBudgetState.currentBudget_floored_at_freeTier ebs a now ft h
 
-/-- §15E (v1.0) / GP.3.2.j — `nonce_uniqueness_preserved`.
-
-    The existing `nonce_uniqueness` theorem lifts transparently
-    across the budget gate: the budget gate is downstream of the
-    nonce check (admissibility's condition 4), so any two admissible
-    actions by the same signer still carry the same nonce.  Restated
-    against the parameterised `AdmissibleWith`. -/
-theorem nonce_uniqueness_preserved
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st₁ st₂ : SignedAction)
-    (h₁ : AdmissibleWith verify P d es st₁)
-    (h₂ : AdmissibleWith verify P d es st₂)
-    (hsame : st₁.signer = st₂.signer) :
-    st₁.nonce = st₂.nonce := by
-  have h_n₁ : st₁.nonce = expectsNonce es st₁.signer := admissibleWith_nonce h₁
-  have h_n₂ : st₂.nonce = expectsNonce es st₂.signer := admissibleWith_nonce h₂
-  rw [hsame] at h_n₁
-  exact h_n₁.trans h_n₂.symm
-
-/-- §15E (v1.0) / GP.3.2.j — `replay_impossible_preserved`.
-
-    The existing `replay_impossible` theorem lifts transparently
-    across the budget gate: a successful admission advances the
-    signer's nonce, so the same SignedAction cannot be admitted
-    again at the post-state — regardless of budget state changes.
-
-    The post-state is constructed by `apply_admissible_with_budget`
-    (the budget-gated admission entry).  Its kernel-level effect
-    on `nonces` is identical to `apply_admissible_with`'s (the
-    budget gate doesn't touch the nonce ledger), so the
-    `expectsNonce`-based proof carries through. -/
-theorem replay_impossible_preserved
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (h : AdmissibleWith verify P d es st)
-    {es' : ExtendedState}
-    (hsuc : apply_admissible_with_budget verify P d es st h = some es') :
-    ¬ AdmissibleWith verify P d es' st := by
-  intro h'
-  -- The post-budget-gate state's `nonces` field equals
-  -- `(apply_admissible_with ...).nonces`, regardless of branch.
-  -- That field has the signer's nonce advanced by exactly 1
-  -- (via the standard apply_admissible_with body).
-  have h_pre_nonce : st.nonce = expectsNonce es st.signer := admissibleWith_nonce h
-  have h_post_nonce : st.nonce = expectsNonce es' st.signer := admissibleWith_nonce h'
-  have h_nonces_eq : es'.nonces =
-      (apply_admissible_with verify P d es st h).nonces := by
-    unfold apply_admissible_with_budget at hsuc
-    cases hpolicy : es.budgetPolicy with
-    | bounded freeTier actionCost currentEpoch =>
-        rw [hpolicy] at hsuc
-        -- GP.3.2 safety gate: case-split on the named gas check.
-        cases hgcp : topUpActionBudget_gasCheck st.action st.signer es with
-        | false =>
-            -- gas check fails: outer if returns none directly.
-            simp [hgcp] at hsuc
-        | true =>
-            simp [hgcp] at hsuc
-            -- GP.3.2 safety gate: case-split on the named deposit signer check.
-            cases hdcp : depositWithFee_signerCheck st.action st.signer with
-            | false =>
-                -- deposit signer check fails: returns none.
-                simp [hdcp] at hsuc
-            | true =>
-                simp [hdcp] at hsuc
-                -- GP.3.4 safety gate: case-split on the delegated-top-up gate.
-                cases hfgp : topUpActionBudgetFor_gate st.action st.signer es with
-                | false =>
-                    -- delegated-top-up gate fails: returns none.
-                    simp [hfgp] at hsuc
-                | true =>
-                    simp [hfgp] at hsuc
-                    -- GP.9.1 / CB.6 safety gate: case-split on the price gate.
-                    cases hrtp : topUpPriceCheck st.action ({} : BudgetPricing) with
-                    | false =>
-                        simp [hrtp] at hsuc
-                    | true =>
-                        simp [hrtp] at hsuc
-                        -- GP.9.1 safety gate: case-split on the refund gate.
-                        cases hrfp : claimBudgetRefund_gate st.action st.signer es ({} : BudgetPricing) with
-                        | false =>
-                            simp [hrfp] at hsuc
-                        | true =>
-                            simp [hrfp] at hsuc
-                            by_cases hb : st.signer = Bridge.bridgeActor
-                            · simp [hb] at hsuc
-                              rw [← hsuc]
-                            · simp [hb] at hsuc
-                              -- GP.9.1: the refund-aware consume amount.
-                              cases hopt : EpochBudgetState.consume es.epochBudgets st.signer
-                                              currentEpoch freeTier
-                                              (actionCost + refundConsumeExtra st.action) with
-                              | none => rw [hopt] at hsuc; simp at hsuc
-                              | some ebs' =>
-                                  rw [hopt] at hsuc
-                                  simp at hsuc
-                                  rw [← hsuc]
-  have h_advanced : expectsNonce es' st.signer = expectsNonce es st.signer + 1 := by
-    show es'.nonces.next[st.signer]?.getD 0 = _
-    rw [h_nonces_eq]
-    -- Now reducing to `(apply_admissible_with ...).nonces.next[...] = ...`,
-    -- which is the parameterised analogue of expectsNonce_after_apply_admissible.
-    show (apply_admissible_with verify P d es st h).nonces.next[st.signer]?.getD 0 =
-          expectsNonce es st.signer + 1
-    unfold apply_admissible_with
-    show ((advanceNonce { es with base := _ } st.signer).nonces.next[st.signer]?.getD 0)
-          = expectsNonce es st.signer + 1
-    rw [show
-      (advanceNonce
-          ({ base := _, nonces := es.nonces, registry := es.registry,
-              bridge := es.bridge, localPolicies := es.localPolicies,
-              epochBudgets := es.epochBudgets, budgetPolicy := es.budgetPolicy }
-            : ExtendedState) st.signer).nonces.next[st.signer]?.getD 0
-      = expectsNonce
-          ({ base := _, nonces := es.nonces, registry := es.registry,
-              bridge := es.bridge, localPolicies := es.localPolicies,
-              epochBudgets := es.epochBudgets, budgetPolicy := es.budgetPolicy }
-            : ExtendedState) st.signer + 1
-      from expectsNonce_strict_mono _ st.signer]
-    rfl
-  rw [h_advanced, ← h_pre_nonce] at h_post_nonce
-  exact absurd h_post_nonce (Nat.ne_of_lt (Nat.lt_succ_self _))
-
 /-! ## GP.3.4 delegated-top-up admission theorems
 
 The three headline theorems for the delegated `topUpActionBudgetFor`
@@ -2847,69 +2655,6 @@ theorem refund_rejected_when_rate_disabled
     currentEpoch hpolicy).mp hg
   rw [hrate, h] at hpos
   exact absurd hpos (by decide)
-
-/-! ## Headline theorems (§8.5.2) -/
-
-/-- §8.5.2 / WU 3.7: any two signed actions by the same signer that
-    are both admissible at the same `ExtendedState` carry the SAME
-    nonce.
-
-    Proof: condition 4 forces both actions' nonces to equal
-    `expectsNonce es signer`, hence to equal each other.
-
-    **Read the direction carefully.**  This says admissibility PINS
-    the nonce to one value, not that two admissible actions cannot
-    share one — the conclusion is `st₁.nonce = st₂.nonce`, an
-    equality.  Two DISTINCT actions at that one nonce can both be
-    admissible; that is equivocation, and it is caught downstream by
-    `Disputes.Evidence.checkDoubleApply` rather than ruled out here.
-    What this theorem rules out is an admissible action at any OTHER
-    nonce, which is what makes the sequence gap-free: combined with
-    `Authority.expectsNonce_strict_mono`, each application advances
-    the expected nonce by exactly one, so a replay or a skip has no
-    admissible witness. -/
-@[headline_owed "Phase 3" "Nonce uniqueness" "CB.5"]
-theorem nonce_uniqueness
-    (P : AuthorityPolicy) (es : ExtendedState)
-    (st₁ st₂ : SignedAction)
-    (h₁ : Admissible P es st₁)
-    (h₂ : Admissible P es st₂)
-    (hsame : st₁.signer = st₂.signer) :
-    st₁.nonce = st₂.nonce := by
-  have h_n₁ := admissible_nonce_eq P es st₁ h₁
-  have h_n₂ := admissible_nonce_eq P es st₂ h₂
-  rw [hsame] at h_n₁
-  exact h_n₁.trans h_n₂.symm
-
-/-- §8.5.2 / WU 3.8: a successfully applied signed action cannot be
-    admissible again.  The headline replay-protection theorem.
-
-    Proof: after `apply_admissible`, `expectsNonce es' signer` equals
-    `expectsNonce es signer + 1`.  For `Admissible P es' st` to hold,
-    condition 4 would require `st.nonce = expectsNonce es' signer =
-    expectsNonce es signer + 1`.  But by `Admissible P es st` we have
-    `st.nonce = expectsNonce es signer`, contradicting Nat
-    successor injectivity (`expectsNonce es signer ≠ expectsNonce es
-    signer + 1`). -/
-@[headline_owed "Phase 3" "Replay impossible" "CB.5"]
-theorem replay_impossible
-    (P : AuthorityPolicy) (es : ExtendedState)
-    (st : SignedAction)
-    (h : Admissible P es st) :
-    ¬ Admissible P (apply_admissible P es st h) st := by
-  intro h'
-  -- After application, expectsNonce (apply_admissible …) signer = st.nonce + 1.
-  have h_post := expectsNonce_after_apply_admissible P es st h
-  -- For h' to hold, st.nonce = expectsNonce post signer.
-  have h_eq : st.nonce = expectsNonce (apply_admissible P es st h) st.signer :=
-    admissible_nonce_eq P (apply_admissible P es st h) st h'
-  -- And by h, st.nonce = expectsNonce es signer.
-  have h_pre : st.nonce = expectsNonce es st.signer :=
-    admissible_nonce_eq P es st h
-  -- So expectsNonce es signer = expectsNonce post signer = expectsNonce es signer + 1.
-  rw [h_post, ← h_pre] at h_eq
-  -- h_eq : st.nonce = st.nonce + 1.  Contradiction.
-  exact absurd h_eq (Nat.ne_of_lt (Nat.lt_succ_self _))
 
 /-! ## Cross-actor independence
 

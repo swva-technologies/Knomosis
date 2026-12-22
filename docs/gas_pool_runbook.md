@@ -918,7 +918,7 @@ vulnerability, but a real prerequisite.
   * **Cap.** Each claim is clamped to the leg's `maxDrainPerAction`
     (`--gas-pool-{eth,bold}-cap`); the constructor makes over-cap
     *unconstructible*.  Across `n` admitted claims the leg balance falls
-    by at most `n × cap` (proven: GP.7.3 `pool_drain_bounded_by_action_count`).
+    by at most `n × cap` (proven: GP.7.3 `pool_drain_bounded_on_runtime_trace`).
   * **Cadence.** Claims are periodic and infrequent; keep claim
     frequency within `gasPoolActor`'s per-epoch budget (`freeTier` + any
     `topUpActionBudget`).  Claiming more often than the budget allows

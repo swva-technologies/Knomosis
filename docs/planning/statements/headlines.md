@@ -65,23 +65,6 @@ status: baseline
       LegalKernel.Encoding.Encodable.encode x0 = LegalKernel.Encoding.Encodable.encode x1 → x0 = x1
 ```
 
-## LegalKernel.Authority.nonce_uniqueness
-status: baseline
-```lean
-∀ (x0 : LegalKernel.Authority.AuthorityPolicy) (x1 : LegalKernel.Authority.ExtendedState)
-  (x2 x3 : LegalKernel.Authority.SignedAction),
-  LegalKernel.Authority.Admissible x0 x1 x2 →
-    LegalKernel.Authority.Admissible x0 x1 x3 → x2.signer = x3.signer → x2.nonce = x3.nonce
-```
-
-## LegalKernel.Authority.replay_impossible
-status: baseline
-```lean
-∀ (x0 : LegalKernel.Authority.AuthorityPolicy) (x1 : LegalKernel.Authority.ExtendedState)
-  (x2 : LegalKernel.Authority.SignedAction) (x3 : LegalKernel.Authority.Admissible x0 x1 x2),
-  ¬LegalKernel.Authority.Admissible x0 (LegalKernel.Authority.apply_admissible x0 x1 x2 x3) x2
-```
-
 ## LegalKernel.Authority.localPolicy_meta_action_independent
 status: baseline
 ```lean
@@ -153,20 +136,6 @@ status: baseline
         LegalKernel.Disputes.findPriorDisputeIdx x2 x1 = Option.some x4 →
           LegalKernel.Disputes.fileDispute x0 x1 x2 =
             Except.error (LegalKernel.Disputes.FilingError.duplicateDispute x4)
-```
-
-## LegalKernel.Bridge.deposit_replay_blocked_by_consumed
-status: baseline
-```lean
-∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
-  (x1 : LegalKernel.Authority.AuthorityPolicy) (x2 : ByteArray)
-  (x3 : LegalKernel.Authority.ExtendedState) (x4 : LegalKernel.Authority.SignedAction) (x5 : Nat)
-  (x6 : LegalKernel.Bridge.BridgeAdmissibleWith x0 x1 x2 x3 x4) (x7 : LegalKernel.ResourceId)
-  (x8 : LegalKernel.ActorId) (x9 : LegalKernel.Amount) (x10 : LegalKernel.Bridge.DepositId),
-  x4.action = LegalKernel.Authority.Action.deposit x7 x8 x9 x10 →
-    ¬(LegalKernel.Bridge.apply_bridge_admissible_with x0 x1 x2 x3 x4 x5 x6).bridge.consumed.contains
-          x10 =
-        Bool.false
 ```
 
 ## LegalKernel.Encoding.BalanceMap.encode_injective
@@ -400,6 +369,29 @@ status: baseline
             x9 ∈ Std.TreeMap.toList x7.snd → x9.snd < 256 ^ 32
 ```
 
+## LegalKernel.Runtime.nonce_never_reused
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List LegalKernel.Authority.SignedAction),
+  (List.map (fun x3 => (x3.signer, x3.nonce))
+      (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).Nodup
+```
+
+## LegalKernel.Runtime.deposit_never_reapplied
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List LegalKernel.Authority.SignedAction),
+  (List.filterMap LegalKernel.Authority.SignedAction.depositId?
+        (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).Nodup ∧
+    ∀ (x3 : LegalKernel.Bridge.DepositId),
+      x3 ∈
+          List.filterMap LegalKernel.Authority.SignedAction.depositId?
+            (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2) →
+        x1.state.bridge.consumed.contains x3 = Bool.false
+```
+
 ## LegalKernel.Bridge.eip712Wrap_injective
 status: baseline
 ```lean
@@ -455,17 +447,20 @@ status: approved
                   LegalKernel.Bridge.bridgeEscrowBalance x10 x8
 ```
 
-## LegalKernel.Bridge.pool_drain_bounded_by_action_count_per_resource
-status: baseline
+## LegalKernel.Bridge.pool_drain_bounded_on_runtime_trace
+status: approved
 ```lean
-∀ (x0 x1 : LegalKernel.Amount) (x2 : LegalKernel.ResourceId)
-  (x3 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
-  (x4 : LegalKernel.Authority.AuthorityPolicy) (x5 : ByteArray)
-  (x6 : LegalKernel.Authority.ExtendedState) (x7 : Nat) (x8 : LegalKernel.Authority.ExtendedState),
-  LegalKernel.Bridge.PoolBoundedTrace x0 x1 x2 x3 x4 x5 x6 x7 x8 →
-    LegalKernel.getBalance x8.base x2 LegalKernel.Bridge.gasPoolActor +
-        x7 * LegalKernel.Bridge.legCap x0 x1 x2 ≥
-      LegalKernel.getBalance x6.base x2 LegalKernel.Bridge.gasPoolActor
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Amount)
+  (x3 : LegalKernel.ResourceId),
+  (∀ (x4 : LegalKernel.Authority.Action),
+      x0.policy.authorized LegalKernel.Bridge.gasPoolActor x4 →
+        LegalKernel.Bridge.gasPoolActorAuthorized x1 x2 LegalKernel.Bridge.gasPoolActor x4) →
+    LegalKernel.Bridge.PoolPricedPolicy x0.policy x3 →
+      ∀ (x6 x7 : LegalKernel.Runtime.ReplayPoint),
+        LegalKernel.Runtime.RuntimeReachable x0 x6 x7 →
+          LegalKernel.getBalance x6.state.base x3 LegalKernel.Bridge.gasPoolActor ≤
+            LegalKernel.getBalance x7.state.base x3 LegalKernel.Bridge.gasPoolActor +
+              (x7.idx - x6.idx) * LegalKernel.Bridge.pricedDrainCap x1 x2 x0.pricing x3
 ```
 
 ## LegalKernel.Bridge.verifyProof_complete

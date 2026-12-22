@@ -310,7 +310,7 @@ structure SequencerReimbursementVerifiedFresh
     `consumeReceipt consumed rbh`, every `SequencerReimbursementVerifiedFresh`
     witness over the updated set has a binding hash ≠ `rbh` — so the same
     L1 receipt cannot be presented twice.  This is the per-receipt
-    replay-protection guarantee (cf. `deposit_replay_blocked_by_consumed`). -/
+    replay-protection guarantee (cf. `Runtime.deposit_never_reapplied`). -/
 theorem consumeReceipt_blocks_reuse
     (consumed : ConsumedReceipts) (rbh : ByteArray) {amount : Amount}
     (w : SequencerReimbursementVerifiedFresh (consumeReceipt consumed rbh) amount) :

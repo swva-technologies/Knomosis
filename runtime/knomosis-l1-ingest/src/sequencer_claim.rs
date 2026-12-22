@@ -24,7 +24,7 @@
 //! under the GP.7.4 genesis-ratified governance, whose **proven** Lean
 //! properties (`gasPoolPolicy_denies_all_non_transfer`,
 //! `…_requires_sequencer_recipient_{eth,bold}`, `…_caps_per_action`,
-//! and the GP.7.3 per-trace bound `pool_drain_bounded_by_action_count`)
+//! and the GP.7.3 per-trace bound `pool_drain_bounded_on_runtime_trace`)
 //! mean: the pool moves only its own funds, only to the sequencer, and
 //! by at most `maxDrainPerAction` per action.
 //!

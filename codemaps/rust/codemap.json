@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "968071430e84d4f7f753ecec7b93ce58650361bf2931c43e7fd1378ed02dc113"
+    "source_digest": "7717ffc8efe29039dfe6b04117e2f4bbb76c2aa5a2998f27bfc20fc3b404e695"
   },
   "summary": {
     "module_count": 198,
@@ -67125,7 +67125,7 @@
         {
           "kind": "mod",
           "name": "verify",
-          "line": 125,
+          "line": 126,
           "called": [
             "ETH_V_EVEN_Y",
             "ETH_V_ODD_Y",
@@ -67143,25 +67143,25 @@
         {
           "kind": "const",
           "name": "CRATE_NAME",
-          "line": 138,
+          "line": 139,
           "called": []
         },
         {
           "kind": "const",
           "name": "ADAPTOR_IDENTIFIER",
-          "line": 148,
+          "line": 149,
           "called": []
         },
         {
           "kind": "fn",
           "name": "lean_ffi_built",
-          "line": 159,
+          "line": 160,
           "called": []
         },
         {
           "kind": "mod",
           "name": "tests",
-          "line": 164,
+          "line": 165,
           "called": [
             "ADAPTOR_IDENTIFIER",
             "CRATE_NAME",
@@ -67174,7 +67174,7 @@
         {
           "kind": "fn",
           "name": "crate_name_constant",
-          "line": 171,
+          "line": 172,
           "called": [
             "CRATE_NAME"
           ]
@@ -67182,7 +67182,7 @@
         {
           "kind": "fn",
           "name": "adaptor_identifier_matches_lean_constant",
-          "line": 180,
+          "line": 181,
           "called": [
             "ADAPTOR_IDENTIFIER"
           ]
@@ -67190,7 +67190,7 @@
         {
           "kind": "fn",
           "name": "length_constants_re_exported",
-          "line": 192,
+          "line": 193,
           "called": [
             "MESSAGE_LEN",
             "PUBKEY_LEN",
@@ -67208,55 +67208,55 @@
         {
           "kind": "const",
           "name": "PUBKEY_LEN",
-          "line": 81,
+          "line": 82,
           "called": []
         },
         {
           "kind": "const",
           "name": "MESSAGE_LEN",
-          "line": 85,
+          "line": 86,
           "called": []
         },
         {
           "kind": "const",
           "name": "SIGNATURE_LEN",
-          "line": 88,
+          "line": 89,
           "called": []
         },
         {
           "kind": "const",
           "name": "WIRE_SIGNATURE_LEN",
-          "line": 96,
+          "line": 97,
           "called": []
         },
         {
           "kind": "const",
           "name": "ETH_V_EVEN_Y",
-          "line": 99,
+          "line": 100,
           "called": []
         },
         {
           "kind": "const",
           "name": "ETH_V_ODD_Y",
-          "line": 102,
+          "line": 103,
           "called": []
         },
         {
           "kind": "const",
           "name": "SEC1_TAG_EVEN",
-          "line": 105,
+          "line": 106,
           "called": []
         },
         {
           "kind": "const",
           "name": "SEC1_TAG_ODD",
-          "line": 108,
+          "line": 109,
           "called": []
         },
         {
           "kind": "fn",
           "name": "verify",
-          "line": 129,
+          "line": 130,
           "called": [
             "MESSAGE_LEN",
             "PUBKEY_LEN",
@@ -67270,7 +67270,7 @@
         {
           "kind": "fn",
           "name": "verify_signed_message",
-          "line": 233,
+          "line": 234,
           "called": [
             "ETH_V_EVEN_Y",
             "ETH_V_ODD_Y",
@@ -67289,13 +67289,13 @@
         {
           "kind": "fn",
           "name": "knomosis_verify_ecdsa_raw",
-          "line": 321,
+          "line": 322,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_SLICE_LEN",
-          "line": 333,
+          "line": 334,
           "called": [
             "make_slice",
             "verify"
@@ -67304,13 +67304,13 @@
         {
           "kind": "fn",
           "name": "knomosis_verify_signed_message_raw",
-          "line": 375,
+          "line": 376,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_SLICE_LEN",
-          "line": 383,
+          "line": 384,
           "called": [
             "make_slice",
             "verify_signed_message"
@@ -67319,7 +67319,7 @@
         {
           "kind": "fn",
           "name": "make_slice",
-          "line": 410,
+          "line": 411,
           "called": [
             "len"
           ]
@@ -67327,31 +67327,31 @@
         {
           "kind": "fn",
           "name": "knomosis_lean_sarray_size",
-          "line": 453,
+          "line": 454,
           "called": []
         },
         {
           "kind": "fn",
           "name": "knomosis_lean_sarray_cptr",
-          "line": 455,
+          "line": 456,
           "called": []
         },
         {
           "kind": "fn",
           "name": "knomosis_lean_dec",
-          "line": 457,
+          "line": 458,
           "called": []
         },
         {
           "kind": "fn",
           "name": "knomosis_lean_mk_string_from_bytes",
-          "line": 460,
+          "line": 461,
           "called": []
         },
         {
           "kind": "fn",
           "name": "knomosis_verify_ecdsa",
-          "line": 501,
+          "line": 502,
           "called": [
             "knomosis_lean_dec",
             "knomosis_lean_sarray_cptr",
@@ -67362,7 +67362,7 @@
         {
           "kind": "const",
           "name": "IDENTIFIER_BYTES",
-          "line": 530,
+          "line": 531,
           "called": [
             "as_bytes"
           ]
@@ -67370,7 +67370,7 @@
         {
           "kind": "fn",
           "name": "knomosis_verify_identifier",
-          "line": 547,
+          "line": 548,
           "called": [
             "IDENTIFIER_BYTES",
             "knomosis_lean_dec",
@@ -67381,7 +67381,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 553,
+          "line": 554,
           "called": [
             "MESSAGE_LEN",
             "PUBKEY_LEN",
@@ -67394,7 +67394,7 @@
         {
           "kind": "fn",
           "name": "length_constants_match_contract",
-          "line": 559,
+          "line": 560,
           "called": [
             "MESSAGE_LEN",
             "PUBKEY_LEN",
@@ -67404,7 +67404,7 @@
         {
           "kind": "fn",
           "name": "rejects_short_pubkey",
-          "line": 567,
+          "line": 568,
           "called": [
             "verify"
           ]
@@ -67412,7 +67412,7 @@
         {
           "kind": "fn",
           "name": "rejects_long_pubkey",
-          "line": 573,
+          "line": 574,
           "called": [
             "verify"
           ]
@@ -67420,7 +67420,7 @@
         {
           "kind": "fn",
           "name": "rejects_short_message",
-          "line": 579,
+          "line": 580,
           "called": [
             "verify"
           ]
@@ -67428,7 +67428,7 @@
         {
           "kind": "fn",
           "name": "rejects_long_message",
-          "line": 587,
+          "line": 588,
           "called": [
             "verify"
           ]
@@ -67436,7 +67436,7 @@
         {
           "kind": "fn",
           "name": "rejects_short_signature",
-          "line": 595,
+          "line": 596,
           "called": [
             "verify"
           ]
@@ -67444,7 +67444,7 @@
         {
           "kind": "fn",
           "name": "rejects_65byte_signature",
-          "line": 605,
+          "line": 606,
           "called": [
             "verify"
           ]
@@ -67452,7 +67452,7 @@
         {
           "kind": "fn",
           "name": "rejects_empty_inputs",
-          "line": 613,
+          "line": 614,
           "called": [
             "verify"
           ]
@@ -67460,7 +67460,7 @@
         {
           "kind": "fn",
           "name": "rejects_uncompressed_prefix_at_compressed_length",
-          "line": 622,
+          "line": 623,
           "called": [
             "verify"
           ]
@@ -67468,7 +67468,7 @@
         {
           "kind": "fn",
           "name": "rejects_hybrid_even_prefix",
-          "line": 629,
+          "line": 630,
           "called": [
             "verify"
           ]
@@ -67476,7 +67476,7 @@
         {
           "kind": "fn",
           "name": "rejects_hybrid_odd_prefix",
-          "line": 636,
+          "line": 637,
           "called": [
             "verify"
           ]
@@ -67484,7 +67484,7 @@
         {
           "kind": "fn",
           "name": "rejects_zero_r",
-          "line": 643,
+          "line": 644,
           "called": [
             "make_valid_pk",
             "verify"
@@ -67493,7 +67493,7 @@
         {
           "kind": "fn",
           "name": "rejects_zero_s",
-          "line": 653,
+          "line": 654,
           "called": [
             "make_valid_pk",
             "verify"
@@ -67502,7 +67502,7 @@
         {
           "kind": "fn",
           "name": "rejects_r_equals_order",
-          "line": 663,
+          "line": 664,
           "called": [
             "make_valid_pk",
             "verify"
@@ -67511,7 +67511,7 @@
         {
           "kind": "fn",
           "name": "rejects_s_equals_order",
-          "line": 679,
+          "line": 680,
           "called": [
             "make_valid_pk",
             "verify"
@@ -67520,7 +67520,7 @@
         {
           "kind": "fn",
           "name": "rejects_pubkey_with_zero_x",
-          "line": 700,
+          "line": 701,
           "called": [
             "verify"
           ]
@@ -67528,7 +67528,7 @@
         {
           "kind": "fn",
           "name": "rejects_arbitrary_x_with_random_signature",
-          "line": 711,
+          "line": 712,
           "called": [
             "verify"
           ]
@@ -67536,7 +67536,7 @@
         {
           "kind": "fn",
           "name": "rejects_zero_prefix",
-          "line": 718,
+          "line": 719,
           "called": [
             "verify"
           ]
@@ -67544,7 +67544,7 @@
         {
           "kind": "fn",
           "name": "rejects_prefix_one",
-          "line": 725,
+          "line": 726,
           "called": [
             "verify"
           ]
@@ -67552,7 +67552,7 @@
         {
           "kind": "fn",
           "name": "rejects_prefix_five",
-          "line": 733,
+          "line": 734,
           "called": [
             "verify"
           ]
@@ -67560,7 +67560,7 @@
         {
           "kind": "fn",
           "name": "rejects_prefix_max",
-          "line": 740,
+          "line": 741,
           "called": [
             "verify"
           ]
@@ -67568,7 +67568,7 @@
         {
           "kind": "fn",
           "name": "rejects_every_invalid_prefix_exhaustively",
-          "line": 754,
+          "line": 755,
           "called": [
             "SEC1_TAG_EVEN",
             "SEC1_TAG_ODD",
@@ -67578,19 +67578,19 @@
         {
           "kind": "fn",
           "name": "make_valid_pk",
-          "line": 772,
+          "line": 773,
           "called": []
         },
         {
           "kind": "const",
           "name": "GX",
-          "line": 775,
+          "line": 776,
           "called": []
         },
         {
           "kind": "fn",
           "name": "raw_null_pointer_inputs_rejected",
-          "line": 794,
+          "line": 795,
           "called": [
             "make_valid_pk",
             "r"
@@ -67599,7 +67599,7 @@
         {
           "kind": "fn",
           "name": "raw_oversize_len_rejected",
-          "line": 815,
+          "line": 816,
           "called": [
             "make_valid_pk",
             "r"
@@ -67608,7 +67608,7 @@
         {
           "kind": "mod",
           "name": "wire_tests",
-          "line": 834,
+          "line": 835,
           "called": [
             "ETH_V_EVEN_Y",
             "ETH_V_ODD_Y",
@@ -67619,13 +67619,13 @@
         {
           "kind": "fn",
           "name": "test_key",
-          "line": 847,
+          "line": 848,
           "called": []
         },
         {
           "kind": "fn",
           "name": "wire_sign",
-          "line": 854,
+          "line": 855,
           "called": [
             "WIRE_SIGNATURE_LEN",
             "finalize",
@@ -67637,7 +67637,7 @@
         {
           "kind": "fn",
           "name": "test_pk",
-          "line": 877,
+          "line": 878,
           "called": [
             "as_bytes",
             "test_key"
@@ -67646,7 +67646,7 @@
         {
           "kind": "fn",
           "name": "wire_round_trip_verifies",
-          "line": 886,
+          "line": 887,
           "called": [
             "test_key",
             "test_pk",
@@ -67657,7 +67657,7 @@
         {
           "kind": "fn",
           "name": "wire_sign_emits_eth_v",
-          "line": 894,
+          "line": 895,
           "called": [
             "ETH_V_EVEN_Y",
             "ETH_V_ODD_Y",
@@ -67668,7 +67668,7 @@
         {
           "kind": "fn",
           "name": "wire_rejects_tampered_message",
-          "line": 901,
+          "line": 902,
           "called": [
             "test_key",
             "test_pk",
@@ -67679,7 +67679,7 @@
         {
           "kind": "fn",
           "name": "wire_rejects_wrong_key",
-          "line": 913,
+          "line": 914,
           "called": [
             "as_bytes",
             "test_key",
@@ -67690,7 +67690,7 @@
         {
           "kind": "fn",
           "name": "wire_rejects_flipped_v",
-          "line": 926,
+          "line": 927,
           "called": [
             "ETH_V_EVEN_Y",
             "ETH_V_ODD_Y",
@@ -67703,7 +67703,7 @@
         {
           "kind": "fn",
           "name": "wire_rejects_bad_v_values",
-          "line": 940,
+          "line": 941,
           "called": [
             "test_key",
             "test_pk",
@@ -67714,7 +67714,7 @@
         {
           "kind": "fn",
           "name": "wire_rejects_64_byte_signature",
-          "line": 956,
+          "line": 957,
           "called": [
             "test_key",
             "test_pk",
@@ -67725,7 +67725,7 @@
         {
           "kind": "fn",
           "name": "wire_rejects_high_s",
-          "line": 966,
+          "line": 967,
           "called": [
             "ETH_V_EVEN_Y",
             "ETH_V_ODD_Y",
@@ -67738,7 +67738,7 @@
         {
           "kind": "fn",
           "name": "wire_accepts_empty_message_round_trip",
-          "line": 1008,
+          "line": 1009,
           "called": [
             "test_key",
             "test_pk",
@@ -67749,7 +67749,7 @@
         {
           "kind": "fn",
           "name": "wire_hashes_32_byte_messages_too",
-          "line": 1020,
+          "line": 1021,
           "called": [
             "WIRE_SIGNATURE_LEN",
             "test_key",
@@ -67763,7 +67763,7 @@
         {
           "kind": "fn",
           "name": "wire_raw_mirror_agrees",
-          "line": 1048,
+          "line": 1049,
           "called": [
             "len",
             "ok",
@@ -67775,7 +67775,7 @@
         {
           "kind": "mod",
           "name": "lean_self_test_vector",
-          "line": 1078,
+          "line": 1079,
           "called": [
             "WIRE_SIGNATURE_LEN",
             "verify_signed_message"
@@ -67784,19 +67784,19 @@
         {
           "kind": "const",
           "name": "SK",
-          "line": 1092,
+          "line": 1093,
           "called": []
         },
         {
           "kind": "const",
           "name": "MSG",
-          "line": 1097,
+          "line": 1098,
           "called": []
         },
         {
           "kind": "fn",
           "name": "wire_sign",
-          "line": 1103,
+          "line": 1104,
           "called": [
             "SK",
             "WIRE_SIGNATURE_LEN",
@@ -67809,7 +67809,7 @@
         {
           "kind": "fn",
           "name": "lean_vector_bytes_pinned",
-          "line": 1127,
+          "line": 1128,
           "called": [
             "MSG",
             "SK",

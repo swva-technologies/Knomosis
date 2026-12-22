@@ -71,8 +71,8 @@ inductive PropertyKind where
   /-- `nonce_advances [a]` — claims the signer's nonce is
       advanced.  Structurally satisfied under `signed_by` so
       this synthesizer succeeds whenever the law has a valid
-      `signed_by` clause; the property's witness is an `Iff`
-      with `expectsNonce_after_apply_admissible`. -/
+      `signed_by` clause; the property's witness is
+      `Runtime.expectsNonce_apply_bridge`. -/
   | nonceAdvances
   /-- `registry_preserving` — claims the action's authority-
       layer effect on `KeyRegistry` is identity. -/

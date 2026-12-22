@@ -313,7 +313,7 @@
   status: accepted
   owner: E-C
   evidence:
-    - decl: deposit_replay_blocked_by_consumed
+    - decl: deposit_never_reapplied
     - note: "By design: the bridge admissibility gate is load-bearing for deposit-id freshness"
 
 - id: A19-m-6
@@ -772,11 +772,11 @@
   status: closed
   owner: CB.6
   evidence:
-    - decl: pool_drain_bounded_with_refunds
-    - decl: refund_drain_bounded_by_action_count
+    - decl: pool_drain_bounded_on_runtime_trace
+    - decl: priced_step_drain_le
     - decl: refund_rejected_over_cap
-    - test: "LegalKernel/Test/Bridge/BudgetRefund.lean::CB.6: a refund on the production path is a priced-trace step within the cap"
-    - note: "CB.6: per-action refund cap in claimBudgetRefund_gate; PricedPoolTrace bounds both outflows over the production entry with no assumed step effect. Promoting it to the GP.7.3 headline is a statement change for SP2"
+    - test: "LegalKernel/Test/Bridge/BudgetRefund.lean::CB.6: a refund on the production path is a priced step within the cap"
+    - note: "CB.6: per-action refund cap in claimBudgetRefund_gate. CB.5: the GP.7.3 headline pool_drain_bounded_on_runtime_trace bounds both outflows along every runtime trace under PoolPricedPolicy, which the binary's table satisfies"
 
 - id: A22-13
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1355,6 +1355,20 @@
     - file: runtime/knomosis-gateway/src/auth.rs
     - note: "Refuted by the audit's second pass: the rate limiter is per-credential and anonymous requests are refused before it, so the preflight short-circuit bypasses nothing"
 
+# ---------------------------------------------------------------- found during remediation
+
+- id: REM-01
+  source: docs/planning/remediation_plan.md
+  title: "The knomosis binary's default policy let any registered key transfer or withdraw another actor's balance, swap as it, or replace its key: no law binds an action's principal to its signer"
+  severity: critical
+  status: closed
+  owner: CB.5
+  evidence:
+    - decl: binaryRule_allows
+    - decl: binaryTable_agrees
+    - suite: authority-policy-table
+    - note: "Found while proving the CB.5 pool-drain bound. binaryRule self-binds transfer, replaceKey, withdraw and reserveSwap (signerBinding); the deployment table's rows already bound their signers"
+
 # ---------------------------------------------------------------- owed witnesses (TR.4)
 #
 # Headlines tagged @[headline_owed]: stated, not yet witnessed by the vacuity
@@ -1365,15 +1379,15 @@
   source: CLAUDE.md#type-level-design-properties
   title: "5 headline(s) owe a non-vacuity witness to CB.5"
   severity: medium
-  status: open
+  status: closed
   owner: CB.5
   evidence:
-    - decl: nonce_uniqueness
-    - decl: replay_impossible
-    - decl: deposit_replay_blocked_by_consumed
-    - decl: pool_drain_bounded_by_action_count_per_resource
-    - decl: expectsNonce_le_of_reachableIn
-    - note: "Witness blocked until CB.5: admissibility goes through the opaque Verify; CB.5 restates these over RuntimeReachable with a witness trace"
+    - decl: nonce_never_reused_witness
+    - decl: deposit_never_reapplied_witness
+    - decl: pool_drain_bounded_on_runtime_trace_witness
+    - decl: expectsNonce_le_of_reachableIn_witness
+    - suite: bridge-runtime-pool-drain
+    - note: "The four step-level replay and drain headlines are deleted and restated over RuntimeReachable; each witness runs a trace with three accepted steps (the suite counts them)"
 
 - id: DEBT-witness-HP.4b
   source: CLAUDE.md#type-level-design-properties

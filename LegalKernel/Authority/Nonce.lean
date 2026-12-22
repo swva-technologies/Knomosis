@@ -41,10 +41,9 @@ but the kernel's `apply_admissible` would still refuse any action
 whose admissibility check fails — the worst case is a denial-of-
 service or a permitted action that should have been rejected (e.g.
 a re-applied action in a runtime that incorrectly skipped
-`advanceNonce`).  The §8.5 `replay_impossible` headline theorem
-(proved in `Authority/SignedAction.lean`) closes the loop: as long
-as `advanceNonce` was called after the last successful application,
-no replay is possible.
+`advanceNonce`).  `Runtime.nonce_never_reused` (proved in
+`Runtime/ReplayProtection.lean`) closes the loop: along every runtime
+trace, no `(signer, nonce)` pair is logged twice.
 -/
 
 import LegalKernel.Kernel
@@ -298,7 +297,7 @@ theorem advanceNonce_epochBudgets
 /-- After `advanceNonce a`, the next expected nonce for `a` is
     strictly greater than any nonce seen before — in particular,
     strictly greater than the nonce used in the just-applied action.
-    This is the algebraic core of `replay_impossible`. -/
+    This is the algebraic core of `Runtime.nonce_never_reused`. -/
 theorem expectsNonce_after_advance_gt_old
     (es : ExtendedState) (a : ActorId) :
     expectsNonce (advanceNonce es a) a > expectsNonce es a := by

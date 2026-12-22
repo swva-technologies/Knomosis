@@ -31,7 +31,7 @@ list, this structure:
 * `refundCap` (`--max-refund-per-action-eth` / `-bold`): the most one
   refund action may pay out on the leg.  Together with the gas-pool
   authority caps this bounds the pool's total outflow per admitted
-  action (`Bridge.pool_drain_bounded_with_refunds`).  `0` admits no
+  action (`Bridge.pool_drain_bounded_on_runtime_trace`).  `0` admits no
   refund at all, so enabling refunds needs an explicit cap.
 
 The defaults are refunds off, price `1` on both legs: the most a

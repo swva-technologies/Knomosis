@@ -391,7 +391,7 @@ def section_gas_pool() -> bool:
             ok = False
     print()
     print("The v1 worst case is the *proven* per-trace drain bound "
-          "(`pool_drain_bounded_by_action_count`: ≤ n·cap).  The v2 column is "
+          "(`pool_drain_bounded_on_runtime_trace`: ≤ n·cap).  The v2 column is "
           "`receiptVerifiedClaim_capped_and_backed` made numeric: each claim is "
           "additionally bounded by the real L1 wei cost, so the honour-system "
           "gap (the difference between the two columns) is removed.\n")

@@ -37,9 +37,9 @@ Phase status:
     `ExtendedState` extending kernel state with per-actor nonce
     ledger and key registry; the §8.5 `expectsNonce_strict_mono`
     lemma; the §8.2 five-condition `Admissible` predicate; the
-    single guarded `apply_admissible` entry point; and the headline
-    §8.5.2 `nonce_uniqueness` and `replay_impossible` theorems plus
-    the `replaceKey` authority-layer effect (WU 3.10).
+    single guarded `apply_admissible` entry point; and the
+    `replaceKey` authority-layer effect (WU 3.10).  Replay protection
+    is proved over runtime traces in `Runtime.ReplayProtection`.
   * Phase 4 prelude (positive incentives): added the
     `IsMonotonic` typeclass + `monotonic_of_conservative` auto-upgrade
     and the `MonotonicLawSet` structure (the type-level firewall for
@@ -126,8 +126,7 @@ Phase status:
     corresponding `apply_bridge_admissible_with` entry point
     via the `applyActionToBridgeState` helper, with
     pass-through preservation theorems
-    (`apply_admissible_with_preserves_bridge`) and a
-    `bridge_replay_impossible` lift via the
+    (`apply_admissible_with_preserves_bridge`) and the
     `BridgeAdmissibleWith.toAdmissibleWith` projection.
     Defines `totalDeposited` / `totalWithdrawn` quantity
     functionals plus per-action accounting deltas covering
@@ -240,6 +239,7 @@ import LegalKernel.Runtime.GenesisKeySidecar
 import LegalKernel.Runtime.Decide
 import LegalKernel.Runtime.Step
 import LegalKernel.Runtime.Reachable
+import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.Snapshot
@@ -277,6 +277,7 @@ import LegalKernel.Bridge.PolicyTables
 -- balance cannot have decreased by more than `n × maxDrainPerActionEth`.
 import LegalKernel.Bridge.PoolDrainBound
 import LegalKernel.Bridge.RefundDrainBound
+import LegalKernel.Bridge.RuntimePoolDrain
 -- Workstream GP.8.5 (Track B v2) — the receipt-verified sequencer-
 -- reimbursement gate: an L1 gas-receipt witness binds the claimed
 -- amount to a real, verified L1 expenditure, so an admitted claim is

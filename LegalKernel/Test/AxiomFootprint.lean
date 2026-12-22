@@ -103,8 +103,6 @@ elab "#assert_canonical_axioms " id:ident : command => do
 
 /-! ## Authority: nonces, replay, compilation -/
 
-#assert_canonical_axioms LegalKernel.Authority.nonce_uniqueness
-#assert_canonical_axioms LegalKernel.Authority.replay_impossible
 #assert_canonical_axioms LegalKernel.Authority.apply_admissible_base
 
 /-! ## The C-3 amount ceiling -/

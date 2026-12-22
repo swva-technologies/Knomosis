@@ -332,10 +332,14 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | GP.7.2 | Gas-pool outflow capped | `Bridge.gasPoolPolicy_permits_transfer_iff` | `Bridge/GasPoolPolicy.lean` |
 | GP.11.6 | AMM reserve outflow restricted | `Bridge.ammReservePolicy_permits_iff` | `Bridge/AmmReservePolicy.lean` |
 | C-3 | Credits stay under the head's modulus, inductively | `FaultProof.balancesBounded_apply_impl` | `FaultProof/BoundsReachable.lean` |
+| C-3 | Trace-length bound on the 8-byte heads | `FaultProof.expectsNonce_le_of_reachableIn` | `FaultProof/BoundsReachable.lean` |
 | C-3 | CanonicalBounds.base_amt is discharged, not assumed | `FaultProof.canonicalBounds_base_amt_of_reachable` | `FaultProof/BoundsReachable.lean` |
+| Phase 3 | No signed action is logged twice | `Runtime.nonce_never_reused` | `Runtime/ReplayProtection.lean` |
+| E-C | No L1 deposit is credited twice | `Runtime.deposit_never_reapplied` | `Runtime/ReplayProtection.lean` |
 | CA | Chain bridge conservation | `Bridge.chain_conserves` | `Bridge/RuntimeAccounting.lean` |
 | CA | Chain bridge solvency | `Bridge.chain_solvent` | `Bridge/RuntimeAccounting.lean` |
 | CA | §7.6.4 escrow identity | `Bridge.chain_accounting_equation` | `Bridge/RuntimeAccounting.lean` |
+| GP.7.3 | Pool drain bounded along a runtime trace | `Bridge.pool_drain_bounded_on_runtime_trace` | `Bridge/RuntimePoolDrain.lean` |
 | E-D | SMT verifier completeness | `Bridge.verifyProof_complete` | `Bridge/WithdrawalRoot.lean` |
 | B-3 | Writing one cell leaves the rest | `FaultProof.getCellValue_setCell_ne` | `FaultProof/CellStore.lean` |
 | GP.11.8 | Mirror state committed to bridge | `FaultProof.bridgeState_commit_includes_mirrorState` | `FaultProof/Commit.lean` |
@@ -364,12 +368,7 @@ carried as debt in `docs/audits/register.yaml` until it has one:
 
 | Tier | Property | Headline theorem | File | Witness owed by |
 |------|----------|------------------|------|-----------------|
-| Phase 3 | Nonce uniqueness | `Authority.nonce_uniqueness` | `Authority/SignedAction.lean` | CB.5 |
-| Phase 3 | Replay impossible | `Authority.replay_impossible` | `Authority/SignedAction.lean` | CB.5 |
-| E-C | Deposit/withdraw replay impossible | `Bridge.deposit_replay_blocked_by_consumed` | `Bridge/Admissible.lean` | CB.5 |
-| C-3 | Trace-length bound on the 8-byte heads | `FaultProof.expectsNonce_le_of_reachableIn` | `FaultProof/BoundsReachable.lean` | CB.5 |
 | E-A | EIP-712 wrap injectivity | `Bridge.eip712Wrap_injective` | `Bridge/Eip712.lean` | HP.4b |
-| GP.7.3 | Per-resource pool drain bound | `Bridge.pool_drain_bounded_by_action_count_per_resource` | `Bridge/PoolDrainBound.lean` | CB.5 |
 | E-D | SMT verifier soundness | `Bridge.verifyProof_sound` | `Bridge/WithdrawalRoot.lean` | HP.4b |
 | SC.1 | SMT cell-proof soundness | `FaultProof.smtCellProof_sound_under_collision_free` | `FaultProof/Smt.lean` | HP.4b |
 | EI.8 | Concat-commit extensional equality (retired root) | `FaultProof.commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free` | `FaultProof/Commit.lean` | HP.4b |

@@ -109,14 +109,27 @@ The kernel's own guarantees hold under the assumptions above and do
 not depend on any operator: a transition whose precondition fails
 leaves the state unchanged (`impl_noop_if_not_pre`), invariants are
 preserved inductively (`invariant_preservation`), execution is
-deterministic, and a signed action cannot be replayed
-(`replay_impossible`).  Bridge accounting holds over every runtime trace
+deterministic, and no signed action or L1 deposit is applied twice along
+a runtime trace (`nonce_never_reused`, `deposit_never_reapplied`).  Bridge accounting holds over every runtime trace
 (`chain_conserves`, `chain_solvent`, `chain_accounting_equation`) under
 one deployment obligation, `BridgeBackedPolicy`: the policy table
 authorises no unbacked supply mover (mint, burn, reward, the bulk pair)
 on a bridged resource.  The `knomosis` binary's table meets it for ETH
 and BOLD by proof (`Bridge.binaryTable_bridgeBacked`); a deployment
 that ratifies any other table must show the same, and
-`decide (BridgeBackedPolicy bridged t)` checks it.  Out of scope: compromise of the host operating
+`decide (BridgeBackedPolicy bridged t)` checks it.
+
+No law binds an action's principal (a transfer's sender, a
+withdrawal's sender, a key replacement's actor, a reserve swap's user)
+to the key that signed it: that binding is the policy table's job.  The
+binary's table makes it for every signer without a row
+(`Bridge.binaryRule_allows`, `signerBinding`), and its rows bind their
+own signers, so a registered key moves only its own balance
+(`Bridge.binaryTable_agrees`).  A deployment that ratifies another
+table owes the same binding.  The gas pool's drain bound
+(`Bridge.pool_drain_bounded_on_runtime_trace`) holds under a second
+obligation, `PoolPricedPolicy`: every pool outflow a non-pool signer
+can cause is a priced budget top-up or refund.  The binary's table
+meets it by proof (`Bridge.binaryTable_poolPriced`).  Out of scope: compromise of the host operating
 system or hardware, a soundness bug in Lean's type checker, and
 liveness of the network that carries transactions to the sequencer.

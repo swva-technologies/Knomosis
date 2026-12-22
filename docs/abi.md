@@ -1367,7 +1367,7 @@ resource 0, BOLD at resource 1):
   * **Refund cap** (`--max-refund-per-action-eth/bold`, default 0): one
     refund pays out at most this much, which with the gas-pool authority
     caps bounds the pool's outflow per admitted action
-    (`Bridge.pool_drain_bounded_with_refunds`).
+    (`Bridge.pool_drain_bounded_on_runtime_trace`).
 
 The flags are threaded through every log-touching subcommand and the
 Rust host forwards them (`knomosis-host` accepts the same six flags).
@@ -1418,7 +1418,7 @@ clamped to the supplied per-action cap.  The pool key is held behind
 L1 gas spent on the leg since the last claim — it is **not** proven to
 equal real spend.  A malicious operator can claim up to the cap every
 epoch; this is bounded (per action by the cap, per trace by the GP.7.3
-`pool_drain_bounded_by_action_count`), and adds no trust beyond the
+`pool_drain_bounded_on_runtime_trace`), and adds no trust beyond the
 liveness trust already placed in the sequencer.
 
 **Provisioning.**  `gasPoolActor` is not budget-exempt (only
@@ -1606,7 +1606,7 @@ The recommended client policy on `Busy`:
      at 5 s).
   2. Re-submit the same `SignedAction` bytes.  The action's
      idempotency follows from the kernel's nonce gate
-     (`expectsNonce_strict_mono`, `nonce_uniqueness`) — duplicate
+     (`expectsNonce_strict_mono`, `nonce_never_reused`) — duplicate
      submissions of the same `(signer, nonce)` pair after a
      successful prior admission are rejected as
      `NotAdmissible`, not silently accepted.

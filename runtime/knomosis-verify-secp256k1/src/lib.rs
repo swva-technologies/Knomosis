@@ -61,8 +61,9 @@
 //!    `s > n / 2` are rejected.  This is the load-bearing
 //!    malleability defence: without it, an adversary can take any
 //!    valid signature and produce a second valid signature for
-//!    the same `(pk, msg)` pair, breaking the kernel's
-//!    `replay_impossible` precondition.
+//!    the same `(pk, msg)` pair: a second transaction for one
+//!    signed action, though the runtime still logs only one
+//!    (`nonce_never_reused`).
 //! 5. **Curve-point validation**: pubkey x-coordinates that do
 //!    not lie on the curve are rejected by
 //!    `VerifyingKey::from_sec1_bytes`.

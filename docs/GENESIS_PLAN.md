@@ -1647,9 +1647,12 @@ the `policy_table.json` cross-stack corpus.
 Every shipped deployment runs a table.  The `knomosis` binary and the
 `knomosis-replay` auditor admit against `Bridge.binaryTable gas amm`
 (rows for the gas-pool and AMM-reserve actors, and a default rule that
-refuses the unbacked supply movers and binds every signer's
-`reserveSwap`), which `binaryTable_agrees` proves equal to the
-hand-composed policy minus those movers; `knomosis policy-table`
+refuses the unbacked supply movers and binds every other signer to the
+principal of its transfer, withdrawal, key replacement and reserve swap,
+`signerBinding`), which `binaryTable_agrees` proves equal to the
+hand-composed policy minus those movers and plus that binding.  No law
+binds an action's principal to its signer, so without the binding any
+registered key could move another actor's balance; `knomosis policy-table`
 prints its encoding and hash.  The AMM-reserve setting is persisted next
 to the log (`<log>.ammreservecfg`) like the gas-pool config, so replay
 rebuilds the same genesis and table.  `DeploySepolia` takes the table as
@@ -1986,63 +1989,44 @@ operationally irrelevant.
 
 #### 8.5.2 Properties (Stated and Proved)
 
+The step-level facts are that the signer's expected nonce rises by one
+and no other actor's moves (`expectsNonce_strict_mono`,
+`Runtime.expectsNonce_apply_bridge`).  The guarantees are stated over
+what the runtime logs, along any trace from any replay point
+(`Runtime/ReplayProtection.lean`, remediation plan CB.5):
+
 ```lean
-/-- Two distinct signed actions by the same signer cannot both be
-    admissible at the same `ExtendedState`. -/
-theorem nonce_uniqueness
-    (P : AuthorityPolicy) (es : ExtendedState)
-    (st₁ st₂ : SignedAction)
-    (h₁ : Admissible P es st₁)
-    (h₂ : Admissible P es st₂)
-    (hsame : st₁.signer = st₂.signer) :
-    st₁.nonce = st₂.nonce := by
-  have h_n₁ := h₁.2.1   -- nonce condition for st₁
-  have h_n₂ := h₂.2.1   -- nonce condition for st₂
-  rw [hsame] at h_n₁
-  exact h_n₁.trans h_n₂.symm
+/-- No `(signer, nonce)` pair is logged twice. -/
+theorem nonce_never_reused (cfg : RuntimeConfig) (p : ReplayPoint)
+    (log : List SignedAction) :
+    ((runtimeFoldLogged cfg p log).map fun st => (st.signer, st.nonce)).Nodup
 
-/-- The next expected nonce is strictly increasing per actor. -/
-theorem expectsNonce_strict_mono
-    (es : ExtendedState) (a : ActorId) :
-    expectsNonce (advanceNonce es a) a = expectsNonce es a + 1 := by
-  unfold expectsNonce advanceNonce
-  -- Follows from `RBMap.find?_insert_self` (Section 8.3 lemma WU 1.1).
-  sorry
-
-/-- A successfully applied signed action cannot be admissible again. -/
-theorem replay_impossible
-    (P : AuthorityPolicy) (es es' : ExtendedState)
-    (st : SignedAction)
-    (h : Admissible P es st)
-    (h_apply : apply_admissible P es st h = es') :
-    ¬ Admissible P es' st := by
-  intro h'
-  -- After application, expectsNonce es' st.signer = st.nonce + 1.
-  -- For h' to hold, we'd need st.nonce = expectsNonce es' st.signer,
-  -- which means st.nonce = st.nonce + 1, contradiction.
-  have h_expect : expectsNonce es' st.signer = st.nonce + 1 := by
-    rw [← h_apply]; unfold apply_admissible
-    exact expectsNonce_strict_mono _ _
-  have h_eq : st.nonce = expectsNonce es' st.signer := h'.2.1
-  have : st.nonce = st.nonce + 1 := h_eq.trans h_expect
-  exact absurd this (Nat.ne_of_lt (Nat.lt_succ_self _))
+/-- No L1 deposit id is credited twice, nor one already consumed at
+    the start of the trace. -/
+theorem deposit_never_reapplied (cfg : RuntimeConfig) (p : ReplayPoint)
+    (log : List SignedAction) :
+    ((runtimeFoldLogged cfg p log).filterMap SignedAction.depositId?).Nodup ∧
+      ∀ d ∈ (runtimeFoldLogged cfg p log).filterMap SignedAction.depositId?,
+        p.state.bridge.consumed.contains d = false
 ```
 
-`replay_impossible` is the headline theorem. It says the kernel
-mechanically refuses to apply the same signed action twice — there is
-no scenario, no race, and no pathological log replay in which this
-guarantee fails.
+`nonce_never_reused` is the headline theorem.  It says the runtime
+refuses to apply the same signed action twice: a replay is rejected at
+submission and never reaches the log, on any trace, from any starting
+point.  The second conjunct of `deposit_never_reapplied` is what lets
+the statement compose across appended logs.
 
 #### 8.5.3 Attack-by-Attack Analysis
 
 | Attack                                                         | Defence                                                  | Theorem                                  |
 |----------------------------------------------------------------|----------------------------------------------------------|------------------------------------------|
-| Verbatim re-submission of an old signed action                 | `expectsNonce` has advanced; condition 4 fails           | `replay_impossible`                      |
+| Verbatim re-submission of an old signed action                 | `expectsNonce` has advanced; condition 4 fails           | `nonce_never_reused`                     |
 | Re-submission with the same nonce on a forked replica          | The forked replica's `expectsNonce` is also advanced     | Determinism (Section 5.1)                |
 | Nonce-skip (signer attempts `nonce + 2` directly)              | Condition 4 fails: `nonce ≠ expectsNonce`                | by definition of `Admissible`            |
-| Sign-and-front-run by an attacker holding a stolen valid msg   | The attacker can submit it once if the original signer never did; replay impossible thereafter | `replay_impossible`                  |
+| Sign-and-front-run by an attacker holding a stolen valid msg   | The attacker can submit it once if the original signer never did; replay impossible thereafter | `nonce_never_reused`                 |
 | Cross-deployment replay (action signed for deployment A submitted to B) | The `canonicalEncode` of a `SignedAction` includes a deployment-id field (Section 8.8); signature does not verify on B | by construction of canonical encoding |
 | Cross-actor replay (Eve submits Alice's signed action with Eve's signer ID) | Signature does not verify under Eve's registered key | EUF-CMA assumption                       |
+| Cross-principal theft (Eve signs, with her own key, a transfer or withdrawal from Alice's balance, or Alice's key replacement) | No law binds the principal to the signer; the policy table does: the binary's table admits these only when the signer is the principal (`signerBinding`) | `Bridge.binaryTable_agrees` (deployment obligation) |
 | Compromised-signer floodgate (Eve steals Alice's key and runs nonces forward) | Kernel cannot prevent this; rotation via `replaceKey` (Section 8.2) and revocation are the mitigations | n/a (deployment policy)                  |
 
 #### 8.5.4 Time as a Context Variable
@@ -3238,8 +3222,8 @@ admissibility conditions discharged before any state change.
 | 3.4 | `Verify` interface + uninterpreted-function discipline         | 0.5 | 3.3       |
 | 3.5 | `NonceState`, `expectsNonce`, `advanceNonce` + lemmas          | 1.0 | 1.1       |
 | 3.6 | `SignedAction` + `Admissible` predicate                        | 1.0 | 3.4, 3.5  |
-| 3.7 | `apply_admissible` + `nonce_uniqueness`                        | 1.0 | 3.6       |
-| 3.8 | `replay_impossible` theorem                                    | 1.0 | 3.7       |
+| 3.7 | `apply_admissible`                                             | 1.0 | 3.6       |
+| 3.8 | replay-protection theorem                                      | 1.0 | 3.7       |
 | 3.9 | Ed25519 adaptor (in Rust runtime layer; see Phase 5)           | 1.0 | 3.4       |
 | 3.10| `replaceKey` action + key-rotation test                        | 1.0 | 3.6       |
 
@@ -3275,12 +3259,14 @@ admissibility conditions discharged before any state change.
 - Acceptance: builds; spot-checks the five conditions individually.
 
 **WU 3.7 — `apply_admissible`.**
-- The entry point. Proves `nonce_uniqueness`.
+- The entry point.
 - Acceptance: function defined; theorem proved; round-trip test in
   `Test/Authority.lean` passes.
 
-**WU 3.8 — `replay_impossible`.**
-- The replay-protection headline theorem.
+**WU 3.8 — replay protection.**
+- The replay-protection headline theorem, now
+  `Runtime.nonce_never_reused` over runtime traces (remediation CB.5;
+  the step-level `replay_impossible` it replaced is deleted).
 - Acceptance: theorem proved; explicit replay scenario in test
   rejected.
 
@@ -3310,7 +3296,7 @@ admissibility conditions discharged before any state change.
 ```
 
 **Phase 3 exit criteria.** A signed-and-authorised transfer can be
-applied exactly once; replay rejected by `replay_impossible`; key
+applied exactly once; replay rejected (`nonce_never_reused`); key
 rotation tested end-to-end.
 
 **Phase 3 status: complete.**  Work units 3.1 – 3.10 are closed:
@@ -6071,8 +6057,8 @@ to the relevant theorems.
     negligible probability.  *Realised by:* the `Verify` opaque
     in `Authority/Crypto.lean`, linked at runtime to
     `runtime/knomosis-verify-secp256k1` (RH-A.1).  *Consumes:*
-    `replay_impossible`, `nonce_uniqueness`,
-    `eip712Wrap_injective`, `bridge_replay_impossible`.  *L1
+    `nonce_never_reused`, `deposit_never_reapplied`,
+    `eip712Wrap_injective`.  *L1
     mirror:* OpenZeppelin's `ECDSA.recover` enforces the same
     EUF-CMA hypothesis plus EIP-2 / BIP-62 low-s
     canonicalisation; Workstream RH-A.1's audited Rust verifier
@@ -6915,38 +6901,32 @@ into the deployment policy at genesis), which additionally binds
 `sender = gasPoolActor`, forbids the off-leg / meta-action surface a
 `LocalPolicy` cannot, and keeps the policy in force across a trace.
 
-The *per-epoch* drain bound is the inductive promotion of those
-per-action caps, proven in `LegalKernel/Bridge/PoolDrainBound.lean`
-(GP.7.3).  `PoolBoundedTrace` models a contiguous trace of `n` admitted
-`SignedAction`s respecting the gas-pool discipline (each step is either
-a `gasPoolActor`-signed action authorised by `gasPoolAuthorityPolicy`,
-or a non-pool step that does not decrease the pool's balance — the
-deployment's `sender = signer` obligation, discharged for the dominant
-transfer case by `transfer_other_sender_pool_nondecreasing`).  The
-headline `pool_drain_bounded_by_action_count` then proves
+The *per-trace* drain bound is the inductive promotion of those
+per-action caps, proven along runtime traces in
+`LegalKernel/Bridge/RuntimePoolDrain.lean` (GP.7.3, restated by
+remediation CB.5).  The headline `pool_drain_bounded_on_runtime_trace`
+proves, for every `RuntimeReachable cfg p q`,
 
 ```
-getBalance es'.base 0 gasPoolActor + n · maxDrainPerActionEth
-  ≥ getBalance es0.base 0 gasPoolActor,
+getBalance p.state.base rLeg gasPoolActor
+  ≤ getBalance q.state.base rLeg gasPoolActor
+      + (q.idx - p.idx) · pricedDrainCap mEth mBold cfg.pricing rLeg,
 ```
 
-i.e. the gas-pool ETH-leg balance cannot have decreased by more than
-`n × maxDrainPerActionEth` across the trace.  `pool_balance_lower_bound_via_trace`
-restates this as a floor on the surviving balance, and
-`pool_cannot_drain_when_cap_zero` gives the boundary: a zero ETH cap
-forbids every ETH-leg drain.
-
-The bound is in fact proven **per-resource**
-(`pool_drain_bounded_by_action_count_per_resource`, cap `legCap mEth
-mBold rLeg`), with the ETH and BOLD legs as specialisations and the two
-legs shown to be independent accounting domains
-(`per_resource_pool_independence`) — delivering the GP.7.5 core.  The
-non-pool-signer obligation is discharged exhaustively over every
-`Action` constructor (`pool_nondecreasing_of_does_not_debit`), the
-literal executable fold ships as `applyTrace` (with
-`applyTrace_drain_bounded_per_resource`), and the per-step bounds lift
-onto the budget-gated production runtime entry
-(`pool_signed_step_drain_le_budget`).  All theorems depend only on
+i.e. per resource leg, the pool loses at most the priced cap (the
+transfer cap plus the per-action refund cap on the refund leg) per
+logged step, refunds included.  It takes two policy hypotheses: every
+action the pool may sign is within the GP.7.2 discipline
+(`gasPoolActorAuthorized`), and every pool outflow another signer can
+cause is a priced budget top-up or refund (`PoolPricedPolicy`).  The
+binary's table meets both by proof (`binaryTable_pool_authorized`,
+`binaryTable_poolPriced`); a table that lets a non-pool signer move the
+pool's balance fails `PoolPricedPolicy`, and the suite shows such a
+trace draining past the bound.  The per-step facts stay in
+`PoolDrainBound.lean` and `RefundDrainBound.lean`
+(`pool_signed_step_drain_le_budget`, `priced_step_drain_le`), and the
+legs are independent accounting domains
+(`per_resource_pool_independence`).  All theorems depend only on
 `propext`, `Classical.choice`, `Quot.sound`; no new opaque, no new
 axiom, no kernel-TCB delta.
 
@@ -7784,15 +7764,17 @@ section reference.
 | `transfer_conserves`                | 8.1     | transfer preserves `TotalSupply`                          | WU 2.2 + WU 2.3       |
 | `transfer_does_not_touch_other_resources` | 4.11.2 | transfer in `r` does not affect `r' ≠ r`              | WU 1.5 dependency     |
 | `total_supply_global`               | 5.3     | conservation across all reachable states                  | WU 2.8                |
-| `nonce_uniqueness`                  | 8.5.2   | two admissible actions by same signer have same nonce     | WU 3.7                |
 | `expectsNonce_strict_mono`          | 8.5.2   | `expectsNonce` strictly increases on application          | WU 3.5                |
-| `replay_impossible`                 | 8.5.2   | applied signed action cannot be admissible again          | WU 3.8                |
+| `nonce_never_reused`                | 8.5.2   | no `(signer, nonce)` pair is logged twice on a runtime trace | proved (CB.5)      |
+| `deposit_never_reapplied`           | 8.5.2   | no L1 deposit id is credited twice on a runtime trace     | proved (CB.5)         |
 | `runtimeStep_base_eq_apply_certified` | 8.7   | a runtime step's base state is `apply_certified` of its certificate | proved (KR.1, KR.3) |
 | `admissibleReachable_of_runtimeReachable` | 8.7 | every runtime trace has an admissible shadow agreeing off the budget fields | proved (KR.4) |
 | `balancesBounded_of_runtimeReachable` | 8.7   | every balance the runtime reaches stays under the amount head | proved (KR.5) |
 | `chain_conserves`                   | 15D     | withdrawn + supply = deposited at every bridged resource, over every runtime trace under `BridgeBackedPolicy` | proved (CB.3) |
 | `chain_solvent`                     | 15D     | withdrawn ≤ deposited at every bridged resource after any log | proved (CB.4) |
 | `chain_accounting_equation`         | 15D     | deposited = withdrawn + escrow at every bridged resource after any log | proved (CB.4) |
+| `pool_drain_bounded_on_runtime_trace` | 15E   | the gas pool loses at most the priced cap per logged step, refunds included | proved (CB.5) |
+| `binaryTable_agrees`                | 8.5.3   | the binary's table admits a transfer, withdrawal, key replacement or swap only from its principal | proved (CB.5) |
 | `decode_encode_roundtrip`           | 8.8.6   | `decode (encode v) = .ok v`                               | WU 4.6                |
 | `encode_injective`                  | 8.8.6   | `encode v₁ = encode v₂ → v₁ = v₂`                         | WU 4.7                |
 | `RBMap.find?_insert_self`           | 8.3     | `(m.insert k v).find? k = some v`                         | WU 1.1                |

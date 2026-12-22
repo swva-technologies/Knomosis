@@ -8,63 +8,43 @@
 -/
 
 /-
-LegalKernel.Bridge.PoolDrainBound — Workstream GP.7.3 (+ GP.7.5 core).
+LegalKernel.Bridge.PoolDrainBound — Workstream GP.7.3 (+ GP.7.5 core):
+the per-step facts of the gas-pool drain bound.
 
-Proves the **per-epoch pool-drain bound** is a kernel invariant given
-the canonical gas-pool authority discipline (GP.7.2): across any
-contiguous trace of `n` admitted `SignedAction`s, the gas-pool actor's
-balance at a gas leg (`ResourceId 0` = ETH, `ResourceId 1` = BOLD)
-cannot have decreased by more than `n × legCap`.
+  * A step signed by `gasPoolActor` and authorised by the gas-pool
+    authority discipline (GP.7.2) lowers the pool's balance at a gas leg
+    (`ResourceId 0` = ETH, `ResourceId 1` = BOLD) by at most `legCap`
+    (`pool_signed_step_drain_le`), and the two legs are independent
+    accounting domains (`per_resource_pool_independence`).
+  * A step whose action satisfies the decidable
+    `Action.doesNotDebitPoolAt` does not lower the pool at all
+    (`pool_nondecreasing_of_does_not_debit`, discharged exhaustively over
+    every `Action` constructor).
+  * Both lift onto the budget-gated bridge entry the runtime executes
+    (`pool_signed_step_drain_le_budget`,
+    `pool_nondecreasing_of_does_not_debit_budget`).
 
-The bound is proven **per-resource** (`pool_drain_bounded_by_action_count_per_resource`),
-with the ETH and BOLD legs as specialisations, and the two legs are
-shown to be independent accounting domains
-(`per_resource_pool_independence`).
+`Bridge/RefundDrainBound.lean` adds the refund outflow, and
+`Bridge/RuntimePoolDrain.lean` folds the step bound over a runtime trace
+(`pool_drain_bounded_on_runtime_trace`, the GP.7.3 headline).
 
 ## Why the bound rests on the AuthorityPolicy, not the LocalPolicy
 
-The GP.7.2 audit established that the bare `LocalPolicy` (`gasPoolPolicy`)
-is insufficient on its own: it is *sender-blind* (cannot distinguish a
-pool-draining `transfer 0 gasPoolActor …` from a victim-draining one —
-the kernel `transfer` law debits the action's `sender`, not the signer)
-and subject to the *LP.7 meta-action exemption* (cannot keep itself in
-force across a trace).  GP.7.2 closed both holes with the complementary
-`gasPoolAuthorityPolicy` (intersected into the deployment policy at
-genesis, GP.7.4).  The drain bound's per-step controlling facts are
-therefore stated in terms of that authority discipline.
-
-## Two ways to drive a trace
-
-  * `PoolBoundedTrace` — the idiomatic inductive trace relation (the
-    type-safe analogue of `applyTrace … = some es'`, mirroring the
-    kernel's `Reachable`), carrying the two per-step facts.
-  * `applyTrace` — the literal executable `Option`-valued fold the plan
-    sketched.  `applyTrace_drain_bounded_per_resource` proves the bound
-    directly over it (and `applyTrace_yields_poolBoundedTrace` bridges
-    the two).
-
-## The external (non-pool-signer) obligation
-
-The plan's case "(a) not signed by `gasPoolActor` ⇒ no decrease" is the
-deployment's `sender = signer` discipline — NOT vacuous (under
-`AuthorityPolicy.unrestricted` an arbitrary actor could drain the pool).
-It is discharged *exhaustively* over every `Action` constructor by
-`pool_nondecreasing_of_does_not_debit`: the decidable predicate
-`Action.doesNotDebitPoolAt` captures exactly when a step cannot lower the
-pool's balance at a leg (credit-only / no-op actions always qualify;
-`topUp*` qualify when the signer is not the pool; `transfer` / `burn` /
-`withdraw` qualify when their source field is not the pool), and a
-non-pool signer's step discharges it automatically under a self-source
-deployment discipline.
+The bare `LocalPolicy` (`gasPoolPolicy`) is *sender-blind* (the kernel
+`transfer` law debits the action's `sender`, not the signer) and
+subject to the *LP.7 meta-action exemption*, so the per-step facts are
+stated in terms of the complementary `gasPoolAuthorityPolicy`.  For
+signers other than the pool, `doesNotDebitPoolAt` is the deployment's
+`sender = signer` discipline: under `AuthorityPolicy.unrestricted` an
+arbitrary actor could drain the pool, which is why the runtime bound
+assumes `PoolPricedPolicy`.
 
 ## A note on the arithmetic helpers
 
 `omega` cannot atomise `Amount`-typed (`= Nat`) terms — the same
 limitation `Laws.Transfer`'s `transfer_arithmetic` works around — so the
 linear algebra is discharged through small `Nat`-parameter helper lemmas
-applied to the `Amount`-valued balances.  The public bound theorems are
-stated in the plan's `≥` orientation (definitionally the `≤` form the
-proofs use).
+applied to the `Amount`-valued balances.
 
 This module is **not** part of the kernel TCB.
 -/
@@ -94,21 +74,6 @@ parameters and applied to the `Amount` balances at the call sites (the
 private theorem drain_eth_step_arith
     (bal amount cap : Nat) (h1 : amount ≤ bal) (h2 : amount ≤ cap) :
     bal ≤ bal - amount + cap := by omega
-
-/-- Compose a per-step drain with the running trace bound: from
-    `a ≤ b + x` and `b ≤ c + y` and `total = x + y`, conclude
-    `a ≤ c + total`.  The induction step of the trace bound, over
-    `Nat`. -/
-private theorem trace_drain_arith
-    (a b c x y total : Nat)
-    (h1 : a ≤ b + x) (h2 : b ≤ c + y) (h3 : total = x + y) :
-    a ≤ c + total := by omega
-
-/-- Restate an additive bound `a ≤ b + c` as the floored lower bound
-    `a − c ≤ b`.  Turns the drain bound into a surviving-balance floor,
-    over `Nat`. -/
-private theorem lower_bound_drain_arith
-    (a b c : Nat) (h : a ≤ b + c) : a - c ≤ b := by omega
 
 /-! ## Per-leg cap selector -/
 
@@ -396,14 +361,10 @@ def Action.doesNotDebitPoolAt (rLeg : ResourceId) (signer : ActorId) : Action �
   -- `poolActor = gasPoolActor`).  It misses the pool's `rLeg` slot
   -- exactly when the resource differs OR the named pool actor is not
   -- `gasPoolActor`.  A pool-DEBITING refund (`gr = rLeg ∧ pa =
-  -- gasPoolActor`) is therefore NOT `doesNotDebitPoolAt`, so it cannot
-  -- be a step of a `PoolBoundedTrace`: the GP.7.3 per-trace cap
-  -- (`n × maxDrainPerAction`) ranges over the SEQUENCER-claim outflow
-  -- discipline only.  The refund outflow is bounded SEPARATELY by the
-  -- GP.9.1 admission gate — per-action by pool solvency
-  -- (`getBalance gasPoolActor ≥ budgetUnits × weiPerBudgetUnit`) and
-  -- by the free-tier-excluding budget consume — so the two outflow
-  -- paths have independent bounds rather than a shared cap.
+  -- gasPoolActor`) is therefore NOT `doesNotDebitPoolAt`: its outflow
+  -- is bounded by the CB.6 per-action refund cap instead
+  -- (`refund_step_drain_le_cap`), and `Action.poolOutflowPricedAt`
+  -- admits it alongside the actions that do not debit the pool.
   | .claimBudgetRefund gr _ _ pa    => gr ≠ rLeg ∨ pa ≠ gasPoolActor
   -- GP.11.10: a reclaim debits its `reserveActor` field at `r` (the
   -- exact sweep).  It misses the pool's `rLeg` slot exactly when the
@@ -646,45 +607,6 @@ theorem pool_nondecreasing_of_does_not_debit
   | faultProofChallenge a b c e => intro _; exact Nat.le_refl _
   | faultProofResolution a b c e => intro _; exact Nat.le_refl _
 
-/-- **External transfers do not drain the pool** (corollary of the
-    exhaustive discharge, at the ETH leg).  An admitted `transfer` with
-    `sender ≠ gasPoolActor` leaves the pool's resource-0 balance
-    non-decreasing — the dominant honest external action shape. -/
-theorem transfer_other_sender_pool_nondecreasing
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction)
-    (h : AdmissibleWith verify P d es st)
-    (r : ResourceId) (sender receiver : ActorId) (amount : Amount)
-    (hst : st.action = .transfer r sender receiver amount)
-    (hsender : sender ≠ gasPoolActor) :
-    getBalance es.base 0 gasPoolActor ≤
-      getBalance (apply_admissible_with verify P d es st h).base 0 gasPoolActor := by
-  apply pool_nondecreasing_of_does_not_debit verify P d es st 0 h
-  rw [hst]; exact Or.inr hsender
-
-/-! ## The combined per-step bound -/
-
-/-- **Per-step drain bound (combined, any leg).**  A single admitted step
-    decreases `gasPoolActor`'s balance at leg `rLeg` by at most
-    `legCap mEth mBold rLeg`, given the two controlling facts. -/
-theorem pool_step_drain_le
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (mEth mBold : Amount) (rLeg : ResourceId)
-    (h : AdmissibleWith verify P d es st)
-    (hpool : st.signer = gasPoolActor →
-        gasPoolActorAuthorized mEth mBold gasPoolActor st.action)
-    (hext : st.signer ≠ gasPoolActor →
-        getBalance es.base rLeg gasPoolActor ≤
-          getBalance (apply_admissible_with verify P d es st h).base rLeg gasPoolActor) :
-    getBalance es.base rLeg gasPoolActor ≤
-      getBalance (apply_admissible_with verify P d es st h).base rLeg gasPoolActor
-        + legCap mEth mBold rLeg := by
-  by_cases hs : st.signer = gasPoolActor
-  · exact pool_signed_step_drain_le verify P d es st mEth mBold rLeg h hs (hpool hs)
-  · exact Nat.le_trans (hext hs) (Nat.le_add_right _ _)
-
 /-! ## Lift onto the literal production runtime entry
 
 The per-step facts above are stated over `apply_admissible_with` — the
@@ -747,265 +669,6 @@ theorem pool_nondecreasing_of_does_not_debit_budget
     getBalance es.base rLeg gasPoolActor ≤ getBalance es'.base rLeg gasPoolActor := by
   rw [apply_bridge_admissible_with_budget_base_eq_apply verify P d es st idx h hsuc]
   exact pool_nondecreasing_of_does_not_debit verify P d es st rLeg h.toAdmissibleWith hsafe
-
-/-! ## The gas-pool admitted-step trace (inductive form)
-
-`PoolBoundedTrace … rLeg …` is the type-safe analogue of the plan's
-`applyTrace es trace = some es'`: an inductive relation closing `es0`
-under a contiguous sequence of admitted steps respecting the gas-pool
-discipline at leg `rLeg`, indexed by the trace length. -/
-
-/-- A trace of `n` admitted `SignedAction`s from `es0`, each respecting
-    the gas-pool drain discipline at leg `rLeg`. -/
-inductive PoolBoundedTrace (mEth mBold : Amount) (rLeg : ResourceId)
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState) :
-    Nat → ExtendedState → Prop where
-  /-- The empty trace: `es0` reaches itself in zero steps. -/
-  | refl : PoolBoundedTrace mEth mBold rLeg verify P d es0 0 es0
-  /-- Extend a length-`n` trace by one admitted step respecting the
-      discipline: a `gasPoolActor`-signed step is authorised by
-      `gasPoolActorAuthorized`; a non-pool step does not decrease the
-      pool's leg-`rLeg` balance (the deployment's sender discipline). -/
-  | step {n : Nat} {es : ExtendedState} (st : SignedAction)
-      (hprev : PoolBoundedTrace mEth mBold rLeg verify P d es0 n es)
-      (hadm : AdmissibleWith verify P d es st)
-      (hpool : st.signer = gasPoolActor →
-          gasPoolActorAuthorized mEth mBold gasPoolActor st.action)
-      (hext : st.signer ≠ gasPoolActor →
-          getBalance es.base rLeg gasPoolActor ≤
-            getBalance (apply_admissible_with verify P d es st hadm).base rLeg gasPoolActor) :
-      PoolBoundedTrace mEth mBold rLeg verify P d es0 (n + 1)
-        (apply_admissible_with verify P d es st hadm)
-
-/-- **Prepend a first step to a trace.**  If a single admitted step from
-    `es0` respects the discipline, it can be glued to the FRONT of a
-    trace starting at the post-step state.  (The `step` constructor
-    extends at the END; this is the dual, proven by induction on the
-    tail trace.)  Used to bridge the left-folding `applyTrace` to the
-    inductive relation. -/
-theorem PoolBoundedTrace.headStep
-    {mEth mBold : Amount} {rLeg : ResourceId}
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray} (es0 : ExtendedState) (st : SignedAction)
-    (hadm : AdmissibleWith verify P d es0 st)
-    (hpool : st.signer = gasPoolActor →
-        gasPoolActorAuthorized mEth mBold gasPoolActor st.action)
-    (hext : st.signer ≠ gasPoolActor →
-        getBalance es0.base rLeg gasPoolActor ≤
-          getBalance (apply_admissible_with verify P d es0 st hadm).base rLeg gasPoolActor)
-    {n : Nat} {es' : ExtendedState}
-    (hrest : PoolBoundedTrace mEth mBold rLeg verify P d
-      (apply_admissible_with verify P d es0 st hadm) n es') :
-    PoolBoundedTrace mEth mBold rLeg verify P d es0 (n + 1) es' := by
-  induction hrest with
-  | refl => exact PoolBoundedTrace.step st PoolBoundedTrace.refl hadm hpool hext
-  | step st' _hprev' hadm' hpool' hext' ih =>
-      exact PoolBoundedTrace.step st' ih hadm' hpool' hext'
-
-/-! ## The headline drain bound and its corollaries (per-resource) -/
-
-/-- **GP.7.3 / GP.7.5 headline: the per-resource pool drain bound.**
-    Across any contiguous trace of `n` admitted `SignedAction`s
-    respecting the gas-pool discipline at leg `rLeg`, `gasPoolActor`'s
-    leg-`rLeg` balance cannot have decreased by more than
-    `n × legCap mEth mBold rLeg` (the ETH cap on resource `0`, the BOLD
-    cap on resource `1`). -/
-@[headline_owed "GP.7.3" "Per-resource pool drain bound" "CB.5"]
-theorem pool_drain_bounded_by_action_count_per_resource
-    (mEth mBold : Amount) (rLeg : ResourceId)
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState)
-    (n : Nat) (es' : ExtendedState)
-    (h : PoolBoundedTrace mEth mBold rLeg verify P d es0 n es') :
-    getBalance es'.base rLeg gasPoolActor + n * legCap mEth mBold rLeg ≥
-      getBalance es0.base rLeg gasPoolActor := by
-  show getBalance es0.base rLeg gasPoolActor ≤
-    getBalance es'.base rLeg gasPoolActor + n * legCap mEth mBold rLeg
-  induction h with
-  | refl => simp
-  | step st _hprev hadm hpool hext ih =>
-      rename_i n es
-      have hstep := pool_step_drain_le _ P d es st mEth mBold rLeg hadm hpool hext
-      exact trace_drain_arith _ _ _ (n * legCap mEth mBold rLeg) (legCap mEth mBold rLeg)
-        ((n + 1) * legCap mEth mBold rLeg) ih hstep (Nat.succ_mul n (legCap mEth mBold rLeg))
-
-/-- **GP.7.3 ETH-leg headline.**  The `rLeg = 0` specialisation: the
-    gas-pool ETH balance cannot fall by more than `n × mEth`. -/
-theorem pool_drain_bounded_by_action_count
-    (mEth mBold : Amount)
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState)
-    (n : Nat) (es' : ExtendedState)
-    (h : PoolBoundedTrace mEth mBold 0 verify P d es0 n es') :
-    getBalance es'.base 0 gasPoolActor + n * mEth ≥
-      getBalance es0.base 0 gasPoolActor := by
-  have hb := pool_drain_bounded_by_action_count_per_resource mEth mBold 0 verify P d es0 n es' h
-  simpa using hb
-
-/-- **GP.7.5 BOLD-leg headline.**  The `rLeg = 1` specialisation: the
-    gas-pool BOLD balance cannot fall by more than `n × mBold`. -/
-theorem pool_drain_bounded_by_action_count_bold
-    (mEth mBold : Amount)
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState)
-    (n : Nat) (es' : ExtendedState)
-    (h : PoolBoundedTrace mEth mBold 1 verify P d es0 n es') :
-    getBalance es'.base 1 gasPoolActor + n * mBold ≥
-      getBalance es0.base 1 gasPoolActor := by
-  have hb := pool_drain_bounded_by_action_count_per_resource mEth mBold 1 verify P d es0 n es' h
-  simpa using hb
-
-/-- **Surviving-balance floor (per-resource).**  After the trace, the
-    pool's leg-`rLeg` balance is at least its starting balance minus
-    `n × legCap` (`Nat` subtraction floors at `0`). -/
-theorem pool_balance_lower_bound_via_trace_per_resource
-    (mEth mBold : Amount) (rLeg : ResourceId)
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState)
-    (n : Nat) (es' : ExtendedState)
-    (h : PoolBoundedTrace mEth mBold rLeg verify P d es0 n es') :
-    getBalance es'.base rLeg gasPoolActor ≥
-      getBalance es0.base rLeg gasPoolActor - n * legCap mEth mBold rLeg := by
-  show getBalance es0.base rLeg gasPoolActor - n * legCap mEth mBold rLeg ≤
-    getBalance es'.base rLeg gasPoolActor
-  have hb := pool_drain_bounded_by_action_count_per_resource mEth mBold rLeg verify P d es0 n es' h
-  exact lower_bound_drain_arith _ _ _ hb
-
-/-- **Surviving-balance floor (ETH leg).**  The `rLeg = 0` specialisation
-    of `pool_balance_lower_bound_via_trace_per_resource`. -/
-theorem pool_balance_lower_bound_via_trace
-    (mEth mBold : Amount)
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState)
-    (n : Nat) (es' : ExtendedState)
-    (h : PoolBoundedTrace mEth mBold 0 verify P d es0 n es') :
-    getBalance es'.base 0 gasPoolActor ≥
-      getBalance es0.base 0 gasPoolActor - n * mEth := by
-  have hb := pool_balance_lower_bound_via_trace_per_resource mEth mBold 0 verify P d es0 n es' h
-  simpa using hb
-
-/-- **Zero-cap boundary (ETH leg).**  With `maxDrainPerActionEth = 0`,
-    the gas-pool ETH balance is non-decreasing across any admitted trace
-    — the degenerate cap forbids every ETH-leg drain. -/
-theorem pool_cannot_drain_when_cap_zero
-    (mBold : Amount)
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es0 : ExtendedState)
-    (n : Nat) (es' : ExtendedState)
-    (h : PoolBoundedTrace 0 mBold 0 verify P d es0 n es') :
-    getBalance es'.base 0 gasPoolActor ≥ getBalance es0.base 0 gasPoolActor := by
-  show getBalance es0.base 0 gasPoolActor ≤ getBalance es'.base 0 gasPoolActor
-  have hb := pool_drain_bounded_by_action_count 0 mBold verify P d es0 n es' h
-  rw [Nat.mul_zero, Nat.add_zero] at hb
-  exact hb
-
-/-! ## Connector: the genesis-wiring policy discharges the pool-signed fact -/
-
-/-- Under the genesis-wiring policy `P₀.intersect (gasPoolAuthorityPolicy
-    mEth mBold)`, an admitted `gasPoolActor`-signed step is authorised by
-    `gasPoolActorAuthorized` — discharging the drain bound's `hpool`
-    hypothesis from the deployment policy itself. -/
-theorem gasPoolActorAuthorized_of_admissible_intersect
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P₀ : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (mEth mBold : Amount)
-    (h : AdmissibleWith verify (P₀.intersect (gasPoolAuthorityPolicy mEth mBold)) d es st)
-    (hs : st.signer = gasPoolActor) :
-    gasPoolActorAuthorized mEth mBold gasPoolActor st.action := by
-  obtain ⟨_, hg⟩ := h.1
-  rw [hs] at hg
-  exact hg
-
-/-! ## The executable trace fold (`applyTrace`)
-
-The literal `Option`-valued fold the plan sketched.  Each step checks
-admissibility (`AdmissibleWith` is decidable + computable via
-`Authority.instDecidableAdmissibleWith`) and applies; a single
-inadmissible step aborts the whole trace with `none`.
-`applyTrace_drain_bounded_per_resource` proves the drain bound directly
-over it, and `applyTrace_yields_poolBoundedTrace` bridges it to the
-inductive relation. -/
-
-/-- Fold a list of signed actions through the admission gate from `es`,
-    aborting with `none` on the first inadmissible action. -/
-def applyTrace (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) :
-    ExtendedState → List SignedAction → Option ExtendedState
-  | es, []        => some es
-  | es, st :: rest =>
-      if h : AdmissibleWith verify P d es st then
-        applyTrace verify P d (apply_admissible_with verify P d es st h) rest
-      else
-        none
-
-/-- **GP.7.3 drain bound over the executable fold.**  Given the
-    deployment's pool-control (`hpool`) and sender-discipline (`hext`)
-    guarantees, a successful `applyTrace` over `trace` satisfies the
-    leg-`rLeg` drain bound: the pool's balance cannot have fallen by more
-    than `trace.length × legCap`.  Proven directly by induction on the
-    trace (no detour through the relation). -/
-theorem applyTrace_drain_bounded_per_resource
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (mEth mBold : Amount) (rLeg : ResourceId)
-    (hpool : ∀ (es : ExtendedState) (st : SignedAction),
-        AdmissibleWith verify P d es st → st.signer = gasPoolActor →
-        gasPoolActorAuthorized mEth mBold gasPoolActor st.action)
-    (hext : ∀ (es : ExtendedState) (st : SignedAction) (h : AdmissibleWith verify P d es st),
-        st.signer ≠ gasPoolActor →
-        getBalance es.base rLeg gasPoolActor ≤
-          getBalance (apply_admissible_with verify P d es st h).base rLeg gasPoolActor)
-    (es0 es' : ExtendedState) (trace : List SignedAction)
-    (htr : applyTrace verify P d es0 trace = some es') :
-    getBalance es'.base rLeg gasPoolActor + trace.length * legCap mEth mBold rLeg ≥
-      getBalance es0.base rLeg gasPoolActor := by
-  show getBalance es0.base rLeg gasPoolActor ≤
-    getBalance es'.base rLeg gasPoolActor + trace.length * legCap mEth mBold rLeg
-  induction trace generalizing es0 with
-  | nil =>
-      simp only [applyTrace, Option.some.injEq] at htr
-      subst htr; simp
-  | cons st rest ih =>
-      simp only [applyTrace] at htr
-      split at htr
-      · rename_i hadm
-        have hstep := pool_step_drain_le verify P d es0 st mEth mBold rLeg hadm
-          (hpool es0 st hadm) (hext es0 st hadm)
-        have hih := ih (apply_admissible_with verify P d es0 st hadm) htr
-        simp only [List.length_cons]
-        exact trace_drain_arith _ _ _ (legCap mEth mBold rLeg) (rest.length * legCap mEth mBold rLeg)
-          ((rest.length + 1) * legCap mEth mBold rLeg) hstep hih
-          (by rw [Nat.succ_mul]; exact Nat.add_comm _ _)
-      · exact absurd htr (by simp)
-
-/-- **Bridge: a successful `applyTrace` yields a `PoolBoundedTrace`.**
-    Under the same controlling guarantees, the executable fold and the
-    inductive relation agree — the relation's `n` is `trace.length`. -/
-theorem applyTrace_yields_poolBoundedTrace
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (mEth mBold : Amount) (rLeg : ResourceId)
-    (hpool : ∀ (es : ExtendedState) (st : SignedAction),
-        AdmissibleWith verify P d es st → st.signer = gasPoolActor →
-        gasPoolActorAuthorized mEth mBold gasPoolActor st.action)
-    (hext : ∀ (es : ExtendedState) (st : SignedAction) (h : AdmissibleWith verify P d es st),
-        st.signer ≠ gasPoolActor →
-        getBalance es.base rLeg gasPoolActor ≤
-          getBalance (apply_admissible_with verify P d es st h).base rLeg gasPoolActor)
-    (es0 es' : ExtendedState) (trace : List SignedAction)
-    (htr : applyTrace verify P d es0 trace = some es') :
-    PoolBoundedTrace mEth mBold rLeg verify P d es0 trace.length es' := by
-  induction trace generalizing es0 with
-  | nil =>
-      simp only [applyTrace, Option.some.injEq] at htr
-      subst htr; exact PoolBoundedTrace.refl
-  | cons st rest ih =>
-      simp only [applyTrace] at htr
-      split at htr
-      · rename_i hadm
-        have hrest := ih (apply_admissible_with verify P d es0 st hadm) htr
-        simp only [List.length_cons]
-        exact PoolBoundedTrace.headStep es0 st hadm (hpool es0 st hadm) (hext es0 st hadm) hrest
-      · exact absurd htr (by simp)
 
 end Bridge
 end LegalKernel
