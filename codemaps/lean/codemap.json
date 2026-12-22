@@ -15,7 +15,7 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "1289bd9690cf33413e7a7584318a85c5754cbc754021aa8cdfd5105fe8562ac6"
+    "source_digest": "e6e4adad7c99b6cb0d014e1602f77483b9987b1a76f896f082b905f47d7bdbe9"
   },
   "summary": {
     "module_count": 390,
@@ -79608,7 +79608,7 @@
         {
           "kind": "def",
           "name": "policyTable",
-          "line": 1385,
+          "line": 1388,
           "called": [
             "GlobalFlags",
             "PolicyTable"
@@ -79617,7 +79617,7 @@
         {
           "kind": "def",
           "name": "policy",
-          "line": 1390,
+          "line": 1393,
           "called": [
             "AuthorityPolicy",
             "GlobalFlags"
@@ -79626,7 +79626,7 @@
         {
           "kind": "def",
           "name": "hasUnknownBudgetMode",
-          "line": 1395,
+          "line": 1398,
           "called": [
             "GlobalFlags"
           ]
@@ -79634,7 +79634,7 @@
         {
           "kind": "def",
           "name": "epochLengthValue",
-          "line": 1402,
+          "line": 1405,
           "called": [
             "GlobalFlags"
           ]
@@ -79642,7 +79642,7 @@
         {
           "kind": "def",
           "name": "pricingFlagsGiven",
-          "line": 1408,
+          "line": 1411,
           "called": [
             "GlobalFlags"
           ]
@@ -79650,7 +79650,7 @@
         {
           "kind": "def",
           "name": "pricing",
-          "line": 1415,
+          "line": 1418,
           "called": [
             "BudgetPricing",
             "GlobalFlags"
@@ -79659,7 +79659,7 @@
         {
           "kind": "def",
           "name": "recordNatFlag",
-          "line": 1429,
+          "line": 1432,
           "called": [
             "GlobalFlags"
           ]
@@ -79667,7 +79667,7 @@
         {
           "kind": "def",
           "name": "parseGlobalFlags",
-          "line": 1445,
+          "line": 1448,
           "called": [
             "GlobalFlags",
             "actionCost",
@@ -79680,19 +79680,19 @@
         {
           "kind": "def",
           "name": "warnIfNoDeploymentId",
-          "line": 1477,
+          "line": 1480,
           "called": []
         },
         {
           "kind": "def",
           "name": "logPathOf?",
-          "line": 1486,
+          "line": 1489,
           "called": []
         },
         {
           "kind": "def",
           "name": "main",
-          "line": 1500,
+          "line": 1503,
           "called": [
             "cfg",
             "cmdBootstrap",
