@@ -5160,32 +5160,17 @@ challenger globally" replaces "M-of-N adjudicators honest".
 
 The sequencer publishes a 32-byte `StateCommit` to L1 representing
 the canonical hash of the deployment's `ExtendedState`.  The Lean-
-side `LegalKernel.FaultProof.Commit.commitExtendedState` is the
+side `LegalKernel.FaultProof.commitExtendedState` is the
 reference function:
 
 ```
 commitExtendedState es = smtRoot over the state's CELLS
   -- LegalKernel.FaultProof.StateCells
-
-commitExtendedStateConcat es =                     -- retired
-  hashBytes (commitState es.base ++ commitNonceState es.nonces ++
-             commitKeyRegistry es.registry ++
-             commitLocalPolicies es.localPolicies ++
-             commitBridgeState es.bridge ++
-             commitEpochBudgets es.epochBudgets ++
-             commitBudgetPolicy es.budgetPolicy)
 ```
 
-The published root is the **cell root**.  The seven-component
-concatenation it replaced is retained as `commitExtendedStateConcat`
-with its theorems intact, because those theorems are true and worth
-keeping — but nothing publishes it any more, and the reason is
-structural, not aesthetic: see the sub-section below.
-
-Seven components was itself a correction — the H-1 widening had
-brought the per-actor epoch budgets and the budget policy inside
-the root while this section still said five, so a forged budget was
-bound by the commitment and the design document did not say so.
+The cells cover every sub-state, the per-actor epoch budgets and the
+budget policy included, so nothing a step reads or writes is outside the
+root.
 
 **Why the collision-resistance hypothesis is scoped to a pre-image
 list.**  The obvious form — `∀ b₁ b₂, h b₁ = h b₂ → b₁ = b₂` — is
@@ -5199,34 +5184,15 @@ hashes, which is exactly the strength each proof uses.  Satisfiability
 is exhibited rather than assumed (`collisionFreeOn_id`,
 `exists_uniformOutputSize_collisionFreeOn_of_ne`).
 
-Each per-sub-state commit is `hashBytes` of the canonical CBE
-encoding.  Under `Bridge.CollisionFreeOn` — collision-freeness
-scoped to the finite pre-image list each theorem actually hashes,
-because global injectivity of a 32-byte-output hash is refutable
-inside Lean and would make every theorem conditioned on it
-vacuous — top-level commit equality implies extensional state
-equality:
-
-  * `commitExtendedState_subcommits_bytes_eq_under_collision_free`
-    establishes per-sub-state CBE-bytes equality (theorem #220).
-  * `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
-    (Workstream EI, EI.8.b) lifts bytes-equality to extensional
-    `Std.TreeMap.Equiv` on every map-backed sub-state, packaged
-    as `ExtendedState.extEq`.  This is the form most downstream
-    consumers want, since two `ExtendedState`s that differ only
-    in RB-tree shape (a non-canonical insertion order versus the
-    canonical reconstruction) are extensionally equal but not
-    structurally equal.
-
 Workstream H originally chose a single-hash form over a Sparse
 Merkle Tree on the grounds that the SMT was a gas optimisation and
 the soundness arguments held under either representation.  **That
-reasoning was wrong.**  The representation is not interchangeable: a
+reasoning was wrong**, and the concatenation is deleted.  The representation is not interchangeable: a
 concatenation hash cannot be updated incrementally, so the L1 step
 VM — which holds the root and the proven cells, never the sub-state
 encodings — cannot recompute a post-root from a pre-root.
 
-The root has been swapped.  `commitExtendedState` is now the root of a
+`commitExtendedState` is the root of a
 path-compressed Merkle tree over the state's cells
 (`LegalKernel.FaultProof.StateCells`), which a post-root IS
 computable from.  The tree has one level per bit of the 256-bit hashed
@@ -5235,12 +5201,11 @@ its hash, so a path costs hashes only from the depth where its key
 diverges from every other: about log2 N of them.  A hash is 31 bytes of
 keccak256 and a kind byte (`1` leaf, `2` node), and the empty subtree is
 32 zero bytes, so no leaf is a node and neither is empty, by
-construction.  The guarantee above did not weaken across the
-swap: `smtRoot_perm_of_eq_under_collision_free` proves the
-new root injective and `commitExtendedState_determines_cells`
+construction.  `smtRoot_perm_of_eq_under_collision_free` proves the
+root injective and `commitExtendedStateWith_determines_cells`
 composes that with the cell enumeration, concluding that two states
 behind one root read identically through every cell.  That
-conclusion is behavioural rather than `extEq`, deliberately —
+conclusion is behavioural rather than equality of maps, deliberately —
 `State.Equiv` separates a resource present with an all-zero balance
 map from a resource absent entirely, and no cell read, hence no
 step, can tell those apart.
@@ -5880,15 +5845,10 @@ The map-backed sub-state encoder-injectivity proof chain
 (Encoder Injectivity) — see
 `docs/dev_history/encoder_injectivity_plan.md` for the per-sub-unit
 catalogue and `LegalKernel/Encoding/{StateInjective,
-LocalPolicyInjective, BridgeInjective}.lean` plus
-`LegalKernel/FaultProof/Commit.lean` for the shipped theorems.
+LocalPolicyInjective, BridgeInjective}.lean` for the theorems.
 
-The headline composition theorem
-`commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
-in `FaultProof/Commit.lean` lifts the existing bytes-equality
-theorem `commitExtendedState_subcommits_bytes_eq_under_collision_free`
-to extensional state equality (`ExtendedState.extEq`).  Per-
-sub-state injectivity lemmas:
+They say that a sub-state's canonical bytes determine its content.  The
+state root does not go through them: it commits to cells (§15B.1).
 
   * `BalanceMap.encode_injective` + `State.encode_injective` (EI.2)
   * `NonceState.encode_injective` (EI.3)
@@ -6036,8 +5996,8 @@ to the relevant theorems.
     `hashBytes` opaque in `Runtime/Hash.lean`, linked at runtime
     to `runtime/knomosis-hash-keccak256` (RH-A.2).  *Consumes:*
     every `*_under_collision_free` lemma (most notably
-    `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`,
-    `smtCellProof_sound_under_collision_free`,
+    `commitExtendedStateWith_determines_cells`,
+    `SmtMultiProof.opens_of_root`,
     `verifyProof_sound`, `eip712Wrap_injective`).  *L1 mirror:*
     the EVM `KECCAK256` opcode.
   * **TA-2.3 L1 finality.**  *Statement:* L1 blocks at depth

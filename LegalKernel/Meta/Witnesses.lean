@@ -16,7 +16,7 @@ import LegalKernel.Encoding.StateInjective
 import LegalKernel.Encoding.BridgeInjective
 import LegalKernel.Authority.SignedAction
 import LegalKernel.FaultProof.CellStore
-import LegalKernel.FaultProof.Commit
+import LegalKernel.FaultProof.CanonicalBounds
 import LegalKernel.FaultProof.Frontier
 import LegalKernel.FaultProof.MultiProof
 import LegalKernel.FaultProof.SmtProof
@@ -231,18 +231,6 @@ theorem bridgeState_encode_injective_witness :
     witness_type% Encoding.Bridge.BridgeState.encode_injective :=
   ⟨BridgeState.empty, BridgeState.empty, by witness_fill⟩
 
-/-- The genesis bridge state has the genesis mirror fields. -/
-@[witness_for bridgeState_mirror_genesis_suffix_const]
-theorem bridgeState_mirror_genesis_suffix_const_witness :
-    witness_type% bridgeState_mirror_genesis_suffix_const :=
-  ⟨BridgeState.empty, BridgeState.empty, by witness_fill⟩
-
-/-- Two genesis bridge states agree on the v1.2 fields. -/
-@[witness_for bridgeState_commit_extends_v1_2]
-theorem bridgeState_commit_extends_v1_2_witness :
-    witness_type% bridgeState_commit_extends_v1_2 :=
-  ⟨BridgeState.empty, BridgeState.empty, by witness_fill⟩
-
 /-- A one-withdrawal pending map under the identity hash. -/
 @[witness_for verifyProof_complete]
 theorem verifyProof_complete_witness : witness_type% verifyProof_complete :=
@@ -425,59 +413,30 @@ theorem pool_drain_bounded_on_runtime_trace_witness :
     Runtime.runtime_trace_reachable binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog,
     trivial⟩
 
-/-- The pool genesis fits every head: three keys, one balance, no
-    records. -/
+/-- Every field of the pool genesis fits its head. -/
 theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis where
-  base_outer_len := by decide
-  base_inner_len := by decide
   base_amt := by decide
-  base_inner_size := by decide
-  nonces_len := by decide
   nonces_val := by decide
-  registry_len := by decide
   registry_size := by decide
-  lp_len := by decide
-  lp_size := by decide
   lp_pol := by decide
-  bs_cons_len := by decide
   bs_cons_id := by decide
-  bs_cons_size := by decide
   bs_cons_rec := by decide
-  bs_pend_len := by decide
   bs_pend_id := by decide
-  bs_pend_size := by decide
   bs_pend_wd := by decide
   bs_nxt := by decide
   bs_tvlCap := by decide
   bs_totalLocked := by decide
-  eb_len := by decide
   eb_val := by decide
   bp_val := fun _ _ _ _ h => by cases h; decide
 
 /-- The pool genesis has room for a million actions. -/
 theorem witnessGenesisHeadRoom : Runtime.HeadRoom ⟨0, witnessGenesis⟩ 1000000 where
   index := by decide
-  resources := by decide
-  holders := fun r => by
-    have h : Runtime.holderCount witnessGenesis.base r ≤ 1 := by
-      unfold Runtime.holderCount witnessGenesis setBalance genesisState
-      simp only [Std.TreeMap.getElem?_insert]
-      split
-      · decide
-      · simp
-    show 9 + 42 * (Runtime.holderCount witnessGenesis.base r + 4 * 1000000) < 256 ^ 8
-    omega
-  nonces := by decide
   nonce := fun a => by
     show expectsNonce witnessGenesis a + 1000000 < 256 ^ 8
     have h : expectsNonce witnessGenesis a = 0 := by
       simp [expectsNonce, witnessGenesis, NonceState.empty]
     rw [h]; decide
-  registry := by decide
-  policies := by decide
-  consumed := by decide
-  pending := by decide
-  budgets := by decide
   epoch := fun _ _ _ _ h => by cases h; decide
 
 /-- The pool genesis along `poolWitnessLog`, whose fold logs at most its

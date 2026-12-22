@@ -11,7 +11,7 @@
 LegalKernel.FaultProof.BoundsReachable — the amount ceiling is a
 property of reachable states, not a standing assumption.
 
-`ExtendedState.CanonicalBounds` (`FaultProof/Commit.lean`) is carried
+`ExtendedState.CanonicalBounds` (`FaultProof/CanonicalBounds.lean`) is carried
 as a hypothesis by every commitment-injectivity and terminal-step
 theorem on this project, and until now **nothing established it** — a
 search for it in conclusion position returned empty.  That is the
@@ -34,15 +34,15 @@ over every action.  The runtime trace projects onto it
 
 **Scope.**  This module discharges `base_amt`.  The other fields need
 other arguments, and `Runtime/CanonicalReachable.lean`
-(`canonicalBounds_of_runtimeReachable`) assembles all 25:
+(`canonicalBounds_of_runtimeReachable`) assembles them all:
 
-* the map lengths, the nonce values (`nonces_val`) and the epoch half of
-  `eb_val` are bounded by *trace length*, not by any per-step conjunct.
-  Each step adds at most a few entries and advances a nonce by one, so
-  the bound holds for a trace the starting state has room for
+* the nonce values (`nonces_val`) and the epoch half of `eb_val` are
+  bounded by *trace length*, not by any per-step conjunct.  Each step
+  advances a nonce and the epoch by at most one, so the bound holds for
+  a trace the starting state has room for
   (`Runtime.HeadRoom`), as `expectsNonce_le_of_reachableIn` below
   already says for the nonce.
-* the payload-sized fields (`registry_size`, `lp_size`, `lp_pol`,
+* the payload-sized fields (`registry_size`, `lp_pol`,
   `bs_cons_id`, …), the withdrawal counter and the balance half of
   `eb_val` are bounded by neither: a payload is as wide as its sender
   makes it, and a budget grows by whatever a grant adds.

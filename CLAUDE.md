@@ -340,10 +340,6 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | KR.6 | Every runtime step is a guarded extended transition | `Runtime.runtimeStep_ext` | `Runtime/ExtTransition.lean` |
 | B-3 | The root is order-independent | `FaultProof.smtRoot_perm` | `FaultProof/Smt.lean` |
 | E-D | SMT verifier completeness | `Bridge.verifyProof_complete` | `Bridge/WithdrawalRoot.lean` |
-| GP.11.8 | Mirror state committed to bridge | `FaultProof.bridgeState_commit_includes_mirrorState` | `FaultProof/Commit.lean` |
-| GP.11.8 | Encoding factoring | `FaultProof.bridgeState_encode_factored` | `FaultProof/Commit.lean` |
-| GP.11.8 | Mirror genesis suffix const | `FaultProof.bridgeState_mirror_genesis_suffix_const` | `FaultProof/Commit.lean` |
-| GP.11.8 | v1.2 backward compatibility | `FaultProof.bridgeState_commit_extends_v1_2` | `FaultProof/Commit.lean` |
 | B-3 | Writing one cell leaves the rest | `FaultProof.getCellValue_setCell_ne` | `FaultProof/CellStore.lean` |
 | B-3 | setCell round-trips the reader | `FaultProof.getCellValue_setCell_getCellValue` | `FaultProof/CellWrites.lean` |
 | B-3 | A step's write set is complete | `FaultProof.writeSetComplete_stepFunction` | `FaultProof/StepWriteSets.lean` |
@@ -376,9 +372,8 @@ carried as debt in `docs/audits/register.yaml` until it has one:
 |------|----------|------------------|------|-----------------|
 | B-3 | Production-faithful semantic core | `FaultProof.apply_bridge_admissible_with_budget_eq` | `FaultProof/ProductionApply.lean` | AD.2b |
 | E-A | EIP-712 wrap injectivity | `Bridge.eip712Wrap_injective` | `Bridge/Eip712.lean` | HP.4b |
-| E-D | SMT verifier soundness | `Bridge.verifyProof_sound` | `Bridge/WithdrawalRoot.lean` | HP.4b |
-| EI.8 | Concat-commit extensional equality (retired root) | `FaultProof.commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free` | `FaultProof/Commit.lean` | HP.4b |
 | B-3 | SMT root injectivity | `FaultProof.smtRoot_perm_of_eq_under_collision_free` | `FaultProof/SmtInjective.lean` | HP.4b |
+| E-D | SMT verifier soundness | `Bridge.verifyProof_sound` | `Bridge/WithdrawalRoot.lean` | HP.4b |
 | B-3 | Published root determines every cell | `FaultProof.commitExtendedState_determines_cells` | `FaultProof/StateCellsInjective.lean` | HP.4b |
 | B-3 | Root observes exactly the cells | `FaultProof.commitExtendedState_eq_of_cells_agree` | `FaultProof/StateCellsInjective.lean` | VS.10 |
 | M | The wire is blind to entries off the frontier | `FaultProof.multiSiblings_congr` | `FaultProof/SmtWalk.lean` | VS.10 |

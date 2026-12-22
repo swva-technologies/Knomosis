@@ -8,7 +8,7 @@
 -/
 
 import LegalKernel.Test.Framework
-import LegalKernel.FaultProof.Commit
+import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.StepVMCoherence
 import LegalKernel.FaultProof.TerminateBundle
 

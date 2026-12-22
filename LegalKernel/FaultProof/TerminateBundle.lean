@@ -78,7 +78,7 @@ This module is **not** part of the trusted computing base.
 import LegalKernel.FaultProof.ActionsRoot
 import LegalKernel.FaultProof.Cell
 import LegalKernel.FaultProof.Coherence
-import LegalKernel.FaultProof.Commit
+import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.StepVMCoherence
 import LegalKernel.FaultProof.Terminate
 import LegalKernel.Runtime.HexFormat

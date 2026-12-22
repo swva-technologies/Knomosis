@@ -114,16 +114,8 @@ def correctAnchorAcceptance : TestCase := {
     indistinguishable (by state-hash) from
     `bootstrap`-from-genesis.
 
-    Workstream EI (EI.8.b) shipped the extensional-equality
-    lemma `commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free`
-    that lifts hash-equality to per-sub-state `Equiv` equality.
-    This baseline test continues to use the hash-equality check
-    because it covers the empty-log path where the two states
-    are structurally equal (and therefore both extensionally
-    equal); a non-empty-log variant exercising the full
-    `ExtendedState.extEq` chain would also rely on a deployment-
-    side `Bridge.CollisionFreeOn` assumption that is
-    out of scope for the integration suite. -/
+    On the empty log the two states are structurally equal, so
+    comparing hashes loses nothing. -/
 def finalStateEqualsGenesis : TestCase := {
   name := "AR.23.3: bootstrap from genesis snapshot matches bootstrap from-genesis"
   body := do

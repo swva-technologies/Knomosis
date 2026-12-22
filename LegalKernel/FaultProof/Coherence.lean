@@ -22,7 +22,7 @@ This module is **not** part of the trusted computing base.
 
 import LegalKernel.Disputes.Evidence
 import LegalKernel.FaultProof.Cell
-import LegalKernel.FaultProof.Commit
+import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.StepVariants
 import LegalKernel.FaultProof.ProductionApply
 import LegalKernel.Runtime.LogFile

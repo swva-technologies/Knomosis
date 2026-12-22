@@ -28,7 +28,7 @@ What this suite covers:
     bytes (matching keccak256's output width).
   * **Output-shape tests.**  `hashBytes` always produces 32-byte
     output for every input (the §5.2 invariant
-    `hashAdaptor_thirty_two_byte_output`).
+    `Runtime.hashBytes_size`).
   * **Determinism tests.**  Equal inputs to `hashBytes` produce
     equal outputs.
   * **Conditional KAT-match tests.**  When the production binding
@@ -329,16 +329,6 @@ def katVectorsLeadingBytesDistinct : TestCase := {
 
 /-! ## Term-level API stability -/
 
-/-- `hashAdaptor_thirty_two_byte_output` is reachable as a
-    term-level proof. -/
-def hashOutput32API : TestCase := {
-  name := "hashAdaptor_thirty_two_byte_output API stability"
-  body := do
-    let _proof : ∀ (bs : ByteArray), (hashBytes bs).size = 32 :=
-      hashAdaptor_thirty_two_byte_output
-    pure ()
-}
-
 /-- `hashAdaptor_identifier_distinct` is reachable as a term-level
     proof. -/
 def identifierDistinctAPI : TestCase := {
@@ -379,7 +369,7 @@ def tests : List TestCase :=
     hashAdaptorMatchesL1Keccak, hashAdaptorSingleZeroBranches,
     hashAdaptorMatchesL1KeccakAbc, hashAdaptorMatchesL1KeccakHelloWorld,
     katVectorsLeadingBytesDistinct,
-    hashOutput32API, identifierDistinctAPI,
+    identifierDistinctAPI,
     katEmptySizeAPI, fallbackHashSizeAPI ]
 
 end HashAdaptorTests

@@ -50,7 +50,6 @@ Coverage map:
 
   * §5.2 (WU A.2) — `keccak256AdaptorIdentifier`, KAT vectors
     (`kat_*`), `isKeccak256Linked`, `expectedFallbackEmptyHash`,
-    `hashAdaptor_thirty_two_byte_output`,
     `hashAdaptor_identifier_distinct`.
   * §12.14 (test obligations) — exercised via
     `Test/Bridge/HashAdaptor.lean`.
@@ -168,12 +167,6 @@ Re-state the Runtime.Hash theorems in the Bridge namespace so
 Bridge-layer callers can ascribe them as term-level API stability
 checks without crossing the namespace boundary.  Each is a thin
 forwarder; the proofs are inherited from `Runtime/Hash.lean`. -/
-
-/-- The hash output is exactly 32 bytes (the §5.2 acceptance
-    criterion `hashAdaptor_thirty_two_byte_output`). -/
-theorem hashAdaptor_thirty_two_byte_output (bs : ByteArray) :
-    (hashBytes bs).size = 32 :=
-  hashBytes_size bs
 
 /-- The keccak256 adaptor identifier is distinct from the fallback
     identifier — guarantees the runtime can distinguish the two

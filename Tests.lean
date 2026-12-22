@@ -180,8 +180,7 @@ import LegalKernel.Test.Bridge.CrossCheck.Goldens
 -- Workstream H — fault-proof migration test suites.
 import LegalKernel.Test.FaultProof.Cell
 import LegalKernel.Test.FaultProof.Smt
-import LegalKernel.Test.FaultProof.Commit
-import LegalKernel.Test.FaultProof.AmmCommit
+import LegalKernel.Test.FaultProof.StateRoot
 import LegalKernel.Test.FaultProof.StateCells
 import LegalKernel.Test.FaultProof.ActionsRoot
 import LegalKernel.Test.FaultProof.StateCellsInjective
@@ -455,10 +454,8 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.Cell.tests)
   failed := failed + (← runAll "faultproof-smt"
                                     LegalKernel.Test.FaultProof.Smt.tests)
-  failed := failed + (← runAll "faultproof-commit"
-                                    LegalKernel.Test.FaultProof.Commit.tests)
-  failed := failed + (← runAll "faultproof-amm-commit"
-                                    LegalKernel.Test.FaultProof.AmmCommit.tests)
+  failed := failed + (← runAll "faultproof-state-root"
+                                    LegalKernel.Test.FaultProof.StateRoot.tests)
   failed := failed + (← runAll "faultproof-state-cells"
                                     LegalKernel.Test.FaultProof.StateCells.tests)
   failed := failed + (← runAll "faultproof-actions-root"

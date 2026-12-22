@@ -1002,8 +1002,8 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
 - `crosscheck-amm-getamountout` — GP.11.7 tri-stack `AmmMath.getAmountOut`
   fixture corpus (the swap-execution corpus went with the Workstream AX
   L1-AMM excision).
-- `faultproof-amm-commit` — GP.11.8 AMM state-root commitment
-  integration + GP.11.10 `ammDisabled` kill-switch mirror (28 cases).
+- `faultproof-state-root` — the published root moves with every
+  sub-state, and the bridge mirror fields round-trip.
 - `deployments-gas-pool-example` — GP.7.4 end-to-end genesis ratification.
 - `bridge-chain-accounting` — CA §7.6.4 / §7.6.5 chain conservation,
   solvency, and the unconditional escrow identity (closes m-16).

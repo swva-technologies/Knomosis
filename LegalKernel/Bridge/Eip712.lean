@@ -64,7 +64,7 @@ Concretely:
     deploymentId, which matches the spec's `bytes` rule.
   * `bytes32 actionHash` is encoded directly (verbatim 32 bytes,
     since `hashBytes` always returns 32 bytes per
-    `hashAdaptor_thirty_two_byte_output`).
+    `Runtime.hashBytes_size`).
 
 Under this discipline, *the bytes a spec-compliant wallet computes
 for these type strings exactly match what `eip712Wrap` produces*.
@@ -511,7 +511,7 @@ def Eip712Message.actionHash (m : Eip712Message) : ByteArray :=
   hashBytes m.signInput
 
 /-- `actionHash` always returns exactly 32 bytes (since `hashBytes`
-    does, per `hashAdaptor_thirty_two_byte_output`).  Used inside
+    does, per `Runtime.hashBytes_size`).  Used inside
     the size-arithmetic chains in the `eip712Wrap_injective` proof. -/
 theorem Eip712Message.actionHash_size (m : Eip712Message) :
     m.actionHash.size = 32 := by
@@ -537,7 +537,7 @@ def structPreHash (m : Eip712Message) : ByteArray :=
 
       * `actionHash` (`bytes32`): the 32 bytes verbatim (since
         `hashBytes` returns exactly 32 bytes by
-        `hashAdaptor_thirty_two_byte_output`).
+        `Runtime.hashBytes_size`).
       * `signer` (`uint64`): widened to 32-byte BE via
         `encodeUint256BE m.signer.toNat`.
       * `nonce` (`uint64`): same.

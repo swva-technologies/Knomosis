@@ -29,7 +29,7 @@ cannot violate any kernel invariant.
 import LegalKernel.Authority.SignedAction
 import LegalKernel.FaultProof.Coherence
 import LegalKernel.FaultProof.Cell
-import LegalKernel.FaultProof.Commit
+import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.Terminate
 
 namespace LegalKernel

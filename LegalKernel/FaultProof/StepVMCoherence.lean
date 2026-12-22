@@ -27,7 +27,7 @@ import LegalKernel.Bridge.HashAdaptor
 import LegalKernel.Bridge.State
 import LegalKernel.Encoding.Encodable
 import LegalKernel.FaultProof.Cell
-import LegalKernel.FaultProof.Commit
+import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.StepVariants
 import LegalKernel.Runtime.Hash
 

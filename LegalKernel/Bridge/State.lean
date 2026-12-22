@@ -83,7 +83,7 @@ Coverage map:
     GP.11.10 design decision there is NO `Action.disableAmm`
     variant: the flag is a passive L1 mirror (like the GP.11.8
     fields), populated by the deployment's ingest layer
-    and committed by `commitBridgeState`.
+    and committed by `commitExtendedState`.
 -/
 
 import LegalKernel.Kernel

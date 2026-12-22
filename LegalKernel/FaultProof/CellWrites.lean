@@ -63,7 +63,7 @@ agreement".
 -/
 
 import LegalKernel.FaultProof.CellStore
-import LegalKernel.FaultProof.Commit
+import LegalKernel.FaultProof.CanonicalBounds
 import LegalKernel.FaultProof.StateCellsInjective
 import LegalKernel.FaultProof.StepVariants
 import LegalKernel.Meta.Attributes

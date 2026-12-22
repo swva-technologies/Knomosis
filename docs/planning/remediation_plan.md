@@ -342,7 +342,7 @@ entries in the phase sections.
 | KR | Kernel role | 1b | KR.2: none | 2.5 | `runtime_trace_reachable` proved; `Legal` has a production consumer |
 | PT | Authority policy as data | 1b | none | 1 | Every shipped deployment's policy is a `PolicyTable` with decidable predicates |
 | CB | Chain accounting over all actions | 1b | PT.1, KR.4 | 2.4 | Conservation and solvency proved over runtime traces under a named policy predicate |
-| BD | Canonical bounds | 1b | RX.1 | 1.5 | All 25 `CanonicalBounds` fields discharged or enforced at admission |
+| BD | Canonical bounds | 1b | RX.1 | 1.5 | Every `CanonicalBounds` field discharged or enforced at admission |
 | GL | Governance laws for Licio | 1b, 2 | GL.0: LI.0 | 7 | Proposals, votes, ratification, charter updates, steward rotation and governed payouts are kernel laws, adjudicated by the step verifier on all three stacks, and Licio ratifies through them |
 | DA | Data availability (blobs) and forced inclusion | 2 | DA.0: M1 | 7 | A party with only L1 execution and beacon access reconstructs every batch and its per-action roots |
 | EP | Edge-protocol model and theorems | 2 | EP.0: PB.1 | 5.5 | Safety and delay for the all-vs-all protocol proved in Lean with multi-adversary witnesses |
@@ -1024,16 +1024,18 @@ stepper.  A chain with one transfer is outside `bridge_chain_conserves`
 ### 9.5 BD: canonical bounds
 
 **Problem.**  The fixed-width cell encoders are injective only below
-their moduli.  `ExtendedState.CanonicalBounds` (`FaultProof/Commit.lean:708`)
-has 25 fields; `canonicalBounds_base_amt_of_reachable` discharges one,
-and the rest are hypotheses of the cell-determination theorems.
+their moduli.  `ExtendedState.CanonicalBounds` (`FaultProof/CanonicalBounds.lean`)
+had 25 fields when this was planned; `canonicalBounds_base_amt_of_reachable`
+discharged one, and the rest were hypotheses of the cell-determination
+theorems.  Twelve were deleted on 2026-12-22 with the concatenated state
+commitment, the only thing that read them.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | BD.1 | S | none | Table of the 25 fields: which a law precondition bounds, which trace length bounds (`expectsNonce_le_of_reachableIn`), which nothing bounds | `docs/planning/canonical_bounds.md` reviewed |
 | BD.2a | M | BD.1, RX.1 | For fields bounded by nothing, add the bound to the relevant admission gate (payload-size caps, epoch-budget ceiling, withdrawal-id ceiling) as a conjunct of `pre`, including audit 22's epoch-budget 2^64 truncation | A crossing write is a no-op in Lean, by theorem. Done (2026-12-22): `Authority.widthGate` runs first in the budget gate chain, so the runtime and the fault-proof core (`budgetGateAdmits`) refuse the same actions; it requires `Action.fieldsBounded`, a 33-byte key, and room for the credited budget and the withdrawal counter. `Runtime/WidthGate.lean` proves the no-op (`runtimeFold_skips_crossing`) and that accepted steps keep budgets and the counter in range. `capAmount` moved to the amount head. L1 ingest now compresses the 64-byte key the registry logs (REM-02) |
 | BD.2b | M | BD.2a, MX.2 | The same conjuncts in Solidity and Rust, with generated corpus rows for each crossing | A crossing write is a no-op on all three stacks |
-| BD.3 | M | BD.2a, KR.4, SP2 | `canonicalBounds_of_runtimeReachable`: all 25 fields from `RuntimeReachable` and a bounded genesis; and `stateCellsWellFormed_of_runtimeReachable` (decided 2026-12-21).  Done (2026-12-22): `Runtime/CanonicalReachable.lean`; the first assumes room for the trace (`HeadRoom`, corrected in SP2), the second nothing but a well-formed start, and `commitExtendedState_determines_reached_cells` applies it.  VS.6 and GM.3 take both when they land | `commitExtendedState_determines_cells`, VS.6 and GM.3 lose their `CanonicalBounds` and `StateCellsWellFormed` hypotheses for reachable states |
+| BD.3 | M | BD.2a, KR.4, SP2 | `canonicalBounds_of_runtimeReachable`: every field from `RuntimeReachable` and a bounded genesis; and `stateCellsWellFormed_of_runtimeReachable` (decided 2026-12-21).  Done (2026-12-22): `Runtime/CanonicalReachable.lean`; the first assumes room for the trace (`HeadRoom`, corrected in SP2), the second nothing but a well-formed start, and `commitExtendedState_determines_reached_cells` applies it.  VS.6 and GM.3 take both when they land | `commitExtendedState_determines_cells`, VS.6 and GM.3 lose their `CanonicalBounds` and `StateCellsWellFormed` hypotheses for reachable states |
 
 ### 9.6 GL: governance laws for Licio
 

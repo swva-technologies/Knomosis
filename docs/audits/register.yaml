@@ -135,7 +135,7 @@
   evidence:
     - decl: canonicalBounds_of_runtimeReachable
     - decl: stateCellsWellFormed_of_runtimeReachable
-    - note: "BD.2a enforces the payload-bounded fields at admission; BD.3 discharges all 25 from RuntimeReachable and a canonical start with HeadRoom for the trace"
+    - note: "BD.2a enforces the payload-bounded fields at admission; BD.3 discharges every remaining field from RuntimeReachable and a canonical start with HeadRoom for the trace; twelve length fields only the retired concatenated commitment needed are deleted"
 
 - id: A19-bulk-decomposition
   source: docs/audits/19-findings-and-followups.md#closed-a-bulk-action-could-exceed-what-the-game-can-decompose
@@ -1105,7 +1105,7 @@
   status: closed
   owner: AM
   evidence:
-    - file: LegalKernel/FaultProof/Commit.lean
+    - file: LegalKernel/FaultProof/CanonicalBounds.lean
     - decl: maxAmount
     - note: "No Lean docstring outside tests states a 2^128 modulus any more"
 
@@ -1417,14 +1417,13 @@
 
 - id: DEBT-witness-HP.4b
   source: CLAUDE.md#type-level-design-properties
-  title: "8 headline(s) owe a non-vacuity witness to HP.4b"
+  title: "7 headline(s) owe a non-vacuity witness to HP.4b"
   severity: medium
   status: open
   owner: HP.4b
   evidence:
     - decl: eip712Wrap_injective
     - decl: verifyProof_sound
-    - decl: commitExtendedStateConcat_subcommits_extensional_eq_under_collision_free
     - decl: smtRoot_perm_of_eq_under_collision_free
     - decl: opens_of_root
     - decl: opened_unique

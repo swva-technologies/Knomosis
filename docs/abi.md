@@ -3454,13 +3454,7 @@ EI.7 extended by GP.11.8 / GP.11.10, in
 `LegalKernel/Encoding/BridgeInjective.lean`) ship under
 `#print axioms` ⊆ `[propext, Classical.choice, Quot.sound]`.
 
-**Wire-format note.**  The BOLD/kill-switch segments are append-only
-extensions of the v1.2 three-segment form: the encoding factorises as
-`bridgeStateEncodeBase ++ bridgeStateEncodeMirrorSuffix`
-(`bridgeState_encode_factored`), and at genesis mirror defaults the
-suffix is a fixed constant, which is what makes the v1.2 migration
-deterministic (`bridgeState_commit_extends_v1_2` in
-`LegalKernel/FaultProof/Commit.lean`).  The `ammReserve*` excision
+**Wire-format note.**  The `ammReserve*` excision
 is a BREAKING wire change riding the pre-deployment 0.14.0 — no
 persisted deployment existed to migrate.  Snapshots and state
 commitments produced under a different segment set are not

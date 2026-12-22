@@ -843,7 +843,7 @@ pre-wired `KnomosisMigration` successors):
 `ammDisabled` is committed to the L2 state root: the Lean
 `BridgeState` carries an `ammDisabled` mirror field (GP.11.10),
 appended to the canonical CBE encoding after the three GP.11.8
-BOLD mirror fields and committed by `commitBridgeState` /
+BOLD mirror fields, and committed as a cell of its own by
 `commitExtendedState`.  Consequences operators should know:
 
 * the L2 ingestor learns the disable from the state commitment —
@@ -853,9 +853,8 @@ BOLD mirror fields and committed by `commitBridgeState` /
 * a sequencer cannot publish a state root that misrepresents the
   kill-switch state: under collision resistance, two states
   differing only in `ammDisabled` have different top-level roots
-  (`commitExtendedStateConcat_reflects_ammDisabled` /
-  `commitBridgeState_reflects_ammDisabled`, machine-checked in
-  `LegalKernel/FaultProof/Commit.lean`), so the fault-proof game can
+  (`commitExtendedStateWith_determines_cells`, machine-checked in
+  `LegalKernel/FaultProof/StateCellsInjective.lean`), so the fault-proof game can
   adjudicate a dispute that turns on it;
 * WITHIN a committed action batch the mirror cannot move: all four
   AMM-mirror fields are step-invariant under every admissible
