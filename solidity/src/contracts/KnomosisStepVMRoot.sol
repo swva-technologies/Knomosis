@@ -226,7 +226,7 @@ contract KnomosisStepVMRoot {
     /// @param actionKind   the frozen `Action` dispatcher index.
     /// @param actionFields the variant's L1 field bytes.
     /// @param signer       the action's signer.
-    /// @param l2LogIndex   the log index this step produces.
+    /// @param l2LogIndex   the disputed entry's log index.
     /// @param opened       the frontier: the written cells plus the
     ///                     budget policy, deduplicated, in ANY order.
     /// @param proof        their proof against `preStateRoot`.

@@ -490,9 +490,9 @@ def applyTransitionWith
       -- so it is an `.error` here, not a loss.
       .error .actionNotInBatch
     else if step.preStateCommit ≠ gs.range.low.commit
-            ∨ step.l2LogIndex ≠ gs.range.high.idx then
+            ∨ step.l2LogIndex ≠ gs.range.low.idx then
       -- On L1 neither disjunct can arise: the contract passes
-      -- `g.low.commit` and `g.high.idx` to the step VM itself.  In
+      -- `g.low.commit` and `g.low.idx` to the step VM itself.  In
       -- the Lean model both travel inside the `KernelStep`, so the
       -- mismatches must be rejected explicitly — otherwise a party
       -- could re-execute the disputed step from a pre-state of its

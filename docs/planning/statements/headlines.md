@@ -1038,7 +1038,7 @@ status: proposed
                 (LegalKernel.FaultProof.actionLeafValue x4.signedAction) x5 =
               Bool.true →
             x4.preStateCommit = x2.range.low.commit →
-              x4.l2LogIndex = x2.range.high.idx →
+              x4.l2LogIndex = x2.range.low.idx →
                 x2.turn = LegalKernel.FaultProof.TurnSide.sequencer →
                   LegalKernel.FaultProof.settlementDisagreement x0 x2 →
                     LegalKernel.FaultProof.kernelStepApply x4 = Option.some (x0 x2.range.high.idx) →
@@ -1129,7 +1129,7 @@ status: proposed
                         x19.sig = x12 →
                           ∀ (x25 : LegalKernel.FaultProof.StateCommit),
                             LegalKernel.FaultProof.verifierPostRootMulti x2.range.low.commit
-                                  x19.action x19.signer x2.range.high.idx x20 =
+                                  x19.action x19.signer x2.range.low.idx x20 =
                                 Option.some x25 →
                               x25 = x0 x2.range.high.idx) →
                 LegalKernel.FaultProof.signatureAdmissible x1 x2.deploymentId x4 x7 = Bool.true →

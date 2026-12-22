@@ -132,12 +132,12 @@ structure TerminateBundle where
       state; this field exists so the observer can check its own
       bundle against an independent oracle before it broadcasts. -/
   expectedPostCommit : ByteArray
-  /-- The log index this step produces.  Not an action field:
+  /-- The entry's log index.  Not an action field:
       `withdraw`'s pending-withdrawal record carries it, so the fold
       has to know which index it is adjudicating.
 
       **Not on the wire either.**  The L1 reads it from the game
-      (`g.high.idx`) rather than from the caller, so shipping it would
+      (`g.low.idx`) rather than from the caller, so shipping it would
       offer a responder a value to disagree with.  It is retained here
       because the builder needs it to compute `expectedPostCommit`. -/
   l2LogIndex        : Nat

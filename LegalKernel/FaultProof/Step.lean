@@ -56,10 +56,10 @@ structure KernelStep where
   signedAction    : SignedAction
   /-- The 32-byte commit of the claimed post-state. -/
   postStateCommit : StateCommit
-  /-- The log index this step produces.  `withdraw`'s
-      pending-withdrawal record carries it, so the verifier has to be
-      told which index it is adjudicating.  On L1 the game supplies
-      `g.high.idx` rather than reading it from the caller. -/
+  /-- The entry's log index: the one the runtime applies it at.  A
+      withdrawal records it and the budget epoch turns on it.  On L1
+      the game supplies `g.low.idx` rather than reading it from the
+      caller. -/
   l2LogIndex      : Nat
   /-- The step's DEDUPLICATING PRE-ROOT MULTIPROOF: the frontier's
       cells with their proven pre-values, in any order, and the single

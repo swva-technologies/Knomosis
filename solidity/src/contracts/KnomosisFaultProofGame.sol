@@ -600,13 +600,13 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         // truncated proof reverts rather than being padded out and
         // walked to some other root.
         //
-        // `g.high.idx` is the log index the disputed action produced,
-        // and `withdraw`'s pending-withdrawal record carries it — so
-        // the game supplies the index it is adjudicating rather than
-        // the step VM guessing one.
+        // `g.low.idx` is the disputed entry's log index, the one its
+        // leaf opened at above and the one the L2 runtime applied it
+        // at.  A withdrawal records it and the budget epoch turns on
+        // it, so the game supplies it rather than the caller.
         bytes32 computedPostCommit = stepVM.executeStepToRootMulti(
             g.low.commit, actionKind, actionFields, signer,
-            g.high.idx, opened, proof);
+            g.low.idx, opened, proof);
 
         // F-A: the SIGNATURE gate.  The batch leaf binds the 65-byte
         // signature (ruling R7) and the check above authenticates it;

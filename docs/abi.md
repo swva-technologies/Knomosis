@@ -3174,8 +3174,8 @@ All contracts immutable per Workstream-E §20 discipline.
     — no `claimedPostCommit` argument: the contract computes the
     post-state ROOT from the step and compares it against the on-chain
     `g.high.commit`, so the claim is not the caller's to make.  It
-    also takes no `l2LogIndex`: the contract reads `g.high.idx`, which
-    is the index the disputed action produced.  The signed action is
+    also takes no `l2LogIndex`: the contract reads `g.low.idx`, the
+    disputed entry's log index and the one its leaf opens at.  The signed action is
     authenticated by INCLUSION PROOF before dispatch (ruling R7): its
     leaf commit
     `keccak256(actionKind ‖ uint64BE signer ‖ actionFields ‖ actionSig)`

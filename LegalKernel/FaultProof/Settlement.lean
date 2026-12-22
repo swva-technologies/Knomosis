@@ -91,7 +91,7 @@ theorem terminate_responder_wins_when_step_reproduces_high
     (h_auth : verifyActionProof gs.actionsRoot gs.range.low.idx
       (actionLeafValue step.signedAction) actionProof = true)
     (h_prestate : step.preStateCommit = gs.range.low.commit)
-    (h_idx : step.l2LogIndex = gs.range.high.idx)
+    (h_idx : step.l2LogIndex = gs.range.low.idx)
     (h_reproduces : kernelStepApply step = some gs.range.high.commit)
     (h_reg : verifyStateCell Runtime.hashBytes gs.range.low.commit
       (.registry step.signedAction.signer) registryValue registryProof = true)
@@ -129,7 +129,7 @@ theorem terminate_responder_loses_when_step_differs
     (h_auth : verifyActionProof gs.actionsRoot gs.range.low.idx
       (actionLeafValue step.signedAction) actionProof = true)
     (h_prestate : step.preStateCommit = gs.range.low.commit)
-    (h_idx : step.l2LogIndex = gs.range.high.idx)
+    (h_idx : step.l2LogIndex = gs.range.low.idx)
     (h_computes : kernelStepApply step = some computed)
     (h_mismatch : computed ≠ gs.range.high.commit)
     (h_reg : verifyStateCell Runtime.hashBytes gs.range.low.commit
@@ -162,7 +162,7 @@ theorem terminate_responder_with_invalid_proofs_loses
     (h_auth : verifyActionProof gs.actionsRoot gs.range.low.idx
       (actionLeafValue step.signedAction) actionProof = true)
     (h_prestate : step.preStateCommit = gs.range.low.commit)
-    (h_idx : step.l2LogIndex = gs.range.high.idx)
+    (h_idx : step.l2LogIndex = gs.range.low.idx)
     (h_kernel_fails : kernelStepApply step = none)
     (h_reg : verifyStateCell Runtime.hashBytes gs.range.low.commit
       (.registry step.signedAction.signer) registryValue registryProof = true)
@@ -270,7 +270,7 @@ theorem honest_challenger_wins_against_invalid_state_root
     (h_auth : verifyActionProof gs.actionsRoot gs.range.low.idx
       (actionLeafValue step.signedAction) actionProof = true)
     (h_prestate : step.preStateCommit = gs.range.low.commit)
-    (h_idx : step.l2LogIndex = gs.range.high.idx)
+    (h_idx : step.l2LogIndex = gs.range.low.idx)
     (h_turn : gs.turn = .sequencer)
     (h_disagree : settlementDisagreement truth gs)
     (h_kernel_truthful :
@@ -318,7 +318,7 @@ theorem honest_challenger_wins_of_turn_aligned
     (h_auth : verifyActionProof gs.actionsRoot gs.range.low.idx
       (actionLeafValue step.signedAction) actionProof = true)
     (h_prestate : step.preStateCommit = gs.range.low.commit)
-    (h_idx : step.l2LogIndex = gs.range.high.idx)
+    (h_idx : step.l2LogIndex = gs.range.low.idx)
     (h_aligned : turnAlignedWithPending gs)
     (h_disagree : settlementDisagreement truth gs)
     (h_kernel_truthful :
@@ -466,7 +466,7 @@ theorem anchored_challenger_wins
         StepVMCoherence.actionFieldsForL1 st.action = trueFields →
         st.sig = trueSig →
         ∀ c, verifierPostRootMulti gs.range.low.commit st.action st.signer
-              gs.range.high.idx b = some c →
+              gs.range.low.idx b = some c →
           c = truth gs.range.high.idx)
     (h_sig_ok : signatureAdmissible verify gs.deploymentId step registryValue
       = true)
@@ -523,7 +523,7 @@ theorem anchored_challenger_wins
               obtain ⟨h_pre, h_idx⟩ := h_pre_idx
               have h_pre' : step.preStateCommit = gs.range.low.commit :=
                 Decidable.of_not_not h_pre
-              have h_idx' : step.l2LogIndex = gs.range.high.idx :=
+              have h_idx' : step.l2LogIndex = gs.range.low.idx :=
                 Decidable.of_not_not h_idx
               cases h_fold : kernelStepApply step with
               | none =>

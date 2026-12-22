@@ -186,7 +186,7 @@ private def sequencerRespondingGame : GameState :=
     `preStateCommit` DOES matter — the transition refuses a step whose
     declared pre-commit is not the range's `low`. -/
 private def stepClaiming (preCommit postCommit : StateCommit) : KernelStep :=
-  { buildKernelStep settlementBase trivialSignedAction 1 with
+  { buildKernelStep settlementBase trivialSignedAction 0 with
       preStateCommit  := preCommit
     , postStateCommit := postCommit }
 
@@ -199,7 +199,7 @@ private def stepClaiming (preCommit postCommit : StateCommit) : KernelStep :=
     advance — which is the whole point of the flip.  A bundle the
     responder controls no longer sets it. -/
 private def computedFor (_preCommit : StateCommit) : StateCommit :=
-  commitExtendedState (productionApplyBudget settlementBase trivialSignedAction 1)
+  commitExtendedState (productionApplyBudget settlementBase trivialSignedAction 0)
 
 /-- A single-step game whose committed endpoint IS what the step VM
     computes, so the responder's position is upheld. -/
@@ -346,7 +346,7 @@ def tests : List TestCase :=
         let substituted : SignedAction :=
           { trivialSignedAction with action := .transfer 1 7 8 29 }
         let step :=
-          { buildKernelStep settlementBase substituted 1 with
+          { buildKernelStep settlementBase substituted 0 with
               preStateCommit := oneCommit }
         match applyTransitionWith acceptingVerify (matchingGame .sequencer)
                 (.terminateOnSingleStep step settlementActionProof
@@ -365,7 +365,7 @@ def tests : List TestCase :=
           { trivialSignedAction with
               sig := ByteArray.mk (Array.replicate 65 (0x43 : UInt8)) }
         let step :=
-          { buildKernelStep settlementBase resigned 1 with
+          { buildKernelStep settlementBase resigned 0 with
               preStateCommit := oneCommit }
         match applyTransitionWith acceptingVerify (matchingGame .sequencer)
                 (.terminateOnSingleStep step settlementActionProof
@@ -383,7 +383,7 @@ def tests : List TestCase :=
           { trivialSignedAction with
               sig := ByteArray.mk (Array.replicate 64 (0x42 : UInt8)) }
         let step :=
-          { buildKernelStep settlementBase shortSig 1 with
+          { buildKernelStep settlementBase shortSig 0 with
               preStateCommit := oneCommit }
         match applyTransitionWith acceptingVerify (matchingGame .sequencer)
                 (.terminateOnSingleStep step settlementActionProof
@@ -395,13 +395,13 @@ def tests : List TestCase :=
     }
   , { name := "authenticated step at the wrong log index → responder loses"
     , body := do
-        -- `l2LogIndex` is the L1's `g.high.idx`, supplied by the game
+        -- `l2LogIndex` is the L1's `g.low.idx`, supplied by the game
         -- there and pinned here: an authenticated action executed at a
         -- log index of the responder's choosing (which `withdraw`'s
         -- state-keyed pending cell reads) is a loss, same as a
         -- fabricated pre-state.
         let step :=
-          { buildKernelStep settlementBase trivialSignedAction 0 with
+          { buildKernelStep settlementBase trivialSignedAction 1 with
               preStateCommit := oneCommit }
         match applyTransitionWith acceptingVerify (matchingGame .sequencer)
                 (.terminateOnSingleStep step settlementActionProof
@@ -465,7 +465,7 @@ def tests : List TestCase :=
               range := { low  := { idx := 0, commit := unregCommit }
                        , high := { idx := 1, commit := twoCommit } } }
         let step :=
-          { buildKernelStep unregBase trivialSignedAction 1 with
+          { buildKernelStep unregBase trivialSignedAction 0 with
               preStateCommit := unregCommit }
         let absentValue := getCellValue unregBase (.registry 7)
         let absentProof := proveStateCells hashBytes unregBase [.registry 7]
@@ -559,7 +559,7 @@ def tests : List TestCase :=
                 StepVMCoherence.actionFieldsForL1 st.action = trueFields →
                 st.sig = trueSig →
                 ∀ c, verifierPostRootMulti gs.range.low.commit st.action
-                      st.signer gs.range.high.idx b = some c →
+                      st.signer gs.range.low.idx b = some c →
                   c = truth gs.range.high.idx) →
               signatureAdmissible verify gs.deploymentId step registryValue
                 = true →
@@ -613,7 +613,7 @@ def tests : List TestCase :=
               verifyActionProof gs.actionsRoot gs.range.low.idx
                 (actionLeafValue step.signedAction) actionProof = true →
               step.preStateCommit = gs.range.low.commit →
-              step.l2LogIndex = gs.range.high.idx →
+              step.l2LogIndex = gs.range.low.idx →
               kernelStepApply step = some gs.range.high.commit →
               verifyStateCell hashBytes gs.range.low.commit
                 (.registry step.signedAction.signer) registryValue
@@ -645,7 +645,7 @@ def tests : List TestCase :=
               verifyActionProof gs.actionsRoot gs.range.low.idx
                 (actionLeafValue step.signedAction) actionProof = true →
               step.preStateCommit = gs.range.low.commit →
-              step.l2LogIndex = gs.range.high.idx →
+              step.l2LogIndex = gs.range.low.idx →
               kernelStepApply step = some computed →
               computed ≠ gs.range.high.commit →
               verifyStateCell hashBytes gs.range.low.commit
@@ -684,7 +684,7 @@ def tests : List TestCase :=
               verifyActionProof gs.actionsRoot gs.range.low.idx
                 (actionLeafValue step.signedAction) actionProof = true →
               step.preStateCommit = gs.range.low.commit →
-              step.l2LogIndex = gs.range.high.idx →
+              step.l2LogIndex = gs.range.low.idx →
               gs.turn = .sequencer →
               settlementDisagreement truth gs →
               kernelStepApply step = some (truth gs.range.high.idx) →

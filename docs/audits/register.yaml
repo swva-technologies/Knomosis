@@ -1397,6 +1397,17 @@
     - file: runtime/knomosis-l1-ingest/src/translation.rs
     - note: "Revoked translates to no action, as in Lean Bridge.Ingest; docs/abi.md described a replaceKey-to-empty that nothing implements. DA.6a and DA.6b disable a key through the L1 queue and retire revoke()"
 
+- id: REM-04
+  source: docs/planning/remediation_plan.md
+  title: "The dispute game ran the disputed step at `high.idx`, one past the index the runtime applied it at, so an honest sequencer lost its bond on any disputed withdrawal and on any step at an epoch boundary"
+  severity: critical
+  status: closed
+  owner: GM.3
+  evidence:
+    - test: solidity/test/KnomosisFaultProofGame.t.sol::test_terminate_withdraw_honest_sequencer_wins
+    - file: LegalKernel/FaultProof/Game.lean
+    - note: "Found while composing the verifier's soundness with the runtime's replay (GM.3). The contract and the Lean model both pass `low.idx`, the index the entry's leaf opens at"
+
 # ---------------------------------------------------------------- owed witnesses (TR.4)
 #
 # Headlines tagged @[headline_owed]: stated, not yet witnessed by the vacuity
