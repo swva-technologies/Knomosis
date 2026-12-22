@@ -73,7 +73,7 @@ open LegalKernel.Authority
 structure LogConfig where
   /-- The genesis budget policy (`BudgetSidecar`). -/
   budgetPolicy : Option BudgetPolicy := none
-  /-- The gas-pool drain caps; `none` leaves the pool unwired
+  /-- The gas-pool drain caps; `none` means no pool
       (`GasPoolSidecar`). -/
   gasPool      : Option Bridge.GasPoolConfig := none
   /-- The AMM-reserve switch (`AmmReserveSidecar`). -/

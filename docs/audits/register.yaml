@@ -175,7 +175,7 @@
   owner: AR.2
   evidence:
     - decl: replayWith
-    - test: LegalKernel/Runtime/Replay.lean::refuses to start without an explicit
+    - test: Replay.lean::the deployment's id explicitly
     - note: "Library defaults remain as the documented empty-deployment test sentinel; the knomosis CLI warns and knomosis-replay refuses to start without --deployment-id"
 
 - id: A19-M-2

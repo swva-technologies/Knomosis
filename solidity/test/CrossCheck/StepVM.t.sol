@@ -1044,10 +1044,18 @@ contract StepVMCrossCheck is CrossCheckFramework {
             vm.parseJsonUint(raw, string.concat(base, ".nextWdIdPre"))
         );
         uint256 m = vm.parseJsonUint(raw, string.concat(base, ".cellCount"));
-        assertEq(got.length, m, string.concat("cell count at ", base));
-        for (uint256 j = 0; j < m; j++) {
-            beginEntry(string.concat("#", vm.toString(j)));
-            string memory c = string.concat(base, ".cells[", vm.toString(j), "]");
+        // Lean's set is a whole step's, so it leads with the budget
+        // policy.  `deriveWriteSet` is the action's share: the contract
+        // adds the policy cell itself, on every action.
+        assertEq(
+            vm.parseJsonUint(raw, string.concat(base, ".cells[0].cellKind")), 14,
+            string.concat("the budget policy must lead at ", base)
+        );
+        assertEq(got.length + 1, m, string.concat("cell count at ", base));
+        for (uint256 j = 0; j < got.length; j++) {
+            beginEntry(string.concat("#", vm.toString(j + 1)));
+            string memory c =
+                string.concat(base, ".cells[", vm.toString(j + 1), "]");
             checkEq(uint256(got[j].kind),
                 vm.parseJsonUint(raw, string.concat(c, ".cellKind")),
                 string.concat("cellKind at ", c));

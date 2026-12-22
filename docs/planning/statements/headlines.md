@@ -138,6 +138,20 @@ status: baseline
             Except.error (LegalKernel.Disputes.FilingError.duplicateDispute x4)
 ```
 
+## LegalKernel.FaultProof.apply_bridge_admissible_with_budget_eq
+status: proposed
+```lean
+∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
+  (x1 : LegalKernel.Authority.AuthorityPolicy) (x2 : ByteArray)
+  (x3 : LegalKernel.Authority.ExtendedState) (x4 : LegalKernel.Authority.SignedAction) (x5 : Nat)
+  (x6 : LegalKernel.Bridge.BridgeAdmissibleWith x0 x1 x2 x3 x4)
+  (x7 : LegalKernel.Authority.BudgetPricing),
+  LegalKernel.Bridge.apply_bridge_admissible_with_budget x0 x1 x2 x3 x4 x5 x6 x7 =
+    if LegalKernel.FaultProof.budgetGateAdmits x3 x4 x7 = Bool.true then
+      Option.some (LegalKernel.FaultProof.productionApplyBudget x3 x4 x5)
+    else Option.none
+```
+
 ## LegalKernel.Encoding.BalanceMap.encode_injective
 status: baseline
 ```lean
@@ -367,20 +381,6 @@ status: baseline
         x7 ∈ x4.base.balances.toList →
           ∀ (x9 : LegalKernel.ActorId × LegalKernel.Amount),
             x9 ∈ Std.TreeMap.toList x7.snd → x9.snd < 256 ^ 32
-```
-
-## LegalKernel.FaultProof.apply_bridge_admissible_with_budget_eq
-status: proposed
-```lean
-∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
-  (x1 : LegalKernel.Authority.AuthorityPolicy) (x2 : ByteArray)
-  (x3 : LegalKernel.Authority.ExtendedState) (x4 : LegalKernel.Authority.SignedAction) (x5 : Nat)
-  (x6 : LegalKernel.Bridge.BridgeAdmissibleWith x0 x1 x2 x3 x4)
-  (x7 : LegalKernel.Authority.BudgetPricing),
-  LegalKernel.Bridge.apply_bridge_admissible_with_budget x0 x1 x2 x3 x4 x5 x6 x7 =
-    if LegalKernel.FaultProof.budgetGateAdmits x3 x4 x7 = Bool.true then
-      Option.some (LegalKernel.FaultProof.productionApplyBudget x3 x4 x5)
-    else Option.none
 ```
 
 ## LegalKernel.Runtime.ext_impl_noop_if_not_pre
