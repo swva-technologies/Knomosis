@@ -572,7 +572,9 @@ byte-for-byte:
 ```bash
 ./scripts/verify_keccak_crossstack.sh    # links the real keccak adaptor, regenerates
                                          # corpora with isKeccak256Linked = true,
-                                         # runs the Solidity consumers, restores defaults
+                                         # runs the Solidity consumers, fails if a
+                                         # committed corpus byte moved
+cd solidity && make corpus-check         # the regeneration and comparison alone
 ```
 
 This needs all three toolchains, which is why it is its own CI workflow

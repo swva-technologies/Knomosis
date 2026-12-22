@@ -245,11 +245,12 @@ flag via `_requireKeccakLinked` rather than skipping.
 To regenerate fixtures (Lean side):
 
 ```bash
-KNOMOSIS_FIXTURES_OVERWRITE=1 lake test
+make corpus-check
 ```
 
-This writes updated fixtures under
-`solidity/test/CrossCheck/fixtures/`.
+This regenerates every fixture under real keccak in
+`solidity/test/CrossCheck/fixtures/`, and fails if a committed byte
+moved; the regenerated files are left to review and commit.
 
 ## Workstream E contracts (E.1 – E.5)
 

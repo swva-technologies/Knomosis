@@ -1382,7 +1382,7 @@ Four of five `.cxsf` corpora are Rust testing Rust.
 | MX.5 | S | none | `knomosis-host/src/budget.rs` (decided 2026-12-14: delete, not pin): remove `BudgetGate`, `EpochBudgetState`, `ActorBudget`, `decode_budget_view` and their tests, and `MockKernel`'s budget hook.  The `BudgetPolicy` flag type stays, reduced to what `config.rs` parses and `CommandKernel` forwards to the Lean binary.  The budget-rejection integration tests move to `CommandKernel` against the real kernel | No Rust re-implementation of budget admission and no unchecked "byte-equivalent" claim remains; an `InsufficientBudget` rejection is still exercised over the wire, by Lean |
 | MX.6 | S | MX.2 | Done (2026-12-22) with RX.8b: the 278-entry `StepVM.t.sol` loop is deleted; `StepVMRootMulti.t.sol` asserts every probe's post-root | No test asserts only a length |
 | MX.7 | M | none | Fuzzing: a libFuzzer target for the gateway's HTTP/1.1 reader with a stable-lane proptest twin; a differential target feeding random bytes to the Rust CBE decoder and the Lean decoder through the kernel process (after CK.1) | Five targets become seven; `ci-fuzz.yml` active |
-| MX.8 | M | MX.2 | `make corpus-check` regenerates every corpus under keccak and fails on drift, on every PR that touches Lean, with no path filter | The nightly lane is a backstop, not the only check |
+| MX.8 | M | MX.2 | Done (2026-12-22): the keccak lane runs on every change to a `.lean` file, and `make corpus-check` is its regeneration step alone. `make corpus-check` regenerates every corpus under keccak and fails on drift, on every PR that touches Lean, with no path filter | The nightly lane is a backstop, not the only check |
 
 ### 11.2 CK: kernel process and throughput
 

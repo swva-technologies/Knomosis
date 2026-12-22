@@ -85,6 +85,7 @@ python3 scripts/check_audit_register.py  # audit register + the generated AR roa
 cd solidity && ./scripts/vendor-deps.sh   # one-time
 cd solidity && forge build && forge test
 cd solidity && make test-cross-stack      # F.1.x equivalence suite
+cd solidity && make corpus-check          # regenerate every Lean-emitted corpus under keccak; fail on drift
 cd solidity && make audit-caps            # fee-split cap gate (+ audit-caps-selftest)
 cd solidity && make snapshot-gas-check    # gas-benchmark gate (snapshot-gas regenerates)
 cd solidity && make devnet                # live anvil deploy + verify
