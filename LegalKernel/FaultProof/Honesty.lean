@@ -24,8 +24,8 @@ This module states the per-round content of the two-party game only.
 The multi-round trace theorems that used to sit on top of it
 (`ResponseTrace`, `disagreement_persists_along_trace`) were vacuous
 past one round and were deleted (remediation plan GM.1); the
-all-vs-all protocol that replaces this game is modelled and proved in
-workstream EP.
+refutation protocol that replaces this game is modelled and proved in
+workstream RF.
 
 This module is **not** part of the trusted computing base.
 -/
@@ -193,12 +193,12 @@ H.10.3 fixture corpus. -/
     invariant (per `honest_strategy_unique` from `Strategy.lean`);
     therefore the disagreement persistence theorems above
     establish that each honest response preserves disagreement.
-    (The statement over a whole game is EP's; see `Game.lean`'s
+    (The statement over a whole dispute is RF's; see `Game.lean`'s
     status note.)
 
     The game narrows to single-step (the per-round halving is
-    `midpoint_halves` in `Game.lean`; the multi-round statement
-    is workstream EP's).  At single-step,
+    `midpoint_halves` in `Game.lean`; the protocol-level statement
+    is workstream RF's).  At single-step,
     the L1 step VM computes the truthful post-commit, which differs from the sequencer's claim by
     disagreement persistence.  Therefore the L1 contract rules
     against the sequencer.

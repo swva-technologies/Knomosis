@@ -505,10 +505,10 @@
   title: "Reward and stake economics have sharp edges"
   severity: informational
   status: open
-  owner: EP.7
+  owner: RF.4
   evidence:
     - file: docs/economic_incentive_analysis.md
-    - note: "EP.0 and EP.7 derive T, delta and bond sizes from analysis and measured gas"
+    - note: "RF.0 and RF.4 derive T and bond sizes from analysis and measured gas"
 
 # i-2, i-3, i-4, i-5 and i-10 are positive observations with nothing to
 # remediate; they are not register entries.
@@ -551,7 +551,7 @@
   title: "Economic incentives are unmodelled"
   severity: informational
   status: open
-  owner: EP.7
+  owner: RF.4
   evidence:
     - file: scripts/economic_simulation.py
 
@@ -622,10 +622,10 @@
   title: "First slash zeroes the entire sequencer stake"
   severity: low
   status: open
-  owner: DG.6
+  owner: SQ.2
   evidence:
     - file: solidity/src/contracts/KnomosisSequencerStake.sol
-    - note: "The all-vs-all protocol replaces the per-dispute stake model; DG.6 settles bonds per edge"
+    - note: "Open sequencing replaces this stake with a sequencer bond (SQ.2) and RF with a bond per claim; both retire the per-dispute stake"
 
 - id: A21-3.1
   source: docs/audits/21-solidity-deep-security-review.md#31-multisig-stale-round-confirmations
@@ -905,7 +905,7 @@
   owner: DG.4b
   evidence:
     - test: runtime/knomosis-faultproof-observer/src/observer.rs::our_own_lapsed_deadline_is_never_claimed
-    - note: "Timeout claims are closed (turn_deadline, sweep_timeout_claims). Still open: the loop never calls check_inclusion or escalate_for_deadline, so a stuck move is neither detected nor re-priced; DG.4b's honest strategy owns it"
+    - note: "Timeout claims are closed (turn_deadline, sweep_timeout_claims). Still open: the loop never calls check_inclusion or escalate_for_deadline, so a stuck move is neither detected nor re-priced; DG.4b's watcher owns it"
 
 - id: A22-25
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1406,6 +1406,18 @@
     - decl: MAX_POLICY_ENCODE_BYTES
     - file: LegalKernel/Encoding/Disputes.lean
     - note: "Opening an action from a blob costs 50,000 gas per 31 bytes and a transaction is capped at 2^24 gas, so an action above about 10 KB could not be refuted. Exploitable only once actions are read from blobs (DA.3), which waits on BD.4a. Ids REM-04 and REM-05 belong to findings whose fixes are not merged yet"
+
+- id: REM-07
+  source: docs/planning/remediation_plan.md
+  title: "The L1 step verifier reverts on inputs it should refuse: unsupported action kinds, action fields of the wrong length and signatures that are not 65 bytes; for the opaque kinds it applies malformed contents that the Lean decoder rejects"
+  severity: major
+  status: open
+  owner: AD.6
+  evidence:
+    - file: solidity/src/lib/StepWrites.sol
+    - file: solidity/src/lib/SignInput.sol
+    - file: solidity/src/lib/ActionsRoot.sol
+    - note: "Found by the 2026-12-22 refutation trial: 233 of the 256 kind bytes, short fields and over-long fields were run; the signature length and the opaque kinds were read, not run. A revert hides a false root under one-transaction refutation. AD.2c decides every slot by one total function and AD.6 mirrors it"
 
 # ---------------------------------------------------------------- owed witnesses (TR.4)
 #

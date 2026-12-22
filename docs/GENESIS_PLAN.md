@@ -5342,7 +5342,7 @@ The multi-round theorems (#231, #265, #267 and their logarithmic
 forms) were stated over `ResponseTrace`, a trace type admitting the
 empty trace, and so held vacuously.  Remediation unit GM.1 deleted
 them; the multi-round convergence statement is rebuilt over the
-dispute-protocol model by workstream EP
+refutation-protocol model by workstream RF
 (`docs/planning/remediation_plan.md`).
 
 ### 15B.4 Single-honest-challenger property
@@ -5370,8 +5370,8 @@ single composite statement at the settlement boundary:
     single proposition over both response sides.
 
 Combined with the per-step coherence (#225) — and, for the
-multi-round half, workstream EP's convergence statement (the #231
-chain was vacuous and is deleted) — an honest challenger always wins against a
+multi-round half, workstream RF's `final_claim_true` (the #231
+chain was vacuous and is deleted; RF's protocol has no rounds) — an honest challenger always wins against a
 sequencer who has published an invalid state root — in the Lean
 model AND in the deployed game: since the terminal step computes a
 state root (§15B.2), the settlement boundary is reached, and the
@@ -5588,7 +5588,7 @@ Workstream H deviates from the plan's spec in a few places:
   * **Witness implication (#233) requires deployment assumption.**
     (Its composed form `faultProof_challenger_won_implies_state_root_wrong`
     consumed the vacuous `ResponseTrace` theory and was deleted by
-    GM.1; the shape below is what its EP replacement must carry.)
+    GM.1; the shape below is what its RF replacement must carry.)
     It took an
     explicit `L1AttestationSemantics` predicate as a hypothesis,
     capturing the deployment-level semantics of the
@@ -6585,7 +6585,9 @@ full per-contract inventory lives in `solidity/README.md` and
     MUST be distinct addresses and neither may be the bridge itself
     (constructor-enforced).  The deployment gives each to its own
     M-of-N `KnomosisRoleMultisig` confined to that role's functions,
-    never a single key (BF.3; `docs/TRUST_MODEL.md`).
+    never a single key (BF.3; `docs/TRUST_MODEL.md`).  Plan unit
+    BF.6a deletes both roles: the cap becomes fixed at deployment and
+    the public Liquity-shutdown trigger mandatory.
   * `KnomosisDisputeVerifier.sol` (E.2, v1) — Three-variant
     dispute pipeline (`signatureInvalid`, `nonceMismatch`,
     `doubleApply`).  Upheld verdicts trigger
@@ -6803,14 +6805,15 @@ workstream.
      dynamics are post-MVP.
   7. **Sequencer decentralisation.**  The MVP runs a
      single sequencer with a published attestation key.
-     Rotated / multi-attestor / leader-election schemes
-     are post-MVP.  Cross-reference:
-     `docs/planning/open_questions.md` OQ-H-2.
+     In scope since the 2026-12-22 decision: bonded turns
+     drawn from L1 randomness with an open fallback (plan
+     workstream SQ); the attestation key goes with BF.2.
   8. **L1 escape hatch (`forceWithdraw`).**  No
      unilateral L1-side withdrawal mechanism; users must
      wait for the sequencer to attest a snapshot.  A
-     future workstream can add `KnomosisBridge.forceWithdraw(...)`
-     gated by a long timeout + L1 fraud-proof.
+     separate hatch stays out of scope: a withdrawal queued
+     on L1 (plan units DA.6a to DA.6c) is processed whoever
+     sequences, and anyone may post and claim (SQ, DG.1a).
   9. **`preconditionFalse` / `oracleMisreported` Solidity
      variants.**  Deferred to v2.  Adding them requires a
      new dispute-verifier deployment plus a
@@ -7687,6 +7690,7 @@ one-line summary, and a link to the amending discussion.
 | 1.37     | 2026-08-07 | Workstream AM **— the 256-bit accounting scalar** (the standing `u128`-widening item).  `knomosis-amount` wraps `crypto_bigint::U256` as the workspace's `Amount`: the width is not a safety margin but the kernel's OWN ceiling, since `Laws.maxAmount = 256^32 = 2^256` and `Laws.AmountBounded` is exactly `< Laws.maxAmount`.  That exact fit is load-bearing — an overflow becomes UNREACHABLE under a truthful event stream, which is what lets consumers treat one as proof the source disagrees with the kernel rather than as a condition to absorb.  **Three defects closed, each of a different kind.**  (1) `knomosis-indexer`'s balance `credit` SATURATED at `u128::MAX` and published the clamped number; that traded accuracy for availability correctly at 128 bits (where a kernel-legal balance could outgrow the type by ordinary accumulation) and wrongly at 256, so it now leaves the cell unchanged and errors.  (2) `knomosis-host`'s GP.9.1 refund gate computed pool solvency as an UNCHECKED `u128` product of two WIRE-DECODED operands; a `u64` count times a `u128` rate spans `2^192`, so `wei_per_budget_unit = 2^127` with `budget_units = 4` wrapped to exactly ZERO and the gate admitted a refund against an empty pool in any release build.  At 256 bits the wrap is unreachable (`2^192 < 2^256`).  (3) Two fail-closed REFUSALS — `translation::amount_from_be_bytes` rejecting an L1 `uint256` above `2^128`, and the indexer's / host's `AmountTooWide` — were right while the runtime could not hold the value but blocked legitimate deposits the kernel admits; all three are now TOTAL, their error variants deleted rather than left unreachable.  Storage migrates via `migration_003_widen_amount_cells` (schema 3), which zero-extends big-endian — lossless by construction — in Rust rather than SQL, because SQLite's `||` coerces blobs to TEXT and a balance cell is mostly NUL bytes; it matches `kv` cells by the `b/` prefix so neighbouring keyspaces are untouched.  Two stale claims corrected on the way: both `knomosis-l1-ingest` and `knomosis-bench` asserted a CBE bound of `< 2^64`, where `Encoding.Action.fieldsBounded` actually reads `a < 256 ^ 32`.  Every inverted test is a regression test — a `2^128` deposit must now materialise exactly, a watcher iteration that used to HALT must now submit, and the refund case rebuilds the retired wrapping expression in-test so it cannot pass merely because the numbers are large.  `crypto-bigint` was already in the lock transitively via `k256`, so the promotion to a direct pinned dependency adds no code and no cargo-deny exposure (`docs/audits/gateway_dependency_audit.md`).  Rust-only: no kernel TCB delta, no new axioms, Lean and Solidity byte-untouched.  Rides v0.14.0.  Note for an upgrading deployment: the indexer's on-disk cell width changed (schema 3, migrated automatically) and the workspace's public `Amount` type changed with it. |
 | 1.38     | 2026-08-07 | Workstream EG **— economic guards, the submission breaker, and two coverage corrections**.  (1) `Laws.reserveSwap`'s precondition gains the minimum-liquidity floor `Bridge.AmmMath.minimumLiquidity = 1000`, closing an L1/L2 ASYMMETRY rather than adding a new guard: `KnomosisBridge.ammSwap` had enforced it on both entry legs and post-swap since the L1 AMM shipped, while the L2 law asked only `0 < reserve` — and under the L2-primary topology (§15E.12) the L2 reserve actor is the pool users actually trade against, so the unguarded side was the one that mattered.  A breach is a NO-OP, the kernel's own semantics for an inadmissible action, which is what makes tightening a frozen law (index 25) safe.  The `StepWrites` kind-25 arm and `VerifierWrites` carry the same three conjuncts: had the fault-proof replay kept `preResTo > 0` while the law gained a floor, the two stacks would disagree about which swaps are ADMISSIBLE — the one disagreement a fault proof cannot survive.  (2) `KnomosisStateRootSubmission` gains a MANUAL submission breaker: `haltSubmissions` / `resumeSubmissions`, gated on a new immutable `submissionBreaker` role — required non-zero and required DISTINCT from `sequencer`, so the party a halt most often restrains cannot clear it.  Scoped to `submitStateRoot` alone: finalisation, slashing, reversion and bond reclamation stay open, so a halt freezes the frontier without stranding settlement already in flight.  **Nothing trips it automatically, and a challenger win in particular does not.**  A first cut latched it inside `revertStateRootsFrom`, reasoning that a proven-invalid root is the strongest evidence a sequencer is faulty; the reasoning was sound and the mechanism was not, because the SB ruling-R1 recovery path IS the sequencer resubmitting after exactly that revert.  Latching there gated the REPAIR rather than a suspicious submission — it made every challenger win a manual intervention and stalled the chain whenever the breaker key was not to hand.  Automatic halting and automatic recovery cannot both be had at that point; recovery wins, and two tests fail if a latch returns.  (3) The gateway's `/readyz` is exempt from BOTH auth and the rate limiter, and each call opened two TCP connections to internal upstreams plus an indexer read — an unauthenticated 1:3 amplification, worse because the 2 s blocking probe pins a thread per request on a thread-per-connection server, and worst exactly when an upstream is down.  Now cached for 1 s, with the bound measured at the listener (25 calls, 1 connection).  (4) Two register entries CORRECTED rather than re-fixed: all four observer-liveness items and three of four gateway items were already closed by the SB.6 cutover and the G4 track; the surviving gaps were a missing test for the dedup key's `MoveKind` discriminator (without which a `Respond` blocks the `Terminate` at the same pivot and the observer forfeits a game it was winning) and the `/readyz` amplification above.  Every new test mutation-verified.  Rides v0.14.0. |
 | 1.39     | 2026-08-07 | Workstream AX **— the L1-AMM excision (one-AMM L2-primary topology)**.  With zero contracts deployed, the embedded L1 AMM was excised ENTIRELY rather than left as a second venue: `KnomosisBridge.ammSwap`, the `ammReserveEth` / `ammReserveBold` books, the swap-only constants and error surface, the L2 bridge-attested mirror `Laws.ammSwap` (frozen `Action` index 23) and its execution event (frozen `Event` tag 21), the step-VM kind-23 arms on both stacks, and every Rust mirror (the l1-ingest `Action`/encoder arms, the host budget-gate arm, the observer `ActionKind`, the indexer / event-subscribe / gateway tag-21 event arms, the `amm_swap` cross-stack corpus and its `FixtureKind` tag 8).  **Retire-in-place discipline:** the freed indices are PERMANENT HOLES, never renumbered and never reusable — every decoder refuses them exactly like never-assigned tags (`Encoding.Action.decode` on 23; the event decoders on 21; `StepWrites.isAdjudicable(23) = false`; the host surfaces `Verdict::ParseError`), each refusal pinned by a negative control, and the assigned-range bounds (`EVENT_TAG_COUNT` / `KNOWN_EVENT_TAG_COUNT` = 25) are documented as exclusive bounds of the ASSIGNED range rather than live-constructor counts.  `BridgeState` drops the two book segments (nine → seven; EI.7.e is a 7-way injectivity again; `bridgeState_commit_includes_mirrorState` / `bridgeState_mirror_genesis_suffix_const` replace the `ammState` spellings; `bridgeState_commit_extends_v1_3` is deleted with the layout it described) — a BREAKING wire change riding the pre-deployment v0.14.0, so nothing existed to migrate.  The kill-switch family survives re-pointed at the L2 pool: `emergencyDisableAmm` flips the committed `ammDisabled` flag only and `AmmDisabled` narrows to `(uint256 timestamp)` (the Rust topic pin follows), the 3-of-N multisig is untouched, and — the excision's one NEW obligation — `BridgeAdmissibleWith` gains conjunct 10: a `reserveSwap` is admissible only under `ammDisabled = false` (`reserveSwap_inadmissible_while_amm_disabled`), an ADMISSION-layer gate by design since `productionApplyBudget` replays only the law's `pre` (the same enforcement boundary the reclaim gate already sits at); the game-enforceable half of the disable story remains the law's minimum-liquidity floor over opened balances.  `ammReservePolicy` re-points to DENY-ALL over the reserve key's own signatures (`List.range 26`): the reserve moves only as the user swap's counterparty or via the bridge-signed sweep.  The corpus follows in one regeneration (`step_vm.json` back to 278 entries — the ten kind-23 rows out, `countAmmSwap` gone from the header — and the event corpus covers exactly the live tags), and the cap gate / gas baseline / runbook table drop their swap rows, ratcheting `emergencyDisableAmm`'s −9.8% (it no longer snapshots reserves).  Removes what would otherwise be a standing two-venue price gap: one pool, one spot price, no protocol-internal arbitrage channel, no L1→L2 swap-mirror pipeline.  No kernel TCB delta, no new axioms.  Rides v0.14.0 (pre-deployment; the wire breaks are why it could). |
+| 1.40     | 2026-12-22 | **Protocol direction: one-transaction refutation, open sequencing, no privileged roles** (owner decision; design only, no behaviour changes in this amendment).  The BoLD-style all-vs-all protocol chosen on 2026-12-11 is replaced: anyone with a bond claims the roots of a sequencing turn, and anyone deletes a false claim by re-running 8 action slots on L1 in one transaction.  A claim is final after about 7 days and the bridge never pays earlier; a user who wants money sooner sells the pending withdrawal on L1.  Sequencing is open to anyone with a bond.  Swaps clear in rounds at one price, which retires `reserveSwap`.  Every multisig, breaker, admin, adjudicator and attestor is deleted, on the condition that no deployment holds real money before the whole refutation path is proved equal to its Lean specification.  §15B, §15D and §15E describe the code as it stands until the units land; the plan of record is `docs/planning/remediation_plan.md` §2.3 and §10 (workstreams RF, DG, BF, WD, SQ, SR, MV). |
 
 ---
 
