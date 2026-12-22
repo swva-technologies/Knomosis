@@ -184,6 +184,7 @@ import LegalKernel.Test.FaultProof.StateRoot
 import LegalKernel.Test.FaultProof.StateCells
 import LegalKernel.Test.FaultProof.ActionsRoot
 import LegalKernel.Test.FaultProof.StateCellsInjective
+import LegalKernel.Test.FaultProof.StateTree
 import LegalKernel.Test.FaultProof.CellWrites
 import LegalKernel.Test.FaultProof.Frontier
 import LegalKernel.Test.Bridge.CrossCheck.MultiProof
@@ -461,6 +462,8 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.ActionsRoot.tests)
   failed := failed + (← runAll "faultproof-state-cells-injective"
                             LegalKernel.Test.FaultProof.StateCellsInjective.tests)
+  failed := failed + (← runAll "faultproof-state-tree"
+                                    LegalKernel.Test.FaultProof.StateTree.tests)
   failed := failed + (← runAll "faultproof-cell-writes"
                                     LegalKernel.Test.FaultProof.CellWrites.tests)
   failed := failed + (← runAll "faultproof-frontier"

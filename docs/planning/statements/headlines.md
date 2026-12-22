@@ -1180,6 +1180,22 @@ status: proposed
                                           actionsRoot := x6.actionsRoot }
 ```
 
+## LegalKernel.FaultProof.incrementalRoot_eq_commitExtendedState
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Authority.ExtendedState) (x3 : LegalKernel.Authority.SignedAction)
+      (x4 : Nat),
+      LegalKernel.FaultProof.KeyInjectiveOn x0
+          (LegalKernel.Authority.Action.writeCellsAt x2 x3.action x3.signer ++
+            LegalKernel.FaultProof.stateCellTags x2) →
+        (LegalKernel.FaultProof.stepTree x0 x2 x3 x4
+              (LegalKernel.FaultProof.stateTree x0 x2)).hash =
+          LegalKernel.FaultProof.commitExtendedStateWith x0
+            (LegalKernel.FaultProof.stepFunction x2 x3 x4)
+```
+
 ## LegalKernel.impl_refines_spec
 status: baseline
 ```lean

@@ -12,6 +12,7 @@ import LegalKernel.Meta.WitnessHash
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.FaultProof.HonestPreimages
 import LegalKernel.FaultProof.Settlement
+import LegalKernel.FaultProof.StateTree
 
 /-!
 # Non-vacuity witnesses for the hash headlines
@@ -284,6 +285,14 @@ abbrev oneTransferBundle : MultiBundle := stepMultiBundleWith checksumHash oneHo
 theorem oneTransfer_keyInjective :
     KeyInjectiveOn checksumHash (stepCells oneHolder oneTransfer oneHolder.bridge.nextWdId) :=
   stepCells_keyInjective _ _ _ oneHolder_wellFormed.1 (by decide) (by decide) oneTransfer_keys
+
+/-- The transfer, applied to the pre-state's tree. -/
+@[witness_for incrementalRoot_eq_commitExtendedState]
+theorem incrementalRoot_eq_commitExtendedState_witness :
+    witness_type% incrementalRoot_eq_commitExtendedState :=
+  ⟨checksumHash, checksumHash_size, oneHolder, oneTransfer, 0,
+   verifierWriteCells_eq_writeCellsAt oneHolder oneTransfer.action oneTransfer.signer rfl ▸
+     oneTransfer_keyInjective, trivial⟩
 
 /-- The pre-state's root, from the honest proof. -/
 @[witness_for multiFold_eq_commit_pre]

@@ -5211,6 +5211,12 @@ conclusion is behavioural rather than equality of maps, deliberately —
 map from a resource absent entirely, and no cell read, hence no
 step, can tell those apart.
 
+A runtime need not rebuild that tree per action.  It can keep the tree in
+memory and set the cells the action writes (`stepTree`,
+`FaultProof/StateTree.lean`), which rehashes only their paths;
+`incrementalRoot_eq_commitExtendedState` proves the hash is the published
+root of the post-state.
+
 The step VM HAS been rewritten to exploit it
 (`KnomosisStepVMRoot.executeStepToRootMulti`; see §15B.2 — the
 finding that section used to carry is closed), per

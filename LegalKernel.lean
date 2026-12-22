@@ -335,6 +335,8 @@ import LegalKernel.FaultProof.DisputeConfig
 import LegalKernel.FaultProof.MigrationFreeze
 import LegalKernel.FaultProof.KeyDerivation
 import LegalKernel.FaultProof.StateCells
+import LegalKernel.FaultProof.SmtTree
+import LegalKernel.FaultProof.StateTree
 import LegalKernel.FaultProof.ActionsRoot
 import LegalKernel.FaultProof.ActionFieldsInjective
 import LegalKernel.FaultProof.HonestPreimages

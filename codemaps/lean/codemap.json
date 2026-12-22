@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "79fe64f9bdb8ed30252a204e0568e02bdf92bcc366275ae95edbac16030bb386"
+    "source_digest": "bba68198545bc8ce374d1ac4ae6203e9ce23af7c9d99785ccd25057fea75d962"
   },
   "summary": {
-    "module_count": 383,
-    "declaration_count": 6246
+    "module_count": 386,
+    "declaration_count": 6295
   },
   "modules": [
     {
@@ -204,7 +204,8 @@
           "line": 126,
           "called": [
             "PublicKey",
-            "Signature"
+            "Signature",
+            "set"
           ]
         },
         {
@@ -695,13 +696,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 348,
+          "line": 350,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 364,
+          "line": 366,
           "called": [
             "LegalKernel"
           ]
@@ -27094,6 +27095,421 @@
       ]
     },
     {
+      "module": "LegalKernel.FaultProof.SmtTree",
+      "path": "LegalKernel/FaultProof/SmtTree.lean",
+      "declaration_count": 32,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 28,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "FaultProof",
+          "line": 29,
+          "called": [
+            "LegalKernel.Bridge"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "SmtTree",
+          "line": 34,
+          "called": [
+            "empty",
+            "hash",
+            "key"
+          ]
+        },
+        {
+          "kind": "namespace",
+          "name": "SmtTree",
+          "line": 42,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "hash",
+          "line": 45,
+          "called": [
+            "SmtTree",
+            "empty",
+            "emptyHash"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "single",
+          "line": 51,
+          "called": [
+            "H",
+            "SmtTree",
+            "empty",
+            "key",
+            "leafHash"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "join",
+          "line": 56,
+          "called": [
+            "H",
+            "SmtTree",
+            "empty",
+            "nodeHash"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "halves",
+          "line": 63,
+          "called": [
+            "SmtTree",
+            "empty",
+            "keyBit"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "onlyKey",
+          "line": 69,
+          "called": [
+            "SmtTree",
+            "empty",
+            "key"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "set",
+          "line": 76,
+          "called": [
+            "H",
+            "SmtTree",
+            "join",
+            "key",
+            "keyBit",
+            "single"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ofEntries",
+          "line": 86,
+          "called": [
+            "H",
+            "SmtEntries",
+            "SmtTree",
+            "empty",
+            "es",
+            "highHalf",
+            "join",
+            "lowHalf",
+            "single"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "ofEntries_nil",
+          "line": 98,
+          "called": [
+            "H",
+            "empty",
+            "ofEntries"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "ofEntries_singleton",
+          "line": 101,
+          "called": [
+            "H",
+            "ofEntries",
+            "single"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "ofEntries_succ",
+          "line": 105,
+          "called": [
+            "H",
+            "SmtEntries",
+            "entries",
+            "highHalf",
+            "join",
+            "keyBit",
+            "lowHalf",
+            "ofEntries",
+            "single"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Tagged",
+          "line": 114,
+          "called": [
+            "SmtTree",
+            "empty",
+            "emptyHash",
+            "floats"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "nodeHash_tagged",
+          "line": 120,
+          "called": [
+            "H",
+            "Hash32",
+            "emptyHash",
+            "floats",
+            "floats_emptyHash",
+            "floats_nodeHash",
+            "nodeHash"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "tagged_ofEntries",
+          "line": 128,
+          "called": [
+            "H",
+            "Hash32",
+            "SmtEntries",
+            "Tagged",
+            "entries",
+            "floats_leafHash",
+            "highHalf",
+            "leafHash_ne_emptyHash",
+            "lowHalf",
+            "nodeHash_tagged",
+            "ofEntries",
+            "ofEntries_succ"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "hash_join",
+          "line": 145,
+          "called": [
+            "H",
+            "SmtTree",
+            "Tagged",
+            "floats_emptyHash",
+            "hash",
+            "join",
+            "joinHash"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "hash_ofEntries",
+          "line": 150,
+          "called": [
+            "H",
+            "Hash32",
+            "SmtEntries",
+            "entries",
+            "hash",
+            "hash_join",
+            "ofEntries",
+            "ofEntries_succ",
+            "smtRoot",
+            "smtRoot_succ",
+            "tagged_ofEntries"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "ofEntries_perm",
+          "line": 160,
+          "called": [
+            "BitsDistinctBelow",
+            "H",
+            "SmtEntries",
+            "highHalf",
+            "length_le_one_of_bitsDistinctBelow_zero",
+            "lowHalf",
+            "ofEntries",
+            "ofEntries_succ"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "leaf_of_join",
+          "line": 175,
+          "called": [
+            "H",
+            "SmtTree",
+            "join"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "key_of_ofEntries_leaf",
+          "line": 180,
+          "called": [
+            "H",
+            "SmtEntries",
+            "entries",
+            "leaf_of_join",
+            "ofEntries",
+            "ofEntries_succ"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "halves_ofEntries",
+          "line": 195,
+          "called": [
+            "H",
+            "SmtEntries",
+            "entries",
+            "halves",
+            "highHalf",
+            "join",
+            "keyBit",
+            "key_of_ofEntries_leaf",
+            "lowHalf",
+            "ofEntries",
+            "ofEntries_succ"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "set_of_onlyKey",
+          "line": 214,
+          "called": [
+            "H",
+            "SmtTree",
+            "key",
+            "set",
+            "single"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "set_succ",
+          "line": 219,
+          "called": [
+            "H",
+            "SmtTree",
+            "empty",
+            "halves",
+            "join",
+            "key",
+            "keyBit",
+            "onlyKey",
+            "set",
+            "set_of_onlyKey",
+            "single"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "setEntry",
+          "line": 238,
+          "called": [
+            "SmtEntries",
+            "entries",
+            "key"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "mem_setEntry",
+          "line": 242,
+          "called": [
+            "SmtEntries",
+            "entries",
+            "key",
+            "setEntry"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "bitsDistinctBelow_setEntry",
+          "line": 253,
+          "called": [
+            "BitsDistinctBelow",
+            "SeparatedBelow",
+            "SmtEntries",
+            "entries",
+            "key",
+            "setEntry"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "setEntry_none",
+          "line": 269,
+          "called": [
+            "SmtEntries",
+            "entries",
+            "key",
+            "setEntry"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "lowHalf_setEntry",
+          "line": 274,
+          "called": [
+            "SmtEntries",
+            "entries",
+            "key",
+            "keyBit",
+            "lowHalf",
+            "setEntry"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "highHalf_setEntry",
+          "line": 285,
+          "called": [
+            "SmtEntries",
+            "entries",
+            "highHalf",
+            "key",
+            "keyBit",
+            "setEntry"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "set_ofEntries",
+          "line": 298,
+          "called": [
+            "FaultProof",
+            "H",
+            "LegalKernel",
+            "SeparatedBelow",
+            "SmtEntries",
+            "SmtTree",
+            "entries",
+            "halves_ofEntries",
+            "highHalf",
+            "highHalf_setEntry",
+            "key",
+            "keyBit",
+            "lowHalf",
+            "lowHalf_setEntry",
+            "ofEntries",
+            "ofEntries_succ",
+            "set",
+            "setEntry",
+            "setEntry_none",
+            "set_succ"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.FaultProof.SmtWalk",
       "path": "LegalKernel/FaultProof/SmtWalk.lean",
       "declaration_count": 65,
@@ -28589,6 +29005,215 @@
             "smtRoot_perm",
             "stateCellEntries",
             "stateCellEntries_perm_of_cells_agree"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.FaultProof.StateTree",
+      "path": "LegalKernel/FaultProof/StateTree.lean",
+      "declaration_count": 13,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 27,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "FaultProof",
+          "line": 28,
+          "called": [
+            "H",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "stateTree",
+          "line": 36,
+          "called": [
+            "ExtendedState",
+            "H",
+            "SmtTree",
+            "es",
+            "ofEntries",
+            "smtDepth",
+            "stateCellEntries"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "hash_stateTree",
+          "line": 40,
+          "called": [
+            "ExtendedState",
+            "H",
+            "Hash32",
+            "commitExtendedStateWith",
+            "es",
+            "hash",
+            "stateTree"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "presentValue",
+          "line": 46,
+          "called": [
+            "CellTag",
+            "ExtendedState",
+            "canonicalAbsentValue",
+            "es",
+            "getCellValue"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "SmtTree.refresh",
+          "line": 51,
+          "called": [
+            "CellTag",
+            "ExtendedState",
+            "H",
+            "SmtTree",
+            "cells",
+            "es",
+            "presentValue",
+            "smtCellKey",
+            "smtDepth",
+            "tree"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "stepTree",
+          "line": 57,
+          "called": [
+            "ExtendedState",
+            "H",
+            "SignedAction",
+            "SmtTree",
+            "es",
+            "stepFunction",
+            "tree"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "presentValue_eq_some",
+          "line": 62,
+          "called": [
+            "CellTag",
+            "ExtendedState",
+            "canonicalAbsentValue",
+            "es",
+            "getCellValue",
+            "presentValue"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Holds",
+          "line": 70,
+          "called": [
+            "CellTag",
+            "H",
+            "SmtEntries",
+            "entries",
+            "smtCellKey"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "holds_stateCellEntries",
+          "line": 75,
+          "called": [
+            "ExtendedState",
+            "H",
+            "Holds",
+            "es",
+            "mem_stateCellEntries_iff",
+            "presentValue",
+            "presentValue_eq_some",
+            "stateCellEntries"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "refresh_ofEntries",
+          "line": 85,
+          "called": [
+            "BitsDistinctBelow",
+            "CellTag",
+            "ExtendedState",
+            "H",
+            "Hash32",
+            "Holds",
+            "KeyInjectiveOn",
+            "SeparatedBelow",
+            "SmtEntries",
+            "cells",
+            "entries",
+            "es",
+            "ofEntries",
+            "presentValue",
+            "separatedBelow_of_size",
+            "smtCellKey",
+            "smtCellKey_size",
+            "smtDepth"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "refresh_stateTree",
+          "line": 129,
+          "called": [
+            "CellTag",
+            "ExtendedState",
+            "H",
+            "Hash32",
+            "KeyInjectiveOn",
+            "canonicalAbsentValue",
+            "cells",
+            "es",
+            "getCellValue",
+            "holds_stateCellEntries",
+            "mem_stateCellTags_of_live",
+            "nodup_of_bitsDistinct",
+            "perm_of_nodup_of_mem_iff",
+            "presentValue",
+            "refresh_ofEntries",
+            "stateCellEntries",
+            "stateCellEntries_bitsDistinct_of_live",
+            "stateCellTags",
+            "stateTree"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "incrementalRoot_eq_commitExtendedState",
+          "line": 159,
+          "called": [
+            "ExtendedState",
+            "FaultProof",
+            "H",
+            "Hash32",
+            "KeyInjectiveOn",
+            "LegalKernel",
+            "SignedAction",
+            "commitExtendedStateWith",
+            "es",
+            "hash",
+            "hash_stateTree",
+            "refresh_stateTree",
+            "stateCellTags",
+            "stateTree",
+            "stepFunction",
+            "stepTree",
+            "writeSetComplete_stepFunction"
           ]
         }
       ]
@@ -36453,12 +37078,12 @@
     {
       "module": "LegalKernel.Meta.HashWitnesses",
       "path": "LegalKernel/Meta/HashWitnesses.lean",
-      "declaration_count": 63,
+      "declaration_count": 64,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Meta.Witnesses",
-          "line": 25,
+          "line": 26,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -36471,7 +37096,7 @@
         {
           "kind": "def",
           "name": "sampleMessage",
-          "line": 36,
+          "line": 37,
           "called": [
             "Eip712Message",
             "eip712Wrap_injective",
@@ -36482,7 +37107,7 @@
         {
           "kind": "theorem",
           "name": "eip712Wrap_injective_witness",
-          "line": 40,
+          "line": 41,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -36495,7 +37120,7 @@
         {
           "kind": "def",
           "name": "twoWithdrawals",
-          "line": 45,
+          "line": 46,
           "called": [
             "BridgeState",
             "EthAddress.zero",
@@ -36506,7 +37131,7 @@
         {
           "kind": "theorem",
           "name": "verifyProof_sound_witness",
-          "line": 52,
+          "line": 53,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -36520,13 +37145,13 @@
         {
           "kind": "def",
           "name": "key",
-          "line": 61,
+          "line": 62,
           "called": []
         },
         {
           "kind": "def",
           "name": "entry",
-          "line": 64,
+          "line": 65,
           "called": [
             "key"
           ]
@@ -36534,7 +37159,7 @@
         {
           "kind": "def",
           "name": "opening",
-          "line": 67,
+          "line": 68,
           "called": [
             "OpenedCell",
             "checksumHash",
@@ -36544,7 +37169,7 @@
         {
           "kind": "def",
           "name": "threeEntries",
-          "line": 70,
+          "line": 71,
           "called": [
             "SmtEntries",
             "entry"
@@ -36553,7 +37178,7 @@
         {
           "kind": "theorem",
           "name": "bitsDistinct_of_decide",
-          "line": 73,
+          "line": 74,
           "called": [
             "BitsDistinctBelow",
             "bitsDistinctBelow_of_keys_pairwise_ne",
@@ -36563,7 +37188,7 @@
         {
           "kind": "theorem",
           "name": "threeEntries_distinct",
-          "line": 78,
+          "line": 79,
           "called": [
             "BitsDistinctBelow",
             "bitsDistinct_of_decide",
@@ -36575,7 +37200,7 @@
         {
           "kind": "theorem",
           "name": "smtRoot_perm_of_eq_under_collision_free_witness",
-          "line": 83,
+          "line": 84,
           "called": [
             "bitsDistinct_of_decide",
             "checksumHash",
@@ -36589,7 +37214,7 @@
         {
           "kind": "def",
           "name": "presentAndAbsent",
-          "line": 90,
+          "line": 91,
           "called": [
             "OpenedCell",
             "key",
@@ -36599,7 +37224,7 @@
         {
           "kind": "theorem",
           "name": "presentAndAbsent_opens",
-          "line": 93,
+          "line": 94,
           "called": [
             "Opens",
             "checksumHash",
@@ -36611,7 +37236,7 @@
         {
           "kind": "theorem",
           "name": "honest_collisionFree",
-          "line": 104,
+          "line": 105,
           "called": [
             "BitsDistinctBelow",
             "CollisionFreeOn",
@@ -36636,7 +37261,7 @@
         {
           "kind": "theorem",
           "name": "opens_of_root_witness",
-          "line": 118,
+          "line": 119,
           "called": [
             "SmtMultiProof.opens_of_root",
             "SmtMultiProof.root_proveCells",
@@ -36654,7 +37279,7 @@
         {
           "kind": "theorem",
           "name": "present_opens",
-          "line": 129,
+          "line": 130,
           "called": [
             "Opens",
             "SmtMultiProof.opened_unique",
@@ -36667,7 +37292,7 @@
         {
           "kind": "theorem",
           "name": "opened_unique_witness",
-          "line": 135,
+          "line": 136,
           "called": [
             "SmtMultiProof.opened_unique",
             "SmtMultiProof.root_proveCells",
@@ -36693,7 +37318,7 @@
         {
           "kind": "def",
           "name": "changedEntries",
-          "line": 157,
+          "line": 158,
           "called": [
             "SmtEntries",
             "entry"
@@ -36702,7 +37327,7 @@
         {
           "kind": "theorem",
           "name": "changedEntries_distinct",
-          "line": 160,
+          "line": 161,
           "called": [
             "BitsDistinctBelow",
             "bitsDistinct_of_decide",
@@ -36713,7 +37338,7 @@
         {
           "kind": "theorem",
           "name": "changedEntries_agree",
-          "line": 164,
+          "line": 165,
           "called": [
             "AgreeOffOpened",
             "changedEntries",
@@ -36727,7 +37352,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_congr_witness",
-          "line": 174,
+          "line": 175,
           "called": [
             "SmtMultiProof.root_of_agree",
             "changedEntries",
@@ -36745,7 +37370,7 @@
         {
           "kind": "theorem",
           "name": "root_of_agree_witness",
-          "line": 180,
+          "line": 181,
           "called": [
             "SmtMultiProof.root_of_agree",
             "SmtMultiProof.root_proveCells",
@@ -36766,7 +37391,7 @@
         {
           "kind": "def",
           "name": "oneHolder",
-          "line": 198,
+          "line": 199,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -36776,7 +37401,7 @@
         {
           "kind": "def",
           "name": "oneHolderEmptied",
-          "line": 206,
+          "line": 207,
           "called": [
             "ExtendedState",
             "base",
@@ -36786,7 +37411,7 @@
         {
           "kind": "theorem",
           "name": "oneHolder_wellFormed",
-          "line": 211,
+          "line": 212,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -36798,7 +37423,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedStateWith_determines_cells_witness",
-          "line": 218,
+          "line": 219,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -36812,7 +37437,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedStateWith_eq_of_cells_agree_witness",
-          "line": 225,
+          "line": 226,
           "called": [
             "CollisionFreeOn",
             "checksumHash",
@@ -36832,7 +37457,7 @@
         {
           "kind": "def",
           "name": "oneTransfer",
-          "line": 243,
+          "line": 244,
           "called": [
             "SignedAction",
             "transfer"
@@ -36841,7 +37466,7 @@
         {
           "kind": "theorem",
           "name": "oneHolder_canonical",
-          "line": 247,
+          "line": 248,
           "called": [
             "ExtendedState.CanonicalBounds",
             "oneHolder"
@@ -36850,7 +37475,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_keys",
-          "line": 263,
+          "line": 264,
           "called": [
             "CollisionFreeOn",
             "cellKeyPreimage",
@@ -36865,7 +37490,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_complete_witness",
-          "line": 270,
+          "line": 271,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -36880,7 +37505,7 @@
         {
           "kind": "abbrev",
           "name": "oneTransferCells",
-          "line": 275,
+          "line": 276,
           "called": [
             "CellTag",
             "checksumHash",
@@ -36890,7 +37515,7 @@
         {
           "kind": "abbrev",
           "name": "oneTransferBundle",
-          "line": 279,
+          "line": 280,
           "called": [
             "MultiBundle",
             "checksumHash",
@@ -36902,11 +37527,11 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_keyInjective",
-          "line": 283,
+          "line": 284,
           "called": [
             "KeyInjectiveOn",
             "checksumHash",
-            "multiFold_eq_commit_pre",
+            "incrementalRoot_eq_commitExtendedState",
             "oneHolder",
             "oneHolder_wellFormed",
             "oneTransfer",
@@ -36917,8 +37542,23 @@
         },
         {
           "kind": "theorem",
+          "name": "incrementalRoot_eq_commitExtendedState_witness",
+          "line": 290,
+          "called": [
+            "checksumHash",
+            "checksumHash_size",
+            "incrementalRoot_eq_commitExtendedState",
+            "multiFold_eq_commit_pre",
+            "oneHolder",
+            "oneTransfer",
+            "oneTransfer_keyInjective",
+            "verifierWriteCells_eq_writeCellsAt"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "multiFold_eq_commit_pre_witness",
-          "line": 289,
+          "line": 298,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -36937,7 +37577,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_post_witness",
-          "line": 299,
+          "line": 308,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -36960,7 +37600,7 @@
         {
           "kind": "theorem",
           "name": "honestTerminate_collisionFree",
-          "line": 317,
+          "line": 326,
           "called": [
             "CellTag",
             "CollisionFreeOn",
@@ -37010,7 +37650,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_collisionFree",
-          "line": 367,
+          "line": 376,
           "called": [
             "CollisionFreeOn",
             "checksumHash",
@@ -37027,7 +37667,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_sound_witness",
-          "line": 376,
+          "line": 385,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -37046,7 +37686,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_eq_none_iff_witness",
-          "line": 384,
+          "line": 393,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -37062,7 +37702,7 @@
         {
           "kind": "def",
           "name": "disputeCfg",
-          "line": 397,
+          "line": 406,
           "called": [
             "AuthorityPolicy.unrestricted",
             "RuntimeConfig",
@@ -37073,7 +37713,7 @@
         {
           "kind": "def",
           "name": "transferAt",
-          "line": 402,
+          "line": 411,
           "called": [
             "SignedAction",
             "oneTransfer"
@@ -37082,7 +37722,7 @@
         {
           "kind": "def",
           "name": "disputeLog",
-          "line": 406,
+          "line": 415,
           "called": [
             "SignedAction",
             "transferAt"
@@ -37091,7 +37731,7 @@
         {
           "kind": "def",
           "name": "disputeBatch",
-          "line": 409,
+          "line": 418,
           "called": [
             "LogEntry"
           ]
@@ -37099,7 +37739,7 @@
         {
           "kind": "abbrev",
           "name": "disputeState",
-          "line": 413,
+          "line": 422,
           "called": [
             "ExtendedState",
             "disputeCfg",
@@ -37111,7 +37751,7 @@
         {
           "kind": "def",
           "name": "disputeGame",
-          "line": 417,
+          "line": 426,
           "called": [
             "GameState",
             "actionsRoot",
@@ -37129,7 +37769,7 @@
         {
           "kind": "abbrev",
           "name": "disputeActionProof",
-          "line": 427,
+          "line": 436,
           "called": [
             "SmtMultiProof",
             "buildActionProof",
@@ -37140,7 +37780,7 @@
         {
           "kind": "theorem",
           "name": "dispute_admitted",
-          "line": 430,
+          "line": 439,
           "called": [
             "disputeCfg",
             "disputeState",
@@ -37151,7 +37791,7 @@
         {
           "kind": "theorem",
           "name": "disputeState_wellFormed",
-          "line": 437,
+          "line": 446,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -37161,7 +37801,7 @@
         {
           "kind": "theorem",
           "name": "dispute_committed",
-          "line": 442,
+          "line": 451,
           "called": [
             "actionLeafValue",
             "actionsRoot",
@@ -37178,7 +37818,7 @@
         {
           "kind": "theorem",
           "name": "disputeState_canonical",
-          "line": 450,
+          "line": 459,
           "called": [
             "ExtendedState.CanonicalBounds",
             "disputeState"
@@ -37187,7 +37827,7 @@
         {
           "kind": "theorem",
           "name": "dispute_keys",
-          "line": 468,
+          "line": 477,
           "called": [
             "CollisionFreeOn",
             "cellKeyPreimage",
@@ -37201,7 +37841,7 @@
         {
           "kind": "theorem",
           "name": "dispute_keyInjective",
-          "line": 474,
+          "line": 483,
           "called": [
             "KeyInjectiveOn",
             "checksumHash",
@@ -37216,7 +37856,7 @@
         {
           "kind": "theorem",
           "name": "dispute_collisionFree",
-          "line": 479,
+          "line": 488,
           "called": [
             "CollisionFreeOn",
             "checksumHash",
@@ -37234,7 +37874,7 @@
         {
           "kind": "abbrev",
           "name": "disputeStep",
-          "line": 488,
+          "line": 497,
           "called": [
             "KernelStep",
             "buildKernelStep",
@@ -37248,7 +37888,7 @@
         {
           "kind": "theorem",
           "name": "dispute_settles",
-          "line": 494,
+          "line": 503,
           "called": [
             "applyTransitionWith",
             "checksumHash",
@@ -37276,7 +37916,7 @@
         {
           "kind": "theorem",
           "name": "dispute_disagree",
-          "line": 509,
+          "line": 518,
           "called": [
             "checksumHash",
             "disputeCfg",
@@ -37291,7 +37931,7 @@
         {
           "kind": "theorem",
           "name": "terminate_ok_requires_authentication_witness",
-          "line": 516,
+          "line": 525,
           "called": [
             "checksumHash",
             "disputeActionProof",
@@ -37305,7 +37945,7 @@
         {
           "kind": "theorem",
           "name": "honest_challenger_wins_against_invalid_state_root_witness",
-          "line": 523,
+          "line": 532,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -37327,7 +37967,7 @@
         {
           "kind": "theorem",
           "name": "dispute_action_collisionFree",
-          "line": 532,
+          "line": 541,
           "called": [
             "CollisionFreeOn",
             "actionBindingPreimages",
@@ -37361,7 +38001,7 @@
         {
           "kind": "theorem",
           "name": "anchored_challenger_wins_witness",
-          "line": 563,
+          "line": 572,
           "called": [
             "anchored_challenger_wins",
             "checksumHash",
@@ -37387,7 +38027,7 @@
         {
           "kind": "theorem",
           "name": "honest_sequencer_wins_witness",
-          "line": 572,
+          "line": 581,
           "called": [
             "LegalKernel.Meta.Witnesses",
             "checksumHash",
@@ -47991,6 +48631,7 @@
             "deploymentId",
             "feeSplit",
             "feeSplitReceiptTail",
+            "hash",
             "sender"
           ]
         },
@@ -48165,6 +48806,7 @@
             "boldTokenAddr20",
             "budgetGrant",
             "deploymentId",
+            "hash",
             "resourceIdBold",
             "sender"
           ]
@@ -48372,6 +49014,7 @@
             "computeDeploymentId",
             "computeReceiptHash",
             "deploymentId",
+            "hash",
             "projectDepositId"
           ]
         },
@@ -49538,7 +50181,9 @@
           "kind": "structure",
           "name": "BlockHeader",
           "line": 67,
-          "called": []
+          "called": [
+            "hash"
+          ]
         },
         {
           "kind": "def",
@@ -49548,6 +50193,7 @@
             "BlockHeader",
             "Gen",
             "genBytes",
+            "hash",
             "hashBytes"
           ]
         },
@@ -49571,7 +50217,9 @@
           "kind": "structure",
           "name": "RlpEntry",
           "line": 104,
-          "called": []
+          "called": [
+            "hash"
+          ]
         },
         {
           "kind": "def",
@@ -49581,6 +50229,7 @@
             "Gen",
             "RlpEntry",
             "genBytes",
+            "hash",
             "hashBytes"
           ]
         },
@@ -50352,6 +51001,7 @@
             "lone",
             "multiSiblings",
             "openedOf",
+            "set",
             "smtDepth",
             "stateCellEntries"
           ]
@@ -51653,6 +52303,7 @@
             "Entry",
             "Tamper",
             "bitFlipFirst",
+            "set",
             "smtHeight"
           ]
         },
@@ -53970,7 +54621,8 @@
           "called": [
             "TestCase",
             "mockPubKey",
-            "mockVerify"
+            "mockVerify",
+            "set"
           ]
         },
         {
@@ -61706,6 +62358,7 @@
             "proveCells",
             "proveStateCells",
             "rootOf",
+            "set",
             "setBitmaskBit",
             "setCell",
             "smtCellKey",
@@ -62254,6 +62907,47 @@
             "genesisState",
             "setBalance",
             "withBudget"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.FaultProof.StateTree",
+      "path": "LegalKernel/Test/FaultProof/StateTree.lean",
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.FaultProof.StateTree",
+          "line": 24,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "shape",
+          "line": 27,
+          "called": [
+            "SmtTree",
+            "empty"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 33,
+          "called": [
+            "LegalKernel.Test.FaultProof.StateTree",
+            "TestCase",
+            "assert",
+            "commitExtendedState",
+            "genCases",
+            "hashBytes",
+            "shape",
+            "smtDepth",
+            "stateTree",
+            "stepFunction",
+            "stepTree",
+            "tree"
           ]
         }
       ]
@@ -65433,7 +66127,8 @@
           "line": 73,
           "called": [
             "PublicKey",
-            "Signature"
+            "Signature",
+            "set"
           ]
         },
         {
@@ -76794,7 +77489,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 238,
+          "line": 239,
           "called": [
             "failed",
             "runAll"

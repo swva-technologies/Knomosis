@@ -379,6 +379,7 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | H | Honest challenger wins | `FaultProof.honest_challenger_wins_against_invalid_state_root` | `FaultProof/Settlement.lean` |
 | SB | Anchored challenger wins | `FaultProof.anchored_challenger_wins` | `FaultProof/Settlement.lean` |
 | H | Honest sequencer wins | `FaultProof.honest_sequencer_wins` | `FaultProof/Settlement.lean` |
+| CK.5 | The incremental root is the published root | `FaultProof.incrementalRoot_eq_commitExtendedState` | `FaultProof/StateTree.lean` |
 
 Stated but not yet witnessed — each owes a non-vacuity witness to
 the named unit of `docs/planning/remediation_plan.md`, and is
