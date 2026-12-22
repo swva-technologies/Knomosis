@@ -201,15 +201,10 @@ fn real_knomosis_export_terminate_bundle_transfer_round_trip() {
         bundle.opened_cells.iter().any(|c| c.cell_kind == 14),
         "the frontier must open the budget-policy cell"
     );
-    // The wire is present and whole.
+    // The proofs are present; parsing has checked their shape.
     assert!(
-        !bundle.gap_mask.is_empty(),
+        !bundle.proof.gap_mask.is_empty(),
         "a real bundle carries a gap mask"
-    );
-    assert_eq!(
-        bundle.siblings.len() % 32,
-        0,
-        "the sibling region must be whole 32-byte siblings"
     );
 }
 

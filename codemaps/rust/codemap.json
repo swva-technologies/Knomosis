@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "1a8e595c0f1620c06b5d7ea0f9fc06aa1b0884746a9e82c2ceffa76e917b4629"
+    "source_digest": "5f9d0458ad5682148af40166ad5e222b49394feafd26ca45c449b7cb699a10d4"
   },
   "summary": {
     "module_count": 197,
-    "declaration_count": 6188
+    "declaration_count": 6192
   },
   "modules": [
     {
@@ -127,6 +127,7 @@
           "name": "to_u128",
           "line": 175,
           "called": [
+            "bytes",
             "iter",
             "to_be_bytes"
           ]
@@ -190,7 +191,8 @@
           "name": "from_be_bytes",
           "line": 267,
           "called": [
-            "AMOUNT_BYTES"
+            "AMOUNT_BYTES",
+            "bytes"
           ]
         },
         {
@@ -206,7 +208,8 @@
           "name": "from_le_bytes",
           "line": 285,
           "called": [
-            "AMOUNT_BYTES"
+            "AMOUNT_BYTES",
+            "bytes"
           ]
         },
         {
@@ -217,6 +220,7 @@
             "AMOUNT_BYTES",
             "AmountError",
             "_",
+            "bytes",
             "len"
           ]
         },
@@ -363,6 +367,7 @@
           "line": 388,
           "called": [
             "Err",
+            "bytes",
             "checked_add",
             "checked_mul",
             "from",
@@ -486,7 +491,8 @@
           "line": 490,
           "called": [
             "AMOUNT_BYTES",
-            "Amount"
+            "Amount",
+            "bytes"
           ]
         },
         {
@@ -756,6 +762,7 @@
           "name": "be_bytes_agree_with_u128_oracle",
           "line": 95,
           "called": [
+            "bytes",
             "to_be_bytes"
           ]
         },
@@ -782,6 +789,7 @@
           "line": 119,
           "called": [
             "any_amount",
+            "bytes",
             "is_empty",
             "text"
           ]
@@ -841,6 +849,7 @@
           "called": [
             "AMOUNT_BYTES",
             "Err",
+            "bytes",
             "len"
           ]
         },
@@ -849,6 +858,7 @@
           "name": "from_str_never_panics",
           "line": 191,
           "called": [
+            "bytes",
             "is_empty",
             "text"
           ]
@@ -2604,6 +2614,7 @@
           "called": [
             "Err",
             "ReportError",
+            "bytes",
             "path",
             "report",
             "source",
@@ -4497,6 +4508,7 @@
           "line": 247,
           "called": [
             "LoaderError",
+            "bytes",
             "path",
             "source"
           ]
@@ -4511,6 +4523,7 @@
             "LoaderError",
             "MAGIC",
             "_",
+            "bytes",
             "count",
             "cursor",
             "kind",
@@ -4558,6 +4571,7 @@
           "name": "read_u32_be_at",
           "line": 395,
           "called": [
+            "bytes",
             "checked_add",
             "get",
             "next",
@@ -4575,6 +4589,7 @@
             "LoaderError",
             "MAX_RECORD_BYTES",
             "_",
+            "bytes",
             "checked_add",
             "cursor",
             "len",
@@ -4622,6 +4637,7 @@
           "name": "roundtrip_preserves_records",
           "line": 564,
           "called": [
+            "bytes",
             "sample_records",
             "to_bytes"
           ]
@@ -4641,6 +4657,7 @@
           "name": "empty_fixture_roundtrips",
           "line": 584,
           "called": [
+            "bytes",
             "kind",
             "len",
             "records",
@@ -4652,6 +4669,7 @@
           "name": "custom_kind_roundtrips",
           "line": 594,
           "called": [
+            "bytes",
             "kind",
             "to_bytes"
           ]
@@ -4662,6 +4680,7 @@
           "line": 606,
           "called": [
             "FORMAT_VERSION",
+            "bytes",
             "to_bytes"
           ]
         },
@@ -4679,6 +4698,7 @@
           "line": 625,
           "called": [
             "Err",
+            "bytes",
             "to_bytes"
           ]
         },
@@ -4688,6 +4708,7 @@
           "line": 638,
           "called": [
             "Err",
+            "bytes",
             "to_be_bytes",
             "to_bytes"
           ]
@@ -4700,6 +4721,7 @@
             "Err",
             "FORMAT_VERSION",
             "MAGIC",
+            "bytes",
             "to_be_bytes",
             "to_tag"
           ]
@@ -4712,6 +4734,7 @@
             "Err",
             "FORMAT_VERSION",
             "MAGIC",
+            "bytes",
             "to_be_bytes",
             "to_tag"
           ]
@@ -4724,6 +4747,7 @@
             "Err",
             "FORMAT_VERSION",
             "MAGIC",
+            "bytes",
             "to_be_bytes",
             "to_tag"
           ]
@@ -4736,6 +4760,7 @@
             "Err",
             "FORMAT_VERSION",
             "MAGIC",
+            "bytes",
             "to_be_bytes",
             "to_tag"
           ]
@@ -4749,6 +4774,7 @@
             "FORMAT_VERSION",
             "MAGIC",
             "MAX_RECORD_BYTES",
+            "bytes",
             "to_be_bytes",
             "to_tag"
           ]
@@ -4762,6 +4788,7 @@
             "FORMAT_VERSION",
             "MAGIC",
             "MAX_RECORD_BYTES",
+            "bytes",
             "to_be_bytes",
             "to_tag"
           ]
@@ -4772,6 +4799,7 @@
           "line": 801,
           "called": [
             "Err",
+            "bytes",
             "to_bytes"
           ]
         },
@@ -4826,6 +4854,7 @@
           "name": "zero_length_record_roundtrips",
           "line": 906,
           "called": [
+            "bytes",
             "to_bytes"
           ]
         },
@@ -4863,6 +4892,7 @@
           "line": 963,
           "called": [
             "_",
+            "bytes",
             "clone",
             "len",
             "min",
@@ -4909,6 +4939,7 @@
             "Err",
             "FORMAT_VERSION",
             "MAGIC",
+            "bytes",
             "to_be_bytes",
             "to_tag"
           ]
@@ -7418,6 +7449,7 @@
           "called": [
             "OutboundFrame",
             "WriteFrameError",
+            "bytes",
             "encode_outbound",
             "flush",
             "frame"
@@ -7511,6 +7543,7 @@
           "line": 468,
           "called": [
             "KIND_SUBSCRIBE",
+            "bytes",
             "cursor",
             "encode_inbound",
             "frame",
@@ -7524,6 +7557,7 @@
           "name": "subscribe_no_resume",
           "line": 480,
           "called": [
+            "bytes",
             "cursor",
             "encode_inbound",
             "frame",
@@ -7536,6 +7570,7 @@
           "name": "subscribe_max_u64",
           "line": 490,
           "called": [
+            "bytes",
             "cursor",
             "encode_inbound",
             "frame",
@@ -7549,6 +7584,7 @@
           "line": 502,
           "called": [
             "KIND_SUBSCRIBE",
+            "bytes",
             "encode_inbound",
             "frame",
             "resume_from"
@@ -7605,6 +7641,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "KIND_EVENT",
+            "bytes",
             "cursor",
             "encode_outbound",
             "frame",
@@ -7619,6 +7656,7 @@
           "line": 595,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
+            "bytes",
             "cursor",
             "encode_outbound",
             "frame",
@@ -7631,6 +7669,7 @@
           "name": "event_at_exact_max_size",
           "line": 609,
           "called": [
+            "bytes",
             "cursor",
             "encode_outbound",
             "frame",
@@ -7656,6 +7695,7 @@
           "called": [
             "Err",
             "KIND_EVENT",
+            "bytes",
             "cursor",
             "max",
             "push",
@@ -7671,6 +7711,7 @@
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
             "KIND_EVENT",
+            "bytes",
             "cursor",
             "push",
             "read_outbound",
@@ -7685,6 +7726,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "KIND_LAG_EXCEEDED",
+            "bytes",
             "cursor",
             "encode_outbound",
             "frame",
@@ -7699,6 +7741,7 @@
           "line": 701,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
+            "bytes",
             "cursor",
             "encode_outbound",
             "frame",
@@ -7712,6 +7755,7 @@
           "line": 714,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
+            "bytes",
             "cursor",
             "encode_outbound",
             "frame",
@@ -7727,6 +7771,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "KIND_INVALID_REQUEST",
+            "bytes",
             "cursor",
             "encode_outbound",
             "frame",
@@ -7752,6 +7797,7 @@
           "line": 752,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
+            "bytes",
             "encode_outbound",
             "frame"
           ]
@@ -7763,6 +7809,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
+            "bytes",
             "cursor",
             "encode_outbound",
             "last_delivered_seq",
@@ -7798,6 +7845,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "OneByteReader",
+            "bytes",
             "encode_outbound",
             "frame",
             "is_empty",
@@ -7859,6 +7907,7 @@
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
             "KIND_EVENT",
+            "bytes",
             "cursor",
             "push",
             "read_outbound",
@@ -8371,6 +8420,7 @@
           "called": [
             "WriteFrameError",
             "_",
+            "bytes",
             "encode_outbound",
             "last_delivered_seq",
             "stream"
@@ -8399,6 +8449,7 @@
             "EventCache",
             "SubscriberRegistry",
             "_",
+            "bytes",
             "clone",
             "dispatch_live",
             "encode_outbound",
@@ -8474,6 +8525,7 @@
             "SubscriberRegistry",
             "TailReader",
             "_",
+            "bytes",
             "clone",
             "cursor",
             "drop",
@@ -8604,6 +8656,7 @@
             "Err",
             "_",
             "addr",
+            "bytes",
             "empty_log",
             "encode_inbound",
             "frame",
@@ -9677,7 +9730,8 @@
           "line": 555,
           "called": [
             "FNV1A_64_OFFSET_BASIS",
-            "FNV1A_64_PRIME"
+            "FNV1A_64_PRIME",
+            "bytes"
           ]
         },
         {
@@ -9796,6 +9850,7 @@
           "name": "missing_trailer_pending",
           "line": 742,
           "called": [
+            "bytes",
             "flush",
             "path",
             "poll",
@@ -9809,6 +9864,7 @@
           "line": 764,
           "called": [
             "Err",
+            "bytes",
             "flush",
             "offset",
             "path",
@@ -9823,6 +9879,7 @@
           "line": 784,
           "called": [
             "Err",
+            "bytes",
             "flush",
             "fnv1a64",
             "len",
@@ -9840,6 +9897,7 @@
           "line": 816,
           "called": [
             "Err",
+            "bytes",
             "flush",
             "max",
             "path",
@@ -9866,6 +9924,7 @@
           "called": [
             "FRAME_HEADER_LEN",
             "FRAME_TRAILER_LEN",
+            "bytes",
             "encode_frame",
             "flush",
             "is_empty",
@@ -10006,6 +10065,7 @@
           "line": 105,
           "called": [
             "Fixture",
+            "bytes",
             "fixture",
             "locate_fixture",
             "path"
@@ -10036,6 +10096,7 @@
           "name": "lean_event_peek_tag_matches_for_all_entries",
           "line": 166,
           "called": [
+            "bytes",
             "decode_hex",
             "kind",
             "load_fixture",
@@ -10049,6 +10110,7 @@
           "name": "lean_event_classify_known_matches_name",
           "line": 187,
           "called": [
+            "bytes",
             "decode_hex",
             "kind",
             "load_fixture",
@@ -10072,6 +10134,7 @@
           "name": "lean_event_gas_pool_family_classified",
           "line": 250,
           "called": [
+            "bytes",
             "contains",
             "decode_hex",
             "is_gas_pool_family",
@@ -10715,6 +10778,7 @@
           "line": 30,
           "called": [
             "_",
+            "bytes",
             "cursor",
             "read_inbound"
           ]
@@ -10726,6 +10790,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "_",
+            "bytes",
             "cursor",
             "read_outbound"
           ]
@@ -10735,6 +10800,7 @@
           "name": "subscribe_round_trip",
           "line": 45,
           "called": [
+            "bytes",
             "cursor",
             "encode_inbound",
             "frame",
@@ -10748,6 +10814,7 @@
           "line": 55,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
+            "bytes",
             "clone",
             "cursor",
             "encode_outbound",
@@ -10761,6 +10828,7 @@
           "line": 69,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
+            "bytes",
             "cursor",
             "encode_outbound",
             "frame",
@@ -10811,6 +10879,7 @@
             "Err",
             "EventClass",
             "EventType",
+            "bytes",
             "cursor",
             "peek_event_tag",
             "push",
@@ -10838,6 +10907,7 @@
           "line": 208,
           "called": [
             "_",
+            "bytes",
             "peek_event_tag"
           ]
         },
@@ -10846,7 +10916,8 @@
           "name": "classify_never_panics",
           "line": 214,
           "called": [
-            "_"
+            "_",
+            "bytes"
           ]
         },
         {
@@ -11039,6 +11110,7 @@
           "called": [
             "CliError",
             "EthAddress",
+            "bytes",
             "len"
           ]
         },
@@ -11049,6 +11121,7 @@
           "called": [
             "CliError",
             "Err",
+            "bytes",
             "len"
           ]
         },
@@ -11700,7 +11773,8 @@
           "called": [
             "Err",
             "EventDecodeError",
-            "iter"
+            "iter",
+            "word"
           ]
         },
         {
@@ -11720,7 +11794,8 @@
           "called": [
             "Err",
             "EventDecodeError",
-            "iter"
+            "iter",
+            "word"
           ]
         },
         {
@@ -11740,7 +11815,8 @@
           "called": [
             "Err",
             "EventDecodeError",
-            "iter"
+            "iter",
+            "word"
           ]
         },
         {
@@ -11752,7 +11828,8 @@
             "EventDecodeError",
             "_",
             "iter",
-            "len"
+            "len",
+            "word"
           ]
         },
         {
@@ -11761,7 +11838,8 @@
           "line": 618,
           "called": [
             "ActorId",
-            "TopicHash"
+            "TopicHash",
+            "bytes"
           ]
         },
         {
@@ -11899,6 +11977,7 @@
           "line": 872,
           "called": [
             "decode_word_uint128",
+            "word",
             "word_from_u128"
           ]
         },
@@ -11907,7 +11986,8 @@
           "name": "uint64_rejects_overflow",
           "line": 882,
           "called": [
-            "decode_word_uint64"
+            "decode_word_uint64",
+            "word"
           ]
         },
         {
@@ -11915,7 +11995,8 @@
           "name": "uint8_rejects_overflow",
           "line": 892,
           "called": [
-            "decode_word_uint8"
+            "decode_word_uint8",
+            "word"
           ]
         },
         {
@@ -13246,6 +13327,7 @@
           "name": "be_trim",
           "line": 946,
           "called": [
+            "bytes",
             "iter",
             "len",
             "position",
@@ -15828,6 +15910,7 @@
           "called": [
             "MemoryTerminateBundleOracle",
             "TerminateBundle",
+            "TreeProof",
             "spawn",
             "start",
             "stop"
@@ -15846,7 +15929,7 @@
         {
           "kind": "fn",
           "name": "observer_attaches_terminate_bundle_oracle",
-          "line": 4094,
+          "line": 4092,
           "called": [
             "Claim",
             "DisputedRange",
@@ -15866,7 +15949,7 @@
         {
           "kind": "fn",
           "name": "build_terminate_calldata_without_oracle_defers",
-          "line": 4147,
+          "line": 4145,
           "called": [
             "Claim",
             "DisputedRange",
@@ -15885,7 +15968,7 @@
         {
           "kind": "fn",
           "name": "build_terminate_calldata_with_matching_bundle_succeeds",
-          "line": 4190,
+          "line": 4188,
           "called": [
             "Claim",
             "DisputedRange",
@@ -15910,7 +15993,7 @@
         {
           "kind": "fn",
           "name": "build_terminate_calldata_refuses_on_commit_mismatch",
-          "line": 4263,
+          "line": 4260,
           "called": [
             "Claim",
             "DisputedRange",
@@ -15933,7 +16016,7 @@
         {
           "kind": "fn",
           "name": "terminate_record_for_batch_tests",
-          "line": 4325,
+          "line": 4322,
           "called": [
             "Claim",
             "DisputedRange",
@@ -15949,7 +16032,7 @@
         {
           "kind": "fn",
           "name": "build_terminate_calldata_defers_without_disputed_index",
-          "line": 4359,
+          "line": 4356,
           "called": [
             "block_number",
             "build_terminate_calldata",
@@ -15965,7 +16048,7 @@
         {
           "kind": "fn",
           "name": "build_terminate_calldata_defers_without_batch_record",
-          "line": 4387,
+          "line": 4384,
           "called": [
             "build_terminate_calldata",
             "commit",
@@ -15980,7 +16063,7 @@
         {
           "kind": "fn",
           "name": "build_terminate_calldata_defers_on_bounds_mismatch",
-          "line": 4404,
+          "line": 4401,
           "called": [
             "block_number",
             "build_terminate_calldata",
@@ -15996,7 +16079,7 @@
         {
           "kind": "fn",
           "name": "build_calldata_for_move_delegates_non_terminate",
-          "line": 4433,
+          "line": 4430,
           "called": [
             "Claim",
             "DisputedRange",
@@ -16215,6 +16298,7 @@
             "REORG_WINDOW_KEY",
             "RESPONSE_PREFIX",
             "as_bytes",
+            "bytes",
             "get",
             "is_empty",
             "put",
@@ -16230,6 +16314,7 @@
             "CURSOR_KEY",
             "Err",
             "PersistenceError",
+            "bytes",
             "get",
             "len",
             "storage"
@@ -16255,6 +16340,7 @@
             "PersistedHeader",
             "PersistenceError",
             "REORG_WINDOW_KEY",
+            "bytes",
             "get",
             "storage"
           ]
@@ -16266,6 +16352,7 @@
           "called": [
             "Err",
             "PersistedHeader",
+            "bytes",
             "len"
           ]
         },
@@ -16277,6 +16364,7 @@
             "PersistedHeader",
             "PersistenceError",
             "REORG_WINDOW_KEY",
+            "bytes",
             "put",
             "storage"
           ]
@@ -16288,6 +16376,7 @@
           "called": [
             "GameRecord",
             "PersistenceError",
+            "bytes",
             "game_id",
             "game_key",
             "get",
@@ -16303,6 +16392,7 @@
           "called": [
             "GameRecord",
             "PersistenceError",
+            "bytes",
             "game_id",
             "game_key",
             "key",
@@ -16334,6 +16424,7 @@
             "BatchRecord",
             "PersistenceError",
             "batch_key",
+            "bytes",
             "get",
             "key",
             "rec",
@@ -16348,6 +16439,7 @@
             "BatchRecord",
             "PersistenceError",
             "batch_key",
+            "bytes",
             "key",
             "put",
             "rec",
@@ -16376,6 +16468,7 @@
           "called": [
             "PersistenceError",
             "ResponseRecord",
+            "bytes",
             "get",
             "key",
             "rec",
@@ -16390,6 +16483,7 @@
           "called": [
             "PersistenceError",
             "ResponseRecord",
+            "bytes",
             "clone",
             "key",
             "parse_hex_tx_hash",
@@ -16425,6 +16519,7 @@
             "REORG_WINDOW_KEY",
             "ResponseRecord",
             "batch_key",
+            "bytes",
             "clone",
             "commit",
             "cursor",
@@ -16564,6 +16659,7 @@
           "called": [
             "Err",
             "PersistenceError",
+            "bytes",
             "len"
           ]
         },
@@ -17098,6 +17194,7 @@
             "Err",
             "GameState",
             "GameStateReadError",
+            "bytes",
             "decode_game_state",
             "decode_hex_response",
             "encode_games_calldata",
@@ -17114,6 +17211,7 @@
             "Err",
             "GameStateReadError",
             "ObservedGame",
+            "bytes",
             "decode_game_state_with_addresses",
             "decode_hex_response",
             "encode_games_calldata",
@@ -17164,6 +17262,7 @@
             "GameState",
             "GameStateReadError",
             "_",
+            "bytes",
             "decode_game_state_with_addresses",
             "state"
           ]
@@ -17181,6 +17280,7 @@
             "GameStateReadError",
             "ObservedGame",
             "_",
+            "bytes",
             "commit",
             "depth",
             "iter",
@@ -17288,6 +17388,7 @@
           "called": [
             "Err",
             "GAMES_RESPONSE_BYTES",
+            "bytes",
             "decode_game_state"
           ]
         },
@@ -17298,6 +17399,7 @@
           "called": [
             "Err",
             "GAMES_RESPONSE_BYTES",
+            "bytes",
             "decode_game_state"
           ]
         },
@@ -17307,6 +17409,7 @@
           "line": 735,
           "called": [
             "Claim",
+            "bytes",
             "commit",
             "decode_game_state",
             "depth",
@@ -17319,6 +17422,7 @@
           "name": "decode_game_state_handles_no_pending_midpoint",
           "line": 760,
           "called": [
+            "bytes",
             "decode_game_state",
             "synth_response_bytes"
           ]
@@ -17329,6 +17433,7 @@
           "line": 769,
           "called": [
             "Err",
+            "bytes",
             "decode_game_state",
             "synth_response_bytes"
           ]
@@ -17339,6 +17444,7 @@
           "line": 777,
           "called": [
             "Err",
+            "bytes",
             "decode_game_state",
             "synth_response_bytes"
           ]
@@ -17349,6 +17455,7 @@
           "line": 785,
           "called": [
             "_",
+            "bytes",
             "decode_game_state",
             "synth_response_bytes"
           ]
@@ -17358,6 +17465,7 @@
           "name": "decode_hex_response_strips_prefix",
           "line": 802,
           "called": [
+            "bytes",
             "decode_hex_response"
           ]
         },
@@ -17390,6 +17498,7 @@
           "called": [
             "Err",
             "_",
+            "bytes",
             "decode_game_state",
             "synth_response_bytes"
           ]
@@ -17401,6 +17510,7 @@
           "called": [
             "Err",
             "_",
+            "bytes",
             "decode_game_state",
             "synth_response_bytes"
           ]
@@ -17412,6 +17522,7 @@
           "called": [
             "Err",
             "_",
+            "bytes",
             "decode_game_state",
             "synth_response_bytes"
           ]
@@ -17423,6 +17534,7 @@
           "called": [
             "Err",
             "_",
+            "bytes",
             "decode_game_state",
             "synth_response_bytes",
             "to_be_bytes"
@@ -17470,6 +17582,7 @@
           "name": "decode_game_state_with_addresses_accepts_low_8_zero_address",
           "line": 931,
           "called": [
+            "bytes",
             "decode_game_state_with_addresses",
             "state",
             "synth_response_bytes"
@@ -17480,7 +17593,7 @@
     {
       "module": "runtime::knomosis-faultproof-observer::src::strategy",
       "path": "runtime/knomosis-faultproof-observer/src/strategy.rs",
-      "declaration_count": 121,
+      "declaration_count": 127,
       "declarations": [
         {
           "kind": "trait",
@@ -17664,6 +17777,7 @@
             "LogIndex",
             "StateCommit",
             "_",
+            "bytes",
             "handle",
             "hex",
             "len",
@@ -17682,8 +17796,9 @@
         {
           "kind": "struct",
           "name": "TerminateBundle",
-          "line": 457,
+          "line": 459,
           "called": [
+            "TreeProof",
             "default",
             "signer"
           ]
@@ -17691,71 +17806,99 @@
         {
           "kind": "impl",
           "name": "TerminateBundle",
-          "line": 652,
+          "line": 595,
           "called": []
         },
         {
           "kind": "fn",
           "name": "has_batch_binding",
-          "line": 658,
-          "called": []
-        },
-        {
-          "kind": "fn",
-          "name": "has_registry_opening",
-          "line": 666,
+          "line": 601,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_TERMINATE_BUNDLE_JSON_BYTES",
-          "line": 679,
+          "line": 614,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_TERMINATE_BUNDLE_ACTION_FIELDS_BYTES",
-          "line": 687,
+          "line": 622,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_TERMINATE_BUNDLE_OPENED_CELLS",
-          "line": 697,
+          "line": 632,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "TreeProof",
+          "line": 645,
+          "called": []
+        },
+        {
+          "kind": "impl",
+          "name": "TreeProof",
+          "line": 672,
           "called": []
         },
         {
           "kind": "const",
-          "name": "MAX_TERMINATE_BUNDLE_GAP_MASK_BYTES",
-          "line": 703,
+          "name": "SIBLING_BYTES",
+          "line": 674,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "WITNESS_BYTES",
+          "line": 676,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "MAX_GAP_MASK_BYTES",
+          "line": 679,
           "called": [
             "MAX_TERMINATE_BUNDLE_OPENED_CELLS"
           ]
         },
         {
           "kind": "const",
-          "name": "MAX_TERMINATE_BUNDLE_SIBLINGS_BYTES",
-          "line": 707,
+          "name": "MAX_SIBLINGS_BYTES",
+          "line": 681,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "MAX_WITNESSES_BYTES",
+          "line": 683,
           "called": [
-            "MAX_TERMINATE_BUNDLE_GAP_MASK_BYTES"
+            "MAX_TERMINATE_BUNDLE_OPENED_CELLS"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "check_shape",
+          "line": 689,
+          "called": [
+            "Err",
+            "iter",
+            "len"
           ]
         },
         {
           "kind": "const",
           "name": "TERMINATE_BUNDLE_ACTION_SIG_BYTES",
-          "line": 715,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "MAX_TERMINATE_BUNDLE_ACTION_WIRE_BYTES",
-          "line": 725,
+          "line": 713,
           "called": []
         },
         {
           "kind": "enum",
           "name": "TerminateBundleError",
-          "line": 729,
+          "line": 717,
           "called": [
             "LogIndex",
             "error",
@@ -17765,13 +17908,13 @@
         {
           "kind": "fn",
           "name": "serialize_bytes_hex_lower",
-          "line": 764,
+          "line": 752,
           "called": []
         },
         {
           "kind": "fn",
-          "name": "deserialize_bytes_hex_or_array",
-          "line": 773,
+          "name": "deserialize_capped",
+          "line": 762,
           "called": [
             "_"
           ]
@@ -17779,23 +17922,55 @@
         {
           "kind": "enum",
           "name": "HexOrArray",
-          "line": 780,
+          "line": 770,
           "called": [
             "Err",
-            "MAX_TERMINATE_BUNDLE_ACTION_FIELDS_BYTES",
             "len"
           ]
         },
         {
           "kind": "fn",
+          "name": "deserialize_bytes_hex_or_array",
+          "line": 790,
+          "called": [
+            "MAX_TERMINATE_BUNDLE_ACTION_FIELDS_BYTES",
+            "deserialize_capped"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "deserialize_gap_mask",
+          "line": 797,
+          "called": [
+            "deserialize_capped"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "deserialize_siblings",
+          "line": 802,
+          "called": [
+            "deserialize_capped"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "deserialize_witnesses",
+          "line": 807,
+          "called": [
+            "deserialize_capped"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "serialize_bytes32_hex_lower",
-          "line": 812,
+          "line": 813,
           "called": []
         },
         {
           "kind": "fn",
           "name": "deserialize_bytes32_hex_or_array",
-          "line": 821,
+          "line": 822,
           "called": [
             "_"
           ]
@@ -17803,66 +17978,56 @@
         {
           "kind": "enum",
           "name": "HexOrArray",
-          "line": 828,
+          "line": 829,
           "called": [
             "Err",
             "_",
+            "bytes",
             "len"
           ]
         },
         {
           "kind": "fn",
           "name": "serialize_opt_bytes_hex_lower",
-          "line": 861,
+          "line": 862,
           "called": []
         },
         {
           "kind": "fn",
           "name": "serialize_opt_bytes32_hex_lower",
-          "line": 874,
+          "line": 875,
           "called": []
         },
         {
           "kind": "fn",
           "name": "deserialize_opt_bytes32_hex_or_array",
-          "line": 887,
+          "line": 888,
           "called": [
             "deserialize_bytes32_hex_or_array"
           ]
         },
         {
           "kind": "fn",
-          "name": "deserialize_opt_action_wire_hex",
-          "line": 899,
+          "name": "deserialize_opt_bytes_hex_or_array",
+          "line": 895,
           "called": [
-            "_"
-          ]
-        },
-        {
-          "kind": "enum",
-          "name": "HexOrArray",
-          "line": 906,
-          "called": [
-            "Err",
-            "MAX_TERMINATE_BUNDLE_ACTION_WIRE_BYTES",
-            "len"
+            "deserialize_bytes_hex_or_array"
           ]
         },
         {
           "kind": "fn",
           "name": "parse_terminate_bundle_json",
-          "line": 953,
+          "line": 918,
           "called": [
             "Err",
             "LogIndex",
-            "MAX_TERMINATE_BUNDLE_GAP_MASK_BYTES",
             "MAX_TERMINATE_BUNDLE_JSON_BYTES",
             "MAX_TERMINATE_BUNDLE_OPENED_CELLS",
-            "MAX_TERMINATE_BUNDLE_SIBLINGS_BYTES",
             "TerminateBundle",
             "TerminateBundleError",
             "json",
             "len",
+            "name",
             "observed",
             "validate_batch_binding"
           ]
@@ -17870,7 +18035,7 @@
         {
           "kind": "fn",
           "name": "validate_batch_binding",
-          "line": 1028,
+          "line": 972,
           "called": [
             "Err",
             "LogIndex",
@@ -17885,13 +18050,13 @@
         {
           "kind": "trait",
           "name": "TerminateBundleOracle",
-          "line": 1115,
+          "line": 1036,
           "called": []
         },
         {
           "kind": "fn",
           "name": "terminate_bundle_at",
-          "line": 1131,
+          "line": 1052,
           "called": [
             "LogIndex",
             "TerminateBundle",
@@ -17901,7 +18066,7 @@
         {
           "kind": "impl",
           "name": "TerminateBundleOracle for Box<T>",
-          "line": 1143,
+          "line": 1064,
           "called": [
             "TerminateBundleOracle"
           ]
@@ -17909,7 +18074,7 @@
         {
           "kind": "fn",
           "name": "terminate_bundle_at",
-          "line": 1144,
+          "line": 1065,
           "called": [
             "LogIndex",
             "TerminateBundle",
@@ -17919,7 +18084,7 @@
         {
           "kind": "struct",
           "name": "MemoryTerminateBundleOracle",
-          "line": 1158,
+          "line": 1079,
           "called": [
             "LogIndex",
             "TerminateBundle"
@@ -17928,19 +18093,19 @@
         {
           "kind": "impl",
           "name": "MemoryTerminateBundleOracle",
-          "line": 1162,
+          "line": 1083,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 1165,
+          "line": 1086,
           "called": []
         },
         {
           "kind": "fn",
           "name": "insert",
-          "line": 1171,
+          "line": 1092,
           "called": [
             "LogIndex",
             "TerminateBundle"
@@ -17949,19 +18114,19 @@
         {
           "kind": "fn",
           "name": "len",
-          "line": 1177,
+          "line": 1098,
           "called": []
         },
         {
           "kind": "fn",
           "name": "is_empty",
-          "line": 1183,
+          "line": 1104,
           "called": []
         },
         {
           "kind": "impl",
           "name": "TerminateBundleOracle for MemoryTerminateBundleOracle",
-          "line": 1188,
+          "line": 1109,
           "called": [
             "MemoryTerminateBundleOracle",
             "TerminateBundleOracle"
@@ -17970,7 +18135,7 @@
         {
           "kind": "fn",
           "name": "terminate_bundle_at",
-          "line": 1192,
+          "line": 1113,
           "called": [
             "LogIndex",
             "TerminateBundle",
@@ -17981,13 +18146,13 @@
         {
           "kind": "impl",
           "name": "SubprocessTruthOracle",
-          "line": 1204,
+          "line": 1125,
           "called": []
         },
         {
           "kind": "fn",
           "name": "spawn_bundle_drain_thread",
-          "line": 1210,
+          "line": 1131,
           "called": [
             "Err",
             "_",
@@ -18001,7 +18166,7 @@
         {
           "kind": "fn",
           "name": "wait_for_bundle_child",
-          "line": 1238,
+          "line": 1159,
           "called": [
             "Err",
             "_",
@@ -18011,7 +18176,7 @@
         {
           "kind": "fn",
           "name": "join_bundle_drain",
-          "line": 1267,
+          "line": 1188,
           "called": [
             "DRAIN_POLL",
             "DRAIN_TIMEOUT",
@@ -18024,7 +18189,7 @@
         {
           "kind": "fn",
           "name": "build_bundle_command",
-          "line": 1297,
+          "line": 1218,
           "called": [
             "LogIndex",
             "end",
@@ -18035,7 +18200,7 @@
         {
           "kind": "impl",
           "name": "TerminateBundleOracle for SubprocessTruthOracle",
-          "line": 1328,
+          "line": 1249,
           "called": [
             "SubprocessTruthOracle",
             "TerminateBundleOracle"
@@ -18044,7 +18209,7 @@
         {
           "kind": "fn",
           "name": "terminate_bundle_at",
-          "line": 1340,
+          "line": 1261,
           "called": [
             "Err",
             "LogIndex",
@@ -18063,7 +18228,7 @@
         {
           "kind": "enum",
           "name": "HonestMoveError",
-          "line": 1388,
+          "line": 1309,
           "called": [
             "LogIndex",
             "error"
@@ -18072,7 +18237,7 @@
         {
           "kind": "enum",
           "name": "HonestMove",
-          "line": 1403,
+          "line": 1324,
           "called": [
             "Claim",
             "StateCommit"
@@ -18081,13 +18246,13 @@
         {
           "kind": "impl",
           "name": "HonestMove",
-          "line": 1427,
+          "line": 1348,
           "called": []
         },
         {
           "kind": "fn",
           "name": "to_transition",
-          "line": 1432,
+          "line": 1353,
           "called": [
             "GameTransition",
             "commit"
@@ -18096,7 +18261,7 @@
         {
           "kind": "fn",
           "name": "compute_next_move",
-          "line": 1464,
+          "line": 1385,
           "called": [
             "Claim",
             "GameState",
@@ -18115,7 +18280,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 1532,
+          "line": 1453,
           "called": [
             "Claim",
             "DisputedRange",
@@ -18133,7 +18298,7 @@
         {
           "kind": "fn",
           "name": "commit",
-          "line": 1536,
+          "line": 1457,
           "called": [
             "StateCommit",
             "seed"
@@ -18142,7 +18307,7 @@
         {
           "kind": "fn",
           "name": "commit_at_retrying",
-          "line": 1552,
+          "line": 1473,
           "called": [
             "StateCommit",
             "_",
@@ -18152,7 +18317,7 @@
         {
           "kind": "fn",
           "name": "fresh_game",
-          "line": 1562,
+          "line": 1483,
           "called": [
             "Claim",
             "DisputedRange",
@@ -18166,7 +18331,7 @@
         {
           "kind": "fn",
           "name": "no_move_when_not_in_progress",
-          "line": 1589,
+          "line": 1510,
           "called": [
             "compute_next_move",
             "fresh_game"
@@ -18175,7 +18340,7 @@
         {
           "kind": "fn",
           "name": "no_move_when_not_my_turn",
-          "line": 1599,
+          "line": 1520,
           "called": [
             "compute_next_move",
             "fresh_game"
@@ -18184,7 +18349,7 @@
         {
           "kind": "fn",
           "name": "submit_truthful_midpoint",
-          "line": 1608,
+          "line": 1529,
           "called": [
             "commit",
             "compute_next_move",
@@ -18195,7 +18360,7 @@
         {
           "kind": "fn",
           "name": "submit_truth_missing_errors",
-          "line": 1624,
+          "line": 1545,
           "called": [
             "compute_next_move",
             "fresh_game"
@@ -18204,7 +18369,7 @@
         {
           "kind": "fn",
           "name": "respond_agree_when_midpoint_truthful",
-          "line": 1636,
+          "line": 1557,
           "called": [
             "Claim",
             "commit",
@@ -18216,7 +18381,7 @@
         {
           "kind": "fn",
           "name": "respond_disagree_when_midpoint_wrong",
-          "line": 1650,
+          "line": 1571,
           "called": [
             "Claim",
             "commit",
@@ -18228,7 +18393,7 @@
         {
           "kind": "fn",
           "name": "respond_truth_missing_errors",
-          "line": 1664,
+          "line": 1585,
           "called": [
             "Claim",
             "commit",
@@ -18239,7 +18404,7 @@
         {
           "kind": "fn",
           "name": "terminate_on_single_step",
-          "line": 1681,
+          "line": 1602,
           "called": [
             "commit",
             "compute_next_move",
@@ -18250,7 +18415,7 @@
         {
           "kind": "fn",
           "name": "terminate_truth_missing_errors",
-          "line": 1698,
+          "line": 1619,
           "called": [
             "compute_next_move",
             "fresh_game"
@@ -18259,7 +18424,7 @@
         {
           "kind": "fn",
           "name": "honest_move_to_transition_projection",
-          "line": 1707,
+          "line": 1628,
           "called": [
             "Claim",
             "_",
@@ -18270,7 +18435,7 @@
         {
           "kind": "fn",
           "name": "memory_oracle_round_trip",
-          "line": 1737,
+          "line": 1658,
           "called": [
             "commit",
             "commit_at",
@@ -18282,7 +18447,7 @@
         {
           "kind": "fn",
           "name": "end_to_end_honest_challenger_narrows_against_invalid_root",
-          "line": 1757,
+          "line": 1678,
           "called": [
             "Claim",
             "DisputedRange",
@@ -18302,7 +18467,7 @@
         {
           "kind": "fn",
           "name": "truth_oracle_is_object_safe",
-          "line": 1828,
+          "line": 1749,
           "called": [
             "TruthOracle",
             "commit",
@@ -18313,7 +18478,7 @@
         {
           "kind": "fn",
           "name": "subprocess_oracle_parses_mock_knomosis_output",
-          "line": 1839,
+          "line": 1760,
           "called": [
             "commit_at_retrying",
             "log_path",
@@ -18324,7 +18489,7 @@
         {
           "kind": "fn",
           "name": "subprocess_oracle_returns_none_on_failure",
-          "line": 1877,
+          "line": 1798,
           "called": [
             "commit_at",
             "log_path",
@@ -18335,7 +18500,7 @@
         {
           "kind": "fn",
           "name": "subprocess_oracle_returns_none_for_missing_binary",
-          "line": 1902,
+          "line": 1823,
           "called": [
             "commit_at"
           ]
@@ -18343,7 +18508,7 @@
         {
           "kind": "fn",
           "name": "subprocess_oracle_with_flag_passes_through",
-          "line": 1916,
+          "line": 1837,
           "called": [
             "clone",
             "commit_at_retrying",
@@ -18356,7 +18521,7 @@
         {
           "kind": "fn",
           "name": "subprocess_oracle_timeout_kills_hung_knomosis",
-          "line": 1962,
+          "line": 1883,
           "called": [
             "commit_at",
             "log_path",
@@ -18369,7 +18534,7 @@
         {
           "kind": "fn",
           "name": "subprocess_oracle_stdout_cap_rejects_oversize_output",
-          "line": 2009,
+          "line": 1930,
           "called": [
             "commit_at",
             "log_path",
@@ -18382,7 +18547,7 @@
         {
           "kind": "fn",
           "name": "subprocess_oracle_does_not_deadlock_on_large_stdout",
-          "line": 2062,
+          "line": 1983,
           "called": [
             "commit_at",
             "log_path",
@@ -18394,7 +18559,7 @@
         {
           "kind": "fn",
           "name": "subprocess_oracle_drain_timeout_handles_orphan_pipe",
-          "line": 2113,
+          "line": 2034,
           "called": [
             "commit_at",
             "log_path",
@@ -18405,7 +18570,7 @@
         {
           "kind": "mod",
           "name": "terminate_bundle_tests",
-          "line": 2159,
+          "line": 2080,
           "called": [
             "MAX_TERMINATE_BUNDLE_JSON_BYTES",
             "MemoryTerminateBundleOracle",
@@ -18413,13 +18578,14 @@
             "TerminateBundle",
             "TerminateBundleError",
             "TerminateBundleOracle",
+            "TreeProof",
             "parse_terminate_bundle_json"
           ]
         },
         {
           "kind": "fn",
           "name": "sample_bundle",
-          "line": 2167,
+          "line": 2088,
           "called": [
             "OpenedCell",
             "TerminateBundle",
@@ -18429,16 +18595,17 @@
         {
           "kind": "fn",
           "name": "batch_bound_bundle",
-          "line": 2191,
+          "line": 2110,
           "called": [
             "TerminateBundle",
+            "TreeProof",
             "sample_bundle"
           ]
         },
         {
           "kind": "fn",
           "name": "memory_bundle_oracle_missed_default",
-          "line": 2209,
+          "line": 2131,
           "called": [
             "Err",
             "terminate_bundle_at"
@@ -18447,7 +18614,7 @@
         {
           "kind": "fn",
           "name": "memory_bundle_oracle_roundtrip",
-          "line": 2221,
+          "line": 2143,
           "called": [
             "clone",
             "insert",
@@ -18460,7 +18627,7 @@
         {
           "kind": "fn",
           "name": "memory_bundle_oracle_overwrite",
-          "line": 2234,
+          "line": 2156,
           "called": [
             "clone",
             "insert",
@@ -18472,7 +18639,7 @@
         {
           "kind": "fn",
           "name": "box_dyn_terminate_oracle_dispatches",
-          "line": 2249,
+          "line": 2171,
           "called": [
             "TerminateBundleOracle",
             "clone",
@@ -18484,7 +18651,7 @@
         {
           "kind": "fn",
           "name": "parse_minimal_bundle_round_trip",
-          "line": 2260,
+          "line": 2182,
           "called": [
             "json",
             "parse_terminate_bundle_json",
@@ -18494,7 +18661,7 @@
         {
           "kind": "fn",
           "name": "parse_batch_bound_bundle_round_trip",
-          "line": 2270,
+          "line": 2192,
           "called": [
             "batch_bound_bundle",
             "has_batch_binding",
@@ -18505,7 +18672,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_partial_batch_binding",
-          "line": 2282,
+          "line": 2204,
           "called": [
             "batch_bound_bundle",
             "json",
@@ -18515,7 +18682,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_wrong_signature_width",
-          "line": 2296,
+          "line": 2218,
           "called": [
             "batch_bound_bundle",
             "json",
@@ -18524,28 +18691,35 @@
         },
         {
           "kind": "fn",
-          "name": "parse_rejects_wrong_action_gap_mask_width",
-          "line": 2309,
+          "name": "parse_rejects_a_misshapen_proof",
+          "line": 2233,
           "called": [
+            "Err",
+            "TreeProof",
+            "_",
             "batch_bound_bundle",
+            "clone",
             "json",
             "parse_terminate_bundle_json"
           ]
         },
         {
           "kind": "fn",
-          "name": "parse_rejects_ragged_action_siblings",
-          "line": 2322,
+          "name": "parse_accepts_the_widest_proof",
+          "line": 2277,
           "called": [
-            "batch_bound_bundle",
+            "Err",
+            "TreeProof",
             "json",
-            "parse_terminate_bundle_json"
+            "parse_terminate_bundle_json",
+            "push",
+            "sample_bundle"
           ]
         },
         {
           "kind": "fn",
           "name": "parse_rejects_batch_idx_out_of_range_or_mismatched",
-          "line": 2337,
+          "line": 2298,
           "called": [
             "Err",
             "batch_bound_bundle",
@@ -18556,7 +18730,7 @@
         {
           "kind": "fn",
           "name": "subprocess_bundle_command_carries_batch_bounds",
-          "line": 2359,
+          "line": 2320,
           "called": [
             "args",
             "build_bundle_command"
@@ -18565,7 +18739,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_oversize_json",
-          "line": 2388,
+          "line": 2349,
           "called": [
             "MAX_TERMINATE_BUNDLE_JSON_BYTES",
             "parse_terminate_bundle_json"
@@ -18574,7 +18748,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_malformed_json",
-          "line": 2396,
+          "line": 2357,
           "called": [
             "parse_terminate_bundle_json"
           ]
@@ -18582,7 +18756,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_missing_fields",
-          "line": 2403,
+          "line": 2364,
           "called": [
             "json",
             "parse_terminate_bundle_json"
@@ -18591,7 +18765,7 @@
         {
           "kind": "fn",
           "name": "parse_hex_action_fields",
-          "line": 2411,
+          "line": 2372,
           "called": [
             "json",
             "parse_terminate_bundle_json"
@@ -18600,7 +18774,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_oversize_opened_cell_count",
-          "line": 2440,
+          "line": 2402,
           "called": [
             "OpenedCell",
             "TerminateBundle",
@@ -18613,19 +18787,8 @@
         },
         {
           "kind": "fn",
-          "name": "parse_rejects_ragged_sibling_region",
-          "line": 2478,
-          "called": [
-            "TerminateBundle",
-            "json",
-            "parse_terminate_bundle_json",
-            "signer"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "serde_round_trip_equality",
-          "line": 2500,
+          "line": 2431,
           "called": [
             "TerminateBundle",
             "json",
@@ -18635,7 +18798,7 @@
         {
           "kind": "fn",
           "name": "lean_emitted_json_compatible_with_rust_construction",
-          "line": 2510,
+          "line": 2441,
           "called": [
             "len",
             "parse_terminate_bundle_json",
@@ -18647,7 +18810,7 @@
     {
       "module": "runtime::knomosis-faultproof-observer::src::submitter",
       "path": "runtime/knomosis-faultproof-observer/src/submitter.rs",
-      "declaration_count": 95,
+      "declaration_count": 93,
       "declarations": [
         {
           "kind": "enum",
@@ -18658,19 +18821,19 @@
         {
           "kind": "impl",
           "name": "MethodSelector",
-          "line": 89,
+          "line": 78,
           "called": []
         },
         {
           "kind": "fn",
           "name": "signature",
-          "line": 99,
+          "line": 82,
           "called": []
         },
         {
           "kind": "fn",
           "name": "selector",
-          "line": 153,
+          "line": 116,
           "called": [
             "as_bytes",
             "finalize",
@@ -18680,7 +18843,7 @@
         {
           "kind": "enum",
           "name": "SubmitError",
-          "line": 165,
+          "line": 128,
           "called": [
             "error"
           ]
@@ -18688,7 +18851,7 @@
         {
           "kind": "fn",
           "name": "encode_calldata",
-          "line": 259,
+          "line": 205,
           "called": [
             "Err",
             "HonestMove",
@@ -18702,23 +18865,22 @@
         {
           "kind": "fn",
           "name": "encode_calldata_with_bundle",
-          "line": 299,
+          "line": 234,
           "called": [
             "Err",
             "HonestMove",
             "SubmitError",
+            "TerminateBundle",
             "_",
             "encode_calldata",
-            "encode_terminate_full_calldata",
-            "game_id",
-            "len",
-            "signer"
+            "encode_terminate_calldata",
+            "game_id"
           ]
         },
         {
           "kind": "fn",
           "name": "encode_submit_calldata",
-          "line": 373,
+          "line": 280,
           "called": [
             "StateCommit",
             "commit",
@@ -18730,7 +18892,7 @@
         {
           "kind": "fn",
           "name": "encode_respond_calldata",
-          "line": 383,
+          "line": 290,
           "called": [
             "bool_word",
             "game_id",
@@ -18739,148 +18901,170 @@
           ]
         },
         {
-          "kind": "fn",
-          "name": "encode_terminate_calldata",
-          "line": 396,
-          "called": [
-            "StateCommit",
-            "game_id",
-            "selector",
-            "u256_be"
-          ]
-        },
-        {
           "kind": "struct",
           "name": "OpenedCell",
-          "line": 419,
+          "line": 313,
           "called": []
         },
         {
           "kind": "fn",
           "name": "serialize_u128_hex_lowpadded",
-          "line": 469,
+          "line": 363,
           "called": []
         },
         {
           "kind": "fn",
           "name": "deserialize_u128_hex_or_number",
-          "line": 491,
+          "line": 385,
           "called": []
         },
         {
           "kind": "enum",
           "name": "HexOrNumber",
-          "line": 498,
+          "line": 392,
           "called": []
         },
         {
           "kind": "fn",
           "name": "serialize_bytes_hex",
-          "line": 513,
+          "line": 407,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_CELL_VALUE_BYTES",
-          "line": 530,
+          "line": 424,
           "called": []
         },
         {
           "kind": "fn",
           "name": "deserialize_bytes_hex_or_array",
-          "line": 536,
+          "line": 430,
           "called": []
         },
         {
           "kind": "enum",
           "name": "HexOrBytes",
-          "line": 543,
+          "line": 437,
           "called": [
             "Err",
             "MAX_CELL_VALUE_BYTES",
+            "bytes",
             "len"
           ]
         },
         {
           "kind": "enum",
           "name": "ActionKind",
-          "line": 580,
+          "line": 474,
           "called": [
             "Verdict"
           ]
         },
         {
           "kind": "fn",
-          "name": "encode_terminate_full_calldata",
-          "line": 707,
+          "name": "encode_terminate_calldata",
+          "line": 570,
           "called": [
-            "OpenedCell",
+            "TerminateBundle",
+            "TreeProof",
+            "encode_opened_cell_array",
+            "encode_tree_proof",
+            "encode_tuple",
             "game_id",
-            "signer"
+            "selector",
+            "signer",
+            "to_vec"
           ]
         },
         {
-          "kind": "const",
-          "name": "HEAD_WORDS",
-          "line": 747,
+          "kind": "enum",
+          "name": "AbiValue",
+          "line": 593,
           "called": []
         },
         {
-          "kind": "const",
-          "name": "WORD",
-          "line": 748,
+          "kind": "impl",
+          "name": "AbiValue",
+          "line": 601,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "word",
+          "line": 603,
           "called": [
-            "HEAD_WORDS",
-            "encode_dynamic_bytes",
-            "encode_opened_cell_array",
-            "game_id",
-            "len",
-            "selector",
-            "signer",
             "u256_be"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "bytes",
+          "line": 608,
+          "called": [
+            "encode_dynamic_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "encode_tuple",
+          "line": 616,
+          "called": [
+            "AbiValue",
+            "len",
+            "tail",
+            "u256_be",
+            "word"
           ]
         },
         {
           "kind": "fn",
           "name": "encode_opened_cell_array",
-          "line": 810,
+          "line": 634,
           "called": [
+            "AbiValue",
             "OpenedCell",
-            "encode_opened_cell_tuple",
+            "encode_opened_cell",
+            "encode_tuple",
             "iter",
             "len",
+            "to_vec",
             "u256_be"
           ]
         },
         {
           "kind": "fn",
-          "name": "encode_opened_cell_tuple",
-          "line": 835,
+          "name": "encode_opened_cell",
+          "line": 646,
           "called": [
-            "OpenedCell"
+            "OpenedCell",
+            "encode_tuple"
           ]
         },
         {
-          "kind": "const",
-          "name": "HEAD_WORDS",
-          "line": 836,
-          "called": []
+          "kind": "fn",
+          "name": "encode_tree_proof",
+          "line": 657,
+          "called": [
+            "TreeProof",
+            "encode_tuple",
+            "encode_word_array"
+          ]
         },
         {
-          "kind": "const",
-          "name": "WORD",
-          "line": 837,
+          "kind": "fn",
+          "name": "encode_word_array",
+          "line": 671,
           "called": [
-            "HEAD_WORDS",
-            "encode_dynamic_bytes",
             "len",
+            "to_vec",
             "u256_be"
           ]
         },
         {
           "kind": "fn",
           "name": "encode_dynamic_bytes",
-          "line": 852,
+          "line": 679,
           "called": [
             "len",
             "u256_be"
@@ -18889,7 +19073,7 @@
         {
           "kind": "fn",
           "name": "encode_claim_timeout_calldata",
-          "line": 865,
+          "line": 692,
           "called": [
             "game_id",
             "selector",
@@ -18899,7 +19083,7 @@
         {
           "kind": "fn",
           "name": "u256_be",
-          "line": 874,
+          "line": 701,
           "called": [
             "to_be_bytes"
           ]
@@ -18907,25 +19091,25 @@
         {
           "kind": "fn",
           "name": "bool_word",
-          "line": 881,
+          "line": 708,
           "called": []
         },
         {
           "kind": "struct",
           "name": "PreparedTx",
-          "line": 894,
+          "line": 721,
           "called": []
         },
         {
           "kind": "trait",
           "name": "Submitter",
-          "line": 924,
+          "line": 751,
           "called": []
         },
         {
           "kind": "fn",
           "name": "build_and_sign",
-          "line": 939,
+          "line": 766,
           "called": [
             "PreparedTx",
             "SubmitError"
@@ -18934,7 +19118,7 @@
         {
           "kind": "fn",
           "name": "broadcast",
-          "line": 950,
+          "line": 777,
           "called": [
             "PreparedTx",
             "SubmitError"
@@ -18943,7 +19127,7 @@
         {
           "kind": "fn",
           "name": "check_inclusion",
-          "line": 960,
+          "line": 787,
           "called": [
             "SubmitError"
           ]
@@ -18951,13 +19135,13 @@
         {
           "kind": "fn",
           "name": "invalidate_nonce_cache",
-          "line": 981,
+          "line": 808,
           "called": []
         },
         {
           "kind": "mod",
           "name": "mock",
-          "line": 989,
+          "line": 816,
           "called": [
             "PreparedTx",
             "SubmitError",
@@ -18967,13 +19151,13 @@
         {
           "kind": "struct",
           "name": "MockSubmission",
-          "line": 999,
+          "line": 826,
           "called": []
         },
         {
           "kind": "struct",
           "name": "MockSubmitter",
-          "line": 1010,
+          "line": 837,
           "called": [
             "MockInner"
           ]
@@ -18981,7 +19165,7 @@
         {
           "kind": "struct",
           "name": "MockInner",
-          "line": 1015,
+          "line": 842,
           "called": [
             "MockSubmission",
             "invalidate_count"
@@ -18990,7 +19174,7 @@
         {
           "kind": "impl",
           "name": "Default for MockSubmitter",
-          "line": 1028,
+          "line": 855,
           "called": [
             "MockSubmitter"
           ]
@@ -18998,25 +19182,25 @@
         {
           "kind": "fn",
           "name": "default",
-          "line": 1029,
+          "line": 856,
           "called": []
         },
         {
           "kind": "impl",
           "name": "MockSubmitter",
-          "line": 1034,
+          "line": 861,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 1037,
+          "line": 864,
           "called": []
         },
         {
           "kind": "fn",
           "name": "submissions",
-          "line": 1045,
+          "line": 872,
           "called": [
             "MockSubmission",
             "clone",
@@ -19026,7 +19210,7 @@
         {
           "kind": "fn",
           "name": "set_next_reject",
-          "line": 1054,
+          "line": 881,
           "called": [
             "lock"
           ]
@@ -19034,7 +19218,7 @@
         {
           "kind": "fn",
           "name": "set_inclusion",
-          "line": 1062,
+          "line": 889,
           "called": [
             "insert",
             "lock"
@@ -19043,7 +19227,7 @@
         {
           "kind": "fn",
           "name": "invalidate_count",
-          "line": 1074,
+          "line": 901,
           "called": [
             "lock"
           ]
@@ -19051,7 +19235,7 @@
         {
           "kind": "impl",
           "name": "Submitter for MockSubmitter",
-          "line": 1082,
+          "line": 909,
           "called": [
             "MockSubmitter",
             "Submitter"
@@ -19060,7 +19244,7 @@
         {
           "kind": "fn",
           "name": "build_and_sign",
-          "line": 1083,
+          "line": 910,
           "called": [
             "PreparedTx",
             "SubmitError",
@@ -19071,7 +19255,7 @@
         {
           "kind": "fn",
           "name": "broadcast",
-          "line": 1099,
+          "line": 926,
           "called": [
             "Err",
             "MockSubmission",
@@ -19085,7 +19269,7 @@
         {
           "kind": "fn",
           "name": "check_inclusion",
-          "line": 1115,
+          "line": 942,
           "called": [
             "SubmitError",
             "get",
@@ -19095,7 +19279,7 @@
         {
           "kind": "fn",
           "name": "invalidate_nonce_cache",
-          "line": 1127,
+          "line": 954,
           "called": [
             "invalidate_count",
             "lock"
@@ -19104,14 +19288,16 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 1138,
+          "line": 965,
           "called": [
             "Claim",
             "HonestMove",
             "MethodSelector",
+            "OpenedCell",
             "StateCommit",
             "SubmitError",
             "TerminateBundle",
+            "TreeProof",
             "encode_calldata",
             "encode_claim_timeout_calldata",
             "encode_respond_calldata",
@@ -19122,7 +19308,7 @@
         {
           "kind": "fn",
           "name": "commit",
-          "line": 1148,
+          "line": 975,
           "called": [
             "StateCommit",
             "seed"
@@ -19131,7 +19317,7 @@
         {
           "kind": "fn",
           "name": "method_selectors_distinct",
-          "line": 1156,
+          "line": 983,
           "called": [
             "iter",
             "selector"
@@ -19140,15 +19326,14 @@
         {
           "kind": "fn",
           "name": "method_selectors_pinned_against_solidity_abi",
-          "line": 1194,
+          "line": 1021,
           "called": []
         },
         {
           "kind": "fn",
           "name": "selector_of",
-          "line": 1199,
+          "line": 1026,
           "called": [
-            "contains",
             "game",
             "hex",
             "key",
@@ -19162,7 +19347,7 @@
         {
           "kind": "fn",
           "name": "method_selector_length_4",
-          "line": 1253,
+          "line": 1071,
           "called": [
             "is_empty",
             "len",
@@ -19173,7 +19358,7 @@
         {
           "kind": "fn",
           "name": "no_move_errors",
-          "line": 1267,
+          "line": 1085,
           "called": [
             "encode_calldata"
           ]
@@ -19181,9 +19366,10 @@
         {
           "kind": "fn",
           "name": "submit_uses_submit_calldata",
-          "line": 1275,
+          "line": 1093,
           "called": [
             "Claim",
+            "bytes",
             "commit",
             "encode_calldata",
             "len",
@@ -19193,8 +19379,9 @@
         {
           "kind": "fn",
           "name": "respond_agree_uses_respond_calldata",
-          "line": 1288,
+          "line": 1106,
           "called": [
+            "bytes",
             "encode_calldata",
             "len",
             "selector"
@@ -19203,8 +19390,9 @@
         {
           "kind": "fn",
           "name": "respond_disagree_uses_respond_calldata",
-          "line": 1299,
+          "line": 1117,
           "called": [
+            "bytes",
             "encode_calldata",
             "len",
             "selector"
@@ -19212,8 +19400,8 @@
         },
         {
           "kind": "fn",
-          "name": "terminate_calldata_refuses_minimum_form",
-          "line": 1312,
+          "name": "terminate_calldata_needs_a_bundle",
+          "line": 1127,
           "called": [
             "commit",
             "encode_calldata"
@@ -19221,20 +19409,10 @@
         },
         {
           "kind": "fn",
-          "name": "encode_terminate_calldata_minimum_form_shape",
-          "line": 1330,
-          "called": [
-            "commit",
-            "encode_terminate_calldata",
-            "len",
-            "selector"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "claim_timeout_calldata_length",
-          "line": 1342,
+          "line": 1140,
           "called": [
+            "bytes",
             "encode_claim_timeout_calldata",
             "len",
             "selector"
@@ -19242,50 +19420,46 @@
         },
         {
           "kind": "fn",
-          "name": "encode_terminate_full_calldata_shape",
-          "line": 1353,
+          "name": "terminate_calldata_matches_an_independent_encoder",
+          "line": 1151,
           "called": [
-            "ActionKind",
             "OpenedCell",
-            "args",
-            "encode_terminate_full_calldata",
+            "TerminateBundle",
+            "TreeProof",
+            "_",
+            "encode_terminate_calldata",
             "len",
-            "selector"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "terminate_full_vs_minimum_selectors_differ",
-          "line": 1482,
-          "called": [
-            "selector"
+            "signer"
           ]
         },
         {
           "kind": "fn",
           "name": "opened_cell_tuple_with_empty_pre_value",
-          "line": 1492,
+          "line": 1201,
           "called": [
             "OpenedCell",
-            "encode_opened_cell_tuple",
+            "bytes",
+            "encode_opened_cell",
             "len"
           ]
         },
         {
           "kind": "fn",
           "name": "opened_cell_tuple_pads_the_value_to_a_word",
-          "line": 1515,
+          "line": 1224,
           "called": [
             "OpenedCell",
-            "encode_opened_cell_tuple",
+            "bytes",
+            "encode_opened_cell",
             "len"
           ]
         },
         {
           "kind": "fn",
           "name": "encode_opened_cell_array_empty",
-          "line": 1535,
+          "line": 1244,
           "called": [
+            "bytes",
             "encode_opened_cell_array",
             "len"
           ]
@@ -19293,9 +19467,10 @@
         {
           "kind": "fn",
           "name": "encode_opened_cell_array_pointers_follow_padded_elements",
-          "line": 1547,
+          "line": 1256,
           "called": [
             "OpenedCell",
+            "bytes",
             "encode_opened_cell_array",
             "len"
           ]
@@ -19303,14 +19478,15 @@
         {
           "kind": "fn",
           "name": "action_kind_byte_values",
-          "line": 1585,
+          "line": 1294,
           "called": []
         },
         {
           "kind": "fn",
           "name": "game_id_encoded_as_32_byte_be",
-          "line": 1602,
+          "line": 1311,
           "called": [
+            "bytes",
             "commit",
             "encode_submit_calldata",
             "to_be_bytes"
@@ -19319,8 +19495,9 @@
         {
           "kind": "fn",
           "name": "game_id_u128_max_encoded",
-          "line": 1615,
+          "line": 1324,
           "called": [
+            "bytes",
             "commit",
             "encode_submit_calldata"
           ]
@@ -19328,25 +19505,17 @@
         {
           "kind": "fn",
           "name": "bool_encoding_padded",
-          "line": 1629,
+          "line": 1338,
           "called": [
             "bool_word",
+            "bytes",
             "encode_respond_calldata"
           ]
         },
         {
           "kind": "fn",
-          "name": "terminate_commit_at_end",
-          "line": 1641,
-          "called": [
-            "commit",
-            "encode_terminate_calldata"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "mock_submitter_records_broadcast",
-          "line": 1650,
+          "line": 1351,
           "called": [
             "broadcast",
             "build_and_sign",
@@ -19358,7 +19527,7 @@
         {
           "kind": "fn",
           "name": "mock_submitter_tx_hash_deterministic",
-          "line": 1670,
+          "line": 1371,
           "called": [
             "build_and_sign"
           ]
@@ -19366,7 +19535,7 @@
         {
           "kind": "fn",
           "name": "mock_submitter_set_next_reject",
-          "line": 1682,
+          "line": 1383,
           "called": [
             "_",
             "broadcast",
@@ -19377,7 +19546,7 @@
         {
           "kind": "fn",
           "name": "mock_submitter_inclusion_default_confirmed",
-          "line": 1695,
+          "line": 1396,
           "called": [
             "broadcast",
             "build_and_sign",
@@ -19387,7 +19556,7 @@
         {
           "kind": "fn",
           "name": "mock_submitter_inclusion_configurable",
-          "line": 1704,
+          "line": 1405,
           "called": [
             "broadcast",
             "build_and_sign",
@@ -19398,7 +19567,7 @@
         {
           "kind": "fn",
           "name": "mock_build_and_sign_is_pure",
-          "line": 1718,
+          "line": 1419,
           "called": [
             "build_and_sign",
             "len"
@@ -19407,7 +19576,7 @@
         {
           "kind": "fn",
           "name": "mock_broadcast_idempotent_at_tx_hash_level",
-          "line": 1732,
+          "line": 1433,
           "called": [
             "broadcast",
             "build_and_sign",
@@ -19418,7 +19587,7 @@
         {
           "kind": "fn",
           "name": "selectors_non_zero",
-          "line": 1747,
+          "line": 1448,
           "called": [
             "selector"
           ]
@@ -19426,13 +19595,13 @@
         {
           "kind": "fn",
           "name": "opened_cell_json",
-          "line": 1760,
+          "line": 1461,
           "called": []
         },
         {
           "kind": "fn",
           "name": "opened_cell_round_trips_the_lean_wire_text",
-          "line": 1769,
+          "line": 1470,
           "called": [
             "OpenedCell",
             "json",
@@ -19442,7 +19611,7 @@
         {
           "kind": "fn",
           "name": "opened_cell_rejects_malformed_and_oversize_values",
-          "line": 1785,
+          "line": 1486,
           "called": [
             "MAX_CELL_VALUE_BYTES",
             "OpenedCell",
@@ -19452,17 +19621,18 @@
         {
           "kind": "fn",
           "name": "sample_bundle",
-          "line": 1796,
+          "line": 1497,
           "called": [
             "OpenedCell",
             "TerminateBundle",
+            "TreeProof",
             "signer"
           ]
         },
         {
           "kind": "fn",
           "name": "encode_with_bundle_delegates_for_non_terminate",
-          "line": 1831,
+          "line": 1534,
           "called": [
             "commit",
             "encode_submit_calldata"
@@ -19471,7 +19641,7 @@
         {
           "kind": "fn",
           "name": "encode_with_bundle_terminate_without_bundle_errors",
-          "line": 1844,
+          "line": 1547,
           "called": [
             "Err",
             "commit"
@@ -19480,7 +19650,7 @@
         {
           "kind": "fn",
           "name": "encode_with_bundle_terminate_with_bundle_succeeds",
-          "line": 1859,
+          "line": 1562,
           "called": [
             "commit",
             "len",
@@ -19491,7 +19661,7 @@
         {
           "kind": "fn",
           "name": "encode_with_bundle_terminate_commit_mismatch_errors",
-          "line": 1883,
+          "line": 1586,
           "called": [
             "Err",
             "commit",
@@ -19501,20 +19671,9 @@
         {
           "kind": "fn",
           "name": "encode_with_bundle_refuses_a_bundle_without_the_batch_binding",
-          "line": 1903,
+          "line": 1606,
           "called": [
             "Err",
-            "commit",
-            "sample_bundle"
-          ]
-        },
-        {
-          "kind": "fn",
-          "name": "encode_with_bundle_embeds_the_batch_binding",
-          "line": 1930,
-          "called": [
-            "args",
-            "clone",
             "commit",
             "sample_bundle"
           ]
@@ -21045,6 +21204,7 @@
           "line": 364,
           "called": [
             "Fixture",
+            "bytes",
             "fixture",
             "locate_fixture",
             "path"
@@ -21497,7 +21657,9 @@
           "kind": "fn",
           "name": "fnv1a64",
           "line": 68,
-          "called": []
+          "called": [
+            "bytes"
+          ]
         },
         {
           "kind": "fn",
@@ -21571,7 +21733,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_deterministic",
-          "line": 217,
+          "line": 212,
           "called": [
             "action",
             "amount",
@@ -21586,7 +21748,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_mint_variant",
-          "line": 246,
+          "line": 241,
           "called": [
             "action",
             "amount",
@@ -21604,7 +21766,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_withdraw_variant",
-          "line": 293,
+          "line": 288,
           "called": [
             "action",
             "amount",
@@ -21622,7 +21784,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_out_of_range_exits_2",
-          "line": 355,
+          "line": 350,
           "called": [
             "contains",
             "locate_knomosis_binary",
@@ -21633,7 +21795,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_non_nat_idx_exits_2",
-          "line": 393,
+          "line": 388,
           "called": [
             "locate_knomosis_binary",
             "log_path",
@@ -21643,7 +21805,7 @@
         {
           "kind": "fn",
           "name": "real_knomosis_export_terminate_bundle_json_is_single_line_object",
-          "line": 425,
+          "line": 420,
           "called": [
             "action",
             "amount",
@@ -21674,6 +21836,7 @@
           "line": 72,
           "called": [
             "_",
+            "bytes",
             "commit",
             "commit_at",
             "len",
@@ -21973,6 +22136,7 @@
           "name": "decode_helpers_round_trip",
           "line": 414,
           "called": [
+            "bytes",
             "decode_game_state",
             "range",
             "synth_game_state_bytes"
@@ -24987,6 +25151,7 @@
           "name": "write_seeded_log",
           "line": 316,
           "called": [
+            "bytes",
             "encode_log_frame",
             "path"
           ]
@@ -25006,6 +25171,7 @@
           "name": "fnv1a64",
           "line": 339,
           "called": [
+            "bytes",
             "hash"
           ]
         },
@@ -25581,6 +25747,7 @@
           "line": 451,
           "called": [
             "Frame",
+            "bytes",
             "encode_frame",
             "frame",
             "load",
@@ -25861,6 +26028,7 @@
           "line": 123,
           "called": [
             "_",
+            "bytes",
             "len",
             "write"
           ]
@@ -25913,6 +26081,7 @@
           "called": [
             "Event",
             "EventJson",
+            "bytes",
             "encode_event",
             "event",
             "render_event"
@@ -26783,6 +26952,7 @@
           "line": 452,
           "called": [
             "Frame",
+            "bytes",
             "encode_frame",
             "frame",
             "load",
@@ -27340,6 +27510,7 @@
           "called": [
             "Cursor",
             "EventRecord",
+            "bytes",
             "capacity",
             "watermark"
           ]
@@ -27363,6 +27534,7 @@
           "name": "with_byte_budget",
           "line": 206,
           "called": [
+            "bytes",
             "capacity",
             "max",
             "watermark"
@@ -27390,7 +27562,9 @@
           "kind": "fn",
           "name": "resident_bytes",
           "line": 238,
-          "called": []
+          "called": [
+            "bytes"
+          ]
         },
         {
           "kind": "fn",
@@ -27431,6 +27605,7 @@
           "name": "note_gap",
           "line": 289,
           "called": [
+            "bytes",
             "clear",
             "watermark"
           ]
@@ -27456,6 +27631,7 @@
             "EventRecord",
             "PushOutcome",
             "below_floor",
+            "bytes",
             "capacity",
             "contains",
             "cursor",
@@ -27906,6 +28082,7 @@
           "name": "write_sse_head",
           "line": 156,
           "called": [
+            "bytes",
             "flush",
             "name",
             "write"
@@ -28782,6 +28959,7 @@
             "RequestError",
             "Version",
             "_",
+            "bytes",
             "is_empty",
             "is_tchar",
             "next",
@@ -28809,6 +28987,7 @@
             "MAX_HEADER_LINE_BYTES",
             "MAX_HEADER_SECTION_BYTES",
             "RequestError",
+            "bytes",
             "count",
             "insert_header",
             "is_empty",
@@ -28830,6 +29009,7 @@
             "HeaderSet",
             "RequestError",
             "_",
+            "bytes",
             "contains",
             "idempotency_key",
             "is_empty",
@@ -28936,6 +29116,7 @@
           "name": "header_is_safe",
           "line": 1236,
           "called": [
+            "bytes",
             "is_empty",
             "name"
           ]
@@ -30381,7 +30562,9 @@
           "kind": "fn",
           "name": "text",
           "line": 645,
-          "called": []
+          "called": [
+            "bytes"
+          ]
         },
         {
           "kind": "fn",
@@ -31411,6 +31594,7 @@
           "name": "decode_control_u64",
           "line": 25,
           "called": [
+            "bytes",
             "ok"
           ]
         }
@@ -32076,6 +32260,7 @@
           "line": 24,
           "called": [
             "as_bytes",
+            "bytes",
             "is_empty",
             "len",
             "push",
@@ -32137,6 +32322,7 @@
           "name": "round_trips_arbitrary_bytes",
           "line": 145,
           "called": [
+            "bytes",
             "decode",
             "encode",
             "len"
@@ -32207,6 +32393,7 @@
             "VerdictResponse",
             "_",
             "body",
+            "bytes",
             "decode_reason_len",
             "decode_verdict",
             "header",
@@ -32308,6 +32495,7 @@
           "line": 227,
           "called": [
             "Err",
+            "bytes",
             "encode",
             "parse_verdict_response"
           ]
@@ -32318,6 +32506,7 @@
           "line": 239,
           "called": [
             "Err",
+            "bytes",
             "parse_verdict_response",
             "to_be_bytes",
             "to_byte"
@@ -32343,6 +32532,7 @@
           "line": 270,
           "called": [
             "Err",
+            "bytes",
             "parse_verdict_response",
             "to_be_bytes",
             "to_byte"
@@ -32439,6 +32629,7 @@
           "name": "octet_stream_is_the_raw_body",
           "line": 154,
           "called": [
+            "bytes",
             "decode_body"
           ]
         },
@@ -33833,6 +34024,7 @@
           "line": 95,
           "called": [
             "Fixture",
+            "bytes",
             "locate_fixture",
             "path"
           ]
@@ -33866,6 +34058,7 @@
             "MAX_KNOWN_TAG",
             "_",
             "as_str",
+            "bytes",
             "decode_hex",
             "event_type",
             "get",
@@ -34089,6 +34282,7 @@
             "_",
             "addr",
             "body",
+            "bytes",
             "head",
             "len",
             "ok",
@@ -36290,6 +36484,7 @@
           "called": [
             "Err",
             "actor",
+            "bytes",
             "hex",
             "len",
             "parse"
@@ -37726,6 +37921,7 @@
           "line": 902,
           "called": [
             "QueuedRequest",
+            "bytes",
             "r"
           ]
         },
@@ -38707,6 +38903,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "HEADER_LEN",
+            "bytes",
             "cursor",
             "encode_frame",
             "len",
@@ -38729,6 +38926,7 @@
           "line": 817,
           "called": [
             "_",
+            "bytes",
             "encode_frame"
           ]
         },
@@ -38751,6 +38949,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
+            "bytes",
             "cursor",
             "read_frame"
           ]
@@ -38762,6 +38961,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
+            "bytes",
             "cursor",
             "read_frame",
             "to_be_bytes"
@@ -38774,6 +38974,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
+            "bytes",
             "cursor",
             "max",
             "read_frame",
@@ -38787,6 +38988,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
+            "bytes",
             "cursor",
             "read_frame",
             "start",
@@ -38800,6 +39002,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
+            "bytes",
             "cursor",
             "read_frame",
             "to_be_bytes",
@@ -38812,6 +39015,7 @@
           "line": 938,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
+            "bytes",
             "cursor",
             "encode_frame",
             "read_frame"
@@ -38822,6 +39026,7 @@
           "name": "payload_at_exact_max_accepted",
           "line": 948,
           "called": [
+            "bytes",
             "cursor",
             "encode_frame",
             "max",
@@ -38834,6 +39039,7 @@
           "line": 959,
           "called": [
             "Err",
+            "bytes",
             "cursor",
             "encode_frame",
             "max",
@@ -38847,6 +39053,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
+            "bytes",
             "cursor",
             "encode_frame",
             "read_frame",
@@ -38881,6 +39088,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "OneByteReader",
+            "bytes",
             "encode_frame",
             "is_empty",
             "len",
@@ -38980,6 +39188,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "KNH2_PREAMBLE",
+            "bytes",
             "cursor",
             "encode_hinted_frame",
             "negotiate_connection",
@@ -38992,6 +39201,7 @@
           "line": 1136,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
+            "bytes",
             "cursor",
             "encode_frame",
             "len",
@@ -39062,6 +39272,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
+            "bytes",
             "read_hinted_frame",
             "to_be_bytes",
             "to_vec"
@@ -39090,6 +39301,7 @@
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
             "KNH2_PREAMBLE",
+            "bytes",
             "cursor",
             "encode_hinted_frame",
             "negotiate_connection",
@@ -39104,6 +39316,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
+            "bytes",
             "read_hinted_frame",
             "to_be_bytes",
             "to_vec"
@@ -39117,6 +39330,7 @@
             "DEFAULT_MAX_FRAME_SIZE",
             "KNH2_PREAMBLE",
             "LEGACY_SIGNER_HINT",
+            "bytes",
             "encode_frame",
             "encode_hinted_frame",
             "hinted",
@@ -39134,6 +39348,7 @@
             "KNH2_PREAMBLE",
             "LEGACY_SIGNER_HINT",
             "body",
+            "bytes",
             "cursor",
             "encode_frame",
             "encode_hinted_frame",
@@ -39162,6 +39377,7 @@
             "Err",
             "KNH2_PREAMBLE",
             "_",
+            "bytes",
             "cursor",
             "head",
             "negotiate_connection",
@@ -39204,6 +39420,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
+            "bytes",
             "cursor",
             "encode_frame",
             "read_frame_with_deadline"
@@ -39217,6 +39434,7 @@
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
             "TrickleReader",
+            "bytes",
             "encode_frame",
             "read_frame_with_deadline"
           ]
@@ -39228,6 +39446,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "TrickleReader",
+            "bytes",
             "encode_frame",
             "read_frame_with_deadline",
             "to_vec"
@@ -39240,6 +39459,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "TrickleReader",
+            "bytes",
             "encode_frame",
             "read_frame"
           ]
@@ -39253,6 +39473,7 @@
             "Err",
             "KNH2_PREAMBLE",
             "TrickleReader",
+            "bytes",
             "encode_hinted_frame",
             "read_request_with_deadline",
             "to_vec"
@@ -39266,6 +39487,7 @@
             "DEFAULT_MAX_FRAME_SIZE",
             "Err",
             "LEGACY_SIGNER_HINT",
+            "bytes",
             "cursor",
             "encode_frame",
             "read_next_with_deadline"
@@ -39991,6 +40213,7 @@
             "CommandKernel",
             "KernelResponse",
             "_",
+            "bytes",
             "contains",
             "kernel",
             "submit"
@@ -40622,6 +40845,7 @@
           "line": 2153,
           "called": [
             "Stub",
+            "bytes",
             "receipt_for",
             "to_vec"
           ]
@@ -40704,6 +40928,7 @@
           "called": [
             "ActionSlot",
             "KernelResponse",
+            "bytes",
             "insert",
             "lock",
             "to_vec"
@@ -40750,6 +40975,7 @@
           "called": [
             "StagingKernel",
             "advance",
+            "bytes",
             "events",
             "kernel",
             "observed",
@@ -40818,6 +41044,7 @@
           "called": [
             "ActionSlot",
             "KernelResponse",
+            "bytes",
             "insert",
             "lock",
             "to_vec"
@@ -41206,6 +41433,7 @@
             "QueueHandle",
             "_",
             "bounded_connection_timeout",
+            "bytes",
             "config",
             "encode",
             "error",
@@ -41267,6 +41495,7 @@
             "Err",
             "PendingResponse",
             "_",
+            "bytes",
             "encode",
             "flush",
             "r",
@@ -41326,6 +41555,7 @@
             "_",
             "backoff_on_accept_error",
             "bounded_connection_timeout",
+            "bytes",
             "clone",
             "config",
             "encode",
@@ -41616,6 +41846,7 @@
             "_",
             "backoff_on_accept_error",
             "bounded_connection_timeout",
+            "bytes",
             "clone",
             "config",
             "encode",
@@ -42285,6 +42516,7 @@
           "name": "drain_one_dispatches",
           "line": 622,
           "called": [
+            "bytes",
             "drain_one",
             "queue",
             "to_vec",
@@ -42339,6 +42571,7 @@
           "name": "end_to_end_producer_worker",
           "line": 706,
           "called": [
+            "bytes",
             "contains",
             "drain_one",
             "drop",
@@ -42805,6 +43038,7 @@
           "line": 344,
           "called": [
             "Kernel",
+            "bytes",
             "catch_unwinding_submit",
             "drain_one",
             "identifier",
@@ -42867,6 +43101,7 @@
             "Err",
             "Kernel",
             "KernelResponse",
+            "bytes",
             "kernel",
             "panic_message",
             "submit"
@@ -43505,6 +43740,7 @@
           "name": "encode_empty_reason",
           "line": 260,
           "called": [
+            "bytes",
             "encode",
             "r"
           ]
@@ -43514,6 +43750,7 @@
           "name": "encode_non_empty_reason",
           "line": 268,
           "called": [
+            "bytes",
             "encode",
             "r"
           ]
@@ -43523,6 +43760,7 @@
           "name": "encode_declared_length_equals_emitted_payload_for_realistic_sizes",
           "line": 294,
           "called": [
+            "bytes",
             "encode",
             "len",
             "r"
@@ -43534,6 +43772,7 @@
           "line": 312,
           "called": [
             "as_bytes",
+            "bytes",
             "encode",
             "len",
             "r"
@@ -43572,6 +43811,7 @@
           "name": "variants_distinct",
           "line": 339,
           "called": [
+            "bytes",
             "clone",
             "iter",
             "len",
@@ -44148,6 +44388,7 @@
           "name": "parse_response",
           "line": 102,
           "called": [
+            "bytes",
             "len"
           ]
         },
@@ -44559,6 +44800,7 @@
           "name": "parse_response",
           "line": 49,
           "called": [
+            "bytes",
             "len"
           ]
         },
@@ -45030,6 +45272,7 @@
           "line": 24,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
+            "bytes",
             "cursor",
             "encode_frame",
             "read_frame"
@@ -45042,6 +45285,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "_",
+            "bytes",
             "cursor",
             "read_frame"
           ]
@@ -45053,6 +45297,7 @@
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
             "_",
+            "bytes",
             "cursor",
             "read_request"
           ]
@@ -45065,6 +45310,7 @@
             "DEFAULT_MAX_FRAME_SIZE",
             "KNH2_PREAMBLE",
             "_",
+            "bytes",
             "cursor",
             "read_request",
             "tail",
@@ -45077,6 +45323,7 @@
           "line": 77,
           "called": [
             "DEFAULT_MAX_FRAME_SIZE",
+            "bytes",
             "cursor",
             "encode_frame",
             "len",
@@ -45089,6 +45336,7 @@
           "line": 95,
           "called": [
             "Err",
+            "bytes",
             "cursor",
             "max",
             "read_frame",
@@ -45124,6 +45372,7 @@
           "line": 141,
           "called": [
             "as_bytes",
+            "bytes",
             "encode",
             "len",
             "verdict"
@@ -45158,6 +45407,7 @@
           "name": "verdict_response_length_matches_payload",
           "line": 205,
           "called": [
+            "bytes",
             "encode",
             "len"
           ]
@@ -45322,6 +45572,7 @@
           "called": [
             "_",
             "addr",
+            "bytes",
             "flush",
             "len",
             "ok",
@@ -45345,6 +45596,7 @@
           "called": [
             "KNH2_PREAMBLE",
             "addr",
+            "bytes",
             "encode_hinted_frame",
             "signer",
             "submit_raw",
@@ -45448,6 +45700,7 @@
           "called": [
             "KNH2_PREAMBLE",
             "addr",
+            "bytes",
             "handle",
             "join_server",
             "spawn_server",
@@ -45464,6 +45717,7 @@
           "called": [
             "KNH2_PREAMBLE",
             "addr",
+            "bytes",
             "handle",
             "join_server",
             "spawn_server",
@@ -45784,6 +46038,7 @@
             "ResourceId",
             "actor",
             "amount_from_be_bytes",
+            "bytes",
             "len",
             "resource"
           ]
@@ -46029,6 +46284,7 @@
             "CombinedTransactionOps",
             "Err",
             "actor",
+            "bytes",
             "kv_get",
             "len",
             "table"
@@ -47327,7 +47583,9 @@
           "kind": "fn",
           "name": "hex_preview",
           "line": 119,
-          "called": []
+          "called": [
+            "bytes"
+          ]
         },
         {
           "kind": "const",
@@ -47335,6 +47593,7 @@
           "line": 120,
           "called": [
             "_",
+            "bytes",
             "len",
             "min",
             "write"
@@ -47402,6 +47661,7 @@
             "CURSOR_VALUE_LEN",
             "CursorError",
             "Err",
+            "bytes",
             "len"
           ]
         },
@@ -47416,6 +47676,7 @@
             "Storage",
             "_",
             "as_bytes",
+            "bytes",
             "get",
             "hex_preview",
             "len",
@@ -47433,6 +47694,7 @@
             "IDENTIFIER_KEY",
             "Storage",
             "_",
+            "bytes",
             "get",
             "hex_preview",
             "len",
@@ -47725,6 +47987,7 @@
           "name": "Cursor",
           "line": 150,
           "called": [
+            "bytes",
             "offset"
           ]
         },
@@ -47741,6 +48004,7 @@
           "name": "new",
           "line": 156,
           "called": [
+            "bytes",
             "offset"
           ]
         },
@@ -47749,6 +48013,7 @@
           "name": "remaining",
           "line": 161,
           "called": [
+            "bytes",
             "len",
             "offset",
             "saturating_sub"
@@ -47761,6 +48026,7 @@
           "called": [
             "DecodeError",
             "Err",
+            "bytes",
             "checked_add",
             "end",
             "offset",
@@ -48067,7 +48333,8 @@
             "AMOUNT_BYTES",
             "ActorId",
             "Amount",
-            "ResourceId"
+            "ResourceId",
+            "bytes"
           ]
         },
         {
@@ -48112,6 +48379,7 @@
           "line": 1118,
           "called": [
             "actor",
+            "bytes",
             "decode_event",
             "encode_event",
             "resource"
@@ -48123,6 +48391,7 @@
           "line": 1131,
           "called": [
             "actor",
+            "bytes",
             "decode_event",
             "encode_event"
           ]
@@ -48133,6 +48402,7 @@
           "line": 1142,
           "called": [
             "actor",
+            "bytes",
             "decode_event",
             "encode_event",
             "key"
@@ -48144,6 +48414,7 @@
           "line": 1152,
           "called": [
             "actor",
+            "bytes",
             "decode_event",
             "encode_event"
           ]
@@ -48153,6 +48424,7 @@
           "name": "round_trip_time_recorded",
           "line": 1159,
           "called": [
+            "bytes",
             "decode_event",
             "encode_event"
           ]
@@ -48162,6 +48434,7 @@
           "name": "round_trip_dispute_filed",
           "line": 1168,
           "called": [
+            "bytes",
             "decode_event",
             "encode_event"
           ]
@@ -48171,6 +48444,7 @@
           "name": "round_trip_dispute_withdrawn",
           "line": 1178,
           "called": [
+            "bytes",
             "decode_event",
             "encode_event"
           ]
@@ -48180,6 +48454,7 @@
           "name": "round_trip_verdict_applied",
           "line": 1185,
           "called": [
+            "bytes",
             "decode_event",
             "encode_event"
           ]
@@ -48190,6 +48465,7 @@
           "line": 1195,
           "called": [
             "amount",
+            "bytes",
             "decode_event",
             "encode_event",
             "resource"
@@ -48201,6 +48477,7 @@
           "line": 1206,
           "called": [
             "amount",
+            "bytes",
             "decode_event",
             "encode_event",
             "resource"
@@ -48212,6 +48489,7 @@
           "line": 1219,
           "called": [
             "amount",
+            "bytes",
             "decode_event",
             "encode_event",
             "resource"
@@ -48223,6 +48501,7 @@
           "line": 1231,
           "called": [
             "actor",
+            "bytes",
             "decode_event",
             "encode_event"
           ]
@@ -48233,6 +48512,7 @@
           "line": 1241,
           "called": [
             "actor",
+            "bytes",
             "decode_event",
             "encode_event"
           ]
@@ -48242,6 +48522,7 @@
           "name": "round_trip_fault_proof_game_opened",
           "line": 1248,
           "called": [
+            "bytes",
             "decode_event",
             "encode_event",
             "game_id"
@@ -48252,6 +48533,7 @@
           "name": "round_trip_fault_proof_bisection_step",
           "line": 1261,
           "called": [
+            "bytes",
             "commit",
             "decode_event",
             "encode_event",
@@ -48263,6 +48545,7 @@
           "name": "round_trip_fault_proof_game_settled",
           "line": 1274,
           "called": [
+            "bytes",
             "decode_event",
             "encode_event",
             "game_id"
@@ -48273,6 +48556,7 @@
           "name": "round_trip_deposit_with_fee_credited",
           "line": 1287,
           "called": [
+            "bytes",
             "decode_event",
             "encode_event",
             "resource"
@@ -48283,6 +48567,7 @@
           "name": "round_trip_action_budget_top_up",
           "line": 1303,
           "called": [
+            "bytes",
             "decode_event",
             "encode_event",
             "signer"
@@ -48294,6 +48579,7 @@
           "line": 1317,
           "called": [
             "amount",
+            "bytes",
             "decode_event",
             "encode_event",
             "resource"
@@ -48304,6 +48590,7 @@
           "name": "round_trip_delegated_action_budget_top_up",
           "line": 1329,
           "called": [
+            "bytes",
             "decode_event",
             "encode_event",
             "signer"
@@ -48316,6 +48603,7 @@
           "called": [
             "actor",
             "amount",
+            "bytes",
             "decode_event",
             "encode_event"
           ]
@@ -48325,6 +48613,7 @@
           "name": "round_trip_reserve_swap_executed",
           "line": 1355,
           "called": [
+            "bytes",
             "decode_event",
             "encode_event"
           ]
@@ -48335,6 +48624,7 @@
           "line": 1370,
           "called": [
             "amount",
+            "bytes",
             "decode_event",
             "encode_event",
             "resource"
@@ -48347,6 +48637,7 @@
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
+            "bytes",
             "encode_event",
             "len",
             "to_le_bytes"
@@ -48359,6 +48650,7 @@
           "called": [
             "actor",
             "amount",
+            "bytes",
             "encode_event",
             "len",
             "to_le_bytes"
@@ -48371,6 +48663,7 @@
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
+            "bytes",
             "encode_event",
             "len",
             "resource",
@@ -48384,6 +48677,7 @@
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
+            "bytes",
             "encode_event",
             "len",
             "signer",
@@ -48452,6 +48746,7 @@
           "called": [
             "Err",
             "actor",
+            "bytes",
             "decode_event",
             "encode_event",
             "push"
@@ -48463,6 +48758,7 @@
           "line": 1651,
           "called": [
             "Err",
+            "bytes",
             "decode_event",
             "push",
             "tag",
@@ -48475,6 +48771,7 @@
           "line": 1665,
           "called": [
             "Err",
+            "bytes",
             "decode_event",
             "offset",
             "push",
@@ -48488,6 +48785,7 @@
           "called": [
             "Err",
             "actor",
+            "bytes",
             "decode_event",
             "encode_event",
             "len",
@@ -48501,6 +48799,7 @@
           "called": [
             "Err",
             "HARD_MAX_BYTE_STRING_LEN",
+            "bytes",
             "decode_event",
             "push",
             "to_le_bytes"
@@ -48514,6 +48813,7 @@
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
             "Err",
+            "bytes",
             "decode_event",
             "push",
             "to_le_bytes"
@@ -48537,6 +48837,7 @@
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
             "actor",
+            "bytes",
             "encode_event",
             "len",
             "resource",
@@ -48549,6 +48850,7 @@
           "line": 1812,
           "called": [
             "actor",
+            "bytes",
             "decode_event",
             "encode_event",
             "resource"
@@ -48563,6 +48865,7 @@
             "CBE_TAG_UINT",
             "Err",
             "actor",
+            "bytes",
             "decode_event",
             "encode_event",
             "push",
@@ -48585,6 +48888,7 @@
           "line": 1872,
           "called": [
             "actor",
+            "bytes",
             "decode_event",
             "encode_event_checked",
             "resource"
@@ -48596,6 +48900,7 @@
           "line": 1887,
           "called": [
             "actor",
+            "bytes",
             "decode_event",
             "encode_event_checked",
             "resource"
@@ -48617,6 +48922,7 @@
           "line": 1925,
           "called": [
             "amount",
+            "bytes",
             "decode_event",
             "encode_event_checked",
             "resource"
@@ -48628,6 +48934,7 @@
           "line": 1941,
           "called": [
             "amount",
+            "bytes",
             "decode_event",
             "encode_event_checked",
             "resource"
@@ -49136,6 +49443,7 @@
             "actor",
             "amount_from_be_bytes",
             "balance_key_bytes",
+            "bytes",
             "key",
             "kv_get",
             "len",
@@ -49208,6 +49516,7 @@
             "CombinedTransactionOps",
             "Err",
             "IndexerError",
+            "bytes",
             "kv_get",
             "kv_put",
             "len",
@@ -49235,6 +49544,7 @@
             "IndexerError",
             "Storage",
             "_",
+            "bytes",
             "get",
             "len",
             "put",
@@ -50119,6 +50429,7 @@
           "line": 94,
           "called": [
             "Fixture",
+            "bytes",
             "locate_fixture",
             "path"
           ]
@@ -50148,6 +50459,7 @@
           "line": 133,
           "called": [
             "INDEXER_MAX_KNOWN_TAG",
+            "bytes",
             "decode_event",
             "decode_hex",
             "encode_event",
@@ -50162,6 +50474,7 @@
           "line": 213,
           "called": [
             "actor",
+            "bytes",
             "decode_event",
             "decode_hex",
             "is_gas_pool_family",
@@ -50910,6 +51223,7 @@
           "called": [
             "actor",
             "apply_batch",
+            "bytes",
             "cursor",
             "decode_event",
             "encode_event",
@@ -50988,6 +51302,7 @@
           "called": [
             "actor",
             "amount",
+            "bytes",
             "commit",
             "decode_event",
             "encode_event",
@@ -51091,6 +51406,7 @@
           "name": "round_trip_arbitrary_event",
           "line": 234,
           "called": [
+            "bytes",
             "decode_event",
             "encode_event",
             "event",
@@ -51102,6 +51418,7 @@
           "name": "encoded_tag_is_preserved",
           "line": 243,
           "called": [
+            "bytes",
             "decode_event",
             "encode_event",
             "event",
@@ -51168,7 +51485,8 @@
           "name": "decoder_fuzz_never_panics",
           "line": 341,
           "called": [
-            "_"
+            "_",
+            "bytes"
           ]
         },
         {
@@ -51747,6 +52065,7 @@
           "name": "from_bytes",
           "line": 123,
           "called": [
+            "bytes",
             "len"
           ]
         },
@@ -51782,6 +52101,7 @@
           "name": "from_bytes",
           "line": 163,
           "called": [
+            "bytes",
             "to_vec"
           ]
         },
@@ -52389,6 +52709,7 @@
           "called": [
             "CBE_TAG_BYTES",
             "HEAD_LEN",
+            "bytes",
             "len",
             "ok",
             "write_head"
@@ -52439,6 +52760,7 @@
           "line": 480,
           "called": [
             "EncodeError",
+            "bytes",
             "encode_bytes_checked",
             "len"
           ]
@@ -52681,6 +53003,7 @@
             "SIGNED_ACTION_DOMAIN",
             "action",
             "as_bytes",
+            "bytes",
             "len",
             "r",
             "signing_input",
@@ -52693,6 +53016,7 @@
           "line": 778,
           "called": [
             "action",
+            "bytes",
             "len",
             "r",
             "signing_input"
@@ -52772,6 +53096,7 @@
           "name": "signing_input_domain_prefix_known_vector",
           "line": 888,
           "called": [
+            "bytes",
             "len",
             "r",
             "signing_input"
@@ -52922,6 +53247,7 @@
             "CBE_TAG_AMOUNT",
             "HEAD_LEN",
             "amount",
+            "bytes",
             "encode_action",
             "offset",
             "r",
@@ -53350,6 +53676,7 @@
           "name": "decode_dynamic_bytes_empty",
           "line": 947,
           "called": [
+            "bytes",
             "decode_abi_bytes",
             "len"
           ]
@@ -53359,6 +53686,7 @@
           "name": "decode_dynamic_bytes_short",
           "line": 961,
           "called": [
+            "bytes",
             "decode_abi_bytes"
           ]
         },
@@ -53683,6 +54011,7 @@
             "_",
             "addr",
             "address_book",
+            "bytes",
             "cursor",
             "decode_event",
             "event",
@@ -53715,6 +54044,7 @@
             "actor",
             "amount",
             "block_number",
+            "bytes",
             "cursor",
             "get",
             "offset",
@@ -53731,6 +54061,7 @@
           "line": 430,
           "called": [
             "FixtureError",
+            "bytes",
             "cursor",
             "read_bytes"
           ]
@@ -53741,6 +54072,7 @@
           "line": 437,
           "called": [
             "FixtureError",
+            "bytes",
             "cursor",
             "read_bytes"
           ]
@@ -53751,6 +54083,7 @@
           "line": 444,
           "called": [
             "FixtureError",
+            "bytes",
             "cursor",
             "read_bytes"
           ]
@@ -53762,6 +54095,7 @@
           "called": [
             "Err",
             "FixtureError",
+            "bytes",
             "checked_add",
             "cursor",
             "end",
@@ -53871,6 +54205,7 @@
             "FEE_SPLIT_INPUT_BYTES",
             "FeeSplitInput",
             "FixtureError",
+            "bytes",
             "len",
             "offset",
             "total"
@@ -53884,6 +54219,7 @@
             "Err",
             "FixtureError",
             "FixtureExpected",
+            "bytes",
             "cursor",
             "len",
             "nonce",
@@ -53973,6 +54309,7 @@
             "FixtureInput",
             "address_book",
             "block_number",
+            "bytes",
             "decode_input",
             "encode_input",
             "event"
@@ -54012,6 +54349,7 @@
           "line": 1008,
           "called": [
             "Err",
+            "bytes",
             "decode_input",
             "tag"
           ]
@@ -54059,6 +54397,7 @@
           "line": 1076,
           "called": [
             "Err",
+            "bytes",
             "contains",
             "decode_input",
             "push",
@@ -54072,6 +54411,7 @@
           "called": [
             "Err",
             "_",
+            "bytes",
             "decode_input",
             "push",
             "to_be_bytes"
@@ -54083,6 +54423,7 @@
           "line": 1124,
           "called": [
             "Err",
+            "bytes",
             "decode_input",
             "push",
             "to_be_bytes"
@@ -54283,6 +54624,7 @@
           "name": "fee_split_input_decode_explicit_bytes",
           "line": 1506,
           "called": [
+            "bytes",
             "len",
             "to_be_bytes"
           ]
@@ -54416,6 +54758,7 @@
             "PRIVATE_KEY_LEN",
             "_",
             "as_bytes",
+            "bytes",
             "len"
           ]
         },
@@ -54428,6 +54771,7 @@
             "KeyError",
             "MAX_KEYSTORE_FILE_BYTES",
             "PRIVATE_KEY_LEN",
+            "bytes",
             "check_key_file_permissions",
             "kind",
             "len",
@@ -54454,6 +54798,7 @@
             "PREHASH_LEN",
             "SIGNATURE_LEN",
             "_",
+            "bytes",
             "len",
             "to_byte",
             "to_bytes"
@@ -54621,6 +54966,7 @@
           "name": "write_key_file",
           "line": 597,
           "called": [
+            "bytes",
             "path",
             "unix"
           ]
@@ -54976,6 +55322,7 @@
           "called": [
             "Err",
             "EthAddress",
+            "bytes",
             "len",
             "parse_hex_bytes"
           ]
@@ -55006,6 +55353,7 @@
           "name": "hex_encode",
           "line": 455,
           "called": [
+            "bytes",
             "hex_char",
             "len",
             "push"
@@ -55382,6 +55730,7 @@
             "Reader",
             "_",
             "boolean",
+            "bytes",
             "check_ascending",
             "count",
             "default",
@@ -55597,6 +55946,7 @@
           "line": 428,
           "called": [
             "POLICY_TABLE_DOMAIN",
+            "bytes",
             "finalize"
           ]
         },
@@ -55666,6 +56016,7 @@
           "called": [
             "CBE_TAG_ARRAY",
             "Err",
+            "bytes",
             "decode",
             "to_le_bytes"
           ]
@@ -55676,6 +56027,7 @@
           "line": 526,
           "called": [
             "Err",
+            "bytes",
             "decode",
             "encode",
             "push",
@@ -55687,6 +56039,7 @@
           "name": "hash_is_domain_separated",
           "line": 533,
           "called": [
+            "bytes",
             "encode",
             "hash_encoding",
             "plain",
@@ -57771,6 +58124,7 @@
           "name": "hex_encode_bytes",
           "line": 675,
           "called": [
+            "bytes",
             "hex_char",
             "len",
             "push"
@@ -58336,6 +58690,7 @@
             "address_book",
             "block_hash",
             "block_number",
+            "bytes",
             "get",
             "id",
             "insert",
@@ -59566,7 +59921,8 @@
           "name": "amount_from_be_bytes",
           "line": 269,
           "called": [
-            "_"
+            "_",
+            "bytes"
           ]
         },
         {
@@ -61184,6 +61540,7 @@
           "name": "hex",
           "line": 658,
           "called": [
+            "bytes",
             "len",
             "nibble",
             "push"
@@ -61421,6 +61778,7 @@
           "line": 177,
           "called": [
             "Fixture",
+            "bytes",
             "fixture",
             "locate_fixture",
             "path"
@@ -61504,6 +61862,7 @@
           "line": 451,
           "called": [
             "as_str",
+            "bytes",
             "decode_hex",
             "fixture",
             "kind",
@@ -61593,6 +61952,7 @@
           "line": 94,
           "called": [
             "Fixture",
+            "bytes",
             "path"
           ]
         },
@@ -61895,6 +62255,7 @@
           "line": 71,
           "called": [
             "_",
+            "bytes",
             "iter",
             "write"
           ]
@@ -62018,6 +62379,7 @@
           "line": 67,
           "called": [
             "action",
+            "bytes",
             "len",
             "nonce",
             "r",
@@ -62619,6 +62981,7 @@
           "line": 152,
           "called": [
             "CounterValue",
+            "bytes",
             "ok"
           ]
         },
@@ -62900,6 +63263,7 @@
             "_",
             "actor",
             "actor_key",
+            "bytes",
             "conn",
             "decode_counter",
             "get",
@@ -64273,6 +64637,7 @@
             "_",
             "actor",
             "actor_key",
+            "bytes",
             "conn",
             "decode_counter",
             "get",
@@ -65076,6 +65441,7 @@
           "name": "render_bytes",
           "line": 277,
           "called": [
+            "bytes",
             "iter",
             "len",
             "push"
@@ -66740,6 +67106,7 @@
           "name": "read_u16_be",
           "line": 398,
           "called": [
+            "bytes",
             "checked_add",
             "cursor",
             "get",
@@ -66752,6 +67119,7 @@
           "name": "read_slice",
           "line": 406,
           "called": [
+            "bytes",
             "checked_add",
             "cursor",
             "get",
@@ -67522,6 +67890,7 @@
           "name": "read_u16_be",
           "line": 122,
           "called": [
+            "bytes",
             "checked_add",
             "cursor",
             "get",
@@ -67534,6 +67903,7 @@
           "name": "read_slice",
           "line": 130,
           "called": [
+            "bytes",
             "checked_add",
             "cursor",
             "get",

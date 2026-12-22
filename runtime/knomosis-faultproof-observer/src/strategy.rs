@@ -452,8 +452,10 @@ impl TruthOracle for SubprocessTruthOracle {
 ///   * `expected_post_commit` — the Lean-computed step-VM hash
 ///     for the step.  Under the production keccak256 binding,
 ///     this byte-equals what `KnomosisStepVM.executeStep` returns.
-///   * `opened_cells`, `gap_mask`, `siblings` — the step's multiproof
-///     against the pre-state root.
+///   * `opened_cells`, `proof` — the cells the step opens and their
+///     proof against the pre-state root.
+///   * `registry_value`, `registry_proof` — the signer's registry cell
+///     and its proof against the same root.
 #[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct TerminateBundle {
     /// Operator-supplied identifier (e.g. `"log[7]"`).  Free-form;
@@ -505,37 +507,23 @@ pub struct TerminateBundle {
     /// builder emits path order anyway, which is what the walk
     /// consumes.
     pub opened_cells: Vec<crate::submitter::OpenedCell>,
-    /// The shared wire's gap mask: one bit per gap, LSB-first within
-    /// each byte, set iff that gap's sibling is drawn from
-    /// [`Self::siblings`] rather than being the canonical empty
-    /// sub-tree at its level.
-    ///
-    /// Its length is `ceil(G/8)` for a gap count `G` the KEY SET
-    /// determines, so the L1 derives the expected length before
-    /// reading a byte and refuses a wire of any other size.
-    ///
-    /// JSON wire format: a lowercase hex string (no `0x` prefix).
+    /// The opened cells' proof against the pre-state root.
+    pub proof: TreeProof,
+    /// F-A: the signer's registry cell PRE-VALUE at the disputed
+    /// range's pre-state.  A CBE byte string wrapping the 33-byte
+    /// SEC1-compressed public key, or EMPTY when the signer is
+    /// unregistered (a real, adjudicable state: no key can have
+    /// authorised the entry, so the game treats the signature as
+    /// invalid).
     #[serde(
-        rename = "gap_mask_hex",
+        rename = "registry_value_hex",
         serialize_with = "serialize_bytes_hex_lower",
         deserialize_with = "deserialize_bytes_hex_or_array"
     )]
-    pub gap_mask: Vec<u8>,
-    /// The shared wire's siblings: the packed non-canonical-empty
-    /// sub-tree roots, in gap order, 32 bytes each.
-    ///
-    /// One list for the whole bundle rather than one path per opening.
-    /// Sound because every sibling is the root of a sub-tree holding no
-    /// opened cell, so the step's writes cannot move it and the pre-
-    /// and post-folds share it.
-    ///
-    /// JSON wire format: a lowercase hex string (no `0x` prefix).
-    #[serde(
-        rename = "siblings_hex",
-        serialize_with = "serialize_bytes_hex_lower",
-        deserialize_with = "deserialize_bytes_hex_or_array"
-    )]
-    pub siblings: Vec<u8>,
+    pub registry_value: Vec<u8>,
+    /// F-A: the registry cell's proof against the pre-state root.  A
+    /// proof of absence when the signer is unregistered.
+    pub registry_proof: TreeProof,
 
     // ---- The batch binding (Workstream SB ruling R7) ----------
     //
@@ -596,58 +584,13 @@ pub struct TerminateBundle {
         default,
         rename = "action_sig_hex",
         serialize_with = "serialize_opt_bytes_hex_lower",
-        deserialize_with = "deserialize_opt_action_wire_hex",
+        deserialize_with = "deserialize_opt_bytes_hex_or_array",
         skip_serializing_if = "Option::is_none"
     )]
     pub action_sig: Option<Vec<u8>>,
-    /// The inclusion wire's 32-byte bitmask — CALLDATA (the first
-    /// 32 bytes of the L1's single `actionProof` argument).
-    #[serde(
-        default,
-        rename = "action_gap_mask_hex",
-        serialize_with = "serialize_opt_bytes_hex_lower",
-        deserialize_with = "deserialize_opt_action_wire_hex",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub action_gap_mask: Option<Vec<u8>>,
-    /// The inclusion wire's packed siblings — CALLDATA (the
-    /// remainder of `actionProof`).
-    #[serde(
-        default,
-        rename = "action_siblings_hex",
-        serialize_with = "serialize_opt_bytes_hex_lower",
-        deserialize_with = "deserialize_opt_action_wire_hex",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub action_siblings: Option<Vec<u8>>,
-    /// F-A: the signer's registry cell PRE-VALUE at the disputed
-    /// range's pre-state — CALLDATA.  A CBE byte string wrapping the
-    /// 33-byte SEC1-compressed public key, or EMPTY when the signer
-    /// is unregistered (a real, adjudicable state: no key can have
-    /// authorised the entry, so the game treats the signature as
-    /// invalid).
-    #[serde(
-        default,
-        rename = "registry_value_hex",
-        serialize_with = "serialize_opt_bytes_hex_lower",
-        deserialize_with = "deserialize_opt_action_wire_hex",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub registry_value: Option<Vec<u8>>,
-    /// F-A: the registry cell's single-cell opening against the
-    /// pre-root — CALLDATA, on the standard `bitmask(32) ‖ siblings`
-    /// SMT wire.  Present for BOTH the registered and unregistered
-    /// cases (an absent cell opens from the canonical empty leaf),
-    /// so this is the field that decides whether the bundle carries
-    /// an F-A opening at all.
-    #[serde(
-        default,
-        rename = "registry_proof_hex",
-        serialize_with = "serialize_opt_bytes_hex_lower",
-        deserialize_with = "deserialize_opt_action_wire_hex",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub registry_proof: Option<Vec<u8>>,
+    /// The action's inclusion proof against `actions_root` — CALLDATA.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_proof: Option<TreeProof>,
 }
 
 impl TerminateBundle {
@@ -658,14 +601,6 @@ impl TerminateBundle {
     #[must_use]
     pub fn has_batch_binding(&self) -> bool {
         self.action_sig.is_some()
-    }
-
-    /// True iff the bundle carries the F-A registry opening.  Keyed
-    /// on the PROOF: the value is legitimately empty for an
-    /// unregistered signer, so its absence proves nothing.
-    #[must_use]
-    pub fn has_registry_opening(&self) -> bool {
-        self.registry_proof.is_some()
     }
 }
 
@@ -697,15 +632,78 @@ pub const MAX_TERMINATE_BUNDLE_ACTION_FIELDS_BYTES: usize = 4 * 1024;
 /// cells for the adjudicable ones only.
 pub const MAX_TERMINATE_BUNDLE_OPENED_CELLS: usize = 32;
 
-/// Maximum gap-mask bytes.  The gap count is at most
-/// `(256 + 1) - m + 255 * (m - 1)` — one full path per cell, less the
-/// merges — so `ceil(G/8)` tops out just under `32 * m`.  Capped
-/// generously against `MAX_TERMINATE_BUNDLE_OPENED_CELLS`.
-pub const MAX_TERMINATE_BUNDLE_GAP_MASK_BYTES: usize = 32 * MAX_TERMINATE_BUNDLE_OPENED_CELLS;
+/// A multiproof against a root of the compressed state tree: Solidity's
+/// `SmtMultiVerifier::Proof`, Lean's `SmtMultiProof`.
+///
+/// The observer carries it from the exporter to calldata and never
+/// reads it, so the two lists stay the byte regions the exporter wrote,
+/// which are also their ABI form.  [`parse_terminate_bundle_json`]
+/// refuses regions that hold no whole number of elements.
+///
+/// JSON wire format: an object of three lowercase hex strings (no `0x`
+/// prefix).
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct TreeProof {
+    /// One bit per gap, least significant bit first within each byte;
+    /// set exactly when the gap's sibling is not an empty subtree.
+    #[serde(
+        rename = "gap_mask_hex",
+        serialize_with = "serialize_bytes_hex_lower",
+        deserialize_with = "deserialize_gap_mask"
+    )]
+    pub gap_mask: Vec<u8>,
+    /// The non-empty siblings, in gap order,
+    /// [`Self::SIBLING_BYTES`] each.
+    #[serde(
+        rename = "siblings_hex",
+        serialize_with = "serialize_bytes_hex_lower",
+        deserialize_with = "deserialize_siblings"
+    )]
+    pub siblings: Vec<u8>,
+    /// The neighbours opened beside absent cells, each a key and the
+    /// digest of its value, [`Self::WITNESS_BYTES`] each.
+    #[serde(
+        rename = "witnesses_hex",
+        serialize_with = "serialize_bytes_hex_lower",
+        deserialize_with = "deserialize_witnesses"
+    )]
+    pub witnesses: Vec<u8>,
+}
 
-/// Maximum sibling bytes: 32 per set mask bit, and at most every gap
-/// is set.
-pub const MAX_TERMINATE_BUNDLE_SIBLINGS_BYTES: usize = 8 * 32 * MAX_TERMINATE_BUNDLE_GAP_MASK_BYTES;
+impl TreeProof {
+    /// Width of one sibling hash.
+    pub const SIBLING_BYTES: usize = 32;
+    /// Width of one witness.
+    pub const WITNESS_BYTES: usize = 64;
+    /// Maximum gap-mask bytes: one bit per level of the tree for each
+    /// cell a walk may open.
+    pub const MAX_GAP_MASK_BYTES: usize = 256 / 8 * MAX_TERMINATE_BUNDLE_OPENED_CELLS;
+    /// Maximum sibling bytes: every gap has one.
+    pub const MAX_SIBLINGS_BYTES: usize = 8 * Self::MAX_GAP_MASK_BYTES * Self::SIBLING_BYTES;
+    /// Maximum witness bytes: a witness counts as an opened cell.
+    pub const MAX_WITNESSES_BYTES: usize = MAX_TERMINATE_BUNDLE_OPENED_CELLS * Self::WITNESS_BYTES;
+
+    /// Check what the regions' lengths must satisfy whatever the keys
+    /// are.  The contract derives the exact shape from the keys; this
+    /// stops a truncated proof before it becomes calldata that reverts,
+    /// which would cost the responsible party the game by timeout.
+    fn check_shape(&self) -> Result<(), String> {
+        let set_bits: usize = self.gap_mask.iter().map(|b| b.count_ones() as usize).sum();
+        if self.siblings.len() != set_bits * Self::SIBLING_BYTES {
+            return Err(format!(
+                "{} sibling bytes for {set_bits} set gap-mask bits",
+                self.siblings.len()
+            ));
+        }
+        if !self.witnesses.len().is_multiple_of(Self::WITNESS_BYTES) {
+            return Err(format!(
+                "{} witness bytes is not a whole number of witnesses",
+                self.witnesses.len()
+            ));
+        }
+        Ok(())
+    }
+}
 
 /// The fixed action-signature width the batch leaf binds (SB ruling
 /// R7): `r ‖ s ‖ v`.  The L1 (`ActionsRoot.actionLeafCommit`)
@@ -714,16 +712,6 @@ pub const MAX_TERMINATE_BUNDLE_SIBLINGS_BYTES: usize = 8 * 32 * MAX_TERMINATE_BU
 /// carrying a different width is refused before it can become
 /// calldata that loses the game.
 pub const TERMINATE_BUNDLE_ACTION_SIG_BYTES: usize = 65;
-
-/// Maximum bytes any single batch-binding wire field
-/// (`action_sig_hex` / `action_gap_mask_hex` /
-/// `action_siblings_hex`) may carry.  The inclusion wire is one
-/// 256-level SMT path: a 32-byte bitmask plus at most 256 32-byte
-/// siblings (8 KiB).  Deliberately its own bound rather than a
-/// reuse of the 4 KiB `action_fields` cap: a full-depth sibling
-/// list does not fit under that one, and its error text names the
-/// wrong field.
-pub const MAX_TERMINATE_BUNDLE_ACTION_WIRE_BYTES: usize = 256 * 32;
 
 /// Errors the [`TerminateBundleOracle`] surfaces.
 #[derive(Debug, thiserror::Error)]
@@ -769,10 +757,12 @@ fn serialize_bytes_hex_lower<S: serde::Serializer>(
     ser.serialize_str(&hex::encode(value))
 }
 
-/// Deserialize a `Vec<u8>` from either a hex string (Lean's wire
-/// form) or a JSON byte-array (Rust round-trip).
-fn deserialize_bytes_hex_or_array<'de, D: serde::Deserializer<'de>>(
+/// Deserialize a byte region from either a hex string (Lean's wire
+/// form) or a JSON byte-array (Rust round-trip), refusing more than
+/// `cap` bytes before decoding them.
+fn deserialize_capped<'de, D: serde::Deserializer<'de>>(
     de: D,
+    cap: usize,
 ) -> Result<Vec<u8>, D::Error> {
     use serde::de::Error as _;
     use serde::Deserialize as _;
@@ -782,30 +772,41 @@ fn deserialize_bytes_hex_or_array<'de, D: serde::Deserializer<'de>>(
         Str(String),
         Arr(Vec<u8>),
     }
-    let value = HexOrArray::deserialize(de)?;
-    let bytes = match value {
+    let over = |len: usize| D::Error::custom(format!("{len} bytes exceeds cap {cap}"));
+    match HexOrArray::deserialize(de)? {
         HexOrArray::Str(s) => {
             let trimmed = s.strip_prefix("0x").unwrap_or(&s);
-            if trimmed.len() > MAX_TERMINATE_BUNDLE_ACTION_FIELDS_BYTES.saturating_mul(2) {
-                return Err(D::Error::custom(format!(
-                    "action_fields hex string exceeds cap: {} > {}",
-                    trimmed.len(),
-                    MAX_TERMINATE_BUNDLE_ACTION_FIELDS_BYTES.saturating_mul(2)
-                )));
+            if trimmed.len() > cap.saturating_mul(2) {
+                return Err(over(trimmed.len() / 2));
             }
-            hex::decode(trimmed)
-                .map_err(|e| D::Error::custom(format!("invalid hex action_fields: {e}")))?
+            hex::decode(trimmed).map_err(|e| D::Error::custom(format!("invalid hex: {e}")))
         }
-        HexOrArray::Arr(v) => v,
-    };
-    if bytes.len() > MAX_TERMINATE_BUNDLE_ACTION_FIELDS_BYTES {
-        return Err(D::Error::custom(format!(
-            "action_fields bytes exceed cap: {} > {}",
-            bytes.len(),
-            MAX_TERMINATE_BUNDLE_ACTION_FIELDS_BYTES
-        )));
+        HexOrArray::Arr(v) if v.len() > cap => Err(over(v.len())),
+        HexOrArray::Arr(v) => Ok(v),
     }
-    Ok(bytes)
+}
+
+/// [`deserialize_capped`] for the action's fields, its signature and
+/// the registry value.
+fn deserialize_bytes_hex_or_array<'de, D: serde::Deserializer<'de>>(
+    de: D,
+) -> Result<Vec<u8>, D::Error> {
+    deserialize_capped(de, MAX_TERMINATE_BUNDLE_ACTION_FIELDS_BYTES)
+}
+
+/// [`deserialize_capped`] for [`TreeProof::gap_mask`].
+fn deserialize_gap_mask<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Vec<u8>, D::Error> {
+    deserialize_capped(de, TreeProof::MAX_GAP_MASK_BYTES)
+}
+
+/// [`deserialize_capped`] for [`TreeProof::siblings`].
+fn deserialize_siblings<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Vec<u8>, D::Error> {
+    deserialize_capped(de, TreeProof::MAX_SIBLINGS_BYTES)
+}
+
+/// [`deserialize_capped`] for [`TreeProof::witnesses`].
+fn deserialize_witnesses<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Vec<u8>, D::Error> {
+    deserialize_capped(de, TreeProof::MAX_WITNESSES_BYTES)
 }
 
 /// Serialize a 32-byte commit as a lowercase hex string (no
@@ -891,64 +892,28 @@ fn deserialize_opt_bytes32_hex_or_array<'de, D: serde::Deserializer<'de>>(
     deserialize_bytes32_hex_or_array(de).map(Some)
 }
 
-/// Deserialize an optional batch-binding wire field
-/// (`action_sig_hex` / `action_gap_mask_hex` /
-/// `action_siblings_hex`), capped at
-/// [`MAX_TERMINATE_BUNDLE_ACTION_WIRE_BYTES`].  Exact per-field
-/// widths (65-byte signature, 32-byte bitmask, whole 32-byte
-/// siblings) are enforced by [`parse_terminate_bundle_json`].
-fn deserialize_opt_action_wire_hex<'de, D: serde::Deserializer<'de>>(
+/// [`deserialize_bytes_hex_or_array`] for a key that may be absent.
+fn deserialize_opt_bytes_hex_or_array<'de, D: serde::Deserializer<'de>>(
     de: D,
 ) -> Result<Option<Vec<u8>>, D::Error> {
-    use serde::de::Error as _;
-    use serde::Deserialize as _;
-    #[derive(serde::Deserialize)]
-    #[serde(untagged)]
-    enum HexOrArray {
-        Str(String),
-        Arr(Vec<u8>),
-    }
-    let value = HexOrArray::deserialize(de)?;
-    let bytes = match value {
-        HexOrArray::Str(s) => {
-            let trimmed = s.strip_prefix("0x").unwrap_or(&s);
-            if trimmed.len() > MAX_TERMINATE_BUNDLE_ACTION_WIRE_BYTES.saturating_mul(2) {
-                return Err(D::Error::custom(format!(
-                    "batch-binding wire hex string exceeds cap: {} > {}",
-                    trimmed.len(),
-                    MAX_TERMINATE_BUNDLE_ACTION_WIRE_BYTES.saturating_mul(2)
-                )));
-            }
-            hex::decode(trimmed)
-                .map_err(|e| D::Error::custom(format!("invalid batch-binding wire hex: {e}")))?
-        }
-        HexOrArray::Arr(v) => v,
-    };
-    if bytes.len() > MAX_TERMINATE_BUNDLE_ACTION_WIRE_BYTES {
-        return Err(D::Error::custom(format!(
-            "batch-binding wire bytes exceed cap: {} > {}",
-            bytes.len(),
-            MAX_TERMINATE_BUNDLE_ACTION_WIRE_BYTES
-        )));
-    }
-    Ok(Some(bytes))
+    deserialize_bytes_hex_or_array(de).map(Some)
 }
 
 /// Parse a JSON document into a [`TerminateBundle`].  Caps the
 /// declared JSON size at [`MAX_TERMINATE_BUNDLE_JSON_BYTES`], the
-/// frontier at [`MAX_TERMINATE_BUNDLE_OPENED_CELLS`], and both wire
-/// regions at their own caps, as defense-in-depth.
+/// frontier at [`MAX_TERMINATE_BUNDLE_OPENED_CELLS`], and each byte
+/// region at its own cap, as defense-in-depth.
 ///
-/// The wire caps are not the L1's check and do not try to be: the
-/// contract derives the EXACT mask length and sibling count from the
-/// key set and refuses anything else.  These bound what a
+/// The caps are not the L1's check and do not try to be: the contract
+/// derives a proof's EXACT shape from the key set and refuses anything
+/// else.  These bound what a
 /// misconfigured or hostile `knomosis` subprocess can make the
 /// observer allocate before that check ever runs.
 ///
 /// # Errors
 ///
 /// Returns [`TerminateBundleError::Malformed`] on any parser
-/// failure or oversize frontier / wire; returns
+/// failure, oversize region or malformed proof; returns
 /// [`TerminateBundleError::Oversize`] if the JSON document
 /// itself exceeds the size cap.
 pub fn parse_terminate_bundle_json(
@@ -977,37 +942,17 @@ pub fn parse_terminate_bundle_json(
             ),
         });
     }
-    if bundle.gap_mask.len() > MAX_TERMINATE_BUNDLE_GAP_MASK_BYTES {
-        return Err(TerminateBundleError::Malformed {
-            idx,
-            detail: format!(
-                "gap_mask {} bytes exceeds cap {}",
-                bundle.gap_mask.len(),
-                MAX_TERMINATE_BUNDLE_GAP_MASK_BYTES
-            ),
-        });
-    }
-    if bundle.siblings.len() > MAX_TERMINATE_BUNDLE_SIBLINGS_BYTES {
-        return Err(TerminateBundleError::Malformed {
-            idx,
-            detail: format!(
-                "siblings {} bytes exceeds cap {}",
-                bundle.siblings.len(),
-                MAX_TERMINATE_BUNDLE_SIBLINGS_BYTES
-            ),
-        });
-    }
-    // Whole 32-byte siblings.  The L1 checks the exact COUNT against
-    // the mask's popcount; this catches a truncated region before the
-    // observer broadcasts calldata that would lose the game.
-    if !bundle.siblings.len().is_multiple_of(32) {
-        return Err(TerminateBundleError::Malformed {
-            idx,
-            detail: format!(
-                "siblings region {} bytes is not whole 32-byte siblings",
-                bundle.siblings.len()
-            ),
-        });
+    for (name, proof) in [
+        ("proof", Some(&bundle.proof)),
+        ("registry_proof", Some(&bundle.registry_proof)),
+        ("action_proof", bundle.action_proof.as_ref()),
+    ] {
+        if let Some(Err(detail)) = proof.map(TreeProof::check_shape) {
+            return Err(TerminateBundleError::Malformed {
+                idx,
+                detail: format!("{name}: {detail}"),
+            });
+        }
     }
     validate_batch_binding(idx, &bundle)?;
     Ok(bundle)
@@ -1023,8 +968,7 @@ pub fn parse_terminate_bundle_json(
 /// # Errors
 ///
 /// Returns [`TerminateBundleError::Malformed`] on a partial
-/// binding, a signature of any width but the fixed 65 bytes, a
-/// bitmask of any width but 32, a ragged sibling region, or batch
+/// binding, a signature of any width but the fixed 65 bytes, or batch
 /// bounds that exclude / contradict the requested index.
 fn validate_batch_binding(
     idx: LogIndex,
@@ -1038,8 +982,7 @@ fn validate_batch_binding(
         bundle.action_key.is_some(),
         bundle.leaf_commit.is_some(),
         bundle.action_sig.is_some(),
-        bundle.action_gap_mask.is_some(),
-        bundle.action_siblings.is_some(),
+        bundle.action_proof.is_some(),
     ];
     if binding_present.iter().any(|p| *p) && !binding_present.iter().all(|p| *p) {
         return Err(TerminateBundleError::Malformed {
@@ -1055,28 +998,6 @@ fn validate_batch_binding(
                     "action_sig is {} bytes; the leaf binds a fixed {}-byte signature",
                     sig.len(),
                     TERMINATE_BUNDLE_ACTION_SIG_BYTES
-                ),
-            });
-        }
-    }
-    if let Some(mask) = &bundle.action_gap_mask {
-        if mask.len() != 32 {
-            return Err(TerminateBundleError::Malformed {
-                idx,
-                detail: format!(
-                    "action_gap_mask is {} bytes; the inclusion wire's bitmask is exactly 32",
-                    mask.len()
-                ),
-            });
-        }
-    }
-    if let Some(sibs) = &bundle.action_siblings {
-        if !sibs.len().is_multiple_of(32) {
-            return Err(TerminateBundleError::Malformed {
-                idx,
-                detail: format!(
-                    "action_siblings region {} bytes is not whole 32-byte siblings",
-                    sibs.len()
                 ),
             });
         }
@@ -2160,7 +2081,7 @@ mod tests {
 mod terminate_bundle_tests {
     use super::{
         parse_terminate_bundle_json, MemoryTerminateBundleOracle, SubprocessTruthOracle,
-        TerminateBundle, TerminateBundleError, TerminateBundleOracle,
+        TerminateBundle, TerminateBundleError, TerminateBundleOracle, TreeProof,
         MAX_TERMINATE_BUNDLE_JSON_BYTES,
     };
     use crate::submitter::OpenedCell;
@@ -2178,8 +2099,6 @@ mod terminate_bundle_tests {
                 key_b: 0,
                 pre_value: vec![0u8; 36],
             }],
-            gap_mask: vec![0u8; 32],
-            siblings: vec![],
             // No batch binding: the pre-batching bundle shape,
             // which must keep parsing (a bundle exported without
             // batch bounds).
@@ -2198,8 +2117,11 @@ mod terminate_bundle_tests {
             action_key: Some([0xA1; 32]),
             leaf_commit: Some([0xA2; 32]),
             action_sig: Some(vec![0x11; 65]),
-            action_gap_mask: Some(vec![0u8; 32]),
-            action_siblings: Some(vec![0xBB; 64]),
+            action_proof: Some(TreeProof {
+                gap_mask: vec![0x05],
+                siblings: vec![0xBB; 64],
+                witnesses: vec![0xCC; 64],
+            }),
             ..sample_bundle(&idx.to_string())
         }
     }
@@ -2305,30 +2227,69 @@ mod terminate_bundle_tests {
         );
     }
 
-    /// The inclusion wire's bitmask is exactly 32 bytes.
+    /// Each of the three proofs has one sibling per set mask bit and
+    /// whole witnesses; a bundle that breaks either rule is refused
+    /// wherever the proof sits.
     #[test]
-    fn parse_rejects_wrong_action_gap_mask_width() {
-        let mut bundle = batch_bound_bundle(2);
-        bundle.action_gap_mask = Some(vec![0u8; 31]);
-        let json = serde_json::to_string(&bundle).unwrap();
-        let err = parse_terminate_bundle_json(2, &json).unwrap_err();
-        assert!(
-            matches!(err, TerminateBundleError::Malformed { .. }),
-            "expected Malformed for a 31-byte bitmask, got {err:?}",
-        );
+    fn parse_rejects_a_misshapen_proof() {
+        let misshapen = [
+            // A truncated sibling region.
+            TreeProof {
+                gap_mask: vec![0x01],
+                siblings: vec![0; 31],
+                witnesses: vec![],
+            },
+            // Whole siblings, one too many for the mask.
+            TreeProof {
+                gap_mask: vec![0x01],
+                siblings: vec![0; 64],
+                witnesses: vec![],
+            },
+            // Half a witness.
+            TreeProof {
+                gap_mask: vec![],
+                siblings: vec![],
+                witnesses: vec![0; 32],
+            },
+        ];
+        for bad in misshapen {
+            for slot in 0..3 {
+                let mut bundle = batch_bound_bundle(2);
+                match slot {
+                    0 => bundle.proof = bad.clone(),
+                    1 => bundle.registry_proof = bad.clone(),
+                    _ => bundle.action_proof = Some(bad.clone()),
+                }
+                let json = serde_json::to_string(&bundle).unwrap();
+                assert!(
+                    matches!(
+                        parse_terminate_bundle_json(2, &json),
+                        Err(TerminateBundleError::Malformed { .. })
+                    ),
+                    "slot {slot} accepted {bad:?}",
+                );
+            }
+        }
     }
 
-    /// The inclusion wire's sibling region is whole 32-byte words.
+    /// The widest proof a walk may consume parses: its sibling region is
+    /// far larger than the cap on the action's fields.
     #[test]
-    fn parse_rejects_ragged_action_siblings() {
-        let mut bundle = batch_bound_bundle(2);
-        bundle.action_siblings = Some(vec![0u8; 33]);
+    fn parse_accepts_the_widest_proof() {
+        let mut bundle = sample_bundle("0");
+        bundle.proof = TreeProof {
+            gap_mask: vec![0xFF; TreeProof::MAX_GAP_MASK_BYTES],
+            siblings: vec![0xAB; TreeProof::MAX_SIBLINGS_BYTES],
+            witnesses: vec![0xCD; TreeProof::MAX_WITNESSES_BYTES],
+        };
         let json = serde_json::to_string(&bundle).unwrap();
-        let err = parse_terminate_bundle_json(2, &json).unwrap_err();
-        assert!(
-            matches!(err, TerminateBundleError::Malformed { .. }),
-            "expected Malformed for ragged action siblings, got {err:?}",
-        );
+        assert_eq!(parse_terminate_bundle_json(0, &json).unwrap(), bundle);
+        bundle.proof.gap_mask.push(0);
+        let json = serde_json::to_string(&bundle).unwrap();
+        assert!(matches!(
+            parse_terminate_bundle_json(0, &json),
+            Err(TerminateBundleError::Malformed { .. })
+        ));
     }
 
     /// `batch_idx` must sit inside `[prev_end, end)` AND match the
@@ -2422,8 +2383,9 @@ mod terminate_bundle_tests {
                 "key_b": "0000000000000000",
                 "pre_value": ""
             }],
-            "gap_mask_hex": "",
-            "siblings_hex": ""
+            "proof": {"gap_mask_hex": "", "siblings_hex": "", "witnesses_hex": ""},
+            "registry_value_hex": "",
+            "registry_proof": {"gap_mask_hex": "", "siblings_hex": "", "witnesses_hex": ""}
         }"#;
         let parsed = parse_terminate_bundle_json(0, json).unwrap();
         assert_eq!(parsed.action_fields, vec![0xde, 0xad, 0xbe, 0xef]);
@@ -2455,8 +2417,6 @@ mod terminate_bundle_tests {
             signer: 0,
             expected_post_commit: [0; 32],
             opened_cells: cells,
-            gap_mask: vec![0u8; 32],
-            siblings: vec![],
             ..TerminateBundle::default()
         };
         let json = serde_json::to_string(&bundle).unwrap();
@@ -2464,35 +2424,6 @@ mod terminate_bundle_tests {
         assert!(
             matches!(err, TerminateBundleError::Malformed { .. }),
             "expected Malformed for oversize frontier, got {err:?}",
-        );
-    }
-
-    /// Parser rejects a sibling region that is not whole 32-byte
-    /// siblings.
-    ///
-    /// Not the L1's check — the contract derives the EXACT count from
-    /// the key set — but a truncated region caught here is one the
-    /// observer never broadcasts calldata for, and broadcasting a
-    /// bundle the L1 reverts on costs the responsible party the game
-    /// by timeout.
-    #[test]
-    fn parse_rejects_ragged_sibling_region() {
-        let bundle = TerminateBundle {
-            fixture_id: "log[0]".to_string(),
-            action_kind: 0,
-            action_fields: vec![],
-            signer: 0,
-            expected_post_commit: [0; 32],
-            opened_cells: vec![],
-            gap_mask: vec![0u8; 32],
-            siblings: vec![0u8; 33],
-            ..TerminateBundle::default()
-        };
-        let json = serde_json::to_string(&bundle).unwrap();
-        let err = parse_terminate_bundle_json(0, &json).unwrap_err();
-        assert!(
-            matches!(err, TerminateBundleError::Malformed { .. }),
-            "expected Malformed for a ragged sibling region, got {err:?}",
         );
     }
 
@@ -2532,8 +2463,13 @@ mod terminate_bundle_tests {
                     "pre_value": "1b00000000000000"
                 }
             ],
-            "gap_mask_hex": "0102",
-            "siblings_hex": "00000000000000000000000000000000000000000000000000000000000000ff"
+            "proof": {
+                "gap_mask_hex": "0002",
+                "siblings_hex": "00000000000000000000000000000000000000000000000000000000000000ff",
+                "witnesses_hex": ""
+            },
+            "registry_value_hex": "5821",
+            "registry_proof": {"gap_mask_hex": "00", "siblings_hex": "", "witnesses_hex": ""}
         }"#;
         let parsed = parse_terminate_bundle_json(7, lean_json).unwrap();
         assert_eq!(parsed.fixture_id, "log[7]");
@@ -2547,8 +2483,10 @@ mod terminate_bundle_tests {
         assert_eq!(parsed.opened_cells.len(), 2);
         assert_eq!(parsed.opened_cells[0].cell_kind, 14);
         assert_eq!(parsed.opened_cells[1].key_a, 42);
-        assert_eq!(parsed.gap_mask, vec![0x01, 0x02]);
-        assert_eq!(parsed.siblings.len(), 32);
-        assert_eq!(parsed.siblings[31], 0xff);
+        assert_eq!(parsed.proof.gap_mask, vec![0x00, 0x02]);
+        assert_eq!(parsed.proof.siblings.len(), 32);
+        assert_eq!(parsed.proof.siblings[31], 0xff);
+        assert_eq!(parsed.registry_value, vec![0x58, 0x21]);
+        assert_eq!(parsed.registry_proof.gap_mask, vec![0x00]);
     }
 }

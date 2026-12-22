@@ -4056,7 +4056,7 @@ mod tests {
     // Workstream SVC.5 tests: TerminateBundleOracle wiring
     // -------------------------------------------------------------
 
-    use crate::strategy::{MemoryTerminateBundleOracle, TerminateBundle};
+    use crate::strategy::{MemoryTerminateBundleOracle, TerminateBundle, TreeProof};
 
     fn make_terminate_bundle(commit: [u8; 32]) -> TerminateBundle {
         TerminateBundle {
@@ -4071,8 +4071,7 @@ mod tests {
                 key_b: 0,
                 pre_value: vec![0u8; 36],
             }],
-            gap_mask: vec![0u8; 32],
-            siblings: vec![],
+            proof: TreeProof::default(),
             // The batch binding (Workstream SB): the batched
             // terminate calldata cannot be built without it.
             prev_end: Some(0),
@@ -4082,10 +4081,9 @@ mod tests {
             action_key: Some([0xAB; 32]),
             leaf_commit: Some([0xAC; 32]),
             action_sig: Some(vec![0x11; 65]),
-            action_gap_mask: Some(vec![0u8; 32]),
-            action_siblings: Some(vec![]),
-            registry_value: Some(vec![0x02; 42]),
-            registry_proof: Some(vec![0u8; 32]),
+            action_proof: Some(TreeProof::default()),
+            registry_value: vec![0x02; 42],
+            registry_proof: TreeProof::default(),
         }
     }
 
@@ -4246,13 +4244,12 @@ mod tests {
             calldata.len() > 4,
             "calldata should include selector + args"
         );
-        // The selector is computed via `MethodSelector::TerminateOnSingleStepFull.selector()`.
-        let expected_selector =
-            crate::submitter::MethodSelector::TerminateOnSingleStepFull.selector();
+        // The selector is computed via `MethodSelector::TerminateOnSingleStep.selector()`.
+        let expected_selector = crate::submitter::MethodSelector::TerminateOnSingleStep.selector();
         assert_eq!(
             &calldata[0..4],
             expected_selector,
-            "calldata starts with TerminateOnSingleStepFull selector",
+            "calldata starts with TerminateOnSingleStep selector",
         );
     }
 
