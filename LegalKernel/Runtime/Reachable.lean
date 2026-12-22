@@ -67,6 +67,25 @@ open LegalKernel.FaultProof
   · exact (Option.some.inj happ).symm
   · cases happ
 
+/-- **The unchecked replay of a runtime log is the runtime's state**
+    (RX.6).  Folding `stepFunction` over the entries the runtime
+    accepted, with no admission check, reaches the state the runtime
+    reached, so a dispute judges an entry against the state it was
+    admitted in.  Strategy: induction on the submissions; an accepted
+    one is a `stepFunction` step and a rejected one is not logged. -/
+@[api] theorem stepReplay_runtimeFoldLogged (cfg : RuntimeConfig) (p : ReplayPoint)
+    (l : List SignedAction) :
+    stepReplay p.state p.idx (runtimeFoldLogged cfg p l) = (runtimeFold cfg p l).state := by
+  induction l generalizing p with
+  | nil => rfl
+  | cons st rest ih =>
+    simp only [runtimeFold, runtimeFoldLogged]
+    split
+    · next es' hok =>
+      rw [stepReplay, ← runtimeStep_ok_eq cfg p.state es' p.idx st hok]
+      exact ih ⟨p.idx + 1, es'⟩
+    · exact ih p
+
 /-! ## KR.3: a runtime step is a certified kernel step -/
 
 /-- KR.3: the kernel state after a successful runtime step is the

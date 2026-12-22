@@ -639,7 +639,7 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
             }
 
             // Otherwise advance the per-signer counter.
-            // Mirrors Lean kernelOnlyReplay: just bump nonce, no
+            // Mirrors Lean stepReplay: just bump nonce, no
             // admissibility check.
             if (slot == type(uint256).max) {
                 signerKeys[mapLen] = signer;

@@ -189,11 +189,6 @@ covers all seven `ExtendedState` fields, so the L1 step VM
 cells of a disputed step exactly as it re-derives balances and
 nonces (`StepWrites.sol`, pinned by `recordWriteGoldens`).
 
-The earlier reference, `kernelOnlyApply`, held the bridge sub-state
-constant across every adjudicated step
-(`Disputes.kernelOnlyApply_preserves_bridge`), so the game could not
-adjudicate a deposit at all.  That scope boundary is retired.
-
 ---
 
 ## 6. Why witness-state cell proofs (vs Merkle-path SMT)?

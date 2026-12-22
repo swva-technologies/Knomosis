@@ -136,6 +136,9 @@ def exportsMatchRuntime : TestCase := {
           | throw <| IO.userError s!"{label}: the prefix {idx} does not replay"
         assertEq root.toList (FaultProof.commitExtendedState preState).toList
           s!"{label}: exported root {idx} = runtime root"
+        assertEq root.toList (FaultProof.commitExtendedState
+            (FaultProof.stepReplay genesis 0 ((log.take idx).map (·.signedAction)))).toList
+          s!"{label}: the dispute pipeline's replay {idx} = runtime root"
         assertEq root.toList (FaultProof.canonicalCommitAt cfg genesis log idx).toList
           s!"{label}: canonicalCommitAt {idx} = runtime root"
         match log[idx]?, roots[idx + 1]? with

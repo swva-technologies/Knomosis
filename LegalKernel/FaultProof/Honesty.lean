@@ -199,9 +199,7 @@ H.10.3 fixture corpus. -/
     The game narrows to single-step (the per-round halving is
     `midpoint_halves` in `Game.lean`; the multi-round statement
     is workstream EP's).  At single-step,
-    the L1 step VM (via `kernelStepApply` coherent with
-    `kernelOnlyApply` from #225) computes the truthful post-
-    commit, which differs from the sequencer's claim by
+    the L1 step VM computes the truthful post-commit, which differs from the sequencer's claim by
     disagreement persistence.  Therefore the L1 contract rules
     against the sequencer.
 

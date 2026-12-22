@@ -54,51 +54,51 @@ open LegalKernel.Bridge
 open LegalKernel.Disputes
 open LegalKernel.Runtime
 
-/-! ## `kernelOnlyApply`'s field projections
+/-! ## `kernelCoreApply`'s field projections
 
-`kernelOnlyApply` computes the kernel step, advances the nonce, and
+`kernelCoreApply` computes the kernel step, advances the nonce, and
 then mutates the registry or the local policies for four actions.  So
 each field's post-value is a function of one layer, and naming them
 keeps the per-variant proofs from re-deriving the same reduction. -/
 
-/-- The kernel step is the whole of `kernelOnlyApply`'s effect on the
+/-- The kernel step is the whole of `kernelCoreApply`'s effect on the
     base state; neither the nonce advance nor the registry / policy
     arms touch it. -/
-theorem kernelOnlyApply_base (es : ExtendedState) (st : SignedAction) :
-    (kernelOnlyApply es (signedActionEntry st)).base =
+theorem kernelCoreApply_base (es : ExtendedState) (st : SignedAction) :
+    (kernelCoreApply es st).base =
       step_impl es.base (Action.toTransition st.action st.signer) := by
-  unfold kernelOnlyApply signedActionEntry
+  unfold kernelCoreApply
   cases st.action <;> rfl
 
-/-- The nonce ledger after `kernelOnlyApply`: the signer's entry
+/-- The nonce ledger after `kernelCoreApply`: the signer's entry
     incremented, everything else untouched. -/
-theorem kernelOnlyApply_nonces (es : ExtendedState) (st : SignedAction) :
-    (kernelOnlyApply es (signedActionEntry st)).nonces =
+theorem kernelCoreApply_nonces (es : ExtendedState) (st : SignedAction) :
+    (kernelCoreApply es st).nonces =
       { next := es.nonces.next.insert st.signer
           (Authority.expectsNonce es st.signer + 1) } := by
-  unfold kernelOnlyApply signedActionEntry
+  unfold kernelCoreApply
   cases st.action <;> rfl
 
 /-- The epoch budgets and the budget policy are outside
-    `kernelOnlyApply` entirely — the dispute pipeline's replay has no
+    `kernelCoreApply` entirely — the dispute pipeline's replay has no
     budget leg, which is exactly why the budget-cell gap was invisible
     from it. -/
-theorem kernelOnlyApply_epochBudgets (es : ExtendedState) (st : SignedAction) :
-    (kernelOnlyApply es (signedActionEntry st)).epochBudgets = es.epochBudgets := by
-  unfold kernelOnlyApply signedActionEntry
+theorem kernelCoreApply_epochBudgets (es : ExtendedState) (st : SignedAction) :
+    (kernelCoreApply es st).epochBudgets = es.epochBudgets := by
+  unfold kernelCoreApply
   cases st.action <;> rfl
 
 /-- ...and the policy likewise. -/
-theorem kernelOnlyApply_budgetPolicy (es : ExtendedState) (st : SignedAction) :
-    (kernelOnlyApply es (signedActionEntry st)).budgetPolicy = es.budgetPolicy := by
-  unfold kernelOnlyApply signedActionEntry
+theorem kernelCoreApply_budgetPolicy (es : ExtendedState) (st : SignedAction) :
+    (kernelCoreApply es st).budgetPolicy = es.budgetPolicy := by
+  unfold kernelCoreApply
   cases st.action <;> rfl
 
 /-! ## `productionApplyBudget`'s field footprints
 
 The three branches of `productionApplyBudget` differ in `epochBudgets`
 and in nothing else, so every other field is read off
-`productionApply` — and through it off `kernelOnlyApply`, except the
+`productionApply` — and through it off `kernelCoreApply`, except the
 bridge. -/
 
 /-- **The budget leg touches only `epochBudgets`.**  Stated
@@ -132,7 +132,7 @@ theorem productionApplyBudget_base (es : ExtendedState) (st : SignedAction) (idx
   rw [h]
   show (productionApply es st idx).base = _
   unfold productionApply
-  exact kernelOnlyApply_base es st
+  exact kernelCoreApply_base es st
 
 /-- **The budget policy is never written.**  No `Action` constructor
     changes the deployment's policy; epoch advancement is a runtime
@@ -144,7 +144,7 @@ theorem productionApplyBudget_budgetPolicy
   rw [h]
   show (productionApply es st idx).budgetPolicy = _
   unfold productionApply
-  exact kernelOnlyApply_budgetPolicy es st
+  exact kernelCoreApply_budgetPolicy es st
 
 /-- **The nonce moves only at the signer.** -/
 theorem productionApplyBudget_expectsNonce_of_ne
@@ -157,8 +157,8 @@ theorem productionApplyBudget_expectsNonce_of_ne
       = { next := es.nonces.next.insert st.signer
             (Authority.expectsNonce es st.signer + 1) } := by
     rw [h]
-    show (kernelOnlyApply es (signedActionEntry st)).nonces = _
-    exact kernelOnlyApply_nonces es st
+    show (kernelCoreApply es st).nonces = _
+    exact kernelCoreApply_nonces es st
   show (productionApplyBudget es st idx).nonces.next[a]?.getD 0 = _
   rw [h_n]
   show (es.nonces.next.insert st.signer _)[a]?.getD 0 = _
@@ -232,8 +232,8 @@ theorem productionApplyBudget_epochBudgets_of_ne
       | none      =>
         show (productionApply es st idx).epochBudgets[a]? = _
         unfold productionApply
-        show (kernelOnlyApply es (signedActionEntry st)).epochBudgets[a]? = _
-        rw [kernelOnlyApply_epochBudgets es st]
+        show (kernelCoreApply es st).epochBudgets[a]? = _
+        rw [kernelCoreApply_epochBudgets es st]
       | some ebs' =>
         show (budgetGrant st.signer st.action freeTier currentEpoch ebs')[a]? = _
         rw [budgetGrant_getElem?_of_ne _ _ _ _ _ _ h_dwf
@@ -265,8 +265,8 @@ theorem productionApplyBudget_registry_of_ne
     (productionApplyBudget es st idx).registry[a]? = es.registry[a]? := by
   obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   rw [h]
-  show (kernelOnlyApply es (signedActionEntry st)).registry[a]? = _
-  unfold kernelOnlyApply signedActionEntry
+  show (kernelCoreApply es st).registry[a]? = _
+  unfold kernelCoreApply
   cases hact : st.action with
   | replaceKey actor newKey =>
     exact LegalKernel.RBMap.find?_insert_other _ actor a _
@@ -285,8 +285,8 @@ theorem productionApplyBudget_localPolicies_of_ne
     (productionApplyBudget es st idx).localPolicies[a]? = es.localPolicies[a]? := by
   obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   rw [h]
-  show (kernelOnlyApply es (signedActionEntry st)).localPolicies[a]? = _
-  unfold kernelOnlyApply signedActionEntry
+  show (kernelCoreApply es st).localPolicies[a]? = _
+  unfold kernelCoreApply
   cases hact : st.action with
   | declareLocalPolicy policy =>
     show (es.localPolicies.declare st.signer policy)[a]? = _

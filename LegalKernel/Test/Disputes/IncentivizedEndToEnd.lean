@@ -145,7 +145,7 @@ def upheldRollbackTests : List TestCase :=
         | .ok rolledBack =>
           -- The rollback target is replay of log[0..0] = entry 0 only.
           -- Entry 0 is `transfer 0 sender receiver 50`, applied via
-          -- kernelOnlyReplay.  So sender should have 50 (=100-50),
+          -- stepReplay.  So sender should have 50 (=100-50),
           -- receiver should have 50 (=0+50).
           let sBal := getBalance rolledBack.base 0 sender
           let rBal := getBalance rolledBack.base 0 receiver

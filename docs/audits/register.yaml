@@ -402,7 +402,7 @@
   status: closed
   owner: AR.17
   evidence:
-    - decl: kernelOnlyApply
+    - decl: applyActionToRegistry
 
 - id: A19-m-15
   source: docs/audits/19-findings-and-followups.md#m-15

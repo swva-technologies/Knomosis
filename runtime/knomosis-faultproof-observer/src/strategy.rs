@@ -26,7 +26,7 @@
 //!     Used in production.
 //!
 //! The observer's design philosophy: the **L2 kernel** (Lean
-//! `kernelOnlyReplay`) is the authoritative truth function.  The
+//! `runtimeReplay`) is the authoritative truth function.  The
 //! observer NEVER attempts to re-implement the truth function in
 //! Rust — that would re-introduce divergence risk between Rust and
 //! Lean.  Instead, the observer DELEGATES to a Lean subprocess for
@@ -59,7 +59,7 @@ use crate::game::{Claim, GameState, GameTransition, LogIndex, StateCommit, TurnS
 /// A truth oracle: given a `LogIndex`, return the canonical
 /// `StateCommit` at that index.  The observer DELEGATES truth
 /// computation to this trait rather than re-implementing the L2
-/// kernel's `commitExtendedState ∘ kernelOnlyReplay` in Rust.
+/// kernel's `commitExtendedState ∘ runtimeReplay` in Rust.
 ///
 /// # Errors
 ///

@@ -18,9 +18,8 @@ commit + per-cell Merkle proofs.  This is what the L1 step VM
 (`KnomosisStepVM.executeStep`) consumes when bisection narrows to a
 single disputed step.
 
-Coherence with `kernelOnlyApply` (the existing dispute-pipeline
-step function) is established in WU H.1.3; this module ships the
-type + the basic `kernelStepApply` function.
+This module ships the type and the basic `kernelStepApply`
+function.
 
 This module is **not** part of the trusted computing base.  Bugs
 here would weaken the L1 fault-proof game's correctness but

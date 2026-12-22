@@ -15,11 +15,9 @@ semantic core for the fault-proof layer.
 
 The runtime advances state through
 `Bridge.apply_bridge_admissible_with_budget`, whose bridge leg records
-consumed deposits and appends pending withdrawals.  The dispute
-pipeline's replay (`kernelOnlyApply`) models neither bridge nor budget
-effects, so for a deposit the two produce different states with
-different roots, and the published root follows the runtime.  The
-fault-proof layer therefore refers to this module's functions.
+consumed deposits and appends pending withdrawals.  The published
+root follows it, so the fault-proof layer and the dispute pipeline
+refer to this module's functions.
 
 The production stepper cannot be the reference directly because it is
 *guarded*: `apply_bridge_admissible_with` takes a
@@ -39,10 +37,14 @@ computation, not the gate: by the time a bisection game reaches a
 single step, admission already happened on L2 and the dispute is
 over what the state became.  `apply_bridge_admissible_with_budget_eq`
 composes the two back into the guarded entry point.
+
+`stepFunction` puts the epoch advance in front, and `stepReplay`
+folds it along a log.  `Runtime.stepReplay_runtimeFoldLogged`
+(`Runtime/Reachable.lean`) proves that the fold over what the runtime
+logged is the runtime's state.
 -/
 
 import LegalKernel.Bridge.Admissible
-import LegalKernel.Disputes.Evidence
 import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
@@ -50,56 +52,27 @@ namespace FaultProof
 
 open LegalKernel.Authority
 open LegalKernel.Bridge
-open LegalKernel.Disputes
-open LegalKernel.Runtime
 
-/-! ## Wrapping a `SignedAction` for the replay core -/
+/-! ## The kernel/authority leg -/
 
-/-- The zero-context log entry `kernelOnlyApply` consumes.  Neither
-    hash field is read by it. -/
-def signedActionEntry (st : SignedAction) : LogEntry :=
-  { prevHash := ByteArray.empty
-  , signedAction := st
-  , postStateHash := ByteArray.empty }
+/-- The kernel/authority leg of a step, with no admissibility witness:
+    the kernel step, the signer's nonce advance, and the registry and
+    local-policy effects.  `step_impl` is a no-op when the precondition
+    fails, so an inadmissible action leaves the balances alone.  Bridge
+    and budget effects belong to `productionApplyBudget`. -/
+def kernelCoreApply (es : ExtendedState) (st : SignedAction) : ExtendedState :=
+  let stepped := advanceNonce
+    { es with base := step_impl es.base (Action.toTransition st.action st.signer) } st.signer
+  { stepped with
+      registry := applyActionToRegistry stepped.registry st.action
+    , localPolicies := applyActionToLocalPolicies stepped.localPolicies st.signer st.action }
 
-/-! ## The kernel/authority leg
-
-`apply_admissible_with` and `kernelOnlyApply` compute the same
-state: kernel step, nonce advance, registry effect, local-policy
-effect.  They are written differently on purpose —
-`kernelOnlyApply` inlines an exhaustive match so the dispute
-pipeline's determinism theorems do not depend on
-`Authority/SignedAction.lean`'s import surface — so the agreement
-is a theorem rather than a definition. -/
-
-/-- The registry effect agrees between the canonical function and
-    `kernelOnlyApply`'s inlined match. -/
-theorem applyActionToRegistry_eq_inlined
-    (kr : KeyRegistry) (action : Action) :
-    applyActionToRegistry kr action =
-      (match action with
-       | .replaceKey actor newKey => kr.insert actor newKey
-       | .registerIdentity actor pk => kr.insert actor pk
-       | _ => kr) := by
-  cases action <;> rfl
-
-/-- The guarded production stepper's kernel/authority leg is
-    `kernelOnlyApply`. -/
-theorem apply_admissible_with_eq_kernelOnlyApply
+/-- The guarded stepper's kernel/authority leg is `kernelCoreApply`. -/
+theorem apply_admissible_with_eq_kernelCoreApply
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
     (st : SignedAction) (h : AdmissibleWith verify P d es st) :
-    apply_admissible_with verify P d es st h =
-      kernelOnlyApply es (signedActionEntry st) := by
-  unfold apply_admissible_with kernelOnlyApply signedActionEntry
-  cases st.action <;> rfl
-
-/-- `kernelOnlyApply` leaves the bridge sub-state alone.  This is the
-    omission the production advance fills, stated positively. -/
-theorem kernelOnlyApply_bridge (es : ExtendedState) (entry : LogEntry) :
-    (kernelOnlyApply es entry).bridge = es.bridge := by
-  unfold kernelOnlyApply
-  cases entry.signedAction.action <;> rfl
+    apply_admissible_with verify P d es st h = kernelCoreApply es st := rfl
 
 /-! ## The production state advance, as a total function -/
 
@@ -109,10 +82,10 @@ theorem kernelOnlyApply_bridge (es : ExtendedState) (entry : LogEntry) :
     `apply_bridge_admissible_with` is
     `apply_admissible_with` followed by the bridge-state effect;
     this is the same composition with the guarded call replaced by
-    the total `kernelOnlyApply` it equals. -/
+    the total `kernelCoreApply` it equals. -/
 def productionApply (es : ExtendedState) (st : SignedAction)
     (l2LogIndex : Nat) : ExtendedState :=
-  let es' := kernelOnlyApply es (signedActionEntry st)
+  let es' := kernelCoreApply es st
   { es' with bridge := applyActionToBridgeState es.bridge st.action l2LogIndex }
 
 /-- **The total core is faithful.**  Wherever the guarded production
@@ -129,7 +102,7 @@ theorem apply_bridge_admissible_with_eq_productionApply
     apply_bridge_admissible_with verify P deploymentId es st l2LogIndex h =
       productionApply es st l2LogIndex := by
   unfold apply_bridge_admissible_with productionApply
-  rw [apply_admissible_with_eq_kernelOnlyApply]
+  rw [apply_admissible_with_eq_kernelCoreApply]
 
 /-! ## The budget leg
 
@@ -252,47 +225,8 @@ theorem apply_bridge_admissible_with_budget_eq
         simp only [budgetGrant]
         cases st.action <;> rfl
 
-/-! ## What the current fault-proof core misses
-
-The two theorems below are the divergence, stated rather than left
-to a test: the fault-proof layer's core agrees with the production
-one exactly on the non-bridge actions, and differs on the three
-bridge-mutating ones. -/
-
-/-- On every non-bridge action the production advance and the
-    dispute pipeline's replay agree, so the fault-proof layer's
-    current choice of core is correct there. -/
-theorem productionApply_eq_kernelOnlyApply_of_non_bridge
-    (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat)
-    (hne_dep : ∀ r recipient amount d, st.action ≠ .deposit r recipient amount d)
-    (hne_dwf : ∀ r recipient poolActor ua pa bg d sa,
-      st.action ≠ .depositWithFee r recipient poolActor ua pa bg d sa)
-    (hne_wd : ∀ r sender amount rcp, st.action ≠ .withdraw r sender amount rcp) :
-    productionApply es st l2LogIndex = kernelOnlyApply es (signedActionEntry st) := by
-  unfold productionApply
-  rw [applyActionToBridgeState_non_bridge es.bridge st.action l2LogIndex
-    hne_dep hne_dwf hne_wd,
-    ← kernelOnlyApply_bridge es (signedActionEntry st)]
-
-/-- On a deposit the two differ: the production advance marks the
-    deposit consumed and the replay does not.  Stated as the
-    concrete witness rather than as a bare inequality, so the
-    difference is exhibited rather than asserted. -/
-theorem productionApply_marks_deposit_consumed
-    (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat)
-    (r : ResourceId) (recipient : ActorId) (amount : Amount) (d : DepositId)
-    (h : st.action = .deposit r recipient amount d) :
-    (productionApply es st l2LogIndex).bridge =
-      es.bridge.markConsumed d
-        { resource := r, userAmount := amount, poolAmount := 0, budgetGrant := 0 } := by
-  unfold productionApply
-  rw [h]
-  rfl
-
-/-- The bridge sub-state after one production advance.  Stated because
-    the fault-proof layer used to assert the OPPOSITE — that its
-    reference apply left the bridge alone — which was true of
-    `kernelOnlyApply` and is the divergence the repoint closes. -/
+/-- The bridge sub-state after one production advance: the bridge leg's
+    effect, which the budget leg leaves alone. -/
 theorem productionApplyBudget_bridge
     (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) :
     (productionApplyBudget es st l2LogIndex).bridge
@@ -322,6 +256,13 @@ theorem productionApplyBudget_bridge
 def stepFunction (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) :
     ExtendedState :=
   productionApplyBudget (es.withAdvancedEpoch l2LogIndex) st l2LogIndex
+
+/-- `stepFunction` along the log entries from index `idx`, checking
+    nothing.  The dispute pipeline replays with it, because it judges
+    logs whose admissibility is the question. -/
+def stepReplay (es : ExtendedState) (idx : Nat) : List SignedAction → ExtendedState
+  | []         => es
+  | st :: rest => stepReplay (stepFunction es st idx) (idx + 1) rest
 
 end FaultProof
 end LegalKernel

@@ -503,12 +503,18 @@ def applyActionToRegistry (kr : KeyRegistry) : Action → KeyRegistry
   | .registerIdentity actor pk     => kr.insert actor pk
   -- Workstream-LX (LX.19): codegen-managed Lex
   -- `applyActionToRegistry` arms land between the fence markers
-  -- below, *before* the catch-all `_`.  Empty in M1.  M2 allows
+  -- below, *before* the named identity arms.  Empty in M1.  M2 allows
   -- Lex laws to dispatch on specific constructors (e.g. a Lex-
   -- defined `replaceKey`-analogue) by inserting an arm here.
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
-  | _                              => kr
+  -- Every other constructor, by name: a new `Action` must decide.
+  | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
+  | .distributeOthers .. | .proportionalDilute .. | .dispute .. | .disputeWithdraw ..
+  | .verdict .. | .rollback .. | .deposit .. | .withdraw .. | .faultProofChallenge ..
+  | .faultProofResolution .. | .depositWithFee .. | .topUpActionBudget ..
+  | .topUpActionBudgetFor .. | .claimBudgetRefund .. | .reclaimAmmReserves ..
+  | .reserveSwap .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
 
 /-! ## Authority-layer local-policy update (Workstream LP / LP.5)
 
@@ -541,7 +547,13 @@ def applyActionToLocalPolicies
     (lp : LocalPolicies) (signer : ActorId) : Action → LocalPolicies
   | .declareLocalPolicy policy => lp.declare signer policy
   | .revokeLocalPolicy         => lp.revoke signer
-  | _                          => lp
+  -- Every other constructor, by name: a new `Action` must decide.
+  | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
+  | .distributeOthers .. | .proportionalDilute .. | .dispute .. | .disputeWithdraw ..
+  | .verdict .. | .rollback .. | .deposit .. | .withdraw .. | .faultProofChallenge ..
+  | .faultProofResolution .. | .depositWithFee .. | .topUpActionBudget ..
+  | .topUpActionBudgetFor .. | .claimBudgetRefund .. | .reclaimAmmReserves ..
+  | .reserveSwap .. | .replaceKey .. | .registerIdentity .. => lp
 
 /-! ## apply_admissible (§8.2 / WU 3.7)
 
@@ -573,9 +585,8 @@ mirror the §8.2 / §8.5 spec's structure. -/
     The kernel step runs `Action.toTransition st.action st.signer`,
     the same transition whose precondition admission conjunct 5
     checks (KR.2), so under the witness `step_impl` applies the law.
-    Mirrored exactly by `kernelOnlyApply` (Disputes/Evidence.lean) so
-    that the §8.4 dispute pipeline's prefix-replay remains
-    byte-identical to the runtime path. -/
+    `FaultProof.kernelCoreApply` is the same function without the
+    witness, by definition. -/
 def apply_admissible_with
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)

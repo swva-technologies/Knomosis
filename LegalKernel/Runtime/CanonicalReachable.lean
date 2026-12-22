@@ -557,7 +557,7 @@ private theorem runtimeStep_seenFit (cfg : RuntimeConfig) (es es' : ExtendedStat
     · have : (productionApply (es.withAdvancedEpoch idx) st idx).epochBudgets
           = es.epochBudgets := by
         unfold productionApply
-        exact kernelOnlyApply_epochBudgets _ st
+        exact kernelCoreApply_epochBudgets _ st
       rw [this]
       exact ⟨Nat.le_add_right_of_le h.1, h.2⟩
     · next hc => exact seenFit_grant (seenFit_consume h _ _ _ _ hce hc) _ _ _ _ hce

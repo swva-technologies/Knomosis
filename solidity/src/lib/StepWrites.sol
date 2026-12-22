@@ -237,7 +237,7 @@ library StepWrites {
     /// @notice The nonce cell's post-value: `pre + 1`, on every action.
     ///
     /// @dev    Uniform across all twenty-five variants because
-    ///         `kernelOnlyApply` advances the signer's nonce BEFORE it
+    ///         `kernelCoreApply` advances the signer's nonce BEFORE it
     ///         dispatches on the action at all.  Mirrors
     ///         `VerifierWrites.deriveNonceCellValue`.
     ///

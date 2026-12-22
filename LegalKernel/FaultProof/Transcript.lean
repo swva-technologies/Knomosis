@@ -185,13 +185,9 @@ theorem chainKernelStepApplyFromLog_isLegalTranscript
     show isLegalTranscript (commitExtendedState es) []
     trivial
   | cons e rest ih =>
-    -- The bridge that used to be needed here is gone.  The chain
-    -- threads exactly the function `recomputeCommitment` commits, so
-    -- the first step's `postStateCommit` IS the tail's starting
-    -- commit definitionally.  It previously threaded
-    -- `kernelOnlyApply` while committing `recomputeCommitment`, and
-    -- the two were reconciled by the old #225 — which is precisely
-    -- the reconciliation that stopped being true.
+    -- The chain threads the function `recomputeCommitment` commits, so
+    -- the first step's `postStateCommit` is the tail's starting commit
+    -- definitionally.
     show isLegalTranscript (commitExtendedState es)
            (buildKernelStep es e.signedAction i ::
             chainKernelStepApplyFromLog

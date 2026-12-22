@@ -111,7 +111,7 @@ where
 
 /-- A bridge `deposit` emits a `depositCredited` event — proving the
     step uses the FULL admission path (`apply_bridge_admissible_with_budget`),
-    not `kernelOnlyApply` (which would skip the bridge sub-state and
+    not the kernel leg alone (which would skip the bridge sub-state and
     drop the bridge event). -/
 def depositEmitsBridgeEvent : TestCase := {
   name := "GP.6.3: extractEventsStepWith emits the bridge depositCredited event"

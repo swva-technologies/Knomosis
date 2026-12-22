@@ -29,12 +29,10 @@ runtime's `Loop.processPure` computation —
 `extract-events` emits are byte-identical to those the runtime
 emitted when it wrote the log.
 
-**Why the full admission path (not `kernelOnlyApply`).**  The
-fault-proof `kernelOnlyApply` deliberately skips bridge- and
-budget-state mutation, so it would yield WRONG bridge events (e.g. a
-`withdrawalRequested` whose `withdrawalId` is read from the
-post-state `BridgeState.nextWdId`).  `extractEventsStepWith`
-therefore reuses `replayStepWith` — the bridge-aware
+**Why the full admission path.**  Bridge events are read from the
+post-state (a `withdrawalRequested`'s `withdrawalId` comes from
+`BridgeState.nextWdId`), so the kernel leg alone would yield wrong
+ones.  `extractEventsStepWith` therefore reuses `replayStepWith` — the bridge-aware
 `BridgeAdmissibleWith` + `apply_bridge_admissible_with_budget` path —
 so the reconstructed post-state matches production exactly.
 

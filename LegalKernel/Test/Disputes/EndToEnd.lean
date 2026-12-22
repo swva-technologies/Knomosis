@@ -126,7 +126,7 @@ def plantedDispute : Dispute :=
 
 /-- The 2-entry pre-dispute log: legitimate transfer + planted
     illegal transfer.  We set all hashes to empty `ByteArray`s
-    because the dispute pipeline uses `kernelOnlyReplay`, which
+    because the dispute pipeline replays with `stepReplay`, which
     bypasses chain / admissibility checks. -/
 def preDisputeLog : List LogEntry :=
   let entry0 : LogEntry :=

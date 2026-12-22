@@ -154,7 +154,7 @@ def deriveNonceCellValue (preValue : ByteArray) : Option ByteArray :=
 
     The companion to `productionApplyBudget_expectsNonce_of_ne`, which
     says it moves nowhere else.  Together they are the whole footprint
-    of the nonce ledger, and neither is per-variant: `kernelOnlyApply`
+    of the nonce ledger, and neither is per-variant: `kernelCoreApply`
     advances the signer's nonce before it dispatches on the action at
     all. -/
 theorem productionApplyBudget_expectsNonce_signer
@@ -166,8 +166,8 @@ theorem productionApplyBudget_expectsNonce_signer
       = { next := es.nonces.next.insert st.signer
             (Authority.expectsNonce es st.signer + 1) } := by
     rw [h]
-    show (Disputes.kernelOnlyApply es (signedActionEntry st)).nonces = _
-    exact kernelOnlyApply_nonces es st
+    show (kernelCoreApply es st).nonces = _
+    exact kernelCoreApply_nonces es st
   show (productionApplyBudget es st idx).nonces.next[st.signer]?.getD 0 = _
   rw [h_n]
   show (es.nonces.next.insert st.signer _)[st.signer]?.getD 0 = _
@@ -274,8 +274,8 @@ theorem productionApplyBudget_epochBudgets_eq
       | none      =>
         show (productionApply es st idx).epochBudgets = _
         unfold productionApply
-        show (Disputes.kernelOnlyApply es (signedActionEntry st)).epochBudgets = _
-        rw [kernelOnlyApply_epochBudgets es st]
+        show (kernelCoreApply es st).epochBudgets = _
+        rw [kernelCoreApply_epochBudgets es st]
       | some ebs' => rfl
 
 /-- **The grant's effect on ONE actor's budget.**
@@ -1778,13 +1778,13 @@ theorem deriveRegistryCellValue_correct_replaceKey
       = getCellValue (productionApplyBudget es st idx) (.registry actor) := by
   obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_reg : (productionApplyBudget es st idx).registry
-      = (Disputes.kernelOnlyApply es (signedActionEntry st)).registry := by
+      = (kernelCoreApply es st).registry := by
     rw [h]; rfl
   show _ = (match (productionApplyBudget es st idx).registry[actor]? with
             | some pk => ByteArray.mk (Encodable.encode (T := ByteArray) pk).toArray
             | none    => ByteArray.empty)
   rw [h_reg]
-  unfold Disputes.kernelOnlyApply signedActionEntry
+  unfold kernelCoreApply
   rw [h_act]
   show _ = (match ((Authority.advanceNonce _ st.signer).registry.insert
               actor newKey)[actor]? with
@@ -1802,13 +1802,13 @@ theorem deriveRegistryCellValue_correct_registerIdentity
       = getCellValue (productionApplyBudget es st idx) (.registry actor) := by
   obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_reg : (productionApplyBudget es st idx).registry
-      = (Disputes.kernelOnlyApply es (signedActionEntry st)).registry := by
+      = (kernelCoreApply es st).registry := by
     rw [h]; rfl
   show _ = (match (productionApplyBudget es st idx).registry[actor]? with
             | some k => ByteArray.mk (Encodable.encode (T := ByteArray) k).toArray
             | none    => ByteArray.empty)
   rw [h_reg]
-  unfold Disputes.kernelOnlyApply signedActionEntry
+  unfold kernelCoreApply
   rw [h_act]
   show _ = (match ((Authority.advanceNonce _ st.signer).registry.insert
               actor pk)[actor]? with
@@ -1826,14 +1826,14 @@ theorem deriveDeclaredPolicyCellValue_correct
       = getCellValue (productionApplyBudget es st idx) (.localPolicy st.signer) := by
   obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_lp : (productionApplyBudget es st idx).localPolicies
-      = (Disputes.kernelOnlyApply es (signedActionEntry st)).localPolicies := by
+      = (kernelCoreApply es st).localPolicies := by
     rw [h]; rfl
   show _ = (match (productionApplyBudget es st idx).localPolicies[st.signer]? with
             | some p => ByteArray.mk
                           (Encodable.encode (T := Authority.LocalPolicy) p).toArray
             | none   => ByteArray.empty)
   rw [h_lp]
-  unfold Disputes.kernelOnlyApply signedActionEntry
+  unfold kernelCoreApply
   rw [h_act]
   show _ = (match ((Authority.advanceNonce _ st.signer).localPolicies.declare
               st.signer policy)[st.signer]? with
@@ -1888,14 +1888,14 @@ theorem deriveRevokedPolicyCellValue_correct
       = getCellValue (productionApplyBudget es st idx) (.localPolicy st.signer) := by
   obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_lp : (productionApplyBudget es st idx).localPolicies
-      = (Disputes.kernelOnlyApply es (signedActionEntry st)).localPolicies := by
+      = (kernelCoreApply es st).localPolicies := by
     rw [h]; rfl
   show _ = (match (productionApplyBudget es st idx).localPolicies[st.signer]? with
             | some p => ByteArray.mk
                           (Encodable.encode (T := Authority.LocalPolicy) p).toArray
             | none   => ByteArray.empty)
   rw [h_lp]
-  unfold Disputes.kernelOnlyApply signedActionEntry
+  unfold kernelCoreApply
   rw [h_act]
   show _ = (match ((Authority.advanceNonce _ st.signer).localPolicies.revoke
               st.signer)[st.signer]? with

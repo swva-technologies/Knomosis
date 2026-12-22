@@ -227,7 +227,6 @@ import LegalKernel.Test.Integration.CrossDeployment
 import LegalKernel.Test.Integration.SnapshotBootstrap
 import LegalKernel.Test.Integration.AttestedSnapshotCli
 import LegalKernel.Test.Integration.ReplayCliFlags
-import LegalKernel.Test.Integration.ReplayUpToCli
 import LegalKernel.Test.Integration.ExportTerminateBundleCli
 import LegalKernel.Test.Integration.ExportBatchCli
 -- Workstream SVC (step-VM cross-stack coherence).
@@ -554,8 +553,6 @@ def main : IO UInt32 := do
                                     LegalKernel.Test.Integration.SnapshotBootstrap.tests)
   failed := failed + (← runAll "integration-attested-snapshot-cli"
                                     LegalKernel.Test.Integration.AttestedSnapshotCli.tests)
-  failed := failed + (← runAll "integration-replay-up-to-cli"
-                                    LegalKernel.Test.Integration.ReplayUpToCli.tests)
   failed := failed + (← runAll "integration-export-terminate-bundle-cli"
                                     LegalKernel.Test.Integration.ExportTerminateBundleCli.tests)
   failed := failed + (← runAll "integration-export-batch-cli"

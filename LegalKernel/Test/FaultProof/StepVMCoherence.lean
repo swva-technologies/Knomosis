@@ -521,60 +521,6 @@ def tests : List TestCase :=
             throw <| IO.userError
               s!"writeCells omits the nonce for kind {actionKindByte a}"
     }
-  , { name := "OBLIGATION: the reference apply omits a declared bridge write"
-    , body := do
-        -- The fault-proof coherence chain is anchored to
-        -- `commitExtendedState ∘ kernelOnlyApply` (theorem #225), and
-        -- `kernelOnlyApply` deliberately does not model bridge
-        -- mutations.  `Action.writeCells` for a deposit nonetheless
-        -- declares `.bridgeConsumed d` — correctly, because the
-        -- PUBLISHED state root reflects the real, bridge-aware
-        -- advance.  The two references disagree, which is harmless
-        -- while the step VM's output is only compared against itself
-        -- and an adjudication error the moment it is compared against
-        -- a state root.  §4 has to settle which apply is the
-        -- reference before the handlers can be written.
-        let signer : ActorId := 7
-        let d : LegalKernel.Bridge.DepositId := 3
-        let action : Action := .deposit 1 8 5 d
-        assert ((Action.writeCells action signer).contains (.bridgeConsumed d))
-          "writeCells declares the consumed-deposit write"
-        let es := ExtendedState.empty
-        let entry : Runtime.LogEntry :=
-          { prevHash := ByteArray.empty
-          , signedAction :=
-              { action, signer, nonce := 0, sig := ByteArray.empty }
-          , postStateHash := ByteArray.empty }
-        let after := Disputes.kernelOnlyApply es entry
-        assertEq (expected := (getCellValue es (.bridgeConsumed d)).toList)
-          (actual := (getCellValue after (.bridgeConsumed d)).toList)
-          "but kernelOnlyApply leaves the cell untouched"
-        -- The nonce, by contrast, does move — so the reference apply
-        -- is not simply inert.
-        assert ((getCellValue es (.nonce signer)).toList
-                  != (getCellValue after (.nonce signer)).toList)
-          "the reference apply does advance the nonce"
-        -- And the RUNTIME's advance does record the deposit: the
-        -- published root moves where the fault-proof model's does
-        -- not.  `Runtime.processSignedAction` goes through
-        -- `apply_bridge_admissible_with_budget`, whose bridge leg is
-        -- `applyActionToBridgeState`.
-        let realBridge :=
-          LegalKernel.Bridge.applyActionToBridgeState es.bridge action 0
-        let realAfter : ExtendedState := { after with bridge := realBridge }
-        assert ((getCellValue realAfter (.bridgeConsumed d)).toList
-                  != (getCellValue after (.bridgeConsumed d)).toList)
-          "the runtime's advance records the deposit; the model's does not"
-        assert ((commitExtendedState realAfter).toList
-                  != (commitExtendedState after).toList)
-          "so the two post-states have different roots"
-        -- `productionApply` is the total function the guarded
-        -- production stepper computes, so it IS the state above.
-        assertEq (expected := (commitExtendedState realAfter).toList)
-          (actual := (commitExtendedState
-                       (productionApply es entry.signedAction 0)).toList)
-          "productionApply reproduces the runtime's post-state"
-    }
   , { name := "every action DECLARES the signer's epoch-budget cell"
     , body := do
         -- Read from `EpochBudgetState.consume`, which ends in
@@ -587,9 +533,7 @@ def tests : List TestCase :=
         -- This is the budget-leg peer of the nonce obligation above,
         -- and it is strictly larger in consequence: the nonce gap
         -- makes the post-root wrong for every action, and so does
-        -- this one, but this one is invisible from `kernelOnlyApply`
-        -- (which has no budget leg at all) and therefore does not
-        -- show up in any theorem anchored to it.
+        -- this one.
         let signer : ActorId := 7
         let action : Action := .transfer 1 signer 8 5
         let st : SignedAction := { action, signer, nonce := 0, sig := ByteArray.empty }
@@ -642,28 +586,11 @@ def tests : List TestCase :=
                   != (commitExtendedState after).toList)
           "omitting it lands on a different root"
     }
-  , { name := "productionApply agrees with the replay off the bridge path"
-    , body := do
-        -- The other half of the divergence: on a non-bridge action
-        -- the production advance and the dispute pipeline's replay
-        -- are the same state, so the fault-proof layer's current
-        -- choice of core is correct there and only there.
-        let signer : ActorId := 7
-        let st : SignedAction :=
-          { action := .transfer 1 7 8 0, signer, nonce := 0
-          , sig := ByteArray.empty }
-        let es := ExtendedState.empty
-        assertEq (expected := (commitExtendedState
-                    (Disputes.kernelOnlyApply es (signedActionEntry st))).toList)
-          (actual := (commitExtendedState (productionApply es st 0)).toList)
-          "non-bridge: the two cores agree"
-    }
   , { name := "productionApplyBudget models the epoch-budget leg"
     , body := do
-        -- The budget leg is the other half of the divergence: the
-        -- runtime consumes the signer's epoch budget on every
-        -- non-bridgeActor action, and `kernelOnlyApply` models none
-        -- of it.  Budget cells are tag 13, so the root binds them.
+        -- The runtime consumes the signer's epoch budget on every
+        -- non-bridgeActor action, which `productionApply` alone does
+        -- not model.  Budget cells are tag 13, so the root binds them.
         let signer : ActorId := 7
         let st : SignedAction :=
           { action := .transfer 1 7 8 0, signer, nonce := 0
