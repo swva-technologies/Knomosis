@@ -215,8 +215,7 @@
   status: closed
   owner: AR.2
   evidence:
-    - file: LegalKernel/Disputes/Evidence.lean
-    - test: LegalKernel/Disputes/Evidence.lean::empty-deployment test path
+    - note: "The checker took the deployment id as a parameter from AR.2 on; the module was deleted with the L2 dispute actions on 2026-12-22"
 
 - id: A19-M-6
   source: docs/audits/19-findings-and-followups.md#m-6
@@ -430,7 +429,7 @@
   status: closed
   owner: AR.16
   evidence:
-    - test: LegalKernel/Test/Encoding/Disputes.lean::AR.16
+    - note: "The encoding was deleted with the L2 dispute actions on 2026-12-22"
 
 - id: A19-m-18
   source: docs/audits/19-findings-and-followups.md#m-18

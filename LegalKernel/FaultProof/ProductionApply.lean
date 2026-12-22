@@ -16,8 +16,8 @@ semantic core for the fault-proof layer.
 The runtime advances state through
 `Bridge.apply_bridge_admissible_with_budget`, whose bridge leg records
 consumed deposits and appends pending withdrawals.  The published
-root follows it, so the fault-proof layer and the dispute pipeline
-refer to this module's functions.
+root follows it, so the fault-proof layer refers to this module's
+functions.
 
 The production stepper cannot be the reference directly because it is
 *guarded*: `apply_bridge_admissible_with` takes a
@@ -283,8 +283,8 @@ theorem widthGate_of_budgetGateAdmits {es : ExtendedState} {st : SignedAction}
   exact h.1.1.1.1.1.1
 
 /-- `stepFunction` along the log entries from index `idx`, checking
-    nothing.  The dispute pipeline replays with it, because it judges
-    logs whose admissibility is the question. -/
+    nothing: the fault proof judges logs whose admissibility is the
+    question. -/
 def stepReplay (es : ExtendedState) (idx : Nat) : List SignedAction → ExtendedState
   | []         => es
   | st :: rest => stepReplay (stepFunction es st idx) (idx + 1) rest

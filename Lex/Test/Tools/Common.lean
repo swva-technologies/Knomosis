@@ -460,8 +460,7 @@ def tests : List TestCase :=
           [("transfer", 0), ("mint", 1), ("burn", 2),
            ("freezeResource", 3), ("replaceKey", 4), ("reward", 5),
            ("distributeOthers", 6), ("proportionalDilute", 7),
-           ("dispute", 8), ("disputeWithdraw", 9), ("verdict", 10),
-           ("rollback", 11), ("registerIdentity", 12),
+           ("registerIdentity", 12),
            ("deposit", 13), ("withdraw", 14),
            ("declareLocalPolicy", 15), ("revokeLocalPolicy", 16)]
         for (name, expectedIdx) in pairs do
@@ -492,8 +491,6 @@ def tests : List TestCase :=
            ("replaceKey", .replaceKey),
            ("reward", .none_),
            ("distributeOthers", .none_), ("proportionalDilute", .none_),
-           ("dispute", .none_), ("disputeWithdraw", .none_),
-           ("verdict", .none_), ("rollback", .none_),
            ("registerIdentity", .registerIdentity),
            ("deposit", .none_), ("withdraw", .none_),
            ("declareLocalPolicy", .localPolicy),

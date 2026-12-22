@@ -567,8 +567,8 @@ and the $-cost methodology live in `docs/gas_pool_runbook.md` §9.
 
 ### `KnomosisDisputeVerifier.sol` (E.2)
 
-The v1 L1 dispute pipeline. Three claim variants ship in MVP
-(mirroring the Lean `Disputes.Evidence` machinery):
+The v1 L1 dispute pipeline. Three claim variants ship
+(BF.6a deletes the contract):
 
 | WU    | Variant                                                      |
 |-------|--------------------------------------------------------------|

@@ -261,19 +261,14 @@ Encoded as the concatenation of:
 
 ## 5. The `Action` CBE Encoding
 
-The `Action` type has 25 constructors occupying 26 frozen tag
-slots 0..25.  The wire tag is `Action.tag`
+The `Action` type has 19 constructors at frozen tags between 0 and 25.
+The wire tag is `Action.tag`
 (`LegalKernel/Authority/LocalPolicySemantics.lean`), mirrored
-constructor-for-constructor by the CBE encoder — NOT the inductive
-position (no phase will renumber existing constructors): tag 23
-(the excised L1-AMM `ammSwap` mirror) is a permanent hole, so the
-last two constructors sit at inductive positions 23 / 24 while
-carrying tags 24 / 25.  Phase 5 ships tags 0..7; Phase 6 appends
-8..11; Workstream B appends 12; Workstream C appends 13..14;
-Workstream LP (actor-scoped policies) appends 15..16; Workstream H
-(fault-proof migration) appends 17..18; Workstream GP (unified gas
-pool / budgets / AMM) appends 19..24; Workstream SB (batched
-submission + the user-facing L2 AMM) appends 25.
+constructor-for-constructor by the CBE encoder; it is not the inductive
+position.  Tags 8 to 11, 17, 18 and 23 belonged to deleted actions and
+are permanent holes: every decoder refuses them like a never-assigned
+tag, and they are never reused.  A new constructor takes the next free
+tag, 26.
 
 ```
 Action.transfer            := 0
@@ -284,23 +279,18 @@ Action.replaceKey          := 4
 Action.reward              := 5
 Action.distributeOthers    := 6
 Action.proportionalDilute  := 7
-Action.dispute             := 8   -- Phase 6
-Action.disputeWithdraw     := 9   -- Phase 6
-Action.verdict             := 10  -- Phase 6
-Action.rollback            := 11  -- Phase 6
+-- 8 to 11 are RETIRED (the adjudicated dispute pipeline).
 Action.registerIdentity    := 12  -- Workstream B (Ethereum integration)
 Action.deposit             := 13  -- Workstream C (bridge L1 → L2)
 Action.withdraw            := 14  -- Workstream C (bridge L2 → L1)
 Action.declareLocalPolicy  := 15  -- Workstream LP (actor-scoped policies)
 Action.revokeLocalPolicy   := 16  -- Workstream LP (actor-scoped policies)
-Action.faultProofChallenge  := 17 -- Workstream H (fault-proof migration)
-Action.faultProofResolution := 18 -- Workstream H (fault-proof migration)
+-- 17 and 18 are RETIRED (the fault-proof record actions).
 Action.depositWithFee       := 19 -- Workstream GP (fee-split deposit; GP.2.1)
 Action.topUpActionBudget    := 20 -- Workstream GP (self-funded top-up; GP.2.2)
 Action.topUpActionBudgetFor := 21 -- Workstream GP (delegated top-up; GP.3.4)
 Action.claimBudgetRefund    := 22 -- Workstream GP (budget refund; GP.9.1)
--- 23 is RETIRED (the excised L1-AMM ammSwap mirror) — a permanent
--- hole the decoder refuses like a never-assigned tag; never reuse.
+-- 23 is RETIRED (the excised L1-AMM ammSwap mirror).
 Action.reclaimAmmReserves   := 24 -- Workstream GP (post-disable sweep; GP.11.10)
 Action.reserveSwap          := 25 -- Workstream SB (user-signed L2 AMM swap)
 ```
@@ -322,23 +312,11 @@ transfer encoding is `9 * 4 + 33 = 69` bytes.)
 The full per-constructor table is in
 `LegalKernel/Encoding/Action.lean`.
 
-### 5.1 Phase-6 Dispute / Verdict Field Encodings
+### 5.1 Field encodings
 
-Phase 6 adds four constructors with the following field layouts:
+The layouts of the constructors after tag 7:
 
 ```
-Action.dispute (d : Dispute)  →
-  CBE-uint(8) ++ CBE-encode(d)
-
-Action.disputeWithdraw idx  →
-  CBE-uint(9) ++ CBE-uint(idx)
-
-Action.verdict (v : Verdict)  →
-  CBE-uint(10) ++ CBE-encode(v)
-
-Action.rollback targetIdx  →
-  CBE-uint(11) ++ CBE-uint(targetIdx)
-
 Action.registerIdentity actor pk  →
   CBE-uint(12) ++ CBE-uint(actor) ++ CBE-bstr(pk)
 
@@ -355,14 +333,6 @@ Action.declareLocalPolicy policy  →
 
 Action.revokeLocalPolicy  →
   CBE-uint(16)
-
-Action.faultProofChallenge bindingHash sIdx eIdx challengerCommit  →
-  CBE-uint(17) ++ CBE-bstr(bindingHash) ++ CBE-uint(sIdx) ++
-  CBE-uint(eIdx) ++ CBE-bstr(challengerCommit)
-
-Action.faultProofResolution bindingHash gameId winner revertFromIdx  →
-  CBE-uint(18) ++ CBE-bstr(bindingHash) ++ CBE-uint(gameId) ++
-  CBE-uint(winner) ++ CBE-uint(revertFromIdx)
 
 Action.depositWithFee r recipient poolActor userAmount poolAmount budgetGrant depositId seedAmount  →
   CBE-uint(19) ++ CBE-uint(r) ++ CBE-uint(recipient) ++
@@ -430,56 +400,11 @@ that grant the bridge actor `registerIdentity` authority
 first-time identity registration without granting general
 key-rotation permission.
 
-The `Dispute` payload encodes as:
+### 5.3 The `Event` constructors
 
-```
-Dispute := { challenger, claim, evidence, nonce, sig }
-        →  CBE-uint(challenger.toNat) ++
-           CBE-encode(claim) ++
-           CBE-bytes(evidence) ++
-           CBE-uint(nonce) ++
-           CBE-bytes(sig)
-```
-
-`DisputeClaim` is a 5-variant tagged union (indices 0..4):
-
-```
-DisputeClaim.preconditionFalse idx     := tag 0 ++ CBE-uint(idx)
-DisputeClaim.signatureInvalid idx      := tag 1 ++ CBE-uint(idx)
-DisputeClaim.nonceMismatch idx         := tag 2 ++ CBE-uint(idx)
-DisputeClaim.oracleMisreported idx ev  := tag 3 ++ CBE-uint(idx) ++ CBE-bytes(ev)
-DisputeClaim.doubleApply idx₁ idx₂     := tag 4 ++ CBE-uint(idx₁) ++ CBE-uint(idx₂)
-```
-
-The `Verdict` payload encodes as:
-
-```
-Verdict := { disputeId, outcome, rationale, signers, sigs }
-        →  CBE-uint(disputeId) ++
-           CBE-encode(outcome) ++
-           CBE-bytes(rationale) ++
-           CBE-list(signers, of CBE-uint) ++
-           CBE-list(sigs,    of CBE-bytes)
-```
-
-`EvidenceVerdict` is a 3-variant tag (indices 0..2):
-
-```
-EvidenceVerdict.upheld       := tag 0
-EvidenceVerdict.rejected     := tag 1
-EvidenceVerdict.inconclusive := tag 2
-```
-
-The full per-constructor table for the dispute types is in
-`LegalKernel/Encoding/Disputes.lean`.
-
-### 5.3 Phase-6 + Workstream-C + Workstream-LP + Workstream-H `Event` Inductive Extension
-
-The §8.9.2 `Event` inductive grows from 5 (Phase 5) to 16
-constructors at frozen indices 0..15; the tag space now runs 0..24
-(25 slots) — Workstream GP appends 16..22 (21 since retired) and
-Workstream SB appends 23..24, documented in the "Workstream-GP
-`Event` Inductive Extension" subsection below:
+Event tags run from 0 to 24.  Tags 5 to 7, 13 to 15 and 21 belonged to
+deleted events and are permanent holes, refused by every decoder and
+never reused.  Tags 16 and up are in §5.4:
 
 ```
 Event.balanceChanged       := 0
@@ -487,17 +412,13 @@ Event.nonceAdvanced        := 1
 Event.identityRegistered   := 2
 Event.identityRevoked      := 3
 Event.timeRecorded         := 4
-Event.disputeFiled         := 5  -- Phase 6
-Event.disputeWithdrawn     := 6  -- Phase 6
-Event.verdictApplied       := 7  -- Phase 6
+-- 5 to 7 are RETIRED (the adjudicated dispute pipeline).
 Event.rewardIssued         := 8  -- Phase-6 incentive amendment
 Event.withdrawalRequested  := 9  -- Workstream C (bridge)
 Event.depositCredited      := 10 -- Workstream C (bridge)
 Event.localPolicyDeclared  := 11 -- Workstream LP (actor-scoped policies)
 Event.localPolicyRevoked   := 12 -- Workstream LP (actor-scoped policies)
-Event.faultProofGameOpened    := 13 -- Workstream H (fault-proof migration)
-Event.faultProofBisectionStep := 14 -- Workstream H (fault-proof migration)
-Event.faultProofGameSettled   := 15 -- Workstream H (fault-proof migration)
+-- 13 to 15 are RETIRED (the fault-proof game events).
 ```
 
 `Event.rewardIssued (resource, recipient, amount)` is emitted
@@ -506,10 +427,6 @@ to the kernel-level `balanceChanged` event, which is delta-
 filtered).  Indexers that subscribe to deployment-level reward
 semantics filter on `rewardIssued`; indexers that observe
 kernel-level balance deltas use `balanceChanged`.
-
-The Phase-5 indexer schema continues to deserialise correctly
-under the Phase-6 schema; new event constructors are simply
-unrecognised by Phase-5-only consumers.
 
 ### 5.4 Workstream-GP `Event` Inductive Extension
 
@@ -584,29 +501,6 @@ emit at the existing 9-byte CBE tag head (§11.1) and stream
 additively.  The Rust-side streamer's tag registry
 (`runtime/knomosis-event-subscribe/src/event_type.rs`) mirrors the
 full 0..24 tag space (`KNOWN_EVENT_TAG_COUNT = 25`).
-
-### 5.5 Phase-6 Incentive-Integration Amendment Runtime Structures
-
-The amendment introduces a deployment-runtime structure
-that is NOT serialised to disk but DOES emit `Action`s the runtime
-must sign and append to the log via `apply_admissible`:
-
-  * **`StakingPolicy`** — a deployment-supplied anti-fraud
-    staking policy with `(stakeResource, stakeAmount,
-    escrowActor, treasuryActor)`.  Emits a single
-    `Action.transfer` from challenger to escrow at filing time
-    (`stakeFilingActions`) and a single
-    `Action.transfer` from escrow to treasury at resolution
-    time on rejected/inconclusive verdicts
-    (`stakeResolutionActions`).  Upheld verdicts emit no
-    resolution action — the rollback to
-    `log[0..impugnedIdx-1]` implicitly returns the stake by
-    replaying to a state BEFORE the staking transfer.
-
-External implementers reproducing a Knomosis-compatible client
-must respect these emission semantics: staking via
-`Action.transfer`, never `burn`
-(which would break the kernel-level monotonicity firewall).
 
 ### 5.6 Workstream-LP `LocalPolicy` CBE Encoding
 
@@ -1425,8 +1319,7 @@ forward-compatible); what v2 adds is a *receipt witness*:
 
   * **Lean** — `LegalKernel.Bridge.ReceiptVerifiedClaim` introduces one
     new `opaque l1GasReceiptVerifier` (the deployment-side L1 watcher's
-    attestation, mirroring the `l1FaultProofVerifier` trust-pattern;
-    adds no axiom), a `gasReceiptReimbursement gasUsed gasPrice :=
+    attestation; adds no axiom), a `gasReceiptReimbursement gasUsed gasPrice :=
     gasUsed * gasPrice` wei bound, the `SequencerReimbursementVerified`
     propositional witness, and the gate
     `receiptVerifiedClaimAdmissible`.  The headline theorem
@@ -3012,8 +2905,6 @@ contract `docs/api/gateway.openapi.yaml` and
     encoding.
   * `LegalKernel/Encoding/State.lean` — State / ExtendedState
     encoding.
-  * `LegalKernel/Encoding/Disputes.lean` — Phase-6 dispute-
-    pipeline data-type encodings.
   * `LegalKernel/Encoding/LocalPolicy.lean` — Workstream-LP
     LocalPolicy / LocalPolicies CBE codec.
   * `LegalKernel/Runtime/LogFile.lean` — frame layout +

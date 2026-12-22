@@ -116,20 +116,6 @@ def tests : List TestCase :=
           (actual := actionKindByte .revokeLocalPolicy)
           "revokeLocalPolicy"
     }
-  , { name := "actionKindByte: faultProofChallenge is 17"
-    , body := do
-        assertEq (expected := (17 : UInt8))
-          (actual := actionKindByte
-            (.faultProofChallenge ByteArray.empty 0 0 ByteArray.empty))
-          "faultProofChallenge"
-    }
-  , { name := "actionKindByte: faultProofResolution is 18"
-    , body := do
-        assertEq (expected := (18 : UInt8))
-          (actual := actionKindByte
-            (.faultProofResolution ByteArray.empty 0 0 0))
-          "faultProofResolution"
-    }
     -- Workstream GP: two new variants at action-indices 19, 20.
   , { name := "actionKindByte: depositWithFee is 19"
     , body := do

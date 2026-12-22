@@ -83,7 +83,7 @@ Knomosis is organized as one formal source of truth (Lean) plus two deployment m
 Lean 4 kernel (source of truth)
   ├─ LegalKernel/Kernel.lean + RBMapLemmas.lean (TCB)
   ├─ Laws / Authority / Encoding / DSL / Events
-  ├─ Bridge / FaultProof / LocalPolicy / Disputes
+  ├─ Bridge / FaultProof / LocalPolicy
   └─ Lex language + governance tooling
        ↓ byte-equivalent commitments + fixture-verified behavior
 Solidity mirror (L1 contracts)         Rust mirror (host runtime)
@@ -200,7 +200,7 @@ Knomosis isolates two non-Lean cryptographic/runtime assumptions behind opaque d
 1. `Authority.Crypto.Verify`: the configured signature system is EUF-CMA secure.
 2. `Runtime.Hash.hashBytes`: the production hash adapter (keccak-256) is collision-resistant on the pre-images each theorem hashes (`Bridge.CollisionFreeOn`).
 
-Three further deployment-supplied opaques follow the same pattern for the L1 attestation surface (`l1FaultProofVerifier`, `l1GasReceiptVerifier`, `l1EthBoldRateOracle`) — none is an axiom, so `#print axioms` on kernel theorems stays at Lean's three built-ins. Kernel theorems and replay guarantees are conditional on these assumptions.
+Two further deployment-supplied opaques follow the same pattern for the L1 attestation surface (`l1GasReceiptVerifier`, `l1EthBoldRateOracle`) — none is an axiom, so `#print axioms` on kernel theorems stays at Lean's three built-ins. Kernel theorems and replay guarantees are conditional on these assumptions.
 
 ## Documentation map
 

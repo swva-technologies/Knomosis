@@ -34,7 +34,6 @@ namespace LegalKernel
 namespace FaultProof
 
 open LegalKernel.Authority
-open LegalKernel.Disputes
 
 /-! ## Disagreement persistence
 

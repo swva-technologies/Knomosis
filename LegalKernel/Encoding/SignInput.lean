@@ -55,9 +55,7 @@ open LegalKernel.Authority
 /-! ## Domain string
 
 The canonical sign-input domain string for `SignedAction` payloads.
-Constant for the v1 protocol; future versions bump the suffix.
-Verdict / dispute domain strings will land in Phase 6 alongside the
-`Dispute` and `Verdict` types they domain-separate. -/
+Constant for the v1 protocol; future versions bump the suffix. -/
 
 /-- Domain-separation string for `SignedAction` signing inputs.
     Genesis Plan §8.8.5 verbatim.  AR.1 / M-7: the canonical

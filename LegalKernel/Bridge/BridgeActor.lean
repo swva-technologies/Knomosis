@@ -57,8 +57,7 @@ Design notes:
     `bridgeAuthorizedAction_of_isBridgeOnly` in `Bridge/Admissible.lean`).
 
     Other action variants (`transfer`, `mint`, `burn`,
-    `freezeResource`, the positive-incentive trio, the dispute
-    pipeline, `rollback`, `withdraw`, the gas-pool user actions
+    `freezeResource`, the positive-incentive trio, `withdraw`, the gas-pool user actions
     `topUpActionBudget` / `topUpActionBudgetFor`) are explicitly
     rejected.  Deployments that need broader bridge-actor capabilities
     (e.g. a sovereign deployment that wants the bridge to mint
@@ -345,10 +344,9 @@ def bridgeAuthorizedAction : Action → Bool
   -- (`Bridge/Admissible.lean`) pins exactly this `isBridgeOnly ⊆
   -- bridgeAuthorizedAction` invariant.
   | .depositWithFee _ _ _ _ _ _ _ _ => true
-  -- ## The eighteen non-bridge-signable variants (explicit, no
+  -- ## The non-bridge-signable variants (explicit, no
   -- wildcard).  Balance / supply movement, the positive-incentive
-  -- trio, the dispute + fault-proof pipeline, identity-policy
-  -- management, and the user gas-pool actions are all deployment- or
+  -- trio, identity-policy management, and the user gas-pool actions are all deployment- or
   -- user-initiated, never bridge attestations.
   | .transfer _ _ _ _             => false
   | .mint _ _ _                   => false
@@ -357,10 +355,6 @@ def bridgeAuthorizedAction : Action → Bool
   | .reward _ _ _                 => false
   | .distributeOthers _ _ _       => false
   | .proportionalDilute _ _ _     => false
-  | .dispute _                    => false
-  | .disputeWithdraw _            => false
-  | .verdict _                    => false
-  | .rollback _                   => false
   -- `withdraw` is intentionally NOT admitted by the bridge actor
   -- (Workstream-C audit-1).  Withdrawals are user-initiated: the L2
   -- sender signs their own withdrawal under their own per-actor
@@ -370,8 +364,6 @@ def bridgeAuthorizedAction : Action → Bool
   | .withdraw _ _ _ _             => false
   | .declareLocalPolicy _         => false
   | .revokeLocalPolicy            => false
-  | .faultProofChallenge _ _ _ _  => false
-  | .faultProofResolution _ _ _ _ => false
   -- The user gas-pool actions `topUpActionBudget` (index 20) and
   -- `topUpActionBudgetFor` (index 21) are user-initiated (a user
   -- converts their own balance into budget, or a delegate funds
@@ -485,38 +477,6 @@ theorem bridgePolicy_rejects_proportionalDilute
   intro ⟨_, h⟩
   exact absurd h (by simp [bridgeAuthorizedAction])
 
-/-- The bridge policy rejects dispute-pipeline actions.
-    Disputes are user-driven; the bridge does not file or withdraw
-    disputes. -/
-theorem bridgePolicy_rejects_dispute (d : LegalKernel.Disputes.Dispute) :
-    ¬ bridgePolicy.authorized bridgeActor (.dispute d) := by
-  unfold bridgePolicy
-  intro ⟨_, h⟩
-  exact absurd h (by simp [bridgeAuthorizedAction])
-
-/-- The bridge policy rejects `disputeWithdraw` actions. -/
-theorem bridgePolicy_rejects_disputeWithdraw (idx : LegalKernel.Disputes.LogIndex) :
-    ¬ bridgePolicy.authorized bridgeActor (.disputeWithdraw idx) := by
-  unfold bridgePolicy
-  intro ⟨_, h⟩
-  exact absurd h (by simp [bridgeAuthorizedAction])
-
-/-- The bridge policy rejects `verdict` actions.  Verdicts are
-    issued by the dispute-resolution authority (typically a
-    quorum), not by the bridge. -/
-theorem bridgePolicy_rejects_verdict (v : LegalKernel.Disputes.Verdict) :
-    ¬ bridgePolicy.authorized bridgeActor (.verdict v) := by
-  unfold bridgePolicy
-  intro ⟨_, h⟩
-  exact absurd h (by simp [bridgeAuthorizedAction])
-
-/-- The bridge policy rejects `rollback` markers. -/
-theorem bridgePolicy_rejects_rollback (idx : LegalKernel.Disputes.LogIndex) :
-    ¬ bridgePolicy.authorized bridgeActor (.rollback idx) := by
-  unfold bridgePolicy
-  intro ⟨_, h⟩
-  exact absurd h (by simp [bridgeAuthorizedAction])
-
 /-- §12.9 #35 — the bridge policy authorises `replaceKey` actions
     by the bridge actor.  This is the rotation flow for already-
     registered identities (the bridge produces these when an L1
@@ -608,31 +568,6 @@ theorem bridgePolicy_rejects_declareLocalPolicy (p : Authority.LocalPolicy) :
     `bridgePolicy_rejects_declareLocalPolicy`. -/
 theorem bridgePolicy_rejects_revokeLocalPolicy :
     ¬ bridgePolicy.authorized bridgeActor .revokeLocalPolicy := by
-  unfold bridgePolicy
-  intro ⟨_, h⟩
-  exact absurd h (by simp [bridgeAuthorizedAction])
-
-/-- Workstream H §12.1 — the bridge policy rejects
-    `faultProofChallenge` actions by the bridge actor.  Fault-proof
-    challenges are user-initiated; the bridge actor's role is
-    attesting L1 events, not adjudication. -/
-theorem bridgePolicy_rejects_faultProofChallenge
-    (bh : ByteArray) (sIdx eIdx : Disputes.LogIndex) (cc : ByteArray) :
-    ¬ bridgePolicy.authorized bridgeActor
-        (.faultProofChallenge bh sIdx eIdx cc) := by
-  unfold bridgePolicy
-  intro ⟨_, h⟩
-  exact absurd h (by simp [bridgeAuthorizedAction])
-
-/-- Workstream H §12.1 — the bridge policy rejects
-    `faultProofResolution` actions by the bridge actor.  Resolution
-    mirrors are emitted by the runtime's L1-event watcher under its
-    own deployment-specific authority, NOT by the bridge actor. -/
-theorem bridgePolicy_rejects_faultProofResolution
-    (bh : ByteArray) (gid : Nat) (winner : ActorId)
-    (rfi : Disputes.LogIndex) :
-    ¬ bridgePolicy.authorized bridgeActor
-        (.faultProofResolution bh gid winner rfi) := by
   unfold bridgePolicy
   intro ⟨_, h⟩
   exact absurd h (by simp [bridgeAuthorizedAction])

@@ -13,14 +13,13 @@
 //!     and rendered to typed JSON.  A decode *failure* on a known tag is a
 //!     corruption signal and **fails closed** ([`DecodeError::Corrupt`]) —
 //!     never silently skipped, never mislabelled (§2 principle 7).
-//!   * An **unknown** tag (`≥25`, a future constructor) is forwarded
+//!   * An **unknown** tag (a retired or future constructor) is forwarded
 //!     verbatim as `type:"unknown"` + base64 `raw` — never rejected.
 //!   * An **unparseable** head fails closed ([`DecodeError::Unparseable`]).
 //!
 //! **§6.2 value rules.**  Big integers (amounts, budget units, nonces) and
-//! ids render as **decimal strings**; byte fields (keys, policies, commit
-//! hashes, the L1 address) as **`0x`-hex**; a verdict `outcome` as its
-//! **name**.  Payload keys are the lowerCamelCase of the event's fields;
+//! ids render as **decimal strings**; byte fields (keys, policies,
+//! the L1 address) as **`0x`-hex**.  Payload keys are the lowerCamelCase of the event's fields;
 //! the top-level `actor` / `resource` denormalise the event's subject for
 //! filtering (null when it has none).
 
@@ -131,16 +130,6 @@ fn hex(bytes: &[u8]) -> String {
     out
 }
 
-/// The verdict-outcome name (§6.2 "outcome name").
-fn outcome_name(tag: u64) -> &'static str {
-    match tag {
-        0 => "upheld",
-        1 => "rejected",
-        2 => "inconclusive",
-        _ => "unknown",
-    }
-}
-
 /// Render a decoded [`Event`] to its §6.2 payload + subject fields.
 #[allow(clippy::too_many_lines)] // a flat 23-arm render table; splitting hurts readability
 fn render_known(event: &Event) -> Rendered {
@@ -192,33 +181,6 @@ fn render_known(event: &Event) -> Rendered {
             resource: None,
             payload: json!({ "time": time.to_string() }),
         },
-        Event::DisputeFiled {
-            challenger,
-            target_idx,
-        } => Rendered {
-            actor: None,
-            resource: None,
-            payload: json!({
-                "challenger": challenger.to_string(),
-                "targetIdx": target_idx.to_string(),
-            }),
-        },
-        Event::DisputeWithdrawn { dispute_idx } => Rendered {
-            actor: None,
-            resource: None,
-            payload: json!({ "disputeIdx": dispute_idx.to_string() }),
-        },
-        Event::VerdictApplied {
-            dispute_idx,
-            outcome_tag,
-        } => Rendered {
-            actor: None,
-            resource: None,
-            payload: json!({
-                "disputeIdx": dispute_idx.to_string(),
-                "outcome": outcome_name(outcome_tag),
-            }),
-        },
         Event::RewardIssued {
             resource,
             recipient,
@@ -268,55 +230,6 @@ fn render_known(event: &Event) -> Rendered {
             actor: Some(actor.to_string()),
             resource: None,
             payload: json!({ "actor": actor.to_string(), "policy": hex(policy) }),
-        },
-        Event::FaultProofGameOpened {
-            game_id,
-            challenger,
-            disputed_start_idx,
-            disputed_end_idx,
-            ref binding_hash,
-        } => Rendered {
-            actor: None,
-            resource: None,
-            payload: json!({
-                "gameId": game_id.to_string(),
-                "challenger": challenger.to_string(),
-                "disputedStartIdx": disputed_start_idx.to_string(),
-                "disputedEndIdx": disputed_end_idx.to_string(),
-                "bindingHash": hex(binding_hash),
-            }),
-        },
-        Event::FaultProofBisectionStep {
-            game_id,
-            round,
-            party,
-            idx,
-            ref commit,
-        } => Rendered {
-            actor: None,
-            resource: None,
-            payload: json!({
-                "gameId": game_id.to_string(),
-                "round": round.to_string(),
-                "party": party.to_string(),
-                "idx": idx.to_string(),
-                "commit": hex(commit),
-            }),
-        },
-        Event::FaultProofGameSettled {
-            game_id,
-            winner,
-            loser,
-            payout,
-        } => Rendered {
-            actor: None,
-            resource: None,
-            payload: json!({
-                "gameId": game_id.to_string(),
-                "winner": winner.to_string(),
-                "loser": loser.to_string(),
-                "payout": payout.to_string(),
-            }),
         },
         Event::DepositWithFeeCredited {
             resource,
@@ -393,10 +306,6 @@ fn render_known(event: &Event) -> Rendered {
             resource: None,
             payload: json!({ "actor": actor.to_string(), "amount": amount.to_string() }),
         },
-        // Tag 21 (the retired ammSwapExecuted, the excised L1-AMM
-        // mirror's event) is a permanent hole: the indexer decoder
-        // refuses the tag, so no `Event` variant reaches this
-        // renderer and none exists to render.
         Event::AmmReservesReclaimed {
             resource,
             amount,
@@ -534,18 +443,6 @@ mod tests {
     }
 
     #[test]
-    fn verdict_outcome_renders_as_a_name() {
-        for (tag, name) in [(0u64, "upheld"), (1, "rejected"), (2, "inconclusive")] {
-            let json = render(&Event::VerdictApplied {
-                dispute_idx: 5,
-                outcome_tag: tag,
-            });
-            assert_eq!(json.payload["outcome"], name);
-            assert_eq!(json.payload["disputeIdx"], "5");
-        }
-    }
-
-    #[test]
     fn every_known_tag_renders_with_its_registry_name() {
         // A representative value per tag, asserting each renders without
         // error and carries the registry type name.  Constructed by
@@ -562,8 +459,7 @@ mod tests {
     /// Golden §6.2 pin: every event tag renders to its **exact** contract
     /// envelope — the denormalised `actor` / `resource` subject *and* the
     /// full typed `payload` (key names + value formats: bigints/ids as
-    /// decimal strings, byte fields as `0x`-hex, a verdict outcome as a
-    /// name).  This is the complete BFF-contract regression guard the
+    /// decimal strings, byte fields as `0x`-hex).  This is the complete BFF-contract regression guard the
     /// per-field tests above only sample: a `render_known` refactor that
     /// dropped, renamed, or mistyped a payload field for **any** tag fails
     /// here.  (The type name is cross-checked against the §11A.5 registry,
@@ -603,7 +499,7 @@ mod tests {
     /// order — paired one-to-one with [`sample_events`].  Transcribed from
     /// the contract, *independent* of `render_known`, so the two cannot
     /// drift together.
-    #[allow(clippy::too_many_lines)] // a flat 24-entry golden table; splitting hurts the pin
+    #[allow(clippy::too_many_lines)] // a flat golden table; splitting hurts the pin
     fn expected_envelopes() -> Vec<(Option<&'static str>, Option<&'static str>, Value)> {
         let l1 = format!("0x{}", "01".repeat(20));
         vec![
@@ -620,9 +516,6 @@ mod tests {
             (Some("1"), None, json!({"actor":"1","key":"0x010203"})),
             (Some("1"), None, json!({"actor":"1"})),
             (None, None, json!({"time":"99"})),
-            (None, None, json!({"challenger":"1","targetIdx":"2"})),
-            (None, None, json!({"disputeIdx":"2"})),
-            (None, None, json!({"disputeIdx":"2","outcome":"upheld"})),
             (
                 Some("1"),
                 Some("0"),
@@ -640,21 +533,6 @@ mod tests {
             ),
             (Some("1"), None, json!({"actor":"1","policy":"0x09"})),
             (Some("1"), None, json!({"actor":"1"})),
-            (
-                None,
-                None,
-                json!({"gameId":"1","challenger":"2","disputedStartIdx":"3","disputedEndIdx":"4","bindingHash":"0x0707"}),
-            ),
-            (
-                None,
-                None,
-                json!({"gameId":"1","round":"2","party":"3","idx":"4","commit":"0x0808"}),
-            ),
-            (
-                None,
-                None,
-                json!({"gameId":"1","winner":"2","loser":"3","payout":"4"}),
-            ),
             (
                 Some("1"),
                 Some("0"),
@@ -676,7 +554,6 @@ mod tests {
                 json!({"recipient":"1","signer":"2","gasResource":"0","gasAmount":"5","budgetIncrement":"3","poolActor":"4"}),
             ),
             (Some("1"), None, json!({"actor":"1","amount":"5"})),
-            // The retired tag 21 (ammSwapExecuted) is a hole — no row.
             (
                 Some("3"),
                 Some("0"),
@@ -733,7 +610,7 @@ mod tests {
     }
 
     /// One sample event per tag, in tag order.
-    #[allow(clippy::too_many_lines)] // a flat 23-entry fixture; splitting hurts readability
+    #[allow(clippy::too_many_lines)] // a flat fixture; splitting hurts readability
     fn sample_events() -> Vec<Event> {
         vec![
             Event::BalanceChanged {
@@ -753,15 +630,6 @@ mod tests {
             },
             Event::IdentityRevoked { actor: 1 },
             Event::TimeRecorded { time: 99 },
-            Event::DisputeFiled {
-                challenger: 1,
-                target_idx: 2,
-            },
-            Event::DisputeWithdrawn { dispute_idx: 2 },
-            Event::VerdictApplied {
-                dispute_idx: 2,
-                outcome_tag: 0,
-            },
             Event::RewardIssued {
                 resource: 0,
                 recipient: 1,
@@ -785,26 +653,6 @@ mod tests {
                 policy: vec![9],
             },
             Event::LocalPolicyRevoked { actor: 1 },
-            Event::FaultProofGameOpened {
-                game_id: 1,
-                challenger: 2,
-                disputed_start_idx: 3,
-                disputed_end_idx: 4,
-                binding_hash: vec![7, 7],
-            },
-            Event::FaultProofBisectionStep {
-                game_id: 1,
-                round: 2,
-                party: 3,
-                idx: 4,
-                commit: vec![8, 8],
-            },
-            Event::FaultProofGameSettled {
-                game_id: 1,
-                winner: 2,
-                loser: 3,
-                payout: Amount::from_u64(4),
-            },
             Event::DepositWithFeeCredited {
                 resource: 0,
                 recipient: 1,
@@ -838,8 +686,6 @@ mod tests {
                 actor: 1,
                 amount: 5,
             },
-            // The retired tag 21 (ammSwapExecuted) is a hole — no
-            // sample, matching `ALL_EVENT_TYPES`.
             Event::AmmReservesReclaimed {
                 resource: 0,
                 amount: Amount::from_u64(5),

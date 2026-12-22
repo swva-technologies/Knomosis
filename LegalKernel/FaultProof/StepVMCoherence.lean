@@ -37,7 +37,6 @@ namespace StepVMCoherence
 
 open LegalKernel.Authority
 open LegalKernel.Bridge
-open LegalKernel.Disputes
 open LegalKernel.Encoding
 open LegalKernel.FaultProof
 open LegalKernel.Runtime
@@ -190,17 +189,11 @@ def actionKindByte : Action → UInt8
   | .reward _ _ _                  => 5
   | .distributeOthers _ _ _        => 6
   | .proportionalDilute _ _ _      => 7
-  | .dispute _                     => 8
-  | .disputeWithdraw _             => 9
-  | .verdict _                     => 10
-  | .rollback _                    => 11
   | .registerIdentity _ _          => 12
   | .deposit _ _ _ _               => 13
   | .withdraw _ _ _ _              => 14
   | .declareLocalPolicy _          => 15
   | .revokeLocalPolicy             => 16
-  | .faultProofChallenge _ _ _ _   => 17
-  | .faultProofResolution _ _ _ _  => 18
   -- Workstream GP (v1.0): depositWithFee + topUpActionBudget.
   | .depositWithFee _ _ _ _ _ _ _ _  => 19
   | .topUpActionBudget _ _ _ _     => 20
@@ -235,12 +228,9 @@ truncation boundary.  Widening the CBE head alone would have left
 the fault proof unable to adjudicate an action whose amount the L2
 can represent.
 
-For OPAQUE variants (Dispute, DisputeWithdraw, Verdict, Rollback,
-DeclareLocalPolicy, RevokeLocalPolicy, FaultProofChallenge,
-FaultProofResolution): the L1's `_stepXX` only hashes the bytes
-(`keccak256(actionFields)`); the internal structure is opaque.  We
-use the Lean-side `Encodable.encode` payload directly, which is
-the most natural cross-stack convention.
+For OPAQUE variants (DeclareLocalPolicy, RevokeLocalPolicy) the layout
+is the Lean-side `Encodable.encode` payload: the L1 stores the bytes
+and never reads inside them.
 
 **Width discipline.**  Each `uint64BE` produces exactly 8 bytes;
 each `uint256BE` exactly 32;
@@ -251,7 +241,7 @@ as-is. -/
     consumes.  For structured variants this is a sequence of
     big-endian fixed-width fields plus any variable-length trailing
     payload; for opaque variants this is the Lean-side
-    `Encodable.encode` payload (the L1 step VM only hashes it). -/
+    `Encodable.encode` payload. -/
 def actionFieldsForL1 : Action → ByteArray
   -- Structured variants: identifiers on `uint64BE`, amounts on
   -- `uint256BE`, e.g. `uint64BE r || uint64BE sender || ...`
@@ -283,28 +273,10 @@ def actionFieldsForL1 : Action → ByteArray
       uint256BE amount ++ Bridge.EthAddress.toBytes recipientL1
   -- Opaque variants: use Lean's CBE encoding (the L1 step VM only
   -- hashes the bytes; structure is internal to both sides).
-  | .dispute d =>
-      ByteArray.mk (Encodable.encode (T := Dispute) d).toArray
-  | .disputeWithdraw idx =>
-      ByteArray.mk (Encodable.encode (T := Nat) idx).toArray
-  | .verdict v =>
-      ByteArray.mk (Encodable.encode (T := Verdict) v).toArray
-  | .rollback targetIdx =>
-      ByteArray.mk (Encodable.encode (T := Nat) targetIdx).toArray
   | .declareLocalPolicy policy =>
       ByteArray.mk (Encodable.encode (T := LocalPolicy) policy).toArray
   | .revokeLocalPolicy =>
       ByteArray.empty
-  | .faultProofChallenge bindingHash startIdx endIdx challengerCommit =>
-      ByteArray.mk (Encodable.encode (T := ByteArray) bindingHash).toArray ++
-      ByteArray.mk (Encodable.encode (T := Nat) startIdx).toArray ++
-      ByteArray.mk (Encodable.encode (T := Nat) endIdx).toArray ++
-      ByteArray.mk (Encodable.encode (T := ByteArray) challengerCommit).toArray
-  | .faultProofResolution bindingHash gameId winner revertFromIdx =>
-      ByteArray.mk (Encodable.encode (T := ByteArray) bindingHash).toArray ++
-      ByteArray.mk (Encodable.encode (T := Nat) gameId).toArray ++
-      ByteArray.mk (Encodable.encode (T := Nat) winner.toNat).toArray ++
-      ByteArray.mk (Encodable.encode (T := Nat) revertFromIdx).toArray
   -- Workstream GP (v1.0): depositWithFee is a structured variant:
   -- `uint64BE resource || uint64BE recipient || uint64BE poolActor ||
   -- uint256BE userAmount || uint256BE poolAmount || uint64BE budgetGrant
@@ -407,7 +379,7 @@ example : actionKindByte (.transfer 0 0 0 0) = 0 := rfl
 example : actionKindByte (.mint 0 0 0) = 1 := rfl
 example : actionKindByte (.burn 0 0 0) = 2 := rfl
 example : actionKindByte (.freezeResource 0) = 3 := rfl
-example : actionKindByte (.faultProofResolution ByteArray.empty 0 0 0) = 18 := rfl
+example : actionKindByte (.reserveSwap 0 0 0 0 0 0) = 25 := rfl
 
 /-- `actionFieldsForL1` for RevokeLocalPolicy is empty (no
     fields).  Mechanical via `rfl`. -/

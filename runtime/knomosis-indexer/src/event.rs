@@ -22,17 +22,17 @@
 //! | 2   | `IdentityRegistered`           | `a, key`                                                          |
 //! | 3   | `IdentityRevoked`              | `a`                                                               |
 //! | 4   | `TimeRecorded`                 | `t`                                                               |
-//! | 5   | `DisputeFiled`                 | `challenger, target_idx`                                          |
-//! | 6   | `DisputeWithdrawn`             | `dispute_idx`                                                     |
-//! | 7   | `VerdictApplied`               | `dispute_idx, outcome_tag`                                        |
+//! | 5   | RETIRED | a permanent hole; never reuse |
+//! | 6   | RETIRED | a permanent hole; never reuse |
+//! | 7   | RETIRED | a permanent hole; never reuse |
 //! | 8   | `RewardIssued`                 | `r, a, amount`                                                    |
 //! | 9   | `WithdrawalRequested`          | `r, a, amount, recipient_l1, withdrawal_id`                       |
 //! | 10  | `DepositCredited`              | `r, a, amount, deposit_id`                                        |
 //! | 11  | `LocalPolicyDeclared`          | `a, policy_bytes`                                                 |
 //! | 12  | `LocalPolicyRevoked`           | `a`                                                               |
-//! | 13  | `FaultProofGameOpened`         | `game_id, challenger, start, end, binding`                        |
-//! | 14  | `FaultProofBisectionStep`      | `game_id, round, party, idx, commit`                              |
-//! | 15  | `FaultProofGameSettled`        | `game_id, winner, loser, payout`                                  |
+//! | 13  | RETIRED | a permanent hole; never reuse |
+//! | 14  | RETIRED | a permanent hole; never reuse |
+//! | 15  | RETIRED | a permanent hole; never reuse |
 //! | 16  | `DepositWithFeeCredited`       | `r, recipient, pool_actor, user_amt, pool_amt, budget_grant, did` |
 //! | 17  | `ActionBudgetTopUp`            | `signer, gas_resource, gas_amount, budget_increment, pool_actor`  |
 //! | 18  | `GasPoolClaim`                 | `resource, sequencer, amount`                                     |
@@ -47,12 +47,10 @@
 //! `LegalKernel/Events/Types.lean::Event.tag` 16..=20).  Tags
 //! 16..=19 enable per-actor budget views; tag 20 (added in GP.6.4)
 //! enables per-epoch consumption tracking, completing the
-//! "N actions remaining this epoch" semantics.  Tag 21 belonged to
-//! the bridge-attested L1-AMM swap mirror and was RETIRED with the
-//! L1 embedded AMM — the decoder refuses it like a never-assigned
-//! tag.  Tags 23/24 (Workstream SB) are the USER-swap execution
-//! event (with a user party and kernel-derived amounts) and the
-//! deposit-seed attribution event.
+//! "N actions remaining this epoch" semantics.  The decoder refuses
+//! a retired tag like a never-assigned one.  Tags 23/24 (Workstream
+//! SB) are the USER-swap execution event (with a user party and
+//! kernel-derived amounts) and the deposit-seed attribution event.
 //!
 //! ## Field types (mirrored from Lean)
 //!
@@ -164,25 +162,6 @@ pub enum Event {
         /// Recorded timestamp.
         time: u64,
     },
-    /// A dispute was filed.  Tag 5.
-    DisputeFiled {
-        /// Challenger actor.
-        challenger: ActorId,
-        /// Target log index.
-        target_idx: u64,
-    },
-    /// A dispute was withdrawn.  Tag 6.
-    DisputeWithdrawn {
-        /// Log index of the original dispute.
-        dispute_idx: u64,
-    },
-    /// A verdict was applied.  Tag 7.
-    VerdictApplied {
-        /// Dispute the verdict applies to.
-        dispute_idx: u64,
-        /// Outcome tag (0 = upheld, 1 = rejected, 2 = inconclusive).
-        outcome_tag: u64,
-    },
     /// A reward was issued.  Tag 8.
     RewardIssued {
         /// Reward resource.
@@ -232,43 +211,6 @@ pub enum Event {
     LocalPolicyRevoked {
         /// Actor revoking the policy.
         actor: ActorId,
-    },
-    /// A fault-proof game was opened.  Tag 13.
-    FaultProofGameOpened {
-        /// L1-assigned game id.
-        game_id: u64,
-        /// Challenger actor.
-        challenger: ActorId,
-        /// Disputed log-index range start.
-        disputed_start_idx: u64,
-        /// Disputed log-index range end.
-        disputed_end_idx: u64,
-        /// L2 binding hash for the game.
-        binding_hash: Vec<u8>,
-    },
-    /// A bisection step was taken.  Tag 14.
-    FaultProofBisectionStep {
-        /// Game id.
-        game_id: u64,
-        /// Round number.
-        round: u64,
-        /// Actor who took the step.
-        party: ActorId,
-        /// Midpoint log index.
-        idx: u64,
-        /// Midpoint state commit.
-        commit: Vec<u8>,
-    },
-    /// A fault-proof game was settled.  Tag 15.
-    FaultProofGameSettled {
-        /// Game id.
-        game_id: u64,
-        /// Winning actor.
-        winner: ActorId,
-        /// Losing actor.
-        loser: ActorId,
-        /// Bond payout amount.
-        payout: Amount,
     },
     /// A deposit with fee was credited (Workstream GP §15E v1.0).
     /// Carries the resource credited, the recipient's actor id,
@@ -362,9 +304,6 @@ pub enum Event {
         /// signers).
         amount: BudgetUnits,
     },
-    // Tag 21 (the retired `ammSwapExecuted`, the excised L1-AMM
-    // mirror's event) is a permanent hole: the decoder refuses it
-    // like a never-assigned tag, and no variant may ever sit here.
     /// The disabled AMM's frozen L2 reserve balance was swept into
     /// the gas-pool actor (Workstream GP.11.10 post-disable
     /// reclamation; the exact sweep drains the reserve to zero).
@@ -427,23 +366,16 @@ impl Event {
             Self::IdentityRegistered { .. } => 2,
             Self::IdentityRevoked { .. } => 3,
             Self::TimeRecorded { .. } => 4,
-            Self::DisputeFiled { .. } => 5,
-            Self::DisputeWithdrawn { .. } => 6,
-            Self::VerdictApplied { .. } => 7,
             Self::RewardIssued { .. } => 8,
             Self::WithdrawalRequested { .. } => 9,
             Self::DepositCredited { .. } => 10,
             Self::LocalPolicyDeclared { .. } => 11,
             Self::LocalPolicyRevoked { .. } => 12,
-            Self::FaultProofGameOpened { .. } => 13,
-            Self::FaultProofBisectionStep { .. } => 14,
-            Self::FaultProofGameSettled { .. } => 15,
             Self::DepositWithFeeCredited { .. } => 16,
             Self::ActionBudgetTopUp { .. } => 17,
             Self::GasPoolClaim { .. } => 18,
             Self::DelegatedActionBudgetTopUp { .. } => 19,
             Self::BudgetConsumed { .. } => 20,
-            // 21 is the retired ammSwapExecuted's permanent hole.
             Self::AmmReservesReclaimed { .. } => 22,
             Self::ReserveSwapExecuted { .. } => 23,
             Self::ReserveSeeded { .. } => 24,
@@ -453,7 +385,7 @@ impl Event {
     /// The actor this event affects, if any.  Mirrors Lean's
     /// `Event.actor` (`LegalKernel/Events/Types.lean`).  Returns
     /// `None` for events that don't affect a specific actor
-    /// (`TimeRecorded`, `DisputeWithdrawn`, `VerdictApplied`).
+    /// (`TimeRecorded`).
     ///
     /// For the GP family (tags 16..=19), `actor` returns the
     /// "primary affected" actor as per the Lean projection:
@@ -475,8 +407,6 @@ impl Event {
             | Self::LocalPolicyDeclared { actor, .. }
             | Self::LocalPolicyRevoked { actor }
             | Self::BudgetConsumed { actor, .. } => Some(*actor),
-            Self::DisputeFiled { challenger, .. }
-            | Self::FaultProofGameOpened { challenger, .. } => Some(*challenger),
             // Tags 8 (RewardIssued), 10 (DepositCredited),
             // 16 (DepositWithFeeCredited), 19 (DelegatedActionBudgetTopUp):
             // all project `recipient` to the primary actor.
@@ -485,8 +415,6 @@ impl Event {
             | Self::DepositWithFeeCredited { recipient, .. }
             | Self::DelegatedActionBudgetTopUp { recipient, .. } => Some(*recipient),
             Self::WithdrawalRequested { sender, .. } => Some(*sender),
-            Self::FaultProofBisectionStep { party, .. } => Some(*party),
-            Self::FaultProofGameSettled { winner, .. } => Some(*winner),
             Self::ActionBudgetTopUp { signer, .. } => Some(*signer),
             Self::GasPoolClaim { sequencer, .. } => Some(*sequencer),
             // Tags 22/24 project the reserve actor; tag 23 projects
@@ -496,9 +424,7 @@ impl Event {
             Self::AmmReservesReclaimed { reserve_actor, .. }
             | Self::ReserveSeeded { reserve_actor, .. } => Some(*reserve_actor),
             Self::ReserveSwapExecuted { user, .. } => Some(*user),
-            Self::TimeRecorded { .. }
-            | Self::DisputeWithdrawn { .. }
-            | Self::VerdictApplied { .. } => None,
+            Self::TimeRecorded { .. } => None,
         }
     }
 
@@ -545,19 +471,9 @@ impl Event {
     }
 }
 
-/// The number of frozen `Event` tag SLOTS (the exclusive upper bound
-/// of the assigned range, NOT the live-constructor count).  Bumped by
-/// amendment when a new constructor lands.  Useful for exhaustive
-/// coverage tests.  GP.11.10 widened 22 → 23 by adding
-/// `AmmReservesReclaimed`; Workstream SB widened 23 → 25 by adding
-/// `ReserveSwapExecuted` and `ReserveSeeded`.  Tag 21 (the retired
-/// `ammSwapExecuted`) is a permanent hole INSIDE the range: the count
-/// stays 25 and sweeps over `0..EVENT_TAG_COUNT` must except it.
-pub const EVENT_TAG_COUNT: u8 = 25;
-
 #[cfg(test)]
 mod tests {
-    use super::{Amount, Event, EVENT_TAG_COUNT, RESOURCE_ID_BOLD, RESOURCE_ID_ETH};
+    use super::{Amount, Event, RESOURCE_ID_BOLD, RESOURCE_ID_ETH};
 
     /// Tag values match the frozen indices in
     /// `LegalKernel/Events/Types.lean::Event.tag`.
@@ -594,23 +510,6 @@ mod tests {
         );
         assert_eq!(Event::IdentityRevoked { actor: 0 }.tag(), 3);
         assert_eq!(Event::TimeRecorded { time: 0 }.tag(), 4);
-        assert_eq!(
-            Event::DisputeFiled {
-                challenger: 0,
-                target_idx: 0
-            }
-            .tag(),
-            5
-        );
-        assert_eq!(Event::DisputeWithdrawn { dispute_idx: 0 }.tag(), 6);
-        assert_eq!(
-            Event::VerdictApplied {
-                dispute_idx: 0,
-                outcome_tag: 0
-            }
-            .tag(),
-            7
-        );
         assert_eq!(
             Event::RewardIssued {
                 resource: 0,
@@ -650,38 +549,6 @@ mod tests {
             11
         );
         assert_eq!(Event::LocalPolicyRevoked { actor: 0 }.tag(), 12);
-        assert_eq!(
-            Event::FaultProofGameOpened {
-                game_id: 0,
-                challenger: 0,
-                disputed_start_idx: 0,
-                disputed_end_idx: 0,
-                binding_hash: vec![]
-            }
-            .tag(),
-            13
-        );
-        assert_eq!(
-            Event::FaultProofBisectionStep {
-                game_id: 0,
-                round: 0,
-                party: 0,
-                idx: 0,
-                commit: vec![]
-            }
-            .tag(),
-            14
-        );
-        assert_eq!(
-            Event::FaultProofGameSettled {
-                game_id: 0,
-                winner: 0,
-                loser: 0,
-                payout: Amount::from_u64(0)
-            }
-            .tag(),
-            15
-        );
         // GP family tags 16..=19 (Workstream GP / GP.6.4).
         assert_eq!(
             Event::DepositWithFeeCredited {
@@ -737,8 +604,7 @@ mod tests {
             .tag(),
             20
         );
-        // GP.11.10: tag 22.  (Tag 21 is the retired ammSwapExecuted's
-        // permanent hole — no constructor carries it.)
+        // GP.11.10: tag 22.
         assert_eq!(
             Event::AmmReservesReclaimed {
                 resource: 0,
@@ -772,13 +638,6 @@ mod tests {
             .tag(),
             24
         );
-    }
-
-    /// `EVENT_TAG_COUNT` matches the number of constructors.
-    /// GP.11.4 widened 21 → 22; Workstream SB widened 23 → 25.
-    #[test]
-    fn tag_count_constant() {
-        assert_eq!(EVENT_TAG_COUNT, 25);
     }
 
     /// Workstream SB actor/resource projections: tag 23 projects
@@ -828,14 +687,6 @@ mod tests {
             Some(42)
         );
         assert_eq!(Event::TimeRecorded { time: 1234 }.actor(), None);
-        assert_eq!(
-            Event::DisputeFiled {
-                challenger: 7,
-                target_idx: 5
-            }
-            .actor(),
-            Some(7)
-        );
     }
 
     /// `resource` returns the expected variant.

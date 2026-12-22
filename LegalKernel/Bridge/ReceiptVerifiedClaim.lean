@@ -27,7 +27,7 @@ v2 adds is a *receipt witness* binding the claimed amount to a real,
 L1-verified gas expenditure, so the admitted amount is bounded by
 `min(cap, actual L1 wei cost)` rather than the cap alone.
 
-**Trust-boundary characterization.**  Like `FaultProof.Witness`, this
+**Trust-boundary characterization.**  This
 module introduces ONE new `opaque` trust assumption — the
 deployment-side `l1GasReceiptVerifier`, which observes an L1 batch-
 publication transaction and attests its exact `(gasUsed, gasPrice)`.
@@ -63,8 +63,7 @@ open LegalKernel.Authority
 
 /-! ## L1 gas-receipt verifier (deployment-supplied opaque)
 
-The single new trust assumption.  It mirrors
-`FaultProof.l1FaultProofVerifier` exactly: a `Bool`-valued `opaque`
+The single new trust assumption: a `Bool`-valued `opaque`
 that the production deployment binds to the Rust L1 watcher, and that
 test code substitutes with a deterministic mock *at the use-site* (by
 passing a verifier function as an argument), never relying on the
@@ -77,14 +76,11 @@ global opaque's value. -/
     matching receipt with exactly that gas expenditure exists on L1.
     Returns `true` iff yes.
 
-    `opaque` (not `axiom`): identical discipline to
-    `FaultProof.l1FaultProofVerifier`.  Opaque declarations do not
-    appear in `#print axioms`, so the kernel's axiom footprint is
+    `opaque` (not `axiom`): opaque declarations do not appear in `#print axioms`, so the kernel's axiom footprint is
     unchanged.  Until a production deployment links the watcher, the
     Lean-level value is unspecified (the opaque has no defining
     equation), so NO witness is constructible without an explicit
-    deployment-time attestation — exactly the fail-closed posture of
-    the fault-proof verifier. -/
+    deployment-time attestation (fail-closed). -/
 opaque l1GasReceiptVerifier
     (receiptBindingHash : ByteArray) (batchId : Nat)
     (gasUsed : Nat) (gasPrice : Nat) : Bool
@@ -101,9 +97,7 @@ def gasReceiptReimbursement (gasUsed gasPrice : Nat) : Amount :=
 
 /-! ## The receipt witness
 
-`SequencerReimbursementVerified amount` is the v2 analogue of the
-Phase-6 `VerdictPassedStage3` / fault-proof `FaultProofChallengerWon`
-propositional witness: a callsite that can present it has discharged
+`SequencerReimbursementVerified amount` is a propositional witness: a callsite that can present it has discharged
 the receipt-backing requirement at the type level.  Its two
 load-bearing fields are an L1 *attestation* (the opaque returned
 `true`) and an *amount bound* (`amount ≤ gasUsed * gasPrice`).
@@ -144,8 +138,7 @@ structure SequencerReimbursementVerified (amount : Amount) where
 
 /-- Construct a `SequencerReimbursementVerified` witness from a
     concrete L1 receipt and the two discharged obligations (the
-    attestation and the amount bound).  Mirrors
-    `FaultProofChallengerWon.of_log_entry`: a one-line aggregator that
+    attestation and the amount bound).  A one-line aggregator that
     downstream callers use after externally discharging the
     attestation (from the L1 watcher) and the bound (a `Nat`
     comparison). -/
@@ -499,8 +492,7 @@ nothing. -/
     ETH→BOLD price for the batch.  Returns `true` iff yes.
 
     `opaque` (not `axiom`): the SECOND trust assumption of this module,
-    held to the same discipline as `l1GasReceiptVerifier` and
-    `FaultProof.l1FaultProofVerifier` — it never appears in
+    held to the same discipline as `l1GasReceiptVerifier` — it never appears in
     `#print axioms`, and until a deployment links the oracle the
     Lean-level value is unspecified, so no BOLD witness is constructible
     without an explicit attestation (fail-closed).  Like the gas

@@ -27,6 +27,7 @@ import LegalKernel.FaultProof.Terminate
 import LegalKernel.FaultProof.VerifierWrites
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 import LegalKernel.Test.Framework
+import LegalKernel.Test.RetiredTags
 
 open LegalKernel
 open LegalKernel.Runtime (hashBytes)
@@ -52,16 +53,6 @@ namespace LegalKernel.Test.Bridge.CrossCheck.StepVM
     cover. -/
 private def fixtureBase : ExtendedState :=
   { ExtendedState.empty with budgetPolicy := .bounded 100 1 1 0 }
-
-/-- A minimal canonical `Dispute` payload (signatureInvalid
-    claim against log index 0). -/
-private def minimalDispute (challenger : ActorId) (nonceVal : Nonce) :
-    Disputes.Dispute :=
-  { challenger,
-    claim := .signatureInvalid 0,
-    evidence := ByteArray.empty,
-    nonce := nonceVal,
-    sig := ByteArray.empty }
 
 /-! ### CBE value-encoder goldens (the state-root flip's foundation)
 
@@ -535,21 +526,15 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
     [ .transfer 1 signer 8 30, .mint 1 8 5, .burn 1 8 5, .freezeResource 1
     , .replaceKey 8 (ByteArray.mk #[1, 2, 3]), .reward 1 8 5
       -- The two bulk variants.  Present so the corpus covers all
-      -- twenty-five kinds and the EXCLUSION is data rather than a
+      -- nineteen kinds and the EXCLUSION is data rather than a
       -- hand-written constant on the L1 side: their write set is the
       -- actor set at a resource, which a verifier holding only the
       -- pre-root cannot enumerate.
     , .distributeOthers 1 8 5, .proportionalDilute 1 8 5
-    , .dispute (minimalDispute signer 0), .disputeWithdraw 0
-    , .verdict { disputeId := 0, outcome := .upheld
-               , rationale := ByteArray.empty, signatures := [] }
-    , .rollback 0
     , .registerIdentity 8 (ByteArray.mk #[9])
     , .deposit 1 8 5 3
     , .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero
     , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
-    , .faultProofChallenge ByteArray.empty 0 1 ByteArray.empty
-    , .faultProofResolution ByteArray.empty 0 8 0
     , .depositWithFee 1 8 9 5 1 3 4 1, .topUpActionBudget 1 5 2 9
     , .topUpActionBudgetFor 8 1 5 2 9, .claimBudgetRefund 1 2 3 9
     , .reclaimAmmReserves 1 25 9 8, .reserveSwap 1 2 signer 5 4 3 ]
@@ -640,7 +625,7 @@ def tests : List Test.TestCase :=
         let kinds := writeSetGoldens.filterMap fun
           | .obj (("actionKindByte", .num k) :: _) => some k
           | _ => none
-        Test.assertEq (expected := (List.range 26).filter (· != 23))
+        Test.assertEq (expected := Test.liveActionTags)
           (actual := kinds) "each live kind once, in order"
     }
   , { name := "write step_vm.json fixture file"

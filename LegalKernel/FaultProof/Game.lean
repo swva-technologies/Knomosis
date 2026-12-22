@@ -49,7 +49,6 @@ here would weaken the L1 fault-proof game's correctness but
 cannot violate any kernel invariant.
 -/
 
-import LegalKernel.Disputes.Types
 import LegalKernel.FaultProof.ActionsRoot
 import LegalKernel.FaultProof.Step
 import LegalKernel.Meta.Attributes
@@ -58,7 +57,6 @@ namespace LegalKernel
 namespace FaultProof
 
 open LegalKernel.Authority
-open LegalKernel.Disputes
 -- `Encodable.decode`: the registry cell's value is a CBE byte string
 -- and the nonce cell's a CBE uint, so the F-A gate reads them back
 -- through the same codec `CellValue` writes them with.
@@ -73,6 +71,9 @@ open LegalKernel.Encoding
 def MAX_BISECTION_DEPTH : Nat := 64
 
 /-! ## Game data types (§12.4.1 / WU H.4.1) -/
+
+/-- A position in the log. -/
+abbrev LogIndex : Type := Nat
 
 /-- A state-root assertion: at log index `idx`, the state root
     is `commit`.  The bisection game's range and midpoint

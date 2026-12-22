@@ -18,8 +18,7 @@ Exercises the `AttestedSnapshot` envelope:
   * Verify rejects when the attestor is not in the registry.
   * Verify rejects when the signature is wrong.
   * Cross-protocol distinguishability: the attestation
-    signing-input bytes differ from `signingInput` (SignedAction)
-    and any verdict-shape signing input.
+    signing-input bytes differ from `signingInput` (SignedAction).
   * `loadAttestedSnapshot` returns a `DecodeError` on missing file
     (rather than throwing an IO exception).
 -/

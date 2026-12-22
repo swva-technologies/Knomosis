@@ -26,7 +26,6 @@ import LegalKernel.FaultProof.Terminate
 import LegalKernel.FaultProof.BoundsReachable
 import LegalKernel.Bridge.RuntimeAccounting
 import LegalKernel.Bridge.WithdrawalRoot
-import LegalKernel.Disputes.Filing
 import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Bridge.RuntimePoolDrain
@@ -54,7 +53,7 @@ action under the opaque `Verify`) carry `@[headline_owed … "UNIT"]` instead of
 namespace LegalKernel.Meta.Witnesses
 
 open LegalKernel LegalKernel.Laws LegalKernel.Authority LegalKernel.Encoding
-open LegalKernel.FaultProof LegalKernel.Disputes LegalKernel.Bridge
+open LegalKernel.FaultProof LegalKernel.Bridge
 
 /-- Discharge the remaining propositional parts of a witness: split
     every `∃`/`∧`, then close each leaf by `rfl`, `decide` or `simp`.
@@ -159,39 +158,6 @@ theorem total_supply_global_witness : witness_type% total_supply_global :=
 theorem localPolicy_meta_action_independent_witness :
     witness_type% localPolicy_meta_action_independent :=
   ⟨ExtendedState.empty, 1, .revokeLocalPolicy, rfl, ∅, ∅, trivial⟩
-
-/-- A precondition-false claim against log index 0, by actor 2. -/
-def sampleDispute : Dispute :=
-  ⟨2, .preconditionFalse 0, ByteArray.empty, 0, ByteArray.empty⟩
-
-/-- The empty extended state with actor 2 registered. -/
-def registeredState : ExtendedState :=
-  { ExtendedState.empty with registry := (∅ : KeyRegistry).insert 2 ByteArray.empty }
-
-/-- A log entry recording `sampleDispute`. -/
-def disputeEntry : Runtime.LogEntry :=
-  { prevHash := ByteArray.empty, postStateHash := ByteArray.empty,
-    signedAction :=
-      { action := .dispute sampleDispute, signer := 2, nonce := 0, sig := ByteArray.empty } }
-
-/-- Actor 2 is not registered in the empty state. -/
-@[witness_for fileDispute_rejects_unknown_challenger]
-theorem fileDispute_rejects_unknown_challenger_witness :
-    witness_type% fileDispute_rejects_unknown_challenger :=
-  ⟨ExtendedState.empty, [], sampleDispute, rfl, trivial⟩
-
-/-- A registered challenger impugning index 0 of an empty log. -/
-@[witness_for fileDispute_rejects_indexOutOfRange]
-theorem fileDispute_rejects_indexOutOfRange_witness :
-    witness_type% fileDispute_rejects_indexOutOfRange :=
-  ⟨registeredState, [], sampleDispute, ByteArray.empty, rfl, by decide, trivial⟩
-
-/-- The same dispute filed a second time over a log that holds it. -/
-@[witness_for fileDispute_rejects_duplicateDispute]
-theorem fileDispute_rejects_duplicateDispute_witness :
-    witness_type% fileDispute_rejects_duplicateDispute :=
-  ⟨registeredState, [disputeEntry], sampleDispute, ByteArray.empty, 0, rfl, by decide,
-   fun _ hs => by simp [sampleDispute, claimSecondaryIdx] at hs, by decide, trivial⟩
 
 /-- The empty balance map is within every bound. -/
 @[witness_for BalanceMap.encode_injective]

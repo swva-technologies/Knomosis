@@ -57,8 +57,7 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       are not genesis contracts; they deploy at migration time.)
 - [ ] Constructor parameters (`MIN_CHALLENGE_BOND`, bisection timeouts,
       `slashRatioBps`, `MIN_FEE_BPS` / `MAX_FEE_BPS`, TVL cap) — and the
-      off-Solidity L2 policy values `stakeAmount` (the Lean
-      `StakingPolicy`) + `maxDrainPerAction{Eth,Bold}` (the
+      off-Solidity L2 policy values `maxDrainPerAction{Eth,Bold}` (the
       `gasPoolActor` `LocalPolicy`), set in the genesis manifest —
       **sized per `docs/deployment_parameters.md`** (the per-parameter
       sizing guide mapping every immutable constructor value to its

@@ -82,17 +82,17 @@ def tests : List TestCase :=
     }
   , { name := "Gen: every live kind is drawn, accepted and refused"
     , body := do
-        for k in liveKinds do
+        for k in liveActionTags do
           let ks := ofKind k
           assert (ks.any (·.verdict == .accepted)) s!"kind {k} never accepted"
           assert (ks.any (·.verdict != .accepted)) s!"kind {k} never refused"
-        assert (corpus.all (·.st.action.tag != 23)) "retired index 23 drawn"
+        assert (corpus.all (liveActionTags.contains ·.st.action.tag)) "a retired index was drawn"
         for v in [StepVerdict.accepted, .notAdmissible, .budgetRejected] do
           assert (corpus.any (·.verdict == v)) s!"verdict {reprStr v} never reached"
     }
   , { name := "Gen: both precondition outcomes for every kind that has one"
     , body := do
-        for k in liveKinds do
+        for k in liveActionTags do
           let ks := ofKind k
           assert (ks.any (·.preHolds)) s!"kind {k}: precondition never holds"
           if k ∈ kindsWithPrecondition then
@@ -119,7 +119,7 @@ def tests : List TestCase :=
     }
   , { name := "Gen: crossing writes for every kind that can make one"
     , body := do
-        for k in liveKinds do
+        for k in liveActionTags do
           let ks := ofKind k
           assert (ks.any (!·.crossing)) s!"kind {k}: every write crosses its width"
           assert (ks.any (·.crossing) == kindsWithWidths.contains k)

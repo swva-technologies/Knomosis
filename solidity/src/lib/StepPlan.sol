@@ -226,9 +226,6 @@ library StepPlan {
         if (actionKind == 22) {
             return _planRefundBalances(fields, signer, pre0, pre1);
         }
-        // Kind 23 (the retired L1-AMM ammSwap mirror) is a permanent
-        // hole: `StepWrites.isAdjudicable(23)` is false, so a step
-        // carrying it is refused upstream and no arm exists here.
         if (actionKind == 24) {
             // reclaimAmmReserves: amount @8 (32), reserveActor @40,
             // poolActor @48.  The precondition is an EQUALITY, not a

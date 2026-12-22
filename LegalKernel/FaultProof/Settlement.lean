@@ -41,7 +41,6 @@ namespace LegalKernel
 namespace FaultProof
 
 open LegalKernel.Authority
-open LegalKernel.Disputes
 open LegalKernel.Encoding
 open LegalKernel.Runtime
 

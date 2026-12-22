@@ -41,7 +41,6 @@ directory.
 
 open LegalKernel
 open LegalKernel.Authority
-open LegalKernel.Disputes
 open LegalKernel.FaultProof
 open LegalKernel.FaultProof.StepVMCoherence
 open LegalKernel.FaultProof.TerminateBundle

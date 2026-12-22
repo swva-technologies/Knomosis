@@ -51,7 +51,6 @@ namespace FaultProof
 
 open LegalKernel.Authority
 open LegalKernel.Bridge
-open LegalKernel.Disputes
 open LegalKernel.Runtime
 
 /-! ## `kernelCoreApply`'s field projections
@@ -80,9 +79,7 @@ theorem kernelCoreApply_nonces (es : ExtendedState) (st : SignedAction) :
   cases st.action <;> rfl
 
 /-- The epoch budgets and the budget policy are outside
-    `kernelCoreApply` entirely — the dispute pipeline's replay has no
-    budget leg, which is exactly why the budget-cell gap was invisible
-    from it. -/
+    `kernelCoreApply` entirely; `stepFunction` adds the budget leg. -/
 theorem kernelCoreApply_epochBudgets (es : ExtendedState) (st : SignedAction) :
     (kernelCoreApply es st).epochBudgets = es.epochBudgets := by
   unfold kernelCoreApply
@@ -655,15 +652,9 @@ theorem productionApplyBudget_getBalance_of_not_written
   -- footprint is empty and every balance cell survives.
   | freezeResource _ => rfl
   | replaceKey _ _ => rfl
-  | dispute _ => rfl
-  | disputeWithdraw _ => rfl
-  | verdict _ => rfl
-  | rollback _ => rfl
   | registerIdentity _ _ => rfl
   | declareLocalPolicy _ => rfl
   | revokeLocalPolicy => rfl
-  | faultProofChallenge _ _ _ _ => rfl
-  | faultProofResolution _ _ _ _ => rfl
 
 
 /-! ## Assembling `WriteSetComplete`

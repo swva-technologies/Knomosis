@@ -42,6 +42,7 @@ This module is non-TCB.
 
 import LegalKernel
 import LegalKernel.Test.Framework
+import LegalKernel.Test.RetiredTags
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 
 namespace LegalKernel.Test.Bridge.CrossCheck
@@ -89,22 +90,6 @@ def mkEntry (category : String) (a : Action) (signer nonce : Nat)
 
 /-! ## Sample payloads for the opaque variants -/
 
-/-- A minimal canonical `Dispute` (signatureInvalid claim on log
-    index 0), mirroring the step-VM corpus's construction. -/
-def sampleDispute : Disputes.Dispute :=
-  { challenger := 7
-  , claim := .signatureInvalid 0
-  , evidence := ByteArray.empty
-  , nonce := 3
-  , sig := ByteArray.empty }
-
-/-- A minimal canonical empty-quorum `Verdict`. -/
-def sampleVerdict : Disputes.Verdict :=
-  { disputeId := 0
-  , outcome := .upheld
-  , rationale := ByteArray.empty
-  , signatures := [] }
-
 /-- A 20-byte L1 recipient address (`0x0102…14`). -/
 def sampleRecipientL1 : Bridge.EthAddress :=
   (Bridge.EthAddress.ofBytes
@@ -117,7 +102,7 @@ def samplePk : ByteArray :=
 
 /-! ## The corpus: every frozen constructor once, plus corners -/
 
-/-- One canonical entry per frozen `Action` constructor (26), plus
+/-- One canonical entry per `Action` constructor, plus
     boundary rows: max-u64 identifiers and signer/nonce, a wide
     amount, an empty registry key, and the empty deployment id. -/
 def entries : List Json :=
@@ -129,20 +114,12 @@ def entries : List Json :=
   , mkEntry "reward:canonical" (.reward 1 8 12) 4 5
   , mkEntry "distributeOthers:canonical" (.distributeOthers 1 7 9) 4 6
   , mkEntry "proportionalDilute:canonical" (.proportionalDilute 1 7 21) 4 7
-  , mkEntry "dispute:canonical" (.dispute sampleDispute) 7 3
-  , mkEntry "disputeWithdraw:canonical" (.disputeWithdraw 4) 7 4
-  , mkEntry "verdict:canonical" (.verdict sampleVerdict) 2 8
-  , mkEntry "rollback:canonical" (.rollback 2) 2 9
   , mkEntry "registerIdentity:canonical" (.registerIdentity 9 samplePk) 1 0
   , mkEntry "deposit:canonical" (.deposit 0 7 1000 42) 1 11
   , mkEntry "withdraw:canonical" (.withdraw 0 7 500 sampleRecipientL1) 7 12
   , mkEntry "declareLocalPolicy:canonical"
       (.declareLocalPolicy Authority.LocalPolicy.empty) 7 13
   , mkEntry "revokeLocalPolicy:canonical" .revokeLocalPolicy 7 14
-  , mkEntry "faultProofChallenge:canonical"
-      (.faultProofChallenge (ByteArray.mk #[0x51]) 0 1 (ByteArray.mk #[0x52])) 5 15
-  , mkEntry "faultProofResolution:canonical"
-      (.faultProofResolution (ByteArray.mk #[0x53]) 1 2 0) 5 16
   , mkEntry "depositWithFee:canonical" (.depositWithFee 0 1 2 1000 500 10 42 25) 1 17
   , mkEntry "topUpActionBudget:canonical" (.topUpActionBudget 0 100 5 2) 7 18
   , mkEntry "topUpActionBudgetFor:canonical"
@@ -185,12 +162,12 @@ def fixtureName : String := "signing_input.json"
     action, the domain prefix leads, the deployment id follows), and
     the fixture write. -/
 def tests : List TestCase :=
-  [ { name := "FA.1: signing_input fixture has 29 entries"
+  [ { name := "FA.1: signing_input fixture has 23 entries"
     , body := do
-        if entries.length ≠ 29 then
-          throw <| IO.userError s!"expected 29 entries, got {entries.length}"
+        if entries.length ≠ 23 then
+          throw <| IO.userError s!"expected 23 entries, got {entries.length}"
     }
-  , { name := "FA.1: every live frozen kind (0..25 minus the retired 23) appears"
+  , { name := "FA.1: every live kind appears, and no retired one"
     , body := do
         let kinds := entries.filterMap fun e =>
           match e with
@@ -199,13 +176,13 @@ def tests : List TestCase :=
             | some (.num k) => some k
             | _ => none
           | _ => none
-        for k in (List.range 26).filter (· ≠ 23) do
+        for k in liveActionTags do
           if ¬ kinds.contains k then
             throw <| IO.userError s!"kind {k} missing from the corpus"
-        -- The RETIRED kind 23 must NOT appear: a signing vector for a
-        -- constructor that no longer exists would be unverifiable.
-        if kinds.contains 23 then
-          throw <| IO.userError "retired kind 23 must not appear in the corpus"
+        -- A signing vector for a constructor that no longer exists would
+        -- be unverifiable.
+        if kinds.any retiredActionTags.contains then
+          throw <| IO.userError "a retired kind appears in the corpus"
     }
   , { name := "FA.1: every sign-input embeds domain ++ deploymentId ++ cbeAction"
     , body := do

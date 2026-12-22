@@ -212,15 +212,9 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
   -- The eleven variants whose kernel effect is the identity on `State`.
   | freezeResource _ => exact hs
   | replaceKey _ _ => exact hs
-  | dispute _ => exact hs
-  | disputeWithdraw _ => exact hs
-  | verdict _ => exact hs
-  | rollback _ => exact hs
   | registerIdentity _ _ => exact hs
   | declareLocalPolicy _ => exact hs
   | revokeLocalPolicy => exact hs
-  | faultProofChallenge _ => exact hs
-  | faultProofResolution _ _ => exact hs
   -- Credits: the bound is the precondition's own conjunct.
   | mint r to amount => exact balancesBounded_setBalance hs hpre.2
   | reward r to amount => exact balancesBounded_setBalance hs hpre.2

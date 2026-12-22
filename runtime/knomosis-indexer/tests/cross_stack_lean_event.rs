@@ -13,7 +13,7 @@
 //! proves that consumer agrees with the Lean `Event.encode` authority
 //! BYTE-FOR-BYTE: for every fixture entry (real Lean
 //! `Event.encode` hex) whose tag is in the indexer's known range
-//! `0..=22`, `decode_event` succeeds, the decoded tag matches, AND
+//! `0..=24`, `decode_event` succeeds, the decoded tag matches, AND
 //! `encode_event` reproduces the exact Lean bytes (a full
 //! Lean→decode→re-encode round-trip).
 //!
@@ -22,9 +22,7 @@
 //! `ActionBudgetTopUp`, `GasPoolClaim`,
 //! `DelegatedActionBudgetTopUp`.  GP.6.4 added tag 20
 //! (`BudgetConsumed`); GP.11.10 added `AmmReservesReclaimed` (22).
-//! Tag 21 (the L1-AMM mirror's `ammSwapExecuted`) was RETIRED with
-//! the embedded L1 AMM and is a permanent hole the corpus no longer
-//! carries.  All live tags round-trip byte-for-byte through the
+//! The corpus carries no retired tag.  All live tags round-trip byte-for-byte through the
 //! indexer.
 //!
 //! Gated on the Lean-generated fixture's presence (written by
@@ -37,10 +35,7 @@ use knomosis_indexer::event::Event;
 use serde::Deserialize;
 
 /// The highest event tag the indexer's `Event` mirror models.
-/// GP.11.10 widened this to 22 (`AmmReservesReclaimed`);
-/// Workstream SB to 24 (`ReserveSwapExecuted` at 23,
-/// `ReserveSeeded` at 24).  Tag 21 is the retired
-/// `ammSwapExecuted`'s permanent hole INSIDE the range.
+/// The retired tags are holes INSIDE the range.
 const INDEXER_MAX_KNOWN_TAG: u64 = 24;
 
 /// Pinned generator identifier (a Lean-side version bump forces an
@@ -176,11 +171,10 @@ fn lean_event_bytes_round_trip_through_indexer() {
         }
     }
     // Sanity: the corpus exercised both the pre-GP family
-    // (tags 0..=15) and the extended family (tags 16..=24 minus the
-    // retired tag-21 hole).
+    // (tags 0..=15) and the extended family (tags 16..=24).
     assert!(
-        known_seen >= 13,
-        "expected the canonical 0..=15 tags, saw {known_seen}"
+        known_seen >= 10,
+        "expected the ten live tags of 0..=15, saw {known_seen}"
     );
     assert!(
         gp_seen >= 6,
@@ -189,7 +183,7 @@ fn lean_event_bytes_round_trip_through_indexer() {
 }
 
 /// **GP.6.4 + Workstream SB** — Round-tripping the extended-family
-/// fixture entries (tags 16..=24, minus the retired tag-21 hole)
+/// fixture entries (tags 16..=24)
 /// through the indexer's `Event` mirror preserves the field
 /// semantics, not just the byte shape.
 /// Specifically:
@@ -234,8 +228,6 @@ fn gp_family_field_projections_consistent() {
         // (budget units, not a resource) and tag 23
         // (`ReserveSwapExecuted`) which is multi-resource
         // (from/to; Lean's `Event.resource` returns `none`).
-        // (Tag 21 is the retired ammSwapExecuted's hole — the
-        // corpus carries no entry for it.)
         if e.tag != 20 && e.tag != 23 {
             assert!(
                 decoded.resource().is_some(),

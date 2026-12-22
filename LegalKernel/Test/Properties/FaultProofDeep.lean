@@ -31,7 +31,6 @@ import LegalKernel.Test.Property
 open LegalKernel
 open LegalKernel.FaultProof
 open LegalKernel.Authority
-open LegalKernel.Disputes
 open LegalKernel.Test
 open LegalKernel.Test.Property
 

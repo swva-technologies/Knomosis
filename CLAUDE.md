@@ -149,7 +149,7 @@ knomosis/
 ├── LegalKernel/
 │   ├── Kernel.lean, RBMapLemmas.lean      -- the TCB (Std core only)
 │   ├── Conservation.lean, Laws/           -- economic invariants; one law per file
-│   ├── Authority/, Encoding/, DSL/, Events/, Runtime/, Disputes/,
+│   ├── Authority/, Encoding/, DSL/, Events/, Runtime/,
 │   │   LocalPolicy/, Bridge/, FaultProof/ -- see each module's /-! -/ docstring
 │   ├── Meta/                              -- @[headline]/@[api]/@[witness_for] attributes,
 │   │                                         headline tagging and witnesses
@@ -194,8 +194,7 @@ so `#print axioms` stays within `propext`, `Classical.choice`,
    `CollisionFreeOn` is satisfiable: `Meta/HashWitnesses.lean` exhibits
    a 32-byte hash that meets it on each headline's own set.
 
-`l1FaultProofVerifier`, `l1GasReceiptVerifier` and `l1EthBoldRateOracle`
-are `opaque` too.
+`l1GasReceiptVerifier` and `l1EthBoldRateOracle` are `opaque` too.
 
 ## Working with large files and agents
 
@@ -409,7 +408,7 @@ modifying any non-TCB property needs one reviewer.
 | E, LP, LX | Ethereum integration A–G; actor-scoped policies; Lex M1–M3 | Complete (Lean side) |
 | H, SC, SVC | Fault proof: the terminal step adjudicates an SMT multiproof on all three stacks | Complete; verifier proved sound and complete |
 | RH, GW | Rust host runtime; HTTP/JSON + SSE gateway | Complete; G2.1c submit pipelining frozen until M4 |
-| SB, AX | Batched submission; L1-AMM excision (the L2 pool is the one venue; `Action` 23 / `Event` 21 are permanent holes) | Complete |
+| SB, AX | Batched submission; L1-AMM excision (the L2 pool is the one venue; `Action` 8–11, 17, 18, 23 and `Event` 5–7, 13–15, 21 are permanent holes) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open; the GP.8.5 v2 receipt gate is built, not wired (AD.7) |
 | AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 98 closed, 5 superseded, 8 accepted, 15 open (3 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |

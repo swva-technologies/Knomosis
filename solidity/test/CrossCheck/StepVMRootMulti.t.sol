@@ -430,13 +430,14 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     ///         is a property of the write set, not of the opening
     ///         scheme, so it outlives the entry point that first
     ///         asserted it.
-    function test_isAdjudicable_excludes_exactly_the_bulk_pair() public {
+    function test_isAdjudicable_excludes_exactly_the_bulk_pair_and_the_holes() public {
         for (uint8 k = 0; k <= 30; k++) {
             beginEntry(string.concat("#", vm.toString(k)));
-            // The bulk pair (6, 7) by the write-set decision; 23 as the
-            // retired L1-AMM ammSwap mirror, a permanent hole refused
-            // like a never-assigned kind.
-            bool expected = k <= 25 && k != 6 && k != 7 && k != 23;
+            // The bulk pair (6, 7) by the write-set decision, the rest as
+            // retired kinds: permanent holes refused like never-assigned
+            // ones.
+            bool expected = k <= 25 && !(k >= 6 && k <= 11)
+                && k != 17 && k != 18 && k != 23;
             checkEq(
                 StepWrites.isAdjudicable(k), expected,
                 string.concat("adjudicability at kind ", vm.toString(k))

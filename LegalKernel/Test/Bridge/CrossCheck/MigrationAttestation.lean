@@ -161,7 +161,7 @@ The migration EIP-712 wrap is computed via two pieces:
   * **Domain separator** — uses the canonical
     `LegalKernel.Bridge.Eip712.eip712DomainSeparator`, which is the
     same function the rest of the kernel uses for action signing.
-    Sharing this function across the dispute / migration flows
+    Sharing this function across the migration flow
     eliminates a class of cross-stack drift bugs (audit-1 originally
     fixed a similar drift inside `LegalKernel.Bridge.Eip712`; this
     audit pass extends the fix to F.1.7's fixture generator).

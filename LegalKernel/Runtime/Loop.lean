@@ -31,8 +31,7 @@ Phase 5 design:
     untrusted network layer in front.
   * The runtime never silently drops a `SignedAction`: every
     submission either appends a `LogEntry` (success) or returns a
-    `ProcessError` (failure).  Genesis Plan §8.9.1's "rejection log"
-    will be added in Phase 6 with the dispute pipeline.
+    `ProcessError` (failure).
 
 This module is **not** part of the trusted computing base.  Bugs
 here can produce a runtime that silently drops actions or races on

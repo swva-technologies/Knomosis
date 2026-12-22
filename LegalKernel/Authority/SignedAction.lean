@@ -104,8 +104,8 @@ ASCII-encoded domain string `"legalkernel/v1/signedaction"`
 (length-prefixed via the standard CBE byte-string encoding).  This
 prefix prevents *cross-protocol* signature replay: a signature on
 a `SignedAction` cannot be re-interpreted as a signature on (e.g.)
-a `Verdict` payload, because the verdict's signing input begins
-with `"legalkernel/v1/verdict"`.
+a snapshot attestation, whose signing input begins with
+`"legalkernel/v1/attested-snapshot"`.
 
 **Cross-deployment replay.**  The Genesis Plan §8.8.5 also calls
 for a deployment-id (genesis-state hash) prefix to prevent the
@@ -510,9 +510,8 @@ def applyActionToRegistry (kr : KeyRegistry) : Action → KeyRegistry
   -- END LEX-GENERATED
   -- Every other constructor, by name: a new `Action` must decide.
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
-  | .distributeOthers .. | .proportionalDilute .. | .dispute .. | .disputeWithdraw ..
-  | .verdict .. | .rollback .. | .deposit .. | .withdraw .. | .faultProofChallenge ..
-  | .faultProofResolution .. | .depositWithFee .. | .topUpActionBudget ..
+  | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
+  | .depositWithFee .. | .topUpActionBudget ..
   | .topUpActionBudgetFor .. | .claimBudgetRefund .. | .reclaimAmmReserves ..
   | .reserveSwap .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
 
@@ -549,9 +548,8 @@ def applyActionToLocalPolicies
   | .revokeLocalPolicy         => lp.revoke signer
   -- Every other constructor, by name: a new `Action` must decide.
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
-  | .distributeOthers .. | .proportionalDilute .. | .dispute .. | .disputeWithdraw ..
-  | .verdict .. | .rollback .. | .deposit .. | .withdraw .. | .faultProofChallenge ..
-  | .faultProofResolution .. | .depositWithFee .. | .topUpActionBudget ..
+  | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
+  | .depositWithFee .. | .topUpActionBudget ..
   | .topUpActionBudgetFor .. | .claimBudgetRefund .. | .reclaimAmmReserves ..
   | .reserveSwap .. | .replaceKey .. | .registerIdentity .. => lp
 
@@ -1556,17 +1554,11 @@ theorem admission_consumes_budget_on_success
     | reward _ _ _                  => rw [← hsuc]
     | distributeOthers _ _ _        => rw [← hsuc]
     | proportionalDilute _ _ _      => rw [← hsuc]
-    | dispute _                     => rw [← hsuc]
-    | disputeWithdraw _             => rw [← hsuc]
-    | verdict _                     => rw [← hsuc]
-    | rollback _                    => rw [← hsuc]
     | registerIdentity _ _          => rw [← hsuc]
     | deposit _ _ _ _               => rw [← hsuc]
     | withdraw _ _ _ _              => rw [← hsuc]
     | declareLocalPolicy _          => rw [← hsuc]
     | revokeLocalPolicy             => rw [← hsuc]
-    | faultProofChallenge _ _ _ _   => rw [← hsuc]
-    | faultProofResolution _ _ _ _  => rw [← hsuc]
     | reclaimAmmReserves _ _ _ _    => rw [← hsuc]
     | reserveSwap _ _ _ _ _ _       => rw [← hsuc]
   rw [hgrant]
@@ -1736,17 +1728,11 @@ theorem bridgeActor_budget_exempt
   | reward _ _ _                  => rfl
   | distributeOthers _ _ _        => rfl
   | proportionalDilute _ _ _      => rfl
-  | dispute _                     => rfl
-  | disputeWithdraw _             => rfl
-  | verdict _                     => rfl
-  | rollback _                    => rfl
   | registerIdentity _ _          => rfl
   | deposit _ _ _ _               => rfl
   | withdraw _ _ _ _              => rfl
   | declareLocalPolicy _          => rfl
   | revokeLocalPolicy             => rfl
-  | faultProofChallenge _ _ _ _   => rfl
-  | faultProofResolution _ _ _ _  => rfl
   | reclaimAmmReserves _ _ _ _    => rfl
   | reserveSwap _ _ _ _ _ _       => rfl
 
@@ -2191,17 +2177,11 @@ theorem admission_locality_in_budget
     | reward _ _ _                  => rw [← hsuc]
     | distributeOthers _ _ _        => rw [← hsuc]
     | proportionalDilute _ _ _      => rw [← hsuc]
-    | dispute _                     => rw [← hsuc]
-    | disputeWithdraw _             => rw [← hsuc]
-    | verdict _                     => rw [← hsuc]
-    | rollback _                    => rw [← hsuc]
     | registerIdentity _ _          => rw [← hsuc]
     | deposit _ _ _ _               => rw [← hsuc]
     | withdraw _ _ _ _              => rw [← hsuc]
     | declareLocalPolicy _          => rw [← hsuc]
     | revokeLocalPolicy             => rw [← hsuc]
-    | faultProofChallenge _ _ _ _   => rw [← hsuc]
-    | faultProofResolution _ _ _ _  => rw [← hsuc]
     | reclaimAmmReserves _ _ _ _    => rw [← hsuc]
     | reserveSwap _ _ _ _ _ _       => rw [← hsuc]
   rw [hgrant]
@@ -2821,17 +2801,11 @@ theorem non_registry_mutating_preserves_registry
   | reward _ _ _                  => rfl
   | distributeOthers _ _ _        => rfl
   | proportionalDilute _ _ _      => rfl
-  | dispute _                     => rfl
-  | disputeWithdraw _             => rfl
-  | verdict _                     => rfl
-  | rollback _                    => rfl
   | registerIdentity actor pk     => exact absurd hact (hneRegister actor pk)
   | deposit _ _ _ _               => rfl
   | withdraw _ _ _ _              => rfl
   | declareLocalPolicy _          => rfl
   | revokeLocalPolicy             => rfl
-  | faultProofChallenge _ _ _ _   => rfl
-  | faultProofResolution _ _ _ _  => rfl
   | depositWithFee _ _ _ _ _ _ _ _  => rfl
   | topUpActionBudget _ _ _ _     => rfl
   | topUpActionBudgetFor _ _ _ _ _ => rfl
@@ -3043,17 +3017,11 @@ theorem non_meta_preserves_localPolicies
   | reward _ _ _                  => rfl
   | distributeOthers _ _ _        => rfl
   | proportionalDilute _ _ _      => rfl
-  | dispute _                     => rfl
-  | disputeWithdraw _             => rfl
-  | verdict _                     => rfl
-  | rollback _                    => rfl
   | registerIdentity _ _          => rfl
   | deposit _ _ _ _               => rfl
   | withdraw _ _ _ _              => rfl
   | declareLocalPolicy p          => exact absurd hact (hneDeclare p)
   | revokeLocalPolicy             => exact absurd hact hneRevoke
-  | faultProofChallenge _ _ _ _   => rfl
-  | faultProofResolution _ _ _ _  => rfl
   | depositWithFee _ _ _ _ _ _ _ _  => rfl
   | topUpActionBudget _ _ _ _     => rfl
   | topUpActionBudgetFor _ _ _ _ _ => rfl
@@ -3084,10 +3052,6 @@ theorem localPolicies_other_actor_untouched
   | reward _ _ _                  => rfl
   | distributeOthers _ _ _        => rfl
   | proportionalDilute _ _ _      => rfl
-  | dispute _                     => rfl
-  | disputeWithdraw _             => rfl
-  | verdict _                     => rfl
-  | rollback _                    => rfl
   | registerIdentity _ _          => rfl
   | deposit _ _ _ _               => rfl
   | withdraw _ _ _ _              => rfl
@@ -3099,8 +3063,6 @@ theorem localPolicies_other_actor_untouched
     -- After `revoke st.signer`, lookup at `a ≠ signer` is unchanged.
     show (es.localPolicies.revoke st.signer).lookup a = es.localPolicies.lookup a
     exact LocalPolicies.lookup_revoke_other _ st.signer a h_ne
-  | faultProofChallenge _ _ _ _   => rfl
-  | faultProofResolution _ _ _ _  => rfl
   | depositWithFee _ _ _ _ _ _ _ _  => rfl
   | topUpActionBudget _ _ _ _     => rfl
   | topUpActionBudgetFor _ _ _ _ _ => rfl
@@ -3129,7 +3091,6 @@ registry unchanged.
 Indexed by `Action`, not `Transition`.  `applyActionToRegistry`
 dispatches on `Action`; multiple `Action` constructors compile to
 definitionally-equal `Transition` values (e.g. `replaceKey`,
-`dispute`, `disputeWithdraw`, `verdict`, `rollback`,
 `registerIdentity`, `declareLocalPolicy`, `revokeLocalPolicy` all
 compile to `Laws.freezeResource 0`); among those, `replaceKey` and
 `registerIdentity` mutate the registry while the others do not.
@@ -3213,26 +3174,6 @@ instance proportionalDilute_registryPreserving
     RegistryPreserving (.proportionalDilute r excluded totalReward) where
   preserves := fun _ => rfl
 
-/-- `dispute` preserves the registry. -/
-instance dispute_registryPreserving (d : Disputes.Dispute) :
-    RegistryPreserving (.dispute d) where
-  preserves := fun _ => rfl
-
-/-- `disputeWithdraw` preserves the registry. -/
-instance disputeWithdraw_registryPreserving (idx : Disputes.LogIndex) :
-    RegistryPreserving (.disputeWithdraw idx) where
-  preserves := fun _ => rfl
-
-/-- `verdict` preserves the registry. -/
-instance verdict_registryPreserving (v : Disputes.Verdict) :
-    RegistryPreserving (.verdict v) where
-  preserves := fun _ => rfl
-
-/-- `rollback` preserves the registry. -/
-instance rollback_registryPreserving (targetIdx : Disputes.LogIndex) :
-    RegistryPreserving (.rollback targetIdx) where
-  preserves := fun _ => rfl
-
 /-- `deposit` preserves the registry. -/
 instance deposit_registryPreserving
     (r : ResourceId) (recipient : ActorId)
@@ -3256,20 +3197,6 @@ instance declareLocalPolicy_registryPreserving (policy : LocalPolicy) :
 /-- `revokeLocalPolicy` preserves the registry. -/
 instance revokeLocalPolicy_registryPreserving :
     RegistryPreserving .revokeLocalPolicy where
-  preserves := fun _ => rfl
-
-/-- Workstream H: `faultProofChallenge` preserves the registry.
-    The action compiles to `Laws.freezeResource 0` and has no
-    authority-layer effect on the registry. -/
-instance faultProofChallenge_registryPreserving
-    (bh : ByteArray) (sIdx eIdx : Disputes.LogIndex) (cc : ByteArray) :
-    RegistryPreserving (.faultProofChallenge bh sIdx eIdx cc) where
-  preserves := fun _ => rfl
-
-/-- Workstream H: `faultProofResolution` preserves the registry. -/
-instance faultProofResolution_registryPreserving
-    (bh : ByteArray) (gid : Nat) (winner : ActorId) (rfi : Disputes.LogIndex) :
-    RegistryPreserving (.faultProofResolution bh gid winner rfi) where
   preserves := fun _ => rfl
 
 /-- Workstream GP (v1.0): `depositWithFee` preserves the registry.

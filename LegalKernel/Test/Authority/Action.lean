@@ -45,11 +45,9 @@ is the failure mode.
 
 Frozen indices: 0 — `transfer`, 1 — `mint`, 2 — `burn`, 3 —
 `freezeResource`, 4 — `replaceKey`, 5 — `reward`, 6 —
-`distributeOthers`, 7 — `proportionalDilute`, 8 — `dispute`, 9 —
-`disputeWithdraw`, 10 — `verdict`, 11 — `rollback`, 12 —
+`distributeOthers`, 7 — `proportionalDilute`, 8 to 11 — retired, 12 —
 `registerIdentity`, 13 — `deposit`, 14 — `withdraw`, 15 —
-`declareLocalPolicy`, 16 — `revokeLocalPolicy`, 17 —
-`faultProofChallenge`, 18 — `faultProofResolution`, 19 —
+`declareLocalPolicy`, 16 — `revokeLocalPolicy`, 17 and 18 — retired, 19 —
 `depositWithFee` (Workstream GP), 20 — `topUpActionBudget`
 (Workstream GP), 21 — `topUpActionBudgetFor` (Workstream GP / GP.3.4).
 -/
@@ -78,18 +76,6 @@ example (r : ResourceId) (ex : ActorId) (am : Amount) :
 -- 7
 example (r : ResourceId) (ex : ActorId) (tr : Amount) :
     Action.tag (.proportionalDilute r ex tr) = 7 := rfl
--- 8
-example (d : LegalKernel.Disputes.Dispute) :
-    Action.tag (.dispute d) = 8 := rfl
--- 9
-example (idx : Nat) :
-    Action.tag (.disputeWithdraw idx) = 9 := rfl
--- 10
-example (v : LegalKernel.Disputes.Verdict) :
-    Action.tag (.verdict v) = 10 := rfl
--- 11
-example (idx : Nat) :
-    Action.tag (.rollback idx) = 11 := rfl
 -- 12
 example (a : ActorId) (pk : PublicKey) :
     Action.tag (.registerIdentity a pk) = 12 := rfl
@@ -105,14 +91,6 @@ example (p : LocalPolicy) :
 -- 16
 example :
     Action.tag .revokeLocalPolicy = 16 := rfl
--- 17
-example (bh : ByteArray) (sIdx eIdx : LegalKernel.Disputes.LogIndex)
-    (cc : ByteArray) :
-    Action.tag (.faultProofChallenge bh sIdx eIdx cc) = 17 := rfl
--- 18
-example (bh : ByteArray) (gid : Nat) (winner : ActorId)
-    (revIdx : LegalKernel.Disputes.LogIndex) :
-    Action.tag (.faultProofResolution bh gid winner revIdx) = 18 := rfl
 -- 19 — Workstream GP (depositWithFee; Workstream SB appended seedAmount)
 example (r : ResourceId) (recipient poolActor : ActorId)
     (ua pa : Amount) (bg : Nat) (d : Bridge.DepositId) (sa : Amount) :

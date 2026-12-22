@@ -27,12 +27,6 @@ rather than a tagged map: `[action, signer, nonce, sig]`.  The
 canonicalisation property is identical (one byte sequence per value)
 because the field order is fixed at the type level.
 
-**Dispute/Verdict deferral.**  The Genesis Plan §8.8.3 also lists
-`Dispute` and `Verdict` map encodings, but those types are Phase 6
-deliverables (not yet defined).  Phase 4 ships only `SignedAction`'s
-encoding; `Dispute` / `Verdict` will be added in Phase 6 when those
-types land.
-
 This module is **not** part of the trusted computing base.  Bugs
 here produce wrong serialisations, but cannot violate any kernel
 invariant.

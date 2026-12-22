@@ -146,22 +146,6 @@ def tests : List TestCase :=
         assertEq (expected := (3 : UInt8)) (actual := bundle.actionKind)
           "freezeResource's actionKind is 3"
     }
-  , { name := "buildTerminateBundle: actionKind for Dispute is 8"
-    , body := do
-        let d : LegalKernel.Disputes.Dispute := {
-          challenger := 0,
-          claim := .signatureInvalid 0,
-          evidence := ByteArray.empty,
-          nonce := 0,
-          sig := ByteArray.empty
-        }
-        let entry : LogEntry := { exampleEntry with
-          signedAction := { exampleEntry.signedAction with
-            action := .dispute d } }
-        let bundle := buildTerminateBundle exampleState entry
-        assertEq (expected := (8 : UInt8)) (actual := bundle.actionKind)
-          "dispute's actionKind is 8"
-    }
     -- ## GP.3.3: terminate-bundle coverage for the new variants.
     -- These verify the off-chain observer's terminate-move payload
     -- builder produces the right actionKind, the right L1 field

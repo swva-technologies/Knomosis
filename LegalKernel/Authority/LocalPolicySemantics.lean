@@ -71,17 +71,11 @@ def Action.tag : Action → Nat
   | .reward              _ _ _   =>  5
   | .distributeOthers    _ _ _   =>  6
   | .proportionalDilute  _ _ _   =>  7
-  | .dispute             _       =>  8
-  | .disputeWithdraw     _       =>  9
-  | .verdict             _       => 10
-  | .rollback            _       => 11
   | .registerIdentity    _ _     => 12
   | .deposit             _ _ _ _ => 13
   | .withdraw            _ _ _ _ => 14
   | .declareLocalPolicy  _       => 15
   | .revokeLocalPolicy           => 16
-  | .faultProofChallenge _ _ _ _ => 17
-  | .faultProofResolution _ _ _ _ => 18
   | .depositWithFee      _ _ _ _ _ _ _ _ => 19
   | .topUpActionBudget   _ _ _ _ => 20
   | .topUpActionBudgetFor _ _ _ _ _ => 21

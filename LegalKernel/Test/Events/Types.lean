@@ -148,14 +148,6 @@ def rewardIssuedNotBalanceChange : TestCase := {
     assertEq false e.isBalanceChange "rewardIssued isBalanceChange"
 }
 
-/-- `rewardIssued` is NOT classified as a dispute event. -/
-def rewardIssuedNotDisputeEvent : TestCase := {
-  name := "rewardIssued.isDisputeEvent = false"
-  body := do
-    let e : Event := .rewardIssued 1 5 100
-    assertEq false e.isDisputeEvent "rewardIssued isDisputeEvent"
-}
-
 /-! ## Workstream LP / LP.10: local-policy events -/
 
 /-- `localPolicyDeclared` projects its actor field. -/
@@ -243,7 +235,7 @@ def lpEventDecEq : TestCase := {
 
 /-! ## AR.6 — Event constructor-tag regression pins
 
-21 elaboration-time pins (one per `Event` constructor), each
+Elaboration-time pins (one per `Event` constructor), each
 asserting the `Event.tag` value via `rfl`.  Any future PR that
 reorders the `Event` constructors must update the matching
 `Event.tag` match arm in `LegalKernel/Events/Types.lean` and
@@ -251,12 +243,10 @@ these pins catch a transposition.
 
 Frozen indices: 0 — `balanceChanged`, 1 — `nonceAdvanced`,
 2 — `identityRegistered`, 3 — `identityRevoked`,
-4 — `timeRecorded`, 5 — `disputeFiled`, 6 — `disputeWithdrawn`,
-7 — `verdictApplied`, 8 — `rewardIssued`,
+4 — `timeRecorded`, 5 to 7 — retired, 8 — `rewardIssued`,
 9 — `withdrawalRequested`, 10 — `depositCredited`,
 11 — `localPolicyDeclared`, 12 — `localPolicyRevoked`,
-13 — `faultProofGameOpened`, 14 — `faultProofBisectionStep`,
-15 — `faultProofGameSettled`, 16 — `depositWithFeeCredited`
+13 to 15 — retired, 16 — `depositWithFeeCredited`
 (Workstream GP), 17 — `actionBudgetTopUp` (Workstream GP),
 18 — `gasPoolClaim` (Workstream GP),
 19 — `delegatedActionBudgetTopUp` (Workstream GP / GP.3.4),
@@ -277,15 +267,6 @@ example (a : ActorId) :
 -- 4
 example (t : Nat) :
     Event.tag (.timeRecorded t) = 4 := rfl
--- 5
-example (c : ActorId) (idx : Nat) :
-    Event.tag (.disputeFiled c idx) = 5 := rfl
--- 6
-example (idx : Nat) :
-    Event.tag (.disputeWithdrawn idx) = 6 := rfl
--- 7
-example (idx tag : Nat) :
-    Event.tag (.verdictApplied idx tag) = 7 := rfl
 -- 8
 example (r : ResourceId) (rec : ActorId) (am : Amount) :
     Event.tag (.rewardIssued r rec am) = 8 := rfl
@@ -303,15 +284,6 @@ example (a : ActorId) (p : LocalPolicy) :
 -- 12
 example (a : ActorId) :
     Event.tag (.localPolicyRevoked a) = 12 := rfl
--- 13
-example (gid : Nat) (challenger : ActorId) (sIdx eIdx : Nat) (bh : ByteArray) :
-    Event.tag (.faultProofGameOpened gid challenger sIdx eIdx bh) = 13 := rfl
--- 14
-example (gid round : Nat) (party : ActorId) (idx : Nat) (commit : ByteArray) :
-    Event.tag (.faultProofBisectionStep gid round party idx commit) = 14 := rfl
--- 15
-example (gid : Nat) (winner loser : ActorId) (payout : Amount) :
-    Event.tag (.faultProofGameSettled gid winner loser payout) = 15 := rfl
 -- 16 — Workstream GP (depositWithFeeCredited)
 example (r : ResourceId) (recipient poolActor : ActorId) (ua pa : Amount)
     (bg : Nat) (did : LegalKernel.Bridge.DepositId) :
@@ -356,7 +328,6 @@ def tests : List TestCase :=
    actorProj, resourceProj, decEq,
    rewardIssuedActorProj, rewardIssuedResourceProj,
    rewardIssuedDetected, nonRewardNotDetected,
-   rewardIssuedNotBalanceChange, rewardIssuedNotDisputeEvent,
    -- LP.10:
    localPolicyDeclaredActorProj, localPolicyDeclaredResourceProj,
    localPolicyRevokedActorProj,

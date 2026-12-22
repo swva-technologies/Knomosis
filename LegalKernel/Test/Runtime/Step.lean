@@ -142,9 +142,10 @@ def exportsMatchRuntime : TestCase := {
           s!"{label}: exported root {idx} = runtime root"
         assertEq root.toList (FaultProof.commitExtendedState
             (FaultProof.stepReplay genesis 0 ((log.take idx).map (·.signedAction)))).toList
-          s!"{label}: the dispute pipeline's replay {idx} = runtime root"
-        assertEq root.toList (FaultProof.canonicalCommitAt cfg genesis log idx).toList
-          s!"{label}: canonicalCommitAt {idx} = runtime root"
+          s!"{label}: the verifier's fold {idx} = runtime root"
+        assertEq root.toList (FaultProof.truthRoot hashBytes cfg genesis
+            (log.map (·.signedAction)) idx).toList
+          s!"{label}: the game's truth {idx} = runtime root"
         match log[idx]?, roots[idx + 1]? with
         | some entry, some post =>
           assertEq post.toList entry.postStateHash.toList

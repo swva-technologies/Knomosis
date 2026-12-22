@@ -109,10 +109,9 @@ seven artefacts.
     (§4.13) at a freshly-allocated frozen index ≥ 17 (the first
     unused index after the kernel-built-in `legalkernel.*` laws,
     which occupy 0..16).
-  * Re-expression of the existing 17 kernel-built-in laws
+  * Re-expression of the existing 13 kernel-built-in laws
     (`transfer`, `mint`, `burn`, `freezeResource`, `replaceKey`,
-    `reward`, `distributeOthers`, `proportionalDilute`, `dispute`,
-    `disputeWithdraw`, `verdict`, `rollback`, `registerIdentity`,
+    `reward`, `distributeOthers`, `proportionalDilute`, `registerIdentity`,
     `deposit`, `withdraw`, `declareLocalPolicy`, `revokeLocalPolicy`)
     in Lex form, as a correctness check that
     the language can express what the kernel already ships.
@@ -780,8 +779,7 @@ implication is structural, not policy-dependent.
 `authorized_by <policy-expr>` is **mandatory** for any law that
 mutates state observable to a third party (the kernel's `transfer`,
 `mint`, `burn`, `reward`, `replaceKey`, `distributeOthers`,
-`proportionalDilute`, `dispute`, `disputeWithdraw`, `verdict`,
-`rollback` all qualify).  The expression evaluates to a
+`proportionalDilute` all qualify).  The expression evaluates to a
 `Prop`-valued predicate of `(ActorId × Action)` resolved against
 the deployment's `AuthorityPolicy` (Phase 3 WU 3.3).
 
@@ -1720,11 +1718,10 @@ Acceptance: a stub `example.example_lex_only_law` declared in
 `Lex/Examples/ExampleLex.lean` elaborates cleanly, generates
 the seven artefacts, passes `lex_lint`, and `lake test` passes.
 
-### 12.2. Checkpoint M2: re-express the 15 kernel-built-ins in Lex
+### 12.2. Checkpoint M2: re-express the kernel-built-ins in Lex
 
   * Migrate `transfer`, `mint`, `burn`, `freezeResource`,
     `replaceKey`, `reward`, `distributeOthers`, `proportionalDilute`,
-    `dispute`, `disputeWithdraw`, `verdict`, `rollback`,
     `registerIdentity`, `deposit`, `withdraw` to Lex declarations.
   * `lex_codegen` flips to **canonical regeneration** mode for the
     files it now owns:
@@ -2099,66 +2096,10 @@ This example exercises four mechanisms simultaneously:
     elaborator-generated zero-delta filter (`if oldV ≠ newV`)
     matching the existing `actionEvents` semantics.
 
-### 15.4. `dispute` — claim-bearing administrative law
+### 15.4. (Retired)
 
-```
-law dispute (d : Dispute)
-where
-  identifier   legalkernel.dispute
-  version      "1.0.0"
-  action_index 8
-
-  intent {
-    File a §8.4 dispute against an existing log entry.  The kernel-
-    level mutation is a no-op (the dispute is a structured marker
-    written to the log; subsequent verdict actions consume it).
-    The dispute pipeline's stage-1 acceptance is enforced at the
-    runtime layer (`Disputes.fileDispute`), not by this law's
-    `pre`.
-  }
-
-  signed_by      d.challenger
-  authorized_by  deployment.dispute_policy d.challenger
-
-  pre := fun _s => True
-
-  impl := do
-    -- All four dispute-pipeline action ctors compile to a no-op at
-    -- the kernel level; the dispute's effects are observed via the
-    -- `disputeStatus` log walk and the `applyVerdict` flow.
-    freeze_resource 0    -- marker no-op (matches the existing
-                         -- `Action.dispute` toTransition arm in
-                         -- `Authority/Action.lean`)
-
-  satisfies := [
-    conservative,
-    monotonic,
-    local             [{}],
-    freeze_preserving [*],
-    nonce_advances    [d.challenger],
-    registry_preserving
-  ]
-
-  events := do
-    -- The actual `Event.disputeFiled` (Events/Types.lean line 108)
-    -- carries the challenger plus the *primary* impugned log
-    -- index extracted from the claim variant; matches
-    -- `Events/Extract.lean` lines 152–164.
-    let targetIdx := match d.claim with
-                     | .preconditionFalse i      => i
-                     | .signatureInvalid i       => i
-                     | .nonceMismatch i          => i
-                     | .oracleMisreported i _    => i
-                     | .doubleApply i _          => i
-    emit disputeFiled d.challenger targetIdx
-```
-
-This example shows how the four §8.4 dispute-pipeline action
-constructors (`dispute`, `disputeWithdraw`, `verdict`, `rollback`)
-are uniformly representable: each is a kernel-level no-op whose
-*observable effect* is mediated by the dispute-pipeline modules
-(`Disputes/Filing.lean`, `Disputes/Verdict.lean`, etc.).  Lex's
-`signed_by` / `authorized_by` discipline applies uniformly.
+This example re-expressed the L2 dispute actions, which are deleted;
+their registry lines stay as tombstones (§4.4).
 
 ### 15.5. A speculative deployment-private law: `staking_lock`
 

@@ -17,6 +17,7 @@ theorems.
 -/
 
 import LegalKernel.Test.Framework
+import LegalKernel.Test.RetiredTags
 import LegalKernel.Encoding.Action
 
 namespace LegalKernel.Test.Encoding
@@ -644,21 +645,6 @@ below to be extended in the same change.  The table is spelled by hand
 rather than read back from `Action.tag`, so it doubles as a
 non-circular pin catching a renumbering of either side. -/
 
-/-- A minimal `Dispute` for the nested `.dispute` sample. -/
-def sampleDispute : Disputes.Dispute :=
-  { challenger := 3
-  , claim      := .preconditionFalse 7
-  , evidence   := ByteArray.empty
-  , nonce      := 1
-  , sig        := ByteArray.empty }
-
-/-- A minimal `Verdict` for the nested `.verdict` sample. -/
-def sampleVerdict : Disputes.Verdict :=
-  { disputeId  := 7
-  , outcome    := .upheld
-  , rationale  := ByteArray.empty
-  , signatures := [] }
-
 /-- One representative action per frozen constructor, in tag order. -/
 def sampleActions : List Action :=
   [ .transfer 1 2 3 100
@@ -669,23 +655,17 @@ def sampleActions : List Action :=
   , .reward 1 2 100
   , .distributeOthers 1 2 50
   , .proportionalDilute 1 2 100
-  , .dispute sampleDispute
-  , .disputeWithdraw 9
-  , .verdict sampleVerdict
-  , .rollback 11
   , .registerIdentity 7 (ByteArray.mk #[0x01, 0x02, 0x03])
   , .deposit 1 2 100 42
   , .withdraw 1 2 100 sampleAddr
   , .declareLocalPolicy { clauses := [] }
   , .revokeLocalPolicy
-  , .faultProofChallenge (ByteArray.mk #[0xAA]) 1 2 (ByteArray.mk #[0xBB])
-  , .faultProofResolution (ByteArray.mk #[0xCC]) 1 2 3
   , .depositWithFee 1 10 99 50 50 200 42 20
   , .topUpActionBudget 1 2 3 4
   , .topUpActionBudgetFor 20 1 2 3 4
   , .claimBudgetRefund 0 89 1000 1
-  -- Tag 23 (`ammSwap`) is RETIRED — no sample; `retiredTag23Refused`
-  -- below pins the decoder's refusal instead.
+  -- The retired tags have no sample; `retiredTagsRefused` below pins
+  -- the decoder's refusal instead.
   , .reclaimAmmReserves 0 5000 77 88
   , .reserveSwap 0 1 9 1000 990 3 ]
 
@@ -700,17 +680,11 @@ def requiredActionTag : Action → Nat
   | .reward               .. =>  5
   | .distributeOthers     .. =>  6
   | .proportionalDilute   .. =>  7
-  | .dispute              .. =>  8
-  | .disputeWithdraw      .. =>  9
-  | .verdict              .. => 10
-  | .rollback             .. => 11
   | .registerIdentity     .. => 12
   | .deposit              .. => 13
   | .withdraw             .. => 14
   | .declareLocalPolicy   .. => 15
   | .revokeLocalPolicy       => 16
-  | .faultProofChallenge  .. => 17
-  | .faultProofResolution .. => 18
   | .depositWithFee       .. => 19
   | .topUpActionBudget    .. => 20
   | .topUpActionBudgetFor .. => 21
@@ -720,15 +694,14 @@ def requiredActionTag : Action → Nat
   | .reserveSwap          .. => 25
 
 /-- The sweep covers exactly the 25 LIVE frozen tags — 0..25 minus the
-    retired 23 — one action per tag, and `Action.tag` agrees with the
+    retired ones — one action per tag, and `Action.tag` agrees with the
     hand-spelled table. -/
 def actionSweepCoversAllTags : TestCase := {
-  name := "Action sweep covers the live tags 0..25 \\ {23}"
+  name := "Action sweep covers the live tags"
   body := do
     let tags := sampleActions.map Action.tag
-    assertEq (25 : Nat) tags.length "sample count"
-    assertEq ((List.range 26).filter (· ≠ 23)) tags
-      "sample tags are 0..25 minus the retired 23, in order"
+    assertEq liveActionTags tags
+      "sample tags are 0..25 minus the retired ones, in order"
     for a in sampleActions do
       assertEq (requiredActionTag a) (Action.tag a)
         s!"Action.tag agrees with requiredActionTag for tag {requiredActionTag a}"
@@ -736,7 +709,7 @@ def actionSweepCoversAllTags : TestCase := {
 
 /-- Every frozen constructor round-trips encode→decode. -/
 def actionSweepRoundtrips : TestCase := {
-  name := "Action codec round-trips all 25 live constructors"
+  name := "Action codec round-trips every live constructor"
   body := do
     for a in sampleActions do
       let bytes := Encodable.encode (T := Action) a
@@ -748,25 +721,23 @@ def actionSweepRoundtrips : TestCase := {
         throw <| IO.userError s!"action {Action.tag a} decode failed: {repr e}"
 }
 
-/-- **Negative control: the RETIRED tag 23 is refused.**  The excised
-    `ammSwap` L1-mirror's index must behave exactly like a
-    never-assigned tag — a stream leading with 23 fails to decode, so
-    the hole cannot be silently reused or replayed. -/
-def retiredTag23Refused : TestCase := {
-  name := "retired action tag 23 is refused by the decoder"
+/-- **Negative control: a retired tag is refused**, exactly like one
+    that was never assigned, so a log frame carrying it cannot replay. -/
+def retiredTagsRefused : TestCase := {
+  name := "retired action tags are refused by the decoder"
   body := do
-    let bytes := Encodable.encode (T := Nat) 23
-    match Action.decode bytes with
-    | .ok (a, _) =>
-      throw <| IO.userError
-        s!"retired tag 23 decoded to constructor tag {Action.tag a}"
-    | .error _ => pure ()
+    for t in retiredActionTags do
+      -- Zero fields behind the tag, enough for any old layout.
+      let bytes := Encodable.encode (T := Nat) t ++ List.replicate 64 0
+      match Action.decode bytes with
+      | .error (.invalidConstructorIndex n) => assertEq t n "retired tag value"
+      | other => throw <| IO.userError s!"tag {t}: expected a refusal, got {repr other}"
 }
 
 /-- Workstream Phase-4 `Action` codec test cases, including the
     per-constructor completeness oracle. -/
 def tests : List TestCase :=
-  [actionSweepCoversAllTags, actionSweepRoundtrips, retiredTag23Refused,
+  [actionSweepCoversAllTags, actionSweepRoundtrips, retiredTagsRefused,
    transferRT, mintRT, burnRT, freezeRT, replaceKeyRT, rewardRT,
    distributeOthersRT, proportionalDiluteRT, registerIdentityRT,
    registerIdentityVsReplaceKeyBytes, transferVsMintBytes,

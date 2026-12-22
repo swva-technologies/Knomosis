@@ -279,12 +279,6 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
             out.extend_from_slice(&encode_u64(*excluded));
             out.extend_from_slice(&encode_amount(*total_reward));
         }
-        Action::DisputeWithdraw { idx } => {
-            out.extend_from_slice(&encode_u64(*idx));
-        }
-        Action::Rollback { target_idx } => {
-            out.extend_from_slice(&encode_u64(*target_idx));
-        }
         Action::RegisterIdentity { actor, pk } => {
             out.extend_from_slice(&encode_u64(*actor));
             out.extend_from_slice(&encode_byte_string(pk.as_bytes())?);
@@ -316,31 +310,6 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
         }
         Action::RevokeLocalPolicy => {
             // No fields after the tag.
-        }
-        Action::FaultProofChallenge {
-            binding_hash,
-            disputed_start_idx,
-            disputed_end_idx,
-            challenger_commit,
-        } => {
-            out.extend_from_slice(&encode_byte_string(binding_hash)?);
-            out.extend_from_slice(&encode_u64(*disputed_start_idx));
-            out.extend_from_slice(&encode_u64(*disputed_end_idx));
-            out.extend_from_slice(&encode_byte_string(challenger_commit)?);
-        }
-        Action::FaultProofResolution {
-            binding_hash,
-            game_id,
-            winner,
-            revert_from_idx,
-        } => {
-            out.extend_from_slice(&encode_byte_string(binding_hash)?);
-            out.extend_from_slice(
-                &encode_u128_checked(*game_id)
-                    .ok_or(EncodeError::FieldExceedsBound { value: *game_id })?,
-            );
-            out.extend_from_slice(&encode_u64(*winner));
-            out.extend_from_slice(&encode_u64(*revert_from_idx));
         }
         Action::DepositWithFee {
             r,
@@ -417,8 +386,6 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
             out.extend_from_slice(&encode_amount(*wei_per_budget_unit));
             out.extend_from_slice(&encode_u64(*pool_actor));
         }
-        // Tag 23 (the retired L1-AMM ammSwap mirror) is a permanent
-        // hole — no encoder arm exists, matching the Lean encoder.
         Action::ReclaimAmmReserves {
             r,
             amount,

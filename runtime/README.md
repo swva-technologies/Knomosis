@@ -513,7 +513,7 @@ Several Knomosis primitives are implemented in both Lean and Rust:
   * **ECDSA verification** — Lean's `Authority.Crypto.Verify`
     opaque plus the Rust adaptor (`knomosis-verify-secp256k1`,
     RH-A.1).
-  * **CBE encoding of `Action` / `Verdict`** — Lean's
+  * **CBE encoding of `Action`** — Lean's
     `LegalKernel/Encoding/*.lean` plus the Rust host's CBE consumer
     (`knomosis-host`, RH-C; `knomosis-l1-ingest`, RH-B).
   * **Event encoding** — Lean's `Encodable Event`

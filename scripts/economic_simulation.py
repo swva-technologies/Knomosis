@@ -9,11 +9,11 @@
 """
 Knomosis economic / incentive simulation (Workstream P2).
 
-Turns the *qualitative* incentive conditions IC-1 … IC-6 of
+Turns the *qualitative* incentive conditions IC-1 to IC-3 and IC-6 of
 `docs/economic_incentive_analysis.md` into a *quantitative* harness:
-it models the fault-proof game, the dispute-staking pipeline, and the
-gas-pool reimbursement numerically, sweeps the deployment-immutable
-parameters (challenge bond, gas price, trace depth, stake, drain cap),
+it models the fault-proof game and the gas-pool reimbursement
+numerically, sweeps the deployment-immutable
+parameters (challenge bond, gas price, trace depth, drain cap),
 and prints the incentive-compatible envelope as markdown tables.
 
 This is the "calibration tool / simulation harness" E-1 asks for and
@@ -149,22 +149,6 @@ def min_incentive_compatible_bond(
 
 
 # --------------------------------------------------------------------------
-# Dispute staking (IC-4 honest filing +EV, IC-5 false filing deterred)
-# --------------------------------------------------------------------------
-
-def min_anti_spam_stake(
-    attacker_gain_eth: float, adjudicator_cost_eth: float, p_inconclusive: float
-) -> float:
-    """IC-5: the stake forfeited on a rejected/inconclusive verdict must
-    exceed the attacker's expected spurious gain plus the adjudicator's
-    processing cost, discounted by the probability the attack reaches an
-    inconclusive (stake-forfeiting) verdict."""
-    if p_inconclusive <= 0.0:
-        return float("inf")
-    return (attacker_gain_eth + adjudicator_cost_eth) / p_inconclusive
-
-
-# --------------------------------------------------------------------------
 # Gas pool reimbursement (IC-6: v1 honour-system vs v2 receipt-verified)
 # --------------------------------------------------------------------------
 
@@ -215,8 +199,6 @@ def simulate_pool(
 # merely that the model agrees with itself.
 MAX_DEPLOYABLE_BOND_ETH = 5.0      # a bond above this is not postable in practice
 MIN_DETERRENCE_FRACTION = 0.25     # a frivolous challenger must lose >= 25% of its bond
-MAX_DEPLOYABLE_STAKE_ETH = 50.0    # a dispute stake above this closes the pipeline
-MIN_STAKE_MULTIPLE = 1.5           # the stake must exceed the attacker gain by 1.5x
 
 GAS_PRICES = [5.0, 20.0, 50.0, 100.0]      # gwei
 TRACE_DEPTHS = [256, 4_096, 65_536, 1_048_576]
@@ -329,53 +311,9 @@ def section_fault_proof() -> bool:
     return ok
 
 
-def section_staking() -> bool:
-    ok = True
-    print("## 3. Dispute staking (IC-4 / IC-5)\n")
-    print("Min anti-spam `stakeAmount` (ETH) = "
-          "`(attacker_gain + adjudicator_cost) / P(inconclusive)`:\n")
-    print("| attacker gain | adjudicator cost | P(inconclusive) | min stake |")
-    print("|---|---|---|---|")
-    scenarios = [
-        (0.05, 0.01, 0.10),
-        (0.5, 0.02, 0.10),
-        (0.5, 0.02, 0.50),
-        (2.0, 0.05, 0.25),
-    ]
-    for gain, adj, p in scenarios:
-        s = min_anti_spam_stake(gain, adj, p)
-        print(f"| {gain:g} ETH | {adj:g} ETH | {p:.2f} | {s:.3f} ETH (${usd(s):,.0f}) |")
-        # `min_anti_spam_stake` returns `(gain + adj) / p` with
-        # `0 < p <= 1` and `adj > 0`, so `s > gain` is arithmetically
-        # forced — asserting it checked nothing.  These do:
-        if not math.isfinite(s):
-            print("  !! IC-5 VIOLATION: no finite anti-spam stake")
-            ok = False
-            continue
-        # (1) DETERRENCE MULTIPLE.  Exceeding the gain by an epsilon is
-        # not a deterrent under any uncertainty in the gain estimate.
-        if s < MIN_STAKE_MULTIPLE * gain:
-            print(f"  !! IC-5 TOO THIN: stake {s:.3f} ETH is under "
-                  f"{MIN_STAKE_MULTIPLE}x the {gain:g} ETH attacker gain")
-            ok = False
-        # (2) USABILITY CEILING.  A stake nobody can post closes the
-        # dispute pipeline to honest challengers, which is a liveness
-        # failure dressed as a security parameter.
-        if s > MAX_DEPLOYABLE_STAKE_ETH:
-            print(f"  !! IC-5 UNDEPLOYABLE: stake {s:.3f} ETH exceeds the "
-                  f"{MAX_DEPLOYABLE_STAKE_ETH} ETH usability ceiling")
-            ok = False
-    print()
-    print("_Note: `stakeAmount = 0` disables staking (open filing); the "
-          "table is the floor for a value-bearing deployment._\n")
-    print(f"_IC-5 invariant (stake > attacker gain): "
-          f"{'HELD' if ok else 'VIOLATED'}._\n")
-    return ok
-
-
 def section_gas_pool() -> bool:
     ok = True
-    print("## 4. Gas-pool reimbursement (IC-6: v1 honour-system vs v2 receipt-verified)\n")
+    print("## 3. Gas-pool reimbursement (IC-6: v1 honour-system vs v2 receipt-verified)\n")
     print("Worst-case pool over-payment over a 30-epoch horizon, 4 claims/epoch, "
           "ETH-leg cap = 0.2 ETH, by the sequencer's real-spend fraction of the cap:\n")
     print("| real spend / cap | v1 worst (cap every claim) | v2 worst (min(cap,spend)) | "
@@ -404,7 +342,7 @@ def main() -> int:
     do_assert = "--no-assert" not in sys.argv[1:]
     print("# Knomosis — Quantitative Economic Simulation\n")
     print("> Generated by `scripts/economic_simulation.py`.  Companion to "
-          "`docs/economic_incentive_analysis.md` (turns IC-1…IC-6 into "
+          "`docs/economic_incentive_analysis.md` (turns its IC conditions into "
           "numbers + a swept envelope).  Figures are order-of-magnitude "
           "ENVELOPES, not a deployment's exact immutable parameters.\n")
     print(f"Cost model: open={GAS_OPEN_CHALLENGE:,} gas, "
@@ -412,13 +350,12 @@ def main() -> int:
           f"single-step verify={GAS_SINGLE_STEP_VERIFY:,} gas, "
           f"ETH=${ETH_USD:,.0f}, treasury skim={int(TREASURY_SKIM*100)}%.\n")
 
-    results = [section_fault_proof(), section_staking(), section_gas_pool()]
+    results = [section_fault_proof(), section_gas_pool()]
     all_ok = all(results)
 
     print("## Summary\n")
     print(f"- IC-1/IC-2 (fault-proof game): {'PASS' if results[0] else 'FAIL'}")
-    print(f"- IC-5 (dispute staking floor): {'PASS' if results[1] else 'FAIL'}")
-    print(f"- IC-6 (gas-pool v2 ≤ v1):      {'PASS' if results[2] else 'FAIL'}")
+    print(f"- IC-6 (gas-pool v2 ≤ v1):      {'PASS' if results[1] else 'FAIL'}")
     print()
 
     if do_assert and not all_ok:

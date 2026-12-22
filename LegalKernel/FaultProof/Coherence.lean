@@ -20,7 +20,6 @@ the cross-stack corpus checks the two byte for byte.
 This module is **not** part of the trusted computing base.
 -/
 
-import LegalKernel.Disputes.Evidence
 import LegalKernel.FaultProof.Cell
 import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.StepVariants
@@ -31,7 +30,6 @@ namespace LegalKernel
 namespace FaultProof
 
 open LegalKernel.Authority
-open LegalKernel.Disputes
 open LegalKernel.Runtime
 
 /-! ## `recomputeCommitment` -/

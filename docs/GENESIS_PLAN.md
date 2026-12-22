@@ -948,7 +948,7 @@ constructor index plus the field encodings (Section 8.8).  Because
 about which transition a given signed action denotes.
 
 `toTransition` is deliberately *not* injective: the metadata actions
-(disputes, verdicts, local-policy declarations, fault-proof records)
+(local-policy declarations and revocations)
 all denote the no-op `Laws.freezeResource 0`, and their effect lives
 in the extended state, not the balance map.  What distinguishes two
 actions on the wire, and so under a signature, is the encoding:
@@ -1723,220 +1723,22 @@ and by laws.
 
 ### 8.4 Dispute System
 
-**Gap.** When two parties disagree about the legality of a transition
-or the value of an oracle, the kernel has no formal mechanism for
-resolution.
+**Gap.** When two parties disagree about the legality of a transition,
+something other than the operator must decide.
 
-**Pre-requisite.** The Action layer (Section 4.13). Disputes refer to
-*actions* — first-order data — not to transitions, because disputes
-must be serializable, signable, and (re-)verifiable from logs.
+**Resolution.** L1 decides.  A batch commits to its actions and to the
+state root after them, anyone may challenge a root with a bond, and the
+contract settles the challenge by re-running one action of the batch
+from an authenticated pre-state (§15B).  Because the step is a pure
+function of the action and the state, there is nothing to adjudicate
+and no adjudicator to trust.
 
-#### 8.4.1 Dispute Anatomy
-
-A dispute names a specific *log entry* by index, plus a structured
-claim about why that entry was wrong:
-
-```lean
-abbrev LogIndex := Nat
-
-inductive DisputeClaim
-  /-- The action's compiled precondition was false at the time of
-      application (kernel violation by collusion). -/
-  | preconditionFalse  (idx : LogIndex)
-  /-- The signature on the action did not verify (kernel runtime
-      bug or registry corruption). -/
-  | signatureInvalid   (idx : LogIndex)
-  /-- The nonce was wrong (replay or skip). -/
-  | nonceMismatch      (idx : LogIndex)
-  /-- An oracle reported a value contradicted by external evidence
-      bound to the dispute. -/
-  | oracleMisreported  (idx : LogIndex) (evidence : ByteArray)
-  /-- The same nonce was applied twice (kernel runtime bug). -/
-  | doubleApply        (idx₁ idx₂ : LogIndex)
-  deriving Repr, DecidableEq
-
-structure Dispute where
-  challenger : ActorId
-  claim      : DisputeClaim
-  /-- Optional supporting bytes (oracle counter-evidence, signature
-      counterexamples, etc). The dispute pipeline interprets this per
-      claim variant. -/
-  evidence   : ByteArray
-  nonce      : Nonce
-  sig        : Signature
-  deriving Repr
-```
-
-A `Dispute` is itself a `SignedAction` in the system: there is an
-`Action.dispute (d : Dispute)` constructor, and the same authority and
-nonce machinery applies.
-
-#### 8.4.2 The Dispute Pipeline
-
-The dispute pipeline is a deterministic state machine over four
-stages. Each stage is an opportunity to reject early and is implemented
-as a separate function:
-
-```
-filed  -->  evidence_checked  -->  verdict_proposed  -->  verdict_applied
-   \             |                       |                      |
-    \--reject--+ +---reject---+         +--reject--+           (final)
-       (malformed) (insufficient)        (denied)
-```
-
-**Stage 1 — Filing (`fileDispute`).** Validate that the dispute is
-itself a syntactically well-formed `SignedAction`, that the challenger
-is registered, and that `idx` references an existing log entry. No
-evidence reasoning yet.
-
-```lean
-inductive FilingError
-  | malformedAction
-  | unknownChallenger
-  | indexOutOfRange (idx : LogIndex) (logLen : Nat)
-  | duplicateDispute (priorIdx : LogIndex)
-
-def fileDispute
-    (P : AuthorityPolicy) (es : ExtendedState) (log : Log)
-    (d : Dispute) :
-    Except FilingError DisputeRecord := ...
-```
-
-**Stage 2 — Evidence Check (`checkEvidence`).** For each `DisputeClaim`
-variant, run the corresponding verifier:
-
-| Variant              | Verifier obligation                                                 |
-|----------------------|---------------------------------------------------------------------|
-| `preconditionFalse`  | Replay log up to `idx`, recompute pre-state $s_{idx-1}$, evaluate `(Action.toTransition log[idx].action log[idx].signer).pre s_{idx-1}`; the dispute holds iff this is `false`. |
-| `signatureInvalid`   | Re-run `Verify` against the registered key for `log[idx].signer` at the time of filing. Holds iff `Verify` returns `false`. |
-| `nonceMismatch`      | Recompute `expectsNonce es_{idx-1} log[idx].signer`; compare to `log[idx].nonce`. Holds iff they differ. |
-| `oracleMisreported`  | Run a per-oracle, per-feed evidence verifier (deployment-supplied). Holds iff the verifier accepts the counter-evidence. |
-| `doubleApply`        | Verify `log[idx₁].nonce = log[idx₂].nonce`, both signed by the same actor, with `idx₁ ≠ idx₂`. |
-
-Each verifier is *pure* (no I/O, no clocks): given the log and the
-evidence, the answer is reproducible. This is essential for
-determinism — different adjudicators must reach the same verdict.
-
-```lean
-inductive EvidenceVerdict
-  | upheld
-  | rejected
-  | inconclusive   -- e.g. evidence parses but does not establish the claim
-
-def checkEvidence
-    (P : AuthorityPolicy) (log : Log)
-    (rec : DisputeRecord) :
-    EvidenceVerdict := ...
-```
-
-**Stage 3 — Verdict Proposal (`proposeVerdict`).** A designated
-adjudicator (or quorum, if the policy specifies a multi-sig) signs an
-`Action.verdict (idx, v)` action that records the verdict. The
-adjudicator's signature is the trust root for the rollback that
-follows.
-
-```lean
-structure Verdict where
-  disputeId  : LogIndex   -- pointer to the dispute log entry
-  outcome    : EvidenceVerdict
-  rationale  : ByteArray  -- free-form, e.g. canonical evidence summary
-  signatures : List (ActorId × Signature)
-  -- with propositional invariant Verdict.canonical:
-  --   signatures.Pairwise (fun p q => p.fst < q.fst)
-```
-
-**Audit-3.5 amendment.**  The earlier `signers : List ActorId` /
-`sigs : List Signature` parallel-list shape is replaced by a
-single `signatures : List (ActorId × Signature)` field plus a
-`Verdict.canonical` propositional invariant requiring the
-signatures list to be strictly ascending by `ActorId`.  This
-makes structural the three invariants that the parallel-list
-shape required value-level enforcement of:
-
-  * **Per-signer uniqueness.**  Strict-less-than sort ⇒ no
-    duplicate ActorIds, eliminating the trivial-quorum-forgery
-    bug class structurally for canonical verdicts.  The audit-1
-    `countVerifiedSignatures` per-signer dedup becomes
-    defense-in-depth (handles non-canonical inputs); for
-    canonical verdicts the dedup is a no-op.
-  * **Length agreement.**  No separate `signers` and `sigs`
-    lists means no possibility of unequal lengths or
-    sig[i]-doesn't-match-signer[i] confusions.
-  * **Canonical encoding.**  The encoder unzips `signatures`
-    into the parallel-list view `(signers, sigs)` (preserving
-    the pre-Audit-3.5 wire format byte-for-byte); the decoder
-    enforces canonicality on the input bytes via
-    `actorsStrictlyAscending` (decidable Bool check) and rejects
-    unsorted / duplicate-key inputs as `nonCanonical`.  Round-
-    trip is provable unconditionally on canonical inputs via
-    Lean core's `List.zip_unzip` identity — no missing Std lemma
-    is needed (an earlier TreeMap-based design was abandoned
-    because Lean core's `Std.Data.TreeMap.Lemmas` does not ship
-    a `(ofList compare m.toList).toList = m.toList` lemma).
-
-The wire format is unchanged.  Pre-Audit-3.5 verdicts whose
-serialised `signers` list is strictly ascending (the typical
-case for honest senders) continue to decode under the
-post-amendment binary.  Pre-Audit-3.5 verdicts with non-
-canonical orderings now decode to `.error nonCanonical`.
-
-The parallel `signers` / `sigs` views are not kept: callers read
-`signatures` directly.
-
-**Stage 4 — Verdict Application (`applyVerdict`).** If the verdict is
-`upheld`, the kernel applies a *rollback transition* whose effect is
-"undo the application of `log[idx]` and any dependent application
-since". Because the kernel is deterministic, the rollback target state
-is the unique replay of `log[0..idx-1]` over the genesis state.
-
-The rollback is itself a `SignedAction` in the log; it is therefore
-auditable, disputable, and replay-able like any other action. The
-kernel does not "delete" history; it appends a forward action that
-restores a prior state.
-
-```lean
-def applyVerdict
-    (P : AuthorityPolicy) (es : ExtendedState) (log : Log)
-    (v : Verdict) :
-    Except VerdictError ExtendedState := ...
-```
-
-#### 8.4.3 Determinism, Liveness, and Trust
-
-- **Determinism.** Stages 1–2 are pure functions of `(P, es, log,
-  evidence)`. Two adjudicators presented with the same inputs reach the
-  same `EvidenceVerdict`. This is what allows multiple-adjudicator
-  quorums to be safe (they cannot disagree on facts; they can only
-  disagree on which actions to sign).
-- **Liveness.** Liveness is *not* a kernel property. The deployment
-  chooses whether disputes have a deadline (after which the action is
-  considered final), and whether un-adjudicated disputes block
-  dependent actions. The kernel exposes the primitives:
-  `Action.disputeFile`, `Action.disputeWithdraw`, `Action.verdict`.
-- **Trust.** The adjudicator(s) are trusted *only* to sign the verdict
-  produced by the deterministic pipeline. They are *not* trusted to
-  evaluate evidence: the pipeline is observable to all parties, who
-  can reproduce verdicts independently. An adjudicator who signs a
-  verdict at odds with the pipeline is themselves disputable via
-  `signatureInvalid` or `preconditionFalse` against the verdict
-  action.
-
-#### 8.4.4 Failure Cases and Handling
-
-| Failure                                                | Handling                                          |
-|--------------------------------------------------------|--------------------------------------------------|
-| Dispute filed against a non-existent log index         | Stage 1 rejects; no state change.                |
-| Dispute by an unregistered challenger                  | Stage 1 rejects.                                 |
-| Insufficient evidence (`inconclusive`)                 | Stage 2 marks as such; deployment chooses to retry, escalate, or close. |
-| Verdict signed by fewer than quorum-many adjudicators  | Stage 3 rejects.                                 |
-| Verdict whose pipeline output is `rejected`            | Stage 4 records the rejection, no rollback.      |
-| Verdict whose pipeline output is `upheld`              | Stage 4 applies rollback; new top of log.        |
-| Replay of a previously upheld dispute                  | Stage 1 rejects via `duplicateDispute`.          |
-
-Each failure mode is a separate Lean `inductive` constructor, so
-diagnostics are unambiguous.
-
-**Roadmap.** Phase 6, decomposed into WU 6.1 – WU 6.12 (Section 12).
+No dispute is recorded on L2.  Until amendment 1.42 the kernel also had
+an adjudicated pipeline: an actor filed a dispute as a signed action, a
+quorum signed a verdict, and an upheld verdict rolled the state back
+through a further action.  It is deleted, with its action kinds 8 to 11
+(`dispute`, `disputeWithdraw`, `verdict`, `rollback`) and event tags 5
+to 7.  The indices are permanent holes.
 
 ### 8.5 Time, Nonces, and Replay Protection
 
@@ -2162,7 +1964,7 @@ and the log index alone (`LegalKernel/Runtime/Step.lean`).
 ### 8.8 Canonical Encoding
 
 **Gap.** Sections 8.2, 8.4, 8.5 require canonical byte encodings of
-`Action`, `SignedAction`, `Dispute`, `Verdict`, and `State`. The
+`Action`, `SignedAction` and `State`. The
 encoding scheme determines what `Verify` sees, what hashes are
 published, and what auditors compare. There is exactly one chance to
 get this right; ambiguity here is an authority bypass.
@@ -2221,12 +2023,6 @@ Action        -> CBOR array [ tag : uint , fields... ]
 
 SignedAction  -> CBOR map { 0: action, 1: signer, 2: nonce, 3: sig }
                  with map keys sorted ascending.
-
-Dispute       -> CBOR map { 0: challenger, 1: claim, 2: evidence,
-                            3: nonce, 4: sig }
-
-Verdict       -> CBOR map { 0: disputeId, 1: outcome, 2: rationale,
-                            3: signers, 4: sigs }
 
 State         -> CBOR map { 0: balances }
                  where `balances` is an ordered map (CBOR map with keys
@@ -2301,9 +2097,9 @@ The `deployment_id` is the `GenesisHash` of the deployment. A
 signature valid for deployment $D_1$ does not verify against deployment
 $D_2$ because their genesis hashes differ.
 
-Verdicts and disputes use their own domain strings
-(`"legalkernel/v1/verdict"`, `"legalkernel/v1/dispute"`) so that no
-signature collision is possible across the action types.
+Every other signed payload uses its own domain string (a snapshot
+attestation starts with `"legalkernel/v1/attested-snapshot"`), so no
+signature can be read as one over another type.
 
 **Audit-3.4 amendment.**  The kernel-level `Admissible` predicate
 (§8.2) MUST consume the deployment-bound `signingInput` rather than
@@ -2396,8 +2192,6 @@ inductive Event
   | identityRegistered (a : ActorId) (key : PublicKey)
   | identityRevoked  (a : ActorId)
   | timeRecorded     (t : Nat)
-  | disputeFiled     (d : Dispute)
-  | verdictApplied   (v : Verdict)
   -- Per-deployment events extend this set via an `extra : ByteArray`
   -- carrier or a dedicated subtype.
   deriving Repr
@@ -3565,7 +3359,7 @@ round-trip and injectivity proofs; a thin DSL for declaring laws.
 | 4.1 | `Encodable` typeclass + CBOR primitive encoders                | 1.0 | 0.2       |
 | 4.2 | `Encodable` for `ActorId/ResourceId/Amount/Nonce`              | 0.5 | 4.1       |
 | 4.3 | `Encodable` for `Action` (constructor-index encoding)          | 1.0 | 4.2, 3.1  |
-| 4.4 | `Encodable` for `SignedAction`, `Dispute`, `Verdict`           | 1.0 | 4.3       |
+| 4.4 | `Encodable` for `SignedAction`                                 | 1.0 | 4.3       |
 | 4.5 | `Encodable` for `State`, `ExtendedState`                       | 1.0 | 4.2       |
 | 4.6 | `decode_encode_roundtrip` (per-type)                           | 1.5 | 4.5       |
 | 4.7 | `encode_injective` (per-type, follows from roundtrip)          | 0.5 | 4.6       |
@@ -3589,7 +3383,7 @@ round-trip and injectivity proofs; a thin DSL for declaring laws.
   CBOR byte string.
 
 **WU 4.4 — Composite encodings.**
-- `SignedAction`, `Dispute`, `Verdict` encode as sorted-key CBOR maps.
+- `SignedAction` encodes as a sorted-key CBOR map.
 - Acceptance: spot-checked against test vectors; deterministic.
 
 **WU 4.5 — `State` encoding.**
@@ -3728,12 +3522,6 @@ Implementation deviations from the §8.8 sketch (documented):
   introducing a typeclass that would have to be retro-fitted to
   every existing `Encodable` instance to recover the `LawfulEncodable
   α → LawfulEncodable (List α)` chain.
-* **`Dispute`/`Verdict` encodings deferred to Phase 6.**  The
-  Genesis Plan §8.8.3 also lists `Dispute` / `Verdict` map
-  encodings, but those types are Phase 6 deliverables.  Phase 4
-  ships only the `SignedAction` encoding; the corresponding
-  `Encodable Dispute` / `Encodable Verdict` instances will be added
-  alongside the dispute-system landing in Phase 6.
 * **`signInput` returns the bytes that would be hashed**, not the
   hash itself.  The Genesis Plan §8.8.5 specifies `BLAKE3(...)`
   for the actual sign-input.  Phase 4 returns the raw bytes; the
@@ -3940,8 +3728,7 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
   separate process that reproduces the runtime's state hash
   byte-for-byte by replaying the same log.  10 test cases.
 - WU 5.6: `LegalKernel/Events/{Types, Extract}.lean` ship the
-  five-constructor `Event` inductive (per §8.9.2 — Phase 6 will
-  append `disputeFiled` / `verdictApplied`) and the deterministic
+  five-constructor `Event` inductive (per §8.9.2) and the deterministic
   `extractEvents : (preState, postState, signedAction) → List
   Event` function (per-action event-emission rules documented in
   the file's coverage map).  17 combined test cases.
@@ -4032,433 +3819,14 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
 
 ### Phase 6: Disputes and Adjudication
 
-Goal: the §8.4 four-stage pipeline implemented and tested
-end-to-end, including rollbacks recorded as authorised actions.
-
-| WU  | Title                                                          | Est | Depends on |
-|-----|----------------------------------------------------------------|-----|-----------|
-| 6.1 | `DisputeClaim`, `Dispute`, `Verdict` types + encoding          | 1.0 | 4.4       |
-| 6.2 | `Action.dispute`, `Action.verdict` constructors                | 0.5 | 6.1, 3.1  |
-| 6.3 | `fileDispute` (Stage 1)                                        | 0.5 | 6.2       |
-| 6.4 | `checkEvidence` for `preconditionFalse`                        | 1.0 | 6.3       |
-| 6.5 | `checkEvidence` for `signatureInvalid`                         | 0.5 | 6.3       |
-| 6.6 | `checkEvidence` for `nonceMismatch`                            | 0.5 | 6.3       |
-| 6.7 | `checkEvidence` for `oracleMisreported` (per-oracle plug-in)   | 1.0 | 6.3       |
-| 6.8 | `checkEvidence` for `doubleApply`                              | 0.5 | 6.3       |
-| 6.9 | `proposeVerdict` (Stage 3) with quorum support                 | 1.0 | 6.4–6.8   |
-| 6.10| `applyVerdict` (Stage 4) with rollback                         | 1.5 | 6.9, 5.5  |
-| 6.11| `disputeWithdraw` action + idempotency                         | 0.5 | 6.3       |
-| 6.12| End-to-end test: planted illegal tx → dispute → rollback       | 1.0 | 6.10      |
-
-Each `checkEvidence` work unit is independent and can be parallelised
-after WU 6.3. WU 6.10 depends on the replay tool from Phase 5
-because rollback computes the target state via replay.
-
-**WU 6.1 — Dispute types + encoding.**
-- Acceptance: encodings round-trip; injectivity proved.
-
-**WU 6.4 — Precondition-false check.**
-- Replays the log up to `idx-1` (using WU 5.5), recomputes the
-  precondition, returns `upheld` iff false.
-- Acceptance: planted-illegal-tx test returns `upheld`; legitimate
-  txs return `rejected`.
-
-**WU 6.10 — Verdict application + rollback.**
-- An upheld verdict produces an `Action.rollback (idx)` action; its
-  `apply_impl` is "replay log[0..idx-1]"; its precondition is
-  "verdict v is upheld and signed by quorum".
-- Acceptance: rollback recorded as a forward action; replay of the
-  full log (including the rollback) produces the rolled-back state.
-
-**WU 6.12 — End-to-end test.**
-- Plant an illegal tx (e.g. by bypassing the runtime check for the
-  test); file dispute; check evidence (returns `upheld`); propose
-  verdict (signed by adjudicator); apply verdict (rollback).
-- Acceptance: final state matches the state immediately before the
-  planted tx.
-
-**Phase 6 dependency graph.**
-
-```
-4.4  →  6.1  →  6.2  →  6.3  →  6.4  →  6.9  →  6.10  →  6.12
-                         \      \      \              /
-                          \      →  6.5 →             /
-                           \      →  6.6 →             /
-                            \     →  6.7  →           /
-                             \    →  6.8  →           /
-                              \                       /
-                               →  6.11  →            /
-5.5  → → → → → → → → → → → → → → → → → → → → → → → ↗
-```
-
-**Phase 6 exit criteria.** All five `checkEvidence` variants
-implemented; verdict application produces correct rollback; end-to-end
-test green.
-
-**Phase 6 status.** Complete.
-
-- WU 6.1: `LegalKernel/Disputes/Types.lean` ships the first-order
-  data types (`LogIndex`, `DisputeClaim` with 5 variants,
-  `EvidenceVerdict` with 3 variants, `Dispute`, `Verdict`,
-  `DisputeStatus`, `DisputeRecord`, `OraclePolicy`, `FilingError`,
-  `VerdictError`).  `LegalKernel/Encoding/Disputes.lean` ships
-  canonical CBE byte encodings with per-type round-trip and
-  injectivity proofs (`disputeClaim_roundtrip`,
-  `evidenceVerdict_roundtrip`, `dispute_roundtrip`,
-  `verdict_roundtrip` and the corresponding `_encode_injective`
-  forms).  `Encoding/Encodable.lean` adds the parametric
-  `list_roundtrip_bounded` lemma + `ElemRoundtripIn` predicate to
-  support the bounded-element list round-trip the `Verdict` codec
-  needs.  17 test cases.
-- WU 6.2: `LegalKernel/Authority/Action.lean` extends the `Action`
-  inductive with four new constructors at frozen indices 8..11
-  (`dispute`, `disputeWithdraw`, `verdict`, `rollback`); all
-  compile to `Laws.freezeResource 0` (kernel-level no-ops).
-  `Encoding/Action.lean` extends `fieldsBounded`, `encode`,
-  `decode`, and `action_roundtrip` for the new constructors.
-  `Authority/SignedAction.lean`'s
-  `non_replaceKey_preserves_registry` extended with four new `rfl`
-  cases.  `Events/Types.lean` extends the `Event` inductive with
-  three new constructors at indices 5..7 (`disputeFiled`,
-  `disputeWithdrawn`, `verdictApplied`).  `Events/Extract.lean`
-  emits the appropriate dispute event for each of the new action
-  constructors.
-- WU 6.3: `LegalKernel/Disputes/Filing.lean` ships
-  `claimImpugnedIdx` / `claimSecondaryIdx` projections, log-scan
-  helpers (`disputeMatchesEntry`, `findPriorDisputeIdx`), and
-  `fileDispute` (Stage 1 with all four §8.4.4 acceptance checks).
-  Returns `DisputeRecord` with `status = open` on success.  16
-  test cases.
-- WU 6.4: `LegalKernel/Disputes/Evidence.lean` ships
-  `replayPrefix` (the admissibility-blind prefix replay,
-  `FaultProof.stepReplay`, which skips the chain, admissibility and
-  post-hash checks of `Runtime.Replay.replay`, since the dispute
-  pipeline must analyse logs whose runtime-time admissibility
-  cannot be re-established) plus `checkPreconditionFalse`
-  (replays log[0..idx-1], evaluates the kernel-level `pre` at the
-  recovered pre-state).
-- WU 6.5: `checkSignatureInvalid` re-runs `Verify` against the
-  current registered key for `log[idx].signer`.
-- WU 6.6: `checkNonceMismatch` recomputes `expectsNonce
-  es_{idx-1} log[idx].signer` and compares to `log[idx].nonce`.
-- WU 6.7: `checkOracleMisreported` delegates to the
-  deployment-supplied `OraclePolicy.verifier`.
-  `OraclePolicy.alwaysRejects` and `alwaysUpheld` ship as test
-  fixtures.  Pure pass-through.
-- WU 6.8: `checkDoubleApply` verifies `log[idx₁].nonce =
-  log[idx₂].nonce` and `signer₁ = signer₂` and `idx₁ ≠ idx₂`.
-  `checkEvidence` dispatcher routes to per-claim verifier.  16
-  combined test cases for WU 6.4 – 6.8.
-- WU 6.9: `LegalKernel/Disputes/Verdict.lean` ships `QuorumPolicy`
-  (with `singleton` / `empty` constructors), `verdictSigningInput`
-  (real CBE-encoded `(disputeId, outcome, rationale)` after the
-  post-Phase-6 security audit; originally shipped as a
-  `ByteArray.empty` placeholder),
-  `countVerifiedSignatures` (per-signer deduplicating after the
-  same audit; originally counted every `(signer, sig)` pair
-  separately, permitting trivial quorum forgery), and
-  `proposeVerdict` (Stage 3 with the four validation checks:
-  `unknownDispute`, `alreadyDecided`, `outcomeMismatch`,
-  `quorumNotMet`).
-- WU 6.10: `applyVerdict` (Stage 4) computes the rollback target
-  via `replayPrefix` for `upheld` outcomes; returns the current
-  state unchanged for `rejected` / `inconclusive`.  Surfaces
-  precise diagnostics (`unknownDispute`, `alreadyDecided`,
-  `replayFailed`).  Per-outcome no-change theorems and
-  determinism theorems for both `proposeVerdict` and
-  `applyVerdict`.  11 test cases for WU 6.9 – 6.10.
-- WU 6.11: `applyWithdraw` is the per-status idempotent function
-  (`open → withdrawn`, identity on `withdrawn` and `decided`).
-  `applyWithdraw_idempotent` theorem proven for every
-  `DisputeStatus` value.  `disputeStatus` walks the log forward,
-  applying `applyWithdraw` / `applyVerdictOutcome` at each
-  matching action.  Idempotency tests included in the 16-case
-  filing suite.
-- WU 6.12: `LegalKernel/Test/Disputes/EndToEnd.lean` ships the
-  full acceptance test: a 2-entry pre-dispute log
-  `[legitimate_transfer; planted_illegal_transfer]` is filed
-  against (returning `DisputeRecord` with `idx = 2`); the
-  3-entry full log is checked via `checkEvidence` (returns
-  `.upheld` because `transfer.pre` is false at the post-entry-0
-  state); a corresponding `.upheld` verdict is applied via
-  `applyVerdict`, returning the rolled-back state whose
-  `getBalance r a` queries match the state immediately before
-  the planted illegal transfer.  5 test cases.
-
-**Phase-6 deviations from §12 (documented).**
-
-- **Verdict signing input.**  Phase 6 originally shipped
-  `verdictSigningInput` as a `ByteArray.empty` placeholder
-  analogous to Phase-3's `signingInput`.  The post-Phase-6
-  security audit upgraded it to the real CBE encoding of
-  `(disputeId, outcome, rationale)` (the `signers` / `sigs`
-  fields are deliberately excluded — including them would
-  create a circular signature dependency).  Distinct verdicts
-  therefore produce distinct sign-input bytes, restoring
-  within-deployment replay protection at the Lean level.  A
-  future enhancement can prepend a `"legalkernel/v1/verdict"`
-  domain string + deploymentId for §8.8.5-style cross-deployment
-  protection; the `verifyChain` for Verdict-bearing log entries
-  continues to reuse the standard `LogEntry.hash` chain.
-- **`replayPrefix` admissibility-blindness.**  The Genesis Plan
-  §8.4.2 specifies "Replay log up to `idx`" without specifying
-  the admissibility / chain checks `Runtime.Replay.replay`
-  performs.  `FaultProof.stepReplay` deliberately bypasses
-  those checks: the dispute pipeline must analyse logs whose
-  runtime-time admissibility cannot be re-established (e.g.
-  because keys have rotated since application, or because we are
-  diagnosing whether the runtime should have rejected an entry
-  that it accepted).  It applies `stepFunction`, the step the fault
-  proof adjudicates, to each entry; the kernel part is `step_impl`,
-  a no-op if the precondition fails, matching the kernel's "no
-  silent illegality" property.  On a log the runtime wrote it
-  reaches the runtime's state
-  (`Runtime.stepReplay_runtimeFoldLogged`); replay-style chain checks
-  remain available via `Runtime.Replay.replay` for non-dispute
-  callers.
-
-### Phase 6 incentive-integration amendment (WUs 6.13 – 6.23)
-
-Per §16.6 amendment process: the Phase-6 incentive-integration
-amendment extends the dispute pipeline with positive-incentive
-mechanisms (rewards on upheld verdicts; adjudicator compensation;
-anti-fraud staking; semantic event observability) without
-introducing any new kernel laws or breaking any existing
-invariant.
-
-**Retired (2026-12-22).**  The dispute-reward helpers of WUs 6.15,
-6.16 and 6.21 to 6.23 (`Disputes/Rewards.lean`) are deleted.  They
-minted supply to pay challengers and adjudicators; disputes now settle
-in the L1 game, where loser bonds are burned and no party profits
-(remediation plan §3.1, "Dispute incentives"), and the `knomosis`
-binary refuses `reward` on every resource.  The rows below record what
-was built.
-
-| WU  | Title                                                                             | Est | Depends on |
-|-----|-----------------------------------------------------------------------------------|-----|-----------|
-| 6.13| `IsConservative` / `IsMonotonic` instances for dispute action constructors         | 0.5 | 6.2, R.3  |
-| 6.14| `disputableMonotonicLawSet` example deployment                                     | 1.0 | 6.13, R.2 |
-| 6.15| `DisputeRewardPolicy` (challenger + adjudicator atomic constructors)               | 1.5 | 6.10      |
-| 6.16| `applyVerdictWithRewards` composable wrapper                                       | 1.0 | 6.15      |
-| 6.17| End-to-end incentivized + staked dispute test                                      | 2.5 | 6.13–6.23 |
-| 6.18| Documentation updates (CLAUDE / GENESIS_PLAN / abi / extraction_notes)             | 1.0 | 6.13–6.17 |
-| 6.19| `StakingPolicy` (kernel-conservative anti-fraud)                                   | 3.0 | 6.3       |
-| 6.20| `Event.rewardIssued` constructor + `actionEvents` extension                        | 1.5 | 5.6       |
-| 6.21| Graduated-reward policy constructors (`byClaimVariant`, `proportional...`)         | 1.5 | 6.15      |
-| 6.22| Stake-weighted adjudicator rewards                                                 | 2.5 | 6.15, R.14|
-| 6.23| Cross-resource reward bundles (`disputeRewardActionsMulti`)                        | 0.75| 6.15      |
-
-**Phase-6-amendment status.** Complete.
-
-- WU 6.13: 4 `_compileTransition_eq_freezeResource_zero` rfl
-  lemmas + 8 typeclass instances (4 `IsConservative` + 4
-  `IsMonotonic`) + composite summary theorem.  Zero-axiom proofs
-  via `freezeResource_isConservative` / `freezeResource_isMonotonic`.
-- WU 6.14: `disputableMonotonicLawSet` (6-element representative
-  law list including `freezeResource 0` to cover all dispute
-  action constructors via `Action.toTransition`).  The
-  `isMonotonic` field is discharged via case-split + per-law
-  `inferInstance`.  Headline theorem
-  `disputable_monotonic_total_supply_nondecreasing` applies
-  `total_supply_globally_nondecreasing_via_law_set`.
-- WU 6.15: `DisputeRewardPolicy` structure + 4 atomic
-  constructors (`empty`, `flatChallengerReward`,
-  `flatAdjudicatorReward`, `union` with left-biased
-  fallthrough); `disputeRewardActions` emitter; 6 sanity
-  theorems (deterministic, emits-only-rewards, length-bound,
-  rejected-no-reward, upheld-emits, union-left-bias).
-- WU 6.16: `applyVerdictWithRewards` wrapper; 2 wrapper
-  theorems (deterministic, unknown-dispute).
-- WU 6.17: `Test/Disputes/IncentivizedEndToEnd.lean` with 19
-  test cases covering all 8 scenarios in the test plan.
-- WU 6.18: documentation updates across CLAUDE.md, GENESIS_PLAN.md,
-  abi.md, README.md, economic_invariants.md.
-- WU 6.19: `StakingPolicy` structure + `disabled` /
-  `canStake`; `StakedFilingError` (per design decision D2);
-  `stakeFilingActions` + `stakeResolutionActions` (per design
-  decision D1: rollback implicitly returns stake on upheld;
-  treasury transfer on rejected/inconclusive); `fileDisputeStaked`
-  wrapper.  All emissions are `Action.transfer`, never `burn`,
-  so kernel-level conservation holds.
-- WU 6.20: `Event.rewardIssued` constructor at frozen index 8
-  (Phase 5 ships 0..4; Phase 6 base ships 5..7; this amendment
-  appends 8).  Append-only — no existing index shifts.
-  `actionEvents` extended to emit BOTH `balanceChanged` (delta-
-  filtered) AND `rewardIssued` (always) for `Action.reward`.
-- WU 6.21: `claimImpugnedAmount` helper extracts the impugned
-  action's amount field (returns `none` for actions without one).
-  `byClaimVariant` provides per-claim-variant graduated reward.
-  `proportionalChallengerReward` scales the reward by the
-  impugned action's amount via `factor * amt / divisor` (Nat
-  floor).
-- WU 6.22: `stakeWeightedAdjudicatorRewards` distributes a
-  reward pool proportionally to each signer's balance at the
-  stake resource.  Includes the dust bound theorem
-  `_each_le_pool` (every emitted reward ≤ pool, via
-  `stake ≤ totalStake → pool * stake ≤ pool * totalStake →
-  div_le_div_right → mul_div_cancel`).  Edge cases: zero pool
-  → []; zero total stake → [].
-- WU 6.23: `disputeRewardActionsMulti` foldr-concatenates
-  per-policy emissions across a list of policies.  Theorems
-  cover concat-equality, empty-no-actions, emits-only-rewards
-  (induction), and length-bound (`policies.length * (1 +
-  signers.length)`).
-
-**Phase-6-amendment design decisions.**  Six critical design
-decisions resolved up-front to avoid implementation re-work:
-
-  * **D1**: Staking transfer happens at filing time; the
-    upheld-verdict rollback to `log[0..impugnedIdx-1]` implicitly
-    returns the stake (since the transfer was appended AFTER the
-    impugned action).  Rejected/inconclusive verdicts emit an
-    explicit forfeiture transfer.
-  * **D2**: `StakedFilingError` unified inductive (instead of
-    `Except (FilingError ⊕ StakingError)`).
-  * **D3**: `DisputeRewardPolicy.union` is left-biased
-    fallthrough via `Option.orElse`.  Multi-resource bundles use
-    `disputeRewardActionsMulti` (a separate combinator).
-  * **D4**: Stake-weighted dust bound proved at the per-element
-    level (`_each_le_pool`).
-  * **D5**: `Event.rewardIssued` at frozen index 8 (append-only).
-  * **D6**: `RewardBundle` exposed as `List
-    DisputeRewardPolicy` rather than a separate structure.
-
-### Phase 6 Option-C amendment (type-level Stage-3 enforcement)
-
-Per §16.6 amendment process: the Phase-6 Option-C amendment closes
-a defense-in-depth gap on Stage 4 (`applyVerdict`).  Before this
-amendment, `applyVerdict` carried no type-level proof that Stage 3
-had run; the "Stage 3 was called first" contract was enforced by
-documentation only.  A buggy or malicious caller could invoke
-`applyVerdict` directly with a forged `.upheld` verdict and the
-rollback would fire without quorum-signature validation.
-
-The amendment introduces a propositional witness
-`VerdictPassedStage3` and exposes a 3-tier API:
-
-  1. **`proposeAndApplyVerdict` (default-safe)** — chains
-     Stage 3 + Stage 4 atomically, constructing the witness
-     internally via `proposeVerdict_ok_returns_input`.
-  2. **`applyVerdict` (witness-bearing)** — type-safe Stage 4
-     for callers that have already validated the verdict.
-     Cannot be called without a `VerdictPassedStage3`
-     argument; auditors verify bypass-resistance locally at
-     each callsite.
-  3. **`applyVerdictUnchecked` (bypass — testing only)** —
-     preserves the pre-amendment behaviour for test paths
-     where the witness can't be constructed (e.g.
-     `unknownDispute` cases).  Production deployments MUST
-     NOT use this form.
-
-The amendment also includes a Layer-0 hardening: `checkOracleMisreported`
-now takes the log and returns `.inconclusive` on out-of-range
-indices, closing a gap that the strong-correctness proof
-otherwise couldn't discharge for the `oracleMisreported` claim.
-
-| WU  | Title                                                              | Est | Depends on |
-|-----|--------------------------------------------------------------------|-----|-----------|
-| C.0 | Layer 0: defensive `checkOracleMisreported` index check            | 1.3 | 6.7       |
-| C.1 | `proposeVerdict_ok_returns_input` bridge lemma                     | 0.6 | 6.9       |
-| C.2 | `VerdictPassedStage3` structure + 2 constructors                   | 0.4 | C.1       |
-| C.3 | Rename old `applyVerdict` to `applyVerdictUnchecked` (preserve API)| 0.7 | 6.10      |
-| C.4 | New witness-bearing `applyVerdict` + 11 correctness theorems       | 3.5 | C.2, C.3, C.0 |
-| C.5 | `proposeAndApplyVerdict` default-safe entry point                  | 2.0 | C.4       |
-| C.6 | Refactor reward wrappers (rename + new witness-bearing variants)   | 2.0 | C.5       |
-| C.7 | Test fixture builder helpers (`Test/Disputes/WitnessHelpers.lean`) | 0.7 | C.4       |
-| C.8 | API stability tests + value-level fixture tests in Verdict.lean    | 1.7 | C.4, C.5  |
-| C.9 | Parallel `proposeAndApplyVerdict` tests in EndToEnd.lean           | 1.1 | C.5       |
-| C.10| Parallel `proposeAndApply` tests in IncentivizedEndToEnd.lean      | 1.7 | C.6       |
-| C.11| Verdict.lean module docstring 3-tier API explanation               | 0.5 | C.5       |
-| C.12| CLAUDE.md properties table additions (#77 – #92)                   | 0.5 | C.4–C.6   |
-| C.13| GENESIS_PLAN.md amendment record (this section)                    | 0.4 | C.4–C.6   |
-| C.14| Test count update + final acceptance gates                         | 0.2 | C.10      |
-
-**Phase-6 Option-C amendment status.** Complete.
-
-- WU C.0: `checkOracleMisreported` signature extended with
-  `log : List LogEntry` parameter; returns `.inconclusive`
-  when `log[idx]? = none`.  Two new theorems
-  (`checkOracleMisreported_returns_oracle_verdict` updated to
-  the in-range form; `_inconclusive_on_out_of_range` is the new
-  defensive corollary).
-- WU C.1: `proposeVerdict_ok_returns_input` proven by walking
-  `proposeVerdict`'s 6-level match tree.  Discharges every
-  error branch via `absurd` + `simp`; the success branch
-  invokes `Except.ok.inj`.
-- WU C.2: `VerdictPassedStage3` is a single-field `Prop`
-  structure.  `of_proposeVerdict_ok` constructs from a literal
-  success equation; `of_proposeVerdict_ok_with_eq` bridges the
-  `proposeVerdict ... = .ok v'` form via WU C.1.
-- WU C.3: `applyVerdict` → `applyVerdictUnchecked` (preserves
-  body verbatim).  Four existing theorems renamed with
-  `_Unchecked` suffix; internal callers in `Disputes/Rewards.lean`
-  updated.  Existing tests rename function call sites.
-- WU C.4: New `applyVerdict` is `applyVerdictUnchecked` plus a
-  proof-irrelevant `_h : VerdictPassedStage3 ...` argument.
-  `applyVerdict_eq_unchecked` is `rfl`.  Three witness-extraction
-  theorems (`_log_in_range`, `_entry_is_dispute`,
-  `_dispute_open`) recover the per-branch facts of
-  `proposeVerdict`'s match tree from the witness.
-  `claimImpugnedIdx_in_range_when_upheld` is the load-bearing
-  helper (5-claim case-split) that bounds the impugned index.
-  `applyVerdict_under_witness_succeeds` is the strong-correctness
-  theorem: `∃ es, applyVerdict ... = .ok es`.  Three corollary
-  `_unreachable` theorems document the unreachability of each
-  error variant under the witness.
-- WU C.5: `proposeAndApplyVerdict` uses the
-  `match h_propose : ... with | .ok v' => ...` pattern-binding
-  form to extract the success equation, then constructs the
-  witness via `of_proposeVerdict_ok_with_eq` and calls the
-  witness-bearing `applyVerdict`.  Four properties:
-  `_eq_applyVerdict_when_proposed_ok`, `_proposeVerdict_error_path`,
-  `_deterministic`, `_unknown_dispute`.
-- WU C.6: `applyVerdictWithRewards{,Multi}` renamed to
-  `_Unchecked` variants.  New witness-bearing variants take a
-  `VerdictPassedStage3` argument.  Two
-  `proposeAndApplyVerdictWithRewards{,Multi}` default-safe
-  entry points added.  Six properties.
-- WU C.7: `LegalKernel/Test/Disputes/WitnessHelpers.lean`
-  exposes `mkWitnessByDecide` plus three sanity tests.
-  Documents D4 fixture discipline (qp = empty, no `Verify`-opaque
-  paths).
-- WU C.8: 15 API stability tests + 5 `proposeAndApplyVerdict`
-  tests added to `Test/Disputes/Verdict.lean`.
-- WU C.9: 3 parallel `proposeAndApplyVerdict` tests added to
-  `Test/Disputes/EndToEnd.lean`.
-- WU C.10: 3 parallel default-safe-entry tests added to
-  `Test/Disputes/IncentivizedEndToEnd.lean` (covering
-  `proposeAndApplyVerdict`,
-  `proposeAndApplyVerdictWithRewards`, and
-  `proposeAndApplyVerdictWithRewardsMulti`).
-- WU C.11: Verdict.lean module docstring rewritten to document
-  the 3-tier API.
-- WU C.12: CLAUDE.md properties table extended with rows 77–92
-  (16 new properties).
-- WU C.13: This GENESIS_PLAN.md section.
-- WU C.14: Test count grew 569 → 598 (29 new tests across
-  C.7, C.8, C.9, C.10).  All gates green: `lake build`,
-  `lake test`, `count_sorries`, `tcb_audit`.
-
-**Phase-6 Option-C amendment design decisions.**
-
-  * **OC.1**: Witness is a `Prop` structure with a single
-    equation field — proof-irrelevant, zero runtime cost.
-    `applyVerdict`'s body is `applyVerdictUnchecked` verbatim
-    modulo the witness arg; Lean's compiler erases the witness
-    at code-gen.
-  * **OC.2**: `_Unchecked` API is preserved (not removed) so
-    test paths exercising `unknownDispute` / `alreadyDecided`
-    branches remain functional.  The `_Unchecked` suffix is a
-    deliberate visual lint at every callsite.
-  * **OC.3**: `proposeAndApplyVerdict` is the default-safe entry
-    point.  Auditors should treat any direct `applyVerdict`
-    callsite as a deliberate choice (e.g. for callers with their
-    own pre-validation).  Direct `applyVerdictUnchecked`
-    callsites in non-test code are review-blocking.
-  * **OC.4**: The strong-correctness theorem is *under the
-    witness*, not unconditional.  Without a witness,
-    `applyVerdictUnchecked` can still return errors — that's the
-    whole point of the witness.
+**Complete, then retired (amendment 1.42).**  Work units 6.1 to 6.23
+built the adjudicated dispute pipeline: filing, evidence checks, quorum
+verdicts, rollback, staking and rewards.  Workstream H's fault proof
+(§15B) replaced it, and the modules, their actions, events and tests
+are deleted.  Two pieces remain under other names: `Event.rewardIssued`
+(WU 6.20) and the replay that checks nothing, `FaultProof.stepReplay`
+(WU 6.4).  The full record of the phase is in the git history of this
+file.
 
 ### Phase 7: Advanced Capabilities
 
@@ -4520,7 +3888,7 @@ Per-phase totals are sums of the WU estimates above.
 | 4-pre | 23       | (Phase-4 prelude)         | complete          |
 | 4     | 9        | 8.5                       | complete          |
 | 5     | 12       | 13.0                      | complete (Lean + Rust via RH) |
-| 6     | 12       | 9.5                       | complete          |
+| 6     | 12       | 9.5                       | complete, retired |
 | 7     | 7        | 20.0+ (open-ended)        | not started       |
 | X.x   | 6        | 7.5                       | continuous        |
 
@@ -4567,10 +3935,6 @@ LegalKernel/
 │   ├── Cbor.lean            -- Section 8.8.2 CBOR primitives.
 │   ├── Encodable.lean       -- Section 8.8.6 typeclass.
 │   └── SignInput.lean       -- Section 8.8.5 domain separation.
-├── Disputes/
-│   ├── Types.lean           -- Section 8.4.1 Dispute / Verdict.
-│   ├── Pipeline.lean        -- Section 8.4.2 four stages.
-│   └── Rollback.lean        -- Section 8.4 Stage 4.
 ├── Events/
 │   ├── Types.lean           -- Section 8.9.2 Event inductive.
 │   └── Extract.lean         -- Section 8.9.1 extractEvents.
@@ -4591,8 +3955,6 @@ LegalKernel/
     │   └── (one file per law)
     ├── Authority/
     │   └── (signed, nonce, replay tests)
-    ├── Disputes/
-    │   └── (per-claim-variant tests)
     └── Encoding/
         └── (per-type round-trip tests)
 
@@ -5050,8 +4412,8 @@ A *security review* is a deeper pass invoked when:
 - The change introduces a new authority path,
 - The change touches `Verify` or the signature pipeline,
 - The change adds or modifies a cryptographic primitive,
-- The change alters the `SignedAction` / `Dispute` / `Verdict`
-  encodings or signing-input domains,
+- The change alters the `SignedAction` encoding or a signing-input
+  domain,
 - The change adds a new axiom or expands the TCB,
 - A new external dependency is introduced.
 
@@ -5424,26 +4786,13 @@ Workstream SB's batching cutover):
 
 All contracts immutable per Workstream-E §20 discipline.
 
-### 15B.6 Dispute-pipeline integration
+### 15B.6 Nothing on L2
 
-Two new `Action` constructors at frozen indices 17 and 18:
-
-  * `Action.faultProofChallenge (bindingHash, disputedStartIdx,
-    disputedEndIdx, challengerCommit)` — L2 advisory action
-    recording a challenge intent.
-  * `Action.faultProofResolution (bindingHash, gameId, winner,
-    revertFromIdx)` — L2 mirror of L1 game settlement.
-
-Both compile to `Laws.freezeResource 0` (kernel-level no-op).
-Three new `Event` constructors at frozen indices 13, 14, 15:
-
-  * `Event.faultProofGameOpened`
-  * `Event.faultProofBisectionStep`
-  * `Event.faultProofGameSettled`
-
-The `DisputeConfig` structure (`LegalKernel.FaultProof.DisputeConfig`)
-controls per-deployment routing of deterministic claims between
-the legacy quorum path and the new fault-proof game path.
+The game lives on L1 only.  The two record actions
+(`faultProofChallenge` and `faultProofResolution`, kinds 17 and 18) and
+the three game events (tags 13 to 15) are deleted by amendment 1.42:
+they compiled to the kernel no-op, and no code read them.  Their
+indices are permanent holes.
 
 ### 15B.7 Migration path
 
@@ -5798,10 +5147,7 @@ Quot.sound]`) and adds zero custom axioms.
 | AR.13    | Stale docstring fixes (5 thematic sub-units)| Complete          |
 | AR.14    | `count_sorries` exhaustive patterns         | Complete          |
 | AR.15    | `proportionalDilute` invariant comment      | Complete          |
-| AR.16    | `Verdict.encode` length-match boundary      | Complete          |
 | AR.17    | `kernelOnlyApply` exhaustive switch         | Complete          |
-| AR.18    | `applyVerdictUnchecked` docstring contract  | Complete (mechanical `protected` landed under CL.3 — see below) |
-| AR.19    | `fileDispute_rejects_*` family completion   | Complete          |
 | AR.20    | `.github/CODEOWNERS`                        | Complete          |
 | AR.21    | `withdraw` positivity                       | Complete          |
 | AR.22    | Documentation + `kernelBuildTag` bump       | Complete          |
@@ -5843,28 +5189,10 @@ into every binary).  Production deployments override by linking
 a real BLAKE3 / keccak256 implementation library ahead of the
 fallback in the link order.
 
-### 15C.6 AR.18 mechanical visibility (complete)
+### 15C.6 Retired rows
 
-The plan called for `private def applyVerdictUnchecked` to lexically
-restrict the unchecked stage-4 entry point.  Lean 4's `private`
-modifier is FILE-LOCAL: it makes the name accessible only within
-the same source file.  The legitimate in-namespace callers
-(`applyVerdictWithRewardsUnchecked` and
-`applyVerdictWithRewardsMultiUnchecked` in
-`LegalKernel/Disputes/Rewards.lean`) live in a different file, so
-`private` would break them, and relocating them into `Verdict.lean`
-would invert the clean Verdict → Rewards layering.
-
-CL.3 lands the `protected` modifier instead — the strongest
-visibility that kept that layering intact (the reward helpers have
-since been deleted; the dispute test suites still drive the bypass
-directly, which is why it stays `protected`).  `protected` requires
-full namespace qualification at every call site (in-file ones
-included), so each use of the stage-4 bypass now spells out
-`Disputes.applyVerdictUnchecked`, making the bypass explicit and
-greppable.  The promotion qualified the ~20 in-file references in
-`Verdict.lean` plus the cross-file references in `Rewards.lean`
-and the dispute test files; `lake build` + `lake test` are clean.
+AR.16, AR.18 and AR.19 hardened the adjudicated dispute pipeline, which
+amendment 1.42 deletes.
 
 ### 15C.7 Encoder injectivity (complete)
 
@@ -6078,17 +5406,13 @@ Action.replaceKey          := 4
 Action.reward              := 5
 Action.distributeOthers    := 6
 Action.proportionalDilute  := 7
-Action.dispute             := 8   -- Phase 6
-Action.disputeWithdraw     := 9   -- Phase 6
-Action.verdict             := 10  -- Phase 6
-Action.rollback            := 11  -- Phase 6
+-- 8 to 11 are RETIRED (§8.4); never reuse.
 Action.registerIdentity    := 12  -- Workstream E-B
 Action.deposit             := 13  -- Workstream E-C (bridge L1 → L2)
 Action.withdraw            := 14  -- Workstream E-C (bridge L2 → L1)
 Action.declareLocalPolicy  := 15  -- Workstream LP
 Action.revokeLocalPolicy   := 16  -- Workstream LP
-Action.faultProofChallenge  := 17 -- Workstream H
-Action.faultProofResolution := 18 -- Workstream H
+-- 17 and 18 are RETIRED (§15B.6); never reuse.
 Action.depositWithFee       := 19 -- Workstream GP (GP.2.3)
 Action.topUpActionBudget    := 20 -- Workstream GP (GP.2.3)
 Action.topUpActionBudgetFor := 21 -- Workstream GP (GP.3.4 delegated)
@@ -6104,17 +5428,13 @@ Event.nonceAdvanced        := 1
 Event.identityRegistered   := 2
 Event.identityRevoked      := 3
 Event.timeRecorded         := 4
-Event.disputeFiled         := 5  -- Phase 6
-Event.disputeWithdrawn     := 6  -- Phase 6
-Event.verdictApplied       := 7  -- Phase 6
+-- 5 to 7 are RETIRED (§8.4); never reuse.
 Event.rewardIssued         := 8  -- Phase-6 incentive amendment
 Event.withdrawalRequested  := 9  -- Workstream E-C
 Event.depositCredited      := 10 -- Workstream E-C
 Event.localPolicyDeclared  := 11 -- Workstream LP
 Event.localPolicyRevoked   := 12 -- Workstream LP
-Event.faultProofGameOpened    := 13 -- Workstream H
-Event.faultProofBisectionStep := 14 -- Workstream H
-Event.faultProofGameSettled   := 15 -- Workstream H
+-- 13 to 15 are RETIRED (§15B.6); never reuse.
 Event.depositWithFeeCredited     := 16 -- Workstream GP (GP.2.3)
 Event.actionBudgetTopUp          := 17 -- Workstream GP (GP.2.3)
 Event.gasPoolClaim               := 18 -- Workstream GP (GP.2.3)
@@ -6315,32 +5635,11 @@ agreement across 64 randomised inputs between
 
 ### 15D.6 Dispute-pipeline integration
 
-The four-stage dispute pipeline (Phase 6) is **unchanged** by
-Workstreams E-A through E-F.  The bridge actions
-(`Action.deposit`, `Action.withdraw`, `Action.registerIdentity`)
-appear in the dispute pipeline like any other action: they may
-be the impugned action in a `DisputeClaim.signatureInvalid`
-(rare — bridge actions are auto-signed), a `nonceMismatch`, or a
-`doubleApply` claim.  No new claim variant is introduced for
-bridge-specific defects; existing variants suffice.
-
-The `disputeWithdraw` rollback (`Action.rollback` carrying a
-`targetIdx`) does interact with the bridge layer: a successful
-rollback to before a `deposit` re-credits the bridge actor (the
-L1 funds are still escrowed; only the L2 credit is reversed),
-and a rollback to before a `withdraw` removes the
-`PendingWithdrawal` entry (the L1 redemption window has not yet
-opened, so no L1 funds were released).  These are direct
-consequences of the rollback's replay-from-log semantics
-(`replayFromSeedWith (entries.drop (impugnedIdx))`); no new
-correctness theorem is required.
-
 **L1 mirror.**  `KnomosisDisputeVerifier.sol` (v1, Workstream
 E.2) ports three claim variants (`signatureInvalid`,
 `nonceMismatch`, `doubleApply`) to L1; the
-`finalizeUpheld(verdict, sigs)` entry point mirrors the Lean
-`applyVerdict` and triggers the L1-side rollback (calling
-`KnomosisBridge.revertToPriorRoot(...)`).  Quorum + slashing is
+`finalizeUpheld(verdict, sigs)` entry point triggers the L1-side
+rollback (calling `KnomosisBridge.revertToPriorRoot(...)`).  Quorum + slashing is
 enforced on the L1 side via `KnomosisSequencerStake.slash(...)`.
 The Workstream-H upgrade path replaces the adjudicator quorum
 with the interactive fault-proof game; `KnomosisDisputeVerifierV2`
@@ -6977,8 +6276,7 @@ caller-supplied value; and quantity fields are parsed fail-closed
 Workstream GP through GP.7.x introduces no new opaque trust hooks and no
 new axioms; it extends existing typed state and policy surfaces only.
 
-**GP.8.5 adds two new opaques**, both following the Workstream-H
-`l1FaultProofVerifier` trust-pattern exactly — declared `opaque` (not
+**GP.8.5 adds two new opaques**, both declared `opaque` (not
 `axiom`), so neither appears in `#print axioms` output (every GP.8.5
 theorem's axiom footprint stays ⊆ `{propext, Classical.choice,
 Quot.sound}`); fail-closed (no defining equation at the Lean level, so
@@ -7396,9 +6694,6 @@ In one sentence:
   identifier of a single action. Section 8.8.4.
 - **Actor.** An identity that can submit transitions. Represented in
   state by an `ActorId`.
-- **Adjudication.** The four-stage pipeline (file → check evidence →
-  propose verdict → apply verdict) that resolves a dispute.
-  Section 8.4.
 - **Admissible.** Predicate over `(policy, extended state, signed
   action)` that holds when all five authority conditions are met.
   Section 8.2.
@@ -7425,8 +6720,8 @@ In one sentence:
 - **Deployment ID.** The `GenesisHash` of a deployment, used as the
   signing-domain prefix to prevent cross-deployment replay.
   Section 8.8.5.
-- **Dispute.** A signed assertion that a particular log entry was
-  applied illegally. Section 8.4.
+- **Dispute.** A bonded challenge on L1 to a committed state root.
+  Sections 8.4 and 15B.
 - **Domain Separation.** Prefixing signing inputs with a unique
   string per signed-action class to prevent cross-protocol
   signature collisions. Section 8.8.5.
@@ -7460,8 +6755,6 @@ In one sentence:
 - **Rejection Log.** The append-only record of `SignedAction` values
   that were rejected by the runtime. Section 8.9.
 - **Resource.** A class of fungible token. Represented by `ResourceId`.
-- **Rollback.** A forward action whose effect is to restore an earlier
-  state, recorded in the log. Section 8.4.4.
 - **Signed Action.** A serializable `Action` plus signer, nonce, and
   signature. The unit of authority. Section 8.2.
 - **Specification.** A relational description of admissible state
@@ -7481,8 +6774,6 @@ In one sentence:
   Section 8.7.
 - **Trusted Computing Base (TCB).** The set of components that must be
   correct for the system's guarantees to hold. Section 6.6.
-- **Verdict.** A signed adjudication outcome (`upheld`, `rejected`,
-  `inconclusive`) for a filed dispute. Section 8.4.2.
 - **Work Unit (WU).** An engineer-week-sized chunk of roadmap
   deliverable. Section 12.
 
@@ -7625,6 +6916,7 @@ one-line summary, and a link to the amending discussion.
 | 1.39     | 2026-08-07 | Workstream AX **— the L1-AMM excision (one-AMM L2-primary topology)**.  With zero contracts deployed, the embedded L1 AMM was excised ENTIRELY rather than left as a second venue: `KnomosisBridge.ammSwap`, the `ammReserveEth` / `ammReserveBold` books, the swap-only constants and error surface, the L2 bridge-attested mirror `Laws.ammSwap` (frozen `Action` index 23) and its execution event (frozen `Event` tag 21), the step-VM kind-23 arms on both stacks, and every Rust mirror (the l1-ingest `Action`/encoder arms, the host budget-gate arm, the observer `ActionKind`, the indexer / event-subscribe / gateway tag-21 event arms, the `amm_swap` cross-stack corpus and its `FixtureKind` tag 8).  **Retire-in-place discipline:** the freed indices are PERMANENT HOLES, never renumbered and never reusable — every decoder refuses them exactly like never-assigned tags (`Encoding.Action.decode` on 23; the event decoders on 21; `StepWrites.isAdjudicable(23) = false`; the host surfaces `Verdict::ParseError`), each refusal pinned by a negative control, and the assigned-range bounds (`EVENT_TAG_COUNT` / `KNOWN_EVENT_TAG_COUNT` = 25) are documented as exclusive bounds of the ASSIGNED range rather than live-constructor counts.  `BridgeState` drops the two book segments (nine → seven; EI.7.e is a 7-way injectivity again; `bridgeState_commit_includes_mirrorState` / `bridgeState_mirror_genesis_suffix_const` replace the `ammState` spellings; `bridgeState_commit_extends_v1_3` is deleted with the layout it described) — a BREAKING wire change riding the pre-deployment v0.14.0, so nothing existed to migrate.  The kill-switch family survives re-pointed at the L2 pool: `emergencyDisableAmm` flips the committed `ammDisabled` flag only and `AmmDisabled` narrows to `(uint256 timestamp)` (the Rust topic pin follows), the 3-of-N multisig is untouched, and — the excision's one NEW obligation — `BridgeAdmissibleWith` gains conjunct 10: a `reserveSwap` is admissible only under `ammDisabled = false` (`reserveSwap_inadmissible_while_amm_disabled`), an ADMISSION-layer gate by design since `productionApplyBudget` replays only the law's `pre` (the same enforcement boundary the reclaim gate already sits at); the game-enforceable half of the disable story remains the law's minimum-liquidity floor over opened balances.  `ammReservePolicy` re-points to DENY-ALL over the reserve key's own signatures (`List.range 26`): the reserve moves only as the user swap's counterparty or via the bridge-signed sweep.  The corpus follows in one regeneration (`step_vm.json` back to 278 entries — the ten kind-23 rows out, `countAmmSwap` gone from the header — and the event corpus covers exactly the live tags), and the cap gate / gas baseline / runbook table drop their swap rows, ratcheting `emergencyDisableAmm`'s −9.8% (it no longer snapshots reserves).  Removes what would otherwise be a standing two-venue price gap: one pool, one spot price, no protocol-internal arbitrage channel, no L1→L2 swap-mirror pipeline.  No kernel TCB delta, no new axioms.  Rides v0.14.0 (pre-deployment; the wire breaks are why it could). |
 | 1.40     | 2026-12-22 | **Protocol direction: one-transaction refutation, open sequencing, no privileged roles** (owner decision; design only, no behaviour changes in this amendment).  The BoLD-style all-vs-all protocol chosen on 2026-12-11 is replaced: anyone with a bond claims the roots of a fixed 6-hour period, and anyone deletes a false claim by re-running 8 action slots on L1, normally in one transaction.  A claim is final after about 7 days and the bridge never pays earlier; a user who wants money sooner sells the pending withdrawal on L1.  Sequencing is open to anyone with a bond, in turns of about 6 minutes.  The price of an action slot is set for each turn from L1 gas, a signed action names the most it will pay and the last turn it may run in, and the poster of a slot is paid what the slot was charged, up to its cost plus a small margin; anyone may put a batch of users' signed actions in the L1 queue, which no sequencer can refuse; budget epochs and the free allowance go.  Swaps clear in rounds at one price, which retires `reserveSwap`.  Every multisig, breaker, admin, adjudicator and attestor is deleted, on the condition that no deployment holds real money before the whole refutation path is proved equal to its Lean specification.  §15B, §15D and §15E describe the code as it stands until the units land; the plan of record is `docs/planning/remediation_plan.md` §2.3 and §10 (workstreams RF, DG, BF, WD, SQ, SR, MV). |
 | 1.41     | 2026-12-22 | **Protocol direction: repairs to amendment 1.40, and an exit** (owner decision; design only, no behaviour changes in this amendment).  Periods settle strictly in order behind one marker, and the root the bridge pays against is read from the settling claim itself.  One bond per claimant covers all its open claims, and one refutation burns it and removes them all.  Only the holder posts in its turn, once; everyone else uses the L1 queue, alone or in relayed batches.  Every batch has its own record with the L1 prices of its block, and the price of a slot comes from that record; this replaces the price "set for each turn" of 1.40.  A budget unit is one gwei of prepaid ETH: budget refunds, budget sold for BOLD and the conversion prices go.  The bridge signs nothing on L2, so `registerIdentity` and the bridge actor's key go.  If a period with a batch is still unsettled 30 days after its end, anyone may close the bridge for good; it then pays each user from the last settled state, and everything after that state is undone.  No deployment holds real money before the claim chain, the inbox, the bridge payout, the withdrawal sale and the exit are proved as well as the refutation path.  §15B, §15D and §15E describe the code as it stands until the units land; the plan of record is `docs/planning/remediation_plan.md` §2.3 and §10 (units RX.10, AD.8, BF.8a, BF.8b and MV.3 are new). |
+| 1.42     | 2026-12-22 | **The L2 dispute actions are deleted, and signed actions have a size limit** (owner decisions).  The adjudicated dispute pipeline of §8.4 and Phase 6, the two fault-proof record actions and their events are removed from Lean, Solidity and Rust: action kinds 8 to 11, 17 and 18 and event tags 5 to 7 and 13 to 15 become permanent holes, refused by every decoder.  L1 alone decides disputes, by re-running a step.  A stored policy encodes to at most 1,024 bytes and a signed action to at most 2,048, so that one L1 transaction can always open the disputed action.  The per-list policy limits are dropped, because the byte limit bounds them. |
 
 ---
 
@@ -7670,10 +6962,6 @@ section reference.
 | `ExtendedState`            | 8.5.1   | `structure (base, nonces)`                     |
 | `expectsNonce`             | 8.5.1   | `def ExtendedState → ActorId → Nonce`          |
 | `advanceNonce`             | 8.5.1   | `def ExtendedState → ActorId → ExtendedState`  |
-| `DisputeClaim`             | 8.4.1   | `inductive`                                    |
-| `Dispute`                  | 8.4.1   | `structure`                                    |
-| `Verdict`                  | 8.4.2   | `structure`                                    |
-| `EvidenceVerdict`          | 8.4.2   | `inductive (upheld / rejected / inconclusive)` |
 | `Encodable`                | 12 WU 4.1 | (planned) typeclass                          |
 | `encode`                   | 8.8.6   | `[Encodable T] T → ByteArray`                  |
 | `decode`                   | 8.8.6   | `[Encodable T] ByteArray → Except DecodeError T` |

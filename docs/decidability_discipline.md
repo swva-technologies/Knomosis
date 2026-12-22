@@ -144,7 +144,7 @@ mandatory item as the law set grows.  As of the current version
 discipline (every `decPre` is `fun _ => inferInstance`).  Laws marked **kernel-
 identity** have `pre := True` and a no-op `apply_impl` at the
 kernel level — their action-layer effects (registry mutation,
-local-policy mutation, dispute pipeline state, etc.) live OUTSIDE
+local-policy mutation, etc.) live OUTSIDE
 the kernel `Transition` and are enforced at the admissibility
 layer.
 
@@ -161,7 +161,6 @@ layer.
 | `withdraw`           | `LegalKernel/Laws/Withdraw.lean`            | `0 < amount ∧ getBalance s r sender ≥ amount`                          |
 | `replaceKey`         | `LegalKernel/Laws/ReplaceKey.lean`          | `True` (kernel-identity; registry mutation in `applyActionToRegistry`) |
 | `registerIdentity`   | `LegalKernel/Laws/RegisterIdentity.lean`    | `True` (kernel-identity)                                               |
-| `dispute` × 4        | `LegalKernel/Laws/Dispute.lean`             | `True` (kernel-identity; dispute pipeline runs outside `apply_admissible`) |
 | `declareLocalPolicy` | `LegalKernel/Laws/LocalPolicy.lean`         | `True` (kernel-identity; LP mutation in `applyActionToLocalPolicies`)  |
 | `revokeLocalPolicy`  | `LegalKernel/Laws/LocalPolicy.lean`         | `True` (kernel-identity)                                               |
 | `depositWithFee`       | `LegalKernel/Laws/DepositWithFee.lean`      | `AmountBounded` on each of the three credit legs (user / pool / seed) `∧ seedAmount ≤ poolAmount` (fee-split + budget grant enforced at the bridge admissibility layer) |
@@ -181,7 +180,7 @@ Every law module that defines its own `Transition` ships an
 `example : Decidable ((law …).pre s) := inferInstance` smoke-test
 that fails at compile time if the underlying `Decidable` instance
 is ever lost.  The remaining tabled laws (`registerIdentity`,
-`replaceKey`, the dispute-pipeline laws, the local-policy laws)
+`replaceKey`, the local-policy laws)
 compile to the identity `Transition` (`Laws.freezeResource 0`), so
 they have no per-module `Transition` to probe — the identity's own
 smoke-test in `Laws/Freeze.lean` covers them.

@@ -923,8 +923,7 @@ vulnerability, but a real prerequisite.
     fails closed.
   * **Honour system (v1).** `amount` is the operator's *estimate* of L1
     gas spent — not a proven receipt.  Size the cap so the worst-case
-    over-claim per epoch is an acceptable loss; the dispute pipeline can
-    challenge sustained over-claims.  Set the claimed `amount` from your
+    over-claim per epoch is an acceptable loss.  Set the claimed `amount` from your
     L1 submitter's actual gas accounting between claims.  For a
     *cryptographically bounded* ETH-leg claim, use the v2 receipt-backed
     path (§11.3) instead — it caps the amount at the real L1 wei cost.

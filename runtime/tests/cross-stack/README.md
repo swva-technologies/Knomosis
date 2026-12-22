@@ -26,7 +26,7 @@ several primitives:
   * **ECDSA verifier** — Lean's `LegalKernel/Authority/Crypto.lean`
     plus the deployment-supplied `knomosis_verify_ecdsa` symbol (RH-A.1's
     Rust crate).
-  * **Action / Verdict encoding** — Lean's `LegalKernel/Encoding/*.lean`
+  * **Action encoding** — Lean's `LegalKernel/Encoding/*.lean`
     plus the Rust `knomosis-host` / `knomosis-l1-ingest` wire-format
     consumers.
   * **Bisection-game state machine** — Lean's

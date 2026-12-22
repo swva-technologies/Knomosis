@@ -118,12 +118,14 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         }
     }
 
-    /// Fail-closed: an unknown kind reverts.
-    function test_unknown_kind_reverts() public {
-        vm.expectRevert(
-            abi.encodeWithSelector(SignInput.UnknownActionKind.selector, 26)
-        );
-        caller.cbeAction(26, "");
+    /// Fail-closed: retired kinds and the first unassigned one revert.
+    function test_unknown_and_retired_kinds_revert() public {
+        uint8[8] memory refused = [8, 9, 10, 11, 17, 18, 23, 26];
+        for (uint256 i = 0; i < refused.length; i++) {
+            vm.expectRevert(abi.encodeWithSelector(
+                SignInput.UnknownActionKind.selector, refused[i]));
+            caller.cbeAction(refused[i], "");
+        }
     }
 
     /// Fail-closed: a structured variant with truncated fields

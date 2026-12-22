@@ -14,7 +14,7 @@ It was compiled from the tree at v0.14.6, and updated by BD.2a at
 v0.14.13, by reading every writer of
 each component: `Laws/*`, `Bridge/Admissible.lean` (deposit, withdraw,
 top-up, budget gates), `Bridge/State.lean` (`markConsumed`,
-`appendWithdrawal`), `Disputes/Evidence.lean` and
+`appendWithdrawal`),
 `Authority/SignedAction.lean` (registry and local-policy writes),
 `Authority/Nonce.lean` (`advanceNonce`, `advanceEpoch`) and
 `Authority/ActorBudget.lean`.

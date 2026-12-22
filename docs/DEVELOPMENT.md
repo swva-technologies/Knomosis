@@ -105,7 +105,7 @@ three stacks agree byte-for-byte.
 Lean 4 kernel (source of truth)
   ├─ LegalKernel/Kernel.lean + RBMapLemmas.lean   ← the Trusted Computing Base
   ├─ Laws / Authority / Encoding / DSL / Events
-  ├─ Bridge / FaultProof / LocalPolicy / Disputes
+  ├─ Bridge / FaultProof / LocalPolicy
   └─ Lex language + governance tooling
         │  byte-equivalent commitments + fixture-verified behaviour
         ▼
@@ -521,7 +521,7 @@ default of 256.
 **Immutability discipline (enforced by tests).** Every contract is deployed
 immutably — no proxy, no `initialize`, no generic admin role, no `pause()`.
 Whole-system halts use automatic, public-predicate circuit breakers; recovery is
-via the dispute pipeline / fault-proof game, not via code. A
+via the fault-proof game, not via code. A
 `test_no_admin_surface` assertion on every contract confirms admin selectors
 (`pause()`, `transferOwnership(...)`, `upgradeTo(...)`, …) are not callable. Keep
 new contracts inside this discipline.
@@ -741,7 +741,7 @@ those two files.
 - **No custom `axiom` declarations.** The kernel may use only Lean's built-ins:
   `propext`, `Classical.choice`, `Quot.sound`. `#print axioms` on any kernel
   theorem must return a subset of those three. Non-Lean assumptions are exposed
-  as `opaque` declarations (`Verify`, `hashBytes`, `l1FaultProofVerifier`,
+  as `opaque` declarations (`Verify`, `hashBytes`,
   `l1GasReceiptVerifier`, `l1EthBoldRateOracle`), never as axioms, so the
   axiom set stays pristine.
   Adding an `axiom` is a Genesis-Plan amendment and triggers the two-reviewer
@@ -1213,10 +1213,8 @@ each isolated behind an `opaque` declaration (**not** an axiom), so
 2. **`Runtime.Hash.hashBytes`** — the production hash function (BLAKE3 via
    `@[extern]`; FNV-1a-64 fallback for tests) is collision-resistant.
 
-Three further deployment-supplied opaques follow the same pattern for the L1
-attestation surface: `l1FaultProofVerifier`
-(`LegalKernel/FaultProof/Witness.lean`) backs the fault-proof game's truth
-oracle, and `l1GasReceiptVerifier` + `l1EthBoldRateOracle`
+Two further deployment-supplied opaques follow the same pattern for the L1
+attestation surface: `l1GasReceiptVerifier` and `l1EthBoldRateOracle`
 (`LegalKernel/Bridge/ReceiptVerifiedClaim.lean`) back receipt-verified
 sequencer claims (the latter is the OQ-GP-8b ETH→BOLD conversion-rate
 oracle for the BOLD leg). `#print axioms` confirms each
