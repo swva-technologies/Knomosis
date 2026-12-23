@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "90f64c9a71a85d05d5ef3e96304772a4462f2ad2d3b463cb757f79e6e41031ad"
+    "source_digest": "4a8fcbf74dc3f4298861ca0e45f4c8fd5073b43e26d247467edba31ae4e1f8e0"
   },
   "summary": {
-    "module_count": 206,
-    "declaration_count": 5732
+    "module_count": 207,
+    "declaration_count": 5744
   },
   "modules": [
     {
@@ -4662,7 +4662,7 @@
     {
       "module": "runtime::knomosis-blob::src::proofs",
       "path": "runtime/knomosis-blob/src/proofs.rs",
-      "declaration_count": 21,
+      "declaration_count": 23,
       "declarations": [
         {
           "kind": "const",
@@ -4719,9 +4719,26 @@
           ]
         },
         {
+          "kind": "impl",
+          "name": "CellOpening",
+          "line": 68,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "to_bytes",
+          "line": 72,
+          "called": [
+            "commitment",
+            "iter",
+            "proofs",
+            "to_vec"
+          ]
+        },
+        {
           "kind": "struct",
           "name": "ElementOpening",
-          "line": 71,
+          "line": 83,
           "called": [
             "commitment",
             "versioned_hash"
@@ -4730,13 +4747,13 @@
         {
           "kind": "impl",
           "name": "ElementOpening",
-          "line": 84,
+          "line": 96,
           "called": []
         },
         {
           "kind": "fn",
           "name": "precompile_input",
-          "line": 87,
+          "line": 99,
           "called": [
             "commitment",
             "versioned_hash"
@@ -4745,7 +4762,7 @@
         {
           "kind": "struct",
           "name": "BlobProver",
-          "line": 99,
+          "line": 111,
           "called": [
             "commitment",
             "settings"
@@ -4754,32 +4771,33 @@
         {
           "kind": "impl",
           "name": "BlobProver",
-          "line": 105,
+          "line": 117,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 112,
+          "line": 124,
           "called": [
             "BLOB_BYTES",
             "Err",
             "ProofError",
             "commitment",
             "len",
-            "settings"
+            "settings",
+            "to_bytes"
           ]
         },
         {
           "kind": "fn",
           "name": "commitment",
-          "line": 131,
+          "line": 143,
           "called": []
         },
         {
           "kind": "fn",
           "name": "versioned_hash",
-          "line": 137,
+          "line": 149,
           "called": [
             "commitment",
             "hash"
@@ -4788,7 +4806,7 @@
         {
           "kind": "fn",
           "name": "element",
-          "line": 144,
+          "line": 156,
           "called": [
             "index"
           ]
@@ -4796,7 +4814,7 @@
         {
           "kind": "fn",
           "name": "open_cells",
-          "line": 156,
+          "line": 168,
           "called": [
             "CELL_ELEMENTS",
             "CellOpening",
@@ -4813,13 +4831,14 @@
             "range",
             "settings",
             "start",
+            "to_bytes",
             "uncompress"
           ]
         },
         {
           "kind": "fn",
           "name": "open_element",
-          "line": 178,
+          "line": 190,
           "called": [
             "ELEMENTS",
             "ElementOpening",
@@ -4829,13 +4848,14 @@
             "evaluation_point",
             "index",
             "settings",
+            "to_bytes",
             "versioned_hash"
           ]
         },
         {
           "kind": "fn",
           "name": "checked_range",
-          "line": 195,
+          "line": 207,
           "called": [
             "Err",
             "ProofError",
@@ -4848,7 +4868,7 @@
         {
           "kind": "fn",
           "name": "evaluation_point",
-          "line": 208,
+          "line": 220,
           "called": [
             "ELEMENTS",
             "ROOT_OF_UNITY",
@@ -4860,7 +4880,7 @@
         {
           "kind": "fn",
           "name": "uncompress",
-          "line": 225,
+          "line": 237,
           "called": [
             "ProofError",
             "_",
@@ -5051,6 +5071,120 @@
           "line": 162,
           "called": [
             "pack"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-blob::tests::cell_openings",
+      "path": "runtime/knomosis-blob/tests/cell_openings.rs",
+      "declaration_count": 10,
+      "declarations": [
+        {
+          "kind": "const",
+          "name": "PATH",
+          "line": 15,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "ELEMENTS",
+          "line": 19,
+          "called": [
+            "BLOB_BYTES"
+          ]
+        },
+        {
+          "kind": "type",
+          "name": "Element",
+          "line": 21,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "small",
+          "line": 24,
+          "called": [
+            "Element",
+            "to_be_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "mixed",
+          "line": 31,
+          "called": [
+            "ELEMENTS",
+            "Element",
+            "_",
+            "state",
+            "to_be_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "monomial",
+          "line": 48,
+          "called": [
+            "BLOB_BYTES",
+            "ELEMENTS",
+            "Element",
+            "open_element",
+            "push",
+            "to_be_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "hex_of",
+          "line": 69,
+          "called": [
+            "bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "case",
+          "line": 73,
+          "called": [
+            "Element",
+            "Value",
+            "count",
+            "hex_of",
+            "iter",
+            "json",
+            "name",
+            "open_cells",
+            "to_bytes",
+            "versioned_hash"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "setup",
+          "line": 92,
+          "called": [
+            "commitment",
+            "monomial",
+            "open_cells"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "the_openings_l1_checks_are_these",
+          "line": 102,
+          "called": [
+            "ELEMENTS",
+            "PATH",
+            "case",
+            "fixture",
+            "hex_of",
+            "json",
+            "mixed",
+            "monomial",
+            "setup",
+            "small",
+            "text"
           ]
         }
       ]
@@ -14300,6 +14434,7 @@
             "len",
             "nonce",
             "sign_eip1559_via_bridge_key",
+            "small",
             "test_key"
           ]
         },
@@ -21388,7 +21523,8 @@
           "line": 129,
           "called": [
             "Err",
-            "contains"
+            "contains",
+            "small"
           ]
         },
         {
@@ -41870,6 +42006,7 @@
             "clone",
             "fair",
             "load",
+            "small",
             "try_next",
             "try_submit"
           ]
@@ -52736,7 +52873,8 @@
             "_",
             "bytes",
             "len",
-            "to_byte"
+            "to_byte",
+            "to_bytes"
           ]
         },
         {
@@ -55474,6 +55612,7 @@
             "nonce",
             "r",
             "signer",
+            "small",
             "test_receipt"
           ]
         },
@@ -55580,6 +55719,7 @@
             "r",
             "rate",
             "signer",
+            "small",
             "test_rate",
             "test_receipt"
           ]
@@ -63056,7 +63196,8 @@
             "WIRE_SIGNATURE_LEN",
             "finalize",
             "key",
-            "to_byte"
+            "to_byte",
+            "to_bytes"
           ]
         },
         {
@@ -63180,6 +63321,7 @@
             "test_key",
             "test_pk",
             "to_byte",
+            "to_bytes",
             "verify_signed_message",
             "wire_sign"
           ]
@@ -63226,7 +63368,8 @@
             "WIRE_SIGNATURE_LEN",
             "finalize",
             "key",
-            "to_byte"
+            "to_byte",
+            "to_bytes"
           ]
         },
         {
@@ -63265,6 +63408,7 @@
             "as_bytes",
             "len",
             "sign_prehash",
+            "to_bytes",
             "verify"
           ]
         },
@@ -63275,6 +63419,7 @@
           "called": [
             "as_bytes",
             "sign_prehash",
+            "to_bytes",
             "verify"
           ]
         },
@@ -63285,6 +63430,7 @@
           "called": [
             "as_bytes",
             "sign_prehash",
+            "to_bytes",
             "verify"
           ]
         },
@@ -63296,6 +63442,7 @@
             "as_bytes",
             "hex_to_array",
             "sign_prehash",
+            "to_bytes",
             "verify"
           ]
         },
@@ -63306,6 +63453,7 @@
           "called": [
             "as_bytes",
             "sign_prehash",
+            "to_bytes",
             "verify"
           ]
         },
@@ -63316,6 +63464,7 @@
           "called": [
             "as_bytes",
             "sign_prehash",
+            "to_bytes",
             "verify"
           ]
         },
@@ -63334,6 +63483,7 @@
           "called": [
             "as_bytes",
             "sign_prehash",
+            "to_bytes",
             "verify"
           ]
         }
@@ -63406,6 +63556,7 @@
             "MESSAGE_LEN",
             "as_bytes",
             "sign_prehash",
+            "to_bytes",
             "verify"
           ]
         },
@@ -63417,6 +63568,7 @@
             "MESSAGE_LEN",
             "as_bytes",
             "sign_prehash",
+            "to_bytes",
             "verify"
           ]
         }
@@ -63479,6 +63631,7 @@
             "accepted",
             "as_bytes",
             "as_str",
+            "case",
             "is_high_s",
             "key",
             "tests",

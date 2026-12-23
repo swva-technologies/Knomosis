@@ -4700,8 +4700,18 @@ Whether an action is ADMISSIBLE is decidable from the same cells:
 `FaultProof.verifierAdmissible` evaluates the runtime's own admission
 predicate on a state that holds nothing but the opened cells, and
 `verifierAdmissible_iff` proves the verdict is the runtime's on every
-bundle that opens against the pre-root.  The L1 mirror is plan unit
-AD.6; until it lands the terminal step checks the signature alone.
+bundle that opens against the pre-root.  `FaultProof.slotPostRoot`
+puts the whole step together, from the bytes of a blob slot to the root
+after it.  Bytes that are no action, and an action the runtime refuses,
+leave the root as it was.  `osp_adjudicates_runtimeStep` proves that a
+root it returns is the root of what the runtime does, and
+`slot_step_total` that an honest bundle gets one whatever the slot
+holds.  On L1 `BlobActionSource` proves which slots a blob holds, from
+the versioned hash its transaction recorded, and `SlotReader.sol` reads
+them.  `KnomosisAdmission` is the L1 mirror of the admission check, for
+one deployment's policy table, and agrees with Lean on the generated
+corpus.  The refuter asks it (plan unit DG.1b); the terminal step of the
+game that the refuter replaces checks the signature alone.
 An entry whose signature does not verify is
 INADMISSIBLE, so its truthful post-state is the pre-state: the
 adjudicated root is `low.commit`, the full no-op including the nonce,
@@ -4807,6 +4817,8 @@ Workstream SB's batching cutover):
     the deduplicating pre-root multiproof, re-derives every cell's
     post-value, folds to the post-state root (replaced the retired
     `KnomosisStepVM` and its bespoke hash recipe).
+  * `KnomosisAdmission` — whether the ledger admits an action, from the
+    opened cells and the deployment's policy table; no state, no owner.
   * `KnomosisFaultProofGame` — bisection game state machine + bond
     redistribution; anchored at the disputed batch's start (R2),
     the terminal action authenticated by inclusion against the
@@ -5419,7 +5431,7 @@ to the relevant theorems.
     contracts; every contract is `immutable`, with no proxy / no
     `initialize` / no admin role (§15D.8.2).  *Compiler pin:*
     `foundry.toml` pins `solc_version = "0.8.36"` with
-    `evm_version = "shanghai"` and `via_ir = true`.
+    `evm_version = "osaka"` and `via_ir = true`.
 
 Cross-references: each assumption gets a `TA-2.X` block in
 `docs/extraction_notes.md` §2.X naming the exact `opaque` /
@@ -5794,6 +5806,8 @@ this document; cross-reference for completeness):
   * `SmtVerifier.sol` — withdrawal-tree SMT verifier (depth 64).
   * `SmtMultiVerifier.sol` — state-tree multiproof verifier.
   * `CREATE3.sol` — proxy-factory deploy for cyclic references.
+  * `CellOpening.sol`, `KzgSetup.sol` — KZG openings of blob cells.
+  * `SlotReader.sol` — the action a blob slot holds, or nothing.
   * `StepWrites.sol` — cell keys, leaves and write sets.
   * `RoomFields.sol`, `RoomSteps.sol` — the room records' encodings and
     the six room laws (§8.11).

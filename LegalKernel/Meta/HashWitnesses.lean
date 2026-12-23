@@ -13,6 +13,7 @@ import LegalKernel.Bridge.PolicyTables
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.FaultProof.HonestPreimages
 import LegalKernel.FaultProof.Settlement
+import LegalKernel.FaultProof.SlotVerifier
 import LegalKernel.FaultProof.StateTree
 import LegalKernel.FaultProof.VerifierAdmission
 
@@ -596,6 +597,48 @@ theorem apply_bridge_admissible_with_budget_eq_witness :
     witness_type% apply_bridge_admissible_with_budget_eq :=
   ⟨(fun _ _ _ => true), unrestrictedTable.toPolicy, ByteArray.empty, oneHolder, oneTransfer, 0,
    oneTransfer_admissible, trivial⟩
+
+/-! ## A slot -/
+
+/-- The transfer as a poster lays it out: one slot. -/
+def transferSlots : List Stream :=
+  toSlots (projectSigned { oneTransfer with sig := ⟨Array.replicate wireSignatureSize 0⟩ }).encode
+
+/-- The slot is read as the transfer. -/
+theorem transferSlots_read : headResult postedCodec transferSlots =
+    some (projectSigned { oneTransfer with sig := ⟨Array.replicate wireSignatureSize 0⟩ }) := by
+  have h := headResult_toSlots postedCodec _ (posted_fits_slots
+    (projectSigned { oneTransfer with sig := ⟨Array.replicate wireSignatureSize 0⟩ })
+    ⟨oneTransfer_honest.action, rfl, rfl⟩) []
+  rwa [List.append_nil] at h
+
+/-- A deployment that takes every action a dispute can settle. -/
+def provableTable : PolicyTable := { unrestrictedTable with faultProofOnly := true }
+
+/-- Its runtime. -/
+def provableConfig : RuntimeConfig :=
+  { verify := fun _ _ _ => true, policy := provableTable.toPolicy, deploymentId := ByteArray.empty }
+
+/-- The transfer's slot, with the bundle of an honest poster. -/
+@[witness_for slot_step_total]
+theorem slot_step_total_witness : witness_type% slot_step_total :=
+  ⟨checksumHash, checksumHash_size, provableConfig, provableTable, rfl, rfl, oneHolder, 0,
+   transferSlots, oneTransfer_honest.wellFormed, oneTransfer_honest.canonical,
+   by simp only [slotKeyPreimages, transferSlots_read]; exact oneTransfer_honest.keys, trivial⟩
+
+/-- The same slot and bundle, whose verdict is the root of the ledger that
+    ran the transfer. -/
+@[witness_for osp_adjudicates_runtimeStep]
+theorem osp_adjudicates_runtimeStep_witness : witness_type% osp_adjudicates_runtimeStep :=
+  ⟨checksumHash, checksumHash_size, provableConfig, provableTable, rfl, rfl, oneHolder, 0,
+   transferSlots, slotBundle checksumHash oneHolder transferSlots, _,
+   oneTransfer_honest.wellFormed, oneTransfer_honest.canonical,
+   by simp only [slotPreimages, slotBundle, transferSlots_read]
+      exact oneTransfer_honest.collisionFree,
+   slot_step_total checksumHash_size provableConfig provableTable rfl rfl oneHolder 0
+     transferSlots oneTransfer_honest.wellFormed oneTransfer_honest.canonical
+     (by simp only [slotKeyPreimages, transferSlots_read]; exact oneTransfer_honest.keys),
+   trivial⟩
 
 /-! ## A dispute
 

@@ -406,14 +406,14 @@ contract StepVMCrossCheck is CrossCheckFramework {
         uint256 gotY = yPre;
         bytes32 k = keccak256(bytes(kind));
         if (k == keccak256("transfer")) {
-            (gotX, gotY) =
+            (, gotX, gotY) =
                 StepWrites.deriveTransferBalances(xPre, yPre, x, y, amountA);
         } else if (k == keccak256("credit")) {
-            gotX = StepWrites.deriveCreditBalance(xPre, amountA);
+            (, gotX) = StepWrites.deriveCreditBalance(xPre, amountA);
         } else if (k == keccak256("debit")) {
-            gotX = StepWrites.deriveDebitBalance(xPre, amountA);
+            (, gotX) = StepWrites.deriveDebitBalance(xPre, amountA);
         } else if (k == keccak256("deposit")) {
-            gotX = StepWrites.deriveDepositBalance(xPre, amountA);
+            (, gotX) = StepWrites.deriveDepositBalance(xPre, amountA);
         } else {
             revert(string.concat("unknown balance golden kind at ", base));
         }
@@ -707,6 +707,7 @@ contract StepVMCrossCheck is CrossCheckFramework {
         returns (string memory)
     {
         bytes4 s = revertSelector(err);
+        if (s == StepWrites.FrontierMissingCell.selector) return "FrontierMissingCell";
         if (s == StepWrites.ActionNotAdjudicable.selector) return "ActionNotAdjudicable";
         if (s == StepWrites.ActionFieldsTooShort.selector) return "ActionFieldsTooShort";
         if (s == StepWrites.MalformedCellValue.selector) return "MalformedCellValue";

@@ -29,7 +29,7 @@ open LegalKernel.Test.MockCrypto
 
 /-- The check on a case, from a reader. -/
 def check (c : GenCase) (read : CellValueReader) : Bool :=
-  verifierAdmissible mockVerify genTable genDeploymentId read c.st c.idx
+  verifierAdmissible mockVerify c.table genDeploymentId read c.st c.idx
 
 /-- The reader that opens exactly the cells `ts` of the case's pre-state. -/
 def opens (c : GenCase) (ts : List CellTag) : CellValueReader :=

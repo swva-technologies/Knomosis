@@ -239,7 +239,7 @@ name the precise swap-points and consuming theorems.
     implementations on every covered surface.  The
     `foundry.toml` pins the solc binary path
     (`solc = "/usr/local/bin/solc"`) with
-    `evm_version = "shanghai"` and `via_ir = true`; the
+    `evm_version = "osaka"` and `via_ir = true`; the
     0.8.36 compiler version itself is enforced by
     `scripts/setup.sh` and CI installing exactly that
     SHA-256-verified static binary at the pinned path,

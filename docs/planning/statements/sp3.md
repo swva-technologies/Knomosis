@@ -91,3 +91,55 @@ theorem slotsAt_sound {Com Proof α : Type} (VC : VectorCommitment Com Proof)
 - **Witness.**  A commitment that is the list itself, and a batch opened
   at every segment (suite `encoding-blob-slots`).
 - **Consumer.**  DA.2 and RF.2b.
+
+## AD.2c, AD.4: what the verifier says of a slot
+
+### What the reviewer is asked
+
+1. `slotStep` is the definition of truth here.  It reads the slot, puts
+   the signer's expected nonce back, runs `runtimeStep`, and leaves the
+   state alone where there is no action or the runtime refuses it.
+2. `slotPostRoot` returns `none` for one reason: the bundle does not open
+   the cells of the action the slot holds.  A refutation that brings such
+   a bundle proves nothing and may be sent again.
+3. The deployment's table is the runtime's policy (`h_policy`) and admits
+   no bulk action (`h_only`), as the `knomosis` binary's always does.
+4. The first theorem is about any bundle, so its hash assumption lists
+   the submitter's strings.  The second is about the honest one and needs
+   only that the keys of the cells do not collide.
+
+### `osp_adjudicates_runtimeStep`
+status: proposed · unit: AD.4 · headline
+
+```lean
+theorem osp_adjudicates_runtimeStep {H : ByteArray → ByteArray} (hH : Hash32 H)
+    (cfg : RuntimeConfig) (T : PolicyTable)
+    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (es : ExtendedState) (idx : Nat) (slots : List Stream) (b : MultiBundle) (r : StateCommit)
+    (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_cf : CollisionFreeOn (slotPreimages H es slots b) (cutHash H))
+    (h : slotPostRoot H cfg.verify T cfg.deploymentId (commitExtendedStateWith H es) idx slots b
+      = some r) :
+    r = commitExtendedStateWith H (slotStep cfg es idx slots)
+```
+
+- **Consumer.**  RF.2b (`refute_sound`).
+
+### `slot_step_total`
+status: proposed · unit: AD.2c · headline
+
+```lean
+theorem slot_step_total {H : ByteArray → ByteArray} (hH : Hash32 H)
+    (cfg : RuntimeConfig) (T : PolicyTable)
+    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (es : ExtendedState) (idx : Nat) (slots : List Stream)
+    (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_cf : CollisionFreeOn (slotKeyPreimages es slots) H) :
+    slotPostRoot H cfg.verify T cfg.deploymentId (commitExtendedStateWith H es) idx slots
+        (slotBundle H es slots)
+      = some (commitExtendedStateWith H (slotStep cfg es idx slots))
+```
+
+- **Consumer.**  RF.2b (`refute_complete`).
+- **Witness, for both.**  A transfer in one slot, with the bundle of an
+  honest poster (`Meta/HashWitnesses.lean`).

@@ -26,6 +26,52 @@ import {SmtMultiVerifier} from "./SmtMultiVerifier.sol";
 ///         derivation has a `*_correct` theorem in Lean against the
 ///         state the sequencer publishes.
 library StepWrites {
+    /* The kinds of cell a step names on its own.  Mirrors
+       `FaultProof.CellTag.kindIndex`. */
+
+    /// @notice A balance: a resource and an account.
+    uint8 internal constant CELL_BALANCE = 0;
+    /// @notice An account's nonce.
+    uint8 internal constant CELL_NONCE = 1;
+    /// @notice An account's key.
+    uint8 internal constant CELL_REGISTRY = 2;
+    /// @notice The policy an account declared.
+    uint8 internal constant CELL_LOCAL_POLICY = 3;
+    /// @notice A deposit that was credited.
+    uint8 internal constant CELL_BRIDGE_CONSUMED = 4;
+    /// @notice A withdrawal that waits to be paid.
+    uint8 internal constant CELL_BRIDGE_PENDING = 5;
+    /// @notice The number of the next withdrawal.
+    uint8 internal constant CELL_BRIDGE_NEXT_WD_ID = 6;
+    /// @notice Whether the swap pool is off.
+    uint8 internal constant CELL_AMM_DISABLED = 12;
+    /// @notice An account's budget.
+    uint8 internal constant CELL_BUDGET = 13;
+    /// @notice What an action costs.  Every step reads it and none moves it.
+    uint8 internal constant CELL_ACTION_COST = 14;
+    /// @notice The first of the four room cell kinds, a room; then a
+    ///         role, a proposal and a vote.
+    uint8 internal constant CELL_ROOM = 15;
+
+    /// @notice The first room action kind.
+    uint8 internal constant FIRST_ROOM_ACTION = 26;
+
+    /// @notice One opened cell in a MULTIPROOF bundle: its identity and
+    ///         its PRE-state value, and no proof of its own.
+    ///
+    /// @dev    `preValue` is not trusted: it enters the walk that has to
+    ///         reproduce the pre-state root.
+    struct OpenedCell {
+        /// @dev The cell-kind discriminator (0..18, less the holes 7 and 8).
+        uint8 cellKind;
+        /// @dev First key: resource / actor / depositId / withdrawal id.
+        uint256 keyA;
+        /// @dev Second key; balance cells only, where it is the actor.
+        uint256 keyB;
+        /// @dev The cell's PRE-state value.
+        bytes preValue;
+    }
+
     /// @notice A cell value did not decode as the shape its kind
     ///         requires.
     /// @dev    Fail-closed, and deliberately not a default: a nonce
@@ -145,6 +191,29 @@ library StepWrites {
         return CBEEncode.uintValue(decodeCounter(preValue) + 1);
     }
 
+    /// @notice What a step charges its signer, and whether the signer has it.
+    /// @dev    Mirrors `Authority.nextBudgets`: the bridge pays nothing, and
+    ///         the credit counts before the charge.
+    /// @param  costValue       the action cost's cell value.
+    /// @param  signerValue     the signer's budget cell value.
+    /// @param  signer          the action's signer.
+    /// @param  creditRecipient the actor the action buys budget for.
+    /// @param  creditUnits     the units it buys.
+    /// @return pays whether the signer can pay.
+    /// @return cost what the step costs.
+    function charge(
+        bytes memory costValue,
+        bytes memory signerValue,
+        uint64 signer,
+        uint64 creditRecipient,
+        uint256 creditUnits
+    ) internal pure returns (bool pays, uint256 cost) {
+        cost = decodeCounter(costValue);
+        if (signer == BRIDGE_ACTOR) cost = 0;
+        pays = decodeCounter(signerValue)
+            + (creditRecipient == signer ? creditUnits : 0) >= cost;
+    }
+
     /// @notice An actor's budget after a step: what the action credits
     ///         it, less what the action charges it.
     ///
@@ -171,12 +240,10 @@ library StepWrites {
         uint64 creditRecipient,
         uint256 creditUnits
     ) internal pure returns (bytes memory) {
-        uint256 cost = decodeCounter(costValue);
-        if (signer == BRIDGE_ACTOR) cost = 0;
-        uint256 signerFunds = decodeCounter(signerValue)
-            + (creditRecipient == signer ? creditUnits : 0);
+        (bool pays, uint256 cost) =
+            charge(costValue, signerValue, signer, creditRecipient, creditUnits);
         uint256 post = decodeCounter(targetValue);
-        if (signerFunds >= cost) {
+        if (pays) {
             if (target == creditRecipient) post += creditUnits;
             if (target == signer) post -= cost;
         }
@@ -187,17 +254,14 @@ library StepWrites {
     /* Balance cells                                              */
     /* ---------------------------------------------------------- */
 
-    /// @dev Two things every balance derivation below does that the
-    ///      current `_step<Variant>` handlers do not.
+    /// @dev Two things every balance derivation below does.
     ///
     ///      **The precondition is EVALUATED, not asserted.**
     ///      `step_impl` is `if pre then apply_impl else id`, so an
     ///      action whose precondition fails advances no balance and its
-    ///      cells keep their pre-values.  The handlers REVERT
-    ///      (`InsufficientBalance`), and a revert is not a verdict: the
-    ///      terminal step is callable only by whoever's turn it is, so
-    ///      any reverting input costs the responsible party the game by
-    ///      timeout — and the turn can land on the challenger.
+    ///      cells keep their pre-values.  A revert would not be a verdict.
+    ///      Each derivation says first whether the law applies, which
+    ///      admission asks for.
     ///
     ///      **The chained pair reads the already-written state.**  Five
     ///      variants write `x` then write `y` reading the DEBITED
@@ -242,18 +306,19 @@ library StepWrites {
         uint64 sender,
         uint64 receiver,
         uint256 amount
-    ) internal pure returns (uint256 newSender, uint256 newReceiver) {
+    ) internal pure returns (bool applies, uint256 newSender, uint256 newReceiver) {
         // The ceiling reads the receiver from the POST-DEBIT state,
         // exactly as `Laws.transfer`'s conjunct does: on a
         // self-transfer the credited value is `senderBal`, not
         // `senderBal + amount`, so bounding against the pre-state
         // would refuse a step that moves no cell at all.
         if (amount > 0 && amount <= senderBal) {
-            if (sender == receiver) return (senderBal, senderBal);
-            if (!creditFits(receiverBal, amount)) return (senderBal, receiverBal);
-            return (senderBal - amount, receiverBal + amount);
+            if (sender == receiver) return (true, senderBal, senderBal);
+            if (creditFits(receiverBal, amount)) {
+                return (true, senderBal - amount, receiverBal + amount);
+            }
         }
-        return (senderBal, receiverBal);
+        return (false, senderBal, receiverBal);
     }
 
     /// @notice `mint` / `reward`: credit under a positivity check.
@@ -263,18 +328,20 @@ library StepWrites {
     function deriveCreditBalance(uint256 bal, uint256 amount)
         internal
         pure
-        returns (uint256)
+        returns (bool applies, uint256 newBal)
     {
-        return (amount > 0 && creditFits(bal, amount)) ? bal + amount : bal;
+        applies = amount > 0 && creditFits(bal, amount);
+        newBal = applies ? bal + amount : bal;
     }
 
     /// @notice `burn` / `withdraw`: debit under a sufficiency check.
     function deriveDebitBalance(uint256 bal, uint256 amount)
         internal
         pure
-        returns (uint256)
+        returns (bool applies, uint256 newBal)
     {
-        return (amount > 0 && amount <= bal) ? bal - amount : bal;
+        applies = amount > 0 && amount <= bal;
+        newBal = applies ? bal - amount : bal;
     }
 
     /// @notice `deposit`: a credit with no positivity clause.
@@ -289,9 +356,10 @@ library StepWrites {
     function deriveDepositBalance(uint256 bal, uint256 amount)
         internal
         pure
-        returns (uint256)
+        returns (bool applies, uint256 newBal)
     {
-        return creditFits(bal, amount) ? bal + amount : bal;
+        applies = creditFits(bal, amount);
+        newBal = applies ? bal + amount : bal;
     }
 
     /// @notice `depositWithFee` (Workstream SB three-leg): credit the
@@ -330,23 +398,24 @@ library StepWrites {
     )
         internal
         pure
-        returns (uint256 newRecipient, uint256 newPool, uint256 newReserve)
+        returns (bool applies, uint256 newRecipient, uint256 newPool, uint256 newReserve)
     {
         if (!creditFits(recipientBal, userAmount)
                 || seedAmount > poolAmount) {
-            return (recipientBal, poolBal, reserveBal);
+            return (false, recipientBal, poolBal, reserveBal);
         }
         uint256 net = poolAmount - seedAmount;
         uint256 nx = recipientBal + userAmount;
         uint256 r2 = recipient == GAS_POOL_ACTOR ? nx : poolBal;
-        if (!creditFits(r2, net)) return (recipientBal, poolBal, reserveBal);
+        if (!creditFits(r2, net)) return (false, recipientBal, poolBal, reserveBal);
         uint256 ny = r2 + net;
         uint256 r3 = recipient == AMM_RESERVE_ACTOR ? nx : reserveBal;
         if (!creditFits(r3, seedAmount)) {
-            return (recipientBal, poolBal, reserveBal);
+            return (false, recipientBal, poolBal, reserveBal);
         }
         uint256 nz = r3 + seedAmount;
         return (
+            true,
             recipient == AMM_RESERVE_ACTOR ? nz
                 : (recipient == GAS_POOL_ACTOR ? ny : nx),
             ny,
@@ -363,14 +432,14 @@ library StepWrites {
         uint64 reserveActor,
         uint64 poolActor,
         uint256 amount
-    ) internal pure returns (uint256 newReserve, uint256 newPool) {
+    ) internal pure returns (bool applies, uint256 newReserve, uint256 newPool) {
         // `reserveActor != poolActor` is a precondition conjunct, so
         // the credit reads the pool's own pre-value.
         if (reserveBal == amount && reserveActor != poolActor && amount > 0
                 && creditFits(poolBal, amount)) {
-            return (0, poolBal + amount);
+            return (true, 0, poolBal + amount);
         }
-        return (reserveBal, poolBal);
+        return (false, reserveBal, poolBal);
     }
 
     /// @notice `reserveSwap` (Workstream SB): the user-facing L2
@@ -412,6 +481,7 @@ library StepWrites {
         internal
         pure
         returns (
+            bool applies,
             uint256 newUserFrom,
             uint256 newResFrom,
             uint256 newResTo,
@@ -420,7 +490,7 @@ library StepWrites {
     {
         // The q-free conjuncts, including the two domain bounds —
         // checked first so the quote below cannot revert.
-        bool ok = amountIn > 0 && fromResource != toResource
+        applies = amountIn > 0 && fromResource != toResource
             && user != reserveActor && preUserFrom >= amountIn
             // The minimum-liquidity floor's two ENTRY legs.  The
             // post-swap leg needs the quote and so is checked below.
@@ -428,7 +498,7 @@ library StepWrites {
             && preResTo >= AmmMath.MINIMUM_LIQUIDITY
             && creditFits(preResFrom, amountIn)
             && _reserveSwapDomainOk(amountIn, preResFrom, preResTo);
-        if (!ok) return (preUserFrom, preResFrom, preResTo, preUserTo);
+        if (!applies) return (false, preUserFrom, preResFrom, preResTo, preUserTo);
         // In-domain: every intermediate below fits uint256, so checked
         // arithmetic cannot revert (and `getAmountOut`'s own guards —
         // positive input, live reserves, fee < 100% — are established).
@@ -442,12 +512,13 @@ library StepWrites {
                 // still clear it once the quote is deducted.  `q <
                 // preResTo` strictly, so the subtraction is safe here.
                 || preResTo - q < AmmMath.MINIMUM_LIQUIDITY) {
-            return (preUserFrom, preResFrom, preResTo, preUserTo);
+            return (false, preUserFrom, preResFrom, preResTo, preUserTo);
         }
         // The four writes, in the law's order.  `q < preResTo`
         // strictly (the no-drain guarantee of `getAmountOut`), so the
         // reserve debit cannot underflow.
         return (
+            true,
             preUserFrom - amountIn,
             preResFrom + amountIn,
             preResTo - q,
@@ -606,6 +677,55 @@ library StepWrites {
         uint8 kind;
         uint256 keyA;
         uint256 keyB;
+    }
+
+    /// @notice A cell the step's frontier requires is not opened.
+    /// @param  index its position in the write set followed by the read
+    ///         set.
+    error FrontierMissingCell(uint256 index);
+
+    /// @notice The position of a cell in the opened set, or
+    ///         `type(uint256).max`.
+    function findOpened(
+        OpenedCell[] calldata opened,
+        uint8 kind,
+        uint256 keyA,
+        uint256 keyB
+    ) internal pure returns (uint256) {
+        for (uint256 i = 0; i < opened.length; i++) {
+            if (opened[i].cellKind == kind && opened[i].keyA == keyA
+                && opened[i].keyB == keyB) {
+                return i;
+            }
+        }
+        return type(uint256).max;
+    }
+
+    /// @notice A cell's proven PRE-value, looked up by identity.
+    /// @dev    Reverts rather than defaulting: the step verifier has
+    ///         already established that the cell is opened
+    ///         (`_requireFrontier`), so a miss here is a bug and not a
+    ///         submission a responder can make.
+    function openedValue(
+        OpenedCell[] calldata opened,
+        uint8 kind,
+        uint256 keyA,
+        uint256 keyB
+    ) internal pure returns (bytes calldata) {
+        uint256 i = findOpened(opened, kind, keyA, keyB);
+        if (i == type(uint256).max) revert FrontierMissingCell(i);
+        return opened[i].preValue;
+    }
+
+    /// @notice The proven number of the next withdrawal, or zero when the
+    ///         step does not open that cell.
+    function openedNextWdId(OpenedCell[] calldata opened) internal pure returns (uint256) {
+        for (uint256 i = 0; i < opened.length; i++) {
+            if (opened[i].cellKind == CELL_BRIDGE_NEXT_WD_ID) {
+                return decodeCounter(opened[i].preValue);
+            }
+        }
+        return 0;
     }
 
     /// @notice The action's write set is not derivable from the

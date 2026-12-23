@@ -96,7 +96,10 @@ nothing if
 
 These are not four checks.  The reader decodes the action, writes it out
 again and compares the slots (`headResult` in
-`LegalKernel/Encoding/BlobSlots.lean`).
+`LegalKernel/Encoding/BlobSlots.lean`).  The L1 reader refuses the same
+things one by one (`solidity/src/lib/SlotReader.sol`), because writing
+the action out again would cost more; a corpus of spoiled slots holds it
+to Lean.
 
 A slot that starts with 0 does nothing, whether some action claims it or
 not.  So the result of slot `s` depends on slots `s` to `s + 9` and on
@@ -236,21 +239,21 @@ cells**.
 
 | Cells opened in one check | Execution gas, measured |
 |---|---|
-| 1 | 713,778 |
-| 2 | 854,087 |
-| 4 | 1,128,058 |
-| 8 | 1,679,487 |
+| 1 | 691,319 |
+| 2 | 786,506 |
+| 4 | 977,819 |
+| 8 | 1,372,150 |
 
-The measurement used the trial's prototype, real proofs from `c-kzg`
-2.1.8 and the Prague gas schedule.  Changing one element made each check
-fail.  With its transaction data, two cells cost about 0.95M, or 5.7% of
-the EIP-7825 cap.  The largest legal action costs no more to open than
+This is `BlobActionSource` on real proofs from `c-kzg` 2.1.8 under the
+Osaka gas schedule (`test_gas_of_openings`); the trial's prototype needed
+854,087 for two cells.  With its transaction data, two cells cost about
+0.9M, or 5.3% of the EIP-7825 cap.  The largest legal action costs no more to open than
 two transfers side by side.  The trial's dearest segment used the same
 slot size and two spare cells, so its 12.2M already contains more than
 this.
 
-The prototype has two faults that DA.3 must not inherit.  It compresses
-the commitment of an all-zero blob wrongly, and it accepts a cell index
+The prototype had two faults, and DA.3's tests cover both.  It compressed
+the commitment of an all-zero blob wrongly, and it accepted a cell index
 past the end of the blob.
 
 ### 7.2 Posting an action

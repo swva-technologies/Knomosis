@@ -382,6 +382,8 @@ The Genesis Plan promises a small set of type-level guarantees
 | CA | §7.6.4 escrow identity | `Bridge.chain_accounting_equation` | `Bridge/RuntimeAccounting.lean` |
 | GP.7.3 | Pool drain bounded along a runtime trace | `Bridge.pool_drain_bounded_on_runtime_trace` | `Bridge/RuntimePoolDrain.lean` |
 | AD | The verifier admits what the runtime admits | `FaultProof.verifierAdmissible_iff` | `FaultProof/VerifierAdmission.lean` |
+| AD | The verifier decides what the runtime does with a slot | `FaultProof.osp_adjudicates_runtimeStep` | `FaultProof/SlotVerifier.lean` |
+| AD | Every slot has a verdict | `FaultProof.slot_step_total` | `FaultProof/SlotVerifier.lean` |
 | H | Each response halves the range | `FaultProof.range_halves_on_response_agree`, `FaultProof.range_halves_on_response_disagree` | `FaultProof/Game.lean` |
 | SB | Terminate settles only authenticated actions | `FaultProof.terminate_ok_requires_authentication` | `FaultProof/Settlement.lean` |
 | H | Honest challenger wins | `FaultProof.honest_challenger_wins_against_invalid_state_root` | `FaultProof/Settlement.lean` |
@@ -441,7 +443,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.22`) is the single build identifier,
+`lakefile.lean`, currently `0.14.23`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

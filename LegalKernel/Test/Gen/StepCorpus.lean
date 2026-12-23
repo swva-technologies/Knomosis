@@ -9,18 +9,20 @@
 
 import LegalKernel.FaultProof.StepVMCoherence
 import LegalKernel.Test.Bridge.CrossCheck.Framework
+import LegalKernel.Encoding.PolicyTable
 import LegalKernel.Test.Gen.Case
 
 /-!
 LegalKernel.Test.Gen.StepCorpus — the generated step-verifier corpus
 (remediation plan §11.1 MX.2, Genesis Plan §15D.9).
 
-For each generated case: the action's kind and signer, its log index and a
-list of attempts.  An attempt is a pre-root, the action's field bytes, a
+For each generated case: the action's kind and signer, its log index, the
+policy table, whether Lean admits the action, and a list of attempts.  An attempt is a pre-root, the action's field bytes, a
 bundle and Lean's own verdict on them, `verifierPostRootMulti`: the
 post-root it reaches, or a refusal.  The first attempt is the honest
 one; the rest are mutations of it, one per `Mutation`.  `solidity/test/CrossCheck/StepVMRootMulti.t.sol` gives
-each bundle to `executeStepToRootMulti` and compares.
+each bundle to `executeStepToRootMulti`, asks `KnomosisAdmission` about
+the honest cells, and compares.
 
 The three mutations that change the cell set carry an HONEST proof of
 the changed set, so only the frontier check can refuse them.  A
@@ -307,12 +309,23 @@ def attemptAbi (a : Attempt) : Abi :=
     , .nat a.verdict.isSome.toNat
     , .word (a.verdict.getD (uint256BE 0)) ]
 
+/-- Lean's verdict on whether the ledger admits the case's action, from
+    the honest cells alone.  The nonce is the one the state expects,
+    which is the only one a posted action has, and every signature of a
+    registered key counts: the consumer signs with a key of its own. -/
+def admitted (c : GenCase) : Bool :=
+  verifierAdmissible (fun _ _ _ => true) c.table genDeploymentId
+    (bundleValueAt (stepMultiBundle c.es c.st))
+    { c.st with nonce := expectsNonce c.es c.st.signer } c.idx
+
 /-- A case as the consumer's `StepCase`, in hex. -/
 def caseLine (c : GenCase) (as : List Attempt) : String :=
   hexFromBytes <| uint256BE 32 ++ (Abi.struct
     [ .nat (actionKindByte c.st.action).toNat
     , .nat c.st.signer.toNat
     , .nat c.idx
+    , .bytes (Encoding.PolicyTable.encodeAsBytes c.table)
+    , .nat (admitted c).toNat
     , .array (as.map attemptAbi) ]).encode
 
 /-- Write the first `n` cases of the stream `seed` names to `path`, one

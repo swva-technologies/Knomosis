@@ -68,22 +68,23 @@ library RoomSteps {
     /// @param  fields the action's fields.
     /// @param  signer the action's signer.
     /// @param  logIndex the step's position in the log.
+    /// @return applies whether the law applies.
     function run(
         bytes[4] memory cells,
         uint8 kind,
         bytes calldata fields,
         uint64 signer,
         uint256 logIndex
-    ) internal pure {
+    ) internal pure returns (bool applies) {
         // Lean's `UInt64` turn wraps too.
         // forge-lint: disable-next-line(unsafe-typecast)
         uint64 turn = uint64(logIndex / SLOTS_PER_TURN);
-        if (kind == 26) _open(cells, fields);
-        else if (kind == 27) _setRole(cells, fields, signer, turn);
-        else if (kind == 28) _propose(cells, fields, turn);
-        else if (kind == 29) _castVote(cells, fields, turn);
-        else if (kind == 30) _cancel(cells, signer);
-        else _enact(cells, fields, turn);
+        if (kind == 26) return _open(cells, fields);
+        if (kind == 27) return _setRole(cells, fields, signer, turn);
+        if (kind == 28) return _propose(cells, fields, turn);
+        if (kind == 29) return _castVote(cells, fields, turn);
+        if (kind == 30) return _cancel(cells, signer);
+        return _enact(cells, fields, turn);
     }
 
     /* ---------------------------------------------------------- */
@@ -92,38 +93,47 @@ library RoomSteps {
 
     /// @dev The fields are the room's number and then the room, without
     ///      its count of members.
-    function _open(bytes[4] memory cells, bytes calldata fields) private pure {
+    function _open(bytes[4] memory cells, bytes calldata fields) private pure returns (bool applies) {
         if (_field(fields, 0) >= RoomFields.FIRST_TREASURY || cells[ROOM].length != 0
-            || !_rulesValid(fields)) return;
+            || !_rulesValid(fields)) return false;
         cells[ROOM] = bytes.concat(
             fields[9:9 + ROOM_MEMBERS], CBEEncode.uintValue(0), fields[9 + ROOM_MEMBERS:]);
+        applies = true;
     }
 
     function _setRole(bytes[4] memory cells, bytes calldata fields, uint64 signer, uint64 turn)
         private
         pure
+        returns (bool applies)
     {
         bytes memory room = cells[ROOM];
-        if (room.length == 0 || signer != _num(room, 0)) return;
+        if (room.length == 0 || signer != _num(room, 0)) return false;
         uint64 members = _num(room, ROOM_MEMBERS);
         if (_field(fields, 18) == 1) {
-            if (cells[ROLE].length != 0 || members == type(uint64).max) return;
+            if (cells[ROLE].length != 0 || members == type(uint64).max) return false;
             cells[ROLE] = CBEEncode.uintValue(turn);
             _put(room, ROOM_MEMBERS, members + 1);
         } else {
-            if (cells[ROLE].length == 0) return;
+            if (cells[ROLE].length == 0) return false;
             cells[ROLE] = "";
             // The count of a room that has a member is above zero; Lean's
             // `UInt64` wraps where it is not.
             unchecked { _put(room, ROOM_MEMBERS, members - 1); }
         }
+        applies = true;
     }
 
-    function _propose(bytes[4] memory cells, bytes calldata fields, uint64 turn) private pure {
+    function _propose(bytes[4] memory cells, bytes calldata fields, uint64 turn)
+        private
+        pure
+        returns (bool applies)
+    {
         bytes memory room = cells[ROOM];
-        if (room.length == 0 || cells[ROLE].length == 0 || cells[PROPOSAL].length != 0) return;
+        if (room.length == 0 || cells[ROLE].length == 0 || cells[PROPOSAL].length != 0) {
+            return false;
+        }
         uint64 effect = _field(fields, RoomFields.EFFECT_AT);
-        if (effect == RoomFields.CHARTER && !_rulesValid(fields)) return;
+        if (effect == RoomFields.CHARTER && !_rulesValid(fields)) return false;
         // Nine zero bytes encode zero, so the counts start at zero and the
         // outcome is pending.
         bytes memory proposal =
@@ -137,44 +147,57 @@ library RoomSteps {
         _put(proposal, tally + OPENED, turn);
         _put(proposal, tally + ELECTORATE, _num(room, ROOM_MEMBERS));
         cells[PROPOSAL] = proposal;
+        applies = true;
     }
 
-    function _castVote(bytes[4] memory cells, bytes calldata fields, uint64 turn) private pure {
+    function _castVote(bytes[4] memory cells, bytes calldata fields, uint64 turn)
+        private
+        pure
+        returns (bool applies)
+    {
         bytes memory proposal = cells[PROPOSAL];
-        if (cells[ROLE].length == 0 || proposal.length == 0 || cells[VOTE].length != 0) return;
+        if (cells[ROLE].length == 0 || proposal.length == 0 || cells[VOTE].length != 0) {
+            return false;
+        }
         uint256 tally = proposal.length - TALLY_LEN;
         uint64 opened = _num(proposal, tally + OPENED);
         uint256 count = tally + APPROVE + 9 * _field(fields, 18);
         uint64 votes = _num(proposal, count);
         if (_num(cells[ROLE], 0) >= opened || _num(proposal, tally + OUTCOME) != 0
             || turn >= uint256(opened) + _num(proposal, tally + RULE_WINDOW)
-            || votes == type(uint64).max) return;
+            || votes == type(uint64).max) return false;
         _put(proposal, count, votes + 1);
         cells[VOTE] = fields[18:];
+        applies = true;
     }
 
-    function _cancel(bytes[4] memory cells, uint64 signer) private pure {
+    function _cancel(bytes[4] memory cells, uint64 signer) private pure returns (bool applies) {
         bytes memory proposal = cells[PROPOSAL];
-        if (cells[ROOM].length == 0 || proposal.length == 0) return;
+        if (cells[ROOM].length == 0 || proposal.length == 0) return false;
         uint256 outcome = proposal.length - TALLY_LEN + OUTCOME;
         // A steward may not keep a proposal for new officers from passing.
         if (signer != _num(cells[ROOM], ROOM_STEWARD) || _num(proposal, outcome) != 0
-            || _num(proposal, 0) == RoomFields.OFFICERS) return;
+            || _num(proposal, 0) == RoomFields.OFFICERS) return false;
         _put(proposal, outcome, CANCELLED);
+        applies = true;
     }
 
     /// @dev A payout's balances are planned with the other kinds'
     ///      (`StepPlan`): they move by the law of a transfer.
-    function _enact(bytes[4] memory cells, bytes calldata fields, uint64 turn) private pure {
+    function _enact(bytes[4] memory cells, bytes calldata fields, uint64 turn)
+        private
+        pure
+        returns (bool applies)
+    {
         bytes memory proposal = cells[PROPOSAL];
         bytes calldata effect = fields[RoomFields.EFFECT_AT:];
         uint256 tally = effect.length;
-        if (proposal.length != tally + TALLY_LEN) return;
+        if (proposal.length != tally + TALLY_LEN) return false;
         if (_num(proposal, tally + OUTCOME) != 0 || !_startsWith(proposal, effect)
-            || !_passes(proposal, tally) || !_enactable(proposal, tally, turn)) return;
+            || !_passes(proposal, tally) || !_enactable(proposal, tally, turn)) return false;
         uint64 tag = _num(proposal, 0);
         if (tag != RoomFields.PAYOUT) {
-            if (cells[ROOM].length == 0) return;
+            if (cells[ROOM].length == 0) return false;
             if (tag == RoomFields.OFFICERS) {
                 // The registrar and the steward lead the room.
                 _copy(cells[ROOM], 0, effect[9:]);
@@ -187,6 +210,7 @@ library RoomSteps {
             }
         }
         _put(proposal, tally + OUTCOME, ENACTED);
+        applies = true;
     }
 
     /* ---------------------------------------------------------- */

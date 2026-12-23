@@ -184,6 +184,7 @@ import LegalKernel.Test.FaultProof.HashGeneric
 import LegalKernel.Test.FaultProof.StepWriteSets
 import LegalKernel.Test.FaultProof.Terminate
 import LegalKernel.Test.FaultProof.VerifierAdmission
+import LegalKernel.Test.FaultProof.SlotVerifier
 import LegalKernel.Test.FaultProof.BoundsReachable
 import LegalKernel.Test.FaultProof.Step
 import LegalKernel.Test.FaultProof.Game
@@ -448,6 +449,8 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.Terminate.tests)
   failed := failed + (← runAll "faultproof-verifier-admission"
                                     LegalKernel.Test.FaultProof.VerifierAdmission.tests)
+  failed := failed + (← runAll "faultproof-slot-verifier"
+                                    LegalKernel.Test.FaultProof.SlotVerifier.tests)
   failed := failed + (← runAll "faultproof-bounds-reachable"
                                     LegalKernel.Test.FaultProof.BoundsReachable.tests)
   failed := failed + (← runAll "faultproof-step"

@@ -386,24 +386,29 @@ def expandProjection (es : ExtendedState) (p : PostedAction) : SignedAction :=
 def PostedAction.encode (p : PostedAction) : Stream :=
   encodeShort p.signer.toNat ++ (p.sig.data.toList ++ encodeShortAction p.action)
 
-/-- Read a posted action; what follows it is left to the slot reader,
-    which accepts zeros only. -/
-def PostedAction.decode (s : Stream) : Option PostedAction := do
-  let (signer, s) ← readId s
-  let (sig, s) ← readBytes wireSignatureSize s
-  let (action, _) ← readShortAction s
-  return { action, signer, sig := ⟨sig.toArray⟩ }
-
-/-- Posted actions as slot contents. -/
-def postedCodec : SlotCodec PostedAction :=
-  { encode := PostedAction.encode, decode := PostedAction.decode }
-
 /-- What a posted action needs in order to be written: every field inside
     its width and a signature of the one length.  The width gate asks the
     same of an admitted action. -/
 def PostedAction.fits (p : PostedAction) : Prop :=
   Action.fieldsBounded p.action ∧ registeredKeyFits p.action = true ∧
     p.sig.size = wireSignatureSize
+
+instance (p : PostedAction) : Decidable p.fits := by
+  unfold PostedAction.fits; infer_instance
+
+/-- Read a posted action, refusing one the width gate would refuse
+    whatever the state.  What follows it is left to the slot reader, which
+    accepts zeros only. -/
+def PostedAction.decode (s : Stream) : Option PostedAction := do
+  let (signer, s) ← readId s
+  let (sig, s) ← readBytes wireSignatureSize s
+  let (action, _) ← readShortAction s
+  let p : PostedAction := { action, signer, sig := ⟨sig.toArray⟩ }
+  if p.fits then some p else none
+
+/-- Posted actions as slot contents. -/
+def postedCodec : SlotCodec PostedAction :=
+  { encode := PostedAction.encode, decode := PostedAction.decode }
 
 /-- An action the width gate lets through, with a signature of the right
     length, can be posted. -/
@@ -416,10 +421,32 @@ def PostedAction.fits (p : PostedAction) : Prop :=
 /-- Read back a posted action, whatever follows it. -/
 theorem readPosted_encode (p : PostedAction) (rest : Stream) (h : p.fits) :
     PostedAction.decode (p.encode ++ rest) = some p := by
-  obtain ⟨hb, hkey, hsig⟩ := h
-  have hlen : p.sig.data.toList.length = wireSignatureSize := hsig
+  have hlen : p.sig.data.toList.length = wireSignatureSize := h.2.2
   simp [PostedAction.decode, PostedAction.encode, readId_encodeShort,
-    readBytes_append _ _ _ hlen, readShortAction_encode _ _ hb hkey]
+    readBytes_append _ _ _ hlen, readShortAction_encode _ _ h.1 h.2.1, h]
+
+/-- What is read fits. -/
+theorem fits_of_decode {s : Stream} {p : PostedAction} (h : PostedAction.decode s = some p) :
+    p.fits := by
+  simp only [PostedAction.decode, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨_, _, _, _, _, _, h⟩ := h
+  split at h <;> simp_all
+
+/-- **What a slot does fits**: every field inside its width, a policy
+    inside its limit, a key and a signature of the one length. -/
+@[api] theorem headResult_fits {slots : List Stream} {p : PostedAction}
+    (h : headResult postedCodec slots = some p) : p.fits := by
+  unfold headResult at h
+  dsimp only at h
+  split at h
+  · cases h
+  · cases h
+  · split at h
+    · cases h
+    · next hdec =>
+      split at h
+      · cases h; exact fits_of_decode hdec
+      · cases h
 
 /-- **An admissible action fits its slots.**  Whatever its kind, it is read
     back from a blob and takes at most ten of them. -/

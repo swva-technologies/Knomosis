@@ -1438,12 +1438,12 @@
   title: "The L1 step verifier reverts on inputs it should refuse: unsupported action kinds, action fields of the wrong length and signatures that are not 65 bytes; for the opaque kinds it applies malformed contents that the Lean decoder rejects"
   severity: major
   status: open
-  owner: AD.6
+  owner: DG.1b
   evidence:
     - file: solidity/src/lib/StepWrites.sol
     - file: solidity/src/lib/SignInput.sol
     - file: solidity/src/lib/ActionsRoot.sol
-    - note: "Found by the 2026-12-22 refutation trial: 233 of the 256 kind bytes, short fields and over-long fields were run; the signature length and the opaque kinds were read, not run. A revert hides a false root under one-transaction refutation. AD.2c decides every slot by one total function and AD.6 mirrors it"
+    - note: "Found by the 2026-12-22 refutation trial: 233 of the 256 kind bytes, short fields and over-long fields were run; the signature length and the opaque kinds were read, not run. A revert hides a false root under one-transaction refutation. AD.2c decides every slot by one total function in Lean, and SlotReader.sol reads any bytes without reverting; Admission.sol (AD.6) reverts on no action the reader yields; the refuter puts the two in front of the step verifier (DG.1b)"
 
 - id: REM-08
   source: docs/planning/remediation_plan.md

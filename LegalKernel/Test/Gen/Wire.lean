@@ -22,6 +22,8 @@ This module is non-TCB.
 
 import LegalKernel.Authority.SignedAction
 import LegalKernel.Bridge.Ingest
+import LegalKernel.Encoding.BlobOpening
+import LegalKernel.Encoding.PostedAction
 import LegalKernel.Laws.AmountBound
 import LegalKernel.Test.Gen.Rng
 
@@ -113,6 +115,54 @@ def wireAction (kind : Nat) : Gen Action := do
 def wireSignedAction (kind : Nat) : Gen SignedAction := do
   pure { action := ← wireAction kind, signer := ← wireId, nonce := ← wireNat 8,
          sig := ← wireBytes wireSignatureSize }
+
+/-! ## Slots -/
+
+/-- A byte that means something somewhere in a posted action: a count, a
+    CBE tag, a width, or anything. -/
+def wireByte : Gen UInt8 := do
+  pure (UInt8.ofNat (← weighted (below 256)
+    [(2, below 256), (3, pick 0 [0, 1, 2, 3, 6, 8, 9, 10, 11, 20, 32, 33, 255])]))
+
+/-- A place in a row of `n` bytes, one in four times past the signer and
+    the signature. -/
+def wirePlace (n : Nat) : Gen Nat := do
+  if ← chance 1 4 then below n else pure (min (n - 1) (66 + (← below (n - 66 + 1))))
+
+/-- What somebody might post for `p`: usually its own bytes, sometimes
+    with one byte changed, put in or taken out. -/
+def wirePosted (p : Encoding.PostedAction) : Gen Encoding.Stream := do
+  let bs := p.encode
+  let i ← wirePlace bs.length
+  match ← below 6 with
+  | 0 => pure (bs.set i (← wireByte))
+  | 1 => pure (bs.take i ++ (← wireByte) :: bs.drop i)
+  | 2 => pure (bs.eraseIdx i)
+  | _ => pure bs
+
+/-- The field elements a verifier is given for one position: an action of
+    kind `kind`, its elements or its bytes possibly spoiled, and up to two
+    empty slots that follow it. -/
+def wireWindow (kind : Nat) : Gen (List Encoding.Stream) := do
+  let long : Gen Action := do
+    let allowed ← replicateGen (← range 100 135) wireId
+    pure (.declareLocalPolicy { clauses := [.requireRecipientIn 1 allowed] })
+  let action ← weighted (wireAction kind) [(8, wireAction kind), (if kind = 15 then 4 else 0, long)]
+  let slots := Encoding.toSlots
+    (← wirePosted { action, signer := ← wireId, sig := ← wireBytes wireSignatureSize })
+  let slots ← match ← below 12 with
+    | 0 => pure (slots.modifyHead (·.set 0 (← wireByte)))
+    | 1 => pure (slots.eraseIdx (← below slots.length))
+    | _ => pure slots
+  let els := (slots ++ (← replicateGen (← below 3) (pure (List.replicate 124 (0 : UInt8))))).flatMap
+    Encoding.slotToElements
+  let i ← below els.length
+  let element := els[i]?.getD []
+  match ← below 12 with
+  | 0 => pure (els.set i (element.set 0 (← wireByte)))
+  | 1 => pure (els.set i (element.set (← below 32) (← wireByte)))
+  | 2 => pure (els.set (4 * (← below (els.length / 4))) (0 :: (← wireByte) :: element.drop 2))
+  | _ => pure els
 
 /-- A deployment identifier: usually the 32 bytes a deployment has. -/
 def wireDeploymentId : Gen ByteArray := do

@@ -6,6 +6,7 @@ pragma solidity 0.8.36;
 
 import {CBEDecode} from "./CBEDecode.sol";
 import {RoomFields} from "./RoomFields.sol";
+import {RoomSteps} from "./RoomSteps.sol";
 import {StepWrites} from "./StepWrites.sol";
 
 /// @title StepPlan
@@ -62,6 +63,52 @@ library StepPlan {
         /// @dev The room cells after a room action, in the order of
         ///      their kinds; empty for every other action.
         bytes[4] rooms;
+        /// @dev Whether every field the action writes fits; where one
+        ///      does not, the whole step is a no-op, nonce and budget
+        ///      included, and nothing else here is set.
+        bool fits;
+        /// @dev Whether the action's law applies to these cells.
+        bool applies;
+    }
+
+    /// @notice The size of a compressed secp256k1 key, the one length a
+    ///         registered key may have.  Mirrors `compressedKeySize`.
+    uint256 internal constant COMPRESSED_KEY_SIZE = 33;
+
+    /// @dev The most bytes a declared policy may encode to.  Lean's
+    ///      `Authority.LocalPolicy.MAX_POLICY_ENCODE_BYTES`.
+    uint256 internal constant MAX_POLICY_ENCODE_BYTES = 1024;
+
+    /// @notice Everything one step's cells are derived from, read off the
+    ///         action and the cells it opens.
+    /// @param  actionKind the action's kind, one the fault proof
+    ///         adjudicates.
+    /// @param  fields     its fields.
+    /// @param  signer     its signer.
+    /// @param  logIndex   the step's position in the log.
+    /// @param  cells      the step's write set; more may follow it.
+    /// @param  opened     the cells with their proven values.
+    /// @return plan       the plan.
+    function planStep(
+        uint8 actionKind,
+        bytes calldata fields,
+        uint64 signer,
+        uint256 logIndex,
+        StepWrites.Cell[] memory cells,
+        StepWrites.OpenedCell[] calldata opened
+    ) internal pure returns (Plan memory plan) {
+        (plan.creditRecipient, plan.creditUnits) = planCredit(actionKind, fields);
+        plan.fits = _writesFit(actionKind, fields, opened, plan);
+        if (!plan.fits) return plan;
+        (plan.applies, plan.newBal0, plan.newBal1, plan.newBal2, plan.newBal3) =
+            planBalances4(
+                actionKind, fields, signer,
+                _balancePreAt(cells, opened, 0), _balancePreAt(cells, opened, 1),
+                _balancePreAt(cells, opened, 2), _balancePreAt(cells, opened, 3));
+        if (actionKind >= StepWrites.FIRST_ROOM_ACTION
+            && !_planRooms(plan.rooms, actionKind, fields, signer, logIndex, opened)) {
+            plan.applies = false;
+        }
     }
 
     /// @notice The actor and the units an action buys budget for.
@@ -90,7 +137,8 @@ library StepPlan {
         recipient = uint64(StepWrites.readFieldUint(fields, 0, 8));
     }
 
-    /// @notice The post-values of a step's balance cells.
+    /// @notice The post-values of a step's balance cells, and first
+    ///         whether the law that moves them applies.
     ///
     /// @dev    Every branch EVALUATES the law's precondition rather
     ///         than asserting it: `step_impl` is
@@ -111,7 +159,7 @@ library StepPlan {
         uint64 signer,
         uint256 pre0,
         uint256 pre1
-    ) internal pure returns (uint256 new0, uint256 new1) {
+    ) internal pure returns (bool applies, uint256 new0, uint256 new1) {
         if (actionKind == 0) {
             // transfer: r @0, sender @8, receiver @16, amount @24 (32).
             return StepWrites.deriveTransferBalances(
@@ -124,21 +172,17 @@ library StepPlan {
         if (actionKind == 1 || actionKind == 5) {
             // mint / reward: one credit under a positivity check
             // and the C-3 ceiling.  amount @16 (32).
-            return (
-                StepWrites.deriveCreditBalance(
-                    pre0, StepWrites.readFieldUint(fields, 16, 32)),
-                pre1
-            );
+            (applies, new0) = StepWrites.deriveCreditBalance(
+                pre0, StepWrites.readFieldUint(fields, 16, 32));
+            return (applies, new0, pre1);
         }
         if (actionKind == 2 || actionKind == 14) {
             // burn / withdraw: one debit under a sufficiency check.
             // A debit needs no ceiling conjunct — subtraction only
             // shrinks.  amount @16 (32).
-            return (
-                StepWrites.deriveDebitBalance(
-                    pre0, StepWrites.readFieldUint(fields, 16, 32)),
-                pre1
-            );
+            (applies, new0) = StepWrites.deriveDebitBalance(
+                pre0, StepWrites.readFieldUint(fields, 16, 32));
+            return (applies, new0, pre1);
         }
         if (actionKind == 13) {
             // deposit: an unconditional credit apart from the C-3
@@ -146,11 +190,9 @@ library StepPlan {
             // clause, so a legitimate ZERO deposit must not no-op.
             // (It WAS literally `True` until the ceiling landed.)
             // amount @16 (32).
-            return (
-                StepWrites.deriveDepositBalance(
-                    pre0, StepWrites.readFieldUint(fields, 16, 32)),
-                pre1
-            );
+            (applies, new0) = StepWrites.deriveDepositBalance(
+                pre0, StepWrites.readFieldUint(fields, 16, 32));
+            return (applies, new0, pre1);
         }
         // Kind 19 (depositWithFee) is a THREE-cell plan since the
         // Workstream SB seed leg and lives in `planBalances4`.
@@ -180,8 +222,9 @@ library StepPlan {
             return StepWrites.deriveTransferBalances(
                 pre0, pre1, RoomFields.treasuryOf(room), recipient, amount);
         }
-        // The variants that write no balance cell at all.
-        return (pre0, pre1);
+        // The variants that write no balance cell at all: no law of a
+        // balance stands in their way.
+        return (true, pre0, pre1);
     }
 
     /// @notice The four-cell plan (Workstream SB): `reserveSwap` is
@@ -207,14 +250,14 @@ library StepPlan {
     )
         internal
         pure
-        returns (uint256 new0, uint256 new1, uint256 new2, uint256 new3)
+        returns (bool applies, uint256 new0, uint256 new1, uint256 new2, uint256 new3)
     {
         if (actionKind == 25) {
             // reserveSwap: fromResource @0, toResource @8, user @16,
             // amountIn @24 (32), minAmountOut @56 (32),
             // reserveActor @88.  The quote is re-derived inside from
             // the two proven reserve pre-values (cells 1 and 2).
-            (new0, new1, new2, new3) = StepWrites.deriveReserveSwapBalances(
+            (applies, new0, new1, new2, new3) = StepWrites.deriveReserveSwapBalances(
                 pre0, pre1, pre2, pre3,
                 uint64(StepWrites.readFieldUint(fields, 0, 8)),
                 uint64(StepWrites.readFieldUint(fields, 8, 8)),
@@ -223,21 +266,99 @@ library StepPlan {
                 StepWrites.readFieldUint(fields, 24, 32),
                 StepWrites.readFieldUint(fields, 56, 32)
             );
-            return (new0, new1, new2, new3);
+            return (applies, new0, new1, new2, new3);
         }
         if (actionKind == 19) {
             // depositWithFee: recipient @0, userAmount @8 (32),
             // poolAmount @40 (32), seedAmount @80 (32).
-            (new0, new1, new2) = StepWrites.deriveDepositWithFeeBalances(
+            (applies, new0, new1, new2) = StepWrites.deriveDepositWithFeeBalances(
                 pre0, pre1, pre2,
                 uint64(StepWrites.readFieldUint(fields, 0, 8)),
                 StepWrites.readFieldUint(fields, 8, 32),
                 StepWrites.readFieldUint(fields, 40, 32),
                 StepWrites.readFieldUint(fields, 80, 32)
             );
-            return (new0, new1, new2, pre3);
+            return (applies, new0, new1, new2, pre3);
         }
-        (new0, new1) = planBalances(actionKind, fields, signer, pre0, pre1);
-        return (new0, new1, pre2, pre3);
+        (applies, new0, new1) = planBalances(actionKind, fields, signer, pre0, pre1);
+        return (applies, new0, new1, pre2, pre3);
+    }
+
+    /// @dev Whether every field the action writes stays under the
+    ///      fixed-width head it is encoded with, and a declared policy
+    ///      under its size limit.  Where one does not, the
+    ///      whole step is a no-op, nonce and budget included: the runtime
+    ///      refuses the action, so no honest log holds it.
+    ///
+    ///      Mirrors `Authority.widthGateAt`.  Of `Action.fieldsBounded`
+    ///      only the policy size and the sum a fee deposit records need a
+    ///      check here: `fields` reads every other field at its
+    ///      head's own width.
+    function _writesFit(
+        uint8 actionKind,
+        bytes calldata fields,
+        StepWrites.OpenedCell[] calldata opened,
+        Plan memory plan
+    ) private pure returns (bool) {
+        // replaceKey, registerIdentity: an actor id, then the key.
+        if (actionKind == 4 || actionKind == 12) {
+            return fields.length == 8 + COMPRESSED_KEY_SIZE;
+        }
+        // declareLocalPolicy: the fields are the encoded policy.
+        if (actionKind == 15) {
+            return fields.length <= MAX_POLICY_ENCODE_BYTES;
+        }
+        if (actionKind == 14) {
+            return StepWrites.openedNextWdId(opened) < type(uint64).max;
+        }
+        if (actionKind == 19) {
+            if (!StepWrites.creditFits(
+                    StepWrites.readFieldUint(fields, 8, 32),
+                    StepWrites.readFieldUint(fields, 40, 32))) return false;
+        } else if (actionKind != 20) {
+            return true;
+        }
+        // Units that fit no cell are refused before the cell is read.
+        if (plan.creditUnits > type(uint64).max) return false;
+        return StepWrites.decodeCounter(
+            StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, plan.creditRecipient, 0)
+        ) + plan.creditUnits <= type(uint64).max;
+    }
+
+    /// @dev The room cells after a room action.  The action's fields and
+    ///      every room cell have to be encodings, whatever the law decides.
+    ///      Returns whether the law applies.
+    function _planRooms(
+        bytes[4] memory rooms,
+        uint8 actionKind,
+        bytes calldata fields,
+        uint64 signer,
+        uint256 logIndex,
+        StepWrites.OpenedCell[] calldata opened
+    ) private pure returns (bool) {
+        RoomFields.actionWords(actionKind, fields);
+        for (uint256 i = 0; i < opened.length; i++) {
+            uint8 kind = opened[i].cellKind;
+            if (kind < StepWrites.CELL_ROOM) continue;
+            RoomFields.requireCell(kind, opened[i].preValue);
+            // A step opens at most one cell of each kind.
+            rooms[kind - StepWrites.CELL_ROOM] = opened[i].preValue;
+        }
+        return RoomSteps.run(rooms, actionKind, fields, signer, logIndex);
+    }
+
+    /// @dev Write-set position `i`'s proven pre-value when it is a
+    ///      balance cell, else zero (the plan ignores that slot).
+    ///      Positions 0 to 3 are the cells the plan's four balances
+    ///      belong to.
+    function _balancePreAt(
+        StepWrites.Cell[] memory cells,
+        StepWrites.OpenedCell[] calldata opened,
+        uint256 i
+    ) private pure returns (uint256) {
+        return cells.length > i && cells[i].kind == StepWrites.CELL_BALANCE
+            ? StepWrites.decodeAmount(StepWrites.openedValue(
+                opened, StepWrites.CELL_BALANCE, cells[i].keyA, cells[i].keyB))
+            : 0;
     }
 }

@@ -25,15 +25,15 @@ library RoomFields {
 
     // An 8-byte number ("u") is what is left.
     /// @dev A 32-byte amount.
-    bytes1 private constant AMOUNT = "m";
+    bytes1 internal constant AMOUNT = "m";
     /// @dev A 32-byte hash.
-    bytes1 private constant HASH = "h";
+    bytes1 internal constant HASH = "h";
     /// @dev An L1 address.
-    bytes1 private constant ADDRESS = "a";
+    bytes1 internal constant ADDRESS = "a";
     /// @dev False or true.
-    bytes1 private constant BOOL = "b";
+    bytes1 internal constant BOOL = "b";
     /// @dev One of three: a choice, or a proposal's outcome.
-    bytes1 private constant THIRD = "c";
+    bytes1 internal constant THIRD = "c";
     /// @dev The tag of an effect, which `_effect` has checked.
     bytes1 private constant TAG = "t";
 
@@ -67,12 +67,38 @@ library RoomFields {
     uint256 internal constant EFFECT_AT = 18;
 
     /// @dev The fields of the effect that starts at `offset`.
-    function _effect(bytes calldata data, uint256 offset) private pure returns (bytes memory) {
+    function _effect(bytes calldata data, uint256 offset) private pure returns (bytes memory list) {
         (uint64 tag,) = CBEDecode.readUint(data, offset);
+        list = effectFields(tag);
+        if (list.length == 0) revert RoomFieldOutOfRange(tag);
+    }
+
+    /// @notice The fields of an effect, its tag first.
+    /// @param  tag the effect's tag.
+    /// @return one byte for each field; none where no effect has this tag.
+    function effectFields(uint64 tag) internal pure returns (bytes memory) {
         if (tag == CHARTER) return "thauuuuuuuuuu";
         if (tag == OFFICERS) return "tuu";
         if (tag == PAYOUT) return "tuum";
-        revert RoomFieldOutOfRange(tag);
+        return "";
+    }
+
+    /// @notice The fields of a room action, up to the effect of the two
+    ///         kinds that hold one.
+    /// @param  kind the action's kind, 26 to 31.
+    /// @return one byte for each field.
+    function actionFields(uint8 kind) internal pure returns (bytes memory) {
+        if (kind == 26) return "uuuhauuuuuuuuuu";
+        if (kind == 27) return "uub";
+        if (kind == 29) return "uuc";
+        return "uu";
+    }
+
+    /// @notice Whether a room action of this kind ends in an effect.
+    /// @param  kind the action's kind, 26 to 31.
+    /// @return true for a proposal and for its enactment.
+    function hasEffect(uint8 kind) internal pure returns (bool) {
+        return kind == 28 || kind == 31;
     }
 
     /// @notice The EIP-712 word of each field of a room action.
@@ -84,12 +110,8 @@ library RoomFields {
         pure
         returns (bytes32[] memory)
     {
-        bytes memory list;
-        if (kind == 26) list = "uuuhauuuuuuuuuu";
-        else if (kind == 27) list = "uub";
-        else if (kind == 29) list = "uuc";
-        else if (kind == 30) list = "uu";
-        else list = bytes.concat("uu", _effect(fields, EFFECT_AT));
+        bytes memory list = actionFields(kind);
+        if (hasEffect(kind)) list = bytes.concat(list, _effect(fields, EFFECT_AT));
         return _words(fields, list);
     }
 

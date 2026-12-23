@@ -25,6 +25,8 @@ solidity/
 ├── lib/                     — vendored OpenZeppelin + forge-std
 ├── src/
 │   ├── contracts/
+│   │   ├── BlobActionSource.sol                  — slots of an EIP-4844 blob, by cell openings
+│   │   ├── KnomosisAdmission.sol                 — whether the ledger admits an action
 │   │   ├── KnomosisBridge.sol             (E.1)  — L1 escrow
 │   │   ├── KnomosisDisputeVerifier.sol    (E.2)  — three-variant pipeline (v1)
 │   │   ├── KnomosisDisputeVerifierV2.sol  (H)    — pipeline + fault-proof claim
@@ -36,23 +38,28 @@ solidity/
 │   │   ├── KnomosisStepVMRoot.sol         (H)    — single-step → state-root verifier (pure)
 │   │   ├── KnomosisFaultProofMigration.sol (H)   — v1 → v2 migration
 │   │   └── KnomosisAmmDisasterRecoveryMultisig.sol (GP.11.10) — 3-of-N AMM kill-switch quorum
-│   ├── interfaces/                            — 7 public interface files
+│   ├── interfaces/                            — 8 public interface files
 │   │                                            (E.1-E.5 + ILiquityV2TroveManager
 │   │                                            (GP.5.5) + IKnomosisAmmDisasterRecovery
 │   │                                            (GP.11.10))
 │   └── lib/
+│       ├── ActionSignature.sol  — whether a key signed an action
 │       ├── ActionsRoot.sol      — per-batch actions-root SMT (SB)
+│       ├── Admission.sol        — the ledger's admission rules (mirrors Lean FaultProof/VerifierAdmission)
 │       ├── AmmMath.sol          — constant-product AMM math (prices the L2 reserveSwap)
 │       ├── CBEDecode.sol        — CBE byte decoder (mirrors Lean)
 │       ├── CBEEncode.sol        — CBE value encoders (inverse of CBEDecode)
+│       ├── CellOpening.sol      — proves what cells of an EIP-4844 blob hold (EIP-2537)
 │       ├── CREATE3.sol          — proxy-factory deploy for cyclic refs
 │       ├── KnomosisEip712.sol   — EIP-712 domain + struct-hash helpers
+│       ├── KzgSetup.sol         — the trusted setup's G1 points, as a contract's code
 │       ├── LogChain.sol         — batched-submission hash chain (SB)
 │       ├── PolicyTableDecode.sol — policy-table decoder (deploy checks)
 │       ├── RoomFields.sol       — room action and cell encodings (mirrors Lean Encoding/Governance)
 │       ├── RoomSteps.sol        — the six room laws (mirrors Lean Governance/Action)
 │       ├── Secp256k1.sol        — SEC1 pubkey decompression → address (F-A)
 │       ├── SignInput.sol        — recomputes the L2 signing digest on L1 (F-A)
+│       ├── SlotReader.sol       — what a blob slot holds, for any bytes (mirrors Lean Encoding/BlobSlots, PostedAction)
 │       ├── SmtMultiVerifier.sol — state-tree multiproof verifier
 │       ├── SmtVerifier.sol      — withdrawal-tree SMT verifier (D.1, depth 64)
 │       ├── StepPlan.sol         — per-variant scalars the cell derivations need
@@ -127,7 +134,7 @@ make clean                        # forge clean
 `foundry.toml` pins:
 
 * `solc = "/usr/local/bin/solc"` — the solc *binary path*, not a
-  `solc_version` key — with `evm_version = "shanghai"`.  The version
+  `solc_version` key — with `evm_version = "osaka"`.  The version
   at that path is pinned to exactly 0.8.36 by the install step above
   and by CI, and the sources declare `pragma solidity ^0.8.36`.
 * `via_ir = true` — required because `KnomosisBridge.withdrawWithProof`

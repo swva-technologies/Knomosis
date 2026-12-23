@@ -3,6 +3,7 @@ pragma solidity ^0.8.36;
 
 import {CrossCheckFramework} from "test/CrossCheck/Framework.t.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
+import {StepWrites} from "src/lib/StepWrites.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 
 /// @title StepVMRootProbeHarness
@@ -62,13 +63,13 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
     function loadOpenedCells(string memory raw, string memory base)
         internal
         pure
-        returns (KnomosisStepVMRoot.OpenedCell[] memory cells)
+        returns (StepWrites.OpenedCell[] memory cells)
     {
         uint256 n = vm.parseJsonUint(raw, string.concat(base, ".cellCount"));
-        cells = new KnomosisStepVMRoot.OpenedCell[](n);
+        cells = new StepWrites.OpenedCell[](n);
         for (uint256 i = 0; i < n; i++) {
             string memory c = string.concat(base, ".cells[", vm.toString(i), "]");
-            cells[i] = KnomosisStepVMRoot.OpenedCell({
+            cells[i] = StepWrites.OpenedCell({
                 cellKind: uint8(vm.parseJsonUint(raw, string.concat(c, ".cellKind"))),
                 keyA: vm.parseJsonUint(raw, string.concat(c, ".keyA")),
                 keyB: vm.parseJsonUint(raw, string.concat(c, ".keyB")),
@@ -92,7 +93,7 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
         bytes actionFields;
         uint64 signer;
         uint256 logIndex;
-        KnomosisStepVMRoot.OpenedCell[] cells;
+        StepWrites.OpenedCell[] cells;
         SmtMultiVerifier.Proof proof;
         /// @dev F-A: the signer's pre-state nonce and registry cell +
         ///      its opening against the pre-root.  The step VM itself

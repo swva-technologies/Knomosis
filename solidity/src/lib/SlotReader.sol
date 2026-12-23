@@ -1,0 +1,333 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+//  Knomosis  - A Societal Kernel
+//  Copyright (C) 2026  Adam Hall
+pragma solidity 0.8.36;
+
+import {CBEDecode} from "./CBEDecode.sol";
+import {RoomFields} from "./RoomFields.sol";
+
+/// @title SlotReader
+/// @notice What a slot of a blob holds: an action, or nothing.  Lean's
+///         `headResult postedCodec`, in `LegalKernel/Encoding/BlobSlots.lean`
+///         and `PostedAction.lean`.
+///
+/// @dev    Every input has an answer.  Nothing here reverts on what the
+///         elements hold, because a dispute over a slot that made the
+///         verifier revert could not be decided.
+///
+///         Lean reads an action and compares the slots it would be written
+///         to with the ones it claims.  Here each step refuses what that
+///         comparison would: a number with a leading zero byte, a
+///         continuation slot that starts something, bytes after the action
+///         that are not zero, and a slot more than the action needs.
+library SlotReader {
+    /// @notice An action as a slot holds it.
+    struct Posted {
+        /// Whether the slot holds one.  Where it does not, the rest is empty.
+        bool found;
+        /// Its kind.
+        uint8 kind;
+        /// Who signed it.
+        uint64 signer;
+        /// The 65 bytes of the signature.
+        bytes signature;
+        /// Its fields in CBE, as the step verifier takes them.
+        bytes fields;
+    }
+
+    /// @dev Where a reader stands in memory.  Reading past `end`, or
+    ///      anything malformed, sets `bad` for good; a reader that is bad
+    ///      goes on returning values and never leaves the bytes it has.
+    struct Cursor {
+        uint256 pos;
+        uint256 end;
+        bool bad;
+    }
+
+    /// @notice The most slots one action takes.
+    uint256 internal constant MAX_ACTION_SLOTS = 10;
+
+    /// @notice The most bytes of a policy's encoding.  Mirrors
+    ///         `Authority.LocalPolicy.MAX_POLICY_ENCODE_BYTES`.
+    uint256 internal constant MAX_POLICY_BYTES = 1024;
+
+    /// @dev Field elements in a slot, and the bytes of an action they carry.
+    uint256 private constant ELEMENTS = 4;
+    uint256 private constant CONTENT = 123;
+
+    uint256 private constant SIGNATURE = 65;
+    uint256 private constant KEY = 33;
+    uint256 private constant HASH = 32;
+    uint256 private constant ADDRESS = 20;
+
+    /// @notice Read the first slot of `elements`.
+    /// @param  elements the field elements from the slot on, up to the end
+    ///         of its batch or ten slots, whichever is nearer.
+    /// @return posted what the slot holds.
+    function read(bytes32[] calldata elements) internal pure returns (Posted memory posted) {
+        (Cursor memory c, uint256 slots) = _claim(elements);
+        if (slots == 0) return posted;
+        uint256 start = c.pos;
+
+        uint64 signer = uint64(_short(c, 8));
+        bytes memory signature = _copy(c.pos, SIGNATURE);
+        _skip(c, SIGNATURE);
+        uint8 kind = uint8(_byte(c));
+        bytes memory fields = kind == 15
+            ? _policy(c)
+            : kind >= 26 && kind <= 31 ? _room(c, kind) : _plain(c, kind);
+
+        // The action ends in its last slot, and zeros follow it.
+        if (c.bad || c.pos - start <= CONTENT * (slots - 1) || !_zeros(c.pos, c.end)) return posted;
+        return Posted(true, kind, signer, signature, fields);
+    }
+
+    /// @dev The bytes the first slot claims, put side by side.  No slots
+    ///      where it claims none, more than there are, or one that is not
+    ///      a continuation.
+    function _claim(bytes32[] calldata elements)
+        private
+        pure
+        returns (Cursor memory c, uint256 slots)
+    {
+        if (elements.length < ELEMENTS) return (c, 0);
+        slots = uint8(elements[0][1]);
+        if (slots > MAX_ACTION_SLOTS || slots * ELEMENTS > elements.length) return (c, 0);
+
+        // Each element's bytes are stored from the left, and the zeros
+        // after them are overwritten by the next one's.
+        bytes memory content = new bytes(CONTENT * slots + 32);
+        uint256 to;
+        assembly ("memory-safe") {
+            to := add(content, 32)
+        }
+        c.pos = to;
+        c.end = to + CONTENT * slots;
+        for (uint256 i = 0; i < slots * ELEMENTS; ++i) {
+            uint256 element = uint256(elements[i]);
+            bool head = i % ELEMENTS == 0;
+            // Above an element's own bytes stands a zero, and in the slots
+            // after the first a second one.
+            if (element >> (head && i != 0 ? 240 : 248) != 0) return (c, 0);
+            assembly ("memory-safe") {
+                mstore(to, shl(add(8, mul(8, head)), element))
+            }
+            to += head ? 30 : 31;
+        }
+    }
+
+    /* ------------------------------ Fields ----------------------------- */
+
+    /// @dev One byte for each field of a kind that is no room's and no
+    ///      policy: "u" a number of 8 bytes, "m" an amount, "k" a key, "a"
+    ///      an address.  A kind nobody uses sets `bad`.
+    function _layout(Cursor memory c, uint8 kind) private pure returns (bytes memory) {
+        if (kind == 0) return "uuum";
+        if (kind == 1 || kind == 2 || kind == 5 || kind == 6 || kind == 7) return "uum";
+        if (kind == 3) return "u";
+        if (kind == 4 || kind == 12) return "uk";
+        if (kind == 13) return "uumu";
+        if (kind == 14) return "uuma";
+        if (kind == 16) return "";
+        if (kind == 19) return "ummum";
+        if (kind == 20) return "uu";
+        if (kind == 24) return "umuu";
+        if (kind == 25) return "uuummu";
+        c.bad = true;
+        return "";
+    }
+
+    /// @dev Read the short form of the fields and write them in CBE.
+    function _plain(Cursor memory c, uint8 kind) private pure returns (bytes memory fields) {
+        bytes memory list = _layout(c, kind);
+        // An amount is the widest field after a key, at 42 bytes.
+        fields = new bytes(42 * list.length + 32);
+        uint256 start;
+        assembly ("memory-safe") {
+            start := add(fields, 32)
+        }
+        uint256 to = start;
+        uint256 sum;
+        for (uint256 i = 0; i < list.length; ++i) {
+            bytes1 field = list[i];
+            if (field == "k" || field == "a") {
+                uint256 size = field == "k" ? KEY : ADDRESS;
+                to = _head(to, CBEDecode.TAG_BYTES, size);
+                uint256 from = c.pos;
+                _skip(c, size);
+                assembly ("memory-safe") {
+                    mstore(to, mload(from))
+                    mstore(add(to, 32), mload(add(from, 32)))
+                }
+                to += size;
+            } else {
+                bool amount = field == "m";
+                uint256 value = _short(c, amount ? 32 : 8);
+                to = amount
+                    ? _head(to, CBEDecode.TAG_AMOUNT, value) + 24
+                    : _head(to, CBEDecode.TAG_UINT, value);
+                // The ledger's record of a deposit holds the sum of the
+                // amounts for the user and for the pool.
+                if (kind == 19 && (i == 1 || i == 2)) {
+                    unchecked {
+                        sum += value;
+                        if (sum < value) c.bad = true;
+                    }
+                }
+            }
+        }
+        assembly ("memory-safe") {
+            // Bytes past the last field are not part of it.
+            mstore(fields, sub(to, start))
+        }
+    }
+
+    /// @dev Write a CBE item's tag and its value, lowest byte first.
+    ///      Returns the place after eight bytes of value.
+    function _head(uint256 to, uint8 tag, uint256 value) private pure returns (uint256) {
+        value = _reverse(value);
+        assembly ("memory-safe") {
+            mstore8(to, tag)
+            mstore(add(to, 1), value)
+        }
+        return to + CBEDecode.HEAD_SIZE;
+    }
+
+    /// @dev Read a policy through: a list of clauses, already in CBE.
+    ///      Mirrors `LocalPolicy.decode`.
+    function _policy(Cursor memory c) private pure returns (bytes memory) {
+        uint256 start = c.pos;
+        uint256 clauses = _item(c, CBEDecode.TAG_ARRAY);
+        for (uint256 i = 0; i < clauses && !c.bad; ++i) {
+            uint256 clause = _item(c, CBEDecode.TAG_UINT);
+            if (clause > 3) c.bad = true;
+            // Clauses about one resource name it.
+            if (clause == 1 || clause == 2) _item(c, CBEDecode.TAG_UINT);
+            if (clause == 2) {
+                _amount(c);
+            } else {
+                uint256 count = _item(c, CBEDecode.TAG_ARRAY);
+                for (uint256 j = 0; j < count && !c.bad; ++j) {
+                    _item(c, CBEDecode.TAG_UINT);
+                }
+            }
+        }
+        uint256 size = c.pos - start;
+        if (size > MAX_POLICY_BYTES) c.bad = true;
+        return _copy(start, size);
+    }
+
+    /// @dev Read a room action's fields through; they are in CBE already.
+    function _room(Cursor memory c, uint8 kind) private pure returns (bytes memory) {
+        uint256 start = c.pos;
+        _items(c, RoomFields.actionFields(kind));
+        if (RoomFields.hasEffect(kind)) {
+            uint256 tag = c.pos;
+            bytes memory effect = RoomFields.effectFields(uint64(_item(c, CBEDecode.TAG_UINT)));
+            if (effect.length == 0) c.bad = true;
+            if (!c.bad) c.pos = tag;
+            _items(c, effect);
+        }
+        return _copy(start, c.pos - start);
+    }
+
+    /// @dev Read the items `list` names, in `RoomFields`' letters.
+    function _items(Cursor memory c, bytes memory list) private pure {
+        for (uint256 i = 0; i < list.length; ++i) {
+            bytes1 field = list[i];
+            if (field == RoomFields.AMOUNT) {
+                _amount(c);
+            } else if (field == RoomFields.HASH || field == RoomFields.ADDRESS) {
+                uint256 size = field == RoomFields.HASH ? HASH : ADDRESS;
+                if (_item(c, CBEDecode.TAG_BYTES) != size) c.bad = true;
+                _skip(c, size);
+            } else {
+                uint256 value = _item(c, CBEDecode.TAG_UINT);
+                if (field == RoomFields.BOOL && value > 1) c.bad = true;
+                if (field == RoomFields.THIRD && value > 2) c.bad = true;
+            }
+        }
+    }
+
+    /* ------------------------------- Bytes ------------------------------ */
+
+    /// @dev Move past `size` bytes, or set `bad` where there are fewer.
+    function _skip(Cursor memory c, uint256 size) private pure {
+        if (size > c.end - c.pos) c.bad = true;
+        else c.pos += size;
+    }
+
+    /// @dev The next byte.
+    function _byte(Cursor memory c) private pure returns (uint256 value) {
+        value = _word(c.pos) >> 248;
+        _skip(c, 1);
+    }
+
+    /// @dev A number: how many bytes it has, at most `width`, then those
+    ///      bytes, lowest first, the last of them not zero.
+    function _short(Cursor memory c, uint256 width) private pure returns (uint256 value) {
+        uint256 size = _byte(c);
+        if (size == 0) return 0;
+        if (size > width) {
+            c.bad = true;
+            return 0;
+        }
+        value = _reverse(_word(c.pos) & ~(type(uint256).max >> (8 * size)));
+        if (value >> (8 * (size - 1)) == 0) c.bad = true;
+        _skip(c, size);
+    }
+
+    /// @dev A CBE item with an 8-byte value.
+    function _item(Cursor memory c, uint8 tag) private pure returns (uint256 value) {
+        if (_byte(c) != tag) c.bad = true;
+        value = _reverse(_word(c.pos) & ~(type(uint256).max >> 64));
+        _skip(c, 8);
+    }
+
+    /// @dev A CBE amount.
+    function _amount(Cursor memory c) private pure {
+        if (_byte(c) != CBEDecode.TAG_AMOUNT) c.bad = true;
+        _skip(c, 32);
+    }
+
+    /// @dev The word that starts at `at`.
+    function _word(uint256 from) private pure returns (uint256 word) {
+        assembly ("memory-safe") {
+            word := mload(from)
+        }
+    }
+
+    /// @dev `size` bytes from `from` on, in memory of their own.
+    function _copy(uint256 from, uint256 size) private pure returns (bytes memory out) {
+        out = new bytes(size);
+        assembly ("memory-safe") {
+            for { let i := 0 } lt(i, size) { i := add(i, 32) } {
+                mstore(add(add(out, 32), i), mload(add(from, i)))
+            }
+        }
+    }
+
+    /// @dev Whether only zeros stand from `from` to `end`.
+    function _zeros(uint256 from, uint256 end) private pure returns (bool) {
+        uint256 bits;
+        for (; from < end; from += 32) {
+            uint256 word = _word(from);
+            bits |= end - from < 32 ? word >> (8 * (32 - (end - from))) : word;
+        }
+        return bits == 0;
+    }
+
+    /// @dev The 32 bytes of a word in reverse.
+    function _reverse(uint256 x) private pure returns (uint256) {
+        x = ((x & 0xFF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00) >> 8)
+            | ((x & 0x00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF) << 8);
+        x = ((x & 0xFFFF0000FFFF0000FFFF0000FFFF0000FFFF0000FFFF0000FFFF0000FFFF0000) >> 16)
+            | ((x & 0x0000FFFF0000FFFF0000FFFF0000FFFF0000FFFF0000FFFF0000FFFF0000FFFF) << 16);
+        x = ((x & 0xFFFFFFFF00000000FFFFFFFF00000000FFFFFFFF00000000FFFFFFFF00000000) >> 32)
+            | ((x & 0x00000000FFFFFFFF00000000FFFFFFFF00000000FFFFFFFF00000000FFFFFFFF) << 32);
+        x = ((x & 0xFFFFFFFFFFFFFFFF0000000000000000FFFFFFFFFFFFFFFF0000000000000000) >> 64)
+            | ((x & 0x0000000000000000FFFFFFFFFFFFFFFF0000000000000000FFFFFFFFFFFFFFFF) << 64);
+        return (x >> 128) | (x << 128);
+    }
+}

@@ -8,9 +8,8 @@ import {ReentrancyGuard} from "openzeppelin-contracts/contracts/utils/Reentrancy
 
 import {KnomosisStepVMRoot} from "./KnomosisStepVMRoot.sol";
 
+import {ActionSignature} from "../lib/ActionSignature.sol";
 import {ActionsRoot} from "../lib/ActionsRoot.sol";
-import {Secp256k1} from "../lib/Secp256k1.sol";
-import {SignInput} from "../lib/SignInput.sol";
 import {SmtMultiVerifier} from "../lib/SmtMultiVerifier.sol";
 import {StepWrites} from "../lib/StepWrites.sol";
 
@@ -540,7 +539,7 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         uint64 signer,
         bytes calldata actionSig,
         SmtMultiVerifier.Proof calldata actionProof,
-        KnomosisStepVMRoot.OpenedCell[] calldata opened,
+        StepWrites.OpenedCell[] calldata opened,
         SmtMultiVerifier.Proof calldata proof,
         bytes calldata registryValue,
         SmtMultiVerifier.Proof calldata registryProof
@@ -682,14 +681,6 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         }
     }
 
-    /// @notice The registry cell kind — `CellTag.registry` on the
-    ///         Lean side, `StepWrites.CELL_REGISTRY` on the step VM.
-    uint8 internal constant CELL_REGISTRY = 2;
-
-    /// @notice The nonce cell kind — `CellTag.nonce` on the Lean
-    ///         side; in every adjudicable frontier, keyed by signer.
-    uint8 internal constant CELL_NONCE = 1;
-
     /// @notice The supplied registry opening does not verify against
     ///         the disputed range's pre-state root.  Retryable — the
     ///         true opening exists for both a present and an absent
@@ -723,7 +714,7 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         bytes calldata actionFields,
         uint64 signer,
         bytes calldata actionSig,
-        KnomosisStepVMRoot.OpenedCell[] calldata opened,
+        StepWrites.OpenedCell[] calldata opened,
         bytes calldata registryValue,
         SmtMultiVerifier.Proof calldata registryProof
     ) internal view returns (bool) {
@@ -731,99 +722,17 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         //    An empty value is the absent cell: the unregistered
         //    signer.
         {
-            bytes32 key = StepWrites.cellKey(CELL_REGISTRY, uint256(signer), 0);
-            bytes32 leaf = StepWrites.cellLeaf(CELL_REGISTRY, key, registryValue);
+            bytes32 key = StepWrites.cellKey(StepWrites.CELL_REGISTRY, uint256(signer), 0);
+            bytes32 leaf = StepWrites.cellLeaf(StepWrites.CELL_REGISTRY, key, registryValue);
             if (SmtMultiVerifier.rootOf(key, leaf, registryProof) != preRoot) {
                 revert RegistryOpeningInvalid();
             }
-            if (registryValue.length == 0) {
-                // Unregistered signer: no key can have authorised the
-                // entry.
-                return false;
-            }
         }
 
-        // 2. Decode the registered key from its CBE byte-string cell
-        //    value: `0x02` tag + 8-byte LE length + payload.  The
-        //    value is root-verified, so a malformed shape means the
-        //    L2 state genuinely holds bytes this gate cannot
-        //    interpret — fail closed.
-        if (registryValue.length < 9 || uint8(registryValue[0]) != 0x02) {
-            return false;
-        }
-        uint256 pkLen = 0;
-        for (uint256 i = 0; i < 8; i++) {
-            pkLen |= uint256(uint8(registryValue[1 + i])) << (8 * i);
-        }
-        if (pkLen != registryValue.length - 9 || pkLen != 33) {
-            return false;
-        }
-        (bool pkOk, address keyAddr) =
-            Secp256k1.tryToAddress(registryValue[9:]);
-        if (!pkOk) {
-            return false;
-        }
-
-        // 3. The wire signature: 65 bytes, `v ∈ {27, 28}`, low-s
-        //    (EIP-2 — `ecrecover` itself accepts high-s, and the L1
-        //    must not defend a signature the L2 adaptor refuses).
-        if (actionSig.length != 65) {
-            return false;
-        }
-        uint8 v = uint8(actionSig[64]);
-        if (v != 27 && v != 28) {
-            return false;
-        }
-        bytes32 r = bytes32(actionSig[0:32]);
-        bytes32 s = bytes32(actionSig[32:64]);
-        if (uint256(s) > Secp256k1.N_HALF) {
-            return false;
-        }
-
-        // 4. The nonce, off the step-VM-verified frontier: the
-        //    9-byte CBE uint cell (`0x00` tag + 8-byte LE).
-        (bool nonceOk, uint64 nonce) = _frontierNonce(opened, signer);
-        if (!nonceOk) {
-            return false;
-        }
-
-        // 5. Recompute the §8.8.5 digest and recover.
-        bytes32 digest = SignInput.signingDigest(
-            actionKind, actionFields, signer, nonce,
-            abi.encodePacked(deploymentId));
-        address recovered = ecrecover(digest, v, r, s);
-        return recovered != address(0) && recovered == keyAddr;
-    }
-
-    /// @dev Read the signer's nonce cell pre-value from the frontier.
-    ///      The frontier reaching this point has been verified by the
-    ///      step VM against the pre-root, and every adjudicable
-    ///      variant's derived cell set includes the signer's nonce —
-    ///      so a miss or a malformed value is fail-closed rather than
-    ///      reachable on an honest call.
-    function _frontierNonce(
-        KnomosisStepVMRoot.OpenedCell[] calldata opened,
-        uint64 signer
-    ) private pure returns (bool ok, uint64 nonce) {
-        for (uint256 i = 0; i < opened.length; i++) {
-            KnomosisStepVMRoot.OpenedCell calldata c = opened[i];
-            if (c.cellKind == CELL_NONCE && c.keyA == uint256(signer)
-                    && c.keyB == 0) {
-                bytes calldata v = c.preValue;
-                if (v.length != 9 || uint8(v[0]) != 0x00) {
-                    return (false, 0);
-                }
-                uint256 n = 0;
-                for (uint256 j = 0; j < 8; j++) {
-                    n |= uint256(uint8(v[1 + j])) << (8 * j);
-                }
-                // casting to 'uint64' is exact: the 8-byte LE payload
-                // is by construction below 2^64.
-                // forge-lint: disable-next-line(unsafe-typecast)
-                return (true, uint64(n));
-            }
-        }
-        return (false, 0);
+        // 2. The signature itself, over the nonce the step VM proved.
+        return ActionSignature.valid(
+            deploymentId, actionKind, actionFields, signer, actionSig, registryValue,
+            StepWrites.openedValue(opened, StepWrites.CELL_NONCE, signer, 0));
     }
 
     /* ---------------------------------------------------------- */

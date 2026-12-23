@@ -31,9 +31,9 @@ contract StepVMRootDepositSeedProxy {
     )
         external
         pure
-        returns (uint256, uint256, uint256, uint256)
+        returns (uint256 new0, uint256 new1, uint256 new2, uint256 new3)
     {
-        return StepPlan.planBalances4(
+        (, new0, new1, new2, new3) = StepPlan.planBalances4(
             actionKind, fields, signer, pre0, pre1, pre2, pre3);
     }
 }
