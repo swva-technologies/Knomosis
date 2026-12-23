@@ -2728,8 +2728,8 @@ should pick deployment-specific salts (e.g.
   * `solidity/src/lib/*.sol` — the cross-cutting libraries:
     `ActionsRoot`, `AmmMath`, `CBEDecode`, `CBEEncode`, `CREATE3`,
     `KnomosisEip712`, `LogChain`,
-    `PolicyTableDecode`, `RoomFields`, `RoomSteps`, `Secp256k1`, `SignInput`, `SmtMultiVerifier`, `SmtVerifier`, `StepPlan`,
-    `StepWrites`.
+    `PolicyTableDecode`, `RoomFields`, `RoomSteps`, `Secp256k1`, `SignInput`,
+    `SlotReader`, `SmtMultiVerifier`, `SmtVerifier`, `StepPlan`, `StepWrites`.
   * Genesis Plan §8.7 (Persistence and Logging)
   * Genesis Plan §8.8 (Canonical Encoding)
   * Genesis Plan §13.2 (Repository Layout — for the file paths above)

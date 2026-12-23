@@ -1067,6 +1067,52 @@ status: approved
                     LegalKernel.FaultProof.stepGatesAdmit x5 x6 x7 = Bool.true)
 ```
 
+## LegalKernel.FaultProof.osp_adjudicates_runtimeStep
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Runtime.RuntimeConfig) (x3 : LegalKernel.Authority.PolicyTable),
+      x2.policy = x3.toPolicy →
+        x3.faultProofOnly = Bool.true →
+          ∀ (x6 : LegalKernel.Authority.ExtendedState) (x7 : Nat)
+            (x8 : List LegalKernel.Encoding.Stream) (x9 : LegalKernel.FaultProof.MultiBundle)
+            (x10 : LegalKernel.FaultProof.StateCommit),
+            LegalKernel.FaultProof.StateCellsWellFormed x6 →
+              LegalKernel.FaultProof.ExtendedState.CanonicalBounds x6 →
+                LegalKernel.Bridge.CollisionFreeOn
+                    (LegalKernel.FaultProof.slotPreimages x0 x6 x8 x9)
+                    (LegalKernel.FaultProof.cutHash x0) →
+                  LegalKernel.FaultProof.slotPostRoot x0 x2.verify x3 x2.deploymentId
+                        (LegalKernel.FaultProof.commitExtendedStateWith x0 x6) x7 x8 x9 =
+                      Option.some x10 →
+                    x10 =
+                      LegalKernel.FaultProof.commitExtendedStateWith x0
+                        (LegalKernel.FaultProof.slotStep x2 x6 x7 x8)
+```
+
+## LegalKernel.FaultProof.slot_step_total
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Runtime.RuntimeConfig) (x3 : LegalKernel.Authority.PolicyTable),
+      x2.policy = x3.toPolicy →
+        x3.faultProofOnly = Bool.true →
+          ∀ (x6 : LegalKernel.Authority.ExtendedState) (x7 : Nat)
+            (x8 : List LegalKernel.Encoding.Stream),
+            LegalKernel.FaultProof.StateCellsWellFormed x6 →
+              LegalKernel.FaultProof.ExtendedState.CanonicalBounds x6 →
+                LegalKernel.Bridge.CollisionFreeOn (LegalKernel.FaultProof.slotKeyPreimages x6 x8)
+                    x0 →
+                  LegalKernel.FaultProof.slotPostRoot x0 x2.verify x3 x2.deploymentId
+                      (LegalKernel.FaultProof.commitExtendedStateWith x0 x6) x7 x8
+                      (LegalKernel.FaultProof.slotBundle x0 x6 x8) =
+                    Option.some
+                      (LegalKernel.FaultProof.commitExtendedStateWith x0
+                        (LegalKernel.FaultProof.slotStep x2 x6 x7 x8))
+```
+
 ## LegalKernel.FaultProof.range_halves_on_response_agree
 status: baseline
 ```lean

@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "68bbc8c9ae8d81de07a5dfbfc5b449dc9ae7041cba88d75e694829bdff054a49"
+    "source_digest": "63687797db47fd99c9d9263c0a15ec7709efc7092fdc4dae15a00d3edc4f2994"
   },
   "summary": {
-    "module_count": 368,
-    "declaration_count": 5747
+    "module_count": 370,
+    "declaration_count": 5786
   },
   "modules": [
     {
@@ -714,13 +714,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 318,
+          "line": 319,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 334,
+          "line": 335,
           "called": [
             "LegalKernel"
           ]
@@ -14580,7 +14580,7 @@
     {
       "module": "LegalKernel.Encoding.PostedAction",
       "path": "LegalKernel/Encoding/PostedAction.lean",
-      "declaration_count": 32,
+      "declaration_count": 34,
       "declarations": [
         {
           "kind": "namespace",
@@ -14908,8 +14908,19 @@
         },
         {
           "kind": "def",
+          "name": "PostedAction.fits",
+          "line": 391,
+          "called": [
+            "Action.fieldsBounded",
+            "PostedAction",
+            "registeredKeyFits",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "PostedAction.decode",
-          "line": 390,
+          "line": 401,
           "called": [
             "PostedAction",
             "Stream",
@@ -14922,7 +14933,7 @@
         {
           "kind": "def",
           "name": "postedCodec",
-          "line": 397,
+          "line": 409,
           "called": [
             "PostedAction",
             "PostedAction.decode",
@@ -14933,20 +14944,9 @@
           ]
         },
         {
-          "kind": "def",
-          "name": "PostedAction.fits",
-          "line": 403,
-          "called": [
-            "Action.fieldsBounded",
-            "PostedAction",
-            "registeredKeyFits",
-            "wireSignatureSize"
-          ]
-        },
-        {
           "kind": "theorem",
           "name": "projectSigned_fits",
-          "line": 409,
+          "line": 414,
           "called": [
             "ExtendedState",
             "SignedAction",
@@ -14960,7 +14960,7 @@
         {
           "kind": "theorem",
           "name": "readPosted_encode",
-          "line": 416,
+          "line": 421,
           "called": [
             "PostedAction",
             "PostedAction.decode",
@@ -14974,8 +14974,30 @@
         },
         {
           "kind": "theorem",
+          "name": "fits_of_decode",
+          "line": 428,
+          "called": [
+            "PostedAction",
+            "PostedAction.decode",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "headResult_fits",
+          "line": 436,
+          "called": [
+            "PostedAction",
+            "Stream",
+            "fits_of_decode",
+            "headResult",
+            "postedCodec"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "posted_fits_slots",
-          "line": 425,
+          "line": 452,
           "called": [
             "PostedAction",
             "PostedAction.encode",
@@ -14992,7 +15014,7 @@
         {
           "kind": "theorem",
           "name": "expandProjection_sound",
-          "line": 438,
+          "line": 465,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
@@ -20838,6 +20860,322 @@
             "truthRoot",
             "truthState",
             "verifyActionProof"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.FaultProof.SlotVerifier",
+      "path": "LegalKernel/FaultProof/SlotVerifier.lean",
+      "declaration_count": 15,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 36,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "FaultProof",
+          "line": 37,
+          "called": [
+            "H",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.Runtime"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "slotStep",
+          "line": 49,
+          "called": [
+            "ExtendedState",
+            "RuntimeConfig",
+            "Stream",
+            "cfg",
+            "expandProjection",
+            "headResult",
+            "postedCodec",
+            "runtimeStep"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slotStep_of_none",
+          "line": 58,
+          "called": [
+            "ExtendedState",
+            "RuntimeConfig",
+            "Stream",
+            "cfg",
+            "headResult",
+            "postedCodec",
+            "slotStep"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slotStep_of_refused",
+          "line": 64,
+          "called": [
+            "BridgeAdmissibleWith",
+            "ExtendedState",
+            "PostedAction",
+            "RuntimeConfig",
+            "Stream",
+            "apply_bridge_admissible_with_budget_eq",
+            "cfg",
+            "expandProjection",
+            "headResult",
+            "postedCodec",
+            "runtimeStep",
+            "runtimeStep_ok_iff",
+            "slotStep",
+            "stepGatesAdmit"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slotStep_of_admitted",
+          "line": 82,
+          "called": [
+            "BridgeAdmissibleWith",
+            "ExtendedState",
+            "PostedAction",
+            "RuntimeConfig",
+            "Stream",
+            "apply_bridge_admissible_with_budget_eq",
+            "cfg",
+            "expandProjection",
+            "headResult",
+            "postedCodec",
+            "runtimeStep_ok_iff",
+            "slotStep",
+            "stepFunction",
+            "stepFunction_of_width",
+            "stepGatesAdmit",
+            "widthGate_of_stepGatesAdmit"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "bundleNonce",
+          "line": 96,
+          "called": [
+            "ActorId",
+            "MultiBundle",
+            "bundleValueAt",
+            "decodeNatCellValue"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "slotPostRoot",
+          "line": 102,
+          "called": [
+            "FaultProofAdjudicable",
+            "H",
+            "MultiBundle",
+            "PolicyTable",
+            "PublicKey",
+            "Signature",
+            "StateCommit",
+            "Stream",
+            "bundleNonce",
+            "bundleShapeOk",
+            "bundleValueAt",
+            "headResult",
+            "postedCodec",
+            "verifierAdmissible",
+            "verifierPostRootMultiWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "slotBundle",
+          "line": 117,
+          "called": [
+            "ExtendedState",
+            "H",
+            "MultiBundle",
+            "Stream",
+            "empty",
+            "expandProjection",
+            "headResult",
+            "postedCodec",
+            "stepMultiBundleWith"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "slotPreimages",
+          "line": 124,
+          "called": [
+            "ExtendedState",
+            "H",
+            "MultiBundle",
+            "Stream",
+            "expandProjection",
+            "headResult",
+            "postedCodec",
+            "verifierPreimages"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "slotKeyPreimages",
+          "line": 131,
+          "called": [
+            "ExtendedState",
+            "Stream",
+            "cellKeyPreimage",
+            "expandProjection",
+            "headResult",
+            "postedCodec",
+            "stepCells"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slotPostRoot_of_reads",
+          "line": 142,
+          "called": [
+            "BridgeAdmissibleWith",
+            "BundleReads",
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "FaultProofAdjudicable",
+            "H",
+            "KeyInjectiveOn",
+            "MultiBundle",
+            "PolicyTable",
+            "PostedAction",
+            "RuntimeConfig",
+            "Stream",
+            "admissionCells",
+            "bundleNonce",
+            "bundleShapeOk",
+            "bundleValueAt",
+            "cfg",
+            "commitExtendedStateWith",
+            "decodeNatCellValue_natCellValue",
+            "expandProjection",
+            "expectsNonce",
+            "expectsNonce_lt_of_canonicalBounds",
+            "getCellValue",
+            "headResult",
+            "mem_multiFrontierOf_of_admissionCells",
+            "postedCodec",
+            "signer_mem_writeCells",
+            "slotPostRoot",
+            "slotStep",
+            "slotStep_of_admitted",
+            "slotStep_of_refused",
+            "stepFunction",
+            "stepGatesAdmit",
+            "verifierAdmissible",
+            "verifierAdmissible_of_reads",
+            "verifierCells",
+            "verifierPostRootMultiWith"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slotStep_of_not_adjudicable",
+          "line": 179,
+          "called": [
+            "ExtendedState",
+            "FaultProofAdjudicable",
+            "PolicyTable",
+            "PostedAction",
+            "RuntimeConfig",
+            "Stream",
+            "bridgeAdmissible_adjudicable",
+            "cfg",
+            "headResult",
+            "postedCodec",
+            "slotStep",
+            "slotStep_of_refused"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "osp_adjudicates_runtimeStep",
+          "line": 195,
+          "called": [
+            "CollisionFreeOn",
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "FaultProofAdjudicable",
+            "H",
+            "Hash32",
+            "MultiBundle",
+            "PolicyTable",
+            "RuntimeConfig",
+            "StateCellsWellFormed",
+            "StateCommit",
+            "Stream",
+            "bundleNextWdId_lt",
+            "bundleReads_of_shapeOk",
+            "bundleShapeOk",
+            "cfg",
+            "collisionFreeOn_stepCells",
+            "commitExtendedStateWith",
+            "cutHash",
+            "expandProjection",
+            "headResult",
+            "headResult_fits",
+            "postedCodec",
+            "slotPostRoot",
+            "slotPostRoot_of_reads",
+            "slotPreimages",
+            "slotStep",
+            "slotStep_of_none",
+            "slotStep_of_not_adjudicable",
+            "stepCells_keyInjective",
+            "verifierPostRootMultiWith",
+            "verifierPostRootMulti_eq_none_iff",
+            "verifierPostRootMulti_sound"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slot_step_total",
+          "line": 240,
+          "called": [
+            "CollisionFreeOn",
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "FaultProof",
+            "FaultProofAdjudicable",
+            "H",
+            "Hash32",
+            "LegalKernel",
+            "PolicyTable",
+            "RuntimeConfig",
+            "StateCellsWellFormed",
+            "Stream",
+            "bundleReads_stepMultiBundle",
+            "bundleShapeOk",
+            "cfg",
+            "commitExtendedStateWith",
+            "expandProjection",
+            "headResult",
+            "headResult_fits",
+            "postedCodec",
+            "slotBundle",
+            "slotKeyPreimages",
+            "slotPostRoot",
+            "slotPostRoot_of_reads",
+            "slotStep",
+            "slotStep_of_none",
+            "slotStep_of_not_adjudicable",
+            "stepCells_keyInjective",
+            "stepMultiBundleWith",
+            "verifierPostRootMultiWith",
+            "verifierPostRootMulti_complete"
           ]
         }
       ]
@@ -31975,12 +32313,12 @@
     {
       "module": "LegalKernel.Meta.HashWitnesses",
       "path": "LegalKernel/Meta/HashWitnesses.lean",
-      "declaration_count": 87,
+      "declaration_count": 93,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Meta.Witnesses",
-          "line": 28,
+          "line": 29,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -31994,7 +32332,7 @@
         {
           "kind": "theorem",
           "name": "signingInputWith_injective_witness",
-          "line": 40,
+          "line": 41,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -32007,7 +32345,7 @@
         {
           "kind": "def",
           "name": "twoWithdrawals",
-          "line": 46,
+          "line": 47,
           "called": [
             "BridgeState",
             "EthAddress.zero",
@@ -32018,7 +32356,7 @@
         {
           "kind": "theorem",
           "name": "verifyProof_sound_witness",
-          "line": 53,
+          "line": 54,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -32032,13 +32370,13 @@
         {
           "kind": "def",
           "name": "key",
-          "line": 62,
+          "line": 63,
           "called": []
         },
         {
           "kind": "def",
           "name": "entry",
-          "line": 65,
+          "line": 66,
           "called": [
             "key"
           ]
@@ -32046,7 +32384,7 @@
         {
           "kind": "def",
           "name": "opening",
-          "line": 68,
+          "line": 69,
           "called": [
             "OpenedCell",
             "checksumHash",
@@ -32056,7 +32394,7 @@
         {
           "kind": "def",
           "name": "threeEntries",
-          "line": 71,
+          "line": 72,
           "called": [
             "SmtEntries",
             "entry"
@@ -32065,7 +32403,7 @@
         {
           "kind": "theorem",
           "name": "bitsDistinct_of_decide",
-          "line": 74,
+          "line": 75,
           "called": [
             "BitsDistinctBelow",
             "bitsDistinctBelow_of_keys_pairwise_ne",
@@ -32075,7 +32413,7 @@
         {
           "kind": "theorem",
           "name": "threeEntries_distinct",
-          "line": 79,
+          "line": 80,
           "called": [
             "BitsDistinctBelow",
             "bitsDistinct_of_decide",
@@ -32087,7 +32425,7 @@
         {
           "kind": "theorem",
           "name": "smtRoot_perm_of_eq_under_collision_free_witness",
-          "line": 84,
+          "line": 85,
           "called": [
             "bitsDistinct_of_decide",
             "checksumHash",
@@ -32101,7 +32439,7 @@
         {
           "kind": "def",
           "name": "presentAndAbsent",
-          "line": 91,
+          "line": 92,
           "called": [
             "OpenedCell",
             "key",
@@ -32111,7 +32449,7 @@
         {
           "kind": "theorem",
           "name": "presentAndAbsent_opens",
-          "line": 94,
+          "line": 95,
           "called": [
             "Opens",
             "checksumHash",
@@ -32123,7 +32461,7 @@
         {
           "kind": "theorem",
           "name": "honest_collisionFree",
-          "line": 105,
+          "line": 106,
           "called": [
             "BitsDistinctBelow",
             "CollisionFreeOn",
@@ -32148,7 +32486,7 @@
         {
           "kind": "theorem",
           "name": "opens_of_root_witness",
-          "line": 119,
+          "line": 120,
           "called": [
             "SmtMultiProof.opens_of_root",
             "SmtMultiProof.root_proveCells",
@@ -32166,7 +32504,7 @@
         {
           "kind": "theorem",
           "name": "present_opens",
-          "line": 130,
+          "line": 131,
           "called": [
             "Opens",
             "SmtMultiProof.opened_unique",
@@ -32179,7 +32517,7 @@
         {
           "kind": "theorem",
           "name": "opened_unique_witness",
-          "line": 136,
+          "line": 137,
           "called": [
             "SmtMultiProof.opened_unique",
             "SmtMultiProof.root_proveCells",
@@ -32205,7 +32543,7 @@
         {
           "kind": "def",
           "name": "changedEntries",
-          "line": 158,
+          "line": 159,
           "called": [
             "SmtEntries",
             "entry"
@@ -32214,7 +32552,7 @@
         {
           "kind": "theorem",
           "name": "changedEntries_distinct",
-          "line": 161,
+          "line": 162,
           "called": [
             "BitsDistinctBelow",
             "bitsDistinct_of_decide",
@@ -32225,7 +32563,7 @@
         {
           "kind": "theorem",
           "name": "changedEntries_agree",
-          "line": 165,
+          "line": 166,
           "called": [
             "AgreeOffOpened",
             "changedEntries",
@@ -32239,7 +32577,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_congr_witness",
-          "line": 175,
+          "line": 176,
           "called": [
             "SmtMultiProof.root_of_agree",
             "changedEntries",
@@ -32257,7 +32595,7 @@
         {
           "kind": "theorem",
           "name": "root_of_agree_witness",
-          "line": 181,
+          "line": 182,
           "called": [
             "SmtMultiProof.root_of_agree",
             "SmtMultiProof.root_proveCells",
@@ -32278,7 +32616,7 @@
         {
           "kind": "def",
           "name": "oneHolder",
-          "line": 199,
+          "line": 200,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -32288,7 +32626,7 @@
         {
           "kind": "def",
           "name": "oneHolderEmptied",
-          "line": 207,
+          "line": 208,
           "called": [
             "ExtendedState",
             "base",
@@ -32298,7 +32636,7 @@
         {
           "kind": "theorem",
           "name": "oneHolder_wellFormed",
-          "line": 212,
+          "line": 213,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -32310,7 +32648,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedStateWith_determines_cells_witness",
-          "line": 219,
+          "line": 220,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -32324,7 +32662,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedStateWith_eq_of_cells_agree_witness",
-          "line": 226,
+          "line": 227,
           "called": [
             "CollisionFreeOn",
             "checksumHash",
@@ -32343,7 +32681,7 @@
         {
           "kind": "def",
           "name": "oneTransfer",
-          "line": 244,
+          "line": 245,
           "called": [
             "SignedAction",
             "transfer"
@@ -32352,7 +32690,7 @@
         {
           "kind": "theorem",
           "name": "oneHolder_canonical",
-          "line": 248,
+          "line": 249,
           "called": [
             "ExtendedState.CanonicalBounds",
             "oneHolder"
@@ -32361,7 +32699,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_keys",
-          "line": 266,
+          "line": 267,
           "called": [
             "CollisionFreeOn",
             "cellKeyPreimage",
@@ -32375,7 +32713,7 @@
         {
           "kind": "abbrev",
           "name": "oneTransferCells",
-          "line": 272,
+          "line": 273,
           "called": [
             "CellTag",
             "checksumHash",
@@ -32385,7 +32723,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_keyInjective",
-          "line": 277,
+          "line": 278,
           "called": [
             "KeyInjectiveOn",
             "checksumHash",
@@ -32401,7 +32739,7 @@
         {
           "kind": "theorem",
           "name": "incrementalRoot_eq_commitExtendedState_witness",
-          "line": 283,
+          "line": 284,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -32415,7 +32753,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_pre_witness",
-          "line": 293,
+          "line": 294,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -32434,7 +32772,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_post_witness",
-          "line": 303,
+          "line": 304,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -32457,7 +32795,7 @@
         {
           "kind": "theorem",
           "name": "honestTerminate_collisionFree",
-          "line": 321,
+          "line": 322,
           "called": [
             "CellTag",
             "CollisionFreeOn",
@@ -32506,7 +32844,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_admissible",
-          "line": 372,
+          "line": 373,
           "called": [
             "oneHolder",
             "oneTransfer"
@@ -32515,7 +32853,7 @@
         {
           "kind": "structure",
           "name": "HonestStep",
-          "line": 384,
+          "line": 385,
           "called": [
             "Action.fieldsBounded",
             "CollisionFreeOn",
@@ -32536,7 +32874,7 @@
         {
           "kind": "namespace",
           "name": "HonestStep",
-          "line": 400,
+          "line": 401,
           "called": [
             "ExtendedState",
             "SignedAction"
@@ -32545,7 +32883,7 @@
         {
           "kind": "theorem",
           "name": "of_checks",
-          "line": 405,
+          "line": 406,
           "called": [
             "Action.fieldsBounded",
             "CollisionFreeOn",
@@ -32574,7 +32912,7 @@
         {
           "kind": "theorem",
           "name": "complete",
-          "line": 431,
+          "line": 432,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -32584,7 +32922,7 @@
         {
           "kind": "theorem",
           "name": "sound",
-          "line": 436,
+          "line": 437,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -32596,7 +32934,7 @@
         {
           "kind": "theorem",
           "name": "not_refused",
-          "line": 443,
+          "line": 444,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -32607,7 +32945,7 @@
         {
           "kind": "theorem",
           "name": "admits",
-          "line": 448,
+          "line": 449,
           "called": [
             "HonestStep",
             "bundleShapeOk",
@@ -32624,7 +32962,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_honest",
-          "line": 464,
+          "line": 465,
           "called": [
             "HonestStep",
             "of_checks",
@@ -32638,7 +32976,7 @@
         {
           "kind": "def",
           "name": "oneRoom",
-          "line": 471,
+          "line": 472,
           "called": [
             "EthAddress.zero",
             "ExtendedState",
@@ -32660,7 +32998,7 @@
         {
           "kind": "def",
           "name": "oneVote",
-          "line": 488,
+          "line": 489,
           "called": [
             "SignedAction",
             "room"
@@ -32669,7 +33007,7 @@
         {
           "kind": "def",
           "name": "onePayout",
-          "line": 492,
+          "line": 493,
           "called": [
             "SignedAction",
             "payout",
@@ -32679,7 +33017,7 @@
         {
           "kind": "theorem",
           "name": "oneRoom_canonical",
-          "line": 496,
+          "line": 497,
           "called": [
             "ExtendedState.CanonicalBounds",
             "oneRoom"
@@ -32688,7 +33026,7 @@
         {
           "kind": "theorem",
           "name": "oneRoom_wellFormed",
-          "line": 515,
+          "line": 516,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -32698,7 +33036,7 @@
         {
           "kind": "theorem",
           "name": "oneVote_honest",
-          "line": 521,
+          "line": 522,
           "called": [
             "HonestStep",
             "collisionFreeOn_of_cutHash",
@@ -32712,7 +33050,7 @@
         {
           "kind": "theorem",
           "name": "onePayout_honest",
-          "line": 527,
+          "line": 528,
           "called": [
             "HonestStep",
             "collisionFreeOn_of_cutHash",
@@ -32727,7 +33065,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_complete_witness",
-          "line": 534,
+          "line": 535,
           "called": [
             "verifierPostRootMulti_complete"
           ]
@@ -32735,7 +33073,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_complete_vote_witness",
-          "line": 539,
+          "line": 540,
           "called": [
             "verifierPostRootMulti_complete"
           ]
@@ -32743,7 +33081,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_complete_payout_witness",
-          "line": 544,
+          "line": 545,
           "called": [
             "verifierPostRootMulti_complete",
             "verifierPostRootMulti_sound"
@@ -32752,7 +33090,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_sound_witness",
-          "line": 549,
+          "line": 550,
           "called": [
             "verifierPostRootMulti_sound"
           ]
@@ -32760,7 +33098,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_sound_vote_witness",
-          "line": 554,
+          "line": 555,
           "called": [
             "verifierPostRootMulti_sound"
           ]
@@ -32768,7 +33106,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_sound_payout_witness",
-          "line": 559,
+          "line": 560,
           "called": [
             "verifierPostRootMulti_eq_none_iff",
             "verifierPostRootMulti_sound"
@@ -32777,7 +33115,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_eq_none_iff_witness",
-          "line": 564,
+          "line": 565,
           "called": [
             "verifierPostRootMulti_eq_none_iff"
           ]
@@ -32785,7 +33123,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_eq_none_iff_vote_witness",
-          "line": 569,
+          "line": 570,
           "called": [
             "verifierPostRootMulti_eq_none_iff"
           ]
@@ -32793,7 +33131,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_eq_none_iff_payout_witness",
-          "line": 574,
+          "line": 575,
           "called": [
             "verifierAdmissible_iff",
             "verifierPostRootMulti_eq_none_iff"
@@ -32802,7 +33140,7 @@
         {
           "kind": "theorem",
           "name": "verifierAdmissible_iff_witness",
-          "line": 579,
+          "line": 580,
           "called": [
             "verifierAdmissible_iff"
           ]
@@ -32810,7 +33148,7 @@
         {
           "kind": "theorem",
           "name": "verifierAdmissible_iff_vote_witness",
-          "line": 584,
+          "line": 585,
           "called": [
             "verifierAdmissible_iff"
           ]
@@ -32818,7 +33156,7 @@
         {
           "kind": "theorem",
           "name": "verifierAdmissible_iff_payout_witness",
-          "line": 589,
+          "line": 590,
           "called": [
             "apply_bridge_admissible_with_budget_eq",
             "verifierAdmissible_iff"
@@ -32827,7 +33165,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_eq_witness",
-          "line": 594,
+          "line": 595,
           "called": [
             "apply_bridge_admissible_with_budget_eq",
             "oneHolder",
@@ -32837,8 +33175,92 @@
         },
         {
           "kind": "def",
-          "name": "disputeCfg",
+          "name": "transferSlots",
+          "line": 603,
+          "called": [
+            "Stream",
+            "encode",
+            "oneTransfer",
+            "projectSigned",
+            "toSlots",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "transferSlots_read",
           "line": 607,
+          "called": [
+            "headResult",
+            "headResult_toSlots",
+            "oneTransfer",
+            "postedCodec",
+            "posted_fits_slots",
+            "projectSigned",
+            "transferSlots",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "provableTable",
+          "line": 615,
+          "called": [
+            "PolicyTable",
+            "unrestrictedTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "provableConfig",
+          "line": 618,
+          "called": [
+            "RuntimeConfig",
+            "deploymentId",
+            "policy",
+            "slot_step_total"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slot_step_total_witness",
+          "line": 623,
+          "called": [
+            "checksumHash",
+            "checksumHash_size",
+            "oneHolder",
+            "osp_adjudicates_runtimeStep",
+            "provableConfig",
+            "provableTable",
+            "slotKeyPreimages",
+            "slot_step_total",
+            "transferSlots",
+            "transferSlots_read"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "osp_adjudicates_runtimeStep_witness",
+          "line": 631,
+          "called": [
+            "checksumHash",
+            "checksumHash_size",
+            "oneHolder",
+            "osp_adjudicates_runtimeStep",
+            "provableConfig",
+            "provableTable",
+            "slotBundle",
+            "slotKeyPreimages",
+            "slotPreimages",
+            "slot_step_total",
+            "transferSlots",
+            "transferSlots_read"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "disputeCfg",
+          "line": 650,
           "called": [
             "AuthorityPolicy.unrestricted",
             "RuntimeConfig",
@@ -32849,7 +33271,7 @@
         {
           "kind": "def",
           "name": "transferAt",
-          "line": 612,
+          "line": 655,
           "called": [
             "SignedAction",
             "oneTransfer"
@@ -32858,7 +33280,7 @@
         {
           "kind": "def",
           "name": "disputeLog",
-          "line": 616,
+          "line": 659,
           "called": [
             "SignedAction",
             "transferAt"
@@ -32867,7 +33289,7 @@
         {
           "kind": "def",
           "name": "disputeBatch",
-          "line": 619,
+          "line": 662,
           "called": [
             "LogEntry"
           ]
@@ -32875,7 +33297,7 @@
         {
           "kind": "abbrev",
           "name": "disputeState",
-          "line": 623,
+          "line": 666,
           "called": [
             "ExtendedState",
             "disputeCfg",
@@ -32887,7 +33309,7 @@
         {
           "kind": "def",
           "name": "disputeGame",
-          "line": 627,
+          "line": 670,
           "called": [
             "GameState",
             "actionsRoot",
@@ -32904,7 +33326,7 @@
         {
           "kind": "abbrev",
           "name": "disputeActionProof",
-          "line": 637,
+          "line": 680,
           "called": [
             "SmtMultiProof",
             "buildActionProof",
@@ -32915,7 +33337,7 @@
         {
           "kind": "theorem",
           "name": "dispute_admitted",
-          "line": 640,
+          "line": 683,
           "called": [
             "disputeCfg",
             "disputeState",
@@ -32926,7 +33348,7 @@
         {
           "kind": "theorem",
           "name": "disputeState_wellFormed",
-          "line": 647,
+          "line": 690,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -32936,7 +33358,7 @@
         {
           "kind": "theorem",
           "name": "dispute_committed",
-          "line": 652,
+          "line": 695,
           "called": [
             "actionLeafValue",
             "actionsRoot",
@@ -32953,7 +33375,7 @@
         {
           "kind": "theorem",
           "name": "disputeState_canonical",
-          "line": 660,
+          "line": 703,
           "called": [
             "ExtendedState.CanonicalBounds",
             "disputeState"
@@ -32962,7 +33384,7 @@
         {
           "kind": "theorem",
           "name": "dispute_keys",
-          "line": 678,
+          "line": 721,
           "called": [
             "CollisionFreeOn",
             "cellKeyPreimage",
@@ -32976,7 +33398,7 @@
         {
           "kind": "theorem",
           "name": "dispute_keyInjective",
-          "line": 684,
+          "line": 727,
           "called": [
             "KeyInjectiveOn",
             "checksumHash",
@@ -32991,7 +33413,7 @@
         {
           "kind": "theorem",
           "name": "dispute_collisionFree",
-          "line": 689,
+          "line": 732,
           "called": [
             "CollisionFreeOn",
             "checksumHash",
@@ -33009,7 +33431,7 @@
         {
           "kind": "abbrev",
           "name": "disputeStep",
-          "line": 698,
+          "line": 741,
           "called": [
             "KernelStep",
             "buildKernelStep",
@@ -33023,7 +33445,7 @@
         {
           "kind": "theorem",
           "name": "dispute_settles",
-          "line": 704,
+          "line": 747,
           "called": [
             "applyTransitionWith",
             "checksumHash",
@@ -33051,7 +33473,7 @@
         {
           "kind": "theorem",
           "name": "dispute_disagree",
-          "line": 719,
+          "line": 762,
           "called": [
             "checksumHash",
             "disputeCfg",
@@ -33066,7 +33488,7 @@
         {
           "kind": "theorem",
           "name": "terminate_ok_requires_authentication_witness",
-          "line": 726,
+          "line": 769,
           "called": [
             "checksumHash",
             "disputeActionProof",
@@ -33080,7 +33502,7 @@
         {
           "kind": "theorem",
           "name": "honest_challenger_wins_against_invalid_state_root_witness",
-          "line": 733,
+          "line": 776,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -33102,7 +33524,7 @@
         {
           "kind": "theorem",
           "name": "dispute_action_collisionFree",
-          "line": 742,
+          "line": 785,
           "called": [
             "CollisionFreeOn",
             "actionBindingPreimages",
@@ -33136,7 +33558,7 @@
         {
           "kind": "theorem",
           "name": "anchored_challenger_wins_witness",
-          "line": 773,
+          "line": 816,
           "called": [
             "anchored_challenger_wins",
             "checksumHash",
@@ -33162,7 +33584,7 @@
         {
           "kind": "theorem",
           "name": "honest_sequencer_wins_witness",
-          "line": 782,
+          "line": 825,
           "called": [
             "LegalKernel.Meta.Witnesses",
             "checksumHash",
@@ -41692,18 +42114,18 @@
     {
       "module": "LegalKernel.Test.Bridge.CrossCheck.BlobSlots",
       "path": "LegalKernel/Test/Bridge/CrossCheck/BlobSlots.lean",
-      "declaration_count": 9,
+      "declaration_count": 15,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Bridge.CrossCheck",
-          "line": 25,
+          "line": 32,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "BlobSlots",
-          "line": 26,
+          "line": 33,
           "called": [
             "LegalKernel.Authority",
             "LegalKernel.Test"
@@ -41712,13 +42134,13 @@
         {
           "kind": "def",
           "name": "rowsPerKind",
-          "line": 33,
+          "line": 40,
           "called": []
         },
         {
           "kind": "def",
           "name": "generated",
-          "line": 36,
+          "line": 43,
           "called": [
             "Action.fieldsBounded",
             "SignedAction",
@@ -41729,7 +42151,7 @@
         {
           "kind": "def",
           "name": "largest",
-          "line": 42,
+          "line": 49,
           "called": [
             "SignedAction",
             "wireSignatureSize"
@@ -41738,7 +42160,7 @@
         {
           "kind": "def",
           "name": "actions",
-          "line": 48,
+          "line": 55,
           "called": [
             "SignedAction",
             "largest"
@@ -41746,8 +42168,55 @@
         },
         {
           "kind": "def",
+          "name": "readsPerKind",
+          "line": 60,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "windows",
+          "line": 63,
+          "called": [
+            "Stream",
+            "readsPerKind"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readWindow",
+          "line": 67,
+          "called": [
+            "PostedAction",
+            "Stream",
+            "headResult",
+            "postedCodec",
+            "slotsOfElements"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "lengthPrefixed",
+          "line": 71,
+          "called": [
+            "Stream"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "reading",
+          "line": 77,
+          "called": [
+            "Action",
+            "Stream",
+            "lengthPrefixed",
+            "natToBytesLE",
+            "readWindow"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "hexStream",
-          "line": 53,
+          "line": 84,
           "called": [
             "Json",
             "Stream",
@@ -41757,7 +42226,7 @@
         {
           "kind": "def",
           "name": "buildFixture",
-          "line": 56,
+          "line": 87,
           "called": [
             "Json",
             "SignedAction",
@@ -41770,8 +42239,18 @@
         },
         {
           "kind": "def",
+          "name": "buildReadsFixture",
+          "line": 97,
+          "called": [
+            "Json",
+            "hexStream",
+            "reading"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "tests",
-          "line": 66,
+          "line": 103,
           "called": [
             "BlobSlots",
             "LegalKernel.Test.Bridge.CrossCheck",
@@ -41783,6 +42262,7 @@
             "liveActionTags",
             "postedCodec",
             "projectSigned",
+            "readWindow",
             "slotsPerBlob"
           ]
         }
@@ -52983,6 +53463,130 @@
       ]
     },
     {
+      "module": "LegalKernel.Test.FaultProof.SlotVerifier",
+      "path": "LegalKernel/Test/FaultProof/SlotVerifier.lean",
+      "declaration_count": 6,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.FaultProof.SlotVerifier",
+          "line": 21,
+          "called": [
+            "LegalKernel",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.FaultProof",
+            "LegalKernel.Runtime",
+            "LegalKernel.Test",
+            "LegalKernel.Test.Gen"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "table",
+          "line": 34,
+          "called": [
+            "PolicyTable",
+            "genTable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "config",
+          "line": 37,
+          "called": [
+            "RuntimeConfig",
+            "genConfig",
+            "policy"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "verdict",
+          "line": 40,
+          "called": [
+            "ExtendedState",
+            "MultiBundle",
+            "StateCommit",
+            "Stream",
+            "commitExtendedState",
+            "genDeploymentId",
+            "hashBytes",
+            "mockVerify",
+            "slotPostRoot",
+            "table"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "settles",
+          "line": 45,
+          "called": [
+            "ExtendedState",
+            "Stream",
+            "commitExtendedState",
+            "config",
+            "hashBytes",
+            "slotBundle",
+            "slotStep",
+            "verdict"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 50,
+          "called": [
+            "CollisionFreeOn",
+            "ExtendedState",
+            "ExtendedState.CanonicalBounds",
+            "FaultProofAdjudicable",
+            "H",
+            "Hash32",
+            "LegalKernel.Test.FaultProof.SlotVerifier",
+            "MultiBundle",
+            "PolicyTable",
+            "RuntimeConfig",
+            "StateCellsWellFormed",
+            "StateCommit",
+            "Stream",
+            "TestCase",
+            "assert",
+            "assertEq",
+            "cells",
+            "cfg",
+            "commitExtendedState",
+            "commitExtendedStateWith",
+            "config",
+            "cutHash",
+            "empty",
+            "expandProjection",
+            "genCases",
+            "hashBytes",
+            "headResult",
+            "mockSign",
+            "osp_adjudicates_runtimeStep",
+            "postedCodec",
+            "projectSigned",
+            "replicateGen",
+            "runtimeStep",
+            "settles",
+            "slotBundle",
+            "slotKeyPreimages",
+            "slotPostRoot",
+            "slotPreimages",
+            "slotStep",
+            "slot_step_total",
+            "slotsOfElements",
+            "toSlots",
+            "verdict",
+            "windows",
+            "wireWindow"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Test.FaultProof.Smt",
       "path": "LegalKernel/Test/FaultProof/Smt.lean",
       "declaration_count": 8,
@@ -54669,6 +55273,7 @@
             "liveActionTags",
             "ofKind",
             "seed",
+            "verdict",
             "wellFormed"
           ]
         }
@@ -54967,7 +55572,8 @@
             "MultiBundle",
             "Mutation",
             "StateCommit",
-            "shape"
+            "shape",
+            "verdict"
           ]
         },
         {
@@ -54993,6 +55599,7 @@
             "range",
             "shape",
             "stepMultiBundle",
+            "verdict",
             "verifierPostRootMulti"
           ]
         },
@@ -55076,12 +55683,12 @@
     {
       "module": "LegalKernel.Test.Gen.Wire",
       "path": "LegalKernel/Test/Gen/Wire.lean",
-      "declaration_count": 13,
+      "declaration_count": 17,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Gen",
-          "line": 27,
+          "line": 29,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -55091,7 +55698,7 @@
         {
           "kind": "def",
           "name": "wireNat",
-          "line": 37,
+          "line": 39,
           "called": [
             "Gen",
             "range",
@@ -55103,7 +55710,7 @@
         {
           "kind": "def",
           "name": "wireId",
-          "line": 44,
+          "line": 46,
           "called": [
             "Gen",
             "wireNat"
@@ -55112,7 +55719,7 @@
         {
           "kind": "def",
           "name": "wireAmount",
-          "line": 47,
+          "line": 49,
           "called": [
             "Amount",
             "Gen",
@@ -55122,7 +55729,7 @@
         {
           "kind": "def",
           "name": "wireBytes",
-          "line": 50,
+          "line": 52,
           "called": [
             "Gen",
             "replicateGen",
@@ -55132,7 +55739,7 @@
         {
           "kind": "def",
           "name": "wireAddress",
-          "line": 54,
+          "line": 56,
           "called": [
             "EthAddress",
             "Gen",
@@ -55143,7 +55750,7 @@
         {
           "kind": "def",
           "name": "wireRule",
-          "line": 58,
+          "line": 60,
           "called": [
             "Gen",
             "wireId"
@@ -55152,7 +55759,7 @@
         {
           "kind": "def",
           "name": "wireEffect",
-          "line": 62,
+          "line": 64,
           "called": [
             "Gen",
             "below",
@@ -55167,7 +55774,7 @@
         {
           "kind": "def",
           "name": "wirePolicy",
-          "line": 70,
+          "line": 72,
           "called": [
             "Gen",
             "LocalPolicy",
@@ -55183,7 +55790,7 @@
         {
           "kind": "def",
           "name": "wireAction",
-          "line": 82,
+          "line": 84,
           "called": [
             "Action",
             "Gen",
@@ -55215,7 +55822,7 @@
         {
           "kind": "def",
           "name": "wireSignedAction",
-          "line": 112,
+          "line": 114,
           "called": [
             "Gen",
             "SignedAction",
@@ -55228,8 +55835,60 @@
         },
         {
           "kind": "def",
+          "name": "wireByte",
+          "line": 122,
+          "called": [
+            "Gen",
+            "below",
+            "pick",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wirePlace",
+          "line": 128,
+          "called": [
+            "Gen",
+            "below",
+            "chance"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wirePosted",
+          "line": 133,
+          "called": [
+            "Gen",
+            "below",
+            "wireByte",
+            "wirePlace"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "wireWindow",
+          "line": 145,
+          "called": [
+            "Action",
+            "Gen",
+            "below",
+            "range",
+            "replicateGen",
+            "set",
+            "weighted",
+            "wireAction",
+            "wireByte",
+            "wireBytes",
+            "wireId",
+            "wirePosted",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "wireDeploymentId",
-          "line": 117,
+          "line": 167,
           "called": [
             "Gen",
             "range",
@@ -55240,7 +55899,7 @@
         {
           "kind": "def",
           "name": "wireEvent",
-          "line": 124,
+          "line": 174,
           "called": [
             "EthAddress",
             "EthAddress.zero",
@@ -57194,6 +57853,7 @@
             "unconsumed",
             "unwitnessed",
             "users",
+            "verdict",
             "withAxiomConsumer",
             "witnessed",
             "witnessesFor"
@@ -68872,7 +69532,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 225,
+          "line": 226,
           "called": [
             "failed",
             "runAll"
@@ -68881,7 +69541,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 511,
+          "line": 514,
           "called": [
             "runSuites",
             "seed"

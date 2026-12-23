@@ -1443,7 +1443,7 @@
     - file: solidity/src/lib/StepWrites.sol
     - file: solidity/src/lib/SignInput.sol
     - file: solidity/src/lib/ActionsRoot.sol
-    - note: "Found by the 2026-12-22 refutation trial: 233 of the 256 kind bytes, short fields and over-long fields were run; the signature length and the opaque kinds were read, not run. A revert hides a false root under one-transaction refutation. AD.2c decides every slot by one total function and AD.6 mirrors it"
+    - note: "Found by the 2026-12-22 refutation trial: 233 of the 256 kind bytes, short fields and over-long fields were run; the signature length and the opaque kinds were read, not run. A revert hides a false root under one-transaction refutation. AD.2c decides every slot by one total function in Lean, and SlotReader.sol reads any bytes without reverting; AD.6 makes the verifier's admission check and its use of the reader total too"
 
 - id: REM-08
   source: docs/planning/remediation_plan.md

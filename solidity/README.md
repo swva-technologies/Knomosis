@@ -53,6 +53,7 @@ solidity/
 │       ├── RoomSteps.sol        — the six room laws (mirrors Lean Governance/Action)
 │       ├── Secp256k1.sol        — SEC1 pubkey decompression → address (F-A)
 │       ├── SignInput.sol        — recomputes the L2 signing digest on L1 (F-A)
+│       ├── SlotReader.sol       — what a blob slot holds, for any bytes (mirrors Lean Encoding/BlobSlots, PostedAction)
 │       ├── SmtMultiVerifier.sol — state-tree multiproof verifier
 │       ├── SmtVerifier.sol      — withdrawal-tree SMT verifier (D.1, depth 64)
 │       ├── StepPlan.sol         — per-variant scalars the cell derivations need

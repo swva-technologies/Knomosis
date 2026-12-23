@@ -96,7 +96,10 @@ nothing if
 
 These are not four checks.  The reader decodes the action, writes it out
 again and compares the slots (`headResult` in
-`LegalKernel/Encoding/BlobSlots.lean`).
+`LegalKernel/Encoding/BlobSlots.lean`).  The L1 reader refuses the same
+things one by one (`solidity/src/lib/SlotReader.sol`), because writing
+the action out again would cost more; a corpus of spoiled slots holds it
+to Lean.
 
 A slot that starts with 0 does nothing, whether some action claims it or
 not.  So the result of slot `s` depends on slots `s` to `s + 9` and on

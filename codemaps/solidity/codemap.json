@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "649c8384e70a83657e6e30f8a5fe889787aeaef66daac2e33ce21d8c66fe9800"
+    "source_digest": "72fcad4a82f0182b9cdb4904404914eab47e265f58e20f71b8cfcb6f341725ae"
   },
   "summary": {
-    "module_count": 102,
-    "declaration_count": 1980
+    "module_count": 104,
+    "declaration_count": 2012
   },
   "modules": [
     {
@@ -2295,7 +2295,8 @@
             "RangeNotSingleStep",
             "_requireActionInBatch",
             "_settle",
-            "_signatureValid"
+            "_signatureValid",
+            "actionFields"
           ]
         },
         {
@@ -2305,6 +2306,7 @@
           "called": [
             "ActionNotInBatch",
             "IStateRootSubmission",
+            "actionFields",
             "roots"
           ]
         },
@@ -2321,6 +2323,7 @@
           "called": [
             "RegistryOpeningInvalid",
             "_frontierNonce",
+            "actionFields",
             "deploymentId",
             "digest"
           ]
@@ -3711,7 +3714,8 @@
             "_frontier",
             "_leaves",
             "_nextWdIdPreMulti",
-            "_requireFrontier"
+            "_requireFrontier",
+            "actionFields"
           ]
         },
         {
@@ -3744,7 +3748,10 @@
           "kind": "function",
           "name": "_frontier",
           "line": 326,
-          "called": []
+          "called": [
+            "actionFields",
+            "read"
+          ]
         },
         {
           "kind": "function",
@@ -3783,7 +3790,8 @@
             "_openedValue",
             "_planMulti",
             "_planRooms",
-            "_writesFit"
+            "_writesFit",
+            "actionFields"
           ]
         },
         {
@@ -3793,7 +3801,8 @@
           "called": [
             "OpenedCell",
             "_nextWdIdPreMulti",
-            "_openedValue"
+            "_openedValue",
+            "actionFields"
           ]
         },
         {
@@ -3802,7 +3811,8 @@
           "line": 477,
           "called": [
             "OpenedCell",
-            "_balancePreAt"
+            "_balancePreAt",
+            "actionFields"
           ]
         },
         {
@@ -3810,7 +3820,8 @@
           "name": "_planRooms",
           "line": 496,
           "called": [
-            "OpenedCell"
+            "OpenedCell",
+            "actionFields"
           ]
         },
         {
@@ -3830,7 +3841,8 @@
             "OpenedCell",
             "WriteSetMismatch",
             "_deriveConsumed",
-            "_openedValue"
+            "_openedValue",
+            "actionFields"
           ]
         },
         {
@@ -4262,7 +4274,8 @@
           "name": "actionLeafCommit",
           "line": 69,
           "called": [
-            "ActionSigWrongLength"
+            "ActionSigWrongLength",
+            "actionFields"
           ]
         },
         {
@@ -4795,7 +4808,7 @@
     {
       "module": "RoomFields",
       "path": "solidity/src/lib/RoomFields.sol",
-      "declaration_count": 7,
+      "declaration_count": 10,
       "declarations": [
         {
           "kind": "library",
@@ -4820,22 +4833,43 @@
           "name": "_effect",
           "line": 69,
           "called": [
-            "RoomFieldOutOfRange"
+            "RoomFieldOutOfRange",
+            "effectFields"
           ]
         },
         {
           "kind": "function",
+          "name": "effectFields",
+          "line": 78,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "actionFields",
+          "line": 89,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "hasEffect",
+          "line": 99,
+          "called": []
+        },
+        {
+          "kind": "function",
           "name": "actionWords",
-          "line": 81,
+          "line": 107,
           "called": [
             "_effect",
-            "_words"
+            "_words",
+            "actionFields",
+            "hasEffect"
           ]
         },
         {
           "kind": "function",
           "name": "requireCell",
-          "line": 98,
+          "line": 120,
           "called": [
             "_effect",
             "_words"
@@ -4844,7 +4878,7 @@
         {
           "kind": "function",
           "name": "_words",
-          "line": 109,
+          "line": 131,
           "called": [
             "RoomFieldOutOfRange",
             "hash"
@@ -5155,6 +5189,196 @@
             "deploymentId",
             "domainSeparator"
           ]
+        }
+      ]
+    },
+    {
+      "module": "SlotReader",
+      "path": "solidity/src/lib/SlotReader.sol",
+      "declaration_count": 20,
+      "declarations": [
+        {
+          "kind": "library",
+          "name": "SlotReader",
+          "line": 23,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Posted",
+          "line": 25,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Cursor",
+          "line": 41,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "read",
+          "line": 67,
+          "called": [
+            "Cursor",
+            "Posted",
+            "_byte",
+            "_claim",
+            "_copy",
+            "_plain",
+            "_policy",
+            "_room",
+            "_short",
+            "_skip",
+            "_zeros"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_claim",
+          "line": 88,
+          "called": [
+            "Cursor"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_layout",
+          "line": 124,
+          "called": [
+            "Cursor"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_plain",
+          "line": 141,
+          "called": [
+            "Cursor",
+            "_head",
+            "_layout",
+            "_short",
+            "_skip"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_head",
+          "line": 187,
+          "called": [
+            "_reverse"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_policy",
+          "line": 198,
+          "called": [
+            "Cursor",
+            "_amount",
+            "_copy",
+            "_item"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_room",
+          "line": 221,
+          "called": [
+            "Cursor",
+            "_copy",
+            "_item",
+            "_items"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_items",
+          "line": 235,
+          "called": [
+            "Cursor",
+            "_amount",
+            "_item",
+            "_skip"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_skip",
+          "line": 255,
+          "called": [
+            "Cursor"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_byte",
+          "line": 261,
+          "called": [
+            "Cursor",
+            "_skip",
+            "_word"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_short",
+          "line": 268,
+          "called": [
+            "Cursor",
+            "_byte",
+            "_reverse",
+            "_skip",
+            "_word"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_item",
+          "line": 281,
+          "called": [
+            "Cursor",
+            "_byte",
+            "_reverse",
+            "_skip",
+            "_word"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_amount",
+          "line": 288,
+          "called": [
+            "Cursor",
+            "_byte",
+            "_skip"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_word",
+          "line": 294,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_copy",
+          "line": 301,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_zeros",
+          "line": 311,
+          "called": [
+            "_word"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_reverse",
+          "line": 321,
+          "called": []
         }
       ]
     },
@@ -5617,13 +5841,17 @@
           "kind": "function",
           "name": "deriveDeclaredPolicyCellValue",
           "line": 513,
-          "called": []
+          "called": [
+            "actionFields"
+          ]
         },
         {
           "kind": "function",
           "name": "deriveRegistryFromFields",
           "line": 530,
-          "called": []
+          "called": [
+            "actionFields"
+          ]
         },
         {
           "kind": "function",
@@ -9668,7 +9896,9 @@
           "kind": "function",
           "name": "actionLeafCommit",
           "line": 15,
-          "called": []
+          "called": [
+            "actionFields"
+          ]
         },
         {
           "kind": "function",
@@ -9932,7 +10162,9 @@
           "kind": "function",
           "name": "_actionLeafCommit",
           "line": 235,
-          "called": []
+          "called": [
+            "actionFields"
+          ]
         },
         {
           "kind": "function",
@@ -11294,6 +11526,78 @@
       ]
     },
     {
+      "module": "SlotReader.t",
+      "path": "solidity/test/CrossCheck/SlotReader.t.sol",
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "SlotReaderCrossCheck",
+          "line": 13,
+          "called": [
+            "CrossCheckFramework"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "read",
+          "line": 21,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_next",
+          "line": 30,
+          "called": [
+            "_slice"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_slice",
+          "line": 40,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_elements",
+          "line": 51,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_asWritten",
+          "line": 64,
+          "called": [
+            "_lowestFirst"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_lowestFirst",
+          "line": 71,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_reads_match_lean",
+          "line": 81,
+          "called": [
+            "_asWritten",
+            "_elements",
+            "_next",
+            "_requireIdentifier"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "testFuzz_every_input_has_an_answer",
+          "line": 104,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "StepVM.t",
       "path": "solidity/test/CrossCheck/StepVM.t.sol",
       "declaration_count": 29,
@@ -11594,7 +11898,9 @@
           "kind": "struct",
           "name": "StepAttempt",
           "line": 113,
-          "called": []
+          "called": [
+            "actionFields"
+          ]
         },
         {
           "kind": "struct",
@@ -13541,6 +13847,7 @@
           "called": [
             "_actionLeafCommit",
             "_singleLeafActionsRoot",
+            "actionFields",
             "sequencer"
           ]
         },
@@ -13551,6 +13858,7 @@
           "called": [
             "_actionLeafCommit",
             "_singleLeafActionsRoot",
+            "actionFields",
             "sequencer"
           ]
         },
@@ -13559,6 +13867,7 @@
           "name": "_forgedSig",
           "line": 446,
           "called": [
+            "actionFields",
             "signActionWith"
           ]
         },
@@ -13709,6 +14018,7 @@
           "name": "_sigFor",
           "line": 741,
           "called": [
+            "actionFields",
             "signAction"
           ]
         },
@@ -13716,7 +14026,9 @@
           "kind": "function",
           "name": "_actionLeafCommit",
           "line": 756,
-          "called": []
+          "called": [
+            "actionFields"
+          ]
         },
         {
           "kind": "function",
@@ -13726,6 +14038,7 @@
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
+            "actionFields",
             "probePostRoot",
             "sequencer"
           ]
@@ -13764,6 +14077,7 @@
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
+            "actionFields",
             "probePostRoot",
             "sequencer"
           ]
@@ -13776,6 +14090,7 @@
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
+            "actionFields",
             "probePostRoot",
             "sequencer"
           ]
@@ -13788,6 +14103,7 @@
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
+            "actionFields",
             "probePostRoot",
             "sequencer"
           ]
@@ -13800,6 +14116,7 @@
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
+            "actionFields",
             "probePostRoot",
             "sequencer"
           ]
@@ -13812,6 +14129,7 @@
             "_cells",
             "_seedUnboundRoot",
             "_singleEntryProof",
+            "actionFields",
             "probePostRoot",
             "sequencer"
           ]
@@ -13824,6 +14142,7 @@
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
+            "actionFields",
             "sequencer"
           ]
         },
@@ -13836,6 +14155,7 @@
             "_forgedSig",
             "_seedRootForAction2",
             "_singleEntryProof",
+            "actionFields",
             "probePostRoot",
             "sequencer"
           ]
@@ -13849,6 +14169,7 @@
             "_forgedSig",
             "_seedRootForAction2",
             "_singleEntryProof",
+            "actionFields",
             "sequencer"
           ]
         },
@@ -13874,6 +14195,7 @@
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
+            "actionFields",
             "probePostRoot",
             "sequencer"
           ]
@@ -13888,6 +14210,7 @@
             "_seedRootForAction2",
             "_sigFor",
             "_singleEntryProof",
+            "actionFields",
             "probePostRoot",
             "sequencer"
           ]
@@ -13900,6 +14223,7 @@
             "_cells",
             "_seedRootForAction",
             "_singleEntryProof",
+            "actionFields",
             "probePostRoot",
             "sequencer"
           ]
@@ -17105,6 +17429,7 @@
           "name": "signAction",
           "line": 47,
           "called": [
+            "actionFields",
             "deploymentId",
             "signActionWith"
           ]
@@ -17114,6 +17439,7 @@
           "name": "signActionWith",
           "line": 59,
           "called": [
+            "actionFields",
             "deploymentId",
             "digest"
           ]
@@ -17123,6 +17449,7 @@
           "name": "actionDigest",
           "line": 74,
           "called": [
+            "actionFields",
             "deploymentId"
           ]
         }
@@ -17165,7 +17492,9 @@
           "kind": "struct",
           "name": "ProbeInput",
           "line": 88,
-          "called": []
+          "called": [
+            "actionFields"
+          ]
         },
         {
           "kind": "function",
@@ -17173,6 +17502,7 @@
           "line": 107,
           "called": [
             "ProbeInput",
+            "actionFields",
             "loadOpenedCells",
             "loadTreeProof",
             "probePreRoot"

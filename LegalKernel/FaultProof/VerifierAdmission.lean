@@ -84,7 +84,7 @@ private theorem pre_congr {es es' : ExtendedState} {a : Action} {signer : ActorI
           Laws.reserveQuoteDomainBounded, Laws.AmountBounded, getBalance_setBalance, h]
 
 /-- Every action writes its signer's nonce and budget. -/
-private theorem signer_mem_writeCells (a : Action) (signer : ActorId) :
+theorem signer_mem_writeCells (a : Action) (signer : ActorId) :
     CellTag.nonce signer ∈ a.writeCells signer ∧ CellTag.budget signer ∈ a.writeCells signer := by
   cases a <;> simp [Action.writeCells]
 
@@ -185,7 +185,7 @@ def verifierAdmissible (verify : PublicKey → ByteArray → Signature → Bool)
 
 /-- **On cells read from a state, the verifier's check is the runtime's
     admission** at that state. -/
-private theorem verifierAdmissible_of_reads
+theorem verifierAdmissible_of_reads
     (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable) (d : ByteArray)
     (es : ExtendedState) (st : SignedAction) (idx : Nat) (read : CellValueReader)
     (h_adj : FaultProofAdjudicable st.action = true) (h_bounds : ExtendedState.CanonicalBounds es)

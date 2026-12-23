@@ -4700,8 +4700,15 @@ Whether an action is ADMISSIBLE is decidable from the same cells:
 `FaultProof.verifierAdmissible` evaluates the runtime's own admission
 predicate on a state that holds nothing but the opened cells, and
 `verifierAdmissible_iff` proves the verdict is the runtime's on every
-bundle that opens against the pre-root.  The L1 mirror is plan unit
-AD.6; until it lands the terminal step checks the signature alone.
+bundle that opens against the pre-root.  `FaultProof.slotPostRoot`
+puts the whole step together, from the bytes of a blob slot to the root
+after it.  Bytes that are no action, and an action the runtime refuses,
+leave the root as it was.  `osp_adjudicates_runtimeStep` proves that a
+root it returns is the root of what the runtime does, and
+`slot_step_total` that an honest bundle gets one whatever the slot
+holds.  `SlotReader.sol` reads the slot on L1; the L1 mirror of the
+admission check is plan unit AD.6, and until it lands the terminal step
+checks the signature alone.
 An entry whose signature does not verify is
 INADMISSIBLE, so its truthful post-state is the pre-state: the
 adjudicated root is `low.commit`, the full no-op including the nonce,
@@ -5794,6 +5801,7 @@ this document; cross-reference for completeness):
   * `SmtVerifier.sol` — withdrawal-tree SMT verifier (depth 64).
   * `SmtMultiVerifier.sol` — state-tree multiproof verifier.
   * `CREATE3.sol` — proxy-factory deploy for cyclic references.
+  * `SlotReader.sol` — the action a blob slot holds, or nothing.
   * `StepWrites.sol` — cell keys, leaves and write sets.
   * `RoomFields.sol`, `RoomSteps.sol` — the room records' encodings and
     the six room laws (§8.11).
