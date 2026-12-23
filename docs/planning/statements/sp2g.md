@@ -97,3 +97,13 @@ passed its vote.
   (`Meta/GovernanceWitnesses.lean`).
 - **Consumers.**  GL.3, GL.4b and BF.8a, which pays a room's treasury to
   its exit address.
+
+## Older headlines whose statement changed
+
+Their full text is in `headlines.md`.  Not yet signed off.
+
+| Headline | Change |
+|---|---|
+| `Authority.localPolicy_meta_action_independent` | The state it spells out has one more field, the rooms |
+| `FaultProof.apply_bridge_admissible_with_budget_eq` | `budgetGateAdmits es st` becomes `stepGatesAdmit es st idx`, which also asks that the rooms accept the action at its log position |
+| `FaultProof.verifierAdmissible_iff` | The verifier takes the log position, which gives the turn; same gate on the right |
