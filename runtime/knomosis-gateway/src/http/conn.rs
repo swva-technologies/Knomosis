@@ -177,12 +177,9 @@ const LINGER_DRAIN_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// The largest request body the gateway reads.
 ///
-/// Two routes take a body.  `POST /v1/actions` carries one signed action,
+/// One route takes a body: `POST /v1/actions` carries one signed action,
 /// raw or as base64 in JSON, and refuses more than the host's 2,048 bytes
-/// once decoded.  `POST /rpc` carries a wallet's JSON-RPC probe, and
-/// parses before it can count the batch, for callers that hold no
-/// credential: a body of `[0,0,0,…]` costs many times its size in heap.
-/// 64 KiB holds a full batch of the methods it answers.
+/// once decoded.
 pub(crate) const MAX_BODY_BYTES: usize = 64 * 1024;
 
 /// Byte cap on [`lingering_drain`]: past this we close regardless.  We owe a

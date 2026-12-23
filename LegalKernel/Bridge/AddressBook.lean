@@ -150,8 +150,7 @@ log records that include the original L1 address. -/
     definition that is not definitionally equal to the Array
     projection.  The `data.toList` form is the canonical way to
     decompose `bs` into its byte list and is what every codec
-    helper uses (e.g. `Encoding.signingInput`'s
-    `signedActionDomain.toUTF8.data.toList`). -/
+    helper uses. -/
 def EthAddress.ofBytes (bs : ByteArray) : Option EthAddress :=
   if bs.size = 20 then
     -- BE-decode the 20 bytes into a Nat.

@@ -34,18 +34,6 @@ status: baseline
       LegalKernel.TotalSupply x4 x0
 ```
 
-## LegalKernel.Bridge.bridgeAuthorizedAction_eq_true_iff
-status: approved
-```lean
-∀ (x0 : LegalKernel.Authority.Action),
-  LegalKernel.Bridge.bridgeAuthorizedAction x0 = Bool.true ↔
-    (∃ x1 x2, x0 = LegalKernel.Authority.Action.replaceKey x1 x2) ∨
-      (∃ x1 x2, x0 = LegalKernel.Authority.Action.registerIdentity x1 x2) ∨
-        (∃ x1 x2 x3 x4, x0 = LegalKernel.Authority.Action.deposit x1 x2 x3 x4) ∨
-          (∃ x1 x2 x3 x4 x5, x0 = LegalKernel.Authority.Action.depositWithFee x1 x2 x3 x4 x5) ∨
-            ∃ x1 x2 x3 x4, x0 = LegalKernel.Authority.Action.reclaimAmmReserves x1 x2 x3 x4
-```
-
 ## LegalKernel.Encoding.action_roundtrip
 status: baseline
 ```lean
@@ -62,6 +50,38 @@ status: baseline
   LegalKernel.Encoding.Action.fieldsBounded x0 →
     LegalKernel.Encoding.Action.fieldsBounded x1 →
       LegalKernel.Encoding.Encodable.encode x0 = LegalKernel.Encoding.Encodable.encode x1 → x0 = x1
+```
+
+## LegalKernel.Authority.signingInputWith_injective
+status: approved
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 x3 : LegalKernel.Authority.Action) (x4 x5 : LegalKernel.ActorId)
+      (x6 x7 : LegalKernel.Authority.Nonce) (x8 x9 : ByteArray),
+      LegalKernel.Encoding.Action.fieldsBounded x2 →
+        LegalKernel.Encoding.Action.fieldsBounded x3 →
+          x6 < 256 ^ 8 →
+            x7 < 256 ^ 8 →
+              LegalKernel.Bridge.CollisionFreeOn
+                  (LegalKernel.Authority.signingPreimages x0 x2 x4 x6 x8 ++
+                    LegalKernel.Authority.signingPreimages x0 x3 x5 x7 x9)
+                  x0 →
+                LegalKernel.Authority.signingInputWith x0 x2 x4 x6 x8 =
+                    LegalKernel.Authority.signingInputWith x0 x3 x5 x7 x9 →
+                  x2 = x3 ∧ x4 = x5 ∧ x6 = x7 ∧ x8 = x9
+```
+
+## LegalKernel.Bridge.bridgeAuthorizedAction_eq_true_iff
+status: approved
+```lean
+∀ (x0 : LegalKernel.Authority.Action),
+  LegalKernel.Bridge.bridgeAuthorizedAction x0 = Bool.true ↔
+    (∃ x1 x2, x0 = LegalKernel.Authority.Action.replaceKey x1 x2) ∨
+      (∃ x1 x2, x0 = LegalKernel.Authority.Action.registerIdentity x1 x2) ∨
+        (∃ x1 x2 x3 x4, x0 = LegalKernel.Authority.Action.deposit x1 x2 x3 x4) ∨
+          (∃ x1 x2 x3 x4 x5, x0 = LegalKernel.Authority.Action.depositWithFee x1 x2 x3 x4 x5) ∨
+            ∃ x1 x2 x3 x4, x0 = LegalKernel.Authority.Action.reclaimAmmReserves x1 x2 x3 x4
 ```
 
 ## LegalKernel.Authority.localPolicy_meta_action_independent
@@ -370,17 +390,6 @@ status: approved
   (x4 : LegalKernel.Authority.SignedAction),
   LegalKernel.Runtime.runtimeStep x0 x1 x3 x4 = Except.ok x2 →
     ∃ x6, x6.pre x1 ∧ x2 = LegalKernel.Runtime.ext_step_impl x1 x6
-```
-
-## LegalKernel.Bridge.eip712Wrap_injective
-status: approved
-```lean
-∀ {x0 : ByteArray → ByteArray},
-  LegalKernel.Bridge.Hash32 x0 →
-    ∀ (x2 x3 : LegalKernel.Bridge.Eip712Message) (x4 : ByteArray),
-      LegalKernel.Bridge.CollisionFreeOn (LegalKernel.Bridge.eip712WrapPreimages x0 x2 x3) x0 →
-        LegalKernel.Bridge.eip712Wrap x0 x2 x4 = LegalKernel.Bridge.eip712Wrap x0 x3 x4 →
-          x2.signInput = x3.signInput
 ```
 
 ## LegalKernel.FaultProof.smtRoot_perm

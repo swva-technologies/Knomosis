@@ -24,9 +24,8 @@ Today Licio's wallet signs one of six EIP-712 structs
 `BountyContribution`, `StewardRotation`) and posts the signed message
 to the gateway.  The gateway accepts only a CBE `SignedAction`
 (`docs/api/gateway.openapi.yaml`, `ActionSubmission`), and the kernel
-verifies a signature over the Knomosis sign input
-(`LegalKernel/Encoding/SignInput.lean`, wrapped for wallets by
-`Bridge.eip712Wrap`).  So after LI.1 the object a wallet signs is the
+verifies a signature over that action's own EIP-712 type
+(`LegalKernel/Authority/TypedAction.lean`, `docs/abi.md` §7).  So after LI.1 the object a wallet signs is the
 Knomosis action itself, and Licio's six structs become what they
 should be: the human-readable preview of that action, with Licio's
 context (room, proposal, grant) beside it.  LI.1 builds the CBE
@@ -44,7 +43,7 @@ builds.
 | Asset code (`ETH`, `BOLD`, an ERC-20) | `ResourceId`: 0 = ETH, 1 = BOLD, ERC-20s by the bridge's `erc20ResourceIds` | the deployment manifest; Licio's pin |
 | Proposal id, grant id | a proposal id in the governance state; a grant IS a passed payout proposal | the ledger |
 | Bounty id | none on the ledger (see bounty contribution below) | Licio |
-| `nonce`, `expiration`, `deploymentId` | the `SignedAction` nonce, and the EIP-712 domain (chain id, deployment) | the ledger.  `expiration` becomes the action's last turn (SQ.8a) |
+| `nonce`, `expiration`, `deploymentId` | the `SignedAction` nonce, and the EIP-712 domain's salt | the ledger.  `expiration` becomes the action's last turn (SQ.8a) |
 | `amount` (minor units, uint256) | `Amount`, `< 2^256` | identical |
 
 ## The mapping

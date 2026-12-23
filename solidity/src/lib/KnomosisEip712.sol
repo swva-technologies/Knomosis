@@ -2,32 +2,19 @@
 pragma solidity ^0.8.36;
 
 /// @title KnomosisEip712
-/// @notice Solidity port of `LegalKernel.Bridge.Eip712` (workstream A.3).
-///         Builds the `\x19\x01 ‖ domainSeparator ‖ structHash`
-///         payload that wallets sign for Knomosis `signInput` actions
-///         and for migration attestations.
+/// @notice EIP-712 for the messages that live on L1: state-root
+///         attestations, dispute verdicts and migration attestations.
+///         What a user signs to act on the ledger is `SignInput`'s.
 ///
-/// @dev    The type strings are character-identical to the Lean
-///         module's, so a spec-compliant wallet (MetaMask, Ledger)
-///         parsing the type and producing a signature will produce
-///         bytes that this library accepts byte-for-byte.
-///
-///         **Critical correctness invariant.**  The Lean module's
-///         declared type string uses `bytes deploymentId` and
-///         `bytes verifyingContract`, NOT `bytes32` / `address`.
-///         This means EIP-712's "hash-before-encode" rule applies
-///         to those fields: the wallet computes `keccak256(deploymentId)`
-///         when assembling the struct hash, not the raw bytes.
-///         This Solidity helper preserves that discipline.
+/// @dev    The domain is `LegalKernel.Bridge.Eip712`'s, type string
+///         included.  `verifyingContract` is declared `bytes`, not
+///         `address`, so EIP-712 hashes it before it is encoded.
 library KnomosisEip712 {
     bytes2 internal constant EIP712_PREFIX = 0x1901;
 
     string internal constant EIP712_DOMAIN_TYPE_STRING =
         "EIP712Domain(string name,string version,uint256 chainId,"
         "uint256 rollupId,bytes verifyingContract)";
-
-    string internal constant KNOMOSIS_ACTION_TYPE_STRING =
-        "KnomosisAction(bytes32 actionHash,uint64 signer,uint64 nonce,bytes deploymentId)";
 
     string internal constant KNOMOSIS_MIGRATION_TYPE_STRING =
         "KnomosisMigration(bytes32 predecessorDeploymentId,"
@@ -37,11 +24,6 @@ library KnomosisEip712 {
     /// @notice Type hash for the `EIP712Domain` struct.
     function domainTypeHash() internal pure returns (bytes32) {
         return keccak256(bytes(EIP712_DOMAIN_TYPE_STRING));
-    }
-
-    /// @notice Type hash for the `KnomosisAction` struct.
-    function knomosisActionTypeHash() internal pure returns (bytes32) {
-        return keccak256(bytes(KNOMOSIS_ACTION_TYPE_STRING));
     }
 
     /// @notice Type hash for the `KnomosisMigration` struct.
@@ -74,33 +56,8 @@ library KnomosisEip712 {
         );
     }
 
-    /// @notice Compute the EIP-712 struct hash for a Knomosis action
-    ///         message.  Mirrors `eip712StructHash` in Lean.
-    /// @dev    `deploymentId` is declared `bytes` in the type
-    ///         string; we hash its bytes representation.
-    function actionStructHash(
-        bytes32 actionHash,
-        uint64 signer,
-        uint64 nonce,
-        bytes32 deploymentId
-    ) internal pure returns (bytes32) {
-        return keccak256(
-            abi.encode(
-                knomosisActionTypeHash(),
-                actionHash,
-                uint256(signer),
-                uint256(nonce),
-                // deploymentId is a bytes32 on the Solidity side
-                // (matching the on-chain `deploymentId` derivation
-                // recipe); the Lean side hashes its byte form.
-                keccak256(abi.encodePacked(deploymentId))
-            )
-        );
-    }
-
     /// @notice Compute the EIP-712 struct hash for a Knomosis migration
-    ///         attestation.  Mirrors the §9.5 `_eip712WrapHash`
-    ///         scheme.
+    ///         attestation (Genesis Plan §9.5).
     function migrationStructHash(
         bytes32 predecessorDeploymentId,
         bytes32 successorDeploymentId,

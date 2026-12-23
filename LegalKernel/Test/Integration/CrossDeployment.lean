@@ -33,7 +33,7 @@ when the underlying admissibility check would otherwise pass.
 The integration is exercised at the **`AdmissibleWith.decidable`**
 boundary: `replayWith mockVerify d₁ ...` exercises the same code
 path as `knomosis-replay`, and the deploymentId differentiator is the
-domain prefix in the `signInput` that `mockVerify` doesn't
+domain in the `signingInput` that `mockVerify` doesn't
 re-check.  Therefore this test exercises the *plumbing*
 correctness, not the cryptographic-rejection correctness;
 production `Verify` (which depends on `(pk, msg)`) provides the

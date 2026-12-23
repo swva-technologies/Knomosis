@@ -12,24 +12,26 @@ LegalKernel.Test.Bridge.CrossCheck.SigningInput — the encoder corpus
 (remediation plan MX.4; Workstream F-A).
 
 Writes `signing_input.json`: for signed actions of every live kind, the
-packed L1 field layout (`actionFieldsForL1`), the canonical CBE action
-encoding (`Action.encode`), the §8.8.5 sign-input bytes
-(`Authority.signingInput`) and the CBE `SignedAction` the host accepts.
+packed L1 field layout (`actionFieldsForL1`), the EIP-712 type
+(`Authority.typeString`), the canonical CBE action encoding
+(`Action.encode`), the message a wallet signs (`Authority.signingInput`)
+and the CBE `SignedAction` the host accepts.
 The first rows are written by hand (one per constructor, plus corners);
 the rest are drawn by `Gen.wireSignedAction`, `rowsPerKind` of each kind,
 over the whole width of every field.
 
-Two encoders answer to it.  `solidity/src/lib/SignInput.sol` transcodes
-the packed fields the batch leaf binds into the sign-input whose digest
-the signature covers (`solidity/test/CrossCheck/SigningInput.t.sol`).
-`knomosis-l1-ingest`'s `encoding.rs` writes the CBE action, the
-sign-input and the signed action
-(`runtime/knomosis-l1-ingest/tests/lean_encoders.rs`).  Each rebuilds
+Three encoders answer to it.  `solidity/src/lib/SignInput.sol` rebuilds
+the digest the signature covers from the packed fields the batch leaf
+binds, beside Foundry's own EIP-712
+(`solidity/test/CrossCheck/SigningInput.t.sol`).  `knomosis-l1-ingest`'s
+`encoding.rs` writes the CBE action, the message and the signed action
+(`runtime/knomosis-l1-ingest/tests/lean_encoders.rs`).  Licio builds the
+last two in TypeScript, beside viem's EIP-712.  Each rebuilds
 every row from `(kind, fieldsHex, signer, nonce, deploymentIdHex,
 sigHex)` alone.
 
-The corpus carries bytes, never digests, so it is the same under the
-fallback hash and under keccak, and both consumers always run.
+The message holds two digests, so only a keccak build writes the corpus
+(`writeHashDependentFixture`).
 
 This module is non-TCB.
 -/
@@ -79,6 +81,7 @@ def mkRow (category : String) (st : SignedAction) (deploymentId : ByteArray) : J
     , ("deploymentIdHex", .str (hexFromBytes deploymentId))
     , ("sigHex",          .str (hexFromBytes st.sig))
     , ("fieldsHex",       .str (hexFromBytes (StepVMCoherence.actionFieldsForL1 st.action)))
+    , ("typeString",      .str (Authority.typeString st.action))
     , ("cbeActionHex",    .str (hexFromBytes cbe))
     , ("signingInputHex", .str (hexFromBytes
         (Authority.signingInput st.action st.signer st.nonce deploymentId)))
@@ -160,11 +163,10 @@ def entries : List Json :=
 /-- The fixture's JSON value: header + entries. -/
 def buildFixture : Json :=
   let header : Json := .obj
-    [ ("identifier", .str "knomosis-faultproof/signing-input/v2")
+    [ ("identifier", .str "knomosis-faultproof/signing-input/v3")
     , ("count",      .num entries.length)
-    , ("domain",     .str Authority.signedActionDomain)
     , ("note",
-        .str "cbeActionHex, signingInputHex and signedActionHex are Lean's; every encoder must reproduce them from (kind, fieldsHex, signer, nonce, deploymentIdHex, sigHex) alone")
+        .str "typeString, cbeActionHex, signingInputHex and signedActionHex are Lean's; every encoder must reproduce them from (kind, fieldsHex, signer, nonce, deploymentIdHex, sigHex) alone")
     ]
   .obj [ ("header", header), ("entries", .arr entries) ]
 
@@ -173,10 +175,8 @@ def fixtureName : String := "signing_input.json"
 
 /-! ## Test cases -/
 
-/-- The suite: the generated rows decode, per-kind coverage, structural
-    consistency of every entry (the sign-input CONTAINS the CBE
-    action, the domain prefix leads, the deployment id follows), and
-    the fixture write. -/
+/-- The suite: the generated rows decode, every kind has a row, and the
+    fixture is written. -/
 def tests : List TestCase :=
   [ { name := "MX.4: every generated signed action is canonical and decodes back"
     , body := do
@@ -205,44 +205,8 @@ def tests : List TestCase :=
         if kinds.any retiredActionTags.contains then
           throw <| IO.userError "a retired kind appears in the corpus"
     }
-  , { name := "FA.1: every sign-input embeds domain ++ deploymentId ++ cbeAction"
-    , body := do
-        -- Structural self-consistency: signingInputHex must equal
-        -- cbeBytes(domain) ++ cbeBytes(deploymentId) ++ cbeActionHex
-        -- ++ cbeUint(signer) ++ cbeUint(nonce).  Recompose from the
-        -- entry's own columns and compare — this pins the CONCAT
-        -- structure the Solidity assembler mirrors, not just the
-        -- opaque final bytes.
-        for e in entries do
-          match e with
-          | .obj fields =>
-            let getStr (k : String) : String :=
-              match fields.lookup k with
-              | some (.str s) => s
-              | _ => ""
-            let getNum (k : String) : Nat :=
-              match fields.lookup k with
-              | some (.num n) => n
-              | _ => 0
-            let depId := (bytesFromHex (getStr "deploymentIdHex")).getD ByteArray.empty
-            let cbe := (bytesFromHex (getStr "cbeActionHex")).getD ByteArray.empty
-            let recomposed :=
-              ByteArray.mk
-                (Encodable.encode (T := ByteArray)
-                  Authority.signedActionDomainBytes).toArray ++
-              ByteArray.mk (Encodable.encode (T := ByteArray) depId).toArray ++
-              cbe ++
-              ByteArray.mk (Encodable.encode (T := Nat) (getNum "signer")).toArray ++
-              ByteArray.mk (Encodable.encode (T := Nat) (getNum "nonce")).toArray
-            let expected :=
-              (bytesFromHex (getStr "signingInputHex")).getD ByteArray.empty
-            if recomposed ≠ expected then
-              throw <| IO.userError
-                s!"{getStr "category"}: recomposed sign-input ≠ Lean signingInput"
-          | _ => throw <| IO.userError "entry is not a JSON object"
-    }
   , { name := "FA.1: write signing_input.json fixture file"
-    , body := Test.Bridge.CrossCheck.writeFixture fixtureName buildFixture.encodeIndented
+    , body := writeHashDependentFixture fixtureName buildFixture.encodeIndented
     }
   ]
 

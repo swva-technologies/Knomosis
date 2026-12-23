@@ -149,6 +149,7 @@ pub mod source;
 pub mod state;
 pub mod submitter;
 pub mod translation;
+pub mod typed_action;
 pub mod watcher;
 
 /// Crate name, mirrored from `Cargo.toml`.

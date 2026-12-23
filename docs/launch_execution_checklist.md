@@ -85,8 +85,8 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
 
 ## 2. Post-deploy verification
 
-- [ ] **Manifest sanity.** Every contract address is present and non-zero;
-      `l2ChainId` = `83572` (Sepolia test). See runbook §5.
+- [ ] **Manifest sanity.** Every contract address is present and non-zero.
+      See runbook §5.
 - [ ] **On-chain wiring.** `bridge.migration() == 0` at genesis; the
       disaster-recovery multisig is the bridge's `ammDisasterRecovery` and its
       threshold is ≥ 3; the BOLD token resolves (`bridge.boldToken()`).
@@ -101,8 +101,8 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
       `MANIFEST=solidity/deployments/sepolia.json ./scripts/knomosis_l2_sepolia_stack.sh`
       (or the wrapper's `--with-l2-stack`). See runbook §6.
 - [ ] **Gateway healthy.** `/healthz` 200; `/readyz` reports the indexer +
-      upstreams ready; `/v1/info` shows the expected admission stage, wire
-      versions, and `l2ChainId`. Auth is fail-closed (token file present,
+      upstreams ready; `/v1/info` shows the expected admission stage and
+      wire versions. Auth is fail-closed (token file present,
       not world-readable). See runbook §7.
 - [ ] **Public TLS** terminates at the gateway (or a co-located edge) — the
       per-request read deadline now bounds the TLS handshake/record I/O

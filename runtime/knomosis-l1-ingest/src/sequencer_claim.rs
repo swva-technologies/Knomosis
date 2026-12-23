@@ -84,8 +84,9 @@
 
 use crate::action::{Action, Amount, ResourceId};
 use crate::address_book::{GAS_POOL_ACTOR_ID, SEQUENCER_ACTOR_ID};
-use crate::encoding::{encode_signed_action, signing_input, EncodeError};
+use crate::encoding::{encode_signed_action, EncodeError};
 use crate::key::{BridgeActorKey, KeyError, SIGNATURE_LEN};
+use crate::typed_action::signing_input;
 
 /// Error constructing a sequencer reimbursement claim.
 #[derive(Debug)]

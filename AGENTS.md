@@ -176,8 +176,8 @@ distribution plus `Kernel.lean` and `RBMapLemmas.lean`, and
 may import.  Everything else is non-TCB.  Layering:
 `RBMapLemmas` → `Kernel` → `Conservation` → `Laws.*`; inside
 `Authority`, Crypto → Action → Identity → Nonce → LocalPolicy →
-SignedAction; `Encoding` builds CBOR/Encodable, then Action →
-SignedAction → State → SignInput, with `*Injective` siblings.
+TypedAction → SignedAction; `Encoding` builds CBOR/Encodable, then Action →
+SignedAction → State, with `*Injective` siblings.
 
 **Trust assumptions** surface as ordinary declarations, never axioms,
 so `#print axioms` stays within `propext`, `Classical.choice`,
@@ -324,9 +324,10 @@ The Genesis Plan promises a small set of type-level guarantees
 | TCB | RBMap lemmas | `RBMap.find?_insert_self`, `RBMap.find?_insert_other`, `RBMap.sumValues_insert_absent`, `RBMap.sumValues_insert_present` | `RBMapLemmas.lean` |
 | Phase 2 | Global supply preservation | `total_supply_global` | `Conservation.lean` |
 | Phase 2 | Transfer conserves supply | `Laws.transfer_conserves` | `Laws/Transfer.lean` |
-| E-B | Bridge policy characterisation | `Bridge.bridgeAuthorizedAction_eq_true_iff` | `Bridge/BridgeActor.lean` |
 | Phase 4 | CBE round-trip | `Encoding.action_roundtrip`, `Encoding.signedAction_roundtrip` | `Encoding/Action.lean`, `Encoding/SignedAction.lean` |
 | Phase 4 | CBE injectivity | `Encoding.action_encode_injective`, `Encoding.signedAction_encode_injective` | `Encoding/Action.lean`, `Encoding/SignedAction.lean` |
+| E-A | One signed message names one action | `Authority.signingInputWith_injective` | `Authority/TypedAction.lean` |
+| E-B | Bridge policy characterisation | `Bridge.bridgeAuthorizedAction_eq_true_iff` | `Bridge/BridgeActor.lean` |
 | LP | Meta-action independence | `Authority.localPolicy_meta_action_independent` | `Authority/SignedAction.lean` |
 | EI.2–7 | Encoder injectivity ladder | `Encoding.BalanceMap.encode_injective`, `Encoding.State.encode_injective`, `Encoding.NonceState.encode_injective`, `Encoding.Bridge.DepositRecord.encode_injective`, `Encoding.Bridge.PendingWithdrawal.encode_injective`, `Encoding.Bridge.BridgeState.encode_injective` | `Encoding/StateInjective.lean`, `Encoding/BridgeInjective.lean` |
 | GP.7.2 | Gas-pool outflow capped | `Bridge.gasPoolPolicy_permits_transfer_iff` | `Bridge/GasPoolPolicy.lean` |
@@ -339,7 +340,6 @@ The Genesis Plan promises a small set of type-level guarantees
 | KR.6 | Refinement over the extended state | `Runtime.ext_impl_refines_spec` | `Runtime/ExtTransition.lean` |
 | KR.6 | Invariant preservation over the extended state | `Runtime.ext_invariant_preservation` | `Runtime/ExtTransition.lean` |
 | KR.6 | Every runtime step is a guarded extended transition | `Runtime.runtimeStep_ext` | `Runtime/ExtTransition.lean` |
-| E-A | EIP-712 wrap injectivity | `Bridge.eip712Wrap_injective` | `Bridge/Eip712.lean` |
 | B-3 | The root is order-independent | `FaultProof.smtRoot_perm` | `FaultProof/Smt.lean` |
 | B-3 | SMT root injectivity | `FaultProof.smtRoot_perm_of_eq_under_collision_free` | `FaultProof/SmtInjective.lean` |
 | E-D | SMT verifier completeness | `Bridge.verifyProof_complete` | `Bridge/WithdrawalRoot.lean` |
@@ -437,7 +437,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.20`) is the single build identifier,
+`lakefile.lean`, currently `0.14.21`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

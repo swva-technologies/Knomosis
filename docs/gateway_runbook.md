@@ -60,7 +60,6 @@ host** — WAL shared memory is host-local).
 |---|---|---|
 | `GET /healthz` | Liveness (always `200` while the process runs). | exempt |
 | `GET /readyz` | Readiness: probes each configured upstream. | exempt |
-| `POST /rpc` | Wallet-discovery JSON-RPC shim (`eth_chainId`, `net_version`, `eth_blockNumber`, `web3_clientVersion`) so a browser wallet's Add-Network flow can resolve the L2 chain id. | exempt |
 | `GET /v1/info` | Deployment + protocol metadata + the config echo. | required |
 | `GET /v1/actors/{id}/balances[/{resource}]` | Balance view(s). | required |
 | `GET /v1/actors/{id}/budget` | The actor's prepaid action budget. | required |
@@ -88,7 +87,6 @@ Secrets (the auth token file) are passed **by path, never argv/env value**.
 | `--indexer-db` (`…_INDEXER_DB`) | unset → reads `503` | Indexer SQLite path, opened **read-only**. |
 | `--action-cost` (`…_ACTION_COST`) | `1` | Echoed as `/v1/info.actionCost` (**must match the deployment's**, §10). |
 | `--deployment-id` / `--ok-admission-stage` | `""` / `Finalized` | `/v1/info` metadata echo. |
-| `--l2-chain-id` (`…_L2_CHAIN_ID`) | `83572` (test) | EIP-155 chain id served by the `/rpc` shim and echoed by `/v1/info` (`8357` = production). |
 | `--host-addr` (`…_HOST_ADDR`) | unset → submit `503` | Host upstream (loopback plaintext); probed by `/readyz`. |
 | `--host-pool-size` / `--host-max-inflight` | `8` / = pool | Persistent host connections / concurrent-checkout cap. |
 | `--request-deadline-ms` | `5000` | Per-operation host connect/read/write timeout on the submit path (each of the three operations gets the full value, so a worst-case submit can take up to ~3×). |
@@ -332,9 +330,7 @@ knomosis-gateway --listen 127.0.0.1:8080 \
   --host-addr 127.0.0.1:7654 \
   --event-subscribe-addr 127.0.0.1:7655 \
   --auth-token-file /etc/knomosis/gw.tokens \
-  --action-cost 5 \
-  --l2-chain-id 8357          # production chain id for the /rpc shim
-                              # (default 83572 = test; §3)
+  --action-cost 5
 
 # Health / readiness / metadata:
 curl -fsS localhost:8080/healthz

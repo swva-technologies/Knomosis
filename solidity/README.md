@@ -46,7 +46,6 @@ solidity/
 │       ├── CBEDecode.sol        — CBE byte decoder (mirrors Lean)
 │       ├── CBEEncode.sol        — CBE value encoders (inverse of CBEDecode)
 │       ├── CREATE3.sol          — proxy-factory deploy for cyclic refs
-│       ├── KnomosisChainId.sol  — canonical L2 chain ids (vs the L1's)
 │       ├── KnomosisEip712.sol   — EIP-712 domain + struct-hash helpers
 │       ├── LogChain.sol         — batched-submission hash chain (SB)
 │       ├── PolicyTableDecode.sol — policy-table decoder (deploy checks)
@@ -223,7 +222,10 @@ Specifically:
   `LegalKernel.Encoding.cborHeadDecode`.
 * `SmtVerifier.verifyProof` accepts exactly the same proofs as
   `LegalKernel.Bridge.WithdrawalRoot.verifyProof`.
-* `KnomosisEip712`'s digest matches `LegalKernel.Bridge.Eip712.digest`.
+* `KnomosisEip712`'s domain separator matches
+  `LegalKernel.Bridge.eip712DomainSeparator`.
+* `SignInput`'s digest is the hash of `Authority.signingInput`, and
+  Foundry's own EIP-712 agrees.
 * `KnomosisBridge`'s `receiptHash` derivation matches
   `LegalKernel.Laws.Deposit.depositId`.
 * `KnomosisStepVMRoot.executeStepToRootMulti` matches
@@ -511,17 +513,17 @@ and the $-cost methodology live in `docs/gas_pool_runbook.md` §9.
 
 ### `KnomosisDisputeVerifier.sol` (E.2)
 
-The v1 L1 dispute pipeline. Three claim variants ship
+The v1 L1 dispute pipeline. Two claim variants ship
 (BF.6a deletes the contract):
 
 | WU    | Variant                                                      |
 |-------|--------------------------------------------------------------|
 | E.2.1 | `fileDispute(...)` + CBE-decode helper library               |
-| E.2.2 | `checkSignatureInvalid(...)` — re-runs ECDSA recovery        |
 | E.2.3 | `checkNonceMismatch(...)` — replays log prefix nonce-only    |
 | E.2.4 | `checkDoubleApply(...)` — `(signer, nonce)` collision check  |
 | E.2.5 | `finalizeUpheld(...)` — quorum + slash + rollback            |
 
+A bad signature is settled by the fault proof's last step, not here.
 `preconditionFalse` and `oracleMisreported` are deferred to v2;
 adding them requires a new dispute-verifier deployment + migration.
 

@@ -25,6 +25,7 @@ on:
       - main
     paths:
       - 'runtime/knomosis-verify-secp256k1/**'
+      - 'runtime/knomosis-hash-keccak256/**'
       - 'runtime/knomosis-host/**'
       - 'runtime/knomosis-l1-ingest/**'
       - 'runtime/knomosis-verify-fallback.c'
@@ -45,6 +46,7 @@ on:
       - main
     paths:
       - 'runtime/knomosis-verify-secp256k1/**'
+      - 'runtime/knomosis-hash-keccak256/**'
       - 'runtime/knomosis-host/**'
       - 'runtime/knomosis-l1-ingest/**'
       - 'runtime/knomosis-verify-fallback.c'

@@ -51,6 +51,7 @@ import LegalKernel.Authority.Identity
 import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Authority.Nonce
+import LegalKernel.Authority.TypedAction
 import LegalKernel.Bridge.BridgeActor
 import LegalKernel.Encoding.Action
 import LegalKernel.Meta.Attributes
@@ -85,101 +86,6 @@ structure SignedAction where
       nonce)` under the signer's registered public key. -/
   sig    : Signature
   deriving Repr
-
-/-! ## The signing-input encoding (§8.8)
-
-The `signingInput` function returns the canonical bytes that an
-adjudicator's signature is computed over.  The function is content-
-distinguishing: distinct `(action, signer, nonce)` triples produce
-distinct byte sequences, by injectivity of the underlying CBE
-encoding (the `Action` encoder of `LegalKernel.Encoding.Action` is
-prefix-tagged + field-wise injective, plus the per-`Nat` round-trip
-of the `Encodable` typeclass).
-
-**Domain separation.**  The signing input is prefixed with the
-ASCII-encoded domain string `"legalkernel/v1/signedaction"`
-(length-prefixed via the standard CBE byte-string encoding).  This
-prefix prevents *cross-protocol* signature replay: a signature on
-a `SignedAction` cannot be re-interpreted as a signature on (e.g.)
-a snapshot attestation, whose signing input begins with
-`"legalkernel/v1/attested-snapshot"`.
-
-**Cross-deployment replay.**  The Genesis Plan §8.8.5 also calls
-for a deployment-id (genesis-state hash) prefix to prevent the
-same `(action, signer, nonce)` triple from being signed under one
-deployment and replayed under another.  `Encoding.signInput`
-(Phase 4 WU 4.8) provides the full canonical form including the
-deploymentId.  The function below deliberately omits the
-deploymentId because `Admissible` is parameterised only on
-`ExtendedState`, not on a deployment identifier; in production
-the runtime adaptor MUST scope `Verify` per-deployment (e.g. by
-binding the public-key registry to a deployment-specific keyring)
-so that signatures are deployment-unique even without an explicit
-prefix.
-
-Phase-history note.  Earlier revisions of this file shipped a
-`ByteArray.empty` stub here while `Encoding/SignInput.lean` (Phase
-4) was still under construction.  That stub left every `Verify`
-call seeing identical bytes for every action — a deployment
-correctness blocker.  The body below replaces the stub with a
-domain-separated CBE encoding; the within-deployment + cross-
-protocol uniqueness properties the `Admissible` predicate now
-asserts at the value level match what the §8.8.5 spec requires
-modulo the (deployment-scoped) deploymentId prefix. -/
-
-/-! ## Shared domain-separation prefix
-
-`signedActionDomain` and its `ByteArray` form are defined in
-`LegalKernel/Authority/Crypto.lean`.  AR.1 / M-7 consolidates the
-previous two duplicated string literals (here and in
-`Encoding/SignInput.lean`) into one canonical source.  The string
-is encoded as a CBE byte string (length-prefixed) before being
-prepended to the per-action payload; consumers therefore
-self-delimit the prefix from the action payload that follows. -/
-
-/-- The canonical signing input bytes for a `(action, signer, nonce,
-    deploymentId)` quadruple (Audit-3.4).
-
-    Layout (concatenation of CBE encodings):
-
-      * Domain prefix — the ASCII bytes of `signedActionDomain`
-        (`"legalkernel/v1/signedaction"`), wrapped as a CBE byte
-        string (1 type byte + 8-byte LE length + UTF-8 bytes).
-        This prevents cross-protocol signature replay (see the
-        section docstring).
-      * `Encodable.encode (T := ByteArray) deploymentId` — the
-        deployment-binding bytes (genesis-state hash; supplied by
-        the runtime adaptor at bootstrap time, `ByteArray.empty`
-        for tests / single-deployment runs).  Audit-3.4: makes
-        cross-deployment-replay rejection a kernel-level guarantee;
-        previously this was scoped only by the runtime adaptor's
-        per-deployment `Verify` instance.
-      * `Encodable.encode action` — the action constructor + fields,
-        per `LegalKernel.Encoding.Action`.
-      * `Encodable.encode signer.toNat` — the actor id as a CBE
-        unsigned integer.
-      * `Encodable.encode nonce` — the per-actor counter as a CBE
-        unsigned integer.
-
-    Each component is length-prefixed (for byte strings) or
-    fixed-width (for unsigned integers), so the concatenation is
-    self-delimiting and injective in `(action, signer, nonce,
-    deploymentId)`.  Distinct quadruples therefore yield distinct
-    signing inputs, which is the cross-deployment-replay-protection
-    requirement for `Verify`. -/
-def signingInput (action : Action) (signer : ActorId) (nonce : Nonce)
-    (deploymentId : ByteArray) : SigningInput :=
-  let domainBytes : Encoding.Stream :=
-    -- CBE-encode the domain string as a byte string: tag + 8-byte
-    -- LE length + UTF-8 payload.
-    Encoding.cborHeadEncode Encoding.cbeTagBytes signedActionDomain.toUTF8.size ++
-      signedActionDomain.toUTF8.data.toList
-  ByteArray.mk
-    (domainBytes ++
-     Encoding.Encodable.encode (T := ByteArray) deploymentId ++
-     Encoding.Encodable.encode (T := Action) action ++
-     Encoding.Encodable.encode (T := Nat) signer.toNat ++
-     Encoding.Encodable.encode (T := Nat) nonce).toArray
 
 /-! ## Admissible (§8.2 / WU 3.6)
 

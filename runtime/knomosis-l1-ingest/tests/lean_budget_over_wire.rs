@@ -8,7 +8,7 @@
 //! Budget admission decided by the Lean kernel, over the wire.
 //!
 //! An in-process `knomosis-host` drives the REAL `knomosis` binary
-//! (`PersistentKernel`) built with the production secp256k1 verifier.
+//! (`PersistentKernel`) built with the production verifier and hash.
 //! The genesis registry gives the bridge and one user the same test key
 //! (`--genesis-key`), and real ECDSA-signed actions go over raw TCP.
 //! The user holds no budget, so its first action is refused with the
@@ -17,10 +17,10 @@
 //! one action and not for the next.  A signer outside the registry is
 //! refused without that reason.
 //!
-//! The binary path comes from `KNOMOSIS_SECP_BINARY`;
+//! The binary path comes from `KNOMOSIS_PRODUCTION_BINARY`;
 //! `scripts/verify_secp256k1_link.sh` builds it and runs this test.
 //! Without the variable the test reports SKIPPED, unless
-//! `KNOMOSIS_REQUIRE_SECP_BINARY=1`, which makes a missing binary a
+//! `KNOMOSIS_REQUIRE_PRODUCTION_BINARY=1`, which makes a missing binary a
 //! failure (the CI lane sets it).
 
 use std::io::{Read, Write};
@@ -40,26 +40,28 @@ use knomosis_kernel_process::KernelCommand;
 
 use knomosis_l1_ingest::action::{Action, Amount};
 use knomosis_l1_ingest::address_book::BRIDGE_ACTOR_ID;
-use knomosis_l1_ingest::encoding::signing_input;
 use knomosis_l1_ingest::key::BridgeActorKey;
 use knomosis_l1_ingest::submitter::SignedActionForSubmit;
 use knomosis_l1_ingest::translation::UnsignedAction;
+use knomosis_l1_ingest::typed_action::signing_input;
 
 /// The registered test signer.
 const SIGNER: u64 = 10;
 /// A signer the genesis registry does not hold.
 const UNREGISTERED: u64 = 11;
 
-/// The secp-linked binary, or `None` (with a SKIPPED line) when absent.
-fn secp_binary() -> Option<PathBuf> {
-    match std::env::var_os("KNOMOSIS_SECP_BINARY") {
+/// The production-linked binary, or `None` (with a SKIPPED line) when absent.
+fn production_binary() -> Option<PathBuf> {
+    match std::env::var_os("KNOMOSIS_PRODUCTION_BINARY") {
         Some(p) => Some(PathBuf::from(p)),
         None => {
             assert!(
-                std::env::var("KNOMOSIS_REQUIRE_SECP_BINARY").as_deref() != Ok("1"),
-                "KNOMOSIS_REQUIRE_SECP_BINARY=1 but KNOMOSIS_SECP_BINARY is unset"
+                std::env::var("KNOMOSIS_REQUIRE_PRODUCTION_BINARY").as_deref() != Ok("1"),
+                "KNOMOSIS_REQUIRE_PRODUCTION_BINARY=1 but KNOMOSIS_PRODUCTION_BINARY is unset"
             );
-            eprintln!("SKIPPED: set KNOMOSIS_SECP_BINARY to a secp256k1-linked knomosis binary");
+            eprintln!(
+                "SKIPPED: set KNOMOSIS_PRODUCTION_BINARY to a production-linked knomosis binary"
+            );
             None
         }
     }
@@ -145,7 +147,7 @@ fn join_host(stop: &Arc<AtomicBool>, handle: JoinHandle<()>) {
 
 #[test]
 fn lean_budget_rejection_over_wire() {
-    let Some(binary) = secp_binary() else {
+    let Some(binary) = production_binary() else {
         return;
     };
     let temp = tempfile::tempdir().unwrap();
@@ -157,9 +159,6 @@ fn lean_budget_rejection_over_wire() {
                 format!("{BRIDGE_ACTOR_ID}:{key}"),
                 format!("{SIGNER}:{key}"),
             ],
-            // The binary links the production verifier but the fallback
-            // hash; the test exercises admission, not the hash.
-            allow_fallback_crypto: true,
             ..KernelSettings::default()
         },
     )

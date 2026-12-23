@@ -4,13 +4,11 @@ pragma solidity ^0.8.36;
 import {IKnomosisDisputeVerifier} from "src/interfaces/IKnomosisDisputeVerifier.sol";
 import {IKnomosisBridge} from "src/interfaces/IKnomosisBridge.sol";
 import {IKnomosisSequencerStake} from "src/interfaces/IKnomosisSequencerStake.sol";
-import {IKnomosisIdentityRegistry} from "src/interfaces/IKnomosisIdentityRegistry.sol";
 
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {CBEDecode} from "src/lib/CBEDecode.sol";
 import {KnomosisEip712} from "src/lib/KnomosisEip712.sol";
-import {KnomosisChainId} from "src/lib/KnomosisChainId.sol";
 
 /// @title KnomosisDisputeVerifier
 /// @notice The L1 dispute pipeline.  Per workstream E.2 of the
@@ -20,15 +18,16 @@ import {KnomosisChainId} from "src/lib/KnomosisChainId.sol";
 ///         `.upheld`) slashes the sequencer + reverts the bad
 ///         state roots atomically.
 ///
-/// @dev    Three claim variants ship in MVP (mirror the
-///         post-Phase-6 Lean dispute pipeline):
-///           * `signatureInvalid` — E.2.2
+/// @dev    Two claim variants (they mirror the Lean dispute
+///         pipeline):
 ///           * `nonceMismatch`    — E.2.3
 ///           * `doubleApply`      — E.2.4
 ///
 ///         Deferred to v2: `preconditionFalse` (requires full
 ///         kernel replay) and `oracleMisreported` (requires
-///         deployment-specific oracle policy).  Adding either
+///         deployment-specific oracle policy).  `signatureInvalid` is
+///         settled by the fault proof's last step, which checks the
+///         signature itself.  Adding either
 ///         requires a new dispute-verifier deployment + a
 ///         `KnomosisMigration` handoff.
 contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
@@ -57,10 +56,6 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
     ///         (Bridge -> DisputeVerifier -> SequencerStake), so a codeless
     ///         bridge is a wiring mistake, not a deployable forward reference.
     error BridgeNotContract();
-    /// @notice Constructor guard: `identityRegistry` has no deployed code.
-    ///         The registry is the leaf deployed first in every order, so a
-    ///         codeless registry here is a wiring mistake.
-    error IdentityRegistryNotContract();
 
     // ------------------------------------------------------------------
     // Constitutional / immutable parameters
@@ -71,7 +66,6 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
 
     address public immutable bridge;
     address public immutable sequencerStake;
-    address public immutable identityRegistry;
     address public immutable migration;
     uint8 public immutable quorumThreshold;
 
@@ -154,26 +148,10 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
     /// @notice A bond withdrawal transfer failed.
     error BondTransferFailed();
 
-    /// @notice The EIP-712 domain name used for **per-action signing**
-    ///         by users.  This MUST match the domain used at the
-    ///         time the user signed the action (off-chain), so the
-    ///         dispute verifier can reproduce the digest the
-    ///         signature was made against.
-    ///
-    ///         Per the integration plan §5.3 / §9.2.2, the canonical
-    ///         per-action signing domain is `("KnomosisAction", "1")`
-    ///         with `verifyingContract = bridge`.  This constant is
-    ///         frozen for the dispute verifier's lifetime; rotating
-    ///         it requires a new dispute-verifier deployment plus a
-    ///         `KnomosisMigration` handoff.
-    string public constant ACTION_DOMAIN_NAME = "KnomosisAction";
-    string public constant ACTION_DOMAIN_VERSION = "1";
-
     /// @notice The EIP-712 domain used for **verdict signing** by
-    ///         adjudicators.  Different from the action domain so a
-    ///         per-action signature cannot be replayed as a verdict
-    ///         signature (cross-protocol replay protection mirroring
-    ///         Lean's `verdictDomain` / `signedActionDomain` split).
+    ///         adjudicators.  Different from the domain users sign ledger actions
+    ///         under (`SignInput`), so an action signature cannot be
+    ///         replayed as a verdict signature.
     string public constant VERDICT_DOMAIN_NAME = "KnomosisDisputeVerifier";
     string public constant VERDICT_DOMAIN_VERSION = "1";
 
@@ -203,7 +181,7 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
     // ------------------------------------------------------------------
 
     /// @notice Same indices as `LegalKernel.Disputes.Types.DisputeClaim`
-    ///         (frozen 0..4).  MVP ships three; the others are
+    ///         (frozen 0..4).  This contract takes two; the others are
     ///         decoded but reverted with `InvalidClaimVariant`.
     uint8 public constant CLAIM_PRECONDITION_FALSE = 0;
     uint8 public constant CLAIM_SIGNATURE_INVALID = 1;
@@ -270,7 +248,6 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
         bytes32 knomosisVersionTag;
         address bridge;
         address sequencerStake;
-        address identityRegistry;
         address migration;
         uint8 quorumThreshold;
         address[] approvedAdjudicators;
@@ -284,12 +261,10 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
     constructor(ConstructorArgs memory args) {
         if (args.bridge == address(0)) revert ZeroAddress();
         if (args.sequencerStake == address(0)) revert ZeroAddress();
-        if (args.identityRegistry == address(0)) revert ZeroAddress();
-        // Defence-in-depth code checks on the BACKWARD references (both are
+        // Defence-in-depth code check on the BACKWARD reference (it is
         // deployed before this verifier).  `sequencerStake` is a FORWARD
         // reference in the cycle and stays covered by `assertConsistent()`.
         if (args.bridge.code.length == 0) revert BridgeNotContract();
-        if (args.identityRegistry.code.length == 0) revert IdentityRegistryNotContract();
         if (args.approvedAdjudicators.length == 0) revert QuorumThresholdOutOfRange();
         if (
             args.quorumThreshold == 0
@@ -310,7 +285,6 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
         knomosisVersionTag = args.knomosisVersionTag;
         bridge = args.bridge;
         sequencerStake = args.sequencerStake;
-        identityRegistry = args.identityRegistry;
         migration = args.migration;
         quorumThreshold = args.quorumThreshold;
         challengerBond = args.challengerBond;
@@ -357,9 +331,7 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
         if (msg.value != challengerBond) {
             revert IncorrectChallengerBond(msg.value, challengerBond);
         }
-        if (claimVariant != CLAIM_SIGNATURE_INVALID && claimVariant != CLAIM_NONCE_MISMATCH
-            && claimVariant != CLAIM_DOUBLE_APPLY)
-        {
+        if (claimVariant != CLAIM_NONCE_MISMATCH && claimVariant != CLAIM_DOUBLE_APPLY) {
             revert InvalidClaimVariant();
         }
         if (evidenceBlob.length > MAX_EVIDENCE_BLOB_BYTES) {
@@ -430,153 +402,6 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
         emit BondClaimed(msg.sender, amount);
         (bool ok, ) = payable(msg.sender).call{value: amount}("");
         if (!ok) revert BondTransferFailed();
-    }
-
-    // ------------------------------------------------------------------
-    // E.2.2 signatureInvalid claim verifier
-    // ------------------------------------------------------------------
-
-    /// @notice The Solidity port of
-    ///         `LegalKernel.Disputes.Evidence.checkSignatureInvalid`.
-    ///         Decodes a `LogEntry` blob into `(actionHash, signer,
-    ///         nonce, sig)`, recomputes the EIP-712 digest the
-    ///         user signed, recovers the signing address, and
-    ///         compares it against the on-chain registered address
-    ///         for `expectedSignerAddr` looked up in the
-    ///         `KnomosisIdentityRegistry`.
-    ///
-    /// @dev    The dispute filer MUST supply
-    ///         `expectedSignerAddr` — the L1 address corresponding
-    ///         to the LogEntry's `uint64 signer` actor-id.  This
-    ///         resolution lives in the runtime adaptor (workstream
-    ///         B's L1 ingestor), not on-chain in the MVP.  An
-    ///         incorrect `expectedSignerAddr` causes the verifier
-    ///         to return `UPHELD` (the supplied address won't
-    ///         match the recovered signer), which is the correct
-    ///         behaviour for the dispute claim "the signature is
-    ///         invalid for this signer-id".
-    ///
-    ///         The previous design self-derived the address from
-    ///         `signer` via `address(uint160(signer))` — a stub that
-    ///         silently broke `checkSignatureInvalid` because the
-    ///         synthesized address was never the user's actual
-    ///         registered address.  The current API closes that gap.
-    ///
-    /// @param logEntryBlob       CBE-encoded LogEntry
-    ///                           (prevHash, actionHash, signer, nonce, sig).
-    /// @param expectedSignerAddr the L1 address the dispute filer
-    ///                           claims corresponds to `signer`.  The
-    ///                           registry lookup keys off this.
-    /// @return verdict           0 = upheld, 1 = rejected, 2 = inconclusive.
-    function checkSignatureInvalid(
-        bytes calldata logEntryBlob,
-        address expectedSignerAddr
-    ) external view returns (uint8 verdict) {
-        // The logEntryBlob's CBE shape mirrors Lean's
-        // `Runtime.LogFile.LogEntry` encoding:
-        //   prevHash :  bytes32 (32 bytes payload)
-        //   actionHash : bytes32  (commitment to action; we don't
-        //                          reconstruct the full action
-        //                          on-chain — the signer-recovery
-        //                          step uses actionHash directly
-        //                          per the EIP-712 wrap)
-        //   signer :   uint64
-        //   nonce :    uint64
-        //   sig :      bytes (65 bytes)
-        uint256 off = 0;
-        // Skip prevHash (not needed for signature verification).
-        (, off) = CBEDecode.readBytes32Exact(logEntryBlob, off);
-        bytes32 actionHash;
-        (actionHash, off) = CBEDecode.readBytes32Exact(logEntryBlob, off);
-        uint64 signer;
-        (signer, off) = CBEDecode.readUint(logEntryBlob, off);
-        uint64 nonce;
-        (nonce, off) = CBEDecode.readUint(logEntryBlob, off);
-        bytes memory sig;
-        (sig, off) = CBEDecode.readBytes(logEntryBlob, off);
-
-        // The bridge's deploymentId is what the signer signed
-        // against.
-        bytes32 bridgeDid = IKnomosisBridge(bridge).deploymentId();
-
-        // Re-construct the EIP-712 digest the signer must have
-        // signed for this entry to be valid.  Uses the canonical
-        // per-action signing domain (`ACTION_DOMAIN_NAME`), NOT the
-        // verdict domain — the user signed against the action
-        // domain at submission time.
-        //
-        // The `chainId` bound into this domain is the Knomosis **L2**
-        // chain id (8357 mainnet / 83572 test, per
-        // `KnomosisChainId.l2ChainId`), NOT `block.chainid` (the L1 this
-        // dispute verifier runs on).  A wallet signs an L2 action against
-        // the L2 it targets, so the reconstruction must use the L2 chain
-        // id — derived deterministically from the L1 the bridge settles to,
-        // so it matches the off-chain signer without an extra config knob.
-        // (The verdict + state-root + migration domains stay on
-        // `block.chainid`: those signatures ARE genuinely L1-scoped.)
-        bytes32 ds = KnomosisEip712.domainSeparator(
-            ACTION_DOMAIN_NAME,
-            ACTION_DOMAIN_VERSION,
-            KnomosisChainId.l2ChainId(block.chainid),
-            uint256(0),
-            bridge
-        );
-        bytes32 sh =
-            KnomosisEip712.actionStructHash(actionHash, signer, nonce, bridgeDid);
-        bytes32 digest = KnomosisEip712.digest(ds, sh);
-
-        // Defensive: if the supplied expected address is zero, we
-        // can't verify and return INCONCLUSIVE.  A zero address
-        // would never produce a valid ECDSA signature.
-        if (expectedSignerAddr == address(0)) return VERDICT_INCONCLUSIVE;
-
-        // Look up the supplied address in the identity registry.
-        // If unregistered, return INCONCLUSIVE — the
-        // dispute filer either provided the wrong address or the
-        // signer hasn't registered yet.
-        IKnomosisIdentityRegistry.IdentityRecord memory rec =
-            IKnomosisIdentityRegistry(identityRegistry).lookup(expectedSignerAddr);
-        if (rec.pubkey.length == 0) {
-            return VERDICT_INCONCLUSIVE;
-        }
-
-        // Sanity: the registered pubkey must hash to the supplied
-        // address (front-running protection from
-        // `KnomosisIdentityRegistry.registerECDSA`).  This is
-        // already guaranteed by the registry's invariants but the
-        // explicit check is defence in depth.
-        address derivedFromPubkey = address(uint160(uint256(keccak256(rec.pubkey))));
-        if (derivedFromPubkey != expectedSignerAddr) return VERDICT_INCONCLUSIVE;
-
-        // Recover the signer from the signature.  Length / s-value
-        // are checked by OZ ECDSA; an invalid signature produces
-        // a different recovered address.  The OZ `recover` reverts
-        // on malformed signatures (high-s, length != 65, etc.).
-        if (sig.length != 65) return VERDICT_UPHELD;
-        address recovered;
-        try this.tryRecover(digest, sig) returns (address rec_) {
-            recovered = rec_;
-        } catch {
-            // OZ ECDSA reverts on malformed signature — claim is
-            // upheld (signature was indeed invalid).
-            return VERDICT_UPHELD;
-        }
-        if (recovered == address(0)) return VERDICT_UPHELD;
-        if (recovered == expectedSignerAddr) return VERDICT_REJECTED;
-        return VERDICT_UPHELD;
-    }
-
-    /// @notice External wrapper for `ECDSA.recover` so we can use
-    ///         try/catch for malformed signatures (`recover` reverts
-    ///         on high-s sigs etc.).  The MVP-friendly behaviour
-    ///         maps a revert to `UPHELD` (the signature is indeed
-    ///         invalid).  Public so test fixtures can call it.
-    function tryRecover(bytes32 digest, bytes memory sig)
-        external
-        pure
-        returns (address)
-    {
-        return ECDSA.recover(digest, sig);
     }
 
     // ------------------------------------------------------------------
@@ -697,11 +522,6 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
     /// @notice Reverts if the supplied signers array is too long.
     error TooManySigners(uint256 supplied, uint256 maxAllowed);
 
-    /// @notice Reverts if the supplied evidence references the
-    ///         wrong signer-id resolution (used by `signatureInvalid`
-    ///         only).
-    error MissingSignerHint();
-
     /// @notice Computes the canonical EIP-712 verdict digest that
     ///         adjudicators sign.  Binds `(disputeId, outcome,
     ///         deploymentId)` so a signature for one verdict cannot
@@ -730,16 +550,9 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
         return KnomosisEip712.digest(ds, sh);
     }
 
-    /// @notice For `signatureInvalid` claims, the dispute finaliser
-    ///         must supply `signerHint` — the L1 address
-    ///         corresponding to the LogEntry's `uint64 signer`
-    ///         actor-id.  For other claim variants this argument is
-    ///         ignored.  See `checkSignatureInvalid` docstring for
-    ///         rationale.
     function finalizeUpheld(
         uint64 disputeId,
         bytes calldata reEvidenceBlob,
-        address signerHint,
         address[] calldata signers,
         bytes[] calldata sigs
     ) external nonReentrant {
@@ -764,7 +577,7 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
         // The contract does not trust the file-time evidence; the
         // verifier must re-confirm UPHELD against the *current*
         // log prefix.
-        uint8 verdict = _runClaimVerifier(d, reEvidenceBlob, signerHint);
+        uint8 verdict = _runClaimVerifier(d, reEvidenceBlob);
         if (verdict != VERDICT_UPHELD) revert EvidenceNotUpheld();
 
         // ---- Effects ----
@@ -788,7 +601,6 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
     function finalizeRejected(
         uint64 disputeId,
         bytes calldata reEvidenceBlob,
-        address signerHint,
         address[] calldata signers,
         bytes[] calldata sigs
     ) external nonReentrant {
@@ -804,7 +616,7 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
         uint256 verified = _countVerifiedSignatures(digest, signers, sigs);
         if (verified < quorumThreshold) revert QuorumNotMet(verified, quorumThreshold);
 
-        uint8 verdict = _runClaimVerifier(d, reEvidenceBlob, signerHint);
+        uint8 verdict = _runClaimVerifier(d, reEvidenceBlob);
         if (verdict != VERDICT_REJECTED) revert EvidenceNotRejected();
 
         d.status = STATUS_REJECTED;
@@ -862,15 +674,9 @@ contract KnomosisDisputeVerifier is IKnomosisDisputeVerifier, ReentrancyGuard {
 
     function _runClaimVerifier(
         DisputeRecord storage d,
-        bytes calldata reEvidenceBlob,
-        address signerHint
+        bytes calldata reEvidenceBlob
     ) internal view returns (uint8) {
-        if (d.claimVariant == CLAIM_SIGNATURE_INVALID) {
-            // signatureInvalid REQUIRES a signerHint.  Without it
-            // the registry lookup can't proceed.
-            if (signerHint == address(0)) revert MissingSignerHint();
-            return this.checkSignatureInvalid(reEvidenceBlob, signerHint);
-        } else if (d.claimVariant == CLAIM_NONCE_MISMATCH) {
+        if (d.claimVariant == CLAIM_NONCE_MISMATCH) {
             return this.checkNonceMismatch(d.impugnedLogIndex, reEvidenceBlob);
         } else if (d.claimVariant == CLAIM_DOUBLE_APPLY) {
             // The doubleApply re-evidence blob is the

@@ -33,7 +33,6 @@ inject `Verify` results via local `have` clauses; the runtime layer
 -/
 
 import LegalKernel.Authority.SignedAction
-import LegalKernel.Encoding.SignInput
 import LegalKernel.Test.Framework
 
 open LegalKernel
@@ -453,118 +452,6 @@ def keyRotationTests : List TestCase :=
     }
   ]
 
-/-! ## signingInput regression tests
-
-The `signingInput` function previously returned `ByteArray.empty`
-for every `(action, signer, nonce)` triple — a placeholder stub
-that left every `Verify` call seeing identical bytes regardless
-of the action being signed.  In production this would have
-permitted trivial signature replay across distinct triples.
-
-The current implementation produces real CBE-encoded bytes (the
-concatenation of `encode action`, `encode signer.toNat`, and
-`encode nonce`).  The tests below pin the content-distinguishing
-property at value level: distinct `(action, signer, nonce)`
-triples MUST produce distinct sign-input bytes. -/
-
-/-- Sub-suite: regression tests for the `signingInput` content-
-    distinguishing property. -/
-def signingInputTests : List TestCase :=
-  [ { name := "signingInput: non-empty for any action"
-    , body := do
-        let bs := signingInput (.transfer 1 10 20 30) 10 0 ByteArray.empty
-        assert (bs.size > 0)
-          s!"signingInput must not be empty (was {bs.size} bytes)"
-    }
-  , { name := "signingInput: domain prefix is present"
-      -- Cross-protocol replay protection: every signingInput begins
-      -- with the canonical signedActionDomain bytes, ensuring the
-      -- bytes can never collide with attestationSigningInput's output.
-    , body := do
-        let bs := signingInput (.transfer 1 10 20 30) 10 0 ByteArray.empty
-        let bytes := bs.toList
-        -- Skip the 9-byte CBE byte-string head (1 tag + 8 LE length).
-        let domainPart := bytes.drop 9 |>.take signedActionDomain.toUTF8.size
-        let expectedDomain := signedActionDomain.toUTF8.data.toList
-        assert (domainPart = expectedDomain)
-          s!"domain prefix missing from signingInput"
-    }
-  -- AR.1 / M-7: byte-equality regression on the consolidated
-  -- domain constant.  Pre-AR there were two `def
-  -- signedActionDomain` declarations (one in
-  -- `Authority/SignedAction.lean`, one in
-  -- `Encoding/SignInput.lean`); the equality of their string
-  -- bytes was a hand-checked invariant.  Post-AR there is a
-  -- single canonical `def` in `Authority/Crypto.lean`; this
-  -- elaboration-time pin catches any future de-aliasing that
-  -- would re-introduce duplicate literals.
-  , { name := "AR.1: Authority.signedActionDomain ≡ Encoding.signedActionDomain (UTF-8 bytes)"
-    , body := do
-        let _proof :
-            LegalKernel.Authority.signedActionDomain.toUTF8.data.toList =
-            LegalKernel.Encoding.signedActionDomain.toUTF8.data.toList := by
-          rfl
-        pure ()
-    }
-  , { name := "AR.1: signedActionDomain is exactly the 27-byte ASCII pin"
-    , body := do
-        let _proof :
-            LegalKernel.Authority.signedActionDomain =
-              "legalkernel/v1/signedaction" := by
-          rfl
-        pure ()
-    }
-  , { name := "signingInput: distinct actions produce distinct bytes"
-    , body := do
-        let b1 := signingInput (.transfer 1 10 20 30) 10 0 ByteArray.empty
-        let b2 := signingInput (.transfer 1 10 20 31) 10 0 ByteArray.empty
-        assert (b1.toList ≠ b2.toList)
-          "signingInput must distinguish actions differing in amount"
-    }
-  , { name := "signingInput: distinct signers produce distinct bytes"
-    , body := do
-        let b1 := signingInput (.transfer 1 10 20 30) 10 0 ByteArray.empty
-        let b2 := signingInput (.transfer 1 10 20 30) 11 0 ByteArray.empty
-        assert (b1.toList ≠ b2.toList)
-          "signingInput must distinguish signers"
-    }
-  , { name := "signingInput: distinct nonces produce distinct bytes"
-    , body := do
-        let b1 := signingInput (.transfer 1 10 20 30) 10 0 ByteArray.empty
-        let b2 := signingInput (.transfer 1 10 20 30) 10 1 ByteArray.empty
-        assert (b1.toList ≠ b2.toList)
-          "signingInput must distinguish nonces"
-    }
-  , { name := "signingInput: distinct action constructors produce distinct bytes"
-    , body := do
-        -- transfer vs reward: same scalar shape but different ctors.
-        -- Without ctor-tag in the encoding, these would collide.
-        let b1 := signingInput (.transfer 1 10 20 30) 10 0 ByteArray.empty
-        let b2 := signingInput (.reward 1 20 30) 10 0 ByteArray.empty
-        assert (b1.toList ≠ b2.toList)
-          "signingInput must distinguish .transfer from .reward (constructor tag)"
-    }
-  , { name := "signingInput: distinct deploymentIds produce distinct bytes (Audit-3.4)"
-      -- Cross-deployment-replay rejection: same triple, different
-      -- deployment IDs, distinct sign-input bytes.
-    , body := do
-        let b1 := signingInput (.transfer 1 10 20 30) 10 0 ByteArray.empty
-        let b2 := signingInput (.transfer 1 10 20 30) 10 0 (ByteArray.mk #[0xCA, 0xFE])
-        assert (b1.toList ≠ b2.toList)
-          "signingInput must distinguish deployment IDs"
-    }
-  , { name := "signingInput: deterministic on equal inputs"
-    , body := do
-        -- Determinism: the same (action, signer, nonce) always
-        -- produces the same bytes.  Trivial since signingInput is
-        -- a pure function, but pinned at value level for the
-        -- acceptance gate.
-        let b1 := signingInput (.transfer 1 10 20 30) 10 0 ByteArray.empty
-        let b2 := signingInput (.transfer 1 10 20 30) 10 0 ByteArray.empty
-        assert (b1.toList = b2.toList) "signingInput must be deterministic"
-    }
-  ]
-
 /-! ## Workstream LP / LP.5 — local-policy mutation theorems API stability -/
 
 /-- Term-level API stability for LP.5's mutation theorems. -/
@@ -676,7 +563,6 @@ def localPolicyMutationTests : List TestCase :=
 /-- All Phase-3 SignedAction-suite tests, plus LP-extension tests. -/
 def tests : List TestCase :=
   admissibilityTests ++ applyTests ++ replayProtectionTests ++ keyRotationTests
-    ++ signingInputTests
     -- LP.5 / LP.7 mutation theorem and classifier API stability:
     ++ localPolicyMutationTests
 

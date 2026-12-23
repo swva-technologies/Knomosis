@@ -48,16 +48,17 @@
 //!     sampling.  Practical loop iteration count is `< 2^-128` on
 //!     average; we cap at 256 attempts before returning an error.
 //!   * The signing-input bytes for each generated transfer match
-//!     Lean's `Authority.SignedAction.signingInput` byte-for-byte
-//!     (via `knomosis-l1-ingest::encoding::signing_input`).  The
+//!     Lean's `Authority.signingInput` byte-for-byte
+//!     (via `knomosis-l1-ingest::typed_action::signing_input`).  The
 //!     emitted `SignedAction` bytes are therefore wire-compatible
 //!     with a real Lean-side kernel.
 
 use std::sync::Arc;
 
 use knomosis_l1_ingest::action::{Action, ActorId, Amount, Nonce, ResourceId};
-use knomosis_l1_ingest::encoding::{encode_signed_action, signing_input, EncodeError};
+use knomosis_l1_ingest::encoding::{encode_signed_action, EncodeError};
 use knomosis_l1_ingest::key::{BridgeActorKey, KeyError};
+use knomosis_l1_ingest::typed_action::signing_input;
 use sha3::{Digest, Keccak256};
 
 /// Default per-actor genesis balance.  Each transfer moves `1` unit;
@@ -394,7 +395,7 @@ pub fn generate(config: &FixtureConfig) -> Result<Fixture, FixtureError> {
             .expect("nonce overflow is mathematically impossible at u128");
 
         // Compute the signing input (mirrors Lean's
-        // `Authority.SignedAction.signingInput`).
+        // `Authority.signingInput`).
         let input_bytes = signing_input(&action, sender, nonce, &config.deployment_id)?;
 
         // Sign keccak256(signing_input).

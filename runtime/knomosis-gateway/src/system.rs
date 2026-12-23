@@ -91,8 +91,6 @@ struct InfoDto {
     contract_version: &'static str,
     #[serde(rename = "deploymentId")]
     deployment_id: String,
-    #[serde(rename = "l2ChainId")]
-    l2_chain_id: u64,
     #[serde(rename = "okAdmissionStage")]
     ok_admission_stage: &'static str,
     #[serde(rename = "submitProtocolVersion")]
@@ -131,7 +129,6 @@ pub fn info_view(state: &AppState) -> RouteOutcome {
     let dto = InfoDto {
         contract_version: CONTRACT_VERSION,
         deployment_id: state.config.deployment_id.clone(),
-        l2_chain_id: state.config.l2_chain_id,
         ok_admission_stage: state.config.ok_admission_stage.as_str(),
         submit_protocol_version: knomosis_host::PROTOCOL_VERSION,
         events_protocol_version: knomosis_event_subscribe::PROTOCOL_VERSION,
@@ -366,7 +363,6 @@ mod tests {
             log_format: crate::config::LogFormat::Json,
             dev: false,
             upstream_subscriptions: 1,
-            l2_chain_id: 83572,
         }
     }
 
@@ -387,7 +383,6 @@ mod tests {
         let mut cfg = config();
         cfg.indexer_db = Some(path);
         cfg.deployment_id = "knx-devnet".to_string();
-        cfg.l2_chain_id = 8357;
         cfg.ok_admission_stage = AdmissionStage::Sequenced;
         cfg.action_cost = 5;
         let state = AppState::new(cfg).expect("open state");
@@ -398,7 +393,6 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&o.body).unwrap();
         assert_eq!(v["contractVersion"], CONTRACT_VERSION);
         assert_eq!(v["deploymentId"], "knx-devnet");
-        assert_eq!(v["l2ChainId"], 8357);
         assert_eq!(v["okAdmissionStage"], "Sequenced");
         // The real wire constants (host = 2, event-subscribe = 1).
         assert_eq!(v["submitProtocolVersion"], knomosis_host::PROTOCOL_VERSION);
@@ -424,8 +418,7 @@ mod tests {
         assert_eq!(v["indexerSeq"], "0");
         assert_eq!(v["okAdmissionStage"], "Finalized"); // the default
         assert_eq!(v["deploymentId"], "");
-        assert_eq!(v["l2ChainId"], 83572); // the test-default L2 chain id
-                                           // No indexer → null schema version.
+        // No indexer → null schema version.
         assert!(v["indexerSchemaVersion"].is_null());
         assert_eq!(v["actionCost"], "1");
         drop(state);

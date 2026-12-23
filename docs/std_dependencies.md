@@ -195,11 +195,9 @@ The Phase-3 modules also reuse the §8.3 RBMap library lemmas
 already on the TCB allowlist via the kernel's import of
 `LegalKernel.RBMapLemmas`.
 
-The opaque `Verify : PublicKey → ByteArray → Signature → Bool` and
-`signingInput : Action → ActorId → Nonce → SigningInput` are *not*
-`Std` dependencies; they are deployment-supplied (Phase 5 / Phase 4
-respectively) and the kernel makes no assumption about their
-implementations beyond determinism (which is automatic for `opaque`
+The opaque `Verify : PublicKey → ByteArray → Signature → Bool` is *not*
+a `Std` dependency; it is deployment-supplied and the kernel makes no
+assumption about its implementation beyond determinism (which is automatic for `opaque`
 declarations).
 
 ## Phase-4 prelude deltas (informational)

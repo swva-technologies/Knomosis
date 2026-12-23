@@ -36,13 +36,11 @@ set_option maxRecDepth 100000
 /-- `collisionFreeOn_checksumHash`, checked by the kernel. -/
 macro "separate" : term => `(collisionFreeOn_checksumHash (by decide +kernel))
 
-/-- The message actor 1 signs to send 3 units to actor 2. -/
-def sampleMessage : Eip712Message := ⟨.transfer 0 1 2 3, 1, 0, emptyHash⟩
-
-/-- One message wraps to one string. -/
-@[witness_for eip712Wrap_injective]
-theorem eip712Wrap_injective_witness : witness_type% eip712Wrap_injective :=
-  ⟨checksumHash, checksumHash_size, sampleMessage, sampleMessage, emptyHash,
+/-- One message names one action. -/
+@[witness_for signingInputWith_injective]
+theorem signingInputWith_injective_witness : witness_type% signingInputWith_injective :=
+  ⟨checksumHash, checksumHash_size, .transfer 0 1 2 3, .transfer 0 1 2 3, 1, 1, 0, 0,
+   emptyHash, emptyHash, by decide, by decide, by decide, by decide,
    collisionFreeOn_of_cutHash separate, rfl, trivial⟩
 
 /-- Two pending withdrawals. -/

@@ -74,12 +74,11 @@ use std::sync::Arc;
 use std::thread::sleep;
 use std::time::Duration;
 
-use sha3::{Digest, Keccak256};
 use tracing::{debug, error, info, warn};
 
 use crate::action::{EthAddress, Nonce};
 use crate::address_book::AddressBook;
-use crate::encoding::{signing_input, EncodeError};
+use crate::encoding::EncodeError;
 use crate::events::{decode_event, DecodeError, IngestedEvent};
 use crate::key::{BridgeActorKey, KeyError};
 use crate::reorg::{AdvanceOutcome, ReorgError, ReorgWindow};
@@ -91,6 +90,7 @@ use crate::submitter::{SignedActionForSubmit, SubmitError, Submitter, Verdict};
 use crate::translation::{
     commit_assignment, preview_ingest, preview_ingest_materialising, Translated, UnsignedAction,
 };
+use crate::typed_action::signing_input;
 
 /// Errors surfaced by the watcher.
 #[derive(Debug, thiserror::Error)]
@@ -671,12 +671,7 @@ impl<S: L1Source, B: Submitter> WatcherLoop<S, B> {
             unsigned.nonce,
             &self.config.deployment_id,
         )?;
-        // Pre-hash via keccak256 (matches the cross-stack contract
-        // with `knomosis-verify-secp256k1`).
-        let mut hasher = Keccak256::new();
-        hasher.update(&signing_bytes);
-        let prehash = hasher.finalize();
-        let signature = self.key.sign_prehash(&prehash)?;
+        let signature = self.key.sign_keccak256(&signing_bytes)?;
         Ok(SignedActionForSubmit {
             unsigned,
             signature,

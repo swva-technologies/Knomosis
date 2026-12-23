@@ -62,17 +62,6 @@ placeholder body.  Two such declarations exist in the Phase-5 build:
     so every action is rejected as inadmissible — the runtime's
     rejection path).  Production deployments (Phase 5 WU 3.9) wire
     a real implementation; the runtime CLI is unchanged.
-  * `LegalKernel.Authority.signingInput` — body is `ByteArray.empty`
-    at runtime in the Phase-3 stub.  Phase 4's `signInput` (under
-    `LegalKernel.Encoding.SignInput`) replaces this with the full
-    domain-separated CBE encoding; `apply_admissible` calls the
-    Phase-3 stub by default (because that's what the `Admissible`
-    predicate references).  The runtime adaptor MUST patch
-    `signingInput` to call `signInput` before running on real data.
-    *Audit-1 status note:* the in-tree `signingInput` body now
-    emits real CBE-encoded bytes (no longer a stub).  See
-    `Authority/SignedAction.lean` for the post-audit body.
-
 ### 2.4 Hash-implementation extern discipline (Audit-3.1)
 
 The runtime's content-hash function (`Runtime.Hash.hashBytes` /
@@ -160,7 +149,7 @@ name the precise swap-points and consuming theorems.
     EUF-CMA hypothesis plus low-s canonicalisation.
   * **Consuming Lean theorems.**
     `Runtime.nonce_never_reused` and `Runtime.deposit_never_reapplied`
-    (CB.5), `Bridge.Eip712.eip712Wrap_injective` (E-A.3).
+    (CB.5), `Authority.signingInputWith_injective` (LI.6).
   * **Originating workstream.**  Phase 3 (kernel-level Verify
     opaque); concretised by Workstream A.1.
 
@@ -185,7 +174,7 @@ name the precise swap-points and consuming theorems.
     `commitExtendedStateWith_determines_cells`,
     `SmtMultiProof.opens_of_root`,
     `Bridge.WithdrawalRoot.verifyProof_sound` (E-D.1.4),
-    `Bridge.Eip712.eip712Wrap_injective` (E-A.3),
+    `Authority.signingInputWith_injective` (LI.6),
     `Bridge.Eip712.eip712DomainSeparator_distinguishes` (E-A.3).
   * **Originating workstream.**  Phase 5 WU 5.1 (hash swap-point);
     concretised by Workstream A.2.

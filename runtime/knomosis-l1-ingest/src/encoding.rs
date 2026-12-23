@@ -23,10 +23,7 @@
 //!     raw payload bytes.  Used for `ByteArray` /
 //!     `PublicKey` / `EthAddress` (when encoded as bytes).
 //!   * **Text string:** head (with `cbeTagText` = 0x03) + UTF-8
-//!     payload.  Not used in `Action` directly — only in the
-//!     signing-input domain prefix, which is encoded as a CBE
-//!     **byte** string in this codebase (per
-//!     `Authority/SignedAction.lean::signingInput`).
+//!     payload.  Not used in `Action`.
 //!
 //! ## Why hand-rolled
 //!
@@ -82,11 +79,6 @@ pub const CBE_TAG_AMOUNT: u8 = 0x06;
 
 /// Length of a CBE amount head (1-byte tag + 32-byte LE body).
 pub const AMOUNT_HEAD_LEN: usize = 33;
-
-/// The signing-input domain prefix.  Mirrors Lean's
-/// `Authority.Crypto.signedActionDomain`.  Bytes here MUST equal
-/// the Lean constant byte-for-byte (verified by the unit tests).
-pub const SIGNED_ACTION_DOMAIN: &str = "legalkernel/v1/signedaction";
 
 /// Length of a CBE head: 1 type tag byte + 8-byte LE Nat = 9 bytes.
 pub const HEAD_LEN: usize = 9;
@@ -372,14 +364,8 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
 
 /// Encode a `Nonce` as a CBE uint on the 8-byte head.
 ///
-/// A nonce is a per-actor COUNTER, not a value: it must stay on the
-/// 8-byte `CBE_TAG_UINT` head even as amounts move to the 32-byte
-/// `CBE_TAG_AMOUNT` head.  Previously the nonce went through
-/// [`encode_amount`], which would have widened it in lockstep with
-/// real amounts and desynchronised the SIGNING INPUT from Lean's
-/// `Encoding/SignInput.lean` (which encodes the nonce as a plain
-/// `Nat`) — a consensus break, since every signature is taken over
-/// exactly these bytes.
+/// A nonce is a per-actor counter, not a value, so it rides the 8-byte
+/// `CBE_TAG_UINT` head and not the 32-byte `CBE_TAG_AMOUNT` one.
 fn encode_nonce(nonce: u128) -> Result<Vec<u8>, EncodeError> {
     encode_u128_checked(nonce).ok_or(EncodeError::FieldExceedsBound { value: nonce })
 }
@@ -389,51 +375,6 @@ fn encode_nonce(nonce: u128) -> Result<Vec<u8>, EncodeError> {
 /// `2^64`.
 fn encode_byte_string(bytes: &[u8]) -> Result<Vec<u8>, EncodeError> {
     encode_bytes_checked(bytes).ok_or(EncodeError::LengthExceedsBound { len: bytes.len() })
-}
-
-/// Compute the signing-input bytes for a `(action, signer, nonce,
-/// deployment_id)` quadruple.  Mirrors Lean's
-/// `Authority.SignedAction.signingInput`.
-///
-/// Layout (concatenation of CBE encodings, in order):
-///
-///   1. **Domain prefix** — `signedActionDomain` (the ASCII
-///      string `"legalkernel/v1/signedaction"`, 27 bytes)
-///      encoded as a CBE byte string (head + raw bytes).
-///   2. `Encodable.encode (T := ByteArray) deploymentId`.
-///   3. `Encodable.encode (T := Action) action`.
-///   4. `Encodable.encode (T := Nat) signer.toNat`.
-///   5. `Encodable.encode (T := Nat) nonce`.
-///
-/// The first prefix component is a length-prefixed CBE byte
-/// string, so the concatenation is self-delimiting and injective
-/// in `(action, signer, nonce, deploymentId)`.
-///
-/// # Errors
-///
-/// Returns `EncodeError::FieldExceedsBound` if `signer >= 2^64`
-/// (unreachable for `u64`-typed signers) or `nonce >= 2^64`.
-/// Propagates `EncodeError` from the inner `Action` encoding.
-pub fn signing_input(
-    action: &Action,
-    signer: u64,
-    nonce: u128,
-    deployment_id: &[u8],
-) -> Result<Vec<u8>, EncodeError> {
-    let mut out = Vec::new();
-    // Domain prefix: CBE byte string wrapping the ASCII bytes of
-    // `signedActionDomain`.  The wrapping uses CBE_TAG_BYTES per
-    // Lean's `Authority/SignedAction.lean::signingInput` (NOT
-    // `cbeTagText` — the domain prefix is treated as a byte
-    // string for self-delimiting framing).
-    let domain_bytes = SIGNED_ACTION_DOMAIN.as_bytes();
-    out.extend_from_slice(&encode_byte_string(domain_bytes)?);
-    // Deployment id, action, signer, nonce — in that order.
-    out.extend_from_slice(&encode_byte_string(deployment_id)?);
-    out.extend_from_slice(&encode_action(action)?);
-    out.extend_from_slice(&encode_u64(signer));
-    out.extend_from_slice(&encode_nonce(nonce)?);
-    Ok(out)
 }
 
 /// Encode a `SignedAction` — `(action, signer, nonce, sig)`
@@ -475,8 +416,8 @@ pub fn encode_eth_address(addr: &EthAddress) -> Vec<u8> {
 mod tests {
     use super::{
         encode_action, encode_bytes_checked, encode_eth_address, encode_signed_action,
-        encode_u128_checked, encode_u64, signing_input, write_u64_le, AMOUNT_HEAD_LEN,
-        CBE_TAG_AMOUNT, CBE_TAG_BYTES, CBE_TAG_UINT, HEAD_LEN, SIGNED_ACTION_DOMAIN,
+        encode_u128_checked, encode_u64, write_u64_le, AMOUNT_HEAD_LEN, CBE_TAG_AMOUNT,
+        CBE_TAG_BYTES, CBE_TAG_UINT, HEAD_LEN,
     };
     use crate::action::Amount;
     use crate::action::{Action, EthAddress, PublicKey};
@@ -667,64 +608,6 @@ mod tests {
         assert_eq!(encoded.len(), 18 + 9 + 9 + 74);
     }
 
-    /// `signing_input` prefix is the CBE-byte-string-wrapped
-    /// domain bytes.
-    #[test]
-    fn signing_input_starts_with_domain_prefix() {
-        let action = Action::FreezeResource { r: 0 };
-        let bytes = signing_input(&action, 0, 0, &[]).unwrap();
-        // First 9 bytes: CBE byte string head with length=27 (the
-        // ASCII length of "legalkernel/v1/signedaction").
-        assert_eq!(bytes[0], CBE_TAG_BYTES);
-        assert_eq!(&bytes[1..9], &27u64.to_le_bytes());
-        // Next 27 bytes: the ASCII bytes of the domain string.
-        assert_eq!(&bytes[9..36], SIGNED_ACTION_DOMAIN.as_bytes());
-        assert_eq!(SIGNED_ACTION_DOMAIN.len(), 27);
-    }
-
-    /// `signing_input` minimum size matches the Lean theorem
-    /// `signInput_nonempty`: ≥ 36 bytes (9-byte head + 27-byte
-    /// domain).
-    #[test]
-    fn signing_input_min_size() {
-        let action = Action::FreezeResource { r: 0 };
-        let bytes = signing_input(&action, 0, 0, &[]).unwrap();
-        assert!(
-            bytes.len() >= 36,
-            "expected ≥ 36 bytes, got {}",
-            bytes.len()
-        );
-    }
-
-    /// `signing_input` distinguishes deployments — the
-    /// cross-deployment-replay-protection property.
-    #[test]
-    fn signing_input_distinguishes_deployments() {
-        let action = Action::FreezeResource { r: 0 };
-        let d1 = signing_input(&action, 1, 1, &[1, 2, 3]).unwrap();
-        let d2 = signing_input(&action, 1, 1, &[4, 5, 6]).unwrap();
-        assert_ne!(d1, d2);
-    }
-
-    /// `signing_input` distinguishes nonces.
-    #[test]
-    fn signing_input_distinguishes_nonces() {
-        let action = Action::FreezeResource { r: 0 };
-        let d1 = signing_input(&action, 1, 1, &[]).unwrap();
-        let d2 = signing_input(&action, 1, 2, &[]).unwrap();
-        assert_ne!(d1, d2);
-    }
-
-    /// `signing_input` distinguishes actions.
-    #[test]
-    fn signing_input_distinguishes_actions() {
-        let a1 = Action::FreezeResource { r: 0 };
-        let a2 = Action::FreezeResource { r: 1 };
-        let s1 = signing_input(&a1, 1, 1, &[]).unwrap();
-        let s2 = signing_input(&a2, 1, 1, &[]).unwrap();
-        assert_ne!(s1, s2);
-    }
-
     /// `encode_eth_address` is a CBE byte string of length 20.
     #[test]
     fn encode_eth_address_layout() {
@@ -734,15 +617,6 @@ mod tests {
         assert_eq!(encoded[0], CBE_TAG_BYTES);
         assert_eq!(&encoded[1..9], &20u64.to_le_bytes());
         assert_eq!(&encoded[9..29], &[0xab; 20]);
-    }
-
-    /// The `SIGNED_ACTION_DOMAIN` constant matches the Lean
-    /// `Authority.Crypto.signedActionDomain` value byte-for-byte.
-    #[test]
-    fn signed_action_domain_matches_lean() {
-        assert_eq!(SIGNED_ACTION_DOMAIN, "legalkernel/v1/signedaction");
-        // The length is 27 — used in several other tests.
-        assert_eq!(SIGNED_ACTION_DOMAIN.len(), 27);
     }
 
     /// Encoding identical inputs is deterministic (byte-equal).
@@ -783,32 +657,6 @@ mod tests {
             0x02, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xab,
         ];
         assert_eq!(actual, expected);
-    }
-
-    /// Known-vector test for `signing_input` — verifies the
-    /// load-bearing 36-byte domain prefix bytes.
-    ///
-    /// The Lean reference (`Authority/SignedAction.lean::
-    /// signingInput`) produces a domain prefix of:
-    ///
-    ///   * CBE byte-string head with length=27.
-    ///   * 27 UTF-8 bytes of "legalkernel/v1/signedaction".
-    ///
-    /// Total prefix size: 36 bytes.
-    #[test]
-    fn signing_input_domain_prefix_known_vector() {
-        let a = Action::FreezeResource { r: 0 };
-        let bytes = signing_input(&a, 0, 0, &[]).unwrap();
-        let expected_prefix: Vec<u8> = {
-            let mut v = vec![
-                // CBE byte-string head (tag, length=27 LE)
-                0x02, 0x1b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            ];
-            v.extend_from_slice(b"legalkernel/v1/signedaction");
-            v
-        };
-        assert!(bytes.len() >= expected_prefix.len());
-        assert_eq!(&bytes[..expected_prefix.len()], expected_prefix.as_slice());
     }
 
     /// Known-vector test: empty CBE byte-string is `[0x02,
@@ -1017,33 +865,5 @@ mod tests {
             }
             other => panic!("expected FieldExceedsBound, got {other:?}"),
         }
-    }
-
-    /// Signing input for a `DepositWithFee` action is well-formed
-    /// (starts with the domain prefix, includes the action's CBE
-    /// bytes, ends with signer + nonce).
-    #[test]
-    fn signing_input_deposit_with_fee() {
-        let action = deposit_with_fee();
-        let signing_bytes = signing_input(&action, 99, 7, b"test-deployment").unwrap();
-        // Domain prefix: 9-byte head + 27-byte ASCII.
-        assert_eq!(signing_bytes[0], CBE_TAG_BYTES);
-        assert_eq!(&signing_bytes[1..9], &27u64.to_le_bytes());
-        assert_eq!(&signing_bytes[9..36], SIGNED_ACTION_DOMAIN.as_bytes());
-        // Deployment-id: 9-byte head + 15-byte ASCII "test-deployment".
-        assert_eq!(signing_bytes[36], CBE_TAG_BYTES);
-        assert_eq!(&signing_bytes[37..45], &15u64.to_le_bytes());
-        assert_eq!(&signing_bytes[45..60], b"test-deployment");
-        // Action follows; tag 19 starts at offset 60.
-        assert_eq!(signing_bytes[60], CBE_TAG_UINT);
-        assert_eq!(&signing_bytes[61..69], &19u64.to_le_bytes());
-        // Total length: 36 (domain) + 24 (deployment) + the action's
-        // three narrow and three amount heads + 9 (signer) + 9 (nonce).
-        // The nonce stays narrow — it is a counter, and widening it
-        // would change the SIGNING INPUT, which is a consensus break.
-        assert_eq!(
-            signing_bytes.len(),
-            36 + 24 + (HEAD_LEN * 3 + AMOUNT_HEAD_LEN * 3) + 9 + 9
-        );
     }
 }

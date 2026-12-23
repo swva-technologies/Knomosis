@@ -12,7 +12,7 @@ LegalKernel.Test.Bridge.CrossCheck.EcdsaVerify — Workstream F.1.2.
 
 Generates the `ecdsa_verify.json` cross-stack fixture: 20 REAL
 secp256k1 vectors exercising every control-flow branch of
-`KnomosisDisputeVerifier.checkSignatureInvalid`'s recovery path
+`KnomosisDisputeVerifier._countVerifiedSignatures`'s recovery path
 (integration plan §10.1.2):
 
   * 8 valid low-s signatures      (`outcome = "verifies"`)
@@ -120,7 +120,7 @@ vectors (generated out-of-band with `cast wallet sign --no-hash`).  Each
 the kernel's hash binding (FNV vs keccak256) — so the Solidity consumer's
 `ecrecover` cross-check runs UNCONDITIONALLY (it is no longer gated on
 `isKeccak256Linked`), exercising every outcome branch of the L1 recovery
-logic in `KnomosisDisputeVerifier.checkSignatureInvalid`:
+logic in `KnomosisDisputeVerifier._countVerifiedSignatures`:
 
   * `verifies`    — `ecrecover(digest, sig) == expectedSigner` (low-s).
   * `wrongSigner` — a valid signature whose recovered signer ≠
