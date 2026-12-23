@@ -171,7 +171,7 @@ contract StepVMRootReserveSwapTest is Test {
 
     function test_kind25_is_adjudicable() public pure {
         assertTrue(StepWrites.isAdjudicable(25), "reserveSwap is adjudicable");
-        assertFalse(StepWrites.isAdjudicable(26), "26 is unknown");
+        assertFalse(StepWrites.isAdjudicable(32), "32 is unknown");
         assertFalse(StepWrites.isAdjudicable(6), "bulk stays excluded");
         assertFalse(StepWrites.isAdjudicable(7), "bulk stays excluded");
     }

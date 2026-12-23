@@ -129,6 +129,9 @@ inductive Mutation where
   | damagedCell
   /-- The action's field bytes are cut short. -/
   | shortFields
+  /-- A choice, a membership or an effect's tag is a number that names
+      none. -/
+  | unnamedField
   deriving Repr, DecidableEq
 
 /-- Every mutation, in the consumer's order. -/
@@ -136,7 +139,7 @@ def mutations : List Mutation :=
   [ .honest, .permuted, .forgedValue, .forgedPresence, .shortWire, .longWire,
     .forgedSibling, .flippedMaskBit, .longMask, .wrongWitnesses, .repeatedCell,
     .missingCell, .extraCell, .exchangedCell, .tooManyWitnesses, .witnessedCell,
-    .damagedCell, .shortFields ]
+    .damagedCell, .shortFields, .unnamedField ]
 
 /-- Change one byte of a non-empty string; add one to an empty string. -/
 def forgeBytes (bs : ByteArray) : Gen ByteArray := do
@@ -178,7 +181,9 @@ def Mutation.apply (es : ExtendedState) (b : MultiBundle) :
       let some (t, v) := b.cells[i]? | pure none
       pure (some { b with cells := b.cells.set i (t, ← forgeBytes v) })
   | .forgedPresence => do
-      let i ← below b.cells.length
+      -- Often a room, which a law asks for before anything else.
+      let i ← weighted (below b.cells.length)
+        [(1, below b.cells.length), (1, pure (b.cells.findIdx (·.1.kindIndex = 15) % b.cells.length))]
       let some (t, v) := b.cells[i]? | pure none
       let absent := canonicalAbsentValue t
       let v' ← if v == absent then forgeBytes v else pure absent
@@ -196,7 +201,9 @@ def Mutation.apply (es : ExtendedState) (b : MultiBundle) :
         { b.proof with siblings := b.proof.siblings.set! i (← forgeBytes s) } })
   | .flippedMaskBit => do
       let mask := b.proof.gapMask
-      let g ← below (mask.size * 8)
+      -- The last byte has the bits no gap uses.
+      let g ← weighted (below (mask.size * 8))
+        [(7, below (mask.size * 8)), (1, range ((mask.size - 1) * 8) (mask.size * 8 - 1))]
       pure (if mask.size = 0 then none
         else some { b with proof := { b.proof with
           gapMask := mask.set! (g / 8) (mask.get! (g / 8) ^^^ UInt8.ofNat (1 <<< (g % 8))) } })
@@ -230,7 +237,7 @@ def Mutation.apply (es : ExtendedState) (b : MultiBundle) :
       let i ← below b.cells.length
       let some (t, v) := b.cells[i]? | pure none
       pure (some { b with cells := b.cells.set i (t, ← damageBytes v) })
-  | .shortFields => pure (some b)
+  | .shortFields | .unnamedField => pure (some b)
 where
   /-- The path order an honest proof is built in. -/
   sortCells (ts : List CellTag) : List CellTag := frontierOf hashBytes ts
@@ -252,7 +259,8 @@ structure Attempt where
 
 /-- The kinds the step verifier reads fields of, all of a fixed length
     but for the key at the end of 4 and 12. -/
-def fieldKinds : List Nat := [0, 1, 2, 4, 5, 12, 13, 14, 19, 20, 21, 22, 24, 25]
+def fieldKinds : List Nat :=
+  [0, 1, 2, 4, 5, 12, 13, 14, 19, 20, 24, 25, 26, 27, 28, 29, 30, 31]
 
 /-- Every attempt at a case.  Field bytes cut short are no action's, so
     the verdict on them is a refusal, and a damaged cell is claimed
@@ -269,6 +277,11 @@ def attempts (c : GenCase) : Gen (List Attempt) := do
       let n ← below (if kind ∈ [4, 12] then 8 else fields.size)
       return some { shape := m, preRoot := root, fields := fields.extract 0 n, bundle := b'
                     verdict := none }
+    if m = .unnamedField then
+      -- The third field of these kinds; its tag byte is at 18.
+      if kind ∉ [27, 28, 29, 31] then return none
+      return some { shape := m, preRoot := root, bundle := b', verdict := none
+                    fields := fields.set! 19 (UInt8.ofNat (← range 3 255)) }
     let root' := if m = .damagedCell then
         (b'.proof.root hashBytes true
           (b'.cells.map fun (t, v) => openedAt hashBytes t v)).getD root

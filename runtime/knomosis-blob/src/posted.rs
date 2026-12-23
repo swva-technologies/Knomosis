@@ -18,6 +18,8 @@ const SIGNATURE_BYTES: usize = 65;
 const KEY_BYTES: usize = 33;
 /// The bytes of an L1 address.
 const ADDRESS_BYTES: usize = 20;
+/// The bytes of a hash.
+const HASH_BYTES: usize = 32;
 /// Signer, nonce and signature: what follows the action in CBE.
 const TRAILER_BYTES: usize = 9 + 9 + 9 + SIGNATURE_BYTES;
 
@@ -69,6 +71,38 @@ fn fields(kind: u64) -> Option<&'static [Field]> {
     })
 }
 
+/// The room actions, which are posted in the kernel's own encoding.
+const ROOM_KINDS: std::ops::RangeInclusive<u64> = 26..=31;
+
+/// The bytes of a room action's fields, once they are read through.
+fn room_fields<'a>(kind: u64, action: &mut Reader<'a>) -> Result<&'a [u8], PostError> {
+    let all = action.0;
+    let charter = |action: &mut Reader<'a>| {
+        action.bytes(HASH_BYTES)?;
+        action.bytes(ADDRESS_BYTES)?;
+        action.uints(10) // two voting rules
+    };
+    action.uints(2)?;
+    match kind {
+        26 => {
+            action.uints(1)?;
+            charter(action)?;
+        }
+        27 | 29 => action.uints(1)?,
+        30 => {}
+        _ => match action.uint()? {
+            0 => charter(action)?,
+            1 => action.uints(2)?,
+            2 => {
+                action.uints(2)?;
+                action.number(TAG_AMOUNT, 32)?;
+            }
+            _ => return Err(PostError::Malformed),
+        },
+    }
+    Ok(&all[..all.len() - action.0.len()])
+}
+
 /// Reads CBE items from the front of a slice.
 struct Reader<'a>(&'a [u8]);
 
@@ -92,6 +126,11 @@ impl<'a> Reader<'a> {
         Ok(u64::from_le_bytes(
             payload.try_into().map_err(|_| PostError::Malformed)?,
         ))
+    }
+
+    /// Reads `count` integers.
+    fn uints(&mut self, count: usize) -> Result<(), PostError> {
+        (0..count).try_for_each(|_| self.uint().map(drop))
     }
 
     /// A byte string of exactly `n` bytes.
@@ -134,9 +173,16 @@ pub fn post_signed_action(cbe: &[u8]) -> Result<Vec<u8>, PostError> {
 
     let mut action = Reader(action);
     let kind = action.uint()?;
-    let layout = fields(kind).ok_or(PostError::UnknownKind(kind))?;
     out.push(u8::try_from(kind).map_err(|_| PostError::UnknownKind(kind))?);
-    for field in layout {
+    if ROOM_KINDS.contains(&kind) {
+        out.extend_from_slice(room_fields(kind, &mut action)?);
+        return if action.0.is_empty() {
+            Ok(out)
+        } else {
+            Err(PostError::Malformed)
+        };
+    }
+    for field in fields(kind).ok_or(PostError::UnknownKind(kind))? {
         match *field {
             Field::Uint => push_short(&mut out, action.number(TAG_UINT, 8)?),
             Field::Amount => push_short(&mut out, action.number(TAG_AMOUNT, 32)?),

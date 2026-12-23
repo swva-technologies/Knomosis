@@ -62,17 +62,15 @@ This module ships only the per-action policy and its
 characterisation theorems, which GP.7.3 consumes.
 
 **Deny-list maintenance contract (forcing function).**
-`gasPoolDeniedTags` is `(List.range 26).filter (· ≠ 0)` =
-`[1, 2, …, 25]` — every Action tag except `transfer`, covering the
-current frozen set (0..25, through the Workstream-SB `reserveSwap`
-at index 25, which the pool actor must likewise be forbidden from
-signing).  This range is a manually-maintained constant: whenever a
+`gasPoolDeniedTags` is `(List.range 32).filter (· ≠ 0)` =
+`[1, 2, …, 31]` — every Action tag except `transfer`, covering the
+current frozen set (0..31, through the room actions at 26 to 31).  This range is a manually-maintained constant: whenever a
 NEW Action constructor is appended at index N, this constant (and
 the GP.11 `ammReservePolicy`) must be bumped to `List.range (N+1)`.
 The maintenance is mechanically enforced by
 `Action.tag_lt_denyListBound`, whose exhaustive `cases action` proof
 fails to elaborate the moment an Action constructor whose tag is
-`≥ 26` is added; `gasPoolPolicy_denies_all_non_transfer` consumes
+`≥ 32` is added; `gasPoolPolicy_denies_all_non_transfer` consumes
 that bound (via `mem_gasPoolDeniedTags_of_tag_ne_zero`), so a
 forgotten range bump is a build break rather than a silent
 pool-outflow escalation.
@@ -103,8 +101,8 @@ open LegalKernel.Encoding (Encodable)
 /-- The Action tags the gas-pool actor is forbidden from signing:
     every constructor index EXCEPT `transfer` (tag 0).
 
-    `(List.range 26).filter (· ≠ 0) = [1, 2, …, 25]` — the current
-    frozen Action set spans indices 0..25 (index 23 is the GP.11.4
+    `(List.range 32).filter (· ≠ 0) = [1, 2, …, 31]` — the current
+    frozen Action set spans indices 0..31 (index 23 is the GP.11.4
     `ammSwap`; index 24 is the GP.11.10 `reclaimAmmReserves`, a
     bridge-signed action the pool actor must likewise never sign;
     index 25 is the Workstream-SB user-facing `reserveSwap`, which
@@ -113,9 +111,9 @@ open LegalKernel.Encoding (Encodable)
     reserve outside the capped sequencer-transfer discipline), all of
     which the pool actor must be forbidden from signing.  See the
     module docstring's maintenance contract: a new constructor at
-    index ≥ 26 forces a bump here, caught at build time by
+    index ≥ 32 forces a bump here, caught at build time by
     `gasPoolPolicy_denies_all_non_transfer`. -/
-def gasPoolDeniedTags : List Nat := (List.range 26).filter (· ≠ 0)
+def gasPoolDeniedTags : List Nat := (List.range 32).filter (· ≠ 0)
 
 /-- The canonical `LocalPolicy` governing `gasPoolActor` outflow.
 
@@ -156,24 +154,26 @@ The single load-bearing arithmetic fact: every Action whose tag is
 non-zero lies in `gasPoolDeniedTags`.  The supporting
 `Action.tag_lt_denyListBound` exhausts the Action inductive — it is
 the build-time forcing function described in the module docstring,
-elaborating exactly while every Action tag is `< 25`. -/
+elaborating exactly while every Action tag is `< 32`. -/
 
 /-- Every current Action's tag is strictly below the gas-pool
-    deny-list bound (`26`).  Proven by exhaustive `cases` on the
+    deny-list bound (`32`).  Proven by exhaustive `cases` on the
     inductive — this is the forcing function: appending an Action
-    constructor whose tag is `≥ 26` (i.e. a 27th constructor without
+    constructor whose tag is `≥ 32` (i.e. a constructor without
     a matching `gasPoolDeniedTags` bump) breaks this proof, so the
     deny-list can never silently fall behind the Action set.  `simp`
     reduces each branch's `.tag` to a literal and discharges the
-    `literal < 26` comparison via the `Nat` comparison simproc. -/
+    `literal < 32` comparison via the `Nat` comparison simproc. -/
 theorem Action.tag_lt_denyListBound (action : Action) :
-    Action.tag action < 26 := by
-  cases action <;> simp [Action.tag]
+    Action.tag action < 32 := by
+  cases action with
+  | room a => cases a <;> simp [Action.tag, Governance.RoomAction.tag]
+  | _ => simp [Action.tag]
 
 /-- Every non-`transfer` Action's tag is a member of
     `gasPoolDeniedTags`.  Holds because each current Action tag is
-    `< 26` (`Action.tag_lt_denyListBound`) and the deny-list is every
-    value in `[0, 26)` except `0`. -/
+    `< 32` (`Action.tag_lt_denyListBound`) and the deny-list is every
+    value in `[0, 32)` except `0`. -/
 theorem mem_gasPoolDeniedTags_of_tag_ne_zero
     (action : Action) (h : Action.tag action ≠ 0) :
     Action.tag action ∈ gasPoolDeniedTags := by
@@ -769,16 +769,16 @@ theorem gasPoolPolicy_fieldsBounded
       Encoding.LocalPolicyClause.fieldsBounded]
     -- Goal: (denyTags bound) ∧ (req₀ len) ∧ (cap₀) ∧ (req₁ len) ∧ (cap₁) ∧ (topUp len).
     refine ⟨⟨by decide, ?_⟩, by decide, hEth, by decide, hBold, by decide⟩
-    -- denyTags: every tag in `(List.range 26).filter (· ≠ 0)` is < 2^64.
+    -- denyTags: every tag in `(List.range 32).filter (· ≠ 0)` is < 2^64.
     apply List.all_eq_true.mpr
     intro n hn
-    have hlt : n < 26 := by
+    have hlt : n < 32 := by
       have := List.mem_filter.mp hn |>.1
       simpa using List.mem_range.mp this
     exact decide_eq_true (by omega)
-  · -- The size: 453 bytes, whatever the caps are.
+  · -- The size: 507 bytes, whatever the caps are.
     have hdeny : (Encodable.encode (LocalPolicyClause.denyTags gasPoolDeniedTags)).length
-        = 243 := by set_option maxRecDepth 2048 in decide
+        = 297 := by set_option maxRecDepth 2048 in decide
     have hto (r : ResourceId) : (Encodable.encode
         (LocalPolicyClause.requireRecipientIn r [sequencerActor])).length = 36 := by
       simp [Encodable.encode, Encoding.LocalPolicyClause.encode, Encoding.encodeList,

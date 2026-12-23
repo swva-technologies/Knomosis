@@ -27,6 +27,7 @@ by their logical sub-state + key:
   * `bridgeConsumed d` — whether L1 deposit `d` has been credited.
   * `bridgePending wd` — pending L2→L1 withdrawal `wd`'s payload.
   * `bridgeNextWdId`  — the next-withdrawal-id counter.
+  * `room`, `role`, `proposal`, `vote` — a governed room's records.
 
 This module is **not** part of the trusted computing base.  Bugs
 here would only affect the deployment-side fault-proof tooling;
@@ -45,6 +46,7 @@ namespace FaultProof
 
 open LegalKernel.Authority
 open LegalKernel.Bridge
+open LegalKernel.Governance (RoomId ProposalId)
 
 /-! ## State commitment type
 
@@ -109,6 +111,14 @@ inductive CellTag
   | budget (actor : ActorId)
   /-- The budget one action costs its signer.  Tag 14. -/
   | actionCost
+  /-- A room.  Tag 15. -/
+  | room (room : RoomId)
+  /-- The turn an account became a member of a room.  Tag 16. -/
+  | role (room : RoomId) (actor : ActorId)
+  /-- A proposal.  Tag 17. -/
+  | proposal (room : RoomId) (number : ProposalId)
+  /-- How an account voted on a proposal.  Tag 18. -/
+  | vote (room : RoomId) (number : ProposalId) (voter : ActorId)
   deriving Repr, DecidableEq
 
 /-- Project a `CellTag` to its discriminator index, for canonical
@@ -120,10 +130,11 @@ inductive CellTag
     holes, never reused),
     9 = bridgeBoldCircuitClosed, 10 = bridgeBoldTvlCap,
     11 = bridgeBoldTotalLockedValue, 12 = bridgeAmmDisabled,
-    13 = budget, 14 = actionCost.
+    13 = budget, 14 = actionCost, 15 = room, 16 = role,
+    17 = proposal, 18 = vote.
 
     **0–6 are frozen** (they are mirrored in the Solidity `CellKind`
-    enum and pinned by the cross-stack corpus); 7–14 append to them.
+    enum and pinned by the cross-stack corpus); 7–18 append to them.
     Indices are never reused or reordered. -/
 def CellTag.kindIndex : CellTag → Nat
   | .balance _ _                => 0
@@ -140,6 +151,10 @@ def CellTag.kindIndex : CellTag → Nat
   | .bridgeAmmDisabled          => 12
   | .budget _              => 13
   | .actionCost               => 14
+  | .room _                   => 15
+  | .role _ _                 => 16
+  | .proposal _ _             => 17
+  | .vote _ _ _               => 18
 
 /-- The two key components of a `CellTag`.  Singleton cells (the
     bridge scalars, the action cost) carry `(0, 0)`; the
@@ -159,6 +174,11 @@ def CellTag.keyParts : CellTag → Nat × Nat
   | .bridgeAmmDisabled          => (0, 0)
   | .budget a              => (a.toNat, 0)
   | .actionCost               => (0, 0)
+  | .room r                   => (r.toNat, 0)
+  | .role r a                 => (r.toNat, a.toNat)
+  -- A proposal's room and number share a word: two 8-byte halves.
+  | .proposal r n             => (r.toNat * 2 ^ 64 + n.toNat, 0)
+  | .vote r n a               => (r.toNat * 2 ^ 64 + n.toNat, a.toNat)
 
 /-- `(kindIndex, keyA, keyB)` — the canonical flat projection of a
     cell tag.

@@ -85,7 +85,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
 
     /// Retired kinds and the first unassigned one revert.
     function test_unknown_and_retired_kinds_revert() public {
-        uint8[10] memory refused = [8, 9, 10, 11, 17, 18, 21, 22, 23, 26];
+        uint8[10] memory refused = [8, 9, 10, 11, 17, 18, 21, 22, 23, 32];
         for (uint256 i = 0; i < refused.length; i++) {
             vm.expectRevert(
                 abi.encodeWithSelector(SignInput.UnknownActionKind.selector, refused[i])
@@ -128,13 +128,13 @@ contract SigningInputCrossCheck is CrossCheckFramework {
 
     /// @dev The `eth_signTypedData_v4` document of a row.  Its members
     ///      are read off the type string, `Name(type name,...)`, and
-    ///      their values cut from the packed fields by the type's width.
+    ///      their values cut from the fields by the type.
     function _document(Row memory r) internal pure returns (string memory) {
         string[] memory head = vm.split(r.typeString, "(");
         string[] memory members = vm.split(vm.replace(head[1], ")", ""), ",");
         string memory types;
         string memory values;
-        uint256 at = 0;
+        uint256 offset = 0;
         for (uint256 i = 0; i < members.length; i++) {
             string[] memory m = vm.split(members[i], " ");
             string memory value;
@@ -142,20 +142,19 @@ contract SigningInputCrossCheck is CrossCheckFramework {
                 value = vm.toString(uint256(r.signer));
             } else if (i == members.length - 1) {
                 value = vm.toString(uint256(r.nonce));
+            } else if (r.kind >= 26) {
+                // An effect's tag names no member: the type does.
+                if (i == 2 && (r.kind == 28 || r.kind == 31)) offset += 9;
+                (value, offset) = _roomField(r.fields, offset, m[0]);
             } else {
-                uint256 width = _width(m[0], r.fields.length - at);
-                bytes memory cut = _slice(r.fields, at, width);
-                value = _isUint(m[0])
-                    ? vm.toString(vm.parseUint(vm.toString(cut)))
-                    : vm.toString(cut);
-                at += width;
+                (value, offset) = _field(r.fields, offset, m[0]);
             }
             string memory comma = i == 0 ? "" : ",";
             types =
                 string.concat(types, comma, '{"name":"', m[1], '","type":"', m[0], '"}');
             values = string.concat(values, comma, '"', m[1], '":"', value, '"');
         }
-        assertEq(at, r.fields.length, "the type string does not cover the fields");
+        assertEq(offset, r.fields.length, "the type string does not cover the fields");
         return string.concat(
             '{"types":{"EIP712Domain":[{"name":"name","type":"string"},',
             '{"name":"version","type":"string"},{"name":"salt","type":"bytes32"}],"',
@@ -164,6 +163,40 @@ contract SigningInputCrossCheck is CrossCheckFramework {
             vm.toString(keccak256(r.deploymentId)),
             string.concat('"},"message":{', values, "}}")
         );
+    }
+
+    /// @dev The value of the field of type `t` at `offset`, and where the
+    ///      next field starts.
+    function _field(bytes memory fields, uint256 offset, string memory t)
+        internal
+        pure
+        returns (string memory value, uint256 next)
+    {
+        uint256 width = _width(t, fields.length - offset);
+        bytes memory cut = _slice(fields, offset, width);
+        value = _isUint(t) ? vm.toString(vm.parseUint(vm.toString(cut))) : vm.toString(cut);
+        next = offset + width;
+    }
+
+    /// @dev The same for a room action, whose fields are the ledger's own
+    ///      encoding: a tag byte, then a number least significant byte
+    ///      first, or a length in that form and the bytes.
+    function _roomField(bytes memory fields, uint256 offset, string memory t)
+        internal
+        pure
+        returns (string memory value, uint256 next)
+    {
+        next = offset + (_same(t, "uint256") ? 33 : 9);
+        uint256 number;
+        for (uint256 i = next - 1; i > offset; i--) {
+            number = number << 8 | uint8(fields[i]);
+        }
+        if (_isUint(t)) return (vm.toString(number), next);
+        if (_same(t, "bool")) return (number == 1 ? "true" : "false", next);
+        if (_same(t, "string")) {
+            return (number == 0 ? "approve" : number == 1 ? "reject" : "abstain", next);
+        }
+        return (vm.toString(_slice(fields, next, number)), next + number);
     }
 
     function _isUint(string memory t) internal pure returns (bool) {
@@ -182,14 +215,14 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         return keccak256(bytes(a)) == keccak256(bytes(b));
     }
 
-    function _slice(bytes memory b, uint256 at, uint256 width)
+    function _slice(bytes memory b, uint256 offset, uint256 width)
         internal
         pure
         returns (bytes memory cut)
     {
         cut = new bytes(width);
         for (uint256 i = 0; i < width; i++) {
-            cut[i] = b[at + i];
+            cut[i] = b[offset + i];
         }
     }
 }

@@ -239,6 +239,7 @@ theorem getCellValue_setCell_getCellValue_witness :
    by
      constructor <;> first
        | exact BudgetState.balance_lt (by decide) (by decide)
+       | decide
        | witness_fill,
    by witness_fill, trivial⟩
 
@@ -410,6 +411,8 @@ theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis w
   bs_totalLocked := by decide
   budget_val := BudgetState.balance_lt (by decide) (by decide)
   cost_val := by decide
+  gov_room := by decide
+  gov_effect := by decide
 
 /-- The pool genesis has room for a million actions. -/
 theorem witnessGenesisHeadRoom : Runtime.HeadRoom ⟨0, witnessGenesis⟩ 1000000 where

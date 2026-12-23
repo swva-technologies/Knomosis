@@ -67,6 +67,12 @@ same discipline.
 | **That every admitted action was admissible** | Terminate adjudicates execution, not admission: an inadmissible action in a committed batch is not adjudicated as a no-op on L1.  The settlement theorems (`anchored_challenger_wins`, `honest_sequencer_wins`) therefore assume the disputed entry was admitted (`h_admitted`). | AD (a user-signed `mint` in a committed batch adjudicates as a no-op on all three stacks) |
 | **That no committed action makes the step verifier revert** | An unknown or unsupported action kind, fields of the wrong length and a signature that is not 65 bytes make the L1 step verifier revert instead of doing nothing, so a step over such an action cannot be settled on its merits (register REM-07). | AD.2c (every slot has a result, in one total function), AD.6 (its mirrors), MV.2 (a verdict on every input, proved) |
 
+## Governed rooms
+
+| You trust | Why, today | Removed by |
+|---|---|---|
+| **A room's registrar to admit the right members** | The registrar alone writes the member list, so a dishonest one can admit accounts of its own and win a later vote.  It cannot vote for a member, change a vote that is already open or touch the treasury: along every run a vote counts once, the tally is the votes cast, and a treasury falls only by payouts that passed their vote (`vote_counted_once`, `tally_eq_votes_cast`, `treasury_outflow_requires_enactment`).  Nobody holds a treasury's key (`treasury_keyless`). | Stays, by design: the list says who a person is, which the ledger cannot check.  Every role is public, the steward can cancel a payout, and the members can vote the registrar out. |
+
 ## Code and mirrors
 
 | You trust | Why, today | Removed by |

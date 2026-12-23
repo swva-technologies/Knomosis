@@ -15,9 +15,7 @@
 //!     [`knomosis_host::kernel::mock::MockKernel`] (every submit returns
 //!     `Verdict::Ok`) on an ephemeral loopback port, so `POST /v1/actions`
 //!     succeeds;
-//!   * a **seeded indexer DB** — a temp `SqliteStorage` migrated to the real
-//!     indexer schema and seeded with demo balances and a cursor,
-//!     opened **read-only** by the gateway exactly as in production (so the
+//!   * an **indexer DB** — the real indexer's index of the demo log, opened **read-only** by the gateway exactly as in production (so the
 //!     G1.6a read-only open path is exercised even in dev); the writer handle
 //!     is held alive for the WAL;
 //!   * a **mock event-subscribe** — a real
@@ -47,27 +45,20 @@ use knomosis_event_subscribe::tail::{encode_frame, TailReader};
 use knomosis_host::kernel::mock::MockKernel;
 use knomosis_host::listener::tcp::TcpListener as HostTcpListener;
 use knomosis_host::server::{Server as HostServer, ServerConfigBuilder};
-use knomosis_indexer::balance::balance_key;
-use knomosis_indexer::cursor::{ensure_identifier, CURSOR_KEY};
 use knomosis_indexer::decoder::encode_event;
 use knomosis_indexer::event::Event;
-use knomosis_indexer::INDEXER_IDENTIFIER;
+use knomosis_indexer::indexer::Indexer;
+use knomosis_indexer::room::{Charter, Effect, RoomAction, VoteRule};
 use knomosis_storage::sqlite::SqliteStorage;
-use knomosis_storage::storage::Storage;
 
 use crate::config::Config;
 
-/// Demo `(actor, resource, balance)` rows seeded into the indexer DB.
-const DEV_BALANCES: &[(u64, u64, u128)] = &[
-    (1, 0, 900),    // actor 1, ETH
-    (2, 0, 100),    // actor 2, ETH
-    (3, 0, 500),    // actor 3, ETH (minted)
-    (1, 1, 25_000), // actor 1, BOLD
+/// The compressed public key of private key 1, the curve's generator.
+const DEMO_PUBLIC_KEY: [u8; 33] = [
+    0x02, 0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0, 0x62, 0x95, 0xce, 0x87, 0x0b,
+    0x07, 0x02, 0x9b, 0xfc, 0xdb, 0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2, 0x81, 0x5b, 0x16, 0xf8, 0x17,
+    0x98,
 ];
-
-/// The indexer cursor seq the seeded DB advertises (the newest demo event seq);
-/// `/readyz` reads it and the `/v1/events` backfill uses it as the tip.
-const DEV_CURSOR_SEQ: u64 = 3;
 
 /// The in-memory event cache depth for the mock event-subscribe server.
 const DEV_EVENT_CACHE_CAPACITY: usize = 256;
@@ -179,24 +170,17 @@ fn dev_salt() -> u64 {
     SALT.fetch_add(1, Ordering::Relaxed)
 }
 
-/// Open + migrate a temp `SqliteStorage`, seed demo balances and the
-/// cursor, and return the **writer** handle (kept alive so the gateway's
-/// read-only reader sees the committed WAL data).
+/// Index the demo log into a fresh database, and return the **writer**
+/// handle (kept alive so the gateway's read-only reader sees the
+/// committed WAL data).
 fn seed_indexer_db(path: &std::path::Path) -> Result<SqliteStorage, String> {
     let writer = SqliteStorage::open(path).map_err(|e| e.to_string())?;
-    // Stamp the indexer identity cell so the gateway's read-only open (which
-    // now verifies `c/identifier`) accepts this seeded DB as a real indexer DB.
-    ensure_identifier(&writer, INDEXER_IDENTIFIER).map_err(|e| e.to_string())?;
-    // Seed demo balances (32-byte big-endian `Amount` cells, the read view's codec).
-    for &(actor, resource, amount) in DEV_BALANCES {
-        writer
-            .put(&balance_key(actor, resource), &amount.to_be_bytes())
+    let mut indexer = Indexer::open(&writer).map_err(|e| e.to_string())?;
+    for (seq, events) in (1..).zip(demo_log()) {
+        indexer
+            .apply_batch(seq, &events)
             .map_err(|e| e.to_string())?;
     }
-    // Seed the indexer cursor (the `/readyz` + backfill tip).
-    writer
-        .put(CURSOR_KEY, &DEV_CURSOR_SEQ.to_be_bytes())
-        .map_err(|e| e.to_string())?;
     Ok(writer)
 }
 
@@ -229,8 +213,11 @@ fn spawn_mock_event_subscribe(
     stop: &Arc<AtomicBool>,
     threads: &mut Vec<JoinHandle<()>>,
 ) -> Result<SocketAddr, String> {
-    let (responses, frame_count) = demo_event_responses();
-    write_seeded_log(event_log, frame_count).map_err(|e| e.to_string())?;
+    let responses: Vec<_> = demo_log()
+        .iter()
+        .map(|events| MockResponse::Ok(events.iter().map(encode_event).collect()))
+        .collect();
+    write_seeded_log(event_log, responses.len()).map_err(|e| e.to_string())?;
 
     let listener = EventServer::bind("127.0.0.1:0".parse().expect("loopback addr"))
         .map_err(|e| e.to_string())?;
@@ -254,43 +241,75 @@ fn spawn_mock_event_subscribe(
     Ok(addr)
 }
 
-/// Build the demo event payloads the mock extractor emits, one `MockResponse`
-/// per log frame.  Frame 1 is a **multi-event seq-group** (the sender's and
-/// receiver's `balanceChanged` from one transfer); frames 2 and 3 are single
-/// events.  Returns the responses and the matching frame count.
-fn demo_event_responses() -> (Vec<MockResponse>, usize) {
-    let responses = vec![
-        // seq 1: transfer 100 ETH from actor 1 → actor 2 (two events, one group).
-        MockResponse::Ok(vec![
-            encode_event(&Event::BalanceChanged {
-                resource: 0,
-                actor: 1,
-                old_value: Amount::from_u64(1000),
-                new_value: Amount::from_u64(900),
-            }),
-            encode_event(&Event::BalanceChanged {
-                resource: 0,
-                actor: 2,
-                old_value: Amount::from_u64(0),
-                new_value: Amount::from_u64(100),
-            }),
-        ]),
-        // seq 2: actor 1's nonce advances.
-        MockResponse::Ok(vec![encode_event(&Event::NonceAdvanced {
+/// The demo log: the events of each entry, from seq 1.  The first is one
+/// transfer's two balance changes.  Account 4 belongs to the address of
+/// private key 1, is a member of room 1 and has proposed a payout there.
+fn demo_log() -> Vec<Vec<Event>> {
+    let balance = |actor, resource, old, new| Event::BalanceChanged {
+        resource,
+        actor,
+        old_value: Amount::from_u64(old),
+        new_value: Amount::from_u64(new),
+    };
+    let room = |signer, action| {
+        vec![Event::Room {
+            signer,
+            room: 1,
+            action,
+        }]
+    };
+    let rule = VoteRule {
+        quorum_bps: 5000,
+        threshold_bps: 5000,
+        window: 10,
+        delay: 5,
+        grace: 20,
+    };
+    vec![
+        vec![balance(1, 0, 1000, 900), balance(2, 0, 0, 100)],
+        vec![Event::NonceAdvanced {
             actor: 1,
             old_nonce: 0,
             new_nonce: 1,
-        })]),
-        // seq 3: actor 3 minted 500 ETH.
-        MockResponse::Ok(vec![encode_event(&Event::BalanceChanged {
-            resource: 0,
-            actor: 3,
-            old_value: Amount::from_u64(0),
-            new_value: Amount::from_u64(500),
-        })]),
-    ];
-    let frame_count = responses.len();
-    (responses, frame_count)
+        }],
+        vec![balance(3, 0, 0, 500)],
+        vec![balance(1, 1, 0, 25_000)],
+        vec![Event::IdentityRegistered {
+            actor: 4,
+            key: DEMO_PUBLIC_KEY.to_vec(),
+        }],
+        room(
+            2,
+            RoomAction::Open {
+                registrar: 2,
+                steward: 3,
+                charter: Charter {
+                    charter_hash: [1; 32],
+                    exit_address: [2; 20],
+                    charter_rule: rule,
+                    payout_rule: rule,
+                },
+            },
+        ),
+        room(
+            2,
+            RoomAction::SetRole {
+                actor: 4,
+                member: true,
+            },
+        ),
+        room(
+            4,
+            RoomAction::Propose {
+                proposal: 0,
+                effect: Effect::Payout {
+                    resource: 0,
+                    recipient: 1,
+                    amount: Amount::from_u64(5),
+                },
+            },
+        ),
+    ]
 }
 
 /// Write `frame_count` valid log frames (each a tiny dummy payload — the mock
@@ -307,20 +326,20 @@ fn write_seeded_log(path: &std::path::Path, frame_count: usize) -> std::io::Resu
 
 #[cfg(test)]
 mod tests {
-    use super::{demo_event_responses, start};
+    use knomosis_indexer::account::address_key;
+    use knomosis_indexer::balance::balance_key;
+    use knomosis_indexer::room_view::{proposal_key, room_key};
+    use knomosis_storage::sqlite::SqliteStorage;
+    use knomosis_storage::storage::Storage;
+
+    use super::start;
     use crate::config::Config;
 
-    /// The demo generator emits one multi-event seq-group (2 events) then two
-    /// single events — three frames total.
-    #[test]
-    fn demo_events_have_a_multi_event_group() {
-        let (responses, frames) = demo_event_responses();
-        assert_eq!(frames, 3);
-        let super::MockResponse::Ok(first) = &responses[0] else {
-            panic!("first response is an Ok event list");
-        };
-        assert_eq!(first.len(), 2, "frame 1 is a multi-event seq-group");
-    }
+    /// The address of private key 1.
+    const DEMO_ADDRESS: [u8; 20] = [
+        0x7e, 0x5f, 0x45, 0x52, 0x09, 0x1a, 0x69, 0x12, 0x5d, 0x5d, 0xfc, 0xb7, 0xb8, 0xc2, 0x65,
+        0x90, 0x29, 0x39, 0x5b, 0xdf,
+    ];
 
     /// `start` stands up all three mocks, rewrites the upstream config, and the
     /// dropped handle stops them cleanly.
@@ -332,9 +351,15 @@ mod tests {
         assert!(config.host_addr.is_some(), "mock host wired");
         assert!(config.event_subscribe_addr.is_some(), "mock events wired");
         assert!(config.indexer_db.is_some(), "seeded DB wired");
-        // The seeded DB opens read-only (the gateway's own path).
-        let db = config.indexer_db.clone().unwrap();
-        assert!(db.exists(), "seeded DB file exists");
+        let db = SqliteStorage::open(config.indexer_db.unwrap()).expect("index opens");
+        for key in [
+            &balance_key(1, 1)[..],
+            &address_key(&DEMO_ADDRESS)[..],
+            &room_key(1)[..],
+            &proposal_key(1, 0)[..],
+        ] {
+            assert!(db.get(key).expect("read").is_some(), "{key:?} indexed");
+        }
         drop(profile); // stops the mock servers + removes the temp dir
     }
 }

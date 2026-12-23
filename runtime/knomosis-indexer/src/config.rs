@@ -24,6 +24,8 @@
 
 use std::path::PathBuf;
 
+use knomosis_cli_common::genesis::{add_genesis_key, GenesisKey};
+
 /// Default subscribe endpoint.
 pub const DEFAULT_SUBSCRIBE_ENDPOINT: &str = "127.0.0.1:7655";
 
@@ -57,6 +59,9 @@ pub struct DaemonConfig {
     pub storage_path: PathBuf,
     /// TCP endpoint of the knomosis-event-subscribe server.
     pub subscribe_endpoint: String,
+    /// `--genesis-key <ACTOR:PUBKEYHEX>` values (repeatable): the keys
+    /// the deployment registers at genesis, which no event announces.
+    pub genesis_keys: Vec<GenesisKey>,
     /// Maximum accepted event-payload size.
     pub max_frame_size: usize,
     /// Reconnect backoff (ms).
@@ -181,6 +186,7 @@ pub fn parse_args(args: &[String]) -> Result<Subcommand, ConfigError> {
 fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
     let mut storage_path: Option<PathBuf> = None;
     let mut subscribe_endpoint = DEFAULT_SUBSCRIBE_ENDPOINT.to_string();
+    let mut genesis_keys = Vec::new();
     let mut max_frame_size = DEFAULT_MAX_FRAME_SIZE;
     let mut reconnect_backoff_ms = DEFAULT_RECONNECT_BACKOFF_MS;
     let mut max_reconnects = DEFAULT_MAX_RECONNECTS;
@@ -200,6 +206,18 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
                     .next()
                     .ok_or_else(|| ConfigError::MissingFlag("subscribe".to_string()))?;
                 subscribe_endpoint.clone_from(v);
+            }
+            "--genesis-key" => {
+                let v = iter
+                    .next()
+                    .ok_or_else(|| ConfigError::MissingFlag("genesis-key".to_string()))?;
+                add_genesis_key(&mut genesis_keys, v).map_err(|reason| {
+                    ConfigError::InvalidValue {
+                        flag: "genesis-key".to_string(),
+                        value: v.clone(),
+                        reason,
+                    }
+                })?;
             }
             "--max-frame-size" => {
                 let v = iter
@@ -241,6 +259,7 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
     Ok(Subcommand::Daemon(DaemonConfig {
         storage_path,
         subscribe_endpoint,
+        genesis_keys,
         max_frame_size,
         reconnect_backoff_ms,
         max_reconnects,
@@ -372,6 +391,9 @@ DAEMON OPTIONS:
     --storage <PATH>                       SQLite database path (required).
     --subscribe <ADDR>                     knomosis-event-subscribe endpoint
                                            (default: 127.0.0.1:7655).
+    --genesis-key <A:HEX>                  Actor A's key in the deployment's genesis
+                                           registry (repeatable; the same flags as
+                                           knomosis-host).
     --max-frame-size <BYTES>               Max event payload size (default: 1 MiB).
     --reconnect-backoff-ms <MS>            Backoff between reconnects (default: 1000).
     --max-reconnects <N>                   Max reconnects before giving up
@@ -424,6 +446,34 @@ mod tests {
     #[test]
     fn help_text_prefix() {
         assert!(HELP_TEXT.starts_with("knomosis-indexer"));
+    }
+
+    /// `--genesis-key` is repeatable and refuses a repeated account.
+    #[test]
+    fn genesis_key_flags_parse() {
+        let entry = |actor: u64| format!("{actor}:02{}", "ab".repeat(32));
+        let parse = |second: &str| {
+            parse_args(&args(&[
+                "--storage",
+                "/tmp/x",
+                "--genesis-key",
+                &entry(0),
+                "--genesis-key",
+                second,
+            ]))
+        };
+        let Ok(Subcommand::Daemon(cfg)) = parse(&entry(1)) else {
+            panic!("expected a daemon")
+        };
+        assert_eq!(
+            cfg.genesis_keys,
+            [entry(0).parse().unwrap(), entry(1).parse().unwrap()]
+        );
+        assert!(matches!(
+            parse(&entry(0)),
+            Err(ConfigError::InvalidValue { .. })
+        ));
+        assert!(HELP_TEXT.contains("--genesis-key"));
     }
 
     /// Implicit daemon (no subcommand) requires --storage.
@@ -613,6 +663,7 @@ mod tests {
         let a = DaemonConfig {
             storage_path: PathBuf::from("/a"),
             subscribe_endpoint: "127.0.0.1:7655".to_string(),
+            genesis_keys: Vec::new(),
             max_frame_size: 1024,
             reconnect_backoff_ms: 100,
             max_reconnects: 10,

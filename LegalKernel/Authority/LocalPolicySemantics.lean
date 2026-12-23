@@ -78,6 +78,7 @@ def Action.tag : Action → Nat
   | .topUpActionBudget   _ _     => 20
   | .reclaimAmmReserves  _ _ _ _ => 24
   | .reserveSwap         _ _ _ _ _ _ => 25
+  | .room                a       => a.tag
 
 /-! ## §3.4 Per-clause semantic predicate
 

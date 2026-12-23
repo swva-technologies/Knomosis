@@ -41,6 +41,7 @@ namespace FaultProof
 open LegalKernel.Authority
 open LegalKernel.Bridge
 open LegalKernel.Encoding
+open LegalKernel.Governance
 
 /-! ## Canonical absent values (§12.3.4 / WU H.3.4)
 
@@ -59,7 +60,8 @@ entry for the cell key. -/
     * The bridge scalars and the flags: a CBE `0` on the head their present form uses (amount head for
       the value-carrying ones, uint head for counters and flags), so
       absent and present are read by one decoder path.
-    * `budget` and `actionCost`: a CBE `0` on the uint head. -/
+    * `budget` and `actionCost`: a CBE `0` on the uint head.
+    * `room`, `role`, `proposal`, `vote`: empty bytes. -/
 def canonicalAbsentValue : CellTag → ByteArray
   | .balance _ _                => ByteArray.mk (Encoding.encodeAmount 0).toArray
   | .nonce _                    => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
@@ -74,6 +76,27 @@ def canonicalAbsentValue : CellTag → ByteArray
   | .bridgeAmmDisabled          => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
   | .budget _                   => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
   | .actionCost                 => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
+  | .room _ | .role _ _ | .proposal _ _ | .vote _ _ _ => ByteArray.empty
+
+/-! ## Map entries
+
+A governance cell is one entry of a map: its encoding if it is there,
+nothing if it is not.  Writing nothing removes the entry, so reading and
+writing need no side condition. -/
+
+/-- The bytes of an entry that may be absent. -/
+def entryCellValue {α : Type} [Encodable α] : Option α → ByteArray
+  | some v => ByteArray.mk (Encodable.encode v).toArray
+  | none   => ByteArray.empty
+
+/-- Write an entry's bytes: nothing removes it, and bytes that do not
+    decode leave the map alone. -/
+def writeEntry {κ α : Type} {cmp : κ → κ → Ordering} [Encodable α]
+    (m : Std.TreeMap κ α cmp) (k : κ) (value : ByteArray) : Std.TreeMap κ α cmp :=
+  if value.size = 0 then m.erase k
+  else match Encodable.decode value.data.toList with
+    | .ok (v, _) => m.insert k v
+    | .error _   => m
 
 /-! ## `getCellValue` (§12.1.2 helper) -/
 
@@ -156,6 +179,10 @@ def getCellValue (es : ExtendedState) (tag : CellTag) : ByteArray :=
     ByteArray.mk (Encodable.encode (T := Nat) (es.budgets.balance a)).toArray
   | .actionCost =>
     ByteArray.mk (Encodable.encode (T := Nat) es.actionCost).toArray
+  | .room r         => entryCellValue (es.governance.room? r)
+  | .role r a       => entryCellValue (es.governance.role? r a)
+  | .proposal r n   => entryCellValue (es.governance.proposal? r n)
+  | .vote r n a     => entryCellValue (es.governance.vote? r n a)
 
 /-! ## Cell-space coverage
 
@@ -358,6 +385,14 @@ def setCell (es : ExtendedState) (tag : CellTag) (value : ByteArray) :
     match Encodable.decode (T := Nat) value.data.toList with
     | .ok (n, _) => { es with actionCost := n }
     | .error _   => es
+  | .room r =>
+    { es with governance.rooms := writeEntry es.governance.rooms r value }
+  | .role r a =>
+    { es with governance.roles := writeEntry es.governance.roles (r, a) value }
+  | .proposal r n =>
+    { es with governance.proposals := writeEntry es.governance.proposals (r, n) value }
+  | .vote r n a =>
+    { es with governance.votes := writeEntry es.governance.votes ((r, n), a) value }
 
 end FaultProof
 end LegalKernel

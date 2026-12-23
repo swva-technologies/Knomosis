@@ -36,6 +36,7 @@
 use knomosis_amount::AMOUNT_BYTES;
 
 use crate::event::{Amount, EthAddress, Event};
+use crate::room::{Charter, Choice, Effect, Outcome, Proposal, Room, RoomAction, VoteRule};
 
 /// CBE tag byte for an unsigned integer.  Matches Lean's
 /// `Encoding.CBOR.cbeTagUint`.
@@ -121,6 +122,14 @@ pub enum DecodeError {
     TrailingBytes {
         /// Number of unconsumed trailing bytes.
         trailing: usize,
+    },
+    /// A field that names one of a few cases named none of them.
+    #[error("value {value} at offset {offset} names no case")]
+    BadCase {
+        /// Byte offset of the offending head.
+        offset: usize,
+        /// The value read.
+        value: u64,
     },
     /// A byte-string was expected to be exactly N bytes long
     /// (e.g. `EthAddress` is always 20 bytes); the declared
@@ -295,6 +304,151 @@ impl<'a> Cursor<'a> {
         out.copy_from_slice(&payload);
         Ok(out)
     }
+
+    /// Read a uint that names one of `cases`, by position.
+    fn read_case<T: Copy>(&mut self, cases: &[T]) -> Result<T, DecodeError> {
+        let offset = self.offset;
+        let value = self.read_uint()?;
+        usize::try_from(value)
+            .ok()
+            .and_then(|i| cases.get(i).copied())
+            .ok_or(DecodeError::BadCase { offset, value })
+    }
+
+    fn read_vote_rule(&mut self) -> Result<VoteRule, DecodeError> {
+        Ok(VoteRule {
+            quorum_bps: self.read_uint()?,
+            threshold_bps: self.read_uint()?,
+            window: self.read_uint()?,
+            delay: self.read_uint()?,
+            grace: self.read_uint()?,
+        })
+    }
+
+    fn read_hash(&mut self) -> Result<[u8; 32], DecodeError> {
+        let mut hash = [0u8; 32];
+        hash.copy_from_slice(&self.read_byte_string_exact(32)?);
+        Ok(hash)
+    }
+
+    fn read_charter(&mut self) -> Result<Charter, DecodeError> {
+        Ok(Charter {
+            charter_hash: self.read_hash()?,
+            exit_address: self.read_eth_address()?,
+            charter_rule: self.read_vote_rule()?,
+            payout_rule: self.read_vote_rule()?,
+        })
+    }
+
+    fn read_effect(&mut self) -> Result<Effect, DecodeError> {
+        Ok(match self.read_case(&[0, 1, 2])? {
+            0 => Effect::Charter(self.read_charter()?),
+            1 => Effect::Officers {
+                registrar: self.read_uint()?,
+                steward: self.read_uint()?,
+            },
+            _ => Effect::Payout {
+                resource: self.read_uint()?,
+                recipient: self.read_uint()?,
+                amount: self.read_amount()?,
+            },
+        })
+    }
+
+    /// Read the fields of the room event with this tag, 25 to 30.
+    fn read_room_event(&mut self, tag: u64) -> Result<Event, DecodeError> {
+        let signer = self.read_uint()?;
+        let room = self.read_uint()?;
+        let first = self.read_uint()?;
+        let action = match tag {
+            25 => RoomAction::Open {
+                registrar: first,
+                steward: self.read_uint()?,
+                charter: self.read_charter()?,
+            },
+            26 => RoomAction::SetRole {
+                actor: first,
+                member: self.read_case(&[false, true])?,
+            },
+            27 => RoomAction::Propose {
+                proposal: first,
+                effect: self.read_effect()?,
+            },
+            28 => RoomAction::CastVote {
+                proposal: first,
+                choice: self.read_case(&[Choice::Approve, Choice::Reject, Choice::Abstain])?,
+            },
+            29 => RoomAction::CancelProposal { proposal: first },
+            _ => RoomAction::Enact {
+                proposal: first,
+                effect: self.read_effect()?,
+            },
+        };
+        Ok(Event::Room {
+            signer,
+            room,
+            action,
+        })
+    }
+}
+
+/// Decode a whole buffer with `read`, refusing trailing bytes.
+fn decode_all<T>(
+    bytes: &[u8],
+    read: impl FnOnce(&mut Cursor) -> Result<T, DecodeError>,
+) -> Result<T, DecodeError> {
+    let mut cursor = Cursor::new(bytes);
+    let value = read(&mut cursor)?;
+    match cursor.remaining() {
+        0 => Ok(value),
+        trailing => Err(DecodeError::TrailingBytes { trailing }),
+    }
+}
+
+/// Decode the kernel's bytes for a room.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_room(bytes: &[u8]) -> Result<Room, DecodeError> {
+    decode_all(bytes, |c| {
+        let registrar = c.read_uint()?;
+        let steward = c.read_uint()?;
+        let charter_hash = c.read_hash()?;
+        let exit_address = c.read_eth_address()?;
+        let members = c.read_uint()?;
+        Ok(Room {
+            registrar,
+            steward,
+            charter: Charter {
+                charter_hash,
+                exit_address,
+                charter_rule: c.read_vote_rule()?,
+                payout_rule: c.read_vote_rule()?,
+            },
+            members,
+        })
+    })
+}
+
+/// Decode the kernel's bytes for a proposal.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_proposal(bytes: &[u8]) -> Result<Proposal, DecodeError> {
+    decode_all(bytes, |c| {
+        Ok(Proposal {
+            effect: c.read_effect()?,
+            rule: c.read_vote_rule()?,
+            opened: c.read_uint()?,
+            electorate: c.read_uint()?,
+            approve: c.read_uint()?,
+            reject: c.read_uint()?,
+            abstain: c.read_uint()?,
+            outcome: c.read_case(&[Outcome::Pending, Outcome::Enacted, Outcome::Cancelled])?,
+        })
+    })
 }
 
 /// Decode an event from its CBE-encoded payload.
@@ -395,6 +549,7 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
             reserve_actor: cursor.read_uint()?,
             deposit_id: cursor.read_uint()?,
         },
+        25..=30 => cursor.read_room_event(tag)?,
         other => return Err(DecodeError::UnknownTag { tag: other }),
     };
     // Reject trailing bytes — the encoder is supposed to produce a
@@ -446,6 +601,109 @@ fn write_amount(out: &mut Vec<u8>, amount: Amount) {
 /// Encode an EthAddress into `out` (as a 20-byte byte string).
 fn write_eth_address(out: &mut Vec<u8>, addr: &EthAddress) {
     write_byte_string(out, addr);
+}
+
+fn write_vote_rule(out: &mut Vec<u8>, rule: &VoteRule) {
+    for n in [
+        rule.quorum_bps,
+        rule.threshold_bps,
+        rule.window,
+        rule.delay,
+        rule.grace,
+    ] {
+        write_uint(out, n);
+    }
+}
+
+fn write_charter(out: &mut Vec<u8>, charter: &Charter) {
+    write_byte_string(out, &charter.charter_hash);
+    write_eth_address(out, &charter.exit_address);
+    write_vote_rule(out, &charter.charter_rule);
+    write_vote_rule(out, &charter.payout_rule);
+}
+
+fn write_effect(out: &mut Vec<u8>, effect: &Effect) {
+    match effect {
+        Effect::Charter(charter) => {
+            write_uint(out, 0);
+            write_charter(out, charter);
+        }
+        Effect::Officers { registrar, steward } => {
+            write_uint(out, 1);
+            write_uint(out, *registrar);
+            write_uint(out, *steward);
+        }
+        Effect::Payout {
+            resource,
+            recipient,
+            amount,
+        } => {
+            write_uint(out, 2);
+            write_uint(out, *resource);
+            write_uint(out, *recipient);
+            write_amount(out, *amount);
+        }
+    }
+}
+
+fn write_room_action(out: &mut Vec<u8>, action: &RoomAction) {
+    match action {
+        RoomAction::Open {
+            registrar,
+            steward,
+            charter,
+        } => {
+            write_uint(out, *registrar);
+            write_uint(out, *steward);
+            write_charter(out, charter);
+        }
+        RoomAction::SetRole { actor, member } => {
+            write_uint(out, *actor);
+            write_uint(out, u64::from(*member));
+        }
+        RoomAction::Propose { proposal, effect } | RoomAction::Enact { proposal, effect } => {
+            write_uint(out, *proposal);
+            write_effect(out, effect);
+        }
+        RoomAction::CastVote { proposal, choice } => {
+            write_uint(out, *proposal);
+            write_uint(out, *choice as u64);
+        }
+        RoomAction::CancelProposal { proposal } => write_uint(out, *proposal),
+    }
+}
+
+/// The kernel's bytes for a room.  Inverse of [`decode_room`].
+#[must_use]
+pub fn encode_room(room: &Room) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_uint(&mut out, room.registrar);
+    write_uint(&mut out, room.steward);
+    write_byte_string(&mut out, &room.charter.charter_hash);
+    write_eth_address(&mut out, &room.charter.exit_address);
+    write_uint(&mut out, room.members);
+    write_vote_rule(&mut out, &room.charter.charter_rule);
+    write_vote_rule(&mut out, &room.charter.payout_rule);
+    out
+}
+
+/// The kernel's bytes for a proposal.  Inverse of [`decode_proposal`].
+#[must_use]
+pub fn encode_proposal(proposal: &Proposal) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_effect(&mut out, &proposal.effect);
+    write_vote_rule(&mut out, &proposal.rule);
+    for n in [
+        proposal.opened,
+        proposal.electorate,
+        proposal.approve,
+        proposal.reject,
+        proposal.abstain,
+        proposal.outcome as u64,
+    ] {
+        write_uint(&mut out, n);
+    }
+    out
 }
 
 /// Re-encode an event back to bytes.  Inverse of [`decode_event`].
@@ -604,6 +862,15 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
             write_amount(&mut out, *amount);
             write_uint(&mut out, *reserve_actor);
             write_uint(&mut out, *deposit_id);
+        }
+        Event::Room {
+            signer,
+            room,
+            action,
+        } => {
+            write_uint(&mut out, *signer);
+            write_uint(&mut out, *room);
+            write_room_action(&mut out, action);
         }
     }
     out

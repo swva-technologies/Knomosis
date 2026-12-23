@@ -173,6 +173,10 @@ def Event.encode : Event → Stream
       encodeAmount amount ++
       Encodable.encode (T := Nat) reserveActor.toNat ++
       Encodable.encode (T := Nat) depositId
+  | .room signer a =>
+      Encodable.encode (T := Nat) (a.tag - 1) ++
+      Encodable.encode (T := Nat) signer.toNat ++
+      RoomAction.encodeFields a
 
 /-! ## `Event.decode` (§8.9.2)
 
@@ -390,7 +394,12 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
         | .error e => .error e
       | .error e => .error e
     | .error e => .error e
-  | .ok (n, _) => .error (.invalidConstructorIndex n)
+  | .ok (n, s₁) =>
+    if 25 ≤ n ∧ n ≤ 30 then do
+      let (signer, s₂) ← Action.readUInt64Field s₁
+      let (a, s₃) ← RoomAction.decodeFields (n + 1) s₂
+      return (.room signer a, s₃)
+    else .error (.invalidConstructorIndex n)
 
 /-- `Encodable Event` — the symmetric CBE codec used by the
     event-subscription wire format. -/
@@ -432,6 +441,7 @@ theorem Event.tag_matches_encode_tag (e : Event) :
   | ammReservesReclaimed _ _ _ _        => exact ⟨_, rfl⟩
   | reserveSwapExecuted _ _ _ _ _ _     => exact ⟨_, rfl⟩
   | reserveSeeded _ _ _ _               => exact ⟨_, rfl⟩
+  | room _ _                            => exact ⟨_, rfl⟩
 
 end Encoding
 end LegalKernel

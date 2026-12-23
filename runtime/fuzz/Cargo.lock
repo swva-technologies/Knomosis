@@ -451,7 +451,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-amount"
-version = "0.14.21"
+version = "0.14.22"
 dependencies = [
  "crypto-bigint",
  "serde",
@@ -460,7 +460,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-cli-common"
-version = "0.14.21"
+version = "0.14.22"
 dependencies = [
  "thiserror",
  "tracing",
@@ -469,7 +469,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-event-subscribe"
-version = "0.14.21"
+version = "0.14.22"
 dependencies = [
  "knomosis-cli-common",
  "thiserror",
@@ -479,7 +479,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-faultproof-observer"
-version = "0.14.21"
+version = "0.14.22"
 dependencies = [
  "hex",
  "k256",
@@ -512,7 +512,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-gateway"
-version = "0.14.21"
+version = "0.14.22"
 dependencies = [
  "aws-lc-rs",
  "knomosis-amount",
@@ -533,7 +533,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-host"
-version = "0.14.21"
+version = "0.14.22"
 dependencies = [
  "knomosis-amount",
  "knomosis-cli-common",
@@ -547,11 +547,13 @@ dependencies = [
 
 [[package]]
 name = "knomosis-indexer"
-version = "0.14.21"
+version = "0.14.22"
 dependencies = [
+ "k256",
  "knomosis-amount",
  "knomosis-cli-common",
  "knomosis-storage",
+ "sha3",
  "thiserror",
  "tracing",
  "tracing-subscriber",
@@ -559,7 +561,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-kernel-process"
-version = "0.14.21"
+version = "0.14.22"
 dependencies = [
  "thiserror",
  "tracing",
@@ -567,7 +569,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-l1-ingest"
-version = "0.14.21"
+version = "0.14.22"
 dependencies = [
  "k256",
  "knomosis-amount",
@@ -583,7 +585,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-storage"
-version = "0.14.21"
+version = "0.14.22"
 dependencies = [
  "knomosis-amount",
  "rusqlite",

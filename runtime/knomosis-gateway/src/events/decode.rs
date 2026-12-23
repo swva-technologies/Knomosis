@@ -29,6 +29,7 @@ use serde_json::{json, Value};
 use knomosis_event_subscribe::event_type::EventClass;
 use knomosis_indexer::decoder::decode_event;
 use knomosis_indexer::event::Event;
+use knomosis_indexer::room::{Charter, Choice, Effect, RoomAction, VoteRule};
 
 use crate::submit::base64;
 
@@ -120,7 +121,7 @@ struct Rendered {
 }
 
 /// `0x`-hex encode a byte field (§6.2).
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write;
     let mut out = String::with_capacity(2 + bytes.len() * 2);
     out.push_str("0x");
@@ -131,7 +132,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// Render a decoded [`Event`] to its §6.2 payload + subject fields.
-#[allow(clippy::too_many_lines)] // a flat 23-arm render table; splitting hurts readability
+#[allow(clippy::too_many_lines)] // a flat render table; splitting hurts readability
 fn render_known(event: &Event) -> Rendered {
     match *event {
         Event::BalanceChanged {
@@ -334,6 +335,95 @@ fn render_known(event: &Event) -> Rendered {
                 "depositId": deposit_id.to_string(),
             }),
         },
+        Event::Room {
+            signer,
+            room,
+            ref action,
+        } => {
+            let mut payload = room_action(action);
+            payload["signer"] = signer.to_string().into();
+            payload["room"] = room.to_string().into();
+            Rendered {
+                actor: Some(signer.to_string()),
+                resource: None,
+                payload,
+            }
+        }
+    }
+}
+
+pub(crate) fn vote_rule(rule: &VoteRule) -> Value {
+    json!({
+        "quorumBps": rule.quorum_bps.to_string(),
+        "thresholdBps": rule.threshold_bps.to_string(),
+        "window": rule.window.to_string(),
+        "delay": rule.delay.to_string(),
+        "grace": rule.grace.to_string(),
+    })
+}
+
+pub(crate) fn charter(charter: &Charter) -> Value {
+    json!({
+        "charterHash": hex(&charter.charter_hash),
+        "exitAddress": hex(&charter.exit_address),
+        "charterRule": vote_rule(&charter.charter_rule),
+        "payoutRule": vote_rule(&charter.payout_rule),
+    })
+}
+
+pub(crate) fn effect(effect: &Effect) -> Value {
+    match effect {
+        Effect::Charter(to) => json!({ "kind": "charter", "charter": charter(to) }),
+        Effect::Officers { registrar, steward } => json!({
+            "kind": "officers",
+            "registrar": registrar.to_string(),
+            "steward": steward.to_string(),
+        }),
+        Effect::Payout {
+            resource,
+            recipient,
+            amount,
+        } => json!({
+            "kind": "payout",
+            "resource": resource.to_string(),
+            "recipient": recipient.to_string(),
+            "amount": amount.to_string(),
+        }),
+    }
+}
+
+/// A room action's own payload fields.
+fn room_action(action: &RoomAction) -> Value {
+    match action {
+        RoomAction::Open {
+            registrar,
+            steward,
+            charter: to,
+        } => json!({
+            "registrar": registrar.to_string(),
+            "steward": steward.to_string(),
+            "charter": charter(to),
+        }),
+        RoomAction::SetRole { actor, member } => {
+            json!({ "actor": actor.to_string(), "member": member })
+        }
+        RoomAction::Propose {
+            proposal,
+            effect: does,
+        }
+        | RoomAction::Enact {
+            proposal,
+            effect: does,
+        } => json!({ "proposal": proposal.to_string(), "effect": effect(does) }),
+        RoomAction::CastVote { proposal, choice } => json!({
+            "proposal": proposal.to_string(),
+            "choice": match choice {
+                Choice::Approve => "approve",
+                Choice::Reject => "reject",
+                Choice::Abstain => "abstain",
+            },
+        }),
+        RoomAction::CancelProposal { proposal } => json!({ "proposal": proposal.to_string() }),
     }
 }
 
@@ -344,6 +434,7 @@ mod tests {
     use knomosis_event_subscribe::event_type::ALL_EVENT_TYPES;
     use knomosis_indexer::decoder::encode_event;
     use knomosis_indexer::event::Event;
+    use knomosis_indexer::room::{Charter, Choice, Effect, RoomAction, VoteRule};
     use serde_json::{json, Value};
 
     /// Encode an `Event`, render the bytes, and return the JSON value.
@@ -539,13 +630,43 @@ mod tests {
                 Some("0"),
                 json!({"resource":"0","amount":"5","reserveActor":"3","depositId":"42"}),
             ),
+            (
+                Some("7"),
+                None,
+                json!({"signer":"7","room":"1","registrar":"5","steward":"6","charter":{"charterHash":"0x0707070707070707070707070707070707070707070707070707070707070707","exitAddress":"0x0101010101010101010101010101010101010101","charterRule":{"quorumBps":"2500","thresholdBps":"5000","window":"9","delay":"3","grace":"6"},"payoutRule":{"quorumBps":"2500","thresholdBps":"5000","window":"9","delay":"3","grace":"6"}}}),
+            ),
+            (
+                Some("7"),
+                None,
+                json!({"signer":"7","room":"1","actor":"8","member":true}),
+            ),
+            (
+                Some("7"),
+                None,
+                json!({"signer":"7","room":"1","proposal":"0","effect":{"kind":"charter","charter":{"charterHash":"0x0707070707070707070707070707070707070707070707070707070707070707","exitAddress":"0x0101010101010101010101010101010101010101","charterRule":{"quorumBps":"2500","thresholdBps":"5000","window":"9","delay":"3","grace":"6"},"payoutRule":{"quorumBps":"2500","thresholdBps":"5000","window":"9","delay":"3","grace":"6"}}}}),
+            ),
+            (
+                Some("7"),
+                None,
+                json!({"signer":"7","room":"1","proposal":"0","choice":"reject"}),
+            ),
+            (
+                Some("7"),
+                None,
+                json!({"signer":"7","room":"1","proposal":"0"}),
+            ),
+            (
+                Some("7"),
+                None,
+                json!({"signer":"7","room":"1","proposal":"0","effect":{"kind":"payout","resource":"1","recipient":"9","amount":"40"}}),
+            ),
         ]
     }
 
     #[test]
     fn unknown_tag_is_forwarded_as_base64_raw() {
         // A well-formed 9-byte CBE uint head (the 0x00 marker byte + an
-        // 8-byte little-endian tag) carrying a future tag (99 ≥ 25)
+        // 8-byte little-endian tag) carrying a future tag
         // classifies Unknown → forwarded verbatim, never rejected.
         let mut payload = vec![0x00];
         payload.extend_from_slice(&99u64.to_le_bytes());
@@ -666,5 +787,59 @@ mod tests {
                 deposit_id: 42,
             },
         ]
+        .into_iter()
+        .chain(sample_room_events())
+        .collect()
+    }
+
+    /// One event of each room kind.
+    fn sample_room_events() -> impl Iterator<Item = Event> {
+        let rule = VoteRule {
+            quorum_bps: 2500,
+            threshold_bps: 5000,
+            window: 9,
+            delay: 3,
+            grace: 6,
+        };
+        let charter = Charter {
+            charter_hash: [7; 32],
+            exit_address: [1; 20],
+            charter_rule: rule,
+            payout_rule: rule,
+        };
+        [
+            RoomAction::Open {
+                registrar: 5,
+                steward: 6,
+                charter,
+            },
+            RoomAction::SetRole {
+                actor: 8,
+                member: true,
+            },
+            RoomAction::Propose {
+                proposal: 0,
+                effect: Effect::Charter(charter),
+            },
+            RoomAction::CastVote {
+                proposal: 0,
+                choice: Choice::Reject,
+            },
+            RoomAction::CancelProposal { proposal: 0 },
+            RoomAction::Enact {
+                proposal: 0,
+                effect: Effect::Payout {
+                    resource: 1,
+                    recipient: 9,
+                    amount: Amount::from_u64(40),
+                },
+            },
+        ]
+        .into_iter()
+        .map(|action| Event::Room {
+            signer: 7,
+            room: 1,
+            action,
+        })
     }
 }

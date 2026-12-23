@@ -114,6 +114,7 @@ import LegalKernel.Test.Runtime.LoopHappyPath
 import LegalKernel.Test.Runtime.Step
 import LegalKernel.Test.Runtime.Reachable
 import LegalKernel.Test.Runtime.ReplayProtection
+import LegalKernel.Test.Runtime.GovernanceReachable
 import LegalKernel.Test.Runtime.ExtTransition
 import LegalKernel.Test.Runtime.WidthGate
 import LegalKernel.Test.Runtime.CanonicalReachable
@@ -160,11 +161,14 @@ import LegalKernel.Test.Bridge.CrossCheck.SigningInput
 import LegalKernel.Test.Bridge.CrossCheck.BlobSlots
 import LegalKernel.Test.Bridge.CrossCheck.AmmMath
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
+import LegalKernel.Test.Bridge.CrossCheck.RoomRecords
 import LegalKernel.Test.Bridge.CrossCheck.WithdrawalProof
 import LegalKernel.Test.Bridge.CrossCheck.MigrationAttestation
 import LegalKernel.Test.Bridge.CrossCheck.Goldens
 -- Workstream H — fault-proof migration test suites.
 import LegalKernel.Test.FaultProof.Cell
+import LegalKernel.Test.Governance.Laws
+import LegalKernel.Test.Governance.State
 import LegalKernel.Test.FaultProof.Smt
 import LegalKernel.Test.FaultProof.StateRoot
 import LegalKernel.Test.FaultProof.StateCells
@@ -312,6 +316,7 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "runtime-step"      Runtime.StepTests.tests)
   failed := failed + (← runAll "runtime-reachable" Runtime.ReachableTests.tests)
   failed := failed + (← runAll "runtime-replay-protection" Runtime.ReplayProtectionTests.tests)
+  failed := failed + (← runAll "runtime-governance-reachable" Runtime.GovernanceReachable.tests)
   failed := failed + (← runAll "runtime-ext-transition" Runtime.ExtTransitionTests.tests)
   failed := failed + (← runAll "runtime-width-gate" Runtime.WidthGateTests.tests)
   failed := failed + (← runAll "runtime-canonical-reachable" Runtime.CanonicalReachableTests.tests)
@@ -398,6 +403,8 @@ def runSuites : IO UInt32 := do
                                     Bridge.CrossCheck.AmmMathCrossCheck.tests)
   failed := failed + (← runAll "crosscheck-event-cbe"
                                     Bridge.CrossCheck.EventCbe.tests)
+  failed := failed + (← runAll "crosscheck-room-records"
+                                    Bridge.CrossCheck.RoomRecords.tests)
   failed := failed + (← runAll "crosscheck-withdrawal-proof"
                                     Bridge.CrossCheck.WithdrawalProof.tests)
   failed := failed + (← runAll "crosscheck-migration-attestation"
@@ -407,6 +414,10 @@ def runSuites : IO UInt32 := do
   -- Workstream H — fault-proof migration suites.
   failed := failed + (← runAll "faultproof-cell"
                                     LegalKernel.Test.FaultProof.Cell.tests)
+  failed := failed + (← runAll "governance-laws"
+                                    LegalKernel.Test.Governance.Laws.tests)
+  failed := failed + (← runAll "governance-state"
+                                    LegalKernel.Test.Governance.State.tests)
   failed := failed + (← runAll "faultproof-smt"
                                     LegalKernel.Test.FaultProof.Smt.tests)
   failed := failed + (← runAll "faultproof-state-root"

@@ -50,7 +50,7 @@ fn every_short_form_is_leans() {
     kinds.dedup();
     assert_eq!(
         kinds,
-        [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15, 16, 19, 20, 24, 25]
+        [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15, 16, 19, 20, 24, 25, 26, 27, 28, 29, 30, 31]
     );
     for (i, row) in corpus.rows.iter().enumerate() {
         let posted = post_signed_action(&bytes(&row.signed_action_hex)).expect("short form");

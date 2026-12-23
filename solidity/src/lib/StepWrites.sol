@@ -5,7 +5,9 @@
 pragma solidity 0.8.36;
 
 import {AmmMath} from "./AmmMath.sol";
+import {CBEDecode} from "./CBEDecode.sol";
 import {CBEEncode} from "./CBEEncode.sol";
+import {RoomFields} from "./RoomFields.sol";
 import {SmtMultiVerifier} from "./SmtMultiVerifier.sol";
 
 /// @title StepWrites
@@ -616,8 +618,11 @@ library StepWrites {
     ///         them — mirrors `FaultProof.FaultProofAdjudicable`.
     error ActionNotAdjudicable(uint8 actionKind);
 
-    /// @dev    One bit per kind at or below 25 that has no derivable
-    ///         write set: the bulk pair 6 and 7, and the retired kinds
+    /// @notice The highest frozen `Action` dispatcher index.
+    uint8 internal constant MAX_ACTION_KIND = 31;
+
+    /// @dev    One bit per kind up to `MAX_ACTION_KIND` that has no
+    ///         derivable write set: the bulk pair 6 and 7, and the retired kinds
     ///         8 to 11, 17, 18 and 21 to 23.
     uint256 private constant RETIRED_OR_BULK_KINDS = 0xE60FC0;
 
@@ -635,7 +640,7 @@ library StepWrites {
     ///         to 11, 17, 18 and 21 to 23, permanent holes the L2
     ///         decoder refuses), and on unknown kinds.
     function isAdjudicable(uint8 actionKind) internal pure returns (bool) {
-        return actionKind <= 25 && (RETIRED_OR_BULK_KINDS >> actionKind) & 1 == 0;
+        return actionKind <= MAX_ACTION_KIND && (RETIRED_OR_BULK_KINDS >> actionKind) & 1 == 0;
     }
 
     /// @notice The action fields are shorter than the variant's layout.
@@ -785,6 +790,8 @@ library StepWrites {
             out[2] = Cell({kind: 0, keyA: toResource, keyB: reserveActor});
             out[3] = Cell({kind: 0, keyA: toResource, keyB: user});
             _appendUniform(out, 4, signer);
+        } else if (actionKind >= 26 && actionKind <= 31) {
+            out = _roomWrites(actionKind, fields, signer);
         } else {
             // freezeResource writes nothing but the uniform pair.  The
             // bulk pair, the retired kinds and unknown kinds are
@@ -810,7 +817,10 @@ library StepWrites {
         returns (Cell[] memory out)
     {
         bool swapPool = actionKind == 24 || actionKind == 25;
-        out = new Cell[](swapPool || actionKind == 20 ? 4 : 3);
+        out = new Cell[](
+            actionKind == 28 ? 5
+                : swapPool || actionKind == 20 || actionKind == 29 || actionKind == 30 ? 4 : 3
+        );
         out[0] = Cell({kind: 14, keyA: 0, keyB: 0});
         out[1] = Cell({kind: 2, keyA: signer, keyB: 0});
         out[2] = Cell({kind: 3, keyA: signer, keyB: 0});
@@ -819,7 +829,91 @@ library StepWrites {
         } else if (actionKind == 20) {
             _need(actionKind, fields, 16);
             out[3] = Cell({kind: 3, keyA: _fieldUint64(fields, 0), keyB: 0});
+        } else if (actionKind >= 28 && actionKind <= 30) {
+            // propose reads the room and the signer's role; a vote the
+            // role; a cancellation the room.
+            (uint64 room,) = CBEDecode.readUint(fields, 0);
+            if (actionKind != 30) out[3] = Cell({kind: 16, keyA: room, keyB: signer});
+            if (actionKind != 29) out[out.length - 1] = Cell({kind: 15, keyA: room, keyB: 0});
         }
+    }
+
+    /// @dev What a room action writes.  Mirrors
+    ///      `FaultProof.RoomAction.writeCells`: rooms are kind 15, roles
+    ///      16, proposals 17 and votes 18.  Its fields are the ledger's own
+    ///      encoding, not packed.
+    function _roomWrites(uint8 actionKind, bytes calldata fields, uint64 signer)
+        private
+        pure
+        returns (Cell[] memory out)
+    {
+        (uint64 room, uint256 offset) = CBEDecode.readUint(fields, 0);
+        Cell memory roomCell = Cell({kind: 15, keyA: room, keyB: 0});
+        if (actionKind == 26) {                         // openRoom
+            out = new Cell[](3);
+            out[0] = roomCell;
+            _appendUniform(out, 1, signer);
+            return out;
+        }
+        // The account, or the proposal's number.
+        (uint64 second,) = CBEDecode.readUint(fields, offset);
+        if (actionKind == 27) {                         // setRole
+            out = new Cell[](4);
+            out[0] = roomCell;
+            out[1] = Cell({kind: 16, keyA: room, keyB: second});
+            _appendUniform(out, 2, signer);
+            return out;
+        }
+        uint256 number = uint256(room) << 64 | second;
+        Cell memory proposal = Cell({kind: 17, keyA: number, keyB: 0});
+        if (actionKind == 28 || actionKind == 30) {     // propose, cancelProposal
+            out = new Cell[](3);
+            out[0] = proposal;
+            _appendUniform(out, 1, signer);
+        } else if (actionKind == 29) {                  // castVote
+            out = new Cell[](4);
+            out[0] = proposal;
+            out[1] = Cell({kind: 18, keyA: number, keyB: signer});
+            _appendUniform(out, 2, signer);
+        } else if (isPayout(actionKind, fields)) {      // enact: a payment
+            (uint64 r, uint64 recipient,) = payout(fields);
+            out = new Cell[](5);
+            out[0] = Cell({kind: 0, keyA: r, keyB: RoomFields.treasuryOf(room)});
+            out[1] = Cell({kind: 0, keyA: r, keyB: recipient});
+            out[2] = proposal;
+            _appendUniform(out, 3, signer);
+        } else {                                        // enact: the room itself
+            out = new Cell[](4);
+            out[0] = roomCell;
+            out[1] = proposal;
+            _appendUniform(out, 2, signer);
+        }
+    }
+
+    /// @notice Whether an action enacts a payment from a treasury.
+    /// @param  actionKind the action's kind.
+    /// @param  fields its fields.
+    /// @return whether it does.
+    function isPayout(uint8 actionKind, bytes calldata fields) internal pure returns (bool) {
+        if (actionKind != 31) return false;
+        (uint64 effect,) = CBEDecode.readUint(fields, RoomFields.EFFECT_AT);
+        return effect == RoomFields.PAYOUT;
+    }
+
+    /// @notice The payment an action enacts.
+    /// @param  fields the fields of an action `isPayout` accepts.
+    /// @return resource the resource paid.
+    /// @return recipient the account paid.
+    /// @return amount how much.
+    function payout(bytes calldata fields)
+        internal
+        pure
+        returns (uint64 resource, uint64 recipient, uint256 amount)
+    {
+        uint256 offset = RoomFields.EFFECT_AT + CBE_UINT_LEN;
+        (resource, offset) = CBEDecode.readUint(fields, offset);
+        (recipient, offset) = CBEDecode.readUint(fields, offset);
+        (amount,) = CBEDecode.readAmount(fields, offset);
     }
 
     /// @dev Length guard, extracted so each arm reads as one line.
@@ -852,32 +946,31 @@ library StepWrites {
     ///         while producing different leaves, and the fold would
     ///         reach a root the sequencer never published.
     ///
-    /// @param  cellKind the cell-kind discriminator (0..14).
+    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7 and 8).
     /// @return the canonical absent bytes for that kind.
     function canonicalAbsentValue(uint8 cellKind)
         internal
         pure
         returns (bytes memory)
     {
-        // Balances and the four bridge amount scalars ride the amount
+        // Balances and the two bridge amount scalars ride the amount
         // head; nonces, the withdrawal counter, the 0/1 flags, budgets
         // and the action cost ride the uint head.
-        if (cellKind == 0 || cellKind == 7 || cellKind == 8
-            || cellKind == 10 || cellKind == 11) {
+        if (cellKind == 0 || cellKind == 10 || cellKind == 11) {
             return CBEEncode.amountValue(0);
         }
         if (cellKind == 1 || cellKind == 6 || cellKind == 9
             || (cellKind >= 12 && cellKind <= 14)) {
             return CBEEncode.uintValue(0);
         }
-        // Registry, local policy and the two bridge records read as
-        // genuinely EMPTY when absent — which is why their present
+        // Registry, local policy, the two bridge records and the four
+        // governance records read as genuinely EMPTY when absent — which is why their present
         // values go through the byte-string encoder, whose 9-byte head
         // is there even for a zero-length payload.  Without that a
         // registration with the empty key would be indistinguishable
         // from an absent one, and registration is an admissibility
         // gate.
-        if (cellKind == 2 || cellKind == 3 || cellKind == 4 || cellKind == 5) {
+        if ((cellKind >= 2 && cellKind <= 5) || (cellKind >= 15 && cellKind <= 18)) {
             return "";
         }
         revert ActionNotAdjudicable(cellKind);
@@ -904,7 +997,7 @@ library StepWrites {
     ///         rather than packed because Lean's deposit and withdrawal
     ///         ids are unbounded naturals.
     ///
-    /// @param  cellKind the cell-kind discriminator (0..14).
+    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7 and 8).
     /// @param  keyA     resource / actor / deposit id / withdrawal id;
     ///                  0 for the singletons.
     /// @param  keyB     the actor of a balance cell; 0 otherwise.

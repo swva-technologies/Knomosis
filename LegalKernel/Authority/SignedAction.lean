@@ -414,7 +414,7 @@ def applyActionToRegistry (kr : KeyRegistry) : Action → KeyRegistry
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
   | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
   | .depositWithFee .. | .topUpActionBudget .. | .reclaimAmmReserves ..
-  | .reserveSwap .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
+  | .reserveSwap .. | .room .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
 
 /-! ## Authority-layer local-policy update (Workstream LP / LP.5)
 
@@ -451,7 +451,7 @@ def applyActionToLocalPolicies
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
   | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
   | .depositWithFee .. | .topUpActionBudget .. | .reclaimAmmReserves ..
-  | .reserveSwap .. | .replaceKey .. | .registerIdentity .. => lp
+  | .reserveSwap .. | .room .. | .replaceKey .. | .registerIdentity .. => lp
 
 /-! ## apply_admissible (§8.2 / WU 3.7)
 
@@ -674,6 +674,7 @@ theorem non_registry_mutating_preserves_registry
   | topUpActionBudget _ _     => rfl
   | reclaimAmmReserves _ _ _ _    => rfl
   | reserveSwap _ _ _ _ _ _       => rfl
+  | room _                        => rfl
   -- Workstream-LX (LX.19): codegen-managed Lex
   -- `non_registry_mutating_preserves_registry` proof arms land
   -- between the fence markers below.  Each Lex law that compiles
@@ -888,6 +889,7 @@ theorem non_meta_preserves_localPolicies
   | topUpActionBudget _ _     => rfl
   | reclaimAmmReserves _ _ _ _    => rfl
   | reserveSwap _ _ _ _ _ _       => rfl
+  | room _                        => rfl
 
 /-- LP.5: a different actor's `localPolicies` entry is unchanged by
     `apply_admissible` regardless of the action.  The local-policy
@@ -927,6 +929,7 @@ theorem localPolicies_other_actor_untouched
   | topUpActionBudget _ _     => rfl
   | reclaimAmmReserves _ _ _ _    => rfl
   | reserveSwap _ _ _ _ _ _       => rfl
+  | room _                        => rfl
 
 /-- LP.5: field-projection: the post-application `localPolicies`
     equals the result of `applyActionToLocalPolicies` applied to

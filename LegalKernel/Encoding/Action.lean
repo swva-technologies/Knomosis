@@ -70,6 +70,7 @@ here produce wrong serialisations, but cannot violate any kernel
 invariant.
 -/
 
+import LegalKernel.Encoding.Governance
 import LegalKernel.Authority.Action
 import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Encoding.Encodable
@@ -139,6 +140,7 @@ def Action.fieldsBounded : Action → Prop
       fromResource.toNat < 256 ^ 8 ∧ toResource.toNat < 256 ^ 8 ∧
       user.toNat < 256 ^ 8 ∧ amountIn < 256 ^ 32 ∧ minAmountOut < 256 ^ 32 ∧
       reserveActor.toNat < 256 ^ 8
+  | .room a => RoomAction.fieldsBounded a
   -- Workstream-LX (LX.18): codegen-managed Lex `fieldsBounded`
   -- arms land between the fence markers below.  Empty in M1
   -- (the example law has no new constructor).  M2 populates the
@@ -252,6 +254,7 @@ def Action.encode : Action → Stream
       encodeAmount amountIn ++
       encodeAmount minAmountOut ++
       Encodable.encode (T := Nat) reserveActor.toNat
+  | .room a => Encodable.encode (T := Nat) a.tag ++ RoomAction.encodeFields a
   -- Workstream-LX (LX.18): codegen-managed Lex `encode` arms land
   -- between the fence markers below.  Empty in M1.
   -- BEGIN LEX-GENERATED (do not edit by hand)
@@ -500,7 +503,10 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
   -- tags ≥ 19.  Workstream GP (v1.0) reserves indices 19 and 20.
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
-  | .ok (other, _) => .error (.invalidConstructorIndex other)
+  | .ok (kind, s₁) =>
+    match RoomAction.decodeFields kind s₁ with
+    | .ok (a, s₂) => .ok (.room a, s₂)
+    | .error e => .error e
   | .error e => .error e
 
 instance instEncodableAction : Encodable Action where
@@ -869,6 +875,12 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     rw [readAmountField_roundtrip minAmountOut _ h5]
     dsimp only
     rw [readUInt64Field_roundtrip reserveActor rest]
+  | room a =>
+    show Action.decode (Action.encode (.room a) ++ rest) = .ok (_, rest)
+    have h_fields := roomAction_roundtrip a rest h
+    unfold Action.encode Action.decode
+    rw [List.append_assoc, nat_roundtrip a.tag _ (by cases a <;> exact of_decide_eq_true rfl)]
+    cases a <;> simp only [Governance.RoomAction.tag] at h_fields ⊢ <;> rw [h_fields]
 
 /-- Empty-suffix round-trip for `Action`. -/
 theorem action_roundtrip_empty (a : Action) (h : Action.fieldsBounded a) :
@@ -937,6 +949,7 @@ theorem Action.tag_matches_encode_tag (a : Action) :
   | topUpActionBudget _ _     => exact ⟨_, rfl⟩
   | reclaimAmmReserves _ _ _ _    => exact ⟨_, rfl⟩
   | reserveSwap _ _ _ _ _ _       => exact ⟨_, rfl⟩
+  | room _                        => exact ⟨_, rfl⟩
 
 /-! ## Spot-check `example`s (compile-time-only test vectors) -/
 

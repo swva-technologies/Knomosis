@@ -49,6 +49,8 @@ solidity/
 │       ├── KnomosisEip712.sol   — EIP-712 domain + struct-hash helpers
 │       ├── LogChain.sol         — batched-submission hash chain (SB)
 │       ├── PolicyTableDecode.sol — policy-table decoder (deploy checks)
+│       ├── RoomFields.sol       — room action and cell encodings (mirrors Lean Encoding/Governance)
+│       ├── RoomSteps.sol        — the six room laws (mirrors Lean Governance/Action)
 │       ├── Secp256k1.sol        — SEC1 pubkey decompression → address (F-A)
 │       ├── SignInput.sol        — recomputes the L2 signing digest on L1 (F-A)
 │       ├── SmtMultiVerifier.sol — state-tree multiproof verifier

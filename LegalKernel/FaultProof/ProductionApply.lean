@@ -31,7 +31,7 @@ the two agree wherever the guarded form is defined.
 Both legs are covered.  The bridge leg is `productionApply`.  The
 budget leg, the credit and the charge of `Authority.nextBudgets`, is
 `productionApplyBudget`, split from the
-admission predicate `budgetGateAdmits` because the guarded
+admission predicate `stepGatesAdmit` because the guarded
 entry point returns `Option ExtendedState` and a step VM needs the
 computation, not the gate: by the time a bisection game reaches a
 single step, admission already happened on L2 and the dispute is
@@ -51,6 +51,7 @@ namespace LegalKernel
 namespace FaultProof
 
 open LegalKernel.Authority
+open LegalKernel.Governance
 open LegalKernel.Bridge
 
 /-! ## The kernel/authority leg -/
@@ -107,32 +108,36 @@ theorem apply_bridge_admissible_with_eq_productionApply
 /-! ## The budget leg
 
 `apply_bridge_admissible_with_budget` is the entry point the runtime
-calls.  On top of the bridge-aware advance it stores the new budgets,
-and it returns `Option ExtendedState` because the gates can refuse.
+calls.  On top of the bridge-aware advance it stores the new budgets
+and rooms, and it returns `Option ExtendedState` because the gates can refuse.
 `productionApplyBudget` is what it computes when it admits and
-`budgetGateAdmits` is whether it does;
+`stepGatesAdmit` is whether it does;
 `apply_bridge_admissible_with_budget_eq` composes the two back.  The
 step VM needs the computation, not the gate: by the time the bisection
 game reaches a single step, admission already happened on L2 and the
 dispute is over what the state became. -/
 
-/-- Whether the width gate and the top-up gate pass and the signer can
-    pay. -/
-def budgetGateAdmits (es : ExtendedState) (st : SignedAction) : Bool :=
+/-- Whether the width gate and the top-up gate pass, the signer can pay
+    and the rooms agree. -/
+def stepGatesAdmit (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) : Bool :=
   widthGate st.action es && topUpGate st.action st.signer es &&
-    (nextBudgets es.actionCost st.action st.signer es.budgets).isSome
+    (nextBudgets es.actionCost st.action st.signer es.budgets).isSome &&
+    (nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance).isSome
 
 /-- What the runtime's budget-aware entry point computes when it
-    admits: the bridge-aware advance and the new budgets.  Where the
-    signer cannot pay, the budgets stay as they were. -/
+    admits: the bridge-aware advance, the new budgets and the new rooms.
+    Where the signer cannot pay, the budgets stay as they were; where the
+    rooms refuse, so do they. -/
 def productionApplyBudget (es : ExtendedState) (st : SignedAction)
     (l2LogIndex : Nat) : ExtendedState :=
   { productionApply es st l2LogIndex with
-      budgets := (nextBudgets es.actionCost st.action st.signer es.budgets).getD es.budgets }
+      budgets := (nextBudgets es.actionCost st.action st.signer es.budgets).getD es.budgets
+      governance := (nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance).getD
+        es.governance }
 
 /-- **The budget-aware core is faithful.**  Wherever the guarded
     entry point admits, it returns exactly `productionApplyBudget`;
-    wherever it refuses, `budgetGateAdmits` is false.
+    wherever it refuses, `stepGatesAdmit` is false.
 
     This is the shape the step VM needs: one total function for the
     computation, one decidable predicate for the gate, and a proof
@@ -144,13 +149,14 @@ theorem apply_bridge_admissible_with_budget_eq
     (st : SignedAction) (l2LogIndex : Nat)
     (h : BridgeAdmissibleWith verify P d es st) :
     apply_bridge_admissible_with_budget verify P d es st l2LogIndex h =
-      (if budgetGateAdmits es st then
+      (if stepGatesAdmit es st l2LogIndex then
          some (productionApplyBudget es st l2LogIndex)
        else none) := by
-  unfold apply_bridge_admissible_with_budget budgetGateAdmits productionApplyBudget
+  unfold apply_bridge_admissible_with_budget stepGatesAdmit productionApplyBudget
   rw [apply_bridge_admissible_with_eq_productionApply]
   cases widthGate st.action es && topUpGate st.action st.signer es <;>
-    cases nextBudgets es.actionCost st.action st.signer es.budgets <;> rfl
+    cases nextBudgets es.actionCost st.action st.signer es.budgets <;>
+    cases nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance <;> rfl
 
 /-- The bridge sub-state after one production advance: the bridge leg's
     effect, which the budget leg leaves alone. -/
@@ -182,12 +188,12 @@ theorem stepFunction_of_width {es : ExtendedState} {st : SignedAction} {idx : Na
     stepFunction es st idx = es :=
   if_neg (by simp [h])
 
-/-- The budget gates open with the width gate. -/
-theorem widthGate_of_budgetGateAdmits {es : ExtendedState} {st : SignedAction}
-    (h : budgetGateAdmits es st = true) :
+/-- The step's gates open with the width gate. -/
+theorem widthGate_of_stepGatesAdmit {es : ExtendedState} {st : SignedAction}
+    {idx : Nat} (h : stepGatesAdmit es st idx = true) :
     widthGate st.action es = true := by
-  simp only [budgetGateAdmits, Bool.and_eq_true] at h
-  exact h.1.1
+  simp only [stepGatesAdmit, Bool.and_eq_true] at h
+  exact h.1.1.1
 
 /-- `stepFunction` along the log entries from index `idx`, checking
     nothing: the fault proof judges logs whose admissibility is the

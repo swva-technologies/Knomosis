@@ -288,7 +288,6 @@ LegalKernel.Encoding.bool_encode_injective
 LegalKernel.Encoding.bool_roundtrip_empty
 LegalKernel.Encoding.boundedNat_encode_injective
 LegalKernel.Encoding.boundedNat_roundtrip
-LegalKernel.Encoding.cborAmountHeadEncode_length
 LegalKernel.Encoding.cborHeadEncode_injective
 LegalKernel.Encoding.cborHeadRoundtrip
 LegalKernel.Encoding.depositId_encode_injective

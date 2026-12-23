@@ -76,6 +76,7 @@ Genesis Plan wins until amended.
   - [8.8 Canonical Encoding](#88-canonical-encoding)
   - [8.9 Event Log and Observability](#89-event-log-and-observability)
   - [8.10 Capabilities (Alternative Authority Model)](#810-capabilities-alternative-authority-model)
+  - [8.11 Governed Rooms](#811-governed-rooms)
 - [9. Verification Methodology](#9-verification-methodology)
 - [10. Threat Model](#10-threat-model)
 - [11. Performance Considerations](#11-performance-considerations)
@@ -2305,6 +2306,37 @@ The plan's Phase 3 builds the ACL model. The capability model is
 deferred to Phase 7 as one of the advanced capabilities; it can be
 added without modifying the kernel TCB because it lives at the
 authority boundary.
+
+### 8.11 Governed Rooms
+
+`ExtendedState.governance` holds rooms, member roles, proposals and
+votes.  Six laws (`Action` 26 to 31) act on it.  A proposal states its
+effect when it is opened, copies the number of members and the voting
+rule in force, and is enacted at most once, by anyone, after its window
+and delay have passed and its counters meet the quorum and the
+threshold.  Tallies are counters, so every law writes a number of cells
+its action fixes and every governance step can be disputed.  A room's
+treasury is an account no key can ever be written for, and `enact` is
+the only law that debits it.  Time is the turn of the step's log
+position.
+
+The state is `LegalKernel/Governance/State.lean`, the six laws are
+`RoomAction.apply` in `LegalKernel/Governance/Action.lean`, and the
+encoding is `LegalKernel/Encoding/Governance.lean`.  `nextGovernance`
+runs the law beside the budget charge, in the runtime and in the dispute
+verifier alike, and refuses any other action that would take money from a
+treasury or write its key.  Each entry is a cell of the
+state root (kinds 15 to 18), and an empty component has none, so a
+deployment without rooms has the root it had before.
+
+Four theorems hold along every run of the runtime
+(`LegalKernel/Runtime/GovernanceReachable.lean`): no vote is logged
+twice, a tally is the votes logged, an enacted proposal met its quorum
+and threshold, and a treasury falls only by payouts that were enacted,
+each once.  A fifth, `treasury_keyless`, says no run writes a treasury's
+key.  Who belongs on the member list is the registrar's word
+(`docs/TRUST_MODEL.md`).  The full design is
+`docs/planning/governance_laws_design.md`.
 
 ---
 
@@ -5426,8 +5458,10 @@ Action.topUpActionBudget    := 20 -- Workstream GP (buy budget, §15E.4)
 -- excised L1-AMM ammSwap mirror); never reuse.
 Action.reclaimAmmReserves   := 24 -- Workstream GP (GP.11.10 reserve reclamation)
 Action.reserveSwap          := 25 -- Workstream SB (user-signed L2 AMM swap)
+-- 26 to 31: openRoom, setRole, propose, castVote, cancelProposal, enact
+-- (§8.11; one Lean constructor, `Action.room`).
 
--- Event constructors (frozen indices 0..24)
+-- Event constructors (frozen indices 0..30)
 Event.balanceChanged       := 0
 Event.nonceAdvanced        := 1
 Event.identityRegistered   := 2
@@ -5450,6 +5484,8 @@ Event.budgetConsumed             := 20 -- Workstream GP (GP.6.4 per-action debit
 Event.ammReservesReclaimed       := 22 -- Workstream GP (GP.11.10 reclamation)
 Event.reserveSwapExecuted        := 23 -- Workstream SB (user L2 swap)
 Event.reserveSeeded              := 24 -- Workstream SB (deposit seed leg)
+-- 25 to 30: roomOpened, roleSet, proposalOpened, voteCast,
+-- proposalCancelled, proposalEnacted (§8.11; one Lean constructor, `room`).
 ```
 
 Per-constructor field shapes are recorded in `docs/abi.md`
@@ -5654,8 +5690,7 @@ See `docs/abi.md` §13.3 for the frozen claim-variant indices and
 ### 15D.7 EIP-712 signing surface
 
 What a user signs to act on the ledger is the typed data of §8.8.5.
-`SignInput.sol` rebuilds its digest from the packed fields a batch
-commits, and the fault proof's last step recovers the signer from it.
+`SignInput.sol` rebuilds its digest from the fields a batch commits, and the fault proof's last step recovers the signer from it.
 
 `LegalKernel/Bridge/Eip712.lean` holds the domain of the messages that
 live on L1: state-root attestations, dispute verdicts and migration
@@ -5760,6 +5795,8 @@ this document; cross-reference for completeness):
   * `SmtMultiVerifier.sol` — state-tree multiproof verifier.
   * `CREATE3.sol` — proxy-factory deploy for cyclic references.
   * `StepWrites.sol` — cell keys, leaves and write sets.
+  * `RoomFields.sol`, `RoomSteps.sol` — the room records' encodings and
+    the six room laws (§8.11).
 
 #### 15D.8.1 Cross-contract reference shape
 

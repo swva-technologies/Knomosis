@@ -1,0 +1,275 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+//  Knomosis  - A Societal Kernel
+//  Copyright (C) 2026  Adam Hall
+pragma solidity 0.8.36;
+
+import {CBEDecode} from "./CBEDecode.sol";
+import {CBEEncode} from "./CBEEncode.sol";
+import {RoomFields} from "./RoomFields.sol";
+import {SmtMultiVerifier} from "./SmtMultiVerifier.sol";
+
+/// @title RoomSteps
+/// @notice The laws of the room actions (kinds 26 to 31), on the cells a
+///         step opens: Lean's `Governance.RoomAction.apply`
+///         (`LegalKernel/Governance/Action.lean`, Genesis Plan §8.11).
+///
+/// @dev    A law that does not apply leaves every cell as it was: that is
+///         a no-op, not a refusal of the step.  The records are changed in
+///         place, at the offsets their encodings fix.  `RoomFields` has
+///         checked them and the action's fields first.
+library RoomSteps {
+    /* The room cells of one step are a `bytes[4]`, in the order of their
+       kinds and empty where a cell is absent or the step does not open it. */
+
+    /// @dev The room.
+    uint256 private constant ROOM = 0;
+    /// @dev One member's role: the signer's, or that of the account the
+    ///      registrar admits or removes.
+    uint256 private constant ROLE = 1;
+    /// @dev The proposal.
+    uint256 private constant PROPOSAL = 2;
+    /// @dev The signer's vote.
+    uint256 private constant VOTE = 3;
+
+    /// @notice Slots in a turn.  Mirrors `Governance.slotsPerTurn`.
+    uint256 internal constant SLOTS_PER_TURN = 3272;
+
+    /* Where a room's record holds each field. */
+    uint256 private constant ROOM_STEWARD = 9;
+    uint256 private constant ROOM_CHARTER_HASH = 18;
+    uint256 private constant ROOM_MEMBERS = 88;
+    uint256 private constant ROOM_CHARTER_RULE = 97;
+    uint256 private constant ROOM_PAYOUT_RULE = 142;
+
+    /* Where a rule holds each field: the quorum is first. */
+    uint256 private constant RULE_THRESHOLD = 9;
+    uint256 private constant RULE_WINDOW = 18;
+    uint256 private constant RULE_DELAY = 27;
+    uint256 private constant RULE_GRACE = 36;
+    uint256 private constant RULE_LEN = 45;
+
+    /* Where a proposal holds each field, from the end of its effect. */
+    uint256 private constant OPENED = 45;
+    uint256 private constant ELECTORATE = 54;
+    uint256 private constant APPROVE = 63;
+    uint256 private constant REJECT = 72;
+    uint256 private constant ABSTAIN = 81;
+    uint256 private constant OUTCOME = 90;
+    uint256 private constant TALLY_LEN = 99;
+
+    /* A proposal's outcomes; pending is zero. */
+    uint64 private constant ENACTED = 1;
+    uint64 private constant CANCELLED = 2;
+
+    /// @notice Apply a room action to the cells it opened, in place.
+    /// @param  cells their values before the step.
+    /// @param  kind the action's kind, 26 to 31.
+    /// @param  fields the action's fields.
+    /// @param  signer the action's signer.
+    /// @param  logIndex the step's position in the log.
+    function run(
+        bytes[4] memory cells,
+        uint8 kind,
+        bytes calldata fields,
+        uint64 signer,
+        uint256 logIndex
+    ) internal pure {
+        // Lean's `UInt64` turn wraps too.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        uint64 turn = uint64(logIndex / SLOTS_PER_TURN);
+        if (kind == 26) _open(cells, fields);
+        else if (kind == 27) _setRole(cells, fields, signer, turn);
+        else if (kind == 28) _propose(cells, fields, turn);
+        else if (kind == 29) _castVote(cells, fields, turn);
+        else if (kind == 30) _cancel(cells, signer);
+        else _enact(cells, fields, turn);
+    }
+
+    /* ---------------------------------------------------------- */
+    /* The six laws                                               */
+    /* ---------------------------------------------------------- */
+
+    /// @dev The fields are the room's number and then the room, without
+    ///      its count of members.
+    function _open(bytes[4] memory cells, bytes calldata fields) private pure {
+        if (_field(fields, 0) >= RoomFields.FIRST_TREASURY || cells[ROOM].length != 0
+            || !_rulesValid(fields)) return;
+        cells[ROOM] = bytes.concat(
+            fields[9:9 + ROOM_MEMBERS], CBEEncode.uintValue(0), fields[9 + ROOM_MEMBERS:]);
+    }
+
+    function _setRole(bytes[4] memory cells, bytes calldata fields, uint64 signer, uint64 turn)
+        private
+        pure
+    {
+        bytes memory room = cells[ROOM];
+        if (room.length == 0 || signer != _num(room, 0)) return;
+        uint64 members = _num(room, ROOM_MEMBERS);
+        if (_field(fields, 18) == 1) {
+            if (cells[ROLE].length != 0 || members == type(uint64).max) return;
+            cells[ROLE] = CBEEncode.uintValue(turn);
+            _put(room, ROOM_MEMBERS, members + 1);
+        } else {
+            if (cells[ROLE].length == 0) return;
+            cells[ROLE] = "";
+            // The count of a room that has a member is above zero; Lean's
+            // `UInt64` wraps where it is not.
+            unchecked { _put(room, ROOM_MEMBERS, members - 1); }
+        }
+    }
+
+    function _propose(bytes[4] memory cells, bytes calldata fields, uint64 turn) private pure {
+        bytes memory room = cells[ROOM];
+        if (room.length == 0 || cells[ROLE].length == 0 || cells[PROPOSAL].length != 0) return;
+        uint64 effect = _field(fields, RoomFields.EFFECT_AT);
+        if (effect == RoomFields.CHARTER && !_rulesValid(fields)) return;
+        // Nine zero bytes encode zero, so the counts start at zero and the
+        // outcome is pending.
+        bytes memory proposal =
+            bytes.concat(fields[RoomFields.EFFECT_AT:], new bytes(TALLY_LEN));
+        uint256 tally = proposal.length - TALLY_LEN;
+        uint256 rule =
+            effect == RoomFields.PAYOUT ? ROOM_PAYOUT_RULE : ROOM_CHARTER_RULE;
+        for (uint256 i = 0; i < RULE_LEN; i += 9) {
+            _put(proposal, tally + i, _num(room, rule + i));
+        }
+        _put(proposal, tally + OPENED, turn);
+        _put(proposal, tally + ELECTORATE, _num(room, ROOM_MEMBERS));
+        cells[PROPOSAL] = proposal;
+    }
+
+    function _castVote(bytes[4] memory cells, bytes calldata fields, uint64 turn) private pure {
+        bytes memory proposal = cells[PROPOSAL];
+        if (cells[ROLE].length == 0 || proposal.length == 0 || cells[VOTE].length != 0) return;
+        uint256 tally = proposal.length - TALLY_LEN;
+        uint64 opened = _num(proposal, tally + OPENED);
+        uint256 count = tally + APPROVE + 9 * _field(fields, 18);
+        uint64 votes = _num(proposal, count);
+        if (_num(cells[ROLE], 0) >= opened || _num(proposal, tally + OUTCOME) != 0
+            || turn >= uint256(opened) + _num(proposal, tally + RULE_WINDOW)
+            || votes == type(uint64).max) return;
+        _put(proposal, count, votes + 1);
+        cells[VOTE] = fields[18:];
+    }
+
+    function _cancel(bytes[4] memory cells, uint64 signer) private pure {
+        bytes memory proposal = cells[PROPOSAL];
+        if (cells[ROOM].length == 0 || proposal.length == 0) return;
+        uint256 outcome = proposal.length - TALLY_LEN + OUTCOME;
+        // A steward may not keep a proposal for new officers from passing.
+        if (signer != _num(cells[ROOM], ROOM_STEWARD) || _num(proposal, outcome) != 0
+            || _num(proposal, 0) == RoomFields.OFFICERS) return;
+        _put(proposal, outcome, CANCELLED);
+    }
+
+    /// @dev A payout's balances are planned with the other kinds'
+    ///      (`StepPlan`): they move by the law of a transfer.
+    function _enact(bytes[4] memory cells, bytes calldata fields, uint64 turn) private pure {
+        bytes memory proposal = cells[PROPOSAL];
+        bytes calldata effect = fields[RoomFields.EFFECT_AT:];
+        uint256 tally = effect.length;
+        if (proposal.length != tally + TALLY_LEN) return;
+        if (_num(proposal, tally + OUTCOME) != 0 || !_startsWith(proposal, effect)
+            || !_passes(proposal, tally) || !_enactable(proposal, tally, turn)) return;
+        uint64 tag = _num(proposal, 0);
+        if (tag != RoomFields.PAYOUT) {
+            if (cells[ROOM].length == 0) return;
+            if (tag == RoomFields.OFFICERS) {
+                // The registrar and the steward lead the room.
+                _copy(cells[ROOM], 0, effect[9:]);
+            } else {
+                // The hash and the address, then the two rules: the count
+                // of members stands between them.
+                uint256 split = 9 + ROOM_MEMBERS - ROOM_CHARTER_HASH;
+                _copy(cells[ROOM], ROOM_CHARTER_HASH, effect[9:split]);
+                _copy(cells[ROOM], ROOM_CHARTER_RULE, effect[split:]);
+            }
+        }
+        _put(proposal, tally + OUTCOME, ENACTED);
+    }
+
+    /* ---------------------------------------------------------- */
+    /* Rules and tallies                                          */
+    /* ---------------------------------------------------------- */
+
+    /// @dev Both rules of a room to open, or of a charter to propose: they
+    ///      sit at the same place in the fields of either.
+    function _rulesValid(bytes calldata fields) private pure returns (bool) {
+        return _ruleValid(fields, ROOM_CHARTER_RULE) && _ruleValid(fields, ROOM_PAYOUT_RULE);
+    }
+
+    function _ruleValid(bytes calldata fields, uint256 offset) private pure returns (bool) {
+        return _field(fields, offset) <= 10000 && _field(fields, offset + RULE_THRESHOLD) <= 10000
+            && _field(fields, offset + RULE_WINDOW) != 0 && _field(fields, offset + RULE_GRACE) != 0;
+    }
+
+    /// @dev Mirrors `Governance.Proposal.passes`.  No product of two
+    ///      `uint64` values overflows a word.
+    function _passes(bytes memory proposal, uint256 tally) private pure returns (bool) {
+        uint256 approve = _num(proposal, tally + APPROVE);
+        uint256 decided = approve + _num(proposal, tally + REJECT);
+        return uint256(_num(proposal, tally)) * _num(proposal, tally + ELECTORATE)
+                <= 10000 * (decided + _num(proposal, tally + ABSTAIN))
+            && _num(proposal, tally + RULE_THRESHOLD) * decided < 10000 * approve;
+    }
+
+    /// @dev Mirrors `Governance.Proposal.enactable`.
+    function _enactable(bytes memory proposal, uint256 tally, uint64 turn)
+        private
+        pure
+        returns (bool)
+    {
+        uint256 from = uint256(_num(proposal, tally + OPENED))
+            + _num(proposal, tally + RULE_WINDOW) + _num(proposal, tally + RULE_DELAY);
+        return from <= turn && turn < from + _num(proposal, tally + RULE_GRACE);
+    }
+
+    /* ---------------------------------------------------------- */
+    /* Records                                                    */
+    /* ---------------------------------------------------------- */
+
+    /// @dev The number at `offset` in an action's fields.
+    function _field(bytes calldata fields, uint256 offset) private pure returns (uint64 value) {
+        (value,) = CBEDecode.readUint(fields, offset);
+    }
+
+    /// @dev The number whose tag byte is at `offset` in a record.
+    function _num(bytes memory record, uint256 offset) private pure returns (uint64) {
+        uint256 word;
+        assembly ("memory-safe") {
+            word := mload(add(add(record, 0x21), offset))
+        }
+        return uint64(SmtMultiVerifier.reverseBytes(word));
+    }
+
+    /// @dev Change the number whose tag byte is at `offset` in a record.
+    function _put(bytes memory record, uint256 offset, uint64 value) private pure {
+        uint256 word = SmtMultiVerifier.reverseBytes(value);
+        assembly ("memory-safe") {
+            let slot := add(add(record, 0x21), offset)
+            mstore(slot, or(word, shr(64, shl(64, mload(slot)))))
+        }
+    }
+
+    /// @dev Write `data` over a record's bytes from `offset` on.
+    function _copy(bytes memory record, uint256 offset, bytes calldata data) private pure {
+        assembly ("memory-safe") {
+            calldatacopy(add(add(record, 0x20), offset), data.offset, data.length)
+        }
+    }
+
+    /// @dev Whether a record starts with `data`, which is no longer.
+    function _startsWith(bytes memory record, bytes calldata data)
+        private
+        pure
+        returns (bool)
+    {
+        bytes32 head;
+        uint256 length = data.length;
+        assembly ("memory-safe") {
+            head := keccak256(add(record, 0x20), length)
+        }
+        return head == keccak256(data);
+    }
+}

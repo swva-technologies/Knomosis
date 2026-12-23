@@ -50,6 +50,9 @@ knomosis-storage = { path = "../knomosis-storage" }
 # and pool views carry.  See that crate's docs for why the width is
 # exactly 256 bits.
 knomosis-amount = { path = "../knomosis-amount" }
+# `k256` and `sha3` give the L1 address of a registered public key.
+k256 = { workspace = true }
+sha3 = { workspace = true }
 # `thiserror` derives our typed errors with `Display` /
 # `std::error::Error` impls and `#[from]` conversions.  Same
 # discipline as knomosis-host and knomosis-l1-ingest.

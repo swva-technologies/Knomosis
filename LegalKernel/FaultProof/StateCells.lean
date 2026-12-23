@@ -58,6 +58,13 @@ def singletonCellTags : List CellTag :=
   , .actionCost
   ]
 
+/-- The cells of a state's rooms, one per map entry. -/
+def governanceCellTags (g : Governance.GovernanceState) : List CellTag :=
+  (g.rooms.toList.map (fun e => CellTag.room e.1)) ++
+  (g.roles.toList.map (fun e => CellTag.role e.1.1 e.1.2)) ++
+  (g.proposals.toList.map (fun e => CellTag.proposal e.1.1 e.1.2)) ++
+  (g.votes.toList.map (fun e => CellTag.vote e.1.1.1 e.1.1.2 e.1.2))
+
 /-- Every cell tag of a state: one per live map entry, plus the
     singletons.
 
@@ -75,6 +82,7 @@ def stateCellTags (es : ExtendedState) : List CellTag :=
   (es.bridge.consumed.toList.map (fun dr => CellTag.bridgeConsumed dr.1)) ++
   (es.bridge.pending.toList.map (fun wp => CellTag.bridgePending wp.1)) ++
   (es.budgets.toList.map (fun ab => CellTag.budget ab.1)) ++
+  governanceCellTags es.governance ++
   singletonCellTags
 
 /-- The `(smtKey, value)` entries the state's SMT root is built
@@ -170,8 +178,8 @@ theorem balance_tag_enumerated
   -- and the witness discharges the first disjunct.
   unfold stateCellTags
   simp only [List.mem_append, List.mem_flatMap, List.mem_map]
-  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl
-    ⟨(r, bm), h_outer, (a, v), h_inner, rfl⟩))))))
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl
+    ⟨(r, bm), h_outer, (a, v), h_inner, rfl⟩)))))))
 
 /-- A live budget entry is enumerated.  Stated separately
     because this is the sub-state whose omission from the cell space
@@ -182,7 +190,7 @@ theorem budget_tag_enumerated
     CellTag.budget a ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact Or.inl (Or.inr ⟨(a, b), h, rfl⟩)
+  exact Or.inl (Or.inl (Or.inr ⟨(a, b), h, rfl⟩))
 
 end FaultProof
 end LegalKernel

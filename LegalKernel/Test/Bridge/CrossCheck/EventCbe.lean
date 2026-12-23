@@ -45,6 +45,7 @@ This module is non-TCB.
 
 import LegalKernel
 import LegalKernel.Test.Framework
+import LegalKernel.Test.Governance.Laws
 import LegalKernel.Test.RetiredTags
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 
@@ -59,11 +60,8 @@ open LegalKernel.Test
 namespace EventCbe
 
 /-- The frozen `Event` tag-space CEILING (mirrors the Rust
-    `event_type::KNOWN_EVENT_TAG_COUNT`).  Grew to 25 across
-    GP.11.4/GP.11.10/Workstream SB; tag 21 (`ammSwapExecuted`) has
-    since been RETIRED with the excised L1 embedded AMM, leaving a
-    permanent hole — the ceiling stays 25 so no tag renumbers. -/
-def knownTagCount : Nat := 25
+    `event_type::KNOWN_EVENT_TAG_COUNT`), retired tags included. -/
+def knownTagCount : Nat := 31
 
 /-- Encode an `Event` with Lean's canonical `Event.encode` and return
     the `0x`-prefixed lowercase hex of the byte stream — the
@@ -92,6 +90,12 @@ def eventKind : Event → String
   | .ammReservesReclaimed ..       => "ammReservesReclaimed"
   | .reserveSwapExecuted ..        => "reserveSwapExecuted"
   | .reserveSeeded ..              => "reserveSeeded"
+  | .room _ (.openRoom ..)         => "roomOpened"
+  | .room _ (.setRole ..)          => "roleSet"
+  | .room _ (.propose ..)          => "proposalOpened"
+  | .room _ (.castVote ..)         => "voteCast"
+  | .room _ (.cancelProposal ..)   => "proposalCancelled"
+  | .room _ (.enact ..)            => "proposalEnacted"
 
 /-- A non-zero 20-byte `EthAddress` for the `withdrawalRequested`
     entry. -/
@@ -110,8 +114,7 @@ def mkEntry (e : Event) (category : String) : Json :=
     , ("expectedCbe", .str (encodeEventHex e))
     ]
 
-/-- One canonical event per frozen constructor, in tag order
-    .  The single source of truth for
+/-- At least one event per frozen tag, in tag order.  The single source of truth for
     the canonical entries and the tag-coverage test. -/
 def canonicalEvents : List Event :=
   [ .balanceChanged 7 42 100 250
@@ -133,6 +136,7 @@ def canonicalEvents : List Event :=
   , .ammReservesReclaimed 0 123456 3 1
   , .reserveSwapExecuted 0 1 7 500 480 3
   , .reserveSeeded 0 400 3 42 ]
+  ++ Governance.Laws.sampleRoomActions.map (.room 9)
 
 /-- The gas-pool-family edge-value events (tags 16..20),
     exercising the Rust head peek across field magnitudes. -/
@@ -143,7 +147,7 @@ def gasPoolEdgeEvents : List Event :=
   , .gasPoolClaim 18446744073709551615 18446744073709551615 18446744073709551615
   , .budgetConsumed 0 0 ]
 
-/-- The fixture entries: one canonical vector per live constructor,
+/-- The fixture entries: at least one vector per live tag,
     in tag order, plus the gas-pool edge-value variants. -/
 def entries : List Json :=
   canonicalEvents.map (mkEntry · "canonical") ++
@@ -169,18 +173,11 @@ def fixtureName : String := "event_subscribe_cbe.json"
 
 /-! ## Test cases -/
 
-/-- One entry per live event, plus the gas-pool edge cases. -/
-def entryCount : TestCase := {
-  name := "event_subscribe_cbe fixture entry count"
-  body := do
-    assertEq (liveEventTags.length + gasPoolEdgeEvents.length) entries.length "entry count"
-}
-
 /-- The canonical entries cover the live tags, in order. -/
 def canonicalCoversAllTags : TestCase := {
   name := "canonical entries cover the live tags"
   body := do
-    assertEq liveEventTags (canonicalEvents.map Event.tag) "canonical tags, in order"
+    assertEq liveEventTags (canonicalEvents.map Event.tag).eraseReps "canonical tags, in order"
 }
 
 /-- The serialised JSON contains one entry-record per built entry
@@ -223,8 +220,7 @@ def writeFixtureFile : TestCase := {
 
 /-- All tests. -/
 def tests : List TestCase :=
-  [ entryCount
-  , canonicalCoversAllTags
+  [ canonicalCoversAllTags
   , jsonShapePreserving
   , gasPoolClaimGroundTruth
   , writeFixtureFile ]

@@ -16,6 +16,7 @@ level API stability for the headline round-trip and injectivity
 theorems.
 -/
 
+import LegalKernel.Test.Governance.Laws
 import LegalKernel.Test.Framework
 import LegalKernel.Test.RetiredTags
 import LegalKernel.Encoding.Action
@@ -532,7 +533,7 @@ def sampleAddr : Bridge.EthAddress :=
                       11, 12, 13, 14, 15, 16, 17, 18, 19, 20])).getD
     Bridge.EthAddress.zero
 
-/-- One representative action per frozen constructor, in tag order. -/
+/-- At least one action per frozen kind, in tag order. -/
 def sampleActions : List Action :=
   [ .transfer 1 2 3 100
   , .mint 1 2 100
@@ -553,6 +554,7 @@ def sampleActions : List Action :=
   -- the decoder's refusal instead.
   , .reclaimAmmReserves 0 5000 77 88
   , .reserveSwap 0 1 9 1000 990 3 ]
+  ++ Governance.Laws.sampleRoomActions.map .room
 
 /-- The frozen tag every `Action` constructor must carry.  Total over
     `Action` — see the section note above. -/
@@ -574,16 +576,22 @@ def requiredActionTag : Action → Nat
   | .topUpActionBudget    .. => 20
   | .reclaimAmmReserves   .. => 24
   | .reserveSwap          .. => 25
+  | .room (.openRoom ..)       => 26
+  | .room (.setRole ..)        => 27
+  | .room (.propose ..)        => 28
+  | .room (.castVote ..)       => 29
+  | .room (.cancelProposal ..) => 30
+  | .room (.enact ..)          => 31
 
-/-- The sweep covers exactly the live frozen tags — 0..25 minus the
-    retired ones — one action per tag, and `Action.tag` agrees with the
+/-- The sweep covers exactly the live frozen tags — 0..31 minus the
+    retired ones — in order, and `Action.tag` agrees with the
     hand-spelled table. -/
 def actionSweepCoversAllTags : TestCase := {
   name := "Action sweep covers the live tags"
   body := do
-    let tags := sampleActions.map Action.tag
+    let tags := (sampleActions.map Action.tag).eraseReps
     assertEq liveActionTags tags
-      "sample tags are 0..25 minus the retired ones, in order"
+      "sample tags are 0..31 minus the retired ones, in order"
     for a in sampleActions do
       assertEq (requiredActionTag a) (Action.tag a)
         s!"Action.tag agrees with requiredActionTag for tag {requiredActionTag a}"

@@ -9,13 +9,14 @@
 //!
 //! ## Storage layout
 //!
-//! Two reserved control keys live under the `c/` prefix:
+//! Three reserved control keys live under the `c/` prefix:
 //!
 //! ```text
 //! key                  | content                            | format
 //! ---------------------+------------------------------------+---------------
 //! "c/cursor"           | last successfully-processed seq   | 8-byte BE u64
 //! "c/identifier"       | indexer identifier string         | UTF-8 text
+//! "c/genesis_keys"     | the genesis key registry          | 41 bytes a key
 //! ```
 //!
 //! The cursor advances atomically with the corresponding event's
@@ -49,6 +50,10 @@ pub const CURSOR_KEY: &[u8] = b"c/cursor";
 
 /// Key for the identifier cell.
 pub const IDENTIFIER_KEY: &[u8] = b"c/identifier";
+
+/// Key for the genesis key registry the index started from: 8 bytes
+/// big-endian of the account and 33 of its key, by account.
+pub const GENESIS_KEYS_KEY: &[u8] = b"c/genesis_keys";
 
 /// Fixed-width cursor value length (8-byte BE u64).
 pub const CURSOR_VALUE_LEN: usize = 8;

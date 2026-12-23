@@ -49,7 +49,7 @@ enum Damage {
 fn damage() -> impl Strategy<Value = Damage> {
     prop_oneof![
         3 => (any::<Index>(), any::<u8>()).prop_map(|(at, byte)| Damage::Set(at, byte)),
-        1 => (0u8..30).prop_map(Damage::SetTag),
+        1 => (0u8..33).prop_map(Damage::SetTag),
         1 => any::<Index>().prop_map(Damage::Cut),
         1 => (any::<Index>(), prop::collection::vec(any::<u8>(), 1..12))
             .prop_map(|(at, bytes)| Damage::Insert(at, bytes)),

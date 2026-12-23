@@ -111,6 +111,10 @@ fn run_daemon(cfg: DaemonConfig) -> OperatorExitCode {
             return OperatorExitCode::OperatorAction;
         }
     };
+    if let Err(e) = indexer.register_genesis(&cfg.genesis_keys) {
+        tracing::error!(error = %e, "failed to register the genesis keys");
+        return OperatorExitCode::OperatorAction;
+    }
 
     let mut reconnects: u32 = 0;
     loop {

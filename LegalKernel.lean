@@ -158,6 +158,7 @@ import LegalKernel.Authority.SignedAction
 import LegalKernel.Authority.TypedAction
 import LegalKernel.Authority.Budget
 import LegalKernel.Authority.BudgetGate
+import LegalKernel.Authority.GovernanceGate
 import LegalKernel.Authority.PolicyTable
 import LegalKernel.Encoding.LocalPolicy
 import LegalKernel.LocalPolicy.LawClassification
@@ -169,6 +170,7 @@ import LegalKernel.Encoding.SignedAction
 import LegalKernel.Encoding.BlobSlots
 import LegalKernel.Encoding.BlobOpening
 import LegalKernel.Encoding.PostedAction
+import LegalKernel.Encoding.Governance
 import LegalKernel.Encoding.State
 import LegalKernel.Encoding.StateInjective
 import LegalKernel.Encoding.LocalPolicyInjective
@@ -219,6 +221,7 @@ import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.WidthGate
 import LegalKernel.Runtime.CanonicalReachable
 import LegalKernel.Runtime.ReplayProtection
+import LegalKernel.Runtime.GovernanceReachable
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.History
@@ -274,6 +277,7 @@ import LegalKernel.FaultProof.Cell
 import LegalKernel.FaultProof.CellValue
 import LegalKernel.FaultProof.CellStore
 import LegalKernel.FaultProof.CellWrites
+import LegalKernel.FaultProof.RoomCells
 import LegalKernel.FaultProof.CanonicalBounds
 import LegalKernel.FaultProof.BoundsReachable
 import LegalKernel.FaultProof.Smt
@@ -309,6 +313,7 @@ import LegalKernel.FaultProof.ProductionApply
 import LegalKernel.Encoding.GameState
 import LegalKernel.Meta.Headlines
 import LegalKernel.Meta.HashWitnesses
+import LegalKernel.Meta.GovernanceWitnesses
 import LegalKernel.Meta.Witnesses
 
 namespace LegalKernel
@@ -327,6 +332,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.21"
+def kernelVersion : String := "0.14.22"
 
 end LegalKernel

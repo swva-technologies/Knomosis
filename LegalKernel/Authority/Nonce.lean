@@ -53,6 +53,7 @@ import LegalKernel.Authority.Identity
 import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Authority.Budget
 import LegalKernel.Bridge.State
+import LegalKernel.Governance.State
 
 open Std
 
@@ -144,6 +145,9 @@ structure ExtendedState where
   /-- The budget units one action costs its signer.  Fixed at genesis:
       no action writes it. -/
   actionCost : Nat := 1
+  /-- Rooms, member roles, proposals and votes
+      (`Governance/State.lean`). -/
+  governance : Governance.GovernanceState := .empty
   deriving Repr
 
 /-- The genesis extended state: empty `base`, empty nonce ledger,

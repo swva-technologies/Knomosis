@@ -192,69 +192,57 @@ theorem nonce_never_reused (cfg : RuntimeConfig) (p : ReplayPoint)
       exact absurd hge (Nat.not_succ_le_self _)
     · exact ih p
 
-/-- Every logged deposit id is unconsumed at the start of the fold.
-    Strategy: induction on the submissions; consumed ids stay
-    consumed, so an id unconsumed later was unconsumed earlier. -/
-private theorem logged_deposit_unconsumed (cfg : RuntimeConfig) (p : ReplayPoint)
-    (log : List SignedAction) :
-    ∀ d ∈ (runtimeFoldLogged cfg p log).filterMap SignedAction.depositId?,
-      p.state.bridge.consumed.contains d = false := by
+/-- **What a step uses up is logged once.**  Let each action use at most
+    one key.  If an accepted step's key was unused before it and is used
+    after it, and no step makes a used key unused, then the logged keys
+    are distinct, unused at the start and used at the end.  Strategy:
+    induction on the submissions, generalising the starting point. -/
+theorem logged_once {κ : Type} (cfg : RuntimeConfig) (key : SignedAction → Option κ)
+    (used : ExtendedState → κ → Prop)
+    (h_step : ∀ es es' idx st, runtimeStep cfg es idx st = .ok es' →
+      (∀ k, key st = some k → ¬ used es k ∧ used es' k) ∧ ∀ k, used es k → used es' k)
+    (p : ReplayPoint) (log : List SignedAction) :
+    ((runtimeFoldLogged cfg p log).filterMap key).Nodup ∧
+      (∀ k ∈ (runtimeFoldLogged cfg p log).filterMap key,
+        ¬ used p.state k ∧ used (runtimeFold cfg p log).state k) ∧
+      ∀ k, used p.state k → used (runtimeFold cfg p log).state k := by
   induction log generalizing p with
-  | nil => intro d hd; simp [runtimeFoldLogged] at hd
+  | nil => simp [runtimeFoldLogged, runtimeFold]
   | cons st rest ih =>
-    intro d hd
-    simp only [runtimeFoldLogged] at hd
-    split at hd
+    simp only [runtimeFoldLogged, runtimeFold]
+    split
     · next es' hok =>
-      obtain ⟨hdep, hmono⟩ := runtimeStep_consumed cfg _ _ _ _ hok
-      rw [List.filterMap_cons] at hd
-      cases hst : st.depositId? with
-      | none =>
-        rw [hst] at hd
-        have := ih _ d hd
-        cases hc : p.state.bridge.consumed.contains d
-        · rfl
-        · rw [hmono d hc] at this; cases this
-      | some d₀ =>
-        rw [hst] at hd
-        rcases List.mem_cons.mp hd with rfl | hrest
-        · exact (hdep d hst).1
-        · have := ih _ d hrest
-          cases hc : p.state.bridge.consumed.contains d
-          · rfl
-          · rw [hmono d hc] at this; cases this
-    · exact ih p d hd
+      obtain ⟨hkey, hmono⟩ := h_step _ _ _ _ hok
+      obtain ⟨hnodup, hmem, hkeep⟩ := ih ⟨p.idx + 1, es'⟩
+      have hrest := fun k hk => (⟨fun hu => (hmem k hk).1 (hmono k hu), (hmem k hk).2⟩ :
+        ¬ used p.state k ∧ _)
+      rw [List.filterMap_cons]
+      cases hst : key st with
+      | none => exact ⟨hnodup, hrest, fun k hk => hkeep k (hmono k hk)⟩
+      | some k₀ =>
+        obtain ⟨hfree, hused⟩ := hkey k₀ hst
+        refine ⟨List.nodup_cons.mpr ⟨fun hk => (hmem k₀ hk).1 hused, hnodup⟩, ?_,
+          fun k hk => hkeep k (hmono k hk)⟩
+        intro k hk
+        rcases List.mem_cons.mp hk with rfl | hk
+        · exact ⟨hfree, hkeep _ hused⟩
+        · exact hrest k hk
+    · exact ih p
 
 /-- **No L1 deposit is credited twice.**  Along any fold of the
     runtime, the logged deposit ids are distinct, and none was consumed
-    at the start.  Strategy: induction on the submissions; a logged
-    deposit consumes its id, so no later logged deposit carries it
-    (`logged_deposit_unconsumed` at the next point). -/
+    at the start.  Strategy: `logged_once`, a consumed id being used. -/
 @[headline "E-C" "No L1 deposit is credited twice"]
 theorem deposit_never_reapplied (cfg : RuntimeConfig) (p : ReplayPoint)
     (log : List SignedAction) :
     ((runtimeFoldLogged cfg p log).filterMap SignedAction.depositId?).Nodup ∧
       ∀ d ∈ (runtimeFoldLogged cfg p log).filterMap SignedAction.depositId?,
         p.state.bridge.consumed.contains d = false := by
-  refine ⟨?_, logged_deposit_unconsumed cfg p log⟩
-  induction log generalizing p with
-  | nil => simp [runtimeFoldLogged]
-  | cons st rest ih =>
-    simp only [runtimeFoldLogged]
-    split
-    · next es' hok =>
-      obtain ⟨hdep, _⟩ := runtimeStep_consumed cfg _ _ _ _ hok
-      rw [List.filterMap_cons]
-      cases hst : st.depositId? with
-      | none => exact ih _
-      | some d₀ =>
-        refine List.nodup_cons.mpr ⟨?_, ih _⟩
-        intro hmem
-        have h1 := logged_deposit_unconsumed cfg ⟨p.idx + 1, es'⟩ rest d₀ hmem
-        simp only at h1
-        rw [(hdep d₀ hst).2] at h1
-        cases h1
-    · exact ih p
+  have h := logged_once cfg SignedAction.depositId?
+    (fun es d => es.bridge.consumed.contains d = true)
+    (fun es es' idx st hok => by
+      simpa only [Bool.not_eq_true] using runtimeStep_consumed cfg es es' idx st hok) p log
+  exact ⟨h.1, fun d hd => Bool.not_eq_true _ ▸ (h.2.1 d hd).1⟩
 
 end Runtime
 end LegalKernel

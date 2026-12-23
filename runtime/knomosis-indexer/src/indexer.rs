@@ -39,13 +39,18 @@
 
 use std::collections::HashSet;
 
+use knomosis_cli_common::genesis::GenesisKey;
 use knomosis_storage::storage::Storage;
 
+use crate::account::apply_account_event;
 use crate::balance::{BalanceError, BalanceTxView};
 use crate::budget_view::{apply_budget_event, BudgetError};
-use crate::cursor::{advance_cursor_in_tx, ensure_identifier, read_cursor, CursorError};
+use crate::cursor::{
+    advance_cursor_in_tx, ensure_identifier, read_cursor, CursorError, GENESIS_KEYS_KEY,
+};
 use crate::decoder::DecodeError;
 use crate::event::{ActorId, Event, ResourceId};
+use crate::room_view::{apply_room_event, RoomError};
 use crate::INDEXER_IDENTIFIER;
 
 /// Maximum number of events allowed in a single `apply_batch`
@@ -74,10 +79,20 @@ pub enum IndexerError {
     /// Budget-view error (overflow / underflow / corrupt cell).
     #[error("budget-view error: {0}")]
     Budget(#[from] BudgetError),
+    /// Room-view error (missing or corrupt record).
+    #[error("room-view error: {0}")]
+    Room(#[from] RoomError),
     /// Cursor error (non-monotone / corrupt cell / identifier
     /// mismatch).
     #[error("cursor error: {0}")]
     Cursor(#[from] CursorError),
+    /// The index was built from other genesis keys, or read events before
+    /// it was given any.
+    #[error(
+        "this index was built from other genesis keys; give the deployment's own, \
+         or delete the database and let it be rebuilt"
+    )]
+    OtherGenesisKeys,
     /// CBE decoder error.
     #[error("decoder error at seq {seq}: {source}")]
     Decode {
@@ -180,6 +195,42 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
         })
     }
 
+    /// Register the deployment's genesis keys, which no event announces.
+    /// They go in before the first event and are recorded, so a restart
+    /// with the same ones, or with none, changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`IndexerError::OtherGenesisKeys`] when the index was built from
+    /// other keys; a storage error.
+    pub fn register_genesis(&self, keys: &[GenesisKey]) -> Result<(), IndexerError> {
+        if keys.is_empty() {
+            return Ok(());
+        }
+        let mut keys = keys.to_vec();
+        keys.sort_by_key(|entry| entry.actor);
+        let registry: Vec<u8> = keys
+            .iter()
+            .flat_map(|entry| entry.actor.to_be_bytes().into_iter().chain(entry.key))
+            .collect();
+        let mut tx = self.storage.transaction()?;
+        match tx.get(GENESIS_KEYS_KEY)? {
+            Some(recorded) if recorded == registry => return Ok(()),
+            None if self.cursor == 0 => {}
+            _ => return Err(IndexerError::OtherGenesisKeys),
+        }
+        for entry in keys {
+            let registered = Event::IdentityRegistered {
+                actor: entry.actor,
+                key: entry.key.to_vec(),
+            };
+            apply_account_event(&mut *tx, &registered)?;
+        }
+        tx.put(GENESIS_KEYS_KEY, &registry)?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// `true` if a previous `apply_batch` cascade-failed.
     #[must_use]
     pub fn is_poisoned(&self) -> bool {
@@ -193,8 +244,8 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
     }
 
     /// Apply a batch of events that share the same seq.  Atomic
-    /// commit: balance view, budget view and cursor advance go in one
-    /// storage transaction.
+    /// commit: every view and the cursor advance go in one storage
+    /// transaction.
     ///
     /// # Errors
     ///
@@ -256,6 +307,8 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
         // so log order never underflows.
         for event in events {
             apply_budget_event(&mut *tx, event)?;
+            apply_account_event(&mut *tx, event)?;
+            apply_room_event(&mut *tx, seq, event)?;
         }
         // Last, so nothing is staged after the advance.
         advance_cursor_in_tx(&mut *tx, seq)?;

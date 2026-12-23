@@ -17,8 +17,8 @@
 //! dispatch → write* — is the seam every later endpoint extends.
 //!
 //! **Surface (G1.2b → G3.3).**  The operational endpoints plus the 405 +
-//! `Allow` discipline and the `/v1` prefix, the read routes — balances
-//! (G1.6b), budget + pools (G1.7) — `POST /v1/actions` (G2), and the
+//! `Allow` discipline and the `/v1` prefix, the read routes (accounts,
+//! balances, budgets, pools, rooms and proposals), `POST /v1/actions` (G2), and the
 //! `GET /v1/events` backfill with its `since` / `limit` / repeatable
 //! `type` query parameters (G3.3).  The live SSE stream
 //! (`GET /v1/events/stream`) attaches as G3.5 lands.
@@ -66,6 +66,29 @@ pub enum Route {
     ActorBudget {
         /// The actor id from the path.
         actor: u64,
+    },
+    /// `GET /v1/actors/{actor}` — the account's signer and next nonce.
+    ActorAccount {
+        /// The actor id from the path.
+        actor: u64,
+    },
+    /// `GET /v1/addresses/{address}` — the account of an L1 address.
+    AddressAccount {
+        /// The address from the path.
+        address: [u8; 20],
+    },
+    /// `GET /v1/rooms/{room}` — a governed room.
+    Room {
+        /// The room from the path.
+        room: u64,
+    },
+    /// `GET /v1/rooms/{room}/proposals/{proposal}` — a proposal and its
+    /// tally.
+    Proposal {
+        /// The room from the path.
+        room: u64,
+        /// The proposal from the path.
+        proposal: u64,
     },
     /// `POST /v1/actions` — submit a client-signed `SignedAction` to the
     /// host (the dispatcher reads the request body + `Content-Type`).
@@ -270,7 +293,9 @@ pub fn apply_conditional(outcome: RouteOutcome, if_none_match: Option<&str>) -> 
 ///
 /// Surface:
 ///   * `GET /healthz` / `/readyz` / `/v1/info` → the respective route.
-///   * `GET /v1/actors/{id}/{balances|budget}[/{resource}]` → the reads.
+///   * `GET /v1/actors/{id}[/{balances|budget}[/{resource}]]`,
+///     `/v1/addresses/{address}`, `/v1/rooms/{id}[/proposals/{id}]` →
+///     the reads.
 ///   * `GET /v1/pools/{id}?resource={0|1}` → [`Route::Pool`].
 ///   * a known path with a non-permitted method → [`Route::MethodNotAllowed`].
 ///   * an unknown path → [`Route::NotFound`].
@@ -288,7 +313,7 @@ pub fn route(method: &str, path: &str, query: &str) -> Route {
         "/v1/actions" => post_only(method, Route::SubmitAction),
         "/v1/events" => route_v1_events(method, query),
         "/v1/events/stream" => route_v1_event_stream(method, query),
-        _ => route_v1_actors(method, path)
+        _ => route_v1_records(method, path)
             .or_else(|| route_v1_pools(method, path, query))
             .unwrap_or_else(|| Route::NotFound {
                 path: path.to_string(),
@@ -296,57 +321,60 @@ pub fn route(method: &str, path: &str, query: &str) -> Route {
     }
 }
 
-/// Parse the `/v1/actors/{actor}/{balances|budget}[/{resource}]` family.
-/// Returns `None` if the path is not in this family (→ 404); a matched
-/// shape with a non-permitted method yields [`Route::MethodNotAllowed`]
-/// and a malformed id yields [`Route::BadRequest`].
-fn route_v1_actors(method: &str, path: &str) -> Option<Route> {
-    let rest = path.strip_prefix("/v1/actors/")?;
-    let mut segs = rest.split('/').filter(|s| !s.is_empty());
-    let actor_str = segs.next()?;
-    let sub = segs.next()?;
-    let resource_str = segs.next();
-    if segs.next().is_some() {
-        // A trailing extra segment is not part of this route family.
+/// Parse the read paths that name records: accounts, balances, budgets,
+/// rooms and proposals.  `None` where the path has none of their shapes
+/// (→ 404); a method other than `GET` is a 405 and a malformed id a 400.
+fn route_v1_records(method: &str, path: &str) -> Option<Route> {
+    let segs: Vec<&str> = path
+        .strip_prefix("/v1/")?
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .collect();
+    let route = match segs[..] {
+        ["actors", actor] => id("actor", actor).map(|actor| Route::ActorAccount { actor }),
+        ["actors", actor, "balances"] => {
+            id("actor", actor).map(|actor| Route::ActorBalances { actor })
+        }
+        ["actors", actor, "balances", resource] => id("actor", actor).and_then(|actor| {
+            let resource = id("resource", resource)?;
+            Ok(Route::ActorBalance { actor, resource })
+        }),
+        ["actors", actor, "budget"] => id("actor", actor).map(|actor| Route::ActorBudget { actor }),
+        ["addresses", address] => parse_address(address)
+            .map(|address| Route::AddressAccount { address })
+            .ok_or_else(|| format!("invalid address {address:?}")),
+        ["rooms", room] => id("room", room).map(|room| Route::Room { room }),
+        ["rooms", room, "proposals", proposal] => id("room", room).and_then(|room| {
+            let proposal = id("proposal", proposal)?;
+            Ok(Route::Proposal { room, proposal })
+        }),
+        _ => return None,
+    };
+    if method != "GET" {
+        return Some(Route::MethodNotAllowed { allow: "GET" });
+    }
+    Some(route.unwrap_or_else(|detail| Route::BadRequest { detail }))
+}
+
+/// Parse a decimal id from the path, or say which one is malformed.
+fn id(name: &str, segment: &str) -> Result<u64, String> {
+    segment
+        .parse()
+        .map_err(|_| format!("invalid {name} id {segment:?}"))
+}
+
+/// Parse a `0x`-prefixed 20-byte address, in either case.
+fn parse_address(segment: &str) -> Option<[u8; 20]> {
+    let digits = segment.strip_prefix("0x")?.as_bytes();
+    if digits.len() != 40 {
         return None;
     }
-    match sub {
-        "balances" => {
-            if method != "GET" {
-                return Some(Route::MethodNotAllowed { allow: "GET" });
-            }
-            let Ok(actor) = actor_str.parse::<u64>() else {
-                return Some(Route::BadRequest {
-                    detail: format!("invalid actor id {actor_str:?}"),
-                });
-            };
-            match resource_str {
-                None => Some(Route::ActorBalances { actor }),
-                Some(resource_str) => match resource_str.parse::<u64>() {
-                    Ok(resource) => Some(Route::ActorBalance { actor, resource }),
-                    Err(_) => Some(Route::BadRequest {
-                        detail: format!("invalid resource id {resource_str:?}"),
-                    }),
-                },
-            }
-        }
-        "budget" => {
-            // `/budget` takes no further path segment.
-            if resource_str.is_some() {
-                return None;
-            }
-            if method != "GET" {
-                return Some(Route::MethodNotAllowed { allow: "GET" });
-            }
-            let Ok(actor) = actor_str.parse::<u64>() else {
-                return Some(Route::BadRequest {
-                    detail: format!("invalid actor id {actor_str:?}"),
-                });
-            };
-            Some(Route::ActorBudget { actor })
-        }
-        _ => None,
+    let mut address = [0u8; 20];
+    for (byte, pair) in address.iter_mut().zip(digits.chunks(2)) {
+        let nibble = |c: u8| char::from(c).to_digit(16);
+        *byte = u8::try_from(nibble(pair[0])? * 16 + nibble(pair[1])?).ok()?;
     }
+    Some(address)
 }
 
 /// Parse the `/v1/pools/{pool}` family with its optional `?resource=`
@@ -509,6 +537,45 @@ mod tests {
         assert_eq!(r("GET", "/healthz"), Route::Health);
         assert_eq!(r("GET", "/readyz"), Route::Ready);
         assert_eq!(r("GET", "/v1/info"), Route::Info);
+    }
+
+    #[test]
+    fn record_routes() {
+        assert_eq!(r("GET", "/v1/actors/7"), Route::ActorAccount { actor: 7 });
+        let address = "/v1/addresses/0x7E5f4552091A69125d5DfCb7b8C2659029395Bdf";
+        let Route::AddressAccount { address: parsed } = r("GET", address) else {
+            panic!("no address route");
+        };
+        assert_eq!((parsed[0], parsed[19]), (0x7e, 0xdf));
+        assert_eq!(r("GET", "/v1/rooms/1"), Route::Room { room: 1 });
+        assert_eq!(
+            r("GET", "/v1/rooms/1/proposals/3"),
+            Route::Proposal {
+                room: 1,
+                proposal: 3
+            }
+        );
+        for path in [
+            "/v1/actors/x",
+            "/v1/rooms/-1",
+            "/v1/rooms/1/proposals/x",
+            "/v1/addresses/7E5f",
+            "/v1/addresses/0x7e",
+            &address.replace("7E", "7G"),
+        ] {
+            assert!(
+                matches!(r("GET", path), Route::BadRequest { .. }),
+                "{path} is malformed"
+            );
+        }
+        assert!(matches!(
+            r("GET", "/v1/rooms/1/members"),
+            Route::NotFound { .. }
+        ));
+        assert_eq!(
+            r("POST", "/v1/rooms/1"),
+            Route::MethodNotAllowed { allow: "GET" }
+        );
     }
 
     #[test]

@@ -106,6 +106,14 @@ theorem verifierWriteCells_eq_writeCellsAt
 def verifierCells (a : Action) (signer : ActorId) (nextWdIdPre : Nat) : List CellTag :=
   verifierWriteCells a signer nextWdIdPre ++ a.readCells signer
 
+/-! ## The cells admission reads -/
+
+/-- Every cell admission reads.  The nonce, the budgets, the balances, the
+    consumed deposit, a registered actor's key and the withdrawal counter
+    are cells the action writes; the action cost is read by every step. -/
+def admissionCells (a : Action) (signer : ActorId) : List CellTag :=
+  .actionCost :: a.writeCells signer ++ a.readCells signer
+
 /-! ## The per-variant balance plan
 
 The balance cells cannot be derived one at a time.  Several variants
@@ -136,6 +144,11 @@ def plannedBalances (read : BalanceReader)
         userAmount poolAmount seedAmount Bridge.ammReserveActor
   | .topUpActionBudget _ units =>
       deriveTransferBalances read 0 signer Bridge.gasPoolActor (weiPerBudgetUnit * units)
+  | .room a =>
+      match a.payment? with
+      | some (r, treasury, recipient, amount) =>
+        deriveTransferBalances read r treasury recipient amount
+      | none => some []
   | .reclaimAmmReserves r amount reserveActor poolActor =>
       deriveReclaimBalances read r reserveActor poolActor amount
   | .reserveSwap fromResource toResource user amountIn minAmountOut reserveActor =>
@@ -211,6 +224,12 @@ def derivedCellValue (read : CellValueReader)
   | .bridgeNextWdId => (read t).bind deriveCounterCellValue
   -- Read by every step, moved by none.
   | .actionCost => read t
+  -- A room cell comes from the ledger's own rule, run on the opened cells.
+  | .room _ | .role _ _ | .proposal _ _ | .vote _ _ _ =>
+    (openedState read (admissionCells a signer)).map fun es =>
+      getCellValue { es with
+        governance := (nextGovernance (Governance.turnOf l2LogIndex) a signer es.governance).getD
+          es.governance } t
   -- No adjudicable action writes any other cell kind; a bundle
   -- naming one fails the shape check before reaching here.
   | _ => none
@@ -245,6 +264,11 @@ theorem plannedBalances_alias_consistent (read : BalanceReader) (a : Action)
   | topUpActionBudget _ units =>
       exact deriveTransferBalances_alias_consistent read 0 signer Bridge.gasPoolActor
         (weiPerBudgetUnit * units) plan h
+  | room a =>
+      dsimp only at h
+      split at h
+      · exact deriveTransferBalances_alias_consistent read _ _ _ _ plan h
+      · simp only [Option.some.injEq] at h; subst h; exact aliasConsistent_nil
   | reclaimAmmReserves r amount reserveActor poolActor =>
       exact deriveReclaimBalances_alias_consistent read r reserveActor poolActor
         amount plan h
@@ -448,6 +472,15 @@ single cell to a whole plan.
     cell the bundle opened honestly.
 -/
 
+/-- Both sides of a room's payment are cells it writes. -/
+theorem payment_cells {a : Governance.RoomAction} {r : ResourceId}
+    {treasury recipient : ActorId} {amount : Amount}
+    (h : a.payment? = some (r, treasury, recipient, amount)) (signer : ActorId) :
+    CellTag.balance r treasury ∈ RoomAction.writeCells signer a ∧
+      CellTag.balance r recipient ∈ RoomAction.writeCells signer a := by
+  rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _⟩ <;>
+    simp_all [Governance.RoomAction.payment?, RoomAction.writeCells]
+
 /-- Every cell the action declares it writes is a cell the frontier
     opens. -/
 theorem mem_multiFrontierOf_of_writeCells (es : ExtendedState) (st : SignedAction)
@@ -456,6 +489,19 @@ theorem mem_multiFrontierOf_of_writeCells (es : ExtendedState) (st : SignedActio
     t ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId :=
   mem_frontierOf_of_mem _ h_inj t
     (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_left _ h)))
+
+/-- So is every cell admission reads. -/
+theorem mem_multiFrontierOf_of_admissionCells (es : ExtendedState) (st : SignedAction)
+    (h_inj : KeyInjectiveOn H (verifierCells st.action st.signer es.bridge.nextWdId))
+    (t : CellTag) (h : t ∈ admissionCells st.action st.signer) :
+    t ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId := by
+  refine mem_frontierOf_of_mem _ h_inj t ?_
+  simp only [admissionCells, verifierCells, verifierWriteCells, List.cons_append,
+    List.mem_cons, List.mem_append] at h ⊢
+  rcases h with h | h | h
+  · exact .inl h
+  · exact .inr (.inl (.inl h))
+  · exact .inr (.inr h)
 
 /-- The action cost is always opened — it leads the
     frontier's source list, which is what makes an empty bundle a
@@ -546,6 +592,16 @@ theorem plannedBalances_of_reads (es : ExtendedState) (st : SignedAction) (b : M
         (weiPerBudgetUnit * units)
         (key 0 st.signer (by rw [h_act]; simp [Action.writeCells]))
         (key 0 Bridge.gasPoolActor (by rw [h_act]; simp [Action.writeCells]))
+  | room a =>
+      dsimp only
+      cases h_pay : a.payment? with
+      | none => rfl
+      | some p =>
+        obtain ⟨r, treasury, recipient, amount⟩ := p
+        have h_cells := payment_cells h_pay st.signer
+        exact deriveTransferBalances_congr _ _ r treasury recipient amount
+          (key _ _ (by rw [h_act]; exact List.mem_append_left _ h_cells.1))
+          (key _ _ (by rw [h_act]; exact List.mem_append_left _ h_cells.2))
   | reclaimAmmReserves r amount reserveActor poolActor =>
       exact deriveReclaimBalances_congr _ _ r reserveActor poolActor amount
         (key r reserveActor (by rw [h_act]; simp [Action.writeCells]))
@@ -595,6 +651,15 @@ theorem writeCells_of_mem_verifierWriteCells (a : Action) (signer : ActorId) (n 
   · rcases List.mem_append.mp h' with h'' | h''
     · exact Or.inl h''
     · cases a <;> simp_all
+
+/-- A room action that writes a balance is a payout. -/
+private theorem balance_mem_room_writeCells {a : Governance.RoomAction} {signer x : ActorId}
+    {r : ResourceId} (h : CellTag.balance r x ∈ (Action.room a).writeCells signer) :
+    ∃ n room r' recipient amount, a = .enact room n (.payout r' recipient amount) ∧
+      ((r = r' ∧ x = Governance.treasuryOf room) ∨ (r = r' ∧ x = recipient)) := by
+  rcases a with _ | _ | _ | _ | _ | ⟨room, n, _ | _ | ⟨r', recipient, amount⟩⟩ <;>
+    simp [Action.writeCells, RoomAction.writeCells] at h
+  exact ⟨n, room, r', recipient, amount, rfl, h⟩
 
 /-- **The plan answers every balance cell the step writes**, with the
     value the step leaves there.
@@ -704,6 +769,18 @@ theorem plannedBalanceAt_correct (es : ExtendedState) (st : SignedAction) (idx :
       · exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
       · exact plannedBalanceAt?_of_mem _ _ _ _
           (List.mem_cons_of_mem _ List.mem_cons_self) h_cons
+  | room a =>
+      rw [h_act] at h_plan h_mem
+      obtain ⟨n, room, r', recipient, amount, rfl, h_cell⟩ := balance_mem_room_writeCells h_mem
+      clear h_mem
+      dsimp only [plannedBalances, Governance.RoomAction.payment?] at h_plan
+      rw [deriveTransferBalances_correct es st idx r' (Governance.treasuryOf room) recipient amount
+        (by rw [h_act]; rfl)] at h_plan
+      simp only [Option.some.injEq] at h_plan; subst h_plan
+      rcases h_cell with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      · exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
+      · exact plannedBalanceAt?_of_mem _ _ _ _
+          (List.mem_cons_of_mem _ List.mem_cons_self) h_cons
   | reclaimAmmReserves r' amount reserveActor poolActor =>
       rw [h_act] at h_plan h_mem
       dsimp only [plannedBalances] at h_plan
@@ -739,6 +816,31 @@ theorem plannedBalanceAt_correct (es : ExtendedState) (st : SignedAction) (idx :
   -- The variants that write no balance cell at all: the
   -- membership hypothesis is false.
   | _ => rw [h_act] at h_mem; simp [Action.writeCells] at h_mem
+
+/-- **A room cell comes out as the ledger leaves it**: the opened cells
+    hold what the state holds, and the rule depends on nothing else. -/
+private theorem derivedRoomCell_of_reads (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (b : MultiBundle) (h_read : BundleReads H es st b)
+    (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_inj : KeyInjectiveOn H (verifierCells st.action st.signer es.bridge.nextWdId))
+    (t : CellTag) (h_room : t.isRoom = true) (h : t ∈ st.action.writeCells st.signer)
+    (plan : List ((ResourceId × ActorId) × Nat)) :
+    derivedCellValue (bundleValueAt b) st.action st.signer idx plan t
+      = some (getCellValue (productionApplyBudget es st idx) t) := by
+  obtain ⟨es', h_opened, h_cells⟩ := openedState_of_reads es h_bounds (bundleValueAt b)
+    (admissionCells st.action st.signer) fun u hu =>
+      h_read u (mem_multiFrontierOf_of_admissionCells es st h_inj u hu)
+  have h_next := (nextGovernance_congr (Governance.turnOf idx) st.action st.signer
+    fun u hu => roomDatum_of_cellDatum (h_cells u (List.mem_cons_of_mem _ hu))).2 t h
+  have h_unfold : derivedCellValue (bundleValueAt b) st.action st.signer idx plan t =
+      (openedState (bundleValueAt b) (admissionCells st.action st.signer)).map fun es =>
+        getCellValue { es with
+          governance := (nextGovernance (Governance.turnOf idx) st.action st.signer
+            es.governance).getD es.governance } t := by
+    cases t <;> first | rfl | cases h_room
+  rw [h_unfold, h_opened, Option.map_some, getCellValue_eq_value, getCellValue_eq_value,
+    cellDatum_eq_roomDatum _ h_room, cellDatum_eq_roomDatum _ h_room]
+  exact congrArg (some ·.value) h_next
 
 /-- **The verifier's derived value is the post-state's value**, at
     every cell the step writes.
@@ -841,7 +943,9 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : SignedAction) (idx 
       · exact absurd h_eq (by simp)
   | bridgePending w =>
       rcases writeCells_of_mem_verifierWriteCells _ _ _ _ h_w (by simp) with h | ⟨h_eq, r, s, amt, rcp, h_act⟩
-      · exact absurd h (by cases st.action <;> simp [Action.writeCells])
+      · exact absurd h (by
+          cases st.action <;>
+            simp [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom])
       · injection h_eq with hw
         subst hw
         show (match st.action with
@@ -860,9 +964,15 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : SignedAction) (idx 
         exact deriveCounterCellValue_correct_nextWdId es st idx r s amt rcp h_act h_bounds.bs_nxt
       · exact absurd h_eq (by simp)
   | actionCost => exact h_read _ h_mem
+  | room _ | role _ _ | proposal _ _ | vote _ _ _ =>
+      rcases writeCells_of_mem_verifierWriteCells _ _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
+      · exact derivedRoomCell_of_reads es st idx b h_read h_bounds h_inj _ rfl h plan
+      · exact absurd h_eq (by simp)
   | _ =>
       rcases writeCells_of_mem_verifierWriteCells _ _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
-      · exact absurd h (by cases st.action <;> simp [Action.writeCells])
+      · exact absurd h (by
+          cases st.action <;>
+            simp [Action.writeCells, not_mem_roomAction_writeCells, CellTag.isRoom])
       · exact absurd h_eq (by simp)
 
 /-- **Every opened cell's post-value is the post-state's**: derived where
@@ -1042,26 +1152,18 @@ def verifierPreimages (H : ByteArray → ByteArray) (es : ExtendedState) (st : S
 private theorem verifierCells_keyBounded (a : Action) (signer : ActorId) (n : Nat)
     (h_action : Action.fieldsBounded a) (h_n : n < 256 ^ 8) :
     ∀ t ∈ verifierCells a signer n, t.KeyBounded := by
-  have key (u : UInt64) : u.toNat < 256 ^ 32 := Nat.lt_of_lt_of_le u.toNat_lt (by decide)
   have wide {d : Nat} (h : d < 256 ^ 8) : d < 256 ^ 32 := Nat.lt_of_lt_of_le h (by decide)
-  have zero : 0 < 256 ^ 32 := by decide
   intro t ht
-  unfold CellTag.KeyBounded
-  cases t with
-  | bridgeConsumed d =>
-    refine ⟨wide ?_, zero⟩
-    cases a <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
-      Action.readCells, Action.fieldsBounded, CellTag.keyParts, List.mem_append, List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false,
-      false_or, CellTag.bridgeConsumed.injEq]
-  | bridgePending w =>
-    refine ⟨wide ?_, zero⟩
-    cases a <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
-      Action.readCells, CellTag.keyParts,
-      List.mem_append, List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false, false_or,
-      CellTag.bridgePending.injEq]
-  | balance r x => exact ⟨key r, key x⟩
-  | nonce x | registry x | localPolicy x | budget x => exact ⟨key x, zero⟩
-  | _ => exact ⟨zero, zero⟩
+  refine CellTag.keyBounded_of_bridge (fun d he => wide ?_) (fun w he => wide ?_) <;> subst he
+  · cases a <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
+      Action.readCells, Action.fieldsBounded, List.mem_append, List.mem_cons, List.not_mem_nil,
+      reduceCtorEq, or_false, false_or, CellTag.bridgeConsumed.injEq, CellTag.isRoom,
+      not_mem_roomAction_writeCells, not_mem_roomAction_readCells, ne_eq, not_false_eq_true,
+      implies_true]
+  · cases a <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
+      Action.readCells, List.mem_append, List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false,
+      false_or, CellTag.bridgePending.injEq, CellTag.isRoom, not_mem_roomAction_writeCells,
+      not_mem_roomAction_readCells, ne_eq, not_false_eq_true, implies_true]
 
 /-- **The step's cells have distinct keys.** -/
 theorem stepCells_keyInjective (es : ExtendedState) (st : SignedAction) (n : Nat)

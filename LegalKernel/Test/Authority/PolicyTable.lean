@@ -277,7 +277,8 @@ def tests : List TestCase :=
                 signerBinding a act :=
           @binaryTable_agrees
         let _ : ∀ (a : ActorId) (act : Action),
-            binaryRule.allows a act = true ↔ act.tag ∉ unbackedMoverTags ∧ signerBinding a act :=
+            binaryRule.allows a act = true ↔ act.tag ∉ unbackedMoverTags ∧
+              signerBinding a act :=
           @binaryRule_allows
         let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig),
             BridgeBackedPolicy bridgedResources (binaryTable gas amm) :=

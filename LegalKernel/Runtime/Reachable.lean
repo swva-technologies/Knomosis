@@ -63,7 +63,7 @@ open LegalKernel.FaultProof
   rw [apply_bridge_admissible_with_budget_eq] at happ
   split at happ
   · next hadm =>
-    rw [stepFunction_of_width (widthGate_of_budgetGateAdmits hadm)]
+    rw [stepFunction_of_width (widthGate_of_stepGatesAdmit hadm)]
     exact (Option.some.inj happ).symm
   · cases happ
 
@@ -109,13 +109,16 @@ open LegalKernel.FaultProof
   rw [apply_bridge_admissible_with_base, apply_certified_eq_step_impl]
   rfl
 
-/-! ## Agreement off the budgets -/
+/-! ## Agreement off the budgets and rooms
 
-/-- `es` with its budgets reset. -/
+The two fields the entry point stores itself, which no law or
+admission check reads. -/
+
+/-- `es` with its budgets and rooms reset. -/
 def offBudget (es : ExtendedState) : ExtendedState :=
-  { es with budgets := BudgetState.empty }
+  { es with budgets := BudgetState.empty, governance := .empty }
 
-/-- Two states agree on every field but `budgets`. -/
+/-- Two states agree on every field but `budgets` and `governance`. -/
 def AgreeOffBudget (es es' : ExtendedState) : Prop :=
   offBudget es = offBudget es'
 
@@ -218,8 +221,8 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint �
     · exact ih p
 
 /-- A successful runtime step agrees off the budget fields with the
-    unbudgeted bridge step.  Strategy: the budget leg replaces only
-    `budgets` (`apply_bridge_admissible_with_budget_eq_with_budgets`). -/
+    unbudgeted bridge step.  Strategy: the entry point replaces only
+    `budgets` and `governance` (`apply_bridge_admissible_with_budget_eq_with_budgets`). -/
 @[api] theorem runtimeStep_agreeOffBudget (cfg : RuntimeConfig)
     (es es' : ExtendedState) (idx : Nat) (st : SignedAction)
     (hok : runtimeStep cfg es idx st = .ok es') :

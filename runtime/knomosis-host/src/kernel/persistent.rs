@@ -10,6 +10,7 @@
 
 use std::process::{Command, Stdio};
 
+use knomosis_cli_common::genesis::GenesisKey;
 use knomosis_kernel_process::{KernelCommand, KernelProcess, KernelProcessError, Status};
 
 use super::{Kernel, KernelResponse};
@@ -27,9 +28,8 @@ pub struct KernelSettings {
     /// The gas pool's per-action drain caps in ETH and BOLD (GP.7.4);
     /// `None` is a deployment without the pool.
     pub gas_pool: Option<(u64, u64)>,
-    /// The genesis key registry, as canonical `actor:hex` entries
-    /// ([`crate::config::parse_genesis_key`]).
-    pub genesis_keys: Vec<String>,
+    /// The genesis key registry.
+    pub genesis_keys: Vec<GenesisKey>,
     /// Run a binary built on the fallback hash or verifier.  For tests and
     /// local development only.
     pub allow_fallback_crypto: bool,
@@ -52,7 +52,7 @@ impl KernelSettings {
             set("--gas-pool-bold-cap", bold.to_string());
         }
         for key in &self.genesis_keys {
-            set("--genesis-key", key.clone());
+            set("--genesis-key", key.to_string());
         }
         if self.allow_fallback_crypto {
             flags.push("--allow-fallback-hash".to_owned());
@@ -168,18 +168,23 @@ mod tests {
     #[test]
     fn settings_become_flags() {
         assert!(KernelSettings::default().flags().is_empty());
+        let (first, second) = ("02".repeat(33), "03".repeat(33));
         let settings = KernelSettings {
             deployment_id: Some("ab12".to_owned()),
             action_cost: Some(2),
             gas_pool: Some((1000, 3000)),
-            genesis_keys: vec!["0:02aa".to_owned(), "7:03bb".to_owned()],
+            genesis_keys: vec![
+                format!("0:{first}").parse().unwrap(),
+                format!("7:{second}").parse().unwrap(),
+            ],
             allow_fallback_crypto: true,
         };
-        let expected: Vec<_> = "--deployment-id ab12 --action-cost 2 \
+        let expected = format!(
+            "--deployment-id ab12 --action-cost 2 \
              --gas-pool-eth-cap 1000 --gas-pool-bold-cap 3000 \
-             --genesis-key 0:02aa --genesis-key 7:03bb --allow-fallback-hash"
-            .split_whitespace()
-            .collect();
+             --genesis-key 0:{first} --genesis-key 7:{second} --allow-fallback-hash"
+        );
+        let expected: Vec<_> = expected.split_whitespace().collect();
         assert_eq!(settings.flags(), expected);
     }
 

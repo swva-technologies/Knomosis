@@ -30,7 +30,7 @@ use serde::Deserialize;
 
 /// The highest event tag the indexer's `Event` mirror models.
 /// The retired tags are holes INSIDE the range.
-const INDEXER_MAX_KNOWN_TAG: u64 = 24;
+const INDEXER_MAX_KNOWN_TAG: u64 = 30;
 
 /// Pinned generator identifier (a Lean-side version bump forces an
 /// explicit update here).
@@ -157,7 +157,7 @@ fn lean_event_bytes_round_trip_through_indexer() {
         }
     }
     // Sanity: the corpus exercised both the pre-GP family
-    // (tags 0..=15) and the extended family (tags 16..=24).
+    // (tags 0..=15) and the extended family (tags 16..=30).
     assert!(
         known_seen >= 10,
         "expected the ten live tags of 0..=15, saw {known_seen}"
@@ -168,10 +168,10 @@ fn lean_event_bytes_round_trip_through_indexer() {
     );
 }
 
-/// The extended-family entries (tags 16..=24) keep their field
+/// The extended-family entries (tags 16..=30) keep their field
 /// semantics, not just their byte shape: each projects an actor, and
-/// each but the resource-free `BudgetConsumed` and the multi-resource
-/// `ReserveSwapExecuted` projects a resource.
+/// each but the resource-free `BudgetConsumed` and room events and the
+/// multi-resource `ReserveSwapExecuted` projects a resource.
 #[test]
 fn gp_family_field_projections_consistent() {
     let Some(fx) = load_fixture() else { return };
@@ -193,10 +193,11 @@ fn gp_family_field_projections_consistent() {
         );
         // Most GP-family events have a `resource()`, EXCEPT tag
         // 20 (`BudgetConsumed`) which is resource-independent
-        // (budget units, not a resource) and tag 23
+        // (budget units, not a resource), tag 23
         // (`ReserveSwapExecuted`) which is multi-resource
-        // (from/to; Lean's `Event.resource` returns `none`).
-        if e.tag != 20 && e.tag != 23 {
+        // (from/to; Lean's `Event.resource` returns `none`) and the
+        // room events from tag 25.
+        if e.tag != 20 && e.tag != 23 && e.tag < 25 {
             assert!(
                 decoded.resource().is_some(),
                 "tag-{} event {} ({}) has no resource",

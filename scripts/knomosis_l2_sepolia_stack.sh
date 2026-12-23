@@ -235,7 +235,9 @@ for k in ${GENESIS_KEYS}; do ALL_GENESIS_KEYS+=("${k}"); done
 if [ ${#ALL_GENESIS_KEYS[@]} -eq 0 ]; then
     log "WARNING: no genesis keys (set BRIDGE_ACTOR_KEYSTORE or GENESIS_KEYS); no signed action will be admitted."
 fi
-for k in "${ALL_GENESIS_KEYS[@]}"; do HOST_ARGS+=(--genesis-key "${k}"); done
+GENESIS_KEY_ARGS=()
+for k in "${ALL_GENESIS_KEYS[@]}"; do GENESIS_KEY_ARGS+=(--genesis-key "${k}"); done
+HOST_ARGS+=("${GENESIS_KEY_ARGS[@]}")
 spawn host "${RUST_BIN_DIR}/knomosis-host" "${HOST_ARGS[@]}"
 wait_tcp "${HOST_ADDR}" || die "host did not open ${HOST_ADDR}"
 
@@ -248,7 +250,7 @@ SUB_ARGS=(
 spawn event-subscribe "${RUST_BIN_DIR}/knomosis-event-subscribe" "${SUB_ARGS[@]}"
 wait_tcp "${SUBSCRIBE_ADDR}" || die "event-subscribe did not open ${SUBSCRIBE_ADDR}"
 
-INDEXER_ARGS=(--subscribe "${SUBSCRIBE_ADDR}" --storage "${INDEXER_DB}")
+INDEXER_ARGS=(--subscribe "${SUBSCRIBE_ADDR}" --storage "${INDEXER_DB}" "${GENESIS_KEY_ARGS[@]}")
 spawn indexer "${RUST_BIN_DIR}/knomosis-indexer" "${INDEXER_ARGS[@]}"
 # The gateway opens the indexer SQLite in READ-ONLY mode, which fails if the
 # file does not exist yet — wait for the indexer to create it before starting

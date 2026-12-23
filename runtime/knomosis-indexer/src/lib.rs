@@ -15,7 +15,7 @@
 //!
 //!   * [`event`] — typed Rust `Event` enum mirroring Lean's
 //!     `Events.Event` constructor list and frozen tag indices
-//!     (0..24).  See `docs/abi.md` §5.3 and
+//!     (0..30).  See `docs/abi.md` §5.3 and
 //!     `LegalKernel/Events/Types.lean`.
 //!   * [`decoder`] — CBE decoder for `Event` payload bytes.
 //!     Mirrors the CBE conventions in `knomosis-l1-ingest/src/encoding.rs`
@@ -63,8 +63,8 @@
 //!
 //! ## Event dispatch
 //!
-//! The indexer dispatches on `Event.tag` to two views, balances and
-//! budgets.  A gas pool has no view of its own: its balance is its
+//! The indexer dispatches on `Event.tag` to four views: balances,
+//! budgets, accounts and rooms.  A gas pool has no view of its own: its balance is its
 //! ledger cell, like any other actor's.
 //!
 //! **Balance view (tags 0/8/9/10):**
@@ -79,6 +79,10 @@
 //!     `balance[(a, r)] += amount`.
 //!
 //! **Budget view (tags 16/17/20):** see [`budget_view`].
+//!
+//! **Accounts (tags 1/2/3):** see [`account`].
+//!
+//! **Rooms (tags 25 to 30):** see [`room_view`].
 //!
 //! Every other tag is a no-op.
 //!
@@ -118,6 +122,7 @@
 
 #![doc(html_root_url = "https://docs.rs/knomosis-indexer/0.2.0")]
 
+pub mod account;
 pub mod balance;
 pub mod budget_view;
 pub mod client;
@@ -127,6 +132,8 @@ pub mod daemon;
 pub mod decoder;
 pub mod event;
 pub mod indexer;
+pub mod room;
+pub mod room_view;
 
 /// Crate name, mirrored from `Cargo.toml`.
 pub const CRATE_NAME: &str = "knomosis-indexer";
@@ -138,7 +145,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The implementation identifier this indexer publishes through
 /// startup diagnostics and the storage's `c/identifier` cell.
 /// Bumped if the storage layout changes incompatibly.
-pub const INDEXER_IDENTIFIER: &str = "knomosis-indexer/v2";
+pub const INDEXER_IDENTIFIER: &str = "knomosis-indexer/v3";
 
 #[cfg(test)]
 mod tests {
@@ -153,7 +160,7 @@ mod tests {
     /// Identifier constant is the documented string.
     #[test]
     fn identifier_constant() {
-        assert_eq!(INDEXER_IDENTIFIER, "knomosis-indexer/v2");
+        assert_eq!(INDEXER_IDENTIFIER, "knomosis-indexer/v3");
     }
 
     /// Version constant non-empty (auto-populated by cargo).

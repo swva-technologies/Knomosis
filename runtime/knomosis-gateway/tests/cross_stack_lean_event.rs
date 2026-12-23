@@ -39,10 +39,10 @@ use knomosis_event_subscribe::event_type::ALL_EVENT_TYPES;
 use knomosis_gateway::events::decode::render_event;
 use serde::Deserialize;
 
-/// The highest event tag the frozen Lean `Event` set defines (Workstream SB:
-/// `ReserveSeeded` at tag 24).  A fixture tag above this means the Lean
+/// The highest event tag the frozen Lean `Event` set defines
+/// (`proposalEnacted`).  A fixture tag above this means the Lean
 /// corpus grew ahead of this pin — update both in lockstep.
-const MAX_KNOWN_TAG: u64 = 24;
+const MAX_KNOWN_TAG: u64 = 30;
 
 /// Pinned generator identifier (a Lean-side version bump forces an explicit
 /// update here, so the fixture can never silently change shape).
@@ -65,7 +65,7 @@ struct Entry {
     /// The Lean constructor name — the canonical §11A.5 event-type name the
     /// gateway must render (e.g. `"balanceChanged"`, `"ammReservesReclaimed"`).
     kind: String,
-    /// The frozen constructor tag (`0..=24`).
+    /// The frozen constructor tag (`0..=30`).
     tag: u64,
     /// `"canonical"` (one per tag) or an edge-case label.
     category: String,

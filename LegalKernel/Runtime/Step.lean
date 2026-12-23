@@ -45,6 +45,7 @@ namespace LegalKernel
 namespace Runtime
 
 open LegalKernel.Authority
+open LegalKernel.Governance
 open LegalKernel.Bridge
 
 /-! ## Configuration -/
@@ -69,7 +70,7 @@ structure RuntimeConfig where
 inductive ProcessError where
   /-- The submitted `SignedAction` failed the base
       `BridgeAdmissibleWith` check (signature, nonce, authority, or a
-      bridge conjunct).  The specific clause is not distinguished
+      bridge conjunct), or the rooms refused it (`nextGovernance`).  The specific clause is not distinguished
       here; a deployment can compute the failing clause via the
       per-clause extractors in `Authority/SignedAction.lean`. -/
   | notAdmissible
@@ -94,7 +95,10 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
     match apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
             es st idx h with
     | some es' => .ok es'
-    | none     => .error .budgetRejected
+    | none     =>
+      match nextGovernance (turnOf idx) st.action st.signer es.governance with
+      | some _ => .error .budgetRejected
+      | none   => .error .notAdmissible
   else
     .error .notAdmissible
 
@@ -113,7 +117,8 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
   · rename_i h
     split
     · rename_i happ; simp [happ, h]
-    · rename_i happ; simp [happ]
+    · rename_i happ
+      cases nextGovernance (turnOf idx) st.action st.signer es.governance <;> simp [happ]
   · rename_i h; simp [h]
 
 /-! ## The fold -/

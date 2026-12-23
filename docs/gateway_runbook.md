@@ -61,6 +61,8 @@ host** — WAL shared memory is host-local).
 | `GET /healthz` | Liveness (always `200` while the process runs). | exempt |
 | `GET /readyz` | Readiness: probes each configured upstream. | exempt |
 | `GET /v1/info` | Deployment + protocol metadata + the config echo. | required |
+| `GET /v1/addresses/{address}`, `GET /v1/actors/{id}` | An account: its signer address and next nonce. | required |
+| `GET /v1/rooms/{room}[/proposals/{proposal}]` | A governed room; a proposal and its tally. | required |
 | `GET /v1/actors/{id}/balances[/{resource}]` | Balance view(s). | required |
 | `GET /v1/actors/{id}/budget` | The actor's prepaid action budget. | required |
 | `GET /v1/pools/{pool}?resource={0\|1}` | Gas-pool resource view. | required |

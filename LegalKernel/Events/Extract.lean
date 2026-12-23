@@ -269,6 +269,12 @@ def actionEvents
                         [Event.balanceChanged toResource user userToOld userToNew]
                       else []
     evUserFrom ++ evResFrom ++ evResTo ++ evUserTo
+  | .room a =>
+    -- The two legs of a payout.
+    match a.payment? with
+    | some (r, treasury, recipient, _) =>
+      balanceChangeEvents preState postState r ([treasury, recipient].eraseDups)
+    | none => []
   -- Workstream-LX (LX.19): codegen-managed Lex `actionEvents`
   -- arms land between the fence markers below.  Empty in M1
   -- (the example law has no `Action` constructor, so it has no
@@ -320,8 +326,8 @@ def extractEvents
     | .declareLocalPolicy p => [Event.localPolicyDeclared st.signer p]
     | .revokeLocalPolicy    => [Event.localPolicyRevoked st.signer]
     | _                     => []
-  let gasPoolEvts : List Event :=
-    -- Semantic gas-pool events, emitted unconditionally: the budget
+  let semanticEvts : List Event :=
+    -- What the action meant to the gas pool, the swap pool or a room, emitted unconditionally: the budget
     -- credit is an admission-layer effect that indexers consume to
     -- maintain a per-actor budget view.
     match st.action with
@@ -350,6 +356,7 @@ def extractEvents
         (Laws.reserveQuote preState.base fromResource toResource
           reserveActor amountIn)
         reserveActor]
+    | .room a => [Event.room st.signer a]
     | _                                     => []
   -- A top-up also debits the signer.
   let topUpSignerBalanceEvt : List Event :=
@@ -365,7 +372,7 @@ def extractEvents
   let newN     := expectsNonce postState st.signer
   let nonceEvt := [Event.nonceAdvanced st.signer oldN newN]
   actEvts ++ topUpSignerBalanceEvt ++ bridgeEvts ++ lpEvts ++
-    gasPoolEvts ++ budgetConsumedEvts ++ nonceEvt
+    semanticEvts ++ budgetConsumedEvts ++ nonceEvt
 
 /-! ## Determinism (the §8.9.1 headline property)
 

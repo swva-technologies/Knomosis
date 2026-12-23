@@ -150,8 +150,8 @@ def crossingIsNoOp : TestCase := {
     let q := runtimeFold acceptAllCfg ⟨0, nonceWitnessGenesis⟩ [bad, good]
     assertEq (1 : Nat) q.idx "the in-range action still goes through"
     let es := nonceWitnessGenesis
-    assert (! FaultProof.budgetGateAdmits es bad) "the fault-proof core refuses it"
-    assert (FaultProof.budgetGateAdmits es good) "and admits the in-range action"
+    assert (! FaultProof.stepGatesAdmit es bad 0) "the fault-proof core refuses it"
+    assert (FaultProof.stepGatesAdmit es good 0) "and admits the in-range action"
 }
 
 /-- A request past the signed-action limit is a no-op.  Only a key or a

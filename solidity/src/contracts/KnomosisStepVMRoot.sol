@@ -6,6 +6,8 @@ pragma solidity 0.8.36;
 
 import {CBEEncode} from "../lib/CBEEncode.sol";
 import {SmtMultiVerifier} from "../lib/SmtMultiVerifier.sol";
+import {RoomFields} from "../lib/RoomFields.sol";
+import {RoomSteps} from "../lib/RoomSteps.sol";
 import {StepPlan} from "../lib/StepPlan.sol";
 import {StepWrites} from "../lib/StepWrites.sol";
 
@@ -70,7 +72,7 @@ contract KnomosisStepVMRoot {
     /// @dev    `preValue` is not trusted: it enters the walk that has to
     ///         reproduce the pre-state root.
     struct OpenedCell {
-        /// @dev The cell-kind discriminator (0..14).
+        /// @dev The cell-kind discriminator (0..18, less the holes 7 and 8).
         uint8 cellKind;
         /// @dev First key: resource / actor / depositId / withdrawal id.
         uint256 keyA;
@@ -104,16 +106,11 @@ contract KnomosisStepVMRoot {
     uint256 public constant MAX_CELL_OPENINGS =
         SmtMultiVerifier.MAX_OPENED_CELLS;
 
-    /// @notice The highest frozen `Action` dispatcher index.
-    ///
-    /// @dev    Typed `uint8` because that is the width the action kind
-    ///         has on the wire (`actionKindByte`) and the width both
-    ///         consumers — `StepWrites.isAdjudicable` and
-    ///         `StepWrites.deriveWriteSet` — accept.  Declaring it
-    ///         `uint256` forced a truncating `uint8(k)` cast at every
-    ///         call site; typing it here removes the cast rather than
-    ///         annotating it as safe.
-    uint8 internal constant MAX_ACTION_KIND = 25;
+    /// @notice The first of the four room cell kinds, a room; then a
+    ///         role, a proposal and a vote.
+    uint8 internal constant CELL_ROOM = 15;
+    /// @notice The first room action kind.
+    uint8 internal constant FIRST_ROOM_ACTION = 26;
 
     /// @notice The size of a compressed secp256k1 key, the one length a
     ///         registered key may have.  Mirrors `compressedKeySize`.
@@ -170,9 +167,10 @@ contract KnomosisStepVMRoot {
     /// @dev    `probeFields` is a zero buffer long enough to satisfy
     ///         every variant's field-length requirement.  Only the
     ///         sets' LENGTHS are read, and those are functions of
-    ///         the action kind alone — the field bytes determine which
-    ///         cells, never how many — so degenerate values are exactly
-    ///         as informative as real ones here.
+    ///         the action kind alone, so degenerate values are as
+    ///         informative as real ones here.  The one exception is
+    ///         `enact`, whose payout writes a cell more than the zero
+    ///         buffer's charter, and is still narrower than a swap.
     ///
     ///         Separate from `assertConsistent` because `deriveWriteSet`
     ///         takes `calldata` and a no-argument `pure` function has
@@ -187,7 +185,7 @@ contract KnomosisStepVMRoot {
         returns (uint256 widest)
     {
         require(probeFields.length >= PROBE_FIELD_BYTES, "ProbeFieldsTooShort");
-        for (uint8 k = 0; k <= MAX_ACTION_KIND; k++) {
+        for (uint8 k = 0; k <= StepWrites.MAX_ACTION_KIND; k++) {
             if (!StepWrites.isAdjudicable(k)) continue;
             uint256 n =
                 StepWrites.deriveWriteSet(k, probeFields, 0, 0).length
@@ -408,6 +406,9 @@ contract KnomosisStepVMRoot {
             StepPlan.planCredit(actionKind, actionFields);
         bool fits = _writesFit(actionKind, actionFields, opened, plan);
         if (fits) _planMulti(plan, actionKind, actionFields, signer, cells, opened);
+        if (actionKind >= FIRST_ROOM_ACTION) {
+            _planRooms(plan.rooms, actionKind, actionFields, signer, l2LogIndex, opened);
+        }
 
         for (uint256 i = 0; i < m; i++) {
             uint8 kind = opened[i].cellKind;
@@ -491,6 +492,27 @@ contract KnomosisStepVMRoot {
                 actionKind, actionFields, signer, pre0, pre1, pre2, pre3);
     }
 
+    /// @dev The room cells after a room action.  The action's fields and
+    ///      every room cell have to be encodings, whatever the law decides.
+    function _planRooms(
+        bytes[4] memory rooms,
+        uint8 actionKind,
+        bytes calldata actionFields,
+        uint64 signer,
+        uint256 l2LogIndex,
+        OpenedCell[] calldata opened
+    ) private pure {
+        RoomFields.actionWords(actionKind, actionFields);
+        for (uint256 i = 0; i < opened.length; i++) {
+            uint8 kind = opened[i].cellKind;
+            if (kind < CELL_ROOM) continue;
+            RoomFields.requireCell(kind, opened[i].preValue);
+            // A step opens at most one cell of each kind.
+            rooms[kind - CELL_ROOM] = opened[i].preValue;
+        }
+        RoomSteps.run(rooms, actionKind, actionFields, signer, l2LogIndex);
+    }
+
     /// @dev Write-set position `i`'s proven pre-value when it is a
     ///      balance cell, else zero (the plan ignores that slot).
     function _balancePreAt(
@@ -548,6 +570,7 @@ contract KnomosisStepVMRoot {
             // balances.
             revert WriteSetMismatch(i);
         }
+        if (kind >= CELL_ROOM) return plan.rooms[kind - CELL_ROOM];
         if (kind == CELL_BUDGET) {
             return StepWrites.deriveBudgetCellValue(
                 costValue,

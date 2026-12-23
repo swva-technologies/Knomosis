@@ -47,6 +47,7 @@ namespace Authority
 
 open LegalKernel.Bridge
 open LegalKernel.Encoding
+open LegalKernel.Governance
 
 /-! ## The typed form of each action -/
 
@@ -61,6 +62,39 @@ inductive TypedField where
 def TypedField.encode (H : ByteArray → ByteArray) : TypedField → ByteArray
   | .word n => encodeUint256BE n
   | .blob b => H b
+
+/-- The members both rules of a charter take on the wallet's screen. -/
+def ruleMembers : String :=
+  "uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterWindow,\
+    uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,\
+    uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace"
+
+/-- The members of an effect. -/
+def effectMembers : Effect → String
+  | .charter .. => "bytes charterHash,address exitAddress," ++ ruleMembers
+  | .officers .. => "uint64 registrar,uint64 steward"
+  | .payout .. => "uint64 resource,uint64 recipient,uint256 amount"
+
+/-- What an effect is called. -/
+def effectName : Effect → String
+  | .charter .. => "Charter"
+  | .officers .. => "Officers"
+  | .payout .. => "Payout"
+
+/-- The EIP-712 type of a room action.  A proposal has one type for each
+    effect, so the wallet names what is being proposed. -/
+def roomTypeString : RoomAction → String
+  | .openRoom .. => "OpenRoom(uint64 room,uint64 registrar,uint64 steward,bytes charterHash,\
+      address exitAddress," ++ ruleMembers ++ ",uint64 signer,uint64 nonce)"
+  | .setRole .. => "SetRole(uint64 room,uint64 actor,bool member,uint64 signer,uint64 nonce)"
+  | .propose _ _ e => "Propose" ++ effectName e ++ "(uint64 room,uint64 proposal," ++
+      effectMembers e ++ ",uint64 signer,uint64 nonce)"
+  | .castVote .. => "CastVote(uint64 room,uint64 proposal,string choice,\
+      uint64 signer,uint64 nonce)"
+  | .cancelProposal .. => "CancelProposal(uint64 room,uint64 proposal,\
+      uint64 signer,uint64 nonce)"
+  | .enact _ _ e => "Enact" ++ effectName e ++ "(uint64 room,uint64 proposal," ++
+      effectMembers e ++ ",uint64 signer,uint64 nonce)"
 
 /-- The EIP-712 type of an action: its name and its members, which end
     with the signer and the nonce.  This string is what the wallet reads
@@ -96,6 +130,35 @@ def typeString : Action → String
       uint64 reserveActor,uint64 poolActor,uint64 signer,uint64 nonce)"
   | .reserveSwap .. => "ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,\
       uint256 amountIn,uint256 minAmountOut,uint64 reserveActor,uint64 signer,uint64 nonce)"
+  | .room a => roomTypeString a
+
+/-- A rule's members. -/
+def ruleFields (r : VoteRule) : List TypedField :=
+  [.word r.quorumBps.toNat, .word r.thresholdBps.toNat, .word r.window.toNat,
+   .word r.delay.toNat, .word r.grace.toNat]
+
+/-- An effect's members. -/
+def effectFields : Effect → List TypedField
+  | .charter charterHash exitAddress charterRule payoutRule =>
+      [.blob charterHash, .word exitAddress.val] ++ ruleFields charterRule ++ ruleFields payoutRule
+  | .officers registrar steward => [.word registrar.toNat, .word steward.toNat]
+  | .payout r to a => [.word r.toNat, .word to.toNat, .word a]
+
+/-- The word a voter sees. -/
+def choiceText : Choice → String
+  | .approve => "approve"
+  | .reject  => "reject"
+  | .abstain => "abstain"
+
+/-- A room action's own members. -/
+def roomTypedFields : RoomAction → List TypedField
+  | .openRoom room registrar steward charterHash exitAddress charterRule payoutRule =>
+      [.word room.toNat, .word registrar.toNat, .word steward.toNat] ++
+        effectFields (.charter charterHash exitAddress charterRule payoutRule)
+  | .setRole room actor member => [.word room.toNat, .word actor.toNat, .word member.toNat]
+  | .propose room n e | .enact room n e => [.word room.toNat, .word n.toNat] ++ effectFields e
+  | .castVote room n c => [.word room.toNat, .word n.toNat, .blob (choiceText c).toUTF8]
+  | .cancelProposal room n => [.word room.toNat, .word n.toNat]
 
 /-- An action's own members, in the order its type names them. -/
 def typedFields : Action → List TypedField
@@ -116,6 +179,7 @@ def typedFields : Action → List TypedField
       [.word r.toNat, .word a, .word reserve.toNat, .word pool.toNat]
   | .reserveSwap f t user i m reserve =>
       [.word f.toNat, .word t.toNat, .word user.toNat, .word i, .word m, .word reserve.toNat]
+  | .room a => roomTypedFields a
 
 /-- Every member of the struct that is signed. -/
 def signedFields (action : Action) (signer : ActorId) (nonce : Nonce) : List TypedField :=
@@ -203,11 +267,70 @@ theorem id_inj {m n : UInt64} (h : encodeUint256BE m.toNat = encodeUint256BE n.t
     m = n :=
   UInt64.toNat_inj.mp (encodeUint256BE_injective_uint64 _ _ m.toNat_lt n.toNat_lt h)
 
+/-- A voter's word names the choice. -/
+private theorem choiceText_inj {a b : Choice} (h : (choiceText a).toUTF8 = (choiceText b).toUTF8) :
+    a = b := by
+  have h := String.toByteArray_inj.mp h
+  cases a <;> cases b <;> first | rfl | simp [choiceText] at h
+
+attribute [local irreducible] encodeUint256BE UInt64.toNat in
+/-- Two signed room actions of one type with one list of words are one
+    action, by one signer, at one nonce.  Strategy: the type string fixes
+    the kind and the effect's kind, so the members line up; peel them off
+    one at a time. -/
+private theorem roomSignedFields_inj (hH : Hash32 H) {a b : RoomAction} {s₁ s₂ : ActorId}
+    {n₁ n₂ : Nonce} (ha : RoomAction.fieldsBounded a) (hb : RoomAction.fieldsBounded b)
+    (hn₁ : n₁ < 256 ^ 8) (hn₂ : n₂ < 256 ^ 8) (hstr : roomTypeString a = roomTypeString b)
+    (hcf : ∀ x ∈ fieldBlobs (signedFields (.room a) s₁ n₁),
+      ∀ y ∈ fieldBlobs (signedFields (.room b) s₂ n₂), H x = H y → x = y)
+    (h : encodeFields H (signedFields (.room a) s₁ n₁)
+      = encodeFields H (signedFields (.room b) s₂ n₂)) : a = b ∧ s₁ = s₂ ∧ n₁ = n₂ := by
+  have addr {x y : EthAddress} (h : encodeUint256BE x.val = encodeUint256BE y.val) : x = y :=
+    Fin.ext (word_inj (Nat.lt_trans x.isLt (by decide)) (Nat.lt_trans y.isLt (by decide)) h)
+  have bool {x y : Bool} (h : encodeUint256BE x.toNat = encodeUint256BE y.toNat) : x = y := by
+    have := word_inj (Nat.lt_of_lt_of_le x.toNat_lt (by decide))
+      (Nat.lt_of_lt_of_le y.toNat_lt (by decide)) h
+    cases x <;> cases y <;> first | rfl | cases this
+  cases a <;> cases b <;> (try rename Effect => e₁; cases e₁) <;>
+    (try rename Effect => e₂; cases e₂) <;> (repeat (rename VoteRule => r; cases r)) <;>
+    first
+    | (exfalso; simp [roomTypeString, effectName, effectMembers, ruleMembers] at hstr; done)
+    | skip
+  all_goals
+    replace h := encodeFields_inj hH _ _ (by rfl) h
+    simp only [signedFields, typedFields, roomTypedFields, effectFields, ruleFields,
+      List.cons_append, List.nil_append, List.map_cons, List.map_nil, TypedField.encode,
+      List.cons.injEq, and_true] at h
+    simp only [signedFields, typedFields, roomTypedFields, effectFields, ruleFields, fieldBlobs,
+      List.cons_append, List.nil_append, List.mem_singleton, forall_eq] at hcf
+    simp only [RoomAction.fieldsBounded, Effect.fieldsBounded] at ha hb
+  all_goals repeat first
+    | cases id_inj h.1; replace h := h.2
+    | cases addr h.1; replace h := h.2
+    | cases bool h.1; replace h := h.2
+    | cases word_inj ha hb h.1; replace h := h.2
+    | cases choiceText_inj (hcf h.1); replace h := h.2
+    | cases hcf h.1; replace h := h.2
+  all_goals
+    cases short_inj hn₁ hn₂ h
+    exact ⟨rfl, rfl, rfl⟩
+
 /-- The type string names the kind: two actions of one type have the same
     constructor. -/
 theorem ctorIdx_eq_of_typeString (a₁ a₂ : Action) (h : typeString a₁ = typeString a₂) :
     a₁.ctorIdx = a₂.ctorIdx := by
-  cases a₁ <;> cases a₂ <;> first | rfl | simp [typeString] at h
+  have room (a : RoomAction) : ∀ b, typeString (.room a) = typeString b →
+      b.ctorIdx = (Action.room a).ctorIdx := by
+    intro b h
+    cases b <;> first
+      | rfl
+      | (exfalso; cases a <;> (try rename Effect => e; cases e) <;>
+          simp [typeString, roomTypeString, effectName, effectMembers, ruleMembers] at h)
+  cases a₁ <;> cases a₂ <;> first
+    | rfl
+    | exact room _ _ h.symm
+    | exact (room _ _ h).symm
+    | simp [typeString] at h
 
 attribute [local irreducible] encodeUint256BE UInt64.toNat in
 /-- **One signed message names one action, by one signer, at one nonce,
@@ -237,7 +360,7 @@ theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s�
   have hstr := String.toByteArray_inj.mp
     (hcf.apply (by simp [signingPreimages]) (by simp [signingPreimages]) htype)
   have hctor := ctorIdx_eq_of_typeString a₁ a₂ hstr
-  clear h hleft hdomain hdom hsalt hstruct hpre htype hstr
+  clear h hleft hdomain hdom hsalt hstruct hpre htype
   subst hd
   have hsum : ∀ {m n : Nat}, m + n < 256 ^ 32 → m < 256 ^ 32 ∧ n < 256 ^ 32 :=
     fun h => ⟨Nat.lt_of_le_of_lt (Nat.le_add_right _ _) h,
@@ -246,6 +369,12 @@ theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s�
   cases a₁ <;> cases a₂ <;> first
     | (exfalso; simp [Action.ctorIdx] at hctor; done)
     | skip
+  case room.room a b =>
+    obtain ⟨rfl, rfl, rfl⟩ := roomSignedFields_inj hH ha₁ ha₂ hn₁ hn₂ hstr (fun x hx y hy =>
+      hcf.apply (List.mem_append_left _ (List.mem_append_right [_, _, _, _] hx))
+        (List.mem_append_right _ (List.mem_append_right [_, _, _, _] hy))) hfields
+    exact ⟨rfl, rfl, rfl, rfl⟩
+  clear hstr
   all_goals
     replace hfields := encodeFields_inj hH _ _ (by rfl) hfields
     simp only [signedFields, typedFields, List.cons_append, List.nil_append, List.map_cons,

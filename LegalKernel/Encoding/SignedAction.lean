@@ -184,13 +184,20 @@ theorem action_encode_length_le (a : Action) (hbounded : Action.fieldsBounded a)
     (hkey : registeredKeyFits a = true) :
     (Encodable.encode (T := Action) a).length ≤ 9 + LocalPolicy.MAX_POLICY_ENCODE_BYTES := by
   show (Action.encode a).length ≤ _
-  cases a <;>
+  cases a with
+  | room a =>
+    have := roomAction_length_le a hbounded
+    simp only [Action.encode, List.length_append, nat_encode_length,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
+  | _ =>
     simp only [Action.encode, List.length_append, nat_encode_length, encodeAmount_length,
       byteArray_encode_length, Bridge.EthAddress.toBytes_size,
       LocalPolicy.MAX_POLICY_ENCODE_BYTES] <;>
     simp only [registeredKeyFits, decide_eq_true_eq, compressedKeySize] at hkey <;>
-    try omega
-  exact Nat.add_le_add_left hbounded.2.2 9
+    first
+    | omega
+    | exact Nat.add_le_add_left hbounded.2.2 9
 
 /-- **An accepted action is small enough to dispute.**  One that passes
     the width gate, with a wire signature, encodes to at most

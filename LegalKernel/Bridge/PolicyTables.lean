@@ -108,6 +108,11 @@ def ammReserveTable : PolicyTable where
         · subst h1
           simp [List.lookup, sequencerActor, gasPoolActor, and_assoc]
         · simp [h0, h1]
+    | room ra =>
+      cases ra <;>
+        simp [PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor, gasPoolTable,
+          PolicyRule.allows, PolicyRule.grantFor, gasPoolGrant, Action.tag,
+          Governance.RoomAction.tag]
     | _ =>
       simp [PolicyTable.permits, PolicyTable.kindAdmitted, PolicyTable.ruleFor, gasPoolTable, PolicyRule.allows,
         PolicyRule.grantFor, gasPoolGrant, Action.tag]
@@ -186,6 +191,10 @@ theorem reserveSwapBindingRule_allows (a : ActorId) (act : Action) :
     rw [h25]
     simp only [List.contains_cons, List.contains_nil, Bool.or_false, Bool.and_true,
       Bool.true_and, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq]
+  | room ra =>
+    cases ra <;>
+      simp [reserveSwapBindingRule, reserveSwapBindingGrant, reserveSwapUserBinding,
+        PolicyRule.allows, PolicyRule.grantFor, Action.tag, Governance.RoomAction.tag]
   | _ =>
     simp [reserveSwapBindingRule, reserveSwapBindingGrant, reserveSwapUserBinding,
       PolicyRule.allows, PolicyRule.grantFor, Action.tag]
@@ -302,9 +311,9 @@ def binaryRule : PolicyRule where
 @[api] theorem binaryRule_allows (a : ActorId) (act : Action) :
     binaryRule.allows a act = true ↔
       act.tag ∉ unbackedMoverTags ∧ signerBinding a act := by
-  cases act <;>
+  cases act <;> (try rename_i ra; cases ra) <;>
     simp [binaryRule, PolicyRule.allows, PolicyRule.grantFor, selfBoundGrant, refuseKindGrant,
-      reserveSwapBindingGrant, KindGrant.allows, Action.tag, Action.resource?,
+      reserveSwapBindingGrant, Governance.RoomAction.tag, KindGrant.allows, Action.tag, Action.resource?,
       Action.principal?, Action.counterparty?, Action.amount?, unbackedMoverTags, signerBinding,
       reserveSwapUserBinding, Option.all]
   all_goals exact fun h _ => h
@@ -323,10 +332,10 @@ private theorem deploymentTable_row_binds (gas : Option GasPoolConfig)
     | (rcases hrow with rfl | rfl)
     | subst hrow <;> skip
   all_goals
-    cases act <;>
-      simp_all [PolicyRule.allows, PolicyRule.grantFor, PolicyRule.deny, gasPoolRow, gasPoolGrant,
-        unbackedMoverTags, Action.tag, KindGrant.allows, Action.resource?, Action.principal?,
-        Action.counterparty?, Action.amount?, signerBinding, reserveSwapUserBinding, Option.all]
+    cases act <;> (try rename_i ra; cases ra) <;>
+      simp_all [Governance.RoomAction.tag, PolicyRule.allows, PolicyRule.grantFor, PolicyRule.deny, gasPoolRow, gasPoolGrant,
+        unbackedMoverTags, Action.tag, KindGrant.allows,
+        Action.resource?, Action.principal?, Action.counterparty?, Action.amount?, signerBinding, reserveSwapUserBinding, Option.all]
 
 /-- **The table the `knomosis` binary runs.**  The rows of
     `deploymentTable` (the gas pool's and the reserve's), with

@@ -85,7 +85,20 @@ attribute [local irreducible] uint64BE uint256BE in
 theorem actionFieldsForL1_injective (a₁ a₂ : Action) (h₁ : Action.fieldsBounded a₁)
     (h₂ : Action.fieldsBounded a₂) (h_kind : actionKindByte a₁ = actionKindByte a₂)
     (h : actionFieldsForL1 a₁ = actionFieldsForL1 a₂) : a₁ = a₂ := by
-  cases a₁ <;> cases a₂ <;> try exact absurd h_kind (by simp only [actionKindByte]; decide)
+  have h_room (a : Governance.RoomAction) : 26 ≤ actionKindByte (.room a) := by
+    cases a <;> exact of_decide_eq_true rfl
+  cases a₁ <;> cases a₂ <;> first
+    | exact absurd h_kind (by simp only [actionKindByte]; decide)
+    | exact absurd (h_kind ▸ h_room _) (by simp only [actionKindByte]; decide)
+    | exact absurd (h_kind.symm ▸ h_room _) (by simp only [actionKindByte]; decide)
+    | skip
+  case room.room a b =>
+    have h_tag : a.tag = b.tag := by
+      cases a <;> cases b <;> first | rfl | exact absurd h_kind (of_decide_eq_true rfl)
+    have e₁ := roomAction_roundtrip a [] h₁
+    have e₂ := roomAction_roundtrip b [] h₂
+    rw [stream_of_bytes h, h_tag, e₂] at e₁
+    cases e₁; rfl
   all_goals clear h_kind
   all_goals simp only [actionFieldsForL1, ByteArray.append_assoc] at h
   all_goals simp only [Action.fieldsBounded] at h₁ h₂

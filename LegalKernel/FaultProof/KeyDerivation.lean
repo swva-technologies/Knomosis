@@ -336,6 +336,32 @@ def CellTag.KeyBounded (t : CellTag) : Prop :=
 theorem CellTag.kindIndex_lt (t : CellTag) : t.kindIndex < 256 := by
   cases t <;> simp [CellTag.kindIndex]
 
+/-- Only the two bridge maps have keys a word may not hold: every other
+    key part is made of one or two `UInt64`s. -/
+theorem CellTag.keyBounded_of_bridge {t : CellTag}
+    (h_consumed : ∀ d, t = .bridgeConsumed d → d < 256 ^ 32)
+    (h_pending : ∀ w, t = .bridgePending w → w < 256 ^ 32) : t.KeyBounded := by
+  have key (u : UInt64) : u.toNat < 256 ^ 32 := Nat.lt_of_lt_of_le u.toNat_lt (by decide)
+  have pair (u v : UInt64) : u.toNat * 2 ^ 64 + v.toNat < 256 ^ 32 := by
+    have := u.toNat_lt; have := v.toNat_lt; omega
+  have zero : 0 < 256 ^ 32 := by decide
+  cases t with
+  | bridgeConsumed d => exact ⟨h_consumed d rfl, zero⟩
+  | bridgePending w => exact ⟨h_pending w rfl, zero⟩
+  | balance r a | role r a => exact ⟨key r, key a⟩
+  | nonce a | registry a | localPolicy a | budget a | room a => exact ⟨key a, zero⟩
+  | proposal r n => exact ⟨pair r n, zero⟩
+  | vote r n a => exact ⟨pair r n, key a⟩
+  | _ => exact ⟨zero, zero⟩
+
+/-- Two 8-byte halves of a word determine each other. -/
+private theorem halves_inj {a b c d : UInt64} :
+    a.toNat * 18446744073709551616 + b.toNat = c.toNat * 18446744073709551616 + d.toNat ↔
+      a = c ∧ b = d := by
+  have := b.toNat_lt; have := d.toNat_lt
+  rw [← UInt64.toNat_inj, ← UInt64.toNat_inj]
+  omega
+
 /-- `(kindIndex, keyA, keyB)` determines the tag.  The kind index
     picks the constructor and the key parts carry its fields, so the
     flat projection loses nothing. -/
@@ -343,7 +369,7 @@ theorem CellTag.flatKey_injective (t₁ t₂ : CellTag)
     (h : t₁.flatKey = t₂.flatKey) : t₁ = t₂ := by
   cases t₁ <;> cases t₂ <;>
     simp_all [CellTag.flatKey, CellTag.kindIndex, CellTag.keyParts,
-      UInt64.toNat_inj]
+      UInt64.toNat_inj, halves_inj]
 
 /-- Pre-image injectivity for bounded tags: the hypothesis
     `smtCellKey_injective_under_collision_free` asks for, discharged

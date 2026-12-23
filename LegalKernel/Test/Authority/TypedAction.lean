@@ -45,7 +45,8 @@ def declaredTypes (s : String) : List String :=
 /-- Whether a member may have the declared type. -/
 def fits : String → TypedField → Bool
   | "uint64", .word n => n < 2 ^ 64
-  | "uint256", .word _ | "bytes", .blob _ => true
+  | "uint256", .word _ | "bytes", .blob _ | "string", .blob _ => true
+  | "bool", .word n => n < 2
   | "address", .word n => n < 2 ^ 160
   | _, _ => false
 

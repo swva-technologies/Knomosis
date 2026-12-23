@@ -4,6 +4,9 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
+import {CBEDecode} from "./CBEDecode.sol";
+import {RoomFields} from "./RoomFields.sol";
+
 /// @title SignInput
 /// @notice The digest a wallet signs to act on the ledger, rebuilt on L1
 ///         from the packed `(kind, fields)` pair a batch commits
@@ -14,7 +17,8 @@ pragma solidity 0.8.36;
 ///         authority.  Every kind has its own EIP-712 type, whose members
 ///         are the action's fields, the signer and the nonce.  The packed
 ///         fields are those same members big-endian and narrow, so each
-///         one is widened to a word, and a byte string is hashed.
+///         one is widened to a word, and a byte string is hashed.  A room
+///         action's fields are the ledger's own encoding (`RoomFields`).
 ///
 ///         `signing_input.json` pins this library to Lean, and to
 ///         Foundry's own EIP-712, on every kind.
@@ -174,6 +178,89 @@ library SignInput {
         revert UnknownActionKind(kind);
     }
 
+    /// @dev A room action's EIP-712 type hash.  A proposal, and its
+    ///      enactment, has one type for each effect, so a wallet names what
+    ///      is being proposed.
+    function _roomTypeHash(uint8 kind, bytes calldata fields) private pure returns (bytes32) {
+        if (kind == 26) {
+            return keccak256(
+                "OpenRoom(uint64 room,uint64 registrar,uint64 steward,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce)"
+            );
+        }
+        if (kind == 27) {
+            return keccak256(
+                "SetRole(uint64 room,uint64 actor,bool member,uint64 signer,uint64 nonce)"
+            );
+        }
+        if (kind == 29) {
+            return keccak256(
+                "CastVote(uint64 room,uint64 proposal,string choice,uint64 signer,uint64 nonce)"
+            );
+        }
+        if (kind == 30) {
+            return keccak256(
+                "CancelProposal(uint64 room,uint64 proposal,uint64 signer,uint64 nonce)"
+            );
+        }
+        (uint64 effect,) = CBEDecode.readUint(fields, RoomFields.EFFECT_AT);
+        if (kind == 28) {
+            if (effect == RoomFields.CHARTER) {
+                return keccak256(
+                    "ProposeCharter(uint64 room,uint64 proposal,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce)"
+                );
+            }
+            if (effect == RoomFields.OFFICERS) {
+                return keccak256(
+                    "ProposeOfficers(uint64 room,uint64 proposal,uint64 registrar,uint64 steward,uint64 signer,uint64 nonce)"
+                );
+            }
+            return keccak256(
+                "ProposePayout(uint64 room,uint64 proposal,uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce)"
+            );
+        }
+        if (effect == RoomFields.CHARTER) {
+            return keccak256(
+                "EnactCharter(uint64 room,uint64 proposal,bytes charterHash,address exitAddress,uint64 charterQuorumBps,uint64 charterThresholdBps,uint64 charterWindow,uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace,uint64 signer,uint64 nonce)"
+            );
+        }
+        if (effect == RoomFields.OFFICERS) {
+            return keccak256(
+                "EnactOfficers(uint64 room,uint64 proposal,uint64 registrar,uint64 steward,uint64 signer,uint64 nonce)"
+            );
+        }
+        return keccak256(
+            "EnactPayout(uint64 room,uint64 proposal,uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce)"
+        );
+    }
+
+    /// @dev A packed action's type hash, and one word per field.
+    function _packedWords(uint8 kind, bytes calldata fields)
+        private
+        pure
+        returns (bytes32 typeHash, bytes32[] memory words)
+    {
+        bytes memory widths;
+        (typeHash, widths) = _layout(kind);
+        words = new bytes32[](widths.length);
+        uint256 offset = 0;
+        bool rest = false;
+        for (uint256 i = 0; i < words.length; i++) {
+            uint256 width = uint8(widths[i]);
+            if (width == REST) {
+                rest = true;
+                if (fields.length >= offset) words[i] = keccak256(fields[offset:]);
+            } else {
+                if (fields.length >= offset + width) {
+                    words[i] = bytes32(fields[offset:offset + width]) >> (256 - 8 * width);
+                }
+                offset += width;
+            }
+        }
+        if (rest ? fields.length < offset : fields.length != offset) {
+            revert FieldsWrongLength(kind, fields.length, offset);
+        }
+    }
+
     /// @notice The digest a signature is over.
     /// @param  kind the action kind.
     /// @param  fields the packed `actionFieldsForL1` bytes.
@@ -189,34 +276,17 @@ library SignInput {
         uint64 nonce,
         bytes memory deploymentId
     ) internal pure returns (bytes32) {
-        (bytes32 typeHash, bytes memory widths) = _layout(kind);
-        uint256 count = widths.length;
-        // The type hash, one word per field, the signer and the nonce.
-        bytes32[] memory words = new bytes32[](count + 3);
-        words[0] = typeHash;
-        uint256 at = 0;
-        bool rest = false;
-        for (uint256 i = 0; i < count; i++) {
-            uint256 width = uint8(widths[i]);
-            if (width == REST) {
-                rest = true;
-                if (fields.length >= at) words[i + 1] = keccak256(fields[at:]);
-            } else {
-                if (fields.length >= at + width) {
-                    words[i + 1] = bytes32(fields[at:at + width]) >> (256 - 8 * width);
-                }
-                at += width;
-            }
+        bytes32 typeHash;
+        bytes32[] memory words;
+        if (kind >= 26 && kind <= 31) {
+            words = RoomFields.actionWords(kind, fields);
+            typeHash = _roomTypeHash(kind, fields);
+        } else {
+            (typeHash, words) = _packedWords(kind, fields);
         }
-        if (rest ? fields.length < at : fields.length != at) {
-            revert FieldsWrongLength(kind, fields.length, at);
-        }
-        words[count + 1] = bytes32(uint256(signer));
-        words[count + 2] = bytes32(uint256(nonce));
+        bytes32 structHash = keccak256(
+            abi.encodePacked(typeHash, words, uint256(signer), uint256(nonce)));
         return keccak256(
-            abi.encodePacked(
-                hex"1901", domainSeparator(deploymentId), keccak256(abi.encodePacked(words))
-            )
-        );
+            abi.encodePacked(hex"1901", domainSeparator(deploymentId), structHash));
     }
 }
