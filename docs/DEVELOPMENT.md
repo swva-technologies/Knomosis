@@ -633,7 +633,7 @@ The on-disk frame formats and the full CLI ABI are specified in
 unlike the F.3 `TestnetAcceptance.s.sol`, which uses the `test/utils/Deployer`
 CREATE3 *bundler* (a 42 KB harness over EIP-170 that needs
 `--disable-code-size-limit`). Every production contract is under the
-24 576-byte cap (largest: `KnomosisStepVMRoot`, 20 163 B), so `DeploySepolia` needs
+24 576-byte cap (largest: `KnomosisAdmission`, 23 010 B), so `DeploySepolia` needs
 no code-size accommodation against a real RPC. It breaks the two immutable
 constructor cycles with plain-nonce CREATE prediction, verifies the post-deploy
 invariants (`assertConsistent()` on both clusters, `bridge.migration() ==

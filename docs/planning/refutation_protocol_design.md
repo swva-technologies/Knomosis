@@ -304,7 +304,7 @@ If a finished case does not fit, the segment shrinks before anything is
 deployed.  Four slots double the roots of a claim, or halve the slots of
 a turn.  `advance` stays the fallback and is not the plan.
 
-**Contracts.**  The step verifier is 22,984 bytes today and a contract may
+**Contracts.**  The step verifier is 22,879 bytes today and a contract may
 have 24,576.  So the refuter is several contracts with fixed addresses.
 None of them has an owner or a proxy.
 

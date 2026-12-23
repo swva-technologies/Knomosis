@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.36;
 
+import {Vm} from "forge-std/Vm.sol";
+import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {AmmMath} from "src/lib/AmmMath.sol";
 import {CBEDecode} from "src/lib/CBEDecode.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
+import {PolicyTableDecode} from "src/lib/PolicyTableDecode.sol";
 import {RoomFields} from "src/lib/RoomFields.sol";
+import {SignInput} from "src/lib/SignInput.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
 import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
 
@@ -44,8 +48,15 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     ///      and slices them, which an internal call would paper over.
     KnomosisStepVMRoot internal vmRoot;
 
+    /// @dev The key that signs the generated corpus's actions.
+    uint256 private constant OUR_SECRET = 0xA11CE;
+    bytes32 private constant OUR_DEPLOYMENT = keccak256("the generated deployment");
+    bytes private ourKey;
+
     function setUp() public {
         vmRoot = new KnomosisStepVMRoot();
+        Vm.Wallet memory w = vm.createWallet(OUR_SECRET);
+        ourKey = abi.encodePacked(w.publicKeyY % 2 == 0 ? bytes1(0x02) : bytes1(0x03), w.publicKeyX);
     }
 
     /* ---------------------------------------------------------- */
@@ -117,7 +128,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         uint256 shape;
         bytes32 preRoot;
         bytes actionFields;
-        KnomosisStepVMRoot.OpenedCell[] cells;
+        StepWrites.OpenedCell[] cells;
         SmtMultiVerifier.Proof proof;
         bool accepted;
         /// @dev The post-root when accepted.
@@ -130,6 +141,11 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         uint8 actionKind;
         uint64 signer;
         uint256 logIndex;
+        bytes policyTable;
+        /// @dev Whether Lean admits the action, on the honest cells and any
+        ///      signature of the signer's key.
+        bool admitted;
+        /// @dev The honest bundle first.
         StepAttempt[] attempts;
     }
 
@@ -162,7 +178,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     /// @return wrong one description per attempt that disagrees with Lean.
     function checkNextCase(string calldata path) external returns (string[] memory wrong) {
         StepCase memory c = abi.decode(vm.parseBytes(vm.readLine(path)), (StepCase));
-        wrong = new string[](c.attempts.length);
+        wrong = new string[](c.attempts.length + 1);
         uint256 count;
         for (uint256 i = 0; i < c.attempts.length; i++) {
             string memory got = _disagreement(c, c.attempts[i]);
@@ -171,10 +187,53 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
                 "kind ", vm.toString(c.actionKind),
                 ", shape ", vm.toString(c.attempts[i].shape), ": ", got);
         }
+        // Last, for it puts a key of ours in the honest cells.
+        if (_admits(c) != c.admitted) {
+            wrong[count++] = string.concat(
+                "kind ", vm.toString(c.actionKind),
+                c.admitted ? ": refused what Lean admits" : ": admitted what Lean refuses");
+        }
         // Shrink to the entries used.
         assembly ("memory-safe") {
             mstore(wrong, count)
         }
+    }
+
+    /// @dev What `KnomosisAdmission` says of the case's action, signed with
+    ///      a key of ours: it stands in for the signer's own, where the
+    ///      signer has one.
+    function _admits(StepCase memory c) private returns (bool) {
+        StepAttempt memory a = c.attempts[0];
+        uint64 nonce;
+        for (uint256 i = 0; i < a.cells.length; i++) {
+            StepWrites.OpenedCell memory cell = a.cells[i];
+            if (cell.keyA != c.signer) continue;
+            if (cell.cellKind == StepWrites.CELL_NONCE) {
+                nonce = uint64(StepWrites.decodeCounter(cell.preValue));
+            } else if (cell.cellKind == StepWrites.CELL_REGISTRY && cell.preValue.length != 0) {
+                cell.preValue = CBEEncode.bytesValue(ourKey);
+            }
+        }
+        KnomosisAdmission admission =
+            new KnomosisAdmission(this.hashOfTable(c.policyTable), OUR_DEPLOYMENT);
+        return admission.admits(
+            c.policyTable, c.actionKind, a.actionFields, c.signer,
+            this.ourSignature(c.actionKind, a.actionFields, c.signer, nonce), c.logIndex, a.cells);
+    }
+
+    function hashOfTable(bytes calldata table) external pure returns (bytes32) {
+        return PolicyTableDecode.hash(table);
+    }
+
+    function ourSignature(uint8 kind, bytes calldata fields, uint64 signer, uint64 nonce)
+        external
+        view
+        returns (bytes memory)
+    {
+        if (!StepWrites.isAdjudicable(kind)) return new bytes(65);
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(OUR_SECRET, SignInput.signingDigest(
+            kind, fields, signer, nonce, abi.encodePacked(OUR_DEPLOYMENT)));
+        return abi.encodePacked(r, s, v);
     }
 
     /// @dev How the verifier's answer differs from Lean's; empty if it
@@ -238,7 +297,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
             string memory base = multiProbeBase(i);
             beginEntry(_probeLabel(raw, base));
             ProbeInput memory input = loadProbeInput(raw, base);
-            KnomosisStepVMRoot.OpenedCell[] memory cells = input.cells;
+            StepWrites.OpenedCell[] memory cells = input.cells;
             // Reverse: the maximal permutation, and the one a naive
             // implementation reading positionally is most likely to
             // survive by accident on a two-cell frontier.
@@ -280,9 +339,9 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         }
         string memory raw = readFixture(STEP_VM_FIXTURE);
         string memory base = _probeWithAtLeast(raw, 2);
-        KnomosisStepVMRoot.OpenedCell[] memory cells = loadOpenedCells(raw, base);
-        KnomosisStepVMRoot.OpenedCell[] memory dup =
-            new KnomosisStepVMRoot.OpenedCell[](cells.length + 1);
+        StepWrites.OpenedCell[] memory cells = loadOpenedCells(raw, base);
+        StepWrites.OpenedCell[] memory dup =
+            new StepWrites.OpenedCell[](cells.length + 1);
         for (uint256 i = 0; i < cells.length; i++) dup[i] = cells[i];
         dup[cells.length] = cells[0];
         ProbeInput memory input = loadProbeInput(raw, base);
@@ -308,9 +367,9 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         }
         string memory raw = readFixture(STEP_VM_FIXTURE);
         string memory base = _probeWithAtLeast(raw, 2);
-        KnomosisStepVMRoot.OpenedCell[] memory cells = loadOpenedCells(raw, base);
-        KnomosisStepVMRoot.OpenedCell[] memory short_ =
-            new KnomosisStepVMRoot.OpenedCell[](cells.length - 1);
+        StepWrites.OpenedCell[] memory cells = loadOpenedCells(raw, base);
+        StepWrites.OpenedCell[] memory short_ =
+            new StepWrites.OpenedCell[](cells.length - 1);
         for (uint256 i = 0; i < short_.length; i++) short_[i] = cells[i];
         ProbeInput memory input = loadProbeInput(raw, base);
         input.cells = short_;
@@ -338,7 +397,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         string memory raw = readFixture(STEP_VM_FIXTURE);
         _requireKeccakLinked(raw, ".isKeccak256Linked");
         string memory base = findMultiProbeBase(raw, "transfer");
-        KnomosisStepVMRoot.OpenedCell[] memory cells = loadOpenedCells(raw, base);
+        StepWrites.OpenedCell[] memory cells = loadOpenedCells(raw, base);
         uint256 target = type(uint256).max;
         for (uint256 i = 0; i < cells.length; i++) {
             if (cells[i].cellKind == 0) {
@@ -385,8 +444,8 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     ///         opening scheme, so both entry points refuse the same
     ///         kinds.
     function test_bulk_variants_are_refused() public {
-        KnomosisStepVMRoot.OpenedCell[] memory none_ =
-            new KnomosisStepVMRoot.OpenedCell[](0);
+        StepWrites.OpenedCell[] memory none_ =
+            new StepWrites.OpenedCell[](0);
         uint8[3] memory kinds = [uint8(6), uint8(7), uint8(32)];
         for (uint256 i = 0; i < kinds.length; i++) {
             vm.expectRevert(
@@ -519,7 +578,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         if (s == KnomosisStepVMRoot.WriteSetMismatch.selector) {
             return _withArgs("WriteSetMismatch", err);
         }
-        if (s == KnomosisStepVMRoot.FrontierMissingCell.selector) {
+        if (s == StepWrites.FrontierMissingCell.selector) {
             return _withArgs("FrontierMissingCell", err);
         }
         if (s == KnomosisStepVMRoot.FrontierLengthMismatch.selector) {

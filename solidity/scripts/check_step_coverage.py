@@ -11,9 +11,10 @@
 
 Reads the lcov report of a `forge coverage` run of
 `test_generated_corpus_matches_lean` alone and fails on any line or
-branch of the step verifier that the corpus does not reach.  A line the
-corpus cannot reach is listed in `UNREACHED` with the reason; an entry
-that the corpus does reach, or that names no line, fails as stale.
+branch of the step verifier, or of the admission rules, that the corpus
+does not reach.  A line the corpus cannot reach is listed in `UNREACHED`
+with the reason; an entry that the corpus does reach, or that names no
+line, fails as stale.
 
 Two things the instrumentation reports as unreached are not holes, and
 are skipped: the lines of an `assembly` block, which it does not
@@ -33,6 +34,7 @@ PLAN = "src/lib/StepPlan.sol"
 WRITES = "src/lib/StepWrites.sol"
 ROOM_FIELDS = "src/lib/RoomFields.sol"
 ROOMS = "src/lib/RoomSteps.sol"
+ADMISSION = "src/lib/Admission.sol"
 
 DEPLOY = "deploy-time check, not part of a step"
 FRONTIER = "`_requireFrontier` has checked that the cell is opened"
@@ -42,14 +44,15 @@ SILENT = "compiles to no instruction of its own; the lines around it are reached
 UNREACHED = {
     (STEP, "function assertConsistent"): DEPLOY,
     (STEP, "function widestFrontier"): DEPLOY,
-    (STEP, "return type(uint256).max;"): SILENT,
-    (STEP, "if (i == type(uint256).max) revert FrontierMissingCell(i);"): FRONTIER,
+    (WRITES, "return type(uint256).max;"): SILENT,
+    (WRITES, "if (i == type(uint256).max) revert FrontierMissingCell(i);"): FRONTIER,
     (STEP, "revert WriteSetMismatch(i);"): FRONTIER,
     (WALK, "if (opened.length == 0) revert MultiProofEmpty();"):
         "a step opens the action cost at least",
     (WALK, "function rootOf"):
         "one-cell openings of the action tree and the registry, not part of a step",
     (WRITES, "revert ActionNotAdjudicable(cellKind);"): FRONTIER,
+    (ROOMS, "applies = true;"): SILENT,
 }
 
 
@@ -111,7 +114,7 @@ def main() -> int:
             current.append(record)
 
     failures: list[str] = []
-    for name in (STEP, WALK, PLAN, WRITES, ROOM_FIELDS, ROOMS):
+    for name in (STEP, WALK, PLAN, WRITES, ROOM_FIELDS, ROOMS, ADMISSION):
         records = reports.get(name, [])
         if not any(re.fullmatch(r"DA:\d+,0*[1-9]\d*", r) for r in records):
             failures.append(f"{name}: the report has no reached line")

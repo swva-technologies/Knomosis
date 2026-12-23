@@ -2725,10 +2725,10 @@ should pick deployment-specific salts (e.g.
     contracts: the Workstream-E five (E.1 – E.5), the
     Workstream-H/SB fault-proof five (§15.1),
     `KnomosisAmmDisasterRecoveryMultisig` (GP.11.10),
-    `KnomosisRoleMultisig`, and `BlobActionSource`, which reads
-    slots out of blobs.
+    `KnomosisRoleMultisig`, `BlobActionSource`, which reads slots out
+    of blobs, and `KnomosisAdmission`, which judges an action.
   * `solidity/src/lib/*.sol` — the cross-cutting libraries:
-    `ActionsRoot`, `AmmMath`, `CBEDecode`, `CBEEncode`, `CellOpening`,
+    `ActionSignature`, `ActionsRoot`, `Admission`, `AmmMath`, `CBEDecode`, `CBEEncode`, `CellOpening`,
     `CREATE3`, `KnomosisEip712`, `KzgSetup`, `LogChain`,
     `PolicyTableDecode`, `RoomFields`, `RoomSteps`, `Secp256k1`, `SignInput`,
     `SlotReader`, `SmtMultiVerifier`, `SmtVerifier`, `StepPlan`, `StepWrites`.
@@ -2765,6 +2765,8 @@ as re-cut by Workstream SB (batched submission):
     anchor at key 0 (ruling R5).
   * `solidity/src/contracts/KnomosisStepVMRoot.sol` — L1 step VM
     (root-computing; the bespoke-hash `KnomosisStepVM` is retired).
+  * `solidity/src/contracts/KnomosisAdmission.sol` — whether the ledger
+    admits an action.
   * `solidity/src/contracts/KnomosisFaultProofGame.sol` —
     Bisection game state machine; bisects INSIDE one batch and
     authenticates the disputed action by inclusion proof (rulings
@@ -2910,6 +2912,11 @@ All contracts immutable per Workstream-E §20 discipline.
   `turn_aligned_preserved` / `terminate_owner_is_sequencer`; pinned
   on the deployed bytecode by the game suite's fuzzed move-sequence
   test.
+
+`KnomosisAdmission` (one per deployment; it holds no state and has no owner):
+
+  * `policyTableHash() view returns (bytes32)` and `deploymentId() view returns (bytes32)` — fixed at construction.
+  * `admits(bytes policyTable, uint8 kind, bytes fields, uint64 signer, bytes signature, uint256 logIndex, OpenedCell[] opened) view returns (bool)` — whether the ledger admits the action: Lean's `FaultProof.verifierAdmissible`.  The caller has proved `opened` against the root before the action, as the cells the step opens, and `fields` are those `SlotReader` yields.  A table that is not the deployment's reverts (`PolicyTableMismatch`).
 
 `KnomosisStepVMRoot`:
 

@@ -11,6 +11,7 @@ import {KnomosisAmmDisasterRecoveryMultisig} from
 import {KnomosisFaultProofGame} from "src/contracts/KnomosisFaultProofGame.sol";
 import {KnomosisStateRootSubmission} from "src/contracts/KnomosisStateRootSubmission.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
+import {StepWrites} from "src/lib/StepWrites.sol";
 import {ActionsRoot} from "src/lib/ActionsRoot.sol";
 import {SmtVerifier} from "src/lib/SmtVerifier.sol";
 import {SignedActionProbe} from "test/utils/SignedActionProbe.sol";
@@ -1135,9 +1136,9 @@ contract BenchmarkGasV1_3StepVMRootTest is BenchmarkGasV1_3Base, StepVMRootProbe
     ///         whose effects are unpinned measures whatever `setUp`
     ///         happens to stage.
     function test_sanity_stepVMRootMultiScenarioAssumptions() public view {
-        KnomosisStepVMRoot.OpenedCell[] memory distinct =
+        StepWrites.OpenedCell[] memory distinct =
             loadOpenedCells(raw, multiDistinctBase);
-        KnomosisStepVMRoot.OpenedCell[] memory duplicate =
+        StepWrites.OpenedCell[] memory duplicate =
             loadOpenedCells(raw, multiDuplicateBase);
 
         // The write set is four cells in both probes; the frontier adds
@@ -1178,7 +1179,7 @@ contract BenchmarkGasV1_3StepVMRootTest is BenchmarkGasV1_3Base, StepVMRootProbe
     /// @dev Run a multiproof probe and return the root it reaches.
     function _runMulti(
         string memory base,
-        KnomosisStepVMRoot.OpenedCell[] memory cells
+        StepWrites.OpenedCell[] memory cells
     ) private view returns (bytes32 root) {
         ProbeInput memory input = loadProbeInput(raw, base);
         input.cells = cells;

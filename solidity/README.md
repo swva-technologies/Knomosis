@@ -26,6 +26,7 @@ solidity/
 ├── src/
 │   ├── contracts/
 │   │   ├── BlobActionSource.sol                  — slots of an EIP-4844 blob, by cell openings
+│   │   ├── KnomosisAdmission.sol                 — whether the ledger admits an action
 │   │   ├── KnomosisBridge.sol             (E.1)  — L1 escrow
 │   │   ├── KnomosisDisputeVerifier.sol    (E.2)  — three-variant pipeline (v1)
 │   │   ├── KnomosisDisputeVerifierV2.sol  (H)    — pipeline + fault-proof claim
@@ -42,7 +43,9 @@ solidity/
 │   │                                            (GP.5.5) + IKnomosisAmmDisasterRecovery
 │   │                                            (GP.11.10))
 │   └── lib/
+│       ├── ActionSignature.sol  — whether a key signed an action
 │       ├── ActionsRoot.sol      — per-batch actions-root SMT (SB)
+│       ├── Admission.sol        — the ledger's admission rules (mirrors Lean FaultProof/VerifierAdmission)
 │       ├── AmmMath.sol          — constant-product AMM math (prices the L2 reserveSwap)
 │       ├── CBEDecode.sol        — CBE byte decoder (mirrors Lean)
 │       ├── CBEEncode.sol        — CBE value encoders (inverse of CBEDecode)

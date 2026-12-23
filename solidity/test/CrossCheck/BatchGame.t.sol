@@ -11,6 +11,7 @@ import {KnomosisDisputeVerifierV2} from "src/contracts/KnomosisDisputeVerifierV2
 import {KnomosisFaultProofGame} from "src/contracts/KnomosisFaultProofGame.sol";
 import {KnomosisStateRootSubmission} from "src/contracts/KnomosisStateRootSubmission.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
+import {StepWrites} from "src/lib/StepWrites.sol";
 import {SignedActionProbe} from "../utils/SignedActionProbe.sol";
 import {WithdrawalFlowHarness} from "../utils/WithdrawalFlowHarness.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
@@ -79,7 +80,7 @@ contract BatchGameCrossCheck is
     bytes private probeFields;
     uint64 private probeSigner;
     bytes32 private probePostRoot;
-    KnomosisStepVMRoot.OpenedCell[] private probeCells;
+    StepWrites.OpenedCell[] private probeCells;
     SmtMultiVerifier.Proof private probeProof;
     /// @dev F-A: the signer's pre-state nonce and registry cell +
     ///      opening, which terminate resolves the public key from.
@@ -122,7 +123,7 @@ contract BatchGameCrossCheck is
         uint256 n = vm.parseJsonUint(raw, string.concat(base, ".cellCount"));
         for (uint256 i = 0; i < n; i++) {
             string memory c = string.concat(base, ".cells[", vm.toString(i), "]");
-            probeCells.push(KnomosisStepVMRoot.OpenedCell({
+            probeCells.push(StepWrites.OpenedCell({
                 cellKind: uint8(vm.parseJsonUint(raw, string.concat(c, ".cellKind"))),
                 keyA: vm.parseJsonUint(raw, string.concat(c, ".keyA")),
                 keyB: vm.parseJsonUint(raw, string.concat(c, ".keyB")),
@@ -224,9 +225,9 @@ contract BatchGameCrossCheck is
     function _cells()
         private
         view
-        returns (KnomosisStepVMRoot.OpenedCell[] memory out)
+        returns (StepWrites.OpenedCell[] memory out)
     {
-        out = new KnomosisStepVMRoot.OpenedCell[](probeCells.length);
+        out = new StepWrites.OpenedCell[](probeCells.length);
         for (uint256 i = 0; i < out.length; i++) out[i] = probeCells[i];
     }
 

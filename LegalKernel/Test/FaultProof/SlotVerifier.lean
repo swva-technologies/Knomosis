@@ -35,7 +35,8 @@ open LegalKernel.Test.MockCrypto
 def table : PolicyTable := { genTable with faultProofOnly := true }
 
 /-- Its runtime. -/
-def config : RuntimeConfig := { genConfig with policy := table.toPolicy }
+def config : RuntimeConfig := 
+  { verify := mockVerify, policy := table.toPolicy, deploymentId := genDeploymentId }
 
 /-- The verdict on a row of slots. -/
 def verdict (es : ExtendedState) (idx : Nat) (slots : List Stream) (b : MultiBundle) :

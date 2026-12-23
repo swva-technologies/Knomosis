@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "63687797db47fd99c9d9263c0a15ec7709efc7092fdc4dae15a00d3edc4f2994"
+    "source_digest": "b0324aa9fcffbf4179acb9a22ceb22b3a16a451a01ba9baf9367d206ca5d5712"
   },
   "summary": {
     "module_count": 370,
-    "declaration_count": 5786
+    "declaration_count": 5790
   },
   "modules": [
     {
@@ -53496,14 +53496,16 @@
           "line": 37,
           "called": [
             "RuntimeConfig",
-            "genConfig",
+            "deploymentId",
+            "genDeploymentId",
+            "mockVerify",
             "policy"
           ]
         },
         {
           "kind": "def",
           "name": "verdict",
-          "line": 40,
+          "line": 41,
           "called": [
             "ExtendedState",
             "MultiBundle",
@@ -53520,7 +53522,7 @@
         {
           "kind": "def",
           "name": "settles",
-          "line": 45,
+          "line": 46,
           "called": [
             "ExtendedState",
             "Stream",
@@ -53535,7 +53537,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 50,
+          "line": 51,
           "called": [
             "CollisionFreeOn",
             "ExtendedState",
@@ -54544,7 +54546,6 @@
             "CellValueReader",
             "GenCase",
             "genDeploymentId",
-            "genTable",
             "mockVerify",
             "verifierAdmissible"
           ]
@@ -54674,12 +54675,12 @@
     {
       "module": "LegalKernel.Test.Gen.Case",
       "path": "LegalKernel/Test/Gen/Case.lean",
-      "declaration_count": 38,
+      "declaration_count": 41,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Gen",
-          "line": 53,
+          "line": 54,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -54692,7 +54693,7 @@
         {
           "kind": "def",
           "name": "actors",
-          "line": 66,
+          "line": 67,
           "called": [
             "ActorId",
             "ammReserveActor",
@@ -54704,7 +54705,7 @@
         {
           "kind": "def",
           "name": "resources",
-          "line": 69,
+          "line": 70,
           "called": [
             "ResourceId"
           ]
@@ -54712,13 +54713,13 @@
         {
           "kind": "def",
           "name": "genDeploymentId",
-          "line": 72,
+          "line": 73,
           "called": []
         },
         {
           "kind": "def",
           "name": "genGasPoolConfig",
-          "line": 75,
+          "line": 76,
           "called": [
             "GasPoolConfig",
             "maxDrainPerActionBold",
@@ -54728,7 +54729,7 @@
         {
           "kind": "def",
           "name": "genTable",
-          "line": 79,
+          "line": 80,
           "called": [
             "PolicyTable",
             "deploymentTable",
@@ -54737,16 +54738,8 @@
         },
         {
           "kind": "def",
-          "name": "genPolicy",
-          "line": 82,
-          "called": [
-            "AuthorityPolicy"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "genActor",
-          "line": 87,
+          "line": 85,
           "called": [
             "ActorId",
             "Gen",
@@ -54758,7 +54751,7 @@
         {
           "kind": "def",
           "name": "genResource",
-          "line": 90,
+          "line": 88,
           "called": [
             "Gen",
             "ResourceId",
@@ -54769,7 +54762,7 @@
         {
           "kind": "def",
           "name": "genBalance",
-          "line": 93,
+          "line": 91,
           "called": [
             "Amount",
             "Gen",
@@ -54781,7 +54774,7 @@
         {
           "kind": "def",
           "name": "genAmountFor",
-          "line": 100,
+          "line": 98,
           "called": [
             "Amount",
             "Gen",
@@ -54793,7 +54786,7 @@
         {
           "kind": "def",
           "name": "genSmall",
-          "line": 107,
+          "line": 105,
           "called": [
             "Gen",
             "range",
@@ -54803,7 +54796,7 @@
         {
           "kind": "def",
           "name": "genCounter",
-          "line": 111,
+          "line": 109,
           "called": [
             "Gen",
             "below",
@@ -54814,7 +54807,7 @@
         {
           "kind": "def",
           "name": "genKey",
-          "line": 116,
+          "line": 114,
           "called": [
             "Gen",
             "PublicKey",
@@ -54827,7 +54820,7 @@
         {
           "kind": "def",
           "name": "genEthAddress",
-          "line": 121,
+          "line": 119,
           "called": [
             "EthAddress",
             "Gen",
@@ -54838,7 +54831,7 @@
         {
           "kind": "def",
           "name": "genLocalPolicy",
-          "line": 126,
+          "line": 124,
           "called": [
             "Gen",
             "LocalPolicy",
@@ -54853,8 +54846,34 @@
         },
         {
           "kind": "def",
+          "name": "genCapFor",
+          "line": 134,
+          "called": [
+            "Action",
+            "Amount",
+            "Gen",
+            "below",
+            "deposit"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genAimedPolicy",
+          "line": 141,
+          "called": [
+            "Action",
+            "Gen",
+            "LocalPolicy",
+            "actors",
+            "genCapFor",
+            "subset",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "genDeclaredPolicy",
-          "line": 137,
+          "line": 151,
           "called": [
             "Gen",
             "LocalPolicy",
@@ -54870,13 +54889,13 @@
         {
           "kind": "def",
           "name": "rooms",
-          "line": 146,
+          "line": 160,
           "called": []
         },
         {
           "kind": "def",
           "name": "genRule",
-          "line": 150,
+          "line": 164,
           "called": [
             "Gen",
             "pick",
@@ -54887,7 +54906,7 @@
         {
           "kind": "def",
           "name": "genHash",
-          "line": 156,
+          "line": 170,
           "called": [
             "Gen",
             "below"
@@ -54896,7 +54915,7 @@
         {
           "kind": "def",
           "name": "genEffect",
-          "line": 159,
+          "line": 173,
           "called": [
             "Gen",
             "below",
@@ -54913,7 +54932,7 @@
         {
           "kind": "def",
           "name": "genGovernance",
-          "line": 169,
+          "line": 183,
           "called": [
             "Gen",
             "chance",
@@ -54939,7 +54958,7 @@
         {
           "kind": "def",
           "name": "genState",
-          "line": 204,
+          "line": 218,
           "called": [
             "BridgeState",
             "BudgetState",
@@ -54959,6 +54978,7 @@
             "below",
             "chance",
             "compare",
+            "gasPoolActor",
             "genBalance",
             "genCounter",
             "genEthAddress",
@@ -54979,7 +54999,7 @@
         {
           "kind": "def",
           "name": "wellFormed",
-          "line": 256,
+          "line": 270,
           "called": [
             "ExtendedState"
           ]
@@ -54987,7 +55007,7 @@
         {
           "kind": "def",
           "name": "genActionOfKind",
-          "line": 269,
+          "line": 283,
           "called": [
             "Action",
             "ActorId",
@@ -55031,7 +55051,7 @@
         {
           "kind": "def",
           "name": "genRoomStep",
-          "line": 335,
+          "line": 352,
           "called": [
             "Action",
             "ActorId",
@@ -55052,23 +55072,61 @@
           ]
         },
         {
-          "kind": "structure",
-          "name": "GenCase",
-          "line": 371,
+          "kind": "def",
+          "name": "genGrant",
+          "line": 389,
           "called": [
-            "ExtendedState",
-            "SignedAction"
+            "Action",
+            "Gen",
+            "KindGrant",
+            "actors",
+            "chance",
+            "genCapFor",
+            "resources",
+            "subset"
           ]
         },
         {
           "kind": "def",
-          "name": "genConfig",
-          "line": 380,
+          "name": "genCaseTable",
+          "line": 402,
           "called": [
+            "Action",
+            "ActorId",
+            "Gen",
+            "PolicyRow",
+            "PolicyRule",
+            "PolicyTable",
+            "chance",
+            "genGrant",
+            "genTable",
+            "pick",
+            "range",
+            "reserveSwap",
+            "rule",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "GenCase",
+          "line": 424,
+          "called": [
+            "ExtendedState",
+            "PolicyTable",
+            "SignedAction",
+            "table"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "GenCase.config",
+          "line": 435,
+          "called": [
+            "GenCase",
             "RuntimeConfig",
             "deploymentId",
             "genDeploymentId",
-            "genPolicy",
             "mockVerify",
             "policy"
           ]
@@ -55076,19 +55134,21 @@
         {
           "kind": "def",
           "name": "preferredSigner",
-          "line": 386,
+          "line": 441,
           "called": [
             "ActorId",
             "Gen",
             "bridgeActor",
+            "gasPoolActor",
             "genActor",
-            "pick"
+            "pick",
+            "weighted"
           ]
         },
         {
           "kind": "def",
           "name": "genCase",
-          "line": 392,
+          "line": 449,
           "called": [
             "Gen",
             "GenCase",
@@ -55100,22 +55160,28 @@
             "expectsNonce",
             "genActionOfKind",
             "genActor",
+            "genAimedPolicy",
+            "genCaseTable",
             "genRoomStep",
             "genState",
+            "getBalance",
             "liveActionTags",
+            "mockPubKey",
             "mockSign",
             "passed",
             "pick",
             "preferredSigner",
             "range",
+            "reserveSwap",
             "setBalance",
+            "table",
             "weighted"
           ]
         },
         {
           "kind": "def",
           "name": "genCases",
-          "line": 424,
+          "line": 504,
           "called": [
             "GenCase",
             "genCase",
@@ -55126,7 +55192,7 @@
         {
           "kind": "inductive",
           "name": "StepVerdict",
-          "line": 434,
+          "line": 514,
           "called": [
             "accepted"
           ]
@@ -55134,19 +55200,18 @@
         {
           "kind": "def",
           "name": "GenCase.verdict",
-          "line": 444,
+          "line": 524,
           "called": [
             "GenCase",
             "StepVerdict",
             "accepted",
-            "genConfig",
             "runtimeStep"
           ]
         },
         {
           "kind": "def",
           "name": "GenCase.preHolds",
-          "line": 452,
+          "line": 532,
           "called": [
             "GenCase"
           ]
@@ -55154,7 +55219,7 @@
         {
           "kind": "def",
           "name": "GenCase.crossing",
-          "line": 457,
+          "line": 537,
           "called": [
             "GenCase",
             "widthGate"
@@ -55163,7 +55228,7 @@
         {
           "kind": "def",
           "name": "GenCase.frontier",
-          "line": 461,
+          "line": 541,
           "called": [
             "CellTag",
             "GenCase",
@@ -55174,7 +55239,7 @@
         {
           "kind": "def",
           "name": "GenCase.presentAbsent",
-          "line": 465,
+          "line": 545,
           "called": [
             "GenCase",
             "hashBytes",
@@ -55185,7 +55250,7 @@
         {
           "kind": "def",
           "name": "GenCase.duplicateCells",
-          "line": 471,
+          "line": 551,
           "called": [
             "GenCase",
             "LegalKernel.Test.Gen",
@@ -55409,12 +55474,12 @@
     {
       "module": "LegalKernel.Test.Gen.StepCorpus",
       "path": "LegalKernel/Test/Gen/StepCorpus.lean",
-      "declaration_count": 21,
+      "declaration_count": 22,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Gen.StepCorpus",
-          "line": 36,
+          "line": 38,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -55430,7 +55495,7 @@
         {
           "kind": "inductive",
           "name": "Abi",
-          "line": 50,
+          "line": 52,
           "called": [
             "bytes",
             "word"
@@ -55439,7 +55504,7 @@
         {
           "kind": "def",
           "name": "Abi.nat",
-          "line": 61,
+          "line": 63,
           "called": [
             "Abi",
             "uint256BE",
@@ -55449,7 +55514,7 @@
         {
           "kind": "def",
           "name": "Abi.isDynamic",
-          "line": 64,
+          "line": 66,
           "called": [
             "Abi",
             "word"
@@ -55458,7 +55523,7 @@
         {
           "kind": "def",
           "name": "Abi.encode",
-          "line": 72,
+          "line": 74,
           "called": [
             "Abi",
             "bytes",
@@ -55470,7 +55535,7 @@
         {
           "kind": "def",
           "name": "encodeSeq",
-          "line": 79,
+          "line": 81,
           "called": [
             "Abi",
             "uint256BE"
@@ -55479,13 +55544,13 @@
         {
           "kind": "inductive",
           "name": "Mutation",
-          "line": 94,
+          "line": 96,
           "called": []
         },
         {
           "kind": "def",
           "name": "mutations",
-          "line": 137,
+          "line": 139,
           "called": [
             "Mutation"
           ]
@@ -55493,7 +55558,7 @@
         {
           "kind": "def",
           "name": "forgeBytes",
-          "line": 144,
+          "line": 146,
           "called": [
             "Gen",
             "below",
@@ -55503,7 +55568,7 @@
         {
           "kind": "def",
           "name": "damageBytes",
-          "line": 153,
+          "line": 155,
           "called": [
             "Gen",
             "below",
@@ -55515,7 +55580,7 @@
         {
           "kind": "def",
           "name": "openCells",
-          "line": 165,
+          "line": 167,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -55529,7 +55594,7 @@
         {
           "kind": "def",
           "name": "genOtherCell",
-          "line": 169,
+          "line": 171,
           "called": [
             "CellTag",
             "Gen",
@@ -55540,7 +55605,7 @@
         {
           "kind": "def",
           "name": "Mutation.apply",
-          "line": 174,
+          "line": 176,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -55567,7 +55632,7 @@
         {
           "kind": "structure",
           "name": "Attempt",
-          "line": 247,
+          "line": 249,
           "called": [
             "MultiBundle",
             "Mutation",
@@ -55579,13 +55644,13 @@
         {
           "kind": "def",
           "name": "fieldKinds",
-          "line": 261,
+          "line": 263,
           "called": []
         },
         {
           "kind": "def",
           "name": "attempts",
-          "line": 267,
+          "line": 269,
           "called": [
             "Attempt",
             "Gen",
@@ -55606,7 +55671,7 @@
         {
           "kind": "def",
           "name": "proofAbi",
-          "line": 292,
+          "line": 294,
           "called": [
             "Abi",
             "SmtMultiProof",
@@ -55617,7 +55682,7 @@
         {
           "kind": "def",
           "name": "attemptAbi",
-          "line": 297,
+          "line": 299,
           "called": [
             "Abi",
             "Attempt",
@@ -55631,13 +55696,28 @@
         },
         {
           "kind": "def",
+          "name": "admitted",
+          "line": 315,
+          "called": [
+            "GenCase",
+            "bundleValueAt",
+            "expectsNonce",
+            "genDeploymentId",
+            "stepMultiBundle",
+            "verifierAdmissible"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "caseLine",
-          "line": 310,
+          "line": 321,
           "called": [
             "Attempt",
             "GenCase",
             "actionKindByte",
+            "admitted",
             "attemptAbi",
+            "bytes",
             "encode",
             "hexFromBytes",
             "uint256BE"
@@ -55646,7 +55726,7 @@
         {
           "kind": "def",
           "name": "write",
-          "line": 320,
+          "line": 333,
           "called": [
             "Gen",
             "Rng.ofSeed",
@@ -55661,7 +55741,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 335,
+          "line": 348,
           "called": [
             "FaultProofAdjudicable",
             "LegalKernel.Test.Gen.StepCorpus",

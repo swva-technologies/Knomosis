@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {KnomosisFaultProofGame} from "src/contracts/KnomosisFaultProofGame.sol";
 import {CrossCheckFramework} from "./CrossCheck/Framework.t.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
+import {StepWrites} from "src/lib/StepWrites.sol";
 import {ActionsRoot} from "src/lib/ActionsRoot.sol";
 import {LogChain} from "src/lib/LogChain.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
@@ -186,7 +187,7 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
     bytes private probeFields;
     uint64 private probeSigner;
     bytes32 private probePostRoot;
-    KnomosisStepVMRoot.OpenedCell[] private probeCells;
+    StepWrites.OpenedCell[] private probeCells;
     SmtMultiVerifier.Proof private probeProof;
     /// @dev F-A: the probe signer's pre-state nonce (what the L2
     ///      admission gate accepts a signature over) and the registry
@@ -219,7 +220,7 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         bytes32 publishedPostRoot;
         uint8 kind;
         bytes fields;
-        KnomosisStepVMRoot.OpenedCell[] cells;
+        StepWrites.OpenedCell[] cells;
         SmtMultiVerifier.Proof proof;
         bytes registryValue;
         SmtMultiVerifier.Proof registryProof;
@@ -258,7 +259,7 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
     function _probeCell(string memory raw, string memory base, uint256 i)
         private
         pure
-        returns (KnomosisStepVMRoot.OpenedCell memory cell)
+        returns (StepWrites.OpenedCell memory cell)
     {
         string memory c = string.concat(base, ".cells[", vm.toString(i), "]");
         cell.cellKind = uint8(vm.parseJsonUint(raw, string.concat(c, ".cellKind")));
@@ -295,7 +296,7 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
             p.registryValue =
                 vm.parseJsonBytes(raw, string.concat(b, ".registryValueHex"));
             p.registryProof = loadTreeProof(raw, string.concat(b, ".registryProof"));
-            p.cells = new KnomosisStepVMRoot.OpenedCell[](
+            p.cells = new StepWrites.OpenedCell[](
                 vm.parseJsonUint(raw, string.concat(b, ".cellCount")));
             for (uint256 j = 0; j < p.cells.length; j++) {
                 p.cells[j] = _probeCell(raw, b, j);
@@ -309,9 +310,9 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
     function _cells()
         private
         view
-        returns (KnomosisStepVMRoot.OpenedCell[] memory out)
+        returns (StepWrites.OpenedCell[] memory out)
     {
-        out = new KnomosisStepVMRoot.OpenedCell[](probeCells.length);
+        out = new StepWrites.OpenedCell[](probeCells.length);
         for (uint256 i = 0; i < out.length; i++) out[i] = probeCells[i];
     }
 

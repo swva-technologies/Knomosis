@@ -40,8 +40,9 @@ usually the one the kind expects (the bridge actor for bridge-only
 kinds, a user for budget purchases), and the action is usually about
 that signer; the nonce is
 usually the expected one; the signature usually passes `mockVerify`.
-The authority policy is the binary's own: the gas-pool and AMM-reserve
-deployment table, so the policy's refusals are exercised too.  A room
+The policy table is the binary's own, for the gas pool and the AMM
+reserve, or one with a rule drawn against the action, so that every
+refusal of a table is exercised too.  A room
 action is usually drawn from those the rooms accept in the case's turn.
 
 **Well-formedness.**  `wellFormed` is what the runtime maintains and
@@ -78,9 +79,6 @@ def genGasPoolConfig : GasPoolConfig := { maxDrainPerActionEth := 5, maxDrainPer
 /-- The generated deployment's policy table: the binary's, with the gas
     pool and the AMM reserve both enabled. -/
 def genTable : PolicyTable := deploymentTable (some genGasPoolConfig) (some {})
-
-/-- The authority policy that table means. -/
-def genPolicy : AuthorityPolicy := genTable.toPolicy
 
 /-! ## Primitive draws -/
 
@@ -130,6 +128,22 @@ def genLocalPolicy : Gen LocalPolicy := do
       (1, do pure (.requireRecipientIn (← genResource) (← subset 1 2 actors))),
       (1, do pure (.capAmount (← genResource) (← range 0 20))),
       (2, do pure (.allowTopUpFrom (← subset 1 2 actors))) ]
+  pure { clauses := [clause] }
+
+/-- A cap within one of the amount `a` moves, and any small one where it
+    moves none.  A deposit's is always too low, since no cap binds one. -/
+def genCapFor (a : Action) : Gen Amount := do
+  match a with
+  | .deposit _ _ amount _ => pure (amount - 1 - (← below 3))
+  | a => pure (a.amount?.getD 5 + 1 - (← below 3))
+
+/-- A policy with one clause that concerns `a`: its kind is denied, its
+    resource has a list of recipients, or a cap within one of its amount. -/
+def genAimedPolicy (a : Action) : Gen LocalPolicy := do
+  let r := a.resource?.getD 0
+  let clause ← weighted (pure (.denyTags [a.tag]))
+    [ (1, pure (.denyTags [a.tag])), (2, do pure (.requireRecipientIn r (← subset 2 3 actors))),
+      (2, do pure (.capAmount r (← genCapFor a))) ]
   pure { clauses := [clause] }
 
 /-- A policy to declare: usually a small one, sometimes one just under
@@ -207,8 +221,8 @@ def genState : Gen ExtendedState := do
   for r in resources do
     for a in actors do
       if ← chance 1 2 then base := setBalance base r a (← genBalance)
-  -- Some users hold enough ETH to buy budget units.
-  for a in actors.drop 4 do
+  -- Some users, and the pool, hold enough ETH to buy budget units.
+  for a in gasPoolActor :: actors.drop 4 do
     if ← chance 1 2 then
       base := setBalance base 0 a (weiPerBudgetUnit * (← range 1 12) + (← below 3))
   -- The AMM reserve usually holds liquidity above the swap floor.
@@ -270,7 +284,9 @@ def wellFormed (es : ExtendedState) : Bool :=
 def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen Action := do
   let bal (r : ResourceId) (a : ActorId) : Amount := getBalance es.base r a
   let r ← genResource
-  let a ← weighted genActor [(3, pure signer), (1, genActor)]
+  -- Now and then a room's treasury, which no action but a payout debits.
+  let a ← weighted genActor
+    [(30, pure signer), (9, genActor), (1, pure (Governance.treasuryOf 1))]
   let b ← weighted genActor [(1, pure a), (4, genActor)]
   match kind with
   | 0  => do
@@ -288,7 +304,7 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
   | 12 => do
       -- Usually a first-time registration, which is all conjunct 7 admits.
       let fresh := actors.filter fun x => es.registry[x]?.isNone
-      let who ← weighted genActor [(3, pick b fresh), (1, genActor)]
+      let who ← weighted genActor [(6, pick b fresh), (2, genActor), (1, pure a)]
       pure (.registerIdentity who (← genKey))
   | 13 => pure (.deposit r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)) (← range 0 7))
   | 14 => pure (.withdraw r a (← genAmountFor (bal r a)) (← genEthAddress))
@@ -321,7 +337,8 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
         [(3, pure (bal r reserve)), (1, genAmountFor (bal r reserve))]
       pure (.reclaimAmmReserves r amount reserve pool)
   | _  => do
-      let reserve ← weighted genActor [(3, pure ammReserveActor), (1, genActor)]
+      let reserve ← weighted genActor
+        [(6, pure ammReserveActor), (1, genActor), (2, pure (Governance.treasuryOf 1))]
       -- Usually a leg the user actually holds.
       let r ← weighted (pure r) [(3, pick r (resources.filter fun x => bal x a ≥ 5)), (1, pure r)]
       let toR ← weighted genResource [(1, pure r), (4, pick r (resources.filter (· ≠ r)))]
@@ -366,6 +383,42 @@ def genRoomStep (es : ExtendedState) (now : Governance.Turn) (kind : Nat) :
   let near ← pick any (steps.filter fun (signer, _) => accepted.any (·.1 = signer))
   weighted (pure any) [(6, pick any accepted), (1, pure any), (2, pure near)]
 
+/-! ## Policy tables -/
+
+/-- A grant of a kind.  Half of them have one limit, a cap near the amount
+    `a` moves of its resource; the rest have each limit or not. -/
+def genGrant (a : Action) (kind : Nat) : Gen KindGrant := do
+  let list (xs : List UInt64) : Gen (Option (List UInt64)) := do
+    if ← chance 1 3 then pure (some (← subset 2 3 xs)) else pure none
+  if ← chance 1 2 then
+    return { kind, amountCaps := ← a.resource?.toList.mapM fun r => do pure (r, ← genCapFor a) }
+  pure { kind, resources := ← list resources, selfBound := ← chance 1 6
+         counterparties := ← list actors
+         amountCaps := ← (← subset 1 2 resources).mapM fun r => do
+           pure (r, ← genCapFor a) }
+
+/-- The table a case is judged by: usually the binary's, else one whose
+    rule for the signer grants the action's kind or says nothing of it, or
+    one that allows everything, which leaves the ledger's own rules. -/
+def genCaseTable (signer : ActorId) (a : Action) : Gen PolicyTable := do
+  let kind := a.tag
+  let other ← range 0 31
+  let rule (kinds : List Nat) : Gen PolicyRule := do
+    pure { grants := ← kinds.mapM (genGrant a), otherKinds := ← chance 2 3 }
+  let drawn : Gen PolicyTable := do
+    let near ← rule (if other < kind then [other, kind] else [kind])
+    let far ← rule (if other = kind then [] else [other])
+    let row (rule : PolicyRule) : PolicyRow := { signer, rule }
+    pure (← pick { rows := [], default := near }
+      [ { rows := [], default := near }, { rows := [row near], default := far },
+        { rows := [row far], default := near } ])
+  let allows : PolicyTable := { rows := [], default := { grants := [], otherKinds := true } }
+  -- No binary's table has a room's treasury as the reserve of a swap.
+  if let .reserveSwap (reserveActor := reserve) .. := a then
+    if reserve = Governance.treasuryOf 1 then return allows
+  weighted (pure genTable)
+    [(3, pure genTable), (if kind = 13 then 6 else 2, drawn), (1, pure allows)]
+
 /-! ## Cases -/
 
 /-- One adjudicated step's inputs. -/
@@ -376,17 +429,21 @@ structure GenCase where
   st          : SignedAction
   /-- Its log index. -/
   idx         : Nat
+  /-- The deployment's policy table. -/
+  table       : PolicyTable
 
-/-- The runtime configuration every case runs under. -/
-def genConfig : RuntimeConfig :=
-  { verify := mockVerify, policy := genPolicy, deploymentId := genDeploymentId }
+/-- The runtime configuration a case runs under. -/
+def GenCase.config (c : GenCase) : RuntimeConfig :=
+  { verify := mockVerify, policy := c.table.toPolicy, deploymentId := genDeploymentId }
 
 /-- The signer a kind is usually submitted by: the bridge actor for the
     bridge-only kinds (`Action.isBridgeOnly`), a user for budget
-    purchases (which refuse the bridge and the pool) and for swaps, any actor otherwise. -/
+    purchases (now and then the pool, which they refuse) and for swaps, any actor otherwise. -/
 def preferredSigner (kind : Nat) : Gen ActorId :=
   if kind ∈ [12, 13, 19, 24] then pure bridgeActor
-  else if kind ∈ [20, 25] then pick 4 (actors.drop 4)
+  else if kind = 20 then weighted (pick 4 (actors.drop 4))
+    [(5, pick 4 (actors.drop 4)), (1, pure gasPoolActor)]
+  else if kind = 25 then pick 4 (actors.drop 4)
   else genActor
 
 /-- One case. -/
@@ -412,14 +469,37 @@ def genCase : Gen GenCase := do
     -- An AMM reserve with no room left for the seed.
     else if kind = 19 && (← chance 1 5) then
       pure { es with base := setBalance es.base 0 ammReserveActor (Laws.maxAmount - 1 - (← below 3)) }
+    -- A pool that is off, as a sweep of it needs.
+    else if kind = 24 && (← chance 1 2) then
+      pure { es with bridge := { es.bridge with ammDisabled := true } }
     else pure es
   let (signer, action) ← if kind ≥ 26 then genRoomStep es (Governance.turnOf idx) kind
     else do pure (signer, ← genActionOfKind es signer kind)
+  -- Most swaps meet a pool that is on, with liquidity on both sides, and
+  -- a user who holds the input.
+  let es ← match action with
+    | .reserveSwap r toR user amountIn _ reserve => do
+        if ← chance 3 4 then
+          let base := setBalance es.base r reserve (← range AmmMath.minimumLiquidity 3000)
+          let base := setBalance base toR reserve (← range AmmMath.minimumLiquidity 3000)
+          pure { es with base := setBalance base r user (max amountIn (getBalance es.base r user))
+                         bridge := { es.bridge with ammDisabled := false } }
+        else pure es
+    | _ => pure es
+  -- Often a policy of the signer's that has something to say of this action.
+  let es ← if ← chance 1 4 then do
+      pure { es with localPolicies := es.localPolicies.insert signer (← genAimedPolicy action) }
+    else pure es
+  -- Often a signer that nothing but the rules keeps from acting.
+  let es ← if ← chance 1 2 then
+      pure { es with registry := es.registry.insert signer (mockPubKey signer.toNat)
+                     budgets := es.budgets.insert signer (max 9 (es.budgets.balance signer)) }
+    else pure es
   let expected := expectsNonce es signer
   let nonce ← weighted (pure expected) [(9, pure expected), (1, do pure (expected + (← range 1 2)))]
   let sig ← weighted (pure (mockSign ByteArray.empty ByteArray.empty))
     [(19, pure (mockSign ByteArray.empty ByteArray.empty)), (1, pure ByteArray.empty)]
-  pure { es, st := { action, signer, nonce, sig }, idx }
+  pure { es, st := { action, signer, nonce, sig }, idx, table := ← genCaseTable signer action }
 
 /-- The first `n` cases of the stream `seed` names. -/
 def genCases (seed n : Nat) : List GenCase := (replicateGen n genCase).run' seed
@@ -443,7 +523,7 @@ inductive StepVerdict where
 
 /-- The runtime's verdict on `c`. -/
 def GenCase.verdict (c : GenCase) : StepVerdict :=
-  match runtimeStep genConfig c.es c.idx c.st with
+  match runtimeStep c.config c.es c.idx c.st with
   | .ok _ => .accepted
   | .error .notAdmissible => .notAdmissible
   | .error .budgetRejected => .budgetRejected
