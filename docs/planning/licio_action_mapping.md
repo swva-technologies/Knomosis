@@ -52,7 +52,7 @@ builds.
 | Licio action | Knomosis action | Law | Notes |
 |---|---|---|---|
 | `treasury_deposit` | `transfer r signer roomTreasury amount` | existing: `Laws/Transfer.lean` | The plan's default.  The depositor must already hold `amount` of `r` on L2 (a bridge deposit first).  Nothing new is needed |
-| `bounty_contribution` | `transfer r signer roomTreasury amount` | existing: `Laws/Transfer.lean` | The plan's default.  The ledger records the contribution to the room treasury; which bounty it funds stays in Licio, keyed by the transfer's log index.  Paying the bounty out is a `grant_payout`-style `executePayout`.  GL.0 decides whether bounties need a per-bounty escrow actor instead, which would keep the earmark on-ledger at the cost of one actor per bounty |
+| `bounty_contribution` | `transfer r signer roomTreasury amount` | existing: `Laws/Transfer.lean` | The plan's default.  The ledger records the contribution to the room treasury; which bounty it funds stays in Licio, keyed by the transfer's log index.  Paying the bounty out is an `enact` of a payout |
 | `proposal_sign`, purpose `vote` | `castVote room proposal choice` | GL.1b | `choice` ∈ approve / reject / abstain.  A second vote by the same voter is a no-op; the tally is a running counter (plan §9.6, adjudicable by construction) |
 | `proposal_sign`, purpose `approval` / `multisig` | `castVote` in a room whose members are the signers, with a quorum of N | GL.1b | The counters already are an N-of-M rule, so it has no law of its own |
 | (no Licio action today) | `openRoom`, `setRole` | GL.1b | A room opens with its registrar, steward, charter hash, exit address and voting rules; the registrar (Licio's eligibility service) writes who is a member |
