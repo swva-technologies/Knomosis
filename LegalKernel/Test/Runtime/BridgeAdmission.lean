@@ -429,7 +429,7 @@ def applyBridgeAdmissibleWithBudgetAPI : TestCase := {
     let _proof :
         ∀ (_verify : PublicKey → ByteArray → Signature → Bool)
           (_P : AuthorityPolicy) (_d : ByteArray) (_es : ExtendedState)
-          (_st : SignedAction) (_l2LogIndex : Nat)
+          (_st : LedgerAction) (_l2LogIndex : Nat)
           (_h : BridgeAdmissibleWith _verify _P _d _es _st),
           Option ExtendedState :=
       apply_bridge_admissible_with_budget
@@ -445,7 +445,7 @@ def bridgeAdmissibleDecidableAPI : TestCase := {
     let _proof :
         ∀ (_verify : PublicKey → ByteArray → Signature → Bool)
           (_P : AuthorityPolicy) (_d : ByteArray) (_es : ExtendedState)
-          (_st : SignedAction),
+          (_st : LedgerAction),
           Decidable (BridgeAdmissibleWith _verify _P _d _es _st) :=
       fun _verify _P _d _es _st => inferInstance
     pure ()

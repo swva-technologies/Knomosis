@@ -349,7 +349,7 @@ def tests : List TestCase :=
                   (getCellValue base CellTag.actionCost)
                   (getCellValue base (CellTag.budget st.signer))
                   (getCellValue base (CellTag.budget target))
-                  st.action st.signer target with
+                  st target with
           | some derived =>
             assertEq
               (expected := (getCellValue post (CellTag.budget target)).toList)
@@ -373,7 +373,7 @@ def tests : List TestCase :=
                   (getCellValue starved CellTag.actionCost)
                   (getCellValue starved (CellTag.budget st.signer))
                   (getCellValue starved (CellTag.budget target))
-                  st.action st.signer target with
+                  st target with
           | some derived =>
             assertEq
               (expected := (getCellValue starved (CellTag.budget target)).toList)
@@ -522,24 +522,26 @@ def tests : List TestCase :=
     }
   , { name := "API stability: the verifier-side derivation"
     , body := do
-        let _nonce : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
+        let _nonce : ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat),
             Authority.expectsNonce es st.signer < 256 ^ 8 →
-            deriveCounterCellValue (getCellValue es (CellTag.nonce st.signer))
+            deriveNonceCellValue st (getCellValue es (CellTag.nonce st.signer))
               = some (getCellValue (productionApplyBudget es st idx)
                         (CellTag.nonce st.signer)) :=
-          deriveCounterCellValue_correct_nonce
-        let _signer : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
+          deriveNonceCellValue_correct
+        let _signer : ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat),
             Authority.expectsNonce (productionApplyBudget es st idx) st.signer =
-              Authority.expectsNonce es st.signer + 1 :=
+              match st.origin with
+              | .signed .. => Authority.expectsNonce es st.signer + 1
+              | .queued => Authority.expectsNonce es st.signer :=
           productionApplyBudget_expectsNonce_signer
         -- The budget derivation is stated for EVERY actor, not
         -- just the signer or the grant recipient.  A regression that
         -- narrowed it to one of those would fail here rather than
         -- quietly leaving the other unadjudicable.
-        let _budget : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat)
+        let _budget : ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat)
             (a : ActorId),
-            deriveBudget es.actionCost (es.budgets.balance st.signer) (es.budgets.balance a)
-                st.action st.signer a
+            deriveBudget (st.cost es.actionCost) (es.budgets.balance st.signer)
+                (es.budgets.balance a) st.action st.signer a
               = (productionApplyBudget es st idx).budgets.balance a :=
           deriveBudget_correct
         pure ()
@@ -550,7 +552,7 @@ def tests : List TestCase :=
         -- variants are covered.  A regression that
         -- reintroduced the hypotheses would fail HERE rather than
         -- quietly narrowing what the game can adjudicate.
-        let _complete : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
+        let _complete : ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat),
             WriteSetComplete es (stepFunction es st idx) st.action st.signer :=
           writeSetComplete_stepFunction
         let _nonce : ∀ (es : ExtendedState) (action : Authority.Action) (signer : ActorId),
@@ -559,7 +561,7 @@ def tests : List TestCase :=
         let _budget : ∀ (es : ExtendedState) (action : Authority.Action) (signer : ActorId),
             CellTag.budget signer ∈ Authority.Action.writeCellsAt es action signer :=
           mem_writeCellsAt_budget_signer
-        let _cost : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
+        let _cost : ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat),
             (productionApplyBudget es st idx).actionCost = es.actionCost :=
           fun _ _ _ => rfl
         -- The fold-level statement now lives on the multiproof

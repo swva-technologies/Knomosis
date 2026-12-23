@@ -1553,6 +1553,17 @@ Splitting the predicate makes the order of failures meaningful for
 diagnostics: "rejected because (3) failed" is a different operational
 state from "rejected because (5) failed".
 
+**Actions from L1.**  The ledger runs a `LedgerAction`: an action, the
+account it acts for, and an origin that is either a signature with its
+nonce or the L1 inbox (`LegalKernel/Authority/SignedAction.lean`).  For an
+inbox action conditions 1, 3 and 4 hold by the inbox's work: Ethereum
+authenticated the caller, the inbox recorded the action under the caller's
+own account, and its slot runs once.  It uses no nonce and costs no budget,
+so a thief who holds a key can neither block its owner nor starve the
+account.  Conditions 2 and 5 apply unchanged.  The registry may hold the
+empty key for an account, set by `replaceKey`; no signature is good under
+it, and the account then acts through the inbox alone.
+
 **Cryptographic primitives.** `Verify` is treated as an *uninterpreted*
 function in the kernel; its security properties (existential
 unforgeability under chosen-message attack, EUF-CMA) are assumed. The
@@ -6725,6 +6736,7 @@ one-line summary, and a link to the amending discussion.
 | 1.43     | 2026-12-23 | **Action budgets are prepaid ETH** (units RX.9 and RX.10 of the remediation plan, built together and ahead of AD.2a so that the state-level admissibility check is written once).  A budget is one number per actor, in units of 1 gwei: budget epochs, the free allowance, refunds, per-resource prices, caps, and buying budget with BOLD are deleted from all three stacks.  A fee-split deposit is ETH only and credits one unit per whole gwei the gas pool keeps; one top-up action buys budget with L2 ETH, for the signer or for an actor who consented.  `Action` 21 and 22 and `Event` 19 become permanent holes.  Budgets and the action cost are state cells, so the terminal step adjudicates both, and `DepositRecord` keeps one amount.  `pool_covers_budget_step` proves the gas pool's ETH covers every unspent budget as long as the pool pays nothing out.  §8.7, §15D.3, §15D.4 and §15E.3 to §15E.11 are rewritten accordingly. |
 | 1.44     | 2026-12-23 | **A step opens the cells its admission reads** (units AD.2a and AD.2b of the remediation plan).  The frontier of a disputed step now holds the signer's key and policy, a topped-up recipient's policy and the AMM kill switch next to the cells it writes, and `verifierAdmissible` decides admission from them alone, by running the runtime's own predicate (`verifierAdmissible_iff`).  A policy table encodes to at most 2,048 bytes, which replaces its per-list limits.  §8.2 and §15B.2 say so. |
 | 1.45     | 2026-12-23 | **Wallets sign the action they show** (owner decision; unit LI.6 of the remediation plan).  A signature is now over EIP-712 typed data with one type per action kind (§8.8.5), where it was over the hash of a private byte format no browser wallet can sign.  `signingInputWith_injective` proves that one message names one action, signer, nonce and deployment.  The earlier EIP-712 envelope, which nothing checked, is deleted with its theorems; so are the L2 chain ids (8357 and 83572) and the gateway's `/rpc` endpoint, whose only use was to add a network, and v1's `signatureInvalid` claim, which rebuilt a digest nobody signs and would have upheld a dispute against any honest signature. |
+| 1.46     | 2026-12-23 | **An action comes with a signature or from the L1 inbox** (unit DA.6a of the remediation plan; the Lean model, the contract is DA.6b).  `LedgerAction` replaces `SignedAction` wherever the ledger runs an action (§8.2).  An inbox entry is given its turn and slots when L1 records it: the first turn that opens 64 blocks later and has room for it whole, behind every entry before it.  Theorems: `forced_included`, `batch_slots_disjoint`, `queued_acts_only_as_caller`, `queued_ignores_nonce`, `queued_needs_no_budget`, `disabled_key_never_signs`.  An address gets its account number in the inbox contract, at its first accepted call; the L2 state does not hold the binding.  `replaceKey` may set the empty key, which switches an account's signing off, so a posted key is now a length byte and 33 bytes or none. |
 
 ---
 

@@ -215,14 +215,14 @@ other leg (no change to `rLeg`). -/
 theorem pool_signed_step_drain_le
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (mEth mBold : Amount) (rLeg : ResourceId)
+    (st : LedgerAction) (mEth mBold : Amount) (rLeg : ResourceId)
     (h : AdmissibleWith verify P d es st)
     (hsigner : st.signer = gasPoolActor)
     (hauth : gasPoolActorAuthorized mEth mBold gasPoolActor st.action) :
     getBalance es.base rLeg gasPoolActor ≤
       getBalance (apply_admissible_with verify P d es st h).base rLeg gasPoolActor
         + legCap mEth mBold rLeg := by
-  have hpre : (Action.toTransition st.action st.signer).pre es.base := h.2.2.2.1
+  have hpre : (Action.toTransition st.action st.signer).pre es.base := h.2.2.1
   obtain ⟨r, sender, receiver, amount, hst, hdisj⟩ :=
     gasPoolActorAuthorized_gasPool_imp_transfer mEth mBold st.action hauth
   rw [apply_admissible_with_base, hst, hsigner]
@@ -256,7 +256,7 @@ theorem pool_signed_step_drain_le
 theorem pool_signed_step_drain_le_eth
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (mEth mBold : Amount)
+    (st : LedgerAction) (mEth mBold : Amount)
     (h : AdmissibleWith verify P d es st)
     (hsigner : st.signer = gasPoolActor)
     (hauth : gasPoolActorAuthorized mEth mBold gasPoolActor st.action) :
@@ -270,7 +270,7 @@ theorem pool_signed_step_drain_le_eth
 theorem pool_signed_step_drain_le_bold
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (mEth mBold : Amount)
+    (st : LedgerAction) (mEth mBold : Amount)
     (h : AdmissibleWith verify P d es st)
     (hsigner : st.signer = gasPoolActor)
     (hauth : gasPoolActorAuthorized mEth mBold gasPoolActor st.action) :
@@ -291,7 +291,7 @@ follow from the per-resource locality of `transfer`. -/
 theorem pool_balance_eth_leg_independent_of_bold_actions
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (amount : Amount)
+    (st : LedgerAction) (amount : Amount)
     (h : AdmissibleWith verify P d es st)
     (hsigner : st.signer = gasPoolActor)
     (hst : st.action = .transfer 1 gasPoolActor sequencerActor amount)
@@ -311,7 +311,7 @@ theorem pool_balance_eth_leg_independent_of_bold_actions
 theorem pool_balance_bold_leg_independent_of_eth_actions
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (amount : Amount)
+    (st : LedgerAction) (amount : Amount)
     (h : AdmissibleWith verify P d es st)
     (hsigner : st.signer = gasPoolActor)
     (hst : st.action = .transfer 0 gasPoolActor sequencerActor amount)
@@ -432,7 +432,7 @@ instance Action.doesNotDebitPoolAt_decidable
 theorem pool_nondecreasing_of_does_not_debit
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (rLeg : ResourceId)
+    (st : LedgerAction) (rLeg : ResourceId)
     (h : BridgeAdmissibleWith verify P d es st)
     (hsafe : Action.doesNotDebitPoolAt rLeg st.signer st.action) :
     getBalance es.base rLeg gasPoolActor ≤
@@ -458,7 +458,7 @@ beyond it, it writes only the budgets and the bridge ledger. -/
 theorem apply_bridge_admissible_with_budget_base_eq_apply
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
+    (st : LedgerAction) (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
     es'.base = (apply_admissible_with verify P d es st h.toAdmissibleWith).base := by
@@ -471,7 +471,7 @@ theorem apply_bridge_admissible_with_budget_base_eq_apply
 theorem pool_signed_step_drain_le_budget
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (mEth mBold : Amount) (rLeg : ResourceId) (idx : Nat)
+    (st : LedgerAction) (mEth mBold : Amount) (rLeg : ResourceId) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es')
@@ -488,7 +488,7 @@ theorem pool_signed_step_drain_le_budget
 theorem pool_nondecreasing_of_does_not_debit_budget
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (rLeg : ResourceId) (idx : Nat)
+    (st : LedgerAction) (rLeg : ResourceId) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es')
@@ -508,12 +508,12 @@ theorem pool_nondecreasing_of_does_not_debit_budget
 theorem pool_paid_for_credit
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (h : AdmissibleWith verify P d es st)
+    (st : LedgerAction) (h : AdmissibleWith verify P d es st)
     (hgate : topUpGate st.action st.signer es = true)
     (hsold : budgetCredit st.action ≠ none) :
     getBalance es.base 0 gasPoolActor + weiPerBudgetUnit * budgetCreditTotal st.action ≤
       getBalance (apply_admissible_with verify P d es st h).base 0 gasPoolActor := by
-  have hpre : (Action.toTransition st.action st.signer).pre es.base := h.2.2.2.1
+  have hpre : (Action.toTransition st.action st.signer).pre es.base := h.2.2.1
   rw [apply_admissible_with_base]
   unfold step_impl
   rw [if_pos hpre]
@@ -557,7 +557,7 @@ private theorem covers_arith (w b b' g pool pool' : Nat) (hb : b' ≤ b + g)
 @[api] theorem pool_covers_budget_step
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
+    (st : LedgerAction) (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
     {es' : ExtendedState}
     (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es')
     (hsafe : Action.doesNotDebitPoolAt 0 st.signer st.action)

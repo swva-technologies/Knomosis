@@ -76,10 +76,10 @@ end Maps
     budget leg writes `budgets` only, so the rest are the
     unbudgeted bridge step's, which are read off by definition. -/
 theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
-    (idx : Nat) (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
+    (idx : Nat) (st : LedgerAction) (hok : runtimeStep cfg es idx st = .ok es') :
     es'.base = step_impl es.base (Action.toTransition st.action st.signer) ∧
     (∀ a, expectsNonce es' a ≤ expectsNonce es a + 1) ∧
-    es'.nonces.next = es.nonces.next.insert st.signer (expectsNonce es st.signer + 1) ∧
+    es'.nonces = (st.useNonce es).nonces ∧
     es'.registry = applyActionToRegistry es.registry st.action ∧
     es'.localPolicies = applyActionToLocalPolicies es.localPolicies st.signer st.action ∧
     es'.bridge = applyActionToBridgeState es.bridge st.action idx ∧
@@ -95,7 +95,7 @@ theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
 
 /-- The width gate's four checks, read off a successful step. -/
 private theorem runtimeStep_gate (cfg : RuntimeConfig) (es es' : ExtendedState)
-    (idx : Nat) (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
+    (idx : Nat) (st : LedgerAction) (hok : runtimeStep cfg es idx st = .ok es') :
     Action.fieldsBounded st.action ∧ registeredKeyFits st.action = true ∧
       withdrawalIdFits st.action es.bridge.nextWdId = true := by
   have hgate := widthGate_of_runtimeStep_ok cfg es es' idx st hok
@@ -126,15 +126,16 @@ private theorem stateCellsWellFormed_iff (es : ExtendedState) :
       | some r => exact h.pending w r hg
       | none => simp_all [stateCellTags, singletonCellTags, governanceCellTags]
 
-/-- A written registry holds old keys and 33-byte keys. -/
+/-- A written registry holds old keys and keys no longer than 33 bytes. -/
 private theorem registry_cases (kr : KeyRegistry) (action : Action)
     (hkey : registeredKeyFits action = true) (a : ActorId) (pk : PublicKey)
     (hg : (applyActionToRegistry kr action)[a]? = some pk) :
-    kr[a]? = some pk ∨ pk.size = compressedKeySize := by
+    kr[a]? = some pk ∨ pk.size ≤ compressedKeySize := by
   cases action <;> first
     | exact .inl hg
     | (rcases get_insert_cases _ _ _ _ _ hg with ⟨_, rfl⟩ | h
-       · exact .inr (of_decide_eq_true hkey)
+       · have := of_decide_eq_true hkey
+         exact .inr (by omega)
        · exact .inl h)
 
 /-- A written policy table holds old policies and bounded policies. -/
@@ -309,7 +310,7 @@ private theorem bridge_caps (bs : BridgeState) (action : Action) (idx : Nat) :
 
 /-- One step uses up one unit of head room. -/
 private theorem headRoom_step (cfg : RuntimeConfig) (p : ReplayPoint) (es' : ExtendedState)
-    (st : SignedAction) (k : Nat) (hroom : HeadRoom p (k + 1))
+    (st : LedgerAction) (k : Nat) (hroom : HeadRoom p (k + 1))
     (hok : runtimeStep cfg p.state p.idx st = .ok es') : HeadRoom ⟨p.idx + 1, es'⟩ k := by
   obtain ⟨_, hnon, _⟩ := runtimeStep_fields cfg _ es' _ st hok
   refine ⟨?_, fun a => ?_⟩
@@ -325,7 +326,7 @@ private theorem headRoom_step (cfg : RuntimeConfig) (p : ReplayPoint) (es' : Ext
     old one or one the width gate checked; balances by
     `balancesBounded_of_runtimeReachable`. -/
 private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint)
-    (es' : ExtendedState) (st : SignedAction) (k : Nat) (hc : ExtendedState.CanonicalBounds p.state)
+    (es' : ExtendedState) (st : LedgerAction) (k : Nat) (hc : ExtendedState.CanonicalBounds p.state)
     (hroom : HeadRoom p (k + 1)) (hok : runtimeStep cfg p.state p.idx st = .ok es') :
     ExtendedState.CanonicalBounds es' := by
   have hroom' := headRoom_step cfg p es' st k hroom hok
@@ -380,7 +381,7 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint)
       rw [hr] at hg
       rcases registry_cases _ _ hk q.1 q.2 hg with h | h
       · exact hc.registry_size q (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h)
-      · rw [h]; decide
+      · exact Nat.lt_of_le_of_lt h (by decide)
     lp_pol := hpols
     bs_cons_id := fun q hq => (hcons q hq).1
     bs_cons_rec := fun q hq => ⟨q.2.resource.toNat_lt, (hcons q hq).2⟩

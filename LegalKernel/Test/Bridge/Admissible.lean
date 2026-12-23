@@ -255,14 +255,14 @@ def tests : List TestCase :=
     , body := do
         let _t : ∀ (verify : PublicKey → ByteArray → Signature → Bool)
                    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-                   (st : SignedAction) (h : AdmissibleWith verify P d es st),
+                   (st : LedgerAction) (h : AdmissibleWith verify P d es st),
                    (apply_admissible_with verify P d es st h).bridge = es.bridge :=
           apply_admissible_with_preserves_bridge
         pure ()
     }
   , { name := "apply_admissible_preserves_bridge: term-level API"
     , body := do
-        let _t : ∀ (P : AuthorityPolicy) (es : ExtendedState) (st : SignedAction)
+        let _t : ∀ (P : AuthorityPolicy) (es : ExtendedState) (st : LedgerAction)
                    (h : Admissible P es st),
                    (apply_admissible P es st h).bridge = es.bridge :=
           apply_admissible_preserves_bridge
@@ -272,7 +272,7 @@ def tests : List TestCase :=
     , body := do
         let _t : ∀ {verify : PublicKey → ByteArray → Signature → Bool}
                    {P : AuthorityPolicy} {d : ByteArray}
-                   {es : ExtendedState} {st : SignedAction},
+                   {es : ExtendedState} {st : LedgerAction},
                    BridgeAdmissibleWith verify P d es st →
                    AdmissibleWith verify P d es st :=
           @BridgeAdmissibleWith.toAdmissibleWith
@@ -287,7 +287,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction),
+              (st : LegalKernel.Authority.LedgerAction),
               LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
                 ∀ (r : LegalKernel.ResourceId) (recipient : LegalKernel.ActorId)
                   (amount : LegalKernel.Amount) (depositId : LegalKernel.Bridge.DepositId),
@@ -306,7 +306,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction),
+              (st : LegalKernel.Authority.LedgerAction),
               LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
                 ∀ (recipient : LegalKernel.ActorId)
                   (userAmount poolAmount : LegalKernel.Amount)
@@ -326,7 +326,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction),
+              (st : LegalKernel.Authority.LedgerAction),
               LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
                 ∀ (actor : LegalKernel.ActorId) (pk : LegalKernel.Authority.PublicKey),
                   st.action = LegalKernel.Authority.Action.registerIdentity actor pk →
@@ -343,7 +343,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction),
+              (st : LegalKernel.Authority.LedgerAction),
               LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
                 LegalKernel.Bridge.Action.isBridgeOnly st.action = Bool.true →
                   st.signer = LegalKernel.Bridge.bridgeActor :=
@@ -396,7 +396,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (depId : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (st : LegalKernel.Authority.LedgerAction) (idx : Nat)
               (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P depId es st)
               (r : LegalKernel.ResourceId) (sender : LegalKernel.ActorId)
               (amount : LegalKernel.Amount) (rcp : LegalKernel.Bridge.EthAddress),

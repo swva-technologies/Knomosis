@@ -122,7 +122,7 @@ def tests : List TestCase :=
         -- one aggregate check, not one per opening.
         let bundle := buildTerminateBundle exampleState exampleEntry
         let got := verifierPostRootMulti (commitExtendedState exampleState)
-          exampleEntry.signedAction.action exampleEntry.signedAction.signer 0
+          exampleEntry.signedAction 0
           { cells := bundle.openedCells, proof := bundle.wire }
         assertEq (expected := some bundle.expectedPostCommit.toList)
           (actual := got.map ByteArray.toList)

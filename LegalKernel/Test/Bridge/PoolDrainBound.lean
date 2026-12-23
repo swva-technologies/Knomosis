@@ -94,7 +94,7 @@ def mkSignedAction (action : Action) (signer : ActorId)
   , sig    := mockSign (mockPubKey signer.toNat) msg }
 
 /-- The pool-control hypothesis under `pol` (discharged by the connector). -/
-def poolCtl : ∀ (es : ExtendedState) (st : SignedAction),
+def poolCtl : ∀ (es : ExtendedState) (st : LedgerAction),
     AdmissibleWith mockVerify pol testDeploymentId es st → st.signer = gasPoolActor →
     gasPoolActorAuthorized mEth mBold gasPoolActor st.action :=
   fun _ st h hs => by obtain ⟨_, hg⟩ := h.1; rw [hs] at hg; exact hg
@@ -329,7 +329,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount)
+              (st : LegalKernel.Authority.LedgerAction) (mEth mBold : LegalKernel.Amount)
               (rLeg : LegalKernel.ResourceId)
               (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
               st.signer = LegalKernel.Bridge.gasPoolActor →
@@ -348,7 +348,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount)
+              (st : LegalKernel.Authority.LedgerAction) (mEth mBold : LegalKernel.Amount)
               (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
               st.signer = LegalKernel.Bridge.gasPoolActor →
                 LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
@@ -366,7 +366,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount)
+              (st : LegalKernel.Authority.LedgerAction) (mEth mBold : LegalKernel.Amount)
               (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
               st.signer = LegalKernel.Bridge.gasPoolActor →
                 LegalKernel.Bridge.gasPoolActorAuthorized mEth mBold
@@ -384,7 +384,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (rLeg : LegalKernel.ResourceId)
+              (st : LegalKernel.Authority.LedgerAction) (rLeg : LegalKernel.ResourceId)
               (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
               LegalKernel.Bridge.Action.doesNotDebitPoolAt rLeg st.signer st.action →
                 LegalKernel.getBalance es.base rLeg LegalKernel.Bridge.gasPoolActor ≤
@@ -410,7 +410,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (amount : LegalKernel.Amount)
+              (st : LegalKernel.Authority.LedgerAction) (amount : LegalKernel.Amount)
               (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
               st.signer = LegalKernel.Bridge.gasPoolActor →
                 st.action =
@@ -431,7 +431,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (amount : LegalKernel.Amount)
+              (st : LegalKernel.Authority.LedgerAction) (amount : LegalKernel.Amount)
               (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
               st.signer = LegalKernel.Bridge.gasPoolActor →
                 st.action =
@@ -452,7 +452,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction)
+              (st : LegalKernel.Authority.LedgerAction)
               (h : LegalKernel.Authority.AdmissibleWith verify P d es st),
               (LegalKernel.Authority.apply_admissible_with verify P d es st h).base =
                 LegalKernel.step_impl es.base
@@ -465,7 +465,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (mEth mBold : LegalKernel.Amount)
+              (st : LegalKernel.Authority.LedgerAction) (mEth mBold : LegalKernel.Amount)
               (rLeg : LegalKernel.ResourceId) (idx : Nat)
               (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
               {es' : LegalKernel.Authority.ExtendedState},
@@ -485,7 +485,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (rLeg : LegalKernel.ResourceId)
+              (st : LegalKernel.Authority.LedgerAction) (rLeg : LegalKernel.ResourceId)
               (idx : Nat) (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
               {es' : LegalKernel.Authority.ExtendedState},
               LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h =
@@ -501,7 +501,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction) (idx : Nat)
+              (st : LegalKernel.Authority.LedgerAction) (idx : Nat)
               (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st)
               {es' : LegalKernel.Authority.ExtendedState},
               LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st idx h =

@@ -64,10 +64,10 @@ def apiPins : TestCase := {
     let _ : ∀ (T : ExtTransition → Prop) (I : ExtendedState → Prop) (es0 : ExtendedState),
         I es0 → (∀ es t, T t → I es → t.pre es → I (ext_step_impl es t)) →
         ∀ es, ExtReachable T es0 es → I es := @ext_invariant_preservation
-    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
         runtimeStep cfg es idx st = .ok es' →
         ∃ t : ExtTransition, t.pre es ∧ es' = ext_step_impl es t := @runtimeStep_ext
-    let _ : ∀ (cfg : RuntimeConfig) (idx : Nat) (st : SignedAction) (es : ExtendedState),
+    let _ : ∀ (cfg : RuntimeConfig) (idx : Nat) (st : LedgerAction) (es : ExtendedState),
         FaultProof.BalancesBounded es → (runtimeTransition cfg idx st).pre es →
         FaultProof.BalancesBounded (ext_step_impl es (runtimeTransition cfg idx st)) :=
       @balancesBounded_runtimeTransition

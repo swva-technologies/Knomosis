@@ -343,11 +343,11 @@ theorem replayLoopWith_runtimeLog (cfg : RuntimeConfig) (idx : Nat) (cs : Commit
     (prevHash : ContentHash) (l : List SignedAction) :
     ∃ cs', replayLoopWith cfg.verify cfg.deploymentId cfg.policy idx prevHash cs
         (runtimeLog cfg idx prevHash cs l) = .ok cs' ∧
-      cs'.state = (runtimeFold cfg ⟨idx, cs.state⟩ l).state := by
+      cs'.state = (runtimeFold cfg ⟨idx, cs.state⟩ (l.map SignedAction.toLedger)).state := by
   induction l generalizing idx cs prevHash with
   | nil => exact ⟨cs, rfl, rfl⟩
   | cons st rest ih =>
-    simp only [runtimeLog, runtimeFold]
+    simp only [runtimeLog, List.map_cons, runtimeFold]
     cases hstep : runtimeStep cfg cs.state idx st with
     | error _ => exact ih idx cs prevHash
     | ok es' =>
@@ -358,11 +358,11 @@ theorem replayLoopWith_runtimeLog (cfg : RuntimeConfig) (idx : Nat) (cs : Commit
 /-- One entry per index the fold consumes. -/
 theorem runtimeLog_length (cfg : RuntimeConfig) (idx : Nat) (cs : CommittedState)
     (prevHash : ContentHash) (l : List SignedAction) :
-    idx + (runtimeLog cfg idx prevHash cs l).length = (runtimeFold cfg ⟨idx, cs.state⟩ l).idx := by
+    idx + (runtimeLog cfg idx prevHash cs l).length = (runtimeFold cfg ⟨idx, cs.state⟩ (l.map SignedAction.toLedger)).idx := by
   induction l generalizing idx cs prevHash with
   | nil => rfl
   | cons st rest ih =>
-    simp only [runtimeLog, runtimeFold]
+    simp only [runtimeLog, List.map_cons, runtimeFold]
     cases runtimeStep cfg cs.state idx st with
     | error _ => exact ih idx cs prevHash
     | ok es' =>
@@ -381,12 +381,12 @@ theorem runtimeLog_length (cfg : RuntimeConfig) (idx : Nat) (cs : CommittedState
     ∃ cs, replayWith cfg.verify cfg.deploymentId cfg.policy genesis
               (runtimeLog cfg 0 zeroHash (.of genesis) before) = .ok cs ∧
       (runtimeFold cfg ⟨(runtimeLog cfg 0 zeroHash (.of genesis) before).length, cs.state⟩
-          after).state = runtimeReplay cfg genesis (before ++ after) := by
+          (after.map SignedAction.toLedger)).state = runtimeReplay cfg genesis ((before ++ after).map SignedAction.toLedger) := by
   obtain ⟨cs, hok, h_state⟩ := replayLoopWith_runtimeLog cfg 0 (.of genesis) zeroHash before
   refine ⟨cs, hok, ?_⟩
   have hlen := runtimeLog_length cfg 0 (.of genesis) zeroHash before
   simp only [Nat.zero_add] at hlen
-  rw [hlen, h_state, runtimeReplay_append]
+  rw [hlen, h_state, List.map_append, runtimeReplay_append]
   rfl
 
 end Runtime

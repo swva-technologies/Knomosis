@@ -40,12 +40,15 @@ open LegalKernel.Runtime
 def roomCfg : RuntimeConfig :=
   { verify := fun _ _ _ => true, policy := .unrestricted, deploymentId := .empty }
 
+/-- The key every account here signs with. -/
+def roomKey : PublicKey := ⟨#[1]⟩
+
 /-- Accounts 7 to 10 have keys, and the treasury of room 1 holds
     100 units of resource 0. -/
 def roomGenesis : ExtendedState :=
   { ExtendedState.empty with
-    registry := (((KeyRegistry.empty.register 7 .empty).register 8 .empty).register 9
-      .empty).register 10 .empty
+    registry := (((KeyRegistry.empty.register 7 roomKey).register 8 roomKey).register 9
+      roomKey).register 10 roomKey
     actionCost := 0
     base := setBalance ExtendedState.empty.base 0 (treasuryOf 1) 100 }
 
@@ -58,11 +61,11 @@ def roomRule : VoteRule :=
 def roomPayout : Effect := .payout 0 9 40
 
 /-- A room action, signed. -/
-private def signed (a : RoomAction) (signer : ActorId) (nonce : Nat) : SignedAction :=
-  ⟨.room a, signer, nonce, default⟩
+private def signed (a : RoomAction) (signer : ActorId) (nonce : Nat) : LedgerAction :=
+  ⟨.room a, signer, .signed nonce default⟩
 
 /-- The room opens, the proposal is made, and the members vote. -/
-def roomVotes : List SignedAction :=
+def roomVotes : List LedgerAction :=
   [ signed (.openRoom 1 7 8 ⟨Array.replicate 32 0⟩ ⟨1, by decide⟩ roomRule roomRule) 7 0,
     signed (.setRole 1 7 true) 7 1,
     signed (.setRole 1 8 true) 7 2,
@@ -75,12 +78,12 @@ def roomVotes : List SignedAction :=
     signed (.castVote 1 0 .reject) 9 0 ]
 
 /-- `count` actions of account 9 that change nothing, from nonce `k`. -/
-def filler : Nat → Nat → List SignedAction
+def filler : Nat → Nat → List LedgerAction
   | _, 0 => []
-  | k, count + 1 => ⟨.freezeResource 0, 9, k, default⟩ :: filler (k + 1) count
+  | k, count + 1 => ⟨.freezeResource 0, 9, .signed k default⟩ :: filler (k + 1) count
 
 /-- A late vote, the enactment, and the enactment again. -/
-def roomEnactment : List SignedAction :=
+def roomEnactment : List LedgerAction :=
   [ signed (.castVote 1 0 .approve) 10 0,
     signed (.enact 1 0 roomPayout) 9 3269,
     signed (.enact 1 0 roomPayout) 9 3270 ]
@@ -89,7 +92,7 @@ def roomEnactment : List SignedAction :=
 def roomStart : ReplayPoint := ⟨3267, roomGenesis⟩
 
 /-- The whole run. -/
-def roomLog : List SignedAction := roomVotes ++ filler 1 3268 ++ roomEnactment
+def roomLog : List LedgerAction := roomVotes ++ filler 1 3268 ++ roomEnactment
 
 /-! ## The run, evaluated -/
 
@@ -99,7 +102,7 @@ private structure Quiet (b : State) (g : GovernanceState) (k : Nat) (es : Extend
     Prop where
   base : es.base = b
   governance : es.governance = g
-  key : es.registry[(9 : ActorId)]? = some .empty
+  key : es.registry[(9 : ActorId)]? = some roomKey
   policy : es.localPolicies[(9 : ActorId)]? = none
   cost : es.actionCost = 0
   nonce : expectsNonce es 9 = k
@@ -111,10 +114,10 @@ private theorem quiet_step {b : State} {g g' : GovernanceState} {k idx : Nat} {e
     (h_action : action = .freezeResource 0 ∨ action = .room (.enact 1 0 roomPayout))
     (h_pre : (action.toTransition 9).pre b)
     (h_gov : nextGovernance (turnOf idx) action 9 g = some g') :
-    ∃ es', runtimeStep roomCfg es idx ⟨action, 9, k, default⟩ = .ok es' := by
+    ∃ es', runtimeStep roomCfg es idx ⟨action, 9, .signed k default⟩ = .ok es' := by
   have hadm : BridgeAdmissibleWith roomCfg.verify roomCfg.policy roomCfg.deploymentId es
-      ⟨action, 9, k, default⟩ := by
-    refine ⟨⟨trivial, h.nonce.symm, ⟨_, h.key, rfl⟩, h.base ▸ h_pre, .inr ?_⟩, ?_⟩
+      ⟨action, 9, .signed k default⟩ := by
+    refine ⟨⟨trivial, ⟨h.nonce.symm, _, h.key, by decide, rfl⟩, h.base ▸ h_pre, .inr ?_⟩, ?_⟩
     · simp [LocalPolicies.lookup, h.policy, LocalPolicy.permits, LocalPolicy.empty]
     · rcases h_action with rfl | rfl <;>
         exact ⟨nofun, nofun, nofun, nofun, nofun, nofun, fun h => by cases h⟩
@@ -126,9 +129,9 @@ private theorem quiet_step {b : State} {g g' : GovernanceState} {k idx : Nat} {e
     rcases h_action with rfl | rfl <;> rfl
 
 /-- An action the rooms refuse is not logged. -/
-private theorem refused {idx : Nat} {es : ExtendedState} {st : SignedAction}
+private theorem refused {idx : Nat} {es : ExtendedState} {st : LedgerAction}
     (h : nextGovernance (turnOf idx) st.action st.signer es.governance = none)
-    (rest : List SignedAction) :
+    (rest : List LedgerAction) :
     runtimeFold roomCfg ⟨idx, es⟩ (st :: rest) = runtimeFold roomCfg ⟨idx, es⟩ rest := by
   rw [runtimeFold]
   cases hok : runtimeStep roomCfg es idx st with
@@ -155,8 +158,8 @@ private theorem quiet_fill {b : State} {g : GovernanceState} (count : Nat) :
         policy := hpol ▸ h.policy
         cost := hcost.trans h.cost
         nonce := by
-          rw [expectsNonce, hnonce, RBMap.find?_insert_self]
-          exact congrArg (· + 1) h.nonce }
+          rw [expectsNonce, hnonce]
+          exact (expectsNonce_strict_mono es 9).trans (congrArg (· + 1) h.nonce) }
     obtain ⟨es₂, hfold, h₂⟩ := ih (k + 1) (idx + 1) es₁ h₁
     refine ⟨es₂, ?_, Nat.add_right_comm k 1 count ▸ h₂⟩
     rw [filler, runtimeFold, hok]

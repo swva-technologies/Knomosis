@@ -119,6 +119,32 @@ theorem readBytes_append (bs rest : Stream) (k : Nat) (h : bs.length = k) :
   subst h
   simp [readBytes]
 
+/-- Write a key: its length, then its bytes. -/
+def encodeKey (key : PublicKey) : Stream := UInt8.ofNat key.size :: key.data.toList
+
+/-- Read a key.  One of a length no key has is read all the same, and the
+    width gate refuses it. -/
+def readKey : Stream → Option (PublicKey × Stream)
+  | []       => none
+  | w :: s   =>
+    if w.toNat ≤ compressedKeySize then
+      (readBytes w.toNat s).map fun (key, s) => (⟨key.toArray⟩, s)
+    else none
+
+/-- Read back a key. -/
+theorem readKey_encodeKey (key : PublicKey) (rest : Stream) (h : key.size ≤ compressedKeySize) :
+    readKey (encodeKey key ++ rest) = some (key, rest) := by
+  have hw : (UInt8.ofNat key.size).toNat = key.size := by
+    rw [UInt8.toNat_ofNat']
+    exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt h (by decide))
+  simp only [encodeKey, List.cons_append, readKey, hw, if_pos h,
+    readBytes_append _ _ key.size (show key.data.toList.length = key.size from rfl),
+    Option.map_some]
+
+/-- A key the width gate admits is no longer than a compressed one. -/
+theorem key_size_le {pk : PublicKey} (h : pk.size = compressedKeySize ∨ pk.size = 0) :
+    pk.size ≤ compressedKeySize := by omega
+
 /-! ## Actions -/
 
 /-- An action's short form: its kind, then its fields. -/
@@ -128,13 +154,13 @@ def encodeShortAction : Action → Stream
   | .mint r to a => 1 :: (encodeShort r.toNat ++ (encodeShort to.toNat ++ encodeShort a))
   | .burn r fr a => 2 :: (encodeShort r.toNat ++ (encodeShort fr.toNat ++ encodeShort a))
   | .freezeResource r => 3 :: encodeShort r.toNat
-  | .replaceKey actor key => 4 :: (encodeShort actor.toNat ++ key.data.toList)
+  | .replaceKey actor key => 4 :: (encodeShort actor.toNat ++ encodeKey key)
   | .reward r to a => 5 :: (encodeShort r.toNat ++ (encodeShort to.toNat ++ encodeShort a))
   | .distributeOthers r e a =>
       6 :: (encodeShort r.toNat ++ (encodeShort e.toNat ++ encodeShort a))
   | .proportionalDilute r e a =>
       7 :: (encodeShort r.toNat ++ (encodeShort e.toNat ++ encodeShort a))
-  | .registerIdentity actor key => 12 :: (encodeShort actor.toNat ++ key.data.toList)
+  | .registerIdentity actor key => 12 :: (encodeShort actor.toNat ++ encodeKey key)
   | .deposit r recipient a d => 13 :: (encodeShort r.toNat ++ (encodeShort recipient.toNat ++
       (encodeShort a ++ encodeShort d)))
   | .withdraw r sender a rcp => 14 :: (encodeShort r.toNat ++ (encodeShort sender.toNat ++
@@ -162,8 +188,8 @@ def readMove (mk : ResourceId → ActorId → Amount → Action) (s : Stream) :
 /-- Read an account and a key. -/
 def readKeyed (mk : ActorId → PublicKey → Action) (s : Stream) : Option (Action × Stream) := do
   let (actor, s) ← readId s
-  let (key, s) ← readBytes compressedKeySize s
-  return (mk actor ⟨key.toArray⟩, s)
+  let (key, s) ← readKey s
+  return (mk actor key, s)
 
 /-- Read an action from the front of `s`; a kind nobody uses is nothing. -/
 def readShortAction : Stream → Option (Action × Stream)
@@ -254,13 +280,11 @@ theorem readShortAction_encode (a : Action) (rest : Stream) (hb : Action.fieldsB
     simp [encodeShortAction, readShortAction, readId_encodeShort,
       readAmount_encodeShort _ _ hb.2.2, readBytes_append _ _ 20 hlen, hrcp]
   | replaceKey actor key =>
-    have hlen : key.data.toList.length = compressedKeySize := of_decide_eq_true hkey
     simp [encodeShortAction, readShortAction, readKeyed, readId_encodeShort,
-      readBytes_append _ _ _ hlen]
+      readKey_encodeKey _ _ (key_size_le (of_decide_eq_true hkey))]
   | registerIdentity actor key =>
-    have hlen : key.data.toList.length = compressedKeySize := of_decide_eq_true hkey
     simp [encodeShortAction, readShortAction, readKeyed, readId_encodeShort,
-      readBytes_append _ _ _ hlen]
+      readKey_encodeKey _ _ (key_size_le (.inl (of_decide_eq_true hkey)))]
   | depositWithFee x ua pa d seed =>
     obtain ⟨_, hsum, hd, hseed⟩ := hb
     simp [encodeShortAction, readShortAction, readId_encodeShort,
@@ -297,15 +321,19 @@ theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
     omega
   | replaceKey actor key =>
     have := hid actor
-    have hlen : key.data.toList.length = compressedKeySize := of_decide_eq_true hkey
-    simp only [encodeShortAction, List.length_cons, List.length_append, hlen,
-      compressedKeySize, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    have hlen : key.data.toList.length ≤ compressedKeySize := key_size_le (by
+      first | exact of_decide_eq_true hkey | exact .inl (of_decide_eq_true hkey))
+    simp only [compressedKeySize] at hlen
+    simp only [encodeShortAction, encodeKey, List.length_cons, List.length_append,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega
   | registerIdentity actor key =>
     have := hid actor
-    have hlen : key.data.toList.length = compressedKeySize := of_decide_eq_true hkey
-    simp only [encodeShortAction, List.length_cons, List.length_append, hlen,
-      compressedKeySize, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    have hlen : key.data.toList.length ≤ compressedKeySize := key_size_le (by
+      first | exact of_decide_eq_true hkey | exact .inl (of_decide_eq_true hkey))
+    simp only [compressedKeySize] at hlen
+    simp only [encodeShortAction, encodeKey, List.length_cons, List.length_append,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega
   | depositWithFee x ua pa d seed =>
     obtain ⟨_, hsum, hd, hseed⟩ := hb
@@ -468,7 +496,7 @@ theorem fits_of_decode {s : Stream} {p : PostedAction} (h : PostedAction.decode 
     (deploymentId : ByteArray) (es : ExtendedState) (st : SignedAction)
     (h : AdmissibleWith verify P deploymentId es st) :
     expandProjection es (projectSigned st) = st := by
-  have hn : st.nonce = expectsNonce es st.signer := h.2.1
+  have hn : st.nonce = expectsNonce es st.signer := h.2.1.1
   cases st
   simp_all [expandProjection, projectSigned]
 

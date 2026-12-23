@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "1fef91367658bcd56c5506ecefac11cfc7d11c3d7a5a2dca962cb56f48c54aea"
+    "source_digest": "2d0c49c65b3eb8611e637b1c90296be1f8888e2f75d89ac0177dc98c70c6a136"
   },
   "summary": {
     "module_count": 113,
-    "declaration_count": 2092
+    "declaration_count": 2093
   },
   "modules": [
     {
@@ -5448,7 +5448,7 @@
     {
       "module": "SlotReader",
       "path": "solidity/src/lib/SlotReader.sol",
-      "declaration_count": 20,
+      "declaration_count": 21,
       "declarations": [
         {
           "kind": "library",
@@ -5506,11 +5506,21 @@
         },
         {
           "kind": "function",
+          "name": "_keySize",
+          "line": 142,
+          "called": [
+            "Cursor",
+            "_byte"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "_plain",
-          "line": 141,
+          "line": 151,
           "called": [
             "Cursor",
             "_head",
+            "_keySize",
             "_layout",
             "_short",
             "_skip"
@@ -5519,7 +5529,7 @@
         {
           "kind": "function",
           "name": "_head",
-          "line": 187,
+          "line": 198,
           "called": [
             "_reverse"
           ]
@@ -5527,7 +5537,7 @@
         {
           "kind": "function",
           "name": "_policy",
-          "line": 198,
+          "line": 209,
           "called": [
             "Cursor",
             "_amount",
@@ -5538,7 +5548,7 @@
         {
           "kind": "function",
           "name": "_room",
-          "line": 221,
+          "line": 232,
           "called": [
             "Cursor",
             "_copy",
@@ -5549,7 +5559,7 @@
         {
           "kind": "function",
           "name": "_items",
-          "line": 235,
+          "line": 246,
           "called": [
             "Cursor",
             "_amount",
@@ -5560,7 +5570,7 @@
         {
           "kind": "function",
           "name": "_skip",
-          "line": 255,
+          "line": 266,
           "called": [
             "Cursor"
           ]
@@ -5568,7 +5578,7 @@
         {
           "kind": "function",
           "name": "_byte",
-          "line": 261,
+          "line": 272,
           "called": [
             "Cursor",
             "_skip",
@@ -5578,7 +5588,7 @@
         {
           "kind": "function",
           "name": "_short",
-          "line": 268,
+          "line": 279,
           "called": [
             "Cursor",
             "_byte",
@@ -5590,7 +5600,7 @@
         {
           "kind": "function",
           "name": "_item",
-          "line": 281,
+          "line": 292,
           "called": [
             "Cursor",
             "_byte",
@@ -5602,7 +5612,7 @@
         {
           "kind": "function",
           "name": "_amount",
-          "line": 288,
+          "line": 299,
           "called": [
             "Cursor",
             "_byte",
@@ -5612,19 +5622,19 @@
         {
           "kind": "function",
           "name": "_word",
-          "line": 294,
+          "line": 305,
           "called": []
         },
         {
           "kind": "function",
           "name": "_copy",
-          "line": 301,
+          "line": 312,
           "called": []
         },
         {
           "kind": "function",
           "name": "_zeros",
-          "line": 311,
+          "line": 322,
           "called": [
             "_word"
           ]
@@ -5632,7 +5642,7 @@
         {
           "kind": "function",
           "name": "_reverse",
-          "line": 321,
+          "line": 332,
           "called": []
         }
       ]
@@ -5984,13 +5994,13 @@
         {
           "kind": "function",
           "name": "_planRooms",
-          "line": 330,
+          "line": 332,
           "called": []
         },
         {
           "kind": "function",
           "name": "_balancePreAt",
-          "line": 353,
+          "line": 355,
           "called": []
         }
       ]

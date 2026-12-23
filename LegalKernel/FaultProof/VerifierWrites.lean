@@ -148,38 +148,45 @@ def deriveCounterCellValue (preValue : ByteArray) : Option ByteArray :=
   (decodeNatCellValue preValue).map fun n => natCellValue (n + 1)
 
 /-- **The nonce advances by exactly one, at the signer, on every
-    action.**
+    signed action**, and nowhere on a queued one.
 
     The companion to `productionApplyBudget_expectsNonce_of_ne`, which
     says it moves nowhere else.  Together they are the whole footprint
     of the nonce ledger, and neither is per-variant: `kernelCoreApply`
-    advances the signer's nonce before it dispatches on the action at
+    uses the signer's nonce before it dispatches on the action at
     all. -/
 theorem productionApplyBudget_expectsNonce_signer
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) :
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat) :
     Authority.expectsNonce (productionApplyBudget es st idx) st.signer =
-      Authority.expectsNonce es st.signer + 1 := by
-  have h_n : (productionApplyBudget es st idx).nonces
-      = { next := es.nonces.next.insert st.signer
-            (Authority.expectsNonce es st.signer + 1) } :=
-    kernelCoreApply_nonces es st
-  show (productionApplyBudget es st idx).nonces.next[st.signer]?.getD 0 = _
-  rw [h_n]
-  show (es.nonces.next.insert st.signer _)[st.signer]?.getD 0 = _
-  rw [LegalKernel.RBMap.find?_insert_self _ st.signer _]
+      match st.origin with
+      | .signed .. => Authority.expectsNonce es st.signer + 1
+      | .queued    => Authority.expectsNonce es st.signer := by
+  have h_n : Authority.expectsNonce (productionApplyBudget es st idx) st.signer
+      = Authority.expectsNonce (st.useNonce es) st.signer :=
+    congrArg (fun n : NonceState => n.next[st.signer]?.getD 0) (kernelCoreApply_nonces es st)
+  rw [h_n, LedgerAction.expectsNonce_useNonce, if_pos rfl]
   rfl
+
+/-- The signer's nonce cell after `st`, from its proven pre-value. -/
+def deriveNonceCellValue (st : LedgerAction) (preValue : ByteArray) : Option ByteArray :=
+  match st.origin with
+  | .signed .. => deriveCounterCellValue preValue
+  | .queued    => some preValue
 
 /-- **The verifier's nonce write is the sequencer's nonce write**, with
     no access to the post-state and no dependence on the action beyond
-    the signer. -/
-theorem deriveCounterCellValue_correct_nonce
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    the signer and its origin. -/
+theorem deriveNonceCellValue_correct
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (h : Authority.expectsNonce es st.signer < 256 ^ 8) :
-    deriveCounterCellValue (getCellValue es (.nonce st.signer))
+    deriveNonceCellValue st (getCellValue es (.nonce st.signer))
       = some (getCellValue (productionApplyBudget es st idx) (.nonce st.signer)) := by
-  show (decodeNatCellValue (natCellValue _)).map _ = some (natCellValue _)
-  rw [decodeNatCellValue_natCellValue _ h, productionApplyBudget_expectsNonce_signer]
-  rfl
+  show deriveNonceCellValue st (natCellValue _) = some (natCellValue _)
+  rw [productionApplyBudget_expectsNonce_signer]
+  unfold deriveNonceCellValue deriveCounterCellValue
+  split
+  · rw [decodeNatCellValue_natCellValue _ h]; rfl
+  · rfl
 
 /-! ## The budget cell
 
@@ -200,17 +207,17 @@ def deriveBudget (cost signerPre targetPre : Nat) (action : Action)
 
 /-- **The verifier's budget is the sequencer's**, for every actor. -/
 theorem deriveBudget_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) (a : ActorId) :
-    deriveBudget es.actionCost (es.budgets.balance st.signer) (es.budgets.balance a)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat) (a : ActorId) :
+    deriveBudget (st.cost es.actionCost) (es.budgets.balance st.signer) (es.budgets.balance a)
         st.action st.signer a
       = (productionApplyBudget es st idx).budgets.balance a := by
-  show _ = ((nextBudgets es.actionCost st.action st.signer es.budgets).getD
+  show _ = ((nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets).getD
     es.budgets).balance a
   unfold deriveBudget
-  cases h : nextBudgets es.actionCost st.action st.signer es.budgets with
+  cases h : nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets with
   | none => rw [if_pos ((nextBudgets_eq_none_iff _ _ _ _).mp h)]; rfl
   | some b' =>
-    have h_ne : ¬ nextBudgets es.actionCost st.action st.signer es.budgets = none := by
+    have h_ne : ¬ nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets = none := by
       simp [h]
     rw [if_neg fun hc => h_ne ((nextBudgets_eq_none_iff _ _ _ _).mpr hc)]
     have := budget_changes_only_by_grant_or_charge h a
@@ -220,20 +227,19 @@ theorem deriveBudget_correct
 /-- **The verifier's budget write**, from three proven cells: the action
     cost, the signer's budget and the target's own. -/
 def deriveBudgetCellValue (costValue signerValue targetValue : ByteArray)
-    (action : Action) (signer target : ActorId) : Option ByteArray := do
+    (st : LedgerAction) (target : ActorId) : Option ByteArray := do
   let cost ← decodeNatCellValue costValue
   let signerPre ← decodeNatCellValue signerValue
   let targetPre ← decodeNatCellValue targetValue
-  return natCellValue (deriveBudget cost signerPre targetPre action signer target)
+  return natCellValue (deriveBudget (st.cost cost) signerPre targetPre st.action st.signer target)
 
 /-- **The verifier's budget write is the sequencer's, in bytes.** -/
 theorem deriveBudgetCellValue_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) (a : ActorId)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat) (a : ActorId)
     (h_cost : es.actionCost < 256 ^ 8)
     (h_budget : ∀ x : ActorId, es.budgets.balance x < 256 ^ 8) :
     deriveBudgetCellValue (getCellValue es .actionCost)
-        (getCellValue es (.budget st.signer)) (getCellValue es (.budget a))
-        st.action st.signer a
+        (getCellValue es (.budget st.signer)) (getCellValue es (.budget a)) st a
       = some (getCellValue (productionApplyBudget es st idx) (.budget a)) := by
   rw [getCellValue_actionCost, getCellValue_budget, getCellValue_budget, getCellValue_budget,
     ← deriveBudget_correct es st idx a]
@@ -312,7 +318,7 @@ def deriveTransferBalances (read : BalanceReader)
     branch — the advance on one side, the pre-values on the other.
     Nothing here consults the post-state. -/
 theorem deriveTransferBalances_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (sender receiver : ActorId) (amount : Amount)
     (h_act : st.action.toTransition st.signer = Laws.transfer r sender receiver amount) :
     deriveTransferBalances (stateBalanceReader es) r sender receiver amount
@@ -419,7 +425,7 @@ def deriveBurnBalance (read : BalanceReader)
 
 /-- The verifier's `mint` balance is the sequencer's. -/
 theorem deriveCreditBalance_correct_mint
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (to : ActorId) (amount : Amount)
     (h_act : st.action = .mint r to amount) :
     deriveCreditBalance (stateBalanceReader es) r to amount
@@ -443,7 +449,7 @@ theorem deriveCreditBalance_correct_mint
     transitions coincide; a shared statement would hide a future
     divergence rather than prevent one. -/
 theorem deriveCreditBalance_correct_reward
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (to : ActorId) (amount : Amount)
     (h_act : st.action = .reward r to amount) :
     deriveCreditBalance (stateBalanceReader es) r to amount
@@ -466,7 +472,7 @@ theorem deriveCreditBalance_correct_reward
 
 /-- The verifier's `burn` balance is the sequencer's. -/
 theorem deriveBurnBalance_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (fromActor : ActorId) (amount : Amount)
     (h_act : st.action = .burn r fromActor amount) :
     deriveBurnBalance (stateBalanceReader es) r fromActor amount
@@ -519,7 +525,7 @@ def deriveWithdrawBalance (read : BalanceReader)
 
 /-- The verifier's `deposit` balance is the sequencer's. -/
 theorem deriveDepositBalance_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (recipient : ActorId) (amount : Amount)
     (d : LegalKernel.Bridge.DepositId)
     (h_act : st.action = .deposit r recipient amount d) :
@@ -543,7 +549,7 @@ theorem deriveDepositBalance_correct
 
 /-- The verifier's `withdraw` balance is the sequencer's. -/
 theorem deriveWithdrawBalance_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (sender : ActorId) (amount : Amount)
     (rcp : LegalKernel.Bridge.EthAddress)
     (h_act : st.action = .withdraw r sender amount rcp) :
@@ -798,7 +804,7 @@ def deriveDepositWithFeeBalances (read : BalanceReader)
     pinned to `Bridge.ammReserveActor` exactly as the compiled law
     pins it. -/
 theorem deriveDepositWithFeeBalances_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (recipient : ActorId) (userAmount poolAmount : Amount)
     (d : LegalKernel.Bridge.DepositId) (sa : Amount)
     (h_act : st.action = .depositWithFee recipient userAmount poolAmount d sa) :
@@ -890,7 +896,7 @@ def deriveReclaimBalances (read : BalanceReader)
 
 /-- The verifier's `reclaimAmmReserves` balances are the sequencer's. -/
 theorem deriveReclaimBalances_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (amount : Amount) (reserveActor poolActor : ActorId)
     (h_act : st.action = .reclaimAmmReserves r amount reserveActor poolActor) :
     deriveReclaimBalances (stateBalanceReader es) r reserveActor poolActor amount
@@ -983,7 +989,7 @@ def deriveReserveSwapBalances (read : BalanceReader)
 
 /-- The verifier's `reserveSwap` balances are the sequencer's. -/
 theorem deriveReserveSwapBalances_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (fromResource toResource : ResourceId) (user : ActorId)
     (amountIn minAmountOut : Amount) (reserveActor : ActorId)
     (h_act : st.action = .reserveSwap fromResource toResource user amountIn
@@ -1242,7 +1248,7 @@ def deriveRevokedPolicyCellValue : ByteArray := ByteArray.empty
 
 /-- The verifier's `replaceKey` registry write is the sequencer's. -/
 theorem deriveRegistryCellValue_correct_replaceKey
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (actor : ActorId) (newKey : Authority.PublicKey)
     (h_act : st.action = .replaceKey actor newKey) :
     deriveRegistryCellValue newKey
@@ -1264,7 +1270,7 @@ theorem deriveRegistryCellValue_correct_replaceKey
 
 /-- ...and the `registerIdentity` one likewise. -/
 theorem deriveRegistryCellValue_correct_registerIdentity
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (actor : ActorId) (pk : Authority.PublicKey)
     (h_act : st.action = .registerIdentity actor pk) :
     deriveRegistryCellValue pk
@@ -1286,7 +1292,7 @@ theorem deriveRegistryCellValue_correct_registerIdentity
 
 /-- The verifier's `declareLocalPolicy` write is the sequencer's. -/
 theorem deriveDeclaredPolicyCellValue_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (policy : Authority.LocalPolicy)
     (h_act : st.action = .declareLocalPolicy policy) :
     deriveDeclaredPolicyCellValue policy
@@ -1347,7 +1353,7 @@ theorem registry_key_is_action_fields_tail
     cell must, and a proof routed through it would be proving the wrong
     thing. -/
 theorem deriveRevokedPolicyCellValue_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (h_act : st.action = .revokeLocalPolicy) :
     deriveRevokedPolicyCellValue
       = getCellValue (productionApplyBudget es st idx) (.localPolicy st.signer) := by
@@ -1397,7 +1403,7 @@ def derivePendingCellValue (wd : LegalKernel.Bridge.PendingWithdrawal) : ByteArr
 /-- The verifier's consumed-cell write is the sequencer's, for both
     deposit actions. -/
 theorem deriveConsumedCellValue_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (d : LegalKernel.Bridge.DepositId) (rec : LegalKernel.Bridge.DepositRecord)
     (h_act : Bridge.applyActionToBridgeState es.bridge st.action idx = es.bridge.markConsumed d rec) :
     deriveConsumedCellValue rec
@@ -1421,7 +1427,7 @@ theorem deriveConsumedCellValue_correct
 /-- The verifier's `withdraw` pending-cell write is the sequencer's —
     at the cell the PRE-state's counter names. -/
 theorem derivePendingCellValue_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (sender : ActorId) (amount : Amount)
     (rcp : LegalKernel.Bridge.EthAddress)
     (h_act : st.action = .withdraw r sender amount rcp) :
@@ -1452,7 +1458,7 @@ theorem derivePendingCellValue_correct
 
 /-- The verifier's `withdraw` counter write is the sequencer's. -/
 theorem deriveCounterCellValue_correct_nextWdId
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (sender : ActorId) (amount : Amount)
     (rcp : LegalKernel.Bridge.EthAddress)
     (h_act : st.action = .withdraw r sender amount rcp)

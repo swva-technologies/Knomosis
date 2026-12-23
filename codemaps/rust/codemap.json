@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "4a8fcbf74dc3f4298861ca0e45f4c8fd5073b43e26d247467edba31ae4e1f8e0"
+    "source_digest": "e5d42b22cbfbc03833f504d00010c9e822a19231c4b0eeee5d7fb0f00dc73615"
   },
   "summary": {
     "module_count": 207,
-    "declaration_count": 5744
+    "declaration_count": 5745
   },
   "modules": [
     {
@@ -4437,7 +4437,7 @@
     {
       "module": "runtime::knomosis-blob::src::posted",
       "path": "runtime/knomosis-blob/src/posted.rs",
-      "declaration_count": 22,
+      "declaration_count": 23,
       "declarations": [
         {
           "kind": "const",
@@ -4508,9 +4508,8 @@
         {
           "kind": "fn",
           "name": "fields",
-          "line": 54,
+          "line": 56,
           "called": [
-            "ADDRESS_BYTES",
             "Amount",
             "Field",
             "KEY_BYTES",
@@ -4520,13 +4519,13 @@
         {
           "kind": "const",
           "name": "ROOM_KINDS",
-          "line": 74,
+          "line": 78,
           "called": []
         },
         {
           "kind": "fn",
           "name": "room_fields",
-          "line": 77,
+          "line": 81,
           "called": [
             "ADDRESS_BYTES",
             "Err",
@@ -4547,13 +4546,13 @@
         {
           "kind": "struct",
           "name": "Reader",
-          "line": 106,
+          "line": 110,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Reader<'a>",
-          "line": 108,
+          "line": 112,
           "called": [
             "Reader"
           ]
@@ -4561,7 +4560,7 @@
         {
           "kind": "fn",
           "name": "take",
-          "line": 109,
+          "line": 113,
           "called": [
             "PostError",
             "head",
@@ -4571,7 +4570,7 @@
         {
           "kind": "fn",
           "name": "number",
-          "line": 116,
+          "line": 120,
           "called": [
             "Err",
             "PostError",
@@ -4583,7 +4582,7 @@
         {
           "kind": "fn",
           "name": "uint",
-          "line": 123,
+          "line": 127,
           "called": [
             "PostError",
             "TAG_UINT",
@@ -4595,7 +4594,7 @@
         {
           "kind": "fn",
           "name": "uints",
-          "line": 131,
+          "line": 135,
           "called": [
             "PostError",
             "_",
@@ -4606,21 +4605,32 @@
         },
         {
           "kind": "fn",
+          "name": "any_bytes",
+          "line": 140,
+          "called": [
+            "PostError",
+            "TAG_BYTES",
+            "_",
+            "number",
+            "payload",
+            "take"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "bytes",
-          "line": 136,
+          "line": 147,
           "called": [
             "Err",
             "PostError",
-            "TAG_BYTES",
-            "number",
-            "take",
-            "to_le_bytes"
+            "any_bytes",
+            "len"
           ]
         },
         {
           "kind": "fn",
           "name": "push_short",
-          "line": 146,
+          "line": 159,
           "called": [
             "iter",
             "payload",
@@ -4631,8 +4641,9 @@
         {
           "kind": "fn",
           "name": "post_signed_action",
-          "line": 160,
+          "line": 173,
           "called": [
+            "ADDRESS_BYTES",
             "Err",
             "PostError",
             "ROOM_KINDS",
@@ -4643,11 +4654,13 @@
             "TRAILER_BYTES",
             "_",
             "action",
+            "any_bytes",
             "bytes",
             "checked_sub",
             "contains",
             "fields",
             "is_empty",
+            "key",
             "len",
             "number",
             "push",

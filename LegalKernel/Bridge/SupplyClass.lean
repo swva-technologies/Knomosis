@@ -130,7 +130,7 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
     `bridgeConserves_step_at` is the per-resource step for those. -/
 @[api] theorem bridgeConserves_step_of_bridgeBacked
     (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState) (st : SignedAction)
+    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState) (st : LedgerAction)
     (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
     (hc : st.action.supplyClass = .bridgeBacked) (r : ResourceId)
     (hmono : WithdrawalsMonotonic es)

@@ -383,7 +383,7 @@ def tests : List TestCase :=
         let _tot : ∀ (verify : Authority.PublicKey → ByteArray →
               Authority.Signature → Bool)
             (P : Authority.AuthorityPolicy) (deploymentId : ByteArray)
-            (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat)
+            (es : ExtendedState) (st : LedgerAction) (l2LogIndex : Nat)
             (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P deploymentId es st),
             LegalKernel.Bridge.apply_bridge_admissible_with verify P deploymentId es st
                 l2LogIndex h
@@ -392,7 +392,7 @@ def tests : List TestCase :=
         let _bud : ∀ (verify : Authority.PublicKey → ByteArray →
               Authority.Signature → Bool)
             (P : Authority.AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-            (st : SignedAction) (l2LogIndex : Nat)
+            (st : LedgerAction) (l2LogIndex : Nat)
             (h : LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st),
             LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es st
                 l2LogIndex h

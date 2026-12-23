@@ -273,7 +273,7 @@ def tests : List TestCase :=
         let _proof :
             ∀ {verify : PublicKey → ByteArray → Signature → Bool}
               {P : AuthorityPolicy} {d : ByteArray}
-              {es : ExtendedState} {st : SignedAction},
+              {es : ExtendedState} {st : LedgerAction},
             es.bridge.ammDisabled = false →
             ∀ (r : ResourceId) (amount : Amount) (ra pa : ActorId),
             st.action = .reclaimAmmReserves r amount ra pa →
@@ -291,7 +291,7 @@ def tests : List TestCase :=
                   ByteArray → LegalKernel.Authority.Signature → Bool)
               (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
               (es : LegalKernel.Authority.ExtendedState)
-              (st : LegalKernel.Authority.SignedAction),
+              (st : LegalKernel.Authority.LedgerAction),
               LegalKernel.Bridge.BridgeAdmissibleWith verify P d es st →
                 ∀ (r : LegalKernel.ResourceId) (amount : LegalKernel.Amount)
                   (reserveActor poolActor : LegalKernel.ActorId),

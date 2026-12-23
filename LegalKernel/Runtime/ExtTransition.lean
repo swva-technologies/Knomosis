@@ -104,7 +104,7 @@ theorem ext_invariant_preservation (T : ExtTransition → Prop)
 /-- The runtime's transition for one signed action at one log index:
     admissible, and the budget leg accepts it; the effect is the
     budgeted apply. -/
-def runtimeTransition (cfg : RuntimeConfig) (idx : Nat) (st : SignedAction) :
+def runtimeTransition (cfg : RuntimeConfig) (idx : Nat) (st : LedgerAction) :
     ExtTransition where
   pre e := ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId e st,
     (apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
@@ -127,7 +127,7 @@ def runtimeTransition (cfg : RuntimeConfig) (idx : Nat) (st : SignedAction) :
     the admissibility proof and the budgeted result. -/
 @[headline "KR.6" "Every runtime step is a guarded extended transition"]
 theorem runtimeStep_ext (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat)
-    (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
+    (st : LedgerAction) (hok : runtimeStep cfg es idx st = .ok es') :
     ∃ t : ExtTransition, t.pre es ∧
       es' = ext_step_impl es t := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
@@ -144,7 +144,7 @@ theorem runtimeStep_ext (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Na
     only, and the unbudgeted one keeps the bound
     (`balancesBounded_admissible_step`). -/
 @[api] theorem balancesBounded_runtimeTransition (cfg : RuntimeConfig) (idx : Nat)
-    (st : SignedAction) (es : ExtendedState) (hb : BalancesBounded es)
+    (st : LedgerAction) (es : ExtendedState) (hb : BalancesBounded es)
     (hpre : (runtimeTransition cfg idx st).pre es) :
     BalancesBounded (ext_step_impl es (runtimeTransition cfg idx st)) := by
   rw [ext_impl_refines_spec _ _ hpre]

@@ -68,7 +68,7 @@ open LegalKernel.Runtime
     `BridgeAdmissibleWith`, read through the tag iff. -/
 @[api] theorem bridgeAdmissible_adjudicable
     {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState} {st : SignedAction}
+    {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState} {st : LedgerAction}
     (h : BridgeAdmissibleWith verify P d es st) (hfp : P.faultProofOnly = true) :
     FaultProofAdjudicable st.action = true :=
   (faultProofAdjudicable_eq_true_iff_tag st.action).mpr (h.not_bulk_of_faultProofOnly hfp)
@@ -78,7 +78,7 @@ open LegalKernel.Runtime
     (`runtimeStep_ok_iff`). -/
 @[api] theorem runtimeStep_ok_adjudicable (cfg : RuntimeConfig)
     (hfp : cfg.policy.faultProofOnly = true) (es es' : ExtendedState) (idx : Nat)
-    (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
+    (st : LedgerAction) (hok : runtimeStep cfg es idx st = .ok es') :
     FaultProofAdjudicable st.action = true := by
   obtain ⟨h, _⟩ := (runtimeStep_ok_iff cfg es es' idx st).mp hok
   exact bridgeAdmissible_adjudicable h hfp
@@ -89,8 +89,8 @@ open LegalKernel.Runtime
     each logged entry was accepted by `runtimeStep`
     (`runtimeFoldLogged_accepted`). -/
 @[api] theorem runtimeFoldLogged_adjudicable (cfg : RuntimeConfig)
-    (hfp : cfg.policy.faultProofOnly = true) (p : ReplayPoint) (log : List SignedAction)
-    (st : SignedAction) (hmem : st ∈ runtimeFoldLogged cfg p log) :
+    (hfp : cfg.policy.faultProofOnly = true) (p : ReplayPoint) (log : List LedgerAction)
+    (st : LedgerAction) (hmem : st ∈ runtimeFoldLogged cfg p log) :
     FaultProofAdjudicable st.action = true := by
   obtain ⟨es, idx, es', hok⟩ := runtimeFoldLogged_accepted cfg p log st hmem
   exact runtimeStep_ok_adjudicable cfg hfp es es' idx st hok

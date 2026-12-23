@@ -196,11 +196,14 @@ theorem root_of_agree_witness : witness_type% SmtMultiProof.root_of_agree :=
 
 /-! ## States -/
 
+/-- The key actor 7 signs with. -/
+def holderKey : PublicKey := ⟨#[1]⟩
+
 /-- Actor 7 is registered, has a budget of 10 actions and holds 100 units
     of resource 1. -/
 def oneHolder : ExtendedState :=
   { ExtendedState.empty with
-    registry := KeyRegistry.empty.register 7 ByteArray.empty
+    registry := KeyRegistry.empty.register 7 holderKey
     budgets := BudgetState.empty.credit 7 10
     base := { balances := (∅ : Std.TreeMap _ _ _).insert 1 ((∅ : Std.TreeMap _ _ _).insert 7 100) } }
 
@@ -320,7 +323,7 @@ theorem multiFold_eq_commit_post_witness : witness_type% multiFold_eq_commit_pos
     of the state's own strings.  The proofs' strings are the tree's
     (`preimages_proveCells_subset`), so the kernel checks a list with no
     walk in it. -/
-theorem honestTerminate_collisionFree {es : ExtendedState} {st : SignedAction} {pk : PublicKey}
+theorem honestTerminate_collisionFree {es : ExtendedState} {st : LedgerAction} {pk : PublicKey}
     (h_inj : KeyInjectiveOn checksumHash (stepCells es st es.bridge.nextWdId))
     (h_n : bundleNextWdId (stepMultiBundleWith checksumHash es st) = es.bridge.nextWdId)
     (h_pk : es.registry[st.signer]? = some pk)
@@ -464,7 +467,7 @@ end HonestStep
 
 /-- The transfer. -/
 theorem oneTransfer_honest : HonestStep oneHolder oneTransfer :=
-  .of_checks (pk := ByteArray.empty) rfl oneHolder_wellFormed.1 oneHolder_canonical (by decide)
+  .of_checks (pk := holderKey) rfl oneHolder_wellFormed.1 oneHolder_canonical (by decide)
     oneTransfer_keys (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 /-- Room 1 has one member, account 7, who opened proposal 0 a turn after
@@ -521,13 +524,13 @@ theorem oneRoom_wellFormed {approve : UInt64} (h : approve = 0 ∨ approve = 1) 
 
 /-- The vote. -/
 theorem oneVote_honest : HonestStep (oneRoom 0) oneVote :=
-  .of_checks (pk := ByteArray.empty) rfl (oneRoom_wellFormed (.inl rfl))
+  .of_checks (pk := holderKey) rfl (oneRoom_wellFormed (.inl rfl))
     (oneRoom_canonical (.inl rfl)) (by decide) (collisionFreeOn_of_cutHash separate)
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 /-- The payout. -/
 theorem onePayout_honest : HonestStep (oneRoom 1) onePayout :=
-  .of_checks (pk := ByteArray.empty) rfl (oneRoom_wellFormed (.inr rfl))
+  .of_checks (pk := holderKey) rfl (oneRoom_wellFormed (.inr rfl))
     (oneRoom_canonical (.inr rfl)) (by decide) (collisionFreeOn_of_cutHash separate)
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
@@ -735,7 +738,7 @@ theorem dispute_collisionFree :
       (stepMultiBundleWith checksumHash disputeState (transferAt 2))
       (getCellValue disputeState (.registry 7))
       (proveStateCells checksumHash disputeState [.registry 7])) (cutHash checksumHash) :=
-  honestTerminate_collisionFree (pk := ByteArray.empty) dispute_keyInjective
+  honestTerminate_collisionFree (pk := holderKey) dispute_keyInjective
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 /-- The step the sequencer runs. -/

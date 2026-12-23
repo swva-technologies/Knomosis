@@ -291,7 +291,7 @@ inductive AdmissibleReachable
   /-- A state is reachable from itself in zero steps. -/
   | refl (es : ExtendedState) : AdmissibleReachable verify P deploymentId es es
   /-- Prepend one admissible step to a chain. -/
-  | step {es es'' : ExtendedState} (st : SignedAction) (l2LogIndex : Nat)
+  | step {es es'' : ExtendedState} (st : LedgerAction) (l2LogIndex : Nat)
       (h : BridgeAdmissibleWith verify P deploymentId es st)
       (hnext : AdmissibleReachable verify P deploymentId
                  (apply_bridge_admissible_with verify P deploymentId es st
@@ -321,28 +321,21 @@ purchase that would cross the head, on both stacks, and
 `Runtime.runtimeStep_budgetsFit` is the bound that follows. -/
 
 /-- One admissible step raises any actor's expected nonce by at most
-    one — exactly one at the signer, and not at all elsewhere. -/
+    one — exactly one at the signer of a signed action, and not at all
+    elsewhere. -/
 theorem expectsNonce_admissible_step_le
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     (h : BridgeAdmissibleWith verify P d es st) (a : ActorId) :
     expectsNonce (apply_bridge_admissible_with verify P d es st idx h) a
       ≤ expectsNonce es a + 1 := by
-  show (advanceNonce { es with base := _ } st.signer).nonces.next[a]?.getD 0
-    ≤ es.nonces.next[a]?.getD 0 + 1
-  by_cases hsig : st.signer = a
-  · subst hsig
-    rw [show (advanceNonce ({ es with base := _ } : ExtendedState)
-          st.signer).nonces.next[st.signer]?.getD 0
-        = expectsNonce ({ es with base := _ } : ExtendedState) st.signer + 1 from
-      expectsNonce_strict_mono _ st.signer]
-    exact Nat.le_refl _
-  · rw [show (advanceNonce ({ es with base := _ } : ExtendedState)
-          st.signer).nonces.next[a]?.getD 0
-        = expectsNonce ({ es with base := _ } : ExtendedState) a from
-      expectsNonce_advance_other _ st.signer a hsig]
-    exact Nat.le_succ _
+  show expectsNonce (st.useNonce { es with base := _ }) a ≤ expectsNonce es a + 1
+  rw [LedgerAction.expectsNonce_useNonce]
+  repeat' split
+  · exact Nat.le_refl _
+  · exact Nat.le_succ _
+  · exact Nat.le_succ _
 
 /-- Step-indexed reachability: `es'` is reachable from `es` in exactly
     `n` admissible steps.
@@ -356,7 +349,7 @@ inductive AdmissibleReachableIn
   /-- Zero steps. -/
   | refl (es : ExtendedState) : AdmissibleReachableIn verify P deploymentId 0 es es
   /-- One more step. -/
-  | step {n : Nat} {es es'' : ExtendedState} (st : SignedAction) (l2LogIndex : Nat)
+  | step {n : Nat} {es es'' : ExtendedState} (st : LedgerAction) (l2LogIndex : Nat)
       (h : BridgeAdmissibleWith verify P deploymentId es st)
       (hnext : AdmissibleReachableIn verify P deploymentId n
                  (apply_bridge_admissible_with verify P deploymentId es st
@@ -414,7 +407,7 @@ theorem expectsNonce_lt_of_reachableIn
 theorem balancesBounded_admissible_step
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     (h : BridgeAdmissibleWith verify P d es st)
     (hb : BalancesBounded es) :
     BalancesBounded (apply_bridge_admissible_with verify P d es st idx h) := by

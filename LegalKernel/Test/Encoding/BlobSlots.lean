@@ -51,7 +51,8 @@ def sizes : TestCase := {
       ("transfer", .transfer 1 user 1999999 (17 * eth), 89, 1),
       ("withdraw", .withdraw 1 user (17 * eth) ⟨5, by decide⟩, 105, 1),
       ("reserveSwap", .reserveSwap 0 1 user (17 * eth) (17 * eth) 3, 97, 1),
-      ("replaceKey", .replaceKey user ⟨Array.replicate 33 7⟩, 107, 1),
+      ("replaceKey", .replaceKey user ⟨Array.replicate 33 7⟩, 108, 1),
+      ("replaceKey, disabling", .replaceKey user .empty, 75, 1),
       ("topUpActionBudget", .topUpActionBudget user 1000000, 78, 1),
       ("revokeLocalPolicy", .revokeLocalPolicy, 70, 1)]
     for (name, a, bytes, slots) in rows do

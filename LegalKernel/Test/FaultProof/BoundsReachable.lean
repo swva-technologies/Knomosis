@@ -159,7 +159,7 @@ def tests : List TestCase :=
           balancesBounded_step_impl
         let _a3 : ∀ (verify : PublicKey → ByteArray → Signature → Bool)
             (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-            (st : SignedAction) (idx : Nat)
+            (st : LedgerAction) (idx : Nat)
             (h : Bridge.BridgeAdmissibleWith verify P d es st),
             BalancesBounded es →
             BalancesBounded
@@ -194,7 +194,7 @@ def tests : List TestCase :=
         -- bound's — `≤ start + n`, not an unconditional `< 2^64`.
         let _b1 : ∀ (verify : PublicKey → ByteArray → Signature → Bool)
             (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-            (st : SignedAction) (idx : Nat)
+            (st : LedgerAction) (idx : Nat)
             (h : Bridge.BridgeAdmissibleWith verify P d es st) (a : ActorId),
             expectsNonce
                 (Bridge.apply_bridge_admissible_with verify P d es st idx h) a

@@ -138,6 +138,16 @@ library SlotReader {
         return "";
     }
 
+    /// @dev A key's length: that of a compressed key, or 0 in a replaceKey,
+    ///      which switches the account's signing off.  Any other is `bad`.
+    function _keySize(Cursor memory c, uint8 kind) private pure returns (uint256 size) {
+        size = _byte(c);
+        if (size != KEY && !(size == 0 && kind == 4)) {
+            c.bad = true;
+            size = 0;
+        }
+    }
+
     /// @dev Read the short form of the fields and write them in CBE.
     function _plain(Cursor memory c, uint8 kind) private pure returns (bytes memory fields) {
         bytes memory list = _layout(c, kind);
@@ -152,7 +162,8 @@ library SlotReader {
         for (uint256 i = 0; i < list.length; ++i) {
             bytes1 field = list[i];
             if (field == "k" || field == "a") {
-                uint256 size = field == "k" ? KEY : ADDRESS;
+                // A key's first byte says how long it is.
+                uint256 size = field == "k" ? _keySize(c, kind) : ADDRESS;
                 to = _head(to, CBEDecode.TAG_BYTES, size);
                 uint256 from = c.pos;
                 _skip(c, size);

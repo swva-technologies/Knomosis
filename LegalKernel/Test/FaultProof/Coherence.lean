@@ -83,7 +83,7 @@ def tests : List TestCase :=
     }
   , { name := "a deposit to the gas pool itself credits both legs to one cell"
     , body := do
-        let st := { depositWithFeeSignedAction with
+        let st : SignedAction := { depositWithFeeSignedAction with
           action := .depositWithFee Bridge.gasPoolActor 30 20 99 0 }
         let post := kernelCoreApply ExtendedState.empty st
         assertEq (expected := 50)

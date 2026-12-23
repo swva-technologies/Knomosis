@@ -65,7 +65,7 @@ def signedAt (action : Action) (signer : ActorId) (nonce : Nonce) : SignedAction
 
 /-- Two capped pool transfers to the sequencer, and between them a
     stranger's transfer of the pool's balance to itself. -/
-def submissions : List SignedAction :=
+def submissions : List LedgerAction :=
   [ signedAt (.transfer 0 gasPoolActor sequencerActor 100) gasPoolActor 0
   , signedAt (.transfer 0 gasPoolActor stranger 900) stranger 0
   , signedAt (.transfer 0 gasPoolActor sequencerActor 60) gasPoolActor 1 ]

@@ -108,10 +108,11 @@ def slotPostRoot (H : ByteArray → ByteArray) (verify : PublicKey → ByteArray
   | some p =>
     if FaultProofAdjudicable p.action = false then some preRoot
     else if bundleShapeOk H preRoot p.action p.signer b = false then none
-    else if verifierAdmissible verify T d (bundleValueAt b)
-        ⟨p.action, p.signer, bundleNonce b p.signer, p.sig⟩ idx then
-      verifierPostRootMultiWith H preRoot p.action p.signer idx b
-    else some preRoot
+    else
+      let st : SignedAction := ⟨p.action, p.signer, bundleNonce b p.signer, p.sig⟩
+      if verifierAdmissible verify T d (bundleValueAt b) st idx then
+        verifierPostRootMultiWith H preRoot st idx b
+      else some preRoot
 
 /-- The bundle an honest party submits for a slot: the opened cells of its
     action, or nothing where there is no action. -/
@@ -148,7 +149,8 @@ private theorem slotPostRoot_of_reads {cfg : RuntimeConfig} {T : PolicyTable}
     (h_inj : KeyInjectiveOn H (verifierCells p.action p.signer es.bridge.nextWdId))
     (h_read : BundleReads H es (expandProjection es p) b)
     (h_ok : bundleShapeOk H (commitExtendedStateWith H es) p.action p.signer b = true)
-    (h_post : verifierPostRootMultiWith H (commitExtendedStateWith H es) p.action p.signer idx b
+    (h_post : verifierPostRootMultiWith H (commitExtendedStateWith H es)
+        (SignedAction.toLedger ⟨p.action, p.signer, expectsNonce es p.signer, p.sig⟩) idx b
       = some (commitExtendedStateWith H (stepFunction es (expandProjection es p) idx))) :
     slotPostRoot H cfg.verify T cfg.deploymentId (commitExtendedStateWith H es) idx slots b
       = some (commitExtendedStateWith H (slotStep cfg es idx slots)) := by
@@ -224,9 +226,11 @@ theorem osp_adjudicates_runtimeStep (hH : Hash32 H) (cfg : RuntimeConfig) (T : P
         rw [h_src] at h_inj
         have h_post := verifierPostRootMulti_eq_none_iff hH es (expandProjection es p) idx b h_wf
           h_bounds h_action h_cf
-        cases h_v : verifierPostRootMultiWith H (commitExtendedStateWith H es) p.action p.signer
-            idx b with
-        | none => simp [expandProjection, h_v, h_adj, h_ok] at h_post
+        cases h_v : verifierPostRootMultiWith H (commitExtendedStateWith H es)
+            (expandProjection es p) idx b with
+        | none =>
+          rw [h_v] at h_post
+          exact absurd (h_post.mp rfl) (by simpa [expandProjection] using ⟨h_adj, h_ok⟩)
         | some r' =>
           obtain rfl := verifierPostRootMulti_sound hH es (expandProjection es p) idx b r' h_wf
             h_bounds h_cf h_v

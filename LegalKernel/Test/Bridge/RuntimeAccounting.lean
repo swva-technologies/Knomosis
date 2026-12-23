@@ -142,7 +142,7 @@ def apiPins : TestCase := {
     let _ : ∀ (a : Action), a.supplyClass = .bridgeBacked → ∃ ba : BridgeAction, a = ba.toAction :=
       @exists_bridgeAction_of_bridgeBacked
     let _ : ∀ (verify : PublicKey → ByteArray → Signature → Bool) (P : AuthorityPolicy)
-        (d : ByteArray) (es : ExtendedState) (st : SignedAction) (idx : Nat)
+        (d : ByteArray) (es : ExtendedState) (st : LedgerAction) (idx : Nat)
         (h : BridgeAdmissibleWith verify P d es st),
         st.action.supplyClass = .bridgeBacked → ∀ (r : ResourceId),
           WithdrawalsMonotonic es →
@@ -164,7 +164,7 @@ def apiPins : TestCase := {
       @totalSupply_step_of_unbacked
     let _ : ∀ (bridged : List ResourceId) (t : PolicyTable), BridgeBackedPolicy bridged t →
         ∀ (verify : PublicKey → ByteArray → Signature → Bool) (d : ByteArray)
-          (es : ExtendedState) (st : SignedAction) (idx : Nat)
+          (es : ExtendedState) (st : LedgerAction) (idx : Nat)
           (h : BridgeAdmissibleWith verify t.toPolicy d es st),
           BridgeGenesisOk bridged es →
             BridgeGenesisOk bridged (apply_bridge_admissible_with verify t.toPolicy d es st idx h) :=
@@ -182,19 +182,19 @@ def apiPins : TestCase := {
     let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (t : PolicyTable),
         cfg.policy = t.toPolicy → BridgeBackedPolicy bridged t →
           ∀ (genesis : ExtendedState), BridgeGenesisOk bridged genesis →
-            ∀ (log : List SignedAction), BridgeGenesisOk bridged (runtimeReplay cfg genesis log) :=
+            ∀ (log : List LedgerAction), BridgeGenesisOk bridged (runtimeReplay cfg genesis log) :=
       @bridgeGenesisOk_runtimeReplay
     let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (t : PolicyTable),
         cfg.policy = t.toPolicy → BridgeBackedPolicy bridged t →
           ∀ (genesis : ExtendedState), BridgeGenesisOk bridged genesis →
-            ∀ (log : List SignedAction) (r : ResourceId), r ∈ bridged →
+            ∀ (log : List LedgerAction) (r : ResourceId), r ∈ bridged →
               totalWithdrawn (runtimeReplay cfg genesis log) r ≤
                 totalDeposited (runtimeReplay cfg genesis log) r :=
       @chain_solvent
     let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (t : PolicyTable),
         cfg.policy = t.toPolicy → BridgeBackedPolicy bridged t →
           ∀ (genesis : ExtendedState), BridgeGenesisOk bridged genesis →
-            ∀ (log : List SignedAction) (r : ResourceId), r ∈ bridged →
+            ∀ (log : List LedgerAction) (r : ResourceId), r ∈ bridged →
               let es := runtimeReplay cfg genesis log
               totalDeposited es r = totalWithdrawn es r + bridgeEscrowBalance es r :=
       @chain_accounting_equation

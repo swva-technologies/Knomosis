@@ -143,3 +143,135 @@ theorem slot_step_total {H : ByteArray → ByteArray} (hH : Hash32 H)
 - **Consumer.**  RF.2b (`refute_complete`).
 - **Witness, for both.**  A transfer in one slot, with the bundle of an
   honest poster (`Meta/HashWitnesses.lean`).
+
+## DA.6a: the L1 inbox
+
+### What the reviewer is asked
+
+1. `LedgerAction` is what the ledger runs: an action, the account it acts
+   for, and an origin.  A `signed` origin carries a nonce and a signature.
+   A `queued` one carries nothing, because L1 authenticated the caller.
+   Nothing a user submits decodes to a queued action; only a reader of the
+   L1 inbox makes one.
+2. `Lane` is one range of every turn.  It is a parameter, so the theorems
+   hold for the sizes SQ.0 fixes, and for deposits and relayed batches too.
+   An entry is placed once, when L1 records it.
+3. `Inbox.ofCalls` is the queue after a list of L1 calls.  It gives an
+   address its account number at its first accepted call.  A call names no
+   account, so there is nothing for a caller to forge.
+4. The empty key means disabled.  `Authentic` refuses every signature under
+   it whatever the verifier answers, `replaceKey` may set it and
+   `registerIdentity` may not.
+
+### `batch_slots_disjoint`
+status: proposed · unit: DA.6a · headline
+
+```lean
+theorem batch_slots_disjoint (es : List InboxEntry) :
+    ((lane.schedule es).Pairwise fun newer older => older.turn = newer.turn →
+        older.first + older.slots ≤ newer.first) ∧
+      ∀ turn, usedIn turn (lane.schedule es) ≤ lane.capacity ∧
+        ∀ slot, slot < usedIn turn (lane.schedule es) ↔
+          ∃ p ∈ lane.schedule es, p.turn = turn ∧ p.first ≤ slot ∧ slot < p.first + p.slots
+```
+
+- **Witness.**  Three entries of one block, in a range of 104 slots.
+
+### `forced_included`
+status: proposed · unit: DA.6a · headline
+
+```lean
+theorem forced_included (es : List InboxEntry) (e : InboxEntry)
+    (h_order : (es ++ [e]).Pairwise fun a b => a.block ≤ b.block)
+    (h_size : e.slots ≤ lane.largest) :
+    let p := lane.place (lane.schedule es) e
+    e.block + delayBlocks ≤ p.turn * turnBlocks ∧
+      p.turn ≤ e.due + backlog e.due (lane.schedule es) / (lane.capacity - lane.largest + 1) ∧
+      (lane.accepts (lane.schedule es) e →
+        ∀ later, p ∈ lane.schedule (es ++ e :: later))
+```
+
+- **Witness.**  A fourth entry behind them.
+
+- **Reading it.**  `e.due` is the first turn that opens 64 blocks after the
+  entry.  `backlog` counts the slots already given out from that turn on.
+  The last conjunct says an accepted entry keeps its place whatever is
+  recorded later.  No hypothesis mentions a sequencer.
+
+### `queued_acts_only_as_caller`
+status: proposed · unit: DA.6a · headline
+
+```lean
+theorem queued_acts_only_as_caller (lane : Lane) (calls : List InboxCall)
+    (h_room : 4 + calls.length < 2 ^ 63) :
+    ∀ e ∈ (ofCalls lane calls).queue, ∃ c ∈ calls,
+      e.action = ⟨c.action, e.action.signer, .queued⟩ ∧
+      (∀ addr, (ofCalls lane calls).book.lookup addr = some e.action.signer ↔ addr = c.caller) ∧
+      4 ≤ e.action.signer.toNat ∧ e.action.signer.toNat < 2 ^ 63
+```
+
+- **Witness.**  Calls from two addresses, one of them calling twice.
+
+### `queued_ignores_nonce`
+status: proposed · unit: DA.6a · headline
+
+```lean
+theorem queued_ignores_nonce (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
+    (action : Action) (signer : ActorId) (nonces : NonceState) :
+    runtimeStep cfg { es with nonces := nonces } idx ⟨action, signer, .queued⟩ =
+      (runtimeStep cfg es idx ⟨action, signer, .queued⟩).map fun es' =>
+        { es' with nonces := nonces }
+```
+
+- **Witness.**  An account whose nonce somebody else has moved.
+
+### `queued_needs_no_budget`
+status: proposed · unit: DA.6a · headline
+
+```lean
+theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat)
+    (action : Action) (signer : ActorId)
+    (h : runtimeStep cfg es idx ⟨action, signer, .queued⟩ = .ok es') :
+    (∀ a, es'.budgets.balance a = es.budgets.balance a + budgetCreditTo action a) ∧
+      ∀ budgets : BudgetState, (∀ a, budgets.balance a ≤ es.budgets.balance a) →
+        ∃ es'', runtimeStep cfg { es with budgets := budgets } idx ⟨action, signer, .queued⟩ =
+          .ok es''
+```
+
+- **Witness.**  An account with no budget at all.
+
+### `disabled_key_never_signs`
+status: proposed · unit: DA.6a · headline
+
+```lean
+theorem disabled_key_never_signs (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
+    (st : SignedAction) (key : PublicKey) (h_key : es.registry[st.signer]? = some key)
+    (h_empty : key.size = 0) :
+    runtimeStep cfg es idx st = .error .notAdmissible
+```
+
+- **Witness.**  A registered account with the empty key.
+
+- **Consumer, for all six.**  DA.6b (the L1 contract), AD.3 and AD.8
+  (deposits and first keys), SQ.1 and BF.8a.
+
+### Headlines whose statement changed
+
+These were approved over `SignedAction` and are now over `LedgerAction`,
+so they cover queued actions as well.  Nothing else in them changed but
+where noted.
+
+- `apply_bridge_admissible_with_budget_eq`, `runtimeStep_ext`,
+  `writeSetComplete_stepFunction`, `deposit_never_reapplied`,
+  `incrementalRoot_eq_commitExtendedState`, `chain_solvent`,
+  `chain_accounting_equation`, `verifierAdmissible_iff`.
+- `vote_counted_once`, `tally_eq_votes_cast`, `enacted_requires_quorum`,
+  `treasury_outflow_requires_enactment`.
+- `nonce_never_reused`: the accepted *signed* actions have distinct pairs of
+  signer and nonce.  A queued action has no nonce to reuse.
+- `verifierPostRootMulti_sound`, `verifierPostRootMulti_complete`,
+  `verifierPostRootMulti_eq_none_iff`: the verifier takes the whole action,
+  because what a step costs depends on its origin.
+- `honest_challenger_wins_against_invalid_state_root`,
+  `anchored_challenger_wins`, `honest_sequencer_wins`: still about signed
+  actions; the arrow is the inclusion of `SignedAction` in `LedgerAction`.

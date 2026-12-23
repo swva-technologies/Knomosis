@@ -63,18 +63,17 @@ keeps the per-variant proofs from re-deriving the same reduction. -/
 /-- The kernel step is the whole of `kernelCoreApply`'s effect on the
     base state; neither the nonce advance nor the registry / policy
     arms touch it. -/
-theorem kernelCoreApply_base (es : ExtendedState) (st : SignedAction) :
+theorem kernelCoreApply_base (es : ExtendedState) (st : LedgerAction) :
     (kernelCoreApply es st).base =
       step_impl es.base (Action.toTransition st.action st.signer) := by
   unfold kernelCoreApply
   cases st.action <;> rfl
 
-/-- The nonce ledger after `kernelCoreApply`: the signer's entry
-    incremented, everything else untouched. -/
-theorem kernelCoreApply_nonces (es : ExtendedState) (st : SignedAction) :
+/-- The nonce ledger after `kernelCoreApply`: a signature has used the
+    signer's next one, and everything else is untouched. -/
+theorem kernelCoreApply_nonces (es : ExtendedState) (st : LedgerAction) :
     (kernelCoreApply es st).nonces =
-      { next := es.nonces.next.insert st.signer
-          (Authority.expectsNonce es st.signer + 1) } := by
+      (st.useNonce es).nonces := by
   unfold kernelCoreApply
   cases st.action <;> rfl
 
@@ -85,40 +84,38 @@ nothing else, so every other field is read off `productionApply`, and
 through it off `kernelCoreApply`, except the bridge. -/
 
 /-- The base state after the production advance is the kernel step. -/
-theorem productionApplyBudget_base (es : ExtendedState) (st : SignedAction) (idx : Nat) :
+theorem productionApplyBudget_base (es : ExtendedState) (st : LedgerAction) (idx : Nat) :
     (productionApplyBudget es st idx).base =
       step_impl es.base (Action.toTransition st.action st.signer) := by
   exact kernelCoreApply_base es st
 
 /-- **The nonce moves only at the signer.** -/
 theorem productionApplyBudget_expectsNonce_of_ne
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) (a : ActorId)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat) (a : ActorId)
     (h_ne : a ≠ st.signer) :
     Authority.expectsNonce (productionApplyBudget es st idx) a =
       Authority.expectsNonce es a := by
-  have h_n : (productionApplyBudget es st idx).nonces
-      = { next := es.nonces.next.insert st.signer
-            (Authority.expectsNonce es st.signer + 1) } :=
-    kernelCoreApply_nonces es st
-  show (productionApplyBudget es st idx).nonces.next[a]?.getD 0 = _
-  rw [h_n]
-  show (es.nonces.next.insert st.signer _)[a]?.getD 0 = _
-  rw [LegalKernel.RBMap.find?_insert_other _ st.signer a _ (Ne.symm h_ne)]
-  rfl
+  have h_n : Authority.expectsNonce (productionApplyBudget es st idx) a
+      = Authority.expectsNonce (st.useNonce es) a :=
+    congrArg (fun n : NonceState => n.next[a]?.getD 0) (kernelCoreApply_nonces es st)
+  rw [h_n, LedgerAction.expectsNonce_useNonce]
+  split
+  · exact if_neg (Ne.symm h_ne)
+  · rfl
 
 
 /-- **The budgets move only at the signer and the credited actor.** -/
 theorem productionApplyBudget_budget_of_ne
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) (a : ActorId)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat) (a : ActorId)
     (h_signer : a ≠ st.signer)
     (h_credit : ∀ target units, budgetCredit st.action = some (target, units) → a ≠ target) :
     (productionApplyBudget es st idx).budgets.balance a = es.budgets.balance a := by
-  show ((nextBudgets es.actionCost st.action st.signer es.budgets).getD es.budgets).balance a = _
-  cases hn : nextBudgets es.actionCost st.action st.signer es.budgets with
+  show ((nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets).getD es.budgets).balance a = _
+  cases hn : nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets with
   | none => rfl
   | some b =>
     have hmove := budget_changes_only_by_grant_or_charge hn a
-    have h1 : budgetChargeTo es.actionCost st.signer a = 0 :=
+    have h1 : budgetChargeTo (st.cost es.actionCost) st.signer a = 0 :=
       if_neg (fun h => h_signer h.1.symm)
     have h2 : budgetCreditTo st.action a = 0 := by
       unfold budgetCreditTo
@@ -136,7 +133,7 @@ declares.  The remaining twenty-one leave both alone. -/
 /-- The registry after one production advance, at any actor the
     mutating actions do not name. -/
 theorem productionApplyBudget_registry_of_ne
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) (a : ActorId)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat) (a : ActorId)
     (h_rk : ∀ actor newKey, st.action = .replaceKey actor newKey → a ≠ actor)
     (h_ri : ∀ actor pk, st.action = .registerIdentity actor pk → a ≠ actor) :
     (productionApplyBudget es st idx).registry[a]? = es.registry[a]? := by
@@ -154,7 +151,7 @@ theorem productionApplyBudget_registry_of_ne
 /-- The local policies after one production advance, at any actor other
     than the signer of a policy meta-action. -/
 theorem productionApplyBudget_localPolicies_of_ne
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) (a : ActorId)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat) (a : ActorId)
     (h_dec : ∀ policy, st.action = .declareLocalPolicy policy → a ≠ st.signer)
     (h_rev : st.action = .revokeLocalPolicy → a ≠ st.signer) :
     (productionApplyBudget es st idx).localPolicies[a]? = es.localPolicies[a]? := by
@@ -207,7 +204,7 @@ exists. -/
 /-- A consumed-deposit cell moves only at the action's own deposit
     id. -/
 theorem productionApplyBudget_bridgeConsumed_of_ne
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) (d : Bridge.DepositId)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat) (d : Bridge.DepositId)
     (h_dep : ∀ r recipient amount d', st.action = .deposit r recipient amount d' → d ≠ d')
     (h_dwf : ∀ recipient ua pa d' sa,
       st.action = .depositWithFee recipient ua pa d' sa → d ≠ d') :
@@ -230,7 +227,7 @@ theorem productionApplyBudget_bridgeConsumed_of_ne
 /-- A pending-withdrawal cell moves only at the pre-state's
     `nextWdId` — the key `Action.writeCells` could not name. -/
 theorem productionApplyBudget_bridgePending_of_ne
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) (w : Bridge.WithdrawalId)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat) (w : Bridge.WithdrawalId)
     (h_wd : ∀ r sender amount rcp,
       st.action = .withdraw r sender amount rcp → w ≠ es.bridge.nextWdId) :
     (productionApplyBudget es st idx).bridge.pending[w]? = es.bridge.pending[w]? := by
@@ -246,7 +243,7 @@ theorem productionApplyBudget_bridgePending_of_ne
 
 /-- The withdrawal counter moves only on a withdrawal. -/
 theorem productionApplyBudget_bridgeNextWdId_of_ne
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (h_wd : ∀ r sender amount rcp, st.action ≠ .withdraw r sender amount rcp) :
     (productionApplyBudget es st idx).bridge.nextWdId = es.bridge.nextWdId := by
   rw [productionApplyBudget_bridge]
@@ -357,7 +354,7 @@ set_option linter.unusedSimpArgs false in
     only three have a non-empty state-keyed write list, so the
     append-elimination lemma is idle in the other twenty-three. -/
 theorem productionApplyBudget_getBalance_of_not_written
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (a : ActorId)
     (h : CellTag.balance r a ∉ st.action.writeCellsAt es st.signer) :
     LegalKernel.getBalance (productionApplyBudget es st idx).base r a
@@ -633,7 +630,7 @@ theorem mem_writeCells_budget_credited
     The action cost is always declared, and never changes. -/
 @[headline "B-3" "A step's write set is complete"]
 theorem writeSetComplete_stepFunction
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) :
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat) :
     WriteSetComplete es (stepFunction es st idx) st.action st.signer := by
   cases h_width : widthGate st.action es with
   | false => rw [stepFunction_of_crossing h_width]; exact fun _ _ => rfl

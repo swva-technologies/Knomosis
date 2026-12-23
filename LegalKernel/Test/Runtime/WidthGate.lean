@@ -45,14 +45,18 @@ def withNextId (n : Nat) : ExtendedState :=
   { nonceWitnessGenesis with
       bridge := { nonceWitnessGenesis.bridge with nextWdId := n } }
 
-/-- A registered key has exactly the verifier's length. -/
+/-- A registered key has exactly the verifier's length.  Only a key change
+    may name the empty key, which switches signing off. -/
 def keyLength : TestCase := {
-  name := "BD.2a: only a 33-byte key is registered"
+  name := "BD.2a, DA.6a: a key has 33 bytes, or none in a key change"
   body := do
     for mk in [Action.registerIdentity 9, Action.replaceKey 9] do
       assert (widthGate (mk (keyOf 33)) nonceWitnessGenesis) "33 bytes admitted"
-      for n in [0, 20, 32, 34, 64, 65] do
+      for n in [20, 32, 34, 64, 65] do
         assert (! widthGate (mk (keyOf n)) nonceWitnessGenesis) s!"{n} bytes refused"
+    assert (widthGate (.replaceKey 9 .empty) nonceWitnessGenesis) "a key can be switched off"
+    assert (! widthGate (.registerIdentity 9 .empty) nonceWitnessGenesis)
+      "nobody starts with the empty key"
 }
 
 /-- The declared policy fits its encoding, and a wei cap above `2^64`
@@ -171,35 +175,35 @@ def oversizedIsNoOp : TestCase := {
 def apiPins : TestCase := {
   name := "BD.2a: API stability"
   body := do
-    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
         runtimeStep cfg es idx st = .ok es' →
         widthGate st.action es = true :=
       @widthGate_of_runtimeStep_ok
-    let _ : ∀ (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat) (st : SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat) (st : LedgerAction),
         widthGate st.action es = false →
         ∃ e, runtimeStep cfg es idx st = .error e := @runtimeStep_refused_of_width
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (st : SignedAction)
-        (rest : List SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (st : LedgerAction)
+        (rest : List LedgerAction),
         widthGate st.action p.state = false →
         runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
           runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest :=
       @runtimeFold_skips_crossing
     let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (st : SignedAction)
-        (rest : List SignedAction),
+        (rest : List LedgerAction),
         st.sig.size = wireSignatureSize →
         Encoding.MAX_SIGNED_ACTION_BYTES
           < (Encoding.Encodable.encode (T := SignedAction) st).length →
         runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
           runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest :=
       @runtimeFold_skips_oversized
-    let _ : ∀ {es : ExtendedState} {st : SignedAction} {idx : Nat},
+    let _ : ∀ {es : ExtendedState} {st : LedgerAction} {idx : Nat},
         widthGate st.action es = false →
         FaultProof.stepFunction es st idx = es := @FaultProof.stepFunction_of_crossing
-    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
         BudgetsFit es.budgets →
         runtimeStep cfg es idx st = .ok es' → BudgetsFit es'.budgets :=
       @runtimeStep_budgetsFit
-    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
         es.bridge.nextWdId < 256 ^ 8 → runtimeStep cfg es idx st = .ok es' →
         es'.bridge.nextWdId < 256 ^ 8 := @runtimeStep_nextWdId_fits
     pure ()

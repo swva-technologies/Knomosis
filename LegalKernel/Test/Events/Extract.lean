@@ -176,9 +176,9 @@ def zeroActionCostEmitsNoBudgetConsumed : TestCase := {
 def emitsBudgetConsumedAPI : TestCase := {
   name := "extractEvents_emits_budgetConsumed API stable"
   body := do
-    let _proof : ∀ (pre post : ExtendedState) (st : SignedAction),
-        st.signer ≠ Bridge.bridgeActor → 0 < pre.actionCost →
-        Event.budgetConsumed st.signer pre.actionCost ∈ extractEvents pre post st :=
+    let _proof : ∀ (pre post : ExtendedState) (st : LedgerAction),
+        st.signer ≠ Bridge.bridgeActor → 0 < st.cost pre.actionCost →
+        Event.budgetConsumed st.signer (st.cost pre.actionCost) ∈ extractEvents pre post st :=
       extractEvents_emits_budgetConsumed
     pure ()
 }
@@ -373,10 +373,10 @@ def depositEmitsCreditedAPI : TestCase := {
     let _proof : ∀ (pre post : ExtendedState) (r : ResourceId)
                    (recipient : ActorId) (amount : Amount)
                    (d : LegalKernel.Bridge.DepositId)
-                   (signer : ActorId) (nonce : Nonce) (sig : Signature),
+                   (signer : ActorId) (origin : Origin),
                    Event.depositCredited r recipient amount d ∈
                    extractEvents pre post
-                     ⟨.deposit r recipient amount d, signer, nonce, sig⟩ :=
+                     ⟨.deposit r recipient amount d, signer, origin⟩ :=
       extractEvents_deposit_emits_credited
     pure ()
 }
@@ -388,10 +388,10 @@ def withdrawEmitsRequestedAPI : TestCase := {
     let _proof : ∀ (pre post : ExtendedState) (r : ResourceId)
                    (sender : ActorId) (amount : Amount)
                    (rcp : LegalKernel.Bridge.EthAddress)
-                   (signer : ActorId) (nonce : Nonce) (sig : Signature),
+                   (signer : ActorId) (origin : Origin),
                    Event.withdrawalRequested r sender amount rcp pre.bridge.nextWdId ∈
                    extractEvents pre post
-                     ⟨.withdraw r sender amount rcp, signer, nonce, sig⟩ :=
+                     ⟨.withdraw r sender amount rcp, signer, origin⟩ :=
       extractEvents_withdraw_emits_requested
     pure ()
 }
@@ -492,10 +492,10 @@ def declareEmitsAPI : TestCase := {
   name := "extractEvents_declareLocalPolicy_emits_localPolicyDeclared: term-level API"
   body := do
     let _proof : ∀ (pre post : ExtendedState) (p : LocalPolicy)
-                   (signer : ActorId) (nonce : Nonce) (sig : Signature),
+                   (signer : ActorId) (origin : Origin),
                    Event.localPolicyDeclared signer p ∈
                    extractEvents pre post
-                     ⟨.declareLocalPolicy p, signer, nonce, sig⟩ :=
+                     ⟨.declareLocalPolicy p, signer, origin⟩ :=
       extractEvents_declareLocalPolicy_emits_localPolicyDeclared
     pure ()
 }
@@ -505,10 +505,10 @@ def revokeEmitsAPI : TestCase := {
   name := "extractEvents_revokeLocalPolicy_emits_localPolicyRevoked: term-level API"
   body := do
     let _proof : ∀ (pre post : ExtendedState)
-                   (signer : ActorId) (nonce : Nonce) (sig : Signature),
+                   (signer : ActorId) (origin : Origin),
                    Event.localPolicyRevoked signer ∈
                    extractEvents pre post
-                     ⟨.revokeLocalPolicy, signer, nonce, sig⟩ :=
+                     ⟨.revokeLocalPolicy, signer, origin⟩ :=
       extractEvents_revokeLocalPolicy_emits_localPolicyRevoked
     pure ()
 }
