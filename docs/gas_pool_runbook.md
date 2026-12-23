@@ -474,28 +474,28 @@ round trip (see §9.3).
 | Operation (scenario) | User tx (gas, measured) | of which calldata (gas) | $ @ 30 gwei, $3k/ETH |
 |---|---:|---:|---:|
 | `depositETH` (v1.0 reference, first deposit) | 57 795 | 64 | ~$5.2 |
-| `depositETHWithFee` (first deposit) | 60 053 | 204 | ~$5.4 |
-| `depositETHWithFee` (repeat deposit) | 42 953 | 204 | ~$3.9 |
-| `depositETHWithFee` (repeat, migration-wired bridge) | 46 057 | 204 | ~$4.1 |
-| `depositERC20` of BOLD (first deposit) | 90 827 | 784 | ~$8.2 |
-| `depositERC20` of BOLD (repeat deposit) | 73 727 | 784 | ~$6.6 |
-| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 79 682 | 784 | ~$7.2 |
+| `depositETHWithFee` (first deposit) | 60 042 | 204 | ~$5.4 |
+| `depositETHWithFee` (repeat deposit) | 42 942 | 204 | ~$3.9 |
+| `depositETHWithFee` (repeat, migration-wired bridge) | 46 046 | 204 | ~$4.1 |
+| `depositERC20` of BOLD (first deposit) | 90 836 | 784 | ~$8.2 |
+| `depositERC20` of BOLD (repeat deposit) | 73 736 | 784 | ~$6.6 |
+| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 79 688 | 784 | ~$7.2 |
 | BOLD `approve` (prerequisite, fresh allowance) | 45 961 | 644 | ~$4.1 |
-| `withdrawWithProof` ETH (canonical 64-sibling proof) | 247 600 | 38 148 | ~$22.3 |
-| `withdrawWithProof` BOLD (canonical 64-sibling proof) | 263 950 | 38 172 | ~$23.8 |
-| `closeBoldCircuit` | 44 748 | 64 | ~$4.0 |
-| `openBoldCircuit` | 22 930 | 64 | ~$2.1 |
-| `setBoldTvlCap` | 28 014 | 276 | ~$2.5 |
-| `emergencyDisableAmm` | 44 795 | 64 | ~$4.0 |
+| `withdrawWithProof` ETH (canonical 64-sibling proof) | 247 130 | 38 148 | ~$22.2 |
+| `withdrawWithProof` BOLD (canonical 64-sibling proof) | 263 477 | 38 172 | ~$23.7 |
+| `closeBoldCircuit` | 44 742 | 64 | ~$4.0 |
+| `openBoldCircuit` | 22 924 | 64 | ~$2.1 |
+| `setBoldTvlCap` | 28 007 | 276 | ~$2.5 |
+| `emergencyDisableAmm` | 44 789 | 64 | ~$4.0 |
 | `confirmDisable` (3-of-N multisig, non-final confirmation) | 59 615 | 64 | ~$5.4 |
-| `confirmDisable` (3-of-N multisig, threshold-th — executes disable) | 107 784 | 64 | ~$9.7 |
-| Auto-trigger close (first branch, ETH, in shutdown) | 53 646 | 64 | ~$4.8 |
-| Auto-trigger close (last branch, rETH, in shutdown) | 68 902 | 64 | ~$6.2 |
-| Auto-trigger probe (no shutdown — reverts) | 47 103 | 64 | ~$4.2 |
-| `executeStepToRootMulti` (terminal step, 7 distinct cells) | 170 338 | 12 784 | ~$15.3 |
-| `executeStepToRootMulti` (terminal step, one cell deduped, 6 cells) | 154 984 | 12 072 | ~$13.9 |
+| `confirmDisable` (3-of-N multisig, threshold-th — executes disable) | 107 778 | 64 | ~$9.7 |
+| Auto-trigger close (first branch, ETH, in shutdown) | 53 640 | 64 | ~$4.8 |
+| Auto-trigger close (last branch, rETH, in shutdown) | 68 896 | 64 | ~$6.2 |
+| Auto-trigger probe (no shutdown — reverts) | 47 100 | 64 | ~$4.2 |
+| `executeStepToRootMulti` (terminal step, 7 distinct cells) | 170 227 | 12 784 | ~$15.3 |
+| `executeStepToRootMulti` (terminal step, one cell deduped, 6 cells) | 154 953 | 12 072 | ~$13.9 |
 | `submitStateRoot` (one batched record; amortise over the batch size) | 241 085 | 1 368 | ~$21.7 |
-| `terminateOnSingleStep` (action inclusion proof + adjudicated step) | 348 595 | 18 472 | ~$31.4 |
+| `terminateOnSingleStep` (action inclusion proof + adjudicated step) | 348 925 | 18 472 | ~$31.4 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 9.3 Cost-structure observations

@@ -4706,7 +4706,9 @@ after it.  Bytes that are no action, and an action the runtime refuses,
 leave the root as it was.  `osp_adjudicates_runtimeStep` proves that a
 root it returns is the root of what the runtime does, and
 `slot_step_total` that an honest bundle gets one whatever the slot
-holds.  `SlotReader.sol` reads the slot on L1; the L1 mirror of the
+holds.  On L1 `BlobActionSource` proves which slots a blob holds, from
+the versioned hash its transaction recorded, and `SlotReader.sol` reads
+them; the L1 mirror of the
 admission check is plan unit AD.6, and until it lands the terminal step
 checks the signature alone.
 An entry whose signature does not verify is
@@ -5426,7 +5428,7 @@ to the relevant theorems.
     contracts; every contract is `immutable`, with no proxy / no
     `initialize` / no admin role (§15D.8.2).  *Compiler pin:*
     `foundry.toml` pins `solc_version = "0.8.36"` with
-    `evm_version = "shanghai"` and `via_ir = true`.
+    `evm_version = "osaka"` and `via_ir = true`.
 
 Cross-references: each assumption gets a `TA-2.X` block in
 `docs/extraction_notes.md` §2.X naming the exact `opaque` /
@@ -5801,6 +5803,7 @@ this document; cross-reference for completeness):
   * `SmtVerifier.sol` — withdrawal-tree SMT verifier (depth 64).
   * `SmtMultiVerifier.sol` — state-tree multiproof verifier.
   * `CREATE3.sol` — proxy-factory deploy for cyclic references.
+  * `CellOpening.sol`, `KzgSetup.sol` — KZG openings of blob cells.
   * `SlotReader.sol` — the action a blob slot holds, or nothing.
   * `StepWrites.sol` — cell keys, leaves and write sets.
   * `RoomFields.sol`, `RoomSteps.sol` — the room records' encodings and

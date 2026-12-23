@@ -74,7 +74,7 @@ topic:
 | Project version | `v0.14.2` (Lean + Rust in lockstep; `kernelVersion` in `LegalKernel.lean`) |
 | Lean toolchain | `leanprover/lean4:v4.29.1` (pinned in [`../lean-toolchain`](../lean-toolchain)) |
 | Rust toolchain | stable **1.97** (pinned in `runtime/rust-toolchain.toml`; MSRV `1.97`) |
-| Solidity toolchain | Foundry **v1.7.1** + solc **0.8.36** (`evm_version = shanghai`, `via_ir`, `optimizer_runs = 200`) |
+| Solidity toolchain | Foundry **v1.7.1** + solc **0.8.36** (`evm_version = osaka`, `via_ir`, `optimizer_runs = 200`) |
 | Vendored Solidity deps | OpenZeppelin **v5.0.2**, forge-std **v1.9.4** |
 | Kernel TCB | `LegalKernel/Kernel.lean`, `LegalKernel/RBMapLemmas.lean` (Lean core + Std core only) |
 | Kernel axioms | exactly `propext`, `Classical.choice`, `Quot.sound` — **no custom axioms** |
@@ -507,7 +507,7 @@ make testnet-acceptance-dryrun  # in-memory deploy dry-run
 ```
 
 `solidity/foundry.toml` pins the solc **binary path**
-(`solc = "/usr/local/bin/solc"`), `evm_version = shanghai`, `via_ir = true`
+(`solc = "/usr/local/bin/solc"`), `evm_version = osaka`, `via_ir = true`
 (required: a few functions are stack-too-deep without it), and
 `optimizer_runs = 200`. The 0.8.36 compiler version is enforced by `setup.sh`
 and CI installing exactly that binary at that path — `foundry.toml` carries no

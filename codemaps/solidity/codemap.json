@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "72fcad4a82f0182b9cdb4904404914eab47e265f58e20f71b8cfcb6f341725ae"
+    "source_digest": "8b7cd7ed80de0b976372e25e60e8bc8c167674d64056cf7a10edf311083238ba"
   },
   "summary": {
-    "module_count": 104,
-    "declaration_count": 2012
+    "module_count": 109,
+    "declaration_count": 2052
   },
   "modules": [
     {
@@ -294,6 +294,37 @@
             "quorumThreshold",
             "sequencer",
             "slashRatioBps"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "BlobActionSource",
+      "path": "solidity/src/contracts/BlobActionSource.sol",
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "BlobActionSource",
+          "line": 15,
+          "called": [
+            "IActionSource"
+          ]
+        },
+        {
+          "kind": "constructor",
+          "name": "constructor",
+          "line": 25,
+          "called": [
+            "KzgSetup"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "slots",
+          "line": 32,
+          "called": [
+            "BadOpening"
           ]
         }
       ]
@@ -3854,6 +3885,31 @@
       ]
     },
     {
+      "module": "IActionSource",
+      "path": "solidity/src/interfaces/IActionSource.sol",
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "kind": "interface",
+          "name": "IActionSource",
+          "line": 9,
+          "called": []
+        },
+        {
+          "kind": "error",
+          "name": "BadOpening",
+          "line": 11,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "slots",
+          "line": 21,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "IKnomosisAmmDisasterRecovery",
       "path": "solidity/src/interfaces/IKnomosisAmmDisasterRecovery.sol",
       "declaration_count": 3,
@@ -4586,6 +4642,93 @@
       ]
     },
     {
+      "module": "CellOpening",
+      "path": "solidity/src/lib/CellOpening.sol",
+      "declaration_count": 11,
+      "declarations": [
+        {
+          "kind": "library",
+          "name": "CellOpening",
+          "line": 29,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "elementsOffset",
+          "line": 49,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "verify",
+          "line": 56,
+          "called": [
+            "_interpolate",
+            "_pairingHolds",
+            "_pow",
+            "_reverse6",
+            "_setSetupTerms",
+            "_setTerm",
+            "_twiddles",
+            "_versionedHash",
+            "elementsOffset"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_versionedHash",
+          "line": 96,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_interpolate",
+          "line": 116,
+          "called": [
+            "_pow"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_twiddles",
+          "line": 161,
+          "called": [
+            "_pow"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_setTerm",
+          "line": 170,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_setSetupTerms",
+          "line": 183,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_pairingHolds",
+          "line": 198,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_reverse6",
+          "line": 211,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_pow",
+          "line": 217,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "KnomosisEip712",
       "path": "solidity/src/lib/KnomosisEip712.sol",
       "declaration_count": 6,
@@ -4632,6 +4775,25 @@
           "kind": "function",
           "name": "digest",
           "line": 81,
+          "called": []
+        }
+      ]
+    },
+    {
+      "module": "KzgSetup",
+      "path": "solidity/src/lib/KzgSetup.sol",
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "KzgSetup",
+          "line": 13,
+          "called": []
+        },
+        {
+          "kind": "constructor",
+          "name": "constructor",
+          "line": 14,
           "called": []
         }
       ]
@@ -5230,7 +5392,8 @@
             "_room",
             "_short",
             "_skip",
-            "_zeros"
+            "_zeros",
+            "slots"
           ]
         },
         {
@@ -5238,7 +5401,8 @@
           "name": "_claim",
           "line": 88,
           "called": [
-            "Cursor"
+            "Cursor",
+            "slots"
           ]
         },
         {
@@ -7385,6 +7549,200 @@
           "name": "_rollPastInterval",
           "line": 1477,
           "called": []
+        }
+      ]
+    },
+    {
+      "module": "BlobActionSource.t",
+      "path": "solidity/test/BlobActionSource.t.sol",
+      "declaration_count": 21,
+      "declarations": [
+        {
+          "kind": "contract",
+          "name": "CalldataActionSource",
+          "line": 13,
+          "called": [
+            "IActionSource"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "slots",
+          "line": 14,
+          "called": [
+            "BadOpening"
+          ]
+        },
+        {
+          "kind": "contract",
+          "name": "BlobActionSourceTest",
+          "line": 36,
+          "called": [
+            "CrossCheckFramework"
+          ]
+        },
+        {
+          "kind": "struct",
+          "name": "Case",
+          "line": 39,
+          "called": [
+            "BlobActionSource",
+            "hash",
+            "name"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "setUp",
+          "line": 50,
+          "called": [
+            "BlobActionSource",
+            "Case",
+            "_key",
+            "hash",
+            "name"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_key",
+          "line": 68,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_element",
+          "line": 73,
+          "called": [
+            "Case"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_check",
+          "line": 82,
+          "called": [
+            "Case",
+            "IActionSource",
+            "_element"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_openings_of_a_kzg_library_verify",
+          "line": 100,
+          "called": [
+            "Case",
+            "_check",
+            "slots"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_sources_agree",
+          "line": 110,
+          "called": [
+            "CalldataActionSource",
+            "Case",
+            "_check",
+            "_element",
+            "_refused"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_refused",
+          "line": 128,
+          "called": [
+            "IActionSource"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "_refused",
+          "line": 139,
+          "called": [
+            "Case"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_wrong_place_is_refused",
+          "line": 144,
+          "called": [
+            "Case",
+            "_check",
+            "_refused",
+            "hash"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_extension_cells_are_refused",
+          "line": 163,
+          "called": [
+            "Case",
+            "_refused"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_wrong_length_is_refused",
+          "line": 170,
+          "called": [
+            "Case",
+            "_refused"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "testFuzz_a_changed_bit_is_refused",
+          "line": 182,
+          "called": [
+            "Case",
+            "_refused"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "testFuzz_a_changed_point_is_refused",
+          "line": 191,
+          "called": [
+            "Case",
+            "_refused"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_errors_do_not_cancel",
+          "line": 200,
+          "called": [
+            "Case",
+            "_refused"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_an_element_above_the_order_is_refused",
+          "line": 213,
+          "called": [
+            "Case",
+            "_refused"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "test_setup_is_ethereums",
+          "line": 226,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "test_gas_of_openings",
+          "line": 234,
+          "called": [
+            "Case"
+          ]
         }
       ]
     },
@@ -11593,7 +11951,9 @@
           "kind": "function",
           "name": "testFuzz_every_input_has_an_answer",
           "line": 104,
-          "called": []
+          "called": [
+            "slots"
+          ]
         }
       ]
     },

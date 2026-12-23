@@ -2721,13 +2721,15 @@ should pick deployment-specific salts (e.g.
     crash-consistency.
   * `LegalKernel/Runtime/Snapshot.lean` — snapshot format.
   * `solidity/README.md` — Workstream E developer guide.
-  * `solidity/src/contracts/*.sol` — eleven immutable Solidity
-    contracts (the Workstream-E five, E.1 – E.5; the
-    Workstream-H/SB fault-proof five, §15.1; and the GP.11.10
-    `KnomosisAmmDisasterRecoveryMultisig`).
+  * `solidity/src/contracts/*.sol` — the immutable Solidity
+    contracts: the Workstream-E five (E.1 – E.5), the
+    Workstream-H/SB fault-proof five (§15.1),
+    `KnomosisAmmDisasterRecoveryMultisig` (GP.11.10),
+    `KnomosisRoleMultisig`, and `BlobActionSource`, which reads
+    slots out of blobs.
   * `solidity/src/lib/*.sol` — the cross-cutting libraries:
-    `ActionsRoot`, `AmmMath`, `CBEDecode`, `CBEEncode`, `CREATE3`,
-    `KnomosisEip712`, `LogChain`,
+    `ActionsRoot`, `AmmMath`, `CBEDecode`, `CBEEncode`, `CellOpening`,
+    `CREATE3`, `KnomosisEip712`, `KzgSetup`, `LogChain`,
     `PolicyTableDecode`, `RoomFields`, `RoomSteps`, `Secp256k1`, `SignInput`,
     `SlotReader`, `SmtMultiVerifier`, `SmtVerifier`, `StepPlan`, `StepWrites`.
   * Genesis Plan §8.7 (Persistence and Logging)

@@ -66,6 +66,18 @@ pub struct CellOpening {
     pub proofs: Vec<[u8; 128]>,
 }
 
+impl CellOpening {
+    /// The bytes `BlobActionSource` takes: the commitment, the proofs, the
+    /// elements.  The first cell is not in them, L1 works it out.
+    #[must_use]
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut out = self.commitment.to_vec();
+        out.extend(self.proofs.iter().flatten());
+        out.extend(self.elements.iter().flatten());
+        out
+    }
+}
+
 /// One element of a blob with its proof, as the point-evaluation
 /// precompile takes them.
 #[derive(Debug, Clone, PartialEq, Eq)]
