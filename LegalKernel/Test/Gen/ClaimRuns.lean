@@ -47,11 +47,12 @@ abbrev Chain := ClaimChain Nat
 def ledger (c : Chain) : Ledger Nat :=
   ⟨fun s r => if c.slots (s.period * periodTurns + s.turn) = 0 then r else r + 1⟩
 
-/-- It refutes what the ledger does not do.  A turn takes nothing after it
+/-- It refutes what the ledger does not do, but says nothing of a segment
+    with no root before it.  A turn takes nothing after it
     closes and only a closed one is claimed, so the last chain of a run
     judges as every chain before it. -/
 def refuter (c : Chain) : Refuter Nat :=
-  ⟨fun s start post => post != start.map ((ledger c).after s)⟩
+  ⟨fun s start post => post.all fun r => start.any fun r' => r != (ledger c).after s r'⟩
 
 /-- Every segment of a period. -/
 def segmentsOf (c : Chain) (period : Nat) : List SegmentId :=
@@ -101,7 +102,10 @@ def genClaim (c : Chain) (bond period : Nat) : Gen (Transaction Nat) := do
     if k.since.isNone then
       return .claim bond period k.start (full.drop k.elements.length) true
   if bond = 0 || (← chance 1 3) then
-    if ← chance 1 4 then return .claim bond period start (full.take 70) (full.length ≤ 70)
+    -- One blob, and another transaction for the rest.
+    if ← chance 1 4 then
+      return .claim bond period start
+        (full.take 4096 ++ List.replicate (4096 - full.length) none) false
     return .claim bond period start full true
   weighted (pure (.claim bond period (start + 1) (elementsFrom c period (start + 1)) true))
     [ (4, do pure (.claim bond period start (full.set (← below full.length) (some 1000)) true)),
@@ -137,7 +141,7 @@ def genTransaction (watched : Bool) (c : Chain) : Gen (Transaction Nat) := do
       (1, pure .bond),
       (if open_.isEmpty then 2 else 14, do genClaim c (← if ← chance 1 3 then pure 0 else pure aBond) period),
       (2, ofClaim (fun _ => true) fun k => pure (.join (max 1 aBond) k.period k.start k.bond)),
-      (4, ofClaim (fun k => k.period ≥ c.marker) fun k => do
+      (4, ofClaim (fun _ => true) fun k => do
         let s ← genSegment c k.period
         let found := if watched ∧ (← chance 3 4) then falseAt c k else none
         pure (.refute k.bond (found.getD s))),
@@ -171,11 +175,14 @@ def genBlock (c : Chain) : Gen Nat := do
   let soon := c.block + (← range 0 40)
   let times := [periodCloses c.marker, periodCloses (c.marker + 1)] ++
     c.claims.filterMap (fun k => k.since.map (· + standBlocks)) ++
+    c.claims.filterMap (fun k => k.since.map (· + standBlocks - cutoffBlocks)) ++
+    c.claims.map (·.oldest + dataBlocks) ++ [c.dataEnds c.marker] ++
     (c.settled.getLast?.map (·.block + releaseBlocks)).toList ++
     (c.closed.map (· + releaseBlocks)).toList
   let later := (times.map (· + slip - 1)).filter (c.block ≤ ·)
   weighted (pure soon)
-    [ (40, pure soon), (8, pick soon later), (1, pure (exitOpens c.marker + slip - 1)) ]
+    [ (40, pure soon), (10, pick soon later),
+      (1, pure (exitOpens c.marker + noticeBlocks + slip - 1)) ]
 
 /-- A run: its transactions with their blocks, and the chain at the end. -/
 structure GenRun where
@@ -202,7 +209,9 @@ def genRun (n : Nat) : Gen GenRun := do
     let block := periodCloses 0
     let elements := elementsFrom st.1 0 0
     st := extend st.1 st.2 (block, .claim 0 0 0 elements true)
-    st := extend st.1 st.2 (block, .claim 1 0 0 elements true)
+    let start ← range 0 1
+    let first ← pick (some 1) [some 1, some 2, none]
+    st := extend st.1 st.2 (block, .claim 1 0 start (elements.set 0 first) true)
     st := extend st.1 st.2 (block + standBlocks, .settle (some 0))
     for p in List.range' 1 (ringPeriods - 1 + (← range 0 1)) do
       st := extend st.1 st.2 (max st.1.block (periodCloses p), .settle none)
@@ -234,13 +243,17 @@ def nats (xs : List Nat) : Abi := .array (xs.map .nat)
 /-- An element: 0 is none, and a root is one more than its number. -/
 def element (e : Option Nat) : Nat := (e.map (· + 1)).getD 0
 
+/-- The elements of blobs, but for the empty ones at the end. -/
+def blobAbi (elements : List (Option Nat)) : Abi :=
+  nats ((elements.reverse.dropWhile Option.isNone).reverse.map element)
+
 /-- A transaction: its kind, its numbers and its elements. -/
 def transactionAbi : Transaction Nat → List Abi
   | .record turn slots blob => [.nat 0, nats [turn, slots, blob.toNat], nats []]
   | .postAgain period => [.nat 1, nats [period], nats []]
   | .bond => [.nat 2, nats [], nats []]
   | .claim bond period start elements last =>
-    [.nat 3, nats [bond, period, start, last.toNat], nats (elements.map element)]
+    [.nat 3, nats [bond, period, start, last.toNat], blobAbi elements]
   | .join bond period start other => [.nat 4, nats [bond, period, start, other], nats []]
   | .refute bond s => [.nat 5, nats [bond, s.period, s.turn, s.segment], nats []]
   | .showRival bond rival s => [.nat 6, nats [bond, rival, s.period, s.turn, s.segment], nats []]

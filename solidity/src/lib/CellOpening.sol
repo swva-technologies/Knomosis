@@ -4,6 +4,8 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
+import {BlobDomain} from "./BlobDomain.sol";
+
 /// @title CellOpening
 /// @notice Proves what neighbouring cells of an EIP-4844 blob hold, against
 ///         the versioned hash L1 recorded for the blob.
@@ -35,11 +37,8 @@ library CellOpening {
     uint256 private constant POINT = 128;
     uint256 private constant CELL_BYTES = 2048;
 
-    /// @dev The order of the scalar field, and the 4,096th root of unity
-    ///      that EIP-4844 uses.
-    uint256 private constant R = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001;
-    uint256 private constant ROOT =
-        0x564c0a11a0f704f4fc3e8acfe0f8245f0ad1347b378fbf96e206da11a5d36306;
+    /// @dev The order of the scalar field.
+    uint256 private constant R = BlobDomain.R;
 
     /// @dev EIP-2537: G1 multi-scalar multiplication, and pairing check.
     address private constant G1_MSM = address(0x0c);
@@ -77,14 +76,12 @@ library CellOpening {
         for (uint256 k = 0; k < cells; ++k) {
             uint256 r = k == 0 ? 1 : uint256(keccak256(abi.encodePacked(seed, k))) >> 128;
             sum = addmod(sum, r, R);
-            // The exponent is the index of the cell's first element with its
-            // 12 bits reversed.
-            uint256 h = _pow(ROOT, _reverse6(firstCell + k));
+            uint256 h = BlobDomain.point(64 * (firstCell + k));
             if (!_interpolate(
                     interpolated, opening[elementsOffset(cells) + CELL_BYTES * k:], twiddles, h, r
                 )) return false;
             bytes calldata proof = opening[POINT * (k + 1):POINT * (k + 2)];
-            _setTerm(left, 65 + k, proof, mulmod(_pow(h, 64), r, R));
+            _setTerm(left, 65 + k, proof, mulmod(BlobDomain.pow(h, 64), r, R));
             _setTerm(right, k, proof, r);
         }
         _setSetupTerms(left, setup, interpolated);
@@ -121,14 +118,15 @@ library CellOpening {
         uint256 h,
         uint256 r
     ) private pure returns (bool ok) {
+        uint256 order = R;
         // Coefficient i of I is a[i]·h^-i / 64, a being the inverse
         // transform.  The inverse of 64 is R - (R - 1) / 64, and minus that
         // is (R - 1) / 64.  h has order 4,096 at most.
         uint256 factor = mulmod(r, (R - 1) / 64, R);
-        uint256 hInverse = _pow(h, 4095);
+        uint256 hInverse = BlobDomain.pow(h, 4095);
         uint256[64] memory a;
         assembly ("memory-safe") {
-            let q := R
+            let q := order
             ok := 1
             for { let i := 0 } lt(i, 2048) { i := add(i, 32) } {
                 let y := calldataload(add(cell.offset, i))
@@ -160,7 +158,7 @@ library CellOpening {
 
     /// @dev The first 32 powers of the inverse of the 64th root of unity.
     function _twiddles() private pure returns (uint256[32] memory powers) {
-        uint256 inverse = _pow(ROOT, 4096 - 64);
+        uint256 inverse = BlobDomain.pow(BlobDomain.ROOT, 4096 - 64);
         powers[0] = 1;
         for (uint256 i = 1; i < 32; ++i) {
             powers[i] = mulmod(powers[i - 1], inverse, R);
@@ -205,22 +203,6 @@ library CellOpening {
         (bool ok, bytes memory out) =
             PAIRING.staticcall(bytes.concat(leftPoint, NEG_G2, rightPoint, TAU64_G2));
         return ok && out.length == 32 && abi.decode(out, (uint256)) == 1;
-    }
-
-    /// @dev The 6 bits of `i` in reverse.  An element's index is 64·i for a
-    ///      cell's first, so 12 bits reversed are these 6.
-    function _reverse6(uint256 i) private pure returns (uint256 out) {
-        for (uint256 bit = 0; bit < 6; ++bit) {
-            out = (out << 1) | ((i >> bit) & 1);
-        }
-    }
-
-    function _pow(uint256 base, uint256 exponent) private pure returns (uint256 out) {
-        out = 1;
-        for (; exponent != 0; exponent >>= 1) {
-            if (exponent & 1 == 1) out = mulmod(out, base, R);
-            base = mulmod(base, base, R);
-        }
     }
 
     /// @dev Minus the generator of G2.

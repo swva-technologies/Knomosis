@@ -46,8 +46,8 @@
 #     or runtime modules, and a list of directories misses one sooner or
 #     later (MX.8).  The other paths are the adaptor, the Solidity
 #     consumers and this lane's own files.
-#   * `schedule` (nightly) runs the generated step corpus at 25 times the
-#     size, from a new seed.
+#   * `schedule` (nightly) runs the generated corpora at 20 times the
+#     size and more, from new seeds.
 #   * `workflow_dispatch` allows an on-demand run (e.g. before a release
 #     tag, or to confirm a fix on a feature branch).
 #
@@ -87,7 +87,7 @@ on:
       - 'scripts/verify_keccak_crossstack.sh'
       - '.github/workflows/ci-keccak-crossstack.yml'
   schedule:
-    # Nightly at 06:00 UTC: the long generated corpus.
+    # Nightly at 06:00 UTC: the long generated corpora.
     - cron: '0 6 * * *'
   workflow_dispatch:
 
@@ -219,4 +219,6 @@ jobs:
         env:
           KNOMOSIS_STEP_CASES: ${{ github.event_name == 'schedule' && '50000' || '2000' }}
           KNOMOSIS_STEP_SEED: ${{ github.event_name == 'schedule' && github.run_number || '1' }}
+          KNOMOSIS_CLAIM_RUNS: ${{ github.event_name == 'schedule' && '10000' || '500' }}
+          KNOMOSIS_CLAIM_SEED: ${{ github.event_name == 'schedule' && github.run_number || '1' }}
         run: ./scripts/verify_keccak_crossstack.sh

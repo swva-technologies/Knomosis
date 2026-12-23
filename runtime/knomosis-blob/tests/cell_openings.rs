@@ -5,8 +5,8 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! Writes `blob_cells.json`, the openings `BlobActionSource.t.sol` checks
-//! on the precompiles, and fails if the committed file is another one.
+//! Writes `blob_cells.json`, the openings that `BlobActionSource.t.sol` and
+//! `ElementOpening.t.sol` check on the precompiles, and fails if the committed file is another one.
 //! `KNOMOSIS_WRITE_FIXTURES=1` writes it.
 
 use crypto_bigint::{NonZero, U256};
@@ -88,6 +88,24 @@ fn case(name: &str, blob: &[Element], windows: &[(usize, usize)]) -> Vec<Value> 
         .collect()
 }
 
+/// Single elements, as L1 takes them: without the hash and the point.
+fn elements(name: &str, blob: &[Element], indices: &[usize]) -> Vec<Value> {
+    let prover = BlobProver::new(&blob.concat()).unwrap();
+    indices
+        .iter()
+        .map(|&index| {
+            let opening = prover.open_element(index).unwrap();
+            json!({
+                "name": name,
+                "versionedHash": hex_of(&prover.versioned_hash()),
+                "index": index,
+                "element": hex_of(&blob[index]),
+                "opening": hex_of(&opening.precompile_input()[64..]),
+            })
+        })
+        .collect()
+}
+
 /// The powers of tau below 64 in G1.  A power is the commitment to its
 /// monomial, so they come out of the library without reading its file.
 fn setup() -> Vec<u8> {
@@ -116,10 +134,13 @@ fn the_openings_l1_checks_are_these() {
     // check compares the G1 and the G2 power of tau.
     cases.extend(case("degree 63", &monomial(63), &[(9, 2)]));
     cases.extend(case("degree 64", &monomial(64), &[(9, 2)]));
+    let mut singles = elements("mixed", &mixed(), &[0, 1, 60, 2049, 4095]);
+    singles.extend(elements("zero", &vec![[0; 32]; ELEMENTS], &[3]));
     let fixture = json!({
         "identifier": "knomosis-blob/cells/v1",
         "setup": hex_of(&setup()),
         "cases": cases,
+        "elements": singles,
     });
     let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
     if std::env::var_os("KNOMOSIS_WRITE_FIXTURES").is_some() {

@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "e5d42b22cbfbc03833f504d00010c9e822a19231c4b0eeee5d7fb0f00dc73615"
+    "source_digest": "443b5bfbbafdf895091e32ff9d0ad0c17f0dd3a8314cf2d42fbc8020d9278fe9"
   },
   "summary": {
     "module_count": 207,
-    "declaration_count": 5745
+    "declaration_count": 5746
   },
   "modules": [
     {
@@ -4728,6 +4728,7 @@
           "line": 57,
           "called": [
             "commitment",
+            "elements",
             "proofs"
           ]
         },
@@ -4743,6 +4744,7 @@
           "line": 72,
           "called": [
             "commitment",
+            "elements",
             "iter",
             "proofs",
             "to_vec"
@@ -4838,6 +4840,7 @@
             "commitment",
             "count",
             "element",
+            "elements",
             "end",
             "iter",
             "proofs",
@@ -5091,7 +5094,7 @@
     {
       "module": "runtime::knomosis-blob::tests::cell_openings",
       "path": "runtime/knomosis-blob/tests/cell_openings.rs",
-      "declaration_count": 10,
+      "declaration_count": 11,
       "declarations": [
         {
           "kind": "const",
@@ -5174,8 +5177,25 @@
         },
         {
           "kind": "fn",
+          "name": "elements",
+          "line": 91,
+          "called": [
+            "Element",
+            "Value",
+            "hex_of",
+            "index",
+            "iter",
+            "json",
+            "name",
+            "open_element",
+            "precompile_input",
+            "versioned_hash"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "setup",
-          "line": 92,
+          "line": 110,
           "called": [
             "commitment",
             "monomial",
@@ -5185,11 +5205,12 @@
         {
           "kind": "fn",
           "name": "the_openings_l1_checks_are_these",
-          "line": 102,
+          "line": 120,
           "called": [
             "ELEMENTS",
             "PATH",
             "case",
+            "elements",
             "fixture",
             "hex_of",
             "json",
@@ -5336,6 +5357,7 @@
             "as_blob",
             "cell",
             "commitment",
+            "elements",
             "full_blob",
             "open_cells",
             "proofs",
@@ -19501,6 +19523,7 @@
           "called": [
             "AbiValue",
             "OpenedCell",
+            "elements",
             "encode_opened_cell",
             "encode_tuple",
             "iter",

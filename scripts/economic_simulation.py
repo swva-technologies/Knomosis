@@ -203,7 +203,7 @@ BLOCKS_PER_DAY = 7_200
 STAND_BLOCKS = 7 * BLOCKS_PER_DAY    # how long a claim stands
 NOTICE_BLOCKS = BLOCKS_PER_DAY       # a watcher's time to notice and prepare
 CUTOFF_BLOCKS = BLOCKS_PER_DAY       # no rival counts later than this
-EXIT_BLOCKS = 30 * BLOCKS_PER_DAY    # an unsettled period closes the chain
+EXIT_BLOCKS = 31 * BLOCKS_PER_DAY    # an unsettled period closes the chain
 ETH_SUPPLY = 121_000_000.0     # roughly; what no attacker has
 
 # Refutations a block takes without going over its gas target (half its

@@ -2726,10 +2726,12 @@ should pick deployment-specific salts (e.g.
     Workstream-H/SB fault-proof five (§15.1),
     `KnomosisAmmDisasterRecoveryMultisig` (GP.11.10),
     `KnomosisRoleMultisig`, `BlobActionSource`, which reads slots out
-    of blobs, and `KnomosisAdmission`, which judges an action.
+    of blobs, `KnomosisAdmission`, which judges an action, and
+    `KnomosisClaimChain`, which settles state roots
+    (`docs/planning/refutation_protocol_design.md`).
   * `solidity/src/lib/*.sol` — the cross-cutting libraries:
-    `ActionSignature`, `ActionsRoot`, `Admission`, `AmmMath`, `CBEDecode`, `CBEEncode`, `CellOpening`,
-    `CREATE3`, `KnomosisEip712`, `KzgSetup`, `LogChain`,
+    `ActionSignature`, `ActionsRoot`, `Admission`, `AmmMath`, `BlobDomain`, `CBEDecode`, `CBEEncode`, `CellOpening`,
+    `ClaimClock`, `CREATE3`, `ElementOpening`, `KnomosisEip712`, `KzgSetup`, `LogChain`,
     `PolicyTableDecode`, `RoomFields`, `RoomSteps`, `Secp256k1`, `SignInput`,
     `SlotReader`, `SmtMultiVerifier`, `SmtVerifier`, `StepPlan`, `StepWrites`.
   * Genesis Plan §8.7 (Persistence and Logging)
