@@ -962,7 +962,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.verifierAdmissible_iff
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →

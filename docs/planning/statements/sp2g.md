@@ -17,6 +17,8 @@ GL.2b have to prove; a change to it comes back here first.
 
 `status:` is `proposed` until a statement reviewer signs an entry off.
 
+- **2026-12-23.**  The owner approved the packet's four entries as written.
+
 ## What the reviewer is asked
 
 1. All four are about whole runs of the runtime: `runtimeFold` gives the
@@ -30,7 +32,7 @@ GL.2b have to prove; a change to it comes back here first.
    is the registrar's decision, and the design note says so.
 
 ### `vote_counted_once`
-status: proposed · unit: GL.2a · headline
+status: approved · unit: GL.2a · headline
 
 ```lean
 theorem vote_counted_once (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction)
@@ -42,7 +44,7 @@ theorem vote_counted_once (cfg : RuntimeConfig) (p : ReplayPoint) (log : List Si
 every other action.
 
 ### `tally_eq_votes_cast`
-status: proposed · unit: GL.2a · headline
+status: approved · unit: GL.2a · headline
 
 ```lean
 theorem tally_eq_votes_cast (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction)
@@ -52,7 +54,7 @@ theorem tally_eq_votes_cast (cfg : RuntimeConfig) (p : ReplayPoint) (log : List 
 ```
 
 ### `enacted_requires_quorum`
-status: proposed · unit: GL.2a · headline
+status: approved · unit: GL.2a · headline
 
 ```lean
 theorem enacted_requires_quorum (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction)
@@ -66,7 +68,7 @@ theorem enacted_requires_quorum (cfg : RuntimeConfig) (p : ReplayPoint) (log : L
 ```
 
 ### `treasury_outflow_requires_enactment`
-status: proposed · unit: GL.2b · headline
+status: approved · unit: GL.2b · headline
 
 ```lean
 theorem treasury_outflow_requires_enactment (cfg : RuntimeConfig) (p : ReplayPoint)

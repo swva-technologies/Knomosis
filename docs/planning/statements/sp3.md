@@ -15,6 +15,8 @@ with AD.2b, which follows AD.2a directly.
 
 `status:` is `proposed` until a statement reviewer signs an entry off.
 
+- **2026-12-23.**  The owner approved the packet's one entry as written.
+
 ## AD.2b: the verifier's admission check
 
 ### What the reviewer is asked
@@ -31,7 +33,7 @@ with AD.2b, which follows AD.2a directly.
    admits it.
 
 ### `verifierAdmissible_iff`
-status: proposed · unit: AD.2b · headline
+status: approved · unit: AD.2b · headline
 
 ```lean
 theorem verifierAdmissible_iff {H : ByteArray → ByteArray} (hH : Hash32 H)
