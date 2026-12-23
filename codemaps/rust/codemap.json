@@ -15,13 +15,39 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "00bef8b874fcfb270a75955d75845d0ecd3bae468fc8e48f20a8b23f8323c2f4"
+    "source_digest": "a863e5eec16fcd81f3ad4410dab928d51d52d2e5afa27b7a0d38d46523ffad16"
   },
   "summary": {
-    "module_count": 193,
-    "declaration_count": 5971
+    "module_count": 196,
+    "declaration_count": 5992
   },
   "modules": [
+    {
+      "module": "runtime::fuzz::fuzz_targets::event_decode_lean_differential",
+      "path": "runtime/fuzz/fuzz_targets/event_decode_lean_differential.rs",
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "kind": "mod",
+          "name": "lean_decoder",
+          "line": 14,
+          "called": [
+            "LeanDecoder",
+            "oracle_path"
+          ]
+        },
+        {
+          "kind": "static",
+          "name": "LEAN",
+          "line": 22,
+          "called": [
+            "LeanDecoder",
+            "check",
+            "oracle_path"
+          ]
+        }
+      ]
+    },
     {
       "module": "runtime::fuzz::fuzz_targets::l1_ingest_decode_event",
       "path": "runtime/fuzz/fuzz_targets/l1_ingest_decode_event.rs",
@@ -20719,6 +20745,7 @@
           "name": "corpus_loads_and_has_minimum_size",
           "line": 424,
           "called": [
+            "corpus",
             "count",
             "identifier",
             "len",
@@ -20731,6 +20758,7 @@
           "line": 442,
           "called": [
             "clone",
+            "corpus",
             "id",
             "insert",
             "load_corpus"
@@ -20741,6 +20769,7 @@
           "name": "every_trace_initial_state_decodes",
           "line": 458,
           "called": [
+            "corpus",
             "decode",
             "id",
             "load_corpus"
@@ -20753,6 +20782,7 @@
           "called": [
             "Err",
             "apply_transition",
+            "corpus",
             "decode",
             "fixture_outcome_to_canonical_form",
             "id",
@@ -27812,7 +27842,7 @@
     {
       "module": "runtime::knomosis-gateway::src::http::conn",
       "path": "runtime/knomosis-gateway/src/http/conn.rs",
-      "declaration_count": 102,
+      "declaration_count": 109,
       "declarations": [
         {
           "kind": "const",
@@ -28224,7 +28254,7 @@
         {
           "kind": "struct",
           "name": "ParsedRequest",
-          "line": 711,
+          "line": 713,
           "called": [
             "body",
             "idempotency_key",
@@ -28235,7 +28265,7 @@
         {
           "kind": "struct",
           "name": "RequestHead",
-          "line": 728,
+          "line": 730,
           "called": [
             "idempotency_key",
             "path",
@@ -28245,13 +28275,13 @@
         {
           "kind": "impl",
           "name": "RequestHead",
-          "line": 745,
+          "line": 747,
           "called": []
         },
         {
           "kind": "fn",
           "name": "into_request",
-          "line": 749,
+          "line": 751,
           "called": [
             "ParsedRequest",
             "body",
@@ -28263,13 +28293,13 @@
         {
           "kind": "enum",
           "name": "RequestError",
-          "line": 768,
+          "line": 770,
           "called": []
         },
         {
           "kind": "fn",
           "name": "reject",
-          "line": 787,
+          "line": 789,
           "called": [
             "RequestError"
           ]
@@ -28277,19 +28307,19 @@
         {
           "kind": "enum",
           "name": "Version",
-          "line": 797,
+          "line": 799,
           "called": []
         },
         {
           "kind": "fn",
           "name": "method_has_no_body",
-          "line": 809,
+          "line": 811,
           "called": []
         },
         {
           "kind": "fn",
           "name": "read_head",
-          "line": 817,
+          "line": 819,
           "called": [
             "Err",
             "MAX_REQUEST_LINE_BYTES",
@@ -28309,7 +28339,7 @@
         {
           "kind": "fn",
           "name": "parse_request_line",
-          "line": 891,
+          "line": 893,
           "called": [
             "Err",
             "RequestError",
@@ -28326,7 +28356,7 @@
         {
           "kind": "struct",
           "name": "HeaderSet",
-          "line": 931,
+          "line": 936,
           "called": [
             "idempotency_key"
           ]
@@ -28334,7 +28364,7 @@
         {
           "kind": "fn",
           "name": "read_headers",
-          "line": 949,
+          "line": 954,
           "called": [
             "Err",
             "HeaderSet",
@@ -28352,13 +28382,14 @@
             "read_line",
             "reject",
             "saturating_add",
-            "strip_eol"
+            "strip_eol",
+            "trim_ows"
           ]
         },
         {
           "kind": "fn",
           "name": "insert_header",
-          "line": 995,
+          "line": 1005,
           "called": [
             "Err",
             "HeaderSet",
@@ -28371,19 +28402,20 @@
             "name",
             "parse",
             "reject",
-            "set_first"
+            "set_first",
+            "trim_ows"
           ]
         },
         {
           "kind": "fn",
           "name": "set_first",
-          "line": 1065,
+          "line": 1075,
           "called": []
         },
         {
           "kind": "fn",
           "name": "read_body",
-          "line": 1075,
+          "line": 1085,
           "called": [
             "Err",
             "RequestError",
@@ -28398,13 +28430,13 @@
         {
           "kind": "enum",
           "name": "LineRead",
-          "line": 1095,
+          "line": 1105,
           "called": []
         },
         {
           "kind": "fn",
           "name": "read_line",
-          "line": 1111,
+          "line": 1121,
           "called": [
             "Err",
             "LineRead",
@@ -28416,19 +28448,82 @@
         {
           "kind": "fn",
           "name": "strip_eol",
-          "line": 1133,
+          "line": 1143,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "trim_ows",
+          "line": 1151,
           "called": []
         },
         {
           "kind": "fn",
           "name": "is_tchar",
-          "line": 1139,
+          "line": 1156,
           "called": []
         },
         {
           "kind": "fn",
+          "name": "check_request_reader",
+          "line": 1191,
+          "called": [
+            "check_framing",
+            "head",
+            "read_connection",
+            "request"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "read_connection",
+          "line": 1202,
+          "called": [
+            "Err",
+            "MAX_BODY_BYTES",
+            "ParsedRequest",
+            "RequestError",
+            "body",
+            "head",
+            "into_request",
+            "len",
+            "position",
+            "push",
+            "r",
+            "read_body",
+            "read_head",
+            "request",
+            "start"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "check_framing",
+          "line": 1232,
+          "called": [
+            "ParsedRequest",
+            "_",
+            "body",
+            "bytes",
+            "clone",
+            "contains",
+            "head",
+            "is_empty",
+            "len",
+            "name",
+            "next",
+            "parse",
+            "path",
+            "push",
+            "query",
+            "request",
+            "text"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "write_response",
-          "line": 1169,
+          "line": 1295,
           "called": [
             "RouteOutcome",
             "as_bytes",
@@ -28445,13 +28540,13 @@
         {
           "kind": "fn",
           "name": "status_forbids_content_length",
-          "line": 1213,
+          "line": 1339,
           "called": []
         },
         {
           "kind": "fn",
           "name": "write_raw_problem",
-          "line": 1221,
+          "line": 1347,
           "called": [
             "clone",
             "into_outcome",
@@ -28467,7 +28562,7 @@
         {
           "kind": "fn",
           "name": "header_is_safe",
-          "line": 1246,
+          "line": 1372,
           "called": [
             "bytes",
             "is_empty",
@@ -28477,7 +28572,7 @@
         {
           "kind": "fn",
           "name": "reason_phrase",
-          "line": 1254,
+          "line": 1380,
           "called": [
             "_"
           ]
@@ -28485,7 +28580,7 @@
         {
           "kind": "fn",
           "name": "reject_slug",
-          "line": 1283,
+          "line": 1409,
           "called": [
             "_"
           ]
@@ -28493,7 +28588,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 1296,
+          "line": 1422,
           "called": [
             "BoundNextRead",
             "ConnControl",
@@ -28509,8 +28604,37 @@
         },
         {
           "kind": "fn",
+          "name": "request_bytes",
+          "line": 1434,
+          "called": [
+            "Value",
+            "as_bytes",
+            "to_vec"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "reader_keeps_its_promises_on_any_bytes",
+          "line": 1471,
+          "called": [
+            "request_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "refuses_bytes_a_proxy_may_read_another_way",
+          "line": 1479,
+          "called": [
+            "Err",
+            "as_bytes",
+            "parse",
+            "request"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "parse",
-          "line": 1309,
+          "line": 1502,
           "called": [
             "RequestError",
             "body",
@@ -28523,7 +28647,7 @@
         {
           "kind": "fn",
           "name": "head",
-          "line": 1317,
+          "line": 1510,
           "called": [
             "RequestError",
             "read_head"
@@ -28532,7 +28656,7 @@
         {
           "kind": "fn",
           "name": "parses_a_simple_get",
-          "line": 1323,
+          "line": 1516,
           "called": [
             "body",
             "is_empty",
@@ -28545,7 +28669,7 @@
         {
           "kind": "fn",
           "name": "splits_path_and_query_and_reads_known_headers",
-          "line": 1333,
+          "line": 1526,
           "called": [
             "idempotency_key",
             "parse",
@@ -28557,7 +28681,7 @@
         {
           "kind": "fn",
           "name": "reads_post_body_exactly",
-          "line": 1351,
+          "line": 1544,
           "called": [
             "body",
             "parse",
@@ -28567,7 +28691,7 @@
         {
           "kind": "fn",
           "name": "expect_100_continue_is_recognised_and_unknown_expectations_rejected",
-          "line": 1365,
+          "line": 1558,
           "called": [
             "Err",
             "head",
@@ -28577,7 +28701,7 @@
         {
           "kind": "fn",
           "name": "rejects_transfer_encoding",
-          "line": 1388,
+          "line": 1581,
           "called": [
             "Err",
             "parse"
@@ -28586,7 +28710,7 @@
         {
           "kind": "fn",
           "name": "rejects_duplicate_content_length",
-          "line": 1397,
+          "line": 1590,
           "called": [
             "Err",
             "parse"
@@ -28595,7 +28719,7 @@
         {
           "kind": "fn",
           "name": "rejects_comma_listed_content_length",
-          "line": 1407,
+          "line": 1600,
           "called": [
             "Err",
             "parse"
@@ -28604,7 +28728,7 @@
         {
           "kind": "fn",
           "name": "rejects_non_digit_content_length",
-          "line": 1424,
+          "line": 1617,
           "called": [
             "Err",
             "as_bytes",
@@ -28614,7 +28738,7 @@
         {
           "kind": "fn",
           "name": "accepts_zero_padded_content_length",
-          "line": 1441,
+          "line": 1634,
           "called": [
             "body",
             "parse"
@@ -28623,7 +28747,7 @@
         {
           "kind": "fn",
           "name": "rejects_oversized_body",
-          "line": 1448,
+          "line": 1641,
           "called": [
             "Err",
             "parse"
@@ -28632,7 +28756,7 @@
         {
           "kind": "fn",
           "name": "rejects_obsolete_folding_and_bad_version_and_target",
-          "line": 1457,
+          "line": 1650,
           "called": [
             "Err",
             "parse"
@@ -28641,7 +28765,7 @@
         {
           "kind": "fn",
           "name": "body_on_a_bodiless_method_is_rejected",
-          "line": 1484,
+          "line": 1677,
           "called": [
             "Err",
             "_",
@@ -28652,7 +28776,7 @@
         {
           "kind": "fn",
           "name": "linger_drain_budget_bounds_the_byte_cap",
-          "line": 1513,
+          "line": 1706,
           "called": [
             "LINGER_DRAIN_BUDGET",
             "LINGER_DRAIN_MAX_BYTES",
@@ -28664,7 +28788,7 @@
         {
           "kind": "fn",
           "name": "keep_alive_rules",
-          "line": 1534,
+          "line": 1727,
           "called": [
             "close",
             "parse"
@@ -28673,7 +28797,7 @@
         {
           "kind": "fn",
           "name": "eof_and_truncation",
-          "line": 1544,
+          "line": 1737,
           "called": [
             "Err",
             "parse"
@@ -28682,7 +28806,7 @@
         {
           "kind": "fn",
           "name": "deadline_stream_fails_reads_once_expired",
-          "line": 1554,
+          "line": 1747,
           "called": [
             "checked_sub",
             "read"
@@ -28691,19 +28815,19 @@
         {
           "kind": "fn",
           "name": "deadline_stream_caps_each_read_to_the_remaining_budget",
-          "line": 1573,
+          "line": 1766,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Recorder",
-          "line": 1582,
+          "line": 1775,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Read for Recorder",
-          "line": 1585,
+          "line": 1778,
           "called": [
             "Recorder"
           ]
@@ -28711,13 +28835,13 @@
         {
           "kind": "fn",
           "name": "read",
-          "line": 1586,
+          "line": 1779,
           "called": []
         },
         {
           "kind": "impl",
           "name": "BoundNextRead for Recorder",
-          "line": 1591,
+          "line": 1784,
           "called": [
             "BoundNextRead",
             "Recorder"
@@ -28726,7 +28850,7 @@
         {
           "kind": "fn",
           "name": "bound_next_read",
-          "line": 1592,
+          "line": 1785,
           "called": [
             "Recorder",
             "_",
@@ -28741,7 +28865,7 @@
         {
           "kind": "fn",
           "name": "writes_a_framed_response",
-          "line": 1634,
+          "line": 1827,
           "called": [
             "contains",
             "text",
@@ -28752,7 +28876,7 @@
         {
           "kind": "fn",
           "name": "no_content_and_not_modified_carry_no_content_length",
-          "line": 1649,
+          "line": 1842,
           "called": [
             "RouteOutcome",
             "body",
@@ -28764,7 +28888,7 @@
         {
           "kind": "fn",
           "name": "head_only_omits_body_but_keeps_content_length",
-          "line": 1670,
+          "line": 1863,
           "called": [
             "contains",
             "text",
@@ -28774,7 +28898,7 @@
         {
           "kind": "fn",
           "name": "response_writer_blocks_header_injection",
-          "line": 1689,
+          "line": 1882,
           "called": [
             "contains",
             "text",
@@ -28785,7 +28909,7 @@
         {
           "kind": "fn",
           "name": "reason_and_slug_tables",
-          "line": 1700,
+          "line": 1893,
           "called": [
             "reason_phrase",
             "reject_slug"
@@ -28794,7 +28918,7 @@
         {
           "kind": "fn",
           "name": "enum_smoke",
-          "line": 1711,
+          "line": 1904,
           "called": []
         }
       ]
@@ -49952,6 +50076,144 @@
       ]
     },
     {
+      "module": "runtime::knomosis-indexer::tests::lean_decoder::mod",
+      "path": "runtime/knomosis-indexer/tests/lean_decoder/mod.rs",
+      "declaration_count": 6,
+      "declarations": [
+        {
+          "kind": "fn",
+          "name": "oracle_path",
+          "line": 19,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "LeanDecoder",
+          "line": 25,
+          "called": []
+        },
+        {
+          "kind": "impl",
+          "name": "LeanDecoder",
+          "line": 31,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "start",
+          "line": 33,
+          "called": [
+            "path",
+            "spawn",
+            "take"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "decode",
+          "line": 48,
+          "called": [
+            "Err",
+            "body",
+            "frame",
+            "head",
+            "len",
+            "payload",
+            "read_exact",
+            "to_be_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "check",
+          "line": 75,
+          "called": [
+            "Err",
+            "decode",
+            "decode_event",
+            "encode_event",
+            "event",
+            "payload"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "runtime::knomosis-indexer::tests::lean_decoder_agrees",
+      "path": "runtime/knomosis-indexer/tests/lean_decoder_agrees.rs",
+      "declaration_count": 6,
+      "declarations": [
+        {
+          "kind": "mod",
+          "name": "lean_decoder",
+          "line": 12,
+          "called": [
+            "LeanDecoder",
+            "oracle_path"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "corpus",
+          "line": 21,
+          "called": [
+            "as_str",
+            "bytes",
+            "fixture",
+            "iter"
+          ]
+        },
+        {
+          "kind": "enum",
+          "name": "Damage",
+          "line": 37,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "damage",
+          "line": 48,
+          "called": [
+            "Damage",
+            "Value",
+            "at",
+            "bytes"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "apply",
+          "line": 58,
+          "called": [
+            "Damage",
+            "_",
+            "at",
+            "bytes",
+            "damage",
+            "is_empty",
+            "len",
+            "new",
+            "tag"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "both_decoders_read_the_same_events",
+          "line": 75,
+          "called": [
+            "apply",
+            "bytes",
+            "check",
+            "corpus",
+            "damage",
+            "event",
+            "oracle_path",
+            "path"
+          ]
+        }
+      ]
+    },
+    {
       "module": "runtime::knomosis-indexer::tests::property",
       "path": "runtime/knomosis-indexer/tests/property.rs",
       "declaration_count": 13,
@@ -60164,6 +60426,7 @@
             "action",
             "bytes",
             "contains",
+            "corpus",
             "count",
             "encode_action",
             "encode_signed_action",
@@ -60290,6 +60553,7 @@
             "addr",
             "address",
             "commit_assignment",
+            "corpus",
             "encode_action",
             "event",
             "identifier",

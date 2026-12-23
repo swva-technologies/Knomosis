@@ -42,12 +42,18 @@ on:
     paths:
       - 'runtime/**'
       - '.github/workflows/ci-fuzz.yml'
+      # The Lean decoder one target compares the Rust one with.
+      - 'LegalKernel/Encoding/**'
+      - 'Tools/EventDecodeOracle.lean'
   pull_request:
     branches:
       - main
     paths:
       - 'runtime/**'
       - '.github/workflows/ci-fuzz.yml'
+      # The Lean decoder one target compares the Rust one with.
+      - 'LegalKernel/Encoding/**'
+      - 'Tools/EventDecodeOracle.lean'
   # Weekly longer soak (Mondays 05:17 UTC — an off-peak, non-round minute
   # so it does not contend with the top-of-hour scheduler crush).
   schedule:
@@ -168,6 +174,11 @@ jobs:
             dict: fuzz/dictionaries/indexer.dict
           - target: observer_terminate_bundle_json
             dict: ''
+          - target: gateway_read_request
+            dict: fuzz/dictionaries/http.dict
+          - target: event_decode_lean_differential
+            dict: fuzz/dictionaries/indexer.dict
+            lean: event_decode_oracle
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -204,6 +215,21 @@ jobs:
         # lock.  Uses the pinned nightly cargo (the fuzz tree pulls edition2024
         # crates the workspace's 1.83 cargo cannot parse).
         run: cargo "+${RUST_NIGHTLY}" metadata --manifest-path fuzz/Cargo.toml --locked --format-version 1 > /dev/null
+
+      - name: Install Lean toolchain
+        # leanprover/lean-action v1.5.0 (the pin ci.yml uses).
+        if: matrix.lean
+        uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+
+      - name: lake build the Lean program the target runs
+        if: matrix.lean
+        working-directory: .
+        run: lake build "${{ matrix.lean }}"
 
       - name: Fuzz ${{ matrix.target }}
         shell: bash

@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "f7cad700ca0540fdffaa0d4fbd4fe69e9c3ca6000b738bbf751270ebbb307b67"
+    "source_digest": "d639c9a477e4e36cd0e8e3c9ae6200ca4dd2f239944495b0f503a01d2d44fd6f"
   },
   "summary": {
-    "module_count": 363,
-    "declaration_count": 6008
+    "module_count": 364,
+    "declaration_count": 6012
   },
   "modules": [
     {
@@ -74806,6 +74806,48 @@
             "readFileSafe",
             "searchRoots"
           ]
+        }
+      ]
+    },
+    {
+      "module": "Tools.EventDecodeOracle",
+      "path": "Tools/EventDecodeOracle.lean",
+      "declaration_count": 4,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Tools.EventDecodeOracle",
+          "line": 23,
+          "called": [
+            "LegalKernel.Runtime"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "answer",
+          "line": 29,
+          "called": [
+            "Event.decode",
+            "Event.encode"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "loop",
+          "line": 36,
+          "called": [
+            "LegalKernel.Tools.EventDecodeOracle",
+            "answer",
+            "beToNat",
+            "bytes",
+            "empty"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "main",
+          "line": 50,
+          "called": []
         }
       ]
     },

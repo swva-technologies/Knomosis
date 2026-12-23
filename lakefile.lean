@@ -267,6 +267,13 @@ lean_exe stub_audit where
   root := `StubAudit
   supportInterpreter := true
 
+/-- The Lean event decoder as a process, for the Rust tests and the fuzz
+    target that compare the indexer's decoder with it (remediation plan
+    MX.7). -/
+@[default_target]
+lean_exe event_decode_oracle where
+  root := `Tools.EventDecodeOracle
+
 /-- Term-level API-stability gate.  CLAUDE.md promises that every
     post-Phase-0 theorem carries a term-level test "whose elaboration
     fails if the theorem signature changes".  The type ascription is

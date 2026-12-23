@@ -72,6 +72,7 @@ on:
       # so a Lean change can break them.
       - 'Main.lean'
       - 'LegalKernel/**'
+      - 'Tools/EventDecodeOracle.lean'
       - 'lakefile.lean'
       - 'lean-toolchain'
   pull_request:
@@ -85,6 +86,7 @@ on:
       # so a Lean change can break them.
       - 'Main.lean'
       - 'LegalKernel/**'
+      - 'Tools/EventDecodeOracle.lean'
       - 'lakefile.lean'
       - 'lean-toolchain'
 
@@ -179,14 +181,16 @@ jobs:
           test: false
           lint: false
 
-      - name: lake build knomosis (the binary the real_knomosis_* tests run)
+      - name: lake build the binaries the tests run
+        # `knomosis` for the real_knomosis_* tests, `event_decode_oracle`
+        # for the indexer's comparison with the Lean event decoder.
         working-directory: .
-        run: lake build knomosis
+        run: lake build knomosis event_decode_oracle
 
       - name: cargo test --workspace (correctness gate)
         # The Lean-authored corpora and the real_knomosis_*
         # subprocess tests run here.  KNOMOSIS_REQUIRE_BINARY=1 turns a
-        # missing .lake/build/bin/knomosis into a failure, so no test in
+        # missing binary of theirs into a failure, so no test in
         # this job reports ok without having compared anything (QG.5).
         env:
           KNOMOSIS_REQUIRE_BINARY: "1"
