@@ -93,8 +93,8 @@ def tests : List TestCase :=
     , body := do
         let _proof : ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
             kernelStepApply hashBytes (buildKernelStep hashBytes es st idx)
-              = verifierPostRootMulti (commitExtendedState es) st.action
-                  st.signer idx (stepMultiBundle es st) :=
+              = verifierPostRootMulti (commitExtendedState es) st idx
+                  (stepMultiBundle es st) :=
           fun es st idx => kernelStepApply_canonical es st idx
         pure ()
     }

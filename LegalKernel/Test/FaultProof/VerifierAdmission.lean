@@ -65,7 +65,7 @@ def tests : List TestCase :=
     , body := do
         let _ : ∀ {H : ByteArray → ByteArray}, Hash32 H →
             ∀ (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable)
-            (d : ByteArray) (es : ExtendedState) (st : SignedAction) (idx : Nat)
+            (d : ByteArray) (es : ExtendedState) (st : LedgerAction) (idx : Nat)
             (b : MultiBundle),
             StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
             CollisionFreeOn (verifierPreimages H es st b) (cutHash H) →

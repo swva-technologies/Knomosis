@@ -86,35 +86,38 @@ theorem truthState_succ {cfg : RuntimeConfig} {genesis es' : ExtendedState}
     more entry can only have kept pace if the shorter one did. -/
 @[api] theorem truthState_eq_runtimeReplay (cfg : RuntimeConfig) (genesis : ExtendedState)
     (log : List SignedAction) (k : Nat)
-    (h_accepted : (runtimeFold cfg ⟨0, genesis⟩ (log.take k)).idx = k) :
-    truthState cfg genesis log k = runtimeReplay cfg genesis (log.take k) := by
+    (h_accepted : (runtimeFold cfg ⟨0, genesis⟩ ((log.take k).map SignedAction.toLedger)).idx = k) :
+    truthState cfg genesis log k = runtimeReplay cfg genesis ((log.take k).map SignedAction.toLedger) := by
   induction k with
   | zero => rfl
   | succ k ih =>
     cases h_e : log[k]? with
     | none =>
       have h_len : log.length ≤ k := List.getElem?_eq_none_iff.mp h_e
-      have := runtimeFold_idx_le cfg ⟨0, genesis⟩ (log.take (k + 1))
-      rw [h_accepted, List.length_take] at this
+      have := runtimeFold_idx_le cfg ⟨0, genesis⟩ ((log.take (k + 1)).map SignedAction.toLedger)
+      rw [h_accepted, List.length_map, List.length_take] at this
       dsimp only at this
       omega
     | some st =>
       have h_take : log.take (k + 1) = log.take k ++ [st] := by
         rw [List.take_add_one, h_e]; rfl
-      have h_le := runtimeFold_idx_le cfg ⟨0, genesis⟩ (log.take k)
-      rw [List.length_take] at h_le
+      have h_le := runtimeFold_idx_le cfg ⟨0, genesis⟩ ((log.take k).map SignedAction.toLedger)
+      rw [List.length_map, List.length_take] at h_le
       dsimp only at h_le
-      rw [h_take, runtimeFold_append] at h_accepted
-      rw [truthState, h_e, h_take]
+      rw [h_take, List.map_append, runtimeFold_append] at h_accepted
+      simp only [List.map_cons, List.map_nil] at h_accepted
+      rw [truthState, h_e, h_take, List.map_append, List.map_cons, List.map_nil]
       dsimp only
-      cases h_s : runtimeStep cfg (runtimeFold cfg ⟨0, genesis⟩ (log.take k)).state
-          (runtimeFold cfg ⟨0, genesis⟩ (log.take k)).idx st with
+      cases h_s : runtimeStep cfg (runtimeFold cfg ⟨0, genesis⟩ ((log.take k).map SignedAction.toLedger)).state
+          (runtimeFold cfg ⟨0, genesis⟩ ((log.take k).map SignedAction.toLedger)).idx st with
       | error e =>
-        simp only [runtimeFold, h_s] at h_accepted
+        rw [runtimeFold, h_s] at h_accepted
+        dsimp only [runtimeFold] at h_accepted
         omega
       | ok es' =>
-        simp only [runtimeFold, h_s] at h_accepted
-        have h_k : (runtimeFold cfg ⟨0, genesis⟩ (log.take k)).idx = k := by omega
+        rw [runtimeFold, h_s] at h_accepted
+        dsimp only [runtimeFold] at h_accepted
+        have h_k : (runtimeFold cfg ⟨0, genesis⟩ ((log.take k).map SignedAction.toLedger)).idx = k := by omega
         rw [runtimeReplay_snoc_ok cfg genesis _ st es' h_s, ih h_k]
         unfold runtimeReplay
         rw [h_k] at h_s
@@ -141,7 +144,7 @@ theorem truthState_succ {cfg : RuntimeConfig} {genesis es' : ExtendedState}
     (h : kernelStepApply H step = some r) :
     r = truthRoot H cfg genesis log (i + 1) := by
   unfold kernelStepApply at h
-  rw [h_pre, h_idx, h_action, h_signer] at h
+  rw [h_pre, h_idx, verifierPostRootMultiWith_signed H _ h_action h_signer] at h
   rw [truthRoot, truthState_succ h_entry h_admitted]
   exact verifierPostRootMulti_sound hH _ st i step.bundle r h_wf h_bounds h_cf h
 
@@ -149,7 +152,7 @@ theorem truthState_succ {cfg : RuntimeConfig} {genesis es' : ExtendedState}
 
 /-- What a terminal step hashes beyond the action's leaf: the step's own
     pre-images and the registry opening's. -/
-def terminatePreimages (H : ByteArray → ByteArray) (es : ExtendedState) (st : SignedAction)
+def terminatePreimages (H : ByteArray → ByteArray) (es : ExtendedState) (st : LedgerAction)
     (b : MultiBundle)
     (registryValue : ByteArray) (registryProof : SmtMultiProof) : List ByteArray :=
   verifierPreimages H es st b ++
@@ -171,10 +174,9 @@ private theorem registered_of_runtimeStep_ok {cfg : RuntimeConfig} {es es' : Ext
       cfg.verify pk (signingInput st.action st.signer (expectsNonce es st.signer)
         cfg.deploymentId) st.sig = true := by
   obtain ⟨h_adm, _⟩ := (runtimeStep_ok_iff cfg es es' i st).mp h
-  obtain ⟨_, h_nonce, ⟨pk, h_pk, h_v⟩, _⟩ := h_adm.1
+  obtain ⟨_, ⟨h_nonce, pk, h_pk, _, h_v⟩, _⟩ := h_adm.1
   refine ⟨pk, h_pk, ?_⟩
-  rw [h_nonce] at h_v
-  exact h_v
+  exact h_nonce ▸ h_v
 
 /-- **An admitted entry passes the game's signature gate** once the
     registry cell and the bundle carry the state's own values. -/
@@ -301,7 +303,7 @@ theorem terminate_ok_requires_authentication
 
 /-- The registry cell is a live one, so its key is apart from every other
     live cell's. -/
-theorem registry_key_apart {es : ExtendedState} {st : SignedAction} {n : Nat}
+theorem registry_key_apart {es : ExtendedState} {st : LedgerAction} {n : Nat}
     {pk : PublicKey} (h_pk : es.registry[st.signer]? = some pk)
     (h_inj : KeyInjectiveOn H (stepCells es st n)) :
     ∀ u, getCellValue es u ≠ canonicalAbsentValue u →
@@ -364,6 +366,7 @@ private theorem terminate_challengerWon (hH : Bridge.Hash32 H) (cfg : RuntimeCon
       · exact .inr (.inr (.inl h))
       · exact .inr (.inr (.inr h))
       · exact .inl (.inl (.inl (.inr h)))) h_reg
+  change registryValue = getCellValue _ (.registry st.signer) at h_value
   -- So the signature gate agrees with the runtime's.
   have h_gate := signatureAdmissible_of_admitted h_action h_signer h_sig h_admitted h_bounds
     (h_read _ (nonce_mem_frontier _ st
@@ -490,7 +493,7 @@ theorem anchored_challenger_wins (hH : Bridge.Hash32 H) (cfg : RuntimeConfig)
   simp only [applyTransitionWith]
   rw [h_vm, if_neg (by simp [h_status]), if_neg (by simp [h_single_step]),
     if_neg (by simp [h_no_pending]),
-    if_neg (by simp [buildKernelStep, h_sig, h_committed, h_fields]),
+    if_neg (by simpa [buildKernelStep, h_sig, h_committed] using h_fields),
     if_neg (by simp [buildKernelStep, h_low']), if_neg (by
       rw [h_low]; exact fun h => h h_reg)]
   dsimp only

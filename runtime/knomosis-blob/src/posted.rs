@@ -14,8 +14,8 @@
 
 /// The bytes of a signature.
 const SIGNATURE_BYTES: usize = 65;
-/// The bytes of a registered key.
-const KEY_BYTES: usize = 33;
+/// The bytes of a key that can sign.
+const KEY_BYTES: u8 = 33;
 /// The bytes of an L1 address.
 const ADDRESS_BYTES: usize = 20;
 /// The bytes of a hash.
@@ -45,22 +45,26 @@ enum Field {
     Uint,
     /// A 256-bit amount.
     Amount,
-    /// Exactly this many bytes.
-    Bytes(usize),
+    /// A key of one of these lengths, behind a byte that says which.
+    Key(&'static [u8]),
+    /// An L1 address.
+    Address,
     /// A policy: the rest of the action, as it stands.
     Policy,
 }
 
 /// The fields of each kind, in the kernel's order.
 fn fields(kind: u64) -> Option<&'static [Field]> {
-    use Field::{Amount, Bytes, Policy, Uint};
+    use Field::{Address, Amount, Key, Policy, Uint};
     Some(match kind {
         0 => &[Uint, Uint, Uint, Amount],
         1 | 2 | 5 | 6 | 7 => &[Uint, Uint, Amount],
         3 => &[Uint],
-        4 | 12 => &[Uint, Bytes(KEY_BYTES)],
+        // The empty key switches an account's signing off.
+        4 => &[Uint, Key(&[0, KEY_BYTES])],
+        12 => &[Uint, Key(&[KEY_BYTES])],
         13 => &[Uint, Uint, Amount, Uint],
-        14 => &[Uint, Uint, Amount, Bytes(ADDRESS_BYTES)],
+        14 => &[Uint, Uint, Amount, Address],
         15 => &[Policy],
         16 => &[],
         19 => &[Uint, Amount, Amount, Uint, Amount],
@@ -133,12 +137,21 @@ impl<'a> Reader<'a> {
         (0..count).try_for_each(|_| self.uint().map(drop))
     }
 
+    /// A byte string.
+    fn any_bytes(&mut self) -> Result<&'a [u8], PostError> {
+        let payload = self.number(TAG_BYTES, 8)?;
+        let length = u64::from_le_bytes(payload.try_into().map_err(|_| PostError::Malformed)?);
+        self.take(usize::try_from(length).map_err(|_| PostError::Malformed)?)
+    }
+
     /// A byte string of exactly `n` bytes.
     fn bytes(&mut self, n: usize) -> Result<&'a [u8], PostError> {
-        if self.number(TAG_BYTES, 8)? != (n as u64).to_le_bytes() {
-            return Err(PostError::Malformed);
+        let bytes = self.any_bytes()?;
+        if bytes.len() == n {
+            Ok(bytes)
+        } else {
+            Err(PostError::Malformed)
         }
-        self.take(n)
     }
 }
 
@@ -186,7 +199,16 @@ pub fn post_signed_action(cbe: &[u8]) -> Result<Vec<u8>, PostError> {
         match *field {
             Field::Uint => push_short(&mut out, action.number(TAG_UINT, 8)?),
             Field::Amount => push_short(&mut out, action.number(TAG_AMOUNT, 32)?),
-            Field::Bytes(n) => out.extend_from_slice(action.bytes(n)?),
+            Field::Key(lengths) => {
+                let key = action.any_bytes()?;
+                let length = u8::try_from(key.len()).map_err(|_| PostError::Malformed)?;
+                if !lengths.contains(&length) {
+                    return Err(PostError::Malformed);
+                }
+                out.push(length);
+                out.extend_from_slice(key);
+            }
+            Field::Address => out.extend_from_slice(action.bytes(ADDRESS_BYTES)?),
             Field::Policy => out.extend_from_slice(action.take(action.0.len())?),
         }
     }

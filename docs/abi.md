@@ -3077,8 +3077,10 @@ this section.
     EthAddresses sharing low 64 bits collide on `signingInput`.
   * `Action.registerIdentity actor pk` encodes `pk` as a CBE
     bytestring of exactly 33 bytes, the SEC1-compressed secp256k1
-    key; admission refuses any other length here and in `replaceKey`
-    (`Authority.widthGate`).
+    key.  `replaceKey` takes a key of that length or the empty one,
+    which switches the actor's signing off: no signature is good under
+    it, and the actor then acts through the L1 inbox alone.  Admission
+    refuses any other length (`Authority.widthGate`).
 
 Constructor indices are pinned by the AR.5 regression tests
 (`LegalKernel/Test/Encoding/Action.lean` and

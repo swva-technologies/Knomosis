@@ -29,6 +29,9 @@ import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.Runtime.LogFile
 import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Bridge.RuntimePoolDrain
+import LegalKernel.Bridge.Inbox
+import LegalKernel.Runtime.QueuedAction
+import LegalKernel.Runtime.L1Deposits
 import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.CanonicalReachable
 
@@ -84,6 +87,9 @@ theorem action_roundtrip_witness : witness_type% action_roundtrip :=
 @[witness_for action_encode_injective]
 theorem action_encode_injective_witness : witness_type% action_encode_injective :=
   ⟨sampleAction, sampleAction, by decide, by decide, rfl, trivial⟩
+
+/-- The key every account signs with in the runs below. -/
+def witnessKey : PublicKey := ⟨#[1]⟩
 
 /-- A signed transfer with a 65-byte signature. -/
 def sampleSigned : SignedAction :=
@@ -325,11 +331,11 @@ theorem emptyBridgeGenesisOk : Bridge.BridgeGenesisOk [0] ExtendedState.empty :=
   ⟨fun k hk => by simp [ExtendedState.empty, Bridge.BridgeState.empty] at hk, by intro r _; rfl⟩
 
 /-- A log mixing a deposit, a transfer, a reserve swap and a withdrawal. -/
-def chainWitnessLog : List SignedAction :=
-  [ { action := .deposit 0 1 5 0, signer := 1, nonce := 0, sig := default },
-    { action := .transfer 0 1 2 3, signer := 1, nonce := 1, sig := default },
-    { action := .reserveSwap 0 4 1 1 1 3, signer := 1, nonce := 2, sig := default },
-    { action := .withdraw 0 1 2 Bridge.EthAddress.zero, signer := 1, nonce := 3, sig := default } ]
+def chainWitnessLog : List LedgerAction :=
+  [ { action := .deposit 0 1 5 0, signer := 1, origin := .signed 0 default },
+    { action := .transfer 0 1 2 3, signer := 1, origin := .signed 1 default },
+    { action := .reserveSwap 0 4 1 1 1 3, signer := 1, origin := .signed 2 default },
+    { action := .withdraw 0 1 2 Bridge.EthAddress.zero, signer := 1, origin := .signed 3 default } ]
 
 /-- The empty state run through `chainWitnessLog`. -/
 @[witness_for Bridge.chain_conserves]
@@ -371,20 +377,17 @@ def binaryPoolCfg : Runtime.RuntimeConfig :=
 def witnessGenesis : ExtendedState :=
   { base := setBalance genesisState 0 gasPoolActor 1000
   , nonces := NonceState.empty
-  , registry := ((KeyRegistry.empty.register gasPoolActor ByteArray.empty).register
-      bridgeActor ByteArray.empty).register 7 ByteArray.empty
+  , registry := ((KeyRegistry.empty.register gasPoolActor witnessKey).register
+      bridgeActor witnessKey).register 7 witnessKey
   , budgets := BudgetState.empty.credit gasPoolActor 10 }
 
 /-- Three capped pool transfers to the sequencer, and between them actor
     `7`'s attempt to transfer the pool's balance to itself. -/
-def poolWitnessLog : List SignedAction :=
-  [ { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, nonce := 0,
-      sig := default },
-    { action := .transfer 0 gasPoolActor 7 900, signer := 7, nonce := 0, sig := default },
-    { action := .transfer 0 gasPoolActor sequencerActor 50, signer := gasPoolActor, nonce := 1,
-      sig := default },
-    { action := .transfer 0 gasPoolActor sequencerActor 25, signer := gasPoolActor, nonce := 2,
-      sig := default } ]
+def poolWitnessLog : List LedgerAction :=
+  [ { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, origin := .signed 0 default },
+    { action := .transfer 0 gasPoolActor 7 900, signer := 7, origin := .signed 0 default },
+    { action := .transfer 0 gasPoolActor sequencerActor 50, signer := gasPoolActor, origin := .signed 1 default },
+    { action := .transfer 0 gasPoolActor sequencerActor 25, signer := gasPoolActor, origin := .signed 2 default } ]
 
 /-- The binary's table discharges both policy hypotheses, along the
     three logged pool transfers of `poolWitnessLog`. -/
@@ -448,24 +451,19 @@ theorem stateCellsWellFormed_of_runtimeReachable_witness :
     Runtime.runtime_trace_reachable binaryPoolCfg ⟨0, witnessGenesis⟩ poolWitnessLog, trivial⟩
 
 /-- A pool transfer submitted twice, then the pool's next two. -/
-def replayWitnessLog : List SignedAction :=
-  [ { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, nonce := 0,
-      sig := default },
-    { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, nonce := 0,
-      sig := default },
-    { action := .transfer 0 gasPoolActor sequencerActor 50, signer := gasPoolActor, nonce := 1,
-      sig := default },
-    { action := .transfer 0 gasPoolActor sequencerActor 25, signer := gasPoolActor, nonce := 2,
-      sig := default } ]
+def replayWitnessLog : List LedgerAction :=
+  [ { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, origin := .signed 0 default },
+    { action := .transfer 0 gasPoolActor sequencerActor 100, signer := gasPoolActor, origin := .signed 0 default },
+    { action := .transfer 0 gasPoolActor sequencerActor 50, signer := gasPoolActor, origin := .signed 1 default },
+    { action := .transfer 0 gasPoolActor sequencerActor 25, signer := gasPoolActor, origin := .signed 2 default } ]
 
 /-- One deposit submitted twice, the second time re-signed as a
     `depositWithFee` with the same id, then two fresh deposits. -/
-def depositReplayWitnessLog : List SignedAction :=
-  [ { action := .deposit 0 7 5 70, signer := bridgeActor, nonce := 0, sig := default },
-    { action := .depositWithFee 7 5 0 70 0, signer := bridgeActor, nonce := 1,
-      sig := default },
-    { action := .deposit 0 7 5 71, signer := bridgeActor, nonce := 1, sig := default },
-    { action := .deposit 0 7 5 72, signer := bridgeActor, nonce := 2, sig := default } ]
+def depositReplayWitnessLog : List LedgerAction :=
+  [ { action := .deposit 0 7 5 70, signer := bridgeActor, origin := .signed 0 default },
+    { action := .depositWithFee 7 5 0 70 0, signer := bridgeActor, origin := .signed 1 default },
+    { action := .deposit 0 7 5 71, signer := bridgeActor, origin := .signed 1 default },
+    { action := .deposit 0 7 5 72, signer := bridgeActor, origin := .signed 2 default } ]
 
 /-- The repeated transfer, folded from `witnessGenesis`. -/
 @[witness_for Runtime.nonce_never_reused]
@@ -477,6 +475,59 @@ theorem nonce_never_reused_witness : witness_type% Runtime.nonce_never_reused :=
 theorem deposit_never_reapplied_witness : witness_type% Runtime.deposit_never_reapplied :=
   ⟨binaryPoolCfg, ⟨0, witnessGenesis⟩, depositReplayWitnessLog, trivial⟩
 
+/-! ## DA.6a: the L1 inbox -/
+
+/-- The queue's range in a turn: 104 slots, and an entry takes ten at the
+    most. -/
+def queueLane : Lane := ⟨104, 10, by decide⟩
+
+/-- Three calls: address 11 twice, with one from address 12 between them. -/
+def inboxWitnessCalls : List InboxCall :=
+  [⟨⟨11, by decide⟩, .replaceKey 4 .empty, 0, 60⟩,
+    ⟨⟨12, by decide⟩, .withdraw 0 5 3 ⟨12, by decide⟩, 1, 60⟩,
+    ⟨⟨11, by decide⟩, .transfer 0 4 5 3, 1, 60⟩]
+
+/-- Three entries of one block. -/
+@[witness_for Lane.batch_slots_disjoint]
+theorem batch_slots_disjoint_witness : witness_type% Lane.batch_slots_disjoint :=
+  ⟨queueLane, inboxWitnessCalls.map InboxCall.entry, trivial⟩
+
+/-- A fourth entry, behind the three. -/
+@[witness_for Lane.forced_included]
+theorem forced_included_witness : witness_type% Lane.forced_included :=
+  ⟨queueLane, inboxWitnessCalls.map InboxCall.entry, ⟨2, 10, 60⟩, by decide, by decide, trivial⟩
+
+/-- The three calls. -/
+@[witness_for Inbox.queued_acts_only_as_caller]
+theorem queued_acts_only_as_caller_witness : witness_type% Inbox.queued_acts_only_as_caller :=
+  let ⟨e, he⟩ := List.exists_mem_of_ne_nil (Inbox.ofCalls queueLane inboxWitnessCalls).queue
+    (List.ne_nil_of_length_eq_add_one (show _ = 3 from rfl))
+  ⟨queueLane, inboxWitnessCalls, by decide, e, he, trivial⟩
+
+/-- Actor `7` revokes its policy through the inbox, with no budget. -/
+theorem queuedWitness_runs : ∃ es', Runtime.runtimeStep binaryPoolCfg
+    { witnessGenesis with budgets := BudgetState.empty } 0
+    ⟨.revokeLocalPolicy, 7, .queued⟩ = .ok es' := ⟨_, rfl⟩
+
+/-- Actor `7`, whose nonce a thief has moved. -/
+@[witness_for Runtime.queued_ignores_nonce]
+theorem queued_ignores_nonce_witness : witness_type% Runtime.queued_ignores_nonce :=
+  ⟨binaryPoolCfg, witnessGenesis, 0, .revokeLocalPolicy, 7,
+    (advanceNonce witnessGenesis 7).nonces, trivial⟩
+
+/-- Actor `7`, who has no budget at all. -/
+@[witness_for Runtime.queued_needs_no_budget]
+theorem queued_needs_no_budget_witness : witness_type% Runtime.queued_needs_no_budget :=
+  let ⟨es', h⟩ := queuedWitness_runs
+  ⟨binaryPoolCfg, _, es', 0, .revokeLocalPolicy, 7, h, trivial⟩
+
+/-- Actor `7`, whose key is switched off. -/
+@[witness_for Runtime.disabled_key_never_signs]
+theorem disabled_key_never_signs_witness : witness_type% Runtime.disabled_key_never_signs :=
+  ⟨binaryPoolCfg, { witnessGenesis with registry := KeyRegistry.empty.register 7 .empty }, 0,
+    { action := .revokeLocalPolicy, signer := 7, nonce := 0, sig := default }, .empty,
+    by decide, rfl, trivial⟩
+
 /-! ## C-3: the trace-length bound on the nonce head -/
 
 /-- A verifier that accepts every signature. -/
@@ -486,12 +537,66 @@ abbrev acceptAll : PublicKey → ByteArray → Signature → Bool := fun _ _ _ =
     actions. -/
 def nonceWitnessGenesis : ExtendedState :=
   { ExtendedState.empty with
-    registry := KeyRegistry.empty.register 7 ByteArray.empty
+    registry := KeyRegistry.empty.register 7 witnessKey
     budgets := BudgetState.empty.credit 7 10 }
 
+/-! ## AD: deposits from L1
+
+One deposit of ETH, one that also buys budget, and one of BOLD, credited to
+actor `7` out of order behind an action it queued. -/
+
+/-- What the bridge recorded. -/
+def l1WitnessRecord : List Runtime.L1Deposit :=
+  [⟨7, 0, 500, 0, 0⟩, ⟨7, 0, 100, 5000000000, 1000000000⟩, ⟨7, 1, 300, 0, 0⟩]
+
+/-- The bridge could take them. -/
+theorem l1WitnessRecord_accepted : Runtime.BridgeAccepts bridgedResources l1WitnessRecord where
+  bridged := by decide
+  ids := by decide
+  fee := by decide
+  bounded r := by
+    simp only [Runtime.depositedOnL1, l1WitnessRecord, List.map_cons, List.map_nil,
+      List.sum_cons, List.sum_nil, Runtime.L1Deposit.entry, DepositRecord.amountAt]
+    repeat' split
+    all_goals decide
+
+/-- Actor `7` has a key and a budget, and nobody has any money. -/
+theorem l1Witness_deployment : Runtime.DepositsFromL1 binaryPoolCfg
+    (binaryTable (some witnessGasCfg) none) bridgedResources nonceWitnessGenesis :=
+  Runtime.depositsFromL1_binaryTable (some witnessGasCfg) none rfl
+    ⟨fun k hk => by simp [nonceWitnessGenesis, ExtendedState.empty, BridgeState.empty] at hk,
+      by intro r _; rfl⟩ rfl rfl rfl
+
+/-- The entries. -/
+def l1WitnessList : List (Nat × Runtime.ListEntry) :=
+  [(0, .queued 7 .revokeLocalPolicy), (1, .deposit 1), (2, .deposit 0), (3, .deposit 2)]
+
+/-- None of them speaks for the bridge. -/
+theorem l1WitnessList_callers : Runtime.QueuedByCallers l1WitnessList := by
+  intro idx account action h
+  simp only [l1WitnessList, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false,
+    Runtime.ListEntry.queued.injEq, reduceCtorEq, and_false] at h
+  obtain ⟨_, rfl, _⟩ := h
+  decide
+
+/-- The books after the list hold deposit 1. -/
+@[witness_for Runtime.only_recorded_deposits_credited]
+theorem only_recorded_deposits_credited_witness :
+    witness_type% Runtime.only_recorded_deposits_credited :=
+  ⟨binaryPoolCfg, _, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
+    l1WitnessRecord_accepted, l1WitnessList_callers, 1, ⟨0, 5000000100⟩, rfl, trivial⟩
+
+/-- The deposit that buys budget, first of the three. -/
+@[witness_for Runtime.deposit_always_applies]
+theorem deposit_always_applies_witness : witness_type% Runtime.deposit_always_applies :=
+  ⟨binaryPoolCfg, _, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
+    l1WitnessRecord_accepted, l1WitnessList_callers, by decide,
+    l1WitnessList.take 1, l1WitnessList.drop 2, 1, 1, ⟨7, 0, 100, 5000000000, 1000000000⟩,
+    rfl, rfl, by decide +kernel, trivial⟩
+
 /-- Actor `7` freezing resource `0` at nonce `n`. -/
-def freezeAt (n : Nat) : SignedAction :=
-  { action := .freezeResource 0, signer := 7, nonce := n, sig := default }
+def freezeAt (n : Nat) : LedgerAction :=
+  { action := .freezeResource 0, signer := 7, origin := .signed n default }
 
 /-- The first step is admissible. -/
 theorem nonceWitness_adm0 :

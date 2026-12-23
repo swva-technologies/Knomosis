@@ -89,7 +89,7 @@ def loopFoldReplayAgree : TestCase := {
           policy := policy, prevHash := zeroHash, logIndex := 0
         , logPath := System.FilePath.mk tmp, deploymentId := testDeploymentId }
       let (rs, sent) ← runLoop rs0 mks
-      let folded := runtimeFold cfg ⟨0, genesis⟩ sent
+      let folded := runtimeFold cfg ⟨0, genesis⟩ (sent.map SignedAction.toLedger)
       assertEq (hashEncodable rs.state).toList (hashEncodable folded.state).toList
         s!"{label}: runtimeReplay = IO loop"
       assertEq rs.logIndex folded.idx s!"{label}: fold index = log length"
@@ -154,8 +154,7 @@ def exportsMatchRuntime : TestCase := {
           assertEq post.toList bundle.expectedPostCommit.toList
             s!"{label}: bundle {idx} names the runtime's next root"
           assertEq (some post.toList)
-            ((FaultProof.verifierPostRootMulti root entry.signedAction.action
-                entry.signedAction.signer idx
+            ((FaultProof.verifierPostRootMulti root entry.signedAction idx
                 { cells := bundle.openedCells, proof := bundle.wire }).map (·.toList))
             s!"{label}: bundle {idx} verifies against the exported pre-root"
         | _, _ => pure ()
@@ -196,7 +195,7 @@ def rejectionKinds : TestCase := {
     | .error e => throw <| IO.userError s!"expected budgetRejected, got {repr e}"
     | .ok _ => throw <| IO.userError "BUG: an unpaid action was admitted"
     -- A wrong nonce fails base admissibility.
-    let stale := { st with nonce := st.nonce + 7 }
+    let stale : SignedAction := { st with nonce := st.nonce + 7 }
     match runtimeStep cfg es0 0 stale with
     | .error .notAdmissible => pure ()
     | .error e => throw <| IO.userError s!"expected notAdmissible, got {repr e}"
@@ -245,37 +244,37 @@ def faultProofOnlyExcludesBulk : TestCase := {
 def apiPins : TestCase := {
   name := "RX.1/RX.2: API stability"
   body := do
-    let _ : RuntimeConfig → ExtendedState → Nat → SignedAction →
+    let _ : RuntimeConfig → ExtendedState → Nat → LedgerAction →
         Except ProcessError ExtendedState := @runtimeStep
-    let _ : RuntimeConfig → ReplayPoint → List SignedAction → ReplayPoint := @runtimeFold
-    let _ : RuntimeConfig → ExtendedState → List SignedAction → ExtendedState :=
+    let _ : RuntimeConfig → ReplayPoint → List LedgerAction → ReplayPoint := @runtimeFold
+    let _ : RuntimeConfig → ExtendedState → List LedgerAction → ExtendedState :=
       @runtimeReplay
-    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
         runtimeStep cfg es idx st = .ok es' ↔
           ∃ h : Bridge.BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
                   es st,
             Bridge.apply_bridge_admissible_with_budget cfg.verify cfg.policy
               cfg.deploymentId es st idx h =
               some es' := @runtimeStep_ok_iff
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l₁ l₂ : List SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l₁ l₂ : List LedgerAction),
         runtimeFold cfg p (l₁ ++ l₂) = runtimeFold cfg (runtimeFold cfg p l₁) l₂ :=
       @runtimeFold_append
-    let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (l₁ l₂ : List SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (l₁ l₂ : List LedgerAction),
         runtimeReplay cfg genesis (l₁ ++ l₂) =
           (runtimeFold cfg (runtimeFold cfg ⟨0, genesis⟩ l₁) l₂).state :=
       @runtimeReplay_append
-    let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (log : List SignedAction)
-        (st : SignedAction) (es' : ExtendedState),
+    let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (log : List LedgerAction)
+        (st : LedgerAction) (es' : ExtendedState),
         runtimeStep cfg (runtimeReplay cfg genesis log)
           (runtimeFold cfg ⟨0, genesis⟩ log).idx st = .ok es' →
         runtimeReplay cfg genesis (log ++ [st]) = es' := @runtimeReplay_snoc_ok
-    let _ : RuntimeConfig → ReplayPoint → List SignedAction → List SignedAction :=
+    let _ : RuntimeConfig → ReplayPoint → List LedgerAction → List LedgerAction :=
       @runtimeFoldLogged
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l : List SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l : List LedgerAction),
         (runtimeFold cfg p l).idx = p.idx + (runtimeFoldLogged cfg p l).length :=
       @runtimeFold_idx_eq
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l : List SignedAction)
-        (st : SignedAction), st ∈ runtimeFoldLogged cfg p l →
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (l : List LedgerAction)
+        (st : LedgerAction), st ∈ runtimeFoldLogged cfg p l →
         ∃ (es : ExtendedState) (idx : Nat) (es' : ExtendedState),
           runtimeStep cfg es idx st = .ok es' := @runtimeFoldLogged_accepted
     let _ : ∀ (cfg : RuntimeConfig) (genesis : ExtendedState) (cs' : CommittedState)

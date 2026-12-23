@@ -19,7 +19,7 @@ import LegalKernel.Test.Runtime.LoopHappyPath
   `(signer, nonce)` pairs are distinct.
 * A deposit re-signed at a later nonce with the same deposit id is
   rejected; a fresh id is credited (the control).
-* `SignedAction.depositId?` reads both deposit kinds and nothing else.
+* `LedgerAction.depositId?` reads both deposit kinds and nothing else.
 * API pins with full type ascriptions.
 -/
 
@@ -54,7 +54,7 @@ def transferReplay : TestCase := {
     let st := mkSignedAction (.transfer 1 10 20 5) 10 es0
     let log := runtimeFoldLogged cfg ⟨0, es0⟩ [st, st]
     assertEq (1 : Nat) log.length "one copy logged"
-    assert (decide ((log.map fun s => (s.signer, s.nonce)).Nodup)) "logged pairs distinct"
+    assert (decide ((log.filterMap LedgerAction.usedNonce?).Nodup)) "logged pairs distinct"
     let st' := signedAt (.transfer 1 10 20 5) 10 1
     let log' := runtimeFoldLogged cfg ⟨0, es0⟩ [st, st']
     assertEq (2 : Nat) log'.length "control: the next nonce is logged"
@@ -70,7 +70,7 @@ def depositReplay : TestCase := {
     let d3 := signedAt (.deposit 1 20 5 8) bridgeActor 1
     let log := runtimeFoldLogged cfg ⟨0, esBridge⟩ [d1, d2, d3]
     assertEq (2 : Nat) log.length "the re-signed deposit is rejected, the fresh one logged"
-    assertEq [7, 8] (log.filterMap SignedAction.depositId?) "logged deposit ids"
+    assertEq [7, 8] (log.filterMap LedgerAction.depositId?) "logged deposit ids"
     let q := runtimeFold cfg ⟨0, esBridge⟩ [d1, d2, d3]
     assertEq (2 : Nat) q.idx "two log indices consumed"
     assertEq (55 : Amount) (getBalance q.state.base 1 20) "only the fresh deposit credited actor 20 (50 + 5)"
@@ -78,32 +78,34 @@ def depositReplay : TestCase := {
 
 /-- `depositId?` reads both deposit kinds and nothing else. -/
 def depositIdReader : TestCase := {
-  name := "CB.5: SignedAction.depositId?"
+  name := "CB.5: LedgerAction.depositId?"
   body := do
-    assertEq (some 7) (signedAt (.deposit 1 10 5 7) bridgeActor 0).depositId? "deposit"
-    assertEq (some 9) (signedAt (.depositWithFee 1 5 1 9 0) bridgeActor 0).depositId?
-      "depositWithFee"
-    assertEq none (signedAt (.transfer 1 10 20 5) 10 0).depositId? "transfer"
+    let read (action : Action) := LedgerAction.depositId? ⟨action, bridgeActor, .queued⟩
+    assertEq (some 7) (read (.deposit 1 10 5 7)) "deposit"
+    assertEq (some 9) (read (.depositWithFee 1 5 1 9 0)) "depositWithFee"
+    assertEq none (read (.transfer 1 10 20 5)) "transfer"
 }
 
 /-- Term-level API pins. -/
 def apiPins : TestCase := {
   name := "CB.5: API stability"
   body := do
-    let _ : SignedAction → Option DepositId := @SignedAction.depositId?
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction),
-        ((runtimeFoldLogged cfg p log).map fun st => (st.signer, st.nonce)).Nodup :=
+    let _ : LedgerAction → Option DepositId := @LedgerAction.depositId?
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction),
+        ((runtimeFoldLogged cfg p log).filterMap LedgerAction.usedNonce?).Nodup :=
       @nonce_never_reused
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction),
-        ((runtimeFoldLogged cfg p log).filterMap SignedAction.depositId?).Nodup ∧
-          ∀ d ∈ (runtimeFoldLogged cfg p log).filterMap SignedAction.depositId?,
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction),
+        ((runtimeFoldLogged cfg p log).filterMap LedgerAction.depositId?).Nodup ∧
+          ∀ d ∈ (runtimeFoldLogged cfg p log).filterMap LedgerAction.depositId?,
             p.state.bridge.consumed.contains d = false :=
       @deposit_never_reapplied
     let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
-        {d : ByteArray} {es : ExtendedState} {st : SignedAction} {idx : Nat}
+        {d : ByteArray} {es : ExtendedState} {st : LedgerAction} {idx : Nat}
         (h : Bridge.BridgeAdmissibleWith verify P d es st) (a : ActorId),
         expectsNonce (Bridge.apply_bridge_admissible_with verify P d es st idx h) a =
-          if st.signer = a then expectsNonce es a + 1 else expectsNonce es a :=
+          match st.origin with
+          | .signed .. => if st.signer = a then expectsNonce es a + 1 else expectsNonce es a
+          | .queued => expectsNonce es a :=
       @expectsNonce_apply_bridge
     pure ()
 }

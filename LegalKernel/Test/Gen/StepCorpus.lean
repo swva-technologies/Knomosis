@@ -289,7 +289,7 @@ def attempts (c : GenCase) : Gen (List Attempt) := do
           (b'.cells.map fun (t, v) => openedAt hashBytes t v)).getD root
       else root
     pure (some { shape := m, preRoot := root', fields, bundle := b'
-                 verdict := verifierPostRootMulti root' c.st.action c.st.signer c.idx b' })
+                 verdict := verifierPostRootMulti root' c.st c.idx b' })
 
 /-- A proof as the consumer's `SmtMultiVerifier.Proof`. -/
 def proofAbi (p : SmtMultiProof) : Abi :=
@@ -316,7 +316,7 @@ def attemptAbi (a : Attempt) : Abi :=
 def admitted (c : GenCase) : Bool :=
   verifierAdmissible (fun _ _ _ => true) c.table genDeploymentId
     (bundleValueAt (stepMultiBundle c.es c.st))
-    { c.st with nonce := expectsNonce c.es c.st.signer } c.idx
+    (SignedAction.toLedger { c.st with nonce := expectsNonce c.es c.st.signer }) c.idx
 
 /-- A case as the consumer's `StepCase`, in hex. -/
 def caseLine (c : GenCase) (as : List Attempt) : String :=

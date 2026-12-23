@@ -43,7 +43,7 @@ open LegalKernel.Runtime
     step's own position in the log, which the bridge leg records on a
     withdrawal. -/
 def recomputeCommitment
-    (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) : StateCommit :=
+    (es : ExtendedState) (st : LedgerAction) (l2LogIndex : Nat) : StateCommit :=
   commitExtendedState (stepFunction es st l2LogIndex)
 
 end FaultProof

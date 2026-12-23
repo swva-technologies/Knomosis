@@ -47,14 +47,14 @@ open LegalKernel.Bridge
 
 /-- An accepted step passed the width gate. -/
 @[api] theorem widthGate_of_runtimeStep_ok (cfg : RuntimeConfig) (es es' : ExtendedState)
-    (idx : Nat) (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
+    (idx : Nat) (st : LedgerAction) (hok : runtimeStep cfg es idx st = .ok es') :
     widthGate st.action es = true := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).mp hok
   exact (apply_bridge_admissible_with_budget_eq_some_iff.mp happ).1
 
 /-- An accepted action's fields fit the encodings that carry them. -/
 theorem fieldsBounded_of_runtimeStep_ok {cfg : RuntimeConfig} {es es' : ExtendedState}
-    {idx : Nat} {st : SignedAction} (hok : runtimeStep cfg es idx st = .ok es') :
+    {idx : Nat} {st : LedgerAction} (hok : runtimeStep cfg es idx st = .ok es') :
     Encoding.Action.fieldsBounded st.action := by
   have h := widthGate_of_runtimeStep_ok cfg es es' idx st hok
   simp only [widthGate, widthGateAt, Bool.and_eq_true, decide_eq_true_eq] at h
@@ -62,7 +62,7 @@ theorem fieldsBounded_of_runtimeStep_ok {cfg : RuntimeConfig} {es es' : Extended
 
 /-- An action the width gate refuses never produces a state. -/
 @[api] theorem runtimeStep_refused_of_width (cfg : RuntimeConfig) (es : ExtendedState)
-    (idx : Nat) (st : SignedAction)
+    (idx : Nat) (st : LedgerAction)
     (hcross : widthGate st.action es = false) :
     ∃ e, runtimeStep cfg es idx st = .error e := by
   cases hstep : runtimeStep cfg es idx st with
@@ -76,7 +76,7 @@ theorem fieldsBounded_of_runtimeStep_ok {cfg : RuntimeConfig} {es es' : Extended
     push a field past its head leaves the replay exactly where it was:
     same state, same log index, and nothing logged. -/
 @[api] theorem runtimeFold_skips_crossing (cfg : RuntimeConfig) (p : ReplayPoint)
-    (st : SignedAction) (rest : List SignedAction)
+    (st : LedgerAction) (rest : List LedgerAction)
     (hcross : widthGate st.action p.state = false) :
     runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
       runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest := by
@@ -89,13 +89,14 @@ theorem fieldsBounded_of_runtimeStep_ok {cfg : RuntimeConfig} {es es' : Extended
     `MAX_SIGNED_ACTION_BYTES` cannot have passed the width gate, so a
     stream that holds it reaches the state it reaches without it. -/
 @[api] theorem runtimeFold_skips_oversized (cfg : RuntimeConfig) (p : ReplayPoint)
-    (st : SignedAction) (rest : List SignedAction)
+    (st : SignedAction) (rest : List LedgerAction)
     (hsig : st.sig.size = wireSignatureSize)
     (hsize : Encoding.MAX_SIGNED_ACTION_BYTES
       < (Encoding.Encodable.encode (T := SignedAction) st).length) :
     runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
       runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest := by
   refine runtimeFold_skips_crossing cfg p st rest ?_
+  show widthGate st.action p.state = false
   cases hgate : widthGate st.action p.state with
   | false => rfl
   | true =>
@@ -113,7 +114,7 @@ def BudgetsFit (b : BudgetState) : Prop :=
     (`budget_changes_only_by_grant_or_charge`), and the width gate
     checked that the credited one still fits. -/
 @[api] theorem runtimeStep_budgetsFit (cfg : RuntimeConfig) (es es' : ExtendedState)
-    (idx : Nat) (st : SignedAction) (hfit : BudgetsFit es.budgets)
+    (idx : Nat) (st : LedgerAction) (hfit : BudgetsFit es.budgets)
     (hok : runtimeStep cfg es idx st = .ok es') :
     BudgetsFit es'.budgets := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).mp hok
@@ -138,7 +139,7 @@ def BudgetsFit (b : BudgetState) : Prop :=
 
 /-- **An accepted step keeps the withdrawal counter under its head.** -/
 @[api] theorem runtimeStep_nextWdId_fits (cfg : RuntimeConfig) (es es' : ExtendedState)
-    (idx : Nat) (st : SignedAction) (hfit : es.bridge.nextWdId < 256 ^ 8)
+    (idx : Nat) (st : LedgerAction) (hfit : es.bridge.nextWdId < 256 ^ 8)
     (hok : runtimeStep cfg es idx st = .ok es') :
     es'.bridge.nextWdId < 256 ^ 8 := by
   have hgate := widthGate_of_runtimeStep_ok cfg es es' idx st hok

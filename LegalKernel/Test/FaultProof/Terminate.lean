@@ -203,7 +203,7 @@ def coreTests : List TestCase :=
             for t in multiFrontierOf hashBytes a 7 base.bridge.nextWdId do
               assertEq (expected := some (getCellValue post t).toList)
                 (actual := (postCellValue (bundleValueAt b)
-                  a 7 0 base.bridge.nextWdId plan t).map ByteArray.toList)
+                  (sign a) 0 base.bridge.nextWdId plan t).map ByteArray.toList)
                 s!"{name}: the derivation must reach the post-state at {repr t}"
     }
   , { name := "the honest merged fold lands on the published post-root"
@@ -237,30 +237,30 @@ def coreTests : List TestCase :=
   , { name := "API stability: soundness, completeness and refusal"
     , body := do
         let _sound : ∀ {H : ByteArray → ByteArray}, Hash32 H →
-            ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat) (b : MultiBundle)
+            ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat) (b : MultiBundle)
               (r : StateCommit),
             StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
             CollisionFreeOn (verifierPreimages H es st b) (cutHash H) →
-            verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer idx b
+            verifierPostRootMultiWith H (commitExtendedStateWith H es) st idx b
               = some r →
             r = commitExtendedStateWith H (stepFunction es st idx) :=
           @verifierPostRootMulti_sound
         let _complete : ∀ {H : ByteArray → ByteArray}, Hash32 H →
-            ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat),
+            ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat),
             FaultProofAdjudicable st.action = true →
             StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
             Encoding.Action.fieldsBounded st.action →
             CollisionFreeOn ((stepCells es st es.bridge.nextWdId).map cellKeyPreimage) H →
-            verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer idx
+            verifierPostRootMultiWith H (commitExtendedStateWith H es) st idx
                 (stepMultiBundleWith H es st)
               = some (commitExtendedStateWith H (stepFunction es st idx)) :=
           @verifierPostRootMulti_complete
         let _refuses : ∀ {H : ByteArray → ByteArray}, Hash32 H →
-            ∀ (es : ExtendedState) (st : SignedAction) (idx : Nat) (b : MultiBundle),
+            ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat) (b : MultiBundle),
             StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
             Encoding.Action.fieldsBounded st.action →
             CollisionFreeOn (verifierPreimages H es st b) (cutHash H) →
-            (verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer idx b
+            (verifierPostRootMultiWith H (commitExtendedStateWith H es) st idx b
                 = none ↔
               FaultProofAdjudicable st.action = false ∨
                 bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer b = false) :=
@@ -308,7 +308,7 @@ def multiTests : List TestCase :=
           let flipped : MultiBundle := { honest with cells := honest.cells.reverse }
           assertEq
             (expected := (stepMultiPostRoot base st 0).map ByteArray.toList)
-            (actual := (verifierPostRootMulti (commitExtendedState base) a st.signer 0
+            (actual := (verifierPostRootMulti (commitExtendedState base) st 0
                           flipped).map ByteArray.toList)
             s!"{name}: reversing the bundle changed the root"
     }
@@ -326,7 +326,7 @@ def multiTests : List TestCase :=
                          | []            => []
                          | (t, v) :: rest => (t, v ++ ByteArray.mk #[0xFF]) :: rest }
           assertEq (expected := true)
-            (actual := (verifierPostRootMulti (commitExtendedState base) a st.signer 0
+            (actual := (verifierPostRootMulti (commitExtendedState base) st 0
                           forged).isNone)
             s!"{name}: a forged pre-value was accepted"
     }
@@ -343,7 +343,7 @@ def multiTests : List TestCase :=
             { honest with
                 proof := { honest.proof with siblings := honest.proof.siblings.pop } }
           assertEq (expected := true)
-            (actual := (verifierPostRootMulti (commitExtendedState base) a st.signer 0
+            (actual := (verifierPostRootMulti (commitExtendedState base) st 0
                           short).isNone)
             s!"{name}: a short wire was accepted"
     }
@@ -364,7 +364,7 @@ def multiTests : List TestCase :=
               { honest with
                   proof := { honest.proof with gapMask := setMaskBit honest.proof.gapMask g } }
             assertEq (expected := true)
-              (actual := (verifierPostRootMulti (commitExtendedState base) a st.signer 0
+              (actual := (verifierPostRootMulti (commitExtendedState base) st 0
                             tampered).isNone)
               s!"{name}: a set padding bit was accepted"
     }
@@ -399,11 +399,11 @@ def multiTests : List TestCase :=
         let b : MultiBundle := { cells := [], proof := zeroGapWire }
         assertEq (expected := true)
           (actual := (verifierPostRootMulti (ByteArray.mk #[]) 
-                        (.distributeOthers 1 7 30) 7 0 b).isNone)
+                        (sign (.distributeOthers 1 7 30)) 0 b).isNone)
           "distributeOthers is refused"
         assertEq (expected := true)
           (actual := (verifierPostRootMulti (ByteArray.mk #[])
-                        (.proportionalDilute 1 7 30) 7 0 b).isNone)
+                        (sign (.proportionalDilute 1 7 30)) 0 b).isNone)
           "proportionalDilute is refused"
     }
   , { name := "a bundle whose cells are not the step's is refused"
@@ -413,7 +413,7 @@ def multiTests : List TestCase :=
         let b : MultiBundle := { cells := [(.nonce 7, natCellValue 3)], proof := zeroGapWire }
         assertEq (expected := true)
           (actual := (verifierPostRootMulti (ByteArray.mk #[])
-                        (.transfer 1 7 8 30) 7 0 b).isNone)
+                        (sign (.transfer 1 7 8 30)) 0 b).isNone)
           "a bundle missing the balance and policy cells is refused"
     }
   ]
@@ -427,14 +427,14 @@ post-state's.  An action the log cannot carry needs no hypothesis: the
 width gate makes it a no-op. -/
 
 /-- Accepted, at a root that is not the post-state's. -/
-def steered (H : ByteArray → ByteArray) (es : ExtendedState) (st : SignedAction)
+def steered (H : ByteArray → ByteArray) (es : ExtendedState) (st : LedgerAction)
     (b : MultiBundle) : Bool :=
-  match verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer 0 b with
+  match verifierPostRootMultiWith H (commitExtendedStateWith H es) st 0 b with
   | some r => r != commitExtendedStateWith H (stepFunction es st 0)
   | none   => false
 
 /-- The honest bundle of `es` with cell `t`'s value replaced. -/
-def claiming (H : ByteArray → ByteArray) (es : ExtendedState) (st : SignedAction) (t : CellTag)
+def claiming (H : ByteArray → ByteArray) (es : ExtendedState) (st : LedgerAction) (t : CellTag)
     (v : ByteArray) : MultiBundle :=
   let b := stepMultiBundleWith H es st
   { b with cells := b.cells.map fun c => if c.1 == t then (t, v) else c }
@@ -472,7 +472,7 @@ def necessityTests : List TestCase :=
         let b := claiming hashBytes es st (.bridgeConsumed wideId)
           (getCellValue es (.bridgeConsumed narrowId))
         assertEq (expected := some (commitExtendedState es))
-          (actual := verifierPostRootMulti (commitExtendedState es) st.action st.signer 0 b)
+          (actual := verifierPostRootMulti (commitExtendedState es) st 0 b)
           "the aliased record opens, and the step is a no-op"
         assert (!steered hashBytes es st b) "so is the published one"
     }

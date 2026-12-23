@@ -92,7 +92,7 @@ theorem signer_mem_writeCells (a : Action) (signer : ActorId) :
     states that hold the same there admit the same actions and pass the
     same budget gates. -/
 theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState} {st : SignedAction}
+    {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState} {st : LedgerAction}
     {idx : Nat} (h_adj : FaultProofAdjudicable st.action = true)
     (h : ∀ t ∈ admissionCells st.action st.signer, cellDatum es t = cellDatum es' t) :
     (BridgeAdmissibleWith verify P d es st ↔ BridgeAdmissibleWith verify P d es' st) ∧
@@ -121,8 +121,10 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
   have disabled (hm : CellTag.bridgeAmmDisabled ∈ st.action.readCells st.signer) :
       es.bridge.ammDisabled = es'.bridge.ammDisabled := CellDatum.flag.inj (read hm)
   refine ⟨?_, ?_⟩
-  · unfold BridgeAdmissibleWith AdmissibleWith localPolicyPermits
-    rw [h_nonce, h_key, h_policy, pre_congr h_adj fun r x hx => CellDatum.amount.inj (written hx)]
+  · have h_auth : Authentic verify d es st ↔ Authentic verify d es' st := by
+      unfold Authentic; rw [h_nonce, h_key]
+    unfold BridgeAdmissibleWith AdmissibleWith localPolicyPermits
+    rw [h_auth, h_policy, pre_congr h_adj fun r x hx => CellDatum.amount.inj (written hx)]
     refine and_congr Iff.rfl (and_congr ?_ (and_congr ?_ (and_congr ?_ (and_congr Iff.rfl
       (and_congr ?_ (and_congr ?_ Iff.rfl))))))
     · exact forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun _ => forall_congr'
@@ -161,8 +163,8 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
         unfold delegatedTopUpConsentBool
         rw [policy (by simp [h_act, Action.readCells])]
       · rfl
-    have h_pays : (nextBudgets es.actionCost st.action st.signer es.budgets).isSome
-        = (nextBudgets es'.actionCost st.action st.signer es'.budgets).isSome := by
+    have h_pays : (nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets).isSome
+        = (nextBudgets (st.cost es'.actionCost) st.action st.signer es'.budgets).isSome := by
       rw [Bool.eq_iff_iff, Option.isSome_iff_ne_none, Option.isSome_iff_ne_none, ne_eq, ne_eq,
         nextBudgets_eq_none_iff, nextBudgets_eq_none_iff, h_cost,
         budget (signer_mem_writeCells _ _).2]
@@ -177,7 +179,7 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
     alone?**  The runtime's own rule, evaluated on the opened cells; a
     missing cell admits nothing. -/
 def verifierAdmissible (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable)
-    (d : ByteArray) (read : CellValueReader) (st : SignedAction) (l2LogIndex : Nat) : Bool :=
+    (d : ByteArray) (read : CellValueReader) (st : LedgerAction) (l2LogIndex : Nat) : Bool :=
   match openedState read (admissionCells st.action st.signer) with
   | none    => false
   | some es => FaultProofAdjudicable st.action &&
@@ -187,7 +189,7 @@ def verifierAdmissible (verify : PublicKey → ByteArray → Signature → Bool)
     admission** at that state. -/
 theorem verifierAdmissible_of_reads
     (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable) (d : ByteArray)
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) (read : CellValueReader)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat) (read : CellValueReader)
     (h_adj : FaultProofAdjudicable st.action = true) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_read : ∀ t ∈ admissionCells st.action st.signer, read t = some (getCellValue es t)) :
     verifierAdmissible verify T d read st idx
@@ -201,7 +203,7 @@ theorem verifierAdmissible_of_reads
   simp [Bool.decide_and]
 
 /-- An action the width gate refuses is admitted on neither side. -/
-private theorem stepGatesAdmit_of_unbounded {st : SignedAction} (es : ExtendedState)
+private theorem stepGatesAdmit_of_unbounded {st : LedgerAction} (es : ExtendedState)
     (idx : Nat) (h : ¬ Action.fieldsBounded st.action) : stepGatesAdmit es st idx = false := by
   simp [stepGatesAdmit, widthGate, widthGateAt, h]
 
@@ -215,7 +217,7 @@ private theorem stepGatesAdmit_of_unbounded {st : SignedAction} (es : ExtendedSt
 @[headline "AD" "The verifier admits what the runtime admits"]
 theorem verifierAdmissible_iff {H : ByteArray → ByteArray} (hH : Hash32 H)
     (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable) (d : ByteArray)
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) (b : MultiBundle)
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat) (b : MultiBundle)
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H))
     (h_adj : FaultProofAdjudicable st.action = true)

@@ -131,7 +131,7 @@ each number in as few bytes as it needs
 | Signature | The 65 bytes, as they are |
 | Flags, highest price per slot, last turn (from SQ.8a on) | 1 byte ("relay only" is bit 0, the rest must be 0), then two short numbers |
 | Kind | 1 byte, the frozen `Action` index |
-| The action's fields | Accounts, resources, counts and amounts as short numbers; a key as 33 bytes; an L1 address as 20 bytes; a policy in the CBE encoding the ledger stores |
+| The action's fields | Accounts, resources, counts and amounts as short numbers; a key as one byte for its length, 33 or 0, then its bytes; an L1 address as 20 bytes; a policy in the CBE encoding the ledger stores |
 | Chain, deployment, nonce | Not written |
 
 A **short number** is one byte that says how many bytes follow, then those
@@ -166,7 +166,7 @@ turn number of 3 bytes each.  A test pins the second column.
 | `transfer` | 161 | 89 | 98 | 1 |
 | `withdraw` | 181 | 105 | 114 | 1 |
 | `reserveSwap` | 203 | 97 | 106 | 1 |
-| `replaceKey` | 152 | 107 | 116 | 1 |
+| `replaceKey` | 152 | 108 | 117 | 1 |
 | `topUpActionBudget` | 119 | 78 | 87 | 1 |
 | `revokeLocalPolicy` | 101 | 70 | 79 | 1 |
 | `declareLocalPolicy`, policy of P bytes | 101 + P | 70 + P | 79 + P | 1 up to P = 44 |

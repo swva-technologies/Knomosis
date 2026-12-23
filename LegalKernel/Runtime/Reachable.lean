@@ -22,7 +22,7 @@ Genesis Plan §4.7 to §4.9 (certified execution, reachability) and §8.7
 * **KR.3.**  `runtimeStep_base_eq_apply_certified`: the kernel state a
   successful `runtimeStep` produces is `apply_certified` of the
   certificate its admissibility proof carries
-  (`Authority.SignedAction.certify`, KR.1).  So the TCB's
+  (`Authority.LedgerAction.certify`, KR.1).  So the TCB's
   `apply_certified_eq_step_impl` and `impl_refines_spec` speak about
   the binary's own state function.
 * **KR.4.**  `RuntimeReachable cfg p q`: zero or more successful
@@ -57,7 +57,7 @@ open LegalKernel.FaultProof
     (`apply_bridge_admissible_with_budget_eq`), and an accepted step
     was not refused. -/
 @[api] theorem runtimeStep_ok_eq (cfg : RuntimeConfig) (es es' : ExtendedState)
-    (idx : Nat) (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
+    (idx : Nat) (st : LedgerAction) (hok : runtimeStep cfg es idx st = .ok es') :
     es' = stepFunction es st idx := by
   obtain ⟨_, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   rw [apply_bridge_admissible_with_budget_eq] at happ
@@ -74,7 +74,7 @@ open LegalKernel.FaultProof
     admitted in.  Strategy: induction on the submissions; an accepted
     one is a `stepFunction` step and a rejected one is not logged. -/
 @[api] theorem stepReplay_runtimeFoldLogged (cfg : RuntimeConfig) (p : ReplayPoint)
-    (l : List SignedAction) :
+    (l : List LedgerAction) :
     stepReplay p.state p.idx (runtimeFoldLogged cfg p l) = (runtimeFold cfg p l).state := by
   induction l generalizing p with
   | nil => rfl
@@ -96,12 +96,12 @@ open LegalKernel.FaultProof
     (`apply_bridge_admissible_with_base`), and that is
     `apply_certified` by the TCB's `apply_certified_eq_step_impl`. -/
 @[api] theorem runtimeStep_base_eq_apply_certified (cfg : RuntimeConfig)
-    (es es' : ExtendedState) (idx : Nat) (st : SignedAction)
+    (es es' : ExtendedState) (idx : Nat) (st : LedgerAction)
     (hok : runtimeStep cfg es idx st = .ok es') :
     ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
             es st,
       es'.base = apply_certified es.base
-                   (SignedAction.certify h) := by
+                   (LedgerAction.certify h) := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   refine ⟨h, ?_⟩
   rw [apply_bridge_admissible_with_budget_eq_with_budgets happ]
@@ -139,7 +139,7 @@ def AgreeOffBudget (es es' : ExtendedState) : Prop :=
     and at `offBudget es` unfold to the same proposition. -/
 @[api] theorem bridgeAdmissibleWith_iff_offBudget
     (verify : PublicKey → ByteArray → Signature → Bool) (P : AuthorityPolicy)
-    (d : ByteArray) (es : ExtendedState) (st : SignedAction) :
+    (d : ByteArray) (es : ExtendedState) (st : LedgerAction) :
     BridgeAdmissibleWith verify P d es st ↔ BridgeAdmissibleWith verify P d (offBudget es) st :=
   Iff.rfl
 
@@ -147,7 +147,7 @@ def AgreeOffBudget (es es' : ExtendedState) : Prop :=
     budget fields. -/
 @[api] theorem bridgeAdmissibleWith_congr_agreeOffBudget
     {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
-    {d : ByteArray} {es es' : ExtendedState} {st : SignedAction}
+    {d : ByteArray} {es es' : ExtendedState} {st : LedgerAction}
     (hagree : AgreeOffBudget es es') :
     BridgeAdmissibleWith verify P d es st ↔ BridgeAdmissibleWith verify P d es' st := by
   rw [bridgeAdmissibleWith_iff_offBudget, bridgeAdmissibleWith_iff_offBudget verify P d es',
@@ -158,7 +158,7 @@ def AgreeOffBudget (es es' : ExtendedState) : Prop :=
     definitionally. -/
 @[api] theorem offBudget_apply_bridge_admissible_with
     (verify : PublicKey → ByteArray → Signature → Bool) (P : AuthorityPolicy)
-    (d : ByteArray) (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (d : ByteArray) (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st) :
     offBudget (apply_bridge_admissible_with verify P d es st idx h) =
       apply_bridge_admissible_with verify P d (offBudget es) st idx
@@ -168,7 +168,7 @@ def AgreeOffBudget (es es' : ExtendedState) : Prop :=
     admissibility proofs. -/
 @[api] theorem apply_bridge_admissible_with_congr_state
     {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
-    {d : ByteArray} {es es' : ExtendedState} {st : SignedAction} {idx : Nat}
+    {d : ByteArray} {es es' : ExtendedState} {st : LedgerAction} {idx : Nat}
     (heq : es = es')
     (h : BridgeAdmissibleWith verify P d es st) (h' : BridgeAdmissibleWith verify P d es' st) :
     apply_bridge_admissible_with verify P d es st idx h =
@@ -182,7 +182,7 @@ def AgreeOffBudget (es es' : ExtendedState) : Prop :=
     admissibility proofs are irrelevant. -/
 @[api] theorem apply_bridge_admissible_with_agreeOffBudget
     {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
-    {d : ByteArray} {es es' : ExtendedState} {st : SignedAction} (idx : Nat)
+    {d : ByteArray} {es es' : ExtendedState} {st : LedgerAction} (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st) (h' : BridgeAdmissibleWith verify P d es' st)
     (hagree : AgreeOffBudget es es') :
     AgreeOffBudget (apply_bridge_admissible_with verify P d es st idx h)
@@ -200,7 +200,7 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint �
   /-- Zero steps. -/
   | refl (p : ReplayPoint) : RuntimeReachable cfg p p
   /-- One accepted step, then more. -/
-  | step {p q : ReplayPoint} (st : SignedAction) (es' : ExtendedState)
+  | step {p q : ReplayPoint} (st : LedgerAction) (es' : ExtendedState)
       (hok : runtimeStep cfg p.state p.idx st = .ok es')
       (hnext : RuntimeReachable cfg ⟨p.idx + 1, es'⟩ q) :
       RuntimeReachable cfg p q
@@ -210,7 +210,7 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint �
     generalising the starting point; an accepted submission is a
     `step`, a rejected one leaves the point where it was. -/
 @[api] theorem runtime_trace_reachable (cfg : RuntimeConfig) (p : ReplayPoint)
-    (log : List SignedAction) :
+    (log : List LedgerAction) :
     RuntimeReachable cfg p (runtimeFold cfg p log) := by
   induction log generalizing p with
   | nil => exact .refl p
@@ -224,7 +224,7 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint �
     unbudgeted bridge step.  Strategy: the entry point replaces only
     `budgets` and `governance` (`apply_bridge_admissible_with_budget_eq_with_budgets`). -/
 @[api] theorem runtimeStep_agreeOffBudget (cfg : RuntimeConfig)
-    (es es' : ExtendedState) (idx : Nat) (st : SignedAction)
+    (es es' : ExtendedState) (idx : Nat) (st : LedgerAction)
     (hok : runtimeStep cfg es idx st = .ok es') :
     ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
             es st,
@@ -288,7 +288,7 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint �
     obtain ⟨hA, hbase⟩ := runtimeStep_base_eq_apply_certified cfg p.state es' p.idx st hok
     have hstep : Reachable p.state.base es'.base := by
       rw [hbase, apply_certified_eq_step_impl]
-      exact Reachable.step _ _ Reachable.base (SignedAction.certify hA).cert.proof
+      exact Reachable.step _ _ Reachable.base (LedgerAction.certify hA).cert.proof
     exact Reachable.trans hstep ih
 
 /-! ## KR.5: an invariant lifted to the runtime trace -/

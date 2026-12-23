@@ -224,7 +224,7 @@ conjunct). -/
 def BridgeAdmissibleWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (deploymentId : ByteArray)
-    (es : ExtendedState) (st : SignedAction) : Prop :=
+    (es : ExtendedState) (st : LedgerAction) : Prop :=
   AdmissibleWith verify P deploymentId es st ∧
   -- (6) deposit-id uniqueness for `.deposit`:
   (∀ r recipient amount depositId,
@@ -302,7 +302,7 @@ def BridgeAdmissibleWith
 theorem BridgeAdmissibleWith.toAdmissibleWith
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : SignedAction}
+    {es : ExtendedState} {st : LedgerAction}
     (h : BridgeAdmissibleWith verify P d es st) :
     AdmissibleWith verify P d es st := h.1
 
@@ -310,25 +310,25 @@ theorem BridgeAdmissibleWith.toAdmissibleWith
     The law `st.action` runs, with its signer threaded in, is legal at
     `es.base`: conjunct 5 of `AdmissibleWith` is exactly its `pre`
     (KR.2), so the certificate is a projection of the witness. -/
-def _root_.LegalKernel.Authority.SignedAction.certify
+def _root_.LegalKernel.Authority.LedgerAction.certify
     {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState} {st : SignedAction}
+    {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState} {st : LedgerAction}
     (h : BridgeAdmissibleWith verify P d es st) : CertifiedTransition es.base where
   t    := Action.toTransition st.action st.signer
-  cert := ⟨h.1.2.2.2.1⟩
+  cert := ⟨h.1.2.2.1⟩
 
 /-- KR.1: the certified transition is the one the step executes. -/
-@[api] theorem _root_.LegalKernel.Authority.SignedAction.certify_t
+@[api] theorem _root_.LegalKernel.Authority.LedgerAction.certify_t
     {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState} {st : SignedAction}
+    {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState} {st : LedgerAction}
     (h : BridgeAdmissibleWith verify P d es st) :
-    (SignedAction.certify h).t = Action.toTransition st.action st.signer := rfl
+    (LedgerAction.certify h).t = Action.toTransition st.action st.signer := rfl
 
 /-- The deposit-id-uniqueness conjunct for `.deposit`, projected. -/
 theorem BridgeAdmissibleWith.depositIdFresh
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : SignedAction}
+    {es : ExtendedState} {st : LedgerAction}
     (h : BridgeAdmissibleWith verify P d es st)
     (r : ResourceId) (recipient : ActorId) (amount : Amount)
     (depositId : DepositId)
@@ -341,7 +341,7 @@ theorem BridgeAdmissibleWith.depositIdFresh
 theorem BridgeAdmissibleWith.depositWithFeeIdFresh
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : SignedAction}
+    {es : ExtendedState} {st : LedgerAction}
     (h : BridgeAdmissibleWith verify P d es st)
     (recipient : ActorId) (userAmount poolAmount : Amount)
     (depositId : DepositId) (seedAmount : Amount)
@@ -353,7 +353,7 @@ theorem BridgeAdmissibleWith.depositWithFeeIdFresh
 theorem BridgeAdmissibleWith.registrationFresh
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : SignedAction}
+    {es : ExtendedState} {st : LedgerAction}
     (h : BridgeAdmissibleWith verify P d es st)
     (actor : ActorId) (pk : PublicKey)
     (heq : st.action = .registerIdentity actor pk) :
@@ -364,7 +364,7 @@ theorem BridgeAdmissibleWith.registrationFresh
 theorem BridgeAdmissibleWith.bridgeOnlySigner
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : SignedAction}
+    {es : ExtendedState} {st : LedgerAction}
     (h : BridgeAdmissibleWith verify P d es st)
     (hBridgeOnly : Action.isBridgeOnly st.action = true) :
     st.signer = bridgeActor :=
@@ -376,7 +376,7 @@ theorem BridgeAdmissibleWith.bridgeOnlySigner
 theorem BridgeAdmissibleWith.reclaimGate
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : SignedAction}
+    {es : ExtendedState} {st : LedgerAction}
     (h : BridgeAdmissibleWith verify P d es st)
     (r : ResourceId) (amount : Amount) (reserveActor poolActor : ActorId)
     (heq : st.action = .reclaimAmmReserves r amount reserveActor poolActor) :
@@ -390,7 +390,7 @@ theorem BridgeAdmissibleWith.reclaimGate
 theorem BridgeAdmissibleWith.reserveSwapGate
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : SignedAction}
+    {es : ExtendedState} {st : LedgerAction}
     (h : BridgeAdmissibleWith verify P d es st)
     (fromResource toResource : ResourceId) (user : ActorId)
     (amountIn minAmountOut : Amount) (reserveActor : ActorId)
@@ -406,7 +406,7 @@ theorem BridgeAdmissibleWith.reserveSwapGate
 @[api] theorem BridgeAdmissibleWith.not_bulk_of_faultProofOnly
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : SignedAction}
+    {es : ExtendedState} {st : LedgerAction}
     (h : BridgeAdmissibleWith verify P d es st)
     (hfp : P.faultProofOnly = true) :
     st.action.tag ∉ bulkTags :=
@@ -419,7 +419,7 @@ theorem BridgeAdmissibleWith.reserveSwapGate
 theorem reclaim_inadmissible_while_amm_enabled
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : SignedAction}
+    {es : ExtendedState} {st : LedgerAction}
     (h_enabled : es.bridge.ammDisabled = false)
     (r : ResourceId) (amount : Amount) (reserveActor poolActor : ActorId)
     (heq : st.action = .reclaimAmmReserves r amount reserveActor poolActor) :
@@ -437,7 +437,7 @@ theorem reclaim_inadmissible_while_amm_enabled
 theorem reserveSwap_inadmissible_while_amm_disabled
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : SignedAction}
+    {es : ExtendedState} {st : LedgerAction}
     (h_disabled : es.bridge.ammDisabled = true)
     (fromResource toResource : ResourceId) (user : ActorId)
     (amountIn minAmountOut : Amount) (reserveActor : ActorId)
@@ -469,7 +469,7 @@ actions.  Non-bridge actions leave the bridge field unchanged
 def apply_bridge_admissible_with
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (deploymentId : ByteArray)
-    (es : ExtendedState) (st : SignedAction)
+    (es : ExtendedState) (st : LedgerAction)
     (l2LogIndex : Nat)
     (h : BridgeAdmissibleWith verify P deploymentId es st) :
     ExtendedState :=
@@ -491,11 +491,11 @@ def apply_bridge_admissible_with
 def apply_bridge_admissible_with_budget
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (l2LogIndex : Nat)
+    (st : LedgerAction) (l2LogIndex : Nat)
     (h : BridgeAdmissibleWith verify P d es st) :
     Option ExtendedState :=
   if widthGate st.action es && topUpGate st.action st.signer es then
-    (nextBudgets es.actionCost st.action st.signer es.budgets).bind fun budgets =>
+    (nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets).bind fun budgets =>
       (nextGovernance (turnOf l2LogIndex) st.action st.signer es.governance).map fun governance =>
         { apply_bridge_admissible_with verify P d es st l2LogIndex h with
             budgets := budgets, governance := governance }
@@ -508,10 +508,10 @@ def apply_bridge_admissible_with_budget
 theorem apply_bridge_admissible_with_budget_eq_some_iff
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState}
-    {st : SignedAction} {idx : Nat} {h : BridgeAdmissibleWith verify P d es st} :
+    {st : LedgerAction} {idx : Nat} {h : BridgeAdmissibleWith verify P d es st} :
     apply_bridge_admissible_with_budget verify P d es st idx h = some es' ↔
       widthGate st.action es = true ∧ topUpGate st.action st.signer es = true ∧
-      ∃ budgets, nextBudgets es.actionCost st.action st.signer es.budgets = some budgets ∧
+      ∃ budgets, nextBudgets (st.cost es.actionCost) st.action st.signer es.budgets = some budgets ∧
       ∃ governance,
         nextGovernance (turnOf idx) st.action st.signer es.governance = some governance ∧
         { apply_bridge_admissible_with verify P d es st idx h with
@@ -527,7 +527,7 @@ theorem apply_bridge_admissible_with_budget_eq_some_iff
 theorem apply_bridge_admissible_with_budget_eq_with_budgets
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState}
-    {st : SignedAction} {idx : Nat} {h : BridgeAdmissibleWith verify P d es st}
+    {st : LedgerAction} {idx : Nat} {h : BridgeAdmissibleWith verify P d es st}
     (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
     es' = { apply_bridge_admissible_with verify P d es st idx h with
               budgets := es'.budgets, governance := es'.governance } := by
@@ -544,14 +544,14 @@ theorem apply_bridge_admissible_with_budget_eq_with_budgets
 theorem apply_admissible_with_preserves_bridge
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction)
+    (st : LedgerAction)
     (h : AdmissibleWith verify P d es st) :
     (apply_admissible_with verify P d es st h).bridge = es.bridge := rfl
 
 /-- The Phase-3 `apply_admissible` (back-compat alias) likewise
     preserves the bridge field. -/
 theorem apply_admissible_preserves_bridge
-    (P : AuthorityPolicy) (es : ExtendedState) (st : SignedAction)
+    (P : AuthorityPolicy) (es : ExtendedState) (st : LedgerAction)
     (h : Admissible P es st) :
     (apply_admissible P es st h).bridge = es.bridge := rfl
 
@@ -616,7 +616,7 @@ theorem applyActionToBridgeState_preserves_amm_mirrors
 theorem apply_bridge_admissible_with_preserves_amm_mirrors
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
+    (st : LedgerAction) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st) :
     BridgeState.AmmMirrorsEq
       (apply_bridge_admissible_with verify P d es st idx h).bridge
@@ -630,7 +630,7 @@ theorem apply_bridge_admissible_with_preserves_amm_mirrors
 theorem apply_bridge_admissible_with_budget_preserves_amm_mirrors
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
+    (st : LedgerAction) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st)
     (es' : ExtendedState)
     (happly : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
@@ -650,7 +650,7 @@ inductive BridgeAdmittedTrace
   /-- The empty trace: `es0` reaches itself in zero steps. -/
   | refl : BridgeAdmittedTrace verify P d es0 0 es0
   /-- Extend a length-`n` trace by one bridge-aware admitted step. -/
-  | step {n : Nat} {es : ExtendedState} (st : SignedAction) (idx : Nat)
+  | step {n : Nat} {es : ExtendedState} (st : LedgerAction) (idx : Nat)
       (hprev : BridgeAdmittedTrace verify P d es0 n es)
       (hadm : BridgeAdmissibleWith verify P d es st) :
       BridgeAdmittedTrace verify P d es0 (n + 1)
@@ -710,7 +710,7 @@ actually evolves under bridge-admissible application. -/
 theorem withdraw_bumps_nextWdId
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (depId : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
+    (st : LedgerAction) (idx : Nat)
     (h : BridgeAdmissibleWith verify P depId es st)
     (r : ResourceId) (sender : ActorId) (amount : Amount)
     (rcp : EthAddress)

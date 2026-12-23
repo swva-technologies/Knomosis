@@ -48,7 +48,7 @@ def certifiedTransfer : TestCase := {
     | .error e => throw <| IO.userError s!"transfer rejected: {repr e}"
     | .ok es' =>
       if h : BridgeAdmissibleWith c.verify c.policy c.deploymentId es0 st then
-        let ct := SignedAction.certify h
+        let ct := LedgerAction.certify h
         assertEq (hashEncodable (apply_certified es0.base ct)).toList
           (hashEncodable es'.base).toList "base = apply_certified (certify h)"
         assertEq (hashEncodable (ct.t.apply_impl es0.base)).toList
@@ -84,32 +84,32 @@ def budgetLegOnly : TestCase := {
 def apiPins : TestCase := {
   name := "RX.3a/KR.1/KR.3/KR.4/KR.5: API stability"
   body := do
-    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
         runtimeStep cfg es idx st = .ok es' → es' = FaultProof.stepFunction es st idx :=
       @runtimeStep_ok_eq
     let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
-        {d : ByteArray} {es : ExtendedState} {st : SignedAction},
+        {d : ByteArray} {es : ExtendedState} {st : LedgerAction},
         BridgeAdmissibleWith verify P d es st → CertifiedTransition es.base :=
-      @SignedAction.certify
+      @LedgerAction.certify
     let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
-        {d : ByteArray} {es : ExtendedState} {st : SignedAction}
+        {d : ByteArray} {es : ExtendedState} {st : LedgerAction}
         (h : BridgeAdmissibleWith verify P d es st),
-        (SignedAction.certify h).t = Action.toTransition st.action st.signer :=
-      @SignedAction.certify_t
+        (LedgerAction.certify h).t = Action.toTransition st.action st.signer :=
+      @LedgerAction.certify_t
     let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
-        {d : ByteArray} {es es' : ExtendedState} {st : SignedAction} {idx : Nat}
+        {d : ByteArray} {es es' : ExtendedState} {st : LedgerAction} {idx : Nat}
         {h : BridgeAdmissibleWith verify P d es st},
         apply_bridge_admissible_with_budget verify P d es st idx h = some es' →
         es' = { apply_bridge_admissible_with verify P d es st idx h with
                   budgets := es'.budgets
                   governance := es'.governance } :=
       @apply_bridge_admissible_with_budget_eq_with_budgets
-    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
         runtimeStep cfg es idx st = .ok es' →
         ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
                 es st,
           es'.base = apply_certified es.base
-                       (SignedAction.certify h) :=
+                       (LedgerAction.certify h) :=
       @runtimeStep_base_eq_apply_certified
     let _ : ExtendedState → ExtendedState := @offBudget
     let _ : ExtendedState → ExtendedState → Prop := @AgreeOffBudget
@@ -119,40 +119,40 @@ def apiPins : TestCase := {
     let _ : ∀ {es₁ es₂ es₃ : ExtendedState}, AgreeOffBudget es₁ es₂ →
         AgreeOffBudget es₂ es₃ → AgreeOffBudget es₁ es₃ := @AgreeOffBudget.trans
     let _ : ∀ (verify : PublicKey → ByteArray → Signature → Bool) (P : AuthorityPolicy)
-        (d : ByteArray) (es : ExtendedState) (st : SignedAction),
+        (d : ByteArray) (es : ExtendedState) (st : LedgerAction),
         BridgeAdmissibleWith verify P d es st ↔
           BridgeAdmissibleWith verify P d (offBudget es) st :=
       @bridgeAdmissibleWith_iff_offBudget
     let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
-        {d : ByteArray} {es es' : ExtendedState} {st : SignedAction},
+        {d : ByteArray} {es es' : ExtendedState} {st : LedgerAction},
         AgreeOffBudget es es' →
         (BridgeAdmissibleWith verify P d es st ↔ BridgeAdmissibleWith verify P d es' st) :=
       @bridgeAdmissibleWith_congr_agreeOffBudget
     let _ : ∀ (verify : PublicKey → ByteArray → Signature → Bool) (P : AuthorityPolicy)
-        (d : ByteArray) (es : ExtendedState) (st : SignedAction) (idx : Nat)
+        (d : ByteArray) (es : ExtendedState) (st : LedgerAction) (idx : Nat)
         (h : BridgeAdmissibleWith verify P d es st),
         offBudget (apply_bridge_admissible_with verify P d es st idx h) =
           apply_bridge_admissible_with verify P d (offBudget es) st idx
             ((bridgeAdmissibleWith_iff_offBudget verify P d es st).1 h) :=
       @offBudget_apply_bridge_admissible_with
     let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
-        {d : ByteArray} {es es' : ExtendedState} {st : SignedAction} {idx : Nat},
+        {d : ByteArray} {es es' : ExtendedState} {st : LedgerAction} {idx : Nat},
         es = es' → ∀ (h : BridgeAdmissibleWith verify P d es st)
           (h' : BridgeAdmissibleWith verify P d es' st),
         apply_bridge_admissible_with verify P d es st idx h =
           apply_bridge_admissible_with verify P d es' st idx h' :=
       @apply_bridge_admissible_with_congr_state
     let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
-        {d : ByteArray} {es es' : ExtendedState} {st : SignedAction} (idx : Nat)
+        {d : ByteArray} {es es' : ExtendedState} {st : LedgerAction} (idx : Nat)
         (h : BridgeAdmissibleWith verify P d es st) (h' : BridgeAdmissibleWith verify P d es' st),
         AgreeOffBudget es es' →
         AgreeOffBudget (apply_bridge_admissible_with verify P d es st idx h)
           (apply_bridge_admissible_with verify P d es' st idx h') :=
       @apply_bridge_admissible_with_agreeOffBudget
     let _ : RuntimeConfig → ReplayPoint → ReplayPoint → Prop := @RuntimeReachable
-    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction),
         RuntimeReachable cfg p (runtimeFold cfg p log) := @runtime_trace_reachable
-    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
+    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
         runtimeStep cfg es idx st = .ok es' →
         ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
                 es st,

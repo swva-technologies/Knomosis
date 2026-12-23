@@ -46,20 +46,20 @@ open Std
 /-! ## What the log says about votes and payouts -/
 
 /-- The ballot an action casts: the room, the proposal and the voter. -/
-def ballotKey (st : SignedAction) : Option (RoomId × ProposalId × ActorId) :=
+def ballotKey (st : LedgerAction) : Option (RoomId × ProposalId × ActorId) :=
   match st.action with
   | .room (.castVote room n _) => some (room, n, st.signer)
   | _ => none
 
 /-- The action votes `c` on proposal `n` of `room`. -/
-def isBallot (room : RoomId) (n : ProposalId) (c : Choice) (st : SignedAction) : Bool :=
+def isBallot (room : RoomId) (n : ProposalId) (c : Choice) (st : LedgerAction) : Bool :=
   match st.action with
   | .room (.castVote room' n' c') => room' = room ∧ n' = n ∧ c' = c
   | _ => false
 
 /-- The proposal an action enacts to pay `r` from `room`, and the
     amount. -/
-def payoutFrom (room : RoomId) (r : ResourceId) (st : SignedAction) :
+def payoutFrom (room : RoomId) (r : ResourceId) (st : LedgerAction) :
     Option (ProposalId × Amount) :=
   match st.action with
   | .room (.enact room' n (.payout r' _ amount)) =>
@@ -117,9 +117,9 @@ private theorem count_addVote (p : Proposal) (c c' : Choice) (h : p.count c' + 1
     and one that becomes enacted passed its vote. -/
 private theorem apply_proposal {now : Turn} {signer : ActorId} {g g' : GovernanceState}
     {a : RoomAction} (h : a.apply now signer g = some g') (room : RoomId) (n : ProposalId)
-    (nonce : Nat) (sig : Signature) :
+    (origin : Origin) :
     (∀ c, tally g' room n c =
-      tally g room n c + if isBallot room n c ⟨.room a, signer, nonce, sig⟩ then 1 else 0) ∧
+      tally g room n c + if isBallot room n c ⟨.room a, signer, origin⟩ then 1 else 0) ∧
     (∀ p, g.proposal? room n = some p → p.outcome = .enacted → g'.proposal? room n = some p) ∧
     (∀ p, g'.proposal? room n = some p → p.outcome = .enacted →
       g.proposal? room n = some p ∨ p.passes) := by
@@ -178,7 +178,7 @@ private theorem apply_proposal {now : Turn} {signer : ActorId} {g g' : Governanc
     casts, leaves enacted proposals as they are, and enacts only one that
     passed. -/
 private theorem runtimeStep_proposal {cfg : RuntimeConfig} {es es' : ExtendedState}
-    {idx : Nat} {st : SignedAction} (hok : runtimeStep cfg es idx st = .ok es')
+    {idx : Nat} {st : LedgerAction} (hok : runtimeStep cfg es idx st = .ok es')
     (room : RoomId) (n : ProposalId) :
     (∀ c, tally es'.governance room n c =
       tally es.governance room n c + if isBallot room n c st then 1 else 0) ∧
@@ -187,9 +187,9 @@ private theorem runtimeStep_proposal {cfg : RuntimeConfig} {es es' : ExtendedSta
     (∀ p, es'.governance.proposal? room n = some p → p.outcome = .enacted →
       es.governance.proposal? room n = some p ∨ p.passes) := by
   obtain ⟨_, _, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx st hok
-  obtain ⟨action, signer, nonce, sig⟩ := st
+  obtain ⟨action, signer, origin⟩ := st
   cases action with
-  | room a => exact apply_proposal hg room n nonce sig
+  | room a => exact apply_proposal hg room n origin
   | _ =>
     rw [(nextGovernance_other hg (by simp)).1]
     exact ⟨fun _ => rfl, fun _ h _ => h, fun _ h _ => .inl h⟩
@@ -197,13 +197,13 @@ private theorem runtimeStep_proposal {cfg : RuntimeConfig} {es es' : ExtendedSta
 /-- An accepted ballot was not cast before and is after, and no step
     takes one back. -/
 private theorem runtimeStep_vote {cfg : RuntimeConfig} {es es' : ExtendedState}
-    {idx : Nat} {st : SignedAction} (hok : runtimeStep cfg es idx st = .ok es') :
+    {idx : Nat} {st : LedgerAction} (hok : runtimeStep cfg es idx st = .ok es') :
     (∀ k, ballotKey st = some k → ¬ (es.governance.vote? k.1 k.2.1 k.2.2).isSome ∧
       (es'.governance.vote? k.1 k.2.1 k.2.2).isSome) ∧
     ∀ k : RoomId × ProposalId × ActorId, (es.governance.vote? k.1 k.2.1 k.2.2).isSome →
       (es'.governance.vote? k.1 k.2.1 k.2.2).isSome := by
   obtain ⟨_, _, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx st hok
-  obtain ⟨action, signer, nonce, sig⟩ := st
+  obtain ⟨action, signer, origin⟩ := st
   cases action with
   | room a =>
     replace hg : a.apply _ signer _ = _ := hg
@@ -239,14 +239,14 @@ private theorem runtimeStep_vote {cfg : RuntimeConfig} {es es' : ExtendedState}
     member's ballot on a proposal is logged twice.  Strategy:
     `logged_once`, a ballot being used once the vote is recorded. -/
 @[headline "GL.2" "A vote counts once"]
-theorem vote_counted_once (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction) :
+theorem vote_counted_once (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction) :
     ((runtimeFoldLogged cfg p log).filterMap ballotKey).Nodup :=
   (logged_once cfg ballotKey
     (fun es k => (es.governance.vote? k.1 k.2.1 k.2.2).isSome)
     (fun _ _ _ _ hok => runtimeStep_vote hok) p log).1
 
 /-- A run adds to a proposal's counter the ballots it logs. -/
-private theorem tally_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction)
+private theorem tally_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction)
     (room : RoomId) (n : ProposalId) (c : Choice) :
     tally (runtimeFold cfg p log).state.governance room n c = tally p.state.governance room n c +
       ((runtimeFoldLogged cfg p log).filter (isBallot room n c)).length := by
@@ -263,7 +263,7 @@ private theorem tally_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List S
 /-- **A tally is the votes cast.**  Strategy: each step adds to a counter
     exactly the ballot it logs, and there is no proposal at the start. -/
 @[headline "GL.2" "A tally is the votes cast"]
-theorem tally_eq_votes_cast (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction)
+theorem tally_eq_votes_cast (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction)
     (h_empty : p.state.governance = .empty) {room : RoomId} {n : ProposalId} {pr : Proposal}
     (h_pr : (runtimeFold cfg p log).state.governance.proposal? room n = some pr) (c : Choice) :
     pr.count c = ((runtimeFoldLogged cfg p log).filter (isBallot room n c)).length := by
@@ -273,7 +273,7 @@ theorem tally_eq_votes_cast (cfg : RuntimeConfig) (p : ReplayPoint) (log : List 
   rwa [tally, h_pr, h₀, Nat.zero_add] at h
 
 /-- A run enacts only proposals that passed. -/
-private theorem enacted_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction)
+private theorem enacted_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction)
     (room : RoomId) (n : ProposalId)
     (h : ∀ pr, p.state.governance.proposal? room n = some pr → pr.outcome = .enacted → pr.passes) :
     ∀ pr, (runtimeFold cfg p log).state.governance.proposal? room n = some pr →
@@ -294,7 +294,7 @@ private theorem enacted_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List
     Strategy: the step that enacts a proposal checks both on the counters
     it has, and nothing changes an enacted proposal. -/
 @[headline "GL.2" "Enacted means quorum and threshold met"]
-theorem enacted_requires_quorum (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction)
+theorem enacted_requires_quorum (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction)
     (h_empty : p.state.governance = .empty) {room : RoomId} {n : ProposalId} {pr : Proposal}
     (h_pr : (runtimeFold cfg p log).state.governance.proposal? room n = some pr)
     (h_enacted : pr.outcome = .enacted) :
@@ -318,10 +318,10 @@ private structure RoomsNumbered (g : GovernanceState) : Prop where
     number it writes; every other write is under a number that was
     there. -/
 private theorem runtimeStep_numbered {cfg : RuntimeConfig} {es es' : ExtendedState}
-    {idx : Nat} {st : SignedAction} (hok : runtimeStep cfg es idx st = .ok es')
+    {idx : Nat} {st : LedgerAction} (hok : runtimeStep cfg es idx st = .ok es')
     (h : RoomsNumbered es.governance) : RoomsNumbered es'.governance := by
   obtain ⟨_, _, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx st hok
-  obtain ⟨action, signer, nonce, sig⟩ := st
+  obtain ⟨action, signer, origin⟩ := st
   cases action with
   | room a =>
     replace hg : a.apply _ signer _ = _ := hg
@@ -359,8 +359,8 @@ private theorem runtimeStep_numbered {cfg : RuntimeConfig} {es es' : ExtendedSta
 /-- An accepted payout enacts a pending proposal of a numbered room. -/
 private theorem runtimeStep_payout {cfg : RuntimeConfig} {es es' : ExtendedState}
     {idx : Nat} {room : RoomId} {n : ProposalId} {effect : Effect} {signer : ActorId}
-    {nonce : Nat} {sig : Signature}
-    (hok : runtimeStep cfg es idx ⟨.room (.enact room n effect), signer, nonce, sig⟩ = .ok es') :
+    {origin : Origin}
+    (hok : runtimeStep cfg es idx ⟨.room (.enact room n effect), signer, origin⟩ = .ok es') :
     ∃ pr, es.governance.proposal? room n = some pr ∧ pr.outcome = .pending ∧
       es'.governance.proposal? room n = some { pr with outcome := .enacted } := by
   obtain ⟨_, _, _, _, _, _, _, hg⟩ := runtimeStep_fields cfg es es' idx _ hok
@@ -404,7 +404,7 @@ private theorem treasuryOf_injective {a b : RoomId} (ha : a < firstTreasury)
 /-- An accepted step lowers a room's treasury by at most the payout it
     logs from that room. -/
 private theorem runtimeStep_treasury {cfg : RuntimeConfig} {es es' : ExtendedState}
-    {idx : Nat} {st : SignedAction} (hok : runtimeStep cfg es idx st = .ok es')
+    {idx : Nat} {st : LedgerAction} (hok : runtimeStep cfg es idx st = .ok es')
     (hnum : RoomsNumbered es.governance) {room : RoomId} (h_room : room < firstTreasury)
     (r : ResourceId) :
     getBalance es.base r (treasuryOf room) ≤ getBalance es'.base r (treasuryOf room) +
@@ -415,7 +415,7 @@ private theorem runtimeStep_treasury {cfg : RuntimeConfig} {es es' : ExtendedSta
     Nat.le_trans (balance_nondecreasing_of_not_debited es.base st.action st.signer r _ h)
       (Nat.le_add_right _ (((payoutFrom room r st).map Prod.snd).getD 0))
   by_cases hdebit : (r, treasuryOf room) ∈ st.action.debits st.signer
-  · obtain ⟨action, signer, nonce, sig⟩ := st
+  · obtain ⟨action, signer, origin⟩ := st
     cases action with
     | room a =>
       cases a with
@@ -436,7 +436,7 @@ private theorem runtimeStep_treasury {cfg : RuntimeConfig} {es es' : ExtendedSta
   · exact hfree hdebit
 
 /-- A run lowers a room's treasury by at most the payouts it logs. -/
-private theorem treasury_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction)
+private theorem treasury_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction)
     (hnum : RoomsNumbered p.state.governance) {room : RoomId} (h_room : room < firstTreasury)
     (r : ResourceId) :
     getBalance p.state.base r (treasuryOf room) ≤
@@ -467,7 +467,7 @@ private theorem treasury_fold (cfg : RuntimeConfig) (p : ReplayPoint) (log : Lis
     `logged_once` over the enacted proposals. -/
 @[headline "GL.2" "Only an enacted payout takes money from a treasury"]
 theorem treasury_outflow_requires_enactment (cfg : RuntimeConfig) (p : ReplayPoint)
-    (log : List SignedAction) (h_empty : p.state.governance = .empty)
+    (log : List LedgerAction) (h_empty : p.state.governance = .empty)
     (room : RoomId) (h_room : room < firstTreasury) (r : ResourceId) :
     let paid := (runtimeFoldLogged cfg p log).filterMap (payoutFrom room r)
     getBalance p.state.base r (treasuryOf room)
@@ -484,7 +484,7 @@ theorem treasury_outflow_requires_enactment (cfg : RuntimeConfig) (p : ReplayPoi
     (fun es es' idx st hok => by
       refine ⟨fun n hn => ?_, fun n ⟨pr, hp, he⟩ =>
         ⟨pr, (runtimeStep_proposal hok room n).2.1 pr hp he, he⟩⟩
-      obtain ⟨action, signer, nonce, sig⟩ := st
+      obtain ⟨action, signer, origin⟩ := st
       obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp hn
       clear hn
       unfold payoutFrom at hx
@@ -507,7 +507,7 @@ theorem treasury_outflow_requires_enactment (cfg : RuntimeConfig) (p : ReplayPoi
 /-- **No treasury ever has a key.**  A run writes a key for no treasury,
     so nobody can sign for one.  Strategy: the two actions that write a
     key name its account in `Action.controls`. -/
-@[api] theorem treasury_keyless (cfg : RuntimeConfig) (p : ReplayPoint) (log : List SignedAction)
+@[api] theorem treasury_keyless (cfg : RuntimeConfig) (p : ReplayPoint) (log : List LedgerAction)
     (room : RoomId) (h : p.state.registry[treasuryOf room]? = none) :
     (runtimeFold cfg p log).state.registry[treasuryOf room]? = none := by
   induction log generalizing p with
@@ -519,7 +519,7 @@ theorem treasury_outflow_requires_enactment (cfg : RuntimeConfig) (p : ReplayPoi
       refine ih _ ?_
       obtain ⟨_, _, _, hreg, _, _, _, hg⟩ := runtimeStep_fields cfg _ _ _ _ hok
       rw [hreg]
-      obtain ⟨action, signer, nonce, sig⟩ := st
+      obtain ⟨action, signer, origin⟩ := st
       cases action with
       | replaceKey a _ | registerIdentity a _ =>
         have hne := treasuryOf_ne

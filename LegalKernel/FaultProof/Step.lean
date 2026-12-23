@@ -95,8 +95,8 @@ A responder supplies openings, not values. -/
     the claim under dispute, and a function that returned it would
     make the single-step adjudication self-affirming. -/
 def kernelStepApply (H : ByteArray → ByteArray) (step : KernelStep) : Option StateCommit :=
-  verifierPostRootMultiWith H step.preStateCommit step.signedAction.action
-    step.signedAction.signer step.l2LogIndex step.bundle
+  verifierPostRootMultiWith H step.preStateCommit step.signedAction
+    step.l2LogIndex step.bundle
 
 /-- `kernelStepApply` agrees with the claim exactly when the claim is
     the root the fold reaches.  The correctness of the claim is an
@@ -105,8 +105,8 @@ def kernelStepApply (H : ByteArray → ByteArray) (step : KernelStep) : Option S
     vacuous. -/
 theorem kernelStepApply_eq_claim_iff_correct (step : KernelStep) :
     kernelStepApply H step = some step.postStateCommit ↔
-      verifierPostRootMultiWith H step.preStateCommit step.signedAction.action
-        step.signedAction.signer step.l2LogIndex
+      verifierPostRootMultiWith H step.preStateCommit step.signedAction
+        step.l2LogIndex
         step.bundle = some step.postStateCommit :=
   Iff.rfl
 
@@ -170,7 +170,7 @@ def buildKernelStep (H : ByteArray → ByteArray)
 theorem kernelStepApply_canonical
     (es : ExtendedState) (st : SignedAction) (l2LogIndex : Nat) :
     kernelStepApply H (buildKernelStep H es st l2LogIndex) =
-      verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer
+      verifierPostRootMultiWith H (commitExtendedStateWith H es) st
         l2LogIndex (stepMultiBundleWith H es st) := rfl
 
 end FaultProof

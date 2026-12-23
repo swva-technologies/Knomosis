@@ -205,7 +205,7 @@ def admissibleWithAPI : TestCase := {
   body := do
     let _proof :
       (PublicKey → ByteArray → Signature → Bool) → AuthorityPolicy → ByteArray →
-        ExtendedState → SignedAction → Prop :=
+        ExtendedState → LedgerAction → Prop :=
       AdmissibleWith
     pure ()
 }
@@ -218,7 +218,7 @@ def applyAdmissibleWithAPI : TestCase := {
     let _proof :
       ∀ (verify : PublicKey → ByteArray → Signature → Bool)
         (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-        (st : SignedAction),
+        (st : LedgerAction),
         AdmissibleWith verify P d es st → ExtendedState :=
       apply_admissible_with
     pure ()
@@ -230,7 +230,7 @@ def admissibleEqAdmissibleWithAPI : TestCase := {
   body := do
     -- Definitional equality is unfolded by Lean automatically; this
     -- just pins the alias's body via a reflexive rewrite.
-    let _proof : ∀ (P : AuthorityPolicy) (es : ExtendedState) (st : SignedAction),
+    let _proof : ∀ (P : AuthorityPolicy) (es : ExtendedState) (st : LedgerAction),
         Admissible P es st = AdmissibleWith Verify P ByteArray.empty es st :=
       fun _ _ _ => rfl
     pure ()

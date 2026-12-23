@@ -189,8 +189,9 @@ def tests : List TestCase :=
             ∃ cs, replayWith cfg.verify cfg.deploymentId cfg.policy genesis
                 (runtimeLog cfg 0 zeroHash (.of genesis) before) = .ok cs ∧
               (runtimeFold cfg
-                  ⟨(runtimeLog cfg 0 zeroHash (.of genesis) before).length, cs.state⟩ after).state =
-                runtimeReplay cfg genesis (before ++ after) := @restart_resumes
+                  ⟨(runtimeLog cfg 0 zeroHash (.of genesis) before).length, cs.state⟩
+                  (after.map SignedAction.toLedger)).state =
+                runtimeReplay cfg genesis ((before ++ after).map SignedAction.toLedger) := @restart_resumes
         pure ()
     }
   ]

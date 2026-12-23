@@ -107,7 +107,7 @@ def expectedPostCommit_matches_stepPostRoot : IO Unit := do
 def wire_folds_to_the_published_root : IO Unit := do
   let bundle := buildTerminateBundle exampleState exampleEntry
   let got := verifierPostRootMulti (commitExtendedState exampleState)
-    exampleEntry.signedAction.action exampleEntry.signedAction.signer 0
+    exampleEntry.signedAction 0
     { cells := bundle.openedCells, proof := bundle.wire }
   unless got = some bundle.expectedPostCommit do
     throw (IO.userError "the bundle's wire does not reach its published root")

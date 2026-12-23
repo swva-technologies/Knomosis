@@ -42,7 +42,7 @@ open Std
 theorem deposit_step_base
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     {r₀ : ResourceId} {recip : ActorId} {amt : Amount} {dpid : DepositId}
     (haction : st.action = Action.deposit r₀ recip amt dpid)
     (h : BridgeAdmissibleWith verify P dep es st) :
@@ -59,7 +59,7 @@ theorem deposit_step_base
 theorem deposit_step_supply
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     {r₀ : ResourceId} {recip : ActorId} {amt : Amount} {dpid : DepositId}
     (haction : st.action = Action.deposit r₀ recip amt dpid)
     (h : BridgeAdmissibleWith verify P dep es st)
@@ -75,7 +75,7 @@ theorem deposit_step_supply
   -- `applyActionToBridgeState` still recorded the ledger entry, and
   -- `totalWithdrawn + TotalSupply = totalDeposited` would break.
   have hpre : (Laws.deposit r₀ recip amt dpid).pre es.base := by
-    have hp := h.1.2.2.2.1
+    have hp := h.1.2.2.1
     rw [haction] at hp
     exact hp
   by_cases hr : r₀ = r
@@ -90,7 +90,7 @@ theorem deposit_step_supply
 theorem withdraw_step_base
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     {r₀ : ResourceId} {sender : ActorId} {amt : Amount} {rcp : EthAddress}
     (haction : st.action = Action.withdraw r₀ sender amt rcp)
     (h : BridgeAdmissibleWith verify P dep es st) :
@@ -107,7 +107,7 @@ theorem withdraw_step_base
 theorem withdraw_step_supply
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     {r₀ : ResourceId} {sender : ActorId} {amt : Amount} {rcp : EthAddress}
     (haction : st.action = Action.withdraw r₀ sender amt rcp)
     (h : BridgeAdmissibleWith verify P dep es st)
@@ -120,7 +120,7 @@ theorem withdraw_step_supply
   · subst hr
     rw [if_pos rfl]
     have hpre : (Laws.withdraw r₀ sender amt rcp).pre es.base := by
-      have hp := h.1.2.2.2.1
+      have hp := h.1.2.2.1
       rw [haction] at hp
       exact hp
     exact Laws.totalSupply_after_withdraw r₀ sender amt rcp es.base hpre
@@ -186,7 +186,7 @@ private theorem totalSupply_after_depositWithFee
 theorem depositWithFee_step_base
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     {recip : ActorId} {ua pa : Amount} {dpid : DepositId} {sa : Amount}
     (haction : st.action = Action.depositWithFee recip ua pa dpid sa)
     (h : BridgeAdmissibleWith verify P dep es st) :
@@ -202,7 +202,7 @@ theorem depositWithFee_step_base
 theorem depositWithFee_step_supply
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     {recip : ActorId} {ua pa : Amount} {dpid : DepositId} {sa : Amount}
     (haction : st.action = Action.depositWithFee recip ua pa dpid sa)
     (h : BridgeAdmissibleWith verify P dep es st)
@@ -212,7 +212,7 @@ theorem depositWithFee_step_supply
   rw [depositWithFee_step_base haction h]
   have hpre : (Laws.depositWithFee 0 recip gasPoolActor ua pa sa
       ammReserveActor).pre es.base := by
-    have hp := h.1.2.2.2.1
+    have hp := h.1.2.2.1
     rw [haction] at hp
     exact hp
   by_cases hr : (0 : ResourceId) = r
@@ -255,7 +255,7 @@ theorem nextWdId_not_mem_of_monotonic {es : ExtendedState}
 theorem withdraw_step_withdrawn
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     {r₀ : ResourceId} {sender : ActorId} {amt : Amount} {rcp : EthAddress}
     (haction : st.action = Action.withdraw r₀ sender amt rcp)
     (h : BridgeAdmissibleWith verify P dep es st)
@@ -283,7 +283,7 @@ theorem withdraw_step_withdrawn
 theorem deposit_step_withdrawn
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     {r₀ : ResourceId} {recip : ActorId} {amt : Amount} {dpid : DepositId}
     (haction : st.action = Action.deposit r₀ recip amt dpid)
     (h : BridgeAdmissibleWith verify P dep es st)
@@ -304,7 +304,7 @@ theorem deposit_step_withdrawn
 theorem depositWithFee_step_withdrawn
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     {recip : ActorId} {ua pa : Amount} {dpid : DepositId} {sa : Amount}
     (haction : st.action = Action.depositWithFee recip ua pa dpid sa)
     (h : BridgeAdmissibleWith verify P dep es st)
@@ -329,7 +329,7 @@ checked is unused, so its effect is one new ledger entry. -/
 theorem deposit_step_deposited
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     {r₀ : ResourceId} {recip : ActorId} {amt : Amount} {dpid : DepositId}
     (haction : st.action = Action.deposit r₀ recip amt dpid)
     (h : BridgeAdmissibleWith verify P dep es st)
@@ -355,7 +355,7 @@ theorem deposit_step_deposited
 theorem depositWithFee_step_deposited
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     {recip : ActorId} {ua pa : Amount} {dpid : DepositId} {sa : Amount}
     (haction : st.action = Action.depositWithFee recip ua pa dpid sa)
     (h : BridgeAdmissibleWith verify P dep es st)
@@ -380,7 +380,7 @@ theorem depositWithFee_step_deposited
 theorem withdraw_step_deposited
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat}
+    {st : LedgerAction} {idx : Nat}
     {r₀ : ResourceId} {sender : ActorId} {amt : Amount} {rcp : EthAddress}
     (haction : st.action = Action.withdraw r₀ sender amt rcp)
     (h : BridgeAdmissibleWith verify P dep es st)
@@ -402,7 +402,7 @@ theorem withdraw_step_deposited
 theorem withdrawalsMonotonic_step
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat} {ba : BridgeAction}
+    {st : LedgerAction} {idx : Nat} {ba : BridgeAction}
     (haction : st.action = ba.toAction)
     (h : BridgeAdmissibleWith verify P dep es st)
     (hmono : WithdrawalsMonotonic es) :
@@ -451,7 +451,7 @@ theorem withdrawalsMonotonic_step
 @[api] theorem bridgeConserves_step_at
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {dep : ByteArray} {es : ExtendedState}
-    {st : SignedAction} {idx : Nat} {ba : BridgeAction}
+    {st : LedgerAction} {idx : Nat} {ba : BridgeAction}
     (haction : st.action = ba.toAction)
     (h : BridgeAdmissibleWith verify P dep es st)
     (hmono : WithdrawalsMonotonic es) (r : ResourceId)

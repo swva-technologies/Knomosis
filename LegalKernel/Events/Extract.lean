@@ -35,11 +35,10 @@ preserving the actor's balance) emits no balance events, and a
 | `distributeOthers r e a`| one `balanceChanged` per affected actor whose balance changed                  |
 | `proportionalDilute …`  | one `balanceChanged` per affected actor whose balance changed                  |
 
-Plus a `nonceAdvanced signer old new` event for every successfully
-applied action (every admissible signed action advances the
-signer's nonce by 1).  This event always fires, regardless of
-whether any balances changed — so indexers can rely on at least one
-event per applied action (`extractEvents_nonempty`).
+Plus a `nonceAdvanced signer old new` event for every signed action
+that was applied, whether or not any balance changed, so an indexer can
+rely on at least one event for each (`extractEvents_nonempty`).  An
+action from the L1 inbox uses no nonce and has no such event.
 
 This module is **not** part of the trusted computing base.  Bugs
 here produce wrong event observations, but cannot violate any
@@ -64,7 +63,7 @@ open LegalKernel.Authority
 /-! ## extractEvents
 
 The function takes the pre-application `ExtendedState`, the
-`SignedAction` that was applied, and the post-application
+`LedgerAction` that was applied, and the post-application
 `ExtendedState`.  It returns a list of events in the order they
 should be observed.
 
@@ -283,17 +282,17 @@ def actionEvents
   -- END LEX-GENERATED
 
 /-- The Phase-5 `extractEvents` per Genesis Plan §8.9.1.  Given the
-    pre / post `ExtendedState` and the applied `SignedAction`,
+    pre / post `ExtendedState` and the applied `LedgerAction`,
     returns the deterministically-derived list of events.
 
-    Every successful `apply_admissible` advances the signer's nonce,
-    so `extractEvents` always emits a `nonceAdvanced` event for the
-    signer, in addition to the action-specific balance / registry
-    events.  The order is: action events first, then the nonce
+    A signed action advances its signer's nonce, so `extractEvents`
+    always emits a `nonceAdvanced` event for it, in addition to the
+    action-specific balance / registry events.  A queued action uses no
+    nonce and emits none.  The order is: action events first, then the nonce
     event — this matches the temporal order an observer would see
     if the runtime emitted events as the state changes happened. -/
 def extractEvents
-    (preState postState : ExtendedState) (st : SignedAction) : List Event :=
+    (preState postState : ExtendedState) (st : LedgerAction) : List Event :=
   let actEvts  := actionEvents preState.base postState.base st.action
   let bridgeEvts : List Event :=
     -- Workstream C.5 semantic bridge events.  Emitted UNCONDITIONALLY
@@ -365,12 +364,14 @@ def extractEvents
     | _ => []
   -- What the step charged the signer.  Not a pre/post difference: a
   -- top-up both credits and charges.
-  let charged := budgetChargeTo preState.actionCost st.signer st.signer
+  let charged := budgetChargeTo (st.cost preState.actionCost) st.signer st.signer
   let budgetConsumedEvts : List Event :=
     if charged > 0 then [Event.budgetConsumed st.signer charged] else []
   let oldN     := expectsNonce preState  st.signer
   let newN     := expectsNonce postState st.signer
-  let nonceEvt := [Event.nonceAdvanced st.signer oldN newN]
+  let nonceEvt := match st.origin with
+    | .signed .. => [Event.nonceAdvanced st.signer oldN newN]
+    | .queued    => []
   actEvts ++ topUpSignerBalanceEvt ++ bridgeEvts ++ lpEvts ++
     semanticEvts ++ budgetConsumedEvts ++ nonceEvt
 
@@ -393,7 +394,7 @@ to expect. -/
 theorem extractEvents_nonempty
     (pre post : ExtendedState) (st : SignedAction) :
     extractEvents pre post st ≠ [] := by
-  unfold extractEvents
+  unfold extractEvents SignedAction.toLedger
   -- The result is `actionEvents ++ bridgeEvts ++ [nonceEvt]`; the
   -- last list has length 1, so the full concatenation has length ≥ 1,
   -- so it is non-empty.  We use the fact that `xs ++ ys ++ [z]` ends
@@ -410,7 +411,7 @@ theorem extractEvents_freeze_only_nonce
     (pre post : ExtendedState) (r : ResourceId)
     (signer : ActorId) (nonce : Nonce) (sig : Signature)
     (h_bridge : signer = Bridge.bridgeActor) :
-    extractEvents pre post ⟨.freezeResource r, signer, nonce, sig⟩ =
+    extractEvents pre post ⟨.freezeResource r, signer, .signed nonce sig⟩ =
     [Event.nonceAdvanced signer (expectsNonce pre signer) (expectsNonce post signer)] := by
   subst h_bridge
   simp [extractEvents, actionEvents, budgetChargeTo]
@@ -422,7 +423,7 @@ theorem extractEvents_replaceKey_emits_registration
     (pre post : ExtendedState) (actor : ActorId) (newKey : PublicKey)
     (signer : ActorId) (nonce : Nonce) (sig : Signature)
     (h_bridge : signer = Bridge.bridgeActor) :
-    extractEvents pre post ⟨.replaceKey actor newKey, signer, nonce, sig⟩ =
+    extractEvents pre post ⟨.replaceKey actor newKey, signer, .signed nonce sig⟩ =
     [Event.identityRegistered actor newKey,
      Event.nonceAdvanced signer (expectsNonce pre signer) (expectsNonce post signer)] := by
   subst h_bridge
@@ -448,10 +449,10 @@ incentive amendment). -/
 theorem extractEvents_deposit_emits_credited
     (pre post : ExtendedState) (r : ResourceId) (recipient : ActorId)
     (amount : Amount) (d : LegalKernel.Bridge.DepositId)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) :
+    (signer : ActorId) (origin : Origin) :
     Event.depositCredited r recipient amount d ∈
     extractEvents pre post
-      ⟨.deposit r recipient amount d, signer, nonce, sig⟩ := by
+      ⟨.deposit r recipient amount d, signer, origin⟩ := by
   unfold extractEvents
   -- Full output (post-GP.6.4): actEvts ++ topUpSignerBalanceEvt ++ bridgeEvts
   --   ++ lpEvts ++ gasPoolEvts ++ budgetConsumedEvts ++ nonceEvt.
@@ -470,10 +471,10 @@ theorem extractEvents_deposit_emits_credited
 theorem extractEvents_withdraw_emits_requested
     (pre post : ExtendedState) (r : ResourceId) (sender : ActorId)
     (amount : Amount) (rcp : LegalKernel.Bridge.EthAddress)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) :
+    (signer : ActorId) (origin : Origin) :
     Event.withdrawalRequested r sender amount rcp pre.bridge.nextWdId ∈
     extractEvents pre post
-      ⟨.withdraw r sender amount rcp, signer, nonce, sig⟩ := by
+      ⟨.withdraw r sender amount rcp, signer, origin⟩ := by
   unfold extractEvents
   show _ ∈ _ ++ _ ++ [Event.withdrawalRequested r sender amount rcp pre.bridge.nextWdId]
                 ++ _ ++ _ ++ _ ++ _
@@ -498,10 +499,10 @@ convention. -/
     actor (per-actor policies are declared by their owner). -/
 theorem extractEvents_declareLocalPolicy_emits_localPolicyDeclared
     (pre post : ExtendedState) (p : Authority.LocalPolicy)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) :
+    (signer : ActorId) (origin : Origin) :
     Event.localPolicyDeclared signer p ∈
     extractEvents pre post
-      ⟨.declareLocalPolicy p, signer, nonce, sig⟩ := by
+      ⟨.declareLocalPolicy p, signer, origin⟩ := by
   unfold extractEvents
   -- Output shape (post-GP.6.4): actEvts ++ topUpSignerBalanceEvt ++ bridgeEvts
   --   ++ lpEvts ++ gasPoolEvts ++ budgetConsumedEvts ++ nonceEvt.
@@ -517,10 +518,10 @@ theorem extractEvents_declareLocalPolicy_emits_localPolicyDeclared
     event in its output list. -/
 theorem extractEvents_revokeLocalPolicy_emits_localPolicyRevoked
     (pre post : ExtendedState)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) :
+    (signer : ActorId) (origin : Origin) :
     Event.localPolicyRevoked signer ∈
     extractEvents pre post
-      ⟨.revokeLocalPolicy, signer, nonce, sig⟩ := by
+      ⟨.revokeLocalPolicy, signer, origin⟩ := by
   unfold extractEvents
   show _ ∈ _ ++ _ ++ _ ++ [Event.localPolicyRevoked signer] ++ _ ++ _ ++ _
   refine List.mem_append.mpr (Or.inl ?_)
@@ -544,11 +545,11 @@ theorem extractEvents_depositWithFee_emits_credited
     (pre post : ExtendedState) (recipient : ActorId)
     (userAmount poolAmount : Amount)
     (depositId : LegalKernel.Bridge.DepositId) (seedAmount : Amount)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) :
+    (signer : ActorId) (origin : Origin) :
     Event.depositWithFeeCredited recipient userAmount (poolAmount - seedAmount)
         ((poolAmount - seedAmount) / weiPerBudgetUnit) depositId ∈
     extractEvents pre post
-      ⟨.depositWithFee recipient userAmount poolAmount depositId seedAmount, signer, nonce, sig⟩ := by
+      ⟨.depositWithFee recipient userAmount poolAmount depositId seedAmount, signer, origin⟩ := by
   simp [extractEvents, budgetCreditTotal, budgetCredit]
 
 /-- A `depositWithFee` also emits the `reserveSeeded` event, the seed
@@ -557,29 +558,29 @@ theorem extractEvents_depositWithFee_emits_reserveSeeded
     (pre post : ExtendedState) (recipient : ActorId)
     (userAmount poolAmount : Amount)
     (depositId : LegalKernel.Bridge.DepositId) (seedAmount : Amount)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) :
+    (signer : ActorId) (origin : Origin) :
     Event.reserveSeeded 0 seedAmount Bridge.ammReserveActor depositId ∈
     extractEvents pre post
-      ⟨.depositWithFee recipient userAmount poolAmount depositId seedAmount, signer, nonce, sig⟩ := by
+      ⟨.depositWithFee recipient userAmount poolAmount depositId seedAmount, signer, origin⟩ := by
   simp [extractEvents]
 
 /-- `topUpActionBudget` always emits an `actionBudgetTopUp` event, which
     names both the credited actor and the payer. -/
 theorem extractEvents_topUpActionBudget_emits_topUp
     (pre post : ExtendedState) (recipient : ActorId) (units : Nat)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) :
+    (signer : ActorId) (origin : Origin) :
     Event.actionBudgetTopUp recipient signer units (weiPerBudgetUnit * units) ∈
-    extractEvents pre post ⟨.topUpActionBudget recipient units, signer, nonce, sig⟩ := by
+    extractEvents pre post ⟨.topUpActionBudget recipient units, signer, origin⟩ := by
   simp [extractEvents]
 
 /-! ## Budget-consumption event extraction -/
 
 /-- An action signed by anyone but the bridge emits what it was charged,
-    unless actions are free. -/
+    unless it is free, as a queued action is. -/
 @[api] theorem extractEvents_emits_budgetConsumed
-    (pre post : ExtendedState) (st : SignedAction)
-    (h_not_bridge : st.signer ≠ Bridge.bridgeActor) (h_cost : 0 < pre.actionCost) :
-    Event.budgetConsumed st.signer pre.actionCost ∈ extractEvents pre post st := by
+    (pre post : ExtendedState) (st : LedgerAction)
+    (h_not_bridge : st.signer ≠ Bridge.bridgeActor) (h_cost : 0 < st.cost pre.actionCost) :
+    Event.budgetConsumed st.signer (st.cost pre.actionCost) ∈ extractEvents pre post st := by
   simp [extractEvents, budgetChargeTo, h_not_bridge, h_cost]
 
 end Events

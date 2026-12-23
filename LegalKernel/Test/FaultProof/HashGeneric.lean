@@ -74,8 +74,8 @@ def tests : List TestCase :=
         let b := stepMultiBundleWith H base st
         let post := productionApplyBudget base st 0
         assertEq (expected := some (commitExtendedStateWith H post).toList)
-          (actual := (verifierPostRootMultiWith H (commitExtendedStateWith H base) st.action
-            st.signer 0 b).map ByteArray.toList)
+          (actual := (verifierPostRootMultiWith H (commitExtendedStateWith H base) st 0
+            b).map ByteArray.toList)
           "verifier under H = the post-state root under H"
     }
   ]

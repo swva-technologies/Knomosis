@@ -87,6 +87,64 @@ structure SignedAction where
   sig    : Signature
   deriving Repr
 
+/-! ## LedgerAction: a signed action or a queued one -/
+
+/-- What stands for the consent of an action's signer. -/
+inductive Origin where
+  /-- The signer's own signature, used once: `nonce` is the next the
+      ledger expects. -/
+  | signed (nonce : Nonce) (sig : Signature)
+  /-- The L1 inbox.  Ethereum has authenticated the caller, and the inbox
+      recorded the entry under the caller's own account and gave it a slot
+      that runs once, so there is no signature and no nonce.  The caller
+      has paid on L1, so it costs no budget either.  Only the reader of
+      the inbox makes one; nothing a user can submit decodes to it. -/
+  | queued
+  deriving Repr
+
+/-- An action the ledger may run: what it does, for whom, and why it may
+    think that they want it. -/
+structure LedgerAction where
+  /-- The action. -/
+  action : Action
+  /-- The account it acts for. -/
+  signer : ActorId
+  /-- What stands for that account's consent. -/
+  origin : Origin
+  deriving Repr
+
+/-- A signed action, as the ledger runs it. -/
+@[coe] def SignedAction.toLedger (st : SignedAction) : LedgerAction :=
+  ⟨st.action, st.signer, .signed st.nonce st.sig⟩
+
+instance : Coe SignedAction LedgerAction := ⟨SignedAction.toLedger⟩
+
+/-- What running `st` costs its signer, where a signed action costs
+    `cost`. -/
+def LedgerAction.cost (st : LedgerAction) (cost : Nat) : Nat :=
+  match st.origin with
+  | .signed .. => cost
+  | .queued    => 0
+
+/-- The nonces after `st`: a signature has used one. -/
+def LedgerAction.useNonce (st : LedgerAction) (es : ExtendedState) : ExtendedState :=
+  { es with nonces := match st.origin with
+      | .signed .. => (advanceNonce es st.signer).nonces
+      | .queued    => es.nonces }
+
+/-- The nonce `a` signs with next, after `st`. -/
+theorem LedgerAction.expectsNonce_useNonce (st : LedgerAction) (es : ExtendedState)
+    (a : ActorId) :
+    expectsNonce (st.useNonce es) a = match st.origin with
+      | .signed .. => if st.signer = a then expectsNonce es a + 1 else expectsNonce es a
+      | .queued    => expectsNonce es a := by
+  unfold useNonce
+  split
+  · split
+    · next h => subst h; exact expectsNonce_strict_mono es st.signer
+    · next h => exact expectsNonce_advance_other es st.signer a h
+  · rfl
+
 /-! ## Admissible (§8.2 / WU 3.6)
 
 The five conditions of §8.2:
@@ -180,6 +238,37 @@ instance instDecidableLocalPolicyPermits
   unfold localPolicyPermits
   exact inferInstance
 
+/-- The signer of `st` has consented to it (§8.2, conditions 1, 3 and 4).
+
+    A signature counts when it carries the next nonce and verifies under
+    the key the registry holds.  An empty key is a disabled one: nothing
+    verifies under it, whatever the verifier says.  A queued action's
+    consent is on L1. -/
+def Authentic (verify : PublicKey → ByteArray → Signature → Bool) (deploymentId : ByteArray)
+    (es : ExtendedState) (st : LedgerAction) : Prop :=
+  match st.origin with
+  | .queued => True
+  | .signed nonce sig =>
+    nonce = expectsNonce es st.signer ∧
+      ∃ pk, es.registry[st.signer]? = some pk ∧ pk.size ≠ 0 ∧
+        verify pk (signingInput st.action st.signer nonce deploymentId) sig = true
+
+/-- `Authentic` is decided by the one key the registry holds. -/
+instance instDecidableAuthentic (verify : PublicKey → ByteArray → Signature → Bool)
+    (d : ByteArray) (es : ExtendedState) (st : LedgerAction) :
+    Decidable (Authentic verify d es st) := by
+  unfold Authentic
+  split
+  · exact inferInstance
+  · next nonce sig _ =>
+    refine @instDecidableAnd _ _ _ ?_
+    cases es.registry[st.signer]? with
+    | none => exact isFalse (by rintro ⟨_, h, _⟩; cases h)
+    | some pk =>
+      exact decidable_of_iff (pk.size ≠ 0 ∧
+          verify pk (signingInput st.action st.signer nonce d) sig = true)
+        ⟨fun h => ⟨pk, rfl, h⟩, by rintro ⟨_, ⟨⟩, h⟩; exact h⟩
+
 /-- Audit-3.3 + 3.4: the §8.2 admissibility predicate parameterized
     over the cryptographic verifier function and the deployment id.
     `Admissible` (below) is the back-compat default that uses the
@@ -196,16 +285,11 @@ instance instDecidableLocalPolicyPermits
 def AdmissibleWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (deploymentId : ByteArray)
-    (es : ExtendedState) (st : SignedAction) : Prop :=
+    (es : ExtendedState) (st : LedgerAction) : Prop :=
   -- 2. Authorisation predicate.
   P.authorized st.signer st.action ∧
-  -- 4. Nonce match.
-  st.nonce = expectsNonce es st.signer ∧
-  -- 1 + 3. Registered signer with valid signature under the registered key.
-  --        The shared `pk` forces the Verify check to use *the* registered
-  --        key, not an attacker-chosen one.
-  (∃ pk, es.registry[st.signer]? = some pk ∧
-         verify pk (signingInput st.action st.signer st.nonce deploymentId) st.sig = true) ∧
+  -- 1 + 3 + 4. The signer's consent.
+  Authentic verify deploymentId es st ∧
   -- 5. The precondition of the law the action runs (KR.2: the same
   --    `toTransition` the step executes, signer included).
   (Action.toTransition st.action st.signer).pre es.base ∧
@@ -231,20 +315,8 @@ def AdmissibleWith
     makes the `if h : AdmissibleWith …` test idiom reduce. -/
 instance instDecidableAdmissibleWith
     (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState) (st : SignedAction) :
+    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState) (st : LedgerAction) :
     Decidable (AdmissibleWith verify P d es st) := by
-  letI : Decidable (∃ pk, es.registry[st.signer]? = some pk ∧
-      verify pk (signingInput st.action st.signer st.nonce d) st.sig = true) := by
-    -- `cases hr :` substitutes the concrete lookup into the existential.
-    cases hr : es.registry[st.signer]? with
-    | none =>
-        exact isFalse (by rintro ⟨_, hpk, _⟩; simp at hpk)
-    | some pk0 =>
-        exact
-          if hv : verify pk0 (signingInput st.action st.signer st.nonce d) st.sig = true then
-            isTrue ⟨pk0, rfl, hv⟩
-          else
-            isFalse (by rintro ⟨_, hpk, hv'⟩; injection hpk with heq; rw [heq] at hv; exact hv hv')
   unfold AdmissibleWith
   infer_instance
 
@@ -261,7 +333,7 @@ instance instDecidableAdmissibleWith
     that need a deterministic test verifier or per-deployment
     binding use `AdmissibleWith` directly. -/
 def Admissible
-    (P : AuthorityPolicy) (es : ExtendedState) (st : SignedAction) : Prop :=
+    (P : AuthorityPolicy) (es : ExtendedState) (st : LedgerAction) : Prop :=
   AdmissibleWith Verify P ByteArray.empty es st
 
 /-! ### `Admissible` field extractors
@@ -279,62 +351,21 @@ whole `∧` chain. -/
     addition of a fifth conjunct (the local-policy admissibility
     check). -/
 theorem admissible_authorized
-    {P : AuthorityPolicy} {es : ExtendedState} {st : SignedAction}
+    {P : AuthorityPolicy} {es : ExtendedState} {st : LedgerAction}
     (h : Admissible P es st) :
     P.authorized st.signer st.action := by
-  obtain ⟨hAuth, _, _, _, _⟩ := h
+  obtain ⟨hAuth, _, _, _⟩ := h
   exact hAuth
-
-/-- Extract conditions 1 + 3: the signer is registered with some
-    key `pk` and the signature verifies under that key (using the
-    production `Verify` and the empty deploymentId — the back-compat
-    default; see `AdmissibleWith`-version below for the parameterised
-    form).
-
-    LP.6 robustness: rewritten using `obtain`. -/
-theorem admissible_signer_registered_and_signed
-    {P : AuthorityPolicy} {es : ExtendedState} {st : SignedAction}
-    (h : Admissible P es st) :
-    ∃ pk, es.registry[st.signer]? = some pk ∧
-          Verify pk (signingInput st.action st.signer st.nonce ByteArray.empty)
-            st.sig = true := by
-  obtain ⟨_, _, hSig, _, _⟩ := h
-  exact hSig
-
-/-- Audit-3.3: the parameterised analogue.  Extract conditions 1 + 3
-    from an `AdmissibleWith verify P d` witness.
-
-    LP.6 robustness: rewritten using `obtain`. -/
-theorem admissibleWith_signer_registered_and_signed
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : SignedAction}
-    (h : AdmissibleWith verify P d es st) :
-    ∃ pk, es.registry[st.signer]? = some pk ∧
-          verify pk (signingInput st.action st.signer st.nonce d) st.sig = true := by
-  obtain ⟨_, _, hSig, _, _⟩ := h
-  exact hSig
-
-/-- Extract condition 4 (the nonce match) from an
-    `AdmissibleWith verify P d` witness. -/
-theorem admissibleWith_nonce
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : SignedAction}
-    (h : AdmissibleWith verify P d es st) :
-    st.nonce = expectsNonce es st.signer := by
-  obtain ⟨_, hNonce, _, _, _⟩ := h
-  exact hNonce
 
 /-- Extract condition 5: the precondition of the law the action runs
     holds in the base state.
 
     LP.6 robustness: rewritten using `obtain`. -/
 theorem admissible_pre
-    {P : AuthorityPolicy} {es : ExtendedState} {st : SignedAction}
+    {P : AuthorityPolicy} {es : ExtendedState} {st : LedgerAction}
     (h : Admissible P es st) :
     (Action.toTransition st.action st.signer).pre es.base := by
-  obtain ⟨_, _, _, hPre, _⟩ := h
+  obtain ⟨_, _, hPre, _⟩ := h
   exact hPre
 
 /-- LP.7: extract the new local-policy conjunct (condition 6).
@@ -342,10 +373,10 @@ theorem admissible_pre
     action, OR the action is a policy-management meta-action.  The
     `obtain` pattern is robust to future conjunct additions. -/
 theorem admissible_localPolicy
-    {P : AuthorityPolicy} {es : ExtendedState} {st : SignedAction}
+    {P : AuthorityPolicy} {es : ExtendedState} {st : LedgerAction}
     (h : Admissible P es st) :
     localPolicyPermits es st.signer st.action := by
-  obtain ⟨_, _, _, _, hLP⟩ := h
+  obtain ⟨_, _, _, hLP⟩ := h
   exact hLP
 
 /-- LP.7: parameterised analogue of `admissible_localPolicy` for
@@ -353,21 +384,11 @@ theorem admissible_localPolicy
 theorem admissibleWith_localPolicy
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : SignedAction}
+    {es : ExtendedState} {st : LedgerAction}
     (h : AdmissibleWith verify P d es st) :
     localPolicyPermits es st.signer st.action := by
-  obtain ⟨_, _, _, _, hLP⟩ := h
+  obtain ⟨_, _, _, hLP⟩ := h
   exact hLP
-
-/-- Extract condition 1 alone (signer registration), discarding the
-    Verify clause.  Useful for callers that have already discharged
-    Verify externally and only need the registration witness. -/
-theorem admissible_signer_registered
-    {P : AuthorityPolicy} {es : ExtendedState} {st : SignedAction}
-    (h : Admissible P es st) :
-    ∃ pk, es.registry[st.signer]? = some pk := by
-  obtain ⟨pk, hreg, _⟩ := admissible_signer_registered_and_signed h
-  exact ⟨pk, hreg⟩
 
 /-! ## The authority-layer effect of `replaceKey` (WU 3.10)
 
@@ -488,7 +509,7 @@ mirror the §8.2 / §8.5 spec's structure. -/
 def apply_admissible_with
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (_h : AdmissibleWith verify P d es st) :
+    (st : LedgerAction) (_h : AdmissibleWith verify P d es st) :
     ExtendedState :=
   -- KR.2: the one transition function, with the signer threaded into
   -- the payer / claimant parameter of the signer-aware laws.  The
@@ -499,7 +520,7 @@ def apply_admissible_with
   let t   := Action.toTransition st.action st.signer
   let s'  := step_impl es.base t
   let es' := { es with base := s' }
-  let es'' := advanceNonce es' st.signer
+  let es'' := st.useNonce es'
   let es''' : ExtendedState :=
     { es'' with registry := applyActionToRegistry es''.registry st.action }
   -- LP.5: apply the local-policy-table effect.  Uses the
@@ -523,7 +544,7 @@ def apply_admissible_with
 theorem apply_admissible_with_base
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (h : AdmissibleWith verify P d es st) :
+    (st : LedgerAction) (h : AdmissibleWith verify P d es st) :
     (apply_admissible_with verify P d es st h).base =
       step_impl es.base (Action.toTransition st.action st.signer) := rfl
 
@@ -540,7 +561,7 @@ theorem apply_admissible_with_base
     ByteArray.empty` for back-compat with existing call sites. -/
 def apply_admissible
     (P : AuthorityPolicy) (es : ExtendedState)
-    (st : SignedAction) (h : Admissible P es st) :
+    (st : LedgerAction) (h : Admissible P es st) :
     ExtendedState :=
   apply_admissible_with Verify P ByteArray.empty es st h
 
@@ -556,11 +577,11 @@ These are mechanical observations about the entry point's effect. -/
     whose admitted precondition was the no-op's `True`. -/
 theorem apply_admissible_base
     (P : AuthorityPolicy) (es : ExtendedState)
-    (st : SignedAction) (h : Admissible P es st) :
+    (st : LedgerAction) (h : Admissible P es st) :
     (apply_admissible P es st h).base =
     (Action.toTransition st.action st.signer).apply_impl es.base := by
   have hPre : (Action.toTransition st.action st.signer).pre es.base := by
-    obtain ⟨_, _, _, hPre, _⟩ := h
+    obtain ⟨_, _, hPre, _⟩ := h
     exact hPre
   show step_impl es.base (Action.toTransition st.action st.signer) = _
   simp [step_impl, hPre]
@@ -571,7 +592,7 @@ theorem apply_admissible_base
     `replaceKey` see no registry change. -/
 theorem apply_admissible_registry
     (P : AuthorityPolicy) (es : ExtendedState)
-    (st : SignedAction) (h : Admissible P es st) :
+    (st : LedgerAction) (h : Admissible P es st) :
     (apply_admissible P es st h).registry =
     applyActionToRegistry es.registry st.action := rfl
 
@@ -583,20 +604,14 @@ theorem apply_admissible_registry
     `apply_admissible` only advances the *signer*'s nonce. -/
 theorem expectsNonce_after_apply_admissible_other
     (P : AuthorityPolicy) (es : ExtendedState)
-    (st : SignedAction) (h : Admissible P es st)
+    (st : LedgerAction) (h : Admissible P es st)
     (a' : ActorId) (hne : st.signer ≠ a') :
     expectsNonce (apply_admissible P es st h) a' = expectsNonce es a' := by
-  unfold apply_admissible apply_admissible_with
-  -- LP.5: the registry- and localPolicies-update steps don't touch
-  -- nonces; advanceNonce at the signer doesn't touch a' ≠ signer.
-  show ((advanceNonce { es with base := _ } st.signer).nonces.next[a']?.getD 0)
-    = es.nonces.next[a']?.getD 0
-  rw [show
-    (advanceNonce { es with base := _ } st.signer
-      : ExtendedState).nonces.next[a']?.getD 0
-    = expectsNonce { es with base := _ } a'
-    from expectsNonce_advance_other _ st.signer a' hne]
-  rfl
+  show expectsNonce (st.useNonce { es with base := _ }) a' = _
+  rw [LedgerAction.expectsNonce_useNonce]
+  split
+  · exact if_neg hne
+  · rfl
 
 /-! ## Cross-actor independence
 
@@ -624,9 +639,9 @@ theorem nonce_isolation
 theorem replaceKey_updates_registry
     (P : AuthorityPolicy) (es : ExtendedState)
     (actor : ActorId) (newKey : PublicKey)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature)
-    (h : Admissible P es ⟨.replaceKey actor newKey, signer, nonce, sig⟩) :
-    (apply_admissible P es ⟨.replaceKey actor newKey, signer, nonce, sig⟩ h).registry[actor]?
+    (signer : ActorId) (origin : Origin)
+    (h : Admissible P es ⟨.replaceKey actor newKey, signer, origin⟩) :
+    (apply_admissible P es ⟨.replaceKey actor newKey, signer, origin⟩ h).registry[actor]?
       = some newKey := by
   unfold apply_admissible apply_admissible_with applyActionToRegistry
   -- After the replacement, the registry has `actor → newKey`; the look-up at
@@ -647,7 +662,7 @@ theorem replaceKey_updates_registry
     must hold simultaneously for the conclusion to follow. -/
 theorem non_registry_mutating_preserves_registry
     (P : AuthorityPolicy) (es : ExtendedState)
-    (st : SignedAction) (h : Admissible P es st)
+    (st : LedgerAction) (h : Admissible P es st)
     (hneReplace : ∀ actor newKey, st.action ≠ .replaceKey actor newKey)
     (hneRegister : ∀ actor pk, st.action ≠ .registerIdentity actor pk) :
     (apply_admissible P es st h).registry = es.registry := by
@@ -691,7 +706,7 @@ theorem non_registry_mutating_preserves_registry
     to elaborate. -/
 theorem non_replaceKey_preserves_registry
     (P : AuthorityPolicy) (es : ExtendedState)
-    (st : SignedAction) (h : Admissible P es st)
+    (st : LedgerAction) (h : Admissible P es st)
     (hneReplace : ∀ actor newKey, st.action ≠ .replaceKey actor newKey)
     (hneRegister : ∀ actor pk, st.action ≠ .registerIdentity actor pk) :
     (apply_admissible P es st h).registry = es.registry :=
@@ -703,10 +718,10 @@ theorem non_replaceKey_preserves_registry
 theorem replaceKey_other_actor_untouched
     (P : AuthorityPolicy) (es : ExtendedState)
     (actor₁ : ActorId) (newKey : PublicKey)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature)
-    (h : Admissible P es ⟨.replaceKey actor₁ newKey, signer, nonce, sig⟩)
+    (signer : ActorId) (origin : Origin)
+    (h : Admissible P es ⟨.replaceKey actor₁ newKey, signer, origin⟩)
     (actor₂ : ActorId) (hne : actor₁ ≠ actor₂) :
-    (apply_admissible P es ⟨.replaceKey actor₁ newKey, signer, nonce, sig⟩ h).registry[actor₂]?
+    (apply_admissible P es ⟨.replaceKey actor₁ newKey, signer, origin⟩ h).registry[actor₂]?
       = es.registry[actor₂]? := by
   unfold apply_admissible apply_admissible_with applyActionToRegistry
   show ((advanceNonce { es with base := _ } signer).registry.insert actor₁ newKey)[actor₂]?
@@ -724,9 +739,9 @@ theorem replaceKey_other_actor_untouched
 theorem registerIdentity_updates_registry
     (P : AuthorityPolicy) (es : ExtendedState)
     (actor : ActorId) (pk : PublicKey)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature)
-    (h : Admissible P es ⟨.registerIdentity actor pk, signer, nonce, sig⟩) :
-    (apply_admissible P es ⟨.registerIdentity actor pk, signer, nonce, sig⟩ h).registry[actor]?
+    (signer : ActorId) (origin : Origin)
+    (h : Admissible P es ⟨.registerIdentity actor pk, signer, origin⟩) :
+    (apply_admissible P es ⟨.registerIdentity actor pk, signer, origin⟩ h).registry[actor]?
       = some pk := by
   unfold apply_admissible apply_admissible_with applyActionToRegistry
   show ((advanceNonce { es with base := _ } signer).registry.insert actor pk)[actor]?
@@ -741,10 +756,10 @@ theorem registerIdentity_updates_registry
 theorem registerIdentity_other_actor_untouched
     (P : AuthorityPolicy) (es : ExtendedState)
     (actor₁ : ActorId) (pk : PublicKey)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature)
-    (h : Admissible P es ⟨.registerIdentity actor₁ pk, signer, nonce, sig⟩)
+    (signer : ActorId) (origin : Origin)
+    (h : Admissible P es ⟨.registerIdentity actor₁ pk, signer, origin⟩)
     (actor₂ : ActorId) (hne : actor₁ ≠ actor₂) :
-    (apply_admissible P es ⟨.registerIdentity actor₁ pk, signer, nonce, sig⟩ h).registry[actor₂]?
+    (apply_admissible P es ⟨.registerIdentity actor₁ pk, signer, origin⟩ h).registry[actor₂]?
       = es.registry[actor₂]? := by
   unfold apply_admissible apply_admissible_with applyActionToRegistry
   show ((advanceNonce { es with base := _ } signer).registry.insert actor₁ pk)[actor₂]?
@@ -831,9 +846,9 @@ holds.  Mirror the WU 3.10 `replaceKey_*` family. -/
 theorem declareLocalPolicy_updates_localPolicies
     (P : AuthorityPolicy) (es : ExtendedState)
     (policy : LocalPolicy)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature)
-    (h : Admissible P es ⟨.declareLocalPolicy policy, signer, nonce, sig⟩) :
-    (apply_admissible P es ⟨.declareLocalPolicy policy, signer, nonce, sig⟩
+    (signer : ActorId) (origin : Origin)
+    (h : Admissible P es ⟨.declareLocalPolicy policy, signer, origin⟩) :
+    (apply_admissible P es ⟨.declareLocalPolicy policy, signer, origin⟩
       h).localPolicies.lookup signer = policy := by
   unfold apply_admissible apply_admissible_with applyActionToLocalPolicies
     applyActionToRegistry
@@ -848,9 +863,9 @@ theorem declareLocalPolicy_updates_localPolicies
     (the unrestricted default — i.e. the entry has been erased). -/
 theorem revokeLocalPolicy_clears_localPolicies
     (P : AuthorityPolicy) (es : ExtendedState)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature)
-    (h : Admissible P es ⟨.revokeLocalPolicy, signer, nonce, sig⟩) :
-    (apply_admissible P es ⟨.revokeLocalPolicy, signer, nonce, sig⟩
+    (signer : ActorId) (origin : Origin)
+    (h : Admissible P es ⟨.revokeLocalPolicy, signer, origin⟩) :
+    (apply_admissible P es ⟨.revokeLocalPolicy, signer, origin⟩
       h).localPolicies.lookup signer = LocalPolicy.empty := by
   unfold apply_admissible apply_admissible_with applyActionToLocalPolicies
     applyActionToRegistry
@@ -864,7 +879,7 @@ theorem revokeLocalPolicy_clears_localPolicies
     through to `_ => lp` in `applyActionToLocalPolicies`. -/
 theorem non_meta_preserves_localPolicies
     (P : AuthorityPolicy) (es : ExtendedState)
-    (st : SignedAction) (h : Admissible P es st)
+    (st : LedgerAction) (h : Admissible P es st)
     (hneDeclare : ∀ p, st.action ≠ .declareLocalPolicy p)
     (hneRevoke : st.action ≠ .revokeLocalPolicy) :
     (apply_admissible P es st h).localPolicies = es.localPolicies := by
@@ -896,7 +911,7 @@ theorem non_meta_preserves_localPolicies
     mutation only touches the *signer*'s entry. -/
 theorem localPolicies_other_actor_untouched
     (P : AuthorityPolicy) (es : ExtendedState)
-    (st : SignedAction) (h : Admissible P es st)
+    (st : LedgerAction) (h : Admissible P es st)
     (a : ActorId) (h_ne : st.signer ≠ a) :
     (apply_admissible P es st h).localPolicies.lookup a =
     es.localPolicies.lookup a := by
@@ -937,7 +952,7 @@ theorem localPolicies_other_actor_untouched
     downstream callers reasoning over the tail. -/
 theorem apply_admissible_localPolicies
     (P : AuthorityPolicy) (es : ExtendedState)
-    (st : SignedAction) (h : Admissible P es st) :
+    (st : LedgerAction) (h : Admissible P es st) :
     (apply_admissible P es st h).localPolicies =
     applyActionToLocalPolicies es.localPolicies st.signer st.action := rfl
 

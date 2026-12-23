@@ -75,7 +75,7 @@ theorem BridgeAction.toAction_injective {a b : BridgeAction}
 theorem apply_bridge_admissible_with_base
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
+    (st : LedgerAction) (idx : Nat)
     (h : BridgeAdmissibleWith verify P d es st) :
     (apply_bridge_admissible_with verify P d es st idx h).base =
       step_impl es.base (Action.toTransition st.action st.signer) := rfl

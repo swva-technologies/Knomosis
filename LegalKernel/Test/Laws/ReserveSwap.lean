@@ -395,6 +395,7 @@ def tests : List TestCase :=
         let st : Authority.SignedAction :=
           { action := .reserveSwap 0 1 9 1000 900 3
           , signer := 9, nonce := 0, sig := ByteArray.empty }
+        let st : Authority.LedgerAction := st
         let gate := fun (es : Authority.ExtendedState) =>
           decide (∀ fr tr user amountIn minAmountOut reserveActor,
             st.action = .reserveSwap fr tr user amountIn minAmountOut reserveActor →

@@ -13,12 +13,10 @@ import LegalKernel.Bridge.Admissible
 /-!
 # LegalKernel.Runtime.Decide — admission is decidable
 
-Genesis Plan §8.2.  The `Decidable` instances for `AdmissibleWith`,
-`Admissible` and `BridgeAdmissibleWith` that the runtime step
-(`Runtime.Step.runtimeStep`) and the replay tool decide admission with.
-Every clause is decidable: the policy's `decAuth`, the nonce match,
-signer registration, signature verification (`verify` is
-`Bool`-valued) and the kernel precondition.
+Genesis Plan §8.2.  The `Decidable` instance for `BridgeAdmissibleWith`
+that the runtime step (`Runtime.Step.runtimeStep`) and the replay tool
+decide admission with.  `AdmissibleWith` has its own beside its
+definition.
 
 This module is not part of the trusted computing base.
 -/
@@ -29,83 +27,13 @@ namespace Runtime
 open LegalKernel.Authority
 open LegalKernel.Encoding
 
-/-! ## The admissibility-checking helper
-
-To replay each log entry, we need to verify that its `SignedAction`
-is admissible at the current replay state under the deployment's
-`AuthorityPolicy`.  We use Lean's `Decidable` machinery: every
-clause of `Admissible` is decidable (the policy's `decAuth`, the
-nonce match, signer registration, signature verification, kernel
-precondition), so the whole predicate is decidable. -/
-
-/-- Decidability of the registration-and-verify clause: there
-    exists a public key `pk` such that the registry maps `signer`
-    to `pk` and `verify pk msg sig = true`.  This is the
-    "registration ∧ signature" part of `AdmissibleWith`.
-
-    Audit-3.3: parameterised over the verifier function so
-    `mockVerify` (test) and the production `Verify` resolve via the
-    same instance shape. -/
-instance AdmissibleWith.decRegisteredAndSigned
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (d : ByteArray) (es : ExtendedState) (st : SignedAction) :
-    Decidable (∃ pk, es.registry[st.signer]? = some pk ∧
-                      verify pk (signingInput st.action st.signer st.nonce d) st.sig = true) := by
-  -- Generalise the lookup result so we can refine on it.
-  generalize hLookup : es.registry[st.signer]? = lookupResult
-  cases lookupResult with
-  | none =>
-    apply isFalse
-    intro ⟨_, hReg, _⟩
-    -- hReg : none = some _ which is impossible.
-    exact (Option.some_ne_none _ hReg.symm).elim
-  | some pk =>
-    by_cases hver :
-        verify pk (signingInput st.action st.signer st.nonce d) st.sig = true
-    · exact isTrue ⟨pk, rfl, hver⟩
-    · apply isFalse
-      intro ⟨pk', hReg, hver'⟩
-      have heq := Option.some.inj hReg
-      rw [← heq] at hver'
-      exact hver hver'
-
-/-- Audit-3.3: decidability of the parameterised admissibility
-    predicate.  Built from the decidability of each conjunct:
-    `P.authorized` (via `P.decAuth`), nonce equality (Nat),
-    signer registration + signature (the `verify` is `Bool`-valued,
-    so the existential decides via `decide` on the registry lookup),
-    and the kernel precondition. -/
-instance AdmissibleWith.decidable
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray)
-    (es : ExtendedState) (st : SignedAction) :
-    Decidable (AdmissibleWith verify P d es st) := by
-  unfold AdmissibleWith
-  haveI := P.decAuth st.signer st.action
-  haveI := (Action.toTransition st.action st.signer).decPre es.base
-  haveI := AdmissibleWith.decRegisteredAndSigned verify d es st
-  exact inferInstance
-
-/-- Decidability of the §8.2 `Admissible` predicate.  Audit-3.3:
-    derived from the parameterised `AdmissibleWith.decidable`
-    instance specialised to `Verify` and the empty deploymentId. -/
-instance Admissible.decidable
-    (P : AuthorityPolicy) (es : ExtendedState) (st : SignedAction) :
-    Decidable (Admissible P es st) :=
-  AdmissibleWith.decidable Verify P ByteArray.empty es st
-
 /-! ## Decidability of `BridgeAdmissibleWith` (RB.1 — bridge-aware
     runtime admission gate)
 
 The runtime's `processSignedActionWith` / `processPure` /
 `replayStepWith` entry points dispatch on `BridgeAdmissibleWith`
 via Lean's `if h : ... then ... else ...` syntax, which requires a
-`Decidable` instance.  Lives here (alongside `AdmissibleWith.decidable`
-rather than in `Bridge/Admissible.lean` where the predicate is
-defined) because the decidability proof depends on
-`AdmissibleWith.decidable` — moving the dependency back into the
-Bridge layer would invert the project's "decidability ships with
-the consumer" convention.
+`Decidable` instance.
 
 Each of the three bridge-specific conjuncts (deposit-id freshness,
 registration freshness, bridge-only signer) decomposes on `Action`-
@@ -125,7 +53,7 @@ open LegalKernel.Bridge
     other constructor (the universally-quantified premise is
     structurally impossible). -/
 instance BridgeAdmissibleWith.dec_depositIdFresh
-    (es : ExtendedState) (st : SignedAction) :
+    (es : ExtendedState) (st : LedgerAction) :
     Decidable
       (∀ r recipient amount depositId,
          st.action = .deposit r recipient amount depositId →
@@ -151,7 +79,7 @@ instance BridgeAdmissibleWith.dec_depositIdFresh
     depositId = false)` when the action is `.depositWithFee`, and
     to `Decidable True` for every other constructor. -/
 instance BridgeAdmissibleWith.dec_depositWithFeeIdFresh
-    (es : ExtendedState) (st : SignedAction) :
+    (es : ExtendedState) (st : LedgerAction) :
     Decidable
       (∀ recipient userAmount poolAmount depositId seedAmount,
          st.action = .depositWithFee recipient userAmount poolAmount depositId seedAmount →
@@ -176,7 +104,7 @@ instance BridgeAdmissibleWith.dec_depositWithFeeIdFresh
     `registerIdentity`, and to `Decidable True` for every other
     constructor.  Same `generalize` rationale as conjunct 6. -/
 instance BridgeAdmissibleWith.dec_registrationFresh
-    (es : ExtendedState) (st : SignedAction) :
+    (es : ExtendedState) (st : LedgerAction) :
     Decidable
       (∀ actor pk,
          st.action = .registerIdentity actor pk →
@@ -202,7 +130,7 @@ instance BridgeAdmissibleWith.dec_registrationFresh
     `.reclaimAmmReserves`, and to `Decidable True` for every other
     constructor.  Same `generalize` rationale as conjunct 6. -/
 instance BridgeAdmissibleWith.dec_reclaimGate
-    (es : ExtendedState) (st : SignedAction) :
+    (es : ExtendedState) (st : LedgerAction) :
     Decidable
       (∀ r amount reserveActor poolActor,
          st.action = .reclaimAmmReserves r amount reserveActor poolActor →
@@ -230,7 +158,7 @@ instance BridgeAdmissibleWith.dec_reclaimGate
     action is a `.reserveSwap`, and to `Decidable True` for every
     other constructor.  Same `generalize` rationale as conjunct 6. -/
 instance BridgeAdmissibleWith.dec_reserveSwapGate
-    (es : ExtendedState) (st : SignedAction) :
+    (es : ExtendedState) (st : LedgerAction) :
     Decidable
       (∀ fromResource toResource user amountIn minAmountOut reserveActor,
          st.action = .reserveSwap fromResource toResource user amountIn
@@ -249,7 +177,7 @@ instance BridgeAdmissibleWith.dec_reserveSwapGate
   | _ => apply isTrue; intro _ _ _ _ _ _ heq; cases heq
 
 /-- RB.1.c — Umbrella `Decidable` instance for `BridgeAdmissibleWith`.
-    Composes the kernel-level `AdmissibleWith.decidable` with the
+    Composes the instance of `AdmissibleWith` with the
     two bridge-specific helpers above plus the bridge-only-signer
     conjunct, which is already decidable: `Action.isBridgeOnly` is
     `Bool`-valued (so the implication's antecedent `= true` is
@@ -258,10 +186,9 @@ instance BridgeAdmissibleWith.dec_reserveSwapGate
 instance BridgeAdmissibleWith.decidable
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (d : ByteArray)
-    (es : ExtendedState) (st : SignedAction) :
+    (es : ExtendedState) (st : LedgerAction) :
     Decidable (BridgeAdmissibleWith verify P d es st) := by
   unfold BridgeAdmissibleWith
-  haveI := AdmissibleWith.decidable verify P d es st
   exact inferInstance
 
 

@@ -71,8 +71,8 @@ library StepPlan {
         bool applies;
     }
 
-    /// @notice The size of a compressed secp256k1 key, the one length a
-    ///         registered key may have.  Mirrors `compressedKeySize`.
+    /// @notice The size of a compressed secp256k1 key, the one length of a
+    ///         key that can sign.  Mirrors `compressedKeySize`.
     uint256 internal constant COMPRESSED_KEY_SIZE = 33;
 
     /// @dev The most bytes a declared policy may encode to.  Lean's
@@ -300,9 +300,11 @@ library StepPlan {
         StepWrites.OpenedCell[] calldata opened,
         Plan memory plan
     ) private pure returns (bool) {
-        // replaceKey, registerIdentity: an actor id, then the key.
+        // replaceKey, registerIdentity: an actor id, then the key.  An
+        // empty one in a replaceKey switches the actor's signing off.
         if (actionKind == 4 || actionKind == 12) {
-            return fields.length == 8 + COMPRESSED_KEY_SIZE;
+            return fields.length == 8 + COMPRESSED_KEY_SIZE
+                || (actionKind == 4 && fields.length == 8);
         }
         // declareLocalPolicy: the fields are the encoded policy.
         if (actionKind == 15) {

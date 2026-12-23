@@ -191,11 +191,13 @@ def budgetCreditFits (action : Action) (budgetOf : ActorId → Nat) : Bool :=
   | some (actor, units) => decide (budgetOf actor + units < 256 ^ 8)
   | none => true
 
-/-- A registered key has the one length the verifier accepts. -/
+/-- A registered key has the one length the verifier accepts.  An actor may
+    also replace its key with the empty one: no signature is good under it
+    (`Authentic`), so the actor then acts through the L1 inbox alone. -/
 def registeredKeyFits (action : Action) : Bool :=
   match action with
   | .registerIdentity _ pk => decide (pk.size = compressedKeySize)
-  | .replaceKey _ pk => decide (pk.size = compressedKeySize)
+  | .replaceKey _ pk => decide (pk.size = compressedKeySize ∨ pk.size = 0)
   | _ => true
 
 /-- The withdrawal counter still fits its 8-byte head after the bump. -/

@@ -55,7 +55,7 @@ def SmtTree.refresh (H : ByteArray → ByteArray) (es : ExtendedState) (cells : 
 
 /-- **The post-state's tree**, from the pre-state's (`tree`): the cells
     `st` writes in `es`, set to their values in `es'`. -/
-def stepTree (H : ByteArray → ByteArray) (es es' : ExtendedState) (st : SignedAction)
+def stepTree (H : ByteArray → ByteArray) (es es' : ExtendedState) (st : LedgerAction)
     (tree : SmtTree) : SmtTree :=
   tree.refresh H es' (st.action.writeCellsAt es st.signer)
 
@@ -155,7 +155,7 @@ theorem refresh_stateTree (hH : Hash32 H) (es es' : ExtendedState) (cells : List
   · next ht => simp only [presentValue, h_off t ht]
 
 /-- The tree of the pre-state steps to the tree of the post-state. -/
-theorem stepTree_stateTree (hH : Hash32 H) (es : ExtendedState) (st : SignedAction) (idx : Nat)
+theorem stepTree_stateTree (hH : Hash32 H) (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (h_inj : KeyInjectiveOn H (st.action.writeCellsAt es st.signer ++ stateCellTags es)) :
     stepTree H es (stepFunction es st idx) st (stateTree H es) =
       stateTree H (stepFunction es st idx) :=
@@ -165,7 +165,7 @@ theorem stepTree_stateTree (hH : Hash32 H) (es : ExtendedState) (st : SignedActi
     keys of the cells the step writes and the state holds. -/
 @[headline "CK.5" "The incremental root is the published root"]
 theorem incrementalRoot_eq_commitExtendedState (hH : Hash32 H) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
+    (st : LedgerAction) (idx : Nat)
     (h_inj : KeyInjectiveOn H (st.action.writeCellsAt es st.signer ++ stateCellTags es)) :
     (stepTree H es (stepFunction es st idx) st (stateTree H es)).hash =
       commitExtendedStateWith H (stepFunction es st idx) := by

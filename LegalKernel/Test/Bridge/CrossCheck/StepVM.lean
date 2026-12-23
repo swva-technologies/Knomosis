@@ -365,6 +365,7 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
     , ("topUpActionBudgetUnpaid", .topUpActionBudget 8 1000)
     , ("registerIdentity", .registerIdentity 8 (ByteArray.mk (Array.replicate 33 2)))
     , ("replaceKey", .replaceKey 8 (ByteArray.mk (Array.replicate 33 3)))
+    , ("replaceKeyDisabled", .replaceKey 8 ByteArray.empty)
       -- A key of the wrong length: the width gate makes the step a no-op.
     , ("replaceKeyWrongLength", .replaceKey 8 (ByteArray.mk #[0xAA, 0xBB]))
     , ("declareLocalPolicy", .declareLocalPolicy Authority.LocalPolicy.empty)

@@ -90,7 +90,7 @@ inductive ProcessError where
     bridge-aware apply for the `SignedAction` `st` submitted at log
     index `idx`. -/
 def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
-    (st : SignedAction) : Except ProcessError ExtendedState :=
+    (st : LedgerAction) : Except ProcessError ExtendedState :=
   if h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es st then
     match apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
             es st idx h with
@@ -107,7 +107,7 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
     the negative branch is an error, and in the positive branch the
     `match` returns `.ok` only on `some`. -/
 @[api] theorem runtimeStep_ok_iff (cfg : RuntimeConfig) (es es' : ExtendedState)
-    (idx : Nat) (st : SignedAction) :
+    (idx : Nat) (st : LedgerAction) :
     runtimeStep cfg es idx st = .ok es' ↔
       ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es st,
         apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
@@ -133,7 +133,7 @@ structure ReplayPoint where
 /-- Fold `runtimeStep` over a submission list from `p`.  An accepted
     submission advances the state and the index; a rejected one is
     skipped and consumes no index, as the runtime never logs it. -/
-def runtimeFold (cfg : RuntimeConfig) : ReplayPoint → List SignedAction → ReplayPoint
+def runtimeFold (cfg : RuntimeConfig) : ReplayPoint → List LedgerAction → ReplayPoint
   | p, [] => p
   | p, st :: rest =>
     match runtimeStep cfg p.state p.idx st with
@@ -143,7 +143,7 @@ def runtimeFold (cfg : RuntimeConfig) : ReplayPoint → List SignedAction → Re
 /-- The submissions `runtimeFold` accepts, in order: exactly what the
     runtime appends to its log (`Runtime.Loop.processSignedActionWith`
     writes an entry on `.ok` only). -/
-def runtimeFoldLogged (cfg : RuntimeConfig) : ReplayPoint → List SignedAction → List SignedAction
+def runtimeFoldLogged (cfg : RuntimeConfig) : ReplayPoint → List LedgerAction → List LedgerAction
   | _, [] => []
   | p, st :: rest =>
     match runtimeStep cfg p.state p.idx st with
@@ -154,7 +154,7 @@ def runtimeFoldLogged (cfg : RuntimeConfig) : ReplayPoint → List SignedAction 
     number of logged submissions.  Strategy: induction on the
     submissions, generalising the starting point. -/
 @[api] theorem runtimeFold_idx_eq (cfg : RuntimeConfig) (p : ReplayPoint)
-    (l : List SignedAction) :
+    (l : List LedgerAction) :
     (runtimeFold cfg p l).idx = p.idx + (runtimeFoldLogged cfg p l).length := by
   induction l generalizing p with
   | nil => rfl
@@ -168,7 +168,7 @@ def runtimeFoldLogged (cfg : RuntimeConfig) : ReplayPoint → List SignedAction 
     Strategy: induction on the submissions, generalising the starting
     point. -/
 @[api] theorem runtimeFold_idx_le (cfg : RuntimeConfig) (p : ReplayPoint)
-    (l : List SignedAction) : (runtimeFold cfg p l).idx ≤ p.idx + l.length := by
+    (l : List LedgerAction) : (runtimeFold cfg p l).idx ≤ p.idx + l.length := by
   induction l generalizing p with
   | nil => exact Nat.le_refl _
   | cons st rest ih =>
@@ -181,7 +181,7 @@ def runtimeFoldLogged (cfg : RuntimeConfig) : ReplayPoint → List SignedAction 
     of the fold.  Strategy: induction on the submissions; a logged
     entry is either the head (accepted at `p`) or logged by the rest. -/
 @[api] theorem runtimeFoldLogged_accepted (cfg : RuntimeConfig) (p : ReplayPoint)
-    (l : List SignedAction) (st : SignedAction) (hmem : st ∈ runtimeFoldLogged cfg p l) :
+    (l : List LedgerAction) (st : LedgerAction) (hmem : st ∈ runtimeFoldLogged cfg p l) :
     ∃ (es : ExtendedState) (idx : Nat) (es' : ExtendedState),
       runtimeStep cfg es idx st = .ok es' := by
   induction l generalizing p with
@@ -198,14 +198,14 @@ def runtimeFoldLogged (cfg : RuntimeConfig) : ReplayPoint → List SignedAction 
 /-- The state a runtime reaches from `genesis` after the submissions
     `log`, starting at log index 0. -/
 def runtimeReplay (cfg : RuntimeConfig) (genesis : ExtendedState)
-    (log : List SignedAction) : ExtendedState :=
+    (log : List LedgerAction) : ExtendedState :=
   (runtimeFold cfg ⟨0, genesis⟩ log).state
 
 /-- The fold over a concatenation is the fold over the second part
     from where the first part ended.  Strategy: induction on the first
     list, generalising the starting point. -/
 theorem runtimeFold_append (cfg : RuntimeConfig) (p : ReplayPoint)
-    (l₁ l₂ : List SignedAction) :
+    (l₁ l₂ : List LedgerAction) :
     runtimeFold cfg p (l₁ ++ l₂) = runtimeFold cfg (runtimeFold cfg p l₁) l₂ := by
   induction l₁ generalizing p with
   | nil => rfl
@@ -216,7 +216,7 @@ theorem runtimeFold_append (cfg : RuntimeConfig) (p : ReplayPoint)
 /-- `runtimeReplay` over a concatenation continues the fold from the
     point the first part reached. -/
 @[api] theorem runtimeReplay_append (cfg : RuntimeConfig) (genesis : ExtendedState)
-    (l₁ l₂ : List SignedAction) :
+    (l₁ l₂ : List LedgerAction) :
     runtimeReplay cfg genesis (l₁ ++ l₂) =
       (runtimeFold cfg (runtimeFold cfg ⟨0, genesis⟩ l₁) l₂).state := by
   unfold runtimeReplay
@@ -225,7 +225,7 @@ theorem runtimeFold_append (cfg : RuntimeConfig) (p : ReplayPoint)
 /-- Replaying one more accepted submission is one more `runtimeStep`
     at the index the prefix reached. -/
 @[api] theorem runtimeReplay_snoc_ok (cfg : RuntimeConfig) (genesis : ExtendedState)
-    (log : List SignedAction) (st : SignedAction) (es' : ExtendedState)
+    (log : List LedgerAction) (st : LedgerAction) (es' : ExtendedState)
     (hok : runtimeStep cfg (runtimeReplay cfg genesis log)
              (runtimeFold cfg ⟨0, genesis⟩ log).idx st = .ok es') :
     runtimeReplay cfg genesis (log ++ [st]) = es' := by

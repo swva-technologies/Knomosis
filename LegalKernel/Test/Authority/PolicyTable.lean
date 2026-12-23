@@ -253,21 +253,21 @@ def tests : List TestCase :=
               t.kindAdmitted act = true ∧ (t.ruleFor signer).allows signer act = true :=
           @PolicyTable.permits_eq_true_iff
         let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
-            {d : ByteArray} {es : ExtendedState} {st : SignedAction},
+            {d : ByteArray} {es : ExtendedState} {st : LedgerAction},
             Bridge.BridgeAdmissibleWith verify P d es st → P.faultProofOnly = true →
             st.action.tag ∉ bulkTags :=
           @Bridge.BridgeAdmissibleWith.not_bulk_of_faultProofOnly
         let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
-            {d : ByteArray} {es : ExtendedState} {st : SignedAction},
+            {d : ByteArray} {es : ExtendedState} {st : LedgerAction},
             Bridge.BridgeAdmissibleWith verify P d es st → P.faultProofOnly = true →
             FaultProofAdjudicable st.action = true :=
           @bridgeAdmissible_adjudicable
         let _ : ∀ (cfg : Runtime.RuntimeConfig), cfg.policy.faultProofOnly = true →
-            ∀ (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
+            ∀ (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
             Runtime.runtimeStep cfg es idx st = .ok es' → FaultProofAdjudicable st.action = true :=
           @runtimeStep_ok_adjudicable
         let _ : ∀ (cfg : Runtime.RuntimeConfig), cfg.policy.faultProofOnly = true →
-            ∀ (p : Runtime.ReplayPoint) (log : List SignedAction) (st : SignedAction),
+            ∀ (p : Runtime.ReplayPoint) (log : List LedgerAction) (st : LedgerAction),
             st ∈ Runtime.runtimeFoldLogged cfg p log → FaultProofAdjudicable st.action = true :=
           @runtimeFoldLogged_adjudicable
         let _ : ∀ (gas : Option GasPoolConfig) (amm : Option AmmReserveConfig)

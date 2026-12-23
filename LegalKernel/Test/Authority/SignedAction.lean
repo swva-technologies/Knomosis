@@ -145,9 +145,8 @@ def admissibilityTests : List TestCase :=
 
 /-! ## apply_admissible behaviour -/
 
-/-- A *trivial* `Admissible` builder.  Takes the five component
-    witnesses explicitly (LP.7 added the local-policy conjunct) and
-    combines them into an `Admissible` value.  Tests that want to
+/-- A *trivial* `Admissible` builder for a signed action.  Takes the
+    component witnesses explicitly and combines them into an `Admissible` value.  Tests that want to
     drive `apply_admissible` without exercising the (opaque)
     `Verify` can use this as a canonical constructor — they have to
     supply a `Verify`-true witness externally, but the builder
@@ -157,12 +156,12 @@ def mkAdmissible
     (P : AuthorityPolicy) (es : ExtendedState) (st : SignedAction)
     (hauth : P.authorized st.signer st.action)
     (hnonce : st.nonce = expectsNonce es st.signer)
-    (hreg : ∃ pk, es.registry[st.signer]? = some pk ∧
+    (hreg : ∃ pk, es.registry[st.signer]? = some pk ∧ pk.size ≠ 0 ∧
                   Verify pk (signingInput st.action st.signer st.nonce ByteArray.empty) st.sig = true)
     (hpre : (Action.toTransition st.action st.signer).pre es.base)
     (hlp : localPolicyPermits es st.signer st.action) :
     Admissible P es st :=
-  ⟨hauth, hnonce, hreg, hpre, hlp⟩
+  ⟨hauth, ⟨hnonce, hreg⟩, hpre, hlp⟩
 
 /-- Sub-suite: term-level checks of `apply_admissible` and the
     helper functions it composes (`advanceNonce`, registry update). -/
@@ -183,7 +182,7 @@ def applyTests : List TestCase :=
     , body := do
         -- Verify the function exists with the expected signature.
         let _f : (P : AuthorityPolicy) → (es : ExtendedState) →
-                 (st : SignedAction) → Admissible P es st → ExtendedState :=
+                 (st : LedgerAction) → Admissible P es st → ExtendedState :=
           apply_admissible
         pure ()
     }
@@ -191,7 +190,7 @@ def applyTests : List TestCase :=
     , body := do
         -- Cross-actor isolation: a different actor's nonce is unchanged.
         let _f : (P : AuthorityPolicy) → (es : ExtendedState) →
-                 (st : SignedAction) → (h : Admissible P es st) →
+                 (st : LedgerAction) → (h : Admissible P es st) →
                  (a' : ActorId) → st.signer ≠ a' →
                  expectsNonce (apply_admissible P es st h) a' =
                    expectsNonce es a' :=
@@ -204,7 +203,7 @@ def applyTests : List TestCase :=
         -- included, because admission checks the precondition of the
         -- transition the step runs.
         let _f : (P : AuthorityPolicy) → (es : ExtendedState) →
-                 (st : SignedAction) → (h : Admissible P es st) →
+                 (st : LedgerAction) → (h : Admissible P es st) →
                  (apply_admissible P es st h).base =
                    (Action.toTransition st.action st.signer).apply_impl es.base :=
           apply_admissible_base
@@ -213,7 +212,7 @@ def applyTests : List TestCase :=
   , { name := "apply_admissible_registry: term-level check"
     , body := do
         let _f : (P : AuthorityPolicy) → (es : ExtendedState) →
-                 (st : SignedAction) → (h : Admissible P es st) →
+                 (st : LedgerAction) → (h : Admissible P es st) →
                  (apply_admissible P es st h).registry =
                    applyActionToRegistry es.registry st.action :=
           apply_admissible_registry
@@ -271,7 +270,7 @@ def applyTests : List TestCase :=
   -- Field extractor term-level checks.
   , { name := "admissible_authorized: term-level check"
     , body := do
-        let _f : {P : AuthorityPolicy} → {es : ExtendedState} → {st : SignedAction} →
+        let _f : {P : AuthorityPolicy} → {es : ExtendedState} → {st : LedgerAction} →
                  Admissible P es st →
                  P.authorized st.signer st.action :=
           admissible_authorized
@@ -279,27 +278,10 @@ def applyTests : List TestCase :=
     }
   , { name := "admissible_pre: term-level check"
     , body := do
-        let _f : {P : AuthorityPolicy} → {es : ExtendedState} → {st : SignedAction} →
+        let _f : {P : AuthorityPolicy} → {es : ExtendedState} → {st : LedgerAction} →
                  Admissible P es st →
                  (Action.toTransition st.action st.signer).pre es.base :=
           admissible_pre
-        pure ()
-    }
-  , { name := "admissible_signer_registered_and_signed: term-level check"
-    , body := do
-        let _f : {P : AuthorityPolicy} → {es : ExtendedState} → {st : SignedAction} →
-                 Admissible P es st →
-                 ∃ pk, es.registry[st.signer]? = some pk ∧
-                       Verify pk (signingInput st.action st.signer st.nonce ByteArray.empty) st.sig = true :=
-          admissible_signer_registered_and_signed
-        pure ()
-    }
-  , { name := "admissible_signer_registered: term-level check"
-    , body := do
-        let _f : {P : AuthorityPolicy} → {es : ExtendedState} → {st : SignedAction} →
-                 Admissible P es st →
-                 ∃ pk, es.registry[st.signer]? = some pk :=
-          admissible_signer_registered
         pure ()
     }
 
@@ -309,7 +291,7 @@ def applyTests : List TestCase :=
         let _f : (P : AuthorityPolicy) → (es : ExtendedState) → (st : SignedAction) →
                  P.authorized st.signer st.action →
                  st.nonce = expectsNonce es st.signer →
-                 (∃ pk, es.registry[st.signer]? = some pk ∧
+                 (∃ pk, es.registry[st.signer]? = some pk ∧ pk.size ≠ 0 ∧
                         Verify pk (signingInput st.action st.signer st.nonce ByteArray.empty) st.sig = true) →
                  (Action.toTransition st.action st.signer).pre es.base →
                  localPolicyPermits es st.signer st.action →
@@ -415,9 +397,9 @@ def keyRotationTests : List TestCase :=
     , body := do
         let _f : (P : AuthorityPolicy) → (es : ExtendedState) →
                  (actor : ActorId) → (newKey : PublicKey) →
-                 (signer : ActorId) → (nonce : Nonce) → (sig : Signature) →
-                 (h : Admissible P es ⟨.replaceKey actor newKey, signer, nonce, sig⟩) →
-                 (apply_admissible P es ⟨.replaceKey actor newKey, signer, nonce, sig⟩ h).registry[actor]?
+                 (signer : ActorId) → (origin : Origin) →
+                 (h : Admissible P es ⟨.replaceKey actor newKey, signer, origin⟩) →
+                 (apply_admissible P es ⟨.replaceKey actor newKey, signer, origin⟩ h).registry[actor]?
                    = some newKey :=
           replaceKey_updates_registry
         pure ()
@@ -428,7 +410,7 @@ def keyRotationTests : List TestCase :=
         -- mutating action ctor; the non-mutating-preserves-registry
         -- lemma now requires both exclusion hypotheses.
         let _f : (P : AuthorityPolicy) → (es : ExtendedState) →
-                 (st : SignedAction) → (h : Admissible P es st) →
+                 (st : LedgerAction) → (h : Admissible P es st) →
                  (∀ actor newKey, st.action ≠ .replaceKey actor newKey) →
                  (∀ actor pk, st.action ≠ .registerIdentity actor pk) →
                  (apply_admissible P es st h).registry = es.registry :=
@@ -460,11 +442,11 @@ def localPolicyMutationTests : List TestCase :=
     , body := do
         let _proof : ∀ (P : AuthorityPolicy) (es : ExtendedState)
                        (policy : LocalPolicy)
-                       (signer : ActorId) (nonce : Nonce) (sig : Signature)
+                       (signer : ActorId) (origin : Origin)
                        (h : Admissible P es ⟨.declareLocalPolicy policy,
-                                              signer, nonce, sig⟩),
+                                              signer, origin⟩),
                        (apply_admissible P es ⟨.declareLocalPolicy policy,
-                                                signer, nonce, sig⟩
+                                                signer, origin⟩
                          h).localPolicies.lookup signer = policy :=
           declareLocalPolicy_updates_localPolicies
         pure ()
@@ -472,11 +454,11 @@ def localPolicyMutationTests : List TestCase :=
   , { name := "revokeLocalPolicy_clears_localPolicies API stability"
     , body := do
         let _proof : ∀ (P : AuthorityPolicy) (es : ExtendedState)
-                       (signer : ActorId) (nonce : Nonce) (sig : Signature)
+                       (signer : ActorId) (origin : Origin)
                        (h : Admissible P es ⟨.revokeLocalPolicy,
-                                              signer, nonce, sig⟩),
+                                              signer, origin⟩),
                        (apply_admissible P es ⟨.revokeLocalPolicy,
-                                                signer, nonce, sig⟩
+                                                signer, origin⟩
                          h).localPolicies.lookup signer = LocalPolicy.empty :=
           revokeLocalPolicy_clears_localPolicies
         pure ()
@@ -484,7 +466,7 @@ def localPolicyMutationTests : List TestCase :=
   , { name := "non_meta_preserves_localPolicies API stability"
     , body := do
         let _proof : ∀ (P : AuthorityPolicy) (es : ExtendedState)
-                       (st : SignedAction) (h : Admissible P es st),
+                       (st : LedgerAction) (h : Admissible P es st),
                        (∀ p, st.action ≠ .declareLocalPolicy p) →
                        (st.action ≠ .revokeLocalPolicy) →
                        (apply_admissible P es st h).localPolicies =
@@ -495,7 +477,7 @@ def localPolicyMutationTests : List TestCase :=
   , { name := "localPolicies_other_actor_untouched API stability"
     , body := do
         let _proof : ∀ (P : AuthorityPolicy) (es : ExtendedState)
-                       (st : SignedAction) (h : Admissible P es st)
+                       (st : LedgerAction) (h : Admissible P es st)
                        (a : ActorId) (_h_ne : st.signer ≠ a),
                        (apply_admissible P es st h).localPolicies.lookup a =
                          es.localPolicies.lookup a :=
@@ -505,7 +487,7 @@ def localPolicyMutationTests : List TestCase :=
   , { name := "apply_admissible_localPolicies API stability"
     , body := do
         let _proof : ∀ (P : AuthorityPolicy) (es : ExtendedState)
-                       (st : SignedAction) (h : Admissible P es st),
+                       (st : LedgerAction) (h : Admissible P es st),
                        (apply_admissible P es st h).localPolicies =
                          applyActionToLocalPolicies es.localPolicies st.signer
                            st.action :=
