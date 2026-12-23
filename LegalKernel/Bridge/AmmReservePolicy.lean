@@ -363,8 +363,8 @@ theorem ammReserveGenesisState_preserves_kernel_substates
     (ammReserveGenesisState es).registry = es.registry ∧
     (ammReserveGenesisState es).nonces = es.nonces ∧
     (ammReserveGenesisState es).bridge = es.bridge ∧
-    (ammReserveGenesisState es).epochBudgets = es.epochBudgets ∧
-    (ammReserveGenesisState es).budgetPolicy = es.budgetPolicy :=
+    (ammReserveGenesisState es).budgets = es.budgets ∧
+    (ammReserveGenesisState es).actionCost = es.actionCost :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-! ### Policy-half contract -/

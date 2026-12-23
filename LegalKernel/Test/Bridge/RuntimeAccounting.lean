@@ -41,12 +41,12 @@ open LegalKernel.Test.MockCrypto
 def sampleActions : List Action :=
   [ .transfer 0 1 2 5, .freezeResource 0, .mint 0 1 5, .burn 0 1 5, .reward 0 1 5
   , .distributeOthers 0 1 5, .proportionalDilute 0 1 5, .deposit 0 1 5 0
-  , .depositWithFee 0 1 2 5 1 0 0 0, .withdraw 0 1 5 EthAddress.zero ]
+  , .depositWithFee 1 5 1 0 0, .withdraw 0 1 5 EthAddress.zero ]
 
 /-- The bridge actions, as `Action`s. -/
 def bridgeActions : List Action :=
   [ (BridgeAction.deposit 0 1 5 0).toAction
-  , (BridgeAction.depositWithFee 0 1 2 5 1 0 0 0).toAction
+  , (BridgeAction.depositWithFee 1 5 1 0 0).toAction
   , (BridgeAction.withdraw 0 1 5 EthAddress.zero).toAction ]
 
 /-- A state with one balance of resource `0`. -/

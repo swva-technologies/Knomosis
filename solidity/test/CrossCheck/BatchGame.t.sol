@@ -159,8 +159,6 @@ contract BatchGameCrossCheck is
                 tvlCap: type(uint256).max,
                 minFeeBps: 0,
                 maxFeeBps: 5000,
-                weiPerBudgetUnitEth: 1,
-                weiPerBudgetUnitBold: 0,
                 boldTokenAddress: address(0),
                 boldTvlCap: 0,
                 boldCircuitBreaker: address(0),

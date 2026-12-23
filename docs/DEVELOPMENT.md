@@ -90,9 +90,9 @@ source ~/.elan/env            # put lean/lake on PATH for the current shell
 **The three canonical "did I break anything?" queries:**
 
 ```bash
-lake test                                   # Lean — ~2 625 tests across 160 suites
-(cd runtime  && cargo test --workspace)     # Rust — ~2 260 tests across the 14-crate workspace
-(cd solidity && forge test)                 # Solidity — ~825 tests across 62 suites
+lake test                                   # Lean — ~2 320 tests across 154 suites
+(cd runtime  && cargo test --workspace)     # Rust — ~2 130 tests across the 14-crate workspace
+(cd solidity && forge test)                 # Solidity — ~630 tests across 53 suites
 ```
 
 ## 3. Repository topology
@@ -445,7 +445,7 @@ Run these gates from `runtime/` before pushing any Rust change — they mirror
 cd runtime
 cargo fmt --all -- --check                              # style gate (run first)
 cargo build --workspace --all-targets --locked          # compile gate
-cargo test --workspace --locked                          # ~2 260 tests, 14 crates
+cargo test --workspace --locked                          # ~2 130 tests, 14 crates
 cargo clippy --workspace --all-targets --locked -- -D warnings   # every lint is an error
 ```
 
@@ -495,7 +495,7 @@ and the fault-proof / SMT / step-VM plans.
 cd solidity
 ./scripts/vendor-deps.sh        # one-time: vendor OZ v5.0.2 + forge-std v1.9.4
 forge build
-forge test                      # ~825 tests across 62 suites
+forge test                      # ~630 tests across 53 suites
 make test-cross-stack           # CrossCheck/ only (Lean ↔ Solidity equivalence)
 make audit-caps                 # GP.5.2 constitutional fee-split-cap gate
 make audit-caps-selftest        # proves the cap gate actually trips

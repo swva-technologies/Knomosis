@@ -87,8 +87,9 @@ def tests : List TestCase :=
     }
   , { name := "buildTerminateBundle: the frontier is the step's"
     , body := do
-        -- The action's cells plus the budget policy, deduplicated.  Not `writeCellsAt`'s length: a self-transfer
-        -- writes one cell twice and opens it once, and the policy cell
+        -- The action's cells plus the action cost, deduplicated.  Not
+        -- `writeCellsAt`'s length: a self-transfer
+        -- writes one cell twice and opens it once, and the cost cell
         -- is on the frontier rather than beside it.
         let bundle := buildTerminateBundle exampleState exampleEntry
         assertEq
@@ -146,7 +147,7 @@ def tests : List TestCase :=
         assertEq (expected := (3 : UInt8)) (actual := bundle.actionKind)
           "freezeResource's actionKind is 3"
     }
-    -- ## GP.3.3: terminate-bundle coverage for the new variants.
+    -- ## Terminate-bundle coverage for the new variants.
     -- These verify the off-chain observer's terminate-move payload
     -- builder produces the right actionKind, the right L1 field
     -- layout, a expectedPostCommit equal to the production
@@ -156,24 +157,21 @@ def tests : List TestCase :=
   , { name := "buildTerminateBundle: actionKind for DepositWithFee is 19"
     , body := do
         -- Bridge-signed deposit-with-fee; pre-state credits the
-        -- recipient (10) and pool (99) balances on resource 1.
+        -- recipient's ETH balance.
         let es : ExtendedState :=
-          let b1 := LegalKernel.setBalance LegalKernel.genesisState 1 10 5
-          let b2 := LegalKernel.setBalance b1 1 99 0
-          { ExtendedState.empty with base := b2 }
+          { ExtendedState.empty with
+              base := LegalKernel.setBalance LegalKernel.genesisState 0 10 5 }
         let entry : LogEntry := { exampleEntry with
           signedAction := {
-            action := .depositWithFee 1 10 99 30 20 100 42 8,
+            action := .depositWithFee 10 30 20 42 8,
             signer := LegalKernel.Bridge.bridgeActor,
             nonce := 0, sig := ByteArray.empty } }
         let bundle := buildTerminateBundle es entry
         assertEq (expected := (19 : UInt8)) (actual := bundle.actionKind)
           "depositWithFee's actionKind is 19"
-        -- 5 × uint64BE + 3 × uint256BE = 136-byte L1 field layout
-        -- (userAmount, poolAmount, and the Workstream SB appended
-        -- seedAmount are wei-denominated).
-        assertEq (expected := 136) (actual := bundle.actionFields.size)
-          "depositWithFee actionFields = 136 bytes"
+        -- 2 × uint64BE + 3 × uint256BE.
+        assertEq (expected := 112) (actual := bundle.actionFields.size)
+          "depositWithFee actionFields = 112 bytes"
         let expected := commitExtendedState
           (productionApplyBudget es entry.signedAction 0)
         assertEq (expected := some expected.toList)
@@ -198,16 +196,14 @@ def tests : List TestCase :=
           { ExtendedState.empty with base := b2 }
         let entry : LogEntry := { exampleEntry with
           signedAction := {
-            action := .topUpActionBudget 2 15 30 99,
+            action := .topUpActionBudget 50 30,
             signer := 50, nonce := 0, sig := ByteArray.empty } }
         let bundle := buildTerminateBundle es entry
         assertEq (expected := (20 : UInt8)) (actual := bundle.actionKind)
           "topUpActionBudget's actionKind is 20"
-        -- 3 × uint64BE + 1 × uint256BE = 56-byte L1 field layout
-        -- (gasAmount is wei-denominated; budgetIncrement is a unit
-        -- count and stays 8 bytes).
-        assertEq (expected := 56) (actual := bundle.actionFields.size)
-          "topUpActionBudget actionFields = 56 bytes"
+        -- 2 × uint64BE: the recipient and the unit count.
+        assertEq (expected := 16) (actual := bundle.actionFields.size)
+          "topUpActionBudget actionFields = 16 bytes"
         let expected := commitExtendedState
           (productionApplyBudget es entry.signedAction 0)
         assertEq (expected := some expected.toList)
@@ -282,9 +278,9 @@ def tests : List TestCase :=
     , body := do
         -- The SHAPE the L1 re-derives and compares against: the
         -- step's frontier, which is the action's cells plus the
-        -- budget policy, deduplicated and in path order.
+        -- action cost, deduplicated and in path order.
         -- Its chained predecessor stated `writeCellsAt`'s list, which
-        -- names a duplicated cell twice and the policy not at all.
+        -- names a duplicated cell twice and the cost not at all.
         let _proof : ∀ (es : ExtendedState) (entry : LogEntry) (idx : Nat),
             (buildTerminateBundle es entry idx).openedCells.map Prod.fst
               = multiFrontierOf hashBytes entry.signedAction.action

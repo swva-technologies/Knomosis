@@ -53,8 +53,7 @@ structure ExtendedState.CanonicalBounds (es : ExtendedState) : Prop where
   bs_cons_id : ∀ p ∈ es.bridge.consumed.toList, p.1 < 256 ^ 8
   /-- Each deposit record's fields fit. -/
   bs_cons_rec : ∀ p ∈ es.bridge.consumed.toList,
-                p.2.resource.toNat < 256 ^ 8 ∧ p.2.userAmount < 256 ^ 32 ∧
-                p.2.poolAmount < 256 ^ 32 ∧ p.2.budgetGrant < 256 ^ 8
+                p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32
   /-- Each per-withdrawal-id fits. -/
   bs_pend_id : ∀ p ∈ es.bridge.pending.toList, p.1 < 256 ^ 8
   /-- Each pending withdrawal's fields fit. -/
@@ -69,20 +68,10 @@ structure ExtendedState.CanonicalBounds (es : ExtendedState) : Prop where
   bs_tvlCap : es.bridge.boldTvlCap < 256 ^ 32
   /-- GP.11.8: BOLD total locked value fits. -/
   bs_totalLocked : es.bridge.boldTotalLockedValue < 256 ^ 32
-  /-- Each per-actor budget's epoch and balance fit. -/
-  eb_val : ∀ p ∈ es.epochBudgets.toList,
-           p.2.lastSeenEpoch < 256 ^ 8 ∧ p.2.budgetBalance < 256 ^ 8
-  /-- The budget policy's four scalars fit, and its per-action cost is
-      at least one.
-
-      The `1 ≤ actionCost` conjunct is not a width bound and is not
-      decoration: `BudgetPolicy.mkBounded` clamps the cost to that
-      floor and `BudgetPolicy.decode` rejects a zero, so a policy with
-      `actionCost = 0` is one no deployment can hold and no encoding
-      round-trips.  A zero-cost policy would also make the admission
-      budget gate vacuous, which is the reason the clamp exists. -/
-  bp_val : ∀ ft ac ce el, es.budgetPolicy = .bounded ft ac ce el →
-           ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac
+  /-- Every actor's budget fits. -/
+  budget_val : ∀ a : ActorId, es.budgets.balance a < 256 ^ 8
+  /-- The action cost fits. -/
+  cost_val : es.actionCost < 256 ^ 8
 
 /-! ### Reading the bounds off a cell
 
@@ -139,8 +128,7 @@ theorem depositRecord_bounded_of_canonicalBounds (es : ExtendedState)
     (d : Bridge.DepositId) (rec : Bridge.DepositRecord)
     (h_d : es.bridge.consumed[d]? = some rec)
     (h : ExtendedState.CanonicalBounds es) :
-    rec.resource.toNat < 256 ^ 8 ∧ rec.userAmount < 256 ^ 32 ∧
-      rec.poolAmount < 256 ^ 32 ∧ rec.budgetGrant < 256 ^ 8 :=
+    rec.resource.toNat < 256 ^ 8 ∧ rec.amount < 256 ^ 32 :=
   h.bs_cons_rec (d, rec) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h_d)
 
 /-- A live pending withdrawal's fields are bounded. -/
@@ -151,19 +139,6 @@ theorem pendingWithdrawal_bounded_of_canonicalBounds (es : ExtendedState)
     pw.resource.toNat < 256 ^ 8 ∧ pw.amount < 256 ^ 32 ∧
       pw.l2LogIndex < 256 ^ 8 ∧ pw.wdId < 256 ^ 8 :=
   h.bs_pend_wd (w, pw) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h_w)
-
-/-- An actor's epoch budget is bounded, absent entries included: the
-    default `ActorBudget.empty` is all zeros. -/
-theorem actorBudget_bounded_of_canonicalBounds (es : ExtendedState) (a : ActorId)
-    (h : ExtendedState.CanonicalBounds es) :
-    (es.epochBudgets[a]?.getD Authority.ActorBudget.empty).lastSeenEpoch < 256 ^ 8 ∧
-      (es.epochBudgets[a]?.getD Authority.ActorBudget.empty).budgetBalance < 256 ^ 8 := by
-  match h_b : es.epochBudgets[a]? with
-  | none   =>
-    exact ⟨Nat.pow_pos (by decide), Nat.pow_pos (by decide)⟩
-  | some b =>
-    simp only [Option.getD_some]
-    exact h.eb_val (a, b) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h_b)
 
 end FaultProof
 end LegalKernel

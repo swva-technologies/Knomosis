@@ -75,8 +75,6 @@ expect() {
 # than cap-gated.)
 caps=(
     MAX_FEE_BPS_CAP
-    MIN_WEI_PER_BUDGET_UNIT
-    MAX_BUDGET_PER_DEPOSIT
     LIQUITY_ORACLE_READ_GAS
     MAX_AMM_SEED_RATIO_BPS
 )
@@ -85,7 +83,7 @@ caps=(
 expect 0 "canonical source accepted" "${SRC}"
 
 # --- REJECT: value drift on each cap (append a digit; works for any
-#     current value, including the underscore-grouped 10^12). ---
+#     current value). ---
 for cap in "${caps[@]}"; do
     out="${TMP}/drift_${cap}.sol"
     sed -E "s/(constant ${cap} = [0-9_]+)(;)/\10\2/" "${SRC}" >"${out}"
@@ -146,19 +144,9 @@ awk -v real="${real_decl}" -v expr="${expr_decl}" '
 ' "${SRC}" >"${mask_line}"
 expect 1 "line-comment-masked declaration rejected" "${mask_line}"
 
-# --- TOLERATE: a value-preserving underscore reformat on the 10^12
-#     cap (the only one written with separators).  Strip underscores
-#     from the NUMERIC LITERAL only — never the identifier, which also
-#     contains underscores.  The literal is read from the live source
-#     so this survives a value amendment.  (Stripping `_` line-wide
-#     would mangle MAX_BUDGET_PER_DEPOSIT -> MAXBUDGETPERDEPOSIT and the
-#     gate would correctly reject it as a missing declaration.) ---
+# --- TOLERATE: a value-preserving underscore reformat of the literal. ---
 reformat="${TMP}/reformat.sol"
-budget_lit="$(grep -E 'constant MAX_BUDGET_PER_DEPOSIT[[:space:]]*=' "${SRC}" \
-    | sed -E 's/.*=[[:space:]]*([0-9_]+)[[:space:]]*;.*/\1/')"
-budget_stripped="${budget_lit//_/}"
-sed -E "/constant MAX_BUDGET_PER_DEPOSIT/ s/=[[:space:]]*${budget_lit}[[:space:]]*;/= ${budget_stripped};/" \
-    "${SRC}" >"${reformat}"
+sed -E "s/(constant MAX_FEE_BPS_CAP = [0-9])([0-9]+;)/\1_\2/" "${SRC}" >"${reformat}"
 expect 0 "underscore reformat tolerated" "${reformat}"
 
 # --- TOLERATE: an extra statement on the declaration line (proves the

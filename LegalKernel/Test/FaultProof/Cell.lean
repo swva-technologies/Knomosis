@@ -55,10 +55,10 @@ def tests : List TestCase :=
           "bridgeBoldTotalLockedValue"
         assertEq (expected := 12) (actual := CellTag.bridgeAmmDisabled.kindIndex)
           "bridgeAmmDisabled"
-        assertEq (expected := 13) (actual := (CellTag.epochBudget 5).kindIndex)
-          "epochBudget"
-        assertEq (expected := 14) (actual := CellTag.budgetPolicy.kindIndex)
-          "budgetPolicy"
+        assertEq (expected := 13) (actual := (CellTag.budget 5).kindIndex)
+          "budget"
+        assertEq (expected := 14) (actual := CellTag.actionCost.kindIndex)
+          "actionCost"
     }
   , { name := "CellTag DecidableEq distinguishes balance keys"
     , body := do
@@ -145,8 +145,8 @@ def tests : List TestCase :=
         let others : List CellTag :=
           [ .balance 1 8, .balance 2 7, .nonce 7, .registry 7, .localPolicy 7
           , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
-          , .bridgeBoldTvlCap, .bridgeAmmDisabled, .epochBudget 7
-          , .budgetPolicy ]
+          , .bridgeBoldTvlCap, .bridgeAmmDisabled, .budget 7
+          , .actionCost ]
         for t in others do
           assertEq (expected := (getCellValue es t).toList)
             (actual := (getCellValue es' t).toList)
@@ -180,12 +180,12 @@ def tests : List TestCase :=
         -- verify as a proof about the other.
         let tags : List CellTag :=
           [ .balance 1 2, .balance 2 1, .balance 1 3
-          , .nonce 5, .registry 5, .localPolicy 5, .epochBudget 5
+          , .nonce 5, .registry 5, .localPolicy 5, .budget 5
           , .bridgeConsumed 9, .bridgePending 9
           , .bridgeNextWdId
           , .bridgeBoldCircuitClosed, .bridgeBoldTvlCap
           , .bridgeBoldTotalLockedValue, .bridgeAmmDisabled
-          , .budgetPolicy ]
+          , .actionCost ]
         for t in tags do
           assertEq (expected := 32) (actual := (smtCellKey LegalKernel.Runtime.hashBytes t).size)
             s!"key width for {repr t}"
@@ -234,8 +234,8 @@ def tests : List TestCase :=
         -- `flatKey` is the single source of truth the JSON formatter
         -- and the fixture writer both consume; this pins that it
         -- really is the composition of the two projections.
-        for t in [CellTag.balance 3 4, .epochBudget 9, .bridgeAmmDisabled,
-                  .bridgeConsumed 77, .budgetPolicy] do
+        for t in [CellTag.balance 3 4, .budget 9, .bridgeAmmDisabled,
+                  .bridgeConsumed 77, .actionCost] do
           let (k, a, b) := t.flatKey
           assertEq (expected := t.kindIndex) (actual := k) "kind agrees"
           assertEq (expected := t.keyParts.1) (actual := a) "keyA agrees"

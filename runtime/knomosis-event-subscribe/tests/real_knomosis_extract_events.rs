@@ -20,7 +20,7 @@
 //! event-extraction logic is verified Lean-side
 //! (`runtime-extract-events`).  What these tests verify is the
 //! subprocess *plumbing* the extractor depends on: the subcommand
-//! exists, parses `--log`, performs the budget-sidecar check, reads
+//! exists, parses `--log`, performs the sidecar checks, reads
 //! the stdin request framing, and terminates cleanly (exit 0, empty
 //! stdout) on a clean EOF at a frame boundary.
 
@@ -124,14 +124,13 @@ fn extract_events_truncated_header_exits_nonzero() {
     );
 }
 
-/// CB.6: a log produced under a non-default budget price list is
-/// readable by `extract-events` with no pricing flags, the way the
-/// event-subscribe daemon spawns it (it forwards no pricing flags): the
-/// price list is read back from the log's `<LOG>.budgetpricingcfg`
-/// sidecar.  With a pricing flag that contradicts the sidecar, the run
-/// is refused (negative control).
+/// A log produced under a non-default action cost is readable by
+/// `extract-events` with no flag, the way the event-subscribe daemon
+/// spawns it: the cost is read back from the log's `<LOG>.actioncost`
+/// sidecar.  A flag that contradicts the sidecar is refused (negative
+/// control).
 #[test]
-fn extract_events_reads_budget_pricing_back_from_the_sidecar() {
+fn extract_events_reads_the_action_cost_back_from_the_sidecar() {
     let Some(bin) = locate_knomosis_binary() else {
         eprintln!("[SKIP] knomosis binary not found; run `lake build` to enable this test.");
         return;
@@ -140,8 +139,8 @@ fn extract_events_reads_budget_pricing_back_from_the_sidecar() {
     let log = dir.path().join("events.log");
     std::fs::write(&log, b"").expect("empty log");
     let mut sidecar = log.as_os_str().to_owned();
-    sidecar.push(".budgetpricingcfg");
-    std::fs::write(&sidecar, "knomosis-budget-pricing/v1 0 0 2 1 0 0\n").expect("sidecar");
+    sidecar.push(".actioncost");
+    std::fs::write(&sidecar, "knomosis-action-cost/v1 2\n").expect("sidecar");
 
     let run = |extra: &[&str]| {
         let mut child = Command::new(&bin)
@@ -163,15 +162,15 @@ fn extract_events_reads_budget_pricing_back_from_the_sidecar() {
     let output = run(&[]);
     assert!(
         output.status.success(),
-        "extract-events without pricing flags should read the sidecar back; status={:?}, stderr={}",
+        "extract-events without flags should read the sidecar back; status={:?}, stderr={}",
         output.status,
         String::from_utf8_lossy(&output.stderr)
     );
 
-    let mismatched = run(&["--budget-unit-price-eth", "3"]);
+    let mismatched = run(&["--action-cost", "3"]);
     assert!(
         !mismatched.status.success(),
-        "a pricing flag that contradicts the sidecar must be refused; stderr={}",
+        "a flag that contradicts the sidecar must be refused; stderr={}",
         String::from_utf8_lossy(&mismatched.stderr)
     );
 }

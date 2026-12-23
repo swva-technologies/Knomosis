@@ -188,11 +188,10 @@ def runReplay (logPath : System.FilePath)
     else
       let tail := entries.drop snapLogIndex
       -- Step 4: replay the post-snapshot tail.  A snapshot's state
-      -- already carries the genesis settings and the epoch it reached, so
-      -- only the policy and price list apply; `snapLogIndex` is the
-      -- absolute start index, so epochs advance from the right base.
+      -- already carries the genesis settings, so only the policy
+      -- applies; `snapLogIndex` is the absolute start index.
       match replayFromSeedWith run.verify run.deploymentId run.policy seedHash
-              seed tail snapLogIndex run.pricing with
+              seed tail snapLogIndex with
       | .ok finalState =>
         IO.println s!"OK {bytesHex finalState.root} via={hashImplementationIdentifier ()}"
         pure 0

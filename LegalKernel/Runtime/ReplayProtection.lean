@@ -44,7 +44,7 @@ namespace Authority
 def SignedAction.depositId? (st : SignedAction) : Option Bridge.DepositId :=
   match st.action with
   | .deposit _ _ _ d => some d
-  | .depositWithFee _ _ _ _ _ _ d _ => some d
+  | .depositWithFee _ _ _ d _ => some d
   | _ => none
 
 end Authority
@@ -76,9 +76,8 @@ open LegalKernel.Bridge
 
 /-- An accepted step logs its signer's expected nonce, raises it by
     one, and lowers no actor's.  Strategy: the step agrees off the
-    budget fields with the unbudgeted bridge step at the epoch-advanced
-    state (`runtimeStep_agreeOffBudget`), which reads and writes the
-    same nonce ledger as the committed state. -/
+    budgets with the unbudgeted bridge step
+    (`runtimeStep_agreeOffBudget`). -/
 private theorem runtimeStep_nonce (cfg : RuntimeConfig) (es es' : ExtendedState)
     (idx : Nat) (st : SignedAction) (hok : runtimeStep cfg es idx st = .ok es') :
     st.nonce = expectsNonce es st.signer ∧
@@ -86,7 +85,7 @@ private theorem runtimeStep_nonce (cfg : RuntimeConfig) (es es' : ExtendedState)
       ∀ a, expectsNonce es a ≤ expectsNonce es' a := by
   obtain ⟨h, hagree⟩ := runtimeStep_agreeOffBudget cfg es es' idx st hok
   have hn : es'.nonces = (apply_bridge_admissible_with cfg.verify cfg.policy
-      cfg.deploymentId (es.withAdvancedEpoch idx) st idx h).nonces := by
+      cfg.deploymentId es st idx h).nonces := by
     have h0 := congrArg ExtendedState.nonces hagree
     exact h0
   have hpost : ∀ a, expectsNonce es' a =
@@ -128,17 +127,17 @@ private theorem runtimeStep_consumed (cfg : RuntimeConfig) (es es' : ExtendedSta
       have hdd : d' = d := by simpa [SignedAction.depositId?] using hd
       rw [← hdd]
       exact ⟨h6 r recipient amount d' rfl, Std.TreeMap.contains_insert_self⟩
-    | depositWithFee r recipient poolActor ua pa bg d' sa =>
+    | depositWithFee recipient ua pa d' sa =>
       have hdd : d' = d := by simpa [SignedAction.depositId?] using hd
       rw [← hdd]
-      exact ⟨h6b r recipient poolActor ua pa bg d' sa rfl, Std.TreeMap.contains_insert_self⟩
+      exact ⟨h6b recipient ua pa d' sa rfl, Std.TreeMap.contains_insert_self⟩
     | _ => simp [SignedAction.depositId?] at hd
   · intro d hd
     cases action with
     | deposit _ _ _ _ =>
       simp only [applyActionToBridgeState, BridgeState.markConsumed]
       rw [Std.TreeMap.contains_insert]; simp [hd]
-    | depositWithFee _ _ _ _ _ _ _ _ =>
+    | depositWithFee _ _ _ _ _ =>
       simp only [applyActionToBridgeState, BridgeState.markConsumed]
       rw [Std.TreeMap.contains_insert]; simp [hd]
     | withdraw _ _ _ _ => exact hd

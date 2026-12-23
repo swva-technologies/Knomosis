@@ -9,12 +9,10 @@
 #
 # Workstream GP.5.2 — compile-time-cap audit gate (+ GP.5.4 BOLD pins).
 #
-# The three fee-split caps in `KnomosisBridge.sol` are constitutional
-# limits on EVERY deployment (unified-gas-pool plan §GP.5.2):
+# The fee-split cap in `KnomosisBridge.sol` is a constitutional
+# limit on EVERY deployment (unified-gas-pool plan §GP.5.2):
 #
-#   MAX_FEE_BPS_CAP         = 5000              (uint16; 50% max fee)
-#   MIN_WEI_PER_BUDGET_UNIT = 1                 (uint64; rules out /0)
-#   MAX_BUDGET_PER_DEPOSIT  = 1_000_000_000_000 (uint64; 10^12 cap)
+#   MAX_FEE_BPS_CAP = 5000 (uint16; 50% max fee)
 #
 # Workstream GP.5.4 adds two constitutional BOLD pins, checked with
 # kind-specific patterns (the CAPS loop below matches only uintN /
@@ -129,21 +127,14 @@ strip_solidity_comments "${CONTRACT}" \
     >"${STRIPPED}"
 
 # Canonical (name | solidity-type | decimal value) triples for the
-# three constitutional caps declared in KnomosisBridge.sol — the
+# constitutional caps declared in KnomosisBridge.sol — the
 # authoritative on-chain source of these values.  This gate audits that
-# contract only; it does not parse the derived mirrors of the same
-# constants, which are pinned by their own layers:
-#   * the Solidity test reference `test/utils/FeeSplitMath.sol` is held
-#     equal to the contract getter by
-#     `test/BridgeFeeSplit.t.sol::test_compileTimeCaps_pinned`;
-#   * the Lean cross-stack reference is held equal by the
-#     `deposit_fee_split.json` equivalence corpus.
+# contract only; the compiled value is pinned by
+# `test/BridgeFeeSplit.t.sol::test_compileTimeCaps_pinned`.
 # Changing a value below therefore means changing it in the contract —
 # a Genesis-Plan §13.6 amendment + the two-reviewer rule.
 CAPS=(
     "MAX_FEE_BPS_CAP|uint16|5000"
-    "MIN_WEI_PER_BUDGET_UNIT|uint64|1"
-    "MAX_BUDGET_PER_DEPOSIT|uint64|1000000000000"
     "LIQUITY_ORACLE_READ_GAS|uint256|100000"
     "MAX_AMM_SEED_RATIO_BPS|uint16|8000"
 )

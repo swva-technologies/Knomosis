@@ -15,21 +15,16 @@
 //!
 //!   * [`event`] — typed Rust `Event` enum mirroring Lean's
 //!     `Events.Event` constructor list and frozen tag indices
-//!     (0..19).  See `docs/abi.md` §5.3 and
-//!     `LegalKernel/Events/Types.lean`.  Tags 16..=19 are the
-//!     Workstream-GP gas-pool family (`DepositWithFeeCredited`,
-//!     `ActionBudgetTopUp`, `GasPoolClaim`,
-//!     `DelegatedActionBudgetTopUp`) added in GP.6.4.
+//!     (0..24).  See `docs/abi.md` §5.3 and
+//!     `LegalKernel/Events/Types.lean`.
 //!   * [`decoder`] — CBE decoder for `Event` payload bytes.
 //!     Mirrors the CBE conventions in `knomosis-l1-ingest/src/encoding.rs`
 //!     and the Lean `Encoding/Event.lean` authority.
 //!   * [`balance`] — balance-view abstraction over the `Storage`
 //!     trait.  Per-(actor, resource) cells keyed by fixed-length
 //!     BE byte strings.
-//!   * [`budget_view`] (GP.6.4) — per-actor cumulative budget
-//!     view + per-resource gas-pool inflow views (ETH and BOLD
-//!     legs tracked separately).  Sourced from the GP-family
-//!     events; updates atomically alongside the balance view.
+//!   * [`budget_view`] — each actor's remaining action budget, equal
+//!     to the kernel's, updated atomically alongside the balance view.
 //!   * [`cursor`] — last-processed-seq tracker for idempotent
 //!     restart.  Stored under a reserved meta-key in the same
 //!     `Storage` so the indexer + cursor commit atomically.
@@ -45,25 +40,17 @@
 //!
 //! ## Storage layout
 //!
-//! Five keyspaces co-exist in the storage:
-//!
 //! ```text
-//! key prefix          | content                            | format
-//! --------------------+------------------------------------+------------------
-//! "b/" + actor(8BE) + | balance for this (actor, resource) | 16-byte BE u128
-//! resource(8BE)        |                                    |
-//! "c/cursor"          | last successfully-processed seq    | 8-byte BE u64
-//! "c/identifier"      | indexer identifier string          | UTF-8 text
-//! "u/" + actor(8BE)   | cumulative budget grants (GP.6.4)  | 16-byte BE u128
-//! "pe/" + actor(8BE)  | cumulative ETH pool inflows        | 16-byte BE u128
-//! "pb/" + actor(8BE)  | cumulative BOLD pool inflows       | 16-byte BE u128
+//! key                                | content                         | format
+//! -----------------------------------+---------------------------------+----------------
+//! "b/" + actor(8BE) + resource(8BE)  | balance                         | 32-byte BE
+//! "u/" + actor(8BE)                  | remaining action budget         | 32-byte BE
+//! "c/cursor"                         | last successfully-processed seq | 8-byte BE u64
+//! "c/identifier"                     | indexer identifier string       | UTF-8 text
 //! ```
 //!
 //! The prefixes use distinct leading bytes so a `scan(b"b/")` enumerates
-//! all balances without touching the cursor, budget, or pool views.
-//! Future keyspaces (e.g. per-(actor, key) identity registry) follow
-//! the same prefix discipline; the choice of single-/three-character
-//! prefixes keeps SQLite's primary-key index scans tight.
+//! all balances without touching the cursor or the budget view.
 //!
 //! ## Idempotent restart
 //!
@@ -76,9 +63,9 @@
 //!
 //! ## Event dispatch
 //!
-//! The indexer dispatches on `Event.tag` to two complementary
-//! views: the canonical balance view (always on) and the GP.6.4
-//! budget / pool view (in scope only for the GP family).
+//! The indexer dispatches on `Event.tag` to two views, balances and
+//! budgets.  A gas pool has no view of its own: its balance is its
+//! ledger cell, like any other actor's.
 //!
 //! **Balance view (tags 0/8/9/10):**
 //!
@@ -91,32 +78,14 @@
 //!   * `rewardIssued(r, a, amount)` (tag 8) → increment
 //!     `balance[(a, r)] += amount`.
 //!
-//! **Budget / pool view (tags 16/17/19 credit; tag 18 changes no
-//! table):**
+//! **Budget view (tags 16/17/20):** see [`budget_view`].
 //!
-//!   * `depositWithFeeCredited(r, recipient, p, _, pa, bg, _)`
-//!     (tag 16) → `actor_budgets[recipient] += bg`; and if
-//!     `r ∈ {0, 1}` then `pool_balances_{eth|bold}[p] += pa`.
-//!   * `actionBudgetTopUp(signer, gr, ga, bi, p)` (tag 17) →
-//!     `actor_budgets[signer] += bi`; and if `gr ∈ {0, 1}`
-//!     then `pool_balances_{eth|bold}[p] += ga`.
-//!   * `delegatedActionBudgetTopUp(recipient, _, gr, ga, bi, p)`
-//!     (tag 19) → `actor_budgets[recipient] += bi`
-//!     (NOT the signer); and if `gr ∈ {0, 1}` then
-//!     `pool_balances_{eth|bold}[p] += ga`.
-//!   * `gasPoolClaim(_, _, _)` (tag 18) → no table change: the
-//!     `pool_balances_*` tables are cumulative fee inflow, and a pool's
-//!     balance is its ledger cell (`balance_key(pool, resource)`),
-//!     which the balance view keeps net of every inflow and outflow.
-//!
-//! Other tags (`nonceAdvanced`, `identityRegistered`, dispute /
-//! verdict / fault-proof / local-policy events) are no-ops at
-//! both view layers.  Future indexers can extend the dispatch
-//! table to maintain additional views.
+//! Every other tag is a no-op.
 //!
 //! **Mathematical contract.**  After processing every event in
 //! the log, the indexer's balance view MUST equal `knomosis-host`'s
-//! `getBalance(actor, resource)` for every (actor, resource) pair.
+//! `getBalance(actor, resource)` for every (actor, resource) pair,
+//! and its budget view the kernel's budget for every actor.
 //! This invariant is the load-bearing correctness property of the
 //! indexer; it is checked by the `--verify-against-knomosis` flag
 //! (deferred Lean-side work; the indexer carries the flag in its
@@ -144,11 +113,8 @@
 //!     (knomosis-host) is the only writer to the canonical log; the
 //!     indexer only reads from knomosis-event-subscribe (which itself
 //!     opens the log read-only).
-//!   * Balance arithmetic uses checked saturation: an overflow on
-//!     deposit/reward credits the balance to `u128::MAX` and
-//!     returns a typed error; an underflow on withdraw rejects
-//!     the event with a typed error.  This defends against a
-//!     malformed event source emitting nonsensical amounts.
+//!   * Arithmetic is checked: an overflow or underflow rejects the
+//!     batch with a typed error and leaves every cell unchanged.
 
 #![doc(html_root_url = "https://docs.rs/knomosis-indexer/0.2.0")]
 
@@ -172,7 +138,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The implementation identifier this indexer publishes through
 /// startup diagnostics and the storage's `c/identifier` cell.
 /// Bumped if the storage layout changes incompatibly.
-pub const INDEXER_IDENTIFIER: &str = "knomosis-indexer/v1";
+pub const INDEXER_IDENTIFIER: &str = "knomosis-indexer/v2";
 
 #[cfg(test)]
 mod tests {
@@ -184,10 +150,10 @@ mod tests {
         assert_eq!(CRATE_NAME, "knomosis-indexer");
     }
 
-    /// Identifier constant is the documented v1 string.
+    /// Identifier constant is the documented string.
     #[test]
     fn identifier_constant() {
-        assert_eq!(INDEXER_IDENTIFIER, "knomosis-indexer/v1");
+        assert_eq!(INDEXER_IDENTIFIER, "knomosis-indexer/v2");
     }
 
     /// Version constant non-empty (auto-populated by cargo).

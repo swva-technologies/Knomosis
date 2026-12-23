@@ -134,7 +134,7 @@ inductive LocalPolicyClause
       §4). -/
   | capAmount         (resource : ResourceId) (max : Amount)
   /-- GP.3.4: authorise the actors in `delegates` to credit this
-      actor's action-budget via `Action.topUpActionBudgetFor`.  A
+      actor's action-budget via `Action.topUpActionBudget`.  A
       *positive* clause (default-deny): with no `allowTopUpFrom`
       clause an actor accepts no delegated top-ups at all.  The
       consent check (signer ∈ `delegates` for the *recipient*'s

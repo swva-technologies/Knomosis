@@ -248,8 +248,7 @@ Frozen indices: 0 — `balanceChanged`, 1 — `nonceAdvanced`,
 11 — `localPolicyDeclared`, 12 — `localPolicyRevoked`,
 13 to 15 — retired, 16 — `depositWithFeeCredited`
 (Workstream GP), 17 — `actionBudgetTopUp` (Workstream GP),
-18 — `gasPoolClaim` (Workstream GP),
-19 — `delegatedActionBudgetTopUp` (Workstream GP / GP.3.4),
+18 — `gasPoolClaim` (Workstream GP), 19 — retired,
 20 — `budgetConsumed` (Workstream GP / GP.6.4). -/
 
 -- 0
@@ -285,20 +284,16 @@ example (a : ActorId) (p : LocalPolicy) :
 example (a : ActorId) :
     Event.tag (.localPolicyRevoked a) = 12 := rfl
 -- 16 — Workstream GP (depositWithFeeCredited)
-example (r : ResourceId) (recipient poolActor : ActorId) (ua pa : Amount)
-    (bg : Nat) (did : LegalKernel.Bridge.DepositId) :
-    Event.tag (.depositWithFeeCredited r recipient poolActor ua pa bg did) = 16 := rfl
+example (recipient : ActorId) (ua pa : Amount) (units : Nat)
+    (did : LegalKernel.Bridge.DepositId) :
+    Event.tag (.depositWithFeeCredited recipient ua pa units did) = 16 := rfl
 -- 17 — Workstream GP (actionBudgetTopUp)
-example (signer : ActorId) (gr : ResourceId) (ga : Amount) (bi : Nat)
-    (pa : ActorId) :
-    Event.tag (.actionBudgetTopUp signer gr ga bi pa) = 17 := rfl
+example (recipient signer : ActorId) (units : Nat) (amount : Amount) :
+    Event.tag (.actionBudgetTopUp recipient signer units amount) = 17 := rfl
 -- 18 — Workstream GP (gasPoolClaim)
 example (r : ResourceId) (seq : ActorId) (am : Amount) :
     Event.tag (.gasPoolClaim r seq am) = 18 := rfl
--- 19 — Workstream GP / GP.3.4 (delegatedActionBudgetTopUp)
-example (recipient signer : ActorId) (gr : ResourceId) (ga : Amount)
-    (bi : Nat) (pa : ActorId) :
-    Event.tag (.delegatedActionBudgetTopUp recipient signer gr ga bi pa) = 19 := rfl
+-- 19 is retired.
 -- 20 — Workstream GP / GP.6.4 (budgetConsumed)
 example (a : ActorId) (amount : Nat) :
     Event.tag (.budgetConsumed a amount) = 20 := rfl

@@ -34,12 +34,10 @@ Genesis Plan §4.7 to §4.9 (certified execution, reachability) and §8.7
   field across to the runtime trace.
 
 The budget leg is the only difference between the two relations:
-`runtimeStep` advances the epoch (`budgetPolicy`) and consumes or
-grants budget (`epochBudgets`), and `apply_bridge_admissible_with`
-does neither.  `AgreeOffBudget` says two states agree on every other
-field.  It is stated as an equation between the states with those two
-fields reset, so a field added to `ExtendedState` is covered without
-touching this module.
+`runtimeStep` writes `budgets` and `apply_bridge_admissible_with` does
+not.  `AgreeOffBudget` says two states agree on every other field.  It
+is stated as an equation between the states with that field reset, so a
+field added to `ExtendedState` is covered without touching this module.
 
 This module is not part of the trusted computing base.
 -/
@@ -54,7 +52,7 @@ open LegalKernel.FaultProof
 /-! ## RX.3a: an accepted step is the adjudicated step -/
 
 /-- **An accepted step is `stepFunction`**, the function the terminal
-    step of a dispute adjudicates, epoch advance included.  Strategy:
+    step of a dispute adjudicates.  Strategy:
     the gates choose between the production advance and a refusal
     (`apply_bridge_admissible_with_budget_eq`), and an accepted step
     was not refused. -/
@@ -91,10 +89,9 @@ open LegalKernel.FaultProof
 /-! ## KR.3: a runtime step is a certified kernel step -/
 
 /-- KR.3: the kernel state after a successful runtime step is the
-    certified application of the step's transition at the
-    epoch-advanced state.  Strategy: `runtimeStep_ok_iff` gives the
+    certified application of the step's transition.  Strategy: `runtimeStep_ok_iff` gives the
     admissibility proof and the budgeted apply; the budget leg leaves
-    `.base` alone (`apply_bridge_admissible_with_budget_base_bridge_eq`),
+    `.base` alone (`apply_bridge_admissible_with_budget_eq_with_budgets`),
     the bridge step's `.base` is `step_impl` of the transition
     (`apply_bridge_admissible_with_base`), and that is
     `apply_certified` by the TCB's `apply_certified_eq_step_impl`. -/
@@ -102,23 +99,23 @@ open LegalKernel.FaultProof
     (es es' : ExtendedState) (idx : Nat) (st : SignedAction)
     (hok : runtimeStep cfg es idx st = .ok es') :
     ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-            (es.withAdvancedEpoch idx) st,
-      es'.base = apply_certified (es.withAdvancedEpoch idx).base
+            es st,
+      es'.base = apply_certified es.base
                    (SignedAction.certify h) := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   refine ⟨h, ?_⟩
-  have hbase := (apply_bridge_admissible_with_budget_base_bridge_eq _ _ _ _ _ _ h happ).1
-  rw [hbase, apply_bridge_admissible_with_base, apply_certified_eq_step_impl]
+  rw [apply_bridge_admissible_with_budget_eq_with_budgets happ]
+  show (apply_bridge_admissible_with _ _ _ _ _ idx h).base = _
+  rw [apply_bridge_admissible_with_base, apply_certified_eq_step_impl]
   rfl
 
-/-! ## Agreement off the budget fields -/
+/-! ## Agreement off the budgets -/
 
-/-- `es` with its two budget fields reset to their defaults. -/
+/-- `es` with its budgets reset. -/
 def offBudget (es : ExtendedState) : ExtendedState :=
-  { es with epochBudgets := EpochBudgetState.empty, budgetPolicy := .bounded 0 1 0 0 }
+  { es with budgets := BudgetState.empty }
 
-/-- Two states agree on every field but `epochBudgets` and
-    `budgetPolicy`. -/
+/-- Two states agree on every field but `budgets`. -/
 def AgreeOffBudget (es es' : ExtendedState) : Prop :=
   offBudget es = offBudget es'
 
@@ -133,10 +130,6 @@ def AgreeOffBudget (es es' : ExtendedState) : Prop :=
 @[api] theorem AgreeOffBudget.trans {es₁ es₂ es₃ : ExtendedState}
     (h₁₂ : AgreeOffBudget es₁ es₂) (h₂₃ : AgreeOffBudget es₂ es₃) :
     AgreeOffBudget es₁ es₃ := Eq.trans h₁₂ h₂₃
-
-/-- The epoch advance writes only `budgetPolicy`. -/
-@[api] theorem agreeOffBudget_withAdvancedEpoch (es : ExtendedState)
-    (idx : Nat) : AgreeOffBudget es (es.withAdvancedEpoch idx) := rfl
 
 /-- Bridge admissibility reads no budget field.  Strategy: every
     conjunct reads a field `offBudget` keeps, so the predicate at `es`
@@ -225,20 +218,19 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint �
     · exact ih p
 
 /-- A successful runtime step agrees off the budget fields with the
-    unbudgeted bridge step at the epoch-advanced state.  Strategy: the
-    budget leg replaces only `epochBudgets`
-    (`apply_bridge_admissible_with_budget_eq_with_epochBudgets`). -/
+    unbudgeted bridge step.  Strategy: the budget leg replaces only
+    `budgets` (`apply_bridge_admissible_with_budget_eq_with_budgets`). -/
 @[api] theorem runtimeStep_agreeOffBudget (cfg : RuntimeConfig)
     (es es' : ExtendedState) (idx : Nat) (st : SignedAction)
     (hok : runtimeStep cfg es idx st = .ok es') :
     ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-            (es.withAdvancedEpoch idx) st,
+            es st,
       AgreeOffBudget es'
         (apply_bridge_admissible_with cfg.verify cfg.policy cfg.deploymentId
-          (es.withAdvancedEpoch idx) st idx h) := by
+          es st idx h) := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   refine ⟨h, ?_⟩
-  have heq := apply_bridge_admissible_with_budget_eq_with_epochBudgets _ _ _ _ _ _ h happ
+  have heq := apply_bridge_admissible_with_budget_eq_with_budgets happ
   unfold AgreeOffBudget
   rw [heq]
   rfl
@@ -259,15 +251,13 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint �
   | @step p q st es' hok _ ih =>
     intro a ha
     obtain ⟨hEff, hagree⟩ := runtimeStep_agreeOffBudget cfg p.state es' p.idx st hok
-    have haEff : AgreeOffBudget a (p.state.withAdvancedEpoch p.idx) :=
-      ha.trans (agreeOffBudget_withAdvancedEpoch p.state p.idx)
     have hA : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId a st :=
-      (bridgeAdmissibleWith_congr_agreeOffBudget haEff).2 hEff
+      (bridgeAdmissibleWith_congr_agreeOffBudget ha).2 hEff
     have hnextAgree :
         AgreeOffBudget
           (apply_bridge_admissible_with cfg.verify cfg.policy cfg.deploymentId a st p.idx hA)
           es' :=
-      (apply_bridge_admissible_with_agreeOffBudget p.idx hA hEff haEff).trans hagree.symm
+      (apply_bridge_admissible_with_agreeOffBudget p.idx hA hEff ha).trans hagree.symm
     obtain ⟨es, hreach, hfin⟩ := ih _ hnextAgree
     exact ⟨es, .step st p.idx hA hreach, hfin⟩
 
@@ -285,8 +275,7 @@ inductive RuntimeReachable (cfg : RuntimeConfig) : ReplayPoint → ReplayPoint �
     sense, from the trace's first kernel state.  Strategy: induction on
     the trace; each runtime step's `.base` is `step_impl` of a
     transition whose precondition the admissibility proof carries
-    (KR.3), so it extends the TCB's `Reachable` by one `step`, and the
-    epoch advance leaves `.base` alone. -/
+    (KR.3), so it extends the TCB's `Reachable` by one `step`. -/
 @[api] theorem reachable_base_of_runtimeReachable (cfg : RuntimeConfig)
     {p q : ReplayPoint} (h : RuntimeReachable cfg p q) :
     Reachable p.state.base q.state.base := by

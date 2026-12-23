@@ -48,8 +48,8 @@ Frozen indices: 0 — `transfer`, 1 — `mint`, 2 — `burn`, 3 —
 `distributeOthers`, 7 — `proportionalDilute`, 8 to 11 — retired, 12 —
 `registerIdentity`, 13 — `deposit`, 14 — `withdraw`, 15 —
 `declareLocalPolicy`, 16 — `revokeLocalPolicy`, 17 and 18 — retired, 19 —
-`depositWithFee` (Workstream GP), 20 — `topUpActionBudget`
-(Workstream GP), 21 — `topUpActionBudgetFor` (Workstream GP / GP.3.4).
+`depositWithFee`, 20 — `topUpActionBudget`, 21 to 23 — retired, 24 —
+`reclaimAmmReserves`, 25 — `reserveSwap`.
 -/
 
 -- 0
@@ -92,24 +92,13 @@ example (p : LocalPolicy) :
 example :
     Action.tag .revokeLocalPolicy = 16 := rfl
 -- 19 — Workstream GP (depositWithFee; Workstream SB appended seedAmount)
-example (r : ResourceId) (recipient poolActor : ActorId)
-    (ua pa : Amount) (bg : Nat) (d : Bridge.DepositId) (sa : Amount) :
-    Action.tag (.depositWithFee r recipient poolActor ua pa bg d sa) = 19 := rfl
+example (recipient : ActorId) (ua pa : Amount) (d : Bridge.DepositId) (sa : Amount) :
+    Action.tag (.depositWithFee recipient ua pa d sa) = 19 := rfl
 -- 20 — Workstream GP (topUpActionBudget)
-example (gr : ResourceId) (ga : Amount) (bi : Nat) (pa : ActorId) :
-    Action.tag (.topUpActionBudget gr ga bi pa) = 20 := rfl
--- 21 — Workstream GP / GP.3.4 (topUpActionBudgetFor)
-example (recipient : ActorId) (gr : ResourceId) (ga : Amount) (bi : Nat)
-    (pa : ActorId) :
-    Action.tag (.topUpActionBudgetFor recipient gr ga bi pa) = 21 := rfl
+example (recipient : ActorId) (units : Nat) :
+    Action.tag (.topUpActionBudget recipient units) = 20 := rfl
 
-/-- AR.5 regression pin: `claimBudgetRefund` holds frozen index 22. -/
-example (gr : ResourceId) (bu w : Nat) (pa : ActorId) :
-    Action.tag (.claimBudgetRefund gr bu w pa) = 22 := rfl
-
--- Index 23 (`ammSwap`) is RETIRED with the excised L1 embedded AMM;
--- the pin that its NEIGHBOURS keep 22 and 24 (above/below) is what
--- guards the hole from silent reuse.
+-- 21 to 23 are retired: the neighbours' pins guard the hole.
 
 /-- AR.5 regression pin: `reclaimAmmReserves` holds frozen index 24
     (Workstream GP.11.10). -/
@@ -255,32 +244,25 @@ def tests : List TestCase :=
   -- signer included (audit 22, A22-41 and A22-44).
   , { name := "toTransition: a top-up's precondition is the payer's gas balance"
     , body := do
-        let a : Action := .topUpActionBudget 0 50 1 1
+        let a : Action := .topUpActionBudget 20 5
         assert (! decide ((Action.toTransition a 10).pre emptyState))
           "an unfunded payer fails the law's precondition"
-        let s := setBalance emptyState 0 10 100
+        let s := setBalance emptyState 0 10 (5 * weiPerBudgetUnit)
         assert (decide ((Action.toTransition a 10).pre s))
           "a funded payer passes it"
         assert (! decide ((Action.toTransition a 20).pre s))
-          "the signer, not another actor, is the payer"
-    }
-  , { name := "toTransition: a refund's precondition is the pool's balance"
-    , body := do
-        let a : Action := .claimBudgetRefund 0 10 5 1
-        assert (! decide ((Action.toTransition a 10).pre emptyState))
-          "an empty pool cannot pay a refund"
-        let s := setBalance emptyState 0 1 1000
-        assert (decide ((Action.toTransition a 10).pre s)) "a funded pool can"
+          "the signer, not the recipient, is the payer"
     }
   , { name := "toTransition: a top-up whose pool credit overflows is refused"
     , body := do
         -- A22-41: the C-3 `AmountBounded` conjunct is part of the
         -- law's precondition, so it is part of admission too.
-        let a : Action := .topUpActionBudget 0 50 1 1
-        let s := setBalance (setBalance emptyState 0 10 100) 0 1 (Laws.maxAmount - 10)
+        let a : Action := .topUpActionBudget 10 5
+        let price := 5 * weiPerBudgetUnit
+        let s := setBalance (setBalance emptyState 0 10 price) 0 1 (Laws.maxAmount - 10)
         assert (! decide ((Action.toTransition a 10).pre s))
           "a credit past maxAmount fails the law's precondition"
-        let s' := setBalance (setBalance emptyState 0 10 100) 0 1 (Laws.maxAmount - 51)
+        let s' := setBalance (setBalance emptyState 0 10 price) 0 1 (Laws.maxAmount - price - 1)
         assert (decide ((Action.toTransition a 10).pre s'))
           "a credit just under maxAmount passes it"
     }

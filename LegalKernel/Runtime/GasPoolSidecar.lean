@@ -9,8 +9,7 @@
 
 /-
 LegalKernel.Runtime.GasPoolSidecar — Workstream GP.7.4 gas-pool-config
-persistence (the GP.6.2 `BudgetSidecar` pattern, for the gas-pool
-genesis wiring).
+persistence.
 
 A GP-enabled deployment declares `gasPoolPolicy mEth mBold` for
 `gasPoolActor` in its genesis `localPolicies` (the state half of the
@@ -23,11 +22,7 @@ replay.  To turn that into a CLEAR, actionable error, the runtime
 persists the gas-pool config in a sidecar next to the log, and every
 log-touching command runs under it (`Runtime.LogConfig`).
 
-This mirrors `LegalKernel.Runtime.BudgetSidecar` exactly, with the
-opt-out (`none` — the gas pool disabled) playing the role the
-genesis-default budget config plays there: a deployment with the gas
-pool DISABLED writes no sidecar, preserving the pre-GP.7.4 on-disk
-footprint byte-for-byte.
+A deployment with the gas pool disabled writes no sidecar.
 
 Design:
 
@@ -79,7 +74,7 @@ def decode (s : String) : Option GasPoolConfig :=
   | _ => none
 
 -- NOTE: the `decode (encode c) = some c` round-trip holds for every
--- `GasPoolConfig`, but (as for `BudgetSidecar`) a closed-form Lean proof
+-- `GasPoolConfig`, but a closed-form Lean proof
 -- would reason about decimal `Nat` rendering + `String.splitOn`, so it
 -- is pinned by the `runtime-gas-pool-sidecar` suite value-level instead.
 

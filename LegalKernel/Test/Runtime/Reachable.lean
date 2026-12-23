@@ -18,8 +18,7 @@ import LegalKernel.Test.Runtime.LoopHappyPath
 * KR.1/KR.3: on an accepted transfer, the certificate's transition is
   the one the step runs, and the runtime's kernel state is
   `apply_certified` of it.
-* KR.4: a budgeted step (which consumes budget, across an epoch
-  boundary) differs from the unbudgeted bridge step, and agrees with
+* KR.4: a budgeted step (which consumes budget) differs from the unbudgeted bridge step, and agrees with
   it once both budget fields are reset.
 * API pins with full type ascriptions.
 -/
@@ -48,9 +47,9 @@ def certifiedTransfer : TestCase := {
     match runtimeStep c es0 0 st with
     | .error e => throw <| IO.userError s!"transfer rejected: {repr e}"
     | .ok es' =>
-      if h : BridgeAdmissibleWith c.verify c.policy c.deploymentId (es0.withAdvancedEpoch 0) st then
+      if h : BridgeAdmissibleWith c.verify c.policy c.deploymentId es0 st then
         let ct := SignedAction.certify h
-        assertEq (hashEncodable (apply_certified (es0.withAdvancedEpoch 0).base ct)).toList
+        assertEq (hashEncodable (apply_certified es0.base ct)).toList
           (hashEncodable es'.base).toList "base = apply_certified (certify h)"
         assertEq (hashEncodable (ct.t.apply_impl es0.base)).toList
           (hashEncodable ((Action.toTransition st.action st.signer).apply_impl es0.base)).toList
@@ -58,34 +57,27 @@ def certifiedTransfer : TestCase := {
         assert ((hashEncodable es'.base).toList != (hashEncodable es0.base).toList)
           "control: the transfer moved a balance"
       else
-        throw <| IO.userError "BUG: an accepted step was not admissible at the effective state"
+        throw <| IO.userError "BUG: an accepted step was not admissible at its state"
 }
 
 /-- KR.4: the budget leg is the only difference from the unbudgeted
-    step.  `es0_ticking` is `.bounded 1 1 1 1`, so the transfer consumes
-    budget, and index 1 crosses an epoch boundary,
-    so the effective state's `budgetPolicy` differs from the input's. -/
+    step. -/
 def budgetLegOnly : TestCase := {
-  name := "KR.4: a budgeted step agrees with the unbudgeted step off the budget fields"
+  name := "KR.4: a budgeted step agrees with the unbudgeted step off the budgets"
   body := do
-    let st := mkSignedAction (.transfer 1 10 20 1) 10 es0_ticking
+    let st := mkSignedAction (.transfer 1 10 20 1) 10 es0
     let c := cfg
-    match runtimeStep c es0_ticking 1 st with
+    match runtimeStep c es0 1 st with
     | .error e => throw <| IO.userError s!"transfer rejected: {repr e}"
     | .ok es' =>
-      let eff := es0_ticking.withAdvancedEpoch 1
-      assert (eff.budgetPolicy != es0_ticking.budgetPolicy)
-        "control: index 1 advances the epoch"
-      assertEq (hashEncodable (offBudget eff)).toList (hashEncodable (offBudget es0_ticking)).toList
-        "the epoch advance agrees off the budget fields"
-      if h : BridgeAdmissibleWith c.verify c.policy c.deploymentId eff st then
-        let unbudgeted := apply_bridge_admissible_with c.verify c.policy c.deploymentId eff st 1 h
+      if h : BridgeAdmissibleWith c.verify c.policy c.deploymentId es0 st then
+        let unbudgeted := apply_bridge_admissible_with c.verify c.policy c.deploymentId es0 st 1 h
         assert ((hashEncodable es').toList != (hashEncodable unbudgeted).toList)
-          "control: the budget leg changed epochBudgets"
+          "control: the budget leg changed budgets"
         assertEq (hashEncodable (offBudget es')).toList (hashEncodable (offBudget unbudgeted)).toList
-          "AgreeOffBudget es' (apply_bridge_admissible_with eff st)"
+          "AgreeOffBudget es' (apply_bridge_admissible_with es0 st)"
       else
-        throw <| IO.userError "BUG: an accepted step was not admissible at the effective state"
+        throw <| IO.userError "BUG: an accepted step was not admissible at its state"
 }
 
 /-- Term-level API pins. -/
@@ -104,19 +96,18 @@ def apiPins : TestCase := {
         (h : BridgeAdmissibleWith verify P d es st),
         (SignedAction.certify h).t = Action.toTransition st.action st.signer :=
       @SignedAction.certify_t
-    let _ : ∀ (verify : PublicKey → ByteArray → Signature → Bool) (P : AuthorityPolicy)
-        (d : ByteArray) (es : ExtendedState) (st : SignedAction) (idx : Nat)
-        (h : BridgeAdmissibleWith verify P d es st) {pricing : BudgetPricing}
-        {es' : ExtendedState},
-        apply_bridge_admissible_with_budget verify P d es st idx h pricing = some es' →
+    let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
+        {d : ByteArray} {es es' : ExtendedState} {st : SignedAction} {idx : Nat}
+        {h : BridgeAdmissibleWith verify P d es st},
+        apply_bridge_admissible_with_budget verify P d es st idx h = some es' →
         es' = { apply_bridge_admissible_with verify P d es st idx h with
-                  epochBudgets := es'.epochBudgets } :=
-      @apply_bridge_admissible_with_budget_eq_with_epochBudgets
+                  budgets := es'.budgets } :=
+      @apply_bridge_admissible_with_budget_eq_with_budgets
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
         runtimeStep cfg es idx st = .ok es' →
         ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-                (es.withAdvancedEpoch idx) st,
-          es'.base = apply_certified (es.withAdvancedEpoch idx).base
+                es st,
+          es'.base = apply_certified es.base
                        (SignedAction.certify h) :=
       @runtimeStep_base_eq_apply_certified
     let _ : ExtendedState → ExtendedState := @offBudget
@@ -126,8 +117,6 @@ def apiPins : TestCase := {
       @AgreeOffBudget.symm
     let _ : ∀ {es₁ es₂ es₃ : ExtendedState}, AgreeOffBudget es₁ es₂ →
         AgreeOffBudget es₂ es₃ → AgreeOffBudget es₁ es₃ := @AgreeOffBudget.trans
-    let _ : ∀ (es : ExtendedState) (idx : Nat),
-        AgreeOffBudget es (es.withAdvancedEpoch idx) := @agreeOffBudget_withAdvancedEpoch
     let _ : ∀ (verify : PublicKey → ByteArray → Signature → Bool) (P : AuthorityPolicy)
         (d : ByteArray) (es : ExtendedState) (st : SignedAction),
         BridgeAdmissibleWith verify P d es st ↔
@@ -165,10 +154,10 @@ def apiPins : TestCase := {
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
         runtimeStep cfg es idx st = .ok es' →
         ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-                (es.withAdvancedEpoch idx) st,
+                es st,
           AgreeOffBudget es'
             (apply_bridge_admissible_with cfg.verify cfg.policy cfg.deploymentId
-              (es.withAdvancedEpoch idx) st idx h) :=
+              es st idx h) :=
       @runtimeStep_agreeOffBudget
     let _ : ∀ (cfg : RuntimeConfig) {p q : ReplayPoint}, RuntimeReachable cfg p q →
         ∀ a : ExtendedState, AgreeOffBudget a p.state →

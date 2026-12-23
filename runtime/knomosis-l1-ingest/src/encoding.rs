@@ -312,79 +312,21 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
             // No fields after the tag.
         }
         Action::DepositWithFee {
-            r,
             recipient,
-            pool_actor,
             user_amount,
             pool_amount,
-            budget_grant,
             deposit_id,
             seed_amount,
         } => {
-            // Field order matches `Encoding/Action.lean::Action.encode`'s
-            // `.depositWithFee` arm exactly:
-            //   r ‖ recipient ‖ poolActor ‖ userAmount ‖ poolAmount
-            //     ‖ budgetGrant ‖ depositId ‖ seedAmount.
-            // Narrow fields ride the 9-byte uint head; the three
-            // wei-denominated amounts (the Workstream SB APPENDED
-            // seedAmount included) ride the 33-byte amount head.
-            out.extend_from_slice(&encode_u64(*r));
             out.extend_from_slice(&encode_u64(*recipient));
-            out.extend_from_slice(&encode_u64(*pool_actor));
             out.extend_from_slice(&encode_amount(*user_amount));
             out.extend_from_slice(&encode_amount(*pool_amount));
-            out.extend_from_slice(&encode_u64(*budget_grant));
             out.extend_from_slice(&encode_u64(*deposit_id));
             out.extend_from_slice(&encode_amount(*seed_amount));
         }
-        Action::TopUpActionBudget {
-            gas_resource,
-            gas_amount,
-            budget_increment,
-            pool_actor,
-        } => {
-            // Field order matches `Encoding/Action.lean::Action.encode`'s
-            // `.topUpActionBudget` arm:
-            //   gasResource ‖ gasAmount ‖ budgetIncrement ‖ poolActor.
-            out.extend_from_slice(&encode_u64(*gas_resource));
-            out.extend_from_slice(&encode_amount(*gas_amount));
-            out.extend_from_slice(&encode_u64(*budget_increment));
-            out.extend_from_slice(&encode_u64(*pool_actor));
-        }
-        Action::TopUpActionBudgetFor {
-            recipient,
-            gas_resource,
-            gas_amount,
-            budget_increment,
-            pool_actor,
-        } => {
-            // Field order matches `Encoding/Action.lean::Action.encode`'s
-            // `.topUpActionBudgetFor` arm:
-            //   recipient ‖ gasResource ‖ gasAmount ‖ budgetIncrement
-            //     ‖ poolActor.
+        Action::TopUpActionBudget { recipient, units } => {
             out.extend_from_slice(&encode_u64(*recipient));
-            out.extend_from_slice(&encode_u64(*gas_resource));
-            out.extend_from_slice(&encode_amount(*gas_amount));
-            out.extend_from_slice(&encode_u64(*budget_increment));
-            out.extend_from_slice(&encode_u64(*pool_actor));
-        }
-        Action::ClaimBudgetRefund {
-            gas_resource,
-            budget_units,
-            wei_per_budget_unit,
-            pool_actor,
-        } => {
-            // Field order matches `Encoding/Action.lean::Action.encode`'s
-            // `.claimBudgetRefund` arm:
-            //   gasResource ‖ budgetUnits ‖ weiPerBudgetUnit ‖ poolActor.
-            // `weiPerBudgetUnit` is a wei-denominated RATE, so it rides
-            // the 33-byte amount head; `budgetUnits` is a unit COUNT and
-            // stays on the 9-byte uint head, as does tag-20's
-            // budgetIncrement.
-            out.extend_from_slice(&encode_u64(*gas_resource));
-            out.extend_from_slice(&encode_u64(*budget_units));
-            out.extend_from_slice(&encode_amount(*wei_per_budget_unit));
-            out.extend_from_slice(&encode_u64(*pool_actor));
+            out.extend_from_slice(&encode_u64(*units));
         }
         Action::ReclaimAmmReserves {
             r,
@@ -884,303 +826,51 @@ mod tests {
         assert_eq!(encode_u64(0), vec![0x00, 0, 0, 0, 0, 0, 0, 0, 0]);
     }
 
-    /// `encode_action` for `DepositWithFee` (Workstream GP +
-    /// Workstream SB).  The encoded form is: tag 19 + r + recipient +
-    /// pool_actor + user_amount + pool_amount + budget_grant +
-    /// deposit_id + seed_amount — six 9-byte uint heads plus three
-    /// 33-byte amount heads (153 bytes).
+    /// `encode_action` for `DepositWithFee`: tag 19, recipient, the
+    /// user and pool amounts, the deposit id, the seed amount.
     #[test]
     fn encode_deposit_with_fee_layout() {
-        let action = Action::DepositWithFee {
-            r: 0,
-            recipient: 1,
-            pool_actor: 2,
-            user_amount: Amount::from_u64(1000),
-            pool_amount: Amount::from_u64(500),
-            budget_grant: 10,
-            deposit_id: 42,
-            seed_amount: Amount::from_u64(25),
-        };
-        let encoded = encode_action(&action).unwrap();
-        // 6 narrow heads (tag, r, recipient, pool_actor, budget_grant,
-        // deposit_id) + 3 amount heads (user_amount, pool_amount, and
-        // the appended seed_amount).
-        assert_eq!(encoded.len(), HEAD_LEN * 6 + AMOUNT_HEAD_LEN * 3);
-        // Tag is 19 (0x13).
-        assert_eq!(encoded[0], CBE_TAG_UINT);
-        assert_eq!(&encoded[1..9], &19u64.to_le_bytes());
-        // r (0) at offset 9.
-        assert_eq!(encoded[9], CBE_TAG_UINT);
-        assert_eq!(&encoded[10..18], &0u64.to_le_bytes());
-        // recipient (1) at offset 18.
-        assert_eq!(encoded[18], CBE_TAG_UINT);
-        assert_eq!(&encoded[19..27], &1u64.to_le_bytes());
-        // pool_actor (2) at offset 27.
-        assert_eq!(encoded[27], CBE_TAG_UINT);
-        assert_eq!(&encoded[28..36], &2u64.to_le_bytes());
-        // user_amount (1000) at offset 36, on the 33-byte amount head.
-        // The `u128` occupies the LOW 16 body bytes; the high 16 are
-        // zero, which is what an over-wide value would disturb.
-        assert_eq!(encoded[36], CBE_TAG_AMOUNT);
-        assert_eq!(&encoded[37..53], &1000u128.to_le_bytes());
-        assert_eq!(&encoded[53..69], &[0u8; 16], "amount high half is zero");
-        // pool_amount (500) at offset 69, on the amount head.
-        assert_eq!(encoded[69], CBE_TAG_AMOUNT);
-        assert_eq!(&encoded[70..86], &500u128.to_le_bytes());
-        // budget_grant (10) at offset 102 — a UNIT count, narrow head.
-        assert_eq!(encoded[102], CBE_TAG_UINT);
-        assert_eq!(&encoded[103..111], &10u64.to_le_bytes());
-        // deposit_id (42) at offset 111.
-        assert_eq!(encoded[111], CBE_TAG_UINT);
-        assert_eq!(&encoded[112..120], &42u64.to_le_bytes());
+        let encoded = encode_action(&deposit_with_fee()).unwrap();
+        let mut expected = Vec::new();
+        expected.extend_from_slice(&encode_u64(19));
+        expected.extend_from_slice(&encode_u64(1));
+        for amount in [1000u128, 500] {
+            expected.push(CBE_TAG_AMOUNT);
+            expected.extend_from_slice(&amount.to_le_bytes());
+            expected.extend_from_slice(&[0; 16]);
+        }
+        expected.extend_from_slice(&encode_u64(42));
+        expected.push(CBE_TAG_AMOUNT);
+        expected.extend_from_slice(&25u128.to_le_bytes());
+        expected.extend_from_slice(&[0; 16]);
+        assert_eq!(encoded, expected);
+        assert_eq!(encoded.len(), HEAD_LEN * 3 + AMOUNT_HEAD_LEN * 3);
     }
 
-    /// `encode_action` for `TopUpActionBudget` (Workstream GP).
-    /// Encoded form: tag 20 + gas_resource + gas_amount +
-    /// budget_increment + pool_actor = 5 × 9 = 45 bytes.
+    /// `encode_action` for `TopUpActionBudget`: tag 20, recipient,
+    /// units, each on the 9-byte head.
     #[test]
     fn encode_top_up_action_budget_layout() {
-        let action = Action::TopUpActionBudget {
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(100),
-            budget_increment: 5,
-            pool_actor: 2,
-        };
-        let encoded = encode_action(&action).unwrap();
-        // 4 narrow heads + 1 amount head (gas_amount).
-        assert_eq!(encoded.len(), HEAD_LEN * 4 + AMOUNT_HEAD_LEN);
-        // Tag is 20 (0x14).
-        assert_eq!(encoded[0], CBE_TAG_UINT);
-        assert_eq!(&encoded[1..9], &20u64.to_le_bytes());
-        // gas_resource (0).
-        assert_eq!(encoded[9], CBE_TAG_UINT);
-        assert_eq!(&encoded[10..18], &0u64.to_le_bytes());
-        // gas_amount (100) on the 33-byte amount head at offset 18.
-        assert_eq!(encoded[18], CBE_TAG_AMOUNT);
-        assert_eq!(&encoded[19..35], &100u128.to_le_bytes());
-        // budget_increment (5) — a UNIT count, narrow head at 51.
-        assert_eq!(encoded[51], CBE_TAG_UINT);
-        assert_eq!(&encoded[52..60], &5u64.to_le_bytes());
-        // pool_actor (2) at offset 60.
-        assert_eq!(encoded[60], CBE_TAG_UINT);
-        assert_eq!(&encoded[61..69], &2u64.to_le_bytes());
-    }
-
-    /// `encode_action` for `TopUpActionBudgetFor` (Workstream GP.3.4).
-    /// Encoded form: tag 21 + recipient + gas_resource + gas_amount
-    /// + budget_increment + pool_actor = 6 × 9 = 54 bytes.
-    #[test]
-    fn encode_top_up_action_budget_for_layout() {
-        let action = Action::TopUpActionBudgetFor {
+        let encoded = encode_action(&Action::TopUpActionBudget {
             recipient: 7,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(100),
-            budget_increment: 5,
-            pool_actor: 2,
-        };
-        let encoded = encode_action(&action).unwrap();
-        // 5 narrow heads + 1 amount head (gas_amount).
-        assert_eq!(encoded.len(), HEAD_LEN * 5 + AMOUNT_HEAD_LEN);
-        // Tag is 21 (0x15).
-        assert_eq!(encoded[0], CBE_TAG_UINT);
-        assert_eq!(&encoded[1..9], &21u64.to_le_bytes());
-        // recipient (7).
-        assert_eq!(encoded[9], CBE_TAG_UINT);
-        assert_eq!(&encoded[10..18], &7u64.to_le_bytes());
-        // gas_resource (0).
-        assert_eq!(encoded[18], CBE_TAG_UINT);
-        assert_eq!(&encoded[19..27], &0u64.to_le_bytes());
-        // gas_amount (100) on the 33-byte amount head at offset 27.
-        assert_eq!(encoded[27], CBE_TAG_AMOUNT);
-        assert_eq!(&encoded[28..44], &100u128.to_le_bytes());
-        // budget_increment (5) — a UNIT count, narrow head at 60.
-        assert_eq!(encoded[60], CBE_TAG_UINT);
-        assert_eq!(&encoded[61..69], &5u64.to_le_bytes());
-        // pool_actor (2) at offset 69.
-        assert_eq!(encoded[69], CBE_TAG_UINT);
-        assert_eq!(&encoded[70..78], &2u64.to_le_bytes());
+            units: 5,
+        })
+        .unwrap();
+        assert_eq!(
+            encoded,
+            [encode_u64(20), encode_u64(7), encode_u64(5)].concat()
+        );
     }
 
-    /// Known-vector test for `DepositWithFee` — pinned against the
-    /// Lean reference `LegalKernel.Encoding.Action.encode
-    /// (.depositWithFee 0 1 2 1000 500 10 42)`.  The byte-equivalence
-    /// is the load-bearing cross-stack contract; failing this
-    /// assertion would mean the Rust ingestor cannot serialise an
-    /// `Action.depositWithFee` byte-equivalently to Lean, breaking
-    /// the kernel's signature-verification path.
-    ///
-    /// Hand-calculated expected bytes (153 = 6 × 9 + 3 × 33; the
-    /// Lean twin is the `depositWithFee:canonical` row of
-    /// `signing_input.json`):
-    ///
-    ///   * Tag 19 (uint): `[0x00, 0x13, 0, 0, 0, 0, 0, 0, 0]`
-    ///   * r 0 (uint): `[0x00, 0x00, 0, 0, 0, 0, 0, 0, 0]`
-    ///   * recipient 1 (uint): `[0x00, 0x01, 0, 0, 0, 0, 0, 0, 0]`
-    ///   * pool_actor 2 (uint): `[0x00, 0x02, 0, 0, 0, 0, 0, 0, 0]`
-    ///   * user_amount 1000 (amount): `[0x06, 0xe8, 0x03, 0 × 30]`
-    ///   * pool_amount 500 (amount): `[0x06, 0xf4, 0x01, 0 × 30]`
-    ///   * budget_grant 10 (uint): `[0x00, 0x0a, 0, 0, 0, 0, 0, 0, 0]`
-    ///   * deposit_id 42 (uint): `[0x00, 0x2a, 0, 0, 0, 0, 0, 0, 0]`
-    ///   * seed_amount 25 (amount): `[0x06, 0x19, 0 × 31]` — the
-    ///     Workstream SB APPENDED head, last on the wire.
-    #[test]
-    fn encode_deposit_with_fee_known_vector() {
-        let action = Action::DepositWithFee {
-            r: 0,
+    /// The fee deposit the layout and signing tests share.
+    fn deposit_with_fee() -> Action {
+        Action::DepositWithFee {
             recipient: 1,
-            pool_actor: 2,
             user_amount: Amount::from_u64(1000),
             pool_amount: Amount::from_u64(500),
-            budget_grant: 10,
             deposit_id: 42,
             seed_amount: Amount::from_u64(25),
-        };
-        let actual = encode_action(&action).unwrap();
-        let mut expected: Vec<u8> = vec![
-            // uint 19
-            0x00, 0x13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 0
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 1
-            0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 2
-            0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            // amount 1000 — 33-byte head: tag + 32 LE
-            0x06, 0xe8, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, // amount 500 — 33-byte head: tag + 32 LE
-            0x06, 0xf4, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, // uint 10
-            0x00, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 42
-            0x00, 0x2a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        ];
-        // amount 25 — 33-byte head: tag + 32 LE.
-        expected.push(0x06);
-        expected.push(0x19);
-        expected.extend_from_slice(&[0x00; 31]);
-        assert_eq!(actual, expected);
-    }
-
-    /// Known-vector test for `DepositWithFee` with `r = 1` (BOLD).
-    /// Verifies the resource-parametric encoding: only the `r` field
-    /// byte differs from the ETH (`r = 0`) case.
-    #[test]
-    fn encode_deposit_with_fee_bold_known_vector() {
-        let eth_action = Action::DepositWithFee {
-            r: 0,
-            recipient: 1,
-            pool_actor: 2,
-            user_amount: Amount::from_u64(1000),
-            pool_amount: Amount::from_u64(500),
-            budget_grant: 10,
-            deposit_id: 42,
-            seed_amount: Amount::from_u64(25),
-        };
-        let bold_action = Action::DepositWithFee {
-            r: 1,
-            recipient: 1,
-            pool_actor: 2,
-            user_amount: Amount::from_u64(1000),
-            pool_amount: Amount::from_u64(500),
-            budget_grant: 10,
-            deposit_id: 42,
-            seed_amount: Amount::from_u64(25),
-        };
-        let eth_bytes = encode_action(&eth_action).unwrap();
-        let bold_bytes = encode_action(&bold_action).unwrap();
-        // Both encodings have the same length.
-        assert_eq!(eth_bytes.len(), bold_bytes.len());
-        // The `r` field is at bytes 9..18 (after the 9-byte tag head).
-        // The low byte (index 10) is the only difference.
-        assert_eq!(eth_bytes[10], 0x00);
-        assert_eq!(bold_bytes[10], 0x01);
-        // All other bytes are identical.
-        for i in 0..eth_bytes.len() {
-            if i == 10 {
-                continue;
-            }
-            assert_eq!(
-                eth_bytes[i], bold_bytes[i],
-                "ETH/BOLD encodings differ outside the resource field at byte {i}"
-            );
         }
-    }
-
-    /// Known-vector test for `TopUpActionBudget` — pinned against
-    /// `LegalKernel.Encoding.Action.encode (.topUpActionBudget 0 100 5 2)`.
-    #[test]
-    fn encode_top_up_action_budget_known_vector() {
-        let action = Action::TopUpActionBudget {
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(100),
-            budget_increment: 5,
-            pool_actor: 2,
-        };
-        let actual = encode_action(&action).unwrap();
-        let expected: Vec<u8> = vec![
-            // uint 20
-            0x00, 0x14, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 0
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            // amount 100 — 33-byte head: tag + 32 LE
-            0x06, 0x64, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, // uint 5
-            0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 2
-            0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        ];
-        assert_eq!(actual, expected);
-    }
-
-    /// Known-vector test for `TopUpActionBudgetFor` — pinned
-    /// against `LegalKernel.Encoding.Action.encode
-    /// (.topUpActionBudgetFor 7 0 100 5 2)`.
-    #[test]
-    fn encode_top_up_action_budget_for_known_vector() {
-        let action = Action::TopUpActionBudgetFor {
-            recipient: 7,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(100),
-            budget_increment: 5,
-            pool_actor: 2,
-        };
-        let actual = encode_action(&action).unwrap();
-        let expected: Vec<u8> = vec![
-            // uint 21
-            0x00, 0x15, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 7
-            0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 0
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            // amount 100 — 33-byte head: tag + 32 LE
-            0x06, 0x64, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, // uint 5
-            0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 2
-            0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        ];
-        assert_eq!(actual, expected);
-    }
-
-    /// Known-vector test for `ClaimBudgetRefund` — pinned against
-    /// `LegalKernel.Encoding.Action.encode
-    /// (.claimBudgetRefund 0 50 5 2)`.
-    #[test]
-    fn encode_claim_budget_refund_known_vector() {
-        let action = Action::ClaimBudgetRefund {
-            gas_resource: 0,
-            budget_units: 50,
-            wei_per_budget_unit: Amount::from_u64(5),
-            pool_actor: 2,
-        };
-        let actual = encode_action(&action).unwrap();
-        let expected: Vec<u8> = vec![
-            // uint 22
-            0x00, 0x16, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 0
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // uint 50
-            0x00, 0x32, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            // amount 5 — 33-byte head: tag + 32 LE
-            0x06, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, // uint 2
-            0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        ];
-        assert_eq!(actual, expected);
     }
 
     /// Known-vector test for `ReserveSwap` — pinned against
@@ -1246,7 +936,7 @@ mod tests {
 
     /// Every value-carrying field encodes at full `u128` width.
     ///
-    /// These five fields used to be REJECTED above `2^64` — the
+    /// These fields used to be REJECTED above `2^64` — the
     /// encoder returned `FieldExceedsBound`, because the CBE uint head
     /// could not represent them.  A wei-denominated amount crosses
     /// that bound at ~18.45 ETH, so the rejection was reachable on
@@ -1289,54 +979,29 @@ mod tests {
         .expect("2^64 amount must encode");
         assert_amount_at(&bytes, HEAD_LEN * 2, big, "reclaimAmmReserves.amount");
 
-        // depositWithFee: tag, r, recipient, pool_actor, userAmount,
-        // poolAmount.
+        // depositWithFee: tag, recipient, userAmount, poolAmount,
+        // depositId, seedAmount.
         let bytes = encode_action(&Action::DepositWithFee {
-            r: 0,
             recipient: 1,
-            pool_actor: 2,
             user_amount: Amount::from(big),
             pool_amount: Amount::from(huge),
-            budget_grant: 0,
             deposit_id: 0,
             seed_amount: Amount::from(big),
         })
         .expect("full-width deposit amounts must encode");
-        assert_amount_at(&bytes, HEAD_LEN * 4, big, "depositWithFee.userAmount");
+        assert_amount_at(&bytes, HEAD_LEN * 2, big, "depositWithFee.userAmount");
         assert_amount_at(
             &bytes,
-            HEAD_LEN * 4 + AMOUNT_HEAD_LEN,
+            HEAD_LEN * 2 + AMOUNT_HEAD_LEN,
             huge,
             "depositWithFee.poolAmount",
         );
-        // The appended seed head sits after budgetGrant + depositId.
         assert_amount_at(
             &bytes,
-            HEAD_LEN * 6 + AMOUNT_HEAD_LEN * 2,
+            HEAD_LEN * 3 + AMOUNT_HEAD_LEN * 2,
             big,
             "depositWithFee.seedAmount",
         );
-
-        // topUpActionBudget: tag, gasResource, gasAmount.
-        let bytes = encode_action(&Action::TopUpActionBudget {
-            gas_resource: 0,
-            gas_amount: Amount::from(big),
-            budget_increment: 0,
-            pool_actor: 0,
-        })
-        .expect("2^64 gas amount must encode");
-        assert_amount_at(&bytes, HEAD_LEN * 2, big, "topUpActionBudget.gasAmount");
-
-        // topUpActionBudgetFor: tag, recipient, gasResource, gasAmount.
-        let bytes = encode_action(&Action::TopUpActionBudgetFor {
-            recipient: 0,
-            gas_resource: 0,
-            gas_amount: Amount::from(big),
-            budget_increment: 0,
-            pool_actor: 0,
-        })
-        .expect("2^64 delegated gas amount must encode");
-        assert_amount_at(&bytes, HEAD_LEN * 3, big, "topUpActionBudgetFor.gasAmount");
     }
 
     /// The `FieldExceedsBound` guard is still live — it now protects
@@ -1354,52 +1019,12 @@ mod tests {
         }
     }
 
-    /// `TopUpActionBudget` and `TopUpActionBudgetFor` have distinct
-    /// tag bytes — they encode to byte-distinct streams even with
-    /// identical gas-transfer fields.  This pins the tag-separation
-    /// design property at the encoder layer.
-    #[test]
-    fn top_up_action_budget_variants_distinct_bytes() {
-        let self_funded = Action::TopUpActionBudget {
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(100),
-            budget_increment: 5,
-            pool_actor: 2,
-        };
-        let delegated = Action::TopUpActionBudgetFor {
-            recipient: 7,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(100),
-            budget_increment: 5,
-            pool_actor: 2,
-        };
-        let self_bytes = encode_action(&self_funded).unwrap();
-        let delegated_bytes = encode_action(&delegated).unwrap();
-        // The tag bytes are distinct.
-        assert_ne!(self_bytes[1], delegated_bytes[1]);
-        // The full encodings have different lengths: the delegated
-        // variant carries one extra narrow field (`recipient`).
-        assert_eq!(self_bytes.len(), HEAD_LEN * 4 + AMOUNT_HEAD_LEN);
-        assert_eq!(delegated_bytes.len(), HEAD_LEN * 5 + AMOUNT_HEAD_LEN);
-        // And are byte-distinct.
-        assert_ne!(self_bytes, delegated_bytes);
-    }
-
     /// Signing input for a `DepositWithFee` action is well-formed
     /// (starts with the domain prefix, includes the action's CBE
     /// bytes, ends with signer + nonce).
     #[test]
     fn signing_input_deposit_with_fee() {
-        let action = Action::DepositWithFee {
-            r: 0,
-            recipient: 1,
-            pool_actor: 2,
-            user_amount: Amount::from_u64(1000),
-            pool_amount: Amount::from_u64(500),
-            budget_grant: 10,
-            deposit_id: 42,
-            seed_amount: Amount::from_u64(25),
-        };
+        let action = deposit_with_fee();
         let signing_bytes = signing_input(&action, 99, 7, b"test-deployment").unwrap();
         // Domain prefix: 9-byte head + 27-byte ASCII.
         assert_eq!(signing_bytes[0], CBE_TAG_BYTES);
@@ -1412,54 +1037,13 @@ mod tests {
         // Action follows; tag 19 starts at offset 60.
         assert_eq!(signing_bytes[60], CBE_TAG_UINT);
         assert_eq!(&signing_bytes[61..69], &19u64.to_le_bytes());
-        // Total length: 36 (domain) + 24 (deployment) + 153 (action:
-        // 6 narrow heads + 3 amount heads, the Workstream SB seed
-        // included) + 9 (signer) + 9 (nonce).
+        // Total length: 36 (domain) + 24 (deployment) + the action's
+        // three narrow and three amount heads + 9 (signer) + 9 (nonce).
         // The nonce stays narrow — it is a counter, and widening it
         // would change the SIGNING INPUT, which is a consensus break.
         assert_eq!(
             signing_bytes.len(),
-            36 + 24 + (HEAD_LEN * 6 + AMOUNT_HEAD_LEN * 3) + 9 + 9
+            36 + 24 + (HEAD_LEN * 3 + AMOUNT_HEAD_LEN * 3) + 9 + 9
         );
-    }
-
-    /// Encoder produces byte-identical output across two calls
-    /// (determinism).  Important: a future micro-optimisation that
-    /// accidentally allocates non-zero high-byte padding would
-    /// break this.
-    #[test]
-    fn encode_gp_actions_deterministic() {
-        let a = Action::DepositWithFee {
-            r: 1,
-            recipient: 7,
-            pool_actor: 3,
-            user_amount: Amount::from_u64(999),
-            pool_amount: Amount::from_u64(1),
-            budget_grant: 1,
-            deposit_id: 1,
-            seed_amount: Amount::from_u64(1),
-        };
-        let e1 = encode_action(&a).unwrap();
-        let e2 = encode_action(&a).unwrap();
-        assert_eq!(e1, e2);
-        let b = Action::TopUpActionBudget {
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(50),
-            budget_increment: 1,
-            pool_actor: 3,
-        };
-        let f1 = encode_action(&b).unwrap();
-        let f2 = encode_action(&b).unwrap();
-        assert_eq!(f1, f2);
-        let c = Action::TopUpActionBudgetFor {
-            recipient: 7,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(50),
-            budget_increment: 1,
-            pool_actor: 3,
-        };
-        let g1 = encode_action(&c).unwrap();
-        let g2 = encode_action(&c).unwrap();
-        assert_eq!(g1, g2);
     }
 }

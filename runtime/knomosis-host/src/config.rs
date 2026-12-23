@@ -24,15 +24,9 @@
 //! | `--knomosis-log <PATH>`   | optional | The log the kernel writes and serves                |
 //! | `--deployment-id <H>`  | optional | Hex-encoded deployment id passed to knomosis binary     |
 //! | `--genesis-key <A:HEX>`| optional | Genesis key registry entry, repeatable (forwarded to knomosis) |
-//! | `--budget-policy bounded`| optional | Enable the GP.6.2 per-actor budget admission gate    |
-//! | `--free-tier <N>`      | optional | Per-epoch budget floor (with `--budget-policy`)      |
-//! | `--action-cost <C>`    | optional | Per-action budget debit (clamped `>= 1`; default 1)  |
-//! | `--current-epoch <E>`  | optional | Current epoch index (default 0; free tier needs E≥1) |
-//! | `--epoch-length <N>`   | optional | Admitted actions per budget epoch (0 = no advance)   |
+//! | `--action-cost <C>`    | optional | Budget units one action costs (default 1)            |
 //! | `--gas-pool-eth-cap <N>`| optional | GP.7.4 gas-pool genesis: ETH-leg per-action cap     |
 //! | `--gas-pool-bold-cap <N>`| optional | GP.7.4 gas-pool genesis: BOLD-leg per-action cap   |
-//! | `--wei-per-budget-unit-eth <N>` | optional | GP.9.1 refund-on-exit: ETH-leg rate (0 = off) |
-//! | `--wei-per-budget-unit-bold <N>`| optional | GP.9.1 refund-on-exit: BOLD-leg rate (0 = off) |
 //! | `--scheduler {fifo\|drr}`| optional | Worker scheduler (FQ Rung 0/1; default `fifo`)      |
 //! | `--per-flow-cap <N>`   | optional | DRR per-(conn,signer) backlog cap (default 64; drr only)|
 //! | `--max-flows <N>`      | optional | DRR distinct-connection cap (default 4096; drr only) |
@@ -54,7 +48,6 @@ use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::Duration;
 
-use crate::budget::{BudgetPolicy, BudgetPricing};
 use crate::fair::drr::{
     Caps, DEFAULT_MAX_FLOWS, DEFAULT_MAX_SIGNERS_PER_CONN, DEFAULT_PER_FLOW_CAP, HARD_MAX_FLOWS,
     HARD_MAX_SIGNERS_PER_CONN,
@@ -173,20 +166,8 @@ pub struct Config {
     /// `knomosis` binary.  Without one no signer is registered, so no
     /// signed action is admissible.
     pub genesis_keys: Vec<String>,
-    /// Raw `--budget-policy <mode>` value (GP.6.2).  The only
-    /// recognised mode is `"bounded"`; any other value is rejected
-    /// by [`Config::validate`].
-    pub budget_mode: Option<String>,
-    /// `--free-tier <N>` value (GP.6.2): the per-epoch budget floor.
-    pub budget_free_tier: Option<u64>,
-    /// `--action-cost <C>` value (GP.6.2): the per-action debit
-    /// (clamped to `>= 1` by [`BudgetPolicy::mk_bounded`]).
-    pub budget_action_cost: Option<u64>,
-    /// `--current-epoch <E>` value (GP.6.2): the current epoch index.
-    pub budget_current_epoch: Option<u64>,
-    /// `--epoch-length <N>` value (GP.6.2 epoch advancement): admitted
-    /// actions per budget epoch (`None` / `0` disables advancement).
-    pub budget_epoch_length: Option<u64>,
+    /// `--action-cost <C>` value: the budget units one action costs.
+    pub action_cost: Option<u64>,
     /// `--gas-pool-eth-cap <N>` value (GP.7.4): the ETH-leg per-action
     /// drain cap.  Supplying this OR `--gas-pool-bold-cap` enables the
     /// gas-pool genesis wiring; a missing cap defaults to `0`.
@@ -194,32 +175,12 @@ pub struct Config {
     /// `--gas-pool-bold-cap <N>` value (GP.7.4): the BOLD-leg per-action
     /// drain cap.  See `gas_pool_eth_cap`.
     pub gas_pool_bold_cap: Option<u64>,
-    /// `--wei-per-budget-unit-eth <N>` value (GP.9.1): the ETH-leg
-    /// refund-on-exit rate.  Supplying this OR `--wei-per-budget-unit-bold`
-    /// enables `claimBudgetRefund` admission (forwarded to the `knomosis`
-    /// binary, which does the authoritative gating); a missing rate
-    /// defaults to `0` (refunds disabled at that leg).
-    pub refund_rate_eth: Option<u64>,
-    /// `--wei-per-budget-unit-bold <N>` value (GP.9.1): the BOLD-leg
-    /// refund-on-exit rate.  See `refund_rate_eth`.
-    pub refund_rate_bold: Option<u64>,
-    /// `--budget-unit-price-eth <N>` value (CB.6): the ETH-leg mint price
-    /// per budget unit (default 1; 0 is refused at parse time).
-    pub mint_price_eth: Option<u64>,
-    /// `--budget-unit-price-bold <N>` value (CB.6): the BOLD-leg mint price.
-    pub mint_price_bold: Option<u64>,
-    /// `--max-refund-per-action-eth <N>` value (CB.6): the ETH-leg cap on
-    /// one refund's payout (default 0, which admits no refund).
-    pub refund_cap_eth: Option<u64>,
-    /// `--max-refund-per-action-bold <N>` value (CB.6): the BOLD-leg cap.
-    pub refund_cap_bold: Option<u64>,
     /// `--scheduler {fifo|drr}` (FQ Rung 0): the resolved worker
     /// scheduler.  Default [`Scheduler::Fifo`] preserves the historical
     /// behaviour byte-for-byte.  An unrecognised value leaves this at
     /// the default and records the offending string in
     /// [`Config::scheduler_unrecognized`] for [`Config::validate`] to
-    /// reject (the same defer-to-validate pattern `--budget-policy`
-    /// uses, so the error surfaces as a [`ConfigError`]).
+    /// reject as a [`ConfigError`].
     pub scheduler: Scheduler,
     /// The raw `--scheduler` value when it was NOT `fifo` / `drr`
     /// (`None` when unset or valid).  Held so [`Config::validate`] can
@@ -277,19 +238,9 @@ impl Config {
             use_mock_kernel: false,
             allow_fallback_crypto: false,
             genesis_keys: Vec::new(),
-            budget_mode: None,
-            budget_free_tier: None,
-            budget_action_cost: None,
-            budget_current_epoch: None,
-            budget_epoch_length: None,
+            action_cost: None,
             gas_pool_eth_cap: None,
             gas_pool_bold_cap: None,
-            refund_rate_eth: None,
-            refund_rate_bold: None,
-            mint_price_eth: None,
-            mint_price_bold: None,
-            refund_cap_eth: None,
-            refund_cap_bold: None,
             scheduler: Scheduler::Fifo,
             scheduler_unrecognized: None,
             per_flow_cap: DEFAULT_PER_FLOW_CAP,
@@ -297,48 +248,6 @@ impl Config {
             max_signers_per_conn: DEFAULT_MAX_SIGNERS_PER_CONN,
             max_conn_backlog: None,
         }
-    }
-
-    /// The configured per-actor budget policy (GP.6.2), if any.
-    ///
-    /// A policy is assembled when `--budget-policy bounded` is
-    /// supplied OR any of the four budget sub-flags is present
-    /// (with `bounded` the only mode).  `BudgetPolicy::mk_bounded`
-    /// clamps `action_cost` to `>= 1`, matching the Lean smart
-    /// constructor.  A non-`"bounded"` mode yields `None` (rejected
-    /// by [`Config::validate`]).
-    #[must_use]
-    pub fn budget_policy(&self) -> Option<BudgetPolicy> {
-        match self.budget_mode.as_deref() {
-            Some("bounded") => Some(self.assemble_bounded()),
-            // A non-`bounded` explicit mode yields no policy (and is
-            // rejected by `validate`).
-            Some(_) => None,
-            // No explicit mode: a bare budget sub-flag still enables
-            // bounded mode (with the other fields defaulted).
-            None => {
-                let any_sub = self.budget_free_tier.is_some()
-                    || self.budget_action_cost.is_some()
-                    || self.budget_current_epoch.is_some()
-                    || self.budget_epoch_length.is_some();
-                if any_sub {
-                    Some(self.assemble_bounded())
-                } else {
-                    None
-                }
-            }
-        }
-    }
-
-    /// Assemble a bounded policy from the parsed sub-flags, defaulting
-    /// each to the genesis-default field value.
-    fn assemble_bounded(&self) -> BudgetPolicy {
-        BudgetPolicy::mk_bounded(
-            self.budget_free_tier.unwrap_or(0),
-            self.budget_action_cost.unwrap_or(1),
-            self.budget_current_epoch.unwrap_or(0),
-            self.budget_epoch_length.unwrap_or(0),
-        )
     }
 
     /// The configured GP.7.4 gas-pool caps `(eth_cap, bold_cap)`, if the
@@ -353,37 +262,6 @@ impl Config {
             (None, None) => None,
             (eth, bold) => Some((eth.unwrap_or(0), bold.unwrap_or(0))),
         }
-    }
-
-    /// The configured budget price list (GP.9.1 / CB.6), if any pricing
-    /// flag was supplied: `Some` with the binary's defaults for every
-    /// flag left out (refund rate 0, price 1, cap 0), `None` when none
-    /// was (the binary then runs its own identical defaults).  Forwarded
-    /// to the binary.
-    #[must_use]
-    pub fn budget_pricing(&self) -> Option<BudgetPricing> {
-        let any = [
-            self.refund_rate_eth,
-            self.refund_rate_bold,
-            self.mint_price_eth,
-            self.mint_price_bold,
-            self.refund_cap_eth,
-            self.refund_cap_bold,
-        ]
-        .iter()
-        .any(Option::is_some);
-        if !any {
-            return None;
-        }
-        let d = BudgetPricing::default();
-        Some(BudgetPricing {
-            refund_rate_eth: self.refund_rate_eth.unwrap_or(d.refund_rate_eth),
-            refund_rate_bold: self.refund_rate_bold.unwrap_or(d.refund_rate_bold),
-            mint_price_eth: self.mint_price_eth.unwrap_or(d.mint_price_eth),
-            mint_price_bold: self.mint_price_bold.unwrap_or(d.mint_price_bold),
-            refund_cap_eth: self.refund_cap_eth.unwrap_or(d.refund_cap_eth),
-            refund_cap_bold: self.refund_cap_bold.unwrap_or(d.refund_cap_bold),
-        })
     }
 
     /// The DRR capacity caps (FQ.5 / FQ.12 / Rung 1.5), built from the
@@ -450,9 +328,6 @@ impl Config {
         if self.max_queue_depth == 0 {
             return Err(ConfigError::QueueDepthZero);
         }
-        if self.refund_rate_eth.unwrap_or(0) > 0 && self.refund_rate_bold.unwrap_or(0) > 0 {
-            return Err(ConfigError::RefundsOnBothLegs);
-        }
         if self.max_queue_depth > crate::queue::HARD_MAX_QUEUE_DEPTH {
             return Err(ConfigError::QueueDepthTooLarge(self.max_queue_depth));
         }
@@ -479,17 +354,8 @@ impl Config {
                 self.connection_timeout.as_secs(),
             ));
         }
-        // GP.6.2: the only recognised budget mode is `bounded`.  A
-        // sub-flag without an explicit `--budget-policy` defaults to
-        // bounded mode, so only an explicit non-`bounded` value is an
-        // error.
-        if let Some(mode) = self.budget_mode.as_deref() {
-            if mode != "bounded" {
-                return Err(ConfigError::UnknownBudgetMode(mode.to_string()));
-            }
-        }
         // FQ.0: an unrecognised `--scheduler` value (deferred from the
-        // parser) is a configuration error, like `--budget-policy <bad>`.
+        // parser) is a configuration error.
         if let Some(mode) = self.scheduler_unrecognized.as_deref() {
             return Err(ConfigError::UnknownScheduler(mode.to_string()));
         }
@@ -647,13 +513,6 @@ pub enum ConfigError {
     /// `--max-queue-depth 0` rejected (would always return Busy).
     #[error("--max-queue-depth cannot be zero")]
     QueueDepthZero,
-    /// Refund rates on both gas legs (CB.6: refunds are paid on one leg
-    /// only; the `knomosis` binary refuses the same configuration).
-    #[error(
-        "refunds may be enabled on one leg only: set at most one of \
-         --wei-per-budget-unit-eth and --wei-per-budget-unit-bold"
-    )]
-    RefundsOnBothLegs,
     /// `--max-queue-depth` above the hard ceiling.
     #[error("--max-queue-depth {0} exceeds hard ceiling")]
     QueueDepthTooLarge(usize),
@@ -672,9 +531,6 @@ pub enum ConfigError {
     /// `--max-concurrent-connections` above the hard ceiling.
     #[error("--max-concurrent-connections {0} exceeds hard ceiling")]
     ConcurrentConnectionsTooLarge(usize),
-    /// `--budget-policy` supplied with a value other than `bounded`.
-    #[error("--budget-policy '{0}' unrecognised; the only supported mode is 'bounded'")]
-    UnknownBudgetMode(String),
     /// `--scheduler` supplied with a value other than `fifo` / `drr`.
     #[error("--scheduler '{0}' unrecognised; valid values are 'fifo' or 'drr'")]
     UnknownScheduler(String),
@@ -843,23 +699,6 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
                     .ok_or_else(|| ParseError::MissingValue("--deployment-id".into()))?;
                 cfg.deployment_id = Some(value.clone());
             }
-            "--budget-policy" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--budget-policy".into()))?;
-                cfg.budget_mode = Some(value.clone());
-            }
-            "--free-tier" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--free-tier".into()))?;
-                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
-                    flag: "--free-tier".into(),
-                    value: value.clone(),
-                    reason: e.to_string(),
-                })?;
-                cfg.budget_free_tier = Some(n);
-            }
             "--action-cost" => {
                 let value = iter
                     .next()
@@ -869,29 +708,7 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
                     value: value.clone(),
                     reason: e.to_string(),
                 })?;
-                cfg.budget_action_cost = Some(n);
-            }
-            "--current-epoch" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--current-epoch".into()))?;
-                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
-                    flag: "--current-epoch".into(),
-                    value: value.clone(),
-                    reason: e.to_string(),
-                })?;
-                cfg.budget_current_epoch = Some(n);
-            }
-            "--epoch-length" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--epoch-length".into()))?;
-                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
-                    flag: "--epoch-length".into(),
-                    value: value.clone(),
-                    reason: e.to_string(),
-                })?;
-                cfg.budget_epoch_length = Some(n);
+                cfg.action_cost = Some(n);
             }
             "--gas-pool-eth-cap" => {
                 let value = iter
@@ -915,93 +732,13 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
                 })?;
                 cfg.gas_pool_bold_cap = Some(n);
             }
-            "--wei-per-budget-unit-eth" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--wei-per-budget-unit-eth".into()))?;
-                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
-                    flag: "--wei-per-budget-unit-eth".into(),
-                    value: value.clone(),
-                    reason: e.to_string(),
-                })?;
-                cfg.refund_rate_eth = Some(n);
-            }
-            "--wei-per-budget-unit-bold" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--wei-per-budget-unit-bold".into()))?;
-                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
-                    flag: "--wei-per-budget-unit-bold".into(),
-                    value: value.clone(),
-                    reason: e.to_string(),
-                })?;
-                cfg.refund_rate_bold = Some(n);
-            }
-            "--budget-unit-price-eth" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--budget-unit-price-eth".into()))?;
-                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
-                    flag: "--budget-unit-price-eth".into(),
-                    value: value.clone(),
-                    reason: e.to_string(),
-                })?;
-                if n == 0 {
-                    return Err(ParseError::InvalidValue {
-                        flag: "--budget-unit-price-eth".into(),
-                        value: value.clone(),
-                        reason: "the mint price must be at least 1".into(),
-                    });
-                }
-                cfg.mint_price_eth = Some(n);
-            }
-            "--budget-unit-price-bold" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--budget-unit-price-bold".into()))?;
-                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
-                    flag: "--budget-unit-price-bold".into(),
-                    value: value.clone(),
-                    reason: e.to_string(),
-                })?;
-                if n == 0 {
-                    return Err(ParseError::InvalidValue {
-                        flag: "--budget-unit-price-bold".into(),
-                        value: value.clone(),
-                        reason: "the mint price must be at least 1".into(),
-                    });
-                }
-                cfg.mint_price_bold = Some(n);
-            }
-            "--max-refund-per-action-eth" => {
-                let value = iter.next().ok_or_else(|| {
-                    ParseError::MissingValue("--max-refund-per-action-eth".into())
-                })?;
-                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
-                    flag: "--max-refund-per-action-eth".into(),
-                    value: value.clone(),
-                    reason: e.to_string(),
-                })?;
-                cfg.refund_cap_eth = Some(n);
-            }
-            "--max-refund-per-action-bold" => {
-                let value = iter.next().ok_or_else(|| {
-                    ParseError::MissingValue("--max-refund-per-action-bold".into())
-                })?;
-                let n = value.parse::<u64>().map_err(|e| ParseError::InvalidValue {
-                    flag: "--max-refund-per-action-bold".into(),
-                    value: value.clone(),
-                    reason: e.to_string(),
-                })?;
-                cfg.refund_cap_bold = Some(n);
-            }
             "--scheduler" => {
                 let value = iter
                     .next()
                     .ok_or_else(|| ParseError::MissingValue("--scheduler".into()))?;
                 // An unrecognised scheduler mode is a *configuration*
-                // error (like `--budget-policy <bad>`), not a parse
-                // error: defer it to `validate` so it surfaces as a clear
+                // error, not a parse error: defer it to `validate` so it
+                // surfaces as a clear
                 // `ConfigError::UnknownScheduler`.  On a valid value set
                 // the resolved field and clear any earlier bad value
                 // (last-flag-wins for repeated `--scheduler`).
@@ -1141,21 +878,9 @@ pub fn help_text(program_name: &str) -> String {
          \x20                           verifier (tests / dev only; refused at start otherwise)\n\
          \n\
          Budget gate (GP.6.2; optional):\n\
-         \x20 --budget-policy bounded   Enable the per-actor epoch-budget admission gate\n\
-         \x20 --free-tier <N>           Per-epoch budget floor (default 0)\n\
-         \x20 --action-cost <C>         Per-action budget debit (clamped >= 1; default 1)\n\
-         \x20 --current-epoch <E>       Current epoch index (default 0; free tier needs E >= 1)\n\
-         \x20 --epoch-length <N>        Admitted actions per budget epoch (0 = no advancement)\n\
-         \x20 --gas-pool-eth-cap <N>    Enable the GP.7.4 gas-pool genesis (ETH-leg per-action cap)\n\
+         \x20 --action-cost <C>         Budget units one action costs (default 1)\n\
+        \x20 --gas-pool-eth-cap <N>    Enable the GP.7.4 gas-pool genesis (ETH-leg per-action cap)\n\
          \x20 --gas-pool-bold-cap <N>   Gas-pool BOLD-leg per-action cap (enables if either is set)\n\
-         \x20 --wei-per-budget-unit-eth <N>  Enable GP.9.1 refund-on-exit (ETH-leg rate; 0 = off)\n\
-         \x20 --wei-per-budget-unit-bold <N> Refund-on-exit BOLD-leg rate (enables if either is set)\n\
-         \x20 --budget-unit-price-eth <N>   CB.6 mint price per budget unit, ETH leg (default 1)\n\
-         \x20 --budget-unit-price-bold <N>  CB.6 mint price per budget unit, BOLD leg (default 1)\n\
-         \x20 --max-refund-per-action-eth <N>  CB.6 cap on one refund's payout, ETH leg (default 0)\n\
-         \x20 --max-refund-per-action-bold <N> CB.6 cap on one refund's payout, BOLD leg (default 0)\n\
-         \n\
-         Fair sequencing (FQ Rung 0/1; optional, default off):\n\
          \x20 --scheduler <fifo|drr>    Worker scheduler (default fifo; drr = two-tier DRR)\n\
          \x20 --per-flow-cap <N>        DRR per-(conn,signer) backlog cap (default 64; drr only)\n\
          \x20 --max-flows <N>           DRR cap on distinct active connections (default 4096; drr only)\n\
@@ -1253,19 +978,6 @@ mod tests {
         match parse_args(&args(&["--bogus"])) {
             Err(ParseError::UnknownFlag(s)) => assert_eq!(s, "--bogus"),
             other => panic!("expected UnknownFlag, got {other:?}"),
-        }
-    }
-
-    /// GP.8 Track C: the epoch clock is an **action** clock (epochs
-    /// advance by `--current-epoch` / `--epoch-length`, not by
-    /// wall-clock seconds).  Pin that no `--epoch-duration-seconds`
-    /// flag exists, so a wall-clock epoch policy can never be
-    /// silently introduced.
-    #[test]
-    fn epoch_duration_seconds_flag_does_not_exist() {
-        match parse_args(&args(&["--epoch-duration-seconds", "60"])) {
-            Err(ParseError::UnknownFlag(s)) => assert_eq!(s, "--epoch-duration-seconds"),
-            other => panic!("expected UnknownFlag for the wall-clock flag, got {other:?}"),
         }
     }
 
@@ -1582,155 +1294,19 @@ mod tests {
         assert_send_sync::<ConfigError>();
     }
 
-    /// GP.6.2: the budget flags parse and assemble a bounded policy.
+    /// `--action-cost` parses, is left out by default, and refuses a
+    /// value that is not a number.
     #[test]
-    fn budget_flags_parse_and_assemble() {
-        use crate::budget::BudgetPolicy;
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--budget-policy",
-            "bounded",
-            "--free-tier",
-            "5",
-            "--action-cost",
-            "2",
-            "--current-epoch",
-            "1",
-        ]))
-        .unwrap();
-        cfg.validate().unwrap();
-        assert_eq!(
-            cfg.budget_policy(),
-            Some(BudgetPolicy::mk_bounded(5, 2, 1, 0))
-        );
-    }
-
-    /// No budget flags → no policy (back-compat: genesis default).
-    #[test]
-    fn no_budget_flags_no_policy() {
-        let cfg = parse_args(&args(&["--listen", "127.0.0.1:7654", "--mock"])).unwrap();
-        assert!(cfg.budget_policy().is_none());
-        cfg.validate().unwrap();
-    }
-
-    /// A budget sub-flag without an explicit `--budget-policy`
-    /// defaults to bounded mode (with the other fields defaulted).
-    #[test]
-    fn budget_subflag_defaults_to_bounded() {
-        use crate::budget::BudgetPolicy;
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--free-tier",
-            "7",
-        ]))
-        .unwrap();
-        cfg.validate().unwrap();
-        assert_eq!(
-            cfg.budget_policy(),
-            Some(BudgetPolicy::mk_bounded(7, 1, 0, 0))
-        );
-    }
-
-    /// `--action-cost` is clamped to `>= 1` (matching the Lean
-    /// smart constructor).
-    #[test]
-    fn budget_action_cost_clamped() {
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--budget-policy",
-            "bounded",
-            "--action-cost",
-            "0",
-        ]))
-        .unwrap();
-        assert_eq!(cfg.budget_policy().unwrap().action_cost(), 1);
-    }
-
-    /// A non-`bounded` budget mode fails validation.
-    #[test]
-    fn unknown_budget_mode_fails() {
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--budget-policy",
-            "unlimited",
-        ]))
-        .unwrap();
-        match cfg.validate() {
-            Err(ConfigError::UnknownBudgetMode(m)) => assert_eq!(m, "unlimited"),
-            other => panic!("expected UnknownBudgetMode, got {other:?}"),
-        }
-    }
-
-    /// A non-numeric `--free-tier` value is a parse error.
-    #[test]
-    fn budget_free_tier_non_numeric_fails() {
-        match parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--free-tier",
-            "lots",
-        ])) {
-            Err(ParseError::InvalidValue { flag, .. }) => assert_eq!(flag, "--free-tier"),
-            other => panic!("expected InvalidValue, got {other:?}"),
-        }
-    }
-
-    /// Help text mentions the budget flags.
-    #[test]
-    fn help_text_mentions_budget_flags() {
-        let text = super::help_text("knomosis-host");
-        assert!(text.contains("--budget-policy"));
-        assert!(text.contains("--free-tier"));
-        assert!(text.contains("--action-cost"));
-        assert!(text.contains("--current-epoch"));
-        assert!(text.contains("--epoch-length"));
-        // GP.9.1 refund-on-exit rate flags.
-        assert!(text.contains("--wei-per-budget-unit-eth"));
-        assert!(text.contains("--wei-per-budget-unit-bold"));
-    }
-
-    /// GP.9.1: both refund-rate flags parse and assemble into
-    /// `refund_rate()`.
-    #[test]
-    fn refund_rate_flags_parse_and_assemble() {
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--wei-per-budget-unit-eth",
-            "1000",
-            "--wei-per-budget-unit-bold",
-            "0",
-        ]))
-        .unwrap();
-        cfg.validate().unwrap();
-        let p = cfg.budget_pricing().unwrap();
-        assert_eq!((p.refund_rate_eth, p.refund_rate_bold), (1000, 0));
-        // CB.6: refunds on both legs are refused.
-        let both = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--wei-per-budget-unit-eth",
-            "1000",
-            "--wei-per-budget-unit-bold",
-            "3000",
-        ]))
-        .unwrap();
+    fn action_cost_parses() {
+        let base = ["--listen", "127.0.0.1:7654", "--mock"];
+        assert_eq!(parse_args(&args(&base)).unwrap().action_cost, None);
+        let with = |value| parse_args(&args(&[&base[..], &["--action-cost", value]].concat()));
+        assert_eq!(with("3").unwrap().action_cost, Some(3));
         assert!(matches!(
-            both.validate(),
-            Err(ConfigError::RefundsOnBothLegs)
+            with("lots"),
+            Err(ParseError::InvalidValue { flag, .. }) if flag == "--action-cost"
         ));
-        assert_eq!((p.mint_price_eth, p.mint_price_bold), (1, 1));
+        assert!(super::help_text("knomosis-host").contains("--action-cost"));
     }
 
     /// `--genesis-key` is repeatable, normalised to lowercase, and
@@ -1784,82 +1360,6 @@ mod tests {
             }
             other => panic!("expected a repeated-actor error, got {other:?}"),
         }
-    }
-
-    /// GP.9.1: no refund-rate flags → refunds disabled (back-compat).
-    #[test]
-    fn no_refund_rate_flags_disabled() {
-        let cfg = parse_args(&args(&["--listen", "127.0.0.1:7654", "--mock"])).unwrap();
-        assert!(cfg.budget_pricing().is_none());
-        cfg.validate().unwrap();
-    }
-
-    /// GP.9.1: supplying ONLY one rate enables refunds with the other
-    /// leg defaulting to `0` (refunds disabled at that leg).
-    #[test]
-    fn refund_rate_single_leg_defaults_other_to_zero() {
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--wei-per-budget-unit-bold",
-            "3000",
-        ]))
-        .unwrap();
-        cfg.validate().unwrap();
-        let p = cfg.budget_pricing().unwrap();
-        assert_eq!((p.refund_rate_eth, p.refund_rate_bold), (0, 3000));
-    }
-
-    /// GP.9.1: a non-numeric refund rate is a parse error.
-    #[test]
-    fn refund_rate_invalid_rejected() {
-        match parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--wei-per-budget-unit-eth",
-            "lots",
-        ])) {
-            Err(ParseError::InvalidValue { flag, .. }) => {
-                assert_eq!(flag, "--wei-per-budget-unit-eth");
-            }
-            other => panic!("expected InvalidValue, got {other:?}"),
-        }
-    }
-
-    /// CB.6: the mint price and refund cap flags parse into the price
-    /// list, and a zero mint price is refused at parse time.
-    #[test]
-    fn budget_pricing_flags_parse_and_zero_price_refused() {
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--budget-unit-price-eth",
-            "7",
-            "--budget-unit-price-bold",
-            "9",
-            "--max-refund-per-action-eth",
-            "70",
-            "--max-refund-per-action-bold",
-            "90",
-        ]))
-        .unwrap();
-        cfg.validate().unwrap();
-        let p = cfg.budget_pricing().unwrap();
-        assert_eq!((p.mint_price_eth, p.mint_price_bold), (7, 9));
-        assert_eq!((p.refund_cap_eth, p.refund_cap_bold), (70, 90));
-        assert_eq!((p.refund_rate_eth, p.refund_rate_bold), (0, 0));
-        for flag in ["--budget-unit-price-eth", "--budget-unit-price-bold"] {
-            match parse_args(&args(&["--listen", "127.0.0.1:7654", "--mock", flag, "0"])) {
-                Err(ParseError::InvalidValue { flag: f, .. }) => assert_eq!(f, flag),
-                other => panic!("{flag} 0: expected InvalidValue, got {other:?}"),
-            }
-        }
-        let text = super::help_text("knomosis-host");
-        assert!(text.contains("--budget-unit-price-eth"));
-        assert!(text.contains("--max-refund-per-action-bold"));
     }
 
     /// GP.7.4: both gas-pool caps parse and assemble into
@@ -1927,45 +1427,6 @@ mod tests {
         assert!(text.contains("--gas-pool-bold-cap"));
     }
 
-    /// GP.6.2: `--epoch-length` parses into the budget policy.
-    #[test]
-    fn epoch_length_parses() {
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--budget-policy",
-            "bounded",
-            "--free-tier",
-            "1",
-            "--current-epoch",
-            "1",
-            "--epoch-length",
-            "3",
-        ]))
-        .unwrap();
-        cfg.validate().unwrap();
-        assert_eq!(
-            cfg.budget_policy(),
-            Some(crate::budget::BudgetPolicy::mk_bounded(1, 1, 1, 3))
-        );
-    }
-
-    /// A non-numeric `--epoch-length` is a parse error.
-    #[test]
-    fn epoch_length_non_numeric_fails() {
-        match parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--epoch-length",
-            "soon",
-        ])) {
-            Err(ParseError::InvalidValue { flag, .. }) => assert_eq!(flag, "--epoch-length"),
-            other => panic!("expected InvalidValue, got {other:?}"),
-        }
-    }
-
     // ----- FQ Rung 0: scheduler + DRR caps ---------------------------
 
     /// The default scheduler is FIFO (the unchanged baseline).
@@ -2004,8 +1465,7 @@ mod tests {
     }
 
     /// An unrecognised scheduler value parses (deferred) but fails
-    /// validation with a clear `ConfigError::UnknownScheduler` — the
-    /// same defer-to-validate discipline `--budget-policy` uses.
+    /// validation with a clear `ConfigError::UnknownScheduler`.
     #[test]
     fn scheduler_invalid_value_is_config_error() {
         let cfg = parse_args(&args(&[

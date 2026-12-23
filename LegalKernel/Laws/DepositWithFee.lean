@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 import LegalKernel.Kernel
-import LegalKernel.Bridge.State
 import LegalKernel.Laws.AmountBound
 
 namespace LegalKernel
@@ -30,9 +29,7 @@ namespace Laws
     `Bridge.ammReserveActor`, so no admissibility conjunct is needed
     to stop a forged seed target. -/
 def depositWithFee (r : ResourceId) (recipient poolActor : ActorId)
-    (userAmount poolAmount : Amount) (_budgetGrant : Nat)
-    (_depositId : Bridge.DepositId) (seedAmount : Amount)
-    (reserveActor : ActorId) : Transition where
+    (userAmount poolAmount seedAmount : Amount) (reserveActor : ActorId) : Transition where
   pre := fun s =>
     AmountBounded s r recipient userAmount ∧
     AmountBounded (setBalance s r recipient (getBalance s r recipient + userAmount))
@@ -56,26 +53,19 @@ def depositWithFee (r : ResourceId) (recipient poolActor : ActorId)
 /-- Decidability sanity check: `depositWithFee`'s precondition is
     decidable on every state. -/
 example (r : ResourceId) (recipient poolActor : ActorId)
-    (userAmount poolAmount : Amount) (budgetGrant : Nat)
-    (depositId : Bridge.DepositId) (seedAmount : Amount)
-    (reserveActor : ActorId) (s : State) :
-    Decidable ((depositWithFee r recipient poolActor userAmount poolAmount
-      budgetGrant depositId seedAmount reserveActor).pre s) :=
+    (userAmount poolAmount seedAmount : Amount) (reserveActor : ActorId) (s : State) :
+    Decidable ((depositWithFee r recipient poolActor userAmount poolAmount seedAmount reserveActor).pre s) :=
   inferInstance
 
 /-- Per-resource map at `r' ≠ r` is unchanged by `depositWithFee`. -/
 theorem depositWithFee_other_resource_untouched
     (r r' : ResourceId) (recipient poolActor : ActorId)
-    (userAmount poolAmount : Amount) (budgetGrant : Nat)
-    (depositId : Bridge.DepositId) (seedAmount : Amount)
-    (reserveActor : ActorId) (s : State) (h : r ≠ r') :
+    (userAmount poolAmount seedAmount : Amount) (reserveActor : ActorId) (s : State) (h : r ≠ r') :
     (step_impl s
-      (depositWithFee r recipient poolActor userAmount poolAmount budgetGrant
-        depositId seedAmount reserveActor)).balances[r']? =
+      (depositWithFee r recipient poolActor userAmount poolAmount seedAmount reserveActor)).balances[r']? =
     s.balances[r']? := by
   rw [step_impl]
-  by_cases hpre : (depositWithFee r recipient poolActor userAmount poolAmount
-                    budgetGrant depositId seedAmount reserveActor).pre s
+  by_cases hpre : (depositWithFee r recipient poolActor userAmount poolAmount seedAmount reserveActor).pre s
   · simp only [if_pos hpre]
     simp [depositWithFee, setBalance]
     rw [RBMap.find?_insert_other _ r r' _ h]

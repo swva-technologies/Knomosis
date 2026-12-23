@@ -244,35 +244,3 @@ fn lean_event_canonical_covers_all_known_tags() {
         );
     }
 }
-
-/// Gas-pool-family entries (tags 16..=19) classify as the gas-pool
-/// family, across both canonical and edge-value categories.
-#[test]
-fn lean_event_gas_pool_family_classified() {
-    let Some(fx) = load_fixture() else { return };
-    let mut seen_gp = 0usize;
-    for e in &fx.entries {
-        let bytes = decode_hex(&e.expected_cbe);
-        let class = EventClass::classify(&bytes);
-        if (16..=20).contains(&e.tag) {
-            assert!(
-                class.is_gas_pool_family(),
-                "tag {} ({}) should classify as gas-pool family",
-                e.tag,
-                e.category
-            );
-            seen_gp += 1;
-        } else {
-            assert!(
-                !class.is_gas_pool_family(),
-                "tag {} ({}) should NOT be gas-pool family",
-                e.tag,
-                e.category
-            );
-        }
-    }
-    assert!(
-        seen_gp >= 4,
-        "expected at least the 4 canonical GP-family entries"
-    );
-}

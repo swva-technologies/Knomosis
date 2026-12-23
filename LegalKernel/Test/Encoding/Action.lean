@@ -420,13 +420,13 @@ def tagMatchesEncodeTagAPI : TestCase := {
     pure ()
 }
 
-/-! ## GP.2.3 — depositWithFee + topUpActionBudget encoding -/
+/-! ## depositWithFee and topUpActionBudget -/
 
-/-- Round-trip of `Action.depositWithFee 1 10 99 50 50 200 42`. -/
+/-- Round-trip of `Action.depositWithFee 10 50 50 42 20`. -/
 def depositWithFeeRT : TestCase := {
   name := "Action.depositWithFee roundtrip"
   body := do
-    let a : Action := .depositWithFee 1 10 99 50 50 200 42 20
+    let a : Action := .depositWithFee 10 50 50 42 20
     match Encodable.decode (T := Action) (Encodable.encode a) with
     | .ok (a', rest) =>
       assertEq a a' "decoded action"
@@ -434,11 +434,11 @@ def depositWithFeeRT : TestCase := {
     | .error _ => throw <| IO.userError "decode failed"
 }
 
-/-- Round-trip of `Action.topUpActionBudget 1 5 100 99`. -/
+/-- Round-trip of `Action.topUpActionBudget 5 100`. -/
 def topUpActionBudgetRT : TestCase := {
   name := "Action.topUpActionBudget roundtrip"
   body := do
-    let a : Action := .topUpActionBudget 1 5 100 99
+    let a : Action := .topUpActionBudget 5 100
     match Encodable.decode (T := Action) (Encodable.encode a) with
     | .ok (a', rest) =>
       assertEq a a' "decoded action"
@@ -451,7 +451,7 @@ def topUpActionBudgetRT : TestCase := {
 def depositWithFeeVsDepositBytes : TestCase := {
   name := "Action.depositWithFee ≠ Action.deposit (distinct tags)"
   body := do
-    let b1 := Encodable.encode (T := Action) (.depositWithFee 1 2 3 4 5 6 7 8)
+    let b1 := Encodable.encode (T := Action) (.depositWithFee 2 4 5 7 8)
     let b2 := Encodable.encode (T := Action) (.deposit 1 2 4 7)
     if b1 == b2 then
       throw <| IO.userError "depositWithFee and deposit encoded identically"
@@ -463,7 +463,7 @@ def depositWithFeeVsDepositBytes : TestCase := {
 def topUpActionBudgetVsTransferBytes : TestCase := {
   name := "Action.topUpActionBudget ≠ Action.transfer (distinct tags)"
   body := do
-    let b1 := Encodable.encode (T := Action) (.topUpActionBudget 1 5 100 99)
+    let b1 := Encodable.encode (T := Action) (.topUpActionBudget 5 100)
     let b2 := Encodable.encode (T := Action) (.transfer 1 5 99 100)
     if b1 == b2 then
       throw <| IO.userError "topUpActionBudget and transfer encoded identically"
@@ -474,7 +474,7 @@ def topUpActionBudgetVsTransferBytes : TestCase := {
 def depositWithFeeTagPin : TestCase := {
   name := "Action.tag depositWithFee = 19 (frozen)"
   body := do
-    assertEq (expected := 19) (actual := Action.tag (.depositWithFee 1 2 3 4 5 6 7 8))
+    assertEq (expected := 19) (actual := Action.tag (.depositWithFee 2 4 5 7 8))
       "depositWithFee tag"
 }
 
@@ -482,20 +482,8 @@ def depositWithFeeTagPin : TestCase := {
 def topUpActionBudgetTagPin : TestCase := {
   name := "Action.tag topUpActionBudget = 20 (frozen)"
   body := do
-    assertEq (expected := 20) (actual := Action.tag (.topUpActionBudget 1 2 3 4))
+    assertEq (expected := 20) (actual := Action.tag (.topUpActionBudget 1 2))
       "topUpActionBudget tag"
-}
-
-/-- Distinct depositWithFee actions encode differently (per-field
-    injectivity). -/
-def depositWithFeeFieldInjective : TestCase := {
-  name := "Action.depositWithFee per-field injectivity (budgetGrant distinguished)"
-  body := do
-    let b1 := Encodable.encode (T := Action) (.depositWithFee 1 2 3 4 5 100 7 8)
-    let b2 := Encodable.encode (T := Action) (.depositWithFee 1 2 3 4 5 200 7 8)
-    if b1 == b2 then
-      throw <| IO.userError "depositWithFee with distinct budgetGrant encoded identically"
-    else pure ()
 }
 
 /-- The appended `seedAmount` field (Workstream SB) is distinguished
@@ -505,8 +493,8 @@ def depositWithFeeFieldInjective : TestCase := {
 def depositWithFeeSeedInjective : TestCase := {
   name := "Action.depositWithFee per-field injectivity (seedAmount distinguished)"
   body := do
-    let b1 := Encodable.encode (T := Action) (.depositWithFee 1 2 3 4 5 6 7 0)
-    let b2 := Encodable.encode (T := Action) (.depositWithFee 1 2 3 4 5 6 7 8)
+    let b1 := Encodable.encode (T := Action) (.depositWithFee 2 4 5 7 0)
+    let b2 := Encodable.encode (T := Action) (.depositWithFee 2 4 5 7 8)
     if b1 == b2 then
       throw <| IO.userError "depositWithFee with distinct seedAmount encoded identically"
     else pure ()
@@ -514,122 +502,14 @@ def depositWithFeeSeedInjective : TestCase := {
 
 /-- Distinct topUpActionBudget actions encode differently. -/
 def topUpActionBudgetFieldInjective : TestCase := {
-  name := "Action.topUpActionBudget per-field injectivity (budgetIncrement)"
+  name := "Action.topUpActionBudget per-field injectivity (units)"
   body := do
-    let b1 := Encodable.encode (T := Action) (.topUpActionBudget 1 5 100 99)
-    let b2 := Encodable.encode (T := Action) (.topUpActionBudget 1 5 200 99)
+    let b1 := Encodable.encode (T := Action) (.topUpActionBudget 5 100)
+    let b2 := Encodable.encode (T := Action) (.topUpActionBudget 5 200)
     if b1 == b2 then
-      throw <| IO.userError "topUpActionBudget with distinct budgetIncrement encoded identically"
+      throw <| IO.userError "topUpActionBudget with distinct units encoded identically"
     else pure ()
 }
-
-/-! ## GP.3.4 — topUpActionBudgetFor (delegated) encoding -/
-
-/-- Round-trip of `Action.topUpActionBudgetFor 20 1 5 100 99`. -/
-def topUpActionBudgetForRT : TestCase := {
-  name := "Action.topUpActionBudgetFor roundtrip"
-  body := do
-    let a : Action := .topUpActionBudgetFor 20 1 5 100 99
-    match Encodable.decode (T := Action) (Encodable.encode a) with
-    | .ok (a', rest) =>
-      assertEq a a' "decoded action"
-      assertEq (0 : Nat) rest.length "no residual"
-    | .error _ => throw <| IO.userError "decode failed"
-}
-
-/-- `Action.topUpActionBudgetFor` and its closest sibling
-    `Action.topUpActionBudget` produce distinct encodings (different
-    constructor tags 21 vs 20, and the delegated form carries an
-    extra leading `recipient` field). -/
-def topUpActionBudgetForVsTopUpActionBudgetBytes : TestCase := {
-  name := "Action.topUpActionBudgetFor ≠ Action.topUpActionBudget (distinct tags)"
-  body := do
-    let b1 := Encodable.encode (T := Action) (.topUpActionBudgetFor 20 1 5 100 99)
-    let b2 := Encodable.encode (T := Action) (.topUpActionBudget 1 5 100 99)
-    if b1 == b2 then
-      throw <| IO.userError "topUpActionBudgetFor and topUpActionBudget encoded identically"
-    else pure ()
-}
-
-/-- `Action.tag` for `topUpActionBudgetFor` is 21 (frozen). -/
-def topUpActionBudgetForTagPin : TestCase := {
-  name := "Action.tag topUpActionBudgetFor = 21 (frozen)"
-  body := do
-    assertEq (expected := 21) (actual := Action.tag (.topUpActionBudgetFor 20 1 2 3 4))
-      "topUpActionBudgetFor tag"
-}
-
-/-- Distinct `topUpActionBudgetFor` actions encode differently — in
-    particular the *recipient* (the new leading field vs
-    `topUpActionBudget`) is encoded, so two delegated top-ups that
-    differ only in recipient are distinguishable. -/
-def topUpActionBudgetForFieldInjective : TestCase := {
-  name := "Action.topUpActionBudgetFor per-field injectivity (recipient distinguished)"
-  body := do
-    let b1 := Encodable.encode (T := Action) (.topUpActionBudgetFor 20 1 5 100 99)
-    let b2 := Encodable.encode (T := Action) (.topUpActionBudgetFor 30 1 5 100 99)
-    if b1 == b2 then
-      throw <| IO.userError "topUpActionBudgetFor with distinct recipient encoded identically"
-    else pure ()
-}
-
-/-! ## GP.9.1 — claimBudgetRefund (refund-on-exit) encoding -/
-
-/-- Round-trip of `Action.claimBudgetRefund 0 89 1000 1` (gas leg 0,
-    89 budget units, rate 1000, pool actor 1). -/
-def claimBudgetRefundRT : TestCase := {
-  name := "Action.claimBudgetRefund roundtrip"
-  body := do
-    let a : Action := .claimBudgetRefund 0 89 1000 1
-    match Encodable.decode (T := Action) (Encodable.encode a) with
-    | .ok (a', rest) =>
-      assertEq a a' "decoded action"
-      assertEq (0 : Nat) rest.length "no residual"
-    | .error _ => throw <| IO.userError "decode failed"
-}
-
-/-- `Action.tag` for `claimBudgetRefund` is 22 (frozen). -/
-def claimBudgetRefundTagPin : TestCase := {
-  name := "Action.tag claimBudgetRefund = 22 (frozen)"
-  body := do
-    assertEq (expected := 22) (actual := Action.tag (.claimBudgetRefund 0 1 2 3))
-      "claimBudgetRefund tag"
-}
-
-/-- `Action.claimBudgetRefund` and `Action.topUpActionBudget` (its
-    mirror) produce distinct encodings — different tags (22 vs 20). -/
-def claimBudgetRefundVsTopUpBytes : TestCase := {
-  name := "Action.claimBudgetRefund ≠ Action.topUpActionBudget (distinct tags)"
-  body := do
-    let b1 := Encodable.encode (T := Action) (.claimBudgetRefund 0 89 1000 1)
-    let b2 := Encodable.encode (T := Action) (.topUpActionBudget 0 89 1000 1)
-    if b1 == b2 then
-      throw <| IO.userError "claimBudgetRefund and topUpActionBudget encoded identically"
-    else pure ()
-}
-
-/-- Distinct `claimBudgetRefund` actions encode differently — the
-    `budgetUnits` and `weiPerBudgetUnit` fields are both encoded, so two
-    refunds differing only in retired units or rate are distinguishable. -/
-def claimBudgetRefundFieldInjective : TestCase := {
-  name := "Action.claimBudgetRefund per-field injectivity (units + rate distinguished)"
-  body := do
-    let b0 := Encodable.encode (T := Action) (.claimBudgetRefund 0 89 1000 1)
-    let bUnits := Encodable.encode (T := Action) (.claimBudgetRefund 0 90 1000 1)
-    let bRate := Encodable.encode (T := Action) (.claimBudgetRefund 0 89 2000 1)
-    if b0 == bUnits then
-      throw <| IO.userError "claimBudgetRefund with distinct budgetUnits encoded identically"
-    else if b0 == bRate then
-      throw <| IO.userError "claimBudgetRefund with distinct weiPerBudgetUnit encoded identically"
-    else pure ()
-}
-
-/-- A non-zero 20-byte `EthAddress` for the `.withdraw` sample. -/
-def sampleAddr : Bridge.EthAddress :=
-  (Bridge.EthAddress.ofBytes
-      (ByteArray.mk #[1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
-                      11, 12, 13, 14, 15, 16, 17, 18, 19, 20])).getD
-    Bridge.EthAddress.zero
 
 /-! ## Per-constructor completeness oracle
 
@@ -644,6 +524,13 @@ handled, and the resulting build error is what forces `sampleActions`
 below to be extended in the same change.  The table is spelled by hand
 rather than read back from `Action.tag`, so it doubles as a
 non-circular pin catching a renumbering of either side. -/
+
+/-- A non-zero 20-byte `EthAddress` for the `.withdraw` sample. -/
+def sampleAddr : Bridge.EthAddress :=
+  (Bridge.EthAddress.ofBytes
+      (ByteArray.mk #[1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+                      11, 12, 13, 14, 15, 16, 17, 18, 19, 20])).getD
+    Bridge.EthAddress.zero
 
 /-- One representative action per frozen constructor, in tag order. -/
 def sampleActions : List Action :=
@@ -660,10 +547,8 @@ def sampleActions : List Action :=
   , .withdraw 1 2 100 sampleAddr
   , .declareLocalPolicy { clauses := [] }
   , .revokeLocalPolicy
-  , .depositWithFee 1 10 99 50 50 200 42 20
-  , .topUpActionBudget 1 2 3 4
-  , .topUpActionBudgetFor 20 1 2 3 4
-  , .claimBudgetRefund 0 89 1000 1
+  , .depositWithFee 10 50 50 42 20
+  , .topUpActionBudget 1 2
   -- The retired tags have no sample; `retiredTagsRefused` below pins
   -- the decoder's refusal instead.
   , .reclaimAmmReserves 0 5000 77 88
@@ -687,13 +572,10 @@ def requiredActionTag : Action → Nat
   | .revokeLocalPolicy       => 16
   | .depositWithFee       .. => 19
   | .topUpActionBudget    .. => 20
-  | .topUpActionBudgetFor .. => 21
-  | .claimBudgetRefund    .. => 22
-  -- 23 is the RETIRED `ammSwap` index — reserved, never reused.
   | .reclaimAmmReserves   .. => 24
   | .reserveSwap          .. => 25
 
-/-- The sweep covers exactly the 25 LIVE frozen tags — 0..25 minus the
+/-- The sweep covers exactly the live frozen tags — 0..25 minus the
     retired ones — one action per tag, and `Action.tag` agrees with the
     hand-spelled table. -/
 def actionSweepCoversAllTags : TestCase := {
@@ -753,14 +635,8 @@ def tests : List TestCase :=
    depositWithFeeRT, topUpActionBudgetRT,
    depositWithFeeVsDepositBytes, topUpActionBudgetVsTransferBytes,
    depositWithFeeTagPin, topUpActionBudgetTagPin,
-   depositWithFeeFieldInjective, depositWithFeeSeedInjective,
-   topUpActionBudgetFieldInjective,
-   -- GP.3.4:
-   topUpActionBudgetForRT, topUpActionBudgetForVsTopUpActionBudgetBytes,
-   topUpActionBudgetForTagPin, topUpActionBudgetForFieldInjective,
-   -- GP.9.1:
-   claimBudgetRefundRT, claimBudgetRefundTagPin,
-   claimBudgetRefundVsTopUpBytes, claimBudgetRefundFieldInjective]
+   depositWithFeeSeedInjective,
+   topUpActionBudgetFieldInjective]
 
 end ActionTests
 end LegalKernel.Test.Encoding

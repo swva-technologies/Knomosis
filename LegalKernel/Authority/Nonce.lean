@@ -51,62 +51,13 @@ import LegalKernel.RBMapLemmas
 import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.Identity
 import LegalKernel.Authority.LocalPolicy
-import LegalKernel.Authority.ActorBudget
+import LegalKernel.Authority.Budget
 import LegalKernel.Bridge.State
 
 open Std
 
 namespace LegalKernel
 namespace Authority
-
-/-! ## Admission budget-policy mode (Workstream GP.3.1) -/
-
-/-- Admission-budget policy mode.
-
-    `bounded` enforces the per-actor epoch-budget gate, with a
-    free-tier floor (`freeTier`) and a fixed per-action cost
-    (`actionCost`) under the current epoch counter (`currentEpoch`).
-    `epochLength` is the number of admitted log entries per epoch, `0`
-    for a fixed epoch.  It lives in the policy, and so in the committed
-    `budgetPolicy` cell, because the fault-proof verifier advances the
-    epoch itself and may read nothing the state root does not bind. -/
-inductive BudgetPolicy where
-  /-- Enforce per-actor epoch budgets with the given free-tier floor,
-      per-action cost, current epoch index and epoch length. -/
-  | bounded (freeTier : Nat) (actionCost : Nat) (currentEpoch : Nat) (epochLength : Nat)
-  deriving Repr, DecidableEq
-
-namespace BudgetPolicy
-
-/-- Smart constructor for bounded budgets.
-    Clamps `actionCost` to at least `1` to avoid zero-cost spam. -/
-def mkBounded (freeTier actionCost currentEpoch epochLength : Nat) : BudgetPolicy :=
-  .bounded freeTier (max actionCost 1) currentEpoch epochLength
-
-/-- GP.6.2 epoch advancement (OQ-GP-4, L2-action-clock realisation).
-
-    Advance the policy's `currentEpoch` as a deterministic function of
-    the action's `logIndex`.  With `epochLength = 0` the epoch is
-    fixed.  Otherwise the epoch increments by exactly one each time
-    `logIndex` crosses a positive multiple of `epochLength`.
-
-    **Incremental contract.**  This relies on `currentEpoch` already
-    holding the effective epoch for `logIndex − 1`.  The runtime
-    threads the effective epoch through `ExtendedState`, applying this
-    for every log index in order (`0, 1, 2, …`), so the per-step
-    delta (`0` or `1`) accumulates to `baseEpoch + logIndex /
-    epochLength`.  It reads the policy and the index alone, so the
-    runtime, the replay tool and the fault-proof verifier compute the
-    same epoch. -/
-def advanceEpoch (policy : BudgetPolicy) (logIndex : Nat) : BudgetPolicy :=
-  match policy with
-  | .bounded ft ac ce el =>
-    if el != 0 && logIndex != 0 && logIndex % el == 0 then
-      .bounded ft ac (ce + 1) el
-    else
-      .bounded ft ac ce el
-
-end BudgetPolicy
 
 /-! ## NonceState (§8.5) -/
 
@@ -188,13 +139,11 @@ structure ExtendedState where
       `localPolicies`; LP-aware call sites overwrite the field via
       `{ es with localPolicies := … }` syntax. -/
   localPolicies : LocalPolicies := LocalPolicies.empty
-  /-- GP.1: per-actor epoch budget map. Defaults to empty so
-      pre-GP constructions remain source-compatible. -/
-  epochBudgets : EpochBudgetState := EpochBudgetState.empty
-  /-- GP.3.1: admission-budget policy mode. Defaults to `unlimited`
-      with a conservative bounded configuration
-      (`freeTier = 0`, `actionCost = 1`, `currentEpoch = 0`). -/
-  budgetPolicy : BudgetPolicy := .bounded 0 1 0 0
+  /-- Every actor's unspent action budget (`Authority/Budget.lean`). -/
+  budgets : BudgetState := BudgetState.empty
+  /-- The budget units one action costs its signer.  Fixed at genesis:
+      no action writes it. -/
+  actionCost : Nat := 1
   deriving Repr
 
 /-- The genesis extended state: empty `base`, empty nonce ledger,
@@ -208,22 +157,7 @@ def ExtendedState.empty : ExtendedState where
   registry      := KeyRegistry.empty
   bridge        := Bridge.BridgeState.empty
   localPolicies := LocalPolicies.empty
-  epochBudgets  := EpochBudgetState.empty
-  budgetPolicy  := .bounded 0 1 0 0
-
-/-- GP.6.2: return `es` with its `budgetPolicy` epoch advanced for the
-    action at `logIndex` (see `BudgetPolicy.advanceEpoch`).  The
-    runtime applies this immediately before the budget gate so the
-    gate sees the effective epoch; every other sub-state is
-    untouched. -/
-def ExtendedState.withAdvancedEpoch (es : ExtendedState) (logIndex : Nat) :
-    ExtendedState :=
-  { es with budgetPolicy := es.budgetPolicy.advanceEpoch logIndex }
-
-/-- GP.3.1 policy-default lemma: genesis extended state starts in
-    bounded budget mode. -/
-theorem ExtendedState.genesis_has_bounded_budget_policy :
-    ExtendedState.empty.budgetPolicy = .bounded 0 1 0 0 := rfl
+  budgets       := BudgetState.empty
 
 /-! ## expectsNonce / advanceNonce (§8.5) -/
 
@@ -275,12 +209,6 @@ theorem advanceNonce_base
 theorem advanceNonce_registry
     (es : ExtendedState) (a : ActorId) :
     (advanceNonce es a).registry = es.registry := rfl
-
-
-/-- `advanceNonce` does not affect epoch budgets. -/
-theorem advanceNonce_epochBudgets
-    (es : ExtendedState) (a : ActorId) :
-    (advanceNonce es a).epochBudgets = es.epochBudgets := rfl
 
 /-! ## Replay-relevant nonce identities -/
 

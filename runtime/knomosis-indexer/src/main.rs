@@ -30,11 +30,10 @@ use std::time::Duration;
 use knomosis_cli_common::exit::OperatorExitCode;
 use knomosis_cli_common::logging;
 use knomosis_indexer::balance::BalanceView;
-use knomosis_indexer::budget_view::BudgetReadView;
+use knomosis_indexer::budget_view::read_budget;
 use knomosis_indexer::client::SubscribeClient;
 use knomosis_indexer::config::{
-    parse_args, ConfigError, DaemonConfig, QueryBudgetConfig, QueryConfig, QueryPoolConfig,
-    Subcommand, HELP_TEXT,
+    parse_args, ConfigError, DaemonConfig, QueryBudgetConfig, QueryConfig, Subcommand, HELP_TEXT,
 };
 use knomosis_indexer::daemon::{consume_stream, ConsumeOutcome};
 use knomosis_indexer::indexer::Indexer;
@@ -68,8 +67,6 @@ fn main() -> ExitCode {
         Subcommand::Daemon(cfg) => run_daemon(cfg),
         Subcommand::Query(cfg) => run_query(cfg),
         Subcommand::QueryBudget(cfg) => run_query_budget(cfg),
-        Subcommand::QueryPoolEth(cfg) => run_query_pool_eth(cfg),
-        Subcommand::QueryPoolBold(cfg) => run_query_pool_bold(cfg),
     };
     ExitCode::from(exit_code.as_i32() as u8)
 }
@@ -80,7 +77,6 @@ fn run_daemon(cfg: DaemonConfig) -> OperatorExitCode {
         version = VERSION,
         storage = %cfg.storage_path.display(),
         subscribe = %cfg.subscribe_endpoint,
-        epoch_length = cfg.epoch_length,
         "knomosis-indexer daemon starting"
     );
 
@@ -108,7 +104,7 @@ fn run_daemon(cfg: DaemonConfig) -> OperatorExitCode {
         }
     };
 
-    let mut indexer = match Indexer::open_with_config(&storage, cfg.epoch_length) {
+    let mut indexer = match Indexer::open(&storage) {
         Ok(i) => i,
         Err(e) => {
             tracing::error!(error = %e, "failed to open indexer");
@@ -238,16 +234,7 @@ fn run_query(cfg: QueryConfig) -> OperatorExitCode {
     }
 }
 
-/// GP.6.4: `query-budget <actor>` — prints lifetime cumulative
-/// grants, current-epoch grants, current-epoch consumed, and (if
-/// `--free-tier <N>` supplied) `remaining_this_epoch = free_tier
-/// + current_epoch_grants - current_epoch_consumed`.
-///
-/// Output format (space-separated):
-///   ```text
-///   <actor> lifetime=<N> grants_this_epoch=<N> consumed_this_epoch=<N>
-///   [remaining_this_epoch=<N>]
-///   ```
+/// `query-budget <actor>` prints `<actor> <units>`.
 fn run_query_budget(cfg: QueryBudgetConfig) -> OperatorExitCode {
     let storage = match SqliteStorage::open(&cfg.storage_path) {
         Ok(s) => s,
@@ -256,111 +243,13 @@ fn run_query_budget(cfg: QueryBudgetConfig) -> OperatorExitCode {
             return OperatorExitCode::OperatorAction;
         }
     };
-    let view = BudgetReadView::new(&storage);
-    let lifetime = match view.get_actor_budget(cfg.actor) {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::error!(actor = cfg.actor, error = %e, "lifetime budget lookup failed");
-            return OperatorExitCode::OperatorAction;
-        }
-    };
-    let grants = match view.get_actor_budget_current_epoch_grants(cfg.actor) {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::error!(
-                actor = cfg.actor,
-                error = %e,
-                "current-epoch grants lookup failed"
-            );
-            return OperatorExitCode::OperatorAction;
-        }
-    };
-    let consumed = match view.get_actor_budget_current_epoch_consumed(cfg.actor) {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::error!(
-                actor = cfg.actor,
-                error = %e,
-                "current-epoch consumed lookup failed"
-            );
-            return OperatorExitCode::OperatorAction;
-        }
-    };
-    let line = if let Some(free_tier) = cfg.free_tier {
-        let remaining = match view.remaining_this_epoch(cfg.actor, free_tier) {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::error!(
-                    actor = cfg.actor,
-                    error = %e,
-                    "remaining_this_epoch computation failed"
-                );
-                return OperatorExitCode::OperatorAction;
-            }
-        };
-        format!(
-            "{} lifetime={lifetime} grants_this_epoch={grants} consumed_this_epoch={consumed} remaining_this_epoch={remaining}",
-            cfg.actor
-        )
-    } else {
-        format!(
-            "{} lifetime={lifetime} grants_this_epoch={grants} consumed_this_epoch={consumed}",
-            cfg.actor
-        )
-    };
-    println!("{line}");
-    OperatorExitCode::Success
-}
-
-/// GP.6.4: `query-pool-eth <actor>` — prints the pool actor's ETH
-/// balance (resource 0): its ledger cell, net of every inflow and
-/// outflow, and its cumulative fee inflow.
-///
-/// Output format: `<actor> pool_eth=<balance> fee_inflow_eth=<N>`
-fn run_query_pool_eth(cfg: QueryPoolConfig) -> OperatorExitCode {
-    run_query_pool(&cfg, 0, "eth")
-}
-
-/// GP.6.4: `query-pool-bold <actor>` — the BOLD (resource 1) twin of
-/// `query-pool-eth`.
-///
-/// Output format: `<actor> pool_bold=<balance> fee_inflow_bold=<N>`
-fn run_query_pool_bold(cfg: QueryPoolConfig) -> OperatorExitCode {
-    run_query_pool(&cfg, 1, "bold")
-}
-
-/// Shared body of the two `query-pool-*` subcommands.
-fn run_query_pool(cfg: &QueryPoolConfig, resource: u64, label: &str) -> OperatorExitCode {
-    let storage = match SqliteStorage::open(&cfg.storage_path) {
-        Ok(s) => s,
-        Err(e) => {
-            tracing::error!(error = %e, "failed to open storage");
-            return OperatorExitCode::OperatorAction;
-        }
-    };
-    let balance = match BalanceView::new(&storage).get(cfg.actor, resource) {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::error!(actor = cfg.actor, error = %e, "pool balance lookup failed");
-            return OperatorExitCode::OperatorAction;
-        }
-    };
-    let view = BudgetReadView::new(&storage);
-    let inflow = if resource == 0 {
-        view.get_pool_eth(cfg.actor)
-    } else {
-        view.get_pool_bold(cfg.actor)
-    };
-    match inflow {
-        Ok(v) => {
-            println!(
-                "{} pool_{label}={balance} fee_inflow_{label}={v}",
-                cfg.actor
-            );
+    match read_budget(&storage, cfg.actor) {
+        Ok(units) => {
+            println!("{} {units}", cfg.actor);
             OperatorExitCode::Success
         }
         Err(e) => {
-            tracing::error!(actor = cfg.actor, error = %e, "pool fee-inflow lookup failed");
+            tracing::error!(actor = cfg.actor, error = %e, "budget lookup failed");
             OperatorExitCode::OperatorAction
         }
     }

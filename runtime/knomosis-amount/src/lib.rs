@@ -58,13 +58,8 @@
 //! kernel's job, and exposing a general numeric tower here would
 //! invite a second, unproved implementation of it.
 //!
-//! [`Amount::checked_mul`] is the narrow exception, and it earns its
-//! place: `knomosis-host`'s refund gate computes `budget_units ×
-//! wei_per_budget_unit` from two operands it decodes off the wire, and
-//! at `u128` that product could exceed the type and WRAP.  Both
-//! operands together span at most `2^64 × 2^128 = 2^192`, so at this
-//! width the product always fits and the wrap is unreachable rather
-//! than merely guarded.  Arithmetic is offered as `checked_*` methods
+//! [`Amount::checked_mul`] is the narrow exception: a claim's cost is
+//! gas used times gas price.  Arithmetic is offered as `checked_*` methods
 //! only, never as `*`/`+`/`-`, so no caller can reach a wrapping or
 //! panicking operation by writing the obvious thing.
 
@@ -600,11 +595,6 @@ mod tests {
     }
 
     /// `checked_mul` is exact inside the range and refuses outside it.
-    ///
-    /// The boundary pinned here is the one the host's refund gate
-    /// leans on: a `u64 × u128` product spans at most `2^192`, so it
-    /// ALWAYS fits — and `(2^128 - 1)^2 < 2^256` shows even the widest
-    /// product of the retired representation's values is exact now.
     #[test]
     fn checked_mul_is_exact_in_range_and_refuses_overflow() {
         let max_u128 = Amount::from_u128(u128::MAX);

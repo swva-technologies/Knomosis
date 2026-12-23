@@ -37,22 +37,10 @@ open LegalKernel.Authority
 
 namespace LegalKernel.Test.Bridge.CrossCheck.StepVM
 
-/-- The base state every fixture builds on.
-
-    `ExtendedState.empty` ships `budgetPolicy := .bounded 0 1 0` — a
-    zero free tier at epoch 0.  `ActorBudget.empty` then never
-    normalises, its balance stays 0, and the consume refuses for every
-    signer, so the step returns the un-updated budgets
-    and the corpus exercises the budget leg on NO entry.  That is how
-    the epoch-budget write obligation went unnoticed for as long as it
-    did: the only cross-stack evidence covering the reference apply
-    was blind to half of it.
-
-    A non-zero epoch against a real free tier makes the consume
-    succeed, so the fixtures cover the divergence they exist to
-    cover. -/
+/-- The pre-state the per-cell goldens derive over: the signer (actor 7)
+    can pay for a step. -/
 private def fixtureBase : ExtendedState :=
-  { ExtendedState.empty with budgetPolicy := .bounded 100 1 1 0 }
+  { ExtendedState.empty with budgets := BudgetState.empty.credit 7 50 }
 
 /-! ### CBE value-encoder goldens (the state-root flip's foundation)
 
@@ -125,92 +113,52 @@ cells `stepVMHash` is silent about (it reads and emits balance cells
 only), so they are also the ones its output would be wrong about for
 every action the moment it is compared against a state root.
 
-The grant triple is emitted rather than re-derived on the Solidity
-side: `budgetGrant`'s recipient differs per variant — the deposit's
-recipient, the SIGNER, or a named recipient — so a mirror that assumed
-"top up the signer" would agree on twenty-two variants and diverge on
-two.  Emitting it makes the disagreement visible in the corpus instead
-of in a game.
+The credit pair is emitted rather than re-derived on the Solidity side:
+its recipient is a named actor, not the signer, so a mirror that assumed
+"credit the signer" shows up in the corpus.
 -/
 
-/-- Whether an action grants at all, the `(recipient, amount)` it
-    grants, and the extra units a refund claim consumes.  Mirrors
-    `budgetGrant`'s per-variant arms and `refundConsumeExtra`.
-
-    The leading `Bool` is not redundant with `amount ≠ 0`.
-    `ActorBudget.topUp` NORMALISES before it adds, so a grant of zero
-    still refreshes a stale cell to the free tier — a granting variant
-    whose amount happens to be zero is not the same as a variant that
-    grants nothing.  The L1 mirror inferred one from the other and so
-    skipped the normalisation, forking the root; `StepPlan.planGrant`
-    now carries the flag and this emits it. -/
-private def grantPlanOf (action : Action) (signer : ActorId) :
-    Bool × ActorId × Nat × Nat :=
-  match action with
-  | .depositWithFee _ recipient _ _ _ g _ _ => (true, recipient, g, 0)
-  | .topUpActionBudget _ _ inc _          => (true, signer, inc, 0)
-  | .topUpActionBudgetFor recipient _ _ inc _ => (true, recipient, inc, 0)
-  | .claimBudgetRefund _ budgetUnits _ _  => (false, signer, 0, budgetUnits)
-  | _                                     => (false, signer, 0, 0)
-
-/-- Per-entry goldens for the nonce and epoch-budget derivations, over
-    the fixture base state — the pre-values, the grant triple, and the
-    derived post-values Lean's `VerifierWrites` produces. -/
+/-- Per-entry goldens for the nonce and budget derivations, over the
+    fixture base state: the pre-values, the credit, and the post-values
+    of the step. -/
 def uniformWriteGoldens : List Test.Bridge.CrossCheck.Json :=
   let signer : ActorId := 7
   let hx := Test.Bridge.CrossCheck.hexFromBytes
   let h256 := fun (v : Nat) => hx (uint256BE v)
   let probes : List (String × Action) :=
-    [ ("transfer",            .transfer 1 signer 8 5)
-    , ("mint",                .mint 1 8 5)
-    , ("withdraw",            .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero)
-    , ("depositWithFee",      .depositWithFee 1 8 9 5 1 3 3 1)
-    , ("topUpActionBudget",   .topUpActionBudget 1 5 2 9)
-    , ("topUpActionBudgetFor", .topUpActionBudgetFor 8 1 5 2 9)
-    , ("claimBudgetRefund",   .claimBudgetRefund 1 2 3 9)
-      -- A GRANTING variant whose grant is ZERO.  `fixtureBase`'s policy
-      -- is `.bounded 100 1 1 0` and actor 8 holds no budget cell, so
-      -- `lastSeenEpoch 0 < 1` and `topUp … 0` is `normalise`: the cell
-      -- moves to `{1, 100}` and becomes PRESENT in the tree.  A verifier
-      -- that reads "amount is zero" as "no grant" leaves it canonically
-      -- absent and folds to a different root.  Reachable in production
-      -- whenever a deposit's `poolAmount / weiPerBudgetUnit` floors to
-      -- zero.
-    , ("depositWithFeeZeroGrant", .depositWithFee 1 8 9 5 1 0 4 0) ]
-  -- Every probe at three points of the epoch schedule: advancement off,
-  -- inside a three-entry epoch, and on its boundary, where the policy
-  -- cell moves and the budget is priced in the new epoch.
-  let ticking : ExtendedState := { fixtureBase with budgetPolicy := .bounded 100 1 1 3 }
-  let points : List (ExtendedState × Nat) := [(fixtureBase, 0), (ticking, 5), (ticking, 6)]
-  points.flatMap fun (es, idx) => probes.flatMap (fun (name, action) =>
+    [ ("transfer",          .transfer 1 signer 8 5)
+    , ("mint",              .mint 1 8 5)
+    , ("withdraw",          .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero)
+    , ("depositWithFee",    .depositWithFee 8 5 (3 * weiPerBudgetUnit) 3 weiPerBudgetUnit)
+      -- A pool leg under one unit credits nothing.
+    , ("depositWithFeeDust", .depositWithFee 8 5 1 4 0)
+    , ("topUpActionBudget", .topUpActionBudget signer 5)
+    , ("topUpActionBudgetForOther", .topUpActionBudget 8 5) ]
+  -- A signer who can pay, one who can pay only out of the action's own
+  -- credit, and one the action's cost is too high for.
+  let broke : ExtendedState := { fixtureBase with budgets := BudgetState.empty, actionCost := 5 }
+  let states : List ExtendedState := [fixtureBase, broke, { broke with actionCost := 6 }]
+  states.flatMap fun es => probes.flatMap fun (name, action) =>
     let st : SignedAction :=
       { action, signer, nonce := 0, sig := ByteArray.empty }
-    let post := stepFunction es st idx
-    let (grants, grantRecipient, grantAmount, refundExtra) := grantPlanOf action signer
-    -- The signer's own cell and, where they differ, the grant
-    -- recipient's: the branch that credits a recipient on a step the
-    -- signer could afford is only exercised when the two are distinct.
-    let targets : List ActorId :=
-      if grantRecipient = signer then [signer] else [signer, grantRecipient]
-    targets.map (fun target =>
+    let post := stepFunction es st 0
+    let (recipient, units) := (budgetCredit action).getD (0, 0)
+    let targets : List ActorId := if recipient = 8 then [signer, 8] else [signer]
+    targets.map fun target =>
       .obj [ ("variant",        .str name)
-           , ("l2LogIndex",     .num idx)
            , ("signer",         .str (h256 signer.toNat))
            , ("target",         .str (h256 target.toNat))
-           , ("grants",         .bool grants)
-           , ("grantRecipient", .str (h256 grantRecipient.toNat))
-           , ("grantAmount",    .str (h256 grantAmount))
-           , ("refundExtra",    .str (h256 refundExtra))
+           , ("creditRecipient", .str (h256 recipient.toNat))
+           , ("creditUnits",    .str (h256 units))
            , ("noncePreHex",    .str (hx (getCellValue es (.nonce signer))))
            , ("noncePostHex",   .str (hx (getCellValue post (.nonce signer))))
-           , ("policyHex",      .str (hx (getCellValue es .budgetPolicy)))
-           , ("policyPostHex",  .str (hx (getCellValue post .budgetPolicy)))
+           , ("actionCostHex",  .str (hx (getCellValue es .actionCost)))
            , ("signerBudgetPreHex",
-              .str (hx (getCellValue es (.epochBudget signer))))
+              .str (hx (getCellValue es (.budget signer))))
            , ("targetBudgetPreHex",
-              .str (hx (getCellValue es (.epochBudget target))))
+              .str (hx (getCellValue es (.budget target))))
            , ("targetBudgetPostHex",
-              .str (hx (getCellValue post (.epochBudget target)))) ]))
+              .str (hx (getCellValue post (.budget target)))) ]
 
 /-! ### Balance-derivation goldens
 
@@ -277,8 +225,6 @@ def balanceWriteGoldens : List Test.Bridge.CrossCheck.Json :=
   let burnOk := pair (deriveBurnBalance read r 8 5) (bal 8) 0
   let burnNoop := pair (deriveBurnBalance read r 8 999999) (bal 8) 0
   let depositOk := pair (deriveDepositBalance read r 8 0) (bal 8) 0
-  let topUpOk := pair (deriveTopUpBalances read r 7 9 5) (bal 7) (bal 9)
-  let topUpSelf := pair (deriveTopUpBalances read r 7 7 5) (bal 7) (bal 7)
   [ balanceGolden "transfer" (bal 7) (bal 8) 7 8 30 0 transferOk.1 transferOk.2
   , balanceGolden "transfer" (bal 7) (bal 7) 7 7 30 0 transferSelf.1 transferSelf.2
   , balanceGolden "transfer" (bal 7) (bal 8) 7 8 999999 0
@@ -286,9 +232,7 @@ def balanceWriteGoldens : List Test.Bridge.CrossCheck.Json :=
   , balanceGolden "credit" (bal 8) 0 8 0 5 0 mintOk.1 mintOk.2
   , balanceGolden "debit" (bal 8) 0 8 0 5 0 burnOk.1 burnOk.2
   , balanceGolden "debit" (bal 8) 0 8 0 999999 0 burnNoop.1 burnNoop.2
-  , balanceGolden "deposit" (bal 8) 0 8 0 0 0 depositOk.1 depositOk.2
-  , balanceGolden "topUp" (bal 7) (bal 9) 7 9 5 0 topUpOk.1 topUpOk.2
-  , balanceGolden "topUp" (bal 7) (bal 7) 7 7 5 0 topUpSelf.1 topUpSelf.2 ]
+  , balanceGolden "deposit" (bal 8) 0 8 0 0 0 depositOk.1 depositOk.2 ]
 
 /-! ### Registry / policy / bridge cell goldens
 
@@ -343,14 +287,7 @@ def recordWriteGoldens : List Test.Bridge.CrossCheck.Json :=
          , ("a", .str (h256 1)), ("b", .str (h256 5))
          , ("c", .str (h256 0)), ("d", .str (h256 0))
          , ("encodedHex", .str (hx (deriveConsumedCellValue
-             { resource := 1, userAmount := 5
-             , poolAmount := 0, budgetGrant := 0 }))) ]
-  , .obj [ ("kind", .str "consumed"), ("payloadHex", .str "0x")
-         , ("a", .str (h256 1)), ("b", .str (h256 5))
-         , ("c", .str (h256 2)), ("d", .str (h256 3))
-         , ("encodedHex", .str (hx (deriveConsumedCellValue
-             { resource := 1, userAmount := 5
-             , poolAmount := 2, budgetGrant := 3 }))) ]
+             { resource := 1, amount := 5 }))) ]
   , .obj [ ("kind", .str "pending")
          , ("payloadHex", .str (hx (LegalKernel.Bridge.EthAddress.toBytes rcp)))
          , ("a", .str (h256 1)), ("b", .str (h256 5))
@@ -395,7 +332,8 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
   let es : ExtendedState :=
     let base : LegalKernel.State :=
       { balances :=
-          ((∅ : Std.TreeMap ResourceId BalanceMap compare).insert 1
+          (((∅ : Std.TreeMap ResourceId BalanceMap compare).insert 0
+             ((∅ : BalanceMap).insert 7 (20 * weiPerBudgetUnit))).insert 1
              ((((∅ : BalanceMap).insert 7 100).insert 8 40).insert 9 25)).insert 2
              ((∅ : BalanceMap).insert 9 60) }
     { fixtureBase with
@@ -417,12 +355,14 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
     , ("freezeResource", .freezeResource 1)
     , ("withdraw",   .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero)
     , ("deposit",    .deposit 1 8 5 3)
-    , ("depositWithFee", .depositWithFee 1 8 9 5 2 3 4 1)
-    , ("depositWithFeeSelf", .depositWithFee 1 signer 9 5 2 3 5 1)
-    , ("topUpActionBudget", .topUpActionBudget 1 10 4 9)
-    , ("topUpActionBudgetForSelf", .topUpActionBudgetFor signer 1 10 4 9)
-    , ("topUpActionBudgetFor", .topUpActionBudgetFor 8 1 10 4 9)
-    , ("claimBudgetRefund", .claimBudgetRefund 1 2 3 9)
+    , ("depositWithFee", .depositWithFee 8 5 2 4 1)
+    , ("depositWithFeeSelf", .depositWithFee signer 5 2 5 1)
+    , ("depositWithFeeCredit", .depositWithFee 8 5 (3 * weiPerBudgetUnit) 6 weiPerBudgetUnit)
+    , ("topUpActionBudget", .topUpActionBudget signer 10)
+    , ("topUpActionBudgetForOther", .topUpActionBudget 8 10)
+      -- More units than the signer's ETH buys: admission refuses it, and
+      -- the step the verifier recomputes is still total.
+    , ("topUpActionBudgetUnpaid", .topUpActionBudget 8 1000)
     , ("registerIdentity", .registerIdentity 8 (ByteArray.mk (Array.replicate 33 2)))
     , ("replaceKey", .replaceKey 8 (ByteArray.mk (Array.replicate 33 3)))
       -- A key of the wrong length: the width gate makes the step a no-op.
@@ -435,16 +375,9 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
   -- have authorised the entry — while `executeStepToRootMulti`
   -- treats it like any other probe (the signature gate lives in the
   -- game, not the step VM).
-  let esUnregistered : ExtendedState :=
-    let base : LegalKernel.State :=
-      { balances :=
-          ((∅ : Std.TreeMap ResourceId BalanceMap compare).insert 1
-             ((((∅ : BalanceMap).insert 7 100).insert 8 40).insert 9 25)).insert 2
-             ((∅ : BalanceMap).insert 9 60) }
-    { fixtureBase with base := base }
-  -- Three-entry epochs: index 5 is inside one, index 6 opens the next.
-  let esTicking : ExtendedState := { es with budgetPolicy := .bounded 100 1 1 3 }
-  let mkGolden := fun (es : ExtendedState) (idx : Nat) (name : String) (action : Action) =>
+  let esUnregistered : ExtendedState := { es with registry := KeyRegistry.empty }
+  let mkGolden := fun (es : ExtendedState) (name : String) (action : Action) =>
+    let idx := 0
     let st : SignedAction :=
       { action, signer, nonce := 0, sig := ByteArray.empty }
     match stepMultiPostRoot es st idx with
@@ -485,7 +418,7 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
         , ("proof", Test.Bridge.CrossCheck.proofJson b.proof)
         , ("cellCount", .num b.cells.length)
           -- The frontier, in path order: the cells the wire opens with
-          -- the pre-values it proves, the policy cell among them.
+          -- the pre-values it proves, the action cost cell among them.
         , ("cells", .arr (b.cells.map (fun c =>
             let (t, v) := c
             let (kindNat, keyA, keyB) : Nat × Nat × Nat := t.flatKey
@@ -493,12 +426,10 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
                  , ("keyA", .num keyA), ("keyB", .num keyB)
                  , ("preValueHex", .str (hx v)) ])))
         ])
-  probes.filterMap (fun (name, action) => mkGolden es 0 name action) ++
-    [ (esUnregistered, 0, "transferUnregistered", .transfer 1 signer 8 30)
-    , (esTicking, 5, "transferInsideEpoch", .transfer 1 signer 8 30)
-    , (esTicking, 6, "transferEpochBoundary", .transfer 1 signer 8 30)
-    , (esTicking, 6, "topUpForEpochBoundary", .topUpActionBudgetFor 8 1 10 4 9)
-    ].filterMap (fun (es, idx, name, action) => mkGolden es idx name action)
+  probes.filterMap (fun (name, action) => mkGolden es name action) ++
+    [ mkGolden esUnregistered "transferUnregistered" (.transfer 1 signer 8 30),
+      mkGolden { es with actionCost := 51 } "transferUnpaidCharge" (.transfer 1 signer 8 30)
+    ].filterMap id
 
 /-! ### The write SET, per variant
 
@@ -525,8 +456,8 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
   let probes : List Action :=
     [ .transfer 1 signer 8 30, .mint 1 8 5, .burn 1 8 5, .freezeResource 1
     , .replaceKey 8 (ByteArray.mk #[1, 2, 3]), .reward 1 8 5
-      -- The two bulk variants.  Present so the corpus covers all
-      -- nineteen kinds and the EXCLUSION is data rather than a
+      -- The two bulk variants.  Present so the corpus covers every
+      -- live kind and the EXCLUSION is data rather than a
       -- hand-written constant on the L1 side: their write set is the
       -- actor set at a resource, which a verifier holding only the
       -- pre-root cannot enumerate.
@@ -535,8 +466,7 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
     , .deposit 1 8 5 3
     , .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero
     , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
-    , .depositWithFee 1 8 9 5 1 3 4 1, .topUpActionBudget 1 5 2 9
-    , .topUpActionBudgetFor 8 1 5 2 9, .claimBudgetRefund 1 2 3 9
+    , .depositWithFee 8 5 1 4 1, .topUpActionBudget 8 2
     , .reclaimAmmReserves 1 25 9 8, .reserveSwap 1 2 signer 5 4 3 ]
   probes.map (fun action =>
     let cells := Authority.Action.writeCellsAt es action signer
@@ -576,7 +506,7 @@ def absentValueProbeTags : List CellTag :=
   , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
   , .bridgeBoldCircuitClosed, .bridgeBoldTvlCap
   , .bridgeBoldTotalLockedValue, .bridgeAmmDisabled
-  , .epochBudget 7, .budgetPolicy ]
+  , .budget 7, .actionCost ]
 
 /-- The canonical absent bytes for every cell kind. -/
 def absentValueGoldens : List Test.Bridge.CrossCheck.Json :=

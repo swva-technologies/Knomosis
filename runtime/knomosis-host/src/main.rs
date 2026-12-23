@@ -179,13 +179,8 @@ fn main() -> ExitCode {
 fn build_kernel(cfg: &Config) -> Result<Box<dyn Kernel>, KernelBuildError> {
     if cfg.use_mock_kernel {
         info!("constructing MockKernel (test / dev mode)");
-        // Budget admission is the Lean kernel's alone: the mock keeps
-        // no budget ledger, so budget flags have no effect on it.
-        if let Some(policy) = cfg.budget_policy() {
-            warn!(
-                ?policy,
-                "the MockKernel enforces no budget; use --knomosis-binary for budget admission"
-            );
+        if cfg.action_cost.is_some() {
+            warn!("the MockKernel keeps no budgets; --action-cost has no effect on it");
         }
         Ok(Box::new(MockKernel::new()))
     } else {
@@ -205,9 +200,8 @@ fn build_kernel(cfg: &Config) -> Result<Box<dyn Kernel>, KernelBuildError> {
         }
         let settings = KernelSettings {
             deployment_id: cfg.deployment_id.clone(),
-            budget_policy: cfg.budget_policy(),
+            action_cost: cfg.action_cost,
             gas_pool: cfg.gas_pool_caps(),
-            budget_pricing: cfg.budget_pricing(),
             genesis_keys: cfg.genesis_keys.clone(),
             allow_fallback_crypto: cfg.allow_fallback_crypto,
         };
@@ -280,44 +274,20 @@ mod tests {
         v
     }
 
-    fn mock_budget_config() -> Config {
+    /// Budget admission is the Lean kernel's alone: the mock keeps no
+    /// budgets and admits every action, whatever `--action-cost` says.
+    #[test]
+    fn mock_kernel_charges_nothing() {
         let mut cfg = Config::defaults();
         cfg.tcp_listen = Some("127.0.0.1:0".parse().unwrap());
         cfg.use_mock_kernel = true;
-        cfg.budget_mode = Some("bounded".into());
-        cfg.budget_free_tier = Some(1);
-        cfg.budget_action_cost = Some(1);
-        cfg.budget_current_epoch = Some(1);
-        cfg
-    }
-
-    /// Budget admission is the Lean kernel's alone: a mock daemon
-    /// given budget flags still builds, keeps no ledger, and admits
-    /// what its response sequence says (MX.5).
-    #[test]
-    fn build_kernel_mock_with_budget_flags_keeps_no_ledger() {
-        let mut cfg = mock_budget_config(); // .bounded 1 1 1 1
-        cfg.budget_epoch_length = Some(1);
+        cfg.action_cost = Some(1);
         cfg.validate().unwrap();
         let kernel = build_kernel(&cfg).unwrap();
         let sa = transfer_signed_action(10);
         for _ in 0..3 {
             assert_eq!(kernel.submit(&sa).verdict, Verdict::Ok);
         }
-    }
-
-    /// Without budget flags the MockKernel applies no gate (back-compat).
-    #[test]
-    fn build_kernel_mock_without_budget_always_ok() {
-        let mut cfg = Config::defaults();
-        cfg.tcp_listen = Some("127.0.0.1:0".parse().unwrap());
-        cfg.use_mock_kernel = true;
-        cfg.validate().unwrap();
-        assert!(cfg.budget_policy().is_none());
-        let kernel = build_kernel(&cfg).unwrap();
-        let sa = transfer_signed_action(10);
-        assert_eq!(kernel.submit(&sa).verdict, Verdict::Ok);
-        assert_eq!(kernel.submit(&sa).verdict, Verdict::Ok);
     }
 
     /// A stand-in `knomosis` binary: a shell script that exits with

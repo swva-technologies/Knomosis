@@ -410,7 +410,7 @@ modifying any non-TCB property needs one reviewer.
 | SB, AX | Batched submission; L1-AMM excision (the L2 pool is the one venue; `Action` 8–11, 17, 18, 23 and `Event` 5–7, 13–15, 21 are permanent holes) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open; the GP.8.5 v2 receipt gate is built, not wired (AD.7) |
-| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 99 closed, 5 superseded, 8 accepted, 14 open (2 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
+| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 100 closed, 5 superseded, 8 accepted, 13 open (2 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
 | — | Post-audit remediation (`docs/planning/remediation_plan.md`) | Phase 0 complete; Phase 1 in progress; M1 to M5 ahead |
 | 7 | Genesis Plan phase 7: advanced capabilities | Frozen until M4 |
 
@@ -441,15 +441,15 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.18`) is the single build identifier,
+`lakefile.lean`, currently `0.14.19`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 
 | Surface | Tests | Canonical query |
 |---------|-------|-----------------|
-| Lean | ~2 625 in 160 suites | `lake test` |
-| Rust | ~2 260 across 14 crates | `cd runtime && cargo test --workspace` |
-| Solidity | ~825 in 62 forge suites | `cd solidity && forge test` |
+| Lean | ~2 320 in 154 suites | `lake test` |
+| Rust | ~2 130 across 14 crates | `cd runtime && cargo test --workspace` |
+| Solidity | ~630 in 53 forge suites | `cd solidity && forge test` |
 
 A bare `lake test` runs on the FALLBACK hash, where the hash-dependent
 cross-stack assertions report `SKIPPED`; `./scripts/verify_keccak_crossstack.sh`

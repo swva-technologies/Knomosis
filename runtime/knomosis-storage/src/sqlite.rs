@@ -400,20 +400,12 @@ impl SqliteStorage {
     /// ## Structural write isolation
     ///
     /// The returned handle's write methods (`put` / `delete` /
-    /// `transaction` / `combined_transaction`) fail at the SQLite
+    /// `transaction`) fail at the SQLite
     /// layer with `SQLITE_READONLY`: the OS/SQLite layer refuses
     /// writes STRUCTURALLY, the strongest read-isolation guarantee
     /// (a logic bug in a read-only consumer *cannot* mutate the
     /// database).  Read methods — `get` / `scan` / [`Storage::snapshot`]
-    /// (`BEGIN DEFERRED`) and [`Self::combined_read_transaction`]
-    /// (`BEGIN DEFERRED`) — function normally.  This was the load-
-    /// bearing motivation for the DEFERRED combined-read path: the
-    /// indexer's `BudgetReadView::remaining_this_epoch` previously
-    /// took a `BEGIN IMMEDIATE` write lock for a pure read, which a
-    /// read-only connection cannot grant; it now uses the DEFERRED
-    /// read, so every read view is read-only-compatible and pure
-    /// `SQLITE_OPEN_READ_ONLY` suffices (no `query_only` fallback
-    /// required).
+    /// (`BEGIN DEFERRED`) — function normally.
     ///
     /// ## WAL + live writer
     ///
@@ -550,23 +542,6 @@ impl SqliteStorage {
         self.conn.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    /// Acquire the connection mutex.  Public entry point for
-    /// crate-internal modules (the [`crate::budget_storage`]
-    /// module's `SqliteBudgetTransaction` holds this guard for
-    /// the transaction's lifetime).  See the module's design note
-    /// re. mutex discipline.
-    ///
-    /// Downstream crates (knomosis-indexer, etc.) MUST NOT call
-    /// this directly — they consume the typed
-    /// [`crate::budget_storage::BudgetStorage`] /
-    /// [`crate::storage::Storage`] trait surfaces instead.  The
-    /// method is `pub(crate)` to lexically enforce the discipline
-    /// (Rust visibility) — only the storage crate's own modules
-    /// may bypass the trait abstractions.
-    pub(crate) fn lock_connection(&self) -> std::sync::MutexGuard<'_, Connection> {
-        self.lock()
-    }
-
     /// Direct access to the schema version after open.  Mainly for
     /// tests; production code uses the trait surface.
     ///
@@ -576,55 +551,6 @@ impl SqliteStorage {
     pub fn schema_version(&self) -> Result<u32, StorageError> {
         let conn = self.lock();
         crate::migration::current_schema_version(&conn)
-    }
-
-    /// Begin a combined `(kv + budget tables)` transaction.  See
-    /// [`crate::combined_transaction::SqliteCombinedTransaction`]
-    /// for the operation surface.  The transaction holds the
-    /// connection mutex for its lifetime so all operations run
-    /// atomically; downstream callers (the
-    /// `knomosis-indexer::apply_batch` driver) use this primitive
-    /// to keep the balance view (kv-keyspace) and the GP.6.4
-    /// budget views (SQL tables) in lockstep.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`crate::combined_transaction::CombinedTransactionError`]
-    /// on `BEGIN IMMEDIATE` failure.
-    pub fn combined_transaction(
-        &self,
-    ) -> Result<
-        crate::combined_transaction::SqliteCombinedTransaction<'_>,
-        crate::combined_transaction::CombinedTransactionError,
-    > {
-        let guard = self.lock();
-        crate::combined_transaction::SqliteCombinedTransaction::begin(guard)
-    }
-
-    /// Begin a **read-only** combined transaction (`BEGIN
-    /// DEFERRED`).  Read-only peer of [`Self::combined_transaction`]:
-    /// it acquires only a SHARED READ lock, so it functions over a
-    /// `SQLITE_OPEN_READ_ONLY` connection (see [`Self::open_read_only`])
-    /// and never blocks a concurrent writer.  Callers invoke only
-    /// the read methods (`kv_get`, `kv_scan`, `get_*`) on the
-    /// returned handle.
-    ///
-    /// `knomosis-indexer`'s `BudgetReadView::remaining_this_epoch`
-    /// uses this to read the per-epoch grants + consumed cells under
-    /// one consistent snapshot without grabbing the write lock.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`crate::combined_transaction::CombinedTransactionError`]
-    /// on `BEGIN DEFERRED` failure.
-    pub fn combined_read_transaction(
-        &self,
-    ) -> Result<
-        crate::combined_transaction::SqliteCombinedTransaction<'_>,
-        crate::combined_transaction::CombinedTransactionError,
-    > {
-        let guard = self.lock();
-        crate::combined_transaction::SqliteCombinedTransaction::begin_deferred(guard)
     }
 }
 
@@ -1253,7 +1179,6 @@ impl Drop for SqliteTransaction<'_> {
 mod tests {
     use super::{next_prefix, JournalMode, SqliteOpenOptions, SqliteStorage, SynchronousMode};
     use crate::storage::{Storage, StorageError};
-    use knomosis_amount::Amount;
 
     /// `next_prefix` mathematical contract.
     #[test]
@@ -1619,11 +1544,8 @@ mod tests {
     // ---- open_read_only (gateway G1.6a) -----------------------------
 
     use super::ReadOnlyOpenOptions;
-    use crate::budget_storage::BudgetStorage;
-    use crate::combined_transaction::CombinedStorage;
 
-    /// Create a schema-v2 on-disk WAL database, seed it with kv +
-    /// budget data via the write path, and return the LIVE writer
+    /// Create an on-disk WAL database, seed it via the write path, and return the LIVE writer
     /// (kept open so the WAL `-shm`/`-wal` sidecars stay mapped for
     /// read-only readers — the production "indexer writer is live"
     /// scenario) alongside the path.
@@ -1632,12 +1554,6 @@ mod tests {
         let writer = SqliteStorage::open(&path).unwrap();
         writer.put(b"b/some-balance", b"\x00\x01").unwrap();
         writer.put(b"c/identifier", b"deployment-alpha").unwrap();
-        let mut tx = writer.combined_transaction().unwrap();
-        tx.credit_actor_budget_current_epoch_grants(7, Amount::from_u64(100))
-            .unwrap();
-        tx.credit_actor_budget_current_epoch_consumed(7, Amount::from_u64(30))
-            .unwrap();
-        tx.commit().unwrap();
         (writer, path)
     }
 
@@ -1657,43 +1573,6 @@ mod tests {
         let rows = ro.scan(b"b/").unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].0, b"b/some-balance");
-        drop(writer);
-    }
-
-    /// Budget reads function over a read-only handle — the load-
-    /// bearing G1.6a acceptance.  Both the direct `BudgetStorage`
-    /// SELECTs and the DEFERRED combined-read transaction (which is
-    /// exactly what `BudgetReadView::remaining_this_epoch` now uses)
-    /// work without the write lock.
-    #[test]
-    fn read_only_budget_reads_work() {
-        let dir = tempfile::tempdir().unwrap();
-        let (writer, path) = seed_live_writer(&dir);
-        let ro = SqliteStorage::open_read_only(&path, &ReadOnlyOpenOptions::new()).unwrap();
-        assert_eq!(
-            ro.get_actor_budget_current_epoch_grants(7).unwrap(),
-            Amount::from_u64(100)
-        );
-        assert_eq!(
-            ro.get_actor_budget_current_epoch_consumed(7).unwrap(),
-            Amount::from_u64(30)
-        );
-        let rtx = ro.combined_read_transaction().unwrap();
-        assert_eq!(
-            rtx.get_actor_budget_current_epoch_grants(7).unwrap(),
-            Amount::from_u64(100)
-        );
-        assert_eq!(
-            rtx.get_actor_budget_current_epoch_consumed(7).unwrap(),
-            Amount::from_u64(30)
-        );
-        rtx.rollback().unwrap();
-        let btx = ro.begin_combined_read_tx().unwrap();
-        assert_eq!(
-            btx.get_actor_budget_current_epoch_grants(7).unwrap(),
-            Amount::from_u64(100)
-        );
-        btx.rollback().unwrap();
         drop(writer);
     }
 
@@ -1722,7 +1601,6 @@ mod tests {
         assert!(ro.put(b"x", b"y").is_err());
         assert!(ro.delete(b"b/some-balance").is_err());
         assert!(ro.transaction().is_err());
-        assert!(ro.combined_transaction().is_err());
         // The writer still sees the original value (no mutation leaked).
         assert_eq!(
             writer.get(b"b/some-balance").unwrap(),
@@ -1785,7 +1663,7 @@ mod tests {
         let target = crate::migration::target_schema_version();
         let future = target + 1;
         writer
-            .lock_connection()
+            .lock()
             .execute(
                 "UPDATE _meta SET value = ?1 WHERE key = 'schema_version'",
                 rusqlite::params![future.to_string()],

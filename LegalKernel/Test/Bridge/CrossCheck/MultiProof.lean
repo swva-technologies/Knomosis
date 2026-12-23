@@ -84,17 +84,15 @@ def rich : ExtendedState :=
         , consumed              :=
             (∅ : Std.TreeMap LegalKernel.Bridge.DepositId
                    LegalKernel.Bridge.DepositRecord compare).insert 11
-              { resource := 1, userAmount := 40, poolAmount := 10
-              , budgetGrant := 2 }
+              { resource := 1, amount := 50 }
         , pending               :=
             (∅ : Std.TreeMap LegalKernel.Bridge.WithdrawalId
                    LegalKernel.Bridge.PendingWithdrawal compare).insert 4
               { resource := 1
               , recipient := LegalKernel.Bridge.EthAddress.zero
               , amount := 25, l2LogIndex := 9 } }
-  , epochBudgets  := (∅ : EpochBudgetState).insert 7
-                       { lastSeenEpoch := 2, budgetBalance := 50 }
-  , budgetPolicy  := .bounded 10 3 4 0 }
+  , budgets  := (∅ : BudgetState).insert 7 50
+  , actionCost  := 3 }
 
 /-- A deliberately minimal state: two live balances and nothing else,
     every singleton at its canonical absent value.  It exists for the
@@ -109,7 +107,7 @@ def sparse : ExtendedState :=
 
 /-- A state whose tree is empty: every cell at its canonical absent
     value. -/
-def bare : ExtendedState := { ExtendedState.empty with budgetPolicy := .bounded 0 0 0 0 }
+def bare : ExtendedState := { ExtendedState.empty with actionCost := 0 }
 
 /-- A state whose tree is one leaf. -/
 def lone : ExtendedState := setCell bare (.balance 1 7) (amountCellValue 100)
@@ -160,17 +158,16 @@ def probes : List Probe :=
     -- different code paths.
   , { name := "wide",    state := rich
     , cells := [.balance 1 7, .balance 1 8, .balance 1 12, .nonce 7,
-                .budgetPolicy, .bridgePending 4, .epochBudget 7]
+                .actionCost, .bridgePending 4, .budget 7]
     , wrote := .balance 1 12,   value := amountCellValue 0 }
     -- Every live cell opened: the gap mask is all zeros and the
     -- sibling list is empty, so the walk takes the canonical
     -- empty-subtree branch at every single gap.
-    -- `.budgetPolicy` is on the list because `ExtendedState.empty`
-    -- carries `.bounded 0 1 0`, which is NOT the canonical absent
-    -- `.bounded 0 0 0` -- so even the emptiest state has a live
-    -- singleton, and omitting it leaves one sibling on the wire.
+    -- `.actionCost` is on the list because `ExtendedState.empty`
+    -- carries 1, which is not the absent 0 -- so even the emptiest
+    -- state has a live singleton, and omitting it leaves one sibling on the wire.
   , { name := "allOpened", state := sparse
-    , cells := [.balance 1 7, .balance 1 8, .budgetPolicy]
+    , cells := [.balance 1 7, .balance 1 8, .actionCost]
     , wrote := .balance 1 8,    value := amountCellValue 41 }
     -- The absent cell's path meets the tree's only leaf.
   , { name := "loneLeaf",  state := lone, cells := [.balance 1 9]

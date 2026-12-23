@@ -25,7 +25,7 @@ import {
 ///         auto-trigger), the per-BOLD TVL cap, and the supporting
 ///         access-control roles.
 ///
-/// @dev    The harness mirrors `BridgeFeeSplitBold.t.sol`: a conformant
+/// @dev    The harness mirrors `BoldDeposit.t.sol`: a conformant
 ///         BOLD mock is etched at the compile-time `BOLD_TOKEN_ADDRESS`
 ///         pin AND conformant `MockLiquityV2TroveManager`s are etched at
 ///         the three compile-time `LIQUITY_V2_TROVE_MANAGER_*` pins
@@ -90,7 +90,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
     // ------------------------------------------------------------------
 
     /// @notice Fully-parameterised deploy.  Full `[0, 5000]` fee range,
-    ///         ETH rate 1, BOLD rate 1e9, keyed attestor, migration unset.
+    ///         keyed attestor, migration unset.
     function _deployRaw(
         address boldAddr,
         uint256 tvlCap,
@@ -115,8 +115,6 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
                 tvlCap: tvlCap,
                 minFeeBps: 0,
                 maxFeeBps: 5000,
-                weiPerBudgetUnitEth: 1,
-                weiPerBudgetUnitBold: 1_000_000_000,
                 boldTokenAddress: boldAddr,
                 boldTvlCap: boldTvlCap,
                 boldCircuitBreaker: breaker,
@@ -149,14 +147,11 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         return _deployRaw(BOLD, type(uint256).max, type(uint256).max, BREAKER, ADMIN, true);
     }
 
-    /// @notice Mint `amount` BOLD to `user` and approve `bridge` for it.
-    /// @notice Deposit `amount` BOLD at `feeBps` as `user`.
-    function _depositBold(KnomosisBridge bridge, address user, uint256 amount, uint16 feeBps)
-        internal
-    {
+    /// @notice Deposit `amount` BOLD as `user`.
+    function _depositBold(KnomosisBridge bridge, address user, uint256 amount) internal {
         _mintApprove(bridge, user, amount);
         vm.prank(user);
-        bridge.depositBoldWithFee(amount, feeBps);
+        bridge.depositERC20(1, MockBold(BOLD), amount);
     }
 
     // ==================================================================
@@ -328,13 +323,10 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         assertTrue(!bridge.boldEnabled(), "BOLD disabled");
         assertEq(bridge.boldCircuitBreaker(), BREAKER, "breaker stored verbatim when disabled");
         assertEq(bridge.boldAdmin(), ADMIN, "admin stored verbatim when disabled");
-        // The role-gated functions are still unreachable: they revert
-        // BoldNotEnabled?  No — they revert via the role check (the
-        // user is not BREAKER unless they are).  More importantly, no
-        // BOLD deposit path exists, so the roles are operationally inert.
-        vm.expectRevert(KnomosisBridge.BoldNotEnabled.selector);
+        // No BOLD deposit path exists, so the roles are inert.
+        vm.expectRevert(KnomosisBridge.UnsupportedResource.selector);
         vm.prank(alice);
-        bridge.depositBoldWithFee(1 ether, 0);
+        bridge.depositERC20(1, MockBold(BOLD), 1 ether);
     }
 
     /// @notice On a BOLD-disabled deployment with a NON-zero stored
@@ -349,11 +341,10 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         vm.prank(ADMIN);
         bridge.setBoldTvlCap(99 ether);
         assertEq(bridge.boldTvlCap(), 99 ether, "cap settable on disabled deployment");
-        // BOLD deposits revert BoldNotEnabled at the entry point —
-        // never reach the cap check.
-        vm.expectRevert(KnomosisBridge.BoldNotEnabled.selector);
+        // BOLD deposits revert before any cap check.
+        vm.expectRevert(KnomosisBridge.UnsupportedResource.selector);
         vm.prank(alice);
-        bridge.depositBoldWithFee(1, 0);
+        bridge.depositERC20(1, MockBold(BOLD), 1);
     }
 
     // ---- Liquity auto-trigger construction guards ----
@@ -434,7 +425,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         KnomosisBridge bridge = _defaultBridge();
 
         // A BOLD deposit works while the circuit is open.
-        _depositBold(bridge, alice, 1 ether, 100);
+        _depositBold(bridge, alice, 1 ether);
 
         vm.expectEmit(false, false, false, true, address(bridge));
         emit BoldCircuitClosed(block.timestamp);
@@ -446,7 +437,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         _mintApprove(bridge, alice, 1 ether);
         vm.expectRevert(KnomosisBridge.BoldDepositPaused.selector);
         vm.prank(alice);
-        bridge.depositBoldWithFee(1 ether, 100);
+        bridge.depositERC20(1, MockBold(BOLD), 1 ether);
     }
 
     function test_openBoldCircuit_resumesBoldDeposits() public {
@@ -461,7 +452,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         assertTrue(!bridge.boldCircuitClosed(), "circuit reopened");
 
         // Deposits resume.
-        _depositBold(bridge, alice, 1 ether, 100);
+        _depositBold(bridge, alice, 1 ether);
         assertEq(bridge.totalLockedValue(), 1 ether, "deposit lands after reopen");
     }
 
@@ -510,7 +501,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
 
     function test_multiDeposit_closeMidBlock_secondReverts() public {
         KnomosisBridge bridge = _defaultBridge();
-        _depositBold(bridge, alice, 1 ether, 100);
+        _depositBold(bridge, alice, 1 ether);
 
         vm.prank(BREAKER);
         bridge.closeBoldCircuit();
@@ -518,7 +509,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         _mintApprove(bridge, bob, 1 ether);
         vm.expectRevert(KnomosisBridge.BoldDepositPaused.selector);
         vm.prank(bob);
-        bridge.depositBoldWithFee(1 ether, 100);
+        bridge.depositERC20(1, MockBold(BOLD), 1 ether);
     }
 
     // ==================================================================
@@ -532,7 +523,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         _mintApprove(bridge, alice, 2 ether);
         vm.expectRevert(KnomosisBridge.BoldTvlCapReached.selector);
         vm.prank(alice);
-        bridge.depositBoldWithFee(2 ether, 100);
+        bridge.depositERC20(1, MockBold(BOLD), 2 ether);
     }
 
     function test_boldTvlCap_ethUnaffected() public {
@@ -546,24 +537,14 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
 
     function test_boldTvlCap_accumulatesAndBinds() public {
         KnomosisBridge bridge = _bridgeWithCaps(100 ether, 3 ether);
-        _depositBold(bridge, alice, 2 ether, 100);
+        _depositBold(bridge, alice, 2 ether);
         assertEq(bridge.boldTotalLockedValue(), 2 ether, "bold TVL accumulates");
         _mintApprove(bridge, bob, 2 ether);
         vm.expectRevert(KnomosisBridge.BoldTvlCapReached.selector);
         vm.prank(bob);
-        bridge.depositBoldWithFee(2 ether, 100);
-        _depositBold(bridge, bob, 1 ether, 100);
+        bridge.depositERC20(1, MockBold(BOLD), 2 ether);
+        _depositBold(bridge, bob, 1 ether);
         assertEq(bridge.boldTotalLockedValue(), 3 ether, "bold TVL at cap exactly");
-    }
-
-    function test_boldTvlCap_firesOnFullValue_notUserAmount() public {
-        KnomosisBridge bridge = _bridgeWithCaps(100 ether, 1 ether);
-        _depositBold(bridge, alice, 1 ether, 5000);
-        assertEq(bridge.boldTotalLockedValue(), 1 ether, "full-value accounting at cap");
-        _mintApprove(bridge, bob, 1);
-        vm.expectRevert(KnomosisBridge.BoldTvlCapReached.selector);
-        vm.prank(bob);
-        bridge.depositBoldWithFee(1, 0);
     }
 
     /// @notice BF.3: both BOLD roles held by 2-of-3 `KnomosisRoleMultisig`s
@@ -621,7 +602,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         _mintApprove(bridge, alice, 2 ether);
         vm.expectRevert(KnomosisBridge.BoldTvlCapReached.selector);
         vm.prank(alice);
-        bridge.depositBoldWithFee(2 ether, 100);
+        bridge.depositERC20(1, MockBold(BOLD), 2 ether);
 
         vm.expectEmit(false, false, false, true, address(bridge));
         emit BoldTvlCapUpdated(5 ether);
@@ -630,7 +611,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         assertEq(bridge.boldTvlCap(), 5 ether, "cap raised");
 
         vm.prank(alice);
-        bridge.depositBoldWithFee(2 ether, 100);
+        bridge.depositERC20(1, MockBold(BOLD), 2 ether);
         assertEq(bridge.boldTotalLockedValue(), 2 ether, "deposit lands after cap raise");
     }
 
@@ -642,7 +623,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         _mintApprove(bridge, alice, 1);
         vm.expectRevert(KnomosisBridge.BoldTvlCapReached.selector);
         vm.prank(alice);
-        bridge.depositBoldWithFee(1, 0);
+        bridge.depositERC20(1, MockBold(BOLD), 1);
     }
 
     /// @notice GP.5.5 NEW: setBoldTvlCap to the current value is a no-op
@@ -718,7 +699,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         _mintApprove(bridge, alice, 1 ether);
         vm.expectRevert(KnomosisBridge.BoldDepositPaused.selector);
         vm.prank(alice);
-        bridge.depositBoldWithFee(1 ether, 100);
+        bridge.depositERC20(1, MockBold(BOLD), 1 ether);
     }
 
     function test_autoTrigger_wstethBranchShutdown_closesCircuit() public {
@@ -955,11 +936,11 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
     }
 
     // ==================================================================
-    // Reentrancy attack via malicious BOLD token (depositBoldWithFee)
+    // Reentrancy attack via malicious BOLD token
     // ==================================================================
 
     /// @notice A malicious BOLD whose `transferFrom` attempts to re-enter
-    ///         `depositBoldWithFee` mid-flight MUST be rejected by the
+    ///         `depositERC20` mid-flight MUST be rejected by the
     ///         bridge's `nonReentrant` modifier.  This is the realistic
     ///         attack shape — the attacker controls the BOLD code (via
     ///         a hypothetical malicious upgrade), the outer transferFrom
@@ -969,7 +950,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
     ///         OZ's `ReentrancyGuard` catches the inner call.  Outer
     ///         deposit succeeds normally; inner reentry is rejected;
     ///         exactly ONE deposit's worth is credited.
-    function test_depositBoldWithFee_nonReentrant_blocksReentryViaToken() public {
+    function test_depositERC20_nonReentrant_blocksReentryViaToken() public {
         ReentrantBold impl = new ReentrantBold();
         vm.etch(BOLD, address(impl).code);
         KnomosisBridge bridge = _defaultBridge();
@@ -983,7 +964,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         MockBold(BOLD).approve(address(bridge), 2 ether);
 
         vm.prank(alice);
-        bridge.depositBoldWithFee(1 ether, 0);
+        bridge.depositERC20(1, MockBold(BOLD), 1 ether);
 
         // Exactly ONE deposit credited.
         assertEq(bridge.boldTotalLockedValue(), 1 ether, "exactly one deposit credited");
@@ -999,7 +980,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         // ... and the reentrancy guard blocked it.
         assertTrue(
             ReentrantBold(BOLD).reentryWasBlocked(),
-            "nonReentrant rejected the inner depositBoldWithFee"
+            "nonReentrant rejected the inner depositERC20"
         );
     }
 
@@ -1062,17 +1043,16 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
         }
     }
 
-    function testFuzz_capInvariant_boldTvl(uint256 amount, uint16 feeBps) public {
+    function testFuzz_capInvariant_boldTvl(uint256 amount) public {
         uint256 boldCap = 10 ether;
         amount = (amount % 30 ether) + 1;
-        feeBps = uint16(uint256(feeBps) % 5001);
         KnomosisBridge bridge = _bridgeWithCaps(100 ether, boldCap);
         uint256 boldTvlBefore = bridge.boldTotalLockedValue();
         _mintApprove(bridge, alice, amount);
         if (boldTvlBefore + amount > boldCap) {
             vm.expectRevert(KnomosisBridge.BoldTvlCapReached.selector);
             vm.prank(alice);
-            bridge.depositBoldWithFee(amount, feeBps);
+            bridge.depositERC20(1, MockBold(BOLD), amount);
             assertEq(
                 bridge.boldTotalLockedValue(),
                 boldTvlBefore,
@@ -1080,7 +1060,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
             );
         } else {
             vm.prank(alice);
-            bridge.depositBoldWithFee(amount, feeBps);
+            bridge.depositERC20(1, MockBold(BOLD), amount);
             assertEq(
                 bridge.boldTotalLockedValue(),
                 boldTvlBefore + amount,
@@ -1233,7 +1213,7 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
     function test_e2e_withdrawalWorks_whilePaused_decrementsBoldTvl() public {
         KnomosisBridge bridge = _bridgeWithCaps(100 ether, 10 ether);
 
-        _depositBold(bridge, alice, 1 ether, 0);
+        _depositBold(bridge, alice, 1 ether);
         assertEq(bridge.boldTotalLockedValue(), 1 ether, "bold TVL after deposit");
         assertEq(MockBold(BOLD).balanceOf(address(bridge)), 1 ether, "bridge escrowed BOLD");
 
@@ -1256,18 +1236,18 @@ contract BoldCircuitBreakerTest is Test, WithdrawalFlowHarness, BoldTestSupport 
     function test_boldTvlCap_withdrawalFreesRoom() public {
         KnomosisBridge bridge = _bridgeWithCaps(100 ether, 1 ether);
 
-        _depositBold(bridge, alice, 1 ether, 0);
+        _depositBold(bridge, alice, 1 ether);
         assertEq(bridge.boldTotalLockedValue(), 1 ether, "cap full");
 
         _mintApprove(bridge, bob, 1);
         vm.expectRevert(KnomosisBridge.BoldTvlCapReached.selector);
         vm.prank(bob);
-        bridge.depositBoldWithFee(1, 0);
+        bridge.depositERC20(1, MockBold(BOLD), 1);
 
         _finaliseAndRedeem(bridge, address(0xBEEFCAFE), 0.5 ether, 1);
         assertEq(bridge.boldTotalLockedValue(), 0.5 ether, "half the cap freed");
 
-        _depositBold(bridge, bob, 0.5 ether, 0);
+        _depositBold(bridge, bob, 0.5 ether);
         assertEq(bridge.boldTotalLockedValue(), 1 ether, "refilled to cap");
     }
 
@@ -1366,8 +1346,6 @@ contract BridgeSelfRoleProbe is Test, BoldTestSupport {
                 tvlCap: type(uint256).max,
                 minFeeBps: 0,
                 maxFeeBps: 5000,
-                weiPerBudgetUnitEth: 1,
-                weiPerBudgetUnitBold: 1,
                 boldTokenAddress: BOLD,
                 boldTvlCap: type(uint256).max,
                 boldCircuitBreaker: breaker,
@@ -1421,18 +1399,17 @@ contract BoldHandler is BoldTestSupport {
 
     /// @notice Random BOLD deposit attempt.  Bounded args to keep the
     ///         fuzzer in a productive region (large random uints would
-    ///         mostly miss the BoldTvlCap / fee bounds).
-    function deposit(uint256 amount, uint16 feeBps) external {
+    ///         mostly miss the BOLD cap).
+    function deposit(uint256 amount) external {
         amount = _bound(amount, 0, 5 ether);
-        feeBps = uint16(_bound(uint256(feeBps), 0, 5000));
         MockBold(BOLD).mint(alice, amount);
         VM_CHEATS.prank(alice);
         MockBold(BOLD).approve(address(bridge), amount);
         VM_CHEATS.prank(alice);
-        try bridge.depositBoldWithFee(amount, feeBps) {
+        try bridge.depositERC20(1, MockBold(BOLD), amount) {
             sumAdmittedDeposits += amount;
         } catch {
-            // expected: ZeroDeposit, BoldTvlCapReached, BoldDepositPaused, etc.
+            // expected: BoldTvlCapReached, BoldDepositPaused, etc.
         }
     }
 
@@ -1494,8 +1471,6 @@ contract BoldCircuitBreakerInvariantTest is Test, BoldTestSupport {
                 tvlCap: 100 ether,
                 minFeeBps: 0,
                 maxFeeBps: 5000,
-                weiPerBudgetUnitEth: 1,
-                weiPerBudgetUnitBold: 1_000_000_000,
                 boldTokenAddress: BOLD,
                 boldTvlCap: 5 ether,
                 boldCircuitBreaker: BREAKER,

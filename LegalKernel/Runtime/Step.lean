@@ -21,11 +21,8 @@ RX.1 and RX.2.
 `runtimeStep cfg es idx st` is the whole of what the runtime does to
 the state for one submitted `SignedAction` at log index `idx`:
 
-1. advance the budget epoch for `idx`
-   (`ExtendedState.withAdvancedEpoch`, which reads the epoch length
-   from the committed budget policy);
-2. decide `BridgeAdmissibleWith` on the advanced state;
-3. apply the budget-gated bridge-aware step
+1. decide `BridgeAdmissibleWith`;
+2. apply the budget-gated bridge-aware step
    (`apply_bridge_admissible_with_budget`), whose `none` is a budget
    rejection.
 
@@ -53,8 +50,8 @@ open LegalKernel.Bridge
 /-! ## Configuration -/
 
 /-- Everything `runtimeStep` needs besides the state: the deployment's
-    authority policy and identifier, its trusted refund rate and the signature verifier (`Verify` in
-    production, `mockVerify` in tests).  None of it is state: a
+    authority policy and identifier, and the signature verifier
+    (`Verify` in production, `mockVerify` in tests).  None of it is state: a
     restart re-reads it from flags and sidecars (RX.7). -/
 structure RuntimeConfig where
   /-- The signature verifier. -/
@@ -63,8 +60,6 @@ structure RuntimeConfig where
   policy       : AuthorityPolicy
   /-- The deployment identifier bound into every signing input. -/
   deploymentId : ByteArray
-  /-- The trusted per-resource budget-to-gas refund rate (GP.9.1). -/
-  pricing : BudgetPricing := {}
 
 /-! ## Errors -/
 
@@ -78,11 +73,9 @@ inductive ProcessError where
       here; a deployment can compute the failing clause via the
       per-clause extractors in `Authority/SignedAction.lean`. -/
   | notAdmissible
-  /-- GP.6.2: the action was base-admissible but the GP.3.2 per-actor
-      budget gate refused it (`apply_bridge_admissible_with_budget`
-      returned `none`): an exhausted epoch budget, or one of the
-      named safety-gate rejections (`topUpActionBudget_gasCheck`,
-      `depositWithFee_signerCheck`, `topUpActionBudgetFor_gate`).
+  /-- The action was base-admissible, but its signer cannot pay for it
+      or one of the gates in front of the budgets refused it
+      (`widthGate`, `topUpGate`).
       Distinguished from `notAdmissible` so the runtime can surface
       the wire-stable `"InsufficientBudget"` reason (OQ-GP-3) across
       the `knomosis serve` boundary (`docs/abi.md` §8.2) instead of a
@@ -92,49 +85,36 @@ inductive ProcessError where
 
 /-! ## The step -/
 
-/-- The runtime's one pure step: epoch advance, admission decision and
-    budgeted bridge-aware apply for the `SignedAction` `st` submitted
-    at log index `idx`. -/
+/-- The runtime's one pure step: admission decision and budgeted
+    bridge-aware apply for the `SignedAction` `st` submitted at log
+    index `idx`. -/
 def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
     (st : SignedAction) : Except ProcessError ExtendedState :=
-  let esEff := es.withAdvancedEpoch idx
-  if h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId esEff st then
+  if h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es st then
     match apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
-            esEff st idx h cfg.pricing with
+            es st idx h with
     | some es' => .ok es'
     | none     => .error .budgetRejected
   else
     .error .notAdmissible
 
-/-- A successful step was admissible at the epoch-advanced state, and
-    its result is the budgeted apply under that admissibility proof.
-    Strategy: unfold the `dite`; the negative branch is an error, and
-    in the positive branch the `match` returns `.ok` only on `some`. -/
+/-- A successful step was admissible, and its result is the budgeted
+    apply under that admissibility proof.  Strategy: unfold the `dite`;
+    the negative branch is an error, and in the positive branch the
+    `match` returns `.ok` only on `some`. -/
 @[api] theorem runtimeStep_ok_iff (cfg : RuntimeConfig) (es es' : ExtendedState)
     (idx : Nat) (st : SignedAction) :
     runtimeStep cfg es idx st = .ok es' ↔
-      ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-              (es.withAdvancedEpoch idx) st,
+      ∃ h : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es st,
         apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
-          (es.withAdvancedEpoch idx) st idx h cfg.pricing = some es' := by
+          es st idx h = some es' := by
   unfold runtimeStep
-  by_cases hAdm : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId
-                    (es.withAdvancedEpoch idx) st
-  · rw [dif_pos hAdm]
-    constructor
-    · intro hok
-      refine ⟨hAdm, ?_⟩
-      revert hok
-      cases apply_bridge_admissible_with_budget cfg.verify cfg.policy cfg.deploymentId
-              (es.withAdvancedEpoch idx) st idx hAdm cfg.pricing with
-      | none => intro hok; cases hok
-      | some x => intro hok; cases hok; rfl
-    · rintro ⟨_, happ⟩
-      rw [happ]
-  · rw [dif_neg hAdm]
-    constructor
-    · intro hok; cases hok
-    · rintro ⟨h, _⟩; exact absurd h hAdm
+  split
+  · rename_i h
+    split
+    · rename_i happ; simp [happ, h]
+    · rename_i happ; simp [happ]
+  · rename_i h; simp [h]
 
 /-! ## The fold -/
 

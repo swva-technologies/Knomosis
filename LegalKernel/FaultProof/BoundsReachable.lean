@@ -36,15 +36,15 @@ over every action.  The runtime trace projects onto it
 other arguments, and `Runtime/CanonicalReachable.lean`
 (`canonicalBounds_of_runtimeReachable`) assembles them all:
 
-* the nonce values (`nonces_val`) and the epoch half of `eb_val` are
+* the nonce values (`nonces_val`) are
   bounded by *trace length*, not by any per-step conjunct.  Each step
-  advances a nonce and the epoch by at most one, so the bound holds for
+  advances a nonce by at most one, so the bound holds for
   a trace the starting state has room for
   (`Runtime.HeadRoom`), as `expectsNonce_le_of_reachableIn` below
   already says for the nonce.
 * the payload-sized fields (`registry_size`, `lp_pol`,
-  `bs_cons_id`, …), the withdrawal counter and the balance half of
-  `eb_val` are bounded by neither: a payload is as wide as its sender
+  `bs_cons_id`, …), the withdrawal counter and the budgets
+  (`budget_val`) are bounded by neither: a payload is as wide as its sender
   makes it, and a budget grows by whatever a grant adds.
   `Authority.widthGate` refuses a crossing write of any of them
   (`Runtime/WidthGate.lean`).
@@ -209,7 +209,7 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
     ∀ r a', LegalKernel.getBalance
       ((Action.toTransition a signer).apply_impl s) r a' < Laws.maxAmount := by
   cases a with
-  -- The eleven variants whose kernel effect is the identity on `State`.
+  -- The variants whose kernel effect is the identity on `State`.
   | freezeResource _ => exact hs
   | replaceKey _ _ => exact hs
   | registerIdentity _ _ => exact hs
@@ -227,17 +227,13 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
   -- law's own credit reads it.
   | transfer r sender receiver amount =>
       exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
-  | topUpActionBudget gr ga bi pa =>
-      exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2
-  | topUpActionBudgetFor recipient gr ga bi pa =>
+  | topUpActionBudget recipient units =>
       exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
-  | claimBudgetRefund gr bu w pa =>
-      exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2
   | reclaimAmmReserves r amount reserveActor poolActor =>
       exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2.2
   -- Three chained credits (Workstream SB added the seed leg), each
   -- bounded by its own precondition conjunct.
-  | depositWithFee r recipient poolActor ua pa bg d sa =>
+  | depositWithFee recipient ua pa d sa =>
       exact balancesBounded_setBalance
         (balancesBounded_setBalance (balancesBounded_setBalance hs hpre.1)
           hpre.2.1)
@@ -296,7 +292,7 @@ inductive AdmissibleReachable
 
 /-! ## The `2^64` fields are bounded by trace length, not by a conjunct
 
-`nonces_val` and `eb_val` sit on the 8-byte head, and the decision NOT
+`nonces_val` and `budget_val` sit on the 8-byte head, and the decision NOT
 to widen them rests on a reachability argument: each advances by a
 bounded increment per action, so `2^64` is out of reach of any real
 trace.  That argument is load-bearing, so it is stated where it can be
@@ -310,46 +306,11 @@ unconditional bound, and deliberately so: the conclusion is
 `< 2^64` needs a hypothesis about `n`.  A theorem claiming otherwise
 would be false.
 
-**The budget half is NOT the same argument, and an earlier draft of
-this docstring stated it wrongly.**  It read "a budget by at most
-`Authority.MAX_TOPUP_BUDGET_PER_ACTION`", which is false on two
-independent counts, and it claimed to be checked here while no theorem
-about `budgetBalance` existed anywhere:
-
-  * `ActorBudget.normalise` floors a stale cell at the policy's
-    `freeTier` (`max b.budgetBalance freeTier`) BEFORE the credit
-    lands, so one step can lift a balance of `0` to `freeTier + amount`
-    however small the grant.  `BudgetPolicy.bounded` takes `freeTier`
-    as an unbounded `Nat` and `mkBounded` clamps only `actionCost`, so
-    nothing caps that term;
-  * `depositWithFee`'s `budgetGrant` is not covered by the cap.
-    `topUpActionBudget_gasCheck` bounds `budgetIncrement` for
-    `.topUpActionBudget` and `topUpActionBudgetFor_gate` for the
-    delegated variant, but `depositWithFee` reaches `applyGrant`
-    through `depositWithFee_signerCheck`, which constrains the SIGNER
-    (`= bridgeActor`) and not the amount.
-
-The true per-step statement is `max stored freeTier + grant`, and it
-is now proved rather than asserted:
-`Authority.EpochBudgetState.storedBalance_topUp_le` and
-`…_consume_le` bound every actor's stored cell across the two
-operations `applyGrant` and the consume step are built from.  Those
-are stated over `storedBalance` — the raw number
-`FaultProof.budgetCellValue` encodes — rather than `currentBudget`,
-which folds the free-tier floor in and so cannot be transported to the
-cell.
-
-**Why the residual matters more here than for the nonce.**  Lean's
-`Encodable Nat` is total and truncating, so a stored balance at or
-above `2^64` encodes as its residue and the published root goes blind
-to it — the C-3 shape.  The Solidity mirror does not truncate: it
-REVERTS (`CBEEncode.uintValue` → `CBEValueTooWide`).  The two stacks
-therefore disagree at the ceiling rather than merely losing precision,
-and by this file's own "a revert is not a verdict" reasoning the party
-whose turn it is would lose by timeout.  Reaching the ceiling needs a
-`freeTier` at `2^64`, a bridge-signed grant that large, or ~1.8·10^13
-capped top-ups; the first is a configuration a deployment controls and
-nothing currently rejects. -/
+**The budget half is not the same argument.**  A purchase raises a
+budget by the units it buys, not by one, so no trace-length bound holds.
+`Authority.budgetCreditFits`, part of the width gate, refuses the
+purchase that would cross the head, on both stacks, and
+`Runtime.runtimeStep_budgetsFit` is the bound that follows. -/
 
 /-- One admissible step raises any actor's expected nonce by at most
     one — exactly one at the signer, and not at all elsewhere. -/
@@ -457,7 +418,7 @@ theorem balancesBounded_admissible_step
 
     The induction C-3 was missing.  `Laws.AmountBounded` makes the
     bound a precondition conjunct, `balancesBounded_apply_impl` makes
-    it inductive over all twenty-five variants, and this composes it
+    it inductive over all variants, and this composes it
     along a trace. -/
 theorem balancesBounded_of_admissibleReachable
     {verify : PublicKey → ByteArray → Signature → Bool}

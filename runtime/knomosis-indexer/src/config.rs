@@ -9,15 +9,11 @@
 //!
 //! ## Subcommands
 //!
-//! Two subcommands ship with this binary:
-//!
 //!   * `daemon` (default if no subcommand given) — long-running
 //!     daemon that subscribes to knomosis-event-subscribe and
-//!     maintains the balance view in the configured storage
-//!     database.
-//!   * `query <actor> <resource>` — one-shot lookup against the
-//!     storage database.  Useful for operators investigating a
-//!     specific balance.
+//!     maintains the views in the configured storage database.
+//!   * `query <actor> <resource>` — one balance.
+//!   * `query-budget <actor>` — one actor's remaining action budget.
 //!
 //! ## Why hand-rolled (no clap dependency)
 //!
@@ -50,12 +46,8 @@ pub enum Subcommand {
     Daemon(DaemonConfig),
     /// One-shot balance query against the storage database.
     Query(QueryConfig),
-    /// GP.6.4: one-shot per-actor budget query (lifetime + per-epoch).
+    /// One-shot budget query against the storage database.
     QueryBudget(QueryBudgetConfig),
-    /// GP.6.4: one-shot per-pool-actor ETH balance query.
-    QueryPoolEth(QueryPoolConfig),
-    /// GP.6.4: one-shot per-pool-actor BOLD balance query.
-    QueryPoolBold(QueryPoolConfig),
 }
 
 /// Daemon-mode configuration.
@@ -79,17 +71,11 @@ pub struct DaemonConfig {
     /// yet); operators set the flag to surface a clear
     /// "not-yet-implemented" message until the dependency lands.
     pub verify_against_knomosis: Option<String>,
-    /// GP.6.4: optional `--verify-budget-against-knomosis` URL.
+    /// Optional `--verify-budget-against-knomosis` URL.
     /// Symmetric stub for budget-view verification; surfaces a
     /// NotImplemented exit when set (until the knomosis-host
     /// budget endpoint lands).
     pub verify_budget_against_knomosis: Option<String>,
-    /// GP.6.4: `--epoch-length <N>` — when `> 0`, the daemon's
-    /// apply_batch resets the per-epoch tables at every
-    /// `epoch_length` seqs (mirroring the Lean runtime's
-    /// `BudgetPolicy.advanceEpoch`); when `0`, epoch advancement
-    /// is disabled.
-    pub epoch_length: u64,
 }
 
 /// Query-mode configuration (balance view).
@@ -103,29 +89,12 @@ pub struct QueryConfig {
     pub resource: u64,
 }
 
-/// GP.6.4: query-budget configuration (per-actor budget view).
-/// Prints lifetime cumulative grants + current-epoch grants +
-/// current-epoch consumed + (if `--free-tier <N>` supplied)
-/// `remaining_this_epoch`.
+/// `query-budget` configuration.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct QueryBudgetConfig {
     /// Path to the SQLite storage database.
     pub storage_path: PathBuf,
     /// Actor id to look up.
-    pub actor: u64,
-    /// Optional `--free-tier <N>`.  When supplied, the output
-    /// includes `remaining_this_epoch = free_tier +
-    /// current_epoch_grants - current_epoch_consumed`.
-    pub free_tier: Option<u128>,
-}
-
-/// GP.6.4: query-pool-* configuration (per-pool-actor view).
-/// Used by both `query-pool-eth` and `query-pool-bold`.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct QueryPoolConfig {
-    /// Path to the SQLite storage database.
-    pub storage_path: PathBuf,
-    /// Pool actor id to look up.
     pub actor: u64,
 }
 
@@ -187,8 +156,7 @@ pub fn parse_args(args: &[String]) -> Result<Subcommand, ConfigError> {
         return Err(ConfigError::VersionRequested);
     }
     // Subcommand defaults to "daemon" if first positional isn't
-    // present or starts with `-`.  GP.6.4 adds three new
-    // subcommands: query-budget, query-pool-eth, query-pool-bold.
+    // present or starts with `-`.
     let subcommand = match pending.first().map(String::as_str) {
         Some("daemon") => {
             pending.remove(0);
@@ -201,14 +169,6 @@ pub fn parse_args(args: &[String]) -> Result<Subcommand, ConfigError> {
         Some("query-budget") => {
             pending.remove(0);
             parse_query_budget(&pending)?
-        }
-        Some("query-pool-eth") => {
-            pending.remove(0);
-            parse_query_pool(&pending, /*bold=*/ false)?
-        }
-        Some("query-pool-bold") => {
-            pending.remove(0);
-            parse_query_pool(&pending, /*bold=*/ true)?
         }
         Some(other) if !other.starts_with('-') => {
             return Err(ConfigError::Unknown(other.to_string()));
@@ -226,7 +186,6 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
     let mut max_reconnects = DEFAULT_MAX_RECONNECTS;
     let mut verify_against_knomosis: Option<String> = None;
     let mut verify_budget_against_knomosis: Option<String> = None;
-    let mut epoch_length: u64 = 0;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -272,12 +231,6 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
                 })?;
                 verify_budget_against_knomosis = Some(v.clone());
             }
-            "--epoch-length" => {
-                let v = iter
-                    .next()
-                    .ok_or_else(|| ConfigError::MissingFlag("epoch-length".to_string()))?;
-                epoch_length = parse_u64(v, "epoch-length")?;
-            }
             "--help" | "-h" => return Err(ConfigError::HelpRequested),
             "--version" | "-V" => return Err(ConfigError::VersionRequested),
             other => return Err(ConfigError::Unknown(other.to_string())),
@@ -293,15 +246,13 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
         max_reconnects,
         verify_against_knomosis,
         verify_budget_against_knomosis,
-        epoch_length,
     }))
 }
 
-/// GP.6.4: parse `query-budget` arguments.
+/// Parse `query-budget` arguments.
 fn parse_query_budget(args: &[String]) -> Result<Subcommand, ConfigError> {
     let mut storage_path: Option<PathBuf> = None;
     let mut actor: Option<u64> = None;
-    let mut free_tier: Option<u128> = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -310,12 +261,6 @@ fn parse_query_budget(args: &[String]) -> Result<Subcommand, ConfigError> {
                     .next()
                     .ok_or_else(|| ConfigError::MissingFlag("storage".to_string()))?;
                 storage_path = Some(PathBuf::from(v));
-            }
-            "--free-tier" => {
-                let v = iter
-                    .next()
-                    .ok_or_else(|| ConfigError::MissingFlag("free-tier".to_string()))?;
-                free_tier = Some(parse_u128(v, "free-tier")?);
             }
             "--help" | "-h" => return Err(ConfigError::HelpRequested),
             "--version" | "-V" => return Err(ConfigError::VersionRequested),
@@ -334,56 +279,7 @@ fn parse_query_budget(args: &[String]) -> Result<Subcommand, ConfigError> {
     Ok(Subcommand::QueryBudget(QueryBudgetConfig {
         storage_path,
         actor,
-        free_tier,
     }))
-}
-
-/// GP.6.4: parse `query-pool-eth` / `query-pool-bold` arguments.
-fn parse_query_pool(args: &[String], bold: bool) -> Result<Subcommand, ConfigError> {
-    let mut storage_path: Option<PathBuf> = None;
-    let mut actor: Option<u64> = None;
-    let mut iter = args.iter();
-    while let Some(arg) = iter.next() {
-        match arg.as_str() {
-            "--storage" => {
-                let v = iter
-                    .next()
-                    .ok_or_else(|| ConfigError::MissingFlag("storage".to_string()))?;
-                storage_path = Some(PathBuf::from(v));
-            }
-            "--help" | "-h" => return Err(ConfigError::HelpRequested),
-            "--version" | "-V" => return Err(ConfigError::VersionRequested),
-            other if !other.starts_with("--") => {
-                if actor.is_some() {
-                    return Err(ConfigError::Unknown(other.to_string()));
-                }
-                actor = Some(parse_u64(other, "actor")?);
-            }
-            other => return Err(ConfigError::Unknown(other.to_string())),
-        }
-    }
-    let storage_path =
-        storage_path.ok_or_else(|| ConfigError::MissingFlag("storage".to_string()))?;
-    let actor = actor.ok_or_else(|| ConfigError::MissingArg("actor".to_string()))?;
-    let cfg = QueryPoolConfig {
-        storage_path,
-        actor,
-    };
-    Ok(if bold {
-        Subcommand::QueryPoolBold(cfg)
-    } else {
-        Subcommand::QueryPoolEth(cfg)
-    })
-}
-
-fn parse_u128(value: &str, flag: &str) -> Result<u128, ConfigError> {
-    value
-        .parse::<u128>()
-        .map_err(|e| ConfigError::InvalidValue {
-            flag: flag.to_string(),
-            value: value.to_string(),
-            reason: e.to_string(),
-        })
 }
 
 fn parse_query(args: &[String]) -> Result<Subcommand, ConfigError> {
@@ -466,19 +362,11 @@ USAGE:
 
 SUBCOMMANDS:
     daemon (default)   Long-running daemon: subscribe to knomosis-event-subscribe
-                       and maintain the balance + GP.6.4 budget views.
+                       and maintain the balance and budget views.
     query <actor> <resource>
                        One-shot balance lookup.
     query-budget <actor>
-                       GP.6.4: one-shot per-actor budget query (lifetime +
-                       current-epoch grants + current-epoch consumed;
-                       optionally `remaining_this_epoch` if --free-tier set).
-    query-pool-eth <actor>
-                       GP.6.4: pool actor's ETH (resource 0) ledger balance
-                       and cumulative fee inflow.
-    query-pool-bold <actor>
-                       GP.6.4: pool actor's BOLD (resource 1) ledger balance
-                       and cumulative fee inflow.
+                       One-shot lookup of an actor's remaining action budget.
 
 DAEMON OPTIONS:
     --storage <PATH>                       SQLite database path (required).
@@ -490,24 +378,13 @@ DAEMON OPTIONS:
                                            (default: 1000; 0 = infinite).
     --verify-against-knomosis <URL>        Periodically verify balance view
                                            against knomosis-host (not yet wired).
-    --verify-budget-against-knomosis <URL> GP.6.4: same, for the budget view (not
-                                           yet wired).
-    --epoch-length <N>                     GP.6.4: per-epoch table reset every N
-                                           seqs.  0 (default) = epoch
-                                           advancement disabled.
+    --verify-budget-against-knomosis <URL> Same, for the budget view (not yet
+                                           wired).
 
-QUERY OPTIONS (balance / pool):
+QUERY OPTIONS:
     --storage <PATH>                       SQLite database path (required).
     <actor>                                Actor id (decimal u64).
-    <resource>                             (balance only) Resource id (decimal u64).
-
-QUERY-BUDGET OPTIONS:
-    --storage <PATH>                       SQLite database path (required).
-    --free-tier <N>                        (Optional) free-tier from the
-                                           deployment's BudgetPolicy; when
-                                           supplied, the output includes
-                                           `remaining_this_epoch`.
-    <actor>                                Actor id (decimal u64).
+    <resource>                             (query only) Resource id (decimal u64).
 
 GLOBAL OPTIONS:
     --help, -h                             Print this help text.
@@ -741,7 +618,6 @@ mod tests {
             max_reconnects: 10,
             verify_against_knomosis: None,
             verify_budget_against_knomosis: None,
-            epoch_length: 0,
         };
         let b = a.clone();
         assert_eq!(a, b);
@@ -755,52 +631,29 @@ mod tests {
         assert_eq!(q, q2);
     }
 
-    /// GP.6.4: daemon parses new flags.
+    /// `--verify-budget-against-knomosis` parses, and is unset by
+    /// default.
     #[test]
-    fn daemon_gp_6_4_flags() {
-        let parsed = parse_args(&args(&[
-            "knomosis-indexer",
-            "daemon",
-            "--storage",
-            "/tmp/i.db",
-            "--epoch-length",
-            "1000",
-            "--verify-budget-against-knomosis",
-            "http://localhost:7654",
-        ]))
-        .unwrap();
-        match parsed {
-            Subcommand::Daemon(cfg) => {
-                assert_eq!(cfg.epoch_length, 1000);
-                assert_eq!(
-                    cfg.verify_budget_against_knomosis.as_deref(),
-                    Some("http://localhost:7654")
-                );
+    fn daemon_verify_budget_flag() {
+        for (extra, want) in [
+            (vec![], None),
+            (
+                vec!["--verify-budget-against-knomosis", "http://localhost:7654"],
+                Some("http://localhost:7654"),
+            ),
+        ] {
+            let mut argv = vec!["knomosis-indexer", "daemon", "--storage", "/tmp/i.db"];
+            argv.extend(extra);
+            match parse_args(&args(&argv)).unwrap() {
+                Subcommand::Daemon(cfg) => {
+                    assert_eq!(cfg.verify_budget_against_knomosis.as_deref(), want);
+                }
+                _ => panic!("expected Daemon variant"),
             }
-            _ => panic!("expected Daemon variant"),
         }
     }
 
-    /// GP.6.4: daemon defaults — epoch_length 0, verify_budget None.
-    #[test]
-    fn daemon_gp_6_4_flag_defaults() {
-        let parsed = parse_args(&args(&[
-            "knomosis-indexer",
-            "daemon",
-            "--storage",
-            "/tmp/i.db",
-        ]))
-        .unwrap();
-        match parsed {
-            Subcommand::Daemon(cfg) => {
-                assert_eq!(cfg.epoch_length, 0);
-                assert_eq!(cfg.verify_budget_against_knomosis, None);
-            }
-            _ => panic!("expected Daemon variant"),
-        }
-    }
-
-    /// GP.6.4: `query-budget` subcommand parses.
+    /// `query-budget` subcommand parses.
     #[test]
     fn query_budget_parses() {
         let parsed = parse_args(&args(&[
@@ -815,35 +668,12 @@ mod tests {
             Subcommand::QueryBudget(cfg) => {
                 assert_eq!(cfg.storage_path, PathBuf::from("/tmp/i.db"));
                 assert_eq!(cfg.actor, 42);
-                assert_eq!(cfg.free_tier, None);
             }
             _ => panic!("expected QueryBudget"),
         }
     }
 
-    /// GP.6.4: `query-budget --free-tier <N>` parses.
-    #[test]
-    fn query_budget_with_free_tier_parses() {
-        let parsed = parse_args(&args(&[
-            "knomosis-indexer",
-            "query-budget",
-            "--storage",
-            "/tmp/i.db",
-            "--free-tier",
-            "100",
-            "42",
-        ]))
-        .unwrap();
-        match parsed {
-            Subcommand::QueryBudget(cfg) => {
-                assert_eq!(cfg.actor, 42);
-                assert_eq!(cfg.free_tier, Some(100));
-            }
-            _ => panic!("expected QueryBudget"),
-        }
-    }
-
-    /// GP.6.4: `query-budget` missing actor.
+    /// `query-budget` missing actor.
     #[test]
     fn query_budget_missing_actor() {
         match parse_args(&args(&[
@@ -857,54 +687,16 @@ mod tests {
         }
     }
 
-    /// GP.6.4: `query-pool-eth` subcommand parses.
+    /// HELP_TEXT names every subcommand and the budget flag.
     #[test]
-    fn query_pool_eth_parses() {
-        let parsed = parse_args(&args(&[
-            "knomosis-indexer",
-            "query-pool-eth",
-            "--storage",
-            "/tmp/i.db",
-            "1",
-        ]))
-        .unwrap();
-        match parsed {
-            Subcommand::QueryPoolEth(cfg) => {
-                assert_eq!(cfg.storage_path, PathBuf::from("/tmp/i.db"));
-                assert_eq!(cfg.actor, 1);
-            }
-            _ => panic!("expected QueryPoolEth"),
+    fn help_text_lists_every_surface() {
+        for surface in [
+            "daemon",
+            "query <actor>",
+            "query-budget",
+            "--verify-budget-against-knomosis",
+        ] {
+            assert!(HELP_TEXT.contains(surface), "{surface}");
         }
-    }
-
-    /// GP.6.4: `query-pool-bold` subcommand parses.
-    #[test]
-    fn query_pool_bold_parses() {
-        let parsed = parse_args(&args(&[
-            "knomosis-indexer",
-            "query-pool-bold",
-            "--storage",
-            "/tmp/i.db",
-            "1",
-        ]))
-        .unwrap();
-        match parsed {
-            Subcommand::QueryPoolBold(cfg) => {
-                assert_eq!(cfg.actor, 1);
-            }
-            _ => panic!("expected QueryPoolBold"),
-        }
-    }
-
-    /// GP.6.4: HELP_TEXT mentions all new subcommands + flags.
-    #[test]
-    fn help_text_lists_gp_6_4_surfaces() {
-        assert!(HELP_TEXT.contains("query-budget"));
-        assert!(HELP_TEXT.contains("query-pool-eth"));
-        assert!(HELP_TEXT.contains("query-pool-bold"));
-        assert!(!HELP_TEXT.contains("--gas-pool-actor"));
-        assert!(HELP_TEXT.contains("--epoch-length"));
-        assert!(HELP_TEXT.contains("--free-tier"));
-        assert!(HELP_TEXT.contains("--verify-budget-against-knomosis"));
     }
 }

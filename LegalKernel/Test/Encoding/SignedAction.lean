@@ -102,7 +102,7 @@ def signedActionLengthAPI : TestCase := {
   name := "signedAction_encode_length_le API stability"
   body := do
     let _proof : ∀ (st : SignedAction) (es : ExtendedState),
-        widthGate st.action st.signer es = true →
+        widthGate st.action es = true →
         st.sig.size = wireSignatureSize →
         (Encodable.encode (T := SignedAction) st).length ≤ MAX_SIGNED_ACTION_BYTES :=
       signedAction_encode_length_le

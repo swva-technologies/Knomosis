@@ -82,22 +82,12 @@ pub fn dispatch(route: &Route, state: &AppState, payload: &RequestPayload) -> Ro
         Route::ActorBalance { actor, resource } => with_reads(state, |reads| {
             crate::reads::balances::actor_balance(reads, *actor, *resource)
         }),
-        Route::ActorBudget { actor } => {
-            let free_tier = state.config.free_tier;
-            let action_cost = state.config.action_cost;
-            with_reads(state, |reads| {
-                crate::reads::budget::actor_budget(reads, *actor, free_tier, action_cost)
-            })
-        }
-        Route::Pool { pool, resource } => {
-            // The configured gas-pool actor is served from its ledger
-            // cell (net of every outflow); any other pool from the gross
-            // inflow table (see `reads::pools`).
-            let net = state.config.gas_pool_actor == Some(*pool);
-            with_reads(state, |reads| {
-                crate::reads::pools::pool_view(reads, *pool, *resource, net)
-            })
-        }
+        Route::ActorBudget { actor } => with_reads(state, |reads| {
+            crate::reads::budget::actor_budget(reads, *actor)
+        }),
+        Route::Pool { pool, resource } => with_reads(state, |reads| {
+            crate::reads::pools::pool_view(reads, *pool, *resource)
+        }),
         Route::Events {
             since,
             limit,
@@ -196,7 +186,6 @@ mod tests {
     use crate::config::Config;
     use crate::http::{Route, RouteOutcome};
     use crate::state::AppState;
-    use knomosis_amount::Amount;
 
     /// Dispatch with an empty request body (the body-less common case the
     /// read / system routes use); the submit body path is covered in the
@@ -210,10 +199,7 @@ mod tests {
             listen: "127.0.0.1:0".parse().expect("loopback addr"),
             max_connections: 1,
             indexer_db: None,
-            free_tier: 0,
-            action_cost: 0,
-            epoch_length: 0,
-            gas_pool_actor: None,
+            action_cost: 1,
             deployment_id: String::new(),
             ok_admission_stage: crate::config::AdmissionStage::Finalized,
             host_addr: None,
@@ -343,95 +329,5 @@ mod tests {
         assert_eq!(o.status, 400);
         assert_eq!(o.content_type, "application/problem+json");
         assert!(o.body.contains("invalid actor id"));
-    }
-
-    /// The dispatcher derives `PoolView.net` from the `--gas-pool-actor`
-    /// echo: `net = true` exactly for the configured pool actor, `false`
-    /// for any other.  Exercised end-to-end through a seeded read-only
-    /// indexer DB so the config → `net` wiring is covered (the read
-    /// itself is unit-tested in `reads::pools`).
-    #[test]
-    fn pool_net_flag_follows_configured_gas_pool_actor() {
-        use knomosis_indexer::cursor::{ensure_identifier, CURSOR_KEY};
-        use knomosis_indexer::INDEXER_IDENTIFIER;
-        use knomosis_storage::sqlite::SqliteStorage;
-        use knomosis_storage::storage::Storage;
-
-        let dir = tempfile::tempdir().expect("tempdir");
-        let path = dir.path().join("index.db");
-        // Seed pool 161 with an ETH balance; keep the writer alive so the
-        // read-only reader can map the WAL sidecars.
-        let writer = SqliteStorage::open(&path).expect("open writer");
-        ensure_identifier(&writer, INDEXER_IDENTIFIER).expect("seed indexer identity");
-        let mut tx = writer.combined_transaction().expect("begin");
-        tx.credit_pool_eth(161, Amount::from_u64(500))
-            .expect("credit eth");
-        tx.commit().expect("commit");
-        writer.put(CURSOR_KEY, &7u64.to_be_bytes()).expect("cursor");
-        // The pool's ledger balance after the sequencer's claims: the
-        // net view serves this, not the 500 gross inflow.
-        writer
-            .put(
-                &knomosis_indexer::balance::balance_key(161, 0),
-                &Amount::from_u64(420).to_be_bytes(),
-            )
-            .expect("ledger cell");
-
-        // Gateway configured with --gas-pool-actor 161.
-        let state = AppState::new(Config {
-            listen: "127.0.0.1:0".parse().expect("loopback addr"),
-            max_connections: 1,
-            indexer_db: Some(path.clone()),
-            free_tier: 0,
-            action_cost: 0,
-            epoch_length: 0,
-            gas_pool_actor: Some(161),
-            deployment_id: String::new(),
-            ok_admission_stage: crate::config::AdmissionStage::Finalized,
-            host_addr: None,
-            event_subscribe_addr: None,
-            auth_token_file: None,
-            rate_limit_rps: 0,
-            host_pool_size: 8,
-            host_max_inflight: 8,
-            request_deadline_ms: 5000,
-            idempotency_ttl_secs: 0,
-            sse: crate::config::SseConfig::default(),
-            tls: None,
-            cors_origin: None,
-            log_format: crate::config::LogFormat::Json,
-            dev: false,
-            upstream_subscriptions: 1,
-            l2_chain_id: 83572,
-        })
-        .expect("open read-only state");
-
-        // The configured pool → net = true.
-        let o = dispatch(
-            &Route::Pool {
-                pool: 161,
-                resource: 0,
-            },
-            &state,
-        );
-        assert_eq!(o.status, 200);
-        let v: serde_json::Value = serde_json::from_str(&o.body).expect("json");
-        assert_eq!(v["poolId"], "161");
-        assert_eq!(v["balance"], "420");
-        assert_eq!(v["net"], true);
-
-        // A different pool → net = false (gross inflows).
-        let o = dispatch(
-            &Route::Pool {
-                pool: 999,
-                resource: 0,
-            },
-            &state,
-        );
-        let v: serde_json::Value = serde_json::from_str(&o.body).expect("json");
-        assert_eq!(v["net"], false);
-        assert_eq!(v["balance"], "0");
-
-        drop(writer);
     }
 }

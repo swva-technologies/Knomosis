@@ -75,7 +75,8 @@ def amountCellValue (n : Nat) : ByteArray :=
   ByteArray.mk (Encoding.encodeAmount n).toArray
 
 /-- The byte form of a counter or flag cell: the 9-byte CBE uint
-    head.  Nonces, the next-withdrawal id and the two bridge flags. -/
+    head.  Nonces, the next-withdrawal id, the budgets, the action cost
+    and the two bridge flags. -/
 def natCellValue (n : Nat) : ByteArray :=
   ByteArray.mk (Encodable.encode (T := Nat) n).toArray
 
@@ -90,13 +91,6 @@ def keyCellValue (pk : Authority.PublicKey) : ByteArray :=
 def policyCellValue (p : Authority.LocalPolicy) : ByteArray :=
   ByteArray.mk (Encodable.encode (T := Authority.LocalPolicy) p).toArray
 
-/-- The byte form of the budget-policy cell: the whole policy value
-    under its own encoder, not one scalar of it.  `BudgetPolicy` is a
-    single value, so a cell that carried a component would make every
-    write a read-modify-write of the other two. -/
-def budgetPolicyCellValue (p : Authority.BudgetPolicy) : ByteArray :=
-  ByteArray.mk (Encodable.encode (T := Authority.BudgetPolicy) p).toArray
-
 /-- The byte form of a consumed-deposit cell. -/
 def depositCellValue (rec : Bridge.DepositRecord) : ByteArray :=
   ByteArray.mk (Bridge.DepositRecord.encode rec).toArray
@@ -104,13 +98,6 @@ def depositCellValue (rec : Bridge.DepositRecord) : ByteArray :=
 /-- The byte form of a pending-withdrawal cell. -/
 def withdrawalCellValue (pw : Bridge.PendingWithdrawal) : ByteArray :=
   ByteArray.mk (Bridge.PendingWithdrawal.encode pw).toArray
-
-/-- The byte form of an epoch-budget cell: the epoch and the balance
-    concatenated, so a proof cannot open one without the other. -/
-def budgetCellValue (b : Authority.ActorBudget) : ByteArray :=
-  ByteArray.mk
-    ((Encodable.encode (T := Nat) b.lastSeenEpoch) ++
-     (Encodable.encode (T := Nat) b.budgetBalance)).toArray
 
 /-! ## Reader reductions
 
@@ -146,10 +133,9 @@ theorem getCellValue_localPolicy (es : ExtendedState) (a : ActorId) :
 theorem getCellValue_bridgeNextWdId (es : ExtendedState) :
     getCellValue es .bridgeNextWdId = natCellValue es.bridge.nextWdId := rfl
 
-/-- An epoch-budget cell reads the epoch/balance pair. -/
-theorem getCellValue_epochBudget' (es : ExtendedState) (a : ActorId) :
-    getCellValue es (.epochBudget a) =
-      budgetCellValue (es.epochBudgets[a]?.getD Authority.ActorBudget.empty) := rfl
+/-- A budget cell reads the uint head over the balance. -/
+theorem getCellValue_budget (es : ExtendedState) (a : ActorId) :
+    getCellValue es (.budget a) = natCellValue (es.budgets.balance a) := rfl
 
 /-- The consumed-deposit cell's `contains` guard is redundant: a key
     the map does not hold reads `none` through `getElem?` anyway.
@@ -164,14 +150,9 @@ theorem getCellValue_bridgeConsumed (es : ExtendedState) (d : DepositId) :
   rw [Std.TreeMap.contains_eq_isSome_getElem?]
   cases h : es.bridge.consumed[d]? <;> simp [depositCellValue]
 
-/-- The budget-policy cell reads the whole policy value.
-
-    One cell, so the reduction is a projection rather than a
-    scrutinee-exposing match: nothing downstream has to reason about
-    which components of a `bounded` triple survive a write to a
-    sibling, because there are no siblings. -/
-theorem getCellValue_budgetPolicy' (es : ExtendedState) :
-    getCellValue es .budgetPolicy = budgetPolicyCellValue es.budgetPolicy := rfl
+/-- The action-cost cell reads the uint head over the cost. -/
+theorem getCellValue_actionCost (es : ExtendedState) :
+    getCellValue es .actionCost = natCellValue es.actionCost := rfl
 
 /-- A pending-withdrawal cell reads the encoded payload, or the
     absent marker. -/
@@ -294,10 +275,7 @@ theorem getCellValue_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : Byt
       have hne : a' ≠ a := fun he => h (by rw [he])
       simp only [setCell]
       split
-      · split
-        · rw [getCellValue_epochBudget', getCellValue_epochBudget',
-            LegalKernel.RBMap.find?_insert_other _ a' a _ hne]
-        · rfl
+      · rw [getCellValue_budget, getCellValue_budget, BudgetState.balance_insert, if_neg hne]
       · rfl
   · -- Different kind: after both tags are concrete the write is a
     -- record update of one component and the read a projection of a
@@ -320,7 +298,7 @@ encoder's bounded range.  The bounds are the same
 carries; they are taken as hypotheses here rather than assumed.
 
 Eight kinds, because eight are all an action ever writes: the bridge
-scalars and the budget policy are genesis parameters, mutated by no
+scalars and the action cost are genesis parameters, mutated by no
 `Action` constructor. -/
 
 /-- A balance write reads back. -/
@@ -386,8 +364,7 @@ theorem getCellValue_setCell_localPolicy_absent (es : ExtendedState) (a : ActorI
 /-- A consumed-deposit write reads back. -/
 theorem getCellValue_setCell_bridgeConsumed (es : ExtendedState) (d : DepositId)
     (rec : Bridge.DepositRecord)
-    (h : rec.resource.toNat < 256 ^ 8 ∧ rec.userAmount < 256 ^ 32 ∧
-         rec.poolAmount < 256 ^ 32 ∧ rec.budgetGrant < 256 ^ 8) :
+    (h : rec.resource.toNat < 256 ^ 8 ∧ rec.amount < 256 ^ 32) :
     getCellValue (setCell es (.bridgeConsumed d) (depositCellValue rec)) (.bridgeConsumed d)
       = depositCellValue rec := by
   have hne : ¬ (depositCellValue rec).size = 0 := by
@@ -427,33 +404,18 @@ theorem getCellValue_setCell_bridgeNextWdId (es : ExtendedState) (n : Nat)
     simpa [natCellValue] using Encoding.nat_roundtrip_empty n h
   simp only [setCell, hd, getCellValue_bridgeNextWdId]
 
-/-- An epoch-budget write reads back.  Both components travel in one
-    value, so the decoder reads the epoch and then the balance out of
-    the residual stream — which is why this needs the
-    residual-carrying round-trip rather than the empty-residual
-    one. -/
-theorem getCellValue_setCell_epochBudget (es : ExtendedState) (a : ActorId)
-    (b : Authority.ActorBudget)
-    (h_epoch : b.lastSeenEpoch < 256 ^ 8) (h_bal : b.budgetBalance < 256 ^ 8) :
-    getCellValue (setCell es (.epochBudget a) (budgetCellValue b)) (.epochBudget a)
-      = budgetCellValue b := by
-  -- Stated on the UNFOLDED stream: `budgetCellValue` is in the
-  -- `simp only` set below, so a hypothesis phrased over the folded
-  -- form would stop matching the moment the goal unfolds.
-  have hd₁ : Encodable.decode (T := Nat)
-      (Encodable.encode (T := Nat) b.lastSeenEpoch ++
-        Encodable.encode (T := Nat) b.budgetBalance)
-      = .ok (b.lastSeenEpoch, Encodable.encode (T := Nat) b.budgetBalance) :=
-    Encoding.nat_roundtrip b.lastSeenEpoch
-      (Encodable.encode (T := Nat) b.budgetBalance) h_epoch
-  have hd₂ : Encodable.decode (T := Nat) (Encodable.encode (T := Nat) b.budgetBalance)
-      = .ok (b.budgetBalance, []) := Encoding.nat_roundtrip_empty b.budgetBalance h_bal
-  simp only [setCell, hd₁, hd₂, getCellValue_epochBudget',
-    LegalKernel.RBMap.find?_insert_self, Option.getD_some, budgetCellValue]
+/-- A budget write reads back. -/
+theorem getCellValue_setCell_budget (es : ExtendedState) (a : ActorId) (n : Nat)
+    (h : n < 256 ^ 8) :
+    getCellValue (setCell es (.budget a) (natCellValue n)) (.budget a) = natCellValue n := by
+  have hd : Encodable.decode (T := Nat) (natCellValue n).data.toList = .ok (n, []) := by
+    simpa [natCellValue] using Encoding.nat_roundtrip_empty n h
+  simp only [setCell, hd, getCellValue_budget, BudgetState.balance,
+    LegalKernel.RBMap.find?_insert_self, Option.getD_some]
 
 /-! ## Read-back at the genesis cells
 
-No `Action` writes the bridge scalars or the budget policy — they are
+No `Action` writes the bridge scalars or the action cost — they are
 deployment parameters.  The step VM still has to be able to write
 them, and for one reason: `stepCellWrites` sets each cell it names to
 the value the advance gives it, and the generic round-trip law below
@@ -502,37 +464,12 @@ theorem getCellValue_setCell_bridgeAmmDisabled (es : ExtendedState) (b : Bool) :
   -- itself the reason the lossy write is safe HERE and nowhere else.
   cases b <;> rfl
 
-/-- The budget policy reads back.  One cell, so this is a plain
-    round-trip through the `BudgetPolicy` encoder rather than a
-    rebuild of a triple.
-
-    The `1 ≤ actionCost` hypothesis is the decoder's, not this
-    theorem's: `BudgetPolicy.decode` ends in `mkBounded`, which clamps
-    the per-action cost to at least one.  That clamp is the anti-spam
-    invariant — a zero-cost policy would make the budget gate
-    vacuous — so a policy with `actionCost = 0` is one the deployment
-    cannot hold, and the hypothesis records that rather than working
-    around it. -/
-theorem getCellValue_setCell_budgetPolicy (es : ExtendedState)
-    (freeTier actionCost currentEpoch epochLength : Nat)
-    (h_ft : freeTier < 256 ^ 8) (h_ac : actionCost < 256 ^ 8)
-    (h_ce : currentEpoch < 256 ^ 8) (h_el : epochLength < 256 ^ 8) (h_pos : 1 ≤ actionCost) :
-    getCellValue
-        (setCell es .budgetPolicy
-          (budgetPolicyCellValue (.bounded freeTier actionCost currentEpoch epochLength)))
-        .budgetPolicy
-      = budgetPolicyCellValue (.bounded freeTier actionCost currentEpoch epochLength) := by
-  -- Stated on the UNFOLDED stream: `budgetPolicyCellValue` is in the
-  -- `simp only` set below, so a hypothesis phrased over the folded
-  -- form stops matching the moment the goal unfolds.
-  have hd : Encodable.decode (T := Authority.BudgetPolicy)
-      (Encodable.encode (T := Authority.BudgetPolicy)
-        (Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength))
-      = .ok (Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength, []) := by
-    simpa using
-      Encoding.budgetPolicy_bounded_roundtrip freeTier actionCost currentEpoch epochLength []
-        h_ft h_ac h_ce h_el h_pos
-  simp only [setCell, budgetPolicyCellValue, hd, getCellValue_budgetPolicy']
+/-- The action cost reads back. -/
+theorem getCellValue_setCell_actionCost (es : ExtendedState) (n : Nat) (h : n < 256 ^ 8) :
+    getCellValue (setCell es .actionCost (natCellValue n)) .actionCost = natCellValue n := by
+  have hd : Encodable.decode (T := Nat) (natCellValue n).data.toList = .ok (n, []) := by
+    simpa [natCellValue] using Encoding.nat_roundtrip_empty n h
+  simp only [setCell, hd, getCellValue_actionCost]
 
 end FaultProof
 end LegalKernel

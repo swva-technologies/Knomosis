@@ -48,7 +48,7 @@ def testDeploymentId : ByteArray := ByteArray.mk #[0xCA, 0xFE, 0xBA, 0xBE]
 def policy : AuthorityPolicy := AuthorityPolicy.unrestricted
 
 /-- Genesis: bridge actor (id 0) + user (id 10) registered; user
-    holds 100 of resource 1; budget admits 100 actions/epoch. -/
+    holds 100 of resource 1; its budget pays for 100 actions. -/
 def es0 : ExtendedState :=
   let base0 : State := setBalance emptyState 1 10 100
   let registry := (KeyRegistry.empty.register 0 (mockPubKey 0)).register 10 (mockPubKey 10)
@@ -57,8 +57,7 @@ def es0 : ExtendedState :=
   , registry      := registry
   , bridge        := BridgeState.empty
   , localPolicies := LocalPolicies.empty
-  , epochBudgets  := EpochBudgetState.empty
-  , budgetPolicy  := .bounded 100 1 1 0 }
+  , budgets       := BudgetState.empty.credit 10 100 }
 
 /-- A `RuntimeState` over `es0`. -/
 def mkRuntimeState (path : System.FilePath) : RuntimeState :=
@@ -212,9 +211,9 @@ def stateAgreementApiStable : TestCase := {
   body := do
     let _proof : ∀ (verify : PublicKey → ByteArray → Signature → Bool)
         (d : ByteArray) (P : AuthorityPolicy) (state : CommittedState)
-        (prevHash : ContentHash) (e : LogEntry) (idx : Nat) (pricing : BudgetPricing),
-        (extractEventsStepWith verify d P state prevHash e idx pricing).map Prod.fst =
-        replayStepWith verify d P state prevHash e idx pricing :=
+        (prevHash : ContentHash) (e : LogEntry) (idx : Nat),
+        (extractEventsStepWith verify d P state prevHash e idx).map Prod.fst =
+        replayStepWith verify d P state prevHash e idx :=
       @extractEventsStepWith_state_eq_replayStepWith
     pure ()
 }

@@ -4,8 +4,7 @@ pragma solidity ^0.8.36;
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 
 /// @title MockBold
-/// @notice A standard-ERC-20 BOLD mock for the GP.5.4 `depositBoldWithFee`
-///         test suites.
+/// @notice A standard ERC-20 BOLD mock.
 ///
 /// @dev    `KnomosisBridge.BOLD_TOKEN_ADDRESS` is a compile-time constant,
 ///         so the constructor's `symbol()` cross-check and the deposit
@@ -90,7 +89,7 @@ contract MockBold is IERC20Metadata {
 /// @notice A BOLD-symbol'd mock that skims a 1-wei fee on every
 ///         `transferFrom` (only `value - 1` actually arrives).  Passes the
 ///         constructor symbol check but trips the deposit path's
-///         balance-delta check (`BoldTransferAmountMismatch`), proving the
+///         balance-delta check (`TransferAmountMismatch`), proving the
 ///         bridge rejects a hypothetical fee-on-transfer BOLD upgrade.
 contract FeeOnTransferBold is MockBold {
     function transferFrom(address from, address to, uint256 value)
@@ -142,7 +141,7 @@ contract RevertingSymbolBold is MockBold {
 
 /// @title ReentrantBold
 /// @notice A BOLD mock whose `transferFrom` attempts to re-enter the
-///         bridge's `depositBoldWithFee` mid-flight, testing that the
+///         bridge's `depositERC20` mid-flight, testing that the
 ///         bridge's `nonReentrant` modifier rejects the inner call.  The
 ///         outer deposit's balance-delta check expects the inner call to
 ///         fail closed (so the outer transferFrom STILL moves `value`
@@ -158,7 +157,7 @@ contract ReentrantBold is MockBold {
     /// @notice Set to `true` the moment the malicious `transferFrom`
     ///         runs (regardless of whether the reentry call reverted).
     bool public didReenter;
-    /// @notice Set to `true` iff the inner `depositBoldWithFee` call
+    /// @notice Set to `true` iff the inner `depositERC20` call
     ///         reverted — i.e. the `nonReentrant` guard fired.
     bool public reentryWasBlocked;
 
@@ -190,10 +189,12 @@ contract ReentrantBold is MockBold {
         emit Transfer(from, to, value);
 
         // Attempt reentry into the bridge's `nonReentrant`
-        // `depositBoldWithFee`.  The reentrancy guard MUST reject this.
+        // `depositERC20`.  The reentrancy guard MUST reject this.
         didReenter = true;
         (bool ok,) = targetBridge.call(
-            abi.encodeWithSignature("depositBoldWithFee(uint256,uint16)", uint256(1), uint16(0))
+            abi.encodeWithSignature(
+                "depositERC20(uint64,address,uint256)", uint64(1), address(this), uint256(1)
+            )
         );
         reentryWasBlocked = !ok;
         return true;

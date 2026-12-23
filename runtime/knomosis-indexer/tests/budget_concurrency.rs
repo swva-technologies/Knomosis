@@ -5,34 +5,21 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! GP.6.4 Stage H: concurrency tests for the budget view.
+//! Concurrency tests for the budget view: readers racing an
+//! `apply_batch` see the budget before or after the batch, never torn,
+//! and concurrent writers serialise on the connection mutex.
 #![allow(clippy::explicit_auto_deref)]
-// Reason: `&*storage` where `storage: Arc<SqliteStorage>` is
-// REQUIRED because `BudgetReadView::new` / `BalanceView::new` /
-// `Indexer::open` take a GENERIC `S: Storage` parameter — Rust
-// can't auto-deref `&Arc<SqliteStorage>` to `&SqliteStorage`
-// when inferring `S` (the inference would pick `S = Arc<...>`
-// which doesn't impl Storage).  Clippy's suggestion to drop the
-// `*` produces a compile error here; suppress the lint.
-//!
-//! Verifies that:
-//!   * Multiple read-only `BudgetReadView` readers can safely
-//!     query the database concurrently.
-//!   * Reader queries are serialised with respect to a concurrent
-//!     `apply_batch` write — readers see EITHER pre-commit OR
-//!     post-commit state, NEVER torn intermediate state.
-//!   * The connection-mutex serialisation in
-//!     `SqliteCombinedTransaction` prevents writers from
-//!     interleaving (Rust-level only — SQLite separately
-//!     serialises via BEGIN IMMEDIATE).
+// `&*storage` on an `Arc<SqliteStorage>` is required: the views take a
+// generic `S: Storage`, which `Arc<_>` does not implement, so clippy's
+// suggestion to drop the `*` does not compile.
 
 use knomosis_amount::Amount;
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use knomosis_indexer::budget_view::BudgetReadView;
-use knomosis_indexer::event::{Event, RESOURCE_ID_ETH};
+use knomosis_indexer::budget_view::{budget_key, read_budget};
+use knomosis_indexer::event::Event;
 use knomosis_indexer::indexer::Indexer;
 use knomosis_storage::sqlite::SqliteStorage;
 
@@ -48,11 +35,10 @@ fn many_readers_same_value() {
         ix.apply_batch(
             1,
             &[Event::ActionBudgetTopUp {
+                recipient: 42,
                 signer: 42,
-                gas_resource: RESOURCE_ID_ETH,
-                gas_amount: Amount::from_u64(10),
-                budget_increment: 100,
-                pool_actor: 1,
+                units: 100,
+                amount: Amount::from_u64(10),
             }],
         )
         .unwrap();
@@ -61,10 +47,7 @@ fn many_readers_same_value() {
     let mut handles = Vec::new();
     for _ in 0..10 {
         let s = Arc::clone(&storage);
-        handles.push(thread::spawn(move || {
-            let view = BudgetReadView::new(&s);
-            view.get_actor_budget(42).unwrap()
-        }));
+        handles.push(thread::spawn(move || read_budget(&*s, 42).unwrap()));
     }
     for h in handles {
         assert_eq!(h.join().unwrap(), Amount::from_u64(100));
@@ -73,8 +56,7 @@ fn many_readers_same_value() {
 
 /// A writer thread applies a sequence of batches; a reader thread
 /// repeatedly reads the actor's budget.  Every read returns a
-/// monotonically non-decreasing value (writes only credit, never
-/// debit, so the cumulative budget can never go down).
+/// monotonically non-decreasing value, since these batches only credit.
 ///
 /// **Atomicity invariant**: a read either sees the value BEFORE
 /// some batch or AFTER it — never half-applied.  Since each batch
@@ -91,11 +73,10 @@ fn reader_sees_monotone_atomic_updates() {
             ix.apply_batch(
                 i,
                 &[Event::ActionBudgetTopUp {
+                    recipient: 42,
                     signer: 42,
-                    gas_resource: RESOURCE_ID_ETH,
-                    gas_amount: Amount::from_u64(1),
-                    budget_increment: 100,
-                    pool_actor: 1,
+                    units: 100,
+                    amount: Amount::from_u64(1),
                 }],
             )
             .unwrap();
@@ -106,10 +87,9 @@ fn reader_sees_monotone_atomic_updates() {
     // Reader thread.
     let reader_storage = Arc::clone(&storage);
     let reader = thread::spawn(move || {
-        let view = BudgetReadView::new(&*reader_storage);
         let mut observed: Vec<Amount> = Vec::new();
         for _ in 0..200 {
-            let v = view.get_actor_budget(42).unwrap();
+            let v = read_budget(&*reader_storage, 42).unwrap();
             observed.push(v);
             thread::sleep(Duration::from_micros(200));
         }
@@ -135,7 +115,7 @@ fn reader_sees_monotone_atomic_updates() {
     assert_eq!(*observed.last().unwrap(), Amount::from_u64(500));
 }
 
-/// Two writer threads attempting to start combined transactions
+/// Two writer threads attempting to start transactions
 /// concurrently.  The Rust connection-mutex serialises them so
 /// at most one BEGIN IMMEDIATE is active at any time; both
 /// writes succeed (different actors).  Total operations finish
@@ -169,11 +149,10 @@ fn concurrent_writers_serialise_via_mutex() {
                 let _ = ix.apply_batch(
                     seq,
                     &[Event::ActionBudgetTopUp {
+                        recipient: tid,
                         signer: tid,
-                        gas_resource: RESOURCE_ID_ETH,
-                        gas_amount: Amount::from_u64(1),
-                        budget_increment: 10,
-                        pool_actor: 1,
+                        units: 10,
+                        amount: Amount::from_u64(1),
                     }],
                 );
             }
@@ -184,9 +163,8 @@ fn concurrent_writers_serialise_via_mutex() {
     }
     // Verify that all 4 threads' writes are visible.  Each
     // thread credits 5 × 10 = 50 to its own actor.
-    let view = BudgetReadView::new(&*storage);
     for tid in 0..4u64 {
-        let v = view.get_actor_budget(tid).unwrap();
+        let v = read_budget(&*storage, tid).unwrap();
         // The exact value depends on which thread won the stale-
         // seq race; some apply_batch calls may have returned
         // StaleEvent due to the cursor advancing past their seq.
@@ -211,7 +189,7 @@ fn concurrent_writers_serialise_via_mutex() {
 ///
 /// **Deterministic synchronisation (no timing races).**  A
 /// rendezvous channel guarantees the writer has ALREADY acquired
-/// the connection mutex (via `begin_combined_tx`'s BEGIN
+/// the connection mutex (via `transaction`'s BEGIN
 /// IMMEDIATE) before the reader attempts its read.  Thus the
 /// reader provably contends for a held lock — the test does not
 /// rely on a head-start sleep winning a scheduling race.  The
@@ -219,7 +197,7 @@ fn concurrent_writers_serialise_via_mutex() {
 /// wait confirms it genuinely blocked.
 #[test]
 fn reader_blocks_during_writer_transaction() {
-    use knomosis_storage::combined_transaction::CombinedStorage;
+    use knomosis_storage::storage::Storage;
     use std::sync::mpsc;
     const HOLD: Duration = Duration::from_millis(60);
     let storage = Arc::new(SqliteStorage::open_in_memory().unwrap());
@@ -229,8 +207,9 @@ fn reader_blocks_during_writer_transaction() {
     let (lock_held_tx, lock_held_rx) = mpsc::channel::<()>();
     let writer_storage = Arc::clone(&storage);
     let writer = thread::spawn(move || {
-        let mut tx = writer_storage.begin_combined_tx().unwrap();
-        tx.credit_actor_budget(42, Amount::from_u64(100)).unwrap();
+        let mut tx = writer_storage.transaction().unwrap();
+        tx.put(&budget_key(42), &Amount::from_u64(100).to_be_bytes())
+            .unwrap();
         // Signal AFTER the mutex is held + a mutation is staged.
         lock_held_tx.send(()).unwrap();
         // Hold the lock for a deterministic interval before commit.
@@ -241,8 +220,7 @@ fn reader_blocks_during_writer_transaction() {
     lock_held_rx.recv().unwrap();
     // Now read — guaranteed to contend for the held mutex.
     let read_started = std::time::Instant::now();
-    let view = BudgetReadView::new(&*storage);
-    let v = view.get_actor_budget(42).unwrap();
+    let v = read_budget(&*storage, 42).unwrap();
     let elapsed = read_started.elapsed();
     writer.join().unwrap();
     // The reader observed the committed value (post-commit).
@@ -255,56 +233,4 @@ fn reader_blocks_during_writer_transaction() {
         elapsed >= HOLD / 2,
         "reader did not block (elapsed = {elapsed:?}, hold = {HOLD:?})"
     );
-}
-
-/// Read consistency across the two views: a snapshot of the
-/// budget cells taken via BudgetReadView reflects the SAME
-/// commit point as a snapshot of the balance cells.  Verifies
-/// that the combined-transaction discipline produces a globally
-/// consistent view.
-#[test]
-fn balance_and_budget_views_consistent_after_commit() {
-    use knomosis_indexer::balance::BalanceView;
-    let storage = Arc::new(SqliteStorage::open_in_memory().unwrap());
-    let mut ix = Indexer::open(&*storage).unwrap();
-    // Apply 10 batches.
-    for i in 1u64..=10 {
-        ix.apply_batch(
-            i,
-            &[
-                Event::BalanceChanged {
-                    resource: RESOURCE_ID_ETH,
-                    actor: 1,
-                    old_value: Amount::from((i - 1) * 100),
-                    new_value: Amount::from(i * 100),
-                },
-                Event::DepositWithFeeCredited {
-                    resource: RESOURCE_ID_ETH,
-                    recipient: 1,
-                    pool_actor: 99,
-                    user_amount: Amount::from_u64(100),
-                    pool_amount: Amount::from_u64(10),
-                    budget_grant: 5,
-                    deposit_id: i,
-                },
-            ],
-        )
-        .unwrap();
-    }
-    // Take two READ views.  Both should reflect the same commit
-    // state (post-batch-10).
-    let balance_view = BalanceView::new(&*storage);
-    let budget_view = BudgetReadView::new(&*storage);
-    // Balance: 10 batches × 100 = 1000.
-    assert_eq!(
-        balance_view.get(1, RESOURCE_ID_ETH).unwrap(),
-        Amount::from_u64(1000)
-    );
-    // Budget (lifetime grants): 10 batches × 5 = 50.
-    assert_eq!(
-        budget_view.get_actor_budget(1).unwrap(),
-        Amount::from_u64(50)
-    );
-    // Pool ETH: 10 batches × 10 = 100.
-    assert_eq!(budget_view.get_pool_eth(99).unwrap(), Amount::from_u64(100));
 }

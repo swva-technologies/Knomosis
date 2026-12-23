@@ -62,7 +62,7 @@ pub enum Route {
         /// The resource id from the path.
         resource: u64,
     },
-    /// `GET /v1/actors/{actor}/budget` — the actor's epoch budget view.
+    /// `GET /v1/actors/{actor}/budget` — the actor's action budget.
     ActorBudget {
         /// The actor id from the path.
         actor: u64,
@@ -82,9 +82,8 @@ pub enum Route {
     Pool {
         /// The gas-pool actor id from the path.
         pool: u64,
-        /// The selected resource (`0` = ETH, `1` = BOLD); the dispatcher
-        /// maps it to `get_pool_eth` / `get_pool_bold` and rejects any
-        /// other value as a `400`.
+        /// The selected resource (`0` = ETH, `1` = BOLD); the pool view
+        /// rejects any other value as a `400`.
         resource: u64,
     },
     /// `GET /v1/events?since={cursor}&limit={n}&type={t}...` — a

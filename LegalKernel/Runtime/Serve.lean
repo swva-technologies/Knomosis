@@ -211,8 +211,7 @@ def openWriter (cfg : RuntimeConfig) (genesis : ExtendedState) (logPath : System
       let rs : RuntimeState :=
         { cs with
           policy := cfg.policy, prevHash := history.prevHashAt entries.size
-          logIndex := entries.size, logPath, deploymentId := cfg.deploymentId
-          pricing := cfg.pricing }
+          logIndex := entries.size, logPath, deploymentId := cfg.deploymentId }
       return .ok { cfg, history, source := .writer rs (.pure (.ok ())) lock }
 
 /-- Serve questions about the log another process writes at `logPath`. -/

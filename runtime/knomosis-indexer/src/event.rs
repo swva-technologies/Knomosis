@@ -33,24 +33,22 @@
 //! | 13  | RETIRED | a permanent hole; never reuse |
 //! | 14  | RETIRED | a permanent hole; never reuse |
 //! | 15  | RETIRED | a permanent hole; never reuse |
-//! | 16  | `DepositWithFeeCredited`       | `r, recipient, pool_actor, user_amt, pool_amt, budget_grant, did` |
-//! | 17  | `ActionBudgetTopUp`            | `signer, gas_resource, gas_amount, budget_increment, pool_actor`  |
+//! | 16  | `DepositWithFeeCredited`       | `recipient, user_amount, pool_amount, units, deposit_id`          |
+//! | 17  | `ActionBudgetTopUp`            | `recipient, signer, units, amount`                                |
 //! | 18  | `GasPoolClaim`                 | `resource, sequencer, amount`                                     |
-//! | 19  | `DelegatedActionBudgetTopUp`   | `recipient, signer, gas_resource, gas_amount, budget_inc, pool`   |
+//! | 19  | RETIRED | a permanent hole; never reuse |
 //! | 20  | `BudgetConsumed`               | `actor, amount`                                                   |
 //! | 21  | RETIRED (`ammSwapExecuted`)    | the excised L1-AMM mirror's event — a permanent hole; never reuse |
 //! | 22  | `AmmReservesReclaimed`         | `resource, amount, reserve_actor, pool_actor`                     |
 //! | 23  | `ReserveSwapExecuted`          | `from_resource, to_resource, user, amount_in, amount_out, ra`     |
 //! | 24  | `ReserveSeeded`                | `resource, amount, reserve_actor, deposit_id`                     |
 //!
-//! Tags 16..=20 are the Workstream-GP "gas pool" family (per
-//! `LegalKernel/Events/Types.lean::Event.tag` 16..=20).  Tags
-//! 16..=19 enable per-actor budget views; tag 20 (added in GP.6.4)
-//! enables per-epoch consumption tracking, completing the
-//! "N actions remaining this epoch" semantics.  The decoder refuses
-//! a retired tag like a never-assigned one.  Tags 23/24 (Workstream
-//! SB) are the USER-swap execution event (with a user party and
-//! kernel-derived amounts) and the deposit-seed attribution event.
+//! Tags 16, 17, 18 and 20 are the gas-pool family: 16 and 17 credit an
+//! actor's action budget, 20 debits it, so together they carry the
+//! budget exactly.  The decoder refuses a retired tag like a
+//! never-assigned one.  Tags 23/24 (Workstream SB) are the USER-swap
+//! execution event (with a user party and kernel-derived amounts) and
+//! the deposit-seed attribution event.
 //!
 //! ## Field types (mirrored from Lean)
 //!
@@ -62,7 +60,7 @@
 //!     → [`Amount`] = [`knomosis_amount::Amount`], a 256-bit
 //!     unsigned integer.  The width is the kernel's own ceiling, not
 //!     a margin: see that crate's docs.
-//!   * `Authority.Nonce` → [`Nonce`] = `u128`.
+//!   * `Authority.Nonce` → [`Nonce`] = `u64`.
 //!   * `Authority.PublicKey` (ByteArray) → `Vec<u8>`.
 //!   * `Bridge.WithdrawalId` (UInt64) → [`WithdrawalId`] = `u64`.
 //!   * `Bridge.DepositId` (UInt64) → [`DepositId`] = `u64`.
@@ -83,8 +81,8 @@ pub type ResourceId = u64;
 /// balance could exceed the representation by ordinary accumulation.
 pub type Amount = knomosis_amount::Amount;
 
-/// 128-bit Nonce mirroring `Authority.Nonce`.
-pub type Nonce = u128;
+/// 64-bit Nonce mirroring `Authority.Nonce` at its 8-byte wire head.
+pub type Nonce = u64;
 
 /// 64-bit WithdrawalId mirroring `Bridge.WithdrawalId`.
 pub type WithdrawalId = u64;
@@ -95,25 +93,12 @@ pub type DepositId = u64;
 /// 20-byte big-endian Ethereum address mirroring `Bridge.EthAddress`.
 pub type EthAddress = [u8; 20];
 
-/// 128-bit budget unit mirroring Lean's per-actor `ActorBudget`
-/// scalar (a `Nat` in Lean, bounded `< 2^64` by the canonical
-/// `fieldsBounded` predicate but stored as `u128` in Rust for
-/// arithmetic uniformity with [`Amount`]).
-pub type BudgetUnits = u128;
+/// Units of action budget, at their 8-byte wire head.
+pub type BudgetUnits = u64;
 
-/// Canonical L1 resource id for native ETH.  Mirrors
-/// `solidity/src/contracts/KnomosisBridge.sol::RESOURCE_ID_ETH`
-/// (implicit `0`) and `runtime/knomosis-l1-ingest`'s
-/// `RESOURCE_ID_ETH = 0`.  Fed into the indexer's GP.6.4
-/// per-resource pool-balance view to split ETH from BOLD in the
-/// gas-pool drain accounting.
+/// Native ETH's resource id: the one resource fees and budget top-ups
+/// are paid in.  Mirrors `KnomosisBridge.sol::RESOURCE_ID_ETH`.
 pub const RESOURCE_ID_ETH: ResourceId = 0;
-
-/// Canonical L1 resource id for BOLD.  Mirrors
-/// `solidity/src/contracts/KnomosisBridge.sol::RESOURCE_ID_BOLD = 1`.
-/// Fed into the indexer's GP.6.4 per-resource pool-balance view to
-/// split BOLD from ETH in the gas-pool drain accounting.
-pub const RESOURCE_ID_BOLD: ResourceId = 1;
 
 /// Rust mirror of Lean's `LegalKernel.Events.Event` inductive.
 ///
@@ -212,44 +197,31 @@ pub enum Event {
         /// Actor revoking the policy.
         actor: ActorId,
     },
-    /// A deposit with fee was credited (Workstream GP §15E v1.0).
-    /// Carries the resource credited, the recipient's actor id,
-    /// the gas-pool actor's id, the user-leg amount credited to
-    /// `recipient`, the pool-leg amount credited to `pool_actor`,
-    /// the recipient's budget grant (in budget units), and the L1
-    /// deposit-receipt id.  Tag 16.
+    /// An ETH deposit was credited together with the action budget its
+    /// fee bought.  Tag 16.
     DepositWithFeeCredited {
-        /// Resource being credited.
-        resource: ResourceId,
-        /// Recipient actor on L2 (receives `user_amount`).
+        /// L2 recipient of `user_amount` and of the budget.
         recipient: ActorId,
-        /// Gas-pool actor (receives `pool_amount`).
-        pool_actor: ActorId,
-        /// Amount credited to `recipient`.
+        /// ETH credited to `recipient`.
         user_amount: Amount,
-        /// Amount credited to `pool_actor`.
+        /// ETH the gas pool kept of the fee.
         pool_amount: Amount,
-        /// Budget units granted to `recipient`.
-        budget_grant: BudgetUnits,
+        /// Budget units credited to `recipient`.
+        units: BudgetUnits,
         /// L1 deposit-receipt id (matches the consumed deposit).
         deposit_id: DepositId,
     },
-    /// An L2 actor topped up their own action budget
-    /// (Workstream GP §15E v1.0).  Carries the signer (whose
-    /// budget is incremented), the gas resource debited, the gas
-    /// amount, the budget increment, and the pool actor receiving
-    /// the gas.  Tag 17.
+    /// `signer` paid `amount` of ETH to the gas pool for `units` of
+    /// `recipient`'s action budget.  Tag 17.
     ActionBudgetTopUp {
-        /// Signer actor whose budget was incremented.
+        /// Actor whose budget was credited.
+        recipient: ActorId,
+        /// Actor who paid; `recipient` itself, or someone it allowed.
         signer: ActorId,
-        /// Resource debited from `signer` (the gas resource).
-        gas_resource: ResourceId,
-        /// Gas amount paid to the pool.
-        gas_amount: Amount,
-        /// Budget units credited to `signer`.
-        budget_increment: BudgetUnits,
-        /// Gas-pool actor (receives `gas_amount`).
-        pool_actor: ActorId,
+        /// Budget units credited to `recipient`.
+        units: BudgetUnits,
+        /// ETH paid to the gas pool.
+        amount: Amount,
     },
     /// The gas pool was drained by `amount` units of `resource`
     /// to `sequencer` (Workstream GP §15E v1.0).  Reserved for
@@ -263,45 +235,13 @@ pub enum Event {
         /// Amount drained.
         amount: Amount,
     },
-    /// A delegate topped up *another* actor's action budget
-    /// (Workstream GP / GP.3.4 `topUpActionBudgetFor`).  Carries
-    /// the `recipient` (whose budget is incremented), the
-    /// `signer` (delegate/payer), the gas resource debited from
-    /// the signer, the gas amount, the budget increment credited
-    /// to the recipient, and the pool actor receiving the gas.
-    /// Distinct from `ActionBudgetTopUp` because the budget
-    /// target (`recipient`) differs from the payer (`signer`);
-    /// indexers maintaining a per-actor budget view must credit
-    /// the recipient, not the signer.  Tag 19.
-    DelegatedActionBudgetTopUp {
-        /// Recipient whose budget is incremented.
-        recipient: ActorId,
-        /// Delegate/payer actor whose balance is debited.
-        signer: ActorId,
-        /// Resource debited from `signer`.
-        gas_resource: ResourceId,
-        /// Gas amount paid to the pool.
-        gas_amount: Amount,
-        /// Budget units credited to `recipient`.
-        budget_increment: BudgetUnits,
-        /// Gas-pool actor (receives `gas_amount`).
-        pool_actor: ActorId,
-    },
-    /// An actor's per-epoch action budget was consumed by
-    /// `amount` units (Workstream GP / GP.6.4).  Emitted by the
-    /// Lean kernel's `extractEvents` on every successful
-    /// admission whose signer is NOT exempt from consumption
-    /// (i.e., signer ≠ bridgeActor) and whose
-    /// `BudgetPolicy.bounded.actionCost > 0`.  Indexers consume
-    /// this event to compute "current-epoch budget remaining" =
-    /// `freeTier + grants_this_epoch − consumed_this_epoch`.
+    /// An actor was charged for an action it signed.  The kernel emits
+    /// it on every admission whose signer is not the bridge actor.
     /// Tag 20.
     BudgetConsumed {
         /// Actor whose budget was debited.
         actor: ActorId,
-        /// Number of budget units consumed (exactly
-        /// `BudgetPolicy.bounded.actionCost` for non-bridge
-        /// signers).
+        /// Units charged: the action cost.
         amount: BudgetUnits,
     },
     /// The disabled AMM's frozen L2 reserve balance was swept into
@@ -374,7 +314,6 @@ impl Event {
             Self::DepositWithFeeCredited { .. } => 16,
             Self::ActionBudgetTopUp { .. } => 17,
             Self::GasPoolClaim { .. } => 18,
-            Self::DelegatedActionBudgetTopUp { .. } => 19,
             Self::BudgetConsumed { .. } => 20,
             Self::AmmReservesReclaimed { .. } => 22,
             Self::ReserveSwapExecuted { .. } => 23,
@@ -387,12 +326,8 @@ impl Event {
     /// `None` for events that don't affect a specific actor
     /// (`TimeRecorded`).
     ///
-    /// For the GP family (tags 16..=19), `actor` returns the
-    /// "primary affected" actor as per the Lean projection:
-    /// `recipient` for `DepositWithFeeCredited`,
-    /// `signer` for `ActionBudgetTopUp`,
-    /// `sequencer` for `GasPoolClaim`,
-    /// `recipient` for `DelegatedActionBudgetTopUp`.
+    /// A budget top-up projects its `recipient`, the actor whose budget
+    /// it credits, not the `signer` who paid.
     #[must_use]
     pub const fn actor(&self) -> Option<ActorId> {
         match self {
@@ -408,14 +343,13 @@ impl Event {
             | Self::LocalPolicyRevoked { actor }
             | Self::BudgetConsumed { actor, .. } => Some(*actor),
             // Tags 8 (RewardIssued), 10 (DepositCredited),
-            // 16 (DepositWithFeeCredited), 19 (DelegatedActionBudgetTopUp):
+            // 16 (DepositWithFeeCredited), 17 (ActionBudgetTopUp):
             // all project `recipient` to the primary actor.
             Self::RewardIssued { recipient, .. }
             | Self::DepositCredited { recipient, .. }
             | Self::DepositWithFeeCredited { recipient, .. }
-            | Self::DelegatedActionBudgetTopUp { recipient, .. } => Some(*recipient),
+            | Self::ActionBudgetTopUp { recipient, .. } => Some(*recipient),
             Self::WithdrawalRequested { sender, .. } => Some(*sender),
-            Self::ActionBudgetTopUp { signer, .. } => Some(*signer),
             Self::GasPoolClaim { sequencer, .. } => Some(*sequencer),
             // Tags 22/24 project the reserve actor; tag 23 projects
             // the swapping USER (per Lean's `Event.actor` — indexers
@@ -437,12 +371,12 @@ impl Event {
             | Self::RewardIssued { resource, .. }
             | Self::WithdrawalRequested { resource, .. }
             | Self::DepositCredited { resource, .. }
-            | Self::DepositWithFeeCredited { resource, .. }
             | Self::GasPoolClaim { resource, .. }
             | Self::AmmReservesReclaimed { resource, .. }
             | Self::ReserveSeeded { resource, .. } => Some(*resource),
-            Self::ActionBudgetTopUp { gas_resource, .. }
-            | Self::DelegatedActionBudgetTopUp { gas_resource, .. } => Some(*gas_resource),
+            Self::DepositWithFeeCredited { .. } | Self::ActionBudgetTopUp { .. } => {
+                Some(RESOURCE_ID_ETH)
+            }
             _ => None,
         }
     }
@@ -453,27 +387,11 @@ impl Event {
     pub const fn is_balance_change(&self) -> bool {
         matches!(self, Self::BalanceChanged { .. })
     }
-
-    /// True iff this event belongs to the Workstream-GP gas-pool
-    /// family (tags 16..=20).  Useful for filtering at the
-    /// dispatch layer.  Tag 20 (`BudgetConsumed`) is the GP.6.4
-    /// addition that enables current-epoch budget tracking.
-    #[must_use]
-    pub const fn is_gas_pool_family(&self) -> bool {
-        matches!(
-            self,
-            Self::DepositWithFeeCredited { .. }
-                | Self::ActionBudgetTopUp { .. }
-                | Self::GasPoolClaim { .. }
-                | Self::DelegatedActionBudgetTopUp { .. }
-                | Self::BudgetConsumed { .. }
-        )
-    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Amount, Event, RESOURCE_ID_BOLD, RESOURCE_ID_ETH};
+    use super::{Amount, Event, RESOURCE_ID_ETH};
 
     /// Tag values match the frozen indices in
     /// `LegalKernel/Events/Types.lean::Event.tag`.
@@ -549,15 +467,12 @@ mod tests {
             11
         );
         assert_eq!(Event::LocalPolicyRevoked { actor: 0 }.tag(), 12);
-        // GP family tags 16..=19 (Workstream GP / GP.6.4).
         assert_eq!(
             Event::DepositWithFeeCredited {
-                resource: 0,
                 recipient: 0,
-                pool_actor: 0,
                 user_amount: Amount::from_u64(0),
                 pool_amount: Amount::from_u64(0),
-                budget_grant: 0,
+                units: 0,
                 deposit_id: 0,
             }
             .tag(),
@@ -565,11 +480,10 @@ mod tests {
         );
         assert_eq!(
             Event::ActionBudgetTopUp {
+                recipient: 0,
                 signer: 0,
-                gas_resource: 0,
-                gas_amount: Amount::from_u64(0),
-                budget_increment: 0,
-                pool_actor: 0,
+                units: 0,
+                amount: Amount::from_u64(0),
             }
             .tag(),
             17
@@ -583,19 +497,6 @@ mod tests {
             .tag(),
             18
         );
-        assert_eq!(
-            Event::DelegatedActionBudgetTopUp {
-                recipient: 0,
-                signer: 0,
-                gas_resource: 0,
-                gas_amount: Amount::from_u64(0),
-                budget_increment: 0,
-                pool_actor: 0,
-            }
-            .tag(),
-            19
-        );
-        // GP.6.4: tag 20 (BudgetConsumed).
         assert_eq!(
             Event::BudgetConsumed {
                 actor: 0,
@@ -666,13 +567,6 @@ mod tests {
         assert_eq!(seeded.resource(), Some(1));
     }
 
-    /// Canonical resource-id constants pinned.
-    #[test]
-    fn resource_id_constants() {
-        assert_eq!(RESOURCE_ID_ETH, 0);
-        assert_eq!(RESOURCE_ID_BOLD, 1);
-    }
-
     /// `actor` returns the expected variant.
     #[test]
     fn actor_projection() {
@@ -726,179 +620,40 @@ mod tests {
         assert!(!Event::IdentityRevoked { actor: 0 }.is_balance_change());
     }
 
-    /// GP family `actor()` projections match the Lean
-    /// `Event.actor` convention.
+    /// The gas-pool family's `actor()` and `resource()` projections
+    /// match Lean's: fees and top-ups are ETH, and a top-up projects
+    /// the actor credited, not the one who paid.
     #[test]
-    fn gp_family_actor_projection() {
-        // DepositWithFeeCredited → recipient.
-        assert_eq!(
-            Event::DepositWithFeeCredited {
-                resource: 0,
-                recipient: 42,
-                pool_actor: 1,
-                user_amount: Amount::from_u64(100),
-                pool_amount: Amount::from_u64(10),
-                budget_grant: 50,
-                deposit_id: 7,
-            }
-            .actor(),
-            Some(42)
-        );
-        // ActionBudgetTopUp → signer.
-        assert_eq!(
-            Event::ActionBudgetTopUp {
-                signer: 99,
-                gas_resource: 0,
-                gas_amount: Amount::from_u64(10),
-                budget_increment: 100,
-                pool_actor: 1,
-            }
-            .actor(),
-            Some(99)
-        );
-        // GasPoolClaim → sequencer.
-        assert_eq!(
-            Event::GasPoolClaim {
-                resource: 0,
-                sequencer: 2,
-                amount: Amount::from_u64(1000),
-            }
-            .actor(),
-            Some(2)
-        );
-        // DelegatedActionBudgetTopUp → recipient (not signer).
-        assert_eq!(
-            Event::DelegatedActionBudgetTopUp {
-                recipient: 55,
-                signer: 77,
-                gas_resource: 0,
-                gas_amount: Amount::from_u64(10),
-                budget_increment: 100,
-                pool_actor: 1,
-            }
-            .actor(),
-            Some(55)
-        );
-        // BudgetConsumed → actor.
-        assert_eq!(
-            Event::BudgetConsumed {
-                actor: 99,
-                amount: 1
-            }
-            .actor(),
-            Some(99)
-        );
-    }
-
-    /// GP family `resource()` projections.
-    #[test]
-    fn gp_family_resource_projection() {
-        assert_eq!(
-            Event::DepositWithFeeCredited {
-                resource: 1,
-                recipient: 0,
-                pool_actor: 0,
-                user_amount: Amount::from_u64(0),
-                pool_amount: Amount::from_u64(0),
-                budget_grant: 0,
-                deposit_id: 0,
-            }
-            .resource(),
-            Some(1)
-        );
-        // ActionBudgetTopUp returns gas_resource.
-        assert_eq!(
-            Event::ActionBudgetTopUp {
-                signer: 0,
-                gas_resource: 7,
-                gas_amount: Amount::from_u64(0),
-                budget_increment: 0,
-                pool_actor: 0,
-            }
-            .resource(),
-            Some(7)
-        );
-        assert_eq!(
-            Event::GasPoolClaim {
-                resource: 9,
-                sequencer: 0,
-                amount: Amount::from_u64(0),
-            }
-            .resource(),
-            Some(9)
-        );
-        // DelegatedActionBudgetTopUp returns gas_resource.
-        assert_eq!(
-            Event::DelegatedActionBudgetTopUp {
-                recipient: 0,
-                signer: 0,
-                gas_resource: 3,
-                gas_amount: Amount::from_u64(0),
-                budget_increment: 0,
-                pool_actor: 0,
-            }
-            .resource(),
-            Some(3)
-        );
-    }
-
-    /// `is_gas_pool_family` selects exactly tags 16..=19.
-    #[test]
-    fn is_gas_pool_family_selects_gp_tags() {
-        // Tags 16..=19 are gas-pool family.
-        assert!(Event::DepositWithFeeCredited {
-            resource: 0,
-            recipient: 0,
-            pool_actor: 0,
-            user_amount: Amount::from_u64(0),
-            pool_amount: Amount::from_u64(0),
-            budget_grant: 0,
-            deposit_id: 0,
-        }
-        .is_gas_pool_family());
-        assert!(Event::ActionBudgetTopUp {
-            signer: 0,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(0),
-            budget_increment: 0,
-            pool_actor: 0,
-        }
-        .is_gas_pool_family());
-        assert!(Event::GasPoolClaim {
-            resource: 0,
-            sequencer: 0,
-            amount: Amount::from_u64(0),
-        }
-        .is_gas_pool_family());
-        assert!(Event::DelegatedActionBudgetTopUp {
-            recipient: 0,
-            signer: 0,
-            gas_resource: 0,
-            gas_amount: Amount::from_u64(0),
-            budget_increment: 0,
-            pool_actor: 0,
-        }
-        .is_gas_pool_family());
-        // BudgetConsumed (tag 20) is also gas-pool family (GP.6.4).
-        assert!(Event::BudgetConsumed {
-            actor: 0,
-            amount: 0,
-        }
-        .is_gas_pool_family());
-        // Other tags are NOT gas-pool family.
-        assert!(!Event::BalanceChanged {
-            resource: 0,
-            actor: 0,
-            old_value: Amount::from_u64(0),
-            new_value: Amount::from_u64(0)
-        }
-        .is_gas_pool_family());
-        assert!(!Event::DepositCredited {
-            resource: 0,
-            recipient: 0,
-            amount: Amount::from_u64(0),
-            deposit_id: 0,
-        }
-        .is_gas_pool_family());
+    fn gas_pool_family_projections() {
+        let deposit = Event::DepositWithFeeCredited {
+            recipient: 42,
+            user_amount: Amount::from_u64(100),
+            pool_amount: Amount::from_u64(10),
+            units: 50,
+            deposit_id: 7,
+        };
+        assert_eq!(deposit.actor(), Some(42));
+        assert_eq!(deposit.resource(), Some(RESOURCE_ID_ETH));
+        let top_up = Event::ActionBudgetTopUp {
+            recipient: 55,
+            signer: 77,
+            units: 100,
+            amount: Amount::from_u64(10),
+        };
+        assert_eq!(top_up.actor(), Some(55));
+        assert_eq!(top_up.resource(), Some(RESOURCE_ID_ETH));
+        let claim = Event::GasPoolClaim {
+            resource: 9,
+            sequencer: 2,
+            amount: Amount::from_u64(1000),
+        };
+        assert_eq!(claim.actor(), Some(2));
+        assert_eq!(claim.resource(), Some(9));
+        let consumed = Event::BudgetConsumed {
+            actor: 99,
+            amount: 1,
+        };
+        assert_eq!(consumed.actor(), Some(99));
+        assert_eq!(consumed.resource(), None);
     }
 }

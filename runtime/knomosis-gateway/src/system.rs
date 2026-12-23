@@ -103,25 +103,8 @@ struct InfoDto {
     indexer_seq: String,
     #[serde(rename = "indexerSchemaVersion")]
     indexer_schema_version: Option<u32>,
-    #[serde(rename = "budgetPolicy")]
-    budget_policy: BudgetPolicyEcho,
-}
-
-/// The gateway's echoed budget / gas-pool configuration, surfaced in
-/// `/v1/info` so an operator can diff it against the deployment's actual
-/// policy and the indexer's `--epoch-length` (these are operator
-/// obligations the gateway cannot self-verify, §9.2; surfacing them
-/// makes a config drift observable).
-#[derive(Serialize)]
-struct BudgetPolicyEcho {
-    #[serde(rename = "freeTier")]
-    free_tier: String,
     #[serde(rename = "actionCost")]
     action_cost: String,
-    #[serde(rename = "epochLength")]
-    epoch_length: String,
-    #[serde(rename = "gasPoolActor")]
-    gas_pool_actor: Option<String>,
 }
 
 /// `GET /v1/info` — deployment + protocol metadata.
@@ -154,12 +137,7 @@ pub fn info_view(state: &AppState) -> RouteOutcome {
         events_protocol_version: knomosis_event_subscribe::PROTOCOL_VERSION,
         indexer_seq: indexer_seq.to_string(),
         indexer_schema_version,
-        budget_policy: BudgetPolicyEcho {
-            free_tier: state.config.free_tier.to_string(),
-            action_cost: state.config.action_cost.to_string(),
-            epoch_length: state.config.epoch_length.to_string(),
-            gas_pool_actor: state.config.gas_pool_actor.map(|a| a.to_string()),
-        },
+        action_cost: state.config.action_cost.to_string(),
     };
     let body = serde_json::to_string(&dto).unwrap_or_else(|_| "{}".to_string());
     RouteOutcome::json(200, body)
@@ -371,10 +349,7 @@ mod tests {
             listen: "127.0.0.1:0".parse().expect("loopback addr"),
             max_connections: 1,
             indexer_db: None,
-            free_tier: 0,
-            action_cost: 0,
-            epoch_length: 0,
-            gas_pool_actor: None,
+            action_cost: 1,
             deployment_id: String::new(),
             ok_admission_stage: AdmissionStage::Finalized,
             host_addr: None,
@@ -414,10 +389,7 @@ mod tests {
         cfg.deployment_id = "knx-devnet".to_string();
         cfg.l2_chain_id = 8357;
         cfg.ok_admission_stage = AdmissionStage::Sequenced;
-        cfg.free_tier = 1000;
         cfg.action_cost = 5;
-        cfg.epoch_length = 7200;
-        cfg.gas_pool_actor = Some(161);
         let state = AppState::new(cfg).expect("open state");
 
         let o = info_view(&state);
@@ -440,11 +412,7 @@ mod tests {
             v["indexerSchemaVersion"],
             knomosis_storage::migration::target_schema_version()
         );
-        // The budget/pool config echo (drift observability).
-        assert_eq!(v["budgetPolicy"]["freeTier"], "1000");
-        assert_eq!(v["budgetPolicy"]["actionCost"], "5");
-        assert_eq!(v["budgetPolicy"]["epochLength"], "7200");
-        assert_eq!(v["budgetPolicy"]["gasPoolActor"], "161");
+        assert_eq!(v["actionCost"], "5");
         drop(writer);
     }
 
@@ -457,11 +425,9 @@ mod tests {
         assert_eq!(v["okAdmissionStage"], "Finalized"); // the default
         assert_eq!(v["deploymentId"], "");
         assert_eq!(v["l2ChainId"], 83572); // the test-default L2 chain id
-                                           // No indexer → null schema version; the budget echo defaults to 0s.
+                                           // No indexer → null schema version.
         assert!(v["indexerSchemaVersion"].is_null());
-        assert_eq!(v["budgetPolicy"]["freeTier"], "0");
-        assert_eq!(v["budgetPolicy"]["actionCost"], "0");
-        assert!(v["budgetPolicy"]["gasPoolActor"].is_null());
+        assert_eq!(v["actionCost"], "1");
         drop(state);
     }
 

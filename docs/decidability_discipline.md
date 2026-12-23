@@ -163,10 +163,8 @@ layer.
 | `registerIdentity`   | `LegalKernel/Laws/RegisterIdentity.lean`    | `True` (kernel-identity)                                               |
 | `declareLocalPolicy` | `LegalKernel/Laws/LocalPolicy.lean`         | `True` (kernel-identity; LP mutation in `applyActionToLocalPolicies`)  |
 | `revokeLocalPolicy`  | `LegalKernel/Laws/LocalPolicy.lean`         | `True` (kernel-identity)                                               |
-| `depositWithFee`       | `LegalKernel/Laws/DepositWithFee.lean`      | `AmountBounded` on each of the three credit legs (user / pool / seed) `∧ seedAmount ≤ poolAmount` (fee-split + budget grant enforced at the bridge admissibility layer) |
-| `topUpActionBudget`    | `LegalKernel/Laws/TopUpActionBudget.lean`   | `getBalance s gasResource a ≥ gasAmount ∧ AmountBounded (setBalance …) gasResource poolActor gasAmount` |
-| `topUpActionBudgetFor` | `LegalKernel/Laws/TopUpActionBudgetFor.lean`| `getBalance s gasResource signer ≥ gasAmount ∧ recipient ≠ signer ∧ AmountBounded (setBalance …) gasResource poolActor gasAmount` |
-| `claimBudgetRefund`    | `LegalKernel/Laws/ClaimBudgetRefund.lean`   | `getBalance s gasResource poolActor ≥ refundAmount ∧ AmountBounded (setBalance …) gasResource claimant refundAmount` |
+| `depositWithFee`       | `LegalKernel/Laws/DepositWithFee.lean`      | `AmountBounded` on each of the three credit legs (user / pool / seed) `∧ seedAmount ≤ poolAmount` (the budget credit is `Authority.creditBudgets`) |
+| `topUpActionBudget`    | `LegalKernel/Laws/Transfer.lean`            | `transfer` of `weiPerBudgetUnit * units` ETH from the signer to the gas pool (consent enforced by `Authority.topUpGate`) |
 | `reclaimAmmReserves`   | `LegalKernel/Laws/ReclaimAmmReserves.lean`  | `getBalance s r reserveActor = amount ∧ reserveActor ≠ poolActor ∧ amount > 0 ∧ AmountBounded (setBalance …) r poolActor amount` |
 | `reserveSwap`          | `LegalKernel/Laws/ReserveSwap.lean`         | `amountIn > 0 ∧ fromResource ≠ toResource ∧ user ≠ reserveActor ∧ getBalance s fromResource user ≥ amountIn` (+ the quote/floor, `AmountBounded`, and quote-domain conjuncts) |
 

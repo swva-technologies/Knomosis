@@ -105,20 +105,10 @@ inductive CellTag
   | bridgeBoldTotalLockedValue
   /-- GP.11.10 AMM kill-switch flag.  Tag 12. -/
   | bridgeAmmDisabled
-  /-- An actor's epoch-budget cell (`lastSeenEpoch`,
-      `budgetBalance`).  Tag 13. -/
-  | epochBudget (actor : ActorId)
-  /-- The deployment's budget policy, whole.  Tag 14.
-
-      One cell, not three.  `BudgetPolicy` is a single value —
-      `.bounded freeTier actionCost currentEpoch epochLength` — and splitting it
-      across three tags made a cell write a read-modify-write (the
-      arm had to reconstruct the other two components out of the
-      state), cost three SMT leaves and three sibling paths where
-      every reader wants all three at once, and left an inconsistent
-      triple representable in the proof obligations even though it
-      was unreachable in practice. -/
-  | budgetPolicy
+  /-- An actor's action budget.  Tag 13. -/
+  | budget (actor : ActorId)
+  /-- The budget one action costs its signer.  Tag 14. -/
+  | actionCost
   deriving Repr, DecidableEq
 
 /-- Project a `CellTag` to its discriminator index, for canonical
@@ -130,7 +120,7 @@ inductive CellTag
     holes, never reused),
     9 = bridgeBoldCircuitClosed, 10 = bridgeBoldTvlCap,
     11 = bridgeBoldTotalLockedValue, 12 = bridgeAmmDisabled,
-    13 = epochBudget, 14 = budgetPolicy.
+    13 = budget, 14 = actionCost.
 
     **0–6 are frozen** (they are mirrored in the Solidity `CellKind`
     enum and pinned by the cross-stack corpus); 7–14 append to them.
@@ -148,11 +138,11 @@ def CellTag.kindIndex : CellTag → Nat
   | .bridgeBoldTvlCap           => 10
   | .bridgeBoldTotalLockedValue => 11
   | .bridgeAmmDisabled          => 12
-  | .epochBudget _              => 13
-  | .budgetPolicy               => 14
+  | .budget _              => 13
+  | .actionCost               => 14
 
 /-- The two key components of a `CellTag`.  Singleton cells (the
-    bridge scalars, the budget policy) carry `(0, 0)`; the
+    bridge scalars, the action cost) carry `(0, 0)`; the
     kind index is what distinguishes them. -/
 def CellTag.keyParts : CellTag → Nat × Nat
   | .balance r a                => (r.toNat, a.toNat)
@@ -167,8 +157,8 @@ def CellTag.keyParts : CellTag → Nat × Nat
   | .bridgeBoldTvlCap           => (0, 0)
   | .bridgeBoldTotalLockedValue => (0, 0)
   | .bridgeAmmDisabled          => (0, 0)
-  | .epochBudget a              => (a.toNat, 0)
-  | .budgetPolicy               => (0, 0)
+  | .budget a              => (a.toNat, 0)
+  | .actionCost               => (0, 0)
 
 /-- `(kindIndex, keyA, keyB)` — the canonical flat projection of a
     cell tag.

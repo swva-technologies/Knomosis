@@ -34,10 +34,8 @@ import {CrossCheckFramework} from "./Framework.t.sol";
 contract CellKeyCrossCheck is CrossCheckFramework {
     string internal constant FIXTURE = "test/CrossCheck/fixtures/cell_key.json";
 
-    /// The corpus schema this suite is written against.  Bumped to
-    /// `/v2` when the three budget-policy scalar cells collapsed into
-    /// the single `BudgetPolicy` cell (kind 14): the tag set and the
-    /// entry count both changed, and a stale corpus would still parse.
+    /// The corpus schema this suite is written against.  A stale corpus
+    /// would still parse, so the tag is what names the cell set.
     string internal constant IDENTIFIER = "knomosis/cell-key/v2";
 
     function _fixture() internal view returns (string memory) {

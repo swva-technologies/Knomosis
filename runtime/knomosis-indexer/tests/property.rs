@@ -42,8 +42,8 @@ fn event_strategy() -> impl Strategy<Value = Event> {
         (any::<u8>(), 0u64..=1_000, 1u64..=1_001).prop_map(|(a, old_n, new_n)| {
             Event::NonceAdvanced {
                 actor: u64::from(a),
-                old_nonce: u128::from(old_n),
-                new_nonce: u128::from(new_n),
+                old_nonce: old_n,
+                new_nonce: new_n,
             }
         }),
         (any::<u8>(), vec(any::<u8>(), 0..=32)).prop_map(|(a, key)| Event::IdentityRegistered {

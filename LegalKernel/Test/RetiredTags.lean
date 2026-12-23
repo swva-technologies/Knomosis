@@ -19,12 +19,13 @@ something else.  The codec and corpus suites share these lists.
 namespace LegalKernel.Test
 
 /-- Retired `Action` tags: the dispute and fault-proof record actions,
-    and the L1-AMM mirror. -/
-def retiredActionTags : List Nat := [8, 9, 10, 11, 17, 18, 23]
+    the separate delegated top-up, the budget refund and the L1-AMM
+    mirror. -/
+def retiredActionTags : List Nat := [8, 9, 10, 11, 17, 18, 21, 22, 23]
 
-/-- Retired `Event` tags: the dispute and fault-proof game events, and
-    the L1-AMM mirror. -/
-def retiredEventTags : List Nat := [5, 6, 7, 13, 14, 15, 21]
+/-- Retired `Event` tags: the dispute and fault-proof game events, the
+    separate delegated top-up and the L1-AMM mirror. -/
+def retiredEventTags : List Nat := [5, 6, 7, 13, 14, 15, 19, 21]
 
 /-- The `Action` tags in use, ascending. -/
 def liveActionTags : List Nat := (List.range 26).filter (!retiredActionTags.contains ·)

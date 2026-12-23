@@ -90,6 +90,17 @@ theorem actionFieldsForL1_injective (a₁ a₂ : Action) (h₁ : Action.fieldsBo
   all_goals simp only [actionFieldsForL1, ByteArray.append_assoc] at h
   all_goals simp only [Action.fieldsBounded] at h₁ h₂
   all_goals try simp only [ByteArray.append_assoc] at h
+  -- The sum of a fee deposit's two amounts bounds each.
+  case depositWithFee.depositWithFee =>
+    obtain ⟨_, hs₁, hd₁, he₁⟩ := h₁
+    obtain ⟨_, hs₂, hd₂, he₂⟩ := h₂
+    replace h := peel_id h; obtain ⟨e, h⟩ := h; subst e
+    replace h := peel_amount (Nat.lt_of_le_of_lt (Nat.le_add_right _ _) hs₁)
+      (Nat.lt_of_le_of_lt (Nat.le_add_right _ _) hs₂) h; obtain ⟨e, h⟩ := h; subst e
+    replace h := peel_amount (Nat.lt_of_le_of_lt (Nat.le_add_left _ _) hs₁)
+      (Nat.lt_of_le_of_lt (Nat.le_add_left _ _) hs₂) h; obtain ⟨e, h⟩ := h; subst e
+    replace h := peel_nat hd₁ hd₂ h; obtain ⟨e, h⟩ := h; subst e
+    cases uint256BE_inj he₁ he₂ h; rfl
   all_goals repeat first
     | replace h := peel_id h; obtain ⟨e, h⟩ := h; subst e
     | replace h := peel_nat (by simp only [h₁]) (by simp only [h₂]) h; obtain ⟨e, h⟩ := h; subst e

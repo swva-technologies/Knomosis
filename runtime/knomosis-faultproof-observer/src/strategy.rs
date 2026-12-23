@@ -195,13 +195,8 @@ impl TruthOracle for KernelOracle {
 /// Field encodings (matches the Lean emitter, Workstream SVC.3):
 ///
 ///   * `fixture_id` — operator-supplied identifier, free-form.
-///   * `action_kind` — 0..24 dispatcher byte (Solidity
-///     `actionKind` parameter; widened from 0..18 by Workstream
-///     GP — indices 19 (`DepositWithFee`), 20
-///     (`TopUpActionBudget`), 21 (`TopUpActionBudgetFor`),
-///     22 (`ClaimBudgetRefund`), 24 (`ReclaimAmmReserves`) and 25
-///     (`ReserveSwap`); 23 is the retired `ammSwap`'s permanent
-///     hole).
+///   * `action_kind` — the action's constructor tag (Solidity's
+///     `actionKind` parameter).
 ///   * `action_fields` — canonical byte layout the L1 `_stepXX`
 ///     decoder consumes.
 ///   * `signer` — the action's signer's `ActorId` (`u64`).
@@ -217,13 +212,7 @@ pub struct TerminateBundle {
     /// Operator-supplied identifier (e.g. `"log[7]"`).  Free-form;
     /// used for logging.
     pub fixture_id: String,
-    /// Action dispatcher byte (0..24 post-Workstream-GP) — the
-    /// Solidity `actionKind` argument.  The range widened from
-    /// 0..18 by Workstream GP — indices 19 (`DepositWithFee`),
-    /// 20 (`TopUpActionBudget`), 21 (`TopUpActionBudgetFor`),
-    /// 22 (`ClaimBudgetRefund`), 24 (`ReclaimAmmReserves`) and 25
-    /// (`ReserveSwap`); 23 is the retired `ammSwap`'s permanent
-    /// hole.
+    /// The action's constructor tag, Solidity's `actionKind` argument.
     pub action_kind: u8,
     /// Canonical byte layout the L1 `_stepXX` decoder consumes.
     ///
@@ -253,9 +242,8 @@ pub struct TerminateBundle {
     /// The step's FRONTIER: every cell it opens, with its proven
     /// PRE-state value, in path order.
     ///
-    /// The budget-policy cell is in it on every step, because the
-    /// epoch may advance.  A
-    /// cell the step writes twice (a self-transfer, which anyone can
+    /// The action-cost cell is in it on every step, because the charge
+    /// reads it.  A cell the step writes twice (a self-transfer, which anyone can
     /// submit) appears ONCE, because every opening is against the same
     /// root and the second carried no information the first did not.
     ///

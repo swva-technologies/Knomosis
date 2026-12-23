@@ -27,42 +27,19 @@ that it agrees with the sequencer's.
 specification; `docs/audits/19-findings-and-followups.md` records why
 it is the largest remaining piece of the state-root swap.
 
-**Scope: the two cells every action writes.**
+**Scope.**
 
-  * **The nonce.**  `Action.writeCells` declares `.nonce signer` on all
-    twenty-five variants and the advance is the same on every one —
-    `pre + 1` — so the derivation is a single proof rather than
-    twenty-five.
-  * **The epoch budget**, for every actor, spec and bytes.
-    `productionApplyBudget_epochBudgets_eq` names the value the advance
-    produces — which
-    `productionApplyBudget_eq_productionApply_off_budget` deliberately
-    left existential, enough to settle the other six fields' footprints
-    and silent about the one a verifier has to compute.  Its three
-    branches are the content: the bridge actor is exempt from the
-    consume, a refused consume leaves the budgets entirely alone (grant
-    included), and otherwise the grant lands on the consumed state in
-    that order.
-
-    `deriveEpochBudget` reads that pointwise and
-    `deriveEpochBudgetCellValue` wraps it in the cells' codecs.  The
-    branch structure is why this cannot collapse into "top up the
-    signer": the consume is checked against the SIGNER's budget but
-    gates the write to EVERY actor, so a derivation looking only at the
-    target's own cell would credit a grant recipient on a step the
-    signer could not afford.  It also takes THREE cells — the
-    deployment's `.budgetPolicy` selects the branch, which is why that
-    cell exists in the cell space at all.
-
-  * **The budget policy**, whose epoch the step advances before the
-    budget leg reads it.  `deriveBudgetPolicyCellValue` is that
-    advance over the proven cell, and the epoch-budget derivation
-    starts from the advanced policy.
+  * **The nonce.**  `Action.writeCells` declares `.nonce signer` on
+    every variant and the advance is the same on every one, `pre + 1`,
+    so the derivation is a single proof.
+  * **The budget**, for every actor.  `deriveBudget` reads
+    `Authority.nextBudgets` at one actor.  It takes three cells: the
+    target's own, the signer's, because a signer who cannot pay leaves
+    every budget as it was, and the action cost.
 
   * **The balances**, for every variant that writes one — transfer,
     mint, reward, burn, deposit, withdraw, depositWithFee,
-    topUpActionBudget, topUpActionBudgetFor, claimBudgetRefund,
-    reclaimAmmReserves, reserveSwap.  This is the per-variant part, and
+    topUpActionBudget, reclaimAmmReserves, reserveSwap.  This is the per-variant part, and
     the only part the L1 handlers already compute; what they do NOT do
     is either of the two things every derivation here does:
 
@@ -77,11 +54,10 @@ it is the largest remaining piece of the state-root swap.
         not a zero balance; `none` in, `none` out, so a responder
         cannot omit an opening and get a value of their choosing.
 
-    Five of them share `deriveChainPair` — write `x`, then write `y`
-    reading the ALREADY-WRITTEN state — whose `x = y` case is reachable
-    in every one (a self-transfer, a signer who is the pool actor) and
-    is where reading the second cell from the pre-state would
-    miscount.
+    The chained ones write `x`, then write `y` reading the
+    ALREADY-WRITTEN state, whose `x = y` case is reachable (a
+    self-transfer) and is where reading the second cell from the
+    pre-state would miscount.
 
   * **The registry, local-policy and bridge cells** of the eight
     variants that write them.  These are the cheap ones, and for a
@@ -122,25 +98,54 @@ open LegalKernel.Authority
 open LegalKernel.Encoding
 open LegalKernel.Runtime
 
-/-! ## The nonce cell -/
+/-! ## The counter cells
 
-/-- **The nonce cell's post-value, from its proven pre-value alone.**
+The nonce, the withdrawal counter, the budgets and the action cost are
+one CBE `Nat` each. -/
+
+/-- The number a counter cell holds.
 
     `Option` because the input is untrusted: a verifier is handed
-    whatever bytes the responder put in the bundle, and a value that is
-    not a well-formed CBE `Nat` has no successor.  Returning `none`
-    rather than a default is what makes the failure visible — a
-    derivation that fell back to `0` would silently reset a nonce, and
-    a reset nonce is a replay.
-
-    The residual stream must be EMPTY.  A cell value is exactly one
-    encoded `Nat`, so trailing bytes mean the responder appended
-    something, and accepting them would let two distinct bundles
+    whatever bytes the responder put in the bundle, and falling back to
+    `0` would silently reset a counter.  The residual stream must be
+    EMPTY: accepting trailing bytes would let two distinct bundles
     produce the same derived write. -/
-def deriveNonceCellValue (preValue : ByteArray) : Option ByteArray :=
-  match Encodable.decode (T := Nat) preValue.data.toList with
-  | .ok (n, []) => some (ByteArray.mk (Encodable.encode (T := Nat) (n + 1)).toArray)
+def decodeNatCellValue (value : ByteArray) : Option Nat :=
+  match Encodable.decode (T := Nat) value.data.toList with
+  | .ok (n, []) => some n
   | _           => none
+
+/-- A counter cell reads back, below the `2^64` its CBE head carries. -/
+theorem decodeNatCellValue_natCellValue (n : Nat) (h : n < 256 ^ 8) :
+    decodeNatCellValue (natCellValue n) = some n := by
+  have h_rt := Encoding.nat_roundtrip n [] h
+  rw [List.append_nil] at h_rt
+  unfold decodeNatCellValue natCellValue
+  rw [List.toList_toArray, h_rt]
+
+/-- What a counter cell reads back fits the 8-byte head it was read from. -/
+theorem decodeNatCellValue_lt {value : ByteArray} {n : Nat}
+    (h : decodeNatCellValue value = some n) : n < 256 ^ 8 := by
+  unfold decodeNatCellValue at h
+  split at h
+  · next h_dec =>
+    cases h
+    change cborHeadDecode _ cbeTagUint = _ at h_dec
+    unfold cborHeadDecode at h_dec
+    split at h_dec
+    · cases h_dec
+    · split at h_dec
+      · cases h_dec
+      · exact natFromBytesLE_lt 8 _ _ _ h_dec
+  · cases h
+
+/-- **A counter cell's post-value, from its proven pre-value alone**:
+    `pre + 1`.  Every step writes the signer's nonce this way and a
+    withdrawal writes the withdrawal counter; a reset nonce is a replay,
+    and a reset withdrawal counter lets a later withdrawal overwrite an
+    earlier one's pending cell. -/
+def deriveCounterCellValue (preValue : ByteArray) : Option ByteArray :=
+  (decodeNatCellValue preValue).map fun n => natCellValue (n + 1)
 
 /-- **The nonce advances by exactly one, at the signer, on every
     action.**
@@ -154,446 +159,87 @@ theorem productionApplyBudget_expectsNonce_signer
     (es : ExtendedState) (st : SignedAction) (idx : Nat) :
     Authority.expectsNonce (productionApplyBudget es st idx) st.signer =
       Authority.expectsNonce es st.signer + 1 := by
-  obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_n : (productionApplyBudget es st idx).nonces
       = { next := es.nonces.next.insert st.signer
-            (Authority.expectsNonce es st.signer + 1) } := by
-    rw [h]
-    show (kernelCoreApply es st).nonces = _
-    exact kernelCoreApply_nonces es st
+            (Authority.expectsNonce es st.signer + 1) } :=
+    kernelCoreApply_nonces es st
   show (productionApplyBudget es st idx).nonces.next[st.signer]?.getD 0 = _
   rw [h_n]
   show (es.nonces.next.insert st.signer _)[st.signer]?.getD 0 = _
   rw [LegalKernel.RBMap.find?_insert_self _ st.signer _]
   rfl
 
-/-- The nonce cell's bytes decode back to the nonce they encode.
-
-    Conditional on the `2^64` bound the CBE head carries: the encoder
-    writes eight little-endian bytes, so a nonce at or above `2^64`
-    would encode its low bits and decode to a different number.  No
-    reachable nonce approaches it — one increment per admitted action —
-    but the statement does not get to assume that, so the bound is a
-    hypothesis rather than a comment. -/
-theorem decode_nonceCell (es : ExtendedState) (a : ActorId)
-    (h : Authority.expectsNonce es a < 256 ^ 8) :
-    Encodable.decode (T := Nat) (getCellValue es (.nonce a)).data.toList
-      = .ok (Authority.expectsNonce es a, []) := by
-  show Encodable.decode (T := Nat)
-    (ByteArray.mk (Encodable.encode
-      (T := Nat) (Authority.expectsNonce es a)).toArray).data.toList = _
-  have h_list : (ByteArray.mk (Encodable.encode
-      (T := Nat) (Authority.expectsNonce es a)).toArray).data.toList
-      = Encodable.encode (T := Nat) (Authority.expectsNonce es a) := by
-    simp
-  rw [h_list]
-  have h_app : Encodable.encode (T := Nat) (Authority.expectsNonce es a)
-      = Encodable.encode (T := Nat) (Authority.expectsNonce es a) ++ [] :=
-    (List.append_nil _).symm
-  rw [h_app]
-  exact Encoding.nat_roundtrip _ [] h
-
-/-- **The verifier's nonce write is the sequencer's nonce write.**
-
-    This is §4 step 3's statement for the one cell every action writes:
-    what an L1 derives from the cell's PROVEN pre-value equals what
-    `productionApplyBudget` puts there — with no access to the
-    post-state, and no dependence on the action beyond the signer.
-
-    Composed with `verifierPostRootMulti_complete`, it is
-    the piece that carries the fold's guarantee across to a party
-    holding only a root. -/
-theorem deriveNonceCellValue_correct
+/-- **The verifier's nonce write is the sequencer's nonce write**, with
+    no access to the post-state and no dependence on the action beyond
+    the signer. -/
+theorem deriveCounterCellValue_correct_nonce
     (es : ExtendedState) (st : SignedAction) (idx : Nat)
     (h : Authority.expectsNonce es st.signer < 256 ^ 8) :
-    deriveNonceCellValue (getCellValue es (.nonce st.signer))
+    deriveCounterCellValue (getCellValue es (.nonce st.signer))
       = some (getCellValue (productionApplyBudget es st idx) (.nonce st.signer)) := by
-  unfold deriveNonceCellValue
-  rw [decode_nonceCell es st.signer h]
-  show some (ByteArray.mk (Encodable.encode
-    (T := Nat) (Authority.expectsNonce es st.signer + 1)).toArray) = _
-  rw [← productionApplyBudget_expectsNonce_signer es st idx]
+  show (decodeNatCellValue (natCellValue _)).map _ = some (natCellValue _)
+  rw [decodeNatCellValue_natCellValue _ h, productionApplyBudget_expectsNonce_signer]
   rfl
 
-/-! ## The epoch-budget cell
+/-! ## The budget cell
 
-The second cell every action writes.  Unlike the nonce it is not a
-single arithmetic step — the advance is consume-then-grant against the
-deployment's policy — but it is still action-INdependent in shape, so
-the spec is one equation rather than twenty-five.
--/
+The second cell every action writes, and one equation for all of them:
+the purchase is credited, then the signer is charged. -/
 
-/-- **The epoch budgets after the production advance, concretely.**
+/-- **One actor's budget after a step**, from the action cost and the
+    pre-budgets of the signer and the actor.  A signer who cannot pay
+    leaves every budget as it was, so the target's own cell is not
+    enough: a derivation that read it alone would credit a recipient on
+    a step nobody paid for. -/
+def deriveBudget (cost signerPre targetPre : Nat) (action : Action)
+    (signer target : ActorId) : Nat :=
+  if signer ≠ Bridge.bridgeActor ∧ signerPre + budgetCreditTo action signer < cost then
+    targetPre
+  else
+    targetPre + budgetCreditTo action target - budgetChargeTo cost signer target
 
-    `productionApplyBudget_eq_productionApply_off_budget` says the
-    budget leg differs from `productionApply` in this field and nothing
-    else, existentially — enough to settle the OTHER six fields'
-    footprints, and deliberately silent about which value this one
-    takes.  A verifier needs the value.
-
-    Three branches, and each is a real case rather than bookkeeping:
-    the bridge actor is exempt from the consume (it pays no budget, so
-    a bridge-credited deposit cannot be starved); a refused consume
-    leaves the budgets ENTIRELY alone, including the grant, so a step
-    the actor could not afford grants nothing; and otherwise the grant
-    lands on the consumed state, in that order — a grant applied to the
-    pre-consume budgets would let a top-up pay for itself.
-
-    This is the equation the L1 handlers mirror, and the reason the
-    epoch-budget cell cannot be derived from the signer's budget alone:
-    the branch is selected by the `.budgetPolicy` cell, which is why
-    that cell exists in the cell space at all. -/
-theorem productionApplyBudget_epochBudgets_eq
-    (es : ExtendedState) (st : SignedAction) (idx : Nat) :
-    (productionApplyBudget es st idx).epochBudgets =
-      (match es.budgetPolicy with
-       | .bounded freeTier actionCost currentEpoch _ =>
-         if st.signer = Bridge.bridgeActor then
-           budgetGrant st.signer st.action freeTier currentEpoch es.epochBudgets
-         else
-           match EpochBudgetState.consume es.epochBudgets st.signer currentEpoch
-                   freeTier (actionCost + refundConsumeExtra st.action) with
-           | none      => es.epochBudgets
-           | some ebs' => budgetGrant st.signer st.action freeTier currentEpoch ebs') := by
-  unfold productionApplyBudget
-  cases h_pol : es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch epochLength =>
-    simp only []
-    by_cases h : st.signer = Bridge.bridgeActor
-    · simp only [if_pos h]
-    · simp only [if_neg h]
-      cases hc : EpochBudgetState.consume es.epochBudgets st.signer currentEpoch
-                   freeTier (actionCost + refundConsumeExtra st.action) with
-      | none      =>
-        show (productionApply es st idx).epochBudgets = _
-        unfold productionApply
-        show (kernelCoreApply es st).epochBudgets = _
-        rw [kernelCoreApply_epochBudgets es st]
-      | some ebs' => rfl
-
-/-- **The grant's effect on ONE actor's budget.**
-
-    `budgetGrant` is a map operation; a verifier holds cells.  This is
-    the same function read pointwise: for the three granting variants,
-    the target is topped up when it IS the grant recipient, and left
-    alone otherwise.
-
-    The recipient differs per variant — `depositWithFee` grants to the
-    deposit's recipient, `topUpActionBudget` to the SIGNER, and
-    `topUpActionBudgetFor` to the named recipient — which is why this
-    cannot collapse into "top up the signer". -/
-def applyGrantAt (action : Action) (signer : ActorId)
-    (freeTier currentEpoch : Nat) (target : ActorId)
-    (pre : ActorBudget) : ActorBudget :=
-  match action with
-  | .depositWithFee _ recipient _ _ _ g _ _ =>
-      if target = recipient then pre.topUp currentEpoch freeTier g else pre
-  | .topUpActionBudget _ _ inc _ =>
-      if target = signer then pre.topUp currentEpoch freeTier inc else pre
-  | .topUpActionBudgetFor recipient _ _ inc _ =>
-      if target = recipient then pre.topUp currentEpoch freeTier inc else pre
-  | _ => pre
-
-/-- `budgetGrant` read at one actor IS `applyGrantAt`. -/
-theorem budgetGrant_getD_eq_applyGrantAt (signer : ActorId) (action : Action)
-    (freeTier currentEpoch : Nat) (ebs : EpochBudgetState) (a : ActorId) :
-    (budgetGrant signer action freeTier currentEpoch ebs)[a]?.getD ActorBudget.empty
-      = applyGrantAt action signer freeTier currentEpoch a
-          (ebs[a]?.getD ActorBudget.empty) := by
-  unfold budgetGrant applyGrantAt EpochBudgetState.topUp
-  cases hact : action with
-  | depositWithFee r recipient poolActor ua pa bg d sa =>
-    by_cases h : a = recipient
-    · subst h
-      rw [LegalKernel.RBMap.find?_insert_self _ a _]
-      simp
-    · rw [LegalKernel.RBMap.find?_insert_other _ recipient a _ (fun he => h he.symm)]
-      simp [h]
-  | topUpActionBudget gr ga bi pa =>
-    by_cases h : a = signer
-    · subst h
-      rw [LegalKernel.RBMap.find?_insert_self _ a _]
-      simp
-    · rw [LegalKernel.RBMap.find?_insert_other _ signer a _ (fun he => h he.symm)]
-      simp [h]
-  | topUpActionBudgetFor recipient gr ga bi pa =>
-    by_cases h : a = recipient
-    · subst h
-      rw [LegalKernel.RBMap.find?_insert_self _ a _]
-      simp
-    · rw [LegalKernel.RBMap.find?_insert_other _ recipient a _ (fun he => h he.symm)]
-      simp [h]
-  | _ => rfl
-
-/-- **One actor's epoch budget after the production advance, derived
-    from proven cells alone.**
-
-    The three inputs are all cells a bundle carries: the deployment's
-    `.budgetPolicy`, the SIGNER's `.epochBudget` (which selects the
-    branch — a refused consume freezes every actor's budget, not just
-    the signer's), and the target's own.
-
-    The signer's cell is in the write set of every action, so it is
-    always available; that is not an accident of the declaration but
-    the reason the derivation is possible at all. -/
-def deriveEpochBudget (policy : Authority.BudgetPolicy)
-    (signerPre targetPre : ActorBudget)
-    (action : Action) (signer target : ActorId) : ActorBudget :=
-  match policy with
-  | .bounded freeTier actionCost currentEpoch _ =>
-    if signer = Bridge.bridgeActor then
-      applyGrantAt action signer freeTier currentEpoch target targetPre
-    else
-      match signerPre.consume currentEpoch freeTier
-              (actionCost + refundConsumeExtra action) with
-      | none     => targetPre
-      | some sb' =>
-        let afterConsume := if target = signer then sb' else targetPre
-        applyGrantAt action signer freeTier currentEpoch target afterConsume
-
-/-- **The verifier's epoch-budget value is the sequencer's.**
-
-    §4 step 3's statement for the second cell every action writes, and
-    the one whose branch structure an implementer is most likely to
-    flatten: the consume is checked against the SIGNER's budget but
-    gates the write to EVERY actor, so a derivation that looked only at
-    the target's own cell would credit a grant recipient on a step the
-    signer could not afford.
-
-    Holds for every actor, not just the signer or the recipient — at an
-    untouched actor both sides are the pre-value, which is the
-    cell-level form of `productionApplyBudget_epochBudgets_of_ne`. -/
-theorem deriveEpochBudget_correct
+/-- **The verifier's budget is the sequencer's**, for every actor. -/
+theorem deriveBudget_correct
     (es : ExtendedState) (st : SignedAction) (idx : Nat) (a : ActorId) :
-    deriveEpochBudget es.budgetPolicy
-        (es.epochBudgets[st.signer]?.getD ActorBudget.empty)
-        (es.epochBudgets[a]?.getD ActorBudget.empty)
+    deriveBudget es.actionCost (es.budgets.balance st.signer) (es.budgets.balance a)
         st.action st.signer a
-      = (productionApplyBudget es st idx).epochBudgets[a]?.getD
-          ActorBudget.empty := by
-  rw [productionApplyBudget_epochBudgets_eq es st idx]
-  unfold deriveEpochBudget
-  cases h_pol : es.budgetPolicy with
-  | bounded freeTier actionCost currentEpoch epochLength =>
-    simp only []
-    by_cases h : st.signer = Bridge.bridgeActor
-    · simp only [if_pos h]
-      exact (budgetGrant_getD_eq_applyGrantAt st.signer st.action freeTier
-        currentEpoch es.epochBudgets a).symm
-    · simp only [if_neg h]
-      -- The map-level consume is the actor-level one written back at
-      -- the signer, so the two `match`es scrutinise the same value.
-      have h_c : EpochBudgetState.consume es.epochBudgets st.signer currentEpoch
-            freeTier (actionCost + refundConsumeExtra st.action)
-          = ((es.epochBudgets[st.signer]?.getD ActorBudget.empty).consume
-              currentEpoch freeTier
-              (actionCost + refundConsumeExtra st.action)).map
-              (fun b' => es.epochBudgets.insert st.signer b') := by
-        unfold EpochBudgetState.consume
-        cases (es.epochBudgets[st.signer]?.getD ActorBudget.empty).consume
-                currentEpoch freeTier
-                (actionCost + refundConsumeExtra st.action) <;> rfl
-      rw [h_c]
-      cases hb : (es.epochBudgets[st.signer]?.getD ActorBudget.empty).consume
-                   currentEpoch freeTier
-                   (actionCost + refundConsumeExtra st.action) with
-      | none     => rfl
-      | some sb' =>
-        simp only [Option.map_some]
-        rw [budgetGrant_getD_eq_applyGrantAt st.signer st.action freeTier
-          currentEpoch _ a]
-        -- The consumed map differs from the pre-map only at the signer.
-        by_cases ha : a = st.signer
-        · subst ha
-          rw [LegalKernel.RBMap.find?_insert_self _ st.signer _]
-          simp
-        · rw [LegalKernel.RBMap.find?_insert_other _ st.signer a _
-            (fun he => ha he.symm)]
-          simp [ha]
+      = (productionApplyBudget es st idx).budgets.balance a := by
+  show _ = ((nextBudgets es.actionCost st.action st.signer es.budgets).getD
+    es.budgets).balance a
+  unfold deriveBudget
+  cases h : nextBudgets es.actionCost st.action st.signer es.budgets with
+  | none => rw [if_pos ((nextBudgets_eq_none_iff _ _ _ _).mp h)]; rfl
+  | some b' =>
+    have h_ne : ¬ nextBudgets es.actionCost st.action st.signer es.budgets = none := by
+      simp [h]
+    rw [if_neg fun hc => h_ne ((nextBudgets_eq_none_iff _ _ _ _).mpr hc)]
+    have := budget_changes_only_by_grant_or_charge h a
+    show _ = b'.balance a
+    omega
 
-/-- Read an `ActorBudget` out of an epoch-budget cell's bytes.
+/-- **The verifier's budget write**, from three proven cells: the action
+    cost, the signer's budget and the target's own. -/
+def deriveBudgetCellValue (costValue signerValue targetValue : ByteArray)
+    (action : Action) (signer target : ActorId) : Option ByteArray := do
+  let cost ← decodeNatCellValue costValue
+  let signerPre ← decodeNatCellValue signerValue
+  let targetPre ← decodeNatCellValue targetValue
+  return natCellValue (deriveBudget cost signerPre targetPre action signer target)
 
-    Two `Nat`s in sequence, and the residual must be empty for the same
-    reason the nonce's must: a cell holds exactly one value, and
-    accepting a tail would let two distinct bundles decode alike. -/
-def decodeEpochBudgetCellValue (value : ByteArray) : Option ActorBudget :=
-  match Encodable.decode (T := Nat) value.data.toList with
-  | .ok (epoch, rest) =>
-    match Encodable.decode (T := Nat) rest with
-    | .ok (bal, []) => some { lastSeenEpoch := epoch, budgetBalance := bal }
-    | _             => none
-  | .error _ => none
-
-/-- Write an `ActorBudget` back in the cell's canonical byte form. -/
-def encodeEpochBudgetCellValue (b : ActorBudget) : ByteArray :=
-  ByteArray.mk
-    ((Encodable.encode (T := Nat) b.lastSeenEpoch) ++
-     (Encodable.encode (T := Nat) b.budgetBalance)).toArray
-
-/-- The cell's bytes decode to the budget they encode.
-
-    Both components carry the CBE head's `2^64` bound, and both are
-    hypotheses for the same reason as the nonce's: the encoder writes
-    eight little-endian bytes, so a component at or above `2^64` would
-    round-trip to a different number. -/
-theorem decode_epochBudgetCell (es : ExtendedState) (a : ActorId)
-    (h_epoch : (es.epochBudgets[a]?.getD ActorBudget.empty).lastSeenEpoch < 256 ^ 8)
-    (h_bal : (es.epochBudgets[a]?.getD ActorBudget.empty).budgetBalance < 256 ^ 8) :
-    decodeEpochBudgetCellValue (getCellValue es (.epochBudget a))
-      = some (es.epochBudgets[a]?.getD ActorBudget.empty) := by
-  unfold decodeEpochBudgetCellValue
-  show (match Encodable.decode (T := Nat)
-      (ByteArray.mk ((Encodable.encode
-        (T := Nat) (es.epochBudgets[a]?.getD ActorBudget.empty).lastSeenEpoch) ++
-       (Encodable.encode
-        (T := Nat) (es.epochBudgets[a]?.getD
-          ActorBudget.empty).budgetBalance)).toArray).data.toList with
-    | .ok (epoch, rest) =>
-      match Encodable.decode (T := Nat) rest with
-      | .ok (bal, []) =>
-        some ({ lastSeenEpoch := epoch, budgetBalance := bal } : ActorBudget)
-      | _             => none
-    | .error _ => none) = _
-  have h_list : (ByteArray.mk ((Encodable.encode
-      (T := Nat) (es.epochBudgets[a]?.getD ActorBudget.empty).lastSeenEpoch) ++
-     (Encodable.encode
-      (T := Nat) (es.epochBudgets[a]?.getD
-        ActorBudget.empty).budgetBalance)).toArray).data.toList
-      = (Encodable.encode
-          (T := Nat) (es.epochBudgets[a]?.getD ActorBudget.empty).lastSeenEpoch) ++
-        (Encodable.encode
-          (T := Nat) (es.epochBudgets[a]?.getD ActorBudget.empty).budgetBalance) := by
-    simp
-  rw [h_list, Encoding.nat_roundtrip _ _ h_epoch]
-  -- The first round-trip leaves a `match` on an `Except.ok` of a pair;
-  -- it has to iota-reduce before the second one's pattern appears at
-  -- all, and neither `rw` nor a lemma-only `simp` does that on its own.
-  show (match Encodable.decode (T := Nat)
-      (Encodable.encode (T := Nat)
-        (es.epochBudgets[a]?.getD ActorBudget.empty).budgetBalance ++ []) with
-    | .ok (bal, []) =>
-      some ({ lastSeenEpoch :=
-                (es.epochBudgets[a]?.getD ActorBudget.empty).lastSeenEpoch,
-              budgetBalance := bal } : ActorBudget)
-    | _ => none) = _
-  rw [Encoding.nat_roundtrip _ _ h_bal]
-
-/-- Read the budget policy out of its cell's bytes; `none` on bytes that
-    are not exactly one policy. -/
-def decodeBudgetPolicyCellValue (value : ByteArray) : Option Authority.BudgetPolicy :=
-  match Encodable.decode (T := Authority.BudgetPolicy) value.data.toList with
-  | .ok (policy, []) => some policy
-  | _                => none
-
-/-- **The verifier's epoch-budget WRITE, in bytes.**
-
-    The byte-level counterpart of `deriveEpochBudget_correct`: three
-    proven cells in, one canonical cell value out, equal to what
-    the production advance leaves at the target.  The policy cell is the
-    PRE-state's, so the epoch is advanced here before it is read.
-
-    `Option` and fail-closed throughout, like the nonce's — a
-    derivation that fell back to a default budget would hand an actor a
-    fresh free tier, which is minting. -/
-def deriveEpochBudgetCellValue (policyValue signerValue targetValue : ByteArray)
-    (action : Action) (signer : ActorId) (l2LogIndex : Nat) (target : ActorId) :
-    Option ByteArray :=
-  match decodeBudgetPolicyCellValue policyValue, decodeEpochBudgetCellValue signerValue,
-        decodeEpochBudgetCellValue targetValue with
-  | some policy, some signerPre, some targetPre =>
-      some (encodeEpochBudgetCellValue
-        (deriveEpochBudget (policy.advanceEpoch l2LogIndex) signerPre targetPre
-          action signer target))
-  | _, _, _ => none
-
-/-- The budget-policy cell's bytes decode to the policy they encode.
-
-    The bounds are the CBE head's, as everywhere; `1 ≤ actionCost` is
-    the decoder's own gate (`mkBounded` clamps a zero cost to one, so a
-    zero would not round-trip), and it is a real deployment property
-    rather than an artefact: a zero action cost is a policy under which
-    every actor has unlimited budget. -/
-theorem decode_budgetPolicyCell (es : ExtendedState)
-    (h_val : ∀ ft ac ce el, es.budgetPolicy = .bounded ft ac ce el →
-      ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac) :
-    decodeBudgetPolicyCellValue (getCellValue es .budgetPolicy) = some es.budgetPolicy := by
-  suffices h : Encodable.decode (T := Authority.BudgetPolicy)
-      (getCellValue es .budgetPolicy).data.toList = .ok (es.budgetPolicy, []) by
-    unfold decodeBudgetPolicyCellValue
-    rw [h]
-  show Encodable.decode (T := Authority.BudgetPolicy)
-    (ByteArray.mk (Encodable.encode
-      (T := Authority.BudgetPolicy) es.budgetPolicy).toArray).data.toList = _
-  have h_list : (ByteArray.mk (Encodable.encode
-      (T := Authority.BudgetPolicy) es.budgetPolicy).toArray).data.toList
-      = Encodable.encode (T := Authority.BudgetPolicy) es.budgetPolicy := by
-    simp
-  rw [h_list]
-  cases h_pol : es.budgetPolicy with
-  | bounded ft ac ce el =>
-    obtain ⟨h_ft, h_ac, h_ce, h_el, h_pos⟩ := h_val ft ac ce el h_pol
-    have h := Encoding.budgetPolicy_bounded_roundtrip ft ac ce el [] h_ft h_ac h_ce h_el h_pos
-    rw [List.append_nil] at h
-    exact h
-
-/-- The budget-policy cell after a step at log index `l2LogIndex`,
-    derived from its proven pre-value: the same policy with its epoch
-    advanced.  `none` on bytes that are not exactly one policy. -/
-def deriveBudgetPolicyCellValue (policyValue : ByteArray) (l2LogIndex : Nat) :
-    Option ByteArray :=
-  (decodeBudgetPolicyCellValue policyValue).map fun policy =>
-    budgetPolicyCellValue (policy.advanceEpoch l2LogIndex)
-
-/-- **The verifier's budget-policy write is the sequencer's, in bytes.**
-    No action writes the policy, so the epoch advance is the whole of
-    the step's effect on it. -/
-theorem deriveBudgetPolicyCellValue_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
-    (h_val : ∀ ft ac ce el, es.budgetPolicy = .bounded ft ac ce el →
-      ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac) :
-    deriveBudgetPolicyCellValue (getCellValue es .budgetPolicy) idx
-      = some (getCellValue (productionApplyBudget (es.withAdvancedEpoch idx) st idx) .budgetPolicy) := by
-  unfold deriveBudgetPolicyCellValue
-  rw [decode_budgetPolicyCell es h_val, getCellValue_budgetPolicy']
-  rw [productionApplyBudget_budgetPolicy]
-  rfl
-
-/-- **The verifier's epoch-budget write is the sequencer's, in bytes.**
-
-    `deriveEpochBudget_correct` composed with the three cells' codecs:
-    what an L1 derives from the proven `.budgetPolicy`, the proven
-    `.epochBudget signer` and the target's own cell is byte-for-byte
-    what the production advance leaves at the target.
-
-    The hypotheses are all CBE-head bounds plus the decoder's
-    `1 ≤ actionCost` gate — deployment facts, not assumptions about the
-    action or the party. -/
-theorem deriveEpochBudgetCellValue_correct
+/-- **The verifier's budget write is the sequencer's, in bytes.** -/
+theorem deriveBudgetCellValue_correct
     (es : ExtendedState) (st : SignedAction) (idx : Nat) (a : ActorId)
-    (h_val : ∀ ft ac ce el, es.budgetPolicy = .bounded ft ac ce el →
-      ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac)
-    (h_se : (es.epochBudgets[st.signer]?.getD ActorBudget.empty).lastSeenEpoch
-              < 256 ^ 8)
-    (h_sb : (es.epochBudgets[st.signer]?.getD ActorBudget.empty).budgetBalance
-              < 256 ^ 8)
-    (h_te : (es.epochBudgets[a]?.getD ActorBudget.empty).lastSeenEpoch < 256 ^ 8)
-    (h_tb : (es.epochBudgets[a]?.getD ActorBudget.empty).budgetBalance < 256 ^ 8) :
-    deriveEpochBudgetCellValue
-        (getCellValue es .budgetPolicy)
-        (getCellValue es (.epochBudget st.signer))
-        (getCellValue es (.epochBudget a))
-        st.action st.signer idx a
-      = some (getCellValue (productionApplyBudget (es.withAdvancedEpoch idx) st idx) (.epochBudget a)) := by
-  unfold deriveEpochBudgetCellValue
-  rw [decode_budgetPolicyCell es h_val,
-      decode_epochBudgetCell es st.signer h_se h_sb,
-      decode_epochBudgetCell es a h_te h_tb]
-  show some (encodeEpochBudgetCellValue
-    (deriveEpochBudget (es.withAdvancedEpoch idx).budgetPolicy
-      ((es.withAdvancedEpoch idx).epochBudgets[st.signer]?.getD ActorBudget.empty)
-      ((es.withAdvancedEpoch idx).epochBudgets[a]?.getD ActorBudget.empty)
-      st.action st.signer a)) = _
-  rw [deriveEpochBudget_correct (es.withAdvancedEpoch idx) st idx a]
+    (h_cost : es.actionCost < 256 ^ 8)
+    (h_budget : ∀ x : ActorId, es.budgets.balance x < 256 ^ 8) :
+    deriveBudgetCellValue (getCellValue es .actionCost)
+        (getCellValue es (.budget st.signer)) (getCellValue es (.budget a))
+        st.action st.signer a
+      = some (getCellValue (productionApplyBudget es st idx) (.budget a)) := by
+  rw [getCellValue_actionCost, getCellValue_budget, getCellValue_budget, getCellValue_budget,
+    ← deriveBudget_correct es st idx a]
+  unfold deriveBudgetCellValue
+  rw [decodeNatCellValue_natCellValue _ h_cost, decodeNatCellValue_natCellValue _ (h_budget _),
+    decodeNatCellValue_natCellValue _ (h_budget _)]
   rfl
 
 /-! ## Balance cells
@@ -657,16 +303,18 @@ def deriveTransferBalances (read : BalanceReader)
       some [((r, sender), sBal), ((r, receiver), rBal)]
   | _, _ => none
 
-/-- **The verifier's transfer balances are the sequencer's.**
+/-- **The verifier's transfer balances are the sequencer's**, for the two
+    actions that run the transfer law: `transfer` and `topUpActionBudget`,
+    which pays the gas pool.
 
-    The worked shape for the twelve other balance-writing variants: read
+    The worked shape for the other balance-writing variants: read
     the touched cells, evaluate the law's precondition from them, and
     branch — the advance on one side, the pre-values on the other.
     Nothing here consults the post-state. -/
 theorem deriveTransferBalances_correct
     (es : ExtendedState) (st : SignedAction) (idx : Nat)
     (r : ResourceId) (sender receiver : ActorId) (amount : Amount)
-    (h_act : st.action = .transfer r sender receiver amount) :
+    (h_act : st.action.toTransition st.signer = Laws.transfer r sender receiver amount) :
     deriveTransferBalances (stateBalanceReader es) r sender receiver amount
       = some [ ((r, sender), LegalKernel.getBalance
                   (productionApplyBudget es st idx).base r sender)
@@ -704,7 +352,7 @@ theorem deriveTransferBalances_correct
   have h_iff : (amount > 0 ∧ amount ≤ LegalKernel.getBalance es.base r sender ∧
         (if sender = receiver then LegalKernel.getBalance es.base r sender - amount
          else LegalKernel.getBalance es.base r receiver) + amount < Laws.maxAmount)
-      ↔ (Action.toTransition (.transfer r sender receiver amount) st.signer).pre es.base := by
+      ↔ (Laws.transfer r sender receiver amount).pre es.base := by
     show _ ↔ (LegalKernel.getBalance es.base r sender ≥ amount ∧ amount > 0 ∧
               Laws.AmountBounded (setBalance es.base r sender
                 (LegalKernel.getBalance es.base r sender - amount)) r receiver amount)
@@ -920,12 +568,9 @@ theorem deriveWithdrawBalance_correct
 
 /-! ### The two-cell chain
 
-Five of the remaining balance-writing variants share one shape: write
-`x`, then write `y` reading the ALREADY-WRITTEN state.
-`topUpActionBudget` and `topUpActionBudgetFor` debit the payer and
-credit the pool; `claimBudgetRefund` is the mirror; `depositWithFee`
-credits the recipient and then the pool.  `transfer` is the same shape
-and was proved directly above, before the pattern was visible.
+Several balance-writing variants share one shape: write `x`, then
+write `y` reading the ALREADY-WRITTEN state.  `transfer` is the same
+shape and was proved directly above.
 
 The `x = y` case is what makes the chain more than two independent
 writes, and it is reachable in every one of them — a self-transfer, a
@@ -970,8 +615,7 @@ theorem getBalance_chain_pair_first (s : State) (r : ResourceId) (x y : ActorId)
     state, because that is the state its credit reads.  A verifier
     holds pre-values rather than a state, so it must branch on
     `x = y` instead.  This is the bridge between the two spellings,
-    and it is shared by all five chained variants — a per-variant copy
-    would be five chances for the branch to drift from the law's. -/
+    and it is shared by every chained variant. -/
 theorem getBalance_chain_second_read (s : State) (r : ResourceId) (x y : ActorId)
     (fx : Nat → Nat) :
     LegalKernel.getBalance (setBalance s r x (fx (LegalKernel.getBalance s r x))) r y
@@ -1019,40 +663,6 @@ theorem deriveChainPair_correct (es : ExtendedState) (r : ResourceId)
   by_cases h : x = y
   · simp only [if_pos h]
   · simp only [if_neg h]
-
-/-- **`topUpActionBudget`'s balance writes** — debit the signer's gas
-    balance, credit the pool.  `pre` is sufficiency only; there is no
-    positivity conjunct, so a zero top-up is an admissible no-op rather
-    than a refusal. -/
-def deriveTopUpBalances (read : BalanceReader)
-    (gr : ResourceId) (payer poolActor : ActorId) (gasAmount : Amount) :
-    Option (List ((ResourceId × ActorId) × Nat)) :=
-  match read gr payer, read gr poolActor with
-  | some payerBal, some poolBal =>
-    if gasAmount ≤ payerBal ∧
-       (if payer = poolActor then payerBal - gasAmount else poolBal) + gasAmount
-         < Laws.maxAmount then
-      deriveChainPair read gr payer poolActor
-        (fun b => b - gasAmount) (fun b => b + gasAmount)
-    else
-      some [((gr, payer), payerBal), ((gr, poolActor), poolBal)]
-  | _, _ => none
-
-/-- **`claimBudgetRefund`'s balance writes** — the mirror: debit the
-    pool, credit the claimant. -/
-def deriveRefundBalances (read : BalanceReader)
-    (gr : ResourceId) (poolActor claimant : ActorId) (refundAmount : Amount) :
-    Option (List ((ResourceId × ActorId) × Nat)) :=
-  match read gr poolActor, read gr claimant with
-  | some poolBal, some claimBal =>
-    if refundAmount ≤ poolBal ∧
-       (if poolActor = claimant then poolBal - refundAmount else claimBal)
-         + refundAmount < Laws.maxAmount then
-      deriveChainPair read gr poolActor claimant
-        (fun b => b - refundAmount) (fun b => b + refundAmount)
-    else
-      some [((gr, poolActor), poolBal), ((gr, claimant), claimBal)]
-  | _, _ => none
 
 /-! ### The three-cell chain
 
@@ -1183,178 +793,81 @@ def deriveDepositWithFeeBalances (read : BalanceReader)
            , ((r, reserveActor), resBal) ]
   | _, _, _ => none
 
-/-- The verifier's `topUpActionBudget` balances are the sequencer's. -/
-theorem deriveTopUpBalances_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
-    (gr : ResourceId) (gasAmount : Amount) (bi : Nat) (pa : ActorId)
-    (h_act : st.action = .topUpActionBudget gr gasAmount bi pa) :
-    deriveTopUpBalances (stateBalanceReader es) gr st.signer pa gasAmount
-      = some [ ((gr, st.signer), LegalKernel.getBalance
-                  (productionApplyBudget es st idx).base gr st.signer)
-             , ((gr, pa), LegalKernel.getBalance
-                  (productionApplyBudget es st idx).base gr pa) ] := by
-  rw [productionApplyBudget_base, h_act]
-  unfold deriveTopUpBalances stateBalanceReader step_impl
-  simp only []
-  have h_read := getBalance_chain_second_read es.base gr st.signer pa
-    (fun b => b - gasAmount)
-  by_cases h : gasAmount ≤ LegalKernel.getBalance es.base gr st.signer ∧
-      (if st.signer = pa then LegalKernel.getBalance es.base gr st.signer - gasAmount
-       else LegalKernel.getBalance es.base gr pa) + gasAmount < Laws.maxAmount
-  · rw [if_pos h,
-      if_pos (show (Action.toTransition (.topUpActionBudget gr gasAmount bi pa)
-        st.signer).pre es.base from ⟨h.1, by
-          show Laws.AmountBounded _ gr pa gasAmount
-          unfold Laws.AmountBounded
-          rw [h_read]; exact h.2⟩)]
-    exact deriveChainPair_correct es gr st.signer pa _ _
-  · rw [if_neg h,
-      if_neg (show ¬ (Action.toTransition (.topUpActionBudget gr gasAmount bi pa)
-        st.signer).pre es.base from fun hp => h ⟨hp.1, by
-          have := hp.2
-          unfold Laws.AmountBounded at this
-          rw [h_read] at this; exact this⟩)]
-
-/-- The verifier's `claimBudgetRefund` balances are the sequencer's. -/
-theorem deriveRefundBalances_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
-    (gr : ResourceId) (budgetUnits weiPerBudgetUnit : Nat) (pa : ActorId)
-    (h_act : st.action = .claimBudgetRefund gr budgetUnits weiPerBudgetUnit pa) :
-    deriveRefundBalances (stateBalanceReader es) gr pa st.signer
-        (budgetUnits * weiPerBudgetUnit)
-      = some [ ((gr, pa), LegalKernel.getBalance
-                  (productionApplyBudget es st idx).base gr pa)
-             , ((gr, st.signer), LegalKernel.getBalance
-                  (productionApplyBudget es st idx).base gr st.signer) ] := by
-  -- The refund is `budgetUnits × weiPerBudgetUnit`, not a field: the
-  -- amount is COMPUTED from the action's gate-verified fields, so a
-  -- verifier reproduces it from the logged action alone.
-  rw [productionApplyBudget_base, h_act]
-  unfold deriveRefundBalances stateBalanceReader step_impl
-  simp only []
-  have h_read := getBalance_chain_second_read es.base gr pa st.signer
-    (fun b => b - budgetUnits * weiPerBudgetUnit)
-  by_cases h : budgetUnits * weiPerBudgetUnit ≤ LegalKernel.getBalance es.base gr pa ∧
-      (if pa = st.signer then
-         LegalKernel.getBalance es.base gr pa - budgetUnits * weiPerBudgetUnit
-       else LegalKernel.getBalance es.base gr st.signer)
-        + budgetUnits * weiPerBudgetUnit < Laws.maxAmount
-  · rw [if_pos h,
-      if_pos (show (Action.toTransition
-        (.claimBudgetRefund gr budgetUnits weiPerBudgetUnit pa)
-        st.signer).pre es.base from ⟨h.1, by
-          show Laws.AmountBounded _ gr st.signer _
-          unfold Laws.AmountBounded
-          rw [h_read]; exact h.2⟩)]
-    exact deriveChainPair_correct es gr pa st.signer _ _
-  · rw [if_neg h,
-      if_neg (show ¬ (Action.toTransition
-        (.claimBudgetRefund gr budgetUnits weiPerBudgetUnit pa)
-        st.signer).pre es.base from fun hp => h ⟨hp.1, by
-          have := hp.2
-          unfold Laws.AmountBounded at this
-          rw [h_read] at this; exact this⟩)]
-
 /-- The verifier's `depositWithFee` balances are the sequencer's —
     all three legs of the Workstream SB split, with the seed target
     pinned to `Bridge.ammReserveActor` exactly as the compiled law
     pins it. -/
 theorem deriveDepositWithFeeBalances_correct
     (es : ExtendedState) (st : SignedAction) (idx : Nat)
-    (r : ResourceId) (recipient poolActor : ActorId)
-    (userAmount poolAmount : Amount) (bg : Nat)
+    (recipient : ActorId) (userAmount poolAmount : Amount)
     (d : LegalKernel.Bridge.DepositId) (sa : Amount)
-    (h_act : st.action = .depositWithFee r recipient poolActor
-      userAmount poolAmount bg d sa) :
-    deriveDepositWithFeeBalances (stateBalanceReader es) r recipient poolActor
+    (h_act : st.action = .depositWithFee recipient userAmount poolAmount d sa) :
+    deriveDepositWithFeeBalances (stateBalanceReader es) 0 recipient Bridge.gasPoolActor
         userAmount poolAmount sa Bridge.ammReserveActor
-      = some [ ((r, recipient), LegalKernel.getBalance
-                  (productionApplyBudget es st idx).base r recipient)
-             , ((r, poolActor), LegalKernel.getBalance
-                  (productionApplyBudget es st idx).base r poolActor)
-             , ((r, Bridge.ammReserveActor), LegalKernel.getBalance
-                  (productionApplyBudget es st idx).base r
+      = some [ ((0, recipient), LegalKernel.getBalance
+                  (productionApplyBudget es st idx).base 0 recipient)
+             , ((0, Bridge.gasPoolActor), LegalKernel.getBalance
+                  (productionApplyBudget es st idx).base 0 Bridge.gasPoolActor)
+             , ((0, Bridge.ammReserveActor), LegalKernel.getBalance
+                  (productionApplyBudget es st idx).base 0
                   Bridge.ammReserveActor) ] := by
   rw [productionApplyBudget_base, h_act]
   unfold deriveDepositWithFeeBalances stateBalanceReader step_impl
   simp only []
-  have h_iff : (LegalKernel.getBalance es.base r recipient + userAmount
+  have h_iff : (LegalKernel.getBalance es.base 0 recipient + userAmount
         < Laws.maxAmount ∧
-      (if recipient = poolActor then
-         LegalKernel.getBalance es.base r recipient + userAmount
-       else LegalKernel.getBalance es.base r poolActor)
+      (if recipient = Bridge.gasPoolActor then
+         LegalKernel.getBalance es.base 0 recipient + userAmount
+       else LegalKernel.getBalance es.base 0 Bridge.gasPoolActor)
         + (poolAmount - sa) < Laws.maxAmount ∧
       sa ≤ poolAmount ∧
-      (if poolActor = Bridge.ammReserveActor then
-         (if recipient = poolActor then
-            LegalKernel.getBalance es.base r recipient + userAmount
-          else LegalKernel.getBalance es.base r poolActor)
+      (if Bridge.gasPoolActor = Bridge.ammReserveActor then
+         (if recipient = Bridge.gasPoolActor then
+            LegalKernel.getBalance es.base 0 recipient + userAmount
+          else LegalKernel.getBalance es.base 0 Bridge.gasPoolActor)
            + (poolAmount - sa)
        else if recipient = Bridge.ammReserveActor then
-         LegalKernel.getBalance es.base r recipient + userAmount
-       else LegalKernel.getBalance es.base r Bridge.ammReserveActor)
+         LegalKernel.getBalance es.base 0 recipient + userAmount
+       else LegalKernel.getBalance es.base 0 Bridge.ammReserveActor)
         + sa < Laws.maxAmount)
-      ↔ (Action.toTransition (.depositWithFee r recipient poolActor
-          userAmount poolAmount bg d sa) st.signer).pre es.base := by
-    show _ ↔ (Laws.AmountBounded es.base r recipient userAmount ∧
-              Laws.AmountBounded (setBalance es.base r recipient
-                (LegalKernel.getBalance es.base r recipient + userAmount))
-                r poolActor (poolAmount - sa) ∧
+      ↔ (Action.toTransition (.depositWithFee recipient userAmount poolAmount d sa) st.signer).pre es.base := by
+    show _ ↔ (Laws.AmountBounded es.base 0 recipient userAmount ∧
+              Laws.AmountBounded (setBalance es.base 0 recipient
+                (LegalKernel.getBalance es.base 0 recipient + userAmount))
+                0 Bridge.gasPoolActor (poolAmount - sa) ∧
               sa ≤ poolAmount ∧
               Laws.AmountBounded
                 (setBalance
-                  (setBalance es.base r recipient
-                    (LegalKernel.getBalance es.base r recipient + userAmount))
-                  r poolActor
+                  (setBalance es.base 0 recipient
+                    (LegalKernel.getBalance es.base 0 recipient + userAmount))
+                  0 Bridge.gasPoolActor
                   (LegalKernel.getBalance
-                    (setBalance es.base r recipient
-                      (LegalKernel.getBalance es.base r recipient + userAmount))
-                    r poolActor + (poolAmount - sa)))
-                r Bridge.ammReserveActor sa)
+                    (setBalance es.base 0 recipient
+                      (LegalKernel.getBalance es.base 0 recipient + userAmount))
+                    0 Bridge.gasPoolActor + (poolAmount - sa)))
+                0 Bridge.ammReserveActor sa)
     unfold Laws.AmountBounded
     simp only [getBalance_one_write_read]
-  by_cases h : LegalKernel.getBalance es.base r recipient + userAmount
+  by_cases h : LegalKernel.getBalance es.base 0 recipient + userAmount
         < Laws.maxAmount ∧
-      (if recipient = poolActor then
-         LegalKernel.getBalance es.base r recipient + userAmount
-       else LegalKernel.getBalance es.base r poolActor)
+      (if recipient = Bridge.gasPoolActor then
+         LegalKernel.getBalance es.base 0 recipient + userAmount
+       else LegalKernel.getBalance es.base 0 Bridge.gasPoolActor)
         + (poolAmount - sa) < Laws.maxAmount ∧
       sa ≤ poolAmount ∧
-      (if poolActor = Bridge.ammReserveActor then
-         (if recipient = poolActor then
-            LegalKernel.getBalance es.base r recipient + userAmount
-          else LegalKernel.getBalance es.base r poolActor)
+      (if Bridge.gasPoolActor = Bridge.ammReserveActor then
+         (if recipient = Bridge.gasPoolActor then
+            LegalKernel.getBalance es.base 0 recipient + userAmount
+          else LegalKernel.getBalance es.base 0 Bridge.gasPoolActor)
            + (poolAmount - sa)
        else if recipient = Bridge.ammReserveActor then
-         LegalKernel.getBalance es.base r recipient + userAmount
-       else LegalKernel.getBalance es.base r Bridge.ammReserveActor)
+         LegalKernel.getBalance es.base 0 recipient + userAmount
+       else LegalKernel.getBalance es.base 0 Bridge.ammReserveActor)
         + sa < Laws.maxAmount
   · rw [if_pos h, if_pos (h_iff.mp h)]
-    exact deriveChainTriple_correct es r recipient poolActor
+    exact deriveChainTriple_correct es 0 recipient Bridge.gasPoolActor
       Bridge.ammReserveActor _ _ _
   · rw [if_neg h, if_neg (fun hc => h (h_iff.mpr hc))]
-
-/-- **`topUpActionBudgetFor`'s balance writes** — the delegated
-    top-up: the SIGNER pays, the pool is credited, and the recipient
-    (who gets the budget, not the gas) is not a balance cell at all.
-
-    Its precondition carries a second conjunct the undelegated form
-    does not — `recipient ≠ signer` — so a self-delegation is a no-op
-    rather than a top-up, and the derivation has to see it or it would
-    move balances the advance leaves alone. -/
-def deriveDelegatedTopUpBalances (read : BalanceReader)
-    (gr : ResourceId) (payer poolActor recipient : ActorId)
-    (gasAmount : Amount) : Option (List ((ResourceId × ActorId) × Nat)) :=
-  match read gr payer, read gr poolActor with
-  | some payerBal, some poolBal =>
-    if gasAmount ≤ payerBal ∧ recipient ≠ payer ∧
-       (if payer = poolActor then payerBal - gasAmount else poolBal) + gasAmount
-         < Laws.maxAmount then
-      deriveChainPair read gr payer poolActor
-        (fun b => b - gasAmount) (fun b => b + gasAmount)
-    else
-      some [((gr, payer), payerBal), ((gr, poolActor), poolBal)]
-  | _, _ => none
 
 /-- **`reclaimAmmReserves`' balance writes** — the post-disable sweep:
     debit the reserve actor its ENTIRE balance, credit the pool.
@@ -1374,45 +887,6 @@ def deriveReclaimBalances (read : BalanceReader)
     else
       some [((r, reserveActor), reserveBal), ((r, poolActor), poolBal)]
   | _, _ => none
-
-/-- The verifier's `topUpActionBudgetFor` balances are the
-    sequencer's. -/
-theorem deriveDelegatedTopUpBalances_correct
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
-    (recipient : ActorId) (gr : ResourceId) (gasAmount : Amount)
-    (bi : Nat) (pa : ActorId)
-    (h_act : st.action = .topUpActionBudgetFor recipient gr gasAmount bi pa) :
-    deriveDelegatedTopUpBalances (stateBalanceReader es) gr st.signer pa
-        recipient gasAmount
-      = some [ ((gr, st.signer), LegalKernel.getBalance
-                  (productionApplyBudget es st idx).base gr st.signer)
-             , ((gr, pa), LegalKernel.getBalance
-                  (productionApplyBudget es st idx).base gr pa) ] := by
-  rw [productionApplyBudget_base, h_act]
-  unfold deriveDelegatedTopUpBalances stateBalanceReader step_impl
-  simp only []
-  have h_read := getBalance_chain_second_read es.base gr st.signer pa
-    (fun b => b - gasAmount)
-  have h_iff : (gasAmount ≤ LegalKernel.getBalance es.base gr st.signer ∧
-      recipient ≠ st.signer ∧
-      (if st.signer = pa then LegalKernel.getBalance es.base gr st.signer - gasAmount
-       else LegalKernel.getBalance es.base gr pa) + gasAmount < Laws.maxAmount)
-      ↔ (Action.toTransition (.topUpActionBudgetFor recipient gr gasAmount bi pa)
-          st.signer).pre es.base := by
-    show _ ↔ (gasAmount ≤ LegalKernel.getBalance es.base gr st.signer ∧
-              recipient ≠ st.signer ∧
-              Laws.AmountBounded (setBalance es.base gr st.signer
-                (LegalKernel.getBalance es.base gr st.signer - gasAmount))
-                gr pa gasAmount)
-    unfold Laws.AmountBounded
-    rw [h_read]
-  by_cases h : gasAmount ≤ LegalKernel.getBalance es.base gr st.signer ∧
-      recipient ≠ st.signer ∧
-      (if st.signer = pa then LegalKernel.getBalance es.base gr st.signer - gasAmount
-       else LegalKernel.getBalance es.base gr pa) + gasAmount < Laws.maxAmount
-  · rw [if_pos h, if_pos (h_iff.mp h)]
-    exact deriveChainPair_correct es gr st.signer pa _ _
-  · rw [if_neg h, if_neg (fun hc => h (h_iff.mpr hc))]
 
 /-- The verifier's `reclaimAmmReserves` balances are the sequencer's. -/
 theorem deriveReclaimBalances_correct
@@ -1773,10 +1247,8 @@ theorem deriveRegistryCellValue_correct_replaceKey
     (h_act : st.action = .replaceKey actor newKey) :
     deriveRegistryCellValue newKey
       = getCellValue (productionApplyBudget es st idx) (.registry actor) := by
-  obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_reg : (productionApplyBudget es st idx).registry
-      = (kernelCoreApply es st).registry := by
-    rw [h]; rfl
+      = (kernelCoreApply es st).registry := rfl
   show _ = (match (productionApplyBudget es st idx).registry[actor]? with
             | some pk => ByteArray.mk (Encodable.encode (T := ByteArray) pk).toArray
             | none    => ByteArray.empty)
@@ -1797,10 +1269,8 @@ theorem deriveRegistryCellValue_correct_registerIdentity
     (h_act : st.action = .registerIdentity actor pk) :
     deriveRegistryCellValue pk
       = getCellValue (productionApplyBudget es st idx) (.registry actor) := by
-  obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_reg : (productionApplyBudget es st idx).registry
-      = (kernelCoreApply es st).registry := by
-    rw [h]; rfl
+      = (kernelCoreApply es st).registry := rfl
   show _ = (match (productionApplyBudget es st idx).registry[actor]? with
             | some k => ByteArray.mk (Encodable.encode (T := ByteArray) k).toArray
             | none    => ByteArray.empty)
@@ -1821,10 +1291,8 @@ theorem deriveDeclaredPolicyCellValue_correct
     (h_act : st.action = .declareLocalPolicy policy) :
     deriveDeclaredPolicyCellValue policy
       = getCellValue (productionApplyBudget es st idx) (.localPolicy st.signer) := by
-  obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_lp : (productionApplyBudget es st idx).localPolicies
-      = (kernelCoreApply es st).localPolicies := by
-    rw [h]; rfl
+      = (kernelCoreApply es st).localPolicies := rfl
   show _ = (match (productionApplyBudget es st idx).localPolicies[st.signer]? with
             | some p => ByteArray.mk
                           (Encodable.encode (T := Authority.LocalPolicy) p).toArray
@@ -1883,10 +1351,8 @@ theorem deriveRevokedPolicyCellValue_correct
     (h_act : st.action = .revokeLocalPolicy) :
     deriveRevokedPolicyCellValue
       = getCellValue (productionApplyBudget es st idx) (.localPolicy st.signer) := by
-  obtain ⟨_, h⟩ := productionApplyBudget_eq_productionApply_off_budget es st idx
   have h_lp : (productionApplyBudget es st idx).localPolicies
-      = (kernelCoreApply es st).localPolicies := by
-    rw [h]; rfl
+      = (kernelCoreApply es st).localPolicies := rfl
   show _ = (match (productionApplyBudget es st idx).localPolicies[st.signer]? with
             | some p => ByteArray.mk
                           (Encodable.encode (T := Authority.LocalPolicy) p).toArray
@@ -1919,11 +1385,8 @@ pending entry rather than being an implementation detail.
 
 /-- **`deposit` / `depositWithFee`'s consumed-deposit write.**
 
-    The record is built entirely from the action's own fields — a
-    verifier needs no proven cell.  `deposit` is the degenerate case
-    with no fee split, and writing it as `poolAmount := 0,
-    budgetGrant := 0` rather than sharing `depositWithFee`'s builder
-    keeps the two encodings visibly distinct at the call site. -/
+    The record is built entirely from the action's own fields, so a
+    verifier needs no proven cell. -/
 def deriveConsumedCellValue (rec : LegalKernel.Bridge.DepositRecord) : ByteArray :=
   ByteArray.mk (Encoding.Bridge.DepositRecord.encode rec).toArray
 
@@ -1931,24 +1394,13 @@ def deriveConsumedCellValue (rec : LegalKernel.Bridge.DepositRecord) : ByteArray
 def derivePendingCellValue (wd : LegalKernel.Bridge.PendingWithdrawal) : ByteArray :=
   ByteArray.mk (Encoding.Bridge.PendingWithdrawal.encode wd).toArray
 
-/-- **`withdraw`'s counter write** — `pre + 1`, from the proven
-    `.bridgeNextWdId` cell.  The same fail-closed shape as the nonce:
-    a malformed pre-value derives nothing rather than resetting the
-    counter, and a reset counter would let a later withdrawal overwrite
-    an earlier one's pending cell. -/
-def deriveNextWdIdCellValue (preValue : ByteArray) : Option ByteArray :=
-  match Encodable.decode (T := Nat) preValue.data.toList with
-  | .ok (n, []) => some (ByteArray.mk (Encodable.encode (T := Nat) (n + 1)).toArray)
-  | _           => none
-
-/-- The verifier's `deposit` consumed-cell write is the sequencer's. -/
-theorem deriveConsumedCellValue_correct_deposit
+/-- The verifier's consumed-cell write is the sequencer's, for both
+    deposit actions. -/
+theorem deriveConsumedCellValue_correct
     (es : ExtendedState) (st : SignedAction) (idx : Nat)
-    (r : ResourceId) (recipient : ActorId) (amount : Amount)
-    (d : LegalKernel.Bridge.DepositId)
-    (h_act : st.action = .deposit r recipient amount d) :
-    deriveConsumedCellValue
-        { resource := r, userAmount := amount, poolAmount := 0, budgetGrant := 0 }
+    (d : LegalKernel.Bridge.DepositId) (rec : LegalKernel.Bridge.DepositRecord)
+    (h_act : Bridge.applyActionToBridgeState es.bridge st.action idx = es.bridge.markConsumed d rec) :
+    deriveConsumedCellValue rec
       = getCellValue (productionApplyBudget es st idx) (.bridgeConsumed d) := by
   show _ = (if (productionApplyBudget es st idx).bridge.consumed.contains d then
               match (productionApplyBudget es st idx).bridge.consumed[d]? with
@@ -1956,52 +1408,6 @@ theorem deriveConsumedCellValue_correct_deposit
               | none     => ByteArray.empty
             else ByteArray.empty)
   rw [productionApplyBudget_bridge, h_act]
-  show _ = (if (LegalKernel.Bridge.BridgeState.markConsumed es.bridge d
-                 { resource := r, userAmount := amount,
-                   poolAmount := 0, budgetGrant := 0 }).consumed.contains d then
-              match (LegalKernel.Bridge.BridgeState.markConsumed es.bridge d
-                 { resource := r, userAmount := amount,
-                   poolAmount := 0, budgetGrant := 0 }).consumed[d]? with
-              | some rec => ByteArray.mk (Encoding.Bridge.DepositRecord.encode rec).toArray
-              | none     => ByteArray.empty
-            else ByteArray.empty)
-  unfold LegalKernel.Bridge.BridgeState.markConsumed
-  show _ = (if (es.bridge.consumed.insert d _).contains d then
-              match (es.bridge.consumed.insert d _)[d]? with
-              | some rec => ByteArray.mk (Encoding.Bridge.DepositRecord.encode rec).toArray
-              | none     => ByteArray.empty
-            else ByteArray.empty)
-  rw [Std.TreeMap.contains_insert_self, if_pos rfl,
-    LegalKernel.RBMap.find?_insert_self _ d _]
-  rfl
-
-/-- ...and the `depositWithFee` one, which carries the fee split. -/
-theorem deriveConsumedCellValue_correct_depositWithFee
-    (es : ExtendedState) (st : SignedAction) (idx : Nat)
-    (r : ResourceId) (recipient poolActor : ActorId)
-    (userAmount poolAmount : Amount) (bg : Nat)
-    (d : LegalKernel.Bridge.DepositId) (sa : Amount)
-    (h_act : st.action = .depositWithFee r recipient poolActor
-      userAmount poolAmount bg d sa) :
-    deriveConsumedCellValue
-        { resource := r, userAmount := userAmount,
-          poolAmount := poolAmount, budgetGrant := bg }
-      = getCellValue (productionApplyBudget es st idx) (.bridgeConsumed d) := by
-  show _ = (if (productionApplyBudget es st idx).bridge.consumed.contains d then
-              match (productionApplyBudget es st idx).bridge.consumed[d]? with
-              | some rec => ByteArray.mk (Encoding.Bridge.DepositRecord.encode rec).toArray
-              | none     => ByteArray.empty
-            else ByteArray.empty)
-  rw [productionApplyBudget_bridge, h_act]
-  show _ = (if (LegalKernel.Bridge.BridgeState.markConsumed es.bridge d
-                 { resource := r, userAmount := userAmount,
-                   poolAmount := poolAmount, budgetGrant := bg }).consumed.contains d then
-              match (LegalKernel.Bridge.BridgeState.markConsumed es.bridge d
-                 { resource := r, userAmount := userAmount,
-                   poolAmount := poolAmount, budgetGrant := bg }).consumed[d]? with
-              | some rec => ByteArray.mk (Encoding.Bridge.DepositRecord.encode rec).toArray
-              | none     => ByteArray.empty
-            else ByteArray.empty)
   unfold LegalKernel.Bridge.BridgeState.markConsumed
   show _ = (if (es.bridge.consumed.insert d _).contains d then
               match (es.bridge.consumed.insert d _)[d]? with
@@ -2045,34 +1451,16 @@ theorem derivePendingCellValue_correct
   rfl
 
 /-- The verifier's `withdraw` counter write is the sequencer's. -/
-theorem deriveNextWdIdCellValue_correct
+theorem deriveCounterCellValue_correct_nextWdId
     (es : ExtendedState) (st : SignedAction) (idx : Nat)
     (r : ResourceId) (sender : ActorId) (amount : Amount)
     (rcp : LegalKernel.Bridge.EthAddress)
     (h_act : st.action = .withdraw r sender amount rcp)
     (h_bound : es.bridge.nextWdId < 256 ^ 8) :
-    deriveNextWdIdCellValue (getCellValue es .bridgeNextWdId)
+    deriveCounterCellValue (getCellValue es .bridgeNextWdId)
       = some (getCellValue (productionApplyBudget es st idx) .bridgeNextWdId) := by
-  unfold deriveNextWdIdCellValue
-  have h_dec : Encodable.decode (T := Nat)
-      (getCellValue es (.bridgeNextWdId)).data.toList
-      = .ok (es.bridge.nextWdId, []) := by
-    show Encodable.decode (T := Nat)
-      (ByteArray.mk (Encodable.encode
-        (T := Nat) es.bridge.nextWdId).toArray).data.toList = _
-    have h_list : (ByteArray.mk (Encodable.encode
-        (T := Nat) es.bridge.nextWdId).toArray).data.toList
-        = Encodable.encode (T := Nat) es.bridge.nextWdId := by simp
-    rw [h_list, show Encodable.encode (T := Nat) es.bridge.nextWdId
-      = Encodable.encode (T := Nat) es.bridge.nextWdId ++ [] from
-      (List.append_nil _).symm]
-    exact Encoding.nat_roundtrip _ [] h_bound
-  rw [h_dec]
-  show some (ByteArray.mk (Encodable.encode
-    (T := Nat) (es.bridge.nextWdId + 1)).toArray) = _
-  show _ = some (ByteArray.mk (Encodable.encode
-    (T := Nat) (productionApplyBudget es st idx).bridge.nextWdId).toArray)
-  rw [productionApplyBudget_bridge, h_act]
+  show (decodeNatCellValue (natCellValue _)).map _ = some (natCellValue _)
+  rw [decodeNatCellValue_natCellValue _ h_bound, productionApplyBudget_bridge, h_act]
   rfl
 
 /-! ## Which steps a fault proof can adjudicate
@@ -2082,7 +1470,7 @@ must also derive the write SET — which cells the step touches — because
 a bundle that omits one folds successfully onto a root where that cell
 never moved.
 
-For twenty-three variants the set is a function of `(action, signer)`
+For every other variant the set is a function of `(action, signer)`
 plus cells the bundle itself proves: `withdraw`'s pending cell is keyed
 by the proven `.bridgeNextWdId`, and everything else is static.  A
 verifier re-derives the list and rejects a bundle that does not match
@@ -2135,34 +1523,6 @@ theorem faultProofAdjudicable_eq_false_iff (a : Action) :
     | proportionalDilute r e amt => exact Or.inr ⟨r, e, amt, rfl⟩
     | _ => exact absurd h (by simp [FaultProofAdjudicable])
   · rintro (⟨r, e, amt, rfl⟩ | ⟨r, e, amt, rfl⟩) <;> rfl
-
-/-- A malformed pre-value derives nothing.
-
-    The fail-closed direction, and the reason `deriveNonceCellValue`
-    returns `Option`: a responder who supplies garbage in the nonce
-    cell gets no derived write, so the fold cannot proceed and the step
-    cannot be adjudicated in their favour on a value the verifier never
-    understood. -/
-theorem deriveNonceCellValue_none_of_malformed (preValue : ByteArray)
-    (h : ∀ n rest, Encodable.decode (T := Nat) preValue.data.toList ≠ .ok (n, rest)) :
-    deriveNonceCellValue preValue = none := by
-  unfold deriveNonceCellValue
-  cases h_dec : Encodable.decode (T := Nat) preValue.data.toList with
-  | error _ => rfl
-  | ok p => exact absurd h_dec (h p.1 p.2)
-
-/-- A pre-value with a trailing byte derives nothing either.
-
-    Stated separately because it is the case a "decode and ignore the
-    rest" implementation would get wrong, and it is not covered by
-    malformedness: `encode n ++ [0]` decodes fine and leaves a
-    residual. -/
-theorem deriveNonceCellValue_none_of_trailing (n : Nat) (b : UInt8)
-    (rest : List UInt8) (preValue : ByteArray)
-    (h : Encodable.decode (T := Nat) preValue.data.toList = .ok (n, b :: rest)) :
-    deriveNonceCellValue preValue = none := by
-  unfold deriveNonceCellValue
-  rw [h]
 
 /-! ## Alias consistency
 
@@ -2284,57 +1644,6 @@ theorem deriveTransferBalances_alias_consistent (read : BalanceReader)
         simp only [Option.some.injEq] at h
         subst h
         exact aliasConsistent_read_pair read r r sender receiver sBal rBal hs hr
-
-/-- `deriveTopUpBalances` is alias-consistent: the admitted branch is a
-    chained pair, the refusal branch a pair of pre-values. -/
-theorem deriveTopUpBalances_alias_consistent (read : BalanceReader)
-    (gr : ResourceId) (payer poolActor : ActorId) (gasAmount : Amount)
-    (plan : List ((ResourceId × ActorId) × Nat))
-    (h : deriveTopUpBalances read gr payer poolActor gasAmount = some plan) :
-    aliasConsistent plan = true := by
-  unfold deriveTopUpBalances at h
-  cases hp : read gr payer with
-  | none => rw [hp] at h; cases read gr poolActor <;> simp at h
-  | some payerBal =>
-    cases hq : read gr poolActor with
-    | none => rw [hp, hq] at h; simp at h
-    | some poolBal =>
-      rw [hp, hq] at h
-      simp only [] at h
-      by_cases hpre : gasAmount ≤ payerBal ∧
-          (if payer = poolActor then payerBal - gasAmount else poolBal) + gasAmount
-            < Laws.maxAmount
-      · rw [if_pos hpre] at h
-        exact deriveChainPair_alias_consistent read gr payer poolActor _ _ plan h
-      · rw [if_neg hpre] at h
-        simp only [Option.some.injEq] at h
-        subst h
-        exact aliasConsistent_read_pair read gr gr payer poolActor payerBal poolBal hp hq
-
-/-- `deriveRefundBalances` is alias-consistent, by the same split. -/
-theorem deriveRefundBalances_alias_consistent (read : BalanceReader)
-    (gr : ResourceId) (poolActor claimant : ActorId) (refundAmount : Amount)
-    (plan : List ((ResourceId × ActorId) × Nat))
-    (h : deriveRefundBalances read gr poolActor claimant refundAmount = some plan) :
-    aliasConsistent plan = true := by
-  unfold deriveRefundBalances at h
-  cases hp : read gr poolActor with
-  | none => rw [hp] at h; cases read gr claimant <;> simp at h
-  | some poolBal =>
-    cases hq : read gr claimant with
-    | none => rw [hp, hq] at h; simp at h
-    | some claimBal =>
-      rw [hp, hq] at h
-      simp only [] at h
-      by_cases hpre : refundAmount ≤ poolBal ∧
-          (if poolActor = claimant then poolBal - refundAmount else claimBal)
-            + refundAmount < Laws.maxAmount
-      · rw [if_pos hpre] at h
-        exact deriveChainPair_alias_consistent read gr poolActor claimant _ _ plan h
-      · rw [if_neg hpre] at h
-        simp only [Option.some.injEq] at h
-        subst h
-        exact aliasConsistent_read_pair read gr gr poolActor claimant poolBal claimBal hp hq
 
 /-- `deriveReclaimBalances` is alias-consistent: `reserveActor ≠
     poolActor` guards the admitted branch, and the refusal branch is a
@@ -2500,33 +1809,6 @@ theorem deriveReserveSwapBalances_alias_consistent (read : BalanceReader)
             congr (congrArg read (congrArg Prod.fst hk)) (congrArg Prod.snd hk)
           rw [htr, htu] at hcall
           exact Option.some.inj hcall
-
-/-- `deriveDelegatedTopUpBalances` is alias-consistent, by the same
-    split as its self-service sibling. -/
-theorem deriveDelegatedTopUpBalances_alias_consistent (read : BalanceReader)
-    (gr : ResourceId) (payer poolActor recipient : ActorId) (gasAmount : Amount)
-    (plan : List ((ResourceId × ActorId) × Nat))
-    (h : deriveDelegatedTopUpBalances read gr payer poolActor recipient gasAmount
-           = some plan) :
-    aliasConsistent plan = true := by
-  unfold deriveDelegatedTopUpBalances at h
-  cases hp : read gr payer with
-  | none => rw [hp] at h; cases read gr poolActor <;> simp at h
-  | some payerBal =>
-    cases hq : read gr poolActor with
-    | none => rw [hp, hq] at h; simp at h
-    | some poolBal =>
-      rw [hp, hq] at h
-      simp only [] at h
-      by_cases hpre : gasAmount ≤ payerBal ∧ recipient ≠ payer ∧
-          (if payer = poolActor then payerBal - gasAmount else poolBal) + gasAmount
-            < Laws.maxAmount
-      · rw [if_pos hpre] at h
-        exact deriveChainPair_alias_consistent read gr payer poolActor _ _ plan h
-      · rw [if_neg hpre] at h
-        simp only [Option.some.injEq] at h
-        subst h
-        exact aliasConsistent_read_pair read gr gr payer poolActor payerBal poolBal hp hq
 
 /-- Alias consistency for a three-entry plan reduces to the three
     unordered key-implications (the diagonal and the mirrored halves
@@ -2803,41 +2085,6 @@ theorem deriveDepositWithFeeBalances_congr (read₁ read₂ : BalanceReader)
         reserveActor (fun b => b + userAmount)
         (fun b => b + (poolAmount - seedAmount)) (fun b => b + seedAmount)
         hr hp hs]
-
-/-- `topUpActionBudget` reads the payer's and the pool's cells — both
-    branches, since the failing one still returns their pre-values. -/
-theorem deriveTopUpBalances_congr (read₁ read₂ : BalanceReader)
-    (gr : ResourceId) (payer poolActor : ActorId) (gasAmount : Amount)
-    (hp : read₁ gr payer = read₂ gr payer)
-    (hq : read₁ gr poolActor = read₂ gr poolActor) :
-    deriveTopUpBalances read₁ gr payer poolActor gasAmount
-      = deriveTopUpBalances read₂ gr payer poolActor gasAmount := by
-  unfold deriveTopUpBalances
-  rw [hp, hq, deriveChainPair_congr read₁ read₂ gr payer poolActor
-        (fun b => b - gasAmount) (fun b => b + gasAmount) hp hq]
-
-/-- `topUpActionBudgetFor` reads the payer's and the pool's cells; the
-    recipient enters only through the guard, not through a read. -/
-theorem deriveDelegatedTopUpBalances_congr (read₁ read₂ : BalanceReader)
-    (gr : ResourceId) (payer poolActor recipient : ActorId) (gasAmount : Amount)
-    (hp : read₁ gr payer = read₂ gr payer)
-    (hq : read₁ gr poolActor = read₂ gr poolActor) :
-    deriveDelegatedTopUpBalances read₁ gr payer poolActor recipient gasAmount
-      = deriveDelegatedTopUpBalances read₂ gr payer poolActor recipient gasAmount := by
-  unfold deriveDelegatedTopUpBalances
-  rw [hp, hq, deriveChainPair_congr read₁ read₂ gr payer poolActor
-        (fun b => b - gasAmount) (fun b => b + gasAmount) hp hq]
-
-/-- `claimBudgetRefund` reads the pool's and the claimant's cells. -/
-theorem deriveRefundBalances_congr (read₁ read₂ : BalanceReader)
-    (gr : ResourceId) (poolActor claimant : ActorId) (refundAmount : Amount)
-    (hp : read₁ gr poolActor = read₂ gr poolActor)
-    (hc : read₁ gr claimant = read₂ gr claimant) :
-    deriveRefundBalances read₁ gr poolActor claimant refundAmount
-      = deriveRefundBalances read₂ gr poolActor claimant refundAmount := by
-  unfold deriveRefundBalances
-  rw [hp, hc, deriveChainPair_congr read₁ read₂ gr poolActor claimant
-        (fun b => b - refundAmount) (fun b => b + refundAmount) hp hc]
 
 /-- `reclaimAmmReserves` reads the reserve actor's and the pool's
     cells. -/

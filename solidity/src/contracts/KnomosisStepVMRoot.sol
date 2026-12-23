@@ -80,9 +80,9 @@ contract KnomosisStepVMRoot {
         bytes preValue;
     }
 
-    /// @notice The budget-policy cell kind.  Every step writes it: the
-    ///         epoch may advance.
-    uint8 internal constant CELL_BUDGET_POLICY = 14;
+    /// @notice The action-cost cell kind.  Every step reads it and none
+    ///         moves it.
+    uint8 internal constant CELL_ACTION_COST = 14;
     /// @notice The nonce cell kind.
     uint8 internal constant CELL_NONCE = 1;
     /// @notice The balance cell kind.
@@ -97,8 +97,8 @@ contract KnomosisStepVMRoot {
     uint8 internal constant CELL_BRIDGE_PENDING = 5;
     /// @notice The withdrawal-counter cell kind.
     uint8 internal constant CELL_BRIDGE_NEXT_WD_ID = 6;
-    /// @notice The epoch-budget cell kind.
-    uint8 internal constant CELL_EPOCH_BUDGET = 13;
+    /// @notice The action-budget cell kind.
+    uint8 internal constant CELL_BUDGET = 13;
 
     /// @notice Maximum opened cells in one step's frontier.
     uint256 public constant MAX_CELL_OPENINGS =
@@ -125,7 +125,7 @@ contract KnomosisStepVMRoot {
 
     /// @notice Field-buffer length `widestFrontier` probes with —
     ///         comfortably past the longest layout `actionFieldsForL1`
-    ///         produces (`depositWithFee`'s 136 bytes, Workstream SB).
+    ///         produces (`depositWithFee`'s 112 bytes).
     uint256 internal constant PROBE_FIELD_BYTES = 160;
 
     /// @notice The frontier names a cell the write set does not, at a
@@ -134,7 +134,7 @@ contract KnomosisStepVMRoot {
 
     /// @notice A cell the step's frontier requires is not opened.
     /// @param  index the write-set position, or `type(uint256).max`
-    ///         for the budget-policy cell.
+    ///         for the action-cost cell.
     error FrontierMissingCell(uint256 index);
 
     /// @notice The frontier's size is not the one the key set implies.
@@ -165,7 +165,7 @@ contract KnomosisStepVMRoot {
 
     /// @notice The widest frontier any adjudicable action can produce:
     ///         the largest write set over the frozen kinds, plus the
-    ///         budget-policy cell.
+    ///         action-cost cell.
     ///
     /// @dev    `probeFields` is a zero buffer long enough to satisfy
     ///         every variant's field-length requirement.  Only the
@@ -221,8 +221,8 @@ contract KnomosisStepVMRoot {
     ///           * **The proof's shape is derived from the key set**,
     ///             so a proof of any other shape is refused.
     ///
-    ///         The budget-policy cell is in the frontier like the rest:
-    ///         `l2LogIndex` may open a new epoch, which writes it.
+    ///         The action-cost cell is in the frontier like the rest:
+    ///         every step reads it.
     ///
     ///         Mirrors Lean's `verifierPostRootMulti` / `stepMultiPostRoot`;
     ///         pinned cross-stack by the corpus's `multiProofGoldens`.
@@ -233,7 +233,7 @@ contract KnomosisStepVMRoot {
     /// @param signer       the action's signer.
     /// @param l2LogIndex   the disputed entry's log index.
     /// @param opened       the frontier: the written cells plus the
-    ///                     budget policy, deduplicated, in ANY order.
+    ///                     action cost, deduplicated, in ANY order.
     /// @param proof        their proof against `preStateRoot`.
     /// @return postStateRoot the root the merged fold reaches.
     function executeStepToRootMulti(
@@ -246,15 +246,14 @@ contract KnomosisStepVMRoot {
         SmtMultiVerifier.Proof calldata proof
     ) external pure returns (bytes32 postStateRoot) {
         // 1. The write set, re-derived.  `nextWdIdPre` comes from the
-        //    bundle for the same reason as in the chained path — it
-        //    names WHICH pending cell `withdraw` writes — and a lie
+        //    bundle because it names WHICH pending cell `withdraw` writes — and a lie
         //    about it is caught the same way: `.bridgeNextWdId` is
         //    itself opened, so its claimed pre-value enters the PRE
         //    fold and a wrong one moves the aggregate off the root.
         StepWrites.Cell[] memory cells = StepWrites.deriveWriteSet(
             actionKind, actionFields, signer, _nextWdIdPreMulti(opened));
 
-        // 2. The frontier: the write set plus the policy cell,
+        // 2. The frontier: the write set plus the action cost,
         //    deduplicated.  Checked as a SET — every required cell is
         //    opened, and the counts agree — which with the strict
         //    ascent enforced inside the walk is set equality.
@@ -284,7 +283,7 @@ contract KnomosisStepVMRoot {
     {
         for (uint256 i = 0; i < opened.length; i++) {
             if (opened[i].cellKind == CELL_BRIDGE_NEXT_WD_ID) {
-                return StepWrites.decodeNonce(opened[i].preValue);
+                return StepWrites.decodeCounter(opened[i].preValue);
             }
         }
         return 0;
@@ -323,9 +322,9 @@ contract KnomosisStepVMRoot {
     }
 
     /// @dev How many DISTINCT cells the step's frontier holds: the
-    ///      write set deduplicated, plus the budget policy.
+    ///      write set deduplicated, plus the action cost.
     ///
-    ///      The policy never collides with an action's write — no
+    ///      The action cost never collides with an action's write — no
     ///      adjudicable action names cell kind 14 — so it contributes
     ///      exactly one.
     function _frontierSize(StepWrites.Cell[] memory cells)
@@ -362,7 +361,7 @@ contract KnomosisStepVMRoot {
         if (opened.length != want) {
             revert FrontierLengthMismatch(want, opened.length);
         }
-        if (_findOpened(opened, CELL_BUDGET_POLICY, 0, 0) == type(uint256).max) {
+        if (_findOpened(opened, CELL_ACTION_COST, 0, 0) == type(uint256).max) {
             revert FrontierMissingCell(type(uint256).max);
         }
         for (uint256 i = 0; i < cells.length; i++) {
@@ -384,13 +383,12 @@ contract KnomosisStepVMRoot {
     ) private pure returns (SmtMultiVerifier.Cell[] memory leaves) {
         uint256 m = opened.length;
         leaves = new SmtMultiVerifier.Cell[](m);
-        bytes memory policyValue =
-            _openedValue(opened, CELL_BUDGET_POLICY, 0, 0);
+        bytes memory costValue =
+            _openedValue(opened, CELL_ACTION_COST, 0, 0);
         StepPlan.Plan memory plan;
-        (plan.grants, plan.grantRecipient, plan.grantAmount, plan.refundExtra) =
-            StepPlan.planGrant(actionKind, actionFields, signer);
-        bool fits = _writesFit(
-            actionKind, actionFields, l2LogIndex, opened, policyValue, plan);
+        (plan.creditRecipient, plan.creditUnits) =
+            StepPlan.planCredit(actionKind, actionFields);
+        bool fits = _writesFit(actionKind, actionFields, opened, plan);
         if (fits) _planMulti(plan, actionKind, actionFields, signer, cells, opened);
 
         for (uint256 i = 0; i < m; i++) {
@@ -399,7 +397,7 @@ contract KnomosisStepVMRoot {
             bytes memory newValue = fits
                 ? _deriveValueMulti(
                     i, cells, opened, actionKind, actionFields,
-                    signer, l2LogIndex, policyValue, plan)
+                    signer, l2LogIndex, costValue, plan)
                 : opened[i].preValue;
             leaves[i] = SmtMultiVerifier.Cell({
                 path: SmtMultiVerifier.pathIndex(key),
@@ -416,20 +414,15 @@ contract KnomosisStepVMRoot {
     ///      refuses the action, so no honest log holds it.
     ///
     ///      Mirrors `Authority.widthGateAt`.  Of `Action.fieldsBounded`
-    ///      only the policy size needs a check here: `actionFields` reads
-    ///      every other field at its head's own width.
+    ///      only the policy size and the sum a fee deposit records need a
+    ///      check here: `actionFields` reads every other field at its
+    ///      head's own width.
     function _writesFit(
         uint8 actionKind,
         bytes calldata actionFields,
-        uint256 l2LogIndex,
         OpenedCell[] calldata opened,
-        bytes memory policyValue,
         StepPlan.Plan memory plan
     ) private pure returns (bool) {
-        // Read first, so that a malformed policy is refused whatever the
-        // action is.
-        StepWrites.BudgetPolicy memory policy =
-            StepWrites.budgetPolicyAt(policyValue, l2LogIndex);
         // replaceKey, registerIdentity: an actor id, then the key.
         if (actionKind == 4 || actionKind == 12) {
             return actionFields.length == 8 + COMPRESSED_KEY_SIZE;
@@ -441,12 +434,18 @@ contract KnomosisStepVMRoot {
         if (actionKind == 14) {
             return _nextWdIdPreMulti(opened) < type(uint64).max;
         }
-        if (!plan.grants) return true;
-        return StepWrites.currentBudget(
-            policy,
-            StepWrites.decodeActorBudget(
-                _openedValue(opened, CELL_EPOCH_BUDGET, plan.grantRecipient, 0))
-        ) + plan.grantAmount <= type(uint64).max;
+        if (actionKind == 19) {
+            if (!StepWrites.creditFits(
+                    StepWrites.readFieldUint(actionFields, 8, 32),
+                    StepWrites.readFieldUint(actionFields, 40, 32))) return false;
+        } else if (actionKind != 20) {
+            return true;
+        }
+        // Units that fit no cell are refused before the cell is read.
+        if (plan.creditUnits > type(uint64).max) return false;
+        return StepWrites.decodeCounter(
+            _openedValue(opened, CELL_BUDGET, plan.creditRecipient, 0)
+        ) + plan.creditUnits <= type(uint64).max;
     }
 
     /// @dev The plan's balances, over PRE-STATE balance values read BY
@@ -504,7 +503,7 @@ contract KnomosisStepVMRoot {
         bytes calldata actionFields,
         uint64 signer,
         uint256 l2LogIndex,
-        bytes memory policyValue,
+        bytes memory costValue,
         StepPlan.Plan memory plan
     ) private pure returns (bytes memory) {
         uint8 kind = opened[i].cellKind;
@@ -530,22 +529,16 @@ contract KnomosisStepVMRoot {
             // balances.
             revert WriteSetMismatch(i);
         }
-        if (kind == CELL_NONCE) {
-            return StepWrites.deriveNonce(opened[i].preValue);
-        }
-        if (kind == CELL_EPOCH_BUDGET) {
-            return StepWrites.deriveEpochBudgetCellValue(
-                policyValue,
-                _openedValue(opened, CELL_EPOCH_BUDGET, signer, 0),
+        if (kind == CELL_BUDGET) {
+            return StepWrites.deriveBudgetCellValue(
+                costValue,
+                _openedValue(opened, CELL_BUDGET, signer, 0),
                 opened[i].preValue,
                 signer, uint64(opened[i].keyA),
-                plan.grants, plan.grantRecipient, plan.grantAmount,
-                plan.refundExtra, l2LogIndex
+                plan.creditRecipient, plan.creditUnits
             );
         }
-        if (kind == CELL_BUDGET_POLICY) {
-            return StepWrites.deriveBudgetPolicyCellValue(policyValue, l2LogIndex);
-        }
+        if (kind == CELL_ACTION_COST) return costValue;
         if (kind == CELL_REGISTRY) {
             return StepWrites.deriveRegistryFromFields(actionFields);
         }
@@ -573,13 +566,12 @@ contract KnomosisStepVMRoot {
                 opened[i].keyA
             );
         }
-        return StepWrites.deriveNextWdIdCellValue(opened[i].preValue);
+        // The nonce and the withdrawal counter.
+        return StepWrites.deriveCounterCellValue(opened[i].preValue);
     }
 
-    /// @dev The consumed-deposit record.  `deposit` is the degenerate
-    ///      case with no fee split; writing it as explicit zeroes
-    ///      rather than sharing `depositWithFee`'s field reads keeps
-    ///      the two layouts visibly distinct.
+    /// @dev The consumed-deposit record: the resource and the whole
+    ///      amount locked.
     function _deriveConsumed(uint8 actionKind, bytes calldata fields)
         private
         pure
@@ -589,17 +581,15 @@ contract KnomosisStepVMRoot {
             // deposit: r @0, amount @16 (32).
             return StepWrites.deriveConsumedCellValue(
                 StepWrites.readFieldUint(fields, 0, 8),
-                StepWrites.readFieldUint(fields, 16, 32),
-                0, 0
+                StepWrites.readFieldUint(fields, 16, 32)
             );
         }
-        // depositWithFee: r @0, userAmount @24 (32), poolAmount @56
-        // (32), budgetGrant @88.
+        // depositWithFee: userAmount @8 (32), poolAmount @40 (32), and
+        // `_writesFit` has checked their sum.
         return StepWrites.deriveConsumedCellValue(
-            StepWrites.readFieldUint(fields, 0, 8),
-            StepWrites.readFieldUint(fields, 24, 32),
-            StepWrites.readFieldUint(fields, 56, 32),
-            StepWrites.readFieldUint(fields, 88, 8)
+            0,
+            StepWrites.readFieldUint(fields, 8, 32)
+                + StepWrites.readFieldUint(fields, 40, 32)
         );
     }
 }

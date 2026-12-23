@@ -88,11 +88,10 @@ def safeRemoveFile (path : System.FilePath) : IO Unit := do
 
 /-- Genesis extended state: bridge actor (id `0`) and a user actor
     (id `10`) both registered; user holds 100 of resource 1; bridge
-    state is empty; budget policy admits 100 actions per actor per
-    epoch (so the budget gate does not interfere with the bridge-
-    admission tests).
+    state is empty; every budget is large enough that the budget gate
+    does not interfere with the bridge-admission tests.
 
-    The `bridge`, `localPolicies`, and `epochBudgets` fields are
+    The `bridge`, `localPolicies`, and `budgets` fields are
     initialised EXPLICITLY (rather than via the `ExtendedState`
     structure's defaults) so the test fixture is robust against
     future refactoring that might change those defaults.  In
@@ -110,8 +109,7 @@ def es0 : ExtendedState :=
   , registry      := registry
   , bridge        := BridgeState.empty
   , localPolicies := LocalPolicies.empty
-  , epochBudgets  := EpochBudgetState.empty
-  , budgetPolicy  := .bounded 100 1 1 0 }
+  , budgets       := BudgetState.empty.credit 10 100 }
 
 /-- Build a `RuntimeState` with the test fixture pre-populated. -/
 def mkRuntimeState (path : System.FilePath) : RuntimeState :=
@@ -161,20 +159,13 @@ def depositMarksConsumed : TestCase := {
         (actual := pr.state.state.bridge.isConsumed depositId)
         "depositId marked consumed in bridge.consumed"
       -- Bridge-side effect (RB.3): the consumed DepositRecord carries
-      -- the deposit's (resource, userAmount, poolAmount, budgetGrant)
-      -- metadata — required by the Workstream-C bridge-accounting
-      -- theorem `totalDeposited`.  A fee-less `.deposit` records the
-      -- full amount as `userAmount`, with pool / budget legs zero.
+      -- the deposit's (resource, amount).
       match pr.state.state.bridge.consumed[depositId]? with
       | some rec =>
         assertEq (expected := (1 : Nat)) (actual := rec.resource.toNat)
           "consumed DepositRecord.resource matches"
-        assertEq (expected := (50 : Nat)) (actual := rec.userAmount)
-          "consumed DepositRecord.userAmount matches"
-        assertEq (expected := (0 : Nat)) (actual := rec.poolAmount)
-          "fee-less deposit has zero poolAmount"
-        assertEq (expected := (0 : Nat)) (actual := rec.budgetGrant)
-          "fee-less deposit has zero budgetGrant"
+        assertEq (expected := (50 : Nat)) (actual := rec.amount)
+          "consumed DepositRecord.amount matches"
       | none =>
         throw <| IO.userError "DepositRecord missing from bridge.consumed after deposit"
       -- Bridge actor's nonce advanced.

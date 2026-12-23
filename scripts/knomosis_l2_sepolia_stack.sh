@@ -61,22 +61,16 @@ GW_LISTEN="${GW_LISTEN:-127.0.0.1:8080}"
 GW_TOKEN="${GW_TOKEN:-}"
 GW_CORS_ORIGIN="${GW_CORS_ORIGIN:-}"   # e.g. http://localhost:5173 for browser-direct
 
-# Per-actor budget policy, the genesis policy of the log.  The kernel always
-# gates on one: a genesis without these flags is `bounded 0 1 0 0`, which
-# refuses every action but the bridge actor's.  CURRENT_EPOCH starts at 1 so a
-# fresh actor (last seen in epoch 0) is raised to the free tier; every
-# EPOCH_LENGTH accepted actions open a new epoch.
-FREE_TIER="${FREE_TIER:-1000}"            # per-epoch free budget
-ACTION_COST="${ACTION_COST:-1}"           # per-action budget cost
-CURRENT_EPOCH="${CURRENT_EPOCH:-1}"       # genesis epoch
-EPOCH_LENGTH="${EPOCH_LENGTH:-1000}"      # accepted actions per epoch (0 = never replenish)
+# Budget units one action costs, part of the genesis of the log.  An actor
+# buys units with an ETH deposit fee or a top-up; one never credited can
+# submit nothing.
+ACTION_COST="${ACTION_COST:-1}"
 
 # Fallback crypto.  knomosis-host refuses a KNOMOSIS_BIN whose `hash-check` or
 # `verify-check` fails (a plain `lake build` binary: FNV hash, reject-all
 # verifier).  Build the release binary with scripts/verify_release_crypto.sh, or
 # set ALLOW_FALLBACK_CRYPTO=1 for a local smoke run (never for a deployment).
 ALLOW_FALLBACK_CRYPTO="${ALLOW_FALLBACK_CRYPTO:-0}"
-GAS_POOL_ACTOR="${GAS_POOL_ACTOR:-}"
 # Genesis key registry.  Admission requires a registered signer, so a
 # deployment whose genesis registers no key admits nothing.  The bridge
 # actor's key (derived from BRIDGE_ACTOR_KEYSTORE when set) is registered
@@ -226,24 +220,20 @@ wait_file() {  # path, timeout_s — wait for a file to exist (e.g. the indexer 
 # ---------------------------------------------------------------------------
 # Launch the core L2 stack (dependency order)
 # ---------------------------------------------------------------------------
-# The budget policy (see the note above): the host and the subscriber seed the
-# same genesis with it, and the gateway renders budgets from it.
-GENESIS_BUDGET=(--budget-policy bounded --free-tier "${FREE_TIER}" --action-cost "${ACTION_COST}" --current-epoch "${CURRENT_EPOCH}" --epoch-length "${EPOCH_LENGTH}")
-GW_BUDGET=(--free-tier "${FREE_TIER}" --action-cost "${ACTION_COST}" --epoch-length "${EPOCH_LENGTH}")
-log "budget policy: free-tier=${FREE_TIER}, action-cost=${ACTION_COST}, epoch-length=${EPOCH_LENGTH}"
+log "action cost: ${ACTION_COST} budget unit(s)"
 
 HOST_ARGS=(
     --listen "${HOST_ADDR}"
     --knomosis-log "${EVENT_LOG}"
     --knomosis-binary "${KNOMOSIS_BIN}"
     --deployment-id "${DEPLOYMENT_ID}"
+    --action-cost "${ACTION_COST}"
     --persistent-connections
 )
 if [ "${ALLOW_FALLBACK_CRYPTO}" = "1" ]; then
     log "WARNING: ALLOW_FALLBACK_CRYPTO=1, the host will drive a fallback-crypto kernel"
     HOST_ARGS+=(--insecure-allow-fallback-crypto)
 fi
-HOST_ARGS+=("${GENESIS_BUDGET[@]}")
 ALL_GENESIS_KEYS=()
 if [ -n "${BRIDGE_ACTOR_KEYSTORE}" ]; then
     BRIDGE_GENESIS_KEY="$("${RUST_BIN_DIR}/knomosis-l1-ingest" --print-genesis-key "${BRIDGE_ACTOR_KEYSTORE}")" \
@@ -264,11 +254,10 @@ SUB_ARGS=(
     --knomosis-binary "${KNOMOSIS_BIN}"
     --deployment-id "${DEPLOYMENT_ID}"
 )
-SUB_ARGS+=("${GENESIS_BUDGET[@]}")
 spawn event-subscribe "${RUST_BIN_DIR}/knomosis-event-subscribe" "${SUB_ARGS[@]}"
 wait_tcp "${SUBSCRIBE_ADDR}" || die "event-subscribe did not open ${SUBSCRIBE_ADDR}"
 
-INDEXER_ARGS=(--subscribe "${SUBSCRIBE_ADDR}" --storage "${INDEXER_DB}" --epoch-length "${EPOCH_LENGTH}")
+INDEXER_ARGS=(--subscribe "${SUBSCRIBE_ADDR}" --storage "${INDEXER_DB}")
 spawn indexer "${RUST_BIN_DIR}/knomosis-indexer" "${INDEXER_ARGS[@]}"
 # The gateway opens the indexer SQLite in READ-ONLY mode, which fails if the
 # file does not exist yet — wait for the indexer to create it before starting
@@ -282,9 +271,8 @@ GW_ARGS=(
     --indexer-db "${INDEXER_DB}"
     --auth-token-file "${TOKEN_FILE}"
     --deployment-id "${DEPLOYMENT_ID}"
+    --action-cost "${ACTION_COST}"
 )
-GW_ARGS+=("${GW_BUDGET[@]}")
-[ -n "${GAS_POOL_ACTOR}" ] && GW_ARGS+=(--gas-pool-actor "${GAS_POOL_ACTOR}")
 [ -n "${GW_CORS_ORIGIN}" ] && GW_ARGS+=(--cors-origin "${GW_CORS_ORIGIN}")
 GW_ARGS+=(--l2-chain-id "${L2_CHAIN_ID}")   # required (validated at manifest parse)
 spawn gateway "${RUST_BIN_DIR}/knomosis-gateway" "${GW_ARGS[@]}"

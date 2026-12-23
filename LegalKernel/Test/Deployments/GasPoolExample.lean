@@ -17,12 +17,13 @@ End-to-end coverage of `Deployments.Examples.GasPoolExample`:
 
   * **The worked sequence runs** through the bridge-aware admission
     gate (`runGasPoolExamplePure` returns `.ok`): a bridge ETH
-    `depositWithFee`, a bridge BOLD `depositWithFee`, and the two
-    capped sequencer claims (ETH + BOLD legs) are all admitted.
+    `depositWithFee`, a BOLD `deposit` with ETH for its budget, the
+    sequencer's two budget purchases, and its capped claim are all
+    admitted.
   * **Post-state balances** are exactly the expected user / pool /
     sequencer figures on both legs.
-  * **The L2 budget grants landed**: the user's `currentBudget` is the
-    free tier plus both deposit grants.
+  * **The L2 budget grants landed**: the user's budget is
+    the sum of both ETH fees in gwei, less what its action cost.
   * **Genesis fidelity**: the genesis state declares `gasPoolPolicy`
     for `gasPoolActor` (the state half of the GP.7.4 wiring).
   * **The discipline that makes the bound hold** (negative cases,
@@ -34,7 +35,7 @@ End-to-end coverage of `Deployments.Examples.GasPoolExample`:
     transfer is still admitted.
   * **The IO entry runs end-to-end via the `knomosis` binary's path**:
     `runGasPoolExample` (the `gas-pool-demo` subcommand) processes the
-    four steps to a persisted log and replays it, returning exit 0.
+    seven steps to a persisted log and replays it, returning exit 0.
   * **Term-level API stability** for the GP.7.4 genesis-hook theorems
     and the example's proof-carrying demonstrations.
 -/
@@ -60,17 +61,18 @@ so a cap-violating claim is rejected by the cap clause — not merely by
 the transfer precondition's balance check.  This isolates the policy's
 cap discipline. -/
 
-/-- The genesis state with `gasPoolActor` over-funded (5000 on each of
-    the two gas legs, far above `maxDrainPerActionEth = 1000` /
-    `maxDrainPerActionBold = 3000`). -/
+/-- The genesis state with `gasPoolActor` over-funded far above both caps. -/
 def fundedState : ExtendedState :=
   { exampleState with
-    base := setBalance (setBalance genesisState 0 gasPoolActor 5000) 1 gasPoolActor 5000 }
+    base := setBalance (setBalance genesisState 0 gasPoolActor (5 * maxDrainPerActionEth)) 1
+      gasPoolActor (5 * maxDrainPerActionBold) }
 
 /-- A genesis state with `userActor` funded, for the "other actor is
     unrestricted" positive case. -/
 def userFundedState : ExtendedState :=
-  { exampleState with base := setBalance genesisState 0 userActor 1000 }
+  { exampleState with
+    base := setBalance genesisState 0 userActor 1000
+    budgets := exampleState.budgets.credit userActor 1 }
 
 /-- `true` iff the demo-signed `action` by `signer` is bridge-admissible
     at `es` under the deployment's genesis policy. -/
@@ -83,7 +85,7 @@ def admissibleAt (es : ExtendedState) (signer : ActorId) (action : Action) : Boo
 /-- All GP.7.4 integration test cases. -/
 def tests : List TestCase :=
   [ -- ## The worked sequence runs end-to-end through the admission gate.
-    { name := "GP.7.4: worked ETH+BOLD deposit + dual sequencer claim sequence is admitted"
+    { name := "GP.7.4: worked deposit and sequencer claim sequence is admitted"
     , body := do
         match runGasPoolExamplePure with
         | .error e => throw <| IO.userError s!"worked sequence rejected: {e}"
@@ -95,33 +97,27 @@ def tests : List TestCase :=
         match runGasPoolExamplePure with
         | .error e => throw <| IO.userError s!"worked sequence rejected: {e}"
         | .ok fs =>
-          assertEq (expected := (9000 : Amount)) (actual := getBalance fs.base 0 userActor)
-            "user ETH = userAmount of the ETH deposit"
+          assertEq (expected := 8980 * weiPerBudgetUnit) (actual := getBalance fs.base 0 userActor)
+            "user ETH = userAmount of the ETH deposit, less 20 gwei sent on"
           assertEq (expected := (27000 : Amount)) (actual := getBalance fs.base 1 userActor)
             "user BOLD = userAmount of the BOLD deposit"
-          assertEq (expected := (200 : Amount)) (actual := getBalance fs.base 0 gasPoolActor)
-            "pool ETH = fee skim (1000) − ETH claim (800)"
-          assertEq (expected := (500 : Amount)) (actual := getBalance fs.base 1 gasPoolActor)
-            "pool BOLD = fee skim (3000) − BOLD claim (2500)"
-          assertEq (expected := (800 : Amount)) (actual := getBalance fs.base 0 sequencerActor)
-            "sequencer ETH = ETH claim amount"
-          assertEq (expected := (2500 : Amount)) (actual := getBalance fs.base 1 sequencerActor)
-            "sequencer BOLD = BOLD claim amount"
+          assertEq (expected := 140 * weiPerBudgetUnit)
+            (actual := getBalance fs.base 0 gasPoolActor) "pool ETH = 50 + 150 + 20 - 80 gwei"
+          assertEq (expected := 80 * weiPerBudgetUnit)
+            (actual := getBalance fs.base 0 sequencerActor) "sequencer ETH = the claim"
     }
   , -- ## The L2 budget grants landed on the recipient.
-    { name := "GP.7.4: deposits granted the user an L2 action budget (free tier + both grants)"
+    { name := "GP.7.4: deposits granted the user an L2 action budget (both fees)"
     , body := do
         match runGasPoolExamplePure with
         | .error e => throw <| IO.userError s!"worked sequence rejected: {e}"
         | .ok fs =>
-          -- free tier 100 + ETH grant 50 + BOLD grant 150 = 300.
-          assertEq (expected := (300 : Nat))
-            (actual := EpochBudgetState.currentBudget fs.epochBudgets userActor 1 100)
-            "user currentBudget = freeTier + ethGrant + boldGrant"
-          -- gasPoolActor signed both claims (action cost 1 each): 100 − 2 = 98.
-          assertEq (expected := (98 : Nat))
-            (actual := EpochBudgetState.currentBudget fs.epochBudgets gasPoolActor 1 100)
-            "gasPoolActor budget debited one unit per claim"
+          assertEq (expected := 199) (actual := fs.budgets.balance userActor)
+            "one unit per gwei of the two fees, less one action"
+          assertEq (expected := 9)
+            (actual := fs.budgets.balance gasPoolActor) "the claim cost one unit"
+          assertEq (expected := 8) (actual := fs.budgets.balance sequencerActor)
+            "each of the two purchases cost one unit"
     }
   , -- ## Genesis fidelity (state half of the GP.7.4 wiring).
     { name := "GP.7.4: genesis state declares gasPoolPolicy for gasPoolActor"
@@ -134,7 +130,7 @@ def tests : List TestCase :=
   , -- ## Discipline: over-cap claims are rejected (cap, not balance).
     { name := "GP.7.4 discipline: over-cap ETH claim rejected (pool over-funded)"
     , body := do
-        if admissibleAt fundedState gasPoolActor (.transfer 0 gasPoolActor sequencerActor 1500) then
+        if admissibleAt fundedState gasPoolActor (.transfer 0 gasPoolActor sequencerActor (maxDrainPerActionEth + 1)) then
           throw <| IO.userError "over-cap ETH claim was admitted"
         else pure ()
     }
@@ -143,6 +139,14 @@ def tests : List TestCase :=
         if admissibleAt fundedState gasPoolActor (.transfer 1 gasPoolActor sequencerActor 3500) then
           throw <| IO.userError "over-cap BOLD claim was admitted"
         else pure ()
+    }
+  , { name := "RX.10: only the sequencer may buy the pool budget"
+    , body := do
+        let gate (signer : ActorId) : Bool :=
+          topUpGate (.topUpActionBudget gasPoolActor 10) signer exampleState
+        assertEq (expected := true) (actual := gate sequencerActor) "the sequencer may"
+        assertEq (expected := false) (actual := gate userActor) "a user may not"
+        assertEq (expected := false) (actual := gate gasPoolActor) "nor may the pool itself"
     }
   , -- ## Discipline: the GP.7.4 headline — pool meta-action rejected.
     { name := "GP.7.4 discipline: pool revokeLocalPolicy rejected (meta-action hole closed)"
@@ -199,41 +203,9 @@ def tests : List TestCase :=
           example_declares_gas_pool_policy
         let _t2 : examplePolicy.authorized gasPoolActor ethClaimAction :=
           example_eth_claim_authorized
-        let _t3 : examplePolicy.authorized gasPoolActor boldClaimAction :=
-          example_bold_claim_authorized
         let _t4 : ¬ examplePolicy.authorized gasPoolActor .revokeLocalPolicy :=
           example_rejects_pool_meta
         pure ()
-    }
-  , -- ## Proof-carrying budget grant (B4): the ETH deposit grants the
-    --    recipient EXACTLY `budgetGrant`, by the production theorem.
-    { name := "GP.7.4: ETH deposit grants the recipient budget (proof-carrying via the gate theorem)"
-    , body := do
-        let nonce := expectsNonce exampleState bridgeActor
-        let sig := exampleSign (examplePubKey bridgeActor.toNat)
-                     (signingInput ethDepositAction bridgeActor nonce exampleDeploymentId)
-        let st : SignedAction := ⟨ethDepositAction, bridgeActor, nonce, sig⟩
-        if h : BridgeAdmissibleWith exampleVerify examplePolicy exampleDeploymentId exampleState st then
-          match hsuc : apply_bridge_admissible_with_budget exampleVerify examplePolicy
-                         exampleDeploymentId exampleState st 0 h with
-          | some es' =>
-            -- Proof-carrying: the gate theorem PROVES the recipient's
-            -- budget rose by exactly the deposit's `budgetGrant` (50).
-            let _grant : EpochBudgetState.currentBudget es'.epochBudgets userActor 1 100 =
-                EpochBudgetState.currentBudget exampleState.epochBudgets userActor 1 100 + 50 :=
-              depositWithFee_grants_budget_bridge exampleVerify examplePolicy exampleDeploymentId
-                exampleState 0 userActor gasPoolActor 9000 1000 50 1 0 bridgeActor nonce sig 0 h
-                100 1 1 0 rfl hsuc
-            -- Value side: fresh recipient budget = free tier (100); after the grant, 150.
-            assertEq (expected := (100 : Nat))
-              (actual := EpochBudgetState.currentBudget exampleState.epochBudgets userActor 1 100)
-              "pre-deposit user budget = free tier"
-            assertEq (expected := (150 : Nat))
-              (actual := EpochBudgetState.currentBudget es'.epochBudgets userActor 1 100)
-              "post-deposit user budget = free tier + ethGrant"
-          | none => throw <| IO.userError "ETH deposit budget-rejected (unexpected)"
-        else
-          throw <| IO.userError "ETH deposit not admitted (unexpected)"
     }
   , -- ## Each policy half's contribution (D2): the LocalPolicy caps the
     --    amount but is sender-blind + meta-exempt; the AuthorityPolicy is
@@ -242,9 +214,9 @@ def tests : List TestCase :=
     , body := do
         -- (1) The LocalPolicy ALONE enforces the per-leg cap.
         let _capL : ¬ (gasPoolPolicy maxDrainPerActionEth maxDrainPerActionBold).permits
-            gasPoolActor (.transfer 0 gasPoolActor sequencerActor 1001) :=
+            gasPoolActor (.transfer 0 gasPoolActor sequencerActor (maxDrainPerActionEth + 1)) :=
           gasPoolPolicy_caps_per_action_eth maxDrainPerActionEth maxDrainPerActionBold
-            gasPoolActor sequencerActor 1001 (by decide)
+            gasPoolActor sequencerActor (maxDrainPerActionEth + 1) (by decide)
         -- (2) But the LocalPolicy is sender-BLIND: it PERMITS a
         -- victim-sender transfer (so it cannot be the sole enforcer).
         assert ((gasPoolPolicy maxDrainPerActionEth maxDrainPerActionBold).permits gasPoolActor
@@ -259,9 +231,9 @@ def tests : List TestCase :=
             maxDrainPerActionEth maxDrainPerActionBold 0 userActor sequencerActor 100 (by decide)
             ((examplePolicy_iff_genesis _ _).mp h)
         let _capA : ¬ examplePolicy.authorized gasPoolActor
-            (.transfer 0 gasPoolActor sequencerActor 1001) :=
+            (.transfer 0 gasPoolActor sequencerActor (maxDrainPerActionEth + 1)) :=
           fun h => gasPoolGenesisPolicy_rejects_over_cap_eth AuthorityPolicy.unrestricted
-            maxDrainPerActionEth maxDrainPerActionBold gasPoolActor sequencerActor 1001 (by decide)
+            maxDrainPerActionEth maxDrainPerActionBold gasPoolActor sequencerActor (maxDrainPerActionEth + 1) (by decide)
             ((examplePolicy_iff_genesis _ _).mp h)
         let _bold : ¬ examplePolicy.authorized gasPoolActor
             (.transfer 1 gasPoolActor sequencerActor 3001) :=
@@ -354,10 +326,10 @@ def tests : List TestCase :=
                 (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).registry = es.registry ∧
                   (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).nonces = es.nonces ∧
                     (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).bridge = es.bridge ∧
-                      (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).epochBudgets =
-                          es.epochBudgets ∧
-                        (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).budgetPolicy =
-                          es.budgetPolicy :=
+                      (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).budgets =
+                          es.budgets ∧
+                        (LegalKernel.Bridge.gasPoolGenesisState es mEth mBold).actionCost =
+                          es.actionCost :=
           @gasPoolGenesisState_preserves_kernel_substates
         let _t4 :
             ∀ (P : LegalKernel.Authority.AuthorityPolicy) (mEth mBold : LegalKernel.Amount),
@@ -444,44 +416,6 @@ def tests : List TestCase :=
                 (LegalKernel.Bridge.gasPoolGenesis base P mEth mBold).policy =
                   LegalKernel.Bridge.gasPoolGenesisPolicy P mEth mBold :=
           @gasPoolGenesis_wires_both_halves
-        -- The production budget-grant theorem the deposits rely on.
-        let _t13 :
-            ∀
-              (verify :
-                LegalKernel.Authority.PublicKey →
-                  ByteArray → LegalKernel.Authority.Signature → Bool)
-              (P : LegalKernel.Authority.AuthorityPolicy) (d : ByteArray)
-              (es : LegalKernel.Authority.ExtendedState) (r : LegalKernel.ResourceId)
-              (recipient poolActor : LegalKernel.ActorId)
-              (userAmount poolAmount : LegalKernel.Amount) (budgetGrant : Nat)
-              (depositId : LegalKernel.Bridge.DepositId) (seedAmount : LegalKernel.Amount)
-              (signer : LegalKernel.ActorId) (nonce : LegalKernel.Authority.Nonce)
-              (sig : LegalKernel.Authority.Signature) (idx : Nat)
-              (h :
-                LegalKernel.Bridge.BridgeAdmissibleWith verify P d es
-                  {
-                    action :=
-                      LegalKernel.Authority.Action.depositWithFee r recipient poolActor
-                        userAmount poolAmount budgetGrant depositId seedAmount,
-                    signer := signer, nonce := nonce, sig := sig })
-              (freeTier actionCost currentEpoch epochLength : Nat),
-              es.budgetPolicy =
-                  LegalKernel.Authority.BudgetPolicy.bounded freeTier actionCost currentEpoch epochLength →
-                ∀ (es' : LegalKernel.Authority.ExtendedState),
-                  LegalKernel.Bridge.apply_bridge_admissible_with_budget verify P d es
-                        {
-                          action :=
-                            LegalKernel.Authority.Action.depositWithFee r recipient poolActor
-                              userAmount poolAmount budgetGrant depositId seedAmount,
-                          signer := signer, nonce := nonce, sig := sig }
-                        idx h =
-                      Option.some es' →
-                    LegalKernel.Authority.EpochBudgetState.currentBudget es'.epochBudgets
-                        recipient currentEpoch freeTier =
-                      LegalKernel.Authority.EpochBudgetState.currentBudget es.epochBudgets
-                          recipient currentEpoch freeTier +
-                        budgetGrant :=
-          @depositWithFee_grants_budget_bridge
         -- B2 / B1 / A1 surface: over-cap rejection, structural-genesis
         -- necessity, and the config-driven (opt-in) builders.
         let _t14 :

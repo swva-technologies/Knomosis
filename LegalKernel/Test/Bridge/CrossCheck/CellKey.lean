@@ -60,7 +60,7 @@ def corpusTags : List CellTag :=
   , .nonce 5
   , .registry 5                     -- same key, different kind
   , .localPolicy 5
-  , .epochBudget 5
+  , .budget 5
   , .bridgeConsumed 9
   , .bridgePending 9                -- same key, different kind
   , .bridgeConsumed 0x1_0000_0000_0000_0000  -- beyond 2^64
@@ -70,7 +70,7 @@ def corpusTags : List CellTag :=
   , .bridgeBoldTvlCap
   , .bridgeBoldTotalLockedValue
   , .bridgeAmmDisabled
-  , .budgetPolicy
+  , .actionCost
   ]
 
 /-- One corpus entry. -/

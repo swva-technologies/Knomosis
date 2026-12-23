@@ -55,7 +55,7 @@ def tests : List TestCase :=
   , { name := "post-deposit state-root changes"
     , body := do
         let es0 := ExtendedState.empty
-        let dep : DepositRecord := { resource := 0, userAmount := 900, poolAmount := 100, budgetGrant := 10 }
+        let dep : DepositRecord := { resource := 0, amount := 1000 }
         let bs1 := es0.bridge.markConsumed 42 dep
         let es1 : ExtendedState := { es0 with bridge := bs1 }
         let c0 := commitExtendedState es0
@@ -142,7 +142,7 @@ def tests : List TestCase :=
           assertEq (expected := true) (actual := bs'.ammDisabled) "ammDisabled=true roundtrip"
         | .error e => throw <| IO.userError s!"decode failed: {repr e}"
     }
-  , { name := "state root reflects epochBudgets"
+  , { name := "state root reflects budgets"
     , body := do
         let base : Authority.ExtendedState := { base := genesisState
                                               , nonces := Authority.NonceState.empty
@@ -150,21 +150,21 @@ def tests : List TestCase :=
         -- Same state, except one actor holds a budget cell.
         let withBudget : Authority.ExtendedState :=
           { base with
-            epochBudgets := Authority.EpochBudgetState.empty.topUp 7 0 0 500 }
+            budgets := Authority.BudgetState.empty.credit 7 500 }
         Test.assert
           (commitExtendedState base != commitExtendedState withBudget)
-          "a differing epochBudgets ledger must change the state root"
+          "a differing budgets ledger must change the state root"
     }
-  , { name := "state root reflects budgetPolicy"
+  , { name := "state root reflects actionCost"
     , body := do
         let base : Authority.ExtendedState := { base := genesisState
                                               , nonces := Authority.NonceState.empty
                                               , registry := Authority.KeyRegistry.empty }
-        let otherPolicy : Authority.ExtendedState :=
-          { base with budgetPolicy := .bounded 10 1 100 0 }
+        let otherCost : Authority.ExtendedState :=
+          { base with actionCost := 2 }
         Test.assert
-          (commitExtendedState base != commitExtendedState otherPolicy)
-          "a differing budgetPolicy must change the state root"
+          (commitExtendedState base != commitExtendedState otherCost)
+          "a differing actionCost must change the state root"
     }
   , { name := "top-level root reflects ammDisabled on populated states"
     , body := do

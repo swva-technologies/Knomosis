@@ -99,22 +99,12 @@ structure RuntimeState extends CommittedState where
       replicas of distinct deployments cannot be confused by
       replayed signatures from a sibling. -/
   deploymentId : ByteArray
-  /-- GP.9.1 / CB.6: the deployment's TRUSTED budget price list
-      (`Authority.BudgetPricing`): per gas leg, the refund rate a
-      `claimBudgetRefund` is pinned to, the mint price floor every
-      top-up pays per budget unit, and the per-action refund cap.
-      Defaults to refunds off and price `1`.  This is admission CONFIG
-      (like `policy` / `deploymentId`), NOT persisted state: the kernel
-      steps use the actions' logged amounts, so replay and fault proofs
-      are deterministic; the `<log>.budgetpricingcfg` sidecar pins it per
-      log. -/
-  pricing : BudgetPricing := {}
 
 /-- The step configuration this runtime state carries, with the
     signature verifier `verify` (RX.1). -/
 def RuntimeState.config (rs : RuntimeState)
     (verify : PublicKey → ByteArray → Signature → Bool) : RuntimeConfig :=
-  { verify, policy := rs.policy, deploymentId := rs.deploymentId, pricing := rs.pricing }
+  { verify, policy := rs.policy, deploymentId := rs.deploymentId }
 
 /-- The runtime state after a submission was accepted into `next` and
     logged as `entry`. -/
@@ -188,8 +178,7 @@ def processSignedActionWith
     let next := rs.toCommittedState.advance newState st
     let entry := acceptedEntry rs.prevHash st next
     appendEntry rs.logPath entry
-    let esEff := rs.state.withAdvancedEpoch rs.logIndex
-    let events := extractEvents esEff newState st
+    let events := extractEvents rs.state newState st
     pure (.ok { state := rs.advance next entry, entry := entry, events := events })
   | .error e => pure (.error e)
 
@@ -278,16 +267,12 @@ def bootstrapWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (policy : AuthorityPolicy) (genesis : ExtendedState)
     (logPath : System.FilePath)
-    (deploymentId : ByteArray := ByteArray.empty)
-    (pricing : BudgetPricing := {}) :
+    (deploymentId : ByteArray := ByteArray.empty) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) := do
   let (entries, frameErr) ← match ← loadAndTruncate logPath with
     | .ok result => pure result
     | .error c => return .error (.logCorrupt c)
-  -- GP.9.1: thread `refundRate` so a log that already contains admitted
-  -- `claimBudgetRefund` actions reconstructs under the producing rate
-  -- (a divergent rate would reject those entries during reconstruction).
-  match replayWith verify deploymentId policy genesis entries pricing with
+  match replayWith verify deploymentId policy genesis entries with
   | .ok finalState =>
     let prevHash :=
       match entries.reverse with
@@ -299,8 +284,7 @@ def bootstrapWith
       , prevHash     := prevHash
       , logIndex     := entries.length
       , logPath      := logPath
-      , deploymentId := deploymentId
-      , pricing   := pricing }
+      , deploymentId := deploymentId }
     pure (.ok (rs, frameErr))
   | .error e =>
     pure (.error (.replay e))
@@ -311,10 +295,9 @@ def bootstrapWith
 def bootstrap
     (policy : AuthorityPolicy) (genesis : ExtendedState)
     (logPath : System.FilePath)
-    (deploymentId : ByteArray := ByteArray.empty)
-    (pricing : BudgetPricing := {}) :
+    (deploymentId : ByteArray := ByteArray.empty) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) :=
-  bootstrapWith Verify policy genesis logPath deploymentId pricing
+  bootstrapWith Verify policy genesis logPath deploymentId
 
 /-- Bootstrap a replica from a snapshot plus the runtime's full log
     file at `logPath`.  Like `bootstrap`, but starts from the
@@ -347,8 +330,7 @@ def bootstrapFromSnapshotWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (policy : AuthorityPolicy) (snap : Snapshot)
     (logPath : System.FilePath)
-    (deploymentId : ByteArray := ByteArray.empty)
-    (pricing : BudgetPricing := {}) :
+    (deploymentId : ByteArray := ByteArray.empty) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) := do
   match restoreSnapshot snap with
   | .ok (seed, seedHash, baseIdx) =>
@@ -377,11 +359,8 @@ def bootstrapFromSnapshotWith
         pure (.error .anchorMismatch)
       else
         let tail := entries.drop baseIdx
-        -- GP.6.2: resume epoch advancement at the ABSOLUTE `baseIdx`
-        -- so a snapshot-restored replica's epochs match a
-        -- from-genesis replay byte-for-byte.
         match replayFromSeedWith verify deploymentId policy seedHash seed tail
-                baseIdx pricing with
+                baseIdx with
         | .ok finalState =>
           let prevHash :=
             match tail.reverse with
@@ -393,11 +372,7 @@ def bootstrapFromSnapshotWith
             , prevHash     := prevHash
             , logIndex     := baseIdx + tail.length
             , logPath      := logPath
-            , deploymentId := deploymentId
-              -- Set explicitly rather than defaulted: the returned
-              -- state must carry the rate the tail was replayed under,
-              -- or the next `step` would admit at a different one.
-            , pricing   := pricing }
+            , deploymentId := deploymentId }
           pure (.ok (rs, frameErr))
         | .error e =>
           pure (.error (.replay e))
@@ -412,11 +387,10 @@ def bootstrapFromSnapshotWith
 def bootstrapFromSnapshot
     (policy : AuthorityPolicy) (snap : Snapshot)
     (logPath : System.FilePath)
-    (deploymentId : ByteArray := ByteArray.empty)
-    (pricing : BudgetPricing := {}) :
+    (deploymentId : ByteArray := ByteArray.empty) :
     IO (Except BootstrapError (RuntimeState × Option FrameError)) :=
   bootstrapFromSnapshotWith Verify policy snap logPath deploymentId
-    pricing
+
 
 /-! ## Determinism (acceptance gate)
 
@@ -431,28 +405,11 @@ the runtime's state root byte-for-byte). -/
 /-- Pure form of `processSignedAction` (no IO).  For testing the
     state-transition logic without involving the file system.
 
-    GP.3.2 wiring: dispatches through the budget-gated admission
-    helper.  RB.3 (2026-05-22) further upgrades the dispatch to
-    `BridgeAdmissibleWith` + `apply_bridge_admissible_with_budget`,
-    so the bridge state (`bridge.consumed` / `bridge.pending`) is
-    advanced atomically with the kernel state — `processPure` now
-    fully mirrors `processSignedActionWith`'s production semantics.
-
-    A `none` from the budget gate (insufficient signer budget
-    under `bounded` policy) is mapped to `.error .budgetRejected`
-    (GP.6.2), matching the production IO path; base-admissibility
-    failures map to `.error .notAdmissible`.
-
-    Deployment-id discipline: threads `rs.deploymentId` into the
-    admissibility check (via `BridgeAdmissibleWith`) and the
-    budget gate.  Pre-GP.3.2 `processPure` hardcoded
-    `ByteArray.empty` here (a Phase-3 / pre-AR.2 leftover) while
-    preserving `rs.deploymentId` in the returned
-    `rs'.deploymentId` — an internal inconsistency that diverged
-    from `processSignedActionWith Verify rs.deploymentId` when the
-    deployment was bound to a non-empty id.  Threading
-    `rs.deploymentId` end-to-end closes that gap and matches
-    `processSignedAction`'s back-compat alias exactly. -/
+    Mirrors `processSignedActionWith` at `rs.deploymentId`: the same
+    admissibility check (`BridgeAdmissibleWith`), then the same
+    budget-gated step, so the bridge state advances with the kernel
+    state.  A refusal by the budget gate is `.budgetRejected`, any other
+    is `.notAdmissible`. -/
 def processPure (rs : RuntimeState) (st : SignedAction) :
     Except ProcessError (RuntimeState × LogEntry × List Event) :=
   -- RX.1: the same `runtimeStep` as `processSignedActionWith`, without
@@ -461,8 +418,7 @@ def processPure (rs : RuntimeState) (st : SignedAction) :
   | .ok newState =>
     let next := rs.toCommittedState.advance newState st
     let entry := acceptedEntry rs.prevHash st next
-    let esEff := rs.state.withAdvancedEpoch rs.logIndex
-    .ok (rs.advance next entry, entry, extractEvents esEff newState st)
+    .ok (rs.advance next entry, entry, extractEvents rs.state newState st)
   | .error e => .error e
 
 end Runtime

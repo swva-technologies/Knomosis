@@ -48,17 +48,15 @@ def populated : ExtendedState :=
         , consumed    :=
             (∅ : Std.TreeMap LegalKernel.Bridge.DepositId
                    LegalKernel.Bridge.DepositRecord compare).insert 11
-              { resource := 1, userAmount := 40, poolAmount := 10
-              , budgetGrant := 2 }
+              { resource := 1, amount := 50 }
         , pending     :=
             (∅ : Std.TreeMap LegalKernel.Bridge.WithdrawalId
                    LegalKernel.Bridge.PendingWithdrawal compare).insert 4
               { resource := 1
               , recipient := LegalKernel.Bridge.EthAddress.zero
               , amount := 25, l2LogIndex := 9 } }
-  , epochBudgets  := (∅ : EpochBudgetState).insert 7
-                       { lastSeenEpoch := 2, budgetBalance := 50 }
-  , budgetPolicy  := .bounded 10 3 4 0 }
+  , budgets  := (∅ : BudgetState).insert 7 50
+  , actionCost  := 3 }
 
 /-- Tests. -/
 def tests : List TestCase :=
@@ -91,7 +89,7 @@ def tests : List TestCase :=
         assert (tags.contains (.nonce 7)) "live nonce enumerated"
         assert (tags.contains (.registry 7)) "live registry entry enumerated"
         assert (tags.contains (.localPolicy 7)) "live policy enumerated"
-        assert (tags.contains (.epochBudget 7)) "live epoch budget enumerated"
+        assert (tags.contains (.budget 7)) "live budget enumerated"
         assert (tags.contains (.bridgeConsumed 11)) "live deposit enumerated"
         assert (tags.contains (.bridgePending 4)) "live withdrawal enumerated"
     }
@@ -143,12 +141,11 @@ def tests : List TestCase :=
                   != (commitExtendedState flipped).toList)
           "flipping ammDisabled must change the SMT root"
     }
-  , { name := "the SMT root binds an actor's epoch budget"
+  , { name := "the SMT root binds an actor's budget"
     , body := do
         let inflated : ExtendedState :=
           { populated with
-              epochBudgets := populated.epochBudgets.insert 7
-                                { lastSeenEpoch := 2, budgetBalance := 999_999 } }
+              budgets := populated.budgets.insert 7 999_999 }
         assert ((commitExtendedState populated).toList
                   != (commitExtendedState inflated).toList)
           "inflating a budget must change the SMT root"

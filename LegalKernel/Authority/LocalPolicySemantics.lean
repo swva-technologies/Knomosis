@@ -45,14 +45,13 @@ namespace Authority
 
 /-! ## §3.6 Action tag projection
 
-`Action.tag : Action → Nat` is a one-line projection covering the
-existing 15 constructor indices (0..14).  It exists for the
+`Action.tag : Action → Nat` is a one-line projection to the
+frozen constructor indices.  It exists for the
 `denyTags` clause's decidability and is independent of the CBE
-codec — though both must agree on the indexing.  LP.4 extends
-this with the two new ctor indices 15..16.
+codec, though both must agree on the indexing.
 
-The mapping below is the *inductive* index — i.e. the order the
-constructors are declared in `LegalKernel/Authority/Action.lean`.
+The mapping below is the frozen index named in
+`LegalKernel/Authority/Action.lean`; retired indices have no arm.
 The CBE encoder (`LegalKernel/Encoding/Action.lean`) tags each
 constructor by the same index, so by inspection the two agree.
 LP.4's `tag_matches_encode_tag` discharges the agreement
@@ -60,8 +59,7 @@ mechanically. -/
 
 /-- The constructor index of an `Action`, as a `Nat`.  Used by the
     `denyTags` clause to test whether a particular action variant
-    is in the deny list.  LP.4 extends this with the two new ctor
-    indices 15..16. -/
+    is in the deny list. -/
 def Action.tag : Action → Nat
   | .transfer            _ _ _ _ =>  0
   | .mint                _ _ _   =>  1
@@ -76,11 +74,8 @@ def Action.tag : Action → Nat
   | .withdraw            _ _ _ _ => 14
   | .declareLocalPolicy  _       => 15
   | .revokeLocalPolicy           => 16
-  | .depositWithFee      _ _ _ _ _ _ _ _ => 19
-  | .topUpActionBudget   _ _ _ _ => 20
-  | .topUpActionBudgetFor _ _ _ _ _ => 21
-  | .claimBudgetRefund   _ _ _ _ => 22
-  -- 23 is the RETIRED `ammSwap` L1-mirror index — reserved, never reused.
+  | .depositWithFee      _ _ _ _ _ => 19
+  | .topUpActionBudget   _ _     => 20
   | .reclaimAmmReserves  _ _ _ _ => 24
   | .reserveSwap         _ _ _ _ _ _ => 25
 
@@ -226,7 +221,7 @@ theorem capAmount_permits_proportionalDilute
     delegated-top-up consent meaning is enforced separately at the
     admission layer, against the recipient's policy).  It therefore
     never narrows the signer's own admissibility — including for a
-    `topUpActionBudgetFor` action the signer issues. -/
+    top-up the signer issues. -/
 theorem allowTopUpFrom_permits_iff
     (signer : ActorId) (action : Action) (delegates : List ActorId) :
     (LocalPolicyClause.allowTopUpFrom delegates).permits signer action ↔ True :=
@@ -318,12 +313,6 @@ example (p : LocalPolicy) : Action.tag (.declareLocalPolicy p) = 15 := rfl
 
 /-- `Action.tag` of `revokeLocalPolicy` is 16 (LP.4 frozen index). -/
 example : Action.tag .revokeLocalPolicy = 16 := rfl
-
-/-- `Action.tag` of `topUpActionBudgetFor` is 21 (GP.3.4 frozen
-    index). -/
-example (recipient : ActorId) (gr : ResourceId) (ga : Amount) (bi : Nat)
-    (pa : ActorId) :
-    Action.tag (.topUpActionBudgetFor recipient gr ga bi pa) = 21 := rfl
 
 end Authority
 end LegalKernel

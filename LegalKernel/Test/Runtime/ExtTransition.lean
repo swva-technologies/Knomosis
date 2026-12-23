@@ -66,8 +66,7 @@ def apiPins : TestCase := {
         ∀ es, ExtReachable T es0 es → I es := @ext_invariant_preservation
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
         runtimeStep cfg es idx st = .ok es' →
-        ∃ t : ExtTransition, t.pre (es.withAdvancedEpoch idx) ∧
-          es' = ext_step_impl (es.withAdvancedEpoch idx) t := @runtimeStep_ext
+        ∃ t : ExtTransition, t.pre es ∧ es' = ext_step_impl es t := @runtimeStep_ext
     let _ : ∀ (cfg : RuntimeConfig) (idx : Nat) (st : SignedAction) (es : ExtendedState),
         FaultProof.BalancesBounded es → (runtimeTransition cfg idx st).pre es →
         FaultProof.BalancesBounded (ext_step_impl es (runtimeTransition cfg idx st)) :=

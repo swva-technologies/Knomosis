@@ -30,7 +30,6 @@ use std::time::{Duration, Instant};
 
 use knomosis_bench::fixture::actor_private_scalar;
 use knomosis_bench::histogram::Histogram;
-use knomosis_host::budget::BudgetPolicy;
 use knomosis_host::kernel::persistent::KernelSettings;
 use knomosis_kernel_process::{KernelCommand, KernelProcess, Query, Reply, Status};
 use knomosis_l1_ingest::action::{Action, ActorId, Amount};
@@ -156,14 +155,13 @@ impl Workload {
         })
     }
 
-    /// The genesis that registers every key and never runs out of budget.
+    /// The genesis that registers every key.
     fn settings(&self) -> KernelSettings {
         let entry = |actor: ActorId, key: &BridgeActorKey| {
             format!("{actor}:{}", hex::encode(key.public_key_compressed()))
         };
         let senders = (FIRST_SENDER..).zip(&self.senders);
         KernelSettings {
-            budget_policy: Some(BudgetPolicy::mk_bounded(1 << 40, 1, 1, 0)),
             genesis_keys: std::iter::once(entry(BRIDGE, &self.bridge))
                 .chain(senders.map(|(actor, key)| entry(actor, key)))
                 .collect(),
@@ -176,11 +174,14 @@ impl Workload {
         let turn = n % SENDERS;
         let sender = FIRST_SENDER + turn;
         let (action, signer, key, nonce) = if n < SENDERS {
-            let deposit = Action::Deposit {
-                r: 0,
+            // The fee buys more budget than the run can spend: a unit
+            // costs a gwei.
+            let deposit = Action::DepositWithFee {
                 recipient: sender,
-                amount: Amount::from_u64(1 << 40),
+                user_amount: Amount::from_u64(1 << 40),
+                pool_amount: Amount::from((1u128 << 40) * 1_000_000_000),
                 deposit_id: n,
+                seed_amount: Amount::ZERO,
             };
             (deposit, BRIDGE, &self.bridge, n)
         } else {

@@ -487,11 +487,9 @@ theorem frontierOf_cons_ne_nil (t : CellTag) (ts : List CellTag) :
     opens anything at all.
 
     Load-bearing rather than incidental: the multiproof frontier always
-    leads with the budget-policy cell, so this instantiates
+    leads with the action-cost cell, so this instantiates
     unconditionally and an empty bundle is refused before a byte of the
-    wire is read.  The chained verifier needed the same fact per
-    variant, from `writeCells` naming the nonce and the epoch budget;
-    here it is one lemma about the list's shape. -/
+    wire is read.  -/
 @[headline "M" "An empty bundle is refused"]
 theorem frontierShapeOk_nil_of_cons (t : CellTag) (ts : List CellTag) :
     frontierShapeOk H (t :: ts) [] = false := by

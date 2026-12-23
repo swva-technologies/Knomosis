@@ -57,8 +57,7 @@ Design notes:
     `bridgeAuthorizedAction_of_isBridgeOnly` in `Bridge/Admissible.lean`).
 
     Other action variants (`transfer`, `mint`, `burn`,
-    `freezeResource`, the positive-incentive trio, `withdraw`, the gas-pool user actions
-    `topUpActionBudget` / `topUpActionBudgetFor`) are explicitly
+    `freezeResource`, the positive-incentive trio, `withdraw`, `topUpActionBudget`) are explicitly
     rejected.  Deployments that need broader bridge-actor capabilities
     (e.g. a sovereign deployment that wants the bridge to mint
     synthetic tokens) extend the policy via `AuthorityPolicy.union`.
@@ -343,7 +342,7 @@ def bridgeAuthorizedAction : Action → Bool
   -- `bridgeAuthorizedAction_of_isBridgeOnly` consistency theorem
   -- (`Bridge/Admissible.lean`) pins exactly this `isBridgeOnly ⊆
   -- bridgeAuthorizedAction` invariant.
-  | .depositWithFee _ _ _ _ _ _ _ _ => true
+  | .depositWithFee _ _ _ _ _ => true
   -- ## The non-bridge-signable variants (explicit, no
   -- wildcard).  Balance / supply movement, the positive-incentive
   -- trio, identity-policy management, and the user gas-pool actions are all deployment- or
@@ -364,24 +363,8 @@ def bridgeAuthorizedAction : Action → Bool
   | .withdraw _ _ _ _             => false
   | .declareLocalPolicy _         => false
   | .revokeLocalPolicy            => false
-  -- The user gas-pool actions `topUpActionBudget` (index 20) and
-  -- `topUpActionBudgetFor` (index 21) are user-initiated (a user
-  -- converts their own balance into budget, or a delegate funds
-  -- another actor's budget), NOT bridge attestations.  They are not
-  -- `isBridgeOnly`, and the GP.3.2/3.4 admission gates additionally
-  -- reject a bridgeActor signer for them (defense in depth).  See
-  -- `bridgePolicy_rejects_topUpActionBudget` and
-  -- `bridgePolicy_rejects_topUpActionBudgetFor`.
-  | .topUpActionBudget _ _ _ _    => false
-  | .topUpActionBudgetFor _ _ _ _ _ => false
-  -- The GP.9.1 refund-on-exit `claimBudgetRefund` (index 22) is
-  -- user-initiated (a claimant retires their OWN remaining action
-  -- budget for a gas payout), NOT a bridge attestation.  It is not
-  -- `isBridgeOnly`, and the GP.9.1 admission gate additionally rejects
-  -- a bridgeActor signer for it (defense in depth: the bridgeActor is
-  -- consume-exempt, so a refund signed by it would have no budget to
-  -- retire).
-  | .claimBudgetRefund _ _ _ _    => false
+  -- A top-up is the user's own purchase, never a bridge attestation.
+  | .topUpActionBudget _ _        => false
   -- Index 23 (`ammSwap`) is RETIRED with the excised L1 embedded AMM;
   -- the constructor no longer exists, so no arm is needed.
   -- GP.11.10: `reclaimAmmReserves` (index 24) is bridge-attested —
@@ -517,12 +500,10 @@ theorem bridgePolicy_authorizes_deposit
     under `bridgePolicy` (without it, the user-fee deposit path would
     be unadmittable). -/
 theorem bridgePolicy_authorizes_depositWithFee
-    (r : ResourceId) (recipient poolActor : ActorId)
-    (userAmount poolAmount : Amount) (budgetGrant : Nat)
+    (recipient : ActorId) (userAmount poolAmount : Amount)
     (depositId : Bridge.DepositId) (seedAmount : Amount) :
     bridgePolicy.authorized bridgeActor
-      (.depositWithFee r recipient poolActor userAmount poolAmount
-                        budgetGrant depositId seedAmount) := by
+      (.depositWithFee recipient userAmount poolAmount depositId seedAmount) := by
   unfold bridgePolicy bridgeAuthorizedAction
   exact ⟨rfl, rfl⟩
 
@@ -572,33 +553,10 @@ theorem bridgePolicy_rejects_revokeLocalPolicy :
   intro ⟨_, h⟩
   exact absurd h (by simp [bridgeAuthorizedAction])
 
-/-- Workstream GP — the bridge policy rejects `topUpActionBudget`
-    (frozen index 20).  Self-topup is user-initiated (an L2 actor
-    converts their own gas balance into action budget); the bridge
-    actor never signs it.  Companion defense-in-depth alongside the
-    GP.3.2 gate's `signer ≠ bridgeActor` conjunct. -/
-theorem bridgePolicy_rejects_topUpActionBudget
-    (gasResource : ResourceId) (gasAmount : Amount)
-    (budgetIncrement : Nat) (poolActor : ActorId) :
-    ¬ bridgePolicy.authorized bridgeActor
-        (.topUpActionBudget gasResource gasAmount budgetIncrement poolActor) := by
-  unfold bridgePolicy
-  intro ⟨_, h⟩
-  exact absurd h (by simp [bridgeAuthorizedAction])
-
-/-- Workstream GP / GP.3.4 — the bridge policy rejects
-    `topUpActionBudgetFor` (frozen index 21).  Delegated top-up is
-    user-initiated (a delegate funds another actor's budget); the
-    bridge actor never signs it.  Companion defense-in-depth
-    alongside the GP.3.4 gate's `signer ≠ bridgeActor` conjunct — so
-    the bridge actor is barred from delegated top-ups at BOTH the
-    authority-policy and budget-gate layers. -/
-theorem bridgePolicy_rejects_topUpActionBudgetFor
-    (recipient : ActorId) (gasResource : ResourceId) (gasAmount : Amount)
-    (budgetIncrement : Nat) (poolActor : ActorId) :
-    ¬ bridgePolicy.authorized bridgeActor
-        (.topUpActionBudgetFor recipient gasResource gasAmount
-                                budgetIncrement poolActor) := by
+/-- The bridge policy rejects a top-up: it is the user's own purchase,
+    and the bridge actor never signs it. -/
+theorem bridgePolicy_rejects_topUpActionBudget (recipient : ActorId) (units : Nat) :
+    ¬ bridgePolicy.authorized bridgeActor (.topUpActionBudget recipient units) := by
   unfold bridgePolicy
   intro ⟨_, h⟩
   exact absurd h (by simp [bridgeAuthorizedAction])
@@ -689,9 +647,8 @@ theorem bridgeAuthorizedAction_eq_true_iff (action : Action) :
       (∃ actor newKey, action = .replaceKey actor newKey) ∨
       (∃ actor pk, action = .registerIdentity actor pk) ∨
       (∃ r recipient amount d, action = .deposit r recipient amount d) ∨
-      (∃ r recipient poolActor userAmount poolAmount budgetGrant d seedAmount,
-        action = .depositWithFee r recipient poolActor userAmount
-                                  poolAmount budgetGrant d seedAmount) ∨
+      (∃ recipient userAmount poolAmount d seedAmount,
+        action = .depositWithFee recipient userAmount poolAmount d seedAmount) ∨
       (∃ r amount reserveActor poolActor,
         action = .reclaimAmmReserves r amount reserveActor poolActor) := by
   cases action <;> simp [bridgeAuthorizedAction]
@@ -710,10 +667,9 @@ theorem bridgePolicy_authorizes_all_bridge_actions :
         bridgePolicy.authorized bridgeActor (.registerIdentity actor pk)) ∧
     (∀ r recipient amount d,
         bridgePolicy.authorized bridgeActor (.deposit r recipient amount d)) ∧
-    (∀ r recipient poolActor userAmount poolAmount budgetGrant d seedAmount,
+    (∀ recipient userAmount poolAmount d seedAmount,
         bridgePolicy.authorized bridgeActor
-          (.depositWithFee r recipient poolActor userAmount poolAmount
-                            budgetGrant d seedAmount)) ∧
+          (.depositWithFee recipient userAmount poolAmount d seedAmount)) ∧
     (∀ r amount reserveActor poolActor,
         bridgePolicy.authorized bridgeActor
           (.reclaimAmmReserves r amount reserveActor poolActor)) :=
@@ -740,10 +696,8 @@ theorem bridgePolicy_rejects_non_bridgeable
     (h_rk  : ∀ actor newKey, action ≠ .replaceKey actor newKey)
     (h_ri  : ∀ actor pk, action ≠ .registerIdentity actor pk)
     (h_dep : ∀ r recipient amount d, action ≠ .deposit r recipient amount d)
-    (h_dwf : ∀ r recipient poolActor userAmount poolAmount budgetGrant d
-               seedAmount,
-               action ≠ .depositWithFee r recipient poolActor userAmount
-                                        poolAmount budgetGrant d seedAmount)
+    (h_dwf : ∀ recipient userAmount poolAmount d seedAmount,
+               action ≠ .depositWithFee recipient userAmount poolAmount d seedAmount)
     (h_rec : ∀ r amount reserveActor poolActor,
                action ≠ .reclaimAmmReserves r amount reserveActor poolActor) :
     ¬ bridgePolicy.authorized bridgeActor action := by
@@ -751,12 +705,12 @@ theorem bridgePolicy_rejects_non_bridgeable
   intro ⟨_, hauth⟩
   rcases (bridgeAuthorizedAction_eq_true_iff action).mp hauth with
     ⟨a, nk, rfl⟩ | ⟨a, pk, rfl⟩ | ⟨r, rcp, amt, d, rfl⟩
-    | ⟨r, rcp, pa, ua, pamt, bg, d, sa, rfl⟩
+    | ⟨rcp, ua, pamt, d, sa, rfl⟩
     | ⟨r, amt, ra, pa, rfl⟩
   · exact h_rk a nk rfl
   · exact h_ri a pk rfl
   · exact h_dep r rcp amt d rfl
-  · exact h_dwf r rcp pa ua pamt bg d sa rfl
+  · exact h_dwf rcp ua pamt d sa rfl
   · exact h_rec r amt ra pa rfl
 
 /-! ## Sanity smoke checks -/

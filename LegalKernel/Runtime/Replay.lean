@@ -124,17 +124,15 @@ def replayStepWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray)
     (P : AuthorityPolicy) (cs : CommittedState) (prevHash : ContentHash)
-    (e : LogEntry) (idx : Nat)
-    (pricing : BudgetPricing := {}) :
+    (e : LogEntry) (idx : Nat) :
     Except ReplayError CommittedState :=
   -- 1. Chain check.
   if e.prevHash.toList ≠ prevHash.toList then
     .error (.chainBroken idx)
   else
-    -- 2. The runtime's own step (RX.1): epoch advance for entry `idx`,
-    --    bridge-aware admission, budget gate and bridge-state advance,
+    -- 2. The runtime's own step (RX.1): bridge-aware admission, budget gate and bridge-state advance,
     --    exactly as the producing runtime ran it.
-    match runtimeStep { verify, policy := P, deploymentId := d, pricing }
+    match runtimeStep { verify, policy := P, deploymentId := d }
             cs.state idx e.signedAction with
     | .ok nextState =>
       -- 3. Post-state root check.
@@ -151,17 +149,14 @@ def replayLoopWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray)
     (P : AuthorityPolicy)
-    (pricing : BudgetPricing := {}) :
+    :
     Nat → ContentHash → CommittedState → List LogEntry →
     Except ReplayError CommittedState
   | _idx, _prevHash, cs, []        => .ok cs
   | idx,  prevHash,  cs, e :: rest =>
-    -- GP.9.1 / CB.6: thread `pricing` (the producer's trusted budget→gas
-    -- rate) into every step so a refund-containing log admits/rejects
-    -- identically on replay.
-    match replayStepWith verify d P cs prevHash e idx pricing with
+    match replayStepWith verify d P cs prevHash e idx with
     | .ok cs'     =>
-      replayLoopWith verify d P pricing (idx + 1) (LogEntry.hash e) cs' rest
+      replayLoopWith verify d P (idx + 1) (LogEntry.hash e) cs' rest
     | .error err  => .error err
 
 /-- AR.2.4 — replay the log against the genesis state under policy
@@ -178,10 +173,9 @@ def replayLoopWith
 def replayWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray)
-    (P : AuthorityPolicy) (genesis : ExtendedState) (entries : List LogEntry)
-    (pricing : BudgetPricing := {}) :
+    (P : AuthorityPolicy) (genesis : ExtendedState) (entries : List LogEntry) :
     Except ReplayError CommittedState :=
-  replayLoopWith verify d P pricing 0 zeroHash (.of genesis) entries
+  replayLoopWith verify d P 0 zeroHash (.of genesis) entries
 
 /-- AR.2.4 — parameterised seed-replay.  Like `replayWith` but
     starts from a non-genesis `(seedHash, seed)`.  Used by
@@ -191,15 +185,11 @@ def replayFromSeedWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray)
     (P : AuthorityPolicy) (seedHash : ContentHash) (seed : CommittedState)
-    (entries : List LogEntry) (startIdx : Nat := 0)
-    (pricing : BudgetPricing := {}) :
+    (entries : List LogEntry) (startIdx : Nat := 0) :
     Except ReplayError CommittedState :=
-  -- GP.6.2: `startIdx` is the ABSOLUTE log index of the first tail
-  -- entry (the snapshot's `baseIdx`).  The budget epoch advances on
-  -- absolute indices, so a snapshot-restored replica computes the
-  -- same effective epochs as a from-genesis replay.  GP.9.1 / CB.6: `pricing`
-  -- is threaded identically so refund admission is replay-deterministic.
-  replayLoopWith verify d P pricing startIdx seedHash seed entries
+  -- `startIdx` is the ABSOLUTE log index of the first tail entry (the
+  -- snapshot's `baseIdx`): a withdrawal records it.
+  replayLoopWith verify d P startIdx seedHash seed entries
 
 /-! ## The replay is the runtime's fold
 
@@ -212,7 +202,7 @@ committed to. -/
     the recorded root. -/
 theorem replayStepWith_ok (cfg : RuntimeConfig) (cs cs' : CommittedState)
     (prevHash : ContentHash) (e : LogEntry) (idx : Nat)
-    (hok : replayStepWith cfg.verify cfg.deploymentId cfg.policy cs prevHash e idx cfg.pricing =
+    (hok : replayStepWith cfg.verify cfg.deploymentId cfg.policy cs prevHash e idx =
              .ok cs') :
     ∃ es', runtimeStep cfg cs.state idx e.signedAction = .ok es' ∧
       cs' = cs.advance es' e.signedAction ∧ cs'.root = e.postStateHash := by
@@ -232,7 +222,7 @@ theorem replayStepWith_ok (cfg : RuntimeConfig) (cs cs' : CommittedState)
     branch of `runtimeStep`. -/
 theorem replayLoopWith_ok_eq_runtimeFold (cfg : RuntimeConfig) (idx : Nat)
     (prevHash : ContentHash) (cs cs' : CommittedState) (entries : List LogEntry)
-    (hok : replayLoopWith cfg.verify cfg.deploymentId cfg.policy cfg.pricing idx prevHash cs
+    (hok : replayLoopWith cfg.verify cfg.deploymentId cfg.policy idx prevHash cs
              entries = .ok cs') :
     runtimeFold cfg ⟨idx, cs.state⟩ (entries.map (·.signedAction)) =
       ⟨idx + entries.length, cs'.state⟩ := by
@@ -252,7 +242,7 @@ theorem replayLoopWith_ok_eq_runtimeFold (cfg : RuntimeConfig) (idx : Nat)
 /-- An accepted replay from genesis is `runtimeReplay`. -/
 @[api] theorem replayWith_ok_eq_runtimeReplay (cfg : RuntimeConfig)
     (genesis : ExtendedState) (cs' : CommittedState) (entries : List LogEntry)
-    (hok : replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries cfg.pricing =
+    (hok : replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries =
              .ok cs') :
     runtimeReplay cfg genesis (entries.map (·.signedAction)) = cs'.state := by
   unfold runtimeReplay
@@ -270,7 +260,7 @@ theorem replayLoopWith_ok_eq_runtimeFold (cfg : RuntimeConfig) (idx : Nat)
 theorem replayLoopWith_ok_committed (cfg : RuntimeConfig) (idx : Nat)
     (prevHash : ContentHash) (es : ExtendedState) (cs' : CommittedState)
     (entries : List LogEntry)
-    (hok : replayLoopWith cfg.verify cfg.deploymentId cfg.policy cfg.pricing idx prevHash
+    (hok : replayLoopWith cfg.verify cfg.deploymentId cfg.policy idx prevHash
              (.of es) entries = .ok cs')
     (h_keys : ∀ l₁ e l₂, entries = l₁ ++ e :: l₂ →
       StepKeysDistinct (runtimeFold cfg ⟨idx, es⟩ (l₁.map (·.signedAction))).state
@@ -310,7 +300,7 @@ theorem replayLoopWith_ok_committed (cfg : RuntimeConfig) (idx : Nat)
     against the log and the log against L1. -/
 @[api] theorem replayWith_ok_postStateHash (cfg : RuntimeConfig) (genesis : ExtendedState)
     (cs' : CommittedState) (entries : List LogEntry)
-    (hok : replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries cfg.pricing =
+    (hok : replayWith cfg.verify cfg.deploymentId cfg.policy genesis entries =
              .ok cs')
     (h_keys : ∀ l₁ e l₂, entries = l₁ ++ e :: l₂ →
       StepKeysDistinct (runtimeReplay cfg genesis (l₁.map (·.signedAction))) e.signedAction) :
@@ -351,7 +341,7 @@ def runtimeLog (cfg : RuntimeConfig) :
     and the root check by construction of its entry. -/
 theorem replayLoopWith_runtimeLog (cfg : RuntimeConfig) (idx : Nat) (cs : CommittedState)
     (prevHash : ContentHash) (l : List SignedAction) :
-    ∃ cs', replayLoopWith cfg.verify cfg.deploymentId cfg.policy cfg.pricing idx prevHash cs
+    ∃ cs', replayLoopWith cfg.verify cfg.deploymentId cfg.policy idx prevHash cs
         (runtimeLog cfg idx prevHash cs l) = .ok cs' ∧
       cs'.state = (runtimeFold cfg ⟨idx, cs.state⟩ l).state := by
   induction l generalizing idx cs prevHash with
@@ -389,7 +379,7 @@ theorem runtimeLog_length (cfg : RuntimeConfig) (idx : Nat) (cs : CommittedState
 @[api] theorem restart_resumes (cfg : RuntimeConfig) (genesis : ExtendedState)
     (before after : List SignedAction) :
     ∃ cs, replayWith cfg.verify cfg.deploymentId cfg.policy genesis
-              (runtimeLog cfg 0 zeroHash (.of genesis) before) cfg.pricing = .ok cs ∧
+              (runtimeLog cfg 0 zeroHash (.of genesis) before) = .ok cs ∧
       (runtimeFold cfg ⟨(runtimeLog cfg 0 zeroHash (.of genesis) before).length, cs.state⟩
           after).state = runtimeReplay cfg genesis (before ++ after) := by
   obtain ⟨cs, hok, h_state⟩ := replayLoopWith_runtimeLog cfg 0 (.of genesis) zeroHash before

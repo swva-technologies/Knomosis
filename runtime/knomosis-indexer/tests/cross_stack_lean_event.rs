@@ -5,7 +5,7 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! WU GP.6.3 + GP.6.4 — Lean → indexer cross-stack round-trip for
+//! Lean → indexer cross-stack round-trip for
 //! the `Event` CBE wire format.
 //!
 //! The indexer's `decoder::decode_event` is the field-level consumer
@@ -17,13 +17,7 @@
 //! `encode_event` reproduces the exact Lean bytes (a full
 //! Lean→decode→re-encode round-trip).
 //!
-//! Tags 16..=19 are the Workstream-GP gas-pool family added
-//! initially in GP.6.3 — `DepositWithFeeCredited`,
-//! `ActionBudgetTopUp`, `GasPoolClaim`,
-//! `DelegatedActionBudgetTopUp`.  GP.6.4 added tag 20
-//! (`BudgetConsumed`); GP.11.10 added `AmmReservesReclaimed` (22).
-//! The corpus carries no retired tag.  All live tags round-trip byte-for-byte through the
-//! indexer.
+//! The corpus carries no retired tag.
 //!
 //! Gated on the Lean-generated fixture's presence (written by
 //! `lake test`); skips locally when absent, fails under CI.
@@ -117,14 +111,8 @@ fn lean_event_fixture_header_ok() {
     assert_eq!(fx.header.count, fx.entries.len());
 }
 
-/// The load-bearing proof: every tag in the corpus (0..=22)
-/// decodes + re-encodes to the EXACT Lean bytes.
-///
-/// Before GP.6.4 the indexer's `Event` mirror modelled only tags
-/// 0..=15, and tags 16..=19 decoded to `UnknownTag`.  GP.6.4
-/// widened the mirror to the full 0..=20 range (the four GP-family
-/// tags 16..=19 plus the new `BudgetConsumed` at tag 20), so every
-/// fixture entry now round-trips.
+/// The load-bearing proof: every entry of the corpus decodes and
+/// re-encodes to the EXACT Lean bytes.
 #[test]
 fn lean_event_bytes_round_trip_through_indexer() {
     let Some(fx) = load_fixture() else { return };
@@ -132,8 +120,6 @@ fn lean_event_bytes_round_trip_through_indexer() {
     let mut gp_seen = 0usize;
     for e in &fx.entries {
         let bytes = decode_hex(&e.expected_cbe);
-        // Every tag in the fixture is now in the indexer's
-        // known range (GP.6.4 closed the 16..=19 gap).
         assert!(
             e.tag <= INDEXER_MAX_KNOWN_TAG,
             "fixture entry {} ({}) has tag {} > {}; \
@@ -182,28 +168,10 @@ fn lean_event_bytes_round_trip_through_indexer() {
     );
 }
 
-/// **GP.6.4 + Workstream SB** — Round-tripping the extended-family
-/// fixture entries (tags 16..=24)
-/// through the indexer's `Event` mirror preserves the field
-/// semantics, not just the byte shape.
-/// Specifically:
-///
-///   * `DepositWithFeeCredited`: `Event::tag() == 16`, `actor()`
-///     returns the recipient, `resource()` returns the deposit
-///     resource.
-///   * `ActionBudgetTopUp`: `tag() == 17`, `actor()` returns the
-///     signer, `resource()` returns `gas_resource`.
-///   * `GasPoolClaim`: `tag() == 18`, `actor()` returns the
-///     sequencer, `resource()` returns the drained resource.
-///   * `DelegatedActionBudgetTopUp`: `tag() == 19`, `actor()`
-///     returns the RECIPIENT (not the signer), `resource()`
-///     returns `gas_resource`.
-///   * `BudgetConsumed`: `tag() == 20`, `actor()` returns the
-///     actor, `resource()` returns `None`.
-///   * `ReserveSwapExecuted`: `tag() == 23`, `actor()` returns the
-///     swapping USER, `resource()` returns `None` (multi-resource).
-///   * `ReserveSeeded`: `tag() == 24`, `actor()` returns the
-///     reserve actor, `resource()` returns the seeded resource.
+/// The extended-family entries (tags 16..=24) keep their field
+/// semantics, not just their byte shape: each projects an actor, and
+/// each but the resource-free `BudgetConsumed` and the multi-resource
+/// `ReserveSwapExecuted` projects a resource.
 #[test]
 fn gp_family_field_projections_consistent() {
     let Some(fx) = load_fixture() else { return };
@@ -237,36 +205,9 @@ fn gp_family_field_projections_consistent() {
                 e.category
             );
         }
-        // `is_gas_pool_family` is exhaustive on tags 16..=20;
-        // the AMM-family tags (22..=24) are not gas-pool family.
-        if e.tag <= 20 {
-            assert!(
-                decoded.is_gas_pool_family(),
-                "tag-{} event {} ({}) not flagged as gas-pool family",
-                e.tag,
-                e.kind,
-                e.category
-            );
-        } else {
-            assert!(
-                !decoded.is_gas_pool_family(),
-                "tag-{} event {} ({}) should NOT be gas-pool family",
-                e.tag,
-                e.kind,
-                e.category
-            );
-        }
-        // Per-variant: `DelegatedActionBudgetTopUp` returns
-        // recipient (NOT signer) from `actor()`.
-        if let Event::DelegatedActionBudgetTopUp {
-            recipient, signer, ..
-        } = &decoded
-        {
-            assert_eq!(
-                decoded.actor(),
-                Some(*recipient),
-                "tag 19 must project recipient, not signer (got recipient={recipient}, signer={signer})"
-            );
+        // A budget top-up projects the actor credited, not the payer.
+        if let Event::ActionBudgetTopUp { recipient, .. } = &decoded {
+            assert_eq!(decoded.actor(), Some(*recipient));
         }
         // Per-variant: `ReserveSwapExecuted` returns the swapping
         // USER (NOT the reserve actor) from `actor()`.

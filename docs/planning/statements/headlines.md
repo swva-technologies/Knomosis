@@ -35,15 +35,14 @@ status: baseline
 ```
 
 ## LegalKernel.Bridge.bridgeAuthorizedAction_eq_true_iff
-status: baseline
+status: proposed
 ```lean
 ∀ (x0 : LegalKernel.Authority.Action),
   LegalKernel.Bridge.bridgeAuthorizedAction x0 = Bool.true ↔
     (∃ x1 x2, x0 = LegalKernel.Authority.Action.replaceKey x1 x2) ∨
       (∃ x1 x2, x0 = LegalKernel.Authority.Action.registerIdentity x1 x2) ∨
         (∃ x1 x2 x3 x4, x0 = LegalKernel.Authority.Action.deposit x1 x2 x3 x4) ∨
-          (∃ x1 x2 x3 x4 x5 x6 x7 x8,
-              x0 = LegalKernel.Authority.Action.depositWithFee x1 x2 x3 x4 x5 x6 x7 x8) ∨
+          (∃ x1 x2 x3 x4 x5, x0 = LegalKernel.Authority.Action.depositWithFee x1 x2 x3 x4 x5) ∨
             ∃ x1 x2 x3 x4, x0 = LegalKernel.Authority.Action.reclaimAmmReserves x1 x2 x3 x4
 ```
 
@@ -66,7 +65,7 @@ status: baseline
 ```
 
 ## LegalKernel.Authority.localPolicy_meta_action_independent
-status: baseline
+status: proposed
 ```lean
 ∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 : LegalKernel.ActorId)
   (x2 : LegalKernel.Authority.Action),
@@ -74,11 +73,11 @@ status: baseline
     ∀ (x4 x5 : LegalKernel.Authority.LocalPolicies),
       LegalKernel.Authority.localPolicyPermits
           { base := x0.base, nonces := x0.nonces, registry := x0.registry, bridge := x0.bridge,
-            localPolicies := x4, epochBudgets := x0.epochBudgets, budgetPolicy := x0.budgetPolicy }
+            localPolicies := x4, budgets := x0.budgets, actionCost := x0.actionCost }
           x1 x2 ↔
         LegalKernel.Authority.localPolicyPermits
           { base := x0.base, nonces := x0.nonces, registry := x0.registry, bridge := x0.bridge,
-            localPolicies := x5, epochBudgets := x0.epochBudgets, budgetPolicy := x0.budgetPolicy }
+            localPolicies := x5, budgets := x0.budgets, actionCost := x0.actionCost }
           x1 x2
 ```
 
@@ -157,13 +156,11 @@ status: baseline
 ```
 
 ## LegalKernel.Encoding.Bridge.DepositRecord.encode_injective
-status: baseline
+status: proposed
 ```lean
 ∀ (x0 x1 : LegalKernel.Bridge.DepositRecord),
-  UInt64.toNat x0.resource < 256 ^ 8 ∧
-      x0.userAmount < 256 ^ 32 ∧ x0.poolAmount < 256 ^ 32 ∧ x0.budgetGrant < 256 ^ 8 →
-    UInt64.toNat x1.resource < 256 ^ 8 ∧
-        x1.userAmount < 256 ^ 32 ∧ x1.poolAmount < 256 ^ 32 ∧ x1.budgetGrant < 256 ^ 8 →
+  UInt64.toNat x0.resource < 256 ^ 8 ∧ x0.amount < 256 ^ 32 →
+    UInt64.toNat x1.resource < 256 ^ 8 ∧ x1.amount < 256 ^ 32 →
       LegalKernel.Encoding.Bridge.DepositRecord.encode x0 =
           LegalKernel.Encoding.Bridge.DepositRecord.encode x1 →
         x0 = x1
@@ -187,7 +184,7 @@ status: baseline
 ```
 
 ## LegalKernel.Encoding.Bridge.BridgeState.encode_injective
-status: baseline
+status: proposed
 ```lean
 ∀ (x0 x1 : LegalKernel.Bridge.BridgeState),
   x0.consumed.toList.length < 256 ^ 8 →
@@ -204,14 +201,10 @@ status: baseline
                   (LegalKernel.Encoding.Bridge.DepositRecord.encodeAsBytes x7.snd).size < 256 ^ 8) →
               (∀ (x8 : LegalKernel.Bridge.DepositId × LegalKernel.Bridge.DepositRecord),
                   x8 ∈ x0.consumed.toList →
-                    UInt64.toNat x8.snd.resource < 256 ^ 8 ∧
-                      x8.snd.userAmount < 256 ^ 32 ∧
-                        x8.snd.poolAmount < 256 ^ 32 ∧ x8.snd.budgetGrant < 256 ^ 8) →
+                    UInt64.toNat x8.snd.resource < 256 ^ 8 ∧ x8.snd.amount < 256 ^ 32) →
                 (∀ (x9 : LegalKernel.Bridge.DepositId × LegalKernel.Bridge.DepositRecord),
                     x9 ∈ x1.consumed.toList →
-                      UInt64.toNat x9.snd.resource < 256 ^ 8 ∧
-                        x9.snd.userAmount < 256 ^ 32 ∧
-                          x9.snd.poolAmount < 256 ^ 32 ∧ x9.snd.budgetGrant < 256 ^ 8) →
+                      UInt64.toNat x9.snd.resource < 256 ^ 8 ∧ x9.snd.amount < 256 ^ 32) →
                   x0.pending.toList.length < 256 ^ 8 →
                     x1.pending.toList.length < 256 ^ 8 →
                       (∀
@@ -332,15 +325,14 @@ status: baseline
 ```
 
 ## LegalKernel.FaultProof.apply_bridge_admissible_with_budget_eq
-status: approved
+status: proposed
 ```lean
 ∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
   (x1 : LegalKernel.Authority.AuthorityPolicy) (x2 : ByteArray)
   (x3 : LegalKernel.Authority.ExtendedState) (x4 : LegalKernel.Authority.SignedAction) (x5 : Nat)
-  (x6 : LegalKernel.Bridge.BridgeAdmissibleWith x0 x1 x2 x3 x4)
-  (x7 : LegalKernel.Authority.BudgetPricing),
-  LegalKernel.Bridge.apply_bridge_admissible_with_budget x0 x1 x2 x3 x4 x5 x6 x7 =
-    if LegalKernel.FaultProof.budgetGateAdmits x3 x4 x7 = Bool.true then
+  (x6 : LegalKernel.Bridge.BridgeAdmissibleWith x0 x1 x2 x3 x4),
+  LegalKernel.Bridge.apply_bridge_admissible_with_budget x0 x1 x2 x3 x4 x5 x6 =
+    if LegalKernel.FaultProof.budgetGateAdmits x3 x4 = Bool.true then
       Option.some (LegalKernel.FaultProof.productionApplyBudget x3 x4 x5)
     else Option.none
 ```
@@ -372,14 +364,12 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.runtimeStep_ext
-status: approved
+status: proposed
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Authority.ExtendedState) (x3 : Nat)
   (x4 : LegalKernel.Authority.SignedAction),
   LegalKernel.Runtime.runtimeStep x0 x1 x3 x4 = Except.ok x2 →
-    ∃ x6,
-      x6.pre (x1.withAdvancedEpoch x3) ∧
-        x2 = LegalKernel.Runtime.ext_step_impl (x1.withAdvancedEpoch x3) x6
+    ∃ x6, x6.pre x1 ∧ x2 = LegalKernel.Runtime.ext_step_impl x1 x6
 ```
 
 ## LegalKernel.Bridge.eip712Wrap_injective
@@ -956,19 +946,19 @@ status: approved
 ```
 
 ## LegalKernel.Bridge.pool_drain_bounded_on_runtime_trace
-status: approved
+status: proposed
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Amount)
   (x3 : LegalKernel.ResourceId),
   (∀ (x4 : LegalKernel.Authority.Action),
       x0.policy.authorized LegalKernel.Bridge.gasPoolActor x4 →
         LegalKernel.Bridge.gasPoolActorAuthorized x1 x2 LegalKernel.Bridge.gasPoolActor x4) →
-    LegalKernel.Bridge.PoolPricedPolicy x0.policy x3 →
+    LegalKernel.Bridge.PoolGuardedPolicy x0.policy x3 →
       ∀ (x6 x7 : LegalKernel.Runtime.ReplayPoint),
         LegalKernel.Runtime.RuntimeReachable x0 x6 x7 →
           LegalKernel.getBalance x6.state.base x3 LegalKernel.Bridge.gasPoolActor ≤
             LegalKernel.getBalance x7.state.base x3 LegalKernel.Bridge.gasPoolActor +
-              (x7.idx - x6.idx) * LegalKernel.Bridge.pricedDrainCap x1 x2 x0.pricing x3
+              (x7.idx - x6.idx) * LegalKernel.Bridge.legCap x1 x2 x3
 ```
 
 ## LegalKernel.FaultProof.range_halves_on_response_agree

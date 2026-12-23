@@ -57,8 +57,8 @@ def transferEmitsThreeEvents : TestCase := {
     let st : SignedAction := ⟨.transfer 1 1 2 30, 1, 0, dummySig⟩
     let evs := extractEvents preStateOneHundred postTransfer st
     -- 5 = 2 balanceChanged + 1 gasPoolClaim + 1 budgetConsumed +
-    -- 1 nonceAdvanced (the genesis budget policy `.bounded 0 1 0` has
-    -- actionCost=1, so non-bridge signer=1 emits `budgetConsumed 1 1`).
+    -- 1 nonceAdvanced (the genesis action cost is 1,
+    -- so non-bridge signer=1 emits `budgetConsumed 1 1`).
     let expected : List Event :=
       [.balanceChanged 1 1 100 70, .balanceChanged 1 2 0 30,
        .gasPoolClaim 1 2 30, .budgetConsumed 1 1, .nonceAdvanced 1 0 1]
@@ -126,11 +126,10 @@ def freezeOneEvent : TestCase := {
 /-- **GP.6.4 bridgeActor exemption (security-relevant).**  A
     bridgeActor-signed action (signer = `Bridge.bridgeActor` = 0)
     must NOT emit a `budgetConsumed` event, EXACTLY mirroring the
-    kernel's consume exemption (`apply_admissible_with_budget`
-    GP.3.2.c): bridge-signed actions are L1-gas-gated upstream, so
+    exemption (`Authority.budgetChargeTo`): bridge-signed actions are L1-gas-gated upstream, so
     they skip the L2 budget consume.  Emitting a spurious
     `budgetConsumed` for the bridgeActor would corrupt an
-    indexer's per-epoch consumption accounting. -/
+    indexer's consumption accounting. -/
 def bridgeActorEmitsNoBudgetConsumed : TestCase := {
   name := "bridgeActor signer emits NO budgetConsumed event"
   body := do
@@ -149,17 +148,17 @@ def bridgeActorEmitsNoBudgetConsumed : TestCase := {
     else pure ()
 }
 
-/-- **GP.6.4 zero-actionCost.**  Under a `.bounded freeTier 0 _`
-    policy (actionCost = 0), a non-bridge signer's admitted action
+/-- **GP.6.4 zero-actionCost.**  At an action cost of
+    zero, a non-bridge signer's admitted action
     consumes 0 budget, so NO `budgetConsumed` event is emitted
     (the kernel's consume of 0 is a balance no-op).  Pins the
     `actionCost > 0` guard in the emission. -/
 def zeroActionCostEmitsNoBudgetConsumed : TestCase := {
   name := "zero actionCost emits NO budgetConsumed event"
   body := do
-    -- Pre-state with budgetPolicy actionCost = 0.
+    -- Pre-state with actionCost = 0.
     let pre : ExtendedState :=
-      { preStateOneHundred with budgetPolicy := .bounded 5 0 0 0 }
+      { preStateOneHundred with actionCost := 0 }
     let post : ExtendedState :=
       { pre with nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
     -- Non-bridge signer = 1, actionCost = 0.
@@ -173,20 +172,14 @@ def zeroActionCostEmitsNoBudgetConsumed : TestCase := {
     else pure ()
 }
 
-/-- **GP.6.4 emission-theorem API stability.**  Pins the term-level
-    signature of `extractEvents_emits_budgetConsumed_for_non_bridge_signer`
-    (the positive-case characterization). -/
+/-- Term-level API pin of `extractEvents_emits_budgetConsumed`. -/
 def emitsBudgetConsumedAPI : TestCase := {
-  name := "extractEvents_emits_budgetConsumed_for_non_bridge_signer API stable"
+  name := "extractEvents_emits_budgetConsumed API stable"
   body := do
-    let _proof : ∀ (pre post : ExtendedState) (st : SignedAction) (actionCost : Nat),
-        st.signer ≠ Bridge.bridgeActor →
-        (∃ freeTier currentEpoch epochLength,
-          pre.budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength) →
-        actionCost > 0 →
-        (∀ gr bu w pa, st.action ≠ .claimBudgetRefund gr bu w pa) →
-        Event.budgetConsumed st.signer actionCost ∈ extractEvents pre post st :=
-      extractEvents_emits_budgetConsumed_for_non_bridge_signer
+    let _proof : ∀ (pre post : ExtendedState) (st : SignedAction),
+        st.signer ≠ Bridge.bridgeActor → 0 < pre.actionCost →
+        Event.budgetConsumed st.signer pre.actionCost ∈ extractEvents pre post st :=
+      extractEvents_emits_budgetConsumed
     pure ()
 }
 

@@ -152,9 +152,7 @@ def bootstrapVerifiesNonEmptyLogUnderItsDeploymentId : TestCase := {
       { ExtendedState.empty with
         base         := setBalance ExtendedState.empty.base 1 10 100
       , registry     := ExtendedState.empty.registry.insert 10 pk
-        -- A free tier the single transfer can pay for; the default
-        -- policy admits nothing.
-      , budgetPolicy := .bounded 5 1 1 0 }
+      , budgets      := BudgetState.empty.credit 10 1 }
     let rs0 : RuntimeState :=
       { CommittedState.of genesis with
         policy       := AuthorityPolicy.unrestricted

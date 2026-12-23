@@ -35,11 +35,10 @@ open LegalKernel.Meta.Witnesses (acceptAllCfg nonceWitnessGenesis)
 /-- A public key of `n` bytes. -/
 def keyOf (n : Nat) : PublicKey := ⟨Array.replicate n 0x02⟩
 
-/-- Actor `9`'s stored budget is `balance`; the free tier is `10`. -/
+/-- Actor `9`'s budget is `balance`. -/
 def withBudget (balance : Nat) : ExtendedState :=
   { nonceWitnessGenesis with
-      epochBudgets := nonceWitnessGenesis.epochBudgets.insert 9
-        { lastSeenEpoch := 1, budgetBalance := balance } }
+      budgets := nonceWitnessGenesis.budgets.credit 9 balance }
 
 /-- The next withdrawal takes id `n`. -/
 def withNextId (n : Nat) : ExtendedState :=
@@ -51,9 +50,9 @@ def keyLength : TestCase := {
   name := "BD.2a: only a 33-byte key is registered"
   body := do
     for mk in [Action.registerIdentity 9, Action.replaceKey 9] do
-      assert (widthGate (mk (keyOf 33)) 7 nonceWitnessGenesis) "33 bytes admitted"
+      assert (widthGate (mk (keyOf 33)) nonceWitnessGenesis) "33 bytes admitted"
       for n in [0, 20, 32, 34, 64, 65] do
-        assert (! widthGate (mk (keyOf n)) 7 nonceWitnessGenesis) s!"{n} bytes refused"
+        assert (! widthGate (mk (keyOf n)) nonceWitnessGenesis) s!"{n} bytes refused"
 }
 
 /-- The declared policy fits its encoding, and a wei cap above `2^64`
@@ -62,7 +61,7 @@ def policyWidth : TestCase := {
   name := "BD.2a: an oversized local policy is refused, a wide wei cap is not"
   body := do
     let declare (c : List LocalPolicyClause) : Bool :=
-      widthGate (.declareLocalPolicy { clauses := c }) 7 nonceWitnessGenesis
+      widthGate (.declareLocalPolicy { clauses := c }) nonceWitnessGenesis
     assert (declare [.capAmount 0 (2 ^ 64)]) "a cap of 2^64 wei is admitted"
     assert (declare [.capAmount 0 (2 ^ 256 - 1)]) "the widest cap is admitted"
     assert (! declare [.capAmount 0 (2 ^ 256)]) "a cap of 2^256 is refused"
@@ -93,35 +92,31 @@ def capEncoding : TestCase := {
     | .error _ => assert false "the wide cap decodes"
 }
 
-/-- Deposit ids, the pool amount and the grant fit their heads. -/
+/-- Deposit ids and the sum of a fee deposit's amounts fit their heads. -/
 def depositWidths : TestCase := {
-  name := "BD.2a: deposit id, pool amount and budget grant are bounded"
+  name := "BD.2a: deposit id and deposited amounts are bounded"
   body := do
-    let fee (pool grant id : Nat) : Bool :=
-      widthGate (.depositWithFee 0 9 gasPoolActor 1 pool grant id 0) bridgeActor
-        nonceWitnessGenesis
-    assert (widthGate (.deposit 0 9 1 (2 ^ 64 - 1)) bridgeActor nonceWitnessGenesis)
+    let fee (user pool id : Nat) : Bool :=
+      widthGate (.depositWithFee 9 user pool id pool) nonceWitnessGenesis
+    assert (widthGate (.deposit 0 9 1 (2 ^ 64 - 1)) nonceWitnessGenesis)
       "the last deposit id is admitted"
-    assert (! widthGate (.deposit 0 9 1 (2 ^ 64)) bridgeActor nonceWitnessGenesis)
+    assert (! widthGate (.deposit 0 9 1 (2 ^ 64)) nonceWitnessGenesis)
       "deposit id 2^64 refused"
-    assert (fee (2 ^ 256 - 1) 1 1) "the widest pool amount is admitted"
-    assert (! fee (2 ^ 256) 1 1) "pool amount 2^256 refused"
+    assert (fee 1 (2 ^ 256 - 2) 1) "the widest sum is admitted"
+    assert (! fee 1 (2 ^ 256 - 1) 1) "a sum of 2^256 refused"
     assert (! fee 1 1 (2 ^ 64)) "fee deposit id 2^64 refused"
-    assert (! fee 1 (2 ^ 64) 1) "grant 2^64 refused"
 }
 
-/-- The credited balance, not only the grant, stays under the head, on
-    all three granting arms. -/
+/-- The credited balance, not only the grant, stays under the head. -/
 def budgetCeiling : TestCase := {
   name := "BD.2a: a grant that would lift a budget to 2^64 is refused"
   body := do
-    let grants : List (ActorId × (Nat → Action)) :=
-      [ (bridgeActor, fun n => .depositWithFee 0 9 gasPoolActor 1 1 n 1 0)
-      , (9, fun n => .topUpActionBudget 0 1 n gasPoolActor)
-      , (7, fun n => .topUpActionBudgetFor 9 0 1 n gasPoolActor) ]
-    for (signer, mk) in grants do
-      assert (widthGate (mk 5) signer (withBudget (2 ^ 64 - 6))) "2^64 - 1 is admitted"
-      assert (! widthGate (mk 6) signer (withBudget (2 ^ 64 - 6))) "2^64 is refused"
+    let grants : List (Nat → Action) :=
+      [ fun n => .depositWithFee 9 1 (n * weiPerBudgetUnit) 1 0
+      , fun n => .topUpActionBudget 9 n ]
+    for mk in grants do
+      assert (widthGate (mk 5) (withBudget (2 ^ 64 - 6))) "2^64 - 1 is admitted"
+      assert (! widthGate (mk 6) (withBudget (2 ^ 64 - 6))) "2^64 is refused"
 }
 
 /-- The withdrawal counter stays under its head after the bump. -/
@@ -129,8 +124,8 @@ def withdrawalCounter : TestCase := {
   name := "BD.2a: a withdrawal that would lift the counter to 2^64 is refused"
   body := do
     let w : Action := .withdraw 0 9 1 ⟨1, by decide⟩
-    assert (widthGate w 9 (withNextId (2 ^ 64 - 2))) "counter 2^64 - 1 is admitted"
-    assert (! widthGate w 9 (withNextId (2 ^ 64 - 1))) "counter 2^64 is refused"
+    assert (widthGate w (withNextId (2 ^ 64 - 2))) "counter 2^64 - 1 is admitted"
+    assert (! widthGate w (withNextId (2 ^ 64 - 1))) "counter 2^64 is refused"
 }
 
 /-- Actor `7` declares a policy capping resource `0` at `cap`. -/
@@ -154,9 +149,9 @@ def crossingIsNoOp : TestCase := {
     assert (p.state.localPolicies[(7 : ActorId)]?.isNone) "no policy is stored"
     let q := runtimeFold acceptAllCfg ⟨0, nonceWitnessGenesis⟩ [bad, good]
     assertEq (1 : Nat) q.idx "the in-range action still goes through"
-    let es := nonceWitnessGenesis.withAdvancedEpoch 0
-    assert (! FaultProof.budgetGateAdmits es bad {}) "the fault-proof core refuses it"
-    assert (FaultProof.budgetGateAdmits es good {}) "and admits the in-range action"
+    let es := nonceWitnessGenesis
+    assert (! FaultProof.budgetGateAdmits es bad) "the fault-proof core refuses it"
+    assert (FaultProof.budgetGateAdmits es good) "and admits the in-range action"
 }
 
 /-- A request past the signed-action limit is a no-op.  Only a key or a
@@ -178,14 +173,14 @@ def apiPins : TestCase := {
   body := do
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
         runtimeStep cfg es idx st = .ok es' →
-        widthGate st.action st.signer (es.withAdvancedEpoch idx) = true :=
+        widthGate st.action es = true :=
       @widthGate_of_runtimeStep_ok
     let _ : ∀ (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat) (st : SignedAction),
-        widthGate st.action st.signer (es.withAdvancedEpoch idx) = false →
+        widthGate st.action es = false →
         ∃ e, runtimeStep cfg es idx st = .error e := @runtimeStep_refused_of_width
     let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (st : SignedAction)
         (rest : List SignedAction),
-        widthGate st.action st.signer (p.state.withAdvancedEpoch p.idx) = false →
+        widthGate st.action p.state = false →
         runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
           runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest :=
       @runtimeFold_skips_crossing
@@ -198,13 +193,11 @@ def apiPins : TestCase := {
           runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest :=
       @runtimeFold_skips_oversized
     let _ : ∀ {es : ExtendedState} {st : SignedAction} {idx : Nat},
-        widthGate st.action st.signer (es.withAdvancedEpoch idx) = false →
+        widthGate st.action es = false →
         FaultProof.stepFunction es st idx = es := @FaultProof.stepFunction_of_crossing
-    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction)
-        (freeTier actionCost currentEpoch epochLength : Nat),
-        (es.withAdvancedEpoch idx).budgetPolicy = .bounded freeTier actionCost currentEpoch epochLength →
-        freeTier < 256 ^ 8 → BudgetsFit es.epochBudgets →
-        runtimeStep cfg es idx st = .ok es' → BudgetsFit es'.epochBudgets :=
+    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
+        BudgetsFit es.budgets →
+        runtimeStep cfg es idx st = .ok es' → BudgetsFit es'.budgets :=
       @runtimeStep_budgetsFit
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : SignedAction),
         es.bridge.nextWdId < 256 ^ 8 → runtimeStep cfg es idx st = .ok es' →

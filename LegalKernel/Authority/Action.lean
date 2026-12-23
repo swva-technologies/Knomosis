@@ -16,17 +16,10 @@ scalars and identifiers) and its one transition function,
 `Action.toTransition action signer`, which maps each action to the
 kernel `Transition` it runs.
 
-**One transition function (remediation plan KR.2).**  There used to be
-two: a signer-free `compileTransition`, which sent the three
-signer-aware value movers (`topUpActionBudget`, `topUpActionBudgetFor`,
-`claimBudgetRefund`) to the no-op `Laws.freezeResource 0`, and the
-signer-aware `toTransition`, which ran their real laws.  Admission
-checked the first and execution ran the second, so for those three
-actions admission conjunct 5 (the law's precondition) was `True` and
-the kernel step could no-op while the budget grant still ran (audit 22,
-A22-41 and A22-44).  `toTransition` is now the only function, so the
-precondition admission checks is the precondition of the law that
-runs.
+**One transition function (remediation plan KR.2).**  `toTransition` is
+the only function from an action to a law, so the precondition
+admission checks is the precondition of the law that runs.  It takes
+the signer because `topUpActionBudget` moves the signer's ETH.
 
 `toTransition` is not injective, by design: `Laws.freezeResource`
 ignores its resource, and every authority-level action (`replaceKey`,
@@ -79,11 +72,9 @@ import LegalKernel.Laws.ProportionalDilute
 import LegalKernel.Laws.Deposit
 import LegalKernel.Laws.Withdraw
 import LegalKernel.Laws.DepositWithFee
-import LegalKernel.Laws.TopUpActionBudget
-import LegalKernel.Laws.TopUpActionBudgetFor
-import LegalKernel.Laws.ClaimBudgetRefund
 import LegalKernel.Laws.ReclaimAmmReserves
 import LegalKernel.Laws.ReserveSwap
+import LegalKernel.Authority.Budget
 import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Bridge.AddressBook
@@ -229,179 +220,26 @@ inductive Action
       actor can always revoke their own policy regardless of the
       policy's contents (the structural lockout-prevention proof). -/
   | revokeLocalPolicy
-  /-- Workstream GP §15E (v1.0) — bridge deposit with user-chosen
-      fee split (frozen index 19).  An L1-event-derived Knomosis
-      action emitted by the L1 watcher when a user calls
-      `KnomosisBridge.depositETHWithFee` (or `depositBoldWithFee`)
-      with a positive `userAmount` + `poolAmount` split.
+  /-- An ETH deposit that also buys action budget (Genesis Plan §15E,
+      frozen index 19), bridge-signed from the L1 deposit event.
 
-      Fields:
-        * `resource`       — the L2 resource being credited
-                              (0 = ETH-mirror, 1 = BOLD-mirror).
-        * `recipient`      — the L2 actor receiving the user
-                              portion of the deposit + the
-                              `budgetGrant` action-budget credit.
-        * `poolActor`      — the actor receiving the pool portion
-                              of the deposit (canonically the
-                              `gasPoolActor`, GP.7.1 / ActorId 1).
-        * `userAmount`     — units credited to `recipient`.
-        * `poolAmount`     — units credited to `poolActor`.
-        * `budgetGrant`    — action-budget units granted to
-                              `recipient`'s epoch budget slot.
-        * `depositId`      — the L1 deposit-receipt id (frozen by
-                              the bridge to defend against replay).
-        * `seedAmount`     — the AMM seed leg (Workstream SB;
-                              APPENDED, so every pre-SB field offset
-                              survives): the portion of `poolAmount`
-                              the L1 fee split committed to AMM
-                              liquidity (`ammSeedAmount`), credited
-                              to the canonical reserve actor.  The
-                              pool receives the NET
-                              `poolAmount - seedAmount`; the total
-                              supply delta stays
-                              `userAmount + poolAmount`.
-
-      Kernel-level effect: `Laws.depositWithFee`-shaped THREE-leg
-      credit at `resource` — `recipient` (`+userAmount`), `poolActor`
-      (`+poolAmount - seedAmount`), and the canonical
-      `Bridge.ammReserveActor` (`+seedAmount`; a LAW parameter pinned
-      by the compiler, never an action field).  Bridge-level effect:
-      `BridgeState.consumed` is updated via
-      `applyActionToBridgeState`'s bridge tag (mirroring
-      `Action.deposit` semantics in v1.0; GP.4 widens to track the
-      pool portion separately).  Budget-level effect:
-      `recipient`'s `EpochBudgetState` slot is incremented by
-      `budgetGrant` via the admission gate's per-action
-      budget-grant arm (GP.3.2.d).
-
-      Why `bridgeActor`-signed: the L1 contract pays the L1 gas and
-      emits the on-chain `DepositWithFeeInitiated` event; the L2
-      watcher re-encodes this as a `depositWithFee` action and signs
-      it as `bridgeActor` (GP.5).  This makes the action L1-gas-gated
-      upstream — the GP.3.2.c bridgeActor exemption keeps it
-      admissible even when bridgeActor's L2 budget would otherwise
-      be empty. -/
-  | depositWithFee (resource : ResourceId) (recipient : ActorId)
-                    (poolActor : ActorId)
-                    (userAmount : Amount) (poolAmount : Amount)
-                    (budgetGrant : Nat)
-                    (depositId : Bridge.DepositId)
-                    (seedAmount : Amount)
-  /-- Workstream GP §15E (v1.0) — L2 user self-topup of the
-      action-budget (frozen index 20).  A user signs this action
-      to convert a gas-resource balance into action-budget units,
-      e.g. when their epoch budget is low and they want to
-      continue acting without waiting for the next epoch
-      boundary.
-
-      Fields:
-        * `gasResource`     — the resource used for payment
-                               (0 = ETH-mirror, 1 = BOLD-mirror).
-        * `gasAmount`       — units of `gasResource` debited from
-                               the signer's balance.
-        * `budgetIncrement` — action-budget units credited to the
-                               signer's epoch budget slot.
-        * `poolActor`       — the actor receiving the gas payment
-                               (canonically the `gasPoolActor`,
-                               GP.7.1 / ActorId 1).
-
-      The signer is the actor whose budget is incremented; the
-      signer's `ActorId` is NOT carried as a field — it is captured
-      by the enclosing `SignedAction` per the standard Phase-3
-      signed-action pattern.
-
-      Kernel-level effect: `Laws.topUpActionBudget`-shaped balance
-      transfer from `signer` to `poolActor` at `gasResource`
-      (gated by the existing-balance precondition).
-      Budget-level effect: the signer's `EpochBudgetState` slot is
-      incremented by `budgetIncrement` (after the +1 budget
-      consumption for the topup action itself), via the admission
-      gate's per-action budget-grant arm (GP.3.2.d).  A signer with
-      zero budget cannot top up unless their normalised free-tier
-      budget covers the +1 cost. -/
-  | topUpActionBudget (gasResource : ResourceId) (gasAmount : Amount)
-                       (budgetIncrement : Nat) (poolActor : ActorId)
-  /-- Workstream GP §15E (GP.3.4) — pre-authorised *delegated* L2
-      action-budget top-up (frozen index 21).  A delegate (the
-      signer) converts a gas-resource balance into action-budget
-      units credited to a *different* actor's (`recipient`'s) epoch
-      budget slot, provided `recipient` has pre-authorised the
-      signer via an `allowTopUpFrom` clause in `recipient`'s declared
-      `LocalPolicy` (default-deny: no clause ⇒ rejected).
-
-      Fields:
-        * `recipient`       — the L2 actor whose epoch budget is
-                               credited by `budgetIncrement`.  Must
-                               differ from the signer (self-top-up
-                               goes through `topUpActionBudget`).
-        * `gasResource`     — the resource used for payment
-                               (0 = ETH-mirror, 1 = BOLD-mirror).
-        * `gasAmount`       — units of `gasResource` debited from the
-                               *signer*'s balance (the signer pays;
-                               the recipient never loses funds).
-        * `budgetIncrement` — action-budget units credited to
-                               `recipient`'s epoch budget slot.
-        * `poolActor`       — the actor receiving the gas payment
-                               (canonically the `gasPoolActor`,
-                               GP.7.1 / ActorId 1).
-
-      The signer is the delegate paying the gas; the signer's
-      `ActorId` is NOT a field — it is captured by the enclosing
-      `SignedAction` per the standard Phase-3 signed-action pattern.
-
-      Kernel-level effect: `Laws.topUpActionBudgetFor`-shaped balance
-      transfer from `signer` to `poolActor` at `gasResource` (gated
-      by the existing-balance + `recipient ≠ signer` precondition).
-      Budget-level effect: the *recipient*'s `EpochBudgetState` slot
-      is incremented by `budgetIncrement`, via the admission gate's
-      per-action budget-grant arm (GP.3.4).  The recipient-consent
-      check (signer ∈ recipient's `allowTopUpFrom` list) is enforced
-      at the admission gate alongside the gas-safety checks. -/
-  | topUpActionBudgetFor (recipient : ActorId) (gasResource : ResourceId)
-                         (gasAmount : Amount) (budgetIncrement : Nat)
-                         (poolActor : ActorId)
-  /-- Workstream GP §15E (GP.9.1) — refund-on-exit (frozen index 22).
-      A user (the signer / claimant) retires `budgetUnits` of their own
-      remaining, *purchased* action budget in exchange for a gas-resource
-      payout `refundAmount = budgetUnits × weiPerBudgetUnit`, paid out of
-      the gas pool (`poolActor`, canonically `gasPoolActor`, GP.7.1).
-
-      Fields:
-        * `gasResource`      — the gas leg the refund is paid in
-                                (0 = ETH-mirror, 1 = BOLD-mirror).
-        * `budgetUnits`      — the amount of remaining action-budget the
-                                claimant retires.  Bounded by the admission
-                                gate to the claimant's `refundableBudget`
-                                (the purchased budget above the free tier),
-                                so the per-epoch free-tier subsidy is never
-                                refundable.
-        * `weiPerBudgetUnit` — the exchange rate.  Pinned by the admission
-                                gate to the deployment's trusted per-resource
-                                rate (the same rate the GP.5.1 / GP.5.4
-                                deposit grant uses), so a refund cannot
-                                inflate its own payout — `weiPerBudgetUnit`
-                                is carried as a field only so the kernel-leg
-                                amount `budgetUnits × weiPerBudgetUnit` is
-                                computable from the logged action (replay /
-                                fault-proof determinism), NOT so the user
-                                may choose it.
-        * `poolActor`        — the actor the refund is paid from
-                                (pinned to `gasPoolActor` by the gate).
-
-      The signer (claimant) is the enclosing `SignedAction.signer`, per
-      the standard Phase-3 signed-action pattern — never a field.
-
-      Kernel-level effect: `Laws.claimBudgetRefund`-shaped balance
-      transfer from `poolActor` to the signer at `gasResource`, of
-      `budgetUnits × weiPerBudgetUnit` (gated by pool solvency).  This is
-      the MIRROR of `topUpActionBudget` (which moves
-      `signer → poolActor`); the refund moves `poolActor → signer`.
-      Budget-level effect: the signer's `EpochBudgetState` slot is
-      DEBITED by `actionCost + budgetUnits` via the admission gate's
-      refund consume (the standard per-action cost PLUS the retired
-      units), leaving the signer at or above the free tier. -/
-  | claimBudgetRefund (gasResource : ResourceId) (budgetUnits : Nat)
-                      (weiPerBudgetUnit : Nat) (poolActor : ActorId)
+      `userAmount` goes to `recipient`, `seedAmount` to the swap pool's
+      reserve, and `poolAmount - seedAmount` to the gas pool, whose
+      whole gweis become `recipient`'s action budget
+      (`budgetCredit`).  `poolAmount` is the gross fee, seed included.
+      The receiving accounts are the reserved ones
+      (`Bridge.gasPoolActor`, `Bridge.ammReserveActor`), so the action
+      cannot name another. -/
+  | depositWithFee (recipient : ActorId) (userAmount poolAmount : Amount)
+                    (depositId : Bridge.DepositId) (seedAmount : Amount)
+  /-- Buy `units` of action budget for `recipient` (Genesis Plan §15E,
+      frozen index 20).  The signer pays the gas pool
+      `weiPerBudgetUnit * units` wei of L2 ETH.  A recipient other than
+      the signer must have allowed the signer by an `allowTopUpFrom`
+      clause. -/
+  | topUpActionBudget (recipient : ActorId) (units : Nat)
+  -- Indices 21 (a second top-up kind) and 22 (budget refunds) are
+  -- retired; the decoder refuses both and nothing may reuse them.
   -- Index 23 (`ammSwap`) is RETIRED.  It was the bridge-attested L2
   -- mirror of the L1 embedded AMM's swaps; the L1 embedded AMM was
   -- excised under the one-AMM L2-primary topology (the user-facing
@@ -454,12 +292,7 @@ inductive Action
   -- in the JSON sidecar registry only — so the fence is empty in
   -- M1.  M2 (LX.22 – LX.30) populates this fence as the kernel-
   -- built-in laws are re-expressed in Lex.
-  -- Workstream H reserves indices 17 and 18; Workstream GP reserves
-  -- indices 19 (`depositWithFee`), 20 (`topUpActionBudget`),
-  -- 21 (`topUpActionBudgetFor`), 22 (`claimBudgetRefund`),
-  -- 23 (RETIRED — the excised `ammSwap` L1-mirror; never reuse), and
-  -- 24 (`reclaimAmmReserves`); Workstream SB reserves index 25
-  -- (`reserveSwap`).
+  -- Indices 8 to 11, 17, 18 and 21 to 23 are retired and never reused.
   -- Future Lex-generated ctors (M2+) will append at index 26+.
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
@@ -473,8 +306,8 @@ inductive Action
     * `transfer`, `mint`, `burn`, `reward`, `distributeOthers`,
       `proportionalDilute`, `deposit`, `withdraw`, `depositWithFee`,
       `reclaimAmmReserves`, `reserveSwap` → the law of that name;
-    * `topUpActionBudget`, `topUpActionBudgetFor`, `claimBudgetRefund`
-      → the law of that name with `signer` as the payer or claimant;
+    * `topUpActionBudget` → a `Laws.transfer` of ETH from `signer` to
+      the gas pool;
     * `freezeResource r` → `Laws.freezeResource r`;
     * the authority-level actions (`replaceKey`, `registerIdentity`,
       the local-policy actions) → the kernel no-op `Laws.freezeResource 0`; their effect is
@@ -506,36 +339,15 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   -- `applyActionToLocalPolicies` inside `apply_admissible` (LP.5).
   | .declareLocalPolicy _           => Laws.freezeResource 0
   | .revokeLocalPolicy              => Laws.freezeResource 0
-  -- Workstream GP (v1.0) + SB: bridge deposit with fee split.
-  -- Compiles to the signer-independent `Laws.depositWithFee` law,
-  -- which directly produces the kernel-level THREE-leg effect
-  -- (credit recipient by `userAmount`, poolActor by the NET
-  -- `poolAmount - seedAmount`, and the canonical reserve by
-  -- `seedAmount`).  The reserve target is pinned HERE, at compile —
-  -- `Bridge.ammReserveActor` is a constant, not an action field, so
-  -- no admissibility conjunct is needed to stop a forged seed
-  -- target.  The budget-level effect (granting `budgetGrant` to
-  -- `recipient`) is applied separately by the admission layer's
-  -- per-action budget-grant arm (GP.3.2.d in
-  -- `apply_admissible_with_budget`).
-  | .depositWithFee r recipient poolActor userAmount poolAmount
-                     budgetGrant depositId seedAmount =>
-      Laws.depositWithFee r recipient poolActor userAmount poolAmount
-                            budgetGrant depositId seedAmount
-                            Bridge.ammReserveActor
-  -- Workstream GP: the three signer-aware value movers.  The signer
-  -- is the payer (top-ups) or the claimant (refund), so it is a
-  -- parameter of the law; the refund amount is computed from the
-  -- action's gate-verified fields, so the step is reproducible from
-  -- the logged action alone.
-  | .topUpActionBudget gasResource gasAmount budgetIncrement poolActor =>
-      Laws.topUpActionBudget signer gasResource gasAmount budgetIncrement poolActor
-  | .topUpActionBudgetFor recipient gasResource gasAmount budgetIncrement poolActor =>
-      Laws.topUpActionBudgetFor recipient signer gasResource gasAmount
-        budgetIncrement poolActor
-  | .claimBudgetRefund gasResource budgetUnits weiPerBudgetUnit poolActor =>
-      Laws.claimBudgetRefund signer poolActor gasResource
-        (budgetUnits * weiPerBudgetUnit)
+  -- The budget an ETH deposit or a top-up buys is credited by the
+  -- admission layer (`BudgetState.advance`).
+  | .depositWithFee recipient userAmount poolAmount _ seedAmount =>
+      Laws.depositWithFee 0 recipient Bridge.gasPoolActor userAmount poolAmount
+        seedAmount Bridge.ammReserveActor
+  | .topUpActionBudget _ units =>
+      -- `units` is the second factor: `Nat.mul` recurses on it, and the
+      -- Lean kernel would unfold a literal 10^9 there.
+      Laws.transfer 0 signer Bridge.gasPoolActor (weiPerBudgetUnit * units)
   -- Workstream GP (GP.11.10): post-disable reserve reclamation.  The
   -- sweep is NOT signer-aware (the amount and both actors are
   -- bridge-attested action fields), so it compiles directly to the
@@ -555,38 +367,6 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
 
-
-/-- For `topUpActionBudget` specifically, `toTransition` produces
-    the signer-bound `Laws.topUpActionBudget` form. -/
-theorem Action.toTransition_topUpActionBudget
-    (gasResource : ResourceId) (gasAmount : Amount)
-    (budgetIncrement : Nat) (poolActor : ActorId) (signer : ActorId) :
-    Action.toTransition (.topUpActionBudget gasResource gasAmount
-                          budgetIncrement poolActor) signer =
-    Laws.topUpActionBudget signer gasResource gasAmount budgetIncrement poolActor := rfl
-
-/-- For `topUpActionBudgetFor` specifically, `toTransition` produces
-    the signer-bound `Laws.topUpActionBudgetFor` form (the signer is
-    the delegate/payer; the `recipient` field is the budget target). -/
-theorem Action.toTransition_topUpActionBudgetFor
-    (recipient : ActorId) (gasResource : ResourceId) (gasAmount : Amount)
-    (budgetIncrement : Nat) (poolActor : ActorId) (signer : ActorId) :
-    Action.toTransition (.topUpActionBudgetFor recipient gasResource gasAmount
-                          budgetIncrement poolActor) signer =
-    Laws.topUpActionBudgetFor recipient signer gasResource gasAmount
-      budgetIncrement poolActor := rfl
-
-/-- For `claimBudgetRefund` specifically, `toTransition` produces the
-    signer-bound `Laws.claimBudgetRefund` form, with the kernel-leg
-    `refundAmount` computed as `budgetUnits × weiPerBudgetUnit` from the
-    action's fields (the signer is the claimant credited from the pool). -/
-theorem Action.toTransition_claimBudgetRefund
-    (gasResource : ResourceId) (budgetUnits weiPerBudgetUnit : Nat)
-    (poolActor : ActorId) (signer : ActorId) :
-    Action.toTransition (.claimBudgetRefund gasResource budgetUnits
-                          weiPerBudgetUnit poolActor) signer =
-    Laws.claimBudgetRefund signer poolActor gasResource
-      (budgetUnits * weiPerBudgetUnit) := rfl
 
 end Authority
 end LegalKernel

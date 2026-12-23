@@ -34,26 +34,11 @@
 //!
 //! ## Mathematical contract
 //!
-//! The cursor is **monotonically non-decreasing**.  Per the
-//! `advance_cursor*` functions:
-//!
-//!   * `new_value > current` is permitted (the canonical forward
-//!     advance).
-//!   * `new_value == current` is permitted (idempotent: a retry
-//!     applying the same batch can call `advance_cursor` with the
-//!     existing value without error).
-//!   * `new_value < current` is rejected with
-//!     [`CursorError::NonMonotonicAdvance`].
-//!
-//! The higher-level [`crate::indexer::Indexer::apply_batch`]
-//! enforces a STRICT-greater check on `seq > cursor` to prevent
-//! double-applying a batch that's already been committed.  Both
-//! policies are sound:
-//!
-//!   * Cursor level: monotone-NON-decreasing (allows idempotent
-//!     re-writes of the cursor cell, useful for recovery paths).
-//!   * Indexer level: strict-greater (prevents double-applying
-//!     events to the balance view).
+//! The cursor only moves forward: [`advance_cursor_in_tx`] refuses a
+//! value at or below the stored one.  Equality is refused too, because
+//! the same transaction has already staged the batch's effects; if the
+//! stored cursor is at this seq, another writer applied the batch and
+//! committing it again would count it twice.
 
 use std::fmt::Write as _;
 
@@ -74,8 +59,8 @@ pub enum CursorError {
     /// The underlying storage failed.
     #[error("storage error: {0}")]
     Storage(#[from] StorageError),
-    /// Attempt to advance the cursor to a value strictly less
-    /// than its current value.  Indicates a caller bug (the
+    /// Attempt to advance the cursor to a value at or below its
+    /// current one.  Indicates a caller bug (the
     /// indexer should never go backwards).
     #[error("non-monotonic cursor advance: current {current}, attempted {attempted}")]
     NonMonotonicAdvance {
@@ -146,8 +131,8 @@ pub fn read_cursor<S: Storage + ?Sized>(storage: &S) -> Result<u64, CursorError>
 }
 
 /// Write the cursor value (without monotonicity check).  Used
-/// internally; callers prefer [`advance_cursor`] which enforces
-/// the monotone invariant.
+/// by tests that simulate another writer; the indexer goes through
+/// [`advance_cursor_in_tx`].
 ///
 /// # Errors
 ///
@@ -155,28 +140,6 @@ pub fn read_cursor<S: Storage + ?Sized>(storage: &S) -> Result<u64, CursorError>
 pub fn write_cursor<S: Storage + ?Sized>(storage: &S, value: u64) -> Result<(), CursorError> {
     storage.put(CURSOR_KEY, &value.to_be_bytes())?;
     Ok(())
-}
-
-/// Advance the cursor, enforcing monotonicity.  `new_value` must
-/// be `>= current` or [`CursorError::NonMonotonicAdvance`] is
-/// returned.
-///
-/// **NOT atomic with subsequent operations.**  The atomic
-/// path uses [`advance_cursor_in_tx`] inside a storage
-/// transaction together with the corresponding event's effects.
-///
-/// # Errors
-///
-/// See [`CursorError`].
-pub fn advance_cursor<S: Storage + ?Sized>(storage: &S, new_value: u64) -> Result<(), CursorError> {
-    let current = read_cursor(storage)?;
-    if new_value < current {
-        return Err(CursorError::NonMonotonicAdvance {
-            current,
-            attempted: new_value,
-        });
-    }
-    write_cursor(storage, new_value)
 }
 
 /// Advance the cursor inside a transaction.  Stages the put;
@@ -196,7 +159,7 @@ pub fn advance_cursor_in_tx(
 ) -> Result<(), CursorError> {
     let cell = tx.get(CURSOR_KEY)?;
     let current = decode_cursor(cell.as_deref())?;
-    if new_value < current {
+    if new_value <= current {
         return Err(CursorError::NonMonotonicAdvance {
             current,
             attempted: new_value,
@@ -308,8 +271,8 @@ pub fn verify_identifier<S: Storage + ?Sized>(
 #[cfg(test)]
 mod tests {
     use super::{
-        advance_cursor, advance_cursor_in_tx, ensure_identifier, read_cursor, write_cursor,
-        CursorError, CURSOR_KEY, CURSOR_VALUE_LEN, IDENTIFIER_KEY,
+        advance_cursor_in_tx, ensure_identifier, read_cursor, write_cursor, CursorError,
+        CURSOR_KEY, CURSOR_VALUE_LEN, IDENTIFIER_KEY,
     };
     use knomosis_storage::sqlite::SqliteStorage;
     use knomosis_storage::storage::Storage;
@@ -337,32 +300,6 @@ mod tests {
         assert_eq!(read_cursor(&s).unwrap(), 12345);
     }
 
-    /// `advance_cursor` accepts non-strict monotonic increase.
-    #[test]
-    fn advance_monotone() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        advance_cursor(&s, 10).unwrap();
-        advance_cursor(&s, 10).unwrap(); // equal is fine (idempotent)
-        advance_cursor(&s, 20).unwrap();
-        assert_eq!(read_cursor(&s).unwrap(), 20);
-    }
-
-    /// `advance_cursor` rejects backwards moves.
-    #[test]
-    fn advance_rejects_backwards() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        advance_cursor(&s, 20).unwrap();
-        match advance_cursor(&s, 10) {
-            Err(CursorError::NonMonotonicAdvance { current, attempted }) => {
-                assert_eq!(current, 20);
-                assert_eq!(attempted, 10);
-            }
-            other => panic!("expected NonMonotonicAdvance, got {other:?}"),
-        }
-        // Cursor unchanged.
-        assert_eq!(read_cursor(&s).unwrap(), 20);
-    }
-
     /// `advance_cursor_in_tx` stages the put.
     #[test]
     fn tx_advance() {
@@ -384,20 +321,21 @@ mod tests {
         assert_eq!(read_cursor(&s).unwrap(), 10);
     }
 
-    /// `advance_cursor_in_tx` rejects non-monotone.
+    /// `advance_cursor_in_tx` refuses the current value and below.
     #[test]
-    fn tx_advance_rejects_backwards() {
+    fn tx_advance_is_strictly_forward() {
         let s = SqliteStorage::open_in_memory().unwrap();
         write_cursor(&s, 50).unwrap();
-        let mut tx = s.transaction().unwrap();
-        match advance_cursor_in_tx(&mut *tx, 10) {
-            Err(CursorError::NonMonotonicAdvance { current, attempted }) => {
-                assert_eq!(current, 50);
-                assert_eq!(attempted, 10);
+        for value in [10, 50] {
+            let mut tx = s.transaction().unwrap();
+            match advance_cursor_in_tx(&mut *tx, value) {
+                Err(CursorError::NonMonotonicAdvance { current, attempted }) => {
+                    assert_eq!((current, attempted), (50, value));
+                }
+                other => panic!("expected NonMonotonicAdvance, got {other:?}"),
             }
-            other => panic!("expected NonMonotonicAdvance, got {other:?}"),
+            tx.rollback().unwrap();
         }
-        tx.rollback().unwrap();
     }
 
     /// Corrupt cursor cell surfaced as `CorruptCell`.

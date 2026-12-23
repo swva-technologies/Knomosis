@@ -16,7 +16,7 @@
 //!     `Verdict::Ok`) on an ephemeral loopback port, so `POST /v1/actions`
 //!     succeeds;
 //!   * a **seeded indexer DB** — a temp `SqliteStorage` migrated to the real
-//!     indexer schema and seeded with demo balances / a gas pool / a cursor,
+//!     indexer schema and seeded with demo balances and a cursor,
 //!     opened **read-only** by the gateway exactly as in production (so the
 //!     G1.6a read-only open path is exercised even in dev); the writer handle
 //!     is held alive for the WAL;
@@ -56,11 +56,6 @@ use knomosis_storage::sqlite::SqliteStorage;
 use knomosis_storage::storage::Storage;
 
 use crate::config::Config;
-
-/// The demo gas-pool actor id the seeded pool view is attributed to (so a
-/// `GET /v1/pools/{id}` against it reports `net = true` when the gateway is
-/// also started `--dev`-implied `--gas-pool-actor`).
-const DEV_GAS_POOL_ACTOR: u64 = 161;
 
 /// Demo `(actor, resource, balance)` rows seeded into the indexer DB.
 const DEV_BALANCES: &[(u64, u64, u128)] = &[
@@ -159,12 +154,6 @@ pub fn start(mut config: Config) -> Result<(Config, DevProfile), DevError> {
         spawn_mock_event_subscribe(&event_log, &stop, &mut threads).map_err(DevError::Events)?;
     config.event_subscribe_addr = Some(event_addr);
 
-    // A pool view for the demo actor reads its ledger balance when the operator did
-    // not override `--gas-pool-actor`.
-    if config.gas_pool_actor.is_none() {
-        config.gas_pool_actor = Some(DEV_GAS_POOL_ACTOR);
-    }
-
     tracing::warn!(
         host = %host_addr,
         events = %event_addr,
@@ -190,7 +179,7 @@ fn dev_salt() -> u64 {
     SALT.fetch_add(1, Ordering::Relaxed)
 }
 
-/// Open + migrate a temp `SqliteStorage`, seed demo balances / a gas pool / the
+/// Open + migrate a temp `SqliteStorage`, seed demo balances and the
 /// cursor, and return the **writer** handle (kept alive so the gateway's
 /// read-only reader sees the committed WAL data).
 fn seed_indexer_db(path: &std::path::Path) -> Result<SqliteStorage, String> {
@@ -198,13 +187,6 @@ fn seed_indexer_db(path: &std::path::Path) -> Result<SqliteStorage, String> {
     // Stamp the indexer identity cell so the gateway's read-only open (which
     // now verifies `c/identifier`) accepts this seeded DB as a real indexer DB.
     ensure_identifier(&writer, INDEXER_IDENTIFIER).map_err(|e| e.to_string())?;
-    // Seed the gas pool (ETH + BOLD) in one combined transaction.
-    let mut tx = writer.combined_transaction().map_err(|e| e.to_string())?;
-    tx.credit_pool_eth(DEV_GAS_POOL_ACTOR, Amount::from_u64(1_000_000))
-        .map_err(|e| e.to_string())?;
-    tx.credit_pool_bold(DEV_GAS_POOL_ACTOR, Amount::from_u64(500_000))
-        .map_err(|e| e.to_string())?;
-    tx.commit().map_err(|e| e.to_string())?;
     // Seed demo balances (32-byte big-endian `Amount` cells, the read view's codec).
     for &(actor, resource, amount) in DEV_BALANCES {
         writer

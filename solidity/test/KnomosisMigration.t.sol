@@ -315,8 +315,6 @@ contract KnomosisMigrationTest is Test {
                 tvlCap: uint256(1000 ether),
                 minFeeBps: 0,
                 maxFeeBps: 1000,
-                weiPerBudgetUnitEth: 1,
-                weiPerBudgetUnitBold: 0,
                 boldTokenAddress: address(0),
                 boldTvlCap: 0,
                 boldCircuitBreaker: address(0),

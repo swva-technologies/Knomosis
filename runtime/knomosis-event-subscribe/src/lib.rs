@@ -89,9 +89,7 @@
 //! The `Event` payload's leading 9 bytes are a CBE uint head
 //! carrying the constructor tag (see [`event_type`]).  The set of
 //! tags is **append-only** (`LegalKernel/Events/Types.lean`): new
-//! constructors — e.g. the Workstream-GP gas-pool family at tags
-//! 16/17/18/19 (`depositWithFeeCredited`, `actionBudgetTopUp`,
-//! `gasPoolClaim`, `delegatedActionBudgetTopUp`) — emit at the same
+//! constructors emit at the same
 //! 9-byte head, so the wire format is unchanged and no
 //! [`PROTOCOL_VERSION`] bump is required.  The streamer forwards
 //! every payload verbatim, recognised or not, so a subscriber built

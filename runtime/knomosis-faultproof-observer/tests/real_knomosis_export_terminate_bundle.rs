@@ -169,18 +169,18 @@ fn real_knomosis_export_terminate_bundle_transfer_round_trip() {
         "expected_post_commit is 32 bytes"
     );
     // Transfer's frontier is 5 cells: `balance × 2, nonce,
-    // epochBudget` — the cells `writeCellsAt` names — plus the
-    // read-only budget policy, which is IN the frontier rather than
+    // budget` — the cells `writeCellsAt` names — plus the
+    // read-only action cost, which is IN the frontier rather than
     // beside it now that a read is a write of the same value.
     assert_eq!(
         bundle.opened_cells.len(),
         5,
-        "Transfer frontier is 4 written cells plus the policy"
+        "Transfer frontier is 4 written cells plus the action cost"
     );
     // ...and the policy cell is one of them.
     assert!(
         bundle.opened_cells.iter().any(|c| c.cell_kind == 14),
-        "the frontier must open the budget-policy cell"
+        "the frontier must open the action-cost cell"
     );
     // The proofs are present; parsing has checked their shape.
     assert!(
@@ -256,11 +256,11 @@ fn real_knomosis_export_terminate_bundle_mint_variant() {
     // amount occupies [16..48] (uint256BE), so its LSB is byte 47.
     assert_eq!(bundle.action_fields[47], 42, "amount=42 in BE last byte");
     assert_eq!(bundle.signer, 11, "Mint signer is 11");
-    // Mint's frontier: balance, nonce, epochBudget, plus the policy.
+    // Mint's frontier: balance, nonce, budget, plus the action cost.
     assert_eq!(
         bundle.opened_cells.len(),
         4,
-        "Mint frontier is 3 written cells plus the policy"
+        "Mint frontier is 3 written cells plus the action cost"
     );
 }
 
@@ -318,12 +318,12 @@ fn real_knomosis_export_terminate_bundle_withdraw_variant() {
     // Withdraw is the one variant whose write set is not a function of
     // `(action, signer)`: its pending-withdrawal cell is keyed by the
     // PRE-state's counter, so it writes five cells — balance, nonce,
-    // epochBudget, the counter, and the cell it names — and the
-    // frontier adds the policy.
+    // budget, the counter, and the cell it names — and the
+    // frontier adds the action cost.
     assert_eq!(
         bundle.opened_cells.len(),
         6,
-        "Withdraw frontier is 5 written cells plus the policy"
+        "Withdraw frontier is 5 written cells plus the action cost"
     );
 }
 

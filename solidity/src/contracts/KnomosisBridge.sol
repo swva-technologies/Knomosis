@@ -98,11 +98,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     /// @notice Constructor guard: the deployment passed a `maxFeeBps`
     ///         above the compile-time `MAX_FEE_BPS_CAP`.
     error MaxFeeBpsExceedsCap(uint16 maxFeeBps);
-    /// @notice Constructor guard: the deployment passed an exchange
-    ///         rate below `MIN_WEI_PER_BUDGET_UNIT`, which would admit
-    ///         the degenerate divide-by-zero shape.
-    error WeiPerBudgetUnitTooSmall(uint64 weiPerBudgetUnit);
-
     // ---- Workstream GP.11.1: embedded ETH<->BOLD AMM ----
 
     /// @notice Constructor guard: the deployment passed an
@@ -127,7 +122,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         safety roles — an active AMM must have an emergency pause.
     error AmmDisasterRecoveryRequired();
 
-    // ---- Workstream GP.5.4: BOLD-currency fee-split deposits ----
+    // ---- Workstream GP.5.4: BOLD deposits ----
 
     /// @notice Constructor guard: on MAINNET (chainid 1) a BOLD-enabled
     ///         deployment passed a `boldTokenAddress` other than the canonical
@@ -145,17 +140,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         call reverted or returned undecodable data.  Treated as
     ///         a "this is not the BOLD token" signal.
     error BoldTokenSymbolUnavailable();
-    /// @notice Reverts when a `depositBoldWithFee` measures a different
-    ///         received balance delta than the declared `amount` (e.g. a
-    ///         hypothetical fee-on-transfer / rebase change in a future
-    ///         BOLD upgrade).  Distinct from the generic
-    ///         `TransferAmountMismatch` so a BOLD-leg failure is
-    ///         unambiguous in the revert reason.
-    error BoldTransferAmountMismatch(uint256 expected, uint256 actual);
-    /// @notice Reverts when `depositBoldWithFee` is called on a
-    ///         deployment that did not opt into BOLD support (i.e. the
-    ///         constructor received `boldTokenAddress == address(0)`).
-    error BoldNotEnabled();
     /// @notice Constructor guard: on a BOLD-enabled deployment the
     ///         resource map may not register `RESOURCE_ID_BOLD` nor the
     ///         effective BOLD token (`boldToken`) — both are auto-bound by
@@ -163,18 +147,9 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         is installed automatically), so the deployer's map is for
     ///         OTHER tokens only.
     error BoldResourceReserved();
-    /// @notice Reverts when the generic `depositERC20` entry point is
-    ///         called for `RESOURCE_ID_BOLD` on a BOLD-enabled deployment.
-    ///         BOLD's `(resourceId, token)` is auto-bound at construction
-    ///         solely so `withdrawWithProof` can resolve the payout token;
-    ///         that binding must NOT also open a fee-bypassing legacy
-    ///         deposit path.  BOLD deposits go through `depositBoldWithFee`
-    ///         (which may carry a zero fee when `minFeeBps == 0`).
-    error BoldDepositViaFeeSplitOnly();
-
     // ---- Workstream GP.5.5: BOLD-specific safety hardening ----
 
-    /// @notice Reverts when `depositBoldWithFee` is called while the
+    /// @notice Reverts when BOLD is deposited while the
     ///         per-currency BOLD circuit breaker (`boldCircuitClosed`) is
     ///         closed.  Independent of the four automatic `circuitOpen`
     ///         breakers and of the ETH leg — a closed BOLD circuit halts
@@ -285,28 +260,12 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         (basis points).  Capped above by `MAX_FEE_BPS_CAP`.
     ///         Workstream GP.5.1.
     uint16 public immutable maxFeeBps;
-    /// @notice Immutable ETH-leg exchange rate: how many wei of ETH
-    ///         pool credit produce one unit of action budget.  Floor
-    ///         division by this value yields `budgetGrant`.  Validated
-    ///         `>= MIN_WEI_PER_BUDGET_UNIT` in the constructor; bumping
-    ///         it requires a KnomosisMigration handoff.  Workstream
-    ///         GP.5.1.
-    uint64 public immutable weiPerBudgetUnitEth;
-    /// @notice Immutable BOLD-leg exchange rate: how many wei of BOLD
-    ///         pool credit produce one unit of action budget.  (BOLD is
-    ///         18-decimal; the rate is per BOLD-wei.)  Validated
-    ///         `>= MIN_WEI_PER_BUDGET_UNIT` in the constructor only when
-    ///         BOLD is enabled; on a BOLD-disabled deployment it is
-    ///         unconstrained (and unused).  Bumping it requires a
-    ///         KnomosisMigration handoff.  Workstream GP.5.4.
-    uint64 public immutable weiPerBudgetUnitBold;
-    /// @notice Whether this deployment opted into the BOLD entry point.
+    /// @notice Whether this deployment accepts BOLD.
     ///         `true` iff the constructor received a non-zero
     ///         `boldTokenAddress` (which on mainnet must equal the canonical
     ///         `BOLD_TOKEN_ADDRESS` pin, and on any other chain must be an
     ///         operator-supplied token that passes the code + symbol
-    ///         cross-check; see `boldToken`).  When `false`,
-    ///         `depositBoldWithFee` reverts `BoldNotEnabled`.  Workstream GP.5.4.
+    ///         cross-check; see `boldToken`).  Workstream GP.5.4.
     bool public immutable boldEnabled;
 
     /// @notice The effective BOLD ERC-20 token this deployment settles on.
@@ -345,17 +304,15 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         deployment time and bakes it into the constructor.
     uint64 public constant RESOURCE_ID_NATIVE_ETH = 0;
 
-    /// @notice ResourceId for BOLD (the Liquity V2 stablecoin).  The
-    ///         `depositBoldWithFee` entry point credits the user and the
-    ///         gas pool at this resource id.  Workstream GP.5.4.
+    /// @notice ResourceId for BOLD (the Liquity V2 stablecoin).
+    ///         Workstream GP.5.4.
     /// @dev    When BOLD is enabled the constructor AUTO-BINDS
     ///         `(RESOURCE_ID_BOLD -> boldToken)` in the resource map (and
     ///         reserves both from the deployer's map), so L1 BOLD
     ///         withdrawals via `withdrawWithProof` — which reads
     ///         `_resourceTokens[resourceId]` — always resolve to the
     ///         effective BOLD token (the `boldToken` immutable) with no
-    ///         deployer action and no way to misconfigure.  The deposit path
-    ///         itself also reads the `boldToken` immutable directly.  (On
+    ///         deployer action and no way to misconfigure.  (On
     ///         mainnet `boldToken == BOLD_TOKEN_ADDRESS`; off-mainnet it is
     ///         the operator-supplied token — see `boldToken`.)
     uint64 public constant RESOURCE_ID_BOLD = 1;
@@ -377,29 +334,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         `scripts/audit_compile_time_caps.sh` and at runtime by
     ///         `BridgeFeeSplit.t.sol::test_compileTimeCaps_pinned`.
     uint16 public constant MAX_FEE_BPS_CAP = 5000;
-
-    /// @notice Compile-time minimum for the budget-unit exchange rate.
-    ///         Rules out the degenerate divide-by-zero shape and the
-    ///         fractional-unit semantics that a `uint64` cannot
-    ///         express.
-    /// @dev    Constitutional cap; a change is a Genesis-Plan §13.6
-    ///         amendment, pinned in source by
-    ///         `scripts/audit_compile_time_caps.sh` and at runtime by
-    ///         `BridgeFeeSplit.t.sol::test_compileTimeCaps_pinned`.
-    uint64 public constant MIN_WEI_PER_BUDGET_UNIT = 1;
-
-    /// @notice Compile-time per-deposit budget-grant ceiling.  10^12
-    ///         budget units is one trillion actions — at one action
-    ///         per millisecond, ~31 years of continuous consumption
-    ///         from a single deposit.  Sufficient for any realistic
-    ///         super-user; far below the 2^63 state-bloat danger
-    ///         threshold (the `uint64` boundary with one bit of
-    ///         headroom for safety arithmetic).
-    /// @dev    Constitutional cap; a change is a Genesis-Plan §13.6
-    ///         amendment, pinned in source by
-    ///         `scripts/audit_compile_time_caps.sh` and at runtime by
-    ///         `BridgeFeeSplit.t.sol::test_compileTimeCaps_pinned`.
-    uint64 public constant MAX_BUDGET_PER_DEPOSIT = 1_000_000_000_000;
 
     // ---- Embedded-AMM compile-time caps (Workstream GP.11.1) ----
 
@@ -437,7 +371,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         BOLD path resolves through it.
     /// @dev    Constitutional MAINNET pin; changing the VALUE is a Genesis-Plan
     ///         §13.6 amendment (two-reviewer rule) and is pinned at runtime by
-    ///         `BridgeFeeSplitBold.t.sol::test_boldConstants_pinned`.  The
+    ///         `BoldDeposit.t.sol::test_boldConstants_pinned`.  The
     ///         chain-conditional relaxation (mainnet-pinned, testnet
     ///         operator-supplied) is itself a §13.6 amendment; see
     ///         `docs/deployment_parameters.md` §5.
@@ -450,7 +384,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         authenticity check off-mainnet, where there is no address pin).
     /// @dev    Constitutional pin; changing it is a Genesis-Plan §13.6
     ///         amendment (two-reviewer rule) and is pinned at runtime by
-    ///         `BridgeFeeSplitBold.t.sol::test_boldConstants_pinned`.
+    ///         `BoldDeposit.t.sol::test_boldConstants_pinned`.
     string public constant EXPECTED_BOLD_SYMBOL = "BOLD";
 
     // ---- BOLD safety-hardening constants + roles (Workstream GP.5.5) ----
@@ -587,7 +521,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     // ---- BOLD safety-hardening mutable state (Workstream GP.5.5) ----
 
     /// @notice Per-currency circuit breaker for the BOLD leg.  When
-    ///         `true`, `depositBoldWithFee` reverts `BoldDepositPaused`
+    ///         `true`, `depositERC20` of BOLD reverts `BoldDepositPaused`
     ///         while every other entry point (including BOLD withdrawals
     ///         and the entire ETH leg) is unaffected.  Toggled by the
     ///         `boldCircuitBreaker` role and the permissionless
@@ -688,15 +622,12 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         // Workstream GP.5.1 fee-split parameters.
         uint16 minFeeBps;
         uint16 maxFeeBps;
-        uint64 weiPerBudgetUnitEth;
         // Workstream GP.5.4 BOLD parameters.  `boldTokenAddress ==
-        // address(0)` opts OUT of BOLD (disables the entry point and
-        // skips the BOLD construction checks); a non-zero value is
+        // address(0)` opts OUT of BOLD (skips the BOLD
+        // construction checks); a non-zero value is
         // chain-conditional (§13.6): on mainnet it must equal the canonical
         // `BOLD_TOKEN_ADDRESS` pin, off-mainnet it is an operator-supplied
-        // `symbol()`-validated token (see `boldToken`).  `weiPerBudgetUnitBold`
-        // is validated (and used) only when BOLD is enabled.
-        uint64 weiPerBudgetUnitBold;
+        // `symbol()`-validated token (see `boldToken`).
         address boldTokenAddress;
         // Workstream GP.5.5 BOLD safety-hardening parameters.  The first
         // three are validated only when BOLD is enabled; the
@@ -777,17 +708,11 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         if (args.maxAttestationStaleBlocks == 0) revert ZeroMaxAttestationStaleBlocks();
 
         // ---- Fee-split parameter validation (Workstream GP.5.1) ----
-        // All three immutables are validated at deploy time; once past
-        // construction every fee-split path computes deterministically
-        // from these fixed values.
         if (args.minFeeBps > args.maxFeeBps) {
             revert MinFeeBpsExceedsMax(args.minFeeBps, args.maxFeeBps);
         }
         if (args.maxFeeBps > MAX_FEE_BPS_CAP) {
             revert MaxFeeBpsExceedsCap(args.maxFeeBps);
-        }
-        if (args.weiPerBudgetUnitEth < MIN_WEI_PER_BUDGET_UNIT) {
-            revert WeiPerBudgetUnitTooSmall(args.weiPerBudgetUnitEth);
         }
 
         // ---- Embedded-AMM seed-ratio validation (Workstream GP.11.1) ----
@@ -805,7 +730,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         if (args.ammDisasterRecovery == address(this)) revert AmmRoleIsBridge();
 
         // ---- BOLD opt-in validation (Workstream GP.5.4) ----
-        // A deployment opts into the BOLD entry point by passing a non-zero
+        // A deployment opts into BOLD by passing a non-zero
         // BOLD token (on mainnet the canonical BOLD_TOKEN_ADDRESS, off-mainnet
         // an operator-supplied symbol-validated token); passing address(0)
         // disables BOLD (so the bridge still deploys on chains without BOLD,
@@ -813,9 +738,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         // unchanged).
         // When BOLD is enabled, the address pin is the primary
         // authenticity check and the symbol() cross-check is the
-        // secondary defence-in-depth check; both must pass, and the
-        // BOLD-leg exchange rate must clear MIN_WEI_PER_BUDGET_UNIT
-        // (rules out the divide-by-zero shape).
+        // secondary defence-in-depth check; both must pass.
         //
         // The result is computed into a local and assigned to the
         // `boldEnabled` immutable once, below — Solidity 0.8.20 forbids
@@ -835,9 +758,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
             // the mainnet pin.  See docs/deployment_parameters.md §5.
             if (block.chainid == 1 && args.boldTokenAddress != BOLD_TOKEN_ADDRESS) {
                 revert BoldTokenAddressMismatch(args.boldTokenAddress);
-            }
-            if (args.weiPerBudgetUnitBold < MIN_WEI_PER_BUDGET_UNIT) {
-                revert WeiPerBudgetUnitTooSmall(args.weiPerBudgetUnitBold);
             }
             // Explicit code-presence check.  Solidity's `try` on a
             // return-value external call reverts WITHOUT data (not via the
@@ -946,11 +866,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         tvlCap = args.tvlCap;
         minFeeBps = args.minFeeBps;
         maxFeeBps = args.maxFeeBps;
-        weiPerBudgetUnitEth = args.weiPerBudgetUnitEth;
-        // Pinned unconditionally; consulted only on the BOLD path, which
-        // is itself gated by `boldEnabled`.  On a BOLD-disabled
-        // deployment this is whatever the deployer passed (typically 0).
-        weiPerBudgetUnitBold = args.weiPerBudgetUnitBold;
         boldEnabled = boldEnabled_;
         // The effective BOLD token (address(0) when disabled).  On mainnet
         // this equals BOLD_TOKEN_ADDRESS (enforced above); off-mainnet it is
@@ -1005,9 +920,8 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
             // auto-bound below, so the deployer's map is for OTHER tokens
             // only: registering resourceId 1 (any token) or BOLD at any id
             // is rejected.  This forecloses two divergence classes —
-            // resourceId 1 -> non-BOLD (BOLD deposits credit id 1 via the
-            // constant path, but `withdrawWithProof` would pay the wrong
-            // token) and BOLD -> id != 1 (two ids mapping to BOLD).  (When
+            // resourceId 1 -> non-BOLD (the BOLD breaker and cap would guard
+            // the wrong token) and BOLD -> id != 1 (two ids mapping to BOLD).  (When
             // BOLD is disabled, resourceId 1 is an ordinary ERC-20 slot and
             // this guard is inert.)
             if (boldEnabled_ && (rid == RESOURCE_ID_BOLD || tok == args.boldTokenAddress)) {
@@ -1118,14 +1032,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
 
     // ---- BOLD safety-hardening modifiers (Workstream GP.5.5) ----
 
-    /// @notice Gates `depositBoldWithFee` on the per-currency BOLD
-    ///         circuit breaker.  Independent of the four automatic
-    ///         `circuitOpen` breakers; halts only the BOLD deposit path.
-    modifier boldCircuitOpen() {
-        if (boldCircuitClosed) revert BoldDepositPaused();
-        _;
-    }
-
     /// @notice Restricts a BOLD circuit toggle to the immutable
     ///         `boldCircuitBreaker` role.  On a BOLD-disabled deployment
     ///         the role is `address(0)`, so the guarded functions are
@@ -1180,23 +1086,22 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         `amount` — fee-on-transfer / rebasing / deflationary
     ///         tokens are NOT supported because the L2 credit
     ///         would desync from the L1-locked value.
+    /// @dev    BOLD also passes its own circuit breaker and its own
+    ///         locked-value cap (GP.5.5).  Any ETH sent along buys
+    ///         action budget, as a fee deposit that credits the caller
+    ///         nothing else: budget is priced in ETH, so a depositor of
+    ///         another asset would otherwise arrive unable to act.
     function depositERC20(uint64 resourceId, IERC20 token, uint256 amount)
         external
+        payable
         nonReentrant
         circuitOpen
     {
-        // BOLD (the gas-pool resource) is auto-bound at construction so
-        // `withdrawWithProof` resolves the payout token; that binding also
-        // satisfies the `_resourceRegistered` / `_resourceTokens` checks
-        // below, which would otherwise open a fee-bypassing legacy deposit
-        // path for BOLD (emitting `DepositInitiated` with no pool credit /
-        // budget grant).  BOLD deposits must go through `depositBoldWithFee`
-        // — the sole writer of `RESOURCE_ID_BOLD` is the constructor, so
-        // gating on the id fully covers the BOLD token (it lives at no other
-        // id).  Inert when BOLD is disabled (resourceId 1 is then an
-        // ordinary ERC-20 slot).
         if (boldEnabled && resourceId == RESOURCE_ID_BOLD) {
-            revert BoldDepositViaFeeSplitOnly();
+            if (boldCircuitClosed) revert BoldDepositPaused();
+            uint256 newBoldTvl = boldTotalLockedValue + amount;
+            if (newBoldTvl > boldTvlCap) revert BoldTvlCapReached();
+            boldTotalLockedValue = newBoldTvl;
         }
         if (resourceId == RESOURCE_ID_NATIVE_ETH || !_resourceRegistered[resourceId]) {
             revert UnsupportedResource();
@@ -1222,6 +1127,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
             revert TransferAmountMismatch(amount, received);
         }
         _registerDeposit(resourceId, address(token), amount);
+        if (msg.value > 0) _registerDepositWithFee(0, msg.value);
     }
 
     /// @notice Common deposit bookkeeping.  Computes the canonical
@@ -1247,40 +1153,23 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     // GP.5.1 Fee-split deposit entry points
     // ------------------------------------------------------------------
 
-    /// @notice Emitted by the fee-split deposit entry points
-    ///         (`depositETHWithFee` for ETH at `RESOURCE_ID_NATIVE_ETH`;
-    ///         `depositBoldWithFee` for BOLD at `RESOURCE_ID_BOLD`).  The
-    ///         L2 ingestor reconstructs a `Bridge.DepositRecord` from
-    ///         `(userAmount, poolAmount, ammSeedAmount, budgetGrant)`:
-    ///         `userAmount` is credited to the recipient; the pool fee
-    ///         `poolAmount` is split between the AMM reserve
-    ///         (`ammSeedAmount`, credited to the AMM reserve actor) and the
-    ///         sequencer-claimable free pool (`poolAmount - ammSeedAmount`,
-    ///         credited to the gas-pool actor); and `budgetGrant`
-    ///         action-budget units are granted to the recipient at the
-    ///         admission layer (`budgetGrant` reflects the FULL pool fee,
-    ///         independent of the AMM split).  Workstream GP.11.2 added the
-    ///         `ammSeedAmount` field: `ammSeedAmount == 0` on an AMM-disabled
-    ///         (`ammSeedRatioBps == 0`) deployment, so `freePoolAmount ==
-    ///         poolAmount` there.
-    /// @dev    `receiptHash` binds the `deploymentId` plus every other
-    ///         emitted field — including the GP.11.2 `ammSeedAmount` — so an
-    ///         L2 ingestor that recomputes the hash cannot be tricked by a
-    ///         replayed event with modified fields (Genesis-Plan /
-    ///         unified-gas-pool plan §22.7b), and the same deposit replayed
-    ///         against a different deployment produces a different hash
-    ///         (deployment-replay resistance, mirroring `_registerDeposit`).
-    ///         Binding `poolAmount` and `ammSeedAmount` together fully
-    ///         determines the free-pool / AMM split, so a replay with a
-    ///         tampered split is rejected.
+    /// @notice Emitted when a deposit pays the gas pool.  ETH only.
+    ///         On L2 `userAmount` is credited to the depositor;
+    ///         `ammSeedAmount` of the pool fee goes to the swap pool's
+    ///         reserve and the rest to the gas pool; and the depositor
+    ///         is credited one unit of action budget for each whole
+    ///         gwei the gas pool keeps.
+    /// @dev    `receiptHash` binds the `deploymentId`, the ETH resource
+    ///         id and every other emitted field, so a replayed event
+    ///         with modified fields, or one replayed against another
+    ///         deployment, hashes differently.  Seven words, where a
+    ///         plain deposit's receipt binds six, so the two kinds
+    ///         cannot share a receipt.
     event DepositWithFeeInitiated(
         address indexed sender,
-        uint64 indexed resourceId,
-        address indexed token,
         uint256 userAmount,
         uint256 poolAmount,
         uint256 ammSeedAmount,
-        uint64 budgetGrant,
         uint64 depositorNonce,
         bytes32 receiptHash
     );
@@ -1289,10 +1178,8 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         caller picks `chosenFeeBps` within the deployment's
     ///         immutable `[minFeeBps, maxFeeBps]` range; the fee
     ///         (`poolAmount`) accrues to the gas pool and the remainder
-    ///         (`userAmount`) is credited to the caller on L2.  The
-    ///         pool credit is converted to an action-budget grant at
-    ///         the `weiPerBudgetUnitEth` exchange rate, clamped at
-    ///         `MAX_BUDGET_PER_DEPOSIT`.
+    ///         (`userAmount`) is credited to the caller on L2, with the
+    ///         action budget the fee buys.
     /// @param  chosenFeeBps The fee in basis points (1/10000).  Must
     ///         lie in `[minFeeBps, maxFeeBps]`.
     function depositETHWithFee(uint16 chosenFeeBps) external payable nonReentrant circuitOpen {
@@ -1317,203 +1204,41 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
             userAmount = v - poolAmount;
         }
 
-        // Budget grant at the ETH-leg exchange rate.  rawBudgetGrant =
-        // poolAmount / weiPerBudgetUnitEth <= poolAmount <= v, so no
-        // uint256 overflow (weiPerBudgetUnitEth >= 1 is
-        // constructor-enforced).  The uint64 cast is gated by the
-        // explicit clamp at MAX_BUDGET_PER_DEPOSIT (= 10^12 < 2^63),
-        // so the only value ever cast lies in [0, 10^12].
-        uint256 rawBudgetGrant = poolAmount / uint256(weiPerBudgetUnitEth);
-        uint64 budgetGrant;
-        if (rawBudgetGrant > uint256(MAX_BUDGET_PER_DEPOSIT)) {
-            budgetGrant = MAX_BUDGET_PER_DEPOSIT;
-        } else {
-            // casting to `uint64` is safe: this branch is reached only
-            // when rawBudgetGrant <= MAX_BUDGET_PER_DEPOSIT = 10^12 <
-            // 2^63, so the value always fits a uint64 with no truncation.
-            // forge-lint: disable-next-line(unsafe-typecast)
-            budgetGrant = uint64(rawBudgetGrant);
-        }
-
-        _registerDepositWithFee(
-            RESOURCE_ID_NATIVE_ETH, address(0), userAmount, poolAmount, budgetGrant
-        );
+        _registerDepositWithFee(userAmount, poolAmount);
     }
 
-    /// @notice Deposit BOLD with a user-chosen fee split — the BOLD-leg
-    ///         mirror of `depositETHWithFee`.  The caller picks
-    ///         `chosenFeeBps` within the same immutable
-    ///         `[minFeeBps, maxFeeBps]` range; the fee (`poolAmount`)
-    ///         accrues to the gas pool at `RESOURCE_ID_BOLD` and the
-    ///         remainder (`userAmount`) is credited to the caller on L2.
-    ///         The pool credit converts to an action-budget grant at the
-    ///         `weiPerBudgetUnitBold` exchange rate, clamped at
-    ///         `MAX_BUDGET_PER_DEPOSIT`.
-    /// @param  amount       The BOLD-wei deposit amount, pulled from the
-    ///         caller via `transferFrom` — the caller must have approved
-    ///         this contract for at least `amount` first.
-    /// @param  chosenFeeBps The fee in basis points (1/10000).  Must lie
-    ///         in `[minFeeBps, maxFeeBps]`.
-    /// @dev    Requires `boldEnabled` (set at construction).  Reuses the
-    ///         resource-generic `_registerDepositWithFee` verbatim, so the
-    ///         BOLD receipt is byte-identical in shape to the ETH receipt
-    ///         save for `resourceId = RESOURCE_ID_BOLD` and
-    ///         `token = boldToken`.  Carries `nonReentrant` +
-    ///         `circuitOpen` + the per-currency `boldCircuitOpen` breaker
-    ///         (GP.5.5), and `_registerDepositWithFee` additionally enforces
-    ///         the per-BOLD `boldTvlCap`.
-    function depositBoldWithFee(uint256 amount, uint16 chosenFeeBps)
-        external
-        nonReentrant
-        circuitOpen
-        boldCircuitOpen
-    {
-        if (!boldEnabled) revert BoldNotEnabled();
-        if (amount == 0) revert ZeroDeposit();
-        if (chosenFeeBps < minFeeBps) revert FeeBpsBelowMin(chosenFeeBps);
-        if (chosenFeeBps > maxFeeBps) revert FeeBpsAboveMax(chosenFeeBps);
-
-        // Pull `amount` BOLD-wei from the caller and verify the actual
-        // received balance delta equals `amount`.  BOLD is a standard
-        // ERC-20 (no fee-on-transfer, no rebase), so `received == amount`
-        // always holds; the delta check is defence-in-depth that fails
-        // loudly rather than under-accounting if BOLD ever changes
-        // semantics.  SafeERC20 normalises non-bool-returning / reverting
-        // transfers.  This transfer is the only external call and is
-        // guarded by `nonReentrant`; it precedes every state mutation
-        // (mirroring `depositERC20`).
-        IERC20 bold = IERC20(boldToken);
-        uint256 balBefore = bold.balanceOf(address(this));
-        bold.safeTransferFrom(msg.sender, address(this), amount);
-        uint256 balAfter = bold.balanceOf(address(this));
-        // Underflow-safe: a successful `safeTransferFrom` credits this
-        // contract, so `balAfter >= balBefore`.
-        uint256 received;
-        unchecked {
-            received = balAfter - balBefore;
-        }
-        if (received != amount) {
-            revert BoldTransferAmountMismatch(amount, received);
-        }
-
-        uint256 v = amount;
-
-        // Identical fee-split arithmetic to `depositETHWithFee`.
-        // poolAmount = floor(v * chosenFeeBps / 10000) <= floor(v / 2) <= v
-        // (maxFeeBps <= MAX_FEE_BPS_CAP = 5000 and chosenFeeBps <=
-        // maxFeeBps), so userAmount = v - poolAmount >= 0 is safe under
-        // `unchecked`.
-        uint256 poolAmount = (v * uint256(chosenFeeBps)) / 10_000;
-        uint256 userAmount;
-        unchecked {
-            userAmount = v - poolAmount;
-        }
-
-        // Budget grant at the BOLD-leg rate.  rawBudgetGrant =
-        // poolAmount / weiPerBudgetUnitBold <= poolAmount <= v, so no
-        // uint256 overflow (weiPerBudgetUnitBold >= 1 is enforced for an
-        // enabled deployment).  The uint64 cast is gated by the explicit
-        // clamp at MAX_BUDGET_PER_DEPOSIT (= 10^12 < 2^63).
-        uint256 rawBudgetGrant = poolAmount / uint256(weiPerBudgetUnitBold);
-        uint64 budgetGrant;
-        if (rawBudgetGrant > uint256(MAX_BUDGET_PER_DEPOSIT)) {
-            budgetGrant = MAX_BUDGET_PER_DEPOSIT;
-        } else {
-            // casting to `uint64` is safe: this branch is reached only
-            // when rawBudgetGrant <= MAX_BUDGET_PER_DEPOSIT = 10^12 < 2^63,
-            // so the value always fits a uint64 with no truncation.
-            // forge-lint: disable-next-line(unsafe-typecast)
-            budgetGrant = uint64(rawBudgetGrant);
-        }
-
-        _registerDepositWithFee(
-            RESOURCE_ID_BOLD, boldToken, userAmount, poolAmount, budgetGrant
-        );
-    }
-
-    /// @notice Shared fee-split deposit bookkeeping.  Resource-generic
-    ///         so the BOLD entry point (GP.5.4) can reuse it verbatim.
-    ///         Enforces the TVL cap on the FULL deposit
-    ///         (`userAmount + poolAmount`), computes the AMM seed split
-    ///         of the pool fee (Workstream GP.11.2 / SB L2-primary — the
-    ///         seed is credited on L2, no L1 reserve grows), bumps the
-    ///         per-depositor nonce, computes the canonical `receiptHash`
-    ///         (which binds the `ammSeedAmount`), and emits
-    ///         `DepositWithFeeInitiated` carrying the split.  Makes no
+    /// @notice Fee deposit bookkeeping: enforces the TVL cap on the FULL
+    ///         deposit, computes the swap pool's seed, bumps the
+    ///         per-depositor nonce and emits the receipt.  Makes no
     ///         external calls.
-    /// @dev    Conservation across the whole fee-split deposit:
-    ///         `userAmount + poolAmount == deposit` (the entry point's
-    ///         floor split), and `poolAmount == ammSeedAmount +
-    ///         freePoolAmount` (the GP.11.2 internal-accounting split),
-    ///         hence `userAmount + ammSeedAmount + freePoolAmount ==
-    ///         deposit` — every wei is accounted for; nothing is minted.
-    ///         The `receiptHash` binds `poolAmount` and `ammSeedAmount`
-    ///         as INDEPENDENT fields, and that independence is
-    ///         load-bearing: `ammSeedAmount` is **not** a pure function
-    ///         of `poolAmount` and `ammSeedRatioBps`.  `_ammSeedSplit`
-    ///         also returns zero when `boldEnabled` is false (an
-    ///         ETH<->BOLD pair that can never swap must not feed the
-    ///         reserve actor) and when the mutable GP.11.3 `ammDisabled`
-    ///         kill switch has fired.  An L2 ingestor that recomputed the
-    ///         split from `(poolAmount, ammSeedRatioBps)` alone would
-    ///         therefore diverge from the chain on every deposit made
-    ///         after an emergency disable.  Read `ammSeedAmount` from
-    ///         the emitted event; the receipt hash is what makes that
-    ///         read trustworthy, and a replay with a modified split is
-    ///         impossible because every field is bound.
-    function _registerDepositWithFee(
-        uint64 resourceId,
-        address token,
-        uint256 userAmount,
-        uint256 poolAmount,
-        uint64 budgetGrant
-    ) internal {
+    /// @dev    The receipt binds `ammSeedAmount` as an INDEPENDENT
+    ///         field because it is not a function of `poolAmount` and
+    ///         `ammSeedRatioBps` alone: `_ammSeedSplit` also returns
+    ///         zero without BOLD and once the kill switch has fired.
+    ///         An ingestor reads it from the event.
+    function _registerDepositWithFee(uint256 userAmount, uint256 poolAmount) internal {
         // The TVL cap fires on the FULL deposit value
         // (userAmount + poolAmount), independent of the fee split, so
         // fee manipulation cannot bypass it.  Checked arithmetic
         // prevents wraparound.
-        uint256 amount = userAmount + poolAmount;
-        uint256 newTvl = totalLockedValue + amount;
+        uint256 newTvl = totalLockedValue + userAmount + poolAmount;
         if (newTvl > tvlCap) revert TvlCapReached();
         totalLockedValue = newTvl;
 
-        // Per-currency BOLD TVL cap (Workstream GP.5.5).  Tracked on the
-        // FULL deposit value, exactly like the global cap, so a BOLD
-        // depositor cannot manipulate the fee split to evade the per-BOLD
-        // limit.  Reached only via `depositBoldWithFee`, which requires
-        // `boldEnabled`; the `boldEnabled &&` guard is belt-and-braces and
-        // keeps the increment symmetric with the withdrawal-side decrement.
-        // ETH deposits (resourceId 0) never touch `boldTotalLockedValue`.
-        if (boldEnabled && resourceId == RESOURCE_ID_BOLD) {
-            uint256 newBoldTvl = boldTotalLockedValue + amount;
-            if (newBoldTvl > boldTvlCap) revert BoldTvlCapReached();
-            boldTotalLockedValue = newBoldTvl;
-        }
-
-        // Workstream GP.11.2 as re-cut by Workstream SB (L2-primary
-        // topology) — compute the AMM seed split of the pool fee.  A
-        // pure read: no L1 reserve is grown; the seed leg is credited
-        // ON L2 (the `depositWithFee` law's third leg, to the reserve
-        // actor) from the `ammSeedAmount` carried in the canonical
-        // `DepositWithFeeInitiated` event AND bound in the
-        // `receiptHash` below, so the free-pool / AMM split is
-        // observable and tamper-evident (`freePoolAmount == poolAmount
-        // - ammSeedAmount`).  The wei stays in this contract's general
-        // escrow — already counted in `totalLockedValue` — backing the
-        // L2 reserve actor's balance.
-        uint256 ammSeedAmount = _ammSeedSplit(resourceId, poolAmount);
+        // The seed stays in this contract's general escrow, already
+        // counted in `totalLockedValue`; it backs the L2 reserve
+        // actor's balance.
+        uint256 ammSeedAmount = _ammSeedSplit(poolAmount);
 
         uint64 nonce = depositNonce[msg.sender];
         bytes32 receiptHash = keccak256(
             abi.encode(
                 deploymentId,
                 msg.sender,
-                resourceId,
-                token,
+                RESOURCE_ID_NATIVE_ETH,
                 userAmount,
                 poolAmount,
                 ammSeedAmount,
-                budgetGrant,
                 nonce
             )
         );
@@ -1521,15 +1246,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
             depositNonce[msg.sender] = nonce + 1;
         }
         emit DepositWithFeeInitiated(
-            msg.sender,
-            resourceId,
-            token,
-            userAmount,
-            poolAmount,
-            ammSeedAmount,
-            budgetGrant,
-            nonce,
-            receiptHash
+            msg.sender, userAmount, poolAmount, ammSeedAmount, nonce, receiptHash
         );
     }
 
@@ -1544,12 +1261,10 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         GENERAL ESCROW backing that L2 balance — ordinary TVL
     ///         accounting, no reclassification.  (The excised L1 books
     ///         are gone; the L2 reserve actor's balances ARE the pool.)
-    /// @param  resourceId  The deposit's resource; only the ETH and BOLD
-    ///                     gas legs carry a seed split.
     /// @param  poolAmount  The pool fee to split.
     /// @return ammSeedAmount  `floor(poolAmount * ammSeedRatioBps / 10000)`
-    ///                     (`0` when the AMM is disabled, the resource is
-    ///                     off the gas legs, or the seed floors to zero).
+    ///                     (`0` when the AMM is disabled or the seed floors
+    ///                     to zero).
     ///                     The free-pool remainder is
     ///                     `poolAmount - ammSeedAmount`.
     /// @dev    `ammSeedRatioBps <= MAX_AMM_SEED_RATIO_BPS = 8000 < 10000`
@@ -1558,11 +1273,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         ratio` multiply uses checked arithmetic: physically
     ///         unreachable to overflow (`poolAmount` is bounded by the
     ///         deployment's `tvlCap`, `ratio <= 8000`), and a hypothetical
-    ///         overflow reverts rather than wrapping.  An out-of-gas-leg
-    ///         resource splits NOTHING — defence-in-depth, as
-    ///         `_registerDepositWithFee` is only ever reached with the ETH
-    ///         or BOLD resource today — and the zero is load-bearing on
-    ///         L2 too: the L2 seed leg credits exactly what this reports.
+    ///         overflow reverts rather than wrapping.
     /// @dev    GP.11.3 — once the AMM kill switch is triggered
     ///         (`emergencyDisableAmm` ⇒ `ammDisabled`), this returns 0
     ///         before computing the seed, so a disabled AMM's deposits
@@ -1574,10 +1285,8 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
     ///         the compiler refuses any storage write here, so the
     ///         L2-primary topology cannot silently regress.  `internal`
     ///         (not `private`) so a test harness can drive all branches
-    ///         directly — in particular the off-gas-leg path, which is
-    ///         unreachable through the public entry points (ETH / BOLD
-    ///         only) and would otherwise be uncoverable.
-    function _ammSeedSplit(uint64 resourceId, uint256 poolAmount)
+    ///         directly.
+    function _ammSeedSplit(uint256 poolAmount)
         internal
         view
         returns (uint256 ammSeedAmount)
@@ -1603,12 +1312,6 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
         // GP.11.3 kill switch: once the AMM is emergency-disabled the
         // split is zero; the whole poolAmount stays as free pool.
         if (ammDisabled) {
-            return 0;
-        }
-        // Out-of-scope resource: never split for an unrelated reserve.
-        // Unreachable via the current entry points (ETH / BOLD only);
-        // kept so a future fee-split resource cannot silently mis-seed.
-        if (resourceId != RESOURCE_ID_NATIVE_ETH && resourceId != RESOURCE_ID_BOLD) {
             return 0;
         }
 
@@ -2005,7 +1708,7 @@ contract KnomosisBridge is IKnomosisBridge, ReentrancyGuard {
 
     /// @notice Operator-triggered: close the BOLD circuit when a depeg or
     ///         other BOLD-specific incident is detected.  Halts only
-    ///         `depositBoldWithFee`; BOLD (and ETH) withdrawals and the
+    ///         deposits of BOLD; BOLD (and ETH) withdrawals and the
     ///         ETH deposit leg keep working — the standard "deposits
     ///         halted, withdrawals continue" posture during an incident.
     function closeBoldCircuit() external onlyBoldCircuitBreaker {

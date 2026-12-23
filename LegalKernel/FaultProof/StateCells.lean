@@ -27,8 +27,8 @@ root binds less than the retired concatenation did and the swap
 would have been a regression.  The two halves:
 
   * **keyed cells** — one per live entry of each sub-state map.
-  * **singleton cells** — the bridge scalars and the budget-policy
-    scalars, which exist unconditionally.
+  * **singleton cells** — the bridge scalars and the action cost,
+    which exist unconditionally.
 
 `stateCells_covers_every_kind` pins that every constructor of
 `CellTag` is reachable, so a tag added without an enumeration arm
@@ -55,7 +55,7 @@ def singletonCellTags : List CellTag :=
   , .bridgeBoldTvlCap
   , .bridgeBoldTotalLockedValue
   , .bridgeAmmDisabled
-  , .budgetPolicy
+  , .actionCost
   ]
 
 /-- Every cell tag of a state: one per live map entry, plus the
@@ -74,7 +74,7 @@ def stateCellTags (es : ExtendedState) : List CellTag :=
   (es.localPolicies.toList.map (fun ap => CellTag.localPolicy ap.1)) ++
   (es.bridge.consumed.toList.map (fun dr => CellTag.bridgeConsumed dr.1)) ++
   (es.bridge.pending.toList.map (fun wp => CellTag.bridgePending wp.1)) ++
-  (es.epochBudgets.toList.map (fun ab => CellTag.epochBudget ab.1)) ++
+  (es.budgets.toList.map (fun ab => CellTag.budget ab.1)) ++
   singletonCellTags
 
 /-- The `(smtKey, value)` entries the state's SMT root is built
@@ -173,13 +173,13 @@ theorem balance_tag_enumerated
   exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl
     ⟨(r, bm), h_outer, (a, v), h_inner, rfl⟩))))))
 
-/-- A live epoch-budget entry is enumerated.  Stated separately
+/-- A live budget entry is enumerated.  Stated separately
     because this is the sub-state whose omission from the cell space
     meant an inflated actor budget could not be challenged. -/
-theorem epochBudget_tag_enumerated
-    (es : ExtendedState) (a : ActorId) (b : ActorBudget)
-    (h : (a, b) ∈ es.epochBudgets.toList) :
-    CellTag.epochBudget a ∈ stateCellTags es := by
+theorem budget_tag_enumerated
+    (es : ExtendedState) (a : ActorId) (b : Nat)
+    (h : (a, b) ∈ es.budgets.toList) :
+    CellTag.budget a ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
   exact Or.inl (Or.inr ⟨(a, b), h, rfl⟩)

@@ -131,41 +131,28 @@ def Event.encode : Event → Stream
   | .localPolicyRevoked actor =>
       Encodable.encode (T := Nat) 12 ++
       Encodable.encode (T := Nat) actor.toNat
-  | .depositWithFeeCredited resource recipient poolActor userAmount poolAmount budgetGrant depositId =>
+  | .depositWithFeeCredited recipient userAmount poolAmount units depositId =>
       Encodable.encode (T := Nat) 16 ++
-      Encodable.encode (T := Nat) resource.toNat ++
       Encodable.encode (T := Nat) recipient.toNat ++
-      Encodable.encode (T := Nat) poolActor.toNat ++
       encodeAmount userAmount ++
       encodeAmount poolAmount ++
-      Encodable.encode (T := Nat) budgetGrant ++
+      Encodable.encode (T := Nat) units ++
       Encodable.encode (T := Nat) depositId
-  | .actionBudgetTopUp signer gasResource gasAmount budgetIncrement poolActor =>
+  | .actionBudgetTopUp recipient signer units amount =>
       Encodable.encode (T := Nat) 17 ++
+      Encodable.encode (T := Nat) recipient.toNat ++
       Encodable.encode (T := Nat) signer.toNat ++
-      Encodable.encode (T := Nat) gasResource.toNat ++
-      encodeAmount gasAmount ++
-      Encodable.encode (T := Nat) budgetIncrement ++
-      Encodable.encode (T := Nat) poolActor.toNat
+      Encodable.encode (T := Nat) units ++
+      encodeAmount amount
   | .gasPoolClaim resource sequencer amount =>
       Encodable.encode (T := Nat) 18 ++
       Encodable.encode (T := Nat) resource.toNat ++
       Encodable.encode (T := Nat) sequencer.toNat ++
       encodeAmount amount
-  | .delegatedActionBudgetTopUp recipient signer gasResource gasAmount budgetIncrement poolActor =>
-      Encodable.encode (T := Nat) 19 ++
-      Encodable.encode (T := Nat) recipient.toNat ++
-      Encodable.encode (T := Nat) signer.toNat ++
-      Encodable.encode (T := Nat) gasResource.toNat ++
-      encodeAmount gasAmount ++
-      Encodable.encode (T := Nat) budgetIncrement ++
-      Encodable.encode (T := Nat) poolActor.toNat
   | .budgetConsumed actor amount =>
       Encodable.encode (T := Nat) 20 ++
       Encodable.encode (T := Nat) actor.toNat ++
       Encodable.encode (T := Nat) amount
-  -- Tag 21 (`ammSwapExecuted`) is RETIRED — no encode arm; the
-  -- decoder refuses the tag below.
   | .ammReservesReclaimed resource amount reserveActor poolActor =>
       Encodable.encode (T := Nat) 22 ++
       Encodable.encode (T := Nat) resource.toNat ++
@@ -309,23 +296,16 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
     | .error e => .error e
   | .ok (16, s₁) =>
     match Action.readUInt64Field s₁ with
-    | .ok (resource, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (recipient, s₃) =>
-        match Action.readUInt64Field s₃ with
-        | .ok (poolActor, s₄) =>
-          match Action.readAmountField s₄ with
-          | .ok (userAmount, s₅) =>
-            match Action.readAmountField s₅ with
-            | .ok (poolAmount, s₆) =>
-              match Action.readNatField s₆ with
-              | .ok (budgetGrant, s₇) =>
-                match Action.readNatField s₇ with
-                | .ok (depositId, s₈) =>
-                  .ok (.depositWithFeeCredited resource recipient poolActor
-                        userAmount poolAmount budgetGrant depositId, s₈)
-                | .error e => .error e
-              | .error e => .error e
+    | .ok (recipient, s₂) =>
+      match Action.readAmountField s₂ with
+      | .ok (userAmount, s₃) =>
+        match Action.readAmountField s₃ with
+        | .ok (poolAmount, s₄) =>
+          match Action.readNatField s₄ with
+          | .ok (units, s₅) =>
+            match Action.readNatField s₅ with
+            | .ok (depositId, s₆) =>
+              .ok (.depositWithFeeCredited recipient userAmount poolAmount units depositId, s₆)
             | .error e => .error e
           | .error e => .error e
         | .error e => .error e
@@ -333,17 +313,13 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
     | .error e => .error e
   | .ok (17, s₁) =>
     match Action.readUInt64Field s₁ with
-    | .ok (signer, s₂) =>
+    | .ok (recipient, s₂) =>
       match Action.readUInt64Field s₂ with
-      | .ok (gasResource, s₃) =>
-        match Action.readAmountField s₃ with
-        | .ok (gasAmount, s₄) =>
-          match Action.readNatField s₄ with
-          | .ok (budgetIncrement, s₅) =>
-            match Action.readUInt64Field s₅ with
-            | .ok (poolActor, s₆) =>
-              .ok (.actionBudgetTopUp signer gasResource gasAmount budgetIncrement poolActor, s₆)
-            | .error e => .error e
+      | .ok (signer, s₃) =>
+        match Action.readNatField s₃ with
+        | .ok (units, s₄) =>
+          match Action.readAmountField s₄ with
+          | .ok (amount, s₅) => .ok (.actionBudgetTopUp recipient signer units amount, s₅)
           | .error e => .error e
         | .error e => .error e
       | .error e => .error e
@@ -358,27 +334,6 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
         | .error e => .error e
       | .error e => .error e
     | .error e => .error e
-  | .ok (19, s₁) =>
-    match Action.readUInt64Field s₁ with
-    | .ok (recipient, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (signer, s₃) =>
-        match Action.readUInt64Field s₃ with
-        | .ok (gasResource, s₄) =>
-          match Action.readAmountField s₄ with
-          | .ok (gasAmount, s₅) =>
-            match Action.readNatField s₅ with
-            | .ok (budgetIncrement, s₆) =>
-              match Action.readUInt64Field s₆ with
-              | .ok (poolActor, s₇) =>
-                .ok (.delegatedActionBudgetTopUp recipient signer gasResource
-                      gasAmount budgetIncrement poolActor, s₇)
-              | .error e => .error e
-            | .error e => .error e
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
   | .ok (20, s₁) =>
     match Action.readUInt64Field s₁ with
     | .ok (actor, s₂) =>
@@ -386,8 +341,6 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
       | .ok (amount, s₃) => .ok (.budgetConsumed actor amount, s₃)
       | .error e => .error e
     | .error e => .error e
-  -- Tag 21 (`ammSwapExecuted`) is RETIRED: it falls through to the
-  -- unknown-tag refusal below, exactly like a never-assigned tag.
   | .ok (22, s₁) =>
     match Action.readUInt64Field s₁ with
     | .ok (resource, s₂) =>
@@ -472,10 +425,9 @@ theorem Event.tag_matches_encode_tag (e : Event) :
   | depositCredited _ _ _ _             => exact ⟨_, rfl⟩
   | localPolicyDeclared _ _             => exact ⟨_, rfl⟩
   | localPolicyRevoked _                => exact ⟨_, rfl⟩
-  | depositWithFeeCredited _ _ _ _ _ _ _ => exact ⟨_, rfl⟩
-  | actionBudgetTopUp _ _ _ _ _         => exact ⟨_, rfl⟩
+  | depositWithFeeCredited _ _ _ _ _    => exact ⟨_, rfl⟩
+  | actionBudgetTopUp _ _ _ _           => exact ⟨_, rfl⟩
   | gasPoolClaim _ _ _                  => exact ⟨_, rfl⟩
-  | delegatedActionBudgetTopUp _ _ _ _ _ _ => exact ⟨_, rfl⟩
   | budgetConsumed _ _                  => exact ⟨_, rfl⟩
   | ammReservesReclaimed _ _ _ _        => exact ⟨_, rfl⟩
   | reserveSwapExecuted _ _ _ _ _ _     => exact ⟨_, rfl⟩

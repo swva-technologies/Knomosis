@@ -619,15 +619,14 @@ def KeyRegistry.encodeMap (kr : KeyRegistry) : Stream :=
 
 `BridgeState` carries the v1.2 ledger triple — a `consumed : TreeMap
 DepositId DepositRecord compare` (DepositId is `Nat`; DepositRecord is
-`(resource, userAmount, poolAmount, budgetGrant)`), a `pending : TreeMap
+`(resource, amount)`), a `pending : TreeMap
 WithdrawalId PendingWithdrawal compare` (WithdrawalId is `Nat`;
 PendingWithdrawal is `(resource, recipient, amount, l2LogIndex)`),
 and `nextWdId : Nat` — plus the GP.11.8 BOLD deposit-guard mirrors
 (`boldCircuitClosed`, `boldTvlCap`, `boldTotalLockedValue`) and the
 GP.11.10 `ammDisabled` kill-switch mirror.  (The two L1-AMM book
 mirrors GP.11.8 also carried were EXCISED with the L1 embedded AMM;
-the wire drops their segments entirely — a breaking pre-production
-CBE change, like the depositWithFee widening before it.)
+the wire has no segment for them.)
 
 Encoded canonically as the concatenation of two sorted-pair-list
 maps + five CBE uints (the two Bool fields encode as canonical 0/1):
@@ -640,41 +639,20 @@ BridgeState  → consumed-map ++ pending-map ++ nextWdId
 
 Each inner record is encoded as a fixed-order field concatenation. -/
 
-/-- Encode a single `DepositRecord`
-    `(resource, userAmount, poolAmount, budgetGrant)` as the
-    concatenation of four CBE uints.
-
-    Workstream GP (GP.4.1) widened the wire format from the
-    pre-widening `(resource, amount)` two-segment form: the single
-    `amount` segment is replaced by the `(userAmount, poolAmount,
-    budgetGrant)` triple so the bridge-accounting split (GP.4.2) and
-    the per-actor budget timeline survive replay. -/
+/-- Encode a `DepositRecord`: the resource, then the amount. -/
 def Bridge.DepositRecord.encode (rec : Bridge.DepositRecord) : Stream :=
-  Encodable.encode (T := Nat) rec.resource.toNat ++
-  encodeAmount rec.userAmount ++
-  encodeAmount rec.poolAmount ++
-  Encodable.encode (T := Nat) rec.budgetGrant
+  Encodable.encode (T := Nat) rec.resource.toNat ++ encodeAmount rec.amount
 
-/-- Decode a `DepositRecord`.  Reads the four CBE-uint segments in
-    `(resource, userAmount, poolAmount, budgetGrant)` order. -/
+/-- Decode a `DepositRecord`. -/
 def Bridge.DepositRecord.decode (s : Stream) :
     Except DecodeError (Bridge.DepositRecord × Stream) :=
   match Encodable.decode (T := Nat) s with
   | .ok (resN, s₁) =>
-    if h : resN < 18446744073709551616 then
+    if resN < 18446744073709551616 then
       match decodeAmount s₁ with
-      | .ok (userAmount, s₂) =>
-        match decodeAmount s₂ with
-        | .ok (poolAmount, s₃) =>
-          match Encodable.decode (T := Nat) s₃ with
-          | .ok (budgetGrant, s₄) =>
-            .ok ({ resource := resN.toUInt64, userAmount := userAmount,
-                   poolAmount := poolAmount, budgetGrant := budgetGrant }, s₄)
-          | .error e => .error e
-        | .error e => .error e
+      | .ok (amount, s₂) => .ok ({ resource := resN.toUInt64, amount }, s₂)
       | .error e => .error e
     else
-      let _ := h
       .error (.invalidLength s!"DepositRecord.resource {resN} ≥ 2^64")
   | .error e => .error e
 
@@ -863,242 +841,16 @@ instance instEncodableBridgeState : Encodable Bridge.BridgeState where
   encode := Bridge.BridgeState.encode
   decode := Bridge.BridgeState.decode
 
-/-- Encode an `ActorBudget` as `[lastSeenEpoch ++ budgetBalance]`. -/
-def ActorBudget.encode (b : ActorBudget) : Stream :=
-  Encodable.encode (T := Nat) b.lastSeenEpoch ++
-  Encodable.encode (T := Nat) b.budgetBalance
-
-/-- Decode an `ActorBudget` from `[lastSeenEpoch ++ budgetBalance]`. -/
-def ActorBudget.decode (s : Stream) : Except DecodeError (ActorBudget × Stream) :=
-  match Encodable.decode (T := Nat) s with
-  | .ok (lastSeenEpoch, s₁) =>
-    match Encodable.decode (T := Nat) s₁ with
-    | .ok (budgetBalance, s₂) =>
-      .ok ({ lastSeenEpoch, budgetBalance }, s₂)
-    | .error e => .error e
-  | .error e => .error e
-
-instance instEncodableActorBudget : Encodable ActorBudget where
-  encode := ActorBudget.encode
-  decode := ActorBudget.decode
-
-/-- Encode `BudgetPolicy` in a tag+payload form:
-    `0 ++ freeTier ++ actionCost ++ currentEpoch ++ epochLength` for
-    `bounded`. -/
-def BudgetPolicy.encode : BudgetPolicy → Stream
-  | .bounded freeTier actionCost currentEpoch epochLength =>
-      Encodable.encode (T := Nat) 0 ++
-      Encodable.encode (T := Nat) freeTier ++
-      Encodable.encode (T := Nat) actionCost ++
-      Encodable.encode (T := Nat) currentEpoch ++
-      Encodable.encode (T := Nat) epochLength
-
-/-- Decode `BudgetPolicy` from its canonical tag+payload encoding. -/
-def BudgetPolicy.decode (s : Stream) : Except DecodeError (BudgetPolicy × Stream) :=
-  match Encodable.decode (T := Nat) s with
-  | .ok (0, s₁) =>
-    match Encodable.decode (T := Nat) s₁ with
-    | .ok (freeTier, s₂) =>
-      match Encodable.decode (T := Nat) s₂ with
-      | .ok (actionCost, s₃) =>
-        if actionCost = 0 then
-          .error (.nonCanonical "budgetPolicy actionCost must be >= 1")
-        else
-          match Encodable.decode (T := Nat) s₃ with
-          | .ok (currentEpoch, s₄) =>
-            match Encodable.decode (T := Nat) s₄ with
-            | .ok (epochLength, s₅) =>
-              .ok (BudgetPolicy.mkBounded freeTier actionCost currentEpoch epochLength, s₅)
-            | .error e => .error e
-          | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (_, _) => .error (.nonCanonical "budgetPolicy tag must be 0")
-  | .error e => .error e
-
-instance instEncodableBudgetPolicy : Encodable BudgetPolicy where
-  encode := BudgetPolicy.encode
-  decode := BudgetPolicy.decode
-
-/-! ## `EpochBudgetState` encoding (H-1)
-
-`EpochBudgetState` is `TreeMap ActorId ActorBudget`, the per-actor
-gas-budget ledger the GP.3.2 admission gate meters spending against.
-It is live, mutable state — `Bridge/Admissible.lean` rewrites it on
-admitted actions — but it was absent from `commitExtendedState`, so the
-state root the sequencer publishes did not bind it.  Two executions
-agreeing on every committed sub-state while disagreeing on budget
-grants or consumption produced the same root, leaving a fault proof
-nothing to challenge.
-
-Encoded exactly like `NonceState`: a sorted-pair CBE map keyed by the
-actor id, with `ActorBudget`'s existing fixed-width instance as the
-value codec. -/
-
-/-- Encode an `EpochBudgetState` as a sorted-pair CBE map
-    (`ActorId → ActorBudget`). -/
-def EpochBudgetState.encode (ebs : EpochBudgetState) : Stream :=
-  encodeSortedPairs (ebs.toList.map (fun (a, b) => (a.toNat, b)))
-
-/-- Decode an `EpochBudgetState`: read the CBE map (with the
-    strictly-ascending-key canonicality check), then rebuild the
-    `TreeMap`.  Each key is a CBE `Nat` in `[0, 2^64)` by the codec
-    invariant and converts to `UInt64` exactly. -/
-def EpochBudgetState.decode (s : Stream) :
-    Except DecodeError (EpochBudgetState × Stream) :=
-  match decodeMap (K := Nat) (V := ActorBudget) s with
-  | .ok (pairs, rest) =>
-    .ok (TreeMap.ofList (pairs.map (fun (k, v) => (k.toUInt64, v))) compare, rest)
-  | .error e => .error e
-
-instance instEncodableEpochBudgetState : Encodable EpochBudgetState where
-  encode := EpochBudgetState.encode
-  decode := EpochBudgetState.decode
-
-/-! ## GP.3.1.d — `ActorBudget` and `BudgetPolicy` encoder injectivity
-
-The injectivity theorems for the new GP-introduced sub-state encodings,
-shipping the GP.3.1.d "extension to ExtendedState.encode_injective"
-deliverable per `docs/dev_history/unified_gas_pool_plan.md` §GP.3.1.
-Mirrors the per-segment round-trip + nat-injectivity pattern used by
-`depositRecord_roundtrip` / `pendingWithdrawal_roundtrip` (above) and
-`nat_encode_injective` (`Encoding/Encodable.lean`).
-
-Conditional on canonical-encoding bounds: every encoded `Nat` field
-must fit in the CBE 8-byte LE length (< 2^64).  `BudgetPolicy` adds an
-`actionCost ≥ 1` precondition that mirrors the smart constructor
-`BudgetPolicy.mkBounded`'s clamp; otherwise the decoder rejects the
-bytes and round-trip cannot hold.
-
-These per-field theorems ratify that the new fields participate in
-the existing encoder-injectivity ladder, even though
-`ExtendedState.encode` itself is too coarse to admit a unified
-structural-equality conclusion (the embedded `TreeMap`-backed
-sub-states require extensional `Equiv`-shaped conclusions). -/
-
-/-- Round-trip for `ActorBudget`: encode-then-decode is the identity
-    when both `Nat` fields fit the canonical 8-byte LE bound. -/
-theorem actorBudget_roundtrip
-    (b : ActorBudget) (rest : Stream)
-    (h_epoch : b.lastSeenEpoch < 256 ^ 8)
-    (h_bal : b.budgetBalance < 256 ^ 8) :
-    ActorBudget.decode (ActorBudget.encode b ++ rest) =
-    .ok (b, rest) := by
-  unfold ActorBudget.encode ActorBudget.decode
-  rw [show Encodable.encode (T := Nat) b.lastSeenEpoch ++
-            Encodable.encode (T := Nat) b.budgetBalance ++ rest =
-          Encodable.encode (T := Nat) b.lastSeenEpoch ++
-            (Encodable.encode (T := Nat) b.budgetBalance ++ rest)
-      from by simp [List.append_assoc]]
-  rw [nat_roundtrip b.lastSeenEpoch _ h_epoch]
-  dsimp only
-  rw [nat_roundtrip b.budgetBalance rest h_bal]
-
-/-- Encoder injectivity for `ActorBudget`: equal canonical encodings
-    imply equal structures, under canonical-encoding bounds on both
-    sides.  Direct round-trip composition with `Except.ok.inj`. -/
-theorem actorBudget_encode_injective
-    (b₁ b₂ : ActorBudget)
-    (h_e₁ : b₁.lastSeenEpoch < 256 ^ 8)
-    (h_b₁ : b₁.budgetBalance < 256 ^ 8)
-    (h_e₂ : b₂.lastSeenEpoch < 256 ^ 8)
-    (h_b₂ : b₂.budgetBalance < 256 ^ 8)
-    (h : ActorBudget.encode b₁ = ActorBudget.encode b₂) :
-    b₁ = b₂ := by
-  have r₁ := actorBudget_roundtrip b₁ [] h_e₁ h_b₁
-  have r₂ := actorBudget_roundtrip b₂ [] h_e₂ h_b₂
-  have h' : ActorBudget.encode b₁ ++ ([] : Stream)
-          = ActorBudget.encode b₂ ++ [] := by rw [h]
-  rw [h'] at r₁
-  have heq : (Except.ok (b₁, ([] : Stream))
-              : Except DecodeError (ActorBudget × Stream))
-           = Except.ok (b₂, []) := r₁.symm.trans r₂
-  have hpair := Except.ok.inj heq
-  exact (Prod.mk.injEq _ _ _ _).mp hpair |>.1
-
-/-- Round-trip for `BudgetPolicy`'s only constructor.  Discharges the
-    `actionCost = 0` decoder gate via the `1 ≤ actionCost`
-    precondition and reduces `mkBounded`'s `max actionCost 1` clamp
-    to a no-op. -/
-theorem budgetPolicy_bounded_roundtrip
-    (freeTier actionCost currentEpoch epochLength : Nat) (rest : Stream)
-    (h_ft : freeTier < 256 ^ 8)
-    (h_ac : actionCost < 256 ^ 8)
-    (h_ce : currentEpoch < 256 ^ 8)
-    (h_el : epochLength < 256 ^ 8)
-    (h_pos : 1 ≤ actionCost) :
-    BudgetPolicy.decode
-        (BudgetPolicy.encode (.bounded freeTier actionCost currentEpoch epochLength) ++ rest)
-      = .ok (.bounded freeTier actionCost currentEpoch epochLength, rest) := by
-  unfold BudgetPolicy.encode BudgetPolicy.decode
-  rw [show Encodable.encode (T := Nat) 0 ++
-            Encodable.encode (T := Nat) freeTier ++
-            Encodable.encode (T := Nat) actionCost ++
-            Encodable.encode (T := Nat) currentEpoch ++
-            Encodable.encode (T := Nat) epochLength ++ rest =
-          Encodable.encode (T := Nat) 0 ++
-            (Encodable.encode (T := Nat) freeTier ++
-              (Encodable.encode (T := Nat) actionCost ++
-                (Encodable.encode (T := Nat) currentEpoch ++
-                  (Encodable.encode (T := Nat) epochLength ++ rest))))
-      from by simp [List.append_assoc]]
-  rw [nat_roundtrip 0 _ (by decide)]
-  dsimp only
-  rw [nat_roundtrip freeTier _ h_ft]
-  dsimp only
-  rw [nat_roundtrip actionCost _ h_ac]
-  dsimp only
-  have h_ne : actionCost ≠ 0 := by omega
-  rw [if_neg h_ne]
-  rw [nat_roundtrip currentEpoch _ h_ce]
-  dsimp only
-  rw [nat_roundtrip epochLength rest h_el]
-  unfold BudgetPolicy.mkBounded
-  rw [Nat.max_eq_left h_pos]
-
-/-- Encoder injectivity for `BudgetPolicy`.  Two encodings agree iff
-    the underlying structures agree, conditional on the canonical-
-    encoding bounds (`< 2^64` on each `Nat` field) plus the
-    `actionCost ≥ 1` smart-constructor invariant on both sides. -/
-theorem budgetPolicy_encode_injective
-    (p₁ p₂ : BudgetPolicy)
-    (h_b₁ : ∀ ft ac ce el, p₁ = .bounded ft ac ce el →
-              ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac)
-    (h_b₂ : ∀ ft ac ce el, p₂ = .bounded ft ac ce el →
-              ft < 256 ^ 8 ∧ ac < 256 ^ 8 ∧ ce < 256 ^ 8 ∧ el < 256 ^ 8 ∧ 1 ≤ ac)
-    (h : BudgetPolicy.encode p₁ = BudgetPolicy.encode p₂) :
-    p₁ = p₂ := by
-  cases p₁ with
-  | bounded ft₁ ac₁ ce₁ el₁ =>
-    cases p₂ with
-    | bounded ft₂ ac₂ ce₂ el₂ =>
-      obtain ⟨hft₁, hac₁, hce₁, hel₁, hpos₁⟩ := h_b₁ ft₁ ac₁ ce₁ el₁ rfl
-      obtain ⟨hft₂, hac₂, hce₂, hel₂, hpos₂⟩ := h_b₂ ft₂ ac₂ ce₂ el₂ rfl
-      have r₁ := budgetPolicy_bounded_roundtrip ft₁ ac₁ ce₁ el₁ [] hft₁ hac₁ hce₁ hel₁ hpos₁
-      have r₂ := budgetPolicy_bounded_roundtrip ft₂ ac₂ ce₂ el₂ [] hft₂ hac₂ hce₂ hel₂ hpos₂
-      have h' : BudgetPolicy.encode (.bounded ft₁ ac₁ ce₁ el₁) ++ ([] : Stream)
-              = BudgetPolicy.encode (.bounded ft₂ ac₂ ce₂ el₂) ++ [] := by rw [h]
-      rw [h'] at r₁
-      have heq : (Except.ok (BudgetPolicy.bounded ft₁ ac₁ ce₁ el₁, ([] : Stream))
-                  : Except DecodeError (BudgetPolicy × Stream))
-               = Except.ok (BudgetPolicy.bounded ft₂ ac₂ ce₂ el₂, []) :=
-        r₁.symm.trans r₂
-      have hpair := Except.ok.inj heq
-      exact (Prod.mk.injEq _ _ _ _).mp hpair |>.1
-
-/-- Encode an `ExtendedState` as
-    `[base ++ nonces ++ registry ++ bridge ++ localPolicies ++
-      epochBudgets ++ budgetPolicy]`.
-    GP.3.1 appends `epochBudgets` and `budgetPolicy` segments. -/
+/-- Encode an `ExtendedState`: its seven fields in declaration order. -/
 def ExtendedState.encode (es : ExtendedState) : Stream :=
   State.encode es.base ++
   NonceState.encode es.nonces ++
   KeyRegistry.encodeMap es.registry ++
   Bridge.BridgeState.encode es.bridge ++
   LocalPolicies.encodeMap es.localPolicies ++
-  encodeSortedPairs (K := Nat) (V := ActorBudget)
-    (es.epochBudgets.toList.map (fun (a, b) => (a.toNat, b))) ++
-  BudgetPolicy.encode es.budgetPolicy
+  encodeSortedPairs (K := Nat) (V := Nat)
+    (es.budgets.toList.map (fun (a, units) => (a.toNat, units))) ++
+  Encodable.encode (T := Nat) es.actionCost
 
 /-- Decode a `NonceState`.  Each key is a CBE-decoded `Nat` in
     `[0, 2^64)` and converts to `UInt64` exactly. -/
@@ -1120,9 +872,8 @@ def KeyRegistry.decodeMap (s : Stream) : Except DecodeError (KeyRegistry × Stre
     .ok (TreeMap.ofList pairs' compare, rest)
   | .error e => .error e
 
-/-- Decode an `ExtendedState`.  Strict 7-segment decoder:
-    pre-GP snapshots (without epoch budgets / budget policy) decode-fail,
-    requiring operator re-snapshot under a GP.3-capable build. -/
+/-- Decode an `ExtendedState`; every one of its seven fields is
+    required. -/
 def ExtendedState.decode (s : Stream) : Except DecodeError (ExtendedState × Stream) :=
   match State.decode s with
   | .ok (base, s₁) =>
@@ -1134,13 +885,13 @@ def ExtendedState.decode (s : Stream) : Except DecodeError (ExtendedState × Str
         | .ok (bridge, s₄) =>
           match LocalPolicies.decodeMap s₄ with
           | .ok (localPolicies, s₅) =>
-            match Encoding.decodeMap (K := Nat) (V := ActorBudget) s₅ with
+            match Encoding.decodeMap (K := Nat) (V := Nat) s₅ with
             | .ok (budgetPairs, s₆) =>
-              let epochBudgets : EpochBudgetState :=
+              let budgets : BudgetState :=
                 TreeMap.ofList (budgetPairs.map (fun (k, v) => (k.toUInt64, v))) compare
-              match BudgetPolicy.decode s₆ with
-              | .ok (budgetPolicy, s₇) =>
-                .ok ({ base, nonces, registry, bridge, localPolicies, epochBudgets, budgetPolicy }, s₇)
+              match Encodable.decode (T := Nat) s₆ with
+              | .ok (actionCost, s₇) =>
+                .ok ({ base, nonces, registry, bridge, localPolicies, budgets, actionCost }, s₇)
               | .error e => .error e
             | .error e => .error e
           | .error e => .error e
@@ -1186,59 +937,18 @@ theorem balanceMap_encode_deterministic_of_equiv
 
 /-! ## BridgeState encoding determinism (§7.1.4) -/
 
-/-- Round-trip for `DepositRecord`: under canonical-encoding bounds on
-    the resource and the three `Nat` quantity fields, encode-then-decode
-    is the identity.  GP.4.1 widened this from the pre-widening
-    two-segment form to cover the `(userAmount, poolAmount, budgetGrant)`
-    triple. -/
+/-- Round-trip for `DepositRecord`, under the canonical-encoding bounds. -/
 theorem depositRecord_roundtrip
     (rec : Bridge.DepositRecord) (rest : Stream)
-    (h : rec.resource.toNat < 256 ^ 8 ∧ rec.userAmount < 256 ^ 32 ∧
-         rec.poolAmount < 256 ^ 32 ∧ rec.budgetGrant < 256 ^ 8) :
+    (h : rec.resource.toNat < 256 ^ 8 ∧ rec.amount < 256 ^ 32) :
     Bridge.DepositRecord.decode (Bridge.DepositRecord.encode rec ++ rest) =
     .ok (rec, rest) := by
   unfold Bridge.DepositRecord.encode Bridge.DepositRecord.decode
-  obtain ⟨h_res, h_user, h_pool, h_budget⟩ := h
-  -- Re-associate the four-segment concatenation so each segment is
-  -- consumed left-to-right by its own decoder.
-  rw [show
-    Encodable.encode (T := Nat) rec.resource.toNat ++
-      encodeAmount rec.userAmount ++
-      encodeAmount rec.poolAmount ++
-      Encodable.encode (T := Nat) rec.budgetGrant ++ rest =
-    Encodable.encode (T := Nat) rec.resource.toNat ++
-      (encodeAmount rec.userAmount ++
-        (encodeAmount rec.poolAmount ++
-          (Encodable.encode (T := Nat) rec.budgetGrant ++ rest)))
-    from by simp [List.append_assoc]]
-  -- Segment 1: resource (Nat, guarded by the < 2^64 check).
-  rw [nat_roundtrip rec.resource.toNat _ h_res]
+  rw [List.append_assoc, nat_roundtrip rec.resource.toNat _ h.1]
   dsimp only
-  have hp : rec.resource.toNat < 18446744073709551616 := by
-    have h_eq : (256 : Nat) ^ 8 = 18446744073709551616 := by decide
-    omega
-  rw [dif_pos hp]
-  -- Segment 2: userAmount (Nat).
-  rw [amount_roundtrip rec.userAmount _ h_user]
-  dsimp only
-  -- Segment 3: poolAmount (Nat).
-  rw [amount_roundtrip rec.poolAmount _ h_pool]
-  dsimp only
-  -- Segment 4: budgetGrant (Nat).
-  rw [nat_roundtrip rec.budgetGrant rest h_budget]
-  show Except.ok ({ resource := rec.resource.toNat.toUInt64,
-                    userAmount := rec.userAmount,
-                    poolAmount := rec.poolAmount,
-                    budgetGrant := rec.budgetGrant }, rest)
-       = .ok (rec, rest)
-  congr 1
-  congr 1
-  cases rec with
-  | mk resource userAmount poolAmount budgetGrant =>
-    show Bridge.DepositRecord.mk resource.toNat.toUInt64 userAmount poolAmount budgetGrant
-       = ⟨resource, userAmount, poolAmount, budgetGrant⟩
-    have : resource.toNat.toUInt64 = resource := UInt64.ofNat_toNat
-    rw [this]
+  rw [if_pos (show rec.resource.toNat < 18446744073709551616 from h.1),
+    amount_roundtrip rec.amount rest h.2]
+  simp
 
 /-- Round-trip for `PendingWithdrawal`: under canonical-encoding bounds on
     the resource, amount, and l2LogIndex `Nat` fields, encode-then-decode

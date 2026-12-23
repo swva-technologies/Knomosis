@@ -37,10 +37,6 @@
 //!     side appends classifies as [`EventClass::Unknown`] and is
 //!     STILL streamed verbatim — the additive-extension policy is
 //!     mechanised, not merely documented.
-//!   * **Downstream reuse.**  The per-actor budget view
-//!     (`knomosis-indexer`, WU GP.6.4) dispatches on the
-//!     gas-pool-family tags this registry names
-//!     ([`EventType::is_gas_pool_family`]).
 //!
 //! ## Wire format (leading tag only)
 //!
@@ -60,16 +56,6 @@
 //! head is the stable convention shared with
 //! `knomosis-indexer::decoder` (`HEAD_LEN`) and
 //! `knomosis-l1-ingest::encoding`.
-//!
-//! ## Workstream-GP additions (the focus of WU GP.6.3)
-//!
-//! Tags 16/17/18 are the unified-gas-pool §15E v1.0 events
-//! (`depositWithFeeCredited`, `actionBudgetTopUp`, `gasPoolClaim`);
-//! tag 19 (`delegatedActionBudgetTopUp`) was appended later by
-//! GP.3.4.  All four fit in the existing 9-byte tag head, so they
-//! stream additively with no protocol-version bump (the wire format
-//! is unchanged; only the *set of values* the leading head may
-//! carry grows).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -97,9 +83,10 @@ pub const EVENT_TAG_HEAD_LEN: usize = 9;
 pub const KNOWN_EVENT_TAG_COUNT: u64 = 25;
 
 /// Tags whose constructor was deleted: the dispute and fault-proof
-/// game events (5, 6, 7, 13, 14, 15) and the L1-AMM mirror's event
-/// (21).  No constructor may ever be seated on one again.
-pub const RETIRED_EVENT_TAGS: [u64; 7] = [5, 6, 7, 13, 14, 15, 21];
+/// game events (5, 6, 7, 13, 14, 15), the delegated budget top-up now covered by
+/// tag 17 (19), and the L1-AMM mirror's event (21).  No
+/// constructor may ever be seated on one again.
+pub const RETIRED_EVENT_TAGS: [u64; 8] = [5, 6, 7, 13, 14, 15, 19, 21];
 
 /// A canonical `Events.Event` constructor, identified by its frozen
 /// wire tag.
@@ -136,25 +123,17 @@ pub enum EventType {
     LocalPolicyDeclared,
     /// An actor revoked their local policy.  Tag 12.
     LocalPolicyRevoked,
-    /// A bridge `depositWithFee` was credited on L2 with its
-    /// budget-grant breakdown (Workstream GP §15E v1.0).  Tag 16.
+    /// An ETH deposit was credited together with the action budget its
+    /// fee bought.  Tag 16.
     DepositWithFeeCredited,
-    /// An L2 actor topped up their own action budget (Workstream
-    /// GP §15E v1.0).  Tag 17.
+    /// An actor's action budget was topped up, by itself or by someone
+    /// it allowed.  Tag 17.
     ActionBudgetTopUp,
     /// The gas pool was drained to a sequencer actor (Workstream GP
     /// §15E v1.0).  Tag 18.
     GasPoolClaim,
-    /// A delegate topped up *another* actor's action budget
-    /// (Workstream GP / GP.3.4 `topUpActionBudgetFor`).  Tag 19.
-    DelegatedActionBudgetTopUp,
-    /// An actor's per-epoch action budget was consumed
-    /// (Workstream GP / GP.6.4).  Emitted by the Lean kernel's
-    /// `extractEvents` on every admitted action whose signer is
-    /// NOT exempt from consumption (i.e., signer ≠ bridgeActor)
-    /// and whose `BudgetPolicy.bounded.actionCost > 0`.
-    /// Indexers consume this event to compute current-epoch
-    /// budget remaining.  Tag 20.
+    /// An actor's action budget was charged for an action it signed.
+    /// Tag 20.
     BudgetConsumed,
     /// The disabled AMM's frozen L2 reserve balance was swept into
     /// the gas-pool actor (the GP.11.10 post-disable reclamation —
@@ -176,7 +155,7 @@ pub enum EventType {
 /// the tags of `0..KNOWN_EVENT_TAG_COUNT` outside
 /// [`RETIRED_EVENT_TAGS`].  Used by exhaustive coverage tests and by
 /// tooling that needs to walk the registry.
-pub const ALL_EVENT_TYPES: [EventType; 18] = [
+pub const ALL_EVENT_TYPES: [EventType; 17] = [
     EventType::BalanceChanged,
     EventType::NonceAdvanced,
     EventType::IdentityRegistered,
@@ -190,7 +169,6 @@ pub const ALL_EVENT_TYPES: [EventType; 18] = [
     EventType::DepositWithFeeCredited,
     EventType::ActionBudgetTopUp,
     EventType::GasPoolClaim,
-    EventType::DelegatedActionBudgetTopUp,
     EventType::BudgetConsumed,
     EventType::AmmReservesReclaimed,
     EventType::ReserveSwapExecuted,
@@ -216,7 +194,6 @@ impl EventType {
             Self::DepositWithFeeCredited => 16,
             Self::ActionBudgetTopUp => 17,
             Self::GasPoolClaim => 18,
-            Self::DelegatedActionBudgetTopUp => 19,
             Self::BudgetConsumed => 20,
             Self::AmmReservesReclaimed => 22,
             Self::ReserveSwapExecuted => 23,
@@ -244,7 +221,6 @@ impl EventType {
             Self::DepositWithFeeCredited => "depositWithFeeCredited",
             Self::ActionBudgetTopUp => "actionBudgetTopUp",
             Self::GasPoolClaim => "gasPoolClaim",
-            Self::DelegatedActionBudgetTopUp => "delegatedActionBudgetTopUp",
             Self::BudgetConsumed => "budgetConsumed",
             Self::AmmReservesReclaimed => "ammReservesReclaimed",
             Self::ReserveSwapExecuted => "reserveSwapExecuted",
@@ -272,24 +248,6 @@ impl EventType {
             i += 1;
         }
         None
-    }
-
-    /// True iff this event type is one of the Workstream-GP
-    /// unified-gas-pool events (`depositWithFeeCredited`,
-    /// `actionBudgetTopUp`, `gasPoolClaim`, or
-    /// `delegatedActionBudgetTopUp`; tags 16..=19).  The
-    /// per-actor budget view (WU GP.6.4) dispatches on this
-    /// family.
-    #[must_use]
-    pub const fn is_gas_pool_family(self) -> bool {
-        matches!(
-            self,
-            Self::DepositWithFeeCredited
-                | Self::ActionBudgetTopUp
-                | Self::GasPoolClaim
-                | Self::DelegatedActionBudgetTopUp
-                | Self::BudgetConsumed
-        )
     }
 }
 
@@ -405,16 +363,6 @@ impl EventClass {
         match self {
             Self::Known(event_type) => Some(event_type),
             Self::Unknown { .. } | Self::Unparseable(_) => None,
-        }
-    }
-
-    /// True iff this is a recognised Workstream-GP gas-pool-family
-    /// event (see [`EventType::is_gas_pool_family`]).
-    #[must_use]
-    pub const fn is_gas_pool_family(self) -> bool {
-        match self {
-            Self::Known(event_type) => event_type.is_gas_pool_family(),
-            Self::Unknown { .. } | Self::Unparseable(_) => false,
         }
     }
 }
@@ -609,35 +557,8 @@ mod tests {
         }
     }
 
-    /// The Workstream-GP §15E v1.0 events sit at the documented tags
-    /// 16/17/18, with the GP.3.4 delegated top-up at 19.
-    #[test]
-    fn gas_pool_family_tags_are_frozen() {
-        assert_eq!(EventType::DepositWithFeeCredited.tag(), 16);
-        assert_eq!(EventType::ActionBudgetTopUp.tag(), 17);
-        assert_eq!(EventType::GasPoolClaim.tag(), 18);
-        assert_eq!(EventType::DelegatedActionBudgetTopUp.tag(), 19);
-    }
-
-    /// `is_gas_pool_family` is true for exactly tags 16..=20.
-    /// GP.6.4 widened from 16..=19 to 16..=20 by adding
-    /// `BudgetConsumed`.
-    #[test]
-    fn gas_pool_family_classification() {
-        for ty in ALL_EVENT_TYPES {
-            let expected = (16..=20).contains(&ty.tag());
-            assert_eq!(
-                ty.is_gas_pool_family(),
-                expected,
-                "gas-pool-family mismatch for {} (tag {})",
-                ty.name(),
-                ty.tag()
-            );
-        }
-    }
-
     /// `name()` matches the canonical Lean constructor names for the
-    /// GP-family events (the focus of WU GP.6.3) plus a few anchors.
+    /// gas-pool events plus a few anchors.
     #[test]
     fn names_match_lean_constructors() {
         assert_eq!(EventType::BalanceChanged.name(), "balanceChanged");
@@ -648,10 +569,6 @@ mod tests {
         );
         assert_eq!(EventType::ActionBudgetTopUp.name(), "actionBudgetTopUp");
         assert_eq!(EventType::GasPoolClaim.name(), "gasPoolClaim");
-        assert_eq!(
-            EventType::DelegatedActionBudgetTopUp.name(),
-            "delegatedActionBudgetTopUp"
-        );
     }
 
     /// All tags and all names are distinct (catches a copy-paste
@@ -753,11 +670,9 @@ mod tests {
             EventType::DepositWithFeeCredited,
             EventType::ActionBudgetTopUp,
             EventType::GasPoolClaim,
-            EventType::DelegatedActionBudgetTopUp,
         ] {
             let class = EventClass::classify(&head(ty.tag()));
             assert_eq!(class, EventClass::Known(ty));
-            assert!(class.is_gas_pool_family());
             assert_eq!(class.event_type(), Some(ty));
         }
     }
@@ -785,8 +700,6 @@ mod tests {
         // neither yields an `event_type` — so a consumer that only
         // dispatches on `Known` cannot accidentally act on a future
         // or malformed tag.
-        assert!(!EventClass::classify(&head(50)).is_gas_pool_family());
-        assert!(!EventClass::classify(&[]).is_gas_pool_family());
         assert_eq!(EventClass::classify(&head(50)).event_type(), None);
         assert_eq!(EventClass::classify(&[]).event_type(), None);
         assert_eq!(EventClass::classify(&bad).event_type(), None);

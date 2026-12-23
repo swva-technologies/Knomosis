@@ -89,8 +89,7 @@ use crate::state::{
 };
 use crate::submitter::{SignedActionForSubmit, SubmitError, Submitter, Verdict};
 use crate::translation::{
-    commit_assignment, preview_ingest, preview_ingest_materialising, MaterialiseError, Translated,
-    UnsignedAction,
+    commit_assignment, preview_ingest, preview_ingest_materialising, Translated, UnsignedAction,
 };
 
 /// Errors surfaced by the watcher.
@@ -119,12 +118,6 @@ pub enum WatcherError {
     /// Submitter error.
     #[error(transparent)]
     Submit(#[from] SubmitError),
-    /// Deposit-materialisation refusal (Workstream SB.9) — an event
-    /// amount field does not fit the runtime representation.
-    /// Fail-closed: the watcher halts for operator intervention
-    /// rather than truncating value bits.
-    #[error(transparent)]
-    Materialise(#[from] MaterialiseError),
     /// Configuration error — surfaced from `Self::new`.
     #[error("configuration error: {0}")]
     Config(String),
@@ -551,7 +544,7 @@ impl<S: L1Source, B: Submitter> WatcherLoop<S, B> {
         // bridge-signed deposit actions (SB.9); off (the default),
         // they stay `NoAction` per the Lean-mirror contract.
         let translated = if self.config.materialise_deposits {
-            preview_ingest_materialising(&self.address_book, &event, self.next_nonce)?
+            preview_ingest_materialising(&self.address_book, &event, self.next_nonce)
         } else {
             preview_ingest(&self.address_book, &event, self.next_nonce)
         };
@@ -1628,11 +1621,10 @@ mod tests {
         assert_eq!(recipient_of(0), recipient_of(1));
     }
 
-    /// OVERFLOW: a deposit whose amount exceeds `u128` halts the
-    /// watcher with the typed `Materialise` error — the value is
-    /// never truncated into a smaller credit.
+    /// A deposit whose amount exceeds `u128` is materialised and
+    /// submitted, never truncated.
     #[test]
-    fn deposit_amount_overflow_halts_watcher() {
+    fn deposit_amount_above_u128_is_submitted() {
         let temp = tempfile::tempdir().unwrap();
         let state_path = temp.path().join("state.jsonl");
         let mut source = InMemoryL1Source::new();
@@ -1661,17 +1653,7 @@ mod tests {
         config.materialise_deposits = true;
         let mut watcher =
             WatcherLoop::new(config, source, submitter, test_key(), &state_path).unwrap();
-        // The iteration used to HALT here, on
-        // `MaterialiseError::AmountOverflow`, because the amount sat
-        // above the retired `u128` ceiling.  It is representable now,
-        // so the watcher does its job instead of stopping: the
-        // deposit is materialised and submitted.
-        watcher
-            .run_iteration()
-            .expect("an amount past the retired ceiling no longer halts the watcher");
-        assert!(
-            !watcher.submitter.is_empty(),
-            "the deposit must be submitted rather than refused"
-        );
+        watcher.run_iteration().unwrap();
+        assert!(!watcher.submitter.is_empty(), "the deposit is submitted");
     }
 }
