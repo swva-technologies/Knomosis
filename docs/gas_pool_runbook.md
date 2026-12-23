@@ -600,6 +600,19 @@ operational choice: larger batches amortise further but delay
 finalisation (the whole batch shares one dispute window) and
 concentrate more actions under one bond.
 
+**Once actions are posted in blobs** (plan units DA.1a to DG.2, not built
+yet), a turn of 6 minutes has one posting and a claim covers 60 turns.
+Estimated L1 gas per action, blob gas at its lowest price
+(`docs/planning/blob_da_design.md` §7.2; DG.7 replaces the estimates):
+
+| Actions in the turn | Gas per action now | After the Glamsterdam fork |
+|---:|---:|---:|
+| 1 | 46,309 | 53,509 |
+| 4 (about 1,000 a day) | 11,577 | 13,377 |
+| 36 | 1,286 | 1,486 |
+| 360 | 129 | 149 |
+| 3,272 (a full turn) | 22 | 24 |
+
 **The dispute path is priced separately and paid only when a batch is
 disputed.**  The measured `terminateOnSingleStep_withInclusion` row —
 467 416 gas ≈ $42.1 — is the terminal transaction of a batch
