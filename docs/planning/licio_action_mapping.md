@@ -13,32 +13,26 @@ This page names, for each of Licio's six wallet-signed action types,
 the Knomosis action that expresses it.  The decision of 2026-12-14
 puts Licio governance on-ledger (plan §9.6), so where no existing law
 fits, the action is a governance law of workstream GL, and GL.0's
-design note starts from this page.  The same page is committed in
-Licio as `docs/knomosis/action-mapping.md`.
+design note starts from this page.  Licio links to it.
 
 ## What the wallet signs
 
-Today Licio's wallet signs one of six EIP-712 structs
-(`packages/shared/src/knomosis/typed-data.ts`: `ProposalSignature`,
-`TreasuryDeposit`, `GrantPayout`, `CharterUpdate`,
-`BountyContribution`, `StewardRotation`) and posts the signed message
-to the gateway.  The gateway accepts only a CBE `SignedAction`
-(`docs/api/gateway.openapi.yaml`, `ActionSubmission`), and the kernel
-verifies a signature over that action's own EIP-712 type
-(`LegalKernel/Authority/TypedAction.lean`, `docs/abi.md` §7).  So after LI.1 the object a wallet signs is the
-Knomosis action itself, and Licio's six structs become what they
-should be: the human-readable preview of that action, with Licio's
-context (room, proposal, grant) beside it.  LI.1 builds the CBE
-encoder and the `SignedAction`; this page says which action each one
-builds.
+The wallet signs the Knomosis action itself, over that action's own EIP-712
+type (`LegalKernel/Authority/TypedAction.lean`, `docs/abi.md` §7), and Licio
+submits it as a CBE `SignedAction` (`docs/api/gateway.openapi.yaml`,
+`ActionSubmission`).  Licio's own message for each action holds the context the
+ledger does not know (room, proposal, grant); one function there turns it into
+the ledger action, in the browser to build the prompt and on the server to
+rebuild it before the signature is checked.  Deposits, bounty contributions and
+payouts work this way since LI.2; the other three follow in GL.7.
 
 ## Identifiers
 
 | Licio value | Ledger value | Who keeps the mapping |
 |---|---|---|
-| Wallet address (`actor` in the binding) | `ActorId`, bound to the wallet's key by `registerIdentity` | the ledger (identity registry); Licio stores the actor id per wallet |
+| Wallet address (`actor` in the binding) | `ActorId`, bound to the wallet's key by `registerIdentity` | the ledger (identity registry); the gateway's `/v1/addresses/{address}` answers it |
 | User id (`incomingUserId`, `outgoingUserId`) | the `ActorId` of the user's registered wallet | Licio.  Identity stays in Licio (plan §9.6): the ledger never sees a user id or any personal data |
-| Room id | a room id in the governance state (GL.1a), below `2^63`, whose record holds the registrar, steward, charter hash and voting rules | the ledger, once GL.1a lands |
+| Room id | a room id in the governance state (GL.1a), below `2^63`, whose record holds the registrar, steward, charter hash and voting rules | the ledger; Licio stores the ledger's number per treasury |
 | Room treasury (`treasuryId`) | account `2^63 + room`, which no law can write a key for (GL.3) | the ledger |
 | Asset code (`ETH`, `BOLD`, an ERC-20) | `ResourceId`: 0 = ETH, 1 = BOLD, ERC-20s by the bridge's `erc20ResourceIds` | the deployment manifest; Licio's pin |
 | Proposal id, grant id | a proposal id in the governance state; a grant IS a passed payout proposal | the ledger |
@@ -70,10 +64,7 @@ balance (GL.2b: `treasury_outflow_requires_enactment`).
 roles written by the room's registrar; bounties held by the room
 treasury; no expiry field of their own; no separate approval law.
 
-## Order of work
+## What is left
 
-LI.0 (this page) → GL.0 (design note and statement packet SP2g, both
-written) →
-GL.1a to GL.1c (state and laws) → LI.1 (Licio builds these actions).
-Until GL.1b lands, only `treasury_deposit` and `bounty_contribution`
-have a ledger action, both `transfer`.
+GL.7: `proposal_sign`, `charter_update` and `steward_rotation` are still
+Licio's own signatures, which Licio verifies and never submits.
