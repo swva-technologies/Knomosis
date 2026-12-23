@@ -115,13 +115,13 @@ def render (es : Array Entry) : String :=
     [beginMarker, "",
      "| Tier | Property | Headline theorem | File |",
      "|------|----------|------------------|------|"] ++ heldRows ++
-    ["",
+    (if owedRows.isEmpty then [] else ["",
      "Stated but not yet witnessed — each owes a non-vacuity witness to",
      "the named unit of `docs/planning/remediation_plan.md`, and is",
      "carried as debt in `docs/audits/register.yaml` until it has one:",
      "",
      "| Tier | Property | Headline theorem | File | Witness owed by |",
-     "|------|----------|------------------|------|-----------------|"] ++ owedRows ++
+     "|------|----------|------------------|------|-----------------|"] ++ owedRows) ++
     ["", endMarker]
   "\n".intercalate lines
 

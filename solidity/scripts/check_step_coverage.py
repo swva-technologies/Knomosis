@@ -41,7 +41,6 @@ UNREACHED = {
     (STEP, "function assertConsistent"): DEPLOY,
     (STEP, "function widestFrontier"): DEPLOY,
     (STEP, "return type(uint256).max;"): SILENT,
-    (STEP, "bool dup = false;"): SILENT,
     (STEP, "if (i == type(uint256).max) revert FrontierMissingCell(i);"): FRONTIER,
     (STEP, "revert WriteSetMismatch(i);"): FRONTIER,
     (WALK, "if (opened.length == 0) revert MultiProofEmpty();"):

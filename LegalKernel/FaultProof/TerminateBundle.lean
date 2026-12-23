@@ -144,9 +144,10 @@ structure TerminateBundle where
   /-- The step's FRONTIER: every cell the step opens, with its proven
       PRE-state value, in path order.
 
-      The action-cost cell is in it on every step, because every step
-      reads the charge.  A cell the step writes
-      twice (a self-transfer, which anyone can submit) appears ONCE:
+      The cells a step only reads are in it too: the action cost, and
+      the cells that decide whether the action is admissible.  A cell
+      named twice (a self-transfer, which anyone can submit) appears
+      ONCE:
       every opening is against the same root, so the second one carried
       no information the first did not.
 
@@ -255,7 +256,7 @@ theorem buildTerminateBundle_wire
     (stepMultiBundle es entry.signedAction).proof := rfl
 
 /-- **The bundle's cells are exactly the step's frontier** — the cells
-    the action writes plus the action cost, deduplicated and in path
+    the action writes and those it reads, deduplicated and in path
     order.
 
     The L1 re-derives that list and compares, so an observer that

@@ -64,6 +64,8 @@
 #                                  trait with mock impl + ABI calldata
 #                                  encoder for the four observer-
 #                                  callable contract methods).
+#   * `knomosis-blob`               — action data in EIP-4844 blobs: slots,
+#                                  commitments, cell and element proofs.
 
 [workspace]
 resolver = "2"
@@ -82,6 +84,7 @@ members = [
     "knomosis-bench",
     "knomosis-gateway",
     "knomosis-gateway-bench",
+    "knomosis-blob",
 ]
 # The `fuzz/` cargo-fuzz crate is a SEPARATE workspace (it carries its
 # own `[workspace]` table) and is excluded here so the stable-toolchain
@@ -105,7 +108,7 @@ exclude = [
 # version here propagates to every member crate via
 # `version.workspace = true`.
 [workspace.package]
-version = "0.14.19"
+version = "0.14.20"
 edition = "2021"
 # `rust-version` documents the workspace's minimum-supported-Rust-
 # version (MSRV).  `rust-toolchain.toml` pins the build channel; this
@@ -174,6 +177,17 @@ crypto-bigint = { version = "0.7", default-features = false }
 hex = { version = "0.4", default-features = false, features = ["alloc"] }
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 cc = "1.0"
+
+# Blob data (`docs/planning/blob_da_design.md` §9).
+#
+#   * `c-kzg` is the reference KZG library.  `ethereum_kzg_settings` embeds
+#     Ethereum's trusted setup, which `Cargo.lock` pins with the crate.
+#   * `blst` is what `c-kzg` links; named for its safe point decompression.
+#   * `rust_eth_kzg` is dev-only: a second prover and verifier.
+c-kzg = { version = "2.1.8", default-features = false, features = ["std", "ethereum_kzg_settings", "portable"] }
+blst = { version = "0.3.16", default-features = false, features = ["portable"] }
+rust_eth_kzg = { version = "0.10", default-features = false }
+sha2 = { version = "0.11", default-features = false }
 
 # RH-B (L1 ingestor) dependencies.  Pinned to minor versions per the
 # plan §7 risk register.

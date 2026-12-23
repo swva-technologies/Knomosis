@@ -39,9 +39,9 @@ needs.  That column and its driver are gone, along with the recipe.
 `KnomosisStepVMRoot.executeStepToRootMulti`, which returns a post-state
 ROOT computed by folding the step's DERIVED cell writes into
 `g.low.commit`.  It derives both halves rather than accepting them —
-the cell list from `StepWrites.deriveWriteSet`, whose frontier is
-checked against the submitted one as a SET so a responder cannot omit
-a write, and each cell's value from `StepWrites` / `StepPlan`, which
+the cell list from `StepWrites.deriveWriteSet` and `deriveReadSet`,
+which is checked against the submitted one as a SET so a responder cannot omit
+a cell, and each cell's value from `StepWrites` / `StepPlan`, which
 are `stepFunction` (the epoch advance, then `productionApplyBudget`)
 re-expressed cell-locally.  Every
 derivation EVALUATES its law's precondition and returns the pre-values
@@ -50,7 +50,7 @@ revert — a revert would not be a verdict, since the terminal step is
 callable only by whoever's turn it is.
 
 **What a responding party submits** is a deduplicating pre-root
-multiproof: the step's frontier (every cell it touches, with that
+multiproof: the step's frontier (every cell it writes or reads, with that
 cell's proven pre-value) plus ONE proof for all of them.  Four operator-
 visible consequences.  The bundle's ORDER does not matter — the
 verifier sorts, so a terminate cannot fail on a formatting question.
@@ -58,8 +58,9 @@ A cell the step writes twice (a self-transfer) is opened once, so the
 responsible party is not charged for a redundant walk.  The proof's
 shape is fixed by the cell set, so a truncated proof reverts with a
 named error rather than being padded out and walked to a wrong root.
-And the action-cost cell is in every frontier, because every step reads
-it to price its signer's charge.  `knomosis
+And the frontier holds cells the step only reads: the action cost, which
+prices the charge, and the signer's key and policy and the other cells
+that decide whether the action is admissible.  `knomosis
 export-terminate-bundle` emits exactly this shape (`opened_cells`,
 `proof`) and the observer forwards it.
 

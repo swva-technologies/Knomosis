@@ -1066,9 +1066,9 @@ contract BenchmarkGasV1_3DisasterRecoveryTest is BenchmarkGasV1_3Base {
 ///         one any change to the state tree must be measured against.
 ///
 ///         Two probes rather than one, because the cost is not a single
-///         number: `transfer` opens five DISTINCT cells, while
+///         number: `transfer` opens seven DISTINCT cells, while
 ///         `selfTransfer` names the same balance cell twice and the
-///         frontier dedups it to four — the shape the multiproof helps
+///         frontier dedups it to six — the shape the multiproof helps
 ///         most and the retired chained fold helped not at all.
 ///         Measuring only the first would report an average that
 ///         neither case has.
@@ -1086,10 +1086,10 @@ contract BenchmarkGasV1_3StepVMRootTest is BenchmarkGasV1_3Base, StepVMRootProbe
 
     /// @dev The corpus, read once.
     string internal raw;
-    /// @dev The five-distinct-cell probe (`transfer`).
+    /// @dev The seven-distinct-cell probe (`transfer`).
     string internal multiDistinctBase;
     /// @dev The duplicate-cell probe (`transfer` with sender ==
-    ///      receiver), whose frontier dedups to four cells.
+    ///      receiver), whose frontier dedups to six cells.
     string internal multiDuplicateBase;
 
     function setUp() public {
@@ -1141,9 +1141,9 @@ contract BenchmarkGasV1_3StepVMRootTest is BenchmarkGasV1_3Base, StepVMRootProbe
             loadOpenedCells(raw, multiDuplicateBase);
 
         // The write set is four cells in both probes; the frontier adds
-        // the policy cell and removes the alias.
-        assertEq(distinct.length, 5, "transfer's frontier is five cells");
-        assertEq(duplicate.length, 4, "selfTransfer's frontier dedups to four");
+        // the three cells every step reads and removes the alias.
+        assertEq(distinct.length, 7, "transfer's frontier is seven cells");
+        assertEq(duplicate.length, 6, "selfTransfer's frontier dedups to six");
 
         assertEq(
             _runMulti(multiDistinctBase, distinct),

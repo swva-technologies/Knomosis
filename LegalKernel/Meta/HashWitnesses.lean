@@ -9,10 +9,12 @@
 
 import LegalKernel.Meta.Vacuity
 import LegalKernel.Meta.WitnessHash
+import LegalKernel.Bridge.PolicyTables
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.FaultProof.HonestPreimages
 import LegalKernel.FaultProof.Settlement
 import LegalKernel.FaultProof.StateTree
+import LegalKernel.FaultProof.VerifierAdmission
 
 /-!
 # Non-vacuity witnesses for the hash headlines
@@ -292,7 +294,9 @@ theorem incrementalRoot_eq_commitExtendedState_witness :
     witness_type% incrementalRoot_eq_commitExtendedState :=
   ⟨checksumHash, checksumHash_size, oneHolder, oneTransfer, 0,
    verifierWriteCells_eq_writeCellsAt oneHolder oneTransfer.action oneTransfer.signer rfl ▸
-     oneTransfer_keyInjective, trivial⟩
+     oneTransfer_keyInjective.mono fun _ h => (List.mem_append.mp h).elim
+       (fun h => List.mem_append_left _ (List.mem_append_left _ h)) (List.mem_append_right _),
+   trivial⟩
 
 /-- The pre-state's root, from the honest proof. -/
 @[witness_for multiFold_eq_commit_pre]
@@ -340,7 +344,7 @@ theorem honestTerminate_collisionFree {es : ExtendedState} {st : SignedAction} {
       (proveStateCells checksumHash es [.registry st.signer])) (cutHash checksumHash) := by
   have h_reads := bundleReads_stepMultiBundle (H := checksumHash) es st
   have h_live {u : CellTag} (h : getCellValue es u ≠ canonicalAbsentValue u) :=
-    List.mem_append_right (verifierWriteCells st.action st.signer es.bridge.nextWdId)
+    List.mem_append_right (verifierCells st.action st.signer es.bridge.nextWdId)
       (mem_stateCellTags_of_live es u h)
   have h_de := stateCellEntries_bitsDistinct_of_live checksumHash_size es fun t u ht hu =>
     h_inj t (h_live ht) u (h_live hu)
@@ -395,6 +399,36 @@ theorem verifierPostRootMulti_eq_none_iff_witness :
     witness_type% verifierPostRootMulti_eq_none_iff :=
   ⟨checksumHash, checksumHash_size, oneHolder, oneTransfer, 0, oneTransferBundle,
    oneHolder_wellFormed.1, oneHolder_canonical, by decide, oneTransfer_collisionFree, trivial⟩
+
+/-- The transfer is admissible where every signature verifies and the
+    table restricts nobody. -/
+theorem oneTransfer_admissible :
+    Bridge.BridgeAdmissibleWith (fun _ _ _ => true) unrestrictedTable.toPolicy ByteArray.empty
+      oneHolder oneTransfer := by
+  decide +kernel
+
+/-- The honest bundle, on a step both sides admit. -/
+@[witness_for verifierAdmissible_iff]
+theorem verifierAdmissible_iff_witness : witness_type% verifierAdmissible_iff :=
+  have h_ok : bundleShapeOk checksumHash (commitExtendedStateWith checksumHash oneHolder)
+      oneTransfer.action oneTransfer.signer oneTransferBundle = true := by
+    refine (Bool.eq_false_or_eq_true _).resolve_right fun h => ?_
+    have := (verifierPostRootMulti_eq_none_iff checksumHash_size oneHolder oneTransfer 0
+      oneTransferBundle oneHolder_wellFormed.1 oneHolder_canonical (by decide)
+      oneTransfer_collisionFree).mpr (.inr h)
+    rw [verifierPostRootMulti_complete checksumHash_size oneHolder oneTransfer 0 rfl
+      oneHolder_wellFormed.1 oneHolder_canonical (by decide) oneTransfer_keys] at this
+    cases this
+  ⟨checksumHash, checksumHash_size, (fun _ _ _ => true), unrestrictedTable, ByteArray.empty, oneHolder,
+   oneTransfer, oneTransferBundle, oneHolder_wellFormed.1, oneHolder_canonical,
+   oneTransfer_collisionFree, rfl, h_ok, trivial⟩
+
+/-- The same transfer, which the guarded entry point admits. -/
+@[witness_for apply_bridge_admissible_with_budget_eq]
+theorem apply_bridge_admissible_with_budget_eq_witness :
+    witness_type% apply_bridge_admissible_with_budget_eq :=
+  ⟨(fun _ _ _ => true), unrestrictedTable.toPolicy, ByteArray.empty, oneHolder, oneTransfer, 0,
+   oneTransfer_admissible, trivial⟩
 
 /-! ## A dispute
 

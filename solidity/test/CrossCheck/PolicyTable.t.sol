@@ -195,13 +195,13 @@ contract PolicyTableCrossCheck is CrossCheckFramework {
         proxy.decode(buf);
     }
 
-    function test_hostile_row_count_reverts_on_the_cap() public {
+    function test_hostile_row_count_reverts_before_allocating() public {
         bytes memory buf = _head(TAG_ARRAY, type(uint64).max);
         vm.expectRevert(
             abi.encodeWithSelector(
                 PolicyTableDecode.PolicyTableTooLong.selector,
                 type(uint64).max,
-                PolicyTableDecode.MAX_POLICY_ROWS
+                0
             )
         );
         proxy.decode(buf);

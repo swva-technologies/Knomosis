@@ -73,6 +73,15 @@ formatting is hand-written in `knomosis-amount` either way.  Wrapping the engine
 keeps the workspace's public surface accounting-shaped and stops a crypto
 crate's release cadence from driving an accounting type's API.
 
+## The blob library's dependencies (`knomosis-blob`)
+
+`c-kzg`, `blst` and, in tests only, `rust_eth_kzg`.  The choice, the
+audits behind it and the changes since are in
+`docs/planning/blob_da_design.md` §9.  `c-kzg` and `blst` compile C and
+assembly behind their own bindings; `knomosis-blob` itself forbids
+`unsafe`.  Neither the gateway nor the host links them.  Every licence
+they bring is MIT or Apache-2.0.
+
 ## Licence policy (verified)
 
 `runtime/deny.toml`'s allow-list was derived from, and verified against, the
@@ -94,6 +103,7 @@ GPL-3.0-or-later }`:
 | `Zlib` | **Zlib** | `foldhash` (via `rusqlite` `cache` → `hashlink` → `hashbrown` 0.17; added with the v0.14.2 advisory refresh) |
 | `BSD-2-Clause OR Apache-2.0 OR MIT` | MIT | `zerocopy` |
 | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | MIT | `rustix`, `wasi` |
+| `Apache-2.0` | Apache-2.0 | `c-kzg`, `blst` |
 | `Unlicense OR MIT` | MIT | `aho-corasick`, `memchr` |
 | `GPL-3.0-or-later` | GPL-3.0-or-later | the project's own workspace crates |
 

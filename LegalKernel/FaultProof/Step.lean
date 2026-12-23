@@ -133,7 +133,7 @@ theorem kernelStepApply_empty_bundle_refused
   unfold kernelStepApply verifierPostRootMultiWith
   -- The frontier leads with the action-cost cell on every variant, so
   -- it is never empty and an empty submission fails the shape check.
-  simp [bundleShapeOk, verifierWriteCells, frontierShapeOk_nil_of_cons]
+  simp [bundleShapeOk, verifierCells, verifierWriteCells, frontierShapeOk_nil_of_cons]
 
 /-! ## Decidability -/
 

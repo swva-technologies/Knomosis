@@ -15,11 +15,11 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "79174ba830acf1dbec26106b6daa0b9976dfc6e3fffd7c696ba16d1774050e52"
+    "source_digest": "f9fad2ded761bd27745153a8ec40c33172457a3024042bb2991d75d44650097e"
   },
   "summary": {
     "module_count": 101,
-    "declaration_count": 1962
+    "declaration_count": 1965
   },
   "modules": [
     {
@@ -3691,7 +3691,7 @@
     {
       "module": "KnomosisStepVMRoot",
       "path": "solidity/src/contracts/KnomosisStepVMRoot.sol",
-      "declaration_count": 20,
+      "declaration_count": 22,
       "declarations": [
         {
           "kind": "contract",
@@ -3744,10 +3744,11 @@
         {
           "kind": "function",
           "name": "executeStepToRootMulti",
-          "line": 238,
+          "line": 240,
           "called": [
             "OpenedCell",
             "PreRootMismatch",
+            "_frontier",
             "_leaves",
             "_nextWdIdPreMulti",
             "_requireFrontier"
@@ -3756,7 +3757,7 @@
         {
           "kind": "function",
           "name": "_nextWdIdPreMulti",
-          "line": 278,
+          "line": 280,
           "called": [
             "OpenedCell"
           ]
@@ -3764,7 +3765,7 @@
         {
           "kind": "function",
           "name": "_findOpened",
-          "line": 293,
+          "line": 295,
           "called": [
             "OpenedCell"
           ]
@@ -3772,7 +3773,7 @@
         {
           "kind": "function",
           "name": "_openedValue",
-          "line": 312,
+          "line": 314,
           "called": [
             "FrontierMissingCell",
             "OpenedCell",
@@ -3781,14 +3782,28 @@
         },
         {
           "kind": "function",
-          "name": "_frontierSize",
-          "line": 329,
+          "name": "_frontier",
+          "line": 328,
           "called": []
         },
         {
           "kind": "function",
+          "name": "_firstIndex",
+          "line": 346,
+          "called": []
+        },
+        {
+          "kind": "function",
+          "name": "_frontierSize",
+          "line": 358,
+          "called": [
+            "_firstIndex"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "_requireFrontier",
-          "line": 355,
+          "line": 375,
           "called": [
             "FrontierLengthMismatch",
             "FrontierMissingCell",
@@ -3800,10 +3815,11 @@
         {
           "kind": "function",
           "name": "_leaves",
-          "line": 375,
+          "line": 392,
           "called": [
             "OpenedCell",
             "_deriveValueMulti",
+            "_firstIndex",
             "_openedValue",
             "_planMulti",
             "_writesFit"
@@ -3812,7 +3828,7 @@
         {
           "kind": "function",
           "name": "_writesFit",
-          "line": 419,
+          "line": 438,
           "called": [
             "OpenedCell",
             "_nextWdIdPreMulti",
@@ -3822,7 +3838,7 @@
         {
           "kind": "function",
           "name": "_planMulti",
-          "line": 457,
+          "line": 476,
           "called": [
             "OpenedCell",
             "_balancePreAt"
@@ -3831,7 +3847,7 @@
         {
           "kind": "function",
           "name": "_balancePreAt",
-          "line": 476,
+          "line": 495,
           "called": [
             "OpenedCell",
             "_openedValue"
@@ -3840,7 +3856,7 @@
         {
           "kind": "function",
           "name": "_deriveValueMulti",
-          "line": 497,
+          "line": 516,
           "called": [
             "OpenedCell",
             "WriteSetMismatch",
@@ -3851,7 +3867,7 @@
         {
           "kind": "function",
           "name": "_deriveConsumed",
-          "line": 574,
+          "line": 592,
           "called": []
         }
       ]
@@ -4705,19 +4721,19 @@
         {
           "kind": "library",
           "name": "PolicyTableDecode",
-          "line": 38,
+          "line": 39,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Grant",
-          "line": 52,
+          "line": 49,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Rule",
-          "line": 64,
+          "line": 61,
           "called": [
             "Grant"
           ]
@@ -4725,7 +4741,7 @@
         {
           "kind": "struct",
           "name": "Row",
-          "line": 70,
+          "line": 67,
           "called": [
             "Rule"
           ]
@@ -4733,7 +4749,7 @@
         {
           "kind": "struct",
           "name": "Table",
-          "line": 76,
+          "line": 73,
           "called": [
             "Row",
             "Rule"
@@ -4742,33 +4758,34 @@
         {
           "kind": "error",
           "name": "PolicyTableBadBool",
-          "line": 83,
+          "line": 80,
           "called": []
         },
         {
           "kind": "error",
           "name": "PolicyTableBadOption",
-          "line": 85,
+          "line": 82,
           "called": []
         },
         {
           "kind": "error",
           "name": "PolicyTableTooLong",
-          "line": 87,
+          "line": 85,
           "called": []
         },
         {
           "kind": "error",
           "name": "PolicyTableNotAscending",
-          "line": 89,
+          "line": 87,
           "called": []
         },
         {
           "kind": "function",
           "name": "decode",
-          "line": 96,
+          "line": 94,
           "called": [
             "PolicyTableNotAscending",
+            "PolicyTableTooLong",
             "Row",
             "Table",
             "_bool",
@@ -4779,13 +4796,13 @@
         {
           "kind": "function",
           "name": "hash",
-          "line": 115,
+          "line": 116,
           "called": []
         },
         {
           "kind": "function",
           "name": "decodeAndHash",
-          "line": 120,
+          "line": 121,
           "called": [
             "Table",
             "commitment",
@@ -4796,7 +4813,7 @@
         {
           "kind": "function",
           "name": "_rule",
-          "line": 129,
+          "line": 130,
           "called": [
             "Grant",
             "PolicyTableNotAscending",
@@ -4809,7 +4826,7 @@
         {
           "kind": "function",
           "name": "_grant",
-          "line": 146,
+          "line": 147,
           "called": [
             "Grant",
             "PolicyTableNotAscending",
@@ -4821,7 +4838,7 @@
         {
           "kind": "function",
           "name": "_count",
-          "line": 169,
+          "line": 170,
           "called": [
             "PolicyTableTooLong"
           ]
@@ -4829,7 +4846,7 @@
         {
           "kind": "function",
           "name": "_optionUints",
-          "line": 180,
+          "line": 179,
           "called": [
             "PolicyTableBadOption",
             "PolicyTableNotAscending",
@@ -4839,7 +4856,7 @@
         {
           "kind": "function",
           "name": "_bool",
-          "line": 199,
+          "line": 198,
           "called": [
             "PolicyTableBadBool"
           ]
@@ -5336,7 +5353,7 @@
     {
       "module": "StepWrites",
       "path": "solidity/src/lib/StepWrites.sol",
-      "declaration_count": 34,
+      "declaration_count": 35,
       "declarations": [
         {
           "kind": "library",
@@ -5546,8 +5563,18 @@
         },
         {
           "kind": "function",
+          "name": "deriveReadSet",
+          "line": 806,
+          "called": [
+            "Cell",
+            "_fieldUint64",
+            "_need"
+          ]
+        },
+        {
+          "kind": "function",
           "name": "_need",
-          "line": 798,
+          "line": 825,
           "called": [
             "ActionFieldsTooShort"
           ]
@@ -5555,7 +5582,7 @@
         {
           "kind": "function",
           "name": "canonicalAbsentValue",
-          "line": 829,
+          "line": 856,
           "called": [
             "ActionNotAdjudicable"
           ]
@@ -5563,7 +5590,7 @@
         {
           "kind": "function",
           "name": "isCanonicallyAbsent",
-          "line": 860,
+          "line": 887,
           "called": [
             "canonicalAbsentValue"
           ]
@@ -5571,13 +5598,13 @@
         {
           "kind": "function",
           "name": "cellKey",
-          "line": 883,
+          "line": 910,
           "called": []
         },
         {
           "kind": "function",
           "name": "cellLeaf",
-          "line": 894,
+          "line": 921,
           "called": [
             "isCanonicallyAbsent"
           ]
@@ -10916,7 +10943,7 @@
         },
         {
           "kind": "function",
-          "name": "test_hostile_row_count_reverts_on_the_cap",
+          "name": "test_hostile_row_count_reverts_before_allocating",
           "line": 197,
           "called": [
             "_head"

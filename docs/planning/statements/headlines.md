@@ -35,7 +35,7 @@ status: baseline
 ```
 
 ## LegalKernel.Bridge.bridgeAuthorizedAction_eq_true_iff
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Authority.Action),
   LegalKernel.Bridge.bridgeAuthorizedAction x0 = Bool.true ↔
@@ -65,7 +65,7 @@ status: baseline
 ```
 
 ## LegalKernel.Authority.localPolicy_meta_action_independent
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 : LegalKernel.ActorId)
   (x2 : LegalKernel.Authority.Action),
@@ -156,7 +156,7 @@ status: baseline
 ```
 
 ## LegalKernel.Encoding.Bridge.DepositRecord.encode_injective
-status: proposed
+status: approved
 ```lean
 ∀ (x0 x1 : LegalKernel.Bridge.DepositRecord),
   UInt64.toNat x0.resource < 256 ^ 8 ∧ x0.amount < 256 ^ 32 →
@@ -184,7 +184,7 @@ status: baseline
 ```
 
 ## LegalKernel.Encoding.Bridge.BridgeState.encode_injective
-status: proposed
+status: approved
 ```lean
 ∀ (x0 x1 : LegalKernel.Bridge.BridgeState),
   x0.consumed.toList.length < 256 ^ 8 →
@@ -325,7 +325,7 @@ status: baseline
 ```
 
 ## LegalKernel.FaultProof.apply_bridge_admissible_with_budget_eq
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
   (x1 : LegalKernel.Authority.AuthorityPolicy) (x2 : ByteArray)
@@ -364,7 +364,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.runtimeStep_ext
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Authority.ExtendedState) (x3 : Nat)
   (x4 : LegalKernel.Authority.SignedAction),
@@ -946,7 +946,7 @@ status: approved
 ```
 
 ## LegalKernel.Bridge.pool_drain_bounded_on_runtime_trace
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Amount)
   (x3 : LegalKernel.ResourceId),
@@ -959,6 +959,30 @@ status: proposed
           LegalKernel.getBalance x6.state.base x3 LegalKernel.Bridge.gasPoolActor ≤
             LegalKernel.getBalance x7.state.base x3 LegalKernel.Bridge.gasPoolActor +
               (x7.idx - x6.idx) * LegalKernel.Bridge.legCap x1 x2 x3
+```
+
+## LegalKernel.FaultProof.verifierAdmissible_iff
+status: approved
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
+      (x3 : LegalKernel.Authority.PolicyTable) (x4 : ByteArray)
+      (x5 : LegalKernel.Authority.ExtendedState) (x6 : LegalKernel.Authority.SignedAction)
+      (x7 : LegalKernel.FaultProof.MultiBundle),
+      LegalKernel.FaultProof.StateCellsWellFormed x5 →
+        LegalKernel.FaultProof.ExtendedState.CanonicalBounds x5 →
+          LegalKernel.Bridge.CollisionFreeOn (LegalKernel.FaultProof.verifierPreimages x0 x5 x6 x7)
+              (LegalKernel.FaultProof.cutHash x0) →
+            LegalKernel.FaultProof.FaultProofAdjudicable x6.action = Bool.true →
+              LegalKernel.FaultProof.bundleShapeOk x0
+                    (LegalKernel.FaultProof.commitExtendedStateWith x0 x5) x6.action x6.signer x7 =
+                  Bool.true →
+                (LegalKernel.FaultProof.verifierAdmissible x2 x3 x4
+                      (LegalKernel.FaultProof.bundleValueAt x7) x6 =
+                    Bool.true ↔
+                  LegalKernel.Bridge.BridgeAdmissibleWith x2 x3.toPolicy x4 x5 x6 ∧
+                    LegalKernel.FaultProof.budgetGateAdmits x5 x6 = Bool.true)
 ```
 
 ## LegalKernel.FaultProof.range_halves_on_response_agree

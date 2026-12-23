@@ -101,6 +101,11 @@ theorem verifierWriteCells_eq_writeCellsAt
   | proportionalDilute r e amt => exact absurd h (by simp [FaultProofAdjudicable])
   | _ => rfl
 
+/-- The cells a step opens: those it writes, and those that decide
+    whether it is admissible (`Action.readCells`). -/
+def verifierCells (a : Action) (signer : ActorId) (nextWdIdPre : Nat) : List CellTag :=
+  verifierWriteCells a signer nextWdIdPre ++ a.readCells signer
+
 /-! ## The per-variant balance plan
 
 The balance cells cannot be derived one at a time.  Several variants
@@ -156,13 +161,6 @@ def plannedBalanceAt (plan : List ((ResourceId × ActorId) × Nat))
   plannedBalanceAt? plan r a
 
 /-! ## The per-cell value -/
-
-/-- A partial reader of a bundle's proven pre-values, keyed by cell.
-
-    PARTIAL is the load-bearing half: a derivation reading a cell the
-    bundle does not open must produce nothing rather than a default, so
-    an omitted opening cannot be passed off as a zero. -/
-abbrev CellValueReader := CellTag → Option ByteArray
 
 /-- Cell `t`'s post-value, derived from the bundle's proven
     pre-values and the action's own fields.  `none` when a needed
@@ -306,14 +304,14 @@ def bundleNextWdId (b : MultiBundle) : Nat :=
     order of `H`'s keys. -/
 def multiFrontierOf (H : ByteArray → ByteArray) (a : Action) (signer : ActorId)
     (nextWdIdPre : Nat) : List CellTag :=
-  frontierOf H (verifierWriteCells a signer nextWdIdPre)
+  frontierOf H (verifierCells a signer nextWdIdPre)
 
 /-- **Does the bundle open the step's cells against the pre-root?**  Its
     cells are the step's, in any order and with no repeat, and the values
     it claims walk to `preRoot`. -/
 def bundleShapeOk (H : ByteArray → ByteArray) (preRoot : StateCommit) (a : Action)
     (signer : ActorId) (b : MultiBundle) : Bool :=
-  let derived := verifierWriteCells a signer (bundleNextWdId b)
+  let derived := verifierCells a signer (bundleNextWdId b)
   frontierShapeOk H derived (b.cells.map Prod.fst) &&
     match (frontierOf H derived).mapM (fun t => (bundleValueAt b t).map (openedAt H t)) with
     | none     => false
@@ -325,6 +323,15 @@ def bundleWidthGate (a : Action) (b : MultiBundle) : Bool :=
   widthGateAt a (bundleNextWdId b) fun x =>
     ((bundleValueAt b (.budget x)).bind decodeNatCellValue).getD 0
 
+/-- An opened cell's post-value: derived where the step writes it, and the
+    value it was opened with where the step only reads it. -/
+def postCellValue (read : CellValueReader) (a : Action) (signer : ActorId) (l2LogIndex : Nat)
+    (nextWdIdPre : Nat) (plan : List ((ResourceId × ActorId) × Nat)) (t : CellTag) :
+    Option ByteArray :=
+  if t ∈ verifierWriteCells a signer nextWdIdPre then
+    derivedCellValue read a signer l2LogIndex plan t
+  else read t
+
 /-- **The multiproof post-state root under a hash `H`**; see `verifierPostRootMulti`. -/
 def verifierPostRootMultiWith (H : ByteArray → ByteArray) (preRoot : StateCommit) (a : Action)
     (signer : ActorId) (l2LogIndex : Nat) (b : MultiBundle) : Option StateCommit :=
@@ -333,7 +340,7 @@ def verifierPostRootMultiWith (H : ByteArray → ByteArray) (preRoot : StateComm
     let plan ← plannedBalances (bundleBalanceReader b) a signer
     -- The values the verifier derives for the same cells.
     let post ← (multiFrontierOf H a signer (bundleNextWdId b)).mapM fun t =>
-      (derivedCellValue (bundleValueAt b) a signer l2LogIndex plan t).map
+      (postCellValue (bundleValueAt b) a signer l2LogIndex (bundleNextWdId b) plan t).map
         (openedAt H t)
     b.proof.root H false post
   else none
@@ -444,19 +451,19 @@ single cell to a whole plan.
 /-- Every cell the action declares it writes is a cell the frontier
     opens. -/
 theorem mem_multiFrontierOf_of_writeCells (es : ExtendedState) (st : SignedAction)
-    (h_inj : KeyInjectiveOn H (verifierWriteCells st.action st.signer es.bridge.nextWdId))
+    (h_inj : KeyInjectiveOn H (verifierCells st.action st.signer es.bridge.nextWdId))
     (t : CellTag) (h : t ∈ st.action.writeCells st.signer) :
     t ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId :=
   mem_frontierOf_of_mem _ h_inj t
-    (List.mem_cons_of_mem _ (List.mem_append_left _ h))
+    (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_left _ h)))
 
 /-- The action cost is always opened — it leads the
     frontier's source list, which is what makes an empty bundle a
     shape failure rather than a vacuous success. -/
 theorem actionCost_mem_multiFrontierOf (es : ExtendedState) (st : SignedAction)
-    (h_inj : KeyInjectiveOn H (verifierWriteCells st.action st.signer es.bridge.nextWdId)) :
+    (h_inj : KeyInjectiveOn H (verifierCells st.action st.signer es.bridge.nextWdId)) :
     CellTag.actionCost ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId :=
-  mem_frontierOf_of_mem _ h_inj _ List.mem_cons_self
+  mem_frontierOf_of_mem _ h_inj _ (List.mem_append_left _ List.mem_cons_self)
 
 /-- **Such a bundle's balance reader is the state's**, at every
     balance cell the frontier opens.
@@ -499,7 +506,7 @@ theorem bundleBalanceReader_of_reads (es : ExtendedState) (st : SignedAction) (b
     `Action.writeCells` already does. -/
 theorem plannedBalances_of_reads (es : ExtendedState) (st : SignedAction) (b : MultiBundle)
     (h_read : BundleReads H es st b) (h_bounds : ExtendedState.CanonicalBounds es)
-    (h_inj : KeyInjectiveOn H (verifierWriteCells st.action st.signer es.bridge.nextWdId)) :
+    (h_inj : KeyInjectiveOn H (verifierCells st.action st.signer es.bridge.nextWdId)) :
     plannedBalances (bundleBalanceReader b) st.action st.signer
       = plannedBalances (stateBalanceReader es) st.action st.signer := by
   have key : ∀ (r : ResourceId) (x : ActorId),
@@ -567,29 +574,23 @@ but ADDRESSING: the `*_correct` theorems are stated for a NAMED cell
 ("`transfer`'s sender balance"), while the verifier holds an arbitrary
 tag off the frontier and must discover which one it is.  The inversion
 lemmas below are that discovery, and they are what makes the dispatch
-finite: a tag on the frontier is a declared write or `withdraw`'s
+finite: a tag in the write list is a declared write or `withdraw`'s
 state-keyed pending entry, and each cell kind pins the action down far
 enough to name the theorem that applies.
 -/
 
-/-- **What frontier membership says about a cell.**
+/-- **What it means for a step to write a cell.**
 
-    The action cost aside, a tag the frontier
-    opens is either a cell the action DECLARES it writes or
-    `withdraw`'s state-keyed pending entry — the one cell whose key is
-    a function of the pre-state rather than of the action.
-
-    This is the inversion the whole dispatch below runs on.  Going the
-    other way (`mem_multiFrontierOf_of_writeCells`) needs
-    `KeyInjectiveOn`; this direction needs nothing, because dropping
-    cells is what a frontier is allowed to do and inventing them is
-    not. -/
-theorem mem_vwc_of_mem_frontier (a : Action) (signer : ActorId) (n : Nat) (t : CellTag)
-    (h_mem : t ∈ multiFrontierOf H a signer n) (h_ne : t ≠ .actionCost) :
+    The action cost aside, a tag in the verifier's write list is either a
+    cell the action DECLARES it writes or `withdraw`'s state-keyed pending
+    entry — the one cell whose key is a function of the pre-state rather
+    than of the action.  This is the inversion the whole dispatch below
+    runs on. -/
+theorem writeCells_of_mem_verifierWriteCells (a : Action) (signer : ActorId) (n : Nat)
+    (t : CellTag) (h_mem : t ∈ verifierWriteCells a signer n) (h_ne : t ≠ .actionCost) :
     t ∈ a.writeCells signer ∨
       (t = .bridgePending n ∧ ∃ r s amt rcp, a = .withdraw r s amt rcp) := by
-  have h := mem_frontierOf _ t h_mem
-  rcases List.mem_cons.mp h with h' | h'
+  rcases List.mem_cons.mp h_mem with h' | h'
   · exact absurd h' h_ne
   · rcases List.mem_append.mp h' with h'' | h''
     · exact Or.inl h''
@@ -740,7 +741,7 @@ theorem plannedBalanceAt_correct (es : ExtendedState) (st : SignedAction) (idx :
   | _ => rw [h_act] at h_mem; simp [Action.writeCells] at h_mem
 
 /-- **The verifier's derived value is the post-state's value**, at
-    every cell a step's frontier opens.
+    every cell the step writes.
 
     §4 step 3's statement for the whole cell space: what an L1 computes
     from PROVEN pre-values and the action's own fields is byte-for-byte
@@ -753,23 +754,24 @@ theorem plannedBalanceAt_correct (es : ExtendedState) (st : SignedAction) (idx :
     that both are on the frontier. -/
 theorem derivedCellValue_of_reads (es : ExtendedState) (st : SignedAction) (idx : Nat) (b : MultiBundle)
     (h_read : BundleReads H es st b) (h_bounds : ExtendedState.CanonicalBounds es)
-    (h_inj : KeyInjectiveOn H (verifierWriteCells st.action st.signer es.bridge.nextWdId))
+    (h_inj : KeyInjectiveOn H (verifierCells st.action st.signer es.bridge.nextWdId))
     (t : CellTag)
     (h_mem : t ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId)
+    (h_w : t ∈ verifierWriteCells st.action st.signer es.bridge.nextWdId)
     (plan : List ((ResourceId × ActorId) × Nat))
     (h_plan : plannedBalances (stateBalanceReader es) st.action st.signer = some plan) :
     derivedCellValue (bundleValueAt b) st.action st.signer idx plan t
       = some (getCellValue (productionApplyBudget es st idx) t) := by
   cases t with
   | balance r x =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
+      rcases writeCells_of_mem_verifierWriteCells _ _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
       · show (plannedBalanceAt plan r x).map
               (fun v => ByteArray.mk (Encoding.encodeAmount v).toArray) = _
         rw [plannedBalanceAt_correct es st idx r x h plan h_plan]
         rfl
       · exact absurd h_eq (by simp)
   | nonce x =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
+      rcases writeCells_of_mem_verifierWriteCells _ _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
       · have hx : x = st.signer := nonce_eq_signer _ _ _ h
         subst hx
         show (bundleValueAt b (.nonce st.signer)).bind deriveCounterCellValue = _
@@ -787,7 +789,7 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : SignedAction) (idx 
         h_read _ h_mem, Option.bind_some, Option.bind_some, Option.bind_some]
       exact deriveBudgetCellValue_correct es st idx target h_bounds.cost_val h_bounds.budget_val
   | registry x =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
+      rcases writeCells_of_mem_verifierWriteCells _ _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
       · rcases registry_cases _ _ _ h with ⟨k, h_act⟩ | ⟨pk, h_act⟩
         · show (match st.action with
                 | .replaceKey _ key      => some (deriveRegistryCellValue key)
@@ -805,7 +807,7 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : SignedAction) (idx 
             (deriveRegistryCellValue_correct_registerIdentity es st idx x pk h_act)
       · exact absurd h_eq (by simp)
   | localPolicy x =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
+      rcases writeCells_of_mem_verifierWriteCells _ _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
       · obtain ⟨hx, hcase⟩ := localPolicy_cases _ _ _ h
         subst hx
         rcases hcase with ⟨p, h_act⟩ | h_act
@@ -823,7 +825,7 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : SignedAction) (idx 
           exact congrArg some (deriveRevokedPolicyCellValue_correct es st idx h_act)
       · exact absurd h_eq (by simp)
   | bridgeConsumed d =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
+      rcases writeCells_of_mem_verifierWriteCells _ _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
       · show (match st.action with
               | .deposit r _ amount _ =>
                 some (deriveConsumedCellValue { resource := r, amount := amount })
@@ -838,7 +840,7 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : SignedAction) (idx 
             (deriveConsumedCellValue_correct es st idx d _ (by rw [h_act]; rfl))
       · exact absurd h_eq (by simp)
   | bridgePending w =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, r, s, amt, rcp, h_act⟩
+      rcases writeCells_of_mem_verifierWriteCells _ _ _ _ h_w (by simp) with h | ⟨h_eq, r, s, amt, rcp, h_act⟩
       · exact absurd h (by cases st.action <;> simp [Action.writeCells])
       · injection h_eq with hw
         subst hw
@@ -851,7 +853,7 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : SignedAction) (idx 
         rw [h_act]
         exact congrArg some (derivePendingCellValue_correct es st idx r s amt rcp h_act)
   | bridgeNextWdId =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
+      rcases writeCells_of_mem_verifierWriteCells _ _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
       · obtain ⟨r, s, amt, rcp, h_act⟩ := bridgeNextWdId_cases _ _ h
         show (bundleValueAt b .bridgeNextWdId).bind deriveCounterCellValue = _
         rw [h_read _ h_mem]
@@ -859,9 +861,30 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : SignedAction) (idx 
       · exact absurd h_eq (by simp)
   | actionCost => exact h_read _ h_mem
   | _ =>
-      rcases mem_vwc_of_mem_frontier _ _ _ _ h_mem (by simp) with h | ⟨h_eq, _⟩
+      rcases writeCells_of_mem_verifierWriteCells _ _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
       · exact absurd h (by cases st.action <;> simp [Action.writeCells])
       · exact absurd h_eq (by simp)
+
+/-- **Every opened cell's post-value is the post-state's**: derived where
+    the step writes the cell, and unmoved where it only reads it. -/
+private theorem postCellValue_of_reads (es : ExtendedState) (st : SignedAction) (idx : Nat)
+    (b : MultiBundle) (h_adj : FaultProofAdjudicable st.action = true)
+    (h_read : BundleReads H es st b) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_inj : KeyInjectiveOn H (verifierCells st.action st.signer es.bridge.nextWdId))
+    (h_width : widthGate st.action es = true) (t : CellTag)
+    (h_mem : t ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId)
+    (plan : List ((ResourceId × ActorId) × Nat))
+    (h_plan : plannedBalances (stateBalanceReader es) st.action st.signer = some plan) :
+    postCellValue (bundleValueAt b) st.action st.signer idx es.bridge.nextWdId plan t
+      = some (getCellValue (stepFunction es st idx) t) := by
+  unfold postCellValue
+  split
+  · next h_w =>
+    rw [stepFunction_of_width h_width]
+    exact derivedCellValue_of_reads es st idx b h_read h_bounds h_inj t h_mem h_w plan h_plan
+  · next h_w =>
+    rw [h_read t h_mem, writeSetComplete_stepFunction es st idx t fun h => h_w
+      (by rw [verifierWriteCells_eq_writeCellsAt es st.action st.signer h_adj]; exact h)]
 
 /-! ## The honest bundle lands on the published root -/
 
@@ -927,9 +950,18 @@ private theorem verifierWriteCells_bundleNextWdId (es : ExtendedState) (st : Sig
     verifierWriteCells st.action st.signer (bundleNextWdId b)
       = verifierWriteCells st.action st.signer es.bridge.nextWdId := by
   cases h_act : st.action with
-  | withdraw r s amt rcp => 
+  | withdraw r s amt rcp =>
       rw [bundleNextWdId_of_read es b (h (by rw [h_act]; simp [Action.writeCells])) h_bounds.bs_nxt]
   | _ => rfl
+
+/-- The cells such a bundle opens are likewise the state's. -/
+private theorem verifierCells_bundleNextWdId (es : ExtendedState) (st : SignedAction)
+    (b : MultiBundle) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h : .bridgeNextWdId ∈ st.action.writeCells st.signer →
+      bundleValueAt b .bridgeNextWdId = some (getCellValue es .bridgeNextWdId)) :
+    verifierCells st.action st.signer (bundleNextWdId b)
+      = verifierCells st.action st.signer es.bridge.nextWdId :=
+  congrArg (· ++ _) (verifierWriteCells_bundleNextWdId es st b h_bounds h)
 
 /-! ## An accepted bundle reads the state
 
@@ -991,7 +1023,7 @@ private theorem claims_of_shapeOk {root : StateCommit} {a : Action} {signer : Ac
 /-- The cells whose keys a step's adjudication tells apart: the ones the
     step writes and the ones the pre-state holds. -/
 def stepCells (es : ExtendedState) (st : SignedAction) (nextWdId : Nat) : List CellTag :=
-  verifierWriteCells st.action st.signer nextWdId ++ stateCellTags es
+  verifierCells st.action st.signer nextWdId ++ stateCellTags es
 
 /-- **Every string whose collision could move the verdict** on bundle `b`:
     what its proof hashes, the responder's siblings included, what the
@@ -1007,9 +1039,9 @@ def verifierPreimages (H : ByteArray → ByteArray) (es : ExtendedState) (st : S
 
 /-- The keys of the cells a representable action writes fit the key
     layout. -/
-private theorem verifierWriteCells_keyBounded (a : Action) (signer : ActorId) (n : Nat)
+private theorem verifierCells_keyBounded (a : Action) (signer : ActorId) (n : Nat)
     (h_action : Action.fieldsBounded a) (h_n : n < 256 ^ 8) :
-    ∀ t ∈ verifierWriteCells a signer n, t.KeyBounded := by
+    ∀ t ∈ verifierCells a signer n, t.KeyBounded := by
   have key (u : UInt64) : u.toNat < 256 ^ 32 := Nat.lt_of_lt_of_le u.toNat_lt (by decide)
   have wide {d : Nat} (h : d < 256 ^ 8) : d < 256 ^ 32 := Nat.lt_of_lt_of_le h (by decide)
   have zero : 0 < 256 ^ 32 := by decide
@@ -1018,12 +1050,13 @@ private theorem verifierWriteCells_keyBounded (a : Action) (signer : ActorId) (n
   cases t with
   | bridgeConsumed d =>
     refine ⟨wide ?_, zero⟩
-    cases a <;> simp_all only [verifierWriteCells, Action.writeCells, Action.fieldsBounded,
-      CellTag.keyParts, List.mem_append, List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false,
+    cases a <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
+      Action.readCells, Action.fieldsBounded, CellTag.keyParts, List.mem_append, List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false,
       false_or, CellTag.bridgeConsumed.injEq]
   | bridgePending w =>
     refine ⟨wide ?_, zero⟩
-    cases a <;> simp_all only [verifierWriteCells, Action.writeCells, CellTag.keyParts,
+    cases a <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
+      Action.readCells, CellTag.keyParts,
       List.mem_append, List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false, false_or,
       CellTag.bridgePending.injEq]
   | balance r x => exact ⟨key r, key x⟩
@@ -1037,7 +1070,7 @@ theorem stepCells_keyInjective (es : ExtendedState) (st : SignedAction) (n : Nat
     (h_cf : CollisionFreeOn ((stepCells es st n).map cellKeyPreimage) H) :
     KeyInjectiveOn H (stepCells es st n) :=
   keyInjectiveOn_of_collisionFree _ h_cf fun t ht => (List.mem_append.mp ht).elim
-    (verifierWriteCells_keyBounded _ _ _ h_action h_n t) (h_wf t)
+    (verifierCells_keyBounded _ _ _ h_action h_n t) (h_wf t)
 
 /-- The key pre-images are among those a verdict depends on. -/
 theorem collisionFreeOn_stepCells {es : ExtendedState} {st : SignedAction}
@@ -1072,8 +1105,8 @@ theorem bundleReads_of_shapeOk (hH : Hash32 H) (es : ExtendedState) (st : Signed
     (h_bounds : ExtendedState.CanonicalBounds es) (h_action : Action.fieldsBounded st.action)
     (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H))
     (h_ok : bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer b = true) :
-    verifierWriteCells st.action st.signer (bundleNextWdId b)
-        = verifierWriteCells st.action st.signer es.bridge.nextWdId ∧
+    verifierCells st.action st.signer (bundleNextWdId b)
+        = verifierCells st.action st.signer es.bridge.nextWdId ∧
       BundleReads H es st b := by
   obtain ⟨h_root, h_all⟩ := claims_of_shapeOk h_ok
   have h_inj := stepCells_keyInjective es st _ h_wf h_action (bundleNextWdId_lt b)
@@ -1094,9 +1127,9 @@ theorem bundleReads_of_shapeOk (hH : Hash32 H) (es : ExtendedState) (st : Signed
         simp only [verifierPreimages, List.mem_append, List.mem_flatMap]
         exact .inr ⟨t, ht, by rwa [h_v]⟩) h_o]
   -- The counter is one of those cells wherever the cell list reads it.
-  have h_src := verifierWriteCells_bundleNextWdId es st b h_bounds fun h_mem =>
+  have h_src := verifierCells_bundleNextWdId es st b h_bounds fun h_mem =>
     h_reads _ (mem_frontierOf_of_mem _ (h_inj.mono fun _ => List.mem_append_left _) _
-      (List.mem_append_left _ (List.mem_cons_of_mem _ h_mem)))
+      (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ h_mem))))
   refine ⟨h_src, ?_⟩
   unfold BundleReads multiFrontierOf
   rw [← h_src]
@@ -1109,7 +1142,7 @@ theorem bundleReads_of_shapeOk (hH : Hash32 H) (es : ExtendedState) (st : Signed
 private theorem bundleWidthGate_of_reads (es : ExtendedState) (st : SignedAction)
     (b : MultiBundle) (h_read : BundleReads H es st b)
     (h_bounds : ExtendedState.CanonicalBounds es)
-    (h_inj : KeyInjectiveOn H (verifierWriteCells st.action st.signer es.bridge.nextWdId)) :
+    (h_inj : KeyInjectiveOn H (verifierCells st.action st.signer es.bridge.nextWdId)) :
     bundleWidthGate st.action b = widthGate st.action es := by
   have h_mem {t : CellTag} (h : t ∈ st.action.writeCells st.signer) :
       bundleValueAt b t = some (getCellValue es t) :=
@@ -1146,24 +1179,30 @@ private theorem verifierPostRootMultiWith_of_reads (es : ExtendedState) (st : Si
     (h_adj : FaultProofAdjudicable st.action = true)
     (h_ok : bundleShapeOk H root st.action st.signer b = true)
     (h_read : BundleReads H es st b) (h_bounds : ExtendedState.CanonicalBounds es)
-    (h_inj : KeyInjectiveOn H (verifierWriteCells st.action st.signer es.bridge.nextWdId))
+    (h_inj : KeyInjectiveOn H (verifierCells st.action st.signer es.bridge.nextWdId))
     (h_width : widthGate st.action es = true) :
     verifierPostRootMultiWith H root st.action st.signer idx b
       = b.proof.root H false (openedOf H (stepFunction es st idx)
           (multiFrontierOf H st.action st.signer es.bridge.nextWdId)) := by
   obtain ⟨plan, h_plan⟩ := plannedBalances_stateBalanceReader_isSome es st.action st.signer
+  have h_cells := verifierCells_bundleNextWdId es st b h_bounds fun h =>
+    h_read _ (mem_multiFrontierOf_of_writeCells es st h_inj _ h)
+  have h_id : ∀ plan t, postCellValue (bundleValueAt b) st.action st.signer idx (bundleNextWdId b)
+      plan t = postCellValue (bundleValueAt b) st.action st.signer idx es.bridge.nextWdId plan t := by
+    intro plan t
+    unfold postCellValue
+    rw [verifierWriteCells_bundleNextWdId es st b h_bounds fun h =>
+      h_read _ (mem_multiFrontierOf_of_writeCells es st h_inj _ h)]
   have h_ts : multiFrontierOf H st.action st.signer (bundleNextWdId b)
       = multiFrontierOf H st.action st.signer es.bridge.nextWdId :=
-    congrArg (frontierOf H) (verifierWriteCells_bundleNextWdId es st b h_bounds fun h =>
-      h_read _ (mem_multiFrontierOf_of_writeCells es st h_inj _ h))
+    congrArg (frontierOf H) h_cells
   unfold verifierPostRootMultiWith
-  rw [stepFunction_of_width h_width]
-  simp only [h_ts, h_adj, h_ok, Bool.and_self, if_true,
+  simp only [h_ts, h_id, h_adj, h_ok, Bool.and_self, if_true,
     bundleWidthGate_of_reads es st b h_read h_bounds h_inj, h_width, Bool.not_true,
     Bool.false_eq_true, if_false, pure_bind,
     plannedBalances_of_reads es st b h_read h_bounds h_inj, h_plan,
-    mapM_eq_openedOf _ (productionApplyBudget es st idx) _
-      (fun t ht => derivedCellValue_of_reads es st idx b h_read h_bounds h_inj t ht plan h_plan),
+    mapM_eq_openedOf _ (stepFunction es st idx) _ (fun t ht =>
+      postCellValue_of_reads es st idx b h_adj h_read h_bounds h_inj h_width t ht plan h_plan),
     Option.bind_eq_bind, Option.bind_some]
 
 /-- **On a bundle that reads the state, a crossing action leaves the
@@ -1173,7 +1212,7 @@ private theorem verifierPostRootMultiWith_of_crossing (es : ExtendedState) (st :
     (h_adj : FaultProofAdjudicable st.action = true)
     (h_ok : bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer b = true)
     (h_read : BundleReads H es st b) (h_bounds : ExtendedState.CanonicalBounds es)
-    (h_inj : KeyInjectiveOn H (verifierWriteCells st.action st.signer es.bridge.nextWdId))
+    (h_inj : KeyInjectiveOn H (verifierCells st.action st.signer es.bridge.nextWdId))
     (h_width : widthGate st.action es = false) :
     verifierPostRootMultiWith H (commitExtendedStateWith H es) st.action st.signer idx b
       = some (commitExtendedStateWith H (stepFunction es st idx)) := by
@@ -1187,17 +1226,18 @@ private theorem verifierPostRootMultiWith_of_crossing (es : ExtendedState) (st :
 /-- The step moves no cell off its frontier. -/
 theorem stepFunction_off_frontier (es : ExtendedState) (st : SignedAction) (idx : Nat)
     (h_adj : FaultProofAdjudicable st.action = true)
-    (h_inj : KeyInjectiveOn H (verifierWriteCells st.action st.signer es.bridge.nextWdId))
+    (h_inj : KeyInjectiveOn H (verifierCells st.action st.signer es.bridge.nextWdId))
     (t : CellTag) (ht : t ∉ multiFrontierOf H st.action st.signer es.bridge.nextWdId) :
     getCellValue (stepFunction es st idx) t = getCellValue es t :=
   writeSetComplete_stepFunction es st idx t fun h_w => ht (mem_frontierOf_of_mem _ h_inj t
-    (by rw [verifierWriteCells_eq_writeCellsAt es st.action st.signer h_adj]; exact h_w))
+    (List.mem_append_left _
+      (by rw [verifierWriteCells_eq_writeCellsAt es st.action st.signer h_adj]; exact h_w)))
 
 /-- A cell the step's post-state holds is one it wrote or one the
     pre-state held. -/
 theorem mem_stepCells_of_live (es : ExtendedState) (st : SignedAction) (idx : Nat)
     (h_adj : FaultProofAdjudicable st.action = true)
-    (h_inj : KeyInjectiveOn H (verifierWriteCells st.action st.signer es.bridge.nextWdId))
+    (h_inj : KeyInjectiveOn H (verifierCells st.action st.signer es.bridge.nextWdId))
     (u : CellTag) (h : getCellValue (stepFunction es st idx) u ≠ canonicalAbsentValue u) :
     u ∈ stepCells es st es.bridge.nextWdId := by
   by_cases hu : u ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId
@@ -1327,12 +1367,12 @@ theorem verifierPostRootMulti_complete (hH : Hash32 H) (es : ExtendedState) (st 
   have h_writes := h_inj.mono fun _ => List.mem_append_left (stateCellTags es)
   have h_read : BundleReads H es st (stepMultiBundleWith H es st) :=
     bundleReads_stepMultiBundle es st
-  have h_src := verifierWriteCells_bundleNextWdId es st _ h_bounds fun h =>
+  have h_src := verifierCells_bundleNextWdId es st _ h_bounds fun h =>
     h_read _ (mem_multiFrontierOf_of_writeCells es st h_writes _ h)
   have h_ne : multiFrontierOf H st.action st.signer es.bridge.nextWdId ≠ [] :=
     frontierOf_cons_ne_nil _ _
   have h_nodup := frontierOf_keys_nodup hH
-    (verifierWriteCells st.action st.signer es.bridge.nextWdId)
+    (verifierCells st.action st.signer es.bridge.nextWdId)
   have h_live := mem_stepCells_of_live es st idx h_adj h_writes
   have h_de := stateCellEntries_distinct hH h_inj
   have h_ok : bundleShapeOk H (commitExtendedStateWith H es) st.action st.signer

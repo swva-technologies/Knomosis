@@ -76,6 +76,7 @@ import LegalKernel.Test.Encoding.Encodable
 import LegalKernel.Test.Encoding.Action
 import LegalKernel.Test.Encoding.Event
 import LegalKernel.Test.Encoding.SignedAction
+import LegalKernel.Test.Encoding.BlobSlots
 import LegalKernel.Test.Encoding.State
 import LegalKernel.Test.Encoding.SignInput
 import LegalKernel.Test.Encoding.LocalPolicy
@@ -156,6 +157,7 @@ import LegalKernel.Test.Bridge.CrossCheck.DepositReceiptHash
 import LegalKernel.Test.Bridge.CrossCheck.DepositFeeSplit
 import LegalKernel.Test.Bridge.CrossCheck.Ingest
 import LegalKernel.Test.Bridge.CrossCheck.SigningInput
+import LegalKernel.Test.Bridge.CrossCheck.BlobSlots
 import LegalKernel.Test.Bridge.CrossCheck.AmmMath
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
 import LegalKernel.Test.Bridge.CrossCheck.WithdrawalProof
@@ -177,6 +179,7 @@ import LegalKernel.Test.FaultProof.MultiProof
 import LegalKernel.Test.FaultProof.HashGeneric
 import LegalKernel.Test.FaultProof.StepWriteSets
 import LegalKernel.Test.FaultProof.Terminate
+import LegalKernel.Test.FaultProof.VerifierAdmission
 import LegalKernel.Test.FaultProof.BoundsReachable
 import LegalKernel.Test.FaultProof.Step
 import LegalKernel.Test.FaultProof.Game
@@ -251,6 +254,7 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "encoding-action"    Encoding.ActionTests.tests)
   failed := failed + (← runAll "encoding-event"     Encoding.EventTests.tests)
   failed := failed + (← runAll "encoding-signed"    Encoding.SignedActionTests.tests)
+  failed := failed + (← runAll "encoding-blob-slots" Encoding.BlobSlotsTests.tests)
   failed := failed + (← runAll "encoding-state"     Encoding.StateTests.tests)
   failed := failed + (← runAll "encoding-signinput" Encoding.SignInputTests.tests)
   failed := failed + (← runAll "encoding-localpolicy"
@@ -389,6 +393,7 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "crosscheck-ingest"  Bridge.CrossCheck.Ingest.tests)
   failed := failed + (← runAll "crosscheck-signing-input"
                                     Bridge.CrossCheck.SigningInput.tests)
+  failed := failed + (← runAll "crosscheck-blob-slots" Bridge.CrossCheck.BlobSlots.tests)
   failed := failed + (← runAll "crosscheck-amm-getamountout"
                                     Bridge.CrossCheck.AmmMathCrossCheck.tests)
   failed := failed + (← runAll "crosscheck-event-cbe"
@@ -430,6 +435,8 @@ def runSuites : IO UInt32 := do
                                 LegalKernel.Test.FaultProof.StepWriteSets.tests)
   failed := failed + (← runAll "faultproof-terminate"
                                     LegalKernel.Test.FaultProof.Terminate.tests)
+  failed := failed + (← runAll "faultproof-verifier-admission"
+                                    LegalKernel.Test.FaultProof.VerifierAdmission.tests)
   failed := failed + (← runAll "faultproof-bounds-reachable"
                                     LegalKernel.Test.FaultProof.BoundsReachable.tests)
   failed := failed + (← runAll "faultproof-step"

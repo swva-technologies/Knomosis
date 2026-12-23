@@ -1,0 +1,47 @@
+# Knomosis  - A Societal Kernel
+# Copyright (C) 2026  Adam Hall
+# This program comes with ABSOLUTELY NO WARRANTY.
+# This is free software, and you are welcome to redistribute it
+# under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+
+# `knomosis-blob`: actions into EIP-4844 blobs, and the proofs that open
+# them (`docs/planning/blob_da_design.md`).  Linked by the batch poster
+# and the watcher only; the host and the kernel never see it.
+
+[package]
+name = "knomosis-blob"
+description = "Blob slots, commitments and cell proofs for Knomosis action data."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+c-kzg = { workspace = true }
+# Decompresses the G1 points EIP-2537 takes; already linked by `c-kzg`.
+blst = { workspace = true }
+# The evaluation point of a single element.
+crypto-bigint = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+# A second implementation of the prover and the verifier to check against.
+rust_eth_kzg = { workspace = true }
+hex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+[lints.rust]
+missing_docs = "warn"
+unreachable_pub = "warn"
+unsafe_code = "forbid"

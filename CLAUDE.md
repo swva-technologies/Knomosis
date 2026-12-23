@@ -24,7 +24,9 @@ Lean 4: a small, parametric, law-free kernel where "legality" is a
 Lean type, every state change carries a machine-checkable proof of
 admissibility, and global properties (determinism, refinement,
 no-silent-illegality, invariant preservation) are inductive theorems
-rather than trust in operators.  Around it: an Ethereum L2 (Solidity
+rather than trust in operators.  The kernel is the discipline; the
+contribution is the proved chain from a published state root to a
+dispute's verdict.  Around it: an Ethereum L2 (Solidity
 bridge, batched state-root submission, a bisection fault proof whose
 terminal step adjudicates a deduplicating SMT multiproof), a Rust host
 runtime (host, L1 ingest, event subscription, indexer, observer,
@@ -303,8 +305,8 @@ The Genesis Plan promises a small set of type-level guarantees
 (no `sorry`, no custom axioms — only `propext`, `Classical.choice`,
 `Quot.sound`).  The table is GENERATED from the `@[headline]` and
 `@[headline_owed]` attributes (`LegalKernel/Meta/Attributes.lean`) by
-`lake exe headline_table`; CI runs it with `--check`.  Every headline
-in the first table has a non-vacuity witness the vacuity gate checks
+`lake exe headline_table`; CI runs it with `--check`.  Every
+`@[headline]` has a non-vacuity witness the vacuity gate checks
 (`lake exe vacuity_gate`); to add a row, tag the theorem and give it a
 `@[witness_for]`, never edit the table by hand.
 
@@ -332,6 +334,7 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | C-3 | Credits stay under the head's modulus, inductively | `FaultProof.balancesBounded_apply_impl` | `FaultProof/BoundsReachable.lean` |
 | C-3 | Trace-length bound on the 8-byte heads | `FaultProof.expectsNonce_le_of_reachableIn` | `FaultProof/BoundsReachable.lean` |
 | C-3 | CanonicalBounds.base_amt is discharged, not assumed | `FaultProof.canonicalBounds_base_amt_of_reachable` | `FaultProof/BoundsReachable.lean` |
+| B-3 | Production-faithful semantic core | `FaultProof.apply_bridge_admissible_with_budget_eq` | `FaultProof/ProductionApply.lean` |
 | KR.6 | No silent illegality over the extended state | `Runtime.ext_impl_noop_if_not_pre` | `Runtime/ExtTransition.lean` |
 | KR.6 | Refinement over the extended state | `Runtime.ext_impl_refines_spec` | `Runtime/ExtTransition.lean` |
 | KR.6 | Invariant preservation over the extended state | `Runtime.ext_invariant_preservation` | `Runtime/ExtTransition.lean` |
@@ -374,19 +377,12 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | CA | Chain bridge solvency | `Bridge.chain_solvent` | `Bridge/RuntimeAccounting.lean` |
 | CA | §7.6.4 escrow identity | `Bridge.chain_accounting_equation` | `Bridge/RuntimeAccounting.lean` |
 | GP.7.3 | Pool drain bounded along a runtime trace | `Bridge.pool_drain_bounded_on_runtime_trace` | `Bridge/RuntimePoolDrain.lean` |
+| AD | The verifier admits what the runtime admits | `FaultProof.verifierAdmissible_iff` | `FaultProof/VerifierAdmission.lean` |
 | H | Each response halves the range | `FaultProof.range_halves_on_response_agree`, `FaultProof.range_halves_on_response_disagree` | `FaultProof/Game.lean` |
 | SB | Terminate settles only authenticated actions | `FaultProof.terminate_ok_requires_authentication` | `FaultProof/Settlement.lean` |
 | H | Honest challenger wins | `FaultProof.honest_challenger_wins_against_invalid_state_root` | `FaultProof/Settlement.lean` |
 | SB | Anchored challenger wins | `FaultProof.anchored_challenger_wins` | `FaultProof/Settlement.lean` |
 | H | Honest sequencer wins | `FaultProof.honest_sequencer_wins` | `FaultProof/Settlement.lean` |
-
-Stated but not yet witnessed — each owes a non-vacuity witness to
-the named unit of `docs/planning/remediation_plan.md`, and is
-carried as debt in `docs/audits/register.yaml` until it has one:
-
-| Tier | Property | Headline theorem | File | Witness owed by |
-|------|----------|------------------|------|-----------------|
-| B-3 | Production-faithful semantic core | `FaultProof.apply_bridge_admissible_with_budget_eq` | `FaultProof/ProductionApply.lean` | AD.2b |
 
 <!-- headline-table:end -->
 
@@ -441,14 +437,14 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.19`) is the single build identifier,
+`lakefile.lean`, currently `0.14.20`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 
 | Surface | Tests | Canonical query |
 |---------|-------|-----------------|
 | Lean | ~2 320 in 154 suites | `lake test` |
-| Rust | ~2 130 across 14 crates | `cd runtime && cargo test --workspace` |
+| Rust | ~2 130 across 15 crates | `cd runtime && cargo test --workspace` |
 | Solidity | ~630 in 53 forge suites | `cd solidity && forge test` |
 
 A bare `lake test` runs on the FALLBACK hash, where the hash-dependent

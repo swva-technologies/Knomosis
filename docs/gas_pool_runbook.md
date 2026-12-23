@@ -492,10 +492,10 @@ round trip (see §9.3).
 | Auto-trigger close (first branch, ETH, in shutdown) | 53 646 | 64 | ~$4.8 |
 | Auto-trigger close (last branch, rETH, in shutdown) | 68 902 | 64 | ~$6.2 |
 | Auto-trigger probe (no shutdown — reverts) | 47 103 | 64 | ~$4.2 |
-| `executeStepToRootMulti` (terminal step, 4 distinct cells + policy) | 115 542 | 9 648 | ~$10.4 |
-| `executeStepToRootMulti` (terminal step, one cell deduped to four) | 101 671 | 8 924 | ~$9.2 |
+| `executeStepToRootMulti` (terminal step, 7 distinct cells) | 170 338 | 12 784 | ~$15.3 |
+| `executeStepToRootMulti` (terminal step, one cell deduped, 6 cells) | 154 984 | 12 072 | ~$13.9 |
 | `submitStateRoot` (one batched record; amortise over the batch size) | 241 085 | 1 368 | ~$21.7 |
-| `terminateOnSingleStep` (action inclusion proof + adjudicated step) | 292 218 | 15 348 | ~$26.3 |
+| `terminateOnSingleStep` (action inclusion proof + adjudicated step) | 348 595 | 18 472 | ~$31.4 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 9.3 Cost-structure observations
@@ -599,6 +599,19 @@ retired one-record-per-action regime.  The batch size is an
 operational choice: larger batches amortise further but delay
 finalisation (the whole batch shares one dispute window) and
 concentrate more actions under one bond.
+
+**Once actions are posted in blobs** (plan units DA.1a to DG.2, not built
+yet), a turn of 6 minutes has one posting and a claim covers 60 turns.
+Estimated L1 gas per action, blob gas at its lowest price
+(`docs/planning/blob_da_design.md` §7.2; DG.7 replaces the estimates):
+
+| Actions in the turn | Gas per action now | After the Glamsterdam fork |
+|---:|---:|---:|
+| 1 | 46,309 | 53,509 |
+| 4 (about 1,000 a day) | 11,577 | 13,377 |
+| 36 | 1,286 | 1,486 |
+| 360 | 129 | 149 |
+| 3,272 (a full turn) | 22 | 24 |
 
 **The dispute path is priced separately and paid only when a batch is
 disputed.**  The measured `terminateOnSingleStep_withInclusion` row —

@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Knomosis  - A Societal Kernel
+// Copyright (C) 2026  Adam Hall
+// This program comes with ABSOLUTELY NO WARRANTY.
+// This is free software, and you are welcome to redistribute it
+// under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+
+//! The short form of a signed action
+//! (Lean `LegalKernel/Encoding/PostedAction.lean`).
+//!
+//! The kernel's log holds each signed action in CBE, where every number
+//! takes its full width.  A blob holds the signer, the signature, the kind
+//! and the fields, each number in as few bytes as it needs, and no nonce.
+
+/// The bytes of a signature.
+const SIGNATURE_BYTES: usize = 65;
+/// The bytes of a registered key.
+const KEY_BYTES: usize = 33;
+/// The bytes of an L1 address.
+const ADDRESS_BYTES: usize = 20;
+/// Signer, nonce and signature: what follows the action in CBE.
+const TRAILER_BYTES: usize = 9 + 9 + 9 + SIGNATURE_BYTES;
+
+const TAG_UINT: u8 = 0;
+const TAG_BYTES: u8 = 2;
+const TAG_AMOUNT: u8 = 6;
+
+/// Why a signed action has no short form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum PostError {
+    /// The bytes are not the kernel's encoding of a signed action.
+    #[error("not a canonically encoded signed action")]
+    Malformed,
+    /// No action has this kind, or not any more.
+    #[error("action kind {0} is not in use")]
+    UnknownKind(u64),
+}
+
+/// What an action's field is.
+#[derive(Clone, Copy)]
+enum Field {
+    /// An account, a resource or a count.
+    Uint,
+    /// A 256-bit amount.
+    Amount,
+    /// Exactly this many bytes.
+    Bytes(usize),
+    /// A policy: the rest of the action, as it stands.
+    Policy,
+}
+
+/// The fields of each kind, in the kernel's order.
+fn fields(kind: u64) -> Option<&'static [Field]> {
+    use Field::{Amount, Bytes, Policy, Uint};
+    Some(match kind {
+        0 => &[Uint, Uint, Uint, Amount],
+        1 | 2 | 5 | 6 | 7 => &[Uint, Uint, Amount],
+        3 => &[Uint],
+        4 | 12 => &[Uint, Bytes(KEY_BYTES)],
+        13 => &[Uint, Uint, Amount, Uint],
+        14 => &[Uint, Uint, Amount, Bytes(ADDRESS_BYTES)],
+        15 => &[Policy],
+        16 => &[],
+        19 => &[Uint, Amount, Amount, Uint, Amount],
+        20 => &[Uint, Uint],
+        24 => &[Uint, Amount, Uint, Uint],
+        25 => &[Uint, Uint, Uint, Amount, Amount, Uint],
+        _ => return None,
+    })
+}
+
+/// Reads CBE items from the front of a slice.
+struct Reader<'a>(&'a [u8]);
+
+impl<'a> Reader<'a> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8], PostError> {
+        let (head, tail) = self.0.split_at_checked(n).ok_or(PostError::Malformed)?;
+        self.0 = tail;
+        Ok(head)
+    }
+
+    /// The payload of an item: a tag, then `width` bytes, lowest first.
+    fn number(&mut self, tag: u8, width: usize) -> Result<&'a [u8], PostError> {
+        if self.take(1)? != [tag] {
+            return Err(PostError::Malformed);
+        }
+        self.take(width)
+    }
+
+    fn uint(&mut self) -> Result<u64, PostError> {
+        let payload = self.number(TAG_UINT, 8)?;
+        Ok(u64::from_le_bytes(
+            payload.try_into().map_err(|_| PostError::Malformed)?,
+        ))
+    }
+
+    /// A byte string of exactly `n` bytes.
+    fn bytes(&mut self, n: usize) -> Result<&'a [u8], PostError> {
+        if self.number(TAG_BYTES, 8)? != (n as u64).to_le_bytes() {
+            return Err(PostError::Malformed);
+        }
+        self.take(n)
+    }
+}
+
+/// Append a number given lowest byte first: how many bytes it needs, then
+/// those bytes.
+fn push_short(out: &mut Vec<u8>, payload: &[u8]) {
+    let width = payload.iter().rposition(|b| *b != 0).map_or(0, |i| i + 1);
+    // At most 32, the widest item the reader returns.
+    #[allow(clippy::cast_possible_truncation)]
+    out.push(width as u8);
+    out.extend_from_slice(&payload[..width]);
+}
+
+/// The short form of a signed action, from the kernel's own encoding.
+///
+/// # Errors
+///
+/// [`PostError`] when the bytes are not such an encoding, or the action
+/// holds a key of a length the ledger never admits.
+pub fn post_signed_action(cbe: &[u8]) -> Result<Vec<u8>, PostError> {
+    let split = cbe
+        .len()
+        .checked_sub(TRAILER_BYTES)
+        .ok_or(PostError::Malformed)?;
+    let (action, trailer) = cbe.split_at(split);
+    let mut out = Vec::with_capacity(action.len());
+
+    let mut trailer = Reader(trailer);
+    push_short(&mut out, trailer.number(TAG_UINT, 8)?);
+    trailer.uint()?; // the nonce
+    out.extend_from_slice(trailer.bytes(SIGNATURE_BYTES)?);
+
+    let mut action = Reader(action);
+    let kind = action.uint()?;
+    let layout = fields(kind).ok_or(PostError::UnknownKind(kind))?;
+    out.push(u8::try_from(kind).map_err(|_| PostError::UnknownKind(kind))?);
+    for field in layout {
+        match *field {
+            Field::Uint => push_short(&mut out, action.number(TAG_UINT, 8)?),
+            Field::Amount => push_short(&mut out, action.number(TAG_AMOUNT, 32)?),
+            Field::Bytes(n) => out.extend_from_slice(action.bytes(n)?),
+            Field::Policy => out.extend_from_slice(action.take(action.0.len())?),
+        }
+    }
+    if action.0.is_empty() {
+        Ok(out)
+    } else {
+        Err(PostError::Malformed)
+    }
+}

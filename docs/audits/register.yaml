@@ -1577,11 +1577,10 @@
   source: CLAUDE.md#type-level-design-properties
   title: "1 headline(s) owe a non-vacuity witness to AD.2b"
   severity: medium
-  status: open
+  status: closed
   owner: AD.2b
   evidence:
-    - decl: apply_bridge_admissible_with_budget_eq
-    - note: "Witness blocked until AD.2b: AD.2b states verifierAdmissible_iff with its witness; this theorem's admissibility hypothesis goes through the opaque Verify"
+    - decl: apply_bridge_admissible_with_budget_eq_witness
 
 - id: DEBT-witness-GM.3
   source: CLAUDE.md#type-level-design-properties

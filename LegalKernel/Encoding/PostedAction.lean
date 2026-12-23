@@ -1,0 +1,437 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+/-
+  Knomosis  - A Societal Kernel
+  Copyright (C) 2026  Adam Hall
+  This program comes with ABSOLUTELY NO WARRANTY.
+  This is free software, and you are welcome to redistribute it
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+-/
+
+/-
+LegalKernel.Encoding.PostedAction: the short form a signed action takes
+in a blob.
+
+A blob slot has room for 123 bytes of an action
+(`docs/planning/blob_da_design.md` §4).  The short form leaves out what
+the verifier already knows, the signer's nonce, and writes each number in
+as few bytes as it needs: one byte saying how many, then the bytes.  A
+transfer comes to about 90 bytes instead of 161.
+
+  * `readPosted_encode`: a posted action is read back whatever follows it;
+  * `posted_fits_slots`: any action the ledger could admit fits the ten
+    slots an action may take;
+  * `expandProjection_sound`: with the signer's nonce put back, a posted
+    action is the signed action it was made from, so the signature is
+    checked over the same bytes.
+
+This module is **not** part of the trusted computing base.
+-/
+
+import LegalKernel.Encoding.BlobSlots
+import LegalKernel.Encoding.SignedAction
+
+namespace LegalKernel
+namespace Encoding
+
+open LegalKernel.Authority
+
+/-! ## Numbers -/
+
+/-- The fewest bytes that hold `n`. -/
+def shortWidth (n : Nat) : Nat := if n = 0 then 0 else n.log2 / 8 + 1
+
+/-- Write `n` in as few bytes as it needs: how many, then the bytes,
+    lowest first. -/
+def encodeShort (n : Nat) : Stream :=
+  UInt8.ofNat (shortWidth n) :: natToBytesLE n (shortWidth n)
+
+/-- Read a number of at most `maxWidth` bytes. -/
+def readShort (maxWidth : Nat) : Stream → Option (Nat × Stream)
+  | []         => none
+  | w :: rest  =>
+    if w.toNat ≤ maxWidth then (natFromBytesLE rest w.toNat).toOption else none
+
+/-- `shortWidth` bytes are enough. -/
+theorem lt_pow_shortWidth (n : Nat) : n < 256 ^ shortWidth n := by
+  unfold shortWidth
+  split
+  · omega
+  · have h : n < 2 ^ (n.log2 + 1) := Nat.lt_log2_self
+    have hle : (2 : Nat) ^ (n.log2 + 1) ≤ 2 ^ (8 * (n.log2 / 8 + 1)) :=
+      Nat.pow_le_pow_right (by decide) (by omega)
+    have hpow : (256 : Nat) ^ (n.log2 / 8 + 1) = 2 ^ (8 * (n.log2 / 8 + 1)) := by
+      rw [Nat.pow_mul]
+    omega
+
+/-- A number below `256 ^ k` needs at most `k` bytes. -/
+theorem shortWidth_le (n k : Nat) (h : n < 256 ^ k) : shortWidth n ≤ k := by
+  unfold shortWidth
+  split
+  · omega
+  · rename_i hn
+    have hpow : (256 : Nat) ^ k = 2 ^ (8 * k) := by rw [Nat.pow_mul]
+    have hlog : n.log2 < 8 * k := (Nat.log2_lt hn).mpr (hpow ▸ h)
+    omega
+
+/-- Read back a number, whatever follows it. -/
+theorem readShort_encodeShort (n k : Nat) (rest : Stream)
+    (hk : k < 256) (h : n < 256 ^ k) :
+    readShort k (encodeShort n ++ rest) = some (n, rest) := by
+  have hw := shortWidth_le n k h
+  have hbyte : (UInt8.ofNat (shortWidth n)).toNat = shortWidth n := by
+    rw [UInt8.toNat_ofNat']; exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt hw hk)
+  simp only [encodeShort, List.cons_append, readShort, hbyte, if_pos hw,
+    natFromBytesLE_append_natToBytesLE n _ rest (lt_pow_shortWidth n), Except.toOption]
+
+/-- A short number's length. -/
+theorem encodeShort_length_le (n k : Nat) (h : n < 256 ^ k) :
+    (encodeShort n).length ≤ k + 1 := by
+  simpa only [encodeShort, List.length_cons, natToBytesLE_length, Nat.add_le_add_iff_right]
+    using shortWidth_le n k h
+
+/-! ## Fields -/
+
+/-- Read an identifier. -/
+def readId (s : Stream) : Option (UInt64 × Stream) :=
+  (readShort 8 s).map fun (n, rest) => (n.toUInt64, rest)
+
+/-- Read an amount. -/
+def readAmount (s : Stream) : Option (Nat × Stream) := readShort 32 s
+
+/-- Take exactly `k` bytes. -/
+def readBytes (k : Nat) (s : Stream) : Option (Stream × Stream) :=
+  if k ≤ s.length then some (s.take k, s.drop k) else none
+
+/-- Read back an identifier. -/
+theorem readId_encodeShort (x : UInt64) (rest : Stream) :
+    readId (encodeShort x.toNat ++ rest) = some (x, rest) := by
+  simp only [readId, readShort_encodeShort x.toNat 8 rest (by decide) x.toNat_lt,
+    Option.map_some, Nat.toUInt64_eq, UInt64.ofNat_toNat]
+
+/-- Read back an amount. -/
+theorem readAmount_encodeShort (n : Nat) (rest : Stream) (h : n < 256 ^ 32) :
+    readAmount (encodeShort n ++ rest) = some (n, rest) :=
+  readShort_encodeShort n 32 rest (by decide) h
+
+/-- Read back a run of bytes. -/
+theorem readBytes_append (bs rest : Stream) (k : Nat) (h : bs.length = k) :
+    readBytes k (bs ++ rest) = some (bs, rest) := by
+  subst h
+  simp [readBytes]
+
+/-! ## Actions -/
+
+/-- An action's short form: its kind, then its fields. -/
+def encodeShortAction : Action → Stream
+  | .transfer r s r' a => 0 :: (encodeShort r.toNat ++ (encodeShort s.toNat ++
+      (encodeShort r'.toNat ++ encodeShort a)))
+  | .mint r to a => 1 :: (encodeShort r.toNat ++ (encodeShort to.toNat ++ encodeShort a))
+  | .burn r fr a => 2 :: (encodeShort r.toNat ++ (encodeShort fr.toNat ++ encodeShort a))
+  | .freezeResource r => 3 :: encodeShort r.toNat
+  | .replaceKey actor key => 4 :: (encodeShort actor.toNat ++ key.data.toList)
+  | .reward r to a => 5 :: (encodeShort r.toNat ++ (encodeShort to.toNat ++ encodeShort a))
+  | .distributeOthers r e a =>
+      6 :: (encodeShort r.toNat ++ (encodeShort e.toNat ++ encodeShort a))
+  | .proportionalDilute r e a =>
+      7 :: (encodeShort r.toNat ++ (encodeShort e.toNat ++ encodeShort a))
+  | .registerIdentity actor key => 12 :: (encodeShort actor.toNat ++ key.data.toList)
+  | .deposit r recipient a d => 13 :: (encodeShort r.toNat ++ (encodeShort recipient.toNat ++
+      (encodeShort a ++ encodeShort d)))
+  | .withdraw r sender a rcp => 14 :: (encodeShort r.toNat ++ (encodeShort sender.toNat ++
+      (encodeShort a ++ (Bridge.EthAddress.toBytes rcp).data.toList)))
+  | .declareLocalPolicy p => 15 :: Encodable.encode (T := LocalPolicy) p
+  | .revokeLocalPolicy => [16]
+  | .depositWithFee recipient ua pa d seed => 19 :: (encodeShort recipient.toNat ++
+      (encodeShort ua ++ (encodeShort pa ++ (encodeShort d ++ encodeShort seed))))
+  | .topUpActionBudget recipient units =>
+      20 :: (encodeShort recipient.toNat ++ encodeShort units)
+  | .reclaimAmmReserves r a ra pa => 24 :: (encodeShort r.toNat ++ (encodeShort a ++
+      (encodeShort ra.toNat ++ encodeShort pa.toNat)))
+  | .reserveSwap fr tr user ai mao ra => 25 :: (encodeShort fr.toNat ++ (encodeShort tr.toNat ++
+      (encodeShort user.toNat ++ (encodeShort ai ++ (encodeShort mao ++ encodeShort ra.toNat)))))
+
+/-- Read a resource, an account and an amount, the fields of six kinds. -/
+def readMove (mk : ResourceId → ActorId → Amount → Action) (s : Stream) :
+    Option (Action × Stream) := do
+  let (r, s) ← readId s
+  let (x, s) ← readId s
+  let (a, s) ← readAmount s
+  return (mk r x a, s)
+
+/-- Read an account and a key. -/
+def readKeyed (mk : ActorId → PublicKey → Action) (s : Stream) : Option (Action × Stream) := do
+  let (actor, s) ← readId s
+  let (key, s) ← readBytes compressedKeySize s
+  return (mk actor ⟨key.toArray⟩, s)
+
+/-- Read an action from the front of `s`; a kind nobody uses is nothing. -/
+def readShortAction : Stream → Option (Action × Stream)
+  | []        => none
+  | kind :: s =>
+    match kind.toNat with
+    | 0 => do
+      let (r, s) ← readId s
+      let (x, s) ← readId s
+      let (y, s) ← readId s
+      let (a, s) ← readAmount s
+      return (.transfer r x y a, s)
+    | 1 => readMove .mint s
+    | 2 => readMove .burn s
+    | 3 => do
+      let (r, s) ← readId s
+      return (.freezeResource r, s)
+    | 4 => readKeyed .replaceKey s
+    | 5 => readMove .reward s
+    | 6 => readMove .distributeOthers s
+    | 7 => readMove .proportionalDilute s
+    | 12 => readKeyed .registerIdentity s
+    | 13 => do
+      let (r, s) ← readId s
+      let (x, s) ← readId s
+      let (a, s) ← readAmount s
+      let (d, s) ← readShort 8 s
+      return (.deposit r x a d, s)
+    | 14 => do
+      let (r, s) ← readId s
+      let (x, s) ← readId s
+      let (a, s) ← readAmount s
+      let (bytes, s) ← readBytes 20 s
+      let rcp ← Bridge.EthAddress.ofBytes ⟨bytes.toArray⟩
+      return (.withdraw r x a rcp, s)
+    | 15 => do
+      let (p, s) ← (Encodable.decode (T := LocalPolicy) s).toOption
+      return (.declareLocalPolicy p, s)
+    | 16 => some (.revokeLocalPolicy, s)
+    | 19 => do
+      let (x, s) ← readId s
+      let (ua, s) ← readAmount s
+      let (pa, s) ← readAmount s
+      let (d, s) ← readShort 8 s
+      let (seed, s) ← readAmount s
+      return (.depositWithFee x ua pa d seed, s)
+    | 20 => do
+      let (x, s) ← readId s
+      let (units, s) ← readShort 8 s
+      return (.topUpActionBudget x units, s)
+    | 24 => do
+      let (r, s) ← readId s
+      let (a, s) ← readAmount s
+      let (ra, s) ← readId s
+      let (pa, s) ← readId s
+      return (.reclaimAmmReserves r a ra pa, s)
+    | 25 => do
+      let (fr, s) ← readId s
+      let (tr, s) ← readId s
+      let (user, s) ← readId s
+      let (ai, s) ← readAmount s
+      let (mao, s) ← readAmount s
+      let (ra, s) ← readId s
+      return (.reserveSwap fr tr user ai mao ra, s)
+    | _ => none
+
+/-- Read back an action, whatever follows it. -/
+theorem readShortAction_encode (a : Action) (rest : Stream) (hb : Action.fieldsBounded a)
+    (hkey : registeredKeyFits a = true) :
+    readShortAction (encodeShortAction a ++ rest) = some (a, rest) := by
+  cases a with
+  | declareLocalPolicy p =>
+    have h : Encodable.decode (T := LocalPolicy) (Encodable.encode p ++ rest) = .ok (p, rest) :=
+      localPolicy_roundtrip p rest hb
+    simp [encodeShortAction, readShortAction, h, Except.toOption]
+  | withdraw r sender amount rcp =>
+    have hlen : (Bridge.EthAddress.toBytes rcp).data.toList.length = 20 :=
+      Bridge.EthAddress.toBytes_size rcp
+    have hrcp : Bridge.EthAddress.ofBytes { data := (Bridge.EthAddress.toBytes rcp).data } =
+        some rcp := Bridge.EthAddress.ofBytes_toBytes rcp
+    simp [encodeShortAction, readShortAction, readId_encodeShort,
+      readAmount_encodeShort _ _ hb.2.2, readBytes_append _ _ 20 hlen, hrcp]
+  | replaceKey actor key =>
+    have hlen : key.data.toList.length = compressedKeySize := of_decide_eq_true hkey
+    simp [encodeShortAction, readShortAction, readKeyed, readId_encodeShort,
+      readBytes_append _ _ _ hlen]
+  | registerIdentity actor key =>
+    have hlen : key.data.toList.length = compressedKeySize := of_decide_eq_true hkey
+    simp [encodeShortAction, readShortAction, readKeyed, readId_encodeShort,
+      readBytes_append _ _ _ hlen]
+  | depositWithFee x ua pa d seed =>
+    obtain ⟨_, hsum, hd, hseed⟩ := hb
+    simp [encodeShortAction, readShortAction, readId_encodeShort,
+      readAmount_encodeShort _ _ (Nat.lt_of_le_of_lt (Nat.le_add_right ua pa) hsum),
+      readAmount_encodeShort _ _ (Nat.lt_of_le_of_lt (Nat.le_add_left pa ua) hsum),
+      readShort_encodeShort _ 8 _ (by decide) hd, readAmount_encodeShort _ _ hseed]
+  | _ =>
+    simp only [Action.fieldsBounded] at hb
+    simp [encodeShortAction, readShortAction, readMove, readId_encodeShort,
+      readAmount_encodeShort, readShort_encodeShort, hb]
+
+/-- An action's short form is at most its kind and a full-size policy. -/
+theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
+    (hkey : registeredKeyFits a = true) :
+    (encodeShortAction a).length ≤ 1 + LocalPolicy.MAX_POLICY_ENCODE_BYTES := by
+  have hid : ∀ x : UInt64, (encodeShort x.toNat).length ≤ 9 :=
+    fun x => encodeShort_length_le x.toNat 8 x.toNat_lt
+  cases a with
+  | declareLocalPolicy p =>
+    have := hb.2.2
+    show (LocalPolicy.encode p).length + 1 ≤ _
+    omega
+  | withdraw r sender amount rcp =>
+    have := hid r; have := hid sender
+    have := encodeShort_length_le amount 32 hb.2.2
+    have hrcp : (Bridge.EthAddress.toBytes rcp).data.toList.length = 20 :=
+      Bridge.EthAddress.toBytes_size rcp
+    simp only [encodeShortAction, List.length_cons, List.length_append, hrcp,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
+  | replaceKey actor key =>
+    have := hid actor
+    have hlen : key.data.toList.length = compressedKeySize := of_decide_eq_true hkey
+    simp only [encodeShortAction, List.length_cons, List.length_append, hlen,
+      compressedKeySize, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
+  | registerIdentity actor key =>
+    have := hid actor
+    have hlen : key.data.toList.length = compressedKeySize := of_decide_eq_true hkey
+    simp only [encodeShortAction, List.length_cons, List.length_append, hlen,
+      compressedKeySize, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
+  | depositWithFee x ua pa d seed =>
+    obtain ⟨_, hsum, hd, hseed⟩ := hb
+    have := hid x
+    have := encodeShort_length_le ua 32 (Nat.lt_of_le_of_lt (Nat.le_add_right ua pa) hsum)
+    have := encodeShort_length_le pa 32 (Nat.lt_of_le_of_lt (Nat.le_add_left pa ua) hsum)
+    have := encodeShort_length_le d 8 hd
+    have := encodeShort_length_le seed 32 hseed
+    simp only [encodeShortAction, List.length_cons, List.length_append,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
+  | revokeLocalPolicy => decide
+  | freezeResource r =>
+    have := hid r
+    simp only [encodeShortAction, List.length_cons, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
+  | topUpActionBudget x units =>
+    have := hid x; have := encodeShort_length_le units 8 hb.2
+    simp only [encodeShortAction, List.length_cons, List.length_append,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
+  | deposit r x a d =>
+    have := hid r; have := hid x
+    have := encodeShort_length_le a 32 hb.2.2.1; have := encodeShort_length_le d 8 hb.2.2.2
+    simp only [encodeShortAction, List.length_cons, List.length_append,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
+  | reclaimAmmReserves r a ra pa =>
+    have := hid r; have := hid ra; have := hid pa
+    have := encodeShort_length_le a 32 hb.2.1
+    simp only [encodeShortAction, List.length_cons, List.length_append,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
+  | reserveSwap fr tr user ai mao ra =>
+    have := hid fr; have := hid tr; have := hid user; have := hid ra
+    have := encodeShort_length_le ai 32 hb.2.2.2.1
+    have := encodeShort_length_le mao 32 hb.2.2.2.2.1
+    simp only [encodeShortAction, List.length_cons, List.length_append,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
+  | transfer r x y a =>
+    have := hid r; have := hid x; have := hid y
+    have := encodeShort_length_le a 32 hb.2.2.2
+    simp only [encodeShortAction, List.length_cons, List.length_append,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
+  | mint r x a | burn r x a | reward r x a | distributeOthers r x a
+  | proportionalDilute r x a =>
+    have := hid r; have := hid x
+    have := encodeShort_length_le a 32 hb.2.2
+    simp only [encodeShortAction, List.length_cons, List.length_append,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
+
+/-! ## Posted actions -/
+
+/-- A signed action without its nonce, as a blob holds it. -/
+structure PostedAction where
+  /-- What is done. -/
+  action : Action
+  /-- Who signed it. -/
+  signer : ActorId
+  /-- The signature, over the action, the signer and the signer's nonce. -/
+  sig    : Signature
+  deriving Repr, DecidableEq
+
+/-- What a poster writes for a signed action. -/
+def projectSigned (st : SignedAction) : PostedAction :=
+  { action := st.action, signer := st.signer, sig := st.sig }
+
+/-- The signed action a posted one stands for in state `es`: its nonce is
+    the one the ledger expects from the signer.  An action signed for
+    another nonce then fails its signature check. -/
+def expandProjection (es : ExtendedState) (p : PostedAction) : SignedAction :=
+  { action := p.action, signer := p.signer, nonce := expectsNonce es p.signer, sig := p.sig }
+
+/-- The bytes of a posted action: signer, signature, action. -/
+def PostedAction.encode (p : PostedAction) : Stream :=
+  encodeShort p.signer.toNat ++ (p.sig.data.toList ++ encodeShortAction p.action)
+
+/-- Read a posted action; what follows it is left to the slot reader,
+    which accepts zeros only. -/
+def PostedAction.decode (s : Stream) : Option PostedAction := do
+  let (signer, s) ← readId s
+  let (sig, s) ← readBytes wireSignatureSize s
+  let (action, _) ← readShortAction s
+  return { action, signer, sig := ⟨sig.toArray⟩ }
+
+/-- Posted actions as slot contents. -/
+def postedCodec : SlotCodec PostedAction :=
+  { encode := PostedAction.encode, decode := PostedAction.decode }
+
+/-- What a posted action needs in order to be written: every field inside
+    its width and a signature of the one length.  The width gate asks the
+    same of an admitted action. -/
+def PostedAction.fits (p : PostedAction) : Prop :=
+  Action.fieldsBounded p.action ∧ registeredKeyFits p.action = true ∧
+    p.sig.size = wireSignatureSize
+
+/-- An action the width gate lets through, with a signature of the right
+    length, can be posted. -/
+@[api] theorem projectSigned_fits (st : SignedAction) (es : ExtendedState)
+    (hgate : widthGate st.action es = true) (hsig : st.sig.size = wireSignatureSize) :
+    (projectSigned st).fits := by
+  simp only [widthGate, widthGateAt, Bool.and_eq_true, decide_eq_true_eq] at hgate
+  exact ⟨hgate.1.1.1, hgate.1.1.2, hsig⟩
+
+/-- Read back a posted action, whatever follows it. -/
+theorem readPosted_encode (p : PostedAction) (rest : Stream) (h : p.fits) :
+    PostedAction.decode (p.encode ++ rest) = some p := by
+  obtain ⟨hb, hkey, hsig⟩ := h
+  have hlen : p.sig.data.toList.length = wireSignatureSize := hsig
+  simp [PostedAction.decode, PostedAction.encode, readId_encodeShort,
+    readBytes_append _ _ _ hlen, readShortAction_encode _ _ hb hkey]
+
+/-- **An admissible action fits its slots.**  Whatever its kind, it is read
+    back from a blob and takes at most ten of them. -/
+@[api] theorem posted_fits_slots (p : PostedAction) (h : p.fits) : postedCodec.Writes p := by
+  refine ⟨by simp [postedCodec, PostedAction.encode, encodeShort], ?_, ?_⟩
+  · have := encodeShort_length_le p.signer.toNat 8 p.signer.toNat_lt
+    have hlen : p.sig.data.toList.length = wireSignatureSize := h.2.2
+    have := encodeShortAction_length_le p.action h.1 h.2.1
+    simp only [postedCodec, PostedAction.encode, List.length_append, hlen, wireSignatureSize,
+      LocalPolicy.MAX_POLICY_ENCODE_BYTES, slotContentBytes, maxActionSlots] at this ⊢
+    omega
+  · exact fun k => readPosted_encode p _ h
+
+/-- **What a blob holds is what was signed.**  In a state where a signed
+    action is admissible, its posted form expands to that very action, so
+    the verifier checks the signature over the bytes the signer saw. -/
+@[api] theorem expandProjection_sound
+    (verify : PublicKey → ByteArray → Signature → Bool) (P : AuthorityPolicy)
+    (deploymentId : ByteArray) (es : ExtendedState) (st : SignedAction)
+    (h : AdmissibleWith verify P deploymentId es st) :
+    expandProjection es (projectSigned st) = st := by
+  have hn : st.nonce = expectsNonce es st.signer := h.2.1
+  cases st
+  simp_all [expandProjection, projectSigned]
+
+end Encoding
+end LegalKernel

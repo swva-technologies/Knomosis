@@ -242,9 +242,10 @@ pub struct TerminateBundle {
     /// The step's FRONTIER: every cell it opens, with its proven
     /// PRE-state value, in path order.
     ///
-    /// The action-cost cell is in it on every step, because the charge
-    /// reads it.  A cell the step writes twice (a self-transfer, which anyone can
-    /// submit) appears ONCE, because every opening is against the same
+    /// The cells the step only reads are in it too: the action cost,
+    /// and the cells that decide whether the action is admissible.  A
+    /// cell named twice (a self-transfer, which anyone can submit)
+    /// appears ONCE, because every opening is against the same
     /// root and the second carried no information the first did not.
     ///
     /// Order is free on the wire: the L1 sorts by path index.  The
@@ -368,8 +369,8 @@ pub const MAX_TERMINATE_BUNDLE_ACTION_FIELDS_BYTES: usize = 4 * 1024;
 
 /// Maximum opened cells per terminate bundle.  Mirrors Solidity's
 /// `KnomosisStepVMRoot.MAX_CELL_OPENINGS = 32`, which the contract's
-/// `assertConsistent` in turn checks against the widest write set any
-/// adjudicable variant produces (seven, including the policy cell).
+/// `assertConsistent` in turn checks against the widest frontier any
+/// adjudicable variant produces.
 ///
 /// Far below the chained path's 272: that bound counted per-WRITE
 /// openings for the bulk variants, and a frontier counts distinct

@@ -16,6 +16,10 @@ AD.2a's admission check is written once over the final budget rule.
 
 `status:` is `proposed` until a statement reviewer signs an entry off.
 
+- **2026-12-23.**  The owner approved the packet's three entries as
+  written, and the seven headline statements RX.9 and RX.10 changed
+  (`headlines.md`).
+
 ## RX.9 and RX.10: prepaid budgets
 
 ### What the reviewer is asked
@@ -33,7 +37,7 @@ AD.2a's admission check is written once over the final budget rule.
    may be authorised an action that debits it.
 
 ### `budget_changes_only_by_grant_or_charge`
-status: proposed · unit: RX.9
+status: approved · unit: RX.9
 
 ```lean
 theorem budget_changes_only_by_grant_or_charge {cost : Nat} {action : Action}
@@ -47,7 +51,7 @@ theorem budget_changes_only_by_grant_or_charge {cost : Nat} {action : Action}
 - **Consumer.**  SQ.6 (what a poster is paid is bounded by the charges).
 
 ### `topUp_never_stranded`
-status: proposed · unit: RX.10
+status: approved · unit: RX.10
 
 ```lean
 theorem topUp_never_stranded (cost units : Nat) (signer : ActorId) (b : BudgetState)
@@ -59,7 +63,7 @@ theorem topUp_never_stranded (cost units : Nat) (signer : ActorId) (b : BudgetSt
 - **Consumer.**  SQ.8a.
 
 ### `pool_covers_budget_step`
-status: proposed · unit: RX.10
+status: approved · unit: RX.10
 
 ```lean
 theorem pool_covers_budget_step

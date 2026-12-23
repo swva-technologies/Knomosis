@@ -141,6 +141,14 @@ These four properties are proved once, in Lean 4, against the abstract
 transition interface. They then hold for every law that conforms to the
 interface, by construction.
 
+They are the discipline, not the contribution.  What this project adds
+stands on top of them (§15B): a chain of theorems from a published
+32-byte state root to the verdict of a dispute.  The root determines
+every cell of the runtime state, a proof that opens against the root
+reads the real cells, and from those cells alone an L1 verifier decides
+whether a disputed action was admissible and which state it leaves,
+exactly as the runtime does.
+
 The remainder of this document develops the mathematical foundations, the
 concrete kernel, the architectural layers above it, the components still to
 be built, the verification methodology, the threat model, performance
@@ -1637,7 +1645,8 @@ gas-pool and AMM-reserve policies are re-expressed as tables in
 predicate it replaces.  A table is committed to by
 `PolicyTable.hash = hashBytes ("knomosis/policy-table/v1" ++ bytes)`
 over its canonical encoding (`LegalKernel/Encoding/PolicyTable.lean`:
-bounded lists, each strictly ascending by its key; the decoder accepts
+at most 2,048 bytes, because a dispute carries the table in its
+transaction, with every list strictly ascending by its key; the decoder accepts
 exactly the canonical tables, `PolicyTable.decode_encode` and
 `PolicyTable.encode_injective`).  The Rust
 (`knomosis-l1-ingest/src/policy_table.rs`) and Solidity
@@ -4590,7 +4599,8 @@ action, the L2 log index and a deduplicating pre-root `MultiBundle`
 The L1 step VM (`KnomosisStepVMRoot.executeStepToRootMulti`)
 consumes the same tuple: a pre-ROOT, the action, the signer, the log
 index and one deduplicating multiproof.  It re-derives the step's
-cell list, re-derives every cell's post-value from proven pre-values
+cell list (the cells the action writes, and those it only reads: the
+action cost and the cells admission depends on, `Action.readCells`), re-derives every cell's post-value from proven pre-values
 alone, and folds to the post-state ROOT — so both sides of the
 game's terminal comparison are `commitExtendedState`-shaped state
 roots.  (This section used to carry an **open critical**: the
@@ -4652,7 +4662,15 @@ the step VM has already verified against that same root), and
 `ecrecover` must land on that key's address — with the EIP-2 low-s
 gate mirrored from the L2 adaptor, since the precompile accepts
 high-s and an L1 that did would defend a signature the L2 admission
-gate refused.  An entry whose signature does not verify is
+gate refused.
+
+Whether an action is ADMISSIBLE is decidable from the same cells:
+`FaultProof.verifierAdmissible` evaluates the runtime's own admission
+predicate on a state that holds nothing but the opened cells, and
+`verifierAdmissible_iff` proves the verdict is the runtime's on every
+bundle that opens against the pre-root.  The L1 mirror is plan unit
+AD.6; until it lands the terminal step checks the signature alone.
+An entry whose signature does not verify is
 INADMISSIBLE, so its truthful post-state is the pre-state: the
 adjudicated root is `low.commit`, the full no-op including the nonce,
 which is what makes a fabricated endpoint indefensible without also
@@ -6750,8 +6768,9 @@ one-line summary, and a link to the amending discussion.
 | 1.39     | 2026-08-07 | Workstream AX **— the L1-AMM excision (one-AMM L2-primary topology)**.  With zero contracts deployed, the embedded L1 AMM was excised ENTIRELY rather than left as a second venue: `KnomosisBridge.ammSwap`, the `ammReserveEth` / `ammReserveBold` books, the swap-only constants and error surface, the L2 bridge-attested mirror `Laws.ammSwap` (frozen `Action` index 23) and its execution event (frozen `Event` tag 21), the step-VM kind-23 arms on both stacks, and every Rust mirror (the l1-ingest `Action`/encoder arms, the host budget-gate arm, the observer `ActionKind`, the indexer / event-subscribe / gateway tag-21 event arms, the `amm_swap` cross-stack corpus and its `FixtureKind` tag 8).  **Retire-in-place discipline:** the freed indices are PERMANENT HOLES, never renumbered and never reusable — every decoder refuses them exactly like never-assigned tags (`Encoding.Action.decode` on 23; the event decoders on 21; `StepWrites.isAdjudicable(23) = false`; the host surfaces `Verdict::ParseError`), each refusal pinned by a negative control, and the assigned-range bounds (`EVENT_TAG_COUNT` / `KNOWN_EVENT_TAG_COUNT` = 25) are documented as exclusive bounds of the ASSIGNED range rather than live-constructor counts.  `BridgeState` drops the two book segments (nine → seven; EI.7.e is a 7-way injectivity again; `bridgeState_commit_includes_mirrorState` / `bridgeState_mirror_genesis_suffix_const` replace the `ammState` spellings; `bridgeState_commit_extends_v1_3` is deleted with the layout it described) — a BREAKING wire change riding the pre-deployment v0.14.0, so nothing existed to migrate.  The kill-switch family survives re-pointed at the L2 pool: `emergencyDisableAmm` flips the committed `ammDisabled` flag only and `AmmDisabled` narrows to `(uint256 timestamp)` (the Rust topic pin follows), the 3-of-N multisig is untouched, and — the excision's one NEW obligation — `BridgeAdmissibleWith` gains conjunct 10: a `reserveSwap` is admissible only under `ammDisabled = false` (`reserveSwap_inadmissible_while_amm_disabled`), an ADMISSION-layer gate by design since `productionApplyBudget` replays only the law's `pre` (the same enforcement boundary the reclaim gate already sits at); the game-enforceable half of the disable story remains the law's minimum-liquidity floor over opened balances.  `ammReservePolicy` re-points to DENY-ALL over the reserve key's own signatures (`List.range 26`): the reserve moves only as the user swap's counterparty or via the bridge-signed sweep.  The corpus follows in one regeneration (`step_vm.json` back to 278 entries — the ten kind-23 rows out, `countAmmSwap` gone from the header — and the event corpus covers exactly the live tags), and the cap gate / gas baseline / runbook table drop their swap rows, ratcheting `emergencyDisableAmm`'s −9.8% (it no longer snapshots reserves).  Removes what would otherwise be a standing two-venue price gap: one pool, one spot price, no protocol-internal arbitrage channel, no L1→L2 swap-mirror pipeline.  No kernel TCB delta, no new axioms.  Rides v0.14.0 (pre-deployment; the wire breaks are why it could). |
 | 1.40     | 2026-12-22 | **Protocol direction: one-transaction refutation, open sequencing, no privileged roles** (owner decision; design only, no behaviour changes in this amendment).  The BoLD-style all-vs-all protocol chosen on 2026-12-11 is replaced: anyone with a bond claims the roots of a fixed 6-hour period, and anyone deletes a false claim by re-running 8 action slots on L1, normally in one transaction.  A claim is final after about 7 days and the bridge never pays earlier; a user who wants money sooner sells the pending withdrawal on L1.  Sequencing is open to anyone with a bond, in turns of about 6 minutes.  The price of an action slot is set for each turn from L1 gas, a signed action names the most it will pay and the last turn it may run in, and the poster of a slot is paid what the slot was charged, up to its cost plus a small margin; anyone may put a batch of users' signed actions in the L1 queue, which no sequencer can refuse; budget epochs and the free allowance go.  Swaps clear in rounds at one price, which retires `reserveSwap`.  Every multisig, breaker, admin, adjudicator and attestor is deleted, on the condition that no deployment holds real money before the whole refutation path is proved equal to its Lean specification.  §15B, §15D and §15E describe the code as it stands until the units land; the plan of record is `docs/planning/remediation_plan.md` §2.3 and §10 (workstreams RF, DG, BF, WD, SQ, SR, MV). |
 | 1.41     | 2026-12-22 | **Protocol direction: repairs to amendment 1.40, and an exit** (owner decision; design only, no behaviour changes in this amendment).  Periods settle strictly in order behind one marker, and the root the bridge pays against is read from the settling claim itself.  One bond per claimant covers all its open claims, and one refutation burns it and removes them all.  Only the holder posts in its turn, once; everyone else uses the L1 queue, alone or in relayed batches.  Every batch has its own record with the L1 prices of its block, and the price of a slot comes from that record; this replaces the price "set for each turn" of 1.40.  A budget unit is one gwei of prepaid ETH: budget refunds, budget sold for BOLD and the conversion prices go.  The bridge signs nothing on L2, so `registerIdentity` and the bridge actor's key go.  If a period with a batch is still unsettled 30 days after its end, anyone may close the bridge for good; it then pays each user from the last settled state, and everything after that state is undone.  No deployment holds real money before the claim chain, the inbox, the bridge payout, the withdrawal sale and the exit are proved as well as the refutation path.  §15B, §15D and §15E describe the code as it stands until the units land; the plan of record is `docs/planning/remediation_plan.md` §2.3 and §10 (units RX.10, AD.8, BF.8a, BF.8b and MV.3 are new). |
-| 1.42     | 2026-12-23 | **Action budgets are prepaid ETH** (units RX.9 and RX.10 of the remediation plan, built together and ahead of AD.2a so that the state-level admissibility check is written once).  A budget is one number per actor, in units of 1 gwei: budget epochs, the free allowance, refunds, per-resource prices, caps, and buying budget with BOLD are deleted from all three stacks.  A fee-split deposit is ETH only and credits one unit per whole gwei the gas pool keeps; one top-up action buys budget with L2 ETH, for the signer or for an actor who consented.  `Action` 21 and 22 and `Event` 19 become permanent holes.  Budgets and the action cost are state cells, so the terminal step adjudicates both, and `DepositRecord` keeps one amount.  `pool_covers_budget_step` proves the gas pool's ETH covers every unspent budget as long as the pool pays nothing out.  §8.7, §15D.3, §15D.4 and §15E.3 to §15E.11 are rewritten accordingly. |
 | 1.42     | 2026-12-22 | **The L2 dispute actions are deleted, and signed actions have a size limit** (owner decisions).  The adjudicated dispute pipeline of §8.4 and Phase 6, the two fault-proof record actions and their events are removed from Lean, Solidity and Rust: action kinds 8 to 11, 17 and 18 and event tags 5 to 7 and 13 to 15 become permanent holes, refused by every decoder.  L1 alone decides disputes, by re-running a step.  A stored policy encodes to at most 1,024 bytes and a signed action to at most 2,048, so that one L1 transaction can always open the disputed action.  The per-list policy limits are dropped, because the byte limit bounds them. |
+| 1.43     | 2026-12-23 | **Action budgets are prepaid ETH** (units RX.9 and RX.10 of the remediation plan, built together and ahead of AD.2a so that the state-level admissibility check is written once).  A budget is one number per actor, in units of 1 gwei: budget epochs, the free allowance, refunds, per-resource prices, caps, and buying budget with BOLD are deleted from all three stacks.  A fee-split deposit is ETH only and credits one unit per whole gwei the gas pool keeps; one top-up action buys budget with L2 ETH, for the signer or for an actor who consented.  `Action` 21 and 22 and `Event` 19 become permanent holes.  Budgets and the action cost are state cells, so the terminal step adjudicates both, and `DepositRecord` keeps one amount.  `pool_covers_budget_step` proves the gas pool's ETH covers every unspent budget as long as the pool pays nothing out.  §8.7, §15D.3, §15D.4 and §15E.3 to §15E.11 are rewritten accordingly. |
+| 1.44     | 2026-12-23 | **A step opens the cells its admission reads** (units AD.2a and AD.2b of the remediation plan).  The frontier of a disputed step now holds the signer's key and policy, a topped-up recipient's policy and the AMM kill switch next to the cells it writes, and `verifierAdmissible` decides admission from them alone, by running the runtime's own predicate (`verifierAdmissible_iff`).  A policy table encodes to at most 2,048 bytes, which replaces its per-list limits.  §8.2 and §15B.2 say so. |
 
 ---
 

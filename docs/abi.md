@@ -2879,14 +2879,15 @@ All contracts immutable per Workstream-E §20 discipline.
   * `executeStepToRootMulti(bytes32 preStateRoot, uint8 actionKind, bytes actionFields, uint64 signer, uint256 l2LogIndex, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — `actionKind` is the frozen `Action` dispatcher index (`0..25`; `StepWrites.isAdjudicable` refuses the retired 23 like a never-assigned kind AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `actionFields` is the per-variant `actionFieldsForL1` byte layout; `signer` is the action signer's `ActorId`; `l2LogIndex` is the index the step produces, which `withdraw`'s pending-withdrawal record carries.
   * `widestFrontier(bytes probeFields) pure returns (uint256)` — the
     largest frontier any adjudicable action produces, derived from
-    `StepWrites.deriveWriteSet` rather than restated.  `assertConsistent`
+    `StepWrites.deriveWriteSet` and `deriveReadSet` rather than
+    restated.  `assertConsistent`
     requires the opening cap to exceed it, and
     `KnomosisFaultProofGame.assertConsistent` calls it through the
     game's own `stepVM` reference so a game wired to a stale step VM
     fails at deploy rather than at the first terminate.
 
   **The bundle is a DEDUPLICATING PRE-ROOT MULTIPROOF.**  `opened` is
-  the step's FRONTIER — every cell it touches, opened ONCE against
+  the step's FRONTIER — every cell it writes or reads, opened ONCE against
   `preStateRoot` — and `proof` is the one proof all of them share.
 
   `OpenedCell` is the ABI tuple
@@ -2898,9 +2899,14 @@ All contracts immutable per Workstream-E §20 discipline.
     There is no per-opening verdict to fail; that single aggregate
     check is the point.
 
-  The frontier always includes the action-cost cell `(14, 0, 0)`: every
-  step reads it to price the signer's charge, and no step moves it.  A
-  frontier without it fails the shape check.  Its value is one CBE uint.
+  Some cells are read and not written: the action cost `(14, 0, 0)` on
+  every step, and the cells that decide whether the action is
+  admissible, namely the signer's key `(2, signer, 0)` and policy
+  `(3, signer, 0)`, the recipient's policy for `topUpActionBudget`, and
+  the AMM kill switch `(12, 0, 0)` for `reclaimAmmReserves` and
+  `reserveSwap` (Lean `Action.readCells`).  They keep the value they were
+  opened with, unless the action writes them too.  A frontier without one
+  fails the shape check.  The action cost's value is one CBE uint.
   An actor's budget is the cell `(13, actor, 0)`, also one CBE uint.
 
   **Order carries no information.**  Every cell is opened against the

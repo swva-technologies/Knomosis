@@ -210,7 +210,7 @@ private theorem signatureAdmissible_of_admitted {cfg : RuntimeConfig} {es es' : 
 /-- The signer's nonce cell is one the verifier opens. -/
 private theorem nonce_mem_frontier (es : ExtendedState) (st : SignedAction)
     (h_inj : KeyInjectiveOn H
-      (verifierWriteCells st.action st.signer es.bridge.nextWdId)) :
+      (verifierCells st.action st.signer es.bridge.nextWdId)) :
     CellTag.nonce st.signer ∈ multiFrontierOf H st.action st.signer es.bridge.nextWdId :=
   mem_frontierOf_of_mem _ h_inj _ (List.mem_cons_of_mem _ (List.mem_append_left _ (by
     unfold Action.writeCells
