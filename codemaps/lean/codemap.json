@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "8d9c9f06d5b4b0a74aff737d56f65438b2622433147c5983127559a9719c502f"
+    "source_digest": "0085bb94fe07a80a0a92217a11c2e8ce97fda43aba284570df6bec8548fbfc3a"
   },
   "summary": {
-    "module_count": 356,
-    "declaration_count": 5533
+    "module_count": 357,
+    "declaration_count": 5547
   },
   "modules": [
     {
@@ -712,13 +712,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 312,
+          "line": 313,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 328,
+          "line": 329,
           "called": [
             "LegalKernel"
           ]
@@ -10940,6 +10940,121 @@
             "reward",
             "transfer",
             "withdraw"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Encoding.BlobOpening",
+      "path": "LegalKernel/Encoding/BlobOpening.lean",
+      "declaration_count": 11,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 26,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Encoding",
+          "line": 27,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "VectorCommitment",
+          "line": 33,
+          "called": [
+            "Stream"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Opening",
+          "line": 40,
+          "called": [
+            "Stream"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PositionBindingOn",
+          "line": 58,
+          "called": [
+            "Opening",
+            "VectorCommitment"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "slotsOfElements",
+          "line": 66,
+          "called": [
+            "Stream",
+            "elementsPerSlot",
+            "slotOfElements"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slotsOfElements_getElem?",
+          "line": 71,
+          "called": [
+            "Stream",
+            "elementsPerSlot",
+            "slotOfElements",
+            "slotsOfElements"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slotsOfElements_run",
+          "line": 82,
+          "called": [
+            "Stream",
+            "elementsPerSlot",
+            "slotsOfElements",
+            "slotsOfElements_getElem?"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "openedSlots",
+          "line": 98,
+          "called": [
+            "Stream",
+            "elementsPerSlot",
+            "slotsOfElements"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "slotsToOpen",
+          "line": 105,
+          "called": [
+            "maxActionSlots"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slotsAt_sound",
+          "line": 112,
+          "called": [
+            "Encoding",
+            "LegalKernel",
+            "PositionBindingOn",
+            "SlotCodec",
+            "Stream",
+            "VectorCommitment",
+            "elementsPerSlot",
+            "maxActionSlots",
+            "openedSlots",
+            "slotResult",
+            "slot_result_local",
+            "slotsOfElements",
+            "slotsOfElements_run",
+            "slotsToOpen"
           ]
         }
       ]
@@ -45995,18 +46110,18 @@
     {
       "module": "LegalKernel.Test.Encoding.BlobSlots",
       "path": "LegalKernel/Test/Encoding/BlobSlots.lean",
-      "declaration_count": 13,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Encoding",
-          "line": 20,
+          "line": 21,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "BlobSlotsTests",
-          "line": 21,
+          "line": 22,
           "called": [
             "LegalKernel.Authority",
             "LegalKernel.Test.Gen"
@@ -46015,7 +46130,7 @@
         {
           "kind": "def",
           "name": "someSig",
-          "line": 28,
+          "line": 29,
           "called": [
             "Signature",
             "wireSignatureSize"
@@ -46024,7 +46139,7 @@
         {
           "kind": "def",
           "name": "posted",
-          "line": 31,
+          "line": 32,
           "called": [
             "Action",
             "PostedAction",
@@ -46034,7 +46149,7 @@
         {
           "kind": "def",
           "name": "generated",
-          "line": 34,
+          "line": 35,
           "called": [
             "Action.fieldsBounded",
             "Gen",
@@ -46049,7 +46164,7 @@
         {
           "kind": "def",
           "name": "sizes",
-          "line": 43,
+          "line": 44,
           "called": [
             "Action",
             "ActorId",
@@ -46067,7 +46182,7 @@
         {
           "kind": "def",
           "name": "generatedRoundTrip",
-          "line": 62,
+          "line": 63,
           "called": [
             "TestCase",
             "assert",
@@ -46086,7 +46201,7 @@
         {
           "kind": "def",
           "name": "largestPolicy",
-          "line": 77,
+          "line": 78,
           "called": [
             "Action.fieldsBounded",
             "LocalPolicy",
@@ -46103,7 +46218,7 @@
         {
           "kind": "def",
           "name": "malformed",
-          "line": 90,
+          "line": 91,
           "called": [
             "PostedAction.decode",
             "Stream",
@@ -46124,7 +46239,7 @@
         {
           "kind": "def",
           "name": "randomSlots",
-          "line": 124,
+          "line": 125,
           "called": [
             "TestCase",
             "assert",
@@ -46142,7 +46257,7 @@
         {
           "kind": "def",
           "name": "expansion",
-          "line": 142,
+          "line": 143,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -46159,12 +46274,59 @@
         },
         {
           "kind": "def",
+          "name": "openList",
+          "line": 156,
+          "called": [
+            "Stream",
+            "VectorCommitment"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "openList_binding",
+          "line": 161,
+          "called": [
+            "Opening",
+            "PositionBindingOn",
+            "openList"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "openings",
+          "line": 167,
+          "called": [
+            "Stream",
+            "TestCase",
+            "assert",
+            "assertEq",
+            "blobEncode",
+            "elementsPerSlot",
+            "empty",
+            "generated",
+            "openList",
+            "openList_binding",
+            "openedSlots",
+            "posted",
+            "postedCodec",
+            "slotResult",
+            "slotResults",
+            "slotToElements",
+            "slotsAt_sound",
+            "slotsOfElements",
+            "slotsToOpen",
+            "toSlots"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "pins",
-          "line": 155,
+          "line": 206,
           "called": [
             "AdmissibleWith",
             "AuthorityPolicy",
             "ExtendedState",
+            "PositionBindingOn",
             "PostedAction",
             "PublicKey",
             "Signature",
@@ -46172,19 +46334,25 @@
             "SlotCodec",
             "Stream",
             "TestCase",
+            "VectorCommitment",
             "blobDecode",
             "blobDecode_blobEncode",
             "blobEncode",
             "deploymentId",
+            "elementsPerSlot",
             "empty",
             "expandProjection",
             "expandProjection_sound",
             "maxActionSlots",
+            "openedSlots",
             "posted_fits_slots",
             "projectSigned",
             "projectSigned_fits",
             "slotResult",
             "slot_result_local",
+            "slotsAt_sound",
+            "slotsOfElements",
+            "slotsToOpen",
             "widthGate",
             "wireSignatureSize"
           ]
@@ -46192,7 +46360,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 174,
+          "line": 234,
           "called": [
             "BlobSlotsTests",
             "LegalKernel.Test.Encoding",
@@ -46201,6 +46369,7 @@
             "generatedRoundTrip",
             "largestPolicy",
             "malformed",
+            "openings",
             "pins",
             "randomSlots",
             "sizes"

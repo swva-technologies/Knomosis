@@ -35,7 +35,7 @@ status: baseline
 ```
 
 ## LegalKernel.Bridge.bridgeAuthorizedAction_eq_true_iff
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Authority.Action),
   LegalKernel.Bridge.bridgeAuthorizedAction x0 = Bool.true ↔
@@ -65,7 +65,7 @@ status: baseline
 ```
 
 ## LegalKernel.Authority.localPolicy_meta_action_independent
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 : LegalKernel.ActorId)
   (x2 : LegalKernel.Authority.Action),
@@ -156,7 +156,7 @@ status: baseline
 ```
 
 ## LegalKernel.Encoding.Bridge.DepositRecord.encode_injective
-status: proposed
+status: approved
 ```lean
 ∀ (x0 x1 : LegalKernel.Bridge.DepositRecord),
   UInt64.toNat x0.resource < 256 ^ 8 ∧ x0.amount < 256 ^ 32 →
@@ -184,7 +184,7 @@ status: baseline
 ```
 
 ## LegalKernel.Encoding.Bridge.BridgeState.encode_injective
-status: proposed
+status: approved
 ```lean
 ∀ (x0 x1 : LegalKernel.Bridge.BridgeState),
   x0.consumed.toList.length < 256 ^ 8 →
@@ -325,7 +325,7 @@ status: baseline
 ```
 
 ## LegalKernel.FaultProof.apply_bridge_admissible_with_budget_eq
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
   (x1 : LegalKernel.Authority.AuthorityPolicy) (x2 : ByteArray)
@@ -364,7 +364,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.runtimeStep_ext
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Authority.ExtendedState) (x3 : Nat)
   (x4 : LegalKernel.Authority.SignedAction),
@@ -946,7 +946,7 @@ status: approved
 ```
 
 ## LegalKernel.Bridge.pool_drain_bounded_on_runtime_trace
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Amount)
   (x3 : LegalKernel.ResourceId),

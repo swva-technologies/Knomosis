@@ -17,6 +17,7 @@ import LegalKernel.Test.Framework
 import LegalKernel.Test.Gen.Wire
 import LegalKernel.Test.RetiredTags
 import LegalKernel.Encoding.PostedAction
+import LegalKernel.Encoding.BlobOpening
 
 namespace LegalKernel.Test.Encoding
 namespace BlobSlotsTests
@@ -152,6 +153,56 @@ def expansion : TestCase := {
        (signingInput e.action e.signer e.nonce ⟨#[]⟩).toList) "signing input"
 }
 
+/-- A commitment that is the list itself. -/
+def openList : VectorCommitment (List Stream) Unit where
+  commit data := data
+  verifyOpen data first values _ := values == (data.drop first).take values.length
+
+/-- It binds, whatever openings are listed. -/
+theorem openList_binding (S : List (Opening Unit)) : PositionBindingOn S openList :=
+  fun _ _ h => eq_of_beq h
+
+/-- Every segment of a batch, read from the one or two cells that cover
+    it, gives what the whole batch gives.  The slot after the batch starts
+    an action of somebody else, which the batch must not see. -/
+def openings : TestCase := {
+  name := "the cells over a segment decide its slots"
+  body := do
+    let ps := generated 6 13
+    let used := (blobEncode postedCodec ps 0).length
+    -- The batch ends inside a long action, whose rest is not the batch's.
+    let long := posted (.declareLocalPolicy
+      { clauses := [.requireRecipientIn 1 ((List.range 109).map UInt64.ofNat)] })
+    let empty := (8 - (used + 4) % 8) % 8
+    let row := blobEncode postedCodec ps empty ++ toSlots long.encode
+    let size := used + empty + 4
+    assertEq 0 (size % 8) "whole segments"
+    let data := row.flatMap slotToElements
+    let whole := slotResults postedCodec ((slotsOfElements data).take size)
+    assertEq ps (whole.filterMap id) "the batch without the action it cuts"
+    for j in List.range (size / 8) do
+      let s := 8 * j
+      let n := slotsToOpen size s 8
+      let first := 64 * (elementsPerSlot * s / 64)
+      let last := (elementsPerSlot * (s + n) + 63) / 64 * 64
+      assert (last - first ≤ 128) "at most two cells"
+      let values := (data.drop first).take (last - first)
+      assert (openList.verifyOpen (openList.commit data) first values ()) "opens"
+      let slots := openedSlots first values s n
+      assertEq ((whole.drop s).take 8)
+        ((List.range 8).map (slotResult postedCodec slots)) s!"segment {j}"
+      assert (!openList.verifyOpen data first (values.set 3 [1]) ()) "a false opening"
+    -- The theorem's hypotheses hold together: segment 0 of this batch.
+    let _ : ∀ (data values : List Stream),
+        openList.verifyOpen (openList.commit data) 0 values () = true →
+        elementsPerSlot * (0 + slotsToOpen 16 0 8) ≤ 0 + values.length →
+        elementsPerSlot * 16 ≤ data.length →
+        ∀ i < 8, slotResult postedCodec (openedSlots 0 values 0 (slotsToOpen 16 0 8)) i =
+          slotResult postedCodec ((slotsOfElements data).take 16) (0 + i) :=
+      fun data values h hc hs => slotsAt_sound openList postedCodec data values () 0 16 0 8
+        (openList_binding _) h (Nat.zero_le _) hc hs (Nat.zero_le _)
+}
+
 /-- API pins. -/
 def pins : TestCase := {
   name := "blob slot API"
@@ -169,11 +220,21 @@ def pins : TestCase := {
         (deploymentId : ByteArray) (es : ExtendedState) (st : SignedAction),
         AdmissibleWith verify P deploymentId es st →
         expandProjection es (projectSigned st) = st := @expandProjection_sound
+    let _ : ∀ {Com Proof α : Type} (VC : VectorCommitment Com Proof) (c : SlotCodec α)
+        (data values : List Stream) (proof : Proof) (first size s k : Nat),
+        PositionBindingOn [⟨data, first, values, proof⟩] VC →
+        VC.verifyOpen (VC.commit data) first values proof = true →
+        first ≤ elementsPerSlot * s →
+        elementsPerSlot * (s + slotsToOpen size s k) ≤ first + values.length →
+        elementsPerSlot * size ≤ data.length → s ≤ size →
+        ∀ i < k, slotResult c (openedSlots first values s (slotsToOpen size s k)) i =
+          slotResult c ((slotsOfElements data).take size) (s + i) := @slotsAt_sound
 }
 
 /-- The suite. -/
 def tests : List TestCase :=
-  [sizes, generatedRoundTrip, largestPolicy, malformed, randomSlots, expansion, pins]
+  [sizes, generatedRoundTrip, largestPolicy, malformed, randomSlots, openings,
+    expansion, pins]
 
 end BlobSlotsTests
 end LegalKernel.Test.Encoding
