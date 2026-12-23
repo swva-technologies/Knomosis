@@ -12,8 +12,8 @@ It fixes who may post a turn, how that is drawn, when a turn closes, what
 a slot costs, what a poster earns and what a sequencer's promise is
 worth.
 
-**Status: proposed.  No Lean or Solidity starts from it before the owner
-has approved it.**
+**Status: approved by the owner on 2026-12-23, the points of section 9
+included.**
 
 ## 1. In one paragraph
 
@@ -109,8 +109,8 @@ about 13 minutes, L1 has finalised them.
 
 ## 5. What a slot costs and who is paid
 
-The plan prices a slot at a fixed amount of gas.  There is no good
-number for it.  A posting costs L1 the same with 1 slot or 1,000, so a
+The plan first priced a slot at a fixed amount of gas.  There is no good
+number for that.  A posting costs L1 the same with 1 slot or 1,000, so a
 price that pays for a quiet turn overcharges a busy one:
 
 | Fixed price | Covers a turn from | A transfer at 1 gwei | Taken above cost in a turn of 360 |
@@ -119,7 +119,7 @@ price that pays for a quiet turn overcharges a busy one:
 | 1,600 gas | 30 slots | 0.0000016 ETH | 11 times |
 | 200 gas | 240 slots | 0.0000002 ETH | 0.5 times |
 
-**Proposed instead: the batch shares its cost.**
+**Instead, the batch shares its cost.**
 
     cost  = 48,000 gas · base fee + blobs · 131,072 · blob base fee
     price = ⌈cost · 1.2 / slots⌉,  at least 1 budget unit
@@ -236,8 +236,7 @@ tested against runs of the Lean model.
 
 ## 9. Points for the reviewer
 
-1. **The shared price of section 5** replaces the plan's fixed gas per
-   slot.
+1. **The shared price of section 5** replaces a fixed gas per slot.
 2. **A bond of 4 ETH.**
 3. **A tenth of the cost as margin, and a tenth for watchers.**
 4. **32 tries** to find an active seat, so that vacant places need no

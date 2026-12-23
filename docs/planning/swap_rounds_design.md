@@ -12,8 +12,8 @@ It replaces `reserveSwap`, which prices one swap after the other, by
 rounds in which every order gets one price.  Whoever orders the actions
 of a turn then gains nothing by placing its own swap around a user's.
 
-**Status: proposed.  No Lean or Solidity starts from it before the owner
-has approved it.**
+**Status: approved by the owner on 2026-12-23, the points of section 7
+included.**
 
 ## 1. A round
 

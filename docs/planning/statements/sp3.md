@@ -21,6 +21,8 @@ with AD.2b, which follows AD.2a directly.
   headlines that DA.6a restated over `LedgerAction`, as written.
 - **2026-12-23.**  The owner approved `only_recorded_deposits_credited` and
   `deposit_always_applies` as written.
+- **2026-12-23.**  The owner approved `osp_adjudicates_runtimeStep` and
+  `slot_step_total` as written.
 
 ## AD.2b: the verifier's admission check
 
@@ -113,7 +115,7 @@ theorem slotsAt_sound {Com Proof α : Type} (VC : VectorCommitment Com Proof)
    only that the keys of the cells do not collide.
 
 ### `osp_adjudicates_runtimeStep`
-status: proposed · unit: AD.4 · headline
+status: approved · unit: AD.4 · headline
 
 ```lean
 theorem osp_adjudicates_runtimeStep {H : ByteArray → ByteArray} (hH : Hash32 H)
@@ -130,7 +132,7 @@ theorem osp_adjudicates_runtimeStep {H : ByteArray → ByteArray} (hH : Hash32 H
 - **Consumer.**  RF.2b (`refute_sound`).
 
 ### `slot_step_total`
-status: proposed · unit: AD.2c · headline
+status: approved · unit: AD.2c · headline
 
 ```lean
 theorem slot_step_total {H : ByteArray → ByteArray} (hH : Hash32 H)

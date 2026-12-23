@@ -14,8 +14,8 @@ role.  The rules were fixed in reviews 3 to 5 (`remediation_plan.md`
 §2.3 and §10.2); this note puts them in one place, with the numbers and
 the cases behind them, so that RF.1 can model them and DG can build them.
 
-**Status: proposed.  Nothing in Lean or Solidity starts from it before the
-owner has approved it.**
+**Status: approved by the owner on 2026-12-23, the points of section 10
+included.**
 
 | Section | Question |
 |---|---|

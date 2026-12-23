@@ -975,7 +975,7 @@ status: approved
 ```
 
 ## LegalKernel.FaultProof.osp_adjudicates_runtimeStep
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -999,7 +999,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.slot_step_total
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
