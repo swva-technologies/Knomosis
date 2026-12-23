@@ -23,6 +23,9 @@ with AD.2b, which follows AD.2a directly.
   `deposit_always_applies` as written.
 - **2026-12-23.**  The owner approved `osp_adjudicates_runtimeStep` and
   `slot_step_total` as written.
+- **2026-12-23.**  The owner approved `refute_sound`, `refute_complete`,
+  `settled_root_true`, `honest_bond_safe`, `true_claim_settles` and
+  `refuter_decides` as written, with the five rules that sharpen RF.0's note.
 
 ## AD.2b: the verifier's admission check
 
@@ -367,7 +370,7 @@ theorem only_recorded_deposits_credited {cfg : RuntimeConfig} {T : PolicyTable}
    (`fits_of_bridgeAccepts` for deposits).
 
 ### `refute_sound`
-status: proposed · unit: RF.2b · headline
+status: approved · unit: RF.2b · headline
 
 ```lean
 theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
@@ -388,7 +391,7 @@ theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
 - **Consumer.**  RF.3, as the first of the two facts it assumes of a refuter.
 
 ### `refute_complete`
-status: proposed · unit: RF.2b · headline
+status: approved · unit: RF.2b · headline
 
 ```lean
 theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
@@ -442,7 +445,7 @@ theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
    the numbering of bonds, and is not part of the statement.
 
 ### `settled_root_true`
-status: proposed · unit: RF.3 · headline
+status: approved · unit: RF.3 · headline
 
 ```lean
 theorem settled_root_true (R : Refuter Root) (L : Ledger Root) (genesis : Root)
@@ -457,7 +460,7 @@ theorem settled_root_true (R : Refuter Root) (L : Ledger Root) (genesis : Root)
 - **Consumer.**  The bridge's payouts (BF.1, WD.1) and the exit (BF.8a).
 
 ### `honest_bond_safe`
-status: proposed · unit: RF.3 · headline
+status: approved · unit: RF.3 · headline
 
 ```lean
 theorem honest_bond_safe (R : Refuter Root) (L : Ledger Root) (genesis : Root)
@@ -478,7 +481,7 @@ theorem honest_bond_safe (R : Refuter Root) (L : Ledger Root) (genesis : Root)
 - **Consumer.**  DG.4b, whose watcher claims under its own bond; RF.4.
 
 ### `true_claim_settles`
-status: proposed · unit: RF.3 · headline
+status: approved · unit: RF.3 · headline
 
 ```lean
 theorem true_claim_settles (R : Refuter Root) (L : Ledger Root) (genesis : Root)
@@ -501,7 +504,7 @@ theorem true_claim_settles (R : Refuter Root) (L : Ledger Root) (genesis : Root)
 - **Consumer.**  BF.8a (`exit_only_when_stuck`).
 
 ### `refuter_decides`
-status: proposed · unit: RF.3 · headline
+status: approved · unit: RF.3 · headline
 
 ```lean
 theorem refuter_decides {shown : SegmentId → List (List MultiBundle)} (h : S.Sound c H shown) :
