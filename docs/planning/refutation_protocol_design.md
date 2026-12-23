@@ -461,7 +461,16 @@ the true start.
 random runs: each transaction with its block, whether the machine takes
 it, and what can be seen of the chain after it (`Test/Gen/ClaimRuns.lean`).
 `solidity/test/ClaimRuns.t.sol` replays them on `KnomosisClaimChain`, with an
-inbox and a refuter that stand in for DG.2's and DG.1b's.
+inbox and a refuter that stand in for the real ones.
+
+**Segments for the contract.**  `Tests segments SEED COUNT PATH` writes
+random segments: a state, the batches that hold eight slots, the cells of
+each action and Lean's root after them (`Test/Gen/Segments.lean`).  Batches
+begin before the segment, go on after it and end inside an action, and hold
+queued actions, deposits and bytes that are no action.
+`solidity/test/RefutedSegments.t.sol` replays them on `KnomosisRefuter`: the
+true root is never refuted and a false one always is, in one call and in
+two.
 
 ## 9. What was not chosen, and what came before
 

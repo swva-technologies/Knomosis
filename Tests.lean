@@ -127,6 +127,7 @@ import LegalKernel.Test.Gen.Wire
 import LegalKernel.Test.Gen.Distribution
 import LegalKernel.Test.Gen.Rng
 import LegalKernel.Test.Gen.ClaimRuns
+import LegalKernel.Test.Gen.Segments
 import LegalKernel.Test.Gen.StepCorpus
 import LegalKernel.Test.Runtime.GenesisKeySidecar
 import LegalKernel.Test.Runtime.LogConfig
@@ -336,6 +337,7 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "gen-distribution"  Gen.DistributionTests.tests)
   failed := failed + (← runAll "gen-step-corpus"   Gen.StepCorpus.tests)
   failed := failed + (← runAll "gen-claim-runs"    Gen.ClaimRuns.tests)
+  failed := failed + (← runAll "gen-segments"      Gen.Segments.tests)
   failed := failed + (← runAll "runtime-genesis-key-sidecar"
                                     Runtime.GenesisKeySidecarTests.tests)
   failed := failed + (← runAll "runtime-log-config"
@@ -521,16 +523,17 @@ def runSuites : IO UInt32 := do
     IO.println s!"{failed} TESTS FAILED"
     pure 1
 
-/-- Test-driver entry point: every suite, or `step-corpus SEED COUNT PATH`
-    and `claim-runs SEED COUNT PATH`, which write the generated
-    step-verifier corpus and the claim chain's runs for the Solidity
-    consumers. -/
+/-- Test-driver entry point: every suite, or `step-corpus SEED COUNT PATH`,
+    `claim-runs SEED COUNT PATH` and `segments SEED COUNT PATH`, which write
+    the generated step-verifier corpus, the claim chain's runs and the
+    refuter's segments for the Solidity consumers. -/
 def main : List String → IO UInt32
   | [corpus, seed, count, path] =>
     match corpus, seed.toNat?, count.toNat? with
     | "step-corpus", some s, some n => Gen.StepCorpus.write s n path
     | "claim-runs", some s, some n => Gen.ClaimRuns.write s n path
+    | "segments", some s, some n => Gen.Segments.write s n path
     | _, _, _ => do
-      IO.eprintln "usage: Tests (step-corpus | claim-runs) SEED COUNT PATH"
+      IO.eprintln "usage: Tests (step-corpus | claim-runs | segments) SEED COUNT PATH"
       pure 1
   | _ => runSuites

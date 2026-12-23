@@ -8,6 +8,7 @@ import {Test} from "forge-std/Test.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
+import {LedgerAction} from "src/lib/LedgerAction.sol";
 import {Secp256k1} from "src/lib/Secp256k1.sol";
 import {SignInput} from "src/lib/SignInput.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
@@ -80,7 +81,7 @@ contract KnomosisAdmissionTest is Test {
 
     function test_a_bulk_action_is_refused() public view {
         assertFalse(admission.admits(
-            table, 6, new bytes(48), SIGNER, _signature(SECRET, NONCE, DEPLOYMENT), 0,
+            table, LedgerAction(6, new bytes(48), SIGNER, false), _signature(SECRET, NONCE, DEPLOYMENT), 0,
             _cells(_keyCell())));
     }
 
@@ -90,11 +91,12 @@ contract KnomosisAdmissionTest is Test {
         vm.expectRevert(abi.encodeWithSelector(
             KnomosisAdmission.PolicyTableMismatch.selector, _hash(table), _hash(other)));
         admission.admits(
-            other, FREEZE, fields, SIGNER, new bytes(65), 0, _cells(_keyCell()));
+            other, LedgerAction(FREEZE, fields, SIGNER, false), new bytes(65), 0, _cells(_keyCell()));
     }
 
     function _admits(bytes memory signature, bytes memory keyCell) private view returns (bool) {
-        return admission.admits(table, FREEZE, fields, SIGNER, signature, 0, _cells(keyCell));
+        return admission.admits(
+            table, LedgerAction(FREEZE, fields, SIGNER, false), signature, 0, _cells(keyCell));
     }
 
     /// @dev The five cells a freeze opens: the signer's nonce, budget, key

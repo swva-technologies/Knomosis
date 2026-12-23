@@ -3,6 +3,7 @@ pragma solidity ^0.8.36;
 
 import {CrossCheckFramework} from "test/CrossCheck/Framework.t.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
+import {LedgerAction} from "src/lib/LedgerAction.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 
@@ -140,9 +141,7 @@ abstract contract StepVMRootProbeHarness is CrossCheckFramework {
             KnomosisStepVMRoot.executeStepToRootMulti,
             (
                 input.preRoot,
-                input.actionKind,
-                input.actionFields,
-                input.signer,
+                LedgerAction(input.actionKind, input.actionFields, input.signer, false),
                 input.logIndex,
                 input.cells,
                 input.proof

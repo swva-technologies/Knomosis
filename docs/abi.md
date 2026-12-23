@@ -2726,12 +2726,13 @@ should pick deployment-specific salts (e.g.
     Workstream-H/SB fault-proof five (§15.1),
     `KnomosisAmmDisasterRecoveryMultisig` (GP.11.10),
     `KnomosisRoleMultisig`, `BlobActionSource`, which reads slots out
-    of blobs, `KnomosisAdmission`, which judges an action, and
-    `KnomosisClaimChain`, which settles state roots
+    of blobs, `KnomosisAdmission`, which judges an action,
+    `KnomosisClaimChain`, which settles state roots, and
+    `KnomosisRefuter`, which re-runs a disputed segment
     (`docs/planning/refutation_protocol_design.md`).
   * `solidity/src/lib/*.sol` — the cross-cutting libraries:
     `ActionSignature`, `ActionsRoot`, `Admission`, `AmmMath`, `BlobDomain`, `CBEDecode`, `CBEEncode`, `CellOpening`,
-    `ClaimClock`, `CREATE3`, `ElementOpening`, `KnomosisEip712`, `KzgSetup`, `LogChain`,
+    `ClaimClock`, `CREATE3`, `ElementOpening`, `KnomosisEip712`, `KzgSetup`, `LedgerAction`, `LogChain`,
     `PolicyTableDecode`, `RoomFields`, `RoomSteps`, `Secp256k1`, `SignInput`,
     `SlotReader`, `SmtMultiVerifier`, `SmtVerifier`, `StepPlan`, `StepWrites`.
   * Genesis Plan §8.7 (Persistence and Logging)
@@ -2918,11 +2919,16 @@ All contracts immutable per Workstream-E §20 discipline.
 `KnomosisAdmission` (one per deployment; it holds no state and has no owner):
 
   * `policyTableHash() view returns (bytes32)` and `deploymentId() view returns (bytes32)` — fixed at construction.
-  * `admits(bytes policyTable, uint8 kind, bytes fields, uint64 signer, bytes signature, uint256 logIndex, OpenedCell[] opened) view returns (bool)` — whether the ledger admits the action: Lean's `FaultProof.verifierAdmissible`.  The caller has proved `opened` against the root before the action, as the cells the step opens, and `fields` are those `SlotReader` yields.  A table that is not the deployment's reverts (`PolicyTableMismatch`).
+  * `admits(bytes policyTable, LedgerAction action, bytes signature, uint256 logIndex, OpenedCell[] opened) view returns (bool)` — whether the ledger admits the action, a `LedgerAction(uint8 kind, bytes fields, uint64 signer, bool queued)`: Lean's `FaultProof.verifierAdmissible`.  A queued action came through the L1 inbox, whose caller is its signer: nobody reads its signature, and it pays nothing.  The caller has proved `opened` against the root before the action, as the cells the step opens, and `fields` are those `SlotReader` yields.  A table that is not the deployment's reverts (`PolicyTableMismatch`).
+
+`KnomosisRefuter` (one per deployment; it has no owner):
+
+  * `refuted(uint256 turn, uint256 segment, bytes32 pre, bytes32 post, bytes witness) view returns (bool)` — whether the eight slots of a segment, run from `pre`, reach another root than `post`: Lean's `FaultProof.refuteSegment`.  A claimed root is the first 31 bytes of a state root below a zero byte.  `witness` is the ABI encoding of a `Witness(uint256 from, bytes policyTable, Shown[] batches, Step[] steps)`: the batches that hold the slots, each a `Shown(bytes record, bytes data)` with the opening of its blob slots, up to nine past the last one run, or the queued action in its short form; and for each action a `Step(OpenedCell[] opened, Proof proof)`, except one of the two bulk kinds.  Whatever does not open reverts, so it is never a verdict.
+  * `advance(uint256 turn, uint256 segment, bytes32 pre, uint256 to, Witness w)` — runs the first `to` slots, from `w.from` on, and keeps the root they reach; `reached(uint256 turn, uint256 segment, bytes32 pre, uint256 slots) view returns (bytes32)` reads it.  A `Witness` whose `from` is not 0 goes on from there.
 
 `KnomosisStepVMRoot`:
 
-  * `executeStepToRootMulti(bytes32 preStateRoot, uint8 actionKind, bytes actionFields, uint64 signer, uint256 l2LogIndex, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — `actionKind` is the frozen `Action` dispatcher index (`0..31`; `StepWrites.isAdjudicable` refuses the retired kinds like a never-assigned one AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `actionFields` is the per-variant `actionFieldsForL1` byte layout; `signer` is the action signer's `ActorId`; `l2LogIndex` is the index the step produces, which `withdraw`'s pending-withdrawal record carries and which gives a room action its turn.
+  * `executeStepToRootMulti(bytes32 preStateRoot, LedgerAction action, uint256 l2LogIndex, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — a queued action leaves its signer's nonce and budget alone; `action.kind` is the frozen `Action` dispatcher index (`0..31`; `StepWrites.isAdjudicable` refuses the retired kinds like a never-assigned one AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `action.fields` is the per-variant `actionFieldsForL1` byte layout; `action.signer` is the action signer's `ActorId`; `l2LogIndex` is the index the step produces, which `withdraw`'s pending-withdrawal record carries and which gives a room action its turn.
   * `widestFrontier(bytes probeFields) pure returns (uint256)` — the
     largest frontier any adjudicable action produces, derived from
     `StepWrites.deriveWriteSet` and `deriveReadSet` rather than

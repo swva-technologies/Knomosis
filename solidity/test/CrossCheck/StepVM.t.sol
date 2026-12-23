@@ -325,6 +325,7 @@ contract StepVMCrossCheck is CrossCheckFramework {
                 vm.parseJsonBytes(raw, string.concat(base, ".signerBudgetPreHex")),
                 vm.parseJsonBytes(raw, string.concat(base, ".targetBudgetPreHex")),
                 uint64(vm.parseJsonUint(raw, string.concat(base, ".signer"))),
+                false,
                 uint64(vm.parseJsonUint(raw, string.concat(base, ".target"))),
                 uint64(vm.parseJsonUint(raw, string.concat(base, ".creditRecipient"))),
                 vm.parseJsonUint(raw, string.concat(base, ".creditUnits"))

@@ -32,6 +32,7 @@ solidity/
 │   │   ├── KnomosisDisputeVerifier.sol    (E.2)  — three-variant pipeline (v1)
 │   │   ├── KnomosisDisputeVerifierV2.sol  (H)    — pipeline + fault-proof claim
 │   │   ├── KnomosisIdentityRegistry.sol   (E.3)  — KeyRegistry mirror
+│   │   ├── KnomosisRefuter.sol                   — re-runs a disputed segment (DG.1b)
 │   │   ├── KnomosisSequencerStake.sol     (E.4)  — sequencer slash escrow
 │   │   ├── KnomosisMigration.sol          (E.5)  — attested handoff
 │   │   ├── KnomosisStateRootSubmission.sol (H)   — state-root window + bonds
@@ -55,6 +56,7 @@ solidity/
 │       ├── ElementOpening.sol   — proves one element of an EIP-4844 blob
 │       ├── KnomosisEip712.sol   — EIP-712 domain + struct-hash helpers
 │       ├── KzgSetup.sol         — the trusted setup's G1 points, as a contract's code
+│       ├── LedgerAction.sol     — an action as the L1 checks take it
 │       ├── LogChain.sol         — batched-submission hash chain (SB)
 │       ├── PolicyTableDecode.sol — policy-table decoder (deploy checks)
 │       ├── RoomFields.sol       — room action and cell encodings (mirrors Lean Encoding/Governance)

@@ -16,8 +16,8 @@ import LegalKernel.Test.Gen.Case
 LegalKernel.Test.Gen.StepCorpus — the generated step-verifier corpus
 (remediation plan §11.1 MX.2, Genesis Plan §15D.9).
 
-For each generated case: the action's kind and signer, its log index, the
-policy table, whether Lean admits the action, and a list of attempts.  An attempt is a pre-root, the action's field bytes, a
+For each generated case: the action's kind and signer, whether it was
+signed or queued, its log index, the policy table, whether Lean admits the action, and a list of attempts.  An attempt is a pre-root, the action's field bytes, a
 bundle and Lean's own verdict on them, `verifierPostRootMulti`: the
 post-root it reaches, or a refusal.  The first attempt is the honest
 one; the rest are mutations of it, one per `Mutation`.  `solidity/test/CrossCheck/StepVMRootMulti.t.sol` gives
@@ -264,10 +264,15 @@ structure Attempt where
 def fieldKinds : List Nat :=
   [0, 1, 2, 4, 5, 12, 13, 14, 19, 20, 24, 25, 26, 27, 28, 29, 30, 31]
 
+/-- The case's action as the ledger runs it: signed, or from the inbox. -/
+def ledgerAction (c : GenCase) (queued : Bool) : LedgerAction :=
+  if queued then ⟨c.st.action, c.st.signer, .queued⟩
+  else SignedAction.toLedger { c.st with nonce := expectsNonce c.es c.st.signer }
+
 /-- Every attempt at a case.  Field bytes cut short are no action's, so
     the verdict on them is a refusal, and a damaged cell is claimed
     against the root its own proof reaches. -/
-def attempts (c : GenCase) : Gen (List Attempt) := do
+def attempts (c : GenCase) (queued : Bool) : Gen (List Attempt) := do
   let b := stepMultiBundle c.es c.st
   let root := commitExtendedState c.es
   let fields := actionFieldsForL1 c.st.action
@@ -289,12 +294,18 @@ def attempts (c : GenCase) : Gen (List Attempt) := do
           (b'.cells.map fun (t, v) => openedAt hashBytes t v)).getD root
       else root
     pure (some { shape := m, preRoot := root', fields, bundle := b'
-                 verdict := verifierPostRootMulti root' c.st c.idx b' })
+                 verdict := verifierPostRootMulti root' (ledgerAction c queued) c.idx b' })
 
 /-- A proof as the consumer's `SmtMultiVerifier.Proof`. -/
 def proofAbi (p : SmtMultiProof) : Abi :=
   .struct [ .bytes p.gapMask, .array (p.siblings.toList.map .word),
             .array (p.witnesses.map fun w => .struct [.word w.1, .word w.2]) ]
+
+/-- A bundle's cells as the consumer's `StepWrites.OpenedCell[]`. -/
+def cellsAbi (b : MultiBundle) : Abi :=
+  .array (b.cells.map fun (t, v) =>
+    let (kind, keyA, keyB) := t.flatKey
+    .struct [.nat kind, .nat keyA, .nat keyB, .bytes v])
 
 /-- An attempt as the consumer's `StepAttempt`. -/
 def attemptAbi (a : Attempt) : Abi :=
@@ -302,31 +313,36 @@ def attemptAbi (a : Attempt) : Abi :=
     [ .nat (mutations.idxOf a.shape)
     , .word a.preRoot
     , .bytes a.fields
-    , .array (a.bundle.cells.map fun (t, v) =>
-        let (kind, keyA, keyB) := t.flatKey
-        .struct [.nat kind, .nat keyA, .nat keyB, .bytes v])
+    , cellsAbi a.bundle
     , proofAbi a.bundle.proof
     , .nat a.verdict.isSome.toNat
     , .word (a.verdict.getD (uint256BE 0)) ]
 
 /-- Lean's verdict on whether the ledger admits the case's action, from
-    the honest cells alone.  The nonce is the one the state expects,
-    which is the only one a posted action has, and every signature of a
-    registered key counts: the consumer signs with a key of its own. -/
-def admitted (c : GenCase) : Bool :=
+    the honest cells alone.  The nonce of a signed one is the one the state
+    expects, which is the only one a posted action has, and every signature
+    of a registered key counts: the consumer signs with a key of its own. -/
+def admitted (c : GenCase) (queued : Bool) : Bool :=
   verifierAdmissible (fun _ _ _ => true) c.table genDeploymentId
     (bundleValueAt (stepMultiBundle c.es c.st))
-    (SignedAction.toLedger { c.st with nonce := expectsNonce c.es c.st.signer }) c.idx
+    (ledgerAction c queued) c.idx
 
 /-- A case as the consumer's `StepCase`, in hex. -/
-def caseLine (c : GenCase) (as : List Attempt) : String :=
+def caseLine (c : GenCase) (queued : Bool) (as : List Attempt) : String :=
   hexFromBytes <| uint256BE 32 ++ (Abi.struct
     [ .nat (actionKindByte c.st.action).toNat
     , .nat c.st.signer.toNat
+    , .nat queued.toNat
     , .nat c.idx
     , .bytes (Encoding.PolicyTable.encodeAsBytes c.table)
-    , .nat (admitted c).toNat
+    , .nat (admitted c queued).toNat
     , .array (as.map attemptAbi) ]).encode
+
+/-- A case, a third of them queued, and its attempts. -/
+def drawCase : Gen (GenCase × Bool × List Attempt) := do
+  let c ← genCase
+  let queued ← chance 1 3
+  pure (c, queued, ← attempts c queued)
 
 /-- Write the first `n` cases of the stream `seed` names to `path`, one
     per line.  Refused on a fallback-hash build, whose roots the EVM
@@ -338,9 +354,9 @@ def write (seed n : Nat) (path : System.FilePath) : IO UInt32 := do
   IO.FS.withFile path .write fun h => do
     let mut rng := Rng.ofSeed seed
     for _ in [0:n] do
-      let ((c, as), rng') := (do let c ← genCase; pure (c, ← attempts c) : Gen _).run rng
+      let ((c, queued, as), rng') := drawCase.run rng
       rng := rng'
-      h.putStrLn (caseLine c as)
+      h.putStrLn (caseLine c queued as)
   return 0
 
 /-! ## Lean's own verdicts -/
@@ -349,10 +365,11 @@ def write (seed n : Nat) (path : System.FilePath) : IO UInt32 := do
 def tests : List TestCase :=
   [ { name := "Gen: each bundle's verdict is the one its mutation calls for"
     , body := do
-        for c in genCases 20261222 200 do
+        for (c, i) in (genCases 20261222 200).zipIdx do
+          let queued := i % 3 = 0
           let k := c.st.action.tag
-          let published := commitExtendedState (stepFunction c.es c.st c.idx)
-          for a in (attempts c).run' (k + c.idx) do
+          let published := commitExtendedState (stepFunction c.es (ledgerAction c queued) c.idx)
+          for a in (attempts c queued).run' (k + c.idx) do
             -- What a damaged cell leads to depends on the damage.
             if a.shape = .damagedCell then continue
             let wanted := match a.shape with

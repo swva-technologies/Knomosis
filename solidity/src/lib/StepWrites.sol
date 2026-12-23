@@ -192,11 +192,12 @@ library StepWrites {
     }
 
     /// @notice What a step charges its signer, and whether the signer has it.
-    /// @dev    Mirrors `Authority.nextBudgets`: the bridge pays nothing, and
-    ///         the credit counts before the charge.
+    /// @dev    Mirrors `Authority.nextBudgets`: the bridge pays nothing, nor
+    ///         does a queued action, and the credit counts before the charge.
     /// @param  costValue       the action cost's cell value.
     /// @param  signerValue     the signer's budget cell value.
     /// @param  signer          the action's signer.
+    /// @param  queued          whether it came through the L1 inbox.
     /// @param  creditRecipient the actor the action buys budget for.
     /// @param  creditUnits     the units it buys.
     /// @return pays whether the signer can pay.
@@ -205,11 +206,12 @@ library StepWrites {
         bytes memory costValue,
         bytes memory signerValue,
         uint64 signer,
+        bool queued,
         uint64 creditRecipient,
         uint256 creditUnits
     ) internal pure returns (bool pays, uint256 cost) {
         cost = decodeCounter(costValue);
-        if (signer == BRIDGE_ACTOR) cost = 0;
+        if (queued || signer == BRIDGE_ACTOR) cost = 0;
         pays = decodeCounter(signerValue)
             + (creditRecipient == signer ? creditUnits : 0) >= cost;
     }
@@ -228,6 +230,7 @@ library StepWrites {
     ///         The caller has checked that the credit fits the cell
     ///         (`Authority.budgetCreditFits`), so nothing here wraps.
     ///
+    /// @param  queued          whether the action came through the L1 inbox.
     /// @param  creditRecipient the actor the action buys budget for;
     ///         ignored when `creditUnits` is zero.
     /// @param  creditUnits     the units it buys.
@@ -236,12 +239,13 @@ library StepWrites {
         bytes memory signerValue,
         bytes memory targetValue,
         uint64 signer,
+        bool queued,
         uint64 target,
         uint64 creditRecipient,
         uint256 creditUnits
     ) internal pure returns (bytes memory) {
         (bool pays, uint256 cost) =
-            charge(costValue, signerValue, signer, creditRecipient, creditUnits);
+            charge(costValue, signerValue, signer, queued, creditRecipient, creditUnits);
         uint256 post = decodeCounter(targetValue);
         if (pays) {
             if (target == creditRecipient) post += creditUnits;

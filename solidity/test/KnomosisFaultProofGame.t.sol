@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {KnomosisFaultProofGame} from "src/contracts/KnomosisFaultProofGame.sol";
 import {CrossCheckFramework} from "./CrossCheck/Framework.t.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
+import {LedgerAction} from "src/lib/LedgerAction.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
 import {ActionsRoot} from "src/lib/ActionsRoot.sol";
 import {LogChain} from "src/lib/LogChain.sol";
@@ -790,7 +791,7 @@ contract KnomosisFaultProofGameTest is CrossCheckFramework, SignedActionProbe {
         // returned, this is a value in state-root space, so the
         // terminal comparison can succeed at all.
         bytes32 honestPost = stepVM.executeStepToRootMulti(
-            LOW_ROOT, kind, actionFields, stepSigner, 1,
+            LOW_ROOT, LedgerAction(kind, actionFields, stepSigner, false), 1,
             _cells(), probeProof);
         assertEq(honestPost, probePostRoot,
             "the step VM must reach the corpus's post-root");

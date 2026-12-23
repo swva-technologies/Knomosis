@@ -5,6 +5,7 @@
 pragma solidity 0.8.36;
 
 import {Admission} from "../lib/Admission.sol";
+import {LedgerAction} from "../lib/LedgerAction.sol";
 import {PolicyTableDecode} from "../lib/PolicyTableDecode.sol";
 import {StepWrites} from "../lib/StepWrites.sol";
 
@@ -39,18 +40,14 @@ contract KnomosisAdmission {
     /// @dev    The caller has proved `opened` against the state root before
     ///         the action, as the cells the step opens.
     /// @param  policyTable the deployment's policy table, encoded.
-    /// @param  kind        the action's kind.
-    /// @param  fields      its fields.
-    /// @param  signer      its signer.
-    /// @param  signature   its signature.
+    /// @param  action      the action.
+    /// @param  signature   its signature; nobody reads that of a queued one.
     /// @param  logIndex    its position in the log.
     /// @param  opened      the cells the step opens.
     /// @return whether it does.
     function admits(
         bytes calldata policyTable,
-        uint8 kind,
-        bytes calldata fields,
-        uint64 signer,
+        LedgerAction calldata action,
         bytes calldata signature,
         uint256 logIndex,
         StepWrites.OpenedCell[] calldata opened
@@ -58,7 +55,6 @@ contract KnomosisAdmission {
         (PolicyTableDecode.Table memory table, bytes32 got) =
             PolicyTableDecode.decodeAndHash(policyTable);
         if (got != policyTableHash) revert PolicyTableMismatch(policyTableHash, got);
-        return Admission.admits(
-            table, deploymentId, kind, fields, signer, signature, logIndex, opened);
+        return Admission.admits(table, deploymentId, action, signature, logIndex, opened);
     }
 }

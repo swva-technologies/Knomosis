@@ -5,10 +5,38 @@
 pragma solidity 0.8.36;
 
 /// @title IKnomosisInbox
-/// @notice What the claim chain reads of the batches L1 recorded.
+/// @notice What a dispute reads of the batches L1 recorded.
 /// @dev    Each view reverts if a later period has taken the place of the one
 ///         asked for, so that an old record never passes for an empty one.
 interface IKnomosisInbox {
+    /// @notice Slots of a turn that were recorded together: those of one blob,
+    ///         an action from the queue or a deposit, or slots nobody used.
+    /// @param  posted  whether they are a blob's, and `content` its versioned
+    ///         hash.  Otherwise `content` is the hash of one action in its
+    ///         short form, or 0 for slots nobody used.
+    /// @param  account whom that action acts for: whoever queued it, or the
+    ///         bridge for a deposit.
+    /// @param  first   the first of the slots.  That is where a queued action
+    ///         runs; its other slots do nothing.
+    /// @param  end     the slot after the last.
+    struct Batch {
+        bool posted;
+        bytes32 content;
+        uint64 account;
+        uint256 first;
+        uint256 end;
+    }
+
+    /// @notice What holds a slot of a turn that has closed.
+    /// @dev    Reverts if the turn is still open, or if `record` is not the
+    ///         record of that batch.  Slots nobody used need no record.
+    /// @param  turn   the turn, counted from the first of all.
+    /// @param  record the batch's record, as the inbox logged it.
+    function batch(uint256 turn, uint256 slot, bytes calldata record)
+        external
+        view
+        returns (Batch memory);
+
     /// @notice The slots used in a turn, counted from the first of all.
     function slots(uint256 turn) external view returns (uint256);
 

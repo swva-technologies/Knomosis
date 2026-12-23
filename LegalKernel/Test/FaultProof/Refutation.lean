@@ -16,7 +16,7 @@ remediation plan RF.2a, RF.2b).
 
 import LegalKernel.FaultProof.Refutation
 import LegalKernel.Test.Framework
-import LegalKernel.Test.FaultProof.SlotVerifier
+import LegalKernel.Test.Gen.Segments
 
 namespace LegalKernel.Test.FaultProof.Refutation
 
@@ -28,79 +28,8 @@ open LegalKernel.FaultProof
 open LegalKernel.Runtime
 open LegalKernel.Test
 open LegalKernel.Test.Gen
-open LegalKernel.Test.MockCrypto
-open LegalKernel.Test.FaultProof.SlotVerifier (table config)
-
-/-- Eight entries, the state before them and the bridge's deposits. -/
-structure GenSegment where
-  /-- The state before. -/
-  es : ExtendedState
-  /-- The deposits L1 recorded. -/
-  record : List L1Deposit
-  /-- The entries. -/
-  seg : List (Nat × ListEntry)
-
-/-- A deposit, plain or with a part that buys budget. -/
-def genDeposit : Gen L1Deposit := do
-  let recipient ← genActor
-  if ← chance 1 2 then
-    pure ⟨recipient, ← genResource, ← range 1 40, 0, 0⟩
-  else
-    let pool := weiPerBudgetUnit * (← range 1 5)
-    pure ⟨recipient, 0, ← range 1 40, pool, ← range 0 pool⟩
-
-/-- An entry: mostly a posted or queued action aimed at `es`, else a
-    deposit (one L1 never recorded among them), or a slot that holds
-    nothing. -/
-def genEntry (es : ExtendedState) (idx deposits : Nat) : Gen ListEntry := do
-  let kind ← pick 0 liveActionTags
-  let (signer, action) ← if kind ≥ 26 then genRoomStep es (Governance.turnOf idx) kind
-    else do
-      let signer ← preferredSigner kind
-      pure (signer, ← genActionOfKind es signer kind)
-  let sig := mockSign ByteArray.empty ByteArray.empty
-  weighted (pure (.posted []))
-    [ (5, pure (.posted (toSlots (PostedAction.encode { action, signer, sig })))),
-      (3, pure (.queued signer action)),
-      (3, do pure (.deposit (← range 0 deposits))),
-      (1, pure (.posted [List.replicate 124 0])) ]
-
-/-- A segment, each entry aimed at the state the ones before it leave. -/
-def genSegment : Gen GenSegment := do
-  let es ← genState
-  let es := { es with registry := es.registry.insert 4 (mockPubKey 4) }
-  let record ← replicateGen 8 genDeposit
-  let first := (← range 0 9) * Governance.slotsPerTurn
-  let mut now := es
-  let mut seg := []
-  for idx in List.range' first 8 do
-    let entry ← genEntry now idx record.length
-    now := entry.run config record now idx
-    seg := seg ++ [(idx, entry)]
-  pure { es, record, seg }
-
-/-- The first `n` segments of the stream `seed` names. -/
-def genSegments (seed n : Nat) : List GenSegment := (replicateGen n genSegment).run' seed
-
-namespace GenSegment
-
-/-- The bundles an honest party shows. -/
-def bundles (g : GenSegment) : List MultiBundle :=
-  segmentBundles hashBytes config g.record g.es g.seg
-
-/-- The root before, as L1 holds it. -/
-def before (g : GenSegment) : ByteArray := l1Root (commitExtendedState g.es)
-
-/-- The true root after. -/
-def after (g : GenSegment) : ByteArray :=
-  l1Root (commitExtendedState (runList config g.record g.es g.seg))
-
-/-- What L1 says of a claimed root. -/
-def verdict (g : GenSegment) (post : ByteArray) (bundles : List MultiBundle := g.bundles) :
-    Verdict :=
-  refuteSegment hashBytes mockVerify table genDeploymentId g.record g.seg g.before post bundles
-
-end GenSegment
+open LegalKernel.Test.FaultProof.SlotVerifier (table)
+open LegalKernel.Test.Gen.Segments
 
 /-- `e` with one byte changed. -/
 def spoil (e : ByteArray) (i : Nat) : ByteArray := e.set! i (e.get! i ^^^ 1)
@@ -112,7 +41,7 @@ def tests : List TestCase :=
         let mut moved := 0
         let mut queued := 0
         let mut deposited := 0
-        for g in genSegments 11 60 do
+        for g in genSegments 11 100 do
           assert (g.verdict g.after = .upheld) "the true root"
           -- One wrong byte, a byte on top, and no blob for the place.
           for false_ in [spoil g.after 1, spoil g.after 31, spoil g.after 0, .empty] do
@@ -151,12 +80,12 @@ def tests : List TestCase :=
     , body := do
         for g in genSegments 13 20 do
           for k in List.range (g.seg.length + 1) do
-            let run (root : StateCommit) := advance hashBytes mockVerify table genDeploymentId
+            let run (root : StateCommit) := advance hashBytes verify table genDeploymentId
               g.record root (g.seg.take k) (g.bundles.take k)
             let some reached := run (wholeRoot g.before) | throw (IO.userError "no root")
             for claimed in [g.after, spoil g.after 9] do
               assertEq (repr (g.verdict claimed)).pretty
-                (repr (refuteFrom hashBytes mockVerify table genDeploymentId g.record reached
+                (repr (refuteFrom hashBytes verify table genDeploymentId g.record reached
                   (g.seg.drop k) claimed (g.bundles.drop k))).pretty s!"after {k}"
     }
   , { name := "API stability: the theorems about a segment"

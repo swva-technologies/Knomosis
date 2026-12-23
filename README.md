@@ -38,7 +38,7 @@
   <a href="https://github.com/swva-technologies/Knomosis/actions/workflows/ci-solidity.yml">
     <img alt="Solidity CI" src="https://img.shields.io/github/actions/workflow/status/swva-technologies/Knomosis/ci-solidity.yml?branch=main&label=Solidity%20CI" />
   </a>
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.14.26-blue" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.14.27-blue" />
   <img alt="Lean" src="https://img.shields.io/badge/Lean-4.29.1-10b981" />
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-informational" />
 </p>
@@ -57,7 +57,7 @@ Each guarantee below cites the theorem or test suite that backs it.  Where the c
 
 - **The state root determines the state.**  Two states behind one published root read identically through every cell (`commitExtendedStateWith_determines_cells`, `LegalKernel/FaultProof/StateCellsInjective.lean`).
 - **The verifier computes the true next root.**  The honest bundle is accepted, and any bundle the one-step verifier accepts, whoever built it, yields the true post-state root (`verifierPostRootMulti_sound`, `verifierPostRootMulti_complete`, `LegalKernel/FaultProof/Terminate.lean`).
-- **The verifier admits exactly what the runtime admits.**  On any bundle that opens against the pre-root, the admission check on the opened cells and the policy table is the runtime's own (`verifierAdmissible_iff`, `LegalKernel/FaultProof/VerifierAdmission.lean`).  `KnomosisAdmission` is its L1 mirror and agrees on the generated corpus.  Today's dispute game does not ask it and checks the signature alone; the refuter that replaces the game does (plan unit DG.1b).
+- **The verifier admits exactly what the runtime admits.**  On any bundle that opens against the pre-root, the admission check on the opened cells and the policy table is the runtime's own (`verifierAdmissible_iff`, `LegalKernel/FaultProof/VerifierAdmission.lean`).  `KnomosisAdmission` is its L1 mirror and agrees on the generated corpus.  `KnomosisRefuter`, which re-runs a disputed segment on L1, asks it.  Today's dispute game checks the signature alone; plan unit DG.1c deletes it.
 - **The honest party wins its dispute** (`honest_challenger_wins_against_invalid_state_root`, `honest_sequencer_wins`, `LegalKernel/FaultProof/Settlement.lean`).
 
 **The kernel and what it keeps true** (the discipline).
@@ -81,7 +81,7 @@ The canonical design specification is [`docs/GENESIS_PLAN.md`](docs/GENESIS_PLAN
 
 | Attribute | Value |
 |---|---|
-| Version | `v0.14.26` |
+| Version | `v0.14.27` |
 | Lean toolchain | `v4.29.1` (pinned in `lean-toolchain`) |
 | TCB core | `LegalKernel/Kernel.lean`, `LegalKernel/RBMapLemmas.lean` |
 | Lean ecosystem dependency policy | Lean core + Std core only in kernel TCB |

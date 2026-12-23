@@ -917,7 +917,9 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   suite checks Lean's own verdicts; `verify_keccak_crossstack.sh` has
   the Solidity verifier answer 2,000 cases (50,000 nightly, from a new
   seed) and fails if they miss a line or branch of the step verifier.
-  `KNOMOSIS_STEP_CASES` and `KNOMOSIS_STEP_SEED` choose others.
+  `KNOMOSIS_STEP_CASES` and `KNOMOSIS_STEP_SEED` choose others.  The
+  twenty committed probes of `step_vm.json` are the smoke test a bare
+  `forge test` runs.
 - `gen-claim-runs` — random runs of the claim chain
   (`Test/Gen/ClaimRuns.lean`): the suite checks that every transaction is
   taken and refused somewhere and that a watched run settles nothing
@@ -925,8 +927,13 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   from a new seed) on `KnomosisClaimChain` and compares what can be seen
   of it after every transaction.  `KNOMOSIS_CLAIM_RUNS` and
   `KNOMOSIS_CLAIM_SEED` choose others.
-  The twenty committed probes of `step_vm.json` are the smoke test a
-  bare `forge test` runs.
+- `gen-segments` — random disputed segments (`Test/Gen/Segments.lean`): the
+  suite checks that they hold every kind of batch and action, and actions
+  that run past the segment or are cut off by the end of their batch;
+  `faultproof-refutation` checks Lean's verdicts on them.
+  `verify_keccak_crossstack.sh` replays 1,000 (20,000 nightly, from a new
+  seed) on `KnomosisRefuter`.  `KNOMOSIS_SEGMENTS` and
+  `KNOMOSIS_SEGMENT_SEED` choose others.
 - `faultproof-hash-generic` — the hash-generic SMT layer: a second 32-byte
   hash builds a different tree, whose honest proof reaches its own root
   and whose verifier accepts its own bundle, so nothing in the layer

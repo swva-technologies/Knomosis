@@ -5,29 +5,16 @@
 pragma solidity 0.8.36;
 
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
-import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
 import {IKnomosisRefuter} from "src/interfaces/IKnomosisRefuter.sol";
 import {BlobDomain} from "src/lib/BlobDomain.sol";
 import {CrossCheckFramework} from "./CrossCheck/Framework.t.sol";
+import {TestInbox} from "./utils/TestInbox.sol";
 
 /// @notice The inbox of a run.  Which batches are taken is Lean's word.
-contract RunInbox is IKnomosisInbox {
-    mapping(uint256 => uint256) internal _slots;
-    mapping(uint256 => bool) public hasBatch;
-    mapping(uint256 => uint256) public reposted;
-
+contract RunInbox is TestInbox {
     error Overwritten();
 
-    function record(uint256 turn, uint256 count) external {
-        _slots[turn] += count;
-        hasBatch[turn / 60] = true;
-    }
-
-    function postAgain(uint256 period, uint256 inBlock) external {
-        reposted[period] = inBlock;
-    }
-
-    function slots(uint256 turn) external view returns (uint256) {
+    function slots(uint256 turn) external view override returns (uint256) {
         if (_slots[turn + 128 * 60] != 0) revert Overwritten();
         return _slots[turn];
     }

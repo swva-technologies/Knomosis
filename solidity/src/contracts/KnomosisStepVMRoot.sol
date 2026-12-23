@@ -5,6 +5,7 @@
 pragma solidity 0.8.36;
 
 import {CBEEncode} from "../lib/CBEEncode.sol";
+import {LedgerAction} from "../lib/LedgerAction.sol";
 import {SmtMultiVerifier} from "../lib/SmtMultiVerifier.sol";
 import {StepPlan} from "../lib/StepPlan.sol";
 import {StepWrites} from "../lib/StepWrites.sol";
@@ -170,9 +171,8 @@ contract KnomosisStepVMRoot {
     ///         pinned cross-stack by the corpus's `multiProofGoldens`.
     ///
     /// @param preStateRoot the pre-state's published root.
-    /// @param actionKind   the frozen `Action` dispatcher index.
-    /// @param actionFields the variant's L1 field bytes.
-    /// @param signer       the action's signer.
+    /// @param action       the action, whose kind the fault proof
+    ///                     adjudicates.
     /// @param l2LogIndex   the disputed entry's log index.
     /// @param opened       the frontier: the cells the step writes and
     ///                     the cells it reads, deduplicated, in ANY
@@ -181,9 +181,7 @@ contract KnomosisStepVMRoot {
     /// @return postStateRoot the root the merged fold reaches.
     function executeStepToRootMulti(
         bytes32 preStateRoot,
-        uint8 actionKind,
-        bytes calldata actionFields,
-        uint64 signer,
+        LedgerAction calldata action,
         uint256 l2LogIndex,
         StepWrites.OpenedCell[] calldata opened,
         SmtMultiVerifier.Proof calldata proof
@@ -195,7 +193,7 @@ contract KnomosisStepVMRoot {
         //    itself opened, so its claimed pre-value enters the PRE
         //    fold and a wrong one moves the aggregate off the root.
         (StepWrites.Cell[] memory cells, uint256 writes) = _frontier(
-            actionKind, actionFields, signer, StepWrites.openedNextWdId(opened));
+            action.kind, action.fields, action.signer, StepWrites.openedNextWdId(opened));
 
         // 2. The frontier: those cells, deduplicated.  Checked as a SET — every required cell is
         //    opened, and the counts agree — which with the strict
@@ -207,7 +205,7 @@ contract KnomosisStepVMRoot {
         //    cannot move it and both sides share the proof.
         bytes32 preRoot;
         (preRoot, postStateRoot) = SmtMultiVerifier.roots(
-            _leaves(cells, writes, opened, actionKind, actionFields, signer, l2LogIndex),
+            _leaves(cells, writes, opened, action, l2LogIndex),
             proof
         );
         if (preRoot != preStateRoot) revert PreRootMismatch(preStateRoot, preRoot);
@@ -288,26 +286,20 @@ contract KnomosisStepVMRoot {
         StepWrites.Cell[] memory cells,
         uint256 writes,
         StepWrites.OpenedCell[] calldata opened,
-        uint8 actionKind,
-        bytes calldata actionFields,
-        uint64 signer,
+        LedgerAction calldata action,
         uint256 l2LogIndex
     ) private pure returns (SmtMultiVerifier.Cell[] memory leaves) {
         uint256 m = opened.length;
         leaves = new SmtMultiVerifier.Cell[](m);
-        bytes memory costValue =
-            StepWrites.openedValue(opened, StepWrites.CELL_ACTION_COST, 0, 0);
-        StepPlan.Plan memory plan =
-            StepPlan.planStep(actionKind, actionFields, signer, l2LogIndex, cells, opened);
+        StepPlan.Plan memory plan = StepPlan.planStep(
+            action.kind, action.fields, action.signer, l2LogIndex, cells, opened);
 
         for (uint256 i = 0; i < m; i++) {
             uint8 kind = opened[i].cellKind;
             bytes32 key = StepWrites.cellKey(kind, opened[i].keyA, opened[i].keyB);
             bytes memory newValue = plan.fits && _firstIndex(
                 cells, writes, kind, opened[i].keyA, opened[i].keyB) < writes
-                ? _deriveValueMulti(
-                    i, cells, opened, actionKind, actionFields,
-                    signer, l2LogIndex, costValue, plan)
+                ? _deriveValueMulti(i, cells, opened, action, l2LogIndex, plan)
                 : opened[i].preValue;
             leaves[i] = SmtMultiVerifier.Cell({
                 path: SmtMultiVerifier.pathIndex(key),
@@ -331,13 +323,11 @@ contract KnomosisStepVMRoot {
         uint256 i,
         StepWrites.Cell[] memory cells,
         StepWrites.OpenedCell[] calldata opened,
-        uint8 actionKind,
-        bytes calldata actionFields,
-        uint64 signer,
+        LedgerAction calldata action,
         uint256 l2LogIndex,
-        bytes memory costValue,
         StepPlan.Plan memory plan
     ) private pure returns (bytes memory) {
+        bytes calldata actionFields = action.fields;
         uint8 kind = opened[i].cellKind;
         if (kind == StepWrites.CELL_BALANCE) {
             if (cells.length > 0 && cells[0].kind == StepWrites.CELL_BALANCE
@@ -364,10 +354,10 @@ contract KnomosisStepVMRoot {
         if (kind >= StepWrites.CELL_ROOM) return plan.rooms[kind - StepWrites.CELL_ROOM];
         if (kind == StepWrites.CELL_BUDGET) {
             return StepWrites.deriveBudgetCellValue(
-                costValue,
-                StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, signer, 0),
+                StepWrites.openedValue(opened, StepWrites.CELL_ACTION_COST, 0, 0),
+                StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, action.signer, 0),
                 opened[i].preValue,
-                signer, uint64(opened[i].keyA),
+                action.signer, action.queued, uint64(opened[i].keyA),
                 plan.creditRecipient, plan.creditUnits
             );
         }
@@ -375,12 +365,12 @@ contract KnomosisStepVMRoot {
             return StepWrites.deriveRegistryFromFields(actionFields);
         }
         if (kind == StepWrites.CELL_LOCAL_POLICY) {
-            return actionKind == 15
+            return action.kind == 15
                 ? StepWrites.deriveDeclaredPolicyCellValue(actionFields)
                 : StepWrites.deriveRevokedPolicyCellValue();
         }
         if (kind == StepWrites.CELL_BRIDGE_CONSUMED) {
-            return _deriveConsumed(actionKind, actionFields);
+            return _deriveConsumed(action.kind, actionFields);
         }
         if (kind == StepWrites.CELL_BRIDGE_PENDING) {
             // withdraw: r @0, sender @8, amount @16 (32), then the
@@ -398,6 +388,8 @@ contract KnomosisStepVMRoot {
                 opened[i].keyA
             );
         }
+        // A queued action uses no nonce.
+        if (kind == StepWrites.CELL_NONCE && action.queued) return opened[i].preValue;
         // The nonce and the withdrawal counter.
         return StepWrites.deriveCounterCellValue(opened[i].preValue);
     }

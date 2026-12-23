@@ -216,9 +216,13 @@ jobs:
         # Then the generated step-verifier corpus: 2,000 cases from one
         # seed per change, 50,000 from a new seed every night, and a
         # check that they reach every line and branch of the verifier.
+        # Random runs of the claim chain and random disputed segments
+        # follow, seeded in the same way.
         env:
           KNOMOSIS_STEP_CASES: ${{ github.event_name == 'schedule' && '50000' || '2000' }}
           KNOMOSIS_STEP_SEED: ${{ github.event_name == 'schedule' && github.run_number || '1' }}
           KNOMOSIS_CLAIM_RUNS: ${{ github.event_name == 'schedule' && '10000' || '500' }}
           KNOMOSIS_CLAIM_SEED: ${{ github.event_name == 'schedule' && github.run_number || '1' }}
+          KNOMOSIS_SEGMENTS: ${{ github.event_name == 'schedule' && '20000' || '1000' }}
+          KNOMOSIS_SEGMENT_SEED: ${{ github.event_name == 'schedule' && github.run_number || '1' }}
         run: ./scripts/verify_keccak_crossstack.sh
