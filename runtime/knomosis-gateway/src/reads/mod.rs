@@ -110,7 +110,7 @@ pub(crate) mod testing {
 
     /// The JSON body of a `200` that names cursor 42 in its header.
     pub(crate) fn body(outcome: &RouteOutcome) -> serde_json::Value {
-        assert_eq!(outcome.status, 200, "{}", outcome.body);
+        assert_eq!(outcome.status, 200);
         assert_eq!(outcome.content_type, "application/json");
         assert!(outcome
             .headers

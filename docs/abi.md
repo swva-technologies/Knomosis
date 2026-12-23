@@ -2186,6 +2186,7 @@ tuples in lex order.
 |-----------------|----------------------|------------------------------------------|
 | `c/cursor`      | 8-byte BE u64        | Last successfully-processed event seq   |
 | `c/identifier`  | UTF-8 text           | Indexer identifier (e.g. `knomosis-indexer/v3`) |
+| `c/genesis_keys` | 41 bytes a key: 8-byte BE account, 33-byte key, by account | The genesis key registry the index started from |
 
 The cursor advances atomically with each batch's balance
 updates inside a single `Storage::transaction`.  On restart,
@@ -2346,6 +2347,10 @@ one-shot query subcommands:
     subscribes to knomosis-event-subscribe and maintains the
     balance and budget views.  Required flag:
     `--storage <PATH>`.  Optional flags: `--subscribe <ADDR>`,
+    `--genesis-key <ACTOR:PUBKEYHEX>` (repeatable, the same as
+    `knomosis-host`'s: no event announces these keys, so without them
+    the gateway does not know the accounts; an index built from other
+    ones is refused with exit 2),
     `--max-frame-size <BYTES>`, `--reconnect-backoff-ms <MS>`,
     `--max-reconnects <N>`, `--verify-against-knomosis <URL>`
     (reserved; setting it aborts the daemon at startup with

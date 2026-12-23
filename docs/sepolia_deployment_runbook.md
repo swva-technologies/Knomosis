@@ -323,7 +323,7 @@ the L2's genesis must register every key that signs before an on-ledger
 registration can happen: at least the bridge actor's.  When
 `BRIDGE_ACTOR_KEYSTORE` is set the launcher derives the bridge actor's entry
 (`knomosis-l1-ingest --print-genesis-key <keystore>` prints it) and passes it to
-`knomosis-host --genesis-key`; `GENESIS_KEYS="ACTOR:PUBKEYHEX ..."` adds more
+`knomosis-host --genesis-key` and `knomosis-indexer --genesis-key`; `GENESIS_KEYS="ACTOR:PUBKEYHEX ..."` adds more
 (33-byte SEC1-compressed secp256k1 keys).  The registry is part of genesis: the
 `knomosis` binary records it in `<log>.genesiskeys` and refuses to continue a
 log under a different one, and `knomosis-replay` rebuilds it from that file.

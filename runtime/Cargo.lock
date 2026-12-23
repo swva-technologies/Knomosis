@@ -685,7 +685,6 @@ dependencies = [
 name = "knomosis-bench"
 version = "0.14.22"
 dependencies = [
- "hex",
  "knomosis-amount",
  "knomosis-cli-common",
  "knomosis-host",

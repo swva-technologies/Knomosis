@@ -17,6 +17,8 @@
 //!     see [`logging`]'s module docstring for the rationale).
 //!   * [`exit::OperatorExitCode`] — the canonical exit-code discipline
 //!     used by every Knomosis Rust binary.
+//!   * [`genesis`] — the `--genesis-key` flag of the daemons that need
+//!     the keys a deployment starts with.
 //!   * [`paths`] — workspace-relative path utilities (fixture corpus
 //!     locations, default Unix-socket paths, etc.).
 //!
@@ -28,6 +30,7 @@
 #![doc(html_root_url = "https://docs.rs/knomosis-cli-common/0.1.0")]
 
 pub mod exit;
+pub mod genesis;
 pub mod logging;
 pub mod paths;
 

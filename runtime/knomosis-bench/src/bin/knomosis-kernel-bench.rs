@@ -30,6 +30,7 @@ use std::time::{Duration, Instant};
 
 use knomosis_bench::fixture::actor_private_scalar;
 use knomosis_bench::histogram::Histogram;
+use knomosis_cli_common::genesis::GenesisKey;
 use knomosis_host::kernel::persistent::KernelSettings;
 use knomosis_kernel_process::{KernelCommand, KernelProcess, Query, Reply, Status};
 use knomosis_l1_ingest::action::{Action, ActorId, Amount};
@@ -158,8 +159,9 @@ impl Workload {
 
     /// The genesis that registers every key.
     fn settings(&self) -> KernelSettings {
-        let entry = |actor: ActorId, key: &BridgeActorKey| {
-            format!("{actor}:{}", hex::encode(key.public_key_compressed()))
+        let entry = |actor: ActorId, key: &BridgeActorKey| GenesisKey {
+            actor,
+            key: key.public_key_compressed(),
         };
         let senders = (FIRST_SENDER..).zip(&self.senders);
         KernelSettings {

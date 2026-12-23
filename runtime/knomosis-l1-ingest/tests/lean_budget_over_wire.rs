@@ -31,6 +31,7 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use knomosis_cli_common::genesis::GenesisKey;
 use knomosis_host::frame::encode_frame;
 use knomosis_host::kernel::persistent::{KernelSettings, PersistentKernel};
 use knomosis_host::kernel::Kernel;
@@ -70,15 +71,6 @@ fn production_binary() -> Option<PathBuf> {
 /// The deterministic test key.
 fn test_key() -> BridgeActorKey {
     BridgeActorKey::from_private_bytes(&[0x42; 32]).expect("valid scalar")
-}
-
-/// Lowercase hex.
-fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-    bytes.iter().fold(String::new(), |mut s, b| {
-        let _ = write!(s, "{b:02x}");
-        s
-    })
 }
 
 /// A `freezeResource 0` action: its precondition is `True`, so admission
@@ -151,14 +143,13 @@ fn lean_budget_rejection_over_wire() {
         return;
     };
     let temp = tempfile::tempdir().unwrap();
-    let key = hex(&test_key().public_key_compressed());
+    let key = test_key().public_key_compressed();
     let kernel = PersistentKernel::start(
         KernelCommand::new(binary, temp.path().join("log")),
         &KernelSettings {
-            genesis_keys: vec![
-                format!("{BRIDGE_ACTOR_ID}:{key}"),
-                format!("{SIGNER}:{key}"),
-            ],
+            genesis_keys: [BRIDGE_ACTOR_ID, SIGNER]
+                .map(|actor| GenesisKey { actor, key })
+                .to_vec(),
             ..KernelSettings::default()
         },
     )

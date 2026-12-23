@@ -14,6 +14,10 @@
 //! | 2   | `IdentityRegistered` | `key[actor] = key`; the first key of an actor also sets `actor[address of key] = actor` |
 //! | 3   | `IdentityRevoked`    | `key[actor]` is removed                       |
 //!
+//! The keys a deployment registers at genesis have no event:
+//! [`crate::indexer::Indexer::register_genesis`] applies them as if they
+//! had, before the first.
+//!
 //! A wallet needs all three before it can sign: which account is mine,
 //! does it still answer to my key, and which nonce comes next.
 //!
@@ -102,8 +106,9 @@ pub fn apply_account_event(
 mod tests {
     use super::{address_key, address_of, nonce_key, public_key_key};
     use crate::event::Event;
-    use crate::indexer::Indexer;
+    use crate::indexer::{Indexer, IndexerError};
     use k256::ecdsa::SigningKey;
+    use knomosis_cli_common::genesis::GenesisKey;
     use knomosis_storage::sqlite::SqliteStorage;
     use knomosis_storage::storage::Storage;
 
@@ -172,5 +177,69 @@ mod tests {
             storage.get(&nonce_key(4)).unwrap(),
             Some(1u64.to_be_bytes().to_vec())
         );
+    }
+
+    #[test]
+    fn genesis_accounts_are_known_before_the_first_event() {
+        let storage = SqliteStorage::open_in_memory().unwrap();
+        let mut indexer = Indexer::open(&storage).unwrap();
+        let entry = |actor, n| GenesisKey {
+            actor,
+            key: key(n).try_into().unwrap(),
+        };
+        let owner = |n| {
+            storage
+                .get(&address_key(&address_of(&key(n)).unwrap()))
+                .unwrap()
+        };
+        let actor = |n: u64| Some(n.to_be_bytes().to_vec());
+
+        // Two accounts of one key: the lower one has the address, in
+        // whichever order they are given.
+        indexer
+            .register_genesis(&[entry(9, 1), entry(4, 1), entry(5, 2)])
+            .unwrap();
+        assert_eq!(storage.get(&public_key_key(9)).unwrap(), Some(key(1)));
+        assert_eq!((owner(1), owner(2)), (actor(4), actor(5)));
+
+        // A genesis account's first rotation is a rotation.
+        let rotated = Event::IdentityRegistered {
+            actor: 5,
+            key: key(3),
+        };
+        indexer.apply_batch(1, &[rotated]).unwrap();
+        assert_eq!(owner(3), None);
+
+        // A restart changes nothing; another registry is refused.
+        indexer
+            .register_genesis(&[entry(4, 1), entry(5, 2), entry(9, 1)])
+            .unwrap();
+        indexer.register_genesis(&[]).unwrap();
+        assert_eq!(storage.get(&public_key_key(5)).unwrap(), Some(key(3)));
+        assert!(matches!(
+            indexer.register_genesis(&[entry(4, 1)]),
+            Err(IndexerError::OtherGenesisKeys)
+        ));
+    }
+
+    /// An index that has read events without the registry cannot take it
+    /// afterwards.
+    #[test]
+    fn genesis_keys_come_before_events() {
+        let storage = SqliteStorage::open_in_memory().unwrap();
+        let mut indexer = Indexer::open(&storage).unwrap();
+        indexer.register_genesis(&[]).unwrap();
+        indexer
+            .apply_batch(1, &[Event::IdentityRevoked { actor: 4 }])
+            .unwrap();
+        let entry = GenesisKey {
+            actor: 4,
+            key: key(1).try_into().unwrap(),
+        };
+        assert!(matches!(
+            indexer.register_genesis(&[entry]),
+            Err(IndexerError::OtherGenesisKeys)
+        ));
+        assert_eq!(storage.get(&public_key_key(4)).unwrap(), None);
     }
 }
