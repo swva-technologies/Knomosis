@@ -141,6 +141,14 @@ These four properties are proved once, in Lean 4, against the abstract
 transition interface. They then hold for every law that conforms to the
 interface, by construction.
 
+They are the discipline, not the contribution.  What this project adds
+stands on top of them (§15B): a chain of theorems from a published
+32-byte state root to the verdict of a dispute.  The root determines
+every cell of the runtime state, a proof that opens against the root
+reads the real cells, and from those cells alone an L1 verifier decides
+whether a disputed action was admissible and which state it leaves,
+exactly as the runtime does.
+
 The remainder of this document develops the mathematical foundations, the
 concrete kernel, the architectural layers above it, the components still to
 be built, the verification methodology, the threat model, performance

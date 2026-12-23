@@ -24,7 +24,9 @@ Lean 4: a small, parametric, law-free kernel where "legality" is a
 Lean type, every state change carries a machine-checkable proof of
 admissibility, and global properties (determinism, refinement,
 no-silent-illegality, invariant preservation) are inductive theorems
-rather than trust in operators.  Around it: an Ethereum L2 (Solidity
+rather than trust in operators.  The kernel is the discipline; the
+contribution is the proved chain from a published state root to a
+dispute's verdict.  Around it: an Ethereum L2 (Solidity
 bridge, batched state-root submission, a bisection fault proof whose
 terminal step adjudicates a deduplicating SMT multiproof), a Rust host
 runtime (host, L1 ingest, event subscription, indexer, observer,

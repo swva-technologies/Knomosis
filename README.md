@@ -43,13 +43,24 @@
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-informational" />
 </p>
 
-Knomosis is a **proof-carrying state-transition kernel** in Lean 4 with mechanically mirrored Solidity (L1) and Rust (host-runtime) implementations. It does not hardcode one economy; it formalizes legality itself as a type-level contract so every accepted state transition is accompanied by machine-checkable evidence.
+Knomosis is an Ethereum L2 whose dispute path is proved in Lean 4, with mechanically mirrored Solidity (L1) and Rust (host-runtime) implementations.  What it contributes is one unbroken chain of theorems from a published 32-byte state root to the verdict of a dispute: the root determines every cell of the state, a proof that opens against the root reads the real cells, and from those cells alone the verifier decides whether a disputed action was admissible and what state it leaves, exactly as the runtime does.
+
+The **proof-carrying state-transition kernel** underneath is the discipline that makes such a chain possible, not the contribution itself.  It hardcodes no economy: it states legality as a type, so that nothing changes the state without a proof that the change was allowed, and it is kept small enough to read in one sitting.
 
 > **What you trust today:** [`docs/TRUST_MODEL.md`](docs/TRUST_MODEL.md) lists every operator, key and unverified component an end user relies on as the code stands, and the remediation unit that removes each one.  Nothing is deployed yet.
 
 ## What Knomosis guarantees
 
 Each guarantee below cites the theorem or test suite that backs it.  Where the code does not yet back a claim the project makes, the claim is kept and entered as open debt in the audit register ([`docs/audits/register.yaml`](docs/audits/register.yaml)) with the unit that closes it.
+
+**The commitment and verifier chain** (the contribution).  These theorems take collision resistance of the hash as a hypothesis, stated on the finite set of strings each one hashes; the production hash is keccak-256.
+
+- **The state root determines the state.**  Two states behind one published root read identically through every cell (`commitExtendedStateWith_determines_cells`, `LegalKernel/FaultProof/StateCellsInjective.lean`).
+- **The verifier computes the true next root.**  The honest bundle is accepted, and any bundle the one-step verifier accepts, whoever built it, yields the true post-state root (`verifierPostRootMulti_sound`, `verifierPostRootMulti_complete`, `LegalKernel/FaultProof/Terminate.lean`).
+- **The verifier admits exactly what the runtime admits.**  On any bundle that opens against the pre-root, the admission check on the opened cells and the policy table is the runtime's own (`verifierAdmissible_iff`, `LegalKernel/FaultProof/VerifierAdmission.lean`).  The contract does not run this check yet: its mirror is plan unit AD.6, and until then the dispute checks the signature alone.
+- **The honest party wins its dispute** (`honest_challenger_wins_against_invalid_state_root`, `honest_sequencer_wins`, `LegalKernel/FaultProof/Settlement.lean`).
+
+**The kernel and what it keeps true** (the discipline).
 
 - **Legality as a type.**  The executable step refines the specification exactly (`impl_refines_spec`, `LegalKernel/Kernel.lean`), and a transition whose precondition fails changes nothing (`impl_noop_if_not_pre`, same file).  These TCB theorems are small by design: they speak about the kernel `State`.  The guarantee for the whole runtime state is that no change happens without an admissibility proof term: every accepted runtime step is one guarded step of an `ExtTransition`, the same shape over `ExtendedState`, whose precondition is the step's admissibility and for which the same theorems are proved (`runtimeStep_ext`, `ext_impl_noop_if_not_pre`, `ext_invariant_preservation`, `LegalKernel/Runtime/ExtTransition.lean`).
 - **Invariants are inductive.**  An invariant every law preserves holds on every reachable state (`invariant_preservation`, `invariants_compose`, `LegalKernel/Kernel.lean`).
@@ -59,7 +70,9 @@ Each guarantee below cites the theorem or test suite that backs it.  Where the c
 - **Tiny trusted core.**  Only `LegalKernel/Kernel.lean` and `LegalKernel/RBMapLemmas.lean` are trusted kernel files; `lake exe tcb_audit` fails on any import outside `tcb_allowlist.txt`.
 - **No custom axioms.**  The headline theorems depend only on `propext`, `Classical.choice` and `Quot.sound`, checked at build time by `#assert_canonical_axioms` (`LegalKernel/Test/AxiomFootprint.lean`).
 - **Supply is conserved by every conservative law** (`total_supply_global`, `LegalKernel/Conservation.lean`).  **Bridge accounting** holds over every runtime trace and every action from a balanced genesis, provided the deployment's policy table authorises no unbacked supply mover on a bridged resource (`BridgeBackedPolicy`): withdrawals plus supply equal deposits, the bridge stays solvent, and the §7.6.4 escrow identity holds (`chain_conserves`, `chain_solvent`, `chain_accounting_equation`, `LegalKernel/Bridge/RuntimeAccounting.lean`).
-- **The state root determines the state.**  Two states behind one published root read identically through every cell (`commitExtendedStateWith_determines_cells`, `LegalKernel/FaultProof/StateCellsInjective.lean`), and the one-step verifier is sound and complete: the honest bundle is accepted, and any bundle it accepts, whoever built it, yields the true post-state root (`verifierPostRootMulti_sound`, `verifierPostRootMulti_complete`, `LegalKernel/FaultProof/Terminate.lean`).  These theorems take collision resistance of the hash as a hypothesis; the production hash is keccak-256.
+
+**The mirrors.**
+
 - **Mechanically mirrored Solidity and Rust.**  Today the mirrors are hand-written and checked against Lean on fixture corpora (`crosscheck-step-vm`, `crosscheck-smt-multi-proof`, `solidity/test/CrossCheck/`, `./scripts/verify_keccak_crossstack.sh`); no mirror is yet proved equal to its Lean specification.  The claim is open debt `debt-mechanical-mirroring`, closed by MV.1 with target M4, and M4 is not tagged until it closes.
 
 The canonical design specification is [`docs/GENESIS_PLAN.md`](docs/GENESIS_PLAN.md). Day-to-day engineering rules and validation workflow are in [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md).
