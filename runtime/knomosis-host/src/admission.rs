@@ -81,7 +81,7 @@
 //!   * Each [`crate::kernel::Kernel`] implementation declares its
 //!     [`crate::kernel::Kernel::ok_admission_stage`] — the stage
 //!     reached when the kernel returns `Verdict::Ok`.
-//!   * Centralized kernels (`MockKernel`, `CommandKernel`) return
+//!   * Centralized kernels (`MockKernel`, `PersistentKernel`) return
 //!     [`AdmissionStage::Finalized`]: synchronous admission is
 //!     final.
 //!   * Future consensus-aware kernels return

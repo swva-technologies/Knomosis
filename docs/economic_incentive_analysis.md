@@ -73,29 +73,10 @@ bonds during long disputes; correlated-censorship of the L1 itself
 (out of scope — inherited from L1); the 5 % treasury skim must not make
 honest challenging −EV at small `R` (re-check IC-1 *after* the skim).
 
-## 3. The dispute pipeline (off-chain adjudication)
+## 3. (Retired)
 
-**Mechanism (verified — `Disputes/Staking.lean`).** `StakingPolicy`
-requires `stakeAmount` (min stake) at `stakeResource` to file; stakes
-escrow at `escrowActor` while open and are **forfeited to
-`treasuryActor` on rejected / inconclusive verdicts**.  Staking is
-disablable (`stakeAmount = 0`).
-
-**Incentive conditions.**
-
-- **(IC-4) Honest filing is +EV** iff the value of a correct verdict to
-  the filer (reward, or harm-averted) ≥ `stakeAmount` × P(inconclusive)
-  + filing cost.  A deployment that sets `stakeAmount` too high
-  suppresses honest filing (chilling); too low invites spam.
-- **(IC-5) False filing is deterred** iff `stakeAmount` (forfeited) ≥
-  the attacker's expected gain from a spurious dispute + the
-  adjudicator's processing cost.
-
-**Recommendation.**  `stakeAmount` is the single most sensitivity-prone
-parameter (it gates *both* spam-resistance and honest-access).
-Deployments should calibrate it to the *resource's* value, and revisit
-it as price moves (it is immutable per deployment — a migration is
-required to change it).
+The adjudicated L2 dispute pipeline and its filing stake are deleted;
+IC-4 and IC-5 went with them.
 
 ## 4. The gas pool & sequencer reimbursement
 
@@ -115,8 +96,8 @@ real L1 gas spent (§2.9 of the GP.8 plan).
 - A fully-malicious sequencer can claim up-to-cap every epoch
   irrespective of real spend; this is accepted because (i) the cap
   bounds it, (ii) the sequencer is *already* trusted for liveness (it
-  can censor/stall regardless), and (iii) the dispute pipeline can
-  challenge sustained over-claims.  **The reimbursement adds no new
+  can censor/stall regardless), and (iii) the claims are
+  public, so a sustained over-claim is visible.  **The reimbursement adds no new
   trust beyond the liveness trust already placed in the sequencer.**
 - **(IC-6)** A deployment should size `maxDrainPerAction` and the claim
   frequency (`gasPoolActor`'s per-epoch budget) so that the *honest*
@@ -182,11 +163,11 @@ embedded L1 AMM was excised before any deployment existed, which
 
 | # | Risk | Status / recommendation |
 |---|------|--------------------------|
-| E-1 | **Parameter sizing is a deployment responsibility, not a proof.** Bonds, stakes, caps, fees are immutable constructor values; incentive-compatibility (IC-1…IC-6) depends entirely on choosing them correctly. | **`docs/deployment_parameters.md`** is the per-parameter sizing guide (every immutable constructor value → its IC condition + guard + guidance); the **calibration harness is shipped** — `scripts/economic_simulation.py` turns IC-1…IC-6 into a swept numeric envelope (min incentive-compatible bond per depth × gas price, anti-spam stake floor, v1-vs-v2 pool over-payment). |
+| E-1 | **Parameter sizing is a deployment responsibility, not a proof.** Bonds, stakes, caps, fees are immutable constructor values; incentive-compatibility (IC-1…IC-6) depends entirely on choosing them correctly. | **`docs/deployment_parameters.md`** is the per-parameter sizing guide (every immutable constructor value → its IC condition + guard + guidance); the **calibration harness is shipped** — `scripts/economic_simulation.py` turns IC-1…IC-6 into a swept numeric envelope (min incentive-compatible bond per depth × gas price, v1-vs-v2 pool over-payment). |
 | E-2 | **Single-sequencer trust** for liveness + the honour-system reimbursement. | Inherent to the v1 design; the fault-proof game bounds *safety* loss; open sequencing (plan workstream SQ, adopted 2026-12-22) and v2 receipt-verified claims (GP.8.5) are the de-trusting path. |
 | E-3 | **Watchtower liveness** (IC-3) — safety degrades to "honest party must watch in time". | Operationally guarantee ≥1 independent observer; monitor `BISECTION_RESPONSE_TIMEOUT` headroom. |
 | E-4 | **MEV / ordering.**  The sequencer orders L2 actions; the fair-queuing scheduler (FQ/GP.8 Track A) bounds *burst-starvation*, not value-extractive reordering. | Out of scope for the safety proofs; analyse per-deployment; document the ordering policy. |
-| E-5 | **No formal mechanism-design proof.**  IC-1…IC-6 are argued, not mechanised. | **Quantified** by `scripts/economic_simulation.py`: a deterministic simulation of the fault-proof game + dispute staking + gas pool, with a sensitivity sweep over (bond, trace-depth, gas-price) and `--assert` invariant checks (a green run confirms IC-1/IC-2/IC-5/IC-6 hold across the grid).  Not a *mechanised* proof (it is a numeric model, not a Lean theorem), but it removes the "invented numbers" gap E-1 warned of and is CI-runnable. |
+| E-5 | **No formal mechanism-design proof.**  IC-1…IC-6 are argued, not mechanised. | **Quantified** by `scripts/economic_simulation.py`: a deterministic simulation of the fault-proof game + gas pool, with a sensitivity sweep over (bond, trace-depth, gas-price) and `--assert` invariant checks (a green run confirms IC-1/IC-2/IC-6 hold across the grid).  Not a *mechanised* proof (it is a numeric model, not a Lean theorem), but it removes the "invented numbers" gap E-1 warned of and is CI-runnable. |
 
 **Bottom line.**  The *safety* economics are sound and proven-bounded
 (loss is capped regardless of adversary behaviour).  The *liveness*
@@ -195,7 +176,7 @@ watching honest party) plus correct deployment-time parameter sizing.
 The two concrete pre-value priorities are now both addressed: **(a)** the
 deployment parameter envelope encoding IC-1…IC-6 is quantified by
 `scripts/economic_simulation.py` (run it against your target gas price /
-trace depth to size bonds, stakes, and caps), and **(b)** the v2
+trace depth to size bonds and caps), and **(b)** the v2
 receipt-verified reimbursement (GP.8.5, `LegalKernel.Bridge.ReceiptVerifiedClaim`)
 is shipped — prioritise *enabling* it before the gas pool holds material
 value.
@@ -203,12 +184,11 @@ value.
 ## 7. Quantitative companion
 
 `scripts/economic_simulation.py` is the numeric counterpart to this
-document.  It models the three mechanisms above, sweeps the
+document.  It models the two mechanisms above, sweeps the
 deployment-immutable parameters, and prints markdown tables (min
-incentive-compatible bond per trace-depth × gas-price; the anti-spam
-stake floor; the v1-honour-system vs v2-receipt-verified pool
+incentive-compatible bond per trace-depth × gas-price; the v1-honour-system vs v2-receipt-verified pool
 over-payment).  Run with no arguments to also `--assert` that IC-1 /
-IC-2 / IC-5 / IC-6 hold across the swept grid (non-zero exit on any
+IC-2 / IC-6 hold across the swept grid (non-zero exit on any
 violation).  A representative result: at 50 gwei and a depth-2²⁰ trace,
 the min incentive-compatible challenge bond is ≈ 0.115 ETH; the v2 gate
 removes up to ~90 % of the v1 worst-case pool over-payment when the

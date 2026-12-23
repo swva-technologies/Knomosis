@@ -156,14 +156,8 @@ not an economic knob — see `docs/abi.md` §13.10 and
 
 ## 7. Off-Solidity parameters
 
-Two IC conditions are governed outside the Solidity constructors:
+One IC condition is governed outside the Solidity constructors:
 
-- **Dispute-pipeline staking (IC-4, IC-5)** — `stakeAmount`,
-  `stakeResource`, `escrowActor`, `treasuryActor` live in the Lean
-  `StakingPolicy` (`LegalKernel/Disputes/Staking.lean`), set in the genesis
-  deployment manifest.  `stakeAmount` is the single most sensitivity-prone
-  parameter (it gates *both* spam-resistance and honest access): calibrate
-  to the disputed resource's value; `stakeAmount = 0` disables staking.
 - **Gas-pool drain + claim budget (IC-6)** — `maxDrainPerAction{Eth,Bold}`
   live in the `gasPoolActor` `LocalPolicy` (genesis manifest; GP.7.2/7.3),
   and the claim frequency is the `gasPoolActor`'s per-epoch budget

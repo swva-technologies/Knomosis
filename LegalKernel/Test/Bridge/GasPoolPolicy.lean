@@ -67,15 +67,6 @@ def pol : LocalPolicy := gasPoolPolicy mEth mBold
     = 2; here a user-range id). -/
 def someUser : ActorId := 7
 
-/-- A minimal concrete `Verdict` for the `.verdict` fixture. -/
-def sampleVerdict : Disputes.Verdict :=
-  { disputeId := 0, outcome := .rejected, rationale := ⟨#[]⟩, signatures := [] }
-
-/-- A minimal concrete `Dispute` for the `.dispute` fixture. -/
-def sampleDispute : Disputes.Dispute :=
-  { challenger := someUser, claim := .preconditionFalse 0
-  , evidence := ⟨#[]⟩, nonce := 0, sig := ⟨#[]⟩ }
-
 /-- A representative non-transfer Action for EVERY frozen non-transfer
     tag (1..25 — i.e. all of 0..25 except `transfer` = 0).  Used to
     drive `gasPoolPolicy_denies_all_non_transfer` across the whole
@@ -88,17 +79,11 @@ def nonTransferSamples : List (Nat × Action) :=
   , (5,  .reward 0 someUser 5)
   , (6,  .distributeOthers 0 someUser 5)
   , (7,  .proportionalDilute 0 someUser 5)
-  , (8,  .dispute sampleDispute)
-  , (9,  .disputeWithdraw 0)
-  , (10, .verdict sampleVerdict)
-  , (11, .rollback 0)
   , (12, .registerIdentity someUser ⟨#[0xBB]⟩)
   , (13, .deposit 0 someUser 5 0)
   , (14, .withdraw 0 someUser 5 EthAddress.zero)
   , (15, .declareLocalPolicy LocalPolicy.empty)
   , (16, .revokeLocalPolicy)
-  , (17, .faultProofChallenge ⟨#[]⟩ 0 0 ⟨#[]⟩)
-  , (18, .faultProofResolution ⟨#[]⟩ 0 someUser 0)
   , (19, .depositWithFee 0 someUser gasPoolActor 5 5 5 0 2)
   , (20, .topUpActionBudget 0 5 5 gasPoolActor)
   , (21, .topUpActionBudgetFor someUser 0 5 5 gasPoolActor)

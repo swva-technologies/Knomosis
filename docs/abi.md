@@ -261,19 +261,14 @@ Encoded as the concatenation of:
 
 ## 5. The `Action` CBE Encoding
 
-The `Action` type has 25 constructors occupying 26 frozen tag
-slots 0..25.  The wire tag is `Action.tag`
+The `Action` type has 19 constructors at frozen tags between 0 and 25.
+The wire tag is `Action.tag`
 (`LegalKernel/Authority/LocalPolicySemantics.lean`), mirrored
-constructor-for-constructor by the CBE encoder — NOT the inductive
-position (no phase will renumber existing constructors): tag 23
-(the excised L1-AMM `ammSwap` mirror) is a permanent hole, so the
-last two constructors sit at inductive positions 23 / 24 while
-carrying tags 24 / 25.  Phase 5 ships tags 0..7; Phase 6 appends
-8..11; Workstream B appends 12; Workstream C appends 13..14;
-Workstream LP (actor-scoped policies) appends 15..16; Workstream H
-(fault-proof migration) appends 17..18; Workstream GP (unified gas
-pool / budgets / AMM) appends 19..24; Workstream SB (batched
-submission + the user-facing L2 AMM) appends 25.
+constructor-for-constructor by the CBE encoder; it is not the inductive
+position.  Tags 8 to 11, 17, 18 and 23 belonged to deleted actions and
+are permanent holes: every decoder refuses them like a never-assigned
+tag, and they are never reused.  A new constructor takes the next free
+tag, 26.
 
 ```
 Action.transfer            := 0
@@ -284,23 +279,18 @@ Action.replaceKey          := 4
 Action.reward              := 5
 Action.distributeOthers    := 6
 Action.proportionalDilute  := 7
-Action.dispute             := 8   -- Phase 6
-Action.disputeWithdraw     := 9   -- Phase 6
-Action.verdict             := 10  -- Phase 6
-Action.rollback            := 11  -- Phase 6
+-- 8 to 11 are RETIRED (the adjudicated dispute pipeline).
 Action.registerIdentity    := 12  -- Workstream B (Ethereum integration)
 Action.deposit             := 13  -- Workstream C (bridge L1 → L2)
 Action.withdraw            := 14  -- Workstream C (bridge L2 → L1)
 Action.declareLocalPolicy  := 15  -- Workstream LP (actor-scoped policies)
 Action.revokeLocalPolicy   := 16  -- Workstream LP (actor-scoped policies)
-Action.faultProofChallenge  := 17 -- Workstream H (fault-proof migration)
-Action.faultProofResolution := 18 -- Workstream H (fault-proof migration)
+-- 17 and 18 are RETIRED (the fault-proof record actions).
 Action.depositWithFee       := 19 -- Workstream GP (fee-split deposit; GP.2.1)
 Action.topUpActionBudget    := 20 -- Workstream GP (self-funded top-up; GP.2.2)
 Action.topUpActionBudgetFor := 21 -- Workstream GP (delegated top-up; GP.3.4)
 Action.claimBudgetRefund    := 22 -- Workstream GP (budget refund; GP.9.1)
--- 23 is RETIRED (the excised L1-AMM ammSwap mirror) — a permanent
--- hole the decoder refuses like a never-assigned tag; never reuse.
+-- 23 is RETIRED (the excised L1-AMM ammSwap mirror).
 Action.reclaimAmmReserves   := 24 -- Workstream GP (post-disable sweep; GP.11.10)
 Action.reserveSwap          := 25 -- Workstream SB (user-signed L2 AMM swap)
 ```
@@ -322,23 +312,11 @@ transfer encoding is `9 * 4 + 33 = 69` bytes.)
 The full per-constructor table is in
 `LegalKernel/Encoding/Action.lean`.
 
-### 5.1 Phase-6 Dispute / Verdict Field Encodings
+### 5.1 Field encodings
 
-Phase 6 adds four constructors with the following field layouts:
+The layouts of the constructors after tag 7:
 
 ```
-Action.dispute (d : Dispute)  →
-  CBE-uint(8) ++ CBE-encode(d)
-
-Action.disputeWithdraw idx  →
-  CBE-uint(9) ++ CBE-uint(idx)
-
-Action.verdict (v : Verdict)  →
-  CBE-uint(10) ++ CBE-encode(v)
-
-Action.rollback targetIdx  →
-  CBE-uint(11) ++ CBE-uint(targetIdx)
-
 Action.registerIdentity actor pk  →
   CBE-uint(12) ++ CBE-uint(actor) ++ CBE-bstr(pk)
 
@@ -355,14 +333,6 @@ Action.declareLocalPolicy policy  →
 
 Action.revokeLocalPolicy  →
   CBE-uint(16)
-
-Action.faultProofChallenge bindingHash sIdx eIdx challengerCommit  →
-  CBE-uint(17) ++ CBE-bstr(bindingHash) ++ CBE-uint(sIdx) ++
-  CBE-uint(eIdx) ++ CBE-bstr(challengerCommit)
-
-Action.faultProofResolution bindingHash gameId winner revertFromIdx  →
-  CBE-uint(18) ++ CBE-bstr(bindingHash) ++ CBE-uint(gameId) ++
-  CBE-uint(winner) ++ CBE-uint(revertFromIdx)
 
 Action.depositWithFee r recipient poolActor userAmount poolAmount budgetGrant depositId seedAmount  →
   CBE-uint(19) ++ CBE-uint(r) ++ CBE-uint(recipient) ++
@@ -430,56 +400,11 @@ that grant the bridge actor `registerIdentity` authority
 first-time identity registration without granting general
 key-rotation permission.
 
-The `Dispute` payload encodes as:
+### 5.3 The `Event` constructors
 
-```
-Dispute := { challenger, claim, evidence, nonce, sig }
-        →  CBE-uint(challenger.toNat) ++
-           CBE-encode(claim) ++
-           CBE-bytes(evidence) ++
-           CBE-uint(nonce) ++
-           CBE-bytes(sig)
-```
-
-`DisputeClaim` is a 5-variant tagged union (indices 0..4):
-
-```
-DisputeClaim.preconditionFalse idx     := tag 0 ++ CBE-uint(idx)
-DisputeClaim.signatureInvalid idx      := tag 1 ++ CBE-uint(idx)
-DisputeClaim.nonceMismatch idx         := tag 2 ++ CBE-uint(idx)
-DisputeClaim.oracleMisreported idx ev  := tag 3 ++ CBE-uint(idx) ++ CBE-bytes(ev)
-DisputeClaim.doubleApply idx₁ idx₂     := tag 4 ++ CBE-uint(idx₁) ++ CBE-uint(idx₂)
-```
-
-The `Verdict` payload encodes as:
-
-```
-Verdict := { disputeId, outcome, rationale, signers, sigs }
-        →  CBE-uint(disputeId) ++
-           CBE-encode(outcome) ++
-           CBE-bytes(rationale) ++
-           CBE-list(signers, of CBE-uint) ++
-           CBE-list(sigs,    of CBE-bytes)
-```
-
-`EvidenceVerdict` is a 3-variant tag (indices 0..2):
-
-```
-EvidenceVerdict.upheld       := tag 0
-EvidenceVerdict.rejected     := tag 1
-EvidenceVerdict.inconclusive := tag 2
-```
-
-The full per-constructor table for the dispute types is in
-`LegalKernel/Encoding/Disputes.lean`.
-
-### 5.3 Phase-6 + Workstream-C + Workstream-LP + Workstream-H `Event` Inductive Extension
-
-The §8.9.2 `Event` inductive grows from 5 (Phase 5) to 16
-constructors at frozen indices 0..15; the tag space now runs 0..24
-(25 slots) — Workstream GP appends 16..22 (21 since retired) and
-Workstream SB appends 23..24, documented in the "Workstream-GP
-`Event` Inductive Extension" subsection below:
+Event tags run from 0 to 24.  Tags 5 to 7, 13 to 15 and 21 belonged to
+deleted events and are permanent holes, refused by every decoder and
+never reused.  Tags 16 and up are in §5.4:
 
 ```
 Event.balanceChanged       := 0
@@ -487,17 +412,13 @@ Event.nonceAdvanced        := 1
 Event.identityRegistered   := 2
 Event.identityRevoked      := 3
 Event.timeRecorded         := 4
-Event.disputeFiled         := 5  -- Phase 6
-Event.disputeWithdrawn     := 6  -- Phase 6
-Event.verdictApplied       := 7  -- Phase 6
+-- 5 to 7 are RETIRED (the adjudicated dispute pipeline).
 Event.rewardIssued         := 8  -- Phase-6 incentive amendment
 Event.withdrawalRequested  := 9  -- Workstream C (bridge)
 Event.depositCredited      := 10 -- Workstream C (bridge)
 Event.localPolicyDeclared  := 11 -- Workstream LP (actor-scoped policies)
 Event.localPolicyRevoked   := 12 -- Workstream LP (actor-scoped policies)
-Event.faultProofGameOpened    := 13 -- Workstream H (fault-proof migration)
-Event.faultProofBisectionStep := 14 -- Workstream H (fault-proof migration)
-Event.faultProofGameSettled   := 15 -- Workstream H (fault-proof migration)
+-- 13 to 15 are RETIRED (the fault-proof game events).
 ```
 
 `Event.rewardIssued (resource, recipient, amount)` is emitted
@@ -506,10 +427,6 @@ to the kernel-level `balanceChanged` event, which is delta-
 filtered).  Indexers that subscribe to deployment-level reward
 semantics filter on `rewardIssued`; indexers that observe
 kernel-level balance deltas use `balanceChanged`.
-
-The Phase-5 indexer schema continues to deserialise correctly
-under the Phase-6 schema; new event constructors are simply
-unrecognised by Phase-5-only consumers.
 
 ### 5.4 Workstream-GP `Event` Inductive Extension
 
@@ -585,29 +502,6 @@ additively.  The Rust-side streamer's tag registry
 (`runtime/knomosis-event-subscribe/src/event_type.rs`) mirrors the
 full 0..24 tag space (`KNOWN_EVENT_TAG_COUNT = 25`).
 
-### 5.5 Phase-6 Incentive-Integration Amendment Runtime Structures
-
-The amendment introduces a deployment-runtime structure
-that is NOT serialised to disk but DOES emit `Action`s the runtime
-must sign and append to the log via `apply_admissible`:
-
-  * **`StakingPolicy`** — a deployment-supplied anti-fraud
-    staking policy with `(stakeResource, stakeAmount,
-    escrowActor, treasuryActor)`.  Emits a single
-    `Action.transfer` from challenger to escrow at filing time
-    (`stakeFilingActions`) and a single
-    `Action.transfer` from escrow to treasury at resolution
-    time on rejected/inconclusive verdicts
-    (`stakeResolutionActions`).  Upheld verdicts emit no
-    resolution action — the rollback to
-    `log[0..impugnedIdx-1]` implicitly returns the stake by
-    replaying to a state BEFORE the staking transfer.
-
-External implementers reproducing a Knomosis-compatible client
-must respect these emission semantics: staking via
-`Action.transfer`, never `burn`
-(which would break the kernel-level monotonicity firewall).
-
 ### 5.6 Workstream-LP `LocalPolicy` CBE Encoding
 
 Workstream LP (actor-scoped policies) introduces a
@@ -660,38 +554,22 @@ by the post-LP `ExtendedState.decode`; operators upgrade by
 re-snapshotting under the post-LP build (see Workstream-LP plan
 §4.5 / §12.4).
 
-#### 5.6.1 DoS bounds (frozen)
+#### 5.6.1 Size limit (frozen)
 
 ```
-MAX_CLAUSES_PER_POLICY      := 64
-MAX_TAGS_PER_DENY           := 64
-MAX_RECIPIENTS_PER_REQUIRE  := 64
-MAX_DELEGATES_PER_ALLOW     := 64
-MAX_POLICY_ENCODE_BYTES     := 38_601   -- 9 + 64 * 603, PROVEN
+MAX_POLICY_ENCODE_BYTES     := 1024
 ```
 
-These are part of the on-wire ABI contract; the canonical
-decoder rejects oversize policies as
-`DecodeError.invalidLength` (or fails the
-`LocalPolicy.fieldsBounded` decidability check at the encoder
-level).  Loosening any bound requires the §13.6 two-reviewer
-gate.
-
-> **`MAX_POLICY_ENCODE_BYTES` correction.**  This was documented
-> and defined as `16_384`, a value no conforming policy was
-> obliged to respect: `Encoding/LocalPolicy.lean`'s own comment
-> computed a ~38 KB worst case and described the smaller number
-> as holding "for any *practical* policy".  A DoS bound a
-> conforming input can exceed is not a bound.  It is now the
-> value `Encoding.LocalPolicy.encode_size_bound` **proves** —
-> `9` for the clause-list CBE head plus
-> `MAX_CLAUSES_PER_POLICY (64) x MAX_CLAUSE_ENCODE_BYTES (603)`,
-> where a clause is at most a 9-byte variant tag, a 9-byte
-> resource id, a 9-byte list head, and 64 nine-byte elements.
-> Raising the constant is a widening, so no previously-accepted
-> policy is rejected; the constant and the encoder can no longer
-> drift apart, because the constant is what the theorem
-> concludes.
+The limit is on the whole encoded policy, and is part of the on-wire
+ABI contract.  A dispute opens the signer's stored policy on L1 for
+every later action of that signer, so the limit keeps such a step
+inside one transaction.  All three stacks refuse a larger policy:
+`LocalPolicy.fieldsBounded` fails, so the runtime's width gate refuses
+the declaration and `LocalPolicy.decode` returns
+`DecodeError.invalidLength`; the L1 step verifier treats the
+declaration as a no-op.  The lists inside a policy have no limits of
+their own.  An allowlist of 64 addresses takes 612 bytes.  Loosening
+the limit requires the §13.6 two-reviewer gate.
 
 #### 5.6.2 Admissibility extension (LP.7)
 
@@ -825,7 +703,7 @@ knomosis verify-check
       (deployment gate: exit 0 iff a production-grade
        signature verifier is linked; exit 1 on the
        Lean-opaque fallback — F-2)
-knomosis [GLOBAL_FLAGS] process                 LOG IN [OUT]
+knomosis [GLOBAL_FLAGS] serve [--read-only]     LOG
 knomosis [GLOBAL_FLAGS] replay                  LOG
 knomosis [GLOBAL_FLAGS] bootstrap               LOG
 knomosis [GLOBAL_FLAGS] snapshot                LOG SNAP_PATH
@@ -927,12 +805,6 @@ sidecar, so a reader needs none of the producer's flags.
 Argument semantics:
 
   * `LOG`        — path to the append-only log file.
-  * `IN`         — path to a binary file of concatenated
-                   `SignedAction` CBE records (no framing —
-                   each record's CBE encoding terminates exactly
-                   at the next record's start).
-  * `OUT`        — optional; path to write the final 32-byte
-                   `ContentHash` (Audit-3.1 fixed-width).
   * `SNAP_PATH`  — path to write or read the `Snapshot` encoding.
   * `ID`         — a `WithdrawalId` (Nat) to look up in the
                    snapshot's `bridge.pending` map (Workstream D.2).
@@ -974,10 +846,7 @@ Output format (stdout):
     stdin/stdout frame protocol.
   * `knomosis gas-pool-demo` (GP.7.4) — runs the worked unified
     gas-pool deployment end-to-end and prints its trace.
-  * `knomosis process` — bootstrap diagnostic, then one line per
-    processed action (`[idx] OK (n events)` or `[idx] FAIL
-    (<error>)`), then `final state root: <hex>`, then optionally
-    a confirmation line if `OUT` was provided.
+  * `knomosis serve` — the framed protocol of §8.2.
   * `knomosis replay` — one line `parsed N entries`, then either
     `final state root: <hex>` on success or `replay failed:
     <repr>` on stderr with exit 1.
@@ -1019,6 +888,44 @@ representation; production deployments serialise the proof to
 the wire format expected by `KnomosisBridge.sol` (Workstream E.1.3),
 which is a concatenation of `leaf || siblings[0] || siblings[1]
 || ... || siblings[63]` plus a fixed-width index encoding.
+
+### 8.2 The kernel process (`knomosis serve`)
+
+`knomosis serve [--read-only] LOG` replays `LOG` once, keeps the state in
+memory and answers requests until stdin closes, so the cost of an action
+does not grow with the log (`LegalKernel/Runtime/Serve.lean`; the Rust
+client is `runtime/knomosis-kernel-process`).
+
+**Frames.**  Both directions carry frames: a 4-byte big-endian length,
+then that many bytes.  The process first sends one **ready** frame:
+status `0` followed by the number of log entries (u64 BE).  Each request
+then gets exactly one reply, in order.  Diagnostics go to stderr, which
+the client must drain.
+
+| Request byte | Body (integers are u64 BE) | Answer on success |
+|---|---|---|
+| `0` submit | CBE `SignedAction` | empty; the entry is on disk |
+| `1` state root | `IDX` | the output of `replay-up-to` |
+| `2` terminate bundle | `IDX`, or `IDX PREV_END END` | the output of `export-terminate-bundle` |
+| `3` batch export | `PREV_END END` | the output of `export-batch` |
+| `4` action proof | `PREV_END END IDX` | the output of `export-action-proof` |
+
+A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
+`2` malformed request.  A refused submission's text is
+`InsufficientBudget` (§10.2.2), `NotAdmissible`, or `ReadOnly`.  A
+request frame longer than 64 KiB ends the process with exit 1.
+
+**Writer.**  Without `--read-only` the process holds an exclusive lock on
+the log; a second writer refuses to start.  Every 256 entries it keeps
+the state, so a query about an old index replays at most 255 entries,
+and writes `<LOG>.snapshot`.  A restart loads the snapshot and replays
+the entries after it, at least one, which checks that the snapshot
+belongs to this log and configuration; an unusable snapshot is reported
+and the log is replayed from genesis.
+
+**Reader.**  With `--read-only` the process follows a log that another
+process appends to, answers the queries and refuses submissions.  It
+replays the log itself and never reads the snapshot.
 
 ## 9. The Audit CLI (`knomosis-replay`) ABI
 
@@ -1147,7 +1054,7 @@ The wire format below is the canonical contract between
 ```text
 offset  size  field
 ------  ----  -------------------------------------------------
-    0    4    payload length N (big-endian u32; 1 ≤ N ≤ max_frame_size)
+    0    4    payload length N (big-endian u32; 1 ≤ N ≤ 2,048)
     4    N    payload (CBE-encoded SignedAction; cross-reference §3)
 ```
 
@@ -1171,9 +1078,12 @@ The host does **not** parse the CBE payload — every admissibility
 decision happens inside the kernel implementation.  The host's
 only frame-level invariant is "length matches".
 
-Default `max_frame_size` is 1 MiB; operators override via
-`--max-frame-size <bytes>`.  Hard ceiling is 16 MiB, matching
-`runtime/knomosis-cross-stack`'s `MAX_RECORD_BYTES`.
+A request longer than `MAX_SIGNED_ACTION_BYTES` (2,048) is refused on
+its declared length, before anything is allocated.  The limit is the
+protocol's, not the operator's: Lean proves that every action admission
+accepts, with its 65-byte signature, encodes to no more than that
+(`Encoding.signedAction_encode_length_le`), and that a longer one is a
+no-op (`Runtime.runtimeFold_skips_oversized`).
 
 The layout above is the **v1** (legacy) framing and remains the default.
 Since the FQ Rung-1 amendment (`PROTOCOL_VERSION == 2`) a client may
@@ -1224,7 +1134,7 @@ commits to.  The stage ladder is a strict total order:
 **Per-kernel commitment.**  Each kernel implementation declares
 `ok_admission_stage` — the stage at which it emits `Verdict::Ok`:
 
-  * `MockKernel`, `CommandKernel`: declare `Finalized`.
+  * `MockKernel`, `PersistentKernel`: declare `Finalized`.
     Synchronous admission is canonical; the wire `Ok` is the
     final word.
   * A future `ConsensusKernel` that waits for consensus before
@@ -1270,28 +1180,17 @@ reason string; the verdict byte is unchanged, so `PROTOCOL_VERSION`
 is unchanged and pre-GP clients keep working.
 
 The reason string is emitted by the Lean kernel reached through
-`CommandKernel`, the only budget gate (`apply_bridge_admissible_with_budget`,
+`PersistentKernel`, the only budget gate (`apply_bridge_admissible_with_budget`,
 enabled by the `--budget-policy bounded --free-tier N
---action-cost C --current-epoch E` flags the `CommandKernel`
+--action-cost C --current-epoch E` flags the `PersistentKernel`
 forwards).  The gate chain opens with the
 width gate (`Authority.widthGate`), which refuses an action whose
 fields, credited budget or withdrawal id would overflow the
 fixed-width heads the state root commits to.  Its `none` outcome surfaces as
 `ProcessError.budgetRejected` (`LegalKernel/Runtime/Loop.lean`),
-which the `knomosis process` subcommand prints on **stderr** as a
-structured marker line
-
-```text
-    knomosis-reason: InsufficientBudget
-```
-
-`CommandKernel` lifts the first `knomosis-reason: <TOKEN>` line off
-the subprocess's stderr into the response reason, so a budget
-rejection reaches clients as the wire-stable `InsufficientBudget`
-rather than the generic `knomosis exited with status N`.  A
-non-zero exit with no marker keeps the raw-stderr / generic reason
-(the verdict byte is correct in every case).  Base-admissibility
-failures (`ProcessError.notAdmissible`) emit no marker.
+which `knomosis serve` answers as a refusal with that text (§8.2) and
+the host passes on unchanged.  Base-admissibility failures
+(`ProcessError.notAdmissible`) carry the reason `NotAdmissible`.
 
 The host keeps no budget ledger of its own and re-implements no part
 of the gate: the in-memory `MockKernel` enforces no budget.  The
@@ -1314,7 +1213,7 @@ fixed for the life of a log.  Two on-disk / CLI facts follow:
     `N = 0` (default) keeps the epoch fixed.  The flag seeds the
     genesis policy; from there the state root commits to the length, so
     the fault-proof verifier advances the same epochs.  The `knomosis` binary,
-    the `knomosis-host` daemon, and `CommandKernel` all accept the flag.
+    and the `knomosis-host` daemon both accept the flag.
   * **`<LOG>.budgetcfg` sidecar.**  When a deployment uses a
     NON-default budget config, the `knomosis` binary writes a one-line
     sidecar next to the log on first successful bootstrap:
@@ -1342,9 +1241,9 @@ life of a log:
   * **Flags (`--gas-pool-eth-cap N` / `--gas-pool-bold-cap M`).**
     Supplying EITHER enables the gas pool (a missing cap defaults to
     `0`, i.e. that leg cannot drain).  The `knomosis` binary, the
-    `knomosis-host` daemon, and `CommandKernel` all accept the flags;
+    and the `knomosis-host` daemon both accept the flags;
     the binary threads them through every log-touching subcommand
-    (`process` / `replay` / `bootstrap` / `snapshot` / `replay-up-to` /
+    (`serve` / `replay` / `bootstrap` / `snapshot` / `replay-up-to` /
     `export-terminate-bundle` / `export-batch` / `extract-events`).
   * **`<LOG>.gaspoolcfg` sidecar.**  When the gas pool is enabled, the
     `knomosis` binary writes a one-line sidecar next to the log on
@@ -1441,8 +1340,7 @@ forward-compatible); what v2 adds is a *receipt witness*:
 
   * **Lean** — `LegalKernel.Bridge.ReceiptVerifiedClaim` introduces one
     new `opaque l1GasReceiptVerifier` (the deployment-side L1 watcher's
-    attestation, mirroring the `l1FaultProofVerifier` trust-pattern;
-    adds no axiom), a `gasReceiptReimbursement gasUsed gasPrice :=
+    attestation; adds no axiom), a `gasReceiptReimbursement gasUsed gasPrice :=
     gasUsed * gasPrice` wei bound, the `SequencerReimbursementVerified`
     propositional witness, and the gate
     `receiptVerifiedClaimAdmissible`.  The headline theorem
@@ -1573,18 +1471,15 @@ Five further flags complete the daemon's CLI surface
   * `--mock` — serve the in-memory `MockKernel` (tests / demos).
     Mutually exclusive with `--knomosis-binary`.
   * `--knomosis-binary <PATH>` + `--knomosis-log <PATH>` — serve
-    the `CommandKernel`: shell out to the `knomosis` CLI at
-    `<PATH>` against the append-only log file (both flags are
+    the `PersistentKernel`: one `knomosis serve` process of the
+    binary at `<PATH>`, holding the log's state (§8.2; both flags are
     required together).  Before serving, the host runs the binary's
     `hash-check` and `verify-check` deploy gates and exits non-zero
     if either fails, so a binary built on the fallback hash or the
     reject-all verifier never serves a deployment.
   * `--insecure-allow-fallback-crypto` — skip that start-up check and
-    pass `--allow-fallback-hash` to each call (tests and local
+    pass `--allow-fallback-hash` to the kernel (tests and local
     development only).
-  * `--knomosis-work-dir <PATH>` — the `CommandKernel`'s temp
-    directory for per-request files (default:
-    `<knomosis-log dir>/knomosis-host-work/`).
 
 ### 10.4 Backpressure
 
@@ -1593,7 +1488,7 @@ Five further flags complete the daemon's CLI surface
 When the queue is full, the listener thread returns the new
 `Busy = 3` verdict **immediately**, without blocking and without
 spawning additional work.  Memory usage is bounded by
-`max_queue_depth × max_frame_size`.
+`max_queue_depth × 2,048` bytes.
 
 A second DoS defence caps the **number of simultaneously active
 connection handler threads** (default 1024, configurable via
@@ -1686,7 +1581,7 @@ The host peeks the first 4 bytes of every connection exactly once:
     offset  size  field
     ------  ----  -------------------------------------------------
         0    8    signer hint (big-endian u64; advisory routing only)
-        8    4    payload length N (big-endian u32; 1 ≤ N ≤ max_frame_size)
+        8    4    payload length N (big-endian u32; 1 ≤ N ≤ 2,048)
        12    N    payload (CBE-encoded SignedAction; opaque to the host)
     ```
 
@@ -1699,14 +1594,11 @@ mid-connection renegotiation).  The response framing (§10.1) is
 
 **Collision-proof disambiguation (the load-bearing correctness claim).**
 The peek is sound — a *valid* v1 length can never equal the preamble —
-because the magic (`0x4B4E4832` ≈ 1.18 GiB) is strictly above the
-compile-time `HARD_MAX_FRAME_SIZE` (16 MiB), and any valid v1 length is
-`≤ max_frame_size ≤ HARD_MAX_FRAME_SIZE`.  This `HARD_MAX_FRAME_SIZE <
-KNH2_MAGIC` invariant is pinned by a `const` assertion AND a unit test in
-`runtime/knomosis-host/src/frame.rs`; `--max-frame-size` is clamped below
-the ceiling.  A v1 client that sends an over-`HARD_MAX_FRAME_SIZE` length
-is already an oversize-frame protocol error, so at worst a misbehaving
-client turns one error into another — never a misadmission.
+because the magic (`0x4B4E4832` ≈ 1.18 GiB) is far above the longest
+request, `MAX_SIGNED_ACTION_BYTES`.  A `const` assertion in
+`runtime/knomosis-host/src/frame.rs` pins it.  A v1 client that sends a
+longer length is already an oversize-frame protocol error, so at worst a
+misbehaving client turns one error into another — never a misadmission.
 
 **Advisory + untrusted (safety boundary).**  The hint influences
 *scheduling order and `Busy`-drop only*, never admissibility.  The kernel
@@ -1827,12 +1719,10 @@ handler can flip the flag for graceful drain.
   * Kernel abstraction: `runtime/knomosis-host/src/kernel.rs`
     (`Kernel` trait with `ok_admission_stage` method;
     `SubscribableKernel` extension trait for streaming kernels;
-    `MockKernel` for tests, `CommandKernel` for production-ish
-    use; future `ConsensusKernel` will declare `Sequenced` and
+    `MockKernel` for tests, `PersistentKernel` over
+    `knomosis serve` (§8.2) for deployments; future `ConsensusKernel` will declare `Sequenced` and
     implement `SubscribableKernel` to emit later stage
-    transitions; future `ServeKernel` will talk to a long-
-    running `knomosis serve` Lean-side subcommand once that work
-    unit lands).
+    transitions).
   * Client mirror: `runtime/knomosis-l1-ingest/src/submitter.rs`
     (`RawTcpSubmitter` is the shipped canonical client — it speaks
     this section's raw-TCP wire format, byte-pinned against the
@@ -2784,8 +2674,7 @@ count stated:
 ### 13.3 Frozen claim-variant indices (KnomosisDisputeVerifier)
 
 Per the integration plan §9.2.1 / §9.2.4, dispute claim variants
-have frozen `uint8` indices that mirror Lean's
-`Disputes.Types.DisputeClaim` constructor order.  Adding a
+have frozen `uint8` indices.  Adding a
 new variant requires a new dispute-verifier deployment plus a
 `KnomosisMigration` handoff (no in-place extension path).
 
@@ -3028,8 +2917,6 @@ contract `docs/api/gateway.openapi.yaml` and
     encoding.
   * `LegalKernel/Encoding/State.lean` — State / ExtendedState
     encoding.
-  * `LegalKernel/Encoding/Disputes.lean` — Phase-6 dispute-
-    pipeline data-type encodings.
   * `LegalKernel/Encoding/LocalPolicy.lean` — Workstream-LP
     LocalPolicy / LocalPolicies CBE codec.
   * `LegalKernel/Runtime/LogFile.lean` — frame layout +

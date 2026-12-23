@@ -7,9 +7,8 @@
 
 //! WU GP.7.4 — end-to-end smoke test of the real `knomosis` binary's
 //! unified-gas-pool CLI flags (`--gas-pool-eth-cap` /
-//! `--gas-pool-bold-cap`) — the exact flags `knomosis-host`'s
-//! `CommandKernel::with_gas_pool_policy` forwards to the spawned
-//! subprocess.
+//! `--gas-pool-bold-cap`) — the exact flags `knomosis-host` starts
+//! the kernel with.
 //!
 //! Gated on the Lean binary's presence at `<repo>/.lake/build/bin/
 //! knomosis` (built by `lake build`).  When absent — e.g. the
@@ -20,11 +19,11 @@
 //! These tests need NO signed actions (so the dev binary's `Verify`
 //! opaque returning `false` is irrelevant): the gas-pool genesis wiring
 //! is crypto-independent, and the lifecycle exercised here is
-//! `process` (empty input → writes the `<log>.gaspoolcfg` sidecar) →
+//! `serve` (no requests → writes the `<log>.gaspoolcfg` sidecar) →
 //! `replay` (matching caps → exit 0; wrong / disabled caps → exit 2).
 //! This is the binary-level counterpart to the Lean
 //! `runtime-gas-pool-sidecar` + `deployments-gas-pool-example` suites
-//! and the `gas_pool_caps_flags_passed_to_subprocess` host unit test.
+//! and the `settings_become_flags` host unit test.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -50,7 +49,8 @@ fn locate_knomosis_binary() -> Option<PathBuf> {
     }
 }
 
-/// Run the knomosis binary with the given args, returning its exit code
+/// Run the knomosis binary with the given args and an empty stdin,
+/// returning its exit code
 /// (or `None` if killed by a signal).
 fn run(bin: &std::path::Path, args: &[&str]) -> Option<i32> {
     Command::new(bin)
@@ -73,12 +73,12 @@ fn run_stderr(bin: &std::path::Path, args: &[&str]) -> (Option<i32>, String) {
     )
 }
 
-/// `process` with gas-pool flags writes the `<log>.gaspoolcfg` sidecar,
+/// `serve` with gas-pool flags writes the `<log>.gaspoolcfg` sidecar,
 /// and a subsequent `replay` with the SAME caps replays cleanly (exit 0);
 /// a WRONG cap is rejected (exit 2) by the sidecar cross-check, and a
 /// run with no gas-pool flag reads the caps back.
 #[test]
-fn gas_pool_process_sidecar_and_replay_cross_check() {
+fn gas_pool_serve_sidecar_and_replay_cross_check() {
     let Some(bin) = locate_knomosis_binary() else {
         eprintln!("[SKIP] knomosis binary not found; run `lake build` to enable this test.");
         return;
@@ -86,11 +86,8 @@ fn gas_pool_process_sidecar_and_replay_cross_check() {
     let dir = tempfile::tempdir().expect("temp dir");
     let log = dir.path().join("gp.log");
     let log_s = log.to_str().unwrap();
-    let empty_in = dir.path().join("empty.in");
-    std::fs::write(&empty_in, b"").expect("write empty input");
-    let in_s = empty_in.to_str().unwrap();
 
-    // 1. process with gas-pool flags (empty input ⇒ 0 actions) → exit 0.
+    // 1. serve with gas-pool flags, and no requests → exit 0.
     let code = run(
         &bin,
         &[
@@ -99,12 +96,11 @@ fn gas_pool_process_sidecar_and_replay_cross_check() {
             "1000",
             "--gas-pool-bold-cap",
             "3000",
-            "process",
+            "serve",
             log_s,
-            in_s,
         ],
     );
-    assert_eq!(code, Some(0), "process with gas-pool flags should exit 0");
+    assert_eq!(code, Some(0), "serve with gas-pool flags should exit 0");
 
     // 2. The sidecar was written with the exact caps.
     let sidecar = dir.path().join("gp.log.gaspoolcfg");
@@ -225,8 +221,6 @@ fn gas_pool_export_terminate_bundle_config_checked() {
     let dir = tempfile::tempdir().expect("temp dir");
     let log = dir.path().join("gp.log");
     let log_s = log.to_str().unwrap();
-    let empty_in = dir.path().join("empty.in");
-    std::fs::write(&empty_in, b"").expect("write empty input");
 
     // Create a gas-pool log (writes the sidecar).
     let code = run(
@@ -237,12 +231,11 @@ fn gas_pool_export_terminate_bundle_config_checked() {
             "1000",
             "--gas-pool-bold-cap",
             "3000",
-            "process",
+            "serve",
             log_s,
-            empty_in.to_str().unwrap(),
         ],
     );
-    assert_eq!(code, Some(0), "gas-pool process should exit 0");
+    assert_eq!(code, Some(0), "gas-pool serve should exit 0");
 
     // export-terminate-bundle with a WRONG cap → gas-pool-config error
     // (the sidecar check fires before the idx bound check).

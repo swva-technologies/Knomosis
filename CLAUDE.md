@@ -98,7 +98,7 @@ cd solidity && make deploy-sepolia        # REAL broadcast: see docs/sepolia_dep
 ./scripts/verify_secp256k1_link.sh [--check]  # verifier link proof + SHA-256 pin
 ./scripts/verify_keccak_link.sh [--check]     # hash-adaptor link proof + SHA-256 pin
 ./scripts/verify_release_crypto.sh        # both adaptors in one binary (release gate)
-python3 scripts/economic_simulation.py    # IC-1..IC-6 incentive envelope
+python3 scripts/economic_simulation.py    # incentive envelope (IC-1 to IC-3, IC-6)
 
 # Rust (runtime/README.md; toolchain pinned in runtime/rust-toolchain.toml).
 cd runtime && cargo build --workspace --all-targets
@@ -149,7 +149,7 @@ knomosis/
 ├── LegalKernel/
 │   ├── Kernel.lean, RBMapLemmas.lean      -- the TCB (Std core only)
 │   ├── Conservation.lean, Laws/           -- economic invariants; one law per file
-│   ├── Authority/, Encoding/, DSL/, Events/, Runtime/, Disputes/,
+│   ├── Authority/, Encoding/, DSL/, Events/, Runtime/,
 │   │   LocalPolicy/, Bridge/, FaultProof/ -- see each module's /-! -/ docstring
 │   ├── Meta/                              -- @[headline]/@[api]/@[witness_for] attributes,
 │   │                                         headline tagging and witnesses
@@ -194,8 +194,7 @@ so `#print axioms` stays within `propext`, `Classical.choice`,
    `CollisionFreeOn` is satisfiable: `Meta/HashWitnesses.lean` exhibits
    a 32-byte hash that meets it on each headline's own set.
 
-`l1FaultProofVerifier`, `l1GasReceiptVerifier` and `l1EthBoldRateOracle`
-are `opaque` too.
+`l1GasReceiptVerifier` and `l1EthBoldRateOracle` are `opaque` too.
 
 ## Working with large files and agents
 
@@ -327,44 +326,39 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | Phase 4 | CBE round-trip | `Encoding.action_roundtrip`, `Encoding.signedAction_roundtrip` | `Encoding/Action.lean`, `Encoding/SignedAction.lean` |
 | Phase 4 | CBE injectivity | `Encoding.action_encode_injective`, `Encoding.signedAction_encode_injective` | `Encoding/Action.lean`, `Encoding/SignedAction.lean` |
 | LP | Meta-action independence | `Authority.localPolicy_meta_action_independent` | `Authority/SignedAction.lean` |
-| Phase 6 | Dispute filing rejects malformed | `Disputes.fileDispute_rejects_unknown_challenger`, `Disputes.fileDispute_rejects_indexOutOfRange`, `Disputes.fileDispute_rejects_duplicateDispute` | `Disputes/Filing.lean` |
+| EI.2–7 | Encoder injectivity ladder | `Encoding.BalanceMap.encode_injective`, `Encoding.State.encode_injective`, `Encoding.NonceState.encode_injective`, `Encoding.Bridge.DepositRecord.encode_injective`, `Encoding.Bridge.PendingWithdrawal.encode_injective`, `Encoding.Bridge.BridgeState.encode_injective` | `Encoding/StateInjective.lean`, `Encoding/BridgeInjective.lean` |
+| GP.7.2 | Gas-pool outflow capped | `Bridge.gasPoolPolicy_permits_transfer_iff` | `Bridge/GasPoolPolicy.lean` |
+| GP.11.6 | AMM reserve outflow restricted | `Bridge.ammReservePolicy_permits_iff` | `Bridge/AmmReservePolicy.lean` |
+| C-3 | Credits stay under the head's modulus, inductively | `FaultProof.balancesBounded_apply_impl` | `FaultProof/BoundsReachable.lean` |
+| C-3 | Trace-length bound on the 8-byte heads | `FaultProof.expectsNonce_le_of_reachableIn` | `FaultProof/BoundsReachable.lean` |
+| C-3 | CanonicalBounds.base_amt is discharged, not assumed | `FaultProof.canonicalBounds_base_amt_of_reachable` | `FaultProof/BoundsReachable.lean` |
+| KR.6 | No silent illegality over the extended state | `Runtime.ext_impl_noop_if_not_pre` | `Runtime/ExtTransition.lean` |
+| KR.6 | Refinement over the extended state | `Runtime.ext_impl_refines_spec` | `Runtime/ExtTransition.lean` |
+| KR.6 | Invariant preservation over the extended state | `Runtime.ext_invariant_preservation` | `Runtime/ExtTransition.lean` |
+| KR.6 | Every runtime step is a guarded extended transition | `Runtime.runtimeStep_ext` | `Runtime/ExtTransition.lean` |
 | E-A | EIP-712 wrap injectivity | `Bridge.eip712Wrap_injective` | `Bridge/Eip712.lean` |
+| B-3 | The root is order-independent | `FaultProof.smtRoot_perm` | `FaultProof/Smt.lean` |
+| B-3 | SMT root injectivity | `FaultProof.smtRoot_perm_of_eq_under_collision_free` | `FaultProof/SmtInjective.lean` |
 | E-D | SMT verifier completeness | `Bridge.verifyProof_complete` | `Bridge/WithdrawalRoot.lean` |
 | E-D | SMT verifier soundness | `Bridge.verifyProof_sound` | `Bridge/WithdrawalRoot.lean` |
-| B-3 | The root is order-independent | `FaultProof.smtRoot_perm` | `FaultProof/Smt.lean` |
+| B-3 | Published root determines every cell | `FaultProof.commitExtendedStateWith_determines_cells` | `FaultProof/StateCellsInjective.lean` |
+| B-3 | Root observes exactly the cells | `FaultProof.commitExtendedStateWith_eq_of_cells_agree` | `FaultProof/StateCellsInjective.lean` |
+| B-3 | Writing one cell leaves the rest | `FaultProof.getCellValue_setCell_ne` | `FaultProof/CellStore.lean` |
+| B-3 | setCell round-trips the reader | `FaultProof.getCellValue_setCell_getCellValue` | `FaultProof/CellWrites.lean` |
+| B-3 | A step's write set is complete | `FaultProof.writeSetComplete_stepFunction` | `FaultProof/StepWriteSets.lean` |
+| BD.3 | Reached states have well-formed cells | `Runtime.stateCellsWellFormed_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
+| BD.3 | Reached states keep the canonical bounds | `Runtime.canonicalBounds_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
+| Phase 3 | No signed action is logged twice | `Runtime.nonce_never_reused` | `Runtime/ReplayProtection.lean` |
+| E-C | No L1 deposit is credited twice | `Runtime.deposit_never_reapplied` | `Runtime/ReplayProtection.lean` |
 | M | Adjacent divergences are distinct | `FaultProof.adjacent_divBelow_ne` | `FaultProof/Frontier.lean` |
 | M | Path order is a strict total order | `FaultProof.pathLess_total`, `FaultProof.pathLess_trans` | `FaultProof/Frontier.lean` |
 | M | An empty bundle is refused | `FaultProof.frontierShapeOk_nil_of_cons` | `FaultProof/Frontier.lean` |
 | M | Cell keys always diverge | `FaultProof.keysSeparated_cellTags` | `FaultProof/Frontier.lean` |
 | M | The frontier is strictly ascending | `FaultProof.pathSorted_frontierOf` | `FaultProof/Frontier.lean` |
 | M | Its keys are distinct | `FaultProof.frontierOf_keys_nodup` | `FaultProof/Frontier.lean` |
-| B-3 | SMT root injectivity | `FaultProof.smtRoot_perm_of_eq_under_collision_free` | `FaultProof/SmtInjective.lean` |
 | M | The wire is blind to entries off the frontier | `FaultProof.multiSiblings_congr` | `FaultProof/SmtWalk.lean` |
 | M | The wire is blind to the leaves | `FaultProof.multiSiblings_key_congr` | `FaultProof/SmtWalk.lean` |
-| B-3 | Published root determines every cell | `FaultProof.commitExtendedStateWith_determines_cells` | `FaultProof/StateCellsInjective.lean` |
-| B-3 | Root observes exactly the cells | `FaultProof.commitExtendedStateWith_eq_of_cells_agree` | `FaultProof/StateCellsInjective.lean` |
-| B-3 | Writing one cell leaves the rest | `FaultProof.getCellValue_setCell_ne` | `FaultProof/CellStore.lean` |
-| B-3 | setCell round-trips the reader | `FaultProof.getCellValue_setCell_getCellValue` | `FaultProof/CellWrites.lean` |
-| B-3 | A step's write set is complete | `FaultProof.writeSetComplete_stepFunction` | `FaultProof/StepWriteSets.lean` |
 | CK.5 | The incremental root is the published root | `FaultProof.incrementalRoot_eq_commitExtendedState` | `FaultProof/StateTree.lean` |
-| C-3 | Credits stay under the head's modulus, inductively | `FaultProof.balancesBounded_apply_impl` | `FaultProof/BoundsReachable.lean` |
-| C-3 | Trace-length bound on the 8-byte heads | `FaultProof.expectsNonce_le_of_reachableIn` | `FaultProof/BoundsReachable.lean` |
-| C-3 | CanonicalBounds.base_amt is discharged, not assumed | `FaultProof.canonicalBounds_base_amt_of_reachable` | `FaultProof/BoundsReachable.lean` |
-| EI.2–7 | Encoder injectivity ladder | `Encoding.BalanceMap.encode_injective`, `Encoding.State.encode_injective`, `Encoding.NonceState.encode_injective`, `Encoding.Bridge.DepositRecord.encode_injective`, `Encoding.Bridge.PendingWithdrawal.encode_injective`, `Encoding.Bridge.BridgeState.encode_injective` | `Encoding/StateInjective.lean`, `Encoding/BridgeInjective.lean` |
-| GP.7.2 | Gas-pool outflow capped | `Bridge.gasPoolPolicy_permits_transfer_iff` | `Bridge/GasPoolPolicy.lean` |
-| GP.11.6 | AMM reserve outflow restricted | `Bridge.ammReservePolicy_permits_iff` | `Bridge/AmmReservePolicy.lean` |
-| KR.6 | No silent illegality over the extended state | `Runtime.ext_impl_noop_if_not_pre` | `Runtime/ExtTransition.lean` |
-| KR.6 | Refinement over the extended state | `Runtime.ext_impl_refines_spec` | `Runtime/ExtTransition.lean` |
-| KR.6 | Invariant preservation over the extended state | `Runtime.ext_invariant_preservation` | `Runtime/ExtTransition.lean` |
-| KR.6 | Every runtime step is a guarded extended transition | `Runtime.runtimeStep_ext` | `Runtime/ExtTransition.lean` |
-| BD.3 | Reached states have well-formed cells | `Runtime.stateCellsWellFormed_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
-| BD.3 | Reached states keep the canonical bounds | `Runtime.canonicalBounds_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
-| Phase 3 | No signed action is logged twice | `Runtime.nonce_never_reused` | `Runtime/ReplayProtection.lean` |
-| E-C | No L1 deposit is credited twice | `Runtime.deposit_never_reapplied` | `Runtime/ReplayProtection.lean` |
-| CA | Chain bridge conservation | `Bridge.chain_conserves` | `Bridge/RuntimeAccounting.lean` |
-| CA | Chain bridge solvency | `Bridge.chain_solvent` | `Bridge/RuntimeAccounting.lean` |
-| CA | §7.6.4 escrow identity | `Bridge.chain_accounting_equation` | `Bridge/RuntimeAccounting.lean` |
-| GP.7.3 | Pool drain bounded along a runtime trace | `Bridge.pool_drain_bounded_on_runtime_trace` | `Bridge/RuntimePoolDrain.lean` |
 | M | The wire round-trips | `FaultProof.expandMultiProof_buildMultiProof` | `FaultProof/SmtProof.lean` |
 | M | An honest wire passes the shape check | `FaultProof.isWellFormedFor_buildMultiProof` | `FaultProof/SmtProof.lean` |
 | M | An honest proof walks to the root | `FaultProof.SmtMultiProof.root_proveCells` | `FaultProof/SmtProof.lean` |
@@ -376,6 +370,10 @@ in the first table has a non-vacuity witness the vacuity gate checks
 | M | Verifier soundness | `FaultProof.verifierPostRootMulti_sound` | `FaultProof/Terminate.lean` |
 | M | Refusal means a bad bundle | `FaultProof.verifierPostRootMulti_eq_none_iff` | `FaultProof/Terminate.lean` |
 | M | Verifier completeness | `FaultProof.verifierPostRootMulti_complete` | `FaultProof/Terminate.lean` |
+| CA | Chain bridge conservation | `Bridge.chain_conserves` | `Bridge/RuntimeAccounting.lean` |
+| CA | Chain bridge solvency | `Bridge.chain_solvent` | `Bridge/RuntimeAccounting.lean` |
+| CA | §7.6.4 escrow identity | `Bridge.chain_accounting_equation` | `Bridge/RuntimeAccounting.lean` |
+| GP.7.3 | Pool drain bounded along a runtime trace | `Bridge.pool_drain_bounded_on_runtime_trace` | `Bridge/RuntimePoolDrain.lean` |
 | H | Each response halves the range | `FaultProof.range_halves_on_response_agree`, `FaultProof.range_halves_on_response_disagree` | `FaultProof/Game.lean` |
 | SB | Terminate settles only authenticated actions | `FaultProof.terminate_ok_requires_authentication` | `FaultProof/Settlement.lean` |
 | H | Honest challenger wins | `FaultProof.honest_challenger_wins_against_invalid_state_root` | `FaultProof/Settlement.lean` |
@@ -409,10 +407,10 @@ modifying any non-TCB property needs one reviewer.
 | E, LP, LX | Ethereum integration A–G; actor-scoped policies; Lex M1–M3 | Complete (Lean side) |
 | H, SC, SVC | Fault proof: the terminal step adjudicates an SMT multiproof on all three stacks | Complete; verifier proved sound and complete |
 | RH, GW | Rust host runtime; HTTP/JSON + SSE gateway | Complete; G2.1c submit pipelining frozen until M4 |
-| SB, AX | Batched submission; L1-AMM excision (the L2 pool is the one venue; `Action` 23 / `Event` 21 are permanent holes) | Complete |
+| SB, AX | Batched submission; L1-AMM excision (the L2 pool is the one venue; `Action` 8–11, 17, 18, 23 and `Event` 5–7, 13–15, 21 are permanent holes) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open; the GP.8.5 v2 receipt gate is built, not wired (AD.7) |
-| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 98 closed, 5 superseded, 8 accepted, 15 open (3 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
+| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 99 closed, 5 superseded, 8 accepted, 14 open (2 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
 | — | Post-audit remediation (`docs/planning/remediation_plan.md`) | Phase 0 complete; Phase 1 in progress; M1 to M5 ahead |
 | 7 | Genesis Plan phase 7: advanced capabilities | Frozen until M4 |
 
@@ -443,15 +441,15 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.17`) is the single build identifier,
+`lakefile.lean`, currently `0.14.18`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 
 | Surface | Tests | Canonical query |
 |---------|-------|-----------------|
-| Lean | ~3 235 in 170 suites | `lake test` |
-| Rust | ~2 483 across 14 crates | `cd runtime && cargo test --workspace` |
-| Solidity | ~920 in 65 forge suites | `cd solidity && forge test` |
+| Lean | ~2 625 in 160 suites | `lake test` |
+| Rust | ~2 260 across 14 crates | `cd runtime && cargo test --workspace` |
+| Solidity | ~825 in 62 forge suites | `cd solidity && forge test` |
 
 A bare `lake test` runs on the FALLBACK hash, where the hash-dependent
 cross-stack assertions report `SKIPPED`; `./scripts/verify_keccak_crossstack.sh`

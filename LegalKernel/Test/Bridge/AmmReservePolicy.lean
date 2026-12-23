@@ -53,15 +53,6 @@ open LegalKernel.Test
 /-- A non-reserve actor (any actor other than `ammReserveActor` = 3). -/
 def someUser : ActorId := 7
 
-/-- A minimal concrete `Verdict` for the `.verdict` fixture. -/
-def sampleVerdict : Disputes.Verdict :=
-  { disputeId := 0, outcome := .rejected, rationale := ⟨#[]⟩, signatures := [] }
-
-/-- A minimal concrete `Dispute` for the `.dispute` fixture. -/
-def sampleDispute : Disputes.Dispute :=
-  { challenger := someUser, claim := .preconditionFalse 0
-  , evidence := ⟨#[]⟩, nonce := 0, sig := ⟨#[]⟩ }
-
 /-- A representative Action for EVERY live frozen tag (0..25 minus
     the retired 23).  Used to drive `ammReservePolicy_denies_all`
     across the whole Action set, with no live tag skipped. -/
@@ -74,17 +65,11 @@ def allActionSamples : List (Nat × Action) :=
   , (5,  .reward 0 someUser 5)
   , (6,  .distributeOthers 0 someUser 5)
   , (7,  .proportionalDilute 0 someUser 5)
-  , (8,  .dispute sampleDispute)
-  , (9,  .disputeWithdraw 0)
-  , (10, .verdict sampleVerdict)
-  , (11, .rollback 0)
   , (12, .registerIdentity someUser ⟨#[0xBB]⟩)
   , (13, .deposit 0 someUser 5 0)
   , (14, .withdraw 0 someUser 5 EthAddress.zero)
   , (15, .declareLocalPolicy LocalPolicy.empty)
   , (16, .revokeLocalPolicy)
-  , (17, .faultProofChallenge ⟨#[]⟩ 0 0 ⟨#[]⟩)
-  , (18, .faultProofResolution ⟨#[]⟩ 0 someUser 0)
   , (19, .depositWithFee 0 someUser gasPoolActor 5 5 5 0 2)
   , (20, .topUpActionBudget 0 5 5 gasPoolActor)
   , (21, .topUpActionBudgetFor someUser 0 5 5 gasPoolActor)

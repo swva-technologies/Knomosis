@@ -58,9 +58,9 @@ def kindsWithPrecondition : List Nat := [0, 1, 2, 5, 6, 7, 13, 14, 19, 20, 21, 2
     or for the pool's own row, a reclaim or swap whose parties coincide. -/
 def kindsWithDuplicates : List Nat := [0, 19, 20, 21, 22, 24, 25]
 
-/-- The kinds that can write past a fixed-width head: the two that
-    register a key, a withdrawal, and the three that grant budget. -/
-def kindsWithWidths : List Nat := [4, 12, 14, 19, 20, 21]
+/-- The kinds the width gate can refuse: the two that register a key, a
+    withdrawal, a declared policy, and the three that grant budget. -/
+def kindsWithWidths : List Nat := [4, 12, 14, 15, 19, 20, 21]
 
 /-- The cases of kind `k`. -/
 def ofKind (k : Nat) : List GenCase := corpus.filter (·.st.action.tag == k)
@@ -82,17 +82,17 @@ def tests : List TestCase :=
     }
   , { name := "Gen: every live kind is drawn, accepted and refused"
     , body := do
-        for k in liveKinds do
+        for k in liveActionTags do
           let ks := ofKind k
           assert (ks.any (·.verdict == .accepted)) s!"kind {k} never accepted"
           assert (ks.any (·.verdict != .accepted)) s!"kind {k} never refused"
-        assert (corpus.all (·.st.action.tag != 23)) "retired index 23 drawn"
+        assert (corpus.all (liveActionTags.contains ·.st.action.tag)) "a retired index was drawn"
         for v in [StepVerdict.accepted, .notAdmissible, .budgetRejected] do
           assert (corpus.any (·.verdict == v)) s!"verdict {reprStr v} never reached"
     }
   , { name := "Gen: both precondition outcomes for every kind that has one"
     , body := do
-        for k in liveKinds do
+        for k in liveActionTags do
           let ks := ofKind k
           assert (ks.any (·.preHolds)) s!"kind {k}: precondition never holds"
           if k ∈ kindsWithPrecondition then
@@ -119,7 +119,7 @@ def tests : List TestCase :=
     }
   , { name := "Gen: crossing writes for every kind that can make one"
     , body := do
-        for k in liveKinds do
+        for k in liveActionTags do
           let ks := ofKind k
           assert (ks.any (!·.crossing)) s!"kind {k}: every write crosses its width"
           assert (ks.any (·.crossing) == kindsWithWidths.contains k)

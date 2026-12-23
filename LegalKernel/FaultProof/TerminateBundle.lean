@@ -321,10 +321,10 @@ structure BatchBinding where
     batch slice is taken).  Returns `none` when the bounds are
     malformed — `idx` outside the batch, an empty or over-long
     batch — rather than authoring a wire that cannot verify. -/
-def buildBatchBinding (entries : List LogEntry)
+def buildBatchBinding (entries : Array LogEntry)
     (prevEnd endIndex idx : Nat) : Option BatchBinding :=
-  if prevEnd ≤ idx ∧ idx < endIndex ∧ endIndex ≤ entries.length then
-    let batch := (entries.take endIndex).drop prevEnd
+  if prevEnd ≤ idx ∧ idx < endIndex ∧ endIndex ≤ entries.size then
+    let batch := (entries.extract prevEnd endIndex).toList
     match entries[idx]? with
     | none => none
     | some entry =>
@@ -342,8 +342,8 @@ def buildBatchBinding (entries : List LogEntry)
 
 /-- `buildBatchBinding` refuses an index outside the batch. -/
 theorem buildBatchBinding_none_of_out_of_range
-    (entries : List LogEntry) (prevEnd endIndex idx : Nat)
-    (h : ¬ (prevEnd ≤ idx ∧ idx < endIndex ∧ endIndex ≤ entries.length)) :
+    (entries : Array LogEntry) (prevEnd endIndex idx : Nat)
+    (h : ¬ (prevEnd ≤ idx ∧ idx < endIndex ∧ endIndex ≤ entries.size)) :
     buildBatchBinding entries prevEnd endIndex idx = none := by
   unfold buildBatchBinding
   rw [if_neg h]
@@ -351,12 +351,12 @@ theorem buildBatchBinding_none_of_out_of_range
 /-- A built binding's root is the batch's `actionsRoot` — the value
     the L1 record committed, recomputed from the same slice. -/
 theorem buildBatchBinding_actionsRoot
-    (entries : List LogEntry) (prevEnd endIndex idx : Nat)
+    (entries : Array LogEntry) (prevEnd endIndex idx : Nat)
     (b : BatchBinding)
     (h : buildBatchBinding entries prevEnd endIndex idx = some b) :
-    b.actionsRoot = actionsRoot hashBytes prevEnd ((entries.take endIndex).drop prevEnd) := by
+    b.actionsRoot = actionsRoot hashBytes prevEnd (entries.extract prevEnd endIndex).toList := by
   unfold buildBatchBinding at h
-  by_cases hb : prevEnd ≤ idx ∧ idx < endIndex ∧ endIndex ≤ entries.length
+  by_cases hb : prevEnd ≤ idx ∧ idx < endIndex ∧ endIndex ≤ entries.size
   · rw [if_pos hb] at h
     cases he : entries[idx]? with
     | none => rw [he] at h; exact absurd h (by simp)
@@ -371,7 +371,7 @@ theorem buildBatchBinding_actionsRoot
 /-- A built binding's key, leaf, and signature are the disputed
     entry's own. -/
 theorem buildBatchBinding_binds_entry
-    (entries : List LogEntry) (prevEnd endIndex idx : Nat)
+    (entries : Array LogEntry) (prevEnd endIndex idx : Nat)
     (entry : LogEntry) (b : BatchBinding)
     (he : entries[idx]? = some entry)
     (h : buildBatchBinding entries prevEnd endIndex idx = some b) :
@@ -379,7 +379,7 @@ theorem buildBatchBinding_binds_entry
     b.leafCommit = actionLeafValue hashBytes entry.signedAction ∧
     b.actionSig = entry.signedAction.sig := by
   unfold buildBatchBinding at h
-  by_cases hb : prevEnd ≤ idx ∧ idx < endIndex ∧ endIndex ≤ entries.length
+  by_cases hb : prevEnd ≤ idx ∧ idx < endIndex ∧ endIndex ≤ entries.size
   · rw [if_pos hb, he] at h
     simp only [Option.some.injEq] at h
     subst h

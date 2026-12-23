@@ -582,8 +582,9 @@ The six required flags are `--l1-rpc`, `--game-contract`,
 supplied **together** (or both omitted) — supplying only one is
 rejected at startup (`--knomosis-log requires --knomosis-binary to be
 set`, and vice-versa).  The pair wires up the production truth oracle
-(the observer shells out to `knomosis replay-up-to` to compute the
-canonical state commit), which is what lets it file challenges
+(a `knomosis serve --read-only` process that follows the log and answers
+with the canonical state commits and terminate bundles, `docs/abi.md`
+§8.2), which is what lets it file challenges
 automatically; without the pair it falls back to the in-memory oracle.
 `--play-as` defaults to `challenger`, and supplying `--chain-id`
 enables the production JSON-RPC submitter (otherwise the observer runs

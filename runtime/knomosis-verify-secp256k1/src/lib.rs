@@ -41,7 +41,8 @@
 //! described behaviour in the adaptor itself.)
 //!
 //! **The strict prehash core** ([`verify`]) — the RH-A.1 primitive,
-//! unchanged, exercised by the 210-record cross-stack corpus:
+//! unchanged, exercised by the published Wycheproof vectors
+//! (`tests/wycheproof.rs`):
 //!
 //! | Argument | Length     | Format                                       |
 //! |----------|------------|----------------------------------------------|
@@ -117,8 +118,8 @@
 //!     by `build.rs` when `lean.h` is locatable on the build host.
 //!   * **`staticlib`** — for integration tests that prefer
 //!     static linking.
-//!   * **`rlib`** — consumed by Rust callers (tests, fixture
-//!     generator, future Rust runtime code).
+//!   * **`rlib`** — consumed by Rust callers (tests, future
+//!     Rust runtime code).
 //!
 //! See `build.rs` for the Lean-include-dir discovery logic.
 

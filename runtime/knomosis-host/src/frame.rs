@@ -14,7 +14,7 @@
 //! ```text
 //! offset  size  field
 //! ------  ----  -----------------------------------------------
-//!     0    4    payload length N (big-endian u32; ≤ MAX_FRAME_SIZE)
+//!     0    4    payload length N (big-endian u32; ≤ 2,048)
 //!     4    N    payload (opaque CBE bytes; not interpreted here)
 //! ```
 //!
@@ -32,7 +32,7 @@
 //! ([`read_frame`] via [`read_frame_with_prefix`]) or a hinted frame
 //! ([`read_hinted_frame`]) for the connection's lifetime; [`read_request`]
 //! is the one-shot composite.  The disambiguation is collision-proof
-//! because [`HARD_MAX_FRAME_SIZE`] is strictly below [`KNH2_MAGIC`] (a
+//! because [`MAX_SIGNED_ACTION_BYTES`] is strictly below [`KNH2_MAGIC`] (a
 //! valid v1 length can never equal the preamble — pinned by a `const`
 //! assertion).  The hint is **advisory routing only**: it never affects
 //! admissibility (the kernel reads + verifies the real signer from the
@@ -42,7 +42,7 @@
 //! ## Bounded length
 //!
 //! Every frame's declared length is checked against
-//! [`DEFAULT_MAX_FRAME_SIZE`] (default 1 MiB) before allocation or read.
+//! [`MAX_SIGNED_ACTION_BYTES`] before allocation or read.
 //! This defends against the classic length-driven OOM attack: a
 //! malformed client sending a `0xFFFFFFFF` length prefix on a
 //! truncated body would otherwise cause the server to allocate
@@ -77,23 +77,15 @@ use std::time::Instant;
 
 use crate::queue::{SignerHint, LEGACY_SIGNER_HINT};
 
-/// Default maximum accepted frame payload size (1 MiB).
+/// The largest request payload the host reads, in bytes: the protocol's
+/// limit on one encoded `SignedAction`.
 ///
-/// CBE-encoded `SignedAction` records are typically well under
-/// 1 KiB; the 1 MiB bound is generous headroom for any realistic
-/// deployment.  Operators wanting to handle larger payloads can
-/// override via [`crate::config::Config::max_frame_size`] —
-/// the parser checks against the configured bound on every
-/// `read_frame` call.
-pub const DEFAULT_MAX_FRAME_SIZE: usize = 1024 * 1024;
-
-/// Hard-cap on the maximum frame size an operator can configure.
-/// 16 MiB matches the workspace's other limits
-/// (`knomosis-cross-stack::MAX_RECORD_BYTES`, `knomosis-l1-ingest::
-/// submitter::MAX_SUBMISSION_BYTES`).  Above this the operator
-/// is doing something unusual and should reconsider the
-/// architecture.
-pub const HARD_MAX_FRAME_SIZE: usize = 16 * 1024 * 1024;
+/// Mirrors Lean's `Encoding.MAX_SIGNED_ACTION_BYTES`.  Lean proves that
+/// every action admission accepts, with a wire signature, encodes to at
+/// most this many bytes (`signedAction_encode_length_le`), so refusing a
+/// longer request here refuses nothing the kernel would have taken.
+/// It is a protocol constant, not an operator's choice.
+pub const MAX_SIGNED_ACTION_BYTES: usize = 2048;
 
 /// Length of the frame-header prefix (4 bytes for a big-endian
 /// u32 length field).
@@ -116,7 +108,7 @@ pub const KNH2_PREAMBLE: [u8; HEADER_LEN] = *b"KNH2";
 ///
 /// The disambiguation "first 4 bytes == preamble ⇒ v2, else v1" is
 /// sound precisely because no *valid* v1 length can reach this value:
-/// see [`HARD_MAX_FRAME_SIZE`] and the compile-time invariant below.
+/// see [`MAX_SIGNED_ACTION_BYTES`] and the compile-time invariant below.
 pub const KNH2_MAGIC: u32 = u32::from_be_bytes(KNH2_PREAMBLE);
 
 /// Length of the per-frame signer hint on a Rung-1 connection (8 bytes,
@@ -124,18 +116,13 @@ pub const KNH2_MAGIC: u32 = u32::from_be_bytes(KNH2_PREAMBLE);
 pub const SIGNER_HINT_LEN: usize = 8;
 
 // The load-bearing FQ.9 correctness invariant, pinned at COMPILE TIME:
-// the hard ceiling on a configurable frame size is strictly below the
-// Rung-1 magic, so a *valid* v1 length prefix (always ≤ the operator's
-// `max_frame_size` ≤ `HARD_MAX_FRAME_SIZE`) can NEVER equal the magic.
-// Therefore the one-time 4-byte peek (`negotiate_connection`) never
-// misclassifies a legitimate v1 frame as a v2 preamble.  16 MiB <
-// 1.18 GiB.  (A v1 client that sends an over-`HARD_MAX_FRAME_SIZE`
-// length is already an oversize-frame protocol error; mistaking it for a
-// preamble merely turns one error into another — never a misadmission.)
+// the payload limit is strictly below the Rung-1 magic, so a *valid* v1
+// length prefix can NEVER equal the magic, and the one-time 4-byte peek
+// (`negotiate_connection`) never misclassifies a legitimate v1 frame as
+// a v2 preamble.
 const _: () = assert!(
-    (HARD_MAX_FRAME_SIZE as u64) < (KNH2_MAGIC as u64),
-    "HARD_MAX_FRAME_SIZE must be strictly below the KNH2 magic so a valid \
-     v1 length prefix can never be mistaken for the Rung-1 preamble",
+    (MAX_SIGNED_ACTION_BYTES as u64) < (KNH2_MAGIC as u64),
+    "a valid v1 length prefix must never be mistaken for the Rung-1 preamble",
 );
 
 /// Frame-parsing errors.
@@ -242,18 +229,14 @@ pub enum FrameError {
 /// connection cleanly (the peer disconnected normally).  All other
 /// `Err` variants are protocol violations and should be logged.
 ///
-/// `max_frame_size` is the configured upper bound for the declared
-/// payload length.  Internally clamped to [`HARD_MAX_FRAME_SIZE`]
-/// (a defence-in-depth measure against library consumers passing
-/// `usize::MAX`); the CLI-facing `Config::validate` enforces the
-/// same bound up-front, so operator-supplied values reach this
-/// function pre-clamped.
+/// The declared length is checked against [`MAX_SIGNED_ACTION_BYTES`]
+/// before anything is allocated.
 ///
 /// # Errors
 ///
 /// See [`FrameError`].
-pub fn read_frame<R: Read>(reader: &mut R, max_frame_size: usize) -> Result<Vec<u8>, FrameError> {
-    read_frame_bounded(reader, max_frame_size, None)
+pub fn read_frame<R: Read>(reader: &mut R) -> Result<Vec<u8>, FrameError> {
+    read_frame_bounded(reader, None)
 }
 
 /// [`read_frame`] with an **absolute end-to-end deadline** for the whole
@@ -273,31 +256,23 @@ pub fn read_frame<R: Read>(reader: &mut R, max_frame_size: usize) -> Result<Vec<
 /// once `deadline` has passed.
 pub fn read_frame_with_deadline<R: Read>(
     reader: &mut R,
-    max_frame_size: usize,
     deadline: Instant,
 ) -> Result<Vec<u8>, FrameError> {
-    read_frame_bounded(reader, max_frame_size, Some(deadline))
+    read_frame_bounded(reader, Some(deadline))
 }
 
 /// Shared body of [`read_frame`] / [`read_frame_with_deadline`]:
 /// `deadline = None` is the unbounded legacy behaviour.
 fn read_frame_bounded<R: Read>(
     reader: &mut R,
-    max_frame_size: usize,
     deadline: Option<Instant>,
 ) -> Result<Vec<u8>, FrameError> {
-    // Defence-in-depth: clamp to HARD_MAX_FRAME_SIZE.  The CLI
-    // validation rejects oversize values up-front; library
-    // consumers that bypass the CLI (e.g. RH-F's bench) might
-    // pass usize::MAX.  Clamping here is the load-bearing safety
-    // net (per AR-RHC #14).
-    let max_frame_size = max_frame_size.min(HARD_MAX_FRAME_SIZE);
     // 1. Read the 4-byte length prefix.  EOF at byte 0 is a clean
     //    close; a partial header is a protocol error.
     let mut header = [0u8; HEADER_LEN];
     read_header_bytes(reader, &mut header, deadline)?;
     // 2. + 3. Bound the declared length and read the payload.
-    read_payload(reader, u32::from_be_bytes(header), max_frame_size, deadline)
+    read_payload(reader, u32::from_be_bytes(header), deadline)
 }
 
 /// Read one v1 frame whose 4-byte length prefix has ALREADY been
@@ -312,9 +287,8 @@ fn read_frame_bounded<R: Read>(
 pub fn read_frame_with_prefix<R: Read>(
     reader: &mut R,
     prefix: [u8; HEADER_LEN],
-    max_frame_size: usize,
 ) -> Result<Vec<u8>, FrameError> {
-    read_frame_with_prefix_bounded(reader, prefix, max_frame_size, None)
+    read_frame_with_prefix_bounded(reader, prefix, None)
 }
 
 /// Shared body of [`read_frame_with_prefix`] and the deadline-carrying
@@ -323,11 +297,9 @@ pub fn read_frame_with_prefix<R: Read>(
 fn read_frame_with_prefix_bounded<R: Read>(
     reader: &mut R,
     prefix: [u8; HEADER_LEN],
-    max_frame_size: usize,
     deadline: Option<Instant>,
 ) -> Result<Vec<u8>, FrameError> {
-    let max_frame_size = max_frame_size.min(HARD_MAX_FRAME_SIZE);
-    read_payload(reader, u32::from_be_bytes(prefix), max_frame_size, deadline)
+    read_payload(reader, u32::from_be_bytes(prefix), deadline)
 }
 
 /// Read one Rung-1 (v2) hinted frame: an 8-byte big-endian signer hint
@@ -355,11 +327,8 @@ fn read_frame_with_prefix_bounded<R: Read>(
 /// # Errors
 ///
 /// See [`FrameError`].
-pub fn read_hinted_frame<R: Read>(
-    reader: &mut R,
-    max_frame_size: usize,
-) -> Result<(SignerHint, Vec<u8>), FrameError> {
-    read_hinted_frame_bounded(reader, max_frame_size, None)
+pub fn read_hinted_frame<R: Read>(reader: &mut R) -> Result<(SignerHint, Vec<u8>), FrameError> {
+    read_hinted_frame_bounded(reader, None)
 }
 
 /// Shared body of [`read_hinted_frame`] and the deadline-carrying
@@ -368,10 +337,8 @@ pub fn read_hinted_frame<R: Read>(
 /// across the hint, the length header, and the payload.
 fn read_hinted_frame_bounded<R: Read>(
     reader: &mut R,
-    max_frame_size: usize,
     deadline: Option<Instant>,
 ) -> Result<(SignerHint, Vec<u8>), FrameError> {
-    let max_frame_size = max_frame_size.min(HARD_MAX_FRAME_SIZE);
     // 1. Read the bounded 8-byte hint.  EOF at byte 0 = clean close
     //    between frames; a partial hint is a protocol error.  No body
     //    allocation happens until the hint is fully in hand.
@@ -406,7 +373,7 @@ fn read_hinted_frame_bounded<R: Read>(
         header_read += n;
     }
     // 3. Bound the declared length and read the payload.
-    let payload = read_payload(reader, u32::from_be_bytes(header), max_frame_size, deadline)?;
+    let payload = read_payload(reader, u32::from_be_bytes(header), deadline)?;
     Ok((signer, payload))
 }
 
@@ -437,7 +404,7 @@ pub enum Negotiation {
 ///     first frame's length prefix.
 ///
 /// This is sound — a valid v1 length can never equal the preamble —
-/// because of the compile-time `HARD_MAX_FRAME_SIZE < KNH2_MAGIC`
+/// because of the compile-time `MAX_SIGNED_ACTION_BYTES < KNH2_MAGIC`
 /// invariant pinned in this module (FQ.9).
 ///
 /// A clean EOF before any byte is [`FrameError::EofBeforeHeader`] (the
@@ -519,9 +486,8 @@ impl ConnReader {
     pub fn read_next<R: Read>(
         &mut self,
         reader: &mut R,
-        max_frame_size: usize,
     ) -> Result<(SignerHint, Vec<u8>), FrameError> {
-        self.read_next_bounded(reader, max_frame_size, None)
+        self.read_next_bounded(reader, None)
     }
 
     /// [`ConnReader::read_next`] with an **absolute end-to-end
@@ -538,10 +504,9 @@ impl ConnReader {
     pub fn read_next_with_deadline<R: Read>(
         &mut self,
         reader: &mut R,
-        max_frame_size: usize,
         deadline: Instant,
     ) -> Result<(SignerHint, Vec<u8>), FrameError> {
-        self.read_next_bounded(reader, max_frame_size, Some(deadline))
+        self.read_next_bounded(reader, Some(deadline))
     }
 
     /// Shared body of [`ConnReader::read_next`] /
@@ -550,25 +515,23 @@ impl ConnReader {
     fn read_next_bounded<R: Read>(
         &mut self,
         reader: &mut R,
-        max_frame_size: usize,
         deadline: Option<Instant>,
     ) -> Result<(SignerHint, Vec<u8>), FrameError> {
         match self.hinted {
             None => match negotiate_connection_bounded(reader, deadline)? {
                 Negotiation::Hinted => {
                     self.hinted = Some(true);
-                    read_hinted_frame_bounded(reader, max_frame_size, deadline)
+                    read_hinted_frame_bounded(reader, deadline)
                 }
                 Negotiation::Legacy(prefix) => {
                     self.hinted = Some(false);
-                    let payload =
-                        read_frame_with_prefix_bounded(reader, prefix, max_frame_size, deadline)?;
+                    let payload = read_frame_with_prefix_bounded(reader, prefix, deadline)?;
                     Ok((LEGACY_SIGNER_HINT, payload))
                 }
             },
-            Some(true) => read_hinted_frame_bounded(reader, max_frame_size, deadline),
+            Some(true) => read_hinted_frame_bounded(reader, deadline),
             Some(false) => {
-                let payload = read_frame_bounded(reader, max_frame_size, deadline)?;
+                let payload = read_frame_bounded(reader, deadline)?;
                 Ok((LEGACY_SIGNER_HINT, payload))
             }
         }
@@ -596,11 +559,8 @@ impl ConnReader {
 ///
 /// See [`FrameError`].  `EofBeforeHeader` means the client closed before
 /// sending a request (no response owed).
-pub fn read_request<R: Read>(
-    reader: &mut R,
-    max_frame_size: usize,
-) -> Result<(SignerHint, Vec<u8>), FrameError> {
-    ConnReader::new().read_next(reader, max_frame_size)
+pub fn read_request<R: Read>(reader: &mut R) -> Result<(SignerHint, Vec<u8>), FrameError> {
+    ConnReader::new().read_next(reader)
 }
 
 /// [`read_request`] with an **absolute end-to-end deadline** for the
@@ -615,10 +575,9 @@ pub fn read_request<R: Read>(
 /// once `deadline` has passed.
 pub fn read_request_with_deadline<R: Read>(
     reader: &mut R,
-    max_frame_size: usize,
     deadline: Instant,
 ) -> Result<(SignerHint, Vec<u8>), FrameError> {
-    ConnReader::new().read_next_with_deadline(reader, max_frame_size, deadline)
+    ConnReader::new().read_next_with_deadline(reader, deadline)
 }
 
 /// Fail with [`FrameError::DeadlineExceeded`] once `deadline` has
@@ -660,28 +619,27 @@ fn read_header_bytes<R: Read>(
     Ok(())
 }
 
-/// Bound `declared` against zero / `max_frame_size`, then allocate
+/// Bound `declared` against zero / [`MAX_SIGNED_ACTION_BYTES`], then allocate
 /// exactly `declared` bytes and read them.  Shared by [`read_frame`]
 /// and [`read_frame_with_prefix`].
 ///
 /// Rejecting zero-length here is deliberate: there is no valid empty
 /// `SignedAction`, so a zero-length frame is always a protocol error.
-/// Capacity is bounded above by `max_frame_size` (the oversize check
+/// Capacity is bounded above by [`MAX_SIGNED_ACTION_BYTES`] (the oversize check
 /// runs first), so allocation can never panic on a malformed client.
 fn read_payload<R: Read>(
     reader: &mut R,
     declared: u32,
-    max_frame_size: usize,
     deadline: Option<Instant>,
 ) -> Result<Vec<u8>, FrameError> {
     if declared == 0 {
         return Err(FrameError::ZeroLengthFrame);
     }
     let declared_usize = declared as usize;
-    if declared_usize > max_frame_size {
+    if declared_usize > MAX_SIGNED_ACTION_BYTES {
         return Err(FrameError::OversizeFrame {
             declared_length: declared,
-            max: max_frame_size,
+            max: MAX_SIGNED_ACTION_BYTES,
         });
     }
     let mut payload = vec![0u8; declared_usize];
@@ -706,13 +664,18 @@ pub enum WriteFrameError {
     /// The underlying I/O operation failed.
     #[error("I/O error writing frame: {0}")]
     Io(#[from] io::Error),
-    /// The payload is too large to encode in the 32-bit length
-    /// field.  Cannot occur for any payload originating in this
-    /// codebase (we bound at `MAX_FRAME_SIZE = 1 MiB`), but the
-    /// type system requires us to handle the case for `usize >
-    /// u32::MAX` on 64-bit hosts.
-    #[error("payload length {0} exceeds u32::MAX (wire format limit)")]
+    /// The payload is longer than the host accepts.
+    #[error("payload is {0} bytes; a signed action is at most {MAX_SIGNED_ACTION_BYTES}")]
     PayloadTooLarge(usize),
+}
+
+/// The length prefix of a frame carrying `payload`, or a refusal if the
+/// host would not read it.
+fn length_header(payload: &[u8]) -> Result<[u8; HEADER_LEN], WriteFrameError> {
+    if payload.len() > MAX_SIGNED_ACTION_BYTES {
+        return Err(WriteFrameError::PayloadTooLarge(payload.len()));
+    }
+    Ok((payload.len() as u32).to_be_bytes())
 }
 
 /// Write one complete frame to `writer`.  Writes the 4-byte
@@ -726,9 +689,8 @@ pub enum WriteFrameError {
 ///
 /// See [`WriteFrameError`].
 pub fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> Result<(), WriteFrameError> {
-    let len_u32 = u32::try_from(payload.len())
-        .map_err(|_| WriteFrameError::PayloadTooLarge(payload.len()))?;
-    writer.write_all(&len_u32.to_be_bytes())?;
+    let header = length_header(payload)?;
+    writer.write_all(&header)?;
     writer.write_all(payload)?;
     writer.flush()?;
     Ok(())
@@ -742,12 +704,11 @@ pub fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> Result<(), Write
 /// # Errors
 ///
 /// Returns `WriteFrameError::PayloadTooLarge` if `payload.len()`
-/// exceeds `u32::MAX`.
+/// exceeds [`MAX_SIGNED_ACTION_BYTES`].
 pub fn encode_frame(payload: &[u8]) -> Result<Vec<u8>, WriteFrameError> {
-    let len_u32 = u32::try_from(payload.len())
-        .map_err(|_| WriteFrameError::PayloadTooLarge(payload.len()))?;
+    let header = length_header(payload)?;
     let mut out = Vec::with_capacity(HEADER_LEN + payload.len());
-    out.extend_from_slice(&len_u32.to_be_bytes());
+    out.extend_from_slice(&header);
     out.extend_from_slice(payload);
     Ok(out)
 }
@@ -768,13 +729,12 @@ pub fn encode_frame(payload: &[u8]) -> Result<Vec<u8>, WriteFrameError> {
 /// # Errors
 ///
 /// Returns `WriteFrameError::PayloadTooLarge` if `payload.len()`
-/// exceeds `u32::MAX`.
+/// exceeds [`MAX_SIGNED_ACTION_BYTES`].
 pub fn encode_hinted_frame(signer: SignerHint, payload: &[u8]) -> Result<Vec<u8>, WriteFrameError> {
-    let len_u32 = u32::try_from(payload.len())
-        .map_err(|_| WriteFrameError::PayloadTooLarge(payload.len()))?;
+    let header = length_header(payload)?;
     let mut out = Vec::with_capacity(SIGNER_HINT_LEN + HEADER_LEN + payload.len());
     out.extend_from_slice(&signer.to_be_bytes());
-    out.extend_from_slice(&len_u32.to_be_bytes());
+    out.extend_from_slice(&header);
     out.extend_from_slice(payload);
     Ok(out)
 }
@@ -784,9 +744,8 @@ mod tests {
     use super::{
         encode_frame, encode_hinted_frame, negotiate_connection, read_frame,
         read_frame_with_deadline, read_frame_with_prefix, read_hinted_frame, read_request,
-        read_request_with_deadline, write_frame, ConnReader, FrameError, Negotiation,
-        DEFAULT_MAX_FRAME_SIZE, HARD_MAX_FRAME_SIZE, HEADER_LEN, KNH2_MAGIC, KNH2_PREAMBLE,
-        SIGNER_HINT_LEN,
+        read_request_with_deadline, write_frame, ConnReader, FrameError, Negotiation, HEADER_LEN,
+        KNH2_MAGIC, KNH2_PREAMBLE, MAX_SIGNED_ACTION_BYTES, SIGNER_HINT_LEN,
     };
     use crate::queue::LEGACY_SIGNER_HINT;
     use std::io::Cursor;
@@ -800,7 +759,7 @@ mod tests {
         // 4-byte length prefix (BE 11 = 0x00000000B) + payload.
         assert_eq!(bytes.len(), HEADER_LEN + payload.len());
         let mut cursor = Cursor::new(bytes);
-        let decoded = read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let decoded = read_frame(&mut cursor).unwrap();
         assert_eq!(decoded, payload);
     }
 
@@ -836,7 +795,7 @@ mod tests {
     fn empty_input_returns_eof_before_header() {
         let empty: Vec<u8> = Vec::new();
         let mut cursor = Cursor::new(empty);
-        match read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE) {
+        match read_frame(&mut cursor) {
             Err(FrameError::EofBeforeHeader) => {}
             other => panic!("expected EofBeforeHeader, got {other:?}"),
         }
@@ -847,7 +806,7 @@ mod tests {
     fn partial_header_returns_truncated_header() {
         let bytes = vec![0x00u8, 0x00]; // 2 of 4 bytes
         let mut cursor = Cursor::new(bytes);
-        match read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE) {
+        match read_frame(&mut cursor) {
             Err(FrameError::TruncatedHeader { bytes_read }) => {
                 assert_eq!(bytes_read, 2);
             }
@@ -864,7 +823,7 @@ mod tests {
         bytes.extend_from_slice(&10u32.to_be_bytes());
         bytes.extend_from_slice(&[0x01, 0x02, 0x03]);
         let mut cursor = Cursor::new(bytes);
-        match read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE) {
+        match read_frame(&mut cursor) {
             Err(FrameError::TruncatedPayload {
                 bytes_read,
                 declared_length,
@@ -876,21 +835,21 @@ mod tests {
         }
     }
 
-    /// Header claiming > max_frame_size bytes returns
+    /// Header claiming more than the limit returns
     /// `OversizeFrame`.
     #[test]
     fn oversize_header_returns_oversize_frame() {
         let mut bytes = Vec::new();
-        // Max is 1 MiB; claim 2 MiB.
+        // Far past the limit.
         bytes.extend_from_slice(&(2u32 * 1024 * 1024).to_be_bytes());
         let mut cursor = Cursor::new(bytes);
-        match read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE) {
+        match read_frame(&mut cursor) {
             Err(FrameError::OversizeFrame {
                 declared_length,
                 max,
             }) => {
                 assert_eq!(declared_length, 2 * 1024 * 1024);
-                assert_eq!(max, DEFAULT_MAX_FRAME_SIZE);
+                assert_eq!(max, MAX_SIGNED_ACTION_BYTES);
             }
             other => panic!("expected OversizeFrame, got {other:?}"),
         }
@@ -905,7 +864,7 @@ mod tests {
         bytes.extend_from_slice(&u32::MAX.to_be_bytes());
         let mut cursor = Cursor::new(bytes);
         let start = std::time::Instant::now();
-        let result = read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE);
+        let result = read_frame(&mut cursor);
         let elapsed = start.elapsed();
         // Must error AND must be fast (allocation of 4 GiB would
         // take ms-to-seconds).
@@ -928,7 +887,7 @@ mod tests {
     fn zero_length_frame_rejected() {
         let bytes = 0u32.to_be_bytes().to_vec();
         let mut cursor = Cursor::new(bytes);
-        match read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE) {
+        match read_frame(&mut cursor) {
             Err(FrameError::ZeroLengthFrame) => {}
             other => panic!("expected ZeroLengthFrame, got {other:?}"),
         }
@@ -940,29 +899,29 @@ mod tests {
         let payload = vec![0xab];
         let bytes = encode_frame(&payload).unwrap();
         let mut cursor = Cursor::new(bytes);
-        let decoded = read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let decoded = read_frame(&mut cursor).unwrap();
         assert_eq!(decoded, payload);
     }
 
-    /// Payload at exactly `max_frame_size` is accepted.
+    /// Payload at exactly the limit is accepted.
     #[test]
     fn payload_at_exact_max_accepted() {
-        let max = 4096; // small for test speed
+        let max = MAX_SIGNED_ACTION_BYTES;
         let payload = vec![0x42u8; max];
         let bytes = encode_frame(&payload).unwrap();
         let mut cursor = Cursor::new(bytes);
-        let decoded = read_frame(&mut cursor, max).unwrap();
+        let decoded = read_frame(&mut cursor).unwrap();
         assert_eq!(decoded, payload);
     }
 
-    /// Payload at `max_frame_size + 1` is rejected.
+    /// Payload at one past the limit is rejected.
     #[test]
     fn payload_above_max_rejected() {
-        let max = 4096;
-        let payload = vec![0x42u8; max + 1];
-        let bytes = encode_frame(&payload).unwrap();
+        let max = MAX_SIGNED_ACTION_BYTES;
+        let mut bytes = u32::try_from(max + 1).unwrap().to_be_bytes().to_vec();
+        bytes.resize(HEADER_LEN + max + 1, 0x42);
         let mut cursor = Cursor::new(bytes);
-        match read_frame(&mut cursor, max) {
+        match read_frame(&mut cursor) {
             Err(FrameError::OversizeFrame {
                 declared_length,
                 max: m,
@@ -987,14 +946,14 @@ mod tests {
         bytes.extend_from_slice(&encode_frame(&p2).unwrap());
         bytes.extend_from_slice(&encode_frame(&p3).unwrap());
         let mut cursor = Cursor::new(bytes);
-        let d1 = read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE).unwrap();
-        let d2 = read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE).unwrap();
-        let d3 = read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let d1 = read_frame(&mut cursor).unwrap();
+        let d2 = read_frame(&mut cursor).unwrap();
+        let d3 = read_frame(&mut cursor).unwrap();
         assert_eq!(d1, p1);
         assert_eq!(d2, p2);
         assert_eq!(d3, p3);
         // Stream is now empty.
-        match read_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE) {
+        match read_frame(&mut cursor) {
             Err(FrameError::EofBeforeHeader) => {}
             other => panic!("expected EofBeforeHeader, got {other:?}"),
         }
@@ -1025,30 +984,30 @@ mod tests {
             data: &bytes,
             pos: 0,
         };
-        let decoded = read_frame(&mut reader, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let decoded = read_frame(&mut reader).unwrap();
         assert_eq!(decoded, payload);
     }
 
-    /// `write_frame` for a payload longer than u32::MAX returns
-    /// `PayloadTooLarge`.  We can't actually allocate u32::MAX
-    /// bytes in a test, but we can verify via `encode_frame` that
-    /// the cast guards against it.  (`encode_frame` shares the
-    /// same `u32::try_from` guard.)
+    /// No encoder writes a frame the host would refuse to read.
     #[test]
-    fn payload_too_large_for_u32_returns_error() {
-        // Synthesise a `Read`-failing case via a closure.  This
-        // test is informational: we can't allocate > u32::MAX
-        // bytes, so the test simply documents the contract.
-        let small = vec![0u8; 10];
-        let r = encode_frame(&small);
-        assert!(r.is_ok());
+    fn encoders_refuse_an_oversized_payload() {
+        let over = vec![0u8; MAX_SIGNED_ACTION_BYTES + 1];
+        for result in [
+            encode_frame(&over).map(drop),
+            encode_hinted_frame(1, &over).map(drop),
+            write_frame(&mut Vec::new(), &over),
+        ] {
+            assert!(matches!(
+                result,
+                Err(super::WriteFrameError::PayloadTooLarge(n)) if n == over.len()
+            ));
+        }
     }
 
     /// Constants match the documented contract.
     #[test]
     fn constants_stable() {
-        assert_eq!(DEFAULT_MAX_FRAME_SIZE, 1024 * 1024);
-        assert_eq!(HARD_MAX_FRAME_SIZE, 16 * 1024 * 1024);
+        assert_eq!(MAX_SIGNED_ACTION_BYTES, 2048);
         assert_eq!(HEADER_LEN, 4);
     }
 
@@ -1077,7 +1036,7 @@ mod tests {
             }
         }
         let mut reader = WouldBlockReader;
-        match read_frame(&mut reader, DEFAULT_MAX_FRAME_SIZE) {
+        match read_frame(&mut reader) {
             Err(FrameError::Io(e)) => {
                 assert_eq!(e.kind(), std::io::ErrorKind::WouldBlock);
             }
@@ -1097,20 +1056,6 @@ mod tests {
         assert_eq!(SIGNER_HINT_LEN, 8);
     }
 
-    /// FQ.9 — THE load-bearing collision invariant, asserted at runtime
-    /// to mirror the compile-time `const _` guard: the hard frame-size
-    /// ceiling is strictly below the magic, so a valid v1 length prefix
-    /// can never be mistaken for the preamble.
-    #[test]
-    fn hard_max_frame_size_below_magic() {
-        assert!(
-            (HARD_MAX_FRAME_SIZE as u64) < u64::from(KNH2_MAGIC),
-            "HARD_MAX_FRAME_SIZE {HARD_MAX_FRAME_SIZE} must be < KNH2_MAGIC {KNH2_MAGIC}"
-        );
-        // And the default frame size is well below it too.
-        assert!((DEFAULT_MAX_FRAME_SIZE as u64) < u64::from(KNH2_MAGIC));
-    }
-
     /// FQ.10a — `negotiate_connection` detects a v2 connection (the
     /// 4-byte preamble) and consumes it, leaving the reader positioned
     /// at the first hinted frame.
@@ -1125,7 +1070,7 @@ mod tests {
             Negotiation::Hinted
         );
         // The preamble was consumed; the hinted frame follows intact.
-        let (hint, payload) = read_hinted_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let (hint, payload) = read_hinted_frame(&mut cursor).unwrap();
         assert_eq!(hint, 7);
         assert_eq!(payload, b"body");
     }
@@ -1144,7 +1089,7 @@ mod tests {
             Negotiation::Hinted => panic!("v1 frame misclassified as hinted"),
         };
         assert_eq!(prefix, (payload.len() as u32).to_be_bytes());
-        let decoded = read_frame_with_prefix(&mut cursor, prefix, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let decoded = read_frame_with_prefix(&mut cursor, prefix).unwrap();
         assert_eq!(
             decoded, payload,
             "legacy first frame payload lost/corrupted"
@@ -1152,18 +1097,11 @@ mod tests {
     }
 
     /// FQ.9 collision argument in practice: NO valid v1 length (1 ..=
-    /// HARD_MAX_FRAME_SIZE) is ever classified as the v2 preamble.  We
+    /// MAX_SIGNED_ACTION_BYTES) is ever classified as the v2 preamble.  We
     /// sweep representative lengths including the exact ceiling.
     #[test]
     fn no_valid_v1_length_collides_with_magic() {
-        for len in [
-            1u32,
-            2,
-            255,
-            65_536,
-            DEFAULT_MAX_FRAME_SIZE as u32,
-            HARD_MAX_FRAME_SIZE as u32,
-        ] {
+        for len in [1u32, 2, 255, MAX_SIGNED_ACTION_BYTES as u32] {
             let head = len.to_be_bytes();
             assert_ne!(
                 head, KNH2_PREAMBLE,
@@ -1210,15 +1148,12 @@ mod tests {
             &0xDEAD_BEEF_0000_0001u64.to_be_bytes()
         );
         let mut cursor = Cursor::new(framed);
-        let (hint, payload) = read_hinted_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let (hint, payload) = read_hinted_frame(&mut cursor).unwrap();
         assert_eq!(hint, 0xDEAD_BEEF_0000_0001);
         assert_eq!(payload, body);
         // The payload is exactly what a plain `read_frame` would yield.
         let mut plain = Cursor::new(encode_frame(body).unwrap());
-        assert_eq!(
-            read_frame(&mut plain, DEFAULT_MAX_FRAME_SIZE).unwrap(),
-            payload
-        );
+        assert_eq!(read_frame(&mut plain).unwrap(), payload);
     }
 
     /// FQ.10b — EOF semantics on a hinted connection: a clean EOF before
@@ -1229,13 +1164,13 @@ mod tests {
     #[test]
     fn hinted_frame_eof_and_truncated_hint() {
         // (a) EOF before any hint byte → benign inter-frame close.
-        match read_hinted_frame(&mut Cursor::new(Vec::new()), DEFAULT_MAX_FRAME_SIZE) {
+        match read_hinted_frame(&mut Cursor::new(Vec::new())) {
             Err(FrameError::EofBeforeHeader) => {}
             other => panic!("expected EofBeforeHeader, got {other:?}"),
         }
         // (b) 5 of 8 hint bytes then EOF → TruncatedHint.
         let partial = vec![0u8; 5];
-        match read_hinted_frame(&mut Cursor::new(partial), DEFAULT_MAX_FRAME_SIZE) {
+        match read_hinted_frame(&mut Cursor::new(partial)) {
             Err(FrameError::TruncatedHint { bytes_read }) => assert_eq!(bytes_read, 5),
             other => panic!("expected TruncatedHint, got {other:?}"),
         }
@@ -1254,14 +1189,14 @@ mod tests {
         // Valid hint + zero-length body → ZeroLengthFrame.
         let mut bytes = 42u64.to_be_bytes().to_vec();
         bytes.extend_from_slice(&0u32.to_be_bytes());
-        match read_hinted_frame(&mut Cursor::new(bytes), DEFAULT_MAX_FRAME_SIZE) {
+        match read_hinted_frame(&mut Cursor::new(bytes)) {
             Err(FrameError::ZeroLengthFrame) => {}
             other => panic!("expected ZeroLengthFrame, got {other:?}"),
         }
         // Valid hint + oversize body → OversizeFrame (no 2 GiB alloc).
         let mut bytes = 42u64.to_be_bytes().to_vec();
         bytes.extend_from_slice(&(8u32 * 1024 * 1024).to_be_bytes());
-        match read_hinted_frame(&mut Cursor::new(bytes), 1024) {
+        match read_hinted_frame(&mut Cursor::new(bytes)) {
             Err(FrameError::OversizeFrame { .. }) => {}
             other => panic!("expected OversizeFrame, got {other:?}"),
         }
@@ -1275,14 +1210,14 @@ mod tests {
         let body = b"opaque";
         // v1: plain frame ⇒ LEGACY_SIGNER_HINT.
         let mut v1 = Cursor::new(encode_frame(body).unwrap());
-        let (h1, p1) = read_request(&mut v1, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let (h1, p1) = read_request(&mut v1).unwrap();
         assert_eq!(h1, LEGACY_SIGNER_HINT);
         assert_eq!(p1, body);
         // v2: preamble + hinted frame ⇒ the real hint.
         let mut v2bytes = KNH2_PREAMBLE.to_vec();
         v2bytes.extend_from_slice(&encode_hinted_frame(123, body).unwrap());
         let mut v2 = Cursor::new(v2bytes);
-        let (h2, p2) = read_request(&mut v2, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let (h2, p2) = read_request(&mut v2).unwrap();
         assert_eq!(h2, 123);
         assert_eq!(p2, body, "v1/v2 payloads must be byte-identical");
         assert_eq!(p1, p2);
@@ -1301,12 +1236,12 @@ mod tests {
             negotiate_connection(&mut cursor).unwrap(),
             Negotiation::Hinted
         );
-        let (h1, p1) = read_hinted_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE).unwrap();
-        let (h2, p2) = read_hinted_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let (h1, p1) = read_hinted_frame(&mut cursor).unwrap();
+        let (h2, p2) = read_hinted_frame(&mut cursor).unwrap();
         assert_eq!((h1, p1.as_slice()), (1, b"a".as_slice()));
         assert_eq!((h2, p2.as_slice()), (2, b"bb".as_slice()));
         // Stream now empty: a clean inter-frame close.
-        match read_hinted_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE) {
+        match read_hinted_frame(&mut cursor) {
             Err(FrameError::EofBeforeHeader) => {}
             other => panic!("expected EofBeforeHeader, got {other:?}"),
         }
@@ -1321,7 +1256,7 @@ mod tests {
     fn hinted_frame_committed_then_truncated_is_dedicated_variant() {
         // Full hint, then immediate close (0 length-header bytes).
         let bytes = 42u64.to_be_bytes().to_vec();
-        match read_hinted_frame(&mut Cursor::new(bytes), DEFAULT_MAX_FRAME_SIZE) {
+        match read_hinted_frame(&mut Cursor::new(bytes)) {
             Err(FrameError::TruncatedHintedFrame { header_bytes_read }) => {
                 assert_eq!(header_bytes_read, 0);
             }
@@ -1330,7 +1265,7 @@ mod tests {
         // Full hint + 2 of 4 length-header bytes, then close.
         let mut bytes = 42u64.to_be_bytes().to_vec();
         bytes.extend_from_slice(&[0x00, 0x00]);
-        match read_hinted_frame(&mut Cursor::new(bytes), DEFAULT_MAX_FRAME_SIZE) {
+        match read_hinted_frame(&mut Cursor::new(bytes)) {
             Err(FrameError::TruncatedHintedFrame { header_bytes_read }) => {
                 assert_eq!(header_bytes_read, 2);
             }
@@ -1347,7 +1282,7 @@ mod tests {
         let mut v1 = ConnReader::new();
         assert_eq!(v1.hinted(), None);
         let mut c1 = Cursor::new(encode_frame(b"body").unwrap());
-        let (h, p) = v1.read_next(&mut c1, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let (h, p) = v1.read_next(&mut c1).unwrap();
         assert_eq!(v1.hinted(), Some(false));
         assert_eq!(h, LEGACY_SIGNER_HINT);
         assert_eq!(p, b"body");
@@ -1356,7 +1291,7 @@ mod tests {
         let mut bytes = KNH2_PREAMBLE.to_vec();
         bytes.extend_from_slice(&encode_hinted_frame(99, b"body").unwrap());
         let mut c2 = Cursor::new(bytes);
-        let (h, p) = v2.read_next(&mut c2, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let (h, p) = v2.read_next(&mut c2).unwrap();
         assert_eq!(v2.hinted(), Some(true));
         assert_eq!(h, 99);
         assert_eq!(p, b"body");
@@ -1377,15 +1312,13 @@ mod tests {
         let mut cursor = Cursor::new(bytes);
         let mut reader = ConnReader::new();
         for (expect_hint, expect_body) in [(1u64, b"aa".as_slice()), (2, b"bbb"), (3, b"c")] {
-            let (h, p) = reader
-                .read_next(&mut cursor, DEFAULT_MAX_FRAME_SIZE)
-                .unwrap();
+            let (h, p) = reader.read_next(&mut cursor).unwrap();
             assert_eq!(h, expect_hint);
             assert_eq!(p, expect_body);
             assert_eq!(reader.hinted(), Some(true), "must stay v2 across frames");
         }
         // Clean inter-frame close after the last frame.
-        match reader.read_next(&mut cursor, DEFAULT_MAX_FRAME_SIZE) {
+        match reader.read_next(&mut cursor) {
             Err(FrameError::EofBeforeHeader) => {}
             other => panic!("expected EofBeforeHeader, got {other:?}"),
         }
@@ -1395,13 +1328,9 @@ mod tests {
         bytes.extend_from_slice(&encode_frame(b"second").unwrap());
         let mut cursor = Cursor::new(bytes);
         let mut reader = ConnReader::new();
-        let (h1, p1) = reader
-            .read_next(&mut cursor, DEFAULT_MAX_FRAME_SIZE)
-            .unwrap();
+        let (h1, p1) = reader.read_next(&mut cursor).unwrap();
         assert_eq!(reader.hinted(), Some(false));
-        let (h2, p2) = reader
-            .read_next(&mut cursor, DEFAULT_MAX_FRAME_SIZE)
-            .unwrap();
+        let (h2, p2) = reader.read_next(&mut cursor).unwrap();
         assert_eq!(
             (h1, p1.as_slice()),
             (LEGACY_SIGNER_HINT, b"first".as_slice())
@@ -1428,7 +1357,7 @@ mod tests {
         ] {
             let framed = encode_hinted_frame(hint, b"x").unwrap();
             let mut cursor = Cursor::new(framed);
-            let (got, payload) = read_hinted_frame(&mut cursor, DEFAULT_MAX_FRAME_SIZE).unwrap();
+            let (got, payload) = read_hinted_frame(&mut cursor).unwrap();
             assert_eq!(got, hint);
             assert_eq!(payload, b"x");
         }
@@ -1500,7 +1429,7 @@ mod tests {
         let bytes = encode_frame(b"payload").unwrap();
         let past = Instant::now();
         let mut cursor = Cursor::new(bytes);
-        match read_frame_with_deadline(&mut cursor, DEFAULT_MAX_FRAME_SIZE, past) {
+        match read_frame_with_deadline(&mut cursor, past) {
             Err(FrameError::DeadlineExceeded) => {}
             other => panic!("expected DeadlineExceeded, got {other:?}"),
         }
@@ -1521,7 +1450,7 @@ mod tests {
         // 34 bytes × 2 ms ≈ 68 ms to deliver; the deadline fires long
         // before the frame completes.
         let deadline = Instant::now() + Duration::from_millis(10);
-        match read_frame_with_deadline(&mut reader, DEFAULT_MAX_FRAME_SIZE, deadline) {
+        match read_frame_with_deadline(&mut reader, deadline) {
             Err(FrameError::DeadlineExceeded) => {}
             other => panic!("expected DeadlineExceeded, got {other:?}"),
         }
@@ -1539,7 +1468,7 @@ mod tests {
             delay: Duration::ZERO,
         };
         let deadline = Instant::now() + Duration::from_mins(1);
-        let decoded = read_frame_with_deadline(&mut reader, DEFAULT_MAX_FRAME_SIZE, deadline)
+        let decoded = read_frame_with_deadline(&mut reader, deadline)
             .expect("timely fragmented read must succeed under a generous deadline");
         assert_eq!(decoded, payload);
     }
@@ -1556,7 +1485,7 @@ mod tests {
             pos: 0,
             delay: Duration::from_millis(2),
         };
-        let decoded = read_frame(&mut reader, DEFAULT_MAX_FRAME_SIZE).unwrap();
+        let decoded = read_frame(&mut reader).unwrap();
         assert_eq!(decoded, payload);
     }
 
@@ -1575,7 +1504,7 @@ mod tests {
         // 4 + 8 + 4 + 5 = 21 bytes × 2 ms ≈ 42 ms; the deadline fires
         // during the preamble / hint reads.
         let deadline = Instant::now() + Duration::from_millis(5);
-        match read_request_with_deadline(&mut reader, DEFAULT_MAX_FRAME_SIZE, deadline) {
+        match read_request_with_deadline(&mut reader, deadline) {
             Err(FrameError::DeadlineExceeded) => {}
             other => panic!("expected DeadlineExceeded, got {other:?}"),
         }
@@ -1590,16 +1519,12 @@ mod tests {
         let mut cursor = Cursor::new(bytes);
         let mut reader = ConnReader::new();
         let (h, p) = reader
-            .read_next_with_deadline(
-                &mut cursor,
-                DEFAULT_MAX_FRAME_SIZE,
-                Instant::now() + Duration::from_mins(1),
-            )
+            .read_next_with_deadline(&mut cursor, Instant::now() + Duration::from_mins(1))
             .unwrap();
         assert_eq!(h, LEGACY_SIGNER_HINT);
         assert_eq!(p, b"first");
         let past = Instant::now();
-        match reader.read_next_with_deadline(&mut cursor, DEFAULT_MAX_FRAME_SIZE, past) {
+        match reader.read_next_with_deadline(&mut cursor, past) {
             Err(FrameError::DeadlineExceeded) => {}
             other => panic!("expected DeadlineExceeded on the second frame, got {other:?}"),
         }

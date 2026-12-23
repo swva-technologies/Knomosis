@@ -49,19 +49,11 @@ the same discipline that governs every other inductive in the
 codebase.  Mechanical enforcement: the LP.2 codec's tag-dispatch
 table fails the build if a future ctor is inserted out-of-order.
 
-**DoS bounds (single source of truth).**  This module exports four
-`Nat` constants capping the size of any single declared policy:
-
-  * `MAX_CLAUSES_PER_POLICY = 64`
-  * `MAX_TAGS_PER_DENY = 64`
-  * `MAX_RECIPIENTS_PER_REQUIRE = 64`
-  * `MAX_POLICY_ENCODE_BYTES = 38_601` (proven, see
-    `Encoding.LocalPolicy.encode_size_bound`)
-
-These bounds are enforced at the LP.2 `LocalPolicy.fieldsBounded`
-level (the canonical decoder rejects oversize inputs as
-`DecodeError.invalidLength`); they are *not* new admissibility
-conjuncts.
+**Size limit.**  `MAX_POLICY_ENCODE_BYTES` caps the encoding of one
+declared policy.  `LocalPolicy.fieldsBounded` enforces it, so the
+decoder refuses a larger policy as `DecodeError.invalidLength` and
+declaring one is a no-op.  It bounds every list inside the policy too,
+so none has a limit of its own.
 
 This module is **not** part of the trusted computing base.  Bugs
 here can produce wrong policy decisions but cannot violate any
@@ -77,44 +69,13 @@ namespace LegalKernel
 namespace Authority
 namespace LocalPolicy
 
-/-! ## §3.0 Bound constants (single source of truth) -/
+/-! ## The size limit -/
 
-/-- Maximum number of clauses in a single `LocalPolicy`.  Mirrors
-    the Solidity-side `MAX_VERDICT_SIGNERS = 64` discipline:
-    every Knomosis list-shaped first-order data type has an explicit
-    length cap, enforced by the canonical decoder. -/
-def MAX_CLAUSES_PER_POLICY : Nat := 64
-
-/-- Maximum number of tags in a `denyTags` clause's `tags` list. -/
-def MAX_TAGS_PER_DENY : Nat := 64
-
-/-- Maximum number of recipients in a `requireRecipientIn`
-    clause's `allowed` list. -/
-def MAX_RECIPIENTS_PER_REQUIRE : Nat := 64
-
-/-- Maximum number of delegates in an `allowTopUpFrom` clause's
-    `delegates` list (Workstream GP / GP.3.4).  Caps the per-clause
-    state growth a recipient can authorise; enforced by the LP.2
-    canonical decoder exactly as `MAX_RECIPIENTS_PER_REQUIRE` is. -/
-def MAX_DELEGATES_PER_ALLOW : Nat := 64
-
-/-- Upper bound on the encoded-byte size of a single declared
-    policy, PROVEN by `Encoding.LocalPolicy.encode_size_bound`
-    rather than asserted.
-
-    `9` for the clause-list CBE head plus
-    `MAX_CLAUSES_PER_POLICY (64) * MAX_CLAUSE_ENCODE_BYTES (603)`,
-    where a clause is at most a 9-byte variant tag, a 9-byte
-    resource id, a 9-byte list head, and 64 nine-byte elements.
-
-    This was `16_384`, which is arithmetically FALSE at the
-    project's own per-clause sizes: `Encoding/LocalPolicy.lean`'s
-    own comment computed a ~38 KB worst case and described the
-    smaller value as holding "for any *practical* policy".  A DoS
-    bound that a conforming policy can exceed is not a bound.  The
-    constant is now the value the lemma proves, so it cannot drift
-    from the encoder again. -/
-def MAX_POLICY_ENCODE_BYTES : Nat := 9 + 64 * 603
+/-- The most bytes a declared policy may encode to.  A dispute opens the
+    signer's stored policy on L1 for every later action of that signer,
+    so its size is part of what one transaction must fit.  An allowlist
+    of 64 recipients takes 612 bytes. -/
+def MAX_POLICY_ENCODE_BYTES : Nat := 1024
 
 end LocalPolicy
 

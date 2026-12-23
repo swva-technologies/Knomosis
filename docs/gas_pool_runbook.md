@@ -518,10 +518,10 @@ round trip (see §9.3).
 | Auto-trigger close (first branch, ETH, in shutdown) | 53 745 | 64 | ~$4.8 |
 | Auto-trigger close (last branch, rETH, in shutdown) | 69 001 | 64 | ~$6.2 |
 | Auto-trigger probe (no shutdown — reverts) | 47 205 | 64 | ~$4.2 |
-| `executeStepToRootMulti` (terminal step, 4 distinct cells + policy) | 138 791 | 9 800 | ~$12.5 |
-| `executeStepToRootMulti` (terminal step, one cell deduped to four) | 124 895 | 9 064 | ~$11.2 |
+| `executeStepToRootMulti` (terminal step, 4 distinct cells + policy) | 138 813 | 9 800 | ~$12.5 |
+| `executeStepToRootMulti` (terminal step, one cell deduped to four) | 124 917 | 9 064 | ~$11.2 |
 | `submitStateRoot` (one batched record; amortise over the batch size) | 241 085 | 1 368 | ~$21.7 |
-| `terminateOnSingleStep` (action inclusion proof + adjudicated step) | 314 804 | 14 964 | ~$28.3 |
+| `terminateOnSingleStep` (action inclusion proof + adjudicated step) | 314 826 | 14 964 | ~$28.3 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 9.3 Cost-structure observations
@@ -923,8 +923,7 @@ vulnerability, but a real prerequisite.
     fails closed.
   * **Honour system (v1).** `amount` is the operator's *estimate* of L1
     gas spent — not a proven receipt.  Size the cap so the worst-case
-    over-claim per epoch is an acceptable loss; the dispute pipeline can
-    challenge sustained over-claims.  Set the claimed `amount` from your
+    over-claim per epoch is an acceptable loss.  Set the claimed `amount` from your
     L1 submitter's actual gas accounting between claims.  For a
     *cryptographically bounded* ETH-leg claim, use the v2 receipt-backed
     path (§11.3) instead — it caps the amount at the real L1 wei cost.

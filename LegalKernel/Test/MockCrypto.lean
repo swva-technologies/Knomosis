@@ -17,7 +17,7 @@ to a real signature scheme via `@[extern]` only at runtime), so
 without this module the entire admissibility happy-path can be
 exercised only at the term level, never at the value level.
 
-`mockVerify` accepts any 64-byte signature whose first byte is
+`mockVerify` accepts any 65-byte signature whose first byte is
 `0xFF`; `mockSign` produces such a signature.  The test verifier
 is structurally distinct from any real signature scheme (no real
 Ed25519 / ECDSA / ML-DSA signature begins with `0xFF` for an
@@ -54,11 +54,11 @@ open LegalKernel.Authority
 
 /-! ## mockVerify
 
-Accepts any 64-byte signature whose first byte is `0xFF`.
+Accepts any 65-byte signature whose first byte is `0xFF`.
 Deterministic, easy to construct in tests, structurally distinct
 from any real Ed25519 signature shape. -/
 
-/-- Test-only verifier.  Returns `true` iff `sig` is a 64-byte
+/-- Test-only verifier.  Returns `true` iff `sig` is a 65-byte
     array whose first byte is `0xFF`.  Ignores `pk` and `msg` —
     the test goal is to exercise admissibility happy paths, not to
     audit the signature scheme.
@@ -67,13 +67,13 @@ from any real Ed25519 signature shape. -/
     `AdmissibleWith mockVerify P d es st` witnesses, which the
     production `Verify` makes impossible (it returns `false`). -/
 def mockVerify (_pk : PublicKey) (_msg : ByteArray) (sig : Signature) : Bool :=
-  decide (sig.size = 64 ∧ sig.toList.head? = some 0xFF)
+  decide (sig.size = wireSignatureSize ∧ sig.toList.head? = some 0xFF)
 
-/-- A canonical mock signature: 64 bytes, first byte `0xFF`,
+/-- A canonical mock signature: 65 bytes, first byte `0xFF`,
     remaining bytes `0x00`.  Always passes `mockVerify`. -/
 def mockSign (_pk : PublicKey) (_msg : ByteArray) : Signature :=
   ByteArray.mk
-    ((List.replicate 64 (0 : UInt8)).set 0 0xFF).toArray
+    ((List.replicate wireSignatureSize (0 : UInt8)).set 0 0xFF).toArray
 
 /-- A canonical mock public key for actor `id`, shaped like the
     compressed keys admission requires: the `0x02` parity prefix, the

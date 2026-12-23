@@ -24,7 +24,7 @@ import LegalKernel.FaultProof.ActionsRoot
 namespace LegalKernel
 namespace FaultProof
 
-open LegalKernel.Bridge LegalKernel.Disputes LegalKernel.Authority LegalKernel.Encoding
+open LegalKernel.Bridge LegalKernel.Authority LegalKernel.Encoding
 open StepVMCoherence
 
 variable {H : ByteArray → ByteArray}
@@ -71,25 +71,10 @@ private theorem peel_amount {m n : Nat} {x y : ByteArray} (hm : m < 256 ^ 32) (h
   obtain ⟨e, h⟩ := byteArray_append_inj_left _ _ _ _ h (by simp only [uint256BE_size])
   exact ⟨uint256BE_inj hm hn e, h⟩
 
-/-- A self-delimiting encoding in front comes off. -/
-private theorem peel_encoded {T : Type} [Encodable T] {a b : T} {x y : Stream}
-    (ha : ∀ r, Encodable.decode (T := T) (Encodable.encode a ++ r) = .ok (a, r))
-    (hb : ∀ r, Encodable.decode (T := T) (Encodable.encode b ++ r) = .ok (b, r))
-    (h : Encodable.encode a ++ x = Encodable.encode b ++ y) : a = b ∧ x = y := by
-  have := ha x
-  rw [h, hb y] at this
-  injection this with this
-  exact ⟨(Prod.mk.inj this).1.symm, (Prod.mk.inj this).2.symm⟩
-
 /-- A byte array holds its stream. -/
 private theorem stream_of_bytes {x y : Stream}
     (h : ByteArray.mk x.toArray = ByteArray.mk y.toArray) : x = y := by
   simpa using h
-
-/-- Packing distributes over append. -/
-private theorem bytes_append (x y : Stream) :
-    ByteArray.mk x.toArray ++ ByteArray.mk y.toArray = ByteArray.mk (x ++ y).toArray := by
-  apply ByteArray.ext; simp
 
 attribute [local irreducible] uint64BE uint256BE in
 /-- **The bytes the L1 executes name one action.**  Two representable
@@ -102,8 +87,7 @@ theorem actionFieldsForL1_injective (a₁ a₂ : Action) (h₁ : Action.fieldsBo
     (h : actionFieldsForL1 a₁ = actionFieldsForL1 a₂) : a₁ = a₂ := by
   cases a₁ <;> cases a₂ <;> try exact absurd h_kind (by simp only [actionKindByte]; decide)
   all_goals clear h_kind
-  all_goals simp only [actionFieldsForL1, ByteArray.append_assoc, bytes_append, 
-    List.append_assoc] at h
+  all_goals simp only [actionFieldsForL1, ByteArray.append_assoc] at h
   all_goals simp only [Action.fieldsBounded] at h₁ h₂
   all_goals try simp only [ByteArray.append_assoc] at h
   all_goals repeat first
@@ -117,23 +101,7 @@ theorem actionFieldsForL1_injective (a₁ a₂ : Action) (h₁ : Action.fieldsBo
     | cases last_nat (by simp only [h₁]) (by simp only [h₂]) h; rfl
     | cases uint256BE_inj (by simp only [h₁]) (by simp only [h₂]) h; rfl
     | cases Encoding.Bridge.EthAddress.toBytes_injective _ _ h; rfl
-    | cases dispute_encode_injective _ _ h₁ h₂ (stream_of_bytes h); rfl
-    | cases nat_encode_injective _ _ h₁ h₂ (stream_of_bytes h); rfl
-    | cases verdict_encode_injective _ _ h₁.1 h₂.1 h₁.2 h₂.2 (stream_of_bytes h); rfl
     | cases localPolicy_encode_injective _ _ h₁ h₂ (stream_of_bytes h); rfl
-    | skip
-  case faultProofChallenge.faultProofChallenge =>
-    replace h := stream_of_bytes h
-    obtain ⟨e₁, h⟩ := peel_encoded (byteArray_roundtrip _ · h₁.1) (byteArray_roundtrip _ · h₂.1) h
-    obtain ⟨e₂, h⟩ := peel_encoded (nat_roundtrip _ · h₁.2.1) (nat_roundtrip _ · h₂.2.1) h
-    obtain ⟨e₃, h⟩ := peel_encoded (nat_roundtrip _ · h₁.2.2.1) (nat_roundtrip _ · h₂.2.2.1) h
-    rw [e₁, e₂, e₃, byteArray_encode_injective _ _ h₁.2.2.2 h₂.2.2.2 h]
-  case faultProofResolution.faultProofResolution =>
-    replace h := stream_of_bytes h
-    obtain ⟨e₁, h⟩ := peel_encoded (byteArray_roundtrip _ · h₁.1) (byteArray_roundtrip _ · h₂.1) h
-    obtain ⟨e₂, h⟩ := peel_encoded (nat_roundtrip _ · h₁.2.1) (nat_roundtrip _ · h₂.2.1) h
-    obtain ⟨h_w, h⟩ := peel_encoded (nat_roundtrip _ · h₁.2.2.1) (nat_roundtrip _ · h₂.2.2.1) h
-    rw [e₁, e₂, UInt64.toNat_inj.mp h_w, nat_encode_injective _ _ h₁.2.2.2 h₂.2.2.2 h]
 
 /-! ## One leaf, one action -/
 

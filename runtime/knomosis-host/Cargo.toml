@@ -52,6 +52,8 @@ path = "src/main.rs"
 
 [dependencies]
 knomosis-cli-common = { workspace = true }
+# `knomosis-kernel-process` runs `knomosis serve`, the Lean kernel.
+knomosis-kernel-process = { path = "../knomosis-kernel-process" }
 # `knomosis-amount` supplies the 256-bit `Amount` this crate's
 # wire-decoded value fields carry.  See that crate's docs for why
 # the width is exactly 256 bits.
@@ -66,12 +68,6 @@ tracing = { workspace = true }
 # `tracing-subscriber` initialises the logging pipeline (via
 # `knomosis-cli-common::logging::init`).
 tracing-subscriber = { workspace = true }
-# `tempfile` is used by the production `CommandKernel` to create
-# per-request input files with random names + `O_CREAT | O_EXCL`,
-# defending against pre-existing-symlink TOCTOU attacks on the
-# work directory.  Promoted from dev-dep so the production binary
-# gets the same defence.
-tempfile = { workspace = true }
 # `rustls` provides the TLS termination layer.  Workspace-pinned;
 # `default-features = false` disables `logging` (we use
 # `tracing`).  `ring` is the audited cryptographic backend;
@@ -89,10 +85,6 @@ rustls = { workspace = true }
 rustls-pki-types = { workspace = true }
 
 [dev-dependencies]
-# `tempfile` is also a runtime dep (CommandKernel uses
-# `tempfile::Builder::tempfile_in`).  Listed here for clarity that
-# tests rely on it too (Unix-socket scratch dirs, fixture build-up).
-# Pin lives at the workspace level.
 tempfile = { workspace = true }
 # `proptest` powers the property tests over the wire-frame parser
 # and verdict encoding.
@@ -122,7 +114,7 @@ doc_markdown = "allow"
 too_many_lines = "allow"
 # `cast_possible_truncation` fires on `u64 -> u32` casts at the
 # wire-format boundary.  Each cast is bounds-checked via the
-# `MAX_FRAME_SIZE` precondition.
+# `MAX_SIGNED_ACTION_BYTES` precondition.
 cast_possible_truncation = "allow"
 # `cast_possible_wrap` fires on `usize -> isize` casts; we don't
 # perform these directly.

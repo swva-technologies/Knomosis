@@ -36,7 +36,6 @@ namespace LegalKernel
 namespace FaultProof
 
 open LegalKernel.Authority
-open LegalKernel.Disputes
 
 /-- #271.1 — `applyTransition` rejects `respondAgree` without a
     pending midpoint.  Returns `.error` for any in-progress game

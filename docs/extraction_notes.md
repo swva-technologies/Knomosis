@@ -237,14 +237,9 @@ name the precise swap-points and consuming theorems.
   * **Statement.**  The deployed Solidity bytecode in
     `solidity/src/contracts/` and `solidity/src/lib/`
     faithfully implements the audited Solidity source.
-  * **Lean swap-point.**  None directly; this is a deployment-
-    side trust assumption.  However, the
-    `l1FaultProofVerifier` opaque
-    (`LegalKernel/FaultProof/Witness.lean`) carries an
-    `L1AttestationSemantics` predicate that encodes "the L1
-    fault-proof game's settlement reflects the operational
-    semantics of `KnomosisFaultProofGame.sol`".  Cross-stack
-    ratification (per §15D.9) is the operational defence.
+  * **Lean swap-point.**  None: this is a deployment-side trust
+    assumption.  The generated cross-stack corpora are the
+    operational defence.
   * **Production runtime adaptor.**  Not applicable
     (Solidity-side).
   * **L1 mirror.**  Self.
@@ -443,8 +438,8 @@ lane (`ci-rust.yml`):
     `knomosis-host` (RH-C): a TCP / TLS-on-TCP / Unix-socket
     listener that accepts length-prefixed CBE-encoded
     `SignedAction` frames and forwards them to a `Kernel`
-    implementation (`CommandKernel` spawning the `knomosis`
-    binary; `MockKernel` for tests).  The on-wire contract is
+    implementation (`PersistentKernel` over one `knomosis serve`
+    process; `MockKernel` for tests).  The on-wire contract is
     `docs/abi.md` §10.  QUIC, named in the original WU sketch,
     was not pursued.
   * **Rust event subscription protocol (WU 5.7)** — shipped as
@@ -453,56 +448,23 @@ lane (`ci-rust.yml`):
   * **SQLite indexer (WU 5.8)** — shipped as `knomosis-indexer`
     (RH-E.1) over the `knomosis-storage` abstraction (RH-E.0).
   * **Benchmark suite (WU 5.11)** — shipped as `knomosis-bench`
-    (RH-F).  The one target still open from the original list:
-    the §RH-F goal of ≥ 10 000 tx/sec is not yet met — observed
-    ~7 000-7 500 ops/sec at the default workload, bottlenecked
-    by the host's RPC pipeline rather than the kernel (see the
-    plan's §RH-F gap analysis).
+    (RH-F).  The §RH-F goal of ≥ 10 000 tx/sec is not met: the
+    kernel executes 1,500 to 2,200 actions per second, and data
+    availability allows fewer (`docs/throughput.md`).
 
 These remain *interop* deliverables: the in-Lean kernel + runtime
 is fully functional and end-to-end-tested without them.
 
-## 9. Phase-6 dispute pipeline notes
+## 9. Replaying a log without checking it
 
-Phase 6 adds the §8.4 four-stage dispute pipeline.  Like the Phase-3
-authority layer, the dispute pipeline lives outside the kernel TCB
-but within the runtime's compilation unit.  Notes:
-
-  * **No new `opaque` declarations.**  The Phase-6 modules
-    (`Disputes/{Types, Filing, Evidence, Verdict}` +
-    `Encoding/Disputes`) introduce no new opaque-as-axiom
-    declarations.  The `verdictSigningInput` placeholder follows
-    the Phase-3 pattern: a `def` returning `ByteArray.empty` rather
-    than an `opaque`.  Any deployment that wires a real signature
-    chain on verdicts must replace it with a CBE-based domain-
-    separated encoder.
-  * **`stepReplay` admissibility-blindness.**  The dispute
-    pipeline's prefix-replay function
-    (`FaultProof/ProductionApply.lean`, `stepReplay`) bypasses the chain / admissibility / post-
-    hash checks of `Runtime/Replay.lean`'s `replay`.  This is
-    intentional: the dispute pipeline must analyse logs whose
-    runtime-time admissibility cannot be re-established (e.g.
-    because the runtime was buggy and applied an inadmissible
-    action — exactly the case the dispute is diagnosing).  The
-    `step_impl` semantics ("no-op if precondition fails") mean
-    `stepReplay` cannot produce an inconsistent state: it
-    simply records what would have happened if the kernel had
-    been the only authority.
-  * **Decidable `Admissible`.**  Phase 5's `Decidable Admissible`
-    instance (in `Runtime/Replay.lean`) is consumed by Phase-6
-    `proposeVerdict` to evaluate verdicts.  No new decidability
-    obligations are introduced.
-  * **Stage 4 rollback recording.**  An upheld verdict produces an
-    `Action.rollback targetIdx` SignedAction that the runtime
-    appends to the log AFTER `applyVerdict` returns the rolled-
-    back state.  The kernel-level effect of `Action.rollback` is
-    identity (it compiles to `Laws.freezeResource 0`); the
-    state replacement is performed by the runtime layer
-    *outside* `apply_admissible`.  This separation lets replay
-    correctly reproduce the rollback: the runtime's main loop
-    replaces the state at the rollback point, and replay tools
-    detect the rollback by walking the log forward and applying
-    the same replacement when an `Action.rollback` is seen.
+`FaultProof.stepReplay` (`FaultProof/ProductionApply.lean`) applies
+`stepFunction` to each entry and skips the chain, admissibility and
+post-hash checks of `Runtime/Replay.lean`'s `replay`.  This is
+intentional: the fault proof judges logs whose admissibility is the
+question.  The step is a no-op where the runtime would have refused, so
+the result is always a well-defined state, and on a log the runtime
+wrote it is the runtime's own state
+(`Runtime.stepReplay_runtimeFoldLogged`).
 
 ## 10. Ethereum Workstream notes
 

@@ -35,7 +35,7 @@ def tests : List TestCase :=
   [ { name := "stepping the tree gives the post-state's tree, for every action kind"
     , body := do
         let cases := genCases 5150 600
-        assert (liveKinds.all fun k => cases.any (·.st.action.tag == k))
+        assert (liveActionTags.all fun k => cases.any (·.st.action.tag == k))
           "the corpus reaches every live action kind"
         for c in cases do
           let post := stepFunction c.es c.st c.idx

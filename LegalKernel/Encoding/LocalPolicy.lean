@@ -29,7 +29,7 @@ append at the end (so existing serialised policies remain decodable).
 
 `LocalPolicyClause.fieldsBounded` and `LocalPolicy.fieldsBounded`
 predicates capture the canonical-encoding bound (`< 2^64`) on every
-numeric field, plus the §3.0 list-length caps.  Round-trip and
+numeric field and list length, plus the size limit on a policy.  Round-trip and
 injectivity hold for values that satisfy the predicate.
 
 This module is **not** part of the trusted computing base.  Bugs
@@ -50,40 +50,28 @@ open LegalKernel.Authority
 
 /-! ## §3.0 / §3.5 LocalPolicyClause field-bounds discipline
 
-Each clause declares a `fieldsBounded` predicate enforcing the
-per-list caps from §3.0 plus the canonical-encoding bound of the head
-each field rides: `< 2^64` for a tag, `< 2^256` for a wei amount. -/
+Each clause declares a `fieldsBounded` predicate: the
+canonical-encoding bound of the head each field rides, `< 2^64` for a
+tag or a list length and `< 2^256` for a wei amount. -/
 
 /-- The canonical-encoding bound on every numeric / list field of a
-    `LocalPolicyClause`, plus the §3.0 per-list caps. -/
+    `LocalPolicyClause`. -/
 def LocalPolicyClause.fieldsBounded : LocalPolicyClause → Prop
   | .denyTags tags             =>
-      tags.length ≤ LocalPolicy.MAX_TAGS_PER_DENY ∧
+      tags.length < 256 ^ 8 ∧
       tags.all (fun n => decide (n < 256 ^ 8)) = true
   | .requireRecipientIn _ allow =>
-      allow.length ≤ LocalPolicy.MAX_RECIPIENTS_PER_REQUIRE
+      allow.length < 256 ^ 8
   | .capAmount _ max           =>
       max < 256 ^ 32
   | .allowTopUpFrom delegates  =>
-      delegates.length ≤ LocalPolicy.MAX_DELEGATES_PER_ALLOW
+      delegates.length < 256 ^ 8
 
 /-- Decidability of `LocalPolicyClause.fieldsBounded`.  Each branch
     reduces to a finite conjunction of decidable comparisons. -/
 instance LocalPolicyClause.decFieldsBounded (c : LocalPolicyClause) :
     Decidable (LocalPolicyClause.fieldsBounded c) := by
   cases c <;> unfold LocalPolicyClause.fieldsBounded <;> infer_instance
-
-/-- The canonical-encoding bound on a `LocalPolicy`: clause-count
-    cap plus per-clause boundedness. -/
-def LocalPolicy.fieldsBounded (p : LocalPolicy) : Prop :=
-  p.clauses.length ≤ LocalPolicy.MAX_CLAUSES_PER_POLICY ∧
-  p.clauses.all (fun c => decide (LocalPolicyClause.fieldsBounded c)) = true
-
-/-- Decidability of `LocalPolicy.fieldsBounded`. -/
-instance LocalPolicy.decFieldsBounded (p : LocalPolicy) :
-    Decidable (LocalPolicy.fieldsBounded p) := by
-  unfold LocalPolicy.fieldsBounded
-  exact inferInstance
 
 /-! ## §3.6 LocalPolicyClause encoding
 
@@ -116,42 +104,25 @@ def LocalPolicyClause.encode : LocalPolicyClause → Stream
 
 /-- Decode a `LocalPolicyClause` from the front of `s`.
 
-    LP.2 audit-1: per-clause DoS bound checks at the decoder.  Per
-    §3.0 of the actor-scoped policies plan, the canonical decoder
-    rejects oversize inputs as `DecodeError.invalidLength`.  This
-    closes the defense-in-depth gap where a malicious encoder
-    could craft an oversize payload (e.g. `denyTags` with 1000
-    tags) and the decoder would happily accept it.  The inner
-    Nat fields are already bounded `< 2^64` by `cborHeadDecode`'s
-    8-byte LE length; only the *list-length* caps need explicit
-    enforcement here. -/
+    List lengths and `Nat` fields need no check of their own: they are
+    `< 2^64` by `cborHeadDecode`'s 8-byte length.  `LocalPolicy.decode`
+    limits the size of the whole policy. -/
 def LocalPolicyClause.decode (s : Stream) :
     Except DecodeError (LocalPolicyClause × Stream) :=
   match Encodable.decode (T := Nat) s with
   | .ok (0, s₁) =>
-    -- denyTags (tags : List Nat).  Enforce MAX_TAGS_PER_DENY at decode.
+    -- denyTags (tags : List Nat).
     match Encodable.decode (T := List Nat) s₁ with
-    | .ok (tags, s₂) =>
-      if tags.length ≤ LocalPolicy.MAX_TAGS_PER_DENY then
-        .ok (.denyTags tags, s₂)
-      else
-        .error (.invalidLength
-          s!"denyTags: {tags.length} tags exceeds MAX_TAGS_PER_DENY={LocalPolicy.MAX_TAGS_PER_DENY}")
+    | .ok (tags, s₂) => .ok (.denyTags tags, s₂)
     | .error e => .error e
   | .ok (1, s₁) =>
-    -- requireRecipientIn (resource, allowed).  Enforce
-    -- MAX_RECIPIENTS_PER_REQUIRE at decode.
+    -- requireRecipientIn (resource, allowed).
     match Encodable.decode (T := Nat) s₁ with
     | .ok (rN, s₂) =>
       if h : rN < 18446744073709551616 then
         let _ := h
         match Encodable.decode (T := List ActorId) s₂ with
-        | .ok (allow, s₃) =>
-          if allow.length ≤ LocalPolicy.MAX_RECIPIENTS_PER_REQUIRE then
-            .ok (.requireRecipientIn rN.toUInt64 allow, s₃)
-          else
-            .error (.invalidLength
-              s!"requireRecipientIn: {allow.length} recipients exceeds MAX_RECIPIENTS_PER_REQUIRE={LocalPolicy.MAX_RECIPIENTS_PER_REQUIRE}")
+        | .ok (allow, s₃) => .ok (.requireRecipientIn rN.toUInt64 allow, s₃)
         | .error e => .error e
       else
         .error (.invalidLength s!"requireRecipientIn resource {rN} exceeds 2^64")
@@ -171,16 +142,9 @@ def LocalPolicyClause.decode (s : Stream) :
         .error (.invalidLength s!"capAmount resource {rN} exceeds 2^64")
     | .error e => .error e
   | .ok (3, s₁) =>
-    -- GP.3.4: allowTopUpFrom (delegates : List ActorId).  Enforce
-    -- MAX_DELEGATES_PER_ALLOW at decode (same DoS discipline as
-    -- requireRecipientIn's recipient-list cap).
+    -- GP.3.4: allowTopUpFrom (delegates : List ActorId).
     match Encodable.decode (T := List ActorId) s₁ with
-    | .ok (delegates, s₂) =>
-      if delegates.length ≤ LocalPolicy.MAX_DELEGATES_PER_ALLOW then
-        .ok (.allowTopUpFrom delegates, s₂)
-      else
-        .error (.invalidLength
-          s!"allowTopUpFrom: {delegates.length} delegates exceeds MAX_DELEGATES_PER_ALLOW={LocalPolicy.MAX_DELEGATES_PER_ALLOW}")
+    | .ok (delegates, s₂) => .ok (.allowTopUpFrom delegates, s₂)
     | .error e => .error e
   | .ok (other, _) => .error (.invalidConstructorIndex other)
   | .error e => .error e
@@ -211,9 +175,7 @@ private theorem actorId_elem_roundtrip : ElemRoundtrip ActorId :=
 /-! ## Clause round-trip -/
 
 /-- Round-trip with suffix for `LocalPolicyClause`, conditional on
-    `fieldsBounded`.  LP.2 audit-1: the bound is also enforced at
-    decode time (defense-in-depth); under `fieldsBounded` the
-    decoder takes the success branch. -/
+    `fieldsBounded`. -/
 theorem localPolicyClause_roundtrip
     (c : LocalPolicyClause) (rest : Stream)
     (h : LocalPolicyClause.fieldsBounded c) :
@@ -233,22 +195,10 @@ theorem localPolicyClause_roundtrip
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 0 _ (by decide)]
     dsimp only
-    -- List Nat round-trip via list_roundtrip_bounded.
-    have hLen_bound : tags.length < 256 ^ 8 := by
-      have h64 : LocalPolicy.MAX_TAGS_PER_DENY < 256 ^ 8 := by
-        unfold LocalPolicy.MAX_TAGS_PER_DENY
-        decide
-      omega
     rw [list_roundtrip_bounded tags
-          (nat_elem_roundtripIn tags hAll) rest hLen_bound]
-    dsimp only
-    -- Take the true branch of the decode-time bound check.
-    rw [if_pos hLen]
+          (nat_elem_roundtripIn tags hAll) rest hLen]
   | requireRecipientIn r allow =>
-    -- h : LocalPolicyClause.fieldsBounded (.requireRecipientIn r allow)
-    --   = allow.length ≤ MAX_RECIPIENTS_PER_REQUIRE
-    -- Unfold the wrapped hypothesis so omega can see the bound directly.
-    have hAllowLen : allow.length ≤ LocalPolicy.MAX_RECIPIENTS_PER_REQUIRE := h
+    have hAllowLen : allow.length < 256 ^ 8 := h
     show LocalPolicyClause.decode
             (LocalPolicyClause.encode (.requireRecipientIn r allow) ++ rest) = .ok _
     unfold LocalPolicyClause.encode LocalPolicyClause.decode
@@ -274,16 +224,7 @@ theorem localPolicyClause_roundtrip
       have : r.toNat < 2 ^ 64 := UInt64.toNat_lt r
       omega
     rw [dif_pos hP]
-    -- List ActorId round-trip.
-    have hLen_bound : allow.length < 256 ^ 8 := by
-      have h64 : LocalPolicy.MAX_RECIPIENTS_PER_REQUIRE < 256 ^ 8 := by
-        unfold LocalPolicy.MAX_RECIPIENTS_PER_REQUIRE
-        decide
-      omega
-    rw [list_roundtrip actorId_elem_roundtrip allow rest hLen_bound]
-    dsimp only
-    -- Take the true branch of the decode-time bound check (allow.length ≤ MAX).
-    rw [if_pos hAllowLen]
+    rw [list_roundtrip actorId_elem_roundtrip allow rest hAllowLen]
     -- The decoded resource: r.toNat.toUInt64 = r.
     show Except.ok (LocalPolicyClause.requireRecipientIn r.toNat.toUInt64 allow, rest)
        = .ok (.requireRecipientIn r allow, rest)
@@ -323,9 +264,7 @@ theorem localPolicyClause_roundtrip
     have hRR : r.toNat.toUInt64 = r := UInt64.ofNat_toNat
     rw [hRR]
   | allowTopUpFrom delegates =>
-    -- h : LocalPolicyClause.fieldsBounded (.allowTopUpFrom delegates)
-    --   = delegates.length ≤ MAX_DELEGATES_PER_ALLOW
-    have hDelLen : delegates.length ≤ LocalPolicy.MAX_DELEGATES_PER_ALLOW := h
+    have hDelLen : delegates.length < 256 ^ 8 := h
     show LocalPolicyClause.decode
             (LocalPolicyClause.encode (.allowTopUpFrom delegates) ++ rest) = .ok _
     unfold LocalPolicyClause.encode LocalPolicyClause.decode
@@ -337,16 +276,7 @@ theorem localPolicyClause_roundtrip
         from by simp [List.append_assoc]]
     rw [nat_roundtrip 3 _ (by decide)]
     dsimp only
-    -- List ActorId round-trip.
-    have hLen_bound : delegates.length < 256 ^ 8 := by
-      have h64 : LocalPolicy.MAX_DELEGATES_PER_ALLOW < 256 ^ 8 := by
-        unfold LocalPolicy.MAX_DELEGATES_PER_ALLOW
-        decide
-      omega
-    rw [list_roundtrip actorId_elem_roundtrip delegates rest hLen_bound]
-    dsimp only
-    -- Take the true branch of the decode-time bound check.
-    rw [if_pos hDelLen]
+    rw [list_roundtrip actorId_elem_roundtrip delegates rest hDelLen]
 
 /-- Empty-suffix round-trip for `LocalPolicyClause`. -/
 theorem localPolicyClause_roundtrip_empty
@@ -381,22 +311,35 @@ LocalPolicyClause`, which uses the parameterised `encodeList` /
 def LocalPolicy.encode (p : LocalPolicy) : Stream :=
   Encodable.encode (T := List LocalPolicyClause) p.clauses
 
+/-- What a declared policy must satisfy: every count and field under its
+    encoding head, and the size limit on the whole encoding.  The first
+    two hold of anything the decoder returns, so the size is the one rule
+    another implementation has to check. -/
+def LocalPolicy.fieldsBounded (p : LocalPolicy) : Prop :=
+  p.clauses.length < 256 ^ 8 ∧
+  p.clauses.all (fun c => decide (LocalPolicyClause.fieldsBounded c)) = true ∧
+  (LocalPolicy.encode p).length ≤ LocalPolicy.MAX_POLICY_ENCODE_BYTES
+
+/-- Decidability of `LocalPolicy.fieldsBounded`. -/
+instance LocalPolicy.decFieldsBounded (p : LocalPolicy) :
+    Decidable (LocalPolicy.fieldsBounded p) := by
+  unfold LocalPolicy.fieldsBounded
+  exact inferInstance
+
 /-- Decode a `LocalPolicy` from the front of `s`.
 
-    LP.2 audit-1: enforces `MAX_CLAUSES_PER_POLICY` at the decoder
-    level (defense-in-depth DoS bound).  A malicious encoder
-    crafting a 1000-clause policy is rejected here; admissibility
-    checks against a declared policy are O(|clauses|), so capping
-    at the decoder bounds the per-action admissibility cost. -/
+    Enforces `MAX_POLICY_ENCODE_BYTES`, which also bounds what an
+    admissibility check against the policy costs. -/
 def LocalPolicy.decode (s : Stream) :
     Except DecodeError (LocalPolicy × Stream) :=
   match Encodable.decode (T := List LocalPolicyClause) s with
   | .ok (clauses, rest) =>
-    if clauses.length ≤ LocalPolicy.MAX_CLAUSES_PER_POLICY then
+    let size := (LocalPolicy.encode { clauses }).length
+    if size ≤ LocalPolicy.MAX_POLICY_ENCODE_BYTES then
       .ok ({ clauses }, rest)
     else
       .error (.invalidLength
-        s!"LocalPolicy: {clauses.length} clauses exceeds MAX_CLAUSES_PER_POLICY={LocalPolicy.MAX_CLAUSES_PER_POLICY}")
+        s!"LocalPolicy: {size} bytes exceeds MAX_POLICY_ENCODE_BYTES={LocalPolicy.MAX_POLICY_ENCODE_BYTES}")
   | .error e => .error e
 
 instance instEncodableLocalPolicy : Encodable LocalPolicy where
@@ -416,28 +359,20 @@ private theorem localPolicyClause_elem_roundtripIn
   exact localPolicyClause_roundtrip x rest hx_bound
 
 /-- Round-trip with suffix for `LocalPolicy`, conditional on
-    `fieldsBounded`.  LP.2 audit-1: the clause-count bound is also
-    enforced at decode time (defense-in-depth); under `fieldsBounded`
-    the decoder takes the success branch. -/
+    `fieldsBounded`. -/
 theorem localPolicy_roundtrip
     (p : LocalPolicy) (rest : Stream) (h : LocalPolicy.fieldsBounded p) :
     Encodable.decode (T := LocalPolicy) (Encodable.encode p ++ rest) = .ok (p, rest) := by
-  obtain ⟨hLen, hAll⟩ := h
-  show LocalPolicy.decode (LocalPolicy.encode p ++ rest) = .ok (p, rest)
-  unfold LocalPolicy.encode LocalPolicy.decode
-  -- The list round-trip needs `clauses.length < 2^64`.
-  have hLen_bound : p.clauses.length < 256 ^ 8 := by
-    have h64 : LocalPolicy.MAX_CLAUSES_PER_POLICY < 256 ^ 8 := by
-      unfold LocalPolicy.MAX_CLAUSES_PER_POLICY
-      decide
-    omega
+  obtain ⟨hLen, hAll, hSize⟩ := h
+  show LocalPolicy.decode (Encodable.encode (T := List LocalPolicyClause) p.clauses ++ rest)
+    = .ok (p, rest)
+  unfold LocalPolicy.decode
   rw [list_roundtrip_bounded p.clauses
-        (localPolicyClause_elem_roundtripIn p.clauses hAll) rest hLen_bound]
+        (localPolicyClause_elem_roundtripIn p.clauses hAll) rest hLen]
   -- After the rewrite the match reduces; take the true branch of the
-  -- decode-time bound check (clauses.length ≤ MAX_CLAUSES_PER_POLICY).
-  -- Then Lean's structure-eta closes `{ clauses := p.clauses } = p` by rfl.
+  -- size check, and structure eta closes the goal.
   dsimp only
-  rw [if_pos hLen]
+  rw [if_pos hSize]
 
 /-- Empty-suffix round-trip for `LocalPolicy`. -/
 theorem localPolicy_roundtrip_empty
@@ -460,26 +395,7 @@ theorem localPolicy_encode_injective
            = Except.ok (p₂, []) := r₁.symm.trans r₂
   exact (Prod.mk.injEq _ _ _ _).mp (Except.ok.inj heq) |>.1
 
-/-! ## §3.0 Encode-size bound
-
-`LocalPolicy.MAX_POLICY_ENCODE_BYTES` used to be a bare constant
-whose docstring cited a `LocalPolicy.encode_size_bound` lemma that
-did not exist, whose value (`16_384`) this module's own comment
-admitted was smaller than the worst case it computed, and which no
-production code consulted.  It is now the PROVEN bound below, so it
-cannot drift from the encoder again.
-
-The arithmetic, all of it discharged by the lemmas rather than
-asserted:
-
-  * every CBE head is `1 + 8 = 9` bytes (`cborHeadEncode`), and a
-    `Nat` / `ActorId` / list head is exactly one head;
-  * an `Amount` rides the 33-byte head after C-1, which is why
-    `capAmount` is the widest fixed-size clause;
-  * a clause is at most `9 (variant tag) + 9 (resource) + 9 (list
-    head) + 64 * 9 (elements) = 603` bytes;
-  * a policy is `9 (clause-list head) + 64 * 603 = 38 601` bytes.
--/
+/-! ## Encoded lengths of the CBE building blocks -/
 
 /-- Every CBE head is exactly 9 bytes: a 1-byte tag plus an 8-byte
     little-endian length. -/
@@ -497,128 +413,12 @@ theorem nat_encode_length (n : Nat) :
 theorem encodeAmount_length (n : Nat) : (encodeAmount n).length = 33 := by
   simp [encodeAmount, cborAmountHeadEncode, natToBytesLE_length]
 
-/-- An `ActorId`'s canonical encoding is exactly one CBE head. -/
-theorem actorId_encode_length (a : ActorId) :
-    (Encodable.encode (T := ActorId) a).length = 9 :=
-  cborHeadEncode_length _ _
-
-/-- A list's encoding is the 9-byte head plus the concatenated
-    element encodings, so its length is bounded by
-    `9 + xs.length * w` whenever every element encodes to at most
-    `w` bytes. -/
-theorem encodeList_length_le {α : Type} [Encodable α]
-    (xs : List α) (w : Nat)
-    (h_elem : ∀ x ∈ xs, (Encodable.encode x).length ≤ w) :
-    (encodeList xs).length ≤ 9 + xs.length * w := by
-  unfold encodeList
-  rw [List.length_append, cborHeadEncode_length]
-  have h_body : ∀ (ys : List α),
-      (∀ y ∈ ys, (Encodable.encode y).length ≤ w) →
-      (ys.foldr (fun x acc => Encodable.encode x ++ acc) []).length
-        ≤ ys.length * w := by
-    intro ys
-    induction ys with
-    | nil => intro _; simp
-    | cons y ys ih =>
-      intro h
-      have hy : (Encodable.encode y).length ≤ w :=
-        h y (List.mem_cons_self)
-      have hrest : (ys.foldr (fun x acc => Encodable.encode x ++ acc) []).length
-          ≤ ys.length * w :=
-        ih (fun z hz => h z (List.mem_cons_of_mem _ hz))
-      show ((Encodable.encode y) ++
-        (ys.foldr (fun x acc => Encodable.encode x ++ acc) [])).length
-          ≤ (y :: ys).length * w
-      rw [List.length_append]
-      calc (Encodable.encode y).length
-            + (ys.foldr (fun x acc => Encodable.encode x ++ acc) []).length
-          ≤ w + ys.length * w := Nat.add_le_add hy hrest
-        _ = (ys.length + 1) * w := by rw [Nat.succ_mul]; omega
-        _ = (y :: ys).length * w := by rw [List.length_cons]
-  have := h_body xs h_elem
-  omega
-
-/-- Maximum encoded size of a single `LocalPolicyClause` satisfying
-    `fieldsBounded`: the variant tag, an optional resource id, a list
-    head, and at most 64 list elements — all 9-byte heads. -/
-def MAX_CLAUSE_ENCODE_BYTES : Nat := 9 + 9 + 9 + 64 * 9
-
-/-- `LocalPolicyClause.encode` respects `MAX_CLAUSE_ENCODE_BYTES`
-    under `fieldsBounded`. -/
-theorem localPolicyClause_encode_size_bound
-    (c : LocalPolicyClause) (h : LocalPolicyClause.fieldsBounded c) :
-    (LocalPolicyClause.encode c).length ≤ MAX_CLAUSE_ENCODE_BYTES := by
-  unfold MAX_CLAUSE_ENCODE_BYTES
-  cases c with
-  | denyTags tags =>
-    unfold LocalPolicyClause.fieldsBounded at h
-    obtain ⟨h_len, _⟩ := h
-    show ((Encodable.encode (T := Nat) 0) ++
-      (Encodable.encode (T := List Nat) tags)).length ≤ _
-    rw [List.length_append, nat_encode_length]
-    have : (Encodable.encode (T := List Nat) tags).length ≤ 9 + tags.length * 9 :=
-      encodeList_length_le tags 9 (fun x _ => le_of_eq (nat_encode_length x))
-    have h64 : tags.length ≤ 64 := h_len
-    have : tags.length * 9 ≤ 64 * 9 := Nat.mul_le_mul_right 9 h64
-    omega
-  | requireRecipientIn r allow =>
-    unfold LocalPolicyClause.fieldsBounded at h
-    show ((Encodable.encode (T := Nat) 1) ++
-      (Encodable.encode (T := Nat) r.toNat) ++
-      (Encodable.encode (T := List ActorId) allow)).length ≤ _
-    rw [List.length_append, List.length_append, nat_encode_length, nat_encode_length]
-    have : (Encodable.encode (T := List ActorId) allow).length ≤ 9 + allow.length * 9 :=
-      encodeList_length_le allow 9 (fun x _ => le_of_eq (actorId_encode_length x))
-    have : allow.length * 9 ≤ 64 * 9 := Nat.mul_le_mul_right 9 h
-    omega
-  | capAmount r max =>
-    show ((Encodable.encode (T := Nat) 2) ++
-      (Encodable.encode (T := Nat) r.toNat) ++
-      (encodeAmount max)).length ≤ _
-    rw [List.length_append, List.length_append,
-        nat_encode_length, nat_encode_length]
-    have := encodeAmount_length max
-    omega
-  | allowTopUpFrom delegates =>
-    unfold LocalPolicyClause.fieldsBounded at h
-    show ((Encodable.encode (T := Nat) 3) ++
-      (Encodable.encode (T := List ActorId) delegates)).length ≤ _
-    rw [List.length_append, nat_encode_length]
-    have : (Encodable.encode (T := List ActorId) delegates).length
-        ≤ 9 + delegates.length * 9 :=
-      encodeList_length_le delegates 9 (fun x _ => le_of_eq (actorId_encode_length x))
-    have : delegates.length * 9 ≤ 64 * 9 := Nat.mul_le_mul_right 9 h
-    omega
-
-/-- **The §3.0 encode-size bound.**  A `fieldsBounded` policy encodes
-    to at most `LocalPolicy.MAX_POLICY_ENCODE_BYTES` bytes.
-
-    This is the lemma `LocalPolicy.MAX_POLICY_ENCODE_BYTES`'s
-    docstring named and that this module previously declined to
-    prove ("we do not prove the bound at the Lean level"), leaving a
-    constant that was arithmetically FALSE — its `16_384` was below
-    the 38 KB worst case the same comment computed. -/
-@[api]
-theorem LocalPolicy.encode_size_bound
-    (p : LocalPolicy) (h : LocalPolicy.fieldsBounded p) :
-    (LocalPolicy.encode p).length ≤ LocalPolicy.MAX_POLICY_ENCODE_BYTES := by
-  obtain ⟨h_len, h_all⟩ := h
-  show (encodeList p.clauses).length ≤ _
-  have h_elem : ∀ c ∈ p.clauses,
-      (Encodable.encode (T := LocalPolicyClause) c).length ≤ MAX_CLAUSE_ENCODE_BYTES := by
-    intro c hc
-    have : LocalPolicyClause.fieldsBounded c :=
-      of_decide_eq_true ((List.all_eq_true.mp h_all) c hc)
-    exact localPolicyClause_encode_size_bound c this
-  have hb := encodeList_length_le p.clauses MAX_CLAUSE_ENCODE_BYTES h_elem
-  have h64 : p.clauses.length ≤ 64 := h_len
-  have hm : p.clauses.length * MAX_CLAUSE_ENCODE_BYTES
-      ≤ 64 * MAX_CLAUSE_ENCODE_BYTES :=
-    Nat.mul_le_mul_right _ h64
-  calc (encodeList p.clauses).length
-      ≤ 9 + p.clauses.length * MAX_CLAUSE_ENCODE_BYTES := hb
-    _ ≤ 9 + 64 * MAX_CLAUSE_ENCODE_BYTES := Nat.add_le_add_left hm 9
-    _ = LocalPolicy.MAX_POLICY_ENCODE_BYTES := rfl
+/-- A byte string's canonical encoding is one CBE head and its bytes. -/
+theorem byteArray_encode_length (bs : ByteArray) :
+    (Encodable.encode (T := ByteArray) bs).length = 9 + bs.size := by
+  show (cborHeadEncode cbeTagBytes bs.data.toList.length ++ bs.data.toList).length = _
+  rw [List.length_append, cborHeadEncode_length, Array.length_toList]
+  rfl
 
 /-! ## §3.3 LocalPolicies map encoding (sorted-key CBE map)
 
@@ -628,26 +428,6 @@ The `LocalPolicies` table is encoded as a sorted-key CBE map of
 Workstream-C / Phase-4.  Each per-actor policy is wrapped as a
 length-prefixed CBE byte string before being placed in the outer
 map's value slot. -/
-
-/-- Helper: encode a list of `(key, value)` pairs (already sorted) as
-    a CBE map.  Mirrors `Encoding.encodeSortedPairs` from
-    `Encoding/State.lean`, but kept private to this module so we
-    don't pull in the State encoder for LP.2's needs.
-
-    **INVARIANT (load-bearing for EI.5.d).**  This definition must
-    remain byte-identical to `Encoding.encodeSortedPairs` in
-    `LegalKernel/Encoding/State.lean`.  EI.5.d's headline theorem
-    `LocalPolicies.encodeMap_injective` relies on the
-    definitional `rfl`-equality between these two definitions
-    (via `localPolicies_encodeMap_eq_via_outerProj` in
-    `LegalKernel/Encoding/LocalPolicyInjective.lean`).  Any
-    optimisation or refactor here must mirror the public sibling
-    in lockstep, or EI.5.d's proof breaks silently. -/
-private def encodeSortedPairs {K V : Type} [Encodable K] [Encodable V]
-    (pairs : List (K × V)) : Stream :=
-  cborHeadEncode cbeTagMap pairs.length ++
-    pairs.foldr (fun p acc =>
-      Encodable.encode p.1 ++ Encodable.encode p.2 ++ acc) []
 
 /-- Wrap a policy payload as a length-prefixed CBE byte string for
     placement in the outer `LocalPolicies` map's value slot.
@@ -666,63 +446,28 @@ def LocalPolicies.encodeMap (lp : LocalPolicies) : Stream :=
   encodeSortedPairs (lp.toList.map (fun (a, p) =>
     (a.toNat, LocalPolicy.encodeAsBytes p)))
 
-/-- Decode the outer-map header and recover a list of `(ActorId,
-    encoded-policy-bytes)` pairs.  Mirrors `decodeMap` from
-    `Encoding/State.lean` but kept private to this module. -/
-private def decodeNPairs {K V : Type} [Encodable K] [Encodable V] :
-    Nat → Stream → Except DecodeError (List (K × V) × Stream)
-  | 0,     s => .ok ([], s)
-  | k + 1, s =>
-    match Encodable.decode (T := K) s with
-    | .ok (key, s') =>
-      match Encodable.decode (T := V) s' with
-      | .ok (val, s'') =>
-        match decodeNPairs k s'' with
-        | .ok (rest, s''') => .ok ((key, val) :: rest, s''')
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-
-/-- Predicate: the keys of `pairs` are *strictly* ascending under
-    `cmp`.  Strictly ascending implies both sorted and duplicate-
-    free, which together are the §8.8.2 / §8.8.6 canonicalisation
-    requirement for CBE maps. -/
-private def keysStrictlyAscending {K V : Type} (cmp : K → K → Ordering)
-    (pairs : List (K × V)) : Bool :=
-  match pairs with
-  | []                    => true
-  | _ :: []               => true
-  | (k₁, _) :: (k₂, v₂) :: rest =>
-      (cmp k₁ k₂ == Ordering.lt) && keysStrictlyAscending cmp ((k₂, v₂) :: rest)
-
 /-- Decode a `LocalPolicies` map from a sorted-key CBE map of
     `(actor → encoded-policy-bytes)` pairs.  Inner-policy decoding
     is performed for each entry; canonicality is enforced on the
     keys. -/
 def LocalPolicies.decodeMap (s : Stream) :
     Except DecodeError (LocalPolicies × Stream) :=
-  match cborHeadDecode s cbeTagMap with
-  | .ok (count, rest) =>
-    match decodeNPairs (K := Nat) (V := ByteArray) count rest with
-    | .ok (pairs, rest') =>
-      if keysStrictlyAscending compare pairs then
-        let inner : Except DecodeError (List (ActorId × LocalPolicy)) :=
-          pairs.foldlM
-            (fun (acc : List (ActorId × LocalPolicy))
-                 (p : Nat × ByteArray) =>
-              match LocalPolicy.decode p.2.data.toList with
-              -- Cons + reverse: `acc ++ [x]` walks the whole
-              -- accumulator per element, so decoding an N-entry map
-              -- cost O(N^2) on attacker-controlled input.
-              | .ok (lp, []) => .ok ((p.1.toUInt64, lp) :: acc)
-              | .ok (_, _ :: _) => .error (.trailingBytes 1)
-              | .error e => .error e)
-            []
-        match inner with
-        | .ok entries => .ok (TreeMap.ofList entries.reverse compare, rest')
-        | .error e => .error e
-      else
-        .error (.nonCanonical "localPolicies map keys must be strictly ascending")
+  match Encoding.decodeMap (K := Nat) (V := ByteArray) s with
+  | .ok (pairs, rest) =>
+    let inner : Except DecodeError (List (ActorId × LocalPolicy)) :=
+      pairs.foldlM
+        (fun (acc : List (ActorId × LocalPolicy))
+             (p : Nat × ByteArray) =>
+          match LocalPolicy.decode p.2.data.toList with
+          -- Cons + reverse: `acc ++ [x]` walks the whole
+          -- accumulator per element, so decoding an N-entry map
+          -- cost O(N^2) on attacker-controlled input.
+          | .ok (lp, []) => .ok ((p.1.toUInt64, lp) :: acc)
+          | .ok (_, _ :: _) => .error (.trailingBytes 1)
+          | .error e => .error e)
+        []
+    match inner with
+    | .ok entries => .ok (TreeMap.ofList entries.reverse compare, rest)
     | .error e => .error e
   | .error e => .error e
 

@@ -64,7 +64,7 @@ def tests : List TestCase :=
   [ -- ## buildBatchBinding: the happy path, and the wire verifies
     { name := "buildBatchBinding: binding for the genesis batch verifies"
     , body := do
-        match buildBatchBinding log6 0 6 2 with
+        match buildBatchBinding log6.toArray 0 6 2 with
         | none => throw <| IO.userError "binding for idx 2 of [0, 6) refused"
         | some b => do
           assertEq (expected := 0) (actual := b.prevEnd) "prevEnd"
@@ -78,7 +78,7 @@ def tests : List TestCase :=
   , { name := "buildBatchBinding: a non-genesis batch verifies against ITS root"
     , body := do
         -- Batch [2, 5): three entries, first log index 2.
-        match buildBatchBinding log6 2 5 3 with
+        match buildBatchBinding log6.toArray 2 5 3 with
         | none => throw <| IO.userError "binding for idx 3 of [2, 5) refused"
         | some b => do
           let batch := (log6.take 5).drop 2
@@ -92,7 +92,7 @@ def tests : List TestCase :=
     }
   , { name := "buildBatchBinding: the leaf binds the entry's signature"
     , body := do
-        match buildBatchBinding log6 0 6 4 with
+        match buildBatchBinding log6.toArray 0 6 4 with
         | none => throw <| IO.userError "binding refused"
         | some b => do
           assertEq (expected := (ByteArray.mk (Array.replicate 65
@@ -107,15 +107,15 @@ def tests : List TestCase :=
   , -- ## Refusals
     { name := "buildBatchBinding: bounds are enforced"
     , body := do
-        assert (buildBatchBinding log6 2 5 1 |>.isNone)
+        assert (buildBatchBinding log6.toArray 2 5 1 |>.isNone)
           "idx below prevEnd refused"
-        assert (buildBatchBinding log6 2 5 5 |>.isNone)
+        assert (buildBatchBinding log6.toArray 2 5 5 |>.isNone)
           "idx at end (exclusive) refused"
-        assert (buildBatchBinding log6 0 7 3 |>.isNone)
+        assert (buildBatchBinding log6.toArray 0 7 3 |>.isNone)
           "end past the log refused"
-        assert (buildBatchBinding log6 0 6 0 |>.isSome)
+        assert (buildBatchBinding log6.toArray 0 6 0 |>.isSome)
           "the batch's first index is inside"
-        assert (buildBatchBinding log6 0 6 5 |>.isSome)
+        assert (buildBatchBinding log6.toArray 0 6 5 |>.isSome)
           "the batch's last index is inside"
     }
   , -- ## The export-batch JSON
@@ -134,7 +134,7 @@ def tests : List TestCase :=
   , -- ## The export-action-proof JSON
     { name := "formatActionProofExportJson: documented fields"
     , body := do
-        match buildBatchBinding log6 0 6 2 with
+        match buildBatchBinding log6.toArray 0 6 2 with
         | none => throw <| IO.userError "binding refused"
         | some b => do
           let json := formatActionProofExportJson b (entryWith 102 (UInt8.ofNat 2))
@@ -154,7 +154,7 @@ def tests : List TestCase :=
         let bare := formatTerminateBundleJson "log[2]" bundle
         assert ((bare.splitOn "\"prev_end\"").length == 1)
           "no batch fields without a binding (back-compat shape)"
-        match buildBatchBinding log6 0 6 2 with
+        match buildBatchBinding log6.toArray 0 6 2 with
         | none => throw <| IO.userError "binding refused"
         | some b => do
           let widened := formatTerminateBundleJson "log[2]" bundle (some b)
@@ -195,19 +195,19 @@ def tests : List TestCase :=
     { name := "batch-binding API signatures are stable"
     , body := do
         let _refuse :
-            ∀ (entries : List LogEntry) (prevEnd endIndex idx : Nat),
-              ¬ (prevEnd ≤ idx ∧ idx < endIndex ∧ endIndex ≤ entries.length) →
+            ∀ (entries : Array LogEntry) (prevEnd endIndex idx : Nat),
+              ¬ (prevEnd ≤ idx ∧ idx < endIndex ∧ endIndex ≤ entries.size) →
               buildBatchBinding entries prevEnd endIndex idx = none :=
           buildBatchBinding_none_of_out_of_range
         let _root :
-            ∀ (entries : List LogEntry) (prevEnd endIndex idx : Nat)
+            ∀ (entries : Array LogEntry) (prevEnd endIndex idx : Nat)
               (b : BatchBinding),
               buildBatchBinding entries prevEnd endIndex idx = some b →
               b.actionsRoot
-                = actionsRoot hashBytes prevEnd ((entries.take endIndex).drop prevEnd) :=
+                = actionsRoot hashBytes prevEnd (entries.extract prevEnd endIndex).toList :=
           buildBatchBinding_actionsRoot
         let _binds :
-            ∀ (entries : List LogEntry) (prevEnd endIndex idx : Nat)
+            ∀ (entries : Array LogEntry) (prevEnd endIndex idx : Nat)
               (entry : LogEntry) (b : BatchBinding),
               entries[idx]? = some entry →
               buildBatchBinding entries prevEnd endIndex idx = some b →

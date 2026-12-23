@@ -40,9 +40,6 @@ it needs.  Current state:
   * **`knomosis-cli-common`** — shared logging / exit-code / paths
     helpers.  Fully implemented (small surface, stable from day
     one).
-  * **`knomosis-cross-stack`** — cross-stack fixture loader.  Fully
-    implemented; other crates dev-dep on this for byte-equivalence
-    assertions against the Lean reference.
   * **`knomosis-verify-secp256k1`** — RH-A.1 ECDSA secp256k1
     verifier.  Production cdylib exposing the `knomosis_verify_ecdsa`
     C ABI symbol — the v2 WIRE semantics: raw signing-input bytes
@@ -66,17 +63,22 @@ it needs.  Current state:
     a zeroize-protected bridge-actor key, and forwards CBE-encoded
     `SignedAction`s to `knomosis-host` via length-prefixed HTTP.
     Idempotent re-org-tolerant up to a configurable window depth.
-    Cross-stack equivalence enforced by 12-record
-    `l1_ingest.cxsf` corpus.
+    Its encoders and its translation answer to Lean-authored
+    corpora (`tests/lean_encoders.rs`, `tests/lean_ingest.rs`).
   * **`knomosis-host`** — RH-C network adaptor.  Library + binary.
     Listens on TCP / TLS-on-TCP (via `rustls` + `aws-lc-rs`) /
     Unix-socket and accepts length-prefixed CBE-encoded
     `SignedAction` frames; forwards each to a `Kernel`
-    implementation (`MockKernel` for tests, `CommandKernel` that
-    spawns the knomosis binary per request for MVP production use)
-    and returns a verdict byte + optional UTF-8 reason.  Bounded
+    implementation (`MockKernel` for tests, `PersistentKernel` over
+    one long-lived `knomosis serve` process) and returns a verdict byte + optional UTF-8 reason.  Bounded
     mpsc queue with `Busy` overflow strategy.  See
     `docs/abi.md` §10 for the full wire-format spec.
+  * **`knomosis-kernel-process`** — the client of `knomosis serve`
+    (`docs/abi.md` §8.2).  Library.  Starts the process, frames
+    requests, bounds each answer in time and size, drains stderr on
+    its own thread and replaces a process that fails.  Used by
+    `knomosis-host` (writer) and `knomosis-faultproof-observer`
+    (read-only).
   * **`knomosis-event-subscribe`** — RH-D event-subscription
     server.  Library + binary.  Tails Knomosis's transition log,
     extracts deployment-facing events via the Lean `knomosis`
@@ -106,7 +108,8 @@ it needs.  Current state:
     Reports p50 / p90 / p99 / p999 latency + sustained
     throughput.  Optional `--report` JSON sidecar + `--baseline`
     regression check + absolute `--target-tps` /
-    `--target-p99-ms` gates for CI.
+    `--target-p99-ms` gates for CI.  A second binary,
+    `knomosis-kernel-bench`, measures the Lean kernel process.
   * **`knomosis-faultproof-observer`** — RH-G.  Off-chain
     bisection-game observer daemon.  Watches L1 for
     `FaultProofGameOpened` / `BisectionMidpointSubmitted` /
@@ -150,10 +153,9 @@ it needs.  Current state:
     with the batch bounds supplied, it additionally carries the
     disputed action's batch binding (Workstream SB): the
     signature the leaf commit hashes and the inclusion wire
-    against the submitted batch's actions root.  The Lean
-    `knomosis replay-up-to LOG IDX` subcommand provides the
-    in-production truth function the `SubprocessTruthOracle`
-    shells out to.
+    against the submitted batch's actions root.  In
+    production both the truth function and the bundles come from
+    one `knomosis serve --read-only` process (`KernelOracle`).
   * **`knomosis-gateway`** — Workstream GW synchronous HTTP/JSON +
     Server-Sent-Events gateway.  Library + binary.  Fronts the
     knomosis-host submit surface, the knomosis-event-subscribe
@@ -224,11 +226,6 @@ runtime/
 │       ├── logging.rs               — `tracing-subscriber` wrapper
 │       └── paths.rs                 — default socket / addr paths
 │
-├── knomosis-cross-stack/               — dev-dep library  (implemented)
-│   ├── Cargo.toml
-│   ├── src/lib.rs                   — fixture-file format + loader
-│   └── tests/integration.rs         — downstream-consumer pattern
-│
 ├── knomosis-verify-secp256k1/          — RH-A.1 ECDSA secp256k1 verifier
 │   ├── Cargo.toml
 │   ├── build.rs                     — finds lean.h, builds C shim
@@ -236,9 +233,7 @@ runtime/
 │   ├── src/
 │   │   ├── lib.rs                   — crate root, ADAPTOR_IDENTIFIER
 │   │   └── verify.rs                — verify() core + knomosis_verify_ecdsa entry
-│   ├── examples/
-│   │   └── gen_ecdsa_fixtures.rs    — corpus generator
-│   └── tests/                       — known_vectors, cross_stack, property
+│   └── tests/                       — known_vectors, wycheproof, property
 │
 ├── knomosis-hash-keccak256/            — RH-A.2 Keccak-256 hash adaptor
 │   ├── Cargo.toml
@@ -247,9 +242,7 @@ runtime/
 │   ├── src/
 │   │   ├── lib.rs                   — crate root, IDENTIFIER
 │   │   └── hash.rs                  — keccak256() core + knomosis_hash_* entries
-│   ├── examples/
-│   │   └── gen_keccak256_fixtures.rs — corpus generator
-│   └── tests/                       — known_vectors, cross_stack, property,
+│   └── tests/                       — known_vectors, keccak_kat, property,
 │                                       integration
 ├── knomosis-host/                      — RH-C network adaptor
 │   ├── Cargo.toml
@@ -258,7 +251,8 @@ runtime/
 │   │   ├── main.rs                  — binary entry point + CLI parser
 │   │   ├── config.rs                — CLI flag parsing + validation
 │   │   ├── frame.rs                 — wire-frame parser (4-byte BE len)
-│   │   ├── kernel.rs                — Kernel trait + MockKernel + CommandKernel
+│   │   ├── kernel.rs                — Kernel trait + MockKernel
+│   │   ├── kernel/persistent.rs     — PersistentKernel (`knomosis serve`)
 │   │   ├── listener.rs              — TCP / TLS / Unix listener impls
 │   │   ├── queue.rs                 — bounded mpsc queue + Busy overflow
 │   │   ├── server.rs                — orchestrator wiring
@@ -268,6 +262,9 @@ runtime/
 │       ├── integration.rs           — end-to-end TCP request/response
 │       ├── integration_unix.rs      — end-to-end Unix-socket tests
 │       └── property.rs              — proptest invariants
+│
+├── knomosis-kernel-process/            — client of `knomosis serve`
+│                                       (library)
 │
 ├── knomosis-l1-ingest/                 — RH-B L1 event watcher daemon
 │   ├── Cargo.toml
@@ -286,10 +283,9 @@ runtime/
 │   │   ├── submitter.rs             — Submitter trait + HTTP impl
 │   │   ├── translation.rs           — ingest(event) → Action
 │   │   └── watcher.rs               — orchestrator loop
-│   ├── examples/
-│   │   └── gen_ingest_fixtures.rs   — cross-stack corpus generator
 │   └── tests/
-│       ├── cross_stack.rs           — `l1_ingest.cxsf` round-trip
+│       ├── lean_encoders.rs         — encoders against Lean's bytes
+│       ├── lean_ingest.rs           — translation against `Bridge.ingest`
 │       ├── integration.rs           — end-to-end watcher flows
 │       └── property.rs              — proptest invariants
 ├── knomosis-event-subscribe/           — RH-D event subscription server
@@ -351,6 +347,7 @@ runtime/
 │   ├── src/
 │   │   ├── lib.rs                   — crate root + constants
 │   │   ├── main.rs                  — binary entry point
+│   │   ├── bin/knomosis-kernel-bench.rs — the Lean kernel by log length
 │   │   ├── config.rs                — CLI flag parser
 │   │   ├── fixture.rs               — deterministic actor + transfer fixture
 │   │   ├── histogram.rs             — latency histogram + percentile reporter
@@ -386,7 +383,7 @@ cd runtime/
 # downloads the pinned 1.97 stable channel via rustup.
 cargo build --workspace --all-targets
 
-# Run every member crate's tests (~2 483 across the 14 crates).
+# Run every member crate's tests (~2 260 across the 14 crates).
 # `cargo test --workspace` is the canonical query; per-crate
 # breakdowns are recorded in CLAUDE.md's "Current development
 # status" section.
@@ -443,39 +440,16 @@ cargo run --release -p knomosis-bench -- \
 
 The binary uses knomosis-host's MockKernel by default (returns Ok
 in `O(µs)` per submission); this isolates the host's framing /
-queue / worker overhead from any kernel-level cost.  Bench against
-the real Lean kernel by pointing `--connect` at a separately-spawned
-knomosis-host running with the production `CommandKernel`.
+queue / worker overhead from any kernel-level cost, so its figure is
+transport-only.  `knomosis-kernel-bench BINARY LOG_LENGTH...` measures
+the real Lean kernel by log length; the results, and the data
+availability that limits a deployment first, are in
+[`docs/throughput.md`](../docs/throughput.md).
 
 ### Regenerating cross-stack fixtures
 
-The two crypto-adaptor crates ship deterministic fixture
-generators under their `examples/` directories.  Re-run when
-changing the input set or the underlying primitive:
-
-```bash
-# Regenerate the ECDSA corpus (30 valid + 30 high-s + 150
-# tampered = 210 records).
-cargo run --example gen_ecdsa_fixtures -p knomosis-verify-secp256k1
-
-# Regenerate the keccak-256 corpus (51 records across six
-# structural classes).
-cargo run --example gen_keccak256_fixtures -p knomosis-hash-keccak256
-
-# Regenerate the L1-ingest corpus (12 records covering every
-# translatable event variant + edge cases).
-cargo run --example gen_ingest_fixtures -p knomosis-l1-ingest -- \
-    tests/cross-stack/l1_ingest.cxsf
-```
-
-Output goes to `runtime/tests/cross-stack/ecdsa_secp256k1.cxsf`,
-`runtime/tests/cross-stack/keccak256.cxsf`, and
-`runtime/tests/cross-stack/l1_ingest.cxsf`.  The generators use
-fixed seeds (RFC-6979 deterministic ECDSA nonces; xorshift64
-for the keccak random class; deterministic byte-pattern
-addresses for the L1 ingestor) so the output is byte-stable
-across re-generations.  Commit the resulting `.cxsf` files
-alongside the change that motivated the regeneration.
+Lean writes them: see
+[`tests/cross-stack/README.md`](tests/cross-stack/README.md).
 
 ### Lean `lean.h` discovery (production cdylib build)
 
@@ -513,7 +487,7 @@ Several Knomosis primitives are implemented in both Lean and Rust:
   * **ECDSA verification** — Lean's `Authority.Crypto.Verify`
     opaque plus the Rust adaptor (`knomosis-verify-secp256k1`,
     RH-A.1).
-  * **CBE encoding of `Action` / `Verdict`** — Lean's
+  * **CBE encoding of `Action`** — Lean's
     `LegalKernel/Encoding/*.lean` plus the Rust host's CBE consumer
     (`knomosis-host`, RH-C; `knomosis-l1-ingest`, RH-B).
   * **Event encoding** — Lean's `Encodable Event`
@@ -527,14 +501,8 @@ Several Knomosis primitives are implemented in both Lean and Rust:
     mirror (`knomosis-faultproof-observer`, RH-G).
 
 Byte-equality across these stacks is the load-bearing contract.
-The `runtime/tests/cross-stack/` directory holds the canonical
-reference vectors as `.cxsf` (Knomosis Cross-Stack Fixture) files;
-consumer crates dev-dep on `knomosis-cross-stack` and load these via
-[`knomosis_cross_stack::FixtureFile::load`](knomosis-cross-stack/src/lib.rs)
-to assert their implementations match.
-
-See [`tests/cross-stack/README.md`](tests/cross-stack/README.md)
-for the file format and the downstream-consumer pattern.
+[`tests/cross-stack/README.md`](tests/cross-stack/README.md) lists each
+corpus, who writes it and which test reads it.
 
 ## Pinned toolchain
 

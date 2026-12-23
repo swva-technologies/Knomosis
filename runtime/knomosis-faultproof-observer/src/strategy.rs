@@ -21,8 +21,7 @@
 //!   * [`MemoryTruthOracle`] — pre-computed map, used by tests and
 //!     by the in-memory mode of the observer (where the full
 //!     `LogIndex → StateCommit` mapping is known upfront).
-//!   * [`SubprocessTruthOracle`] — spawns `knomosis replay-up-to LOG IDX`
-//!     to compute the canonical commit at the requested log index.
+//!   * [`KernelOracle`] — asks a read-only `knomosis serve` process.
 //!     Used in production.
 //!
 //! The observer's design philosophy: the **L2 kernel** (Lean
@@ -54,6 +53,8 @@
 //! Together, these three facts close the byte-equivalence
 //! argument.
 
+use knomosis_kernel_process::{KernelCommand, KernelProcess, Query, Status};
+
 use crate::game::{Claim, GameState, GameTransition, LogIndex, StateCommit, TurnSide};
 
 /// A truth oracle: given a `LogIndex`, return the canonical
@@ -78,10 +79,16 @@ pub trait TruthOracle {
 /// Blanket impl: any [`Box`]ed [`TruthOracle`] is itself a
 /// `TruthOracle`.  Required so that production callers can
 /// runtime-select between [`MemoryTruthOracle`] and
-/// [`SubprocessTruthOracle`] via `Box<dyn TruthOracle>` instead
+/// [`KernelOracle`] via `Box<dyn TruthOracle>` instead
 /// of monomorphising the [`crate::observer::Observer`]
 /// generic for every concrete combination.
 impl<T: TruthOracle + ?Sized> TruthOracle for Box<T> {
+    fn commit_at(&self, idx: LogIndex) -> Option<StateCommit> {
+        (**self).commit_at(idx)
+    }
+}
+
+impl<T: TruthOracle + ?Sized> TruthOracle for std::sync::Arc<T> {
     fn commit_at(&self, idx: LogIndex) -> Option<StateCommit> {
         (**self).commit_at(idx)
     }
@@ -128,302 +135,51 @@ impl TruthOracle for MemoryTruthOracle {
     }
 }
 
-/// Subprocess-backed truth oracle: shells out to the
-/// `knomosis replay-up-to LOG IDX` Lean subcommand to obtain the
-/// canonical state commit at a log index.  Closes the RH-G.4
-/// plan's "Invoke `knomosis` subprocess with `--replay-up-to
-/// <pivot>`" deliverable.
+/// The production oracle: the Lean kernel itself, a read-only
+/// `knomosis serve` process that follows the log the sequencer writes
+/// (`docs/abi.md` §8.2).
 ///
-/// **Output contract.**  The Lean subcommand prints a single
-/// line of 64 hex chars (lowercase, no `0x` prefix) followed by
-/// `\n` on stdout for a successful invocation.  Other output
-/// (e.g., the deployment-id warning) goes to stderr.  Exit code
-/// 0 means success.  Exit code 2 means "out of range" or
-/// "non-Nat" — for our purposes both surface as a typed
-/// `TruthOracleMissed` at move time.
-///
-/// **Hermetic-build note.**  The subprocess wrapper invokes
-/// whatever `knomosis` binary the operator points at via
-/// `SubprocessTruthOracle::new(knomosis_path, log_path)`.  The
-/// caller is responsible for ensuring the binary's
-/// `knomosis replay-up-to` subcommand matches the deployment's
-/// expected output format.  Mismatch (e.g., the operator
-/// pointing at a pre-RH-G knomosis binary) surfaces as
-/// `TruthOracleMissed`.
-/// Default `knomosis replay-up-to` invocation timeout.  Per the
-/// audit-pass-4-round-3 CRITICAL fix: prevent a wedged knomosis
-/// binary from hanging the observer's orchestrator loop.
-///
-/// Defaults to 30 s, which is generous for any real-world log
-/// replay (a 1-second poll loop with this oracle would have
-/// already detected the hang).
-pub const DEFAULT_SUBPROCESS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
-
-/// Default stdout size cap.  Per audit-pass-4-round-3 CRITICAL
-/// fix: the canonical `knomosis replay-up-to` output is exactly
-/// 65 bytes ("0123…cdef\n" = 64 hex chars + newline).  We
-/// reserve generous headroom for future format extensions
-/// (e.g., a multiline output with diagnostic prefix).  An
-/// adversarial / buggy knomosis binary that prints multi-MB
-/// stdout would OOM the observer; this cap prevents that.
-pub const DEFAULT_SUBPROCESS_STDOUT_CAP: usize = 4096;
-
-/// Maximum time the post-exit stdout drain may take.  Audit-pass-
-/// 4-round-4 CRITICAL: defends against the orphan-pipe scenario
-/// where a subprocess child (an operator wrapping `knomosis` in a
-/// shell without `exec`) inherits the stdout fd and keeps it open
-/// even after the parent shell is killed.  Without this timeout,
-/// the post-exit drain blocks until the orphan dies.
-const DRAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(500);
-
-/// Poll interval for the post-exit drain timeout loop.
-const DRAIN_POLL: std::time::Duration = std::time::Duration::from_millis(10);
-
-/// Production truth oracle that shells out to a `knomosis` binary
-/// for `replay-up-to` truth computation.  Includes a subprocess
-/// timeout and a stdout size cap (audit-pass-4-round-3
-/// hardening: prevents a hung / misbehaving knomosis binary from
-/// wedging or `OOM`-ing the observer).
-#[allow(clippy::module_name_repetitions)]
-pub struct SubprocessTruthOracle {
-    knomosis_path: std::path::PathBuf,
-    log_path: std::path::PathBuf,
-    /// Additional CLI args (e.g., `--allow-fallback-hash`,
-    /// `--deployment-id <hex>`) prepended to every invocation.
-    /// Each tuple is `(flag, value)`; passed as `flag value` on
-    /// the command line.
-    extra_flags: Vec<(String, String)>,
-    /// Subprocess timeout.  See [`DEFAULT_SUBPROCESS_TIMEOUT`].
-    timeout: std::time::Duration,
-    /// Max bytes the subprocess may write to stdout.  See
-    /// [`DEFAULT_SUBPROCESS_STDOUT_CAP`].
-    stdout_cap: usize,
+/// It replays the log once and keeps the states along the way, so a
+/// question about an old index replays only the entries since the last
+/// kept state.  [`KernelProcess`] bounds each answer in time and size and
+/// replaces a process that fails; a question that gets no answer is a
+/// miss, and the observer asks again at its next poll.
+#[derive(Debug)]
+pub struct KernelOracle {
+    kernel: KernelProcess,
 }
 
-impl SubprocessTruthOracle {
-    /// Construct from the knomosis binary path and the log file
-    /// path.  Operators typically pre-stage both before
-    /// starting the observer.
+impl KernelOracle {
+    /// The oracle that runs `command`; the process starts with the first
+    /// question.
     #[must_use]
-    pub fn new(knomosis_path: std::path::PathBuf, log_path: std::path::PathBuf) -> Self {
+    pub fn new(mut command: KernelCommand) -> Self {
+        command.read_only = true;
         Self {
-            knomosis_path,
-            log_path,
-            extra_flags: Vec::new(),
-            timeout: DEFAULT_SUBPROCESS_TIMEOUT,
-            stdout_cap: DEFAULT_SUBPROCESS_STDOUT_CAP,
+            kernel: KernelProcess::new(command),
         }
     }
 
-    /// Append a `(flag, value)` pair to the prepend-to-every-
-    /// invocation list.  Typical use: pass the deployment-id
-    /// for cross-deployment-replay defence.
-    #[must_use]
-    pub fn with_flag(mut self, flag: impl Into<String>, value: impl Into<String>) -> Self {
-        self.extra_flags.push((flag.into(), value.into()));
-        self
-    }
-
-    /// Override the subprocess timeout.  Operators may want a
-    /// tighter bound (e.g., 5s for a CI-only deployment) or a
-    /// looser one (e.g., 5 min for a giant log).
-    #[must_use]
-    pub fn with_timeout(mut self, timeout: std::time::Duration) -> Self {
-        self.timeout = timeout;
-        self
-    }
-
-    /// Override the stdout size cap.  Operators integrating
-    /// with a knomosis binary that emits diagnostic prose should
-    /// either tighten this (and parse only the first line) or
-    /// loosen it cautiously.
-    #[must_use]
-    pub fn with_stdout_cap(mut self, cap: usize) -> Self {
-        self.stdout_cap = cap;
-        self
+    /// The kernel's answer, if there is one.
+    fn ask(&self, query: Query) -> Option<String> {
+        match self.kernel.query(query) {
+            Ok(reply) if reply.status == Status::Ok => Some(reply.text),
+            Ok(reply) => {
+                tracing::debug!(?query, reason = %reply.text, "the kernel has no answer");
+                None
+            }
+            Err(e) => {
+                tracing::warn!(?query, error = %e, "the kernel failed");
+                None
+            }
+        }
     }
 }
 
-impl TruthOracle for SubprocessTruthOracle {
+impl TruthOracle for KernelOracle {
     fn commit_at(&self, idx: LogIndex) -> Option<StateCommit> {
-        // Audit-pass-4-round-3 CRITICAL fix: spawn + bounded
-        // wait + kill-on-timeout, plus stdout size cap.  The
-        // previous `cmd.output()` call had unbounded wait + read.
-        //
-        // Audit-pass-4-round-6 CRITICAL fix: spawn the stdout
-        // drain BEFORE the wait-loop, not after.  Previously,
-        // the parent waited for child exit BEFORE reading
-        // stdout — but if the child wrote more than the pipe
-        // buffer (~64 KiB on Linux), the child would block on
-        // a full pipe and the parent's wait-loop would block
-        // until the default 30 s timeout.  This deadlock applied
-        // to ANY knomosis binary emitting >64 KiB stdout, not just
-        // adversarial ones.
-        //
-        // The drain thread captures up to `cap+1` bytes and
-        // then continues consuming (discarding) the remaining
-        // stdout so the child can finish writing without
-        // blocking.  We then evaluate the captured bytes
-        // against the cap after the child exits.
-        //
-        // The knomosis binary is expected to run as a single
-        // process that exits quickly (≪ DEFAULT_SUBPROCESS_TIMEOUT).
-        // We put it in its own process group via
-        // `process_group(0)` (Unix) so that `kill` on timeout
-        // propagates to any subprocess children — defends against
-        // a shell-wrapper that forks `sleep` or similar.
-        use std::process::Stdio;
-        let mut cmd = std::process::Command::new(&self.knomosis_path);
-        for (flag, value) in &self.extra_flags {
-            cmd.arg(flag).arg(value);
-        }
-        cmd.arg("replay-up-to")
-            .arg(&self.log_path)
-            .arg(idx.to_string());
-        cmd.stdout(Stdio::piped());
-        cmd.stderr(Stdio::inherit());
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            // Place the child in its own process group.  This
-            // makes `killpg(pid, SIGKILL)` reach the child's
-            // descendants too.
-            cmd.process_group(0);
-        }
-        let mut child = cmd.spawn().ok()?;
-        let start = std::time::Instant::now();
-
-        // Spawn the drain thread IMMEDIATELY so the child can
-        // write its full stdout without blocking on a full pipe
-        // buffer.  The drain thread keeps consuming bytes after
-        // hitting `cap+1` (in discard mode) so the child never
-        // stalls — but it never grows the captured `Vec` past
-        // `cap+1` bytes, defending against multi-MB outputs.
-        let drain_handle: Option<std::thread::JoinHandle<Vec<u8>>> =
-            child.stdout.take().map(|stdout_pipe| {
-                let cap = self.stdout_cap;
-                std::thread::spawn(move || -> Vec<u8> {
-                    use std::io::Read;
-                    let mut pipe = stdout_pipe;
-                    let mut out: Vec<u8> = Vec::with_capacity(cap.saturating_add(1).min(8192));
-                    let mut chunk = [0u8; 4096];
-                    let target = cap.saturating_add(1);
-                    loop {
-                        match pipe.read(&mut chunk) {
-                            Ok(0) | Err(_) => break, // EOF or read error
-                            Ok(n) => {
-                                if out.len() < target {
-                                    let take = (target - out.len()).min(n);
-                                    out.extend_from_slice(&chunk[..take]);
-                                }
-                                // Past `target`: keep consuming
-                                // to unblock the writer, but don't
-                                // grow `out` further.
-                            }
-                        }
-                    }
-                    out
-                })
-            });
-
-        // Poll-loop with timeout for child exit.
-        let poll_interval = std::time::Duration::from_millis(25);
-        let exit_status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break Some(status),
-                Ok(None) => {
-                    if start.elapsed() >= self.timeout {
-                        // Timeout: SIGKILL the child.  The child
-                        // was placed in its own process group via
-                        // `process_group(0)` above (Unix) so the
-                        // SIGKILL targets the leader cleanly.
-                        //
-                        // ## Operational assumption
-                        //
-                        // The production knomosis binary is a SINGLE
-                        // PROCESS — not a shell wrapper that forks
-                        // subprocesses.  Under this assumption,
-                        // killing the leader is sufficient and the
-                        // background drain gets a clean EOF
-                        // because no other process holds the stdout
-                        // pipe's write end.
-                        //
-                        // If a future operator wraps knomosis in a
-                        // shell (e.g., `#!/bin/sh\n exec knomosis ...`),
-                        // the `exec` must be present so the shell
-                        // is REPLACED by knomosis — otherwise the
-                        // shell would fork knomosis and SIGKILL on
-                        // the shell would leave knomosis as an
-                        // orphan, holding the stdout pipe open
-                        // and blocking the drain for up to knomosis's
-                        // full runtime (potentially defeating the
-                        // timeout).  This is a documented operator
-                        // contract, not a defensive check.
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        break None;
-                    }
-                    std::thread::sleep(poll_interval);
-                }
-                Err(_) => {
-                    // try_wait error: also treat as missed.
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    break None;
-                }
-            }
-        };
-        // Join the drain thread after the child has exited (or
-        // been SIGKILLed).  Audit-pass-4-round-4 CRITICAL: bound
-        // the join via `DRAIN_TIMEOUT` so an orphan-pipe scenario
-        // (an operator who wraps knomosis in a shell without `exec`,
-        // with the inner process inheriting stdout) cannot block
-        // this function indefinitely.
-        let stdout_bytes: Vec<u8> = match drain_handle {
-            None => Vec::new(),
-            Some(handle) => {
-                let drain_start = std::time::Instant::now();
-                loop {
-                    if handle.is_finished() {
-                        // Safe to join: thread has exited, join is
-                        // immediate.
-                        break handle.join().unwrap_or_default();
-                    }
-                    if drain_start.elapsed() >= DRAIN_TIMEOUT {
-                        // Drain stuck — orphan-pipe scenario.  Abandon
-                        // the thread (it's blocked on read; the OS
-                        // will reap it when the pipe eventually
-                        // closes).  Return None to the caller.
-                        return None;
-                    }
-                    std::thread::sleep(DRAIN_POLL);
-                }
-            }
-        };
-
-        let status = exit_status?;
-        if !status.success() {
-            return None;
-        }
-        if stdout_bytes.len() > self.stdout_cap {
-            // Refuse to parse oversize output — defensive against
-            // a misbehaving knomosis binary.
-            return None;
-        }
-        // Parse the first line as 64 hex chars.
-        let stdout_str = std::str::from_utf8(&stdout_bytes).ok()?;
-        let line = stdout_str.lines().next()?;
-        let hex = line.trim().strip_prefix("0x").unwrap_or(line.trim());
-        if hex.len() != 64 {
-            return None;
-        }
-        let bytes = hex::decode(hex).ok()?;
-        if bytes.len() != 32 {
-            return None;
-        }
-        let mut out = [0u8; 32];
-        out.copy_from_slice(&bytes);
-        Some(out)
+        let root = self.ask(Query::StateRoot { idx })?;
+        hex::decode(root).ok()?.try_into().ok()
     }
 }
 
@@ -432,8 +188,8 @@ impl TruthOracle for SubprocessTruthOracle {
 ///
 /// Built from a `(pre-state, log-entry)` pair on the Lean side
 /// via `LegalKernel.FaultProof.TerminateBundle.buildTerminateBundle`,
-/// then emitted as JSON by the `knomosis export-terminate-bundle
-/// LOG IDX` subcommand.  The Rust observer consumes the JSON via
+/// then emitted as JSON by the kernel (`knomosis serve`, or the
+/// `export-terminate-bundle LOG IDX` subcommand).  The Rust observer consumes the JSON via
 /// [`TerminateBundleOracle::terminate_bundle_at`].
 ///
 /// Field encodings (matches the Lean emitter, Workstream SVC.3):
@@ -1123,185 +879,28 @@ impl TerminateBundleOracle for MemoryTerminateBundleOracle {
     }
 }
 
-impl SubprocessTruthOracle {
-    /// Drain the subprocess's stdout into a bounded `Vec`,
-    /// capped at `bundle_cap + 1` bytes.  Reads continuously so
-    /// the subprocess can finish writing without blocking on a
-    /// full pipe buffer (mirrors the audit-pass-4-round-6
-    /// deadlock-prevention pattern from `commit_at`).
-    fn spawn_bundle_drain_thread(
-        stdout_pipe: std::process::ChildStdout,
-        bundle_cap: usize,
-    ) -> std::thread::JoinHandle<Vec<u8>> {
-        std::thread::spawn(move || -> Vec<u8> {
-            use std::io::Read;
-            let mut pipe = stdout_pipe;
-            let mut out: Vec<u8> = Vec::with_capacity(8192);
-            let mut chunk = [0u8; 4096];
-            let target = bundle_cap.saturating_add(1);
-            loop {
-                match pipe.read(&mut chunk) {
-                    Ok(0) | Err(_) => break,
-                    Ok(n) => {
-                        if out.len() < target {
-                            let take = (target - out.len()).min(n);
-                            out.extend_from_slice(&chunk[..take]);
-                        }
-                    }
-                }
-            }
-            out
-        })
-    }
-
-    /// Wait for the child to exit, bounded by `self.timeout`.
-    /// On timeout / error, SIGKILL the child.  Returns `Some(status)`
-    /// on clean exit, `None` on timeout or wait error.
-    fn wait_for_bundle_child(
-        &self,
-        child: &mut std::process::Child,
-    ) -> Option<std::process::ExitStatus> {
-        let start = std::time::Instant::now();
-        let poll_interval = std::time::Duration::from_millis(25);
-        loop {
-            match child.try_wait() {
-                Ok(Some(status)) => return Some(status),
-                Ok(None) => {
-                    if start.elapsed() >= self.timeout {
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        return None;
-                    }
-                    std::thread::sleep(poll_interval);
-                }
-                Err(_) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return None;
-                }
-            }
-        }
-    }
-
-    /// Join the drain thread, bounded by `DRAIN_TIMEOUT`.  Returns
-    /// the captured bytes on success or an `Err` on the
-    /// orphan-pipe scenario.
-    fn join_bundle_drain(
-        idx: LogIndex,
-        drain_handle: Option<std::thread::JoinHandle<Vec<u8>>>,
-    ) -> Result<Vec<u8>, TerminateBundleError> {
-        match drain_handle {
-            None => Ok(Vec::new()),
-            Some(handle) => {
-                let drain_start = std::time::Instant::now();
-                loop {
-                    if handle.is_finished() {
-                        return Ok(handle.join().unwrap_or_default());
-                    }
-                    if drain_start.elapsed() >= DRAIN_TIMEOUT {
-                        return Err(TerminateBundleError::Malformed {
-                            idx,
-                            detail:
-                                "drain thread did not finish before DRAIN_TIMEOUT (orphan pipe)"
-                                    .to_string(),
-                        });
-                    }
-                    std::thread::sleep(DRAIN_POLL);
-                }
-            }
-        }
-    }
-
-    /// Build the [`std::process::Command`] that invokes
-    /// `knomosis export-terminate-bundle LOG IDX` with the configured
-    /// extra flags.  Extracted so the spawn step can be tested in
-    /// isolation.
-    fn build_bundle_command(
-        &self,
-        idx: LogIndex,
-        batch: Option<(LogIndex, LogIndex)>,
-    ) -> std::process::Command {
-        use std::process::Stdio;
-        let mut cmd = std::process::Command::new(&self.knomosis_path);
-        for (flag, value) in &self.extra_flags {
-            cmd.arg(flag).arg(value);
-        }
-        cmd.arg("export-terminate-bundle")
-            .arg(&self.log_path)
-            .arg(idx.to_string());
-        // The optional batch bounds (Workstream SB): `knomosis
-        // export-terminate-bundle LOG IDX PREV_END END` makes the
-        // CLI additionally emit the action's batch binding — the
-        // inclusion wire the batched terminate calldata carries.
-        if let Some((prev_end, end)) = batch {
-            cmd.arg(prev_end.to_string()).arg(end.to_string());
-        }
-        cmd.stdout(Stdio::piped());
-        cmd.stderr(Stdio::inherit());
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            cmd.process_group(0);
-        }
-        cmd
-    }
-}
-
-impl TerminateBundleOracle for SubprocessTruthOracle {
-    /// Shell out to `knomosis export-terminate-bundle LOG IDX
-    /// [PREV_END END]`, parse the JSON, return the bundle.
-    ///
-    /// Reuses the same defensive pattern as
-    /// [`SubprocessTruthOracle::commit_at`]:
-    ///   * Spawn the drain thread BEFORE the wait loop (audit-
-    ///     pass-4-round-6 deadlock fix).
-    ///   * Bounded timeout via `with_timeout`.
-    ///   * Stdout cap of [`MAX_TERMINATE_BUNDLE_JSON_BYTES`] since
-    ///     bundle JSON is much larger than the 64-hex-char truth
-    ///     output.
+impl TerminateBundleOracle for KernelOracle {
     fn terminate_bundle_at(
         &self,
         idx: LogIndex,
         batch: Option<(LogIndex, LogIndex)>,
     ) -> Result<TerminateBundle, TerminateBundleError> {
-        let mut cmd = self.build_bundle_command(idx, batch);
-        let mut child = cmd.spawn().map_err(|e| TerminateBundleError::Malformed {
-            idx,
-            detail: format!("spawn failed: {e}"),
-        })?;
-        let drain_handle = child
-            .stdout
-            .take()
-            .map(|pipe| Self::spawn_bundle_drain_thread(pipe, MAX_TERMINATE_BUNDLE_JSON_BYTES));
-        let exit_status = self.wait_for_bundle_child(&mut child);
-        let stdout_bytes = Self::join_bundle_drain(idx, drain_handle)?;
+        let json = self
+            .ask(Query::TerminateBundle { idx, batch })
+            .ok_or(TerminateBundleError::Missed { idx })?;
+        parse_terminate_bundle_json(idx, &json)
+    }
+}
 
-        let status = exit_status.ok_or(TerminateBundleError::Missed { idx })?;
-        if !status.success() {
-            return Err(TerminateBundleError::Missed { idx });
-        }
-        if stdout_bytes.len() > MAX_TERMINATE_BUNDLE_JSON_BYTES {
-            return Err(TerminateBundleError::Oversize {
-                idx,
-                observed: stdout_bytes.len(),
-                cap: MAX_TERMINATE_BUNDLE_JSON_BYTES,
-            });
-        }
-        let stdout_str =
-            std::str::from_utf8(&stdout_bytes).map_err(|e| TerminateBundleError::Malformed {
-                idx,
-                detail: format!("non-UTF-8 output: {e}"),
-            })?;
-        // Find the first line that starts with `{` (skip any
-        // stderr-style warnings the binary might emit on stdout).
-        let json_line = stdout_str
-            .lines()
-            .find(|l| l.trim_start().starts_with('{'))
-            .ok_or(TerminateBundleError::Malformed {
-                idx,
-                detail: "no JSON object found in subprocess stdout".to_string(),
-            })?;
-        parse_terminate_bundle_json(idx, json_line)
+/// A shared oracle is an oracle: the observer reads roots and bundles from
+/// one kernel process.
+impl<T: TerminateBundleOracle + ?Sized> TerminateBundleOracle for std::sync::Arc<T> {
+    fn terminate_bundle_at(
+        &self,
+        idx: LogIndex,
+        batch: Option<(LogIndex, LogIndex)>,
+    ) -> Result<TerminateBundle, TerminateBundleError> {
+        (**self).terminate_bundle_at(idx, batch)
     }
 }
 
@@ -1459,26 +1058,6 @@ mod tests {
         let mut out = [0u8; 32];
         out[0] = seed;
         out
-    }
-
-    /// Call `commit_at` against a freshly-written + chmod'd mock script,
-    /// retrying to absorb a transient `ETXTBSY` ("text file busy") exec
-    /// race.  Under parallel test execution a *different* test thread's
-    /// `fork` (for its own subprocess) can momentarily hold a writable
-    /// file descriptor to the just-written script, so the `spawn` inside
-    /// `commit_at` fails and surfaces as `None`.  The mock script is
-    /// valid, so any `None` here is that purely-environmental race — we
-    /// retry a bounded number of times with a short backoff.  (Production
-    /// never hits this: the real `knomosis` binary is not freshly written
-    /// next to its own exec, so `commit_at` is left to fail fast there.)
-    fn commit_at_retrying(oracle: &super::SubprocessTruthOracle, idx: u64) -> Option<StateCommit> {
-        for _ in 0..10 {
-            if let Some(c) = oracle.commit_at(idx) {
-                return Some(c);
-            }
-            std::thread::sleep(std::time::Duration::from_millis(20));
-        }
-        None
     }
 
     fn fresh_game(low: u64, high: u64, turn: TurnSide) -> GameState {
@@ -1753,325 +1332,6 @@ mod tests {
         let boxed: Box<dyn TruthOracle> = Box::new(o);
         assert_eq!(boxed.commit_at(7), Some(commit(11)));
     }
-
-    /// `SubprocessTruthOracle` smoke test against a mock `knomosis`
-    /// script.  The script prints a deterministic hex string
-    /// based on the supplied idx; the oracle parses it.
-    #[test]
-    fn subprocess_oracle_parses_mock_knomosis_output() {
-        use super::SubprocessTruthOracle;
-        let dir = tempfile::tempdir().unwrap();
-        let mock_knomosis_path = dir.path().join("mock_knomosis.sh");
-        // Mock script: prints idx-derived hex on stdout for the
-        // `replay-up-to LOG IDX` argv.
-        // POSIX-shell mock; iterate to find the last argument
-        // (replay-up-to's IDX).  Avoids the bash-specific
-        // `${@: -1}` slice syntax.
-        let script = "#!/bin/sh\n\
-                      # knomosis mock: usage = [flags...] replay-up-to LOG IDX\n\
-                      # Print 32-byte hex derived from IDX (last arg).\n\
-                      for a in \"$@\"; do idx=\"$a\"; done\n\
-                      printf '%064x\\n' \"$idx\"\n";
-        std::fs::write(&mock_knomosis_path, script).unwrap();
-        // chmod +x
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mut perms = std::fs::metadata(&mock_knomosis_path)
-                .unwrap()
-                .permissions();
-            perms.set_mode(0o755);
-            std::fs::set_permissions(&mock_knomosis_path, perms).unwrap();
-        }
-        let log_path = dir.path().join("empty.log");
-        std::fs::write(&log_path, b"").unwrap();
-        let oracle = SubprocessTruthOracle::new(mock_knomosis_path, log_path);
-        let result = commit_at_retrying(&oracle, 42);
-        let mut expected = [0u8; 32];
-        // The mock prints %064x of 42, which is 30 leading zero hex chars + "2a" at the end (decimal 42 in hex padding to 32 bytes).
-        expected[31] = 0x2a;
-        assert_eq!(result, Some(expected));
-    }
-
-    /// `SubprocessTruthOracle` returns `None` if the script fails
-    /// (non-zero exit code, or wrong output format).
-    #[test]
-    fn subprocess_oracle_returns_none_on_failure() {
-        use super::SubprocessTruthOracle;
-        let dir = tempfile::tempdir().unwrap();
-        let mock_knomosis_path = dir.path().join("failing_knomosis.sh");
-        let script = "#!/bin/sh\nexit 2\n";
-        std::fs::write(&mock_knomosis_path, script).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mut perms = std::fs::metadata(&mock_knomosis_path)
-                .unwrap()
-                .permissions();
-            perms.set_mode(0o755);
-            std::fs::set_permissions(&mock_knomosis_path, perms).unwrap();
-        }
-        let log_path = dir.path().join("empty.log");
-        std::fs::write(&log_path, b"").unwrap();
-        let oracle = SubprocessTruthOracle::new(mock_knomosis_path, log_path);
-        let result = oracle.commit_at(42);
-        assert!(result.is_none());
-    }
-
-    /// `SubprocessTruthOracle` returns `None` for nonexistent
-    /// knomosis binary path.
-    #[test]
-    fn subprocess_oracle_returns_none_for_missing_binary() {
-        use super::SubprocessTruthOracle;
-        let oracle = SubprocessTruthOracle::new(
-            std::path::PathBuf::from("/nonexistent/knomosis-binary"),
-            std::path::PathBuf::from("/tmp/anything.log"),
-        );
-        assert!(oracle.commit_at(0).is_none());
-    }
-
-    /// `SubprocessTruthOracle`'s `with_flag` appends a CLI flag
-    /// pair that's passed through to the subprocess.  We verify
-    /// indirectly: the mock script prints a flag-based output if
-    /// the expected flag is present.
-    #[test]
-    fn subprocess_oracle_with_flag_passes_through() {
-        use super::SubprocessTruthOracle;
-        let dir = tempfile::tempdir().unwrap();
-        let mock_knomosis_path = dir.path().join("flag_aware_knomosis.sh");
-        // Script: if "--deployment-id" "deadbeef" appears in
-        // argv, print all-aa; otherwise print all-bb.
-        let script = "#!/bin/sh\n\
-                      for arg in \"$@\"; do\n\
-                        if [ \"$arg\" = \"deadbeef\" ]; then\n\
-                          printf '%064s\\n' '' | tr ' ' 'a'\n\
-                          exit 0\n\
-                        fi\n\
-                      done\n\
-                      printf '%064s\\n' '' | tr ' ' 'b'\n";
-        std::fs::write(&mock_knomosis_path, script).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mut perms = std::fs::metadata(&mock_knomosis_path)
-                .unwrap()
-                .permissions();
-            perms.set_mode(0o755);
-            std::fs::set_permissions(&mock_knomosis_path, perms).unwrap();
-        }
-        let log_path = dir.path().join("empty.log");
-        std::fs::write(&log_path, b"").unwrap();
-
-        let oracle_without =
-            SubprocessTruthOracle::new(mock_knomosis_path.clone(), log_path.clone());
-        let r1 = commit_at_retrying(&oracle_without, 0).unwrap();
-        assert_eq!(r1, [0xbb; 32]);
-
-        let oracle_with = SubprocessTruthOracle::new(mock_knomosis_path, log_path)
-            .with_flag("--deployment-id", "deadbeef");
-        let r2 = commit_at_retrying(&oracle_with, 0).unwrap();
-        assert_eq!(r2, [0xaa; 32]);
-    }
-
-    /// Audit-pass-4-round-3 CRITICAL regression: a hung knomosis
-    /// subprocess MUST NOT hang the observer.  Test simulates
-    /// a script that sleeps forever via `exec` (which replaces
-    /// the shell process with `sleep`, so SIGKILL on the child
-    /// pid directly terminates the sleep).  Oracle is configured
-    /// with a short timeout; `commit_at` returns None promptly.
-    #[test]
-    #[cfg(unix)]
-    fn subprocess_oracle_timeout_kills_hung_knomosis() {
-        use super::SubprocessTruthOracle;
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let mock_knomosis_path = dir.path().join("hung_knomosis.sh");
-        // `exec sleep 30` so the shell replaces itself with
-        // `sleep` — kill on the child pid then kills sleep
-        // directly.  Without `exec`, the shell would fork
-        // `sleep`, and kill-on-shell-pid would orphan `sleep`.
-        // The production knomosis binary is a single process so
-        // this concern doesn't apply, but the test must mirror
-        // that property.
-        let script = "#!/bin/sh\nexec sleep 30\n";
-        std::fs::write(&mock_knomosis_path, script).unwrap();
-        let mut perms = std::fs::metadata(&mock_knomosis_path)
-            .unwrap()
-            .permissions();
-        perms.set_mode(0o755);
-        std::fs::set_permissions(&mock_knomosis_path, perms).unwrap();
-        let log_path = dir.path().join("empty.log");
-        std::fs::write(&log_path, b"").unwrap();
-        let oracle = SubprocessTruthOracle::new(mock_knomosis_path, log_path)
-            .with_timeout(std::time::Duration::from_millis(200));
-        let start = std::time::Instant::now();
-        let result = oracle.commit_at(0);
-        let elapsed = start.elapsed();
-        assert!(result.is_none(), "expected None, got Some({result:?})");
-        assert!(
-            elapsed < std::time::Duration::from_secs(5),
-            "oracle blocked {elapsed:?} on hung knomosis (timeout should have killed it)",
-        );
-    }
-
-    /// Audit-pass-4-round-3 CRITICAL regression: a knomosis
-    /// subprocess that prints a huge amount of stdout MUST NOT
-    /// OOM the observer.  Oracle is configured with a small
-    /// stdout cap; the script prints way more than the cap.
-    ///
-    /// Audit-pass-4-round-6 CRITICAL regression: this test ALSO
-    /// pins the deadlock-prevention property — before the round-6
-    /// fix, the parent's wait-loop blocked on the child's exit
-    /// while the child blocked on a full pipe buffer (~64 KiB on
-    /// Linux), so 100 KiB of stdout caused a 30 s timeout
-    /// deadlock.  After the fix, the drain thread reads
-    /// continuously and the test completes in well under 1 s.
-    #[test]
-    #[cfg(unix)]
-    fn subprocess_oracle_stdout_cap_rejects_oversize_output() {
-        use super::SubprocessTruthOracle;
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let mock_knomosis_path = dir.path().join("noisy_knomosis.sh");
-        // Print 100 KiB to stdout (well above the typical 64 KiB
-        // pipe-buffer ceiling), then a valid 64-char hex line.
-        // With stdout_cap = 4096, this must be rejected.
-        let script = "#!/bin/sh\n\
-                      yes 'overflow' | head -c 100000\n\
-                      printf '%064s\\n' '' | tr ' ' 'a'\n";
-        std::fs::write(&mock_knomosis_path, script).unwrap();
-        let mut perms = std::fs::metadata(&mock_knomosis_path)
-            .unwrap()
-            .permissions();
-        perms.set_mode(0o755);
-        std::fs::set_permissions(&mock_knomosis_path, perms).unwrap();
-        let log_path = dir.path().join("empty.log");
-        std::fs::write(&log_path, b"").unwrap();
-        let oracle = SubprocessTruthOracle::new(mock_knomosis_path, log_path).with_stdout_cap(4096);
-        let start = std::time::Instant::now();
-        let result = oracle.commit_at(0);
-        let elapsed = start.elapsed();
-        assert!(
-            result.is_none(),
-            "expected oversize-stdout to be rejected, got Some({result:?})",
-        );
-        // Pin the round-6 deadlock fix.  The default subprocess
-        // timeout is 30 s; before round-6, this test took the
-        // full 30 s.  After round-6, it completes in ≪ 1 s.  A
-        // 10 s ceiling leaves generous slack for slow CI runners
-        // while still flagging a regression decisively.
-        assert!(
-            elapsed < std::time::Duration::from_secs(10),
-            "deadlock regression: oversize-stdout took {elapsed:?} \
-             (expected ≪ 10 s — drain must run concurrently with wait)",
-        );
-    }
-
-    /// Audit-pass-4-round-6 CRITICAL regression: a knomosis
-    /// subprocess that legitimately emits stdout larger than
-    /// the OS pipe buffer (~64 KiB on Linux) MUST NOT block
-    /// the observer.  Before the round-6 fix (drain-during-
-    /// wait), the parent's wait-loop blocked on the child's
-    /// exit, which blocked on the full pipe buffer.  This
-    /// test exercises 256 KiB of stdout — comfortably over
-    /// any pipe buffer — and confirms the call completes
-    /// promptly.  256 KiB strikes a balance: large enough
-    /// to demonstrate the deadlock fix, small enough to
-    /// run cheaply under heavy parallel-test load on slow
-    /// CI runners.
-    #[test]
-    #[cfg(unix)]
-    fn subprocess_oracle_does_not_deadlock_on_large_stdout() {
-        use super::SubprocessTruthOracle;
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let mock_knomosis_path = dir.path().join("oversize_knomosis.sh");
-        // Print 256 KiB to stdout (4× the typical Linux pipe
-        // buffer of 64 KiB), then a valid 64-char hex line.
-        let script = "#!/bin/sh\n\
-                      yes 'spew' | head -c 262144\n\
-                      printf '%064s\\n' '' | tr ' ' 'a'\n";
-        std::fs::write(&mock_knomosis_path, script).unwrap();
-        let mut perms = std::fs::metadata(&mock_knomosis_path)
-            .unwrap()
-            .permissions();
-        perms.set_mode(0o755);
-        std::fs::set_permissions(&mock_knomosis_path, perms).unwrap();
-        let log_path = dir.path().join("empty.log");
-        std::fs::write(&log_path, b"").unwrap();
-        // Use the default 4096-byte cap — the 256 KiB output
-        // is way over.  Test asserts: (1) returns None due to
-        // the cap rejection, (2) completes in well under the
-        // 30 s default timeout.  10 s upper bound leaves
-        // generous slack for the slowest CI runner.
-        let oracle = SubprocessTruthOracle::new(mock_knomosis_path, log_path);
-        let start = std::time::Instant::now();
-        let result = oracle.commit_at(0);
-        let elapsed = start.elapsed();
-        assert!(
-            result.is_none(),
-            "expected oversize-stdout to be rejected, got Some({result:?})",
-        );
-        assert!(
-            elapsed < std::time::Duration::from_secs(10),
-            "deadlock regression: 256 KiB stdout took {elapsed:?} \
-             (expected ≪ 10 s — drain must run concurrently with wait)",
-        );
-    }
-
-    /// Audit-pass-4-round-4 CRITICAL regression: an operator
-    /// who wraps `knomosis` in a shell WITHOUT `exec` would have
-    /// the shell fork knomosis as a child.  SIGKILL on the shell
-    /// would leave the knomosis child as an orphan holding the
-    /// stdout pipe write end open, blocking the post-exit
-    /// drain indefinitely.
-    ///
-    /// This test simulates exactly that: a shell that forks a
-    /// long-running subprocess (without `exec`) which holds
-    /// the stdout pipe.  The drain MUST time out and the
-    /// oracle MUST return None promptly.
-    #[test]
-    #[cfg(unix)]
-    fn subprocess_oracle_drain_timeout_handles_orphan_pipe() {
-        use super::SubprocessTruthOracle;
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let mock_knomosis_path = dir.path().join("orphan_knomosis.sh");
-        // Shell that forks `sleep 2` (NO `exec`!) which
-        // inherits stdout.  The shell exits immediately; the
-        // forked sleep keeps the pipe open.  We use `sleep 2`
-        // (short) instead of `sleep 30` (long) so the orphaned
-        // sleep cleans up promptly after the test exits,
-        // avoiding leaked processes accumulating across parallel
-        // test runs (CI flake hardening).  2 seconds is well
-        // over the 500ms DRAIN_TIMEOUT so the test still
-        // exercises the orphan-pipe scenario.
-        //
-        // Without the drain-timeout fix, the parent's drain
-        // would block for ~2s waiting for the orphaned sleep
-        // to release its end of the pipe.
-        let script = "#!/bin/sh\nsleep 2 &\n";
-        std::fs::write(&mock_knomosis_path, script).unwrap();
-        let mut perms = std::fs::metadata(&mock_knomosis_path)
-            .unwrap()
-            .permissions();
-        perms.set_mode(0o755);
-        std::fs::set_permissions(&mock_knomosis_path, perms).unwrap();
-        let log_path = dir.path().join("empty.log");
-        std::fs::write(&log_path, b"").unwrap();
-        let oracle = SubprocessTruthOracle::new(mock_knomosis_path, log_path);
-        let start = std::time::Instant::now();
-        let result = oracle.commit_at(0);
-        let elapsed = start.elapsed();
-        // The shell exits quickly; the drain must time out
-        // (500ms default) and we return None.  Generous slack
-        // for CI scheduler (allow up to 5s).
-        assert!(result.is_none(), "expected None, got Some({result:?})");
-        assert!(
-            elapsed < std::time::Duration::from_secs(5),
-            "drain blocked {elapsed:?} on orphan pipe (drain-timeout should have fired)",
-        );
-    }
 }
 
 /// Workstream SVC.4 tests for the `TerminateBundleOracle`
@@ -2080,9 +1340,8 @@ mod tests {
 #[cfg(test)]
 mod terminate_bundle_tests {
     use super::{
-        parse_terminate_bundle_json, MemoryTerminateBundleOracle, SubprocessTruthOracle,
-        TerminateBundle, TerminateBundleError, TerminateBundleOracle, TreeProof,
-        MAX_TERMINATE_BUNDLE_JSON_BYTES,
+        parse_terminate_bundle_json, MemoryTerminateBundleOracle, TerminateBundle,
+        TerminateBundleError, TerminateBundleOracle, TreeProof, MAX_TERMINATE_BUNDLE_JSON_BYTES,
     };
     use crate::submitter::OpenedCell;
 
@@ -2312,37 +1571,6 @@ mod terminate_bundle_tests {
             parse_terminate_bundle_json(3, &json),
             Err(TerminateBundleError::Malformed { .. })
         ));
-    }
-
-    /// The subprocess oracle's argv carries the batch bounds when
-    /// supplied — `export-terminate-bundle LOG IDX PREV_END END` —
-    /// and omits them when not.
-    #[test]
-    fn subprocess_bundle_command_carries_batch_bounds() {
-        let oracle = SubprocessTruthOracle::new(
-            std::path::PathBuf::from("/usr/bin/knomosis"),
-            std::path::PathBuf::from("/tmp/test.log"),
-        );
-        let with_bounds = oracle.build_bundle_command(3, Some((0, 4)));
-        let args: Vec<String> = with_bounds
-            .get_args()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        assert_eq!(
-            args,
-            vec!["export-terminate-bundle", "/tmp/test.log", "3", "0", "4"],
-            "bounds appended after the index",
-        );
-        let without_bounds = oracle.build_bundle_command(3, None);
-        let args: Vec<String> = without_bounds
-            .get_args()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        assert_eq!(
-            args,
-            vec!["export-terminate-bundle", "/tmp/test.log", "3"],
-            "no bounds ⇒ the bare three-argument form",
-        );
     }
 
     /// Parser rejects oversize JSON.

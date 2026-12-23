@@ -72,20 +72,6 @@ Phase status:
     `knomosis` runtime CLI (with `process` / `replay` / `bootstrap` /
     `snapshot` subcommands) and the focused `knomosis-replay` audit
     binary.
-  * Phase 6 (Disputes and Adjudication): added the §8.4
-    dispute pipeline data types (`DisputeClaim`, `Dispute`,
-    `Verdict`, `DisputeRecord`, `DisputeStatus`, `OraclePolicy`,
-    `QuorumPolicy`) with canonical CBE byte encodings; four new
-    `Action` constructors (`dispute`, `disputeWithdraw`, `verdict`,
-    `rollback`) at frozen indices 8..11; three new `Event`
-    constructors (`disputeFiled`, `disputeWithdrawn`,
-    `verdictApplied`) at frozen indices 5..7; the four-stage
-    pipeline (`fileDispute`, `checkEvidence` with five per-claim
-    verifiers, `proposeVerdict` with quorum support, `applyVerdict`
-    with rollback computation); the `disputeStatus` walk-the-log
-    derivation; `applyWithdraw` idempotency theorems; and the
-    end-to-end planted-illegal-tx → file → check → rollback
-    acceptance test.
   * Ethereum Workstream A (cryptographic adaptors): three new
     Lean-side modules (`Bridge/{VerifyAdaptor, HashAdaptor,
     Eip712}`) capturing the contract for the production Rust
@@ -175,18 +161,10 @@ import LegalKernel.Authority.Nonce
 import LegalKernel.Authority.SignedAction
 import LegalKernel.Authority.BudgetPricing
 import LegalKernel.Authority.PolicyTable
-import LegalKernel.Disputes.Types
-import LegalKernel.Disputes.Filing
-import LegalKernel.Disputes.Evidence
-import LegalKernel.Disputes.Verdict
-import LegalKernel.Disputes.LawClassification
-import LegalKernel.Disputes.MonotonicDeployment
-import LegalKernel.Disputes.Staking
 import LegalKernel.Encoding.LocalPolicy
 import LegalKernel.LocalPolicy.LawClassification
 import LegalKernel.Encoding.CBOR
 import LegalKernel.Encoding.Encodable
-import LegalKernel.Encoding.Disputes
 import LegalKernel.Encoding.Action
 import LegalKernel.Encoding.Event
 import LegalKernel.Encoding.SignedAction
@@ -212,20 +190,18 @@ import Lex.DSL.Deployment
 -- explicitly; everywhere else (test suites, hand-written law
 -- files using common `(to : ActorId)` parameters) is unaffected.
 import Lex.Examples.ExampleLex
--- Workstream LX (M2): Lex re-expressions of the 17 kernel-built-in
+-- Workstream LX (M2): Lex re-expressions of the 13 kernel-built-in
 -- laws.  After the LX-M2 in-place migration, the Lex re-expressions
 -- of the 9 hand-written laws (transfer, mint, burn, freezeResource,
 -- reward, deposit, withdraw, distributeOthers, proportionalDilute)
 -- live alongside their hand-written counterparts in the same files
--- under `Laws/`.  The 8 kernel-identity laws (replaceKey,
--- registerIdentity, dispute pipeline {dispute, disputeWithdraw,
--- verdict, rollback}, localPolicy {declareLocalPolicy,
+-- under `Laws/`.  The 4 kernel-identity laws (replaceKey,
+-- registerIdentity, localPolicy {declareLocalPolicy,
 -- revokeLocalPolicy}) are top-level Lex declarations in dedicated
 -- files under `Laws/` (no hand-written counterpart, since their
 -- kernel-level transition is `Laws.freezeResource 0`).
 import LegalKernel.Laws.ReplaceKey
 import LegalKernel.Laws.RegisterIdentity
-import LegalKernel.Laws.Dispute
 import LegalKernel.Laws.LocalPolicy
 import LegalKernel.Events.Types
 import LegalKernel.Events.Extract
@@ -246,6 +222,9 @@ import LegalKernel.Runtime.CanonicalReachable
 import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
+import LegalKernel.Runtime.History
+import LegalKernel.Runtime.LogQuery
+import LegalKernel.Runtime.Serve
 import LegalKernel.Runtime.CommittedState
 import LegalKernel.Runtime.Snapshot
 import LegalKernel.Runtime.AttestedSnapshot
@@ -296,15 +275,8 @@ import LegalKernel.Bridge.ReceiptVerifiedClaim
 import LegalKernel.Bridge.BudgetRefund
 import LegalKernel.Bridge.WithdrawalRoot
 import LegalKernel.Bridge.WithdrawalProof
-import LegalKernel.Bridge.Finalisation
--- Workstream H — fault-proof migration.  Six new non-TCB
--- modules under `LegalKernel/FaultProof/` formalising the
--- step VM data shapes (KernelStep, CellTag,
--- StateCommit), the per-action cell sets, the bisection-game
--- state machine, the law classification for the two new
--- Action constructors, and the witness-bearing
--- FaultProofChallengerWon predicate.  See
--- `docs/dev_history/fault_proof_migration_plan.md` for the full plan.
+-- The fault proof: the state's cells and their tree, the per-action
+-- write sets, the terminal step's verifier and the bisection game.
 import LegalKernel.FaultProof.Cell
 import LegalKernel.FaultProof.CellValue
 import LegalKernel.FaultProof.CellStore
@@ -315,7 +287,6 @@ import LegalKernel.FaultProof.Smt
 import LegalKernel.FaultProof.SmtWalk
 import LegalKernel.FaultProof.SmtProof
 import LegalKernel.FaultProof.MultiProof
-import LegalKernel.FaultProof.LawClassification
 import LegalKernel.FaultProof.StepVariants
 import LegalKernel.FaultProof.StepWriteSets
 import LegalKernel.FaultProof.Terminate
@@ -323,7 +294,6 @@ import LegalKernel.FaultProof.VerifierWrites
 import LegalKernel.FaultProof.PolicyTableAdjudicable
 import LegalKernel.FaultProof.Step
 import LegalKernel.FaultProof.Game
-import LegalKernel.FaultProof.Witness
 import LegalKernel.FaultProof.Coherence
 import LegalKernel.FaultProof.AbsentCellCreation
 import LegalKernel.FaultProof.GameTransitionEdgeCases
@@ -332,8 +302,6 @@ import LegalKernel.FaultProof.TerminateBundle
 import LegalKernel.FaultProof.Strategy
 import LegalKernel.FaultProof.Honesty
 import LegalKernel.FaultProof.Settlement
-import LegalKernel.FaultProof.DisputeConfig
-import LegalKernel.FaultProof.MigrationFreeze
 import LegalKernel.FaultProof.KeyDerivation
 import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.SmtTree
@@ -365,6 +333,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.17"
+def kernelVersion : String := "0.14.18"
 
 end LegalKernel

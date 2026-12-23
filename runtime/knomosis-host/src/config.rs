@@ -20,9 +20,8 @@
 //! | `--tls-cert <PATH>`    | optional | PEM-encoded TLS cert (requires `--tls-key`)          |
 //! | `--tls-key <PATH>`     | optional | PEM-encoded TLS key (requires `--tls-cert`)          |
 //! | `--tls-listen <ADDR>`  | optional | TLS-on-TCP listen address (requires cert/key)        |
-//! | `--knomosis-binary <PATH>`| optional | Path to knomosis binary for `CommandKernel`             |
-//! | `--knomosis-log <PATH>`   | optional | Persistent log file for `CommandKernel`              |
-//! | `--knomosis-work-dir <P>` | optional | Temp work dir for `CommandKernel` (defaults next to LOG) |
+//! | `--knomosis-binary <PATH>`| optional | Path to the knomosis binary (the Lean kernel)        |
+//! | `--knomosis-log <PATH>`   | optional | The log the kernel writes and serves                |
 //! | `--deployment-id <H>`  | optional | Hex-encoded deployment id passed to knomosis binary     |
 //! | `--genesis-key <A:HEX>`| optional | Genesis key registry entry, repeatable (forwarded to knomosis) |
 //! | `--budget-policy bounded`| optional | Enable the GP.6.2 per-actor budget admission gate    |
@@ -41,7 +40,6 @@
 //! | `--max-conn-backlog <N>`| optional | Rung-1.5 per-connection aggregate backlog cap (default = `--per-flow-cap`; drr only)|
 //! | `--persistent-connections`| optional | Pipeline many requests per TCP/Unix connection (default off; makes DRR bite over the wire)|
 //! | `--max-queue-depth <N>`| optional | Bounded queue size / DRR global cap (default 256)    |
-//! | `--max-frame-size <N>` | optional | Max request frame size in bytes (default 1 MiB)      |
 //! | `--mock`               | optional | Use `MockKernel` (always returns Ok)                 |
 //! | `--help` / `-h`        |          | Print usage                                          |
 //! | `--version` / `-v`     |          | Print version                                        |
@@ -132,19 +130,14 @@ pub struct Config {
     pub tls_key: Option<PathBuf>,
     /// Unix-socket path (if configured).
     pub unix_socket: Option<PathBuf>,
-    /// Path to the `knomosis` binary (for `CommandKernel`).
+    /// Path to the `knomosis` binary (for `PersistentKernel`).
     pub knomosis_binary: Option<PathBuf>,
     /// Path to the persistent log file.
     pub knomosis_log: Option<PathBuf>,
-    /// Temp work directory for per-request files.  Defaults to
-    /// `<knomosis-log dir>/knomosis-host-work/`.
-    pub knomosis_work_dir: Option<PathBuf>,
     /// Hex-encoded deployment id (no `0x` prefix).
     pub deployment_id: Option<String>,
     /// Maximum queue depth.
     pub max_queue_depth: usize,
-    /// Maximum frame size in bytes.
-    pub max_frame_size: usize,
     /// Maximum simultaneous connection handler threads (DoS cap).
     pub max_concurrent_connections: usize,
     /// Per-connection socket read/write timeout AND the end-to-end
@@ -172,7 +165,7 @@ pub struct Config {
     /// only): drive a `--knomosis-binary` built against the fallback
     /// hash or verifier.  Without it the host refuses to start unless
     /// the binary's `hash-check` and `verify-check` both pass
-    /// ([`crate::kernel::command::CommandKernel::check_production_crypto`]).
+    /// ([`crate::kernel::persistent::PersistentKernel::start`]).
     pub allow_fallback_crypto: bool,
     /// `--genesis-key <ACTOR:PUBKEYHEX>` values (repeatable), each
     /// normalised to lowercase `actor:hex` with a 33-byte
@@ -276,10 +269,8 @@ impl Config {
             unix_socket: None,
             knomosis_binary: None,
             knomosis_log: None,
-            knomosis_work_dir: None,
             deployment_id: None,
             max_queue_depth: crate::queue::DEFAULT_MAX_QUEUE_DEPTH,
-            max_frame_size: crate::frame::DEFAULT_MAX_FRAME_SIZE,
             max_concurrent_connections: crate::listener::DEFAULT_MAX_CONCURRENT_CONNECTIONS,
             connection_timeout: crate::listener::DEFAULT_CONNECTION_TIMEOUT,
             persistent_connections: false,
@@ -355,8 +346,7 @@ impl Config {
     /// `--gas-pool-eth-cap` or `--gas-pool-bold-cap` is supplied (a
     /// missing cap defaults to `0`, i.e. that leg cannot drain); `None`
     /// when neither is supplied (gas pool disabled).  Forwarded to the
-    /// `CommandKernel` via `with_gas_pool_policy`, which passes the two
-    /// caps to the `knomosis` binary's gas-pool genesis wiring.
+    /// `knomosis` binary's gas-pool genesis wiring.
     #[must_use]
     pub fn gas_pool_caps(&self) -> Option<(u64, u64)> {
         match (self.gas_pool_eth_cap, self.gas_pool_bold_cap) {
@@ -369,7 +359,7 @@ impl Config {
     /// flag was supplied: `Some` with the binary's defaults for every
     /// flag left out (refund rate 0, price 1, cap 0), `None` when none
     /// was (the binary then runs its own identical defaults).  Forwarded
-    /// to the `CommandKernel` via `with_budget_pricing`.
+    /// to the binary.
     #[must_use]
     pub fn budget_pricing(&self) -> Option<BudgetPricing> {
         let any = [
@@ -421,7 +411,7 @@ impl Config {
     }
 
     /// Returns true if a kernel implementation is configured
-    /// (either MockKernel via `--mock` or CommandKernel via
+    /// (either MockKernel via `--mock` or PersistentKernel via
     /// `--knomosis-binary` + `--knomosis-log`).
     #[must_use]
     pub fn has_kernel_choice(&self) -> bool {
@@ -465,12 +455,6 @@ impl Config {
         }
         if self.max_queue_depth > crate::queue::HARD_MAX_QUEUE_DEPTH {
             return Err(ConfigError::QueueDepthTooLarge(self.max_queue_depth));
-        }
-        if self.max_frame_size == 0 {
-            return Err(ConfigError::FrameSizeZero);
-        }
-        if self.max_frame_size > crate::frame::HARD_MAX_FRAME_SIZE {
-            return Err(ConfigError::FrameSizeTooLarge(self.max_frame_size));
         }
         if self.max_concurrent_connections == 0 {
             return Err(ConfigError::ConcurrentConnectionsZero);
@@ -673,12 +657,6 @@ pub enum ConfigError {
     /// `--max-queue-depth` above the hard ceiling.
     #[error("--max-queue-depth {0} exceeds hard ceiling")]
     QueueDepthTooLarge(usize),
-    /// `--max-frame-size 0` rejected.
-    #[error("--max-frame-size cannot be zero")]
-    FrameSizeZero,
-    /// `--max-frame-size` above the hard ceiling.
-    #[error("--max-frame-size {0} exceeds hard ceiling")]
-    FrameSizeTooLarge(usize),
     /// `--max-concurrent-connections 0` rejected.
     #[error("--max-concurrent-connections cannot be zero")]
     ConcurrentConnectionsZero,
@@ -858,12 +836,6 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
                     .next()
                     .ok_or_else(|| ParseError::MissingValue("--knomosis-log".into()))?;
                 cfg.knomosis_log = Some(PathBuf::from(value));
-            }
-            "--knomosis-work-dir" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--knomosis-work-dir".into()))?;
-                cfg.knomosis_work_dir = Some(PathBuf::from(value));
             }
             "--deployment-id" => {
                 let value = iter
@@ -1106,19 +1078,6 @@ pub fn parse_args(args: &[String]) -> Result<Config, ParseError> {
                     })?;
                 cfg.max_queue_depth = n;
             }
-            "--max-frame-size" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError::MissingValue("--max-frame-size".into()))?;
-                let n = value
-                    .parse::<usize>()
-                    .map_err(|e| ParseError::InvalidValue {
-                        flag: "--max-frame-size".into(),
-                        value: value.clone(),
-                        reason: e.to_string(),
-                    })?;
-                cfg.max_frame_size = n;
-            }
             "--connection-timeout" => {
                 let value = iter
                     .next()
@@ -1174,8 +1133,7 @@ pub fn help_text(program_name: &str) -> String {
          Kernel (at least one required):\n\
          \x20 --mock                    Use in-memory MockKernel (test / dev only)\n\
          \x20 --knomosis-binary <PATH>     Path to the `knomosis` binary\n\
-         \x20 --knomosis-log <PATH>        Persistent log file shared across requests\n\
-         \x20 --knomosis-work-dir <PATH>   Per-request temp work directory\n\
+         \x20 --knomosis-log <PATH>        The log the kernel writes and serves\n\
          \x20 --deployment-id <HEX>     32-byte deployment id (hex) passed to knomosis\n\
          \x20 --genesis-key <A:HEX>     Register actor A's 33-byte compressed secp256k1 key\n\
          \x20                           in the genesis registry (repeatable)\n\
@@ -1208,7 +1166,6 @@ pub fn help_text(program_name: &str) -> String {
          \n\
          Tuning:\n\
          \x20 --max-queue-depth <N>     Bounded queue size / DRR global cap (default 256)\n\
-         \x20 --max-frame-size <N>      Max accepted frame size in bytes (default 1 MiB)\n\
          \x20 --max-concurrent-connections <N>\n\
          \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20Cap on simultaneous connection handlers (default 1024)\n\
          \x20 --connection-timeout <SECS>\n\
@@ -1410,23 +1367,6 @@ mod tests {
         }
     }
 
-    /// `--max-frame-size 0` fails.
-    #[test]
-    fn frame_size_zero_fails() {
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--max-frame-size",
-            "0",
-        ]))
-        .unwrap();
-        match cfg.validate() {
-            Err(ConfigError::FrameSizeZero) => {}
-            other => panic!("expected FrameSizeZero, got {other:?}"),
-        }
-    }
-
     /// `--max-concurrent-connections 0` fails.
     #[test]
     fn concurrent_connections_zero_fails() {
@@ -1474,23 +1414,6 @@ mod tests {
         .unwrap();
         assert_eq!(cfg.max_concurrent_connections, 512);
         cfg.validate().unwrap();
-    }
-
-    /// `--max-frame-size` above hard cap fails.
-    #[test]
-    fn frame_size_too_large_fails() {
-        let cfg = parse_args(&args(&[
-            "--listen",
-            "127.0.0.1:7654",
-            "--mock",
-            "--max-frame-size",
-            "999999999",
-        ]))
-        .unwrap();
-        match cfg.validate() {
-            Err(ConfigError::FrameSizeTooLarge(_)) => {}
-            other => panic!("expected FrameSizeTooLarge, got {other:?}"),
-        }
     }
 
     /// `--knomosis-binary` + `--knomosis-log` is a valid kernel choice.
@@ -1628,8 +1551,6 @@ mod tests {
             "--mock",
             "--max-queue-depth",
             "16",
-            "--max-frame-size",
-            "2048",
             "--deployment-id",
             "deadbeef",
         ]))
@@ -1638,7 +1559,6 @@ mod tests {
         assert!(cfg.unix_socket.is_some());
         assert!(cfg.use_mock_kernel);
         assert_eq!(cfg.max_queue_depth, 16);
-        assert_eq!(cfg.max_frame_size, 2048);
         assert_eq!(cfg.deployment_id.as_deref(), Some("deadbeef"));
         cfg.validate().unwrap();
     }

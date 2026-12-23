@@ -77,6 +77,7 @@ here produce wrong serialisations (caught by the per-type round-trip
 proofs at build time), but cannot violate any kernel invariant.
 -/
 
+import LegalKernel.Meta.Attributes
 import LegalKernel.Encoding.CBOR
 
 namespace LegalKernel
@@ -1121,6 +1122,135 @@ instance instUInt64 : HasInjective UInt64 where
 end HasInjective
 
 end Encodable
+
+/-! ## Sorted-key maps
+
+The CBE map every table of the state encodes as.  The decoder rejects
+keys that are not strictly ascending: see `Encoding/State.lean`. -/
+
+/-- Encode a list of `(key, value)` pairs (already sorted) as a CBE
+    map: map tag + 8-byte LE pair count + alternating key / value
+    encodings.  The "sorted" property is the caller's responsibility
+    (the encoder works for any list, but only sorted-key inputs are
+    canonical). -/
+def encodeSortedPairs {K V : Type} [Encodable K] [Encodable V]
+    (pairs : List (K × V)) : Stream :=
+  cborHeadEncode cbeTagMap pairs.length ++
+    pairs.foldr (fun p acc =>
+      Encodable.encode p.1 ++ Encodable.encode p.2 ++ acc) []
+
+/-- Decode `n` `(K × V)` pairs from the front of `s`.  Returns the
+    pair list (in decode order) and the residual stream.  Does NOT
+    enforce key ordering; that is the caller's responsibility (see
+    `decodeMap`, which performs the canonicalisation check after
+    `decodeNPairs` returns). -/
+def decodeNPairs {K V : Type} [Encodable K] [Encodable V] :
+    Nat → Stream → Except DecodeError (List (K × V) × Stream)
+  | 0,     s => .ok ([], s)
+  | k + 1, s =>
+    match Encodable.decode (T := K) s with
+    | .ok (key, s') =>
+      match Encodable.decode (T := V) s' with
+      | .ok (val, s'') =>
+        match decodeNPairs k s'' with
+        | .ok (rest, s''') => .ok ((key, val) :: rest, s''')
+        | .error e => .error e
+      | .error e => .error e
+    | .error e => .error e
+
+/-- `decodeNPairs` in constant stack, with the pairs so far in `acc`, last
+    first: a state snapshot's maps have one pair per account. -/
+def decodeNPairsOnto {K V : Type} [Encodable K] [Encodable V] :
+    Nat → Stream → List (K × V) → Except DecodeError (List (K × V) × Stream)
+  | 0,     s, acc => .ok (acc.reverse, s)
+  | k + 1, s, acc =>
+    match Encodable.decode (T := K) s with
+    | .ok (key, s') =>
+      match Encodable.decode (T := V) s' with
+      | .ok (val, s'') => decodeNPairsOnto k s'' ((key, val) :: acc)
+      | .error e => .error e
+    | .error e => .error e
+
+/-- The two decoders agree, by induction on the pair count. -/
+private theorem decodeNPairsOnto_eq {K V : Type} [Encodable K] [Encodable V] (n : Nat) (s : Stream)
+    (acc : List (K × V)) :
+    decodeNPairsOnto n s acc =
+      (decodeNPairs n s).map fun (pairs, rest) => (acc.reverse ++ pairs, rest) := by
+  induction n generalizing s acc with
+  | zero => simp [decodeNPairsOnto, decodeNPairs, Except.map]
+  | succ k ih =>
+    simp only [decodeNPairsOnto, decodeNPairs]
+    cases Encodable.decode (T := K) s with
+    | error e => rfl
+    | ok r =>
+      obtain ⟨key, s'⟩ := r
+      dsimp only
+      cases Encodable.decode (T := V) s' with
+      | error e => rfl
+      | ok r =>
+        obtain ⟨val, s''⟩ := r
+        dsimp only
+        rw [ih]
+        cases decodeNPairs (K := K) (V := V) k s'' with
+        | error e => rfl
+        | ok r => simp [Except.map]
+
+/-- `decodeNPairs` as compiled. -/
+def decodeNPairsLoop {K V : Type} [Encodable K] [Encodable V] (n : Nat) (s : Stream) :
+    Except DecodeError (List (K × V) × Stream) :=
+  decodeNPairsOnto n s []
+
+/-- The compiler runs the constant-stack decoder. -/
+@[csimp, api] theorem decodeNPairs_eq_loop : @decodeNPairs = @decodeNPairsLoop := by
+  funext K V _ _ n s
+  rw [decodeNPairsLoop, decodeNPairsOnto_eq]
+  cases decodeNPairs (K := K) (V := V) n s <;> simp [Except.map]
+
+/-- Predicate: the keys of `pairs` are *strictly* ascending under
+    `cmp`.  Strictly ascending implies both sorted and duplicate-
+    free, which together are the §8.8.2 / §8.8.6 canonicalisation
+    requirement for CBE maps. -/
+def keysStrictlyAscending {K V : Type} (cmp : K → K → Ordering)
+    (pairs : List (K × V)) : Bool :=
+  match pairs with
+  | []                    => true
+  | _ :: []               => true
+  | (k₁, _) :: (k₂, v₂) :: rest =>
+      (cmp k₁ k₂ == Ordering.lt) && keysStrictlyAscending cmp ((k₂, v₂) :: rest)
+
+/-- Decode a CBE map header + N pairs, enforcing the canonical
+    sorted-key + distinct-key discipline.
+
+    Rejects inputs whose decoded pair list is not strictly ascending
+    by key under `cmp` with `nonCanonical`.  The default `cmp` is
+    `compare`, matching what `TreeMap.toList` produces (and what
+    every CBE encoder must produce to be canonical).
+
+    **DoS-hardening note.**  In principle a malicious encoder can
+    set `count` to a huge value and rely on `decodeNPairs` to
+    recurse deeply.  In practice the recursion depth is bounded by
+    the input size (each successful element decode consumes ≥ 9
+    bytes via the CBE head; each pair therefore ≥ 18 bytes), and
+    every concrete in-tree `Encodable` instance returns
+    `unexpectedEof` on a too-short stream — so the recursion
+    terminates within `rest.length / 18` steps regardless of the
+    declared count.  The runtime adaptor's max-message-size policy
+    (Phase 5; not in-tree) is the right place to bound the
+    *outer* input size; this decoder gracefully fails on any input
+    whose declared count exceeds what the actual bytes can satisfy. -/
+def decodeMap {K V : Type} [Encodable K] [Encodable V]
+    (s : Stream) (cmp : K → K → Ordering := by exact compare) :
+    Except DecodeError (List (K × V) × Stream) :=
+  match cborHeadDecode s cbeTagMap with
+  | .ok (count, rest) =>
+    match decodeNPairs count rest with
+    | .ok (pairs, rest') =>
+      if keysStrictlyAscending cmp pairs then
+        .ok (pairs, rest')
+      else
+        .error (.nonCanonical "map keys must be strictly ascending")
+    | .error e => .error e
+  | .error e => .error e
 
 end Encoding
 end LegalKernel

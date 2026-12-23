@@ -215,8 +215,8 @@ pub enum EncodeError {
 /// `EncodeError` if any field violates `Action.fieldsBounded`.
 ///
 /// Byte-equivalence to Lean's `Encoding.Action.encode` is the
-/// load-bearing cross-stack contract; verified by every
-/// `FixtureKind::L1Ingest` corpus record.
+/// load-bearing cross-stack contract; verified over
+/// generated actions of every kind by `tests/lean_encoders.rs`.
 ///
 /// # Errors
 ///
@@ -279,12 +279,6 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
             out.extend_from_slice(&encode_u64(*excluded));
             out.extend_from_slice(&encode_amount(*total_reward));
         }
-        Action::DisputeWithdraw { idx } => {
-            out.extend_from_slice(&encode_u64(*idx));
-        }
-        Action::Rollback { target_idx } => {
-            out.extend_from_slice(&encode_u64(*target_idx));
-        }
         Action::RegisterIdentity { actor, pk } => {
             out.extend_from_slice(&encode_u64(*actor));
             out.extend_from_slice(&encode_byte_string(pk.as_bytes())?);
@@ -316,31 +310,6 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
         }
         Action::RevokeLocalPolicy => {
             // No fields after the tag.
-        }
-        Action::FaultProofChallenge {
-            binding_hash,
-            disputed_start_idx,
-            disputed_end_idx,
-            challenger_commit,
-        } => {
-            out.extend_from_slice(&encode_byte_string(binding_hash)?);
-            out.extend_from_slice(&encode_u64(*disputed_start_idx));
-            out.extend_from_slice(&encode_u64(*disputed_end_idx));
-            out.extend_from_slice(&encode_byte_string(challenger_commit)?);
-        }
-        Action::FaultProofResolution {
-            binding_hash,
-            game_id,
-            winner,
-            revert_from_idx,
-        } => {
-            out.extend_from_slice(&encode_byte_string(binding_hash)?);
-            out.extend_from_slice(
-                &encode_u128_checked(*game_id)
-                    .ok_or(EncodeError::FieldExceedsBound { value: *game_id })?,
-            );
-            out.extend_from_slice(&encode_u64(*winner));
-            out.extend_from_slice(&encode_u64(*revert_from_idx));
         }
         Action::DepositWithFee {
             r,
@@ -417,8 +386,6 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
             out.extend_from_slice(&encode_amount(*wei_per_budget_unit));
             out.extend_from_slice(&encode_u64(*pool_actor));
         }
-        // Tag 23 (the retired L1-AMM ammSwap mirror) is a permanent
-        // hole — no encoder arm exists, matching the Lean encoder.
         Action::ReclaimAmmReserves {
             r,
             amount,
@@ -537,13 +504,14 @@ pub fn signing_input(
 ///
 /// # Errors
 ///
-/// Propagates `EncodeError` from the inner `Action` and signature
-/// encoding.
+/// Propagates `EncodeError` from the inner `Action` encoding.  The
+/// signature is the 65-byte wire form, the only length the Lean decoder
+/// accepts.
 pub fn encode_signed_action(
     action: &Action,
     signer: u64,
     nonce: u128,
-    sig: &[u8],
+    sig: &[u8; crate::key::SIGNATURE_LEN],
 ) -> Result<Vec<u8>, EncodeError> {
     let mut out = Vec::new();
     out.extend_from_slice(&encode_action(action)?);
@@ -748,13 +716,13 @@ mod tests {
     #[test]
     fn encode_signed_action_layout() {
         let action = Action::FreezeResource { r: 1 };
-        let sig = vec![0xaa; 64];
+        let sig = [0xaa; 65];
         let encoded = encode_signed_action(&action, 42, 7, &sig).unwrap();
         // action: 9 (tag) + 9 (r) = 18
         // signer (42): 9
         // nonce (7): 9
-        // sig: 9 + 64 = 73
-        assert_eq!(encoded.len(), 18 + 9 + 9 + 73);
+        // sig: 9 + 65 = 74
+        assert_eq!(encoded.len(), 18 + 9 + 9 + 74);
     }
 
     /// `signing_input` prefix is the CBE-byte-string-wrapped
@@ -1042,8 +1010,8 @@ mod tests {
     /// the kernel's signature-verification path.
     ///
     /// Hand-calculated expected bytes (153 = 6 × 9 + 3 × 33; the
-    /// Lean twin is the `deposit_with_fee_action.json` canonical
-    /// vector):
+    /// Lean twin is the `depositWithFee:canonical` row of
+    /// `signing_input.json`):
     ///
     ///   * Tag 19 (uint): `[0x00, 0x13, 0, 0, 0, 0, 0, 0, 0]`
     ///   * r 0 (uint): `[0x00, 0x00, 0, 0, 0, 0, 0, 0, 0]`
@@ -1378,7 +1346,7 @@ mod tests {
     #[test]
     fn narrow_fields_still_reject_out_of_range_values() {
         let action = Action::FreezeResource { r: 1 };
-        match encode_signed_action(&action, 1, 1u128 << 64, &[0xAA; 64]) {
+        match encode_signed_action(&action, 1, 1u128 << 64, &[0xAA; 65]) {
             Err(super::EncodeError::FieldExceedsBound { value }) => {
                 assert_eq!(value, 1u128 << 64);
             }

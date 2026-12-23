@@ -597,21 +597,15 @@ theorem pool_nondecreasing_of_does_not_debit
                 amountIn)
   | freezeResource r            => intro _; exact Nat.le_refl _
   | replaceKey actor key        => intro _; exact Nat.le_refl _
-  | dispute disp                => intro _; exact Nat.le_refl _
-  | disputeWithdraw id          => intro _; exact Nat.le_refl _
-  | verdict v                   => intro _; exact Nat.le_refl _
-  | rollback id                 => intro _; exact Nat.le_refl _
   | registerIdentity actor key  => intro _; exact Nat.le_refl _
   | declareLocalPolicy p        => intro _; exact Nat.le_refl _
   | revokeLocalPolicy           => intro _; exact Nat.le_refl _
-  | faultProofChallenge a b c e => intro _; exact Nat.le_refl _
-  | faultProofResolution a b c e => intro _; exact Nat.le_refl _
 
 /-! ## Lift onto the literal production runtime entry
 
 The per-step facts above are stated over `apply_admissible_with` — the
 canonical balance-affecting step.  The runtime (`processSignedActionWith`)
-and the dispute pipeline actually apply via the budget-gated bridge entry
+applies via the budget-gated bridge entry
 `apply_bridge_admissible_with_budget`, which (on success) returns the same
 state with only `epochBudgets` overwritten and the bridge ledger updated —
 neither of which touches an actor's `.base` balance beyond the kernel

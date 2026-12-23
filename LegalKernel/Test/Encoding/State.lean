@@ -707,9 +707,22 @@ def epochBudgetsLargeKeyOrdering : TestCase := {
       "EpochBudgetState.toList must order UInt64 keys unsigned-ascending"
 }
 
+/-- A snapshot of a deployment with 300,000 accounts loads: the map
+    decoder's stack does not grow with the map. -/
+def decoderReadsLargeMap : TestCase := {
+  name := "map decoder reads 300,000 pairs"
+  body := do
+    let pairs := (List.range 300000).map fun i => (i, i)
+    match decodeMap (K := Nat) (V := Nat) (encodeSortedPairs pairs) with
+    | .ok (decoded, rest) =>
+      assert (decoded == pairs) "the pairs read back"
+      assert rest.isEmpty "nothing is left"
+    | .error e => throw <| IO.userError s!"{repr e}"
+}
+
 /-- All tests. -/
 def tests : List TestCase :=
-  [emptyStateBytes, emptyStateRoundtrip, stateEncodeDeterministic,
+  [decoderReadsLargeMap, emptyStateBytes, emptyStateRoundtrip, stateEncodeDeterministic,
    stateEncodeOrderInvariant, stateRoundtripGetBalance, extendedStateRoundtrip,
    decoderRejectsUnsortedKeys, decoderRejectsDuplicateKeys, decoderAcceptsCanonicalMap,
    decoderRejectsNarrowHeadBalance, decoderRoundtripsBalanceAtNarrowOverflow,

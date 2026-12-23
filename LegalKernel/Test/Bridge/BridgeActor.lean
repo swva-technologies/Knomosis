@@ -19,9 +19,8 @@ Exercises the bridge-actor reservation infrastructure
     the signer is the bridge actor.
   * **Authorisation: rejection cases.**  The bridge policy
     rejects every other Action constructor (transfer, mint, burn,
-    freezeResource, reward, distributeOthers, proportionalDilute,
-    dispute, disputeWithdraw, verdict, rollback) for the bridge
-    actor.
+    freezeResource, reward, distributeOthers, proportionalDilute)
+    for the bridge actor.
   * **Cross-actor rejection.**  The bridge policy rejects every
     action by a non-bridge signer, including otherwise-permitted
     actions.
@@ -165,13 +164,6 @@ def tests : List TestCase :=
         let _ := h
         if (decide (bridgePolicy.authorized bridgeActor (.proportionalDilute 1 2 3))) then
           throw <| IO.userError "bridgePolicy unexpectedly authorised proportionalDilute"
-    }
-  , { name := "bridgePolicy rejects rollback"
-    , body := do
-        let h := bridgePolicy_rejects_rollback 5
-        let _ := h
-        if (decide (bridgePolicy.authorized bridgeActor (.rollback 5))) then
-          throw <| IO.userError "bridgePolicy unexpectedly authorised rollback"
     }
   , -- ## Cross-actor rejection
     { name := "bridgePolicy rejects non-bridge signer (transfer)"
@@ -323,10 +315,6 @@ def tests : List TestCase :=
         assertEq (expected := false)
           (actual := bridgeAuthorizedAction (.proportionalDilute 1 2 3))
           "proportionalDilute"
-        assertEq (expected := false)
-          (actual := bridgeAuthorizedAction (.disputeWithdraw 5)) "disputeWithdraw"
-        assertEq (expected := false)
-          (actual := bridgeAuthorizedAction (.rollback 5)) "rollback"
     }
   , -- ## Defense in depth: catch any future drift between bridgePolicy
     -- and bridgeAuthorizedAction.
@@ -590,21 +578,6 @@ def tests : List TestCase :=
         if (decide (bridgePolicy.authorized bridgeActor
                      (.topUpActionBudgetFor 20 1 10 5 1))) then
           throw <| IO.userError "topUpActionBudgetFor must be rejected for bridge actor"
-    }
-  , { name := "GP.7.0: bridgePolicy_rejects_non_bridgeable rejects faultProofChallenge"
-    , body := do
-        -- A structurally-distinct (ByteArray-carrying, dispute/fault-
-        -- proof-family) constructor: the exhaustive negative rejects it
-        -- too, exercising the theorem on an action class outside the
-        -- balance/gas families covered above.
-        let _h : ¬ bridgePolicy.authorized bridgeActor
-                    (.faultProofChallenge ByteArray.empty 0 1 ByteArray.empty) :=
-          bridgePolicy_rejects_non_bridgeable
-            (.faultProofChallenge ByteArray.empty 0 1 ByteArray.empty)
-            (by simp) (by simp) (by simp) (by simp) (by simp)
-        if (decide (bridgePolicy.authorized bridgeActor
-                     (.faultProofChallenge ByteArray.empty 0 1 ByteArray.empty))) then
-          throw <| IO.userError "faultProofChallenge must be rejected for bridge actor"
     }
   , { name := "GP.7.0: bridgePolicy_rejects_non_bridgeable term-level API"
     , body := do

@@ -7,15 +7,9 @@
 
 //! Known-vector tests for `knomosis-hash-keccak256`.
 //!
-//! These tests use hard-coded reference vectors from published
-//! sources to cross-check against the in-repo fixture corpus.
-//! Any divergence between the fixture corpus (regenerated via
-//! the example binary) and these hard-coded vectors surfaces as
-//! a CI failure.
-//!
-//! Provenance of each vector is cited inline (typically
-//! re-derived via the `sha3` crate with the same byte input, or
-//! from published Ethereum Yellow Paper test vectors).
+//! Hard-coded digests of well-known inputs, each with its source, and
+//! the streaming interface at the block-rate boundary.  The published
+//! Keccak known answers are in `tests/keccak_kat.rs`.
 
 use hex::FromHex;
 use knomosis_hash_keccak256::{

@@ -81,7 +81,7 @@ fn cbe_bytes(payload: &[u8]) -> Vec<u8> {
 
 /// Build a synthetic log with one signed `Action`.
 fn build_log_with_action(action: &Action, signer: u64) -> Vec<u8> {
-    let signed_action_bytes = encode_signed_action(action, signer, 0, &[0u8; 32]).unwrap();
+    let signed_action_bytes = encode_signed_action(action, signer, 0, &[0u8; 65]).unwrap();
     let mut payload = Vec::new();
     payload.extend_from_slice(&cbe_bytes(&[]));
     payload.extend_from_slice(&signed_action_bytes);

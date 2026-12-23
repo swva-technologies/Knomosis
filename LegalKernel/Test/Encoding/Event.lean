@@ -21,6 +21,7 @@ constructor distinctness, and API-stability term checks.
 -/
 
 import LegalKernel.Test.Framework
+import LegalKernel.Test.RetiredTags
 import LegalKernel.Encoding.Event
 
 namespace LegalKernel.Test.Encoding
@@ -56,24 +57,18 @@ def sampleEvents : List Event :=
   , .identityRegistered 1 (ByteArray.mk #[0xab, 0xcd, 0xef])
   , .identityRevoked 12
   , .timeRecorded 1700000000
-  , .disputeFiled 3 100
-  , .disputeWithdrawn 99
-  , .verdictApplied 99 0
   , .rewardIssued 2 5 1000000
   , .withdrawalRequested 4 7 50000 sampleAddr 42
   , .depositCredited 4 7 100000 42
   , .localPolicyDeclared 9 { clauses := [] }
   , .localPolicyRevoked 9
-  , .faultProofGameOpened 1 2 3 4 (ByteArray.mk #[0xAB, 0xCD])
-  , .faultProofBisectionStep 1 5 7 100 (ByteArray.mk #[0xCC, 0xDD, 0xEE])
-  , .faultProofGameSettled 1 2 3 1000
   , .depositWithFeeCredited 0 7 1 900 100 50 12
   , .actionBudgetTopUp 7 0 500 10 1
   , .gasPoolClaim 0 2 250
   , .delegatedActionBudgetTopUp 9 7 0 500 10 1
   , .budgetConsumed 42 1
-  -- Tag 21 (`ammSwapExecuted`) is RETIRED — no sample; the
-  -- retired-tag negative control below pins the decoder's refusal.
+  -- The retired tags have no sample; the negative control below pins
+  -- the decoder's refusal.
   , .ammReservesReclaimed 0 5000 77 88
   , .reserveSwapExecuted 0 1 9 1000 993 3
   , .reserveSeeded 0 2500 3 12 ]
@@ -96,17 +91,11 @@ def requiredTag : Event → Nat
   | .identityRegistered         .. =>  2
   | .identityRevoked            .. =>  3
   | .timeRecorded               .. =>  4
-  | .disputeFiled               .. =>  5
-  | .disputeWithdrawn           .. =>  6
-  | .verdictApplied             .. =>  7
   | .rewardIssued               .. =>  8
   | .withdrawalRequested        .. =>  9
   | .depositCredited            .. => 10
   | .localPolicyDeclared        .. => 11
   | .localPolicyRevoked         .. => 12
-  | .faultProofGameOpened       .. => 13
-  | .faultProofBisectionStep    .. => 14
-  | .faultProofGameSettled      .. => 15
   | .depositWithFeeCredited     .. => 16
   | .actionBudgetTopUp          .. => 17
   | .gasPoolClaim               .. => 18
@@ -130,25 +119,23 @@ def assertRoundtrips (e : Event) : IO Unit := do
 
 /-- Every frozen constructor round-trips encode→decode. -/
 def roundtripAllConstructors : TestCase := {
-  name := "Event codec round-trips all 24 live constructors"
+  name := "Event codec round-trips every live constructor"
   body := do
     for e in sampleEvents do
       assertRoundtrips e
 }
 
-/-- The round-trip sweep covers exactly the 24 LIVE frozen tags —
-    0..24 minus the retired 21 — one event per tag (catches an
+/-- The round-trip sweep covers exactly the live frozen tags, 0..24
+    minus the retired ones, one event per tag (catches an
     omitted / duplicated constructor in `sampleEvents`), and each
     sample's `Event.tag` agrees with the hand-spelled `requiredTag`
     table (catches a renumbering). -/
 def roundtripCoversAllTags : TestCase := {
-  name := "Event round-trip sweep covers the live tags 0..24 \\ {21}"
+  name := "Event round-trip sweep covers the live tags"
   body := do
     let tags := (sampleEvents.map Event.tag)
-    assertEq (24 : Nat) tags.length "sample count"
-    -- Tags are exactly 0..24 minus the retired 21, in order.
-    assertEq ((List.range 25).filter (· ≠ 21)) tags
-      "sample tags are 0..24 minus the retired 21, in order"
+    assertEq liveEventTags tags
+      "sample tags are 0..24 minus the retired ones, in order"
     -- Non-circular cross-check against the total `requiredTag` match:
     -- `Event.tag` must agree with the independently spelled table, so
     -- a renumbering of either is caught here rather than silently
@@ -238,17 +225,17 @@ def decodeRejectsUnknownTag : TestCase := {
     | other => throw <| IO.userError s!"expected invalidConstructorIndex, got {repr other}"
 }
 
-/-- **Negative control: the RETIRED tag 21 is refused.**  The excised
-    `ammSwapExecuted` L1-mirror event's index must behave exactly like
-    a never-assigned tag — a stream leading with 21 fails to decode,
-    so the hole cannot be silently reused or replayed. -/
+/-- **Negative control: a retired tag is refused**, exactly like one
+    that was never assigned. -/
 def decodeRejectsRetiredTag21 : TestCase := {
-  name := "retired event tag 21 is refused by the decoder"
+  name := "retired event tags are refused by the decoder"
   body := do
-    let bytes := Encodable.encode (T := Nat) 21
-    match Event.decode bytes with
-    | .error (.invalidConstructorIndex n) => assertEq (21 : Nat) n "retired tag value"
-    | other => throw <| IO.userError s!"expected invalidConstructorIndex, got {repr other}"
+    for t in retiredEventTags do
+      -- Zero fields behind the tag, enough for any old layout.
+      let bytes := Encodable.encode (T := Nat) t ++ List.replicate 64 0
+      match Event.decode bytes with
+      | .error (.invalidConstructorIndex n) => assertEq t n "retired tag value"
+      | other => throw <| IO.userError s!"tag {t}: expected a refusal, got {repr other}"
 }
 
 /-- Decoder is total / never panics on adversarial byte patterns

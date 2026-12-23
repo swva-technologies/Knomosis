@@ -31,8 +31,7 @@ Phase 5 design:
     untrusted network layer in front.
   * The runtime never silently drops a `SignedAction`: every
     submission either appends a `LogEntry` (success) or returns a
-    `ProcessError` (failure).  Genesis Plan §8.9.1's "rejection log"
-    will be added in Phase 6 with the dispute pipeline.
+    `ProcessError` (failure).
 
 This module is **not** part of the trusted computing base.  Bugs
 here can produce a runtime that silently drops actions or races on
@@ -418,31 +417,6 @@ def bootstrapFromSnapshot
     IO (Except BootstrapError (RuntimeState × Option FrameError)) :=
   bootstrapFromSnapshotWith Verify policy snap logPath deploymentId
     pricing
-
-/-! ## Convenience: process a list of signed actions in sequence
-
-The headline acceptance test for WU 5.1 runs a single transfer
-round-trip: the runtime accepts one `SignedAction`, applies it,
-writes the log, and the on-disk state is consistent.  In practice
-deployments process many actions per session; this helper threads
-them through one at a time. -/
-
-/-- Process a list of `SignedAction`s sequentially.  Returns the
-    final `RuntimeState` and the list of per-action results (in
-    order).  The outer `IO` reflects the file appends; the inner
-    list holds either a `ProcessResult` or a `ProcessError` per
-    action. -/
-def processBatch (rs : RuntimeState) :
-    List SignedAction → IO (RuntimeState × List (Except ProcessError ProcessResult))
-  | []       => pure (rs, [])
-  | st :: rest => do
-    let result ← processSignedAction rs st
-    let rs' :=
-      match result with
-      | .ok r  => r.state
-      | .error _ => rs
-    let (rs'', results) ← processBatch rs' rest
-    pure (rs'', result :: results)
 
 /-! ## Determinism (acceptance gate)
 

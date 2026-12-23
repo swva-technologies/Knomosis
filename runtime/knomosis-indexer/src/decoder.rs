@@ -360,17 +360,6 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
         4 => Event::TimeRecorded {
             time: cursor.read_uint()?,
         },
-        5 => Event::DisputeFiled {
-            challenger: cursor.read_uint()?,
-            target_idx: cursor.read_uint()?,
-        },
-        6 => Event::DisputeWithdrawn {
-            dispute_idx: cursor.read_uint()?,
-        },
-        7 => Event::VerdictApplied {
-            dispute_idx: cursor.read_uint()?,
-            outcome_tag: cursor.read_uint()?,
-        },
         8 => Event::RewardIssued {
             resource: cursor.read_uint()?,
             recipient: cursor.read_uint()?,
@@ -395,26 +384,6 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
         },
         12 => Event::LocalPolicyRevoked {
             actor: cursor.read_uint()?,
-        },
-        13 => Event::FaultProofGameOpened {
-            game_id: cursor.read_uint()?,
-            challenger: cursor.read_uint()?,
-            disputed_start_idx: cursor.read_uint()?,
-            disputed_end_idx: cursor.read_uint()?,
-            binding_hash: cursor.read_byte_string()?,
-        },
-        14 => Event::FaultProofBisectionStep {
-            game_id: cursor.read_uint()?,
-            round: cursor.read_uint()?,
-            party: cursor.read_uint()?,
-            idx: cursor.read_uint()?,
-            commit: cursor.read_byte_string()?,
-        },
-        15 => Event::FaultProofGameSettled {
-            game_id: cursor.read_uint()?,
-            winner: cursor.read_uint()?,
-            loser: cursor.read_uint()?,
-            payout: cursor.read_amount()?,
         },
         16 => Event::DepositWithFeeCredited {
             resource: cursor.read_uint()?,
@@ -449,10 +418,6 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
             actor: cursor.read_uint()?,
             amount: cursor.read_budget_units()?,
         },
-        // Tag 21 (the retired ammSwapExecuted, the excised L1-AMM
-        // mirror's event) is a permanent hole: it falls through to
-        // `UnknownTag` below, exactly like a never-assigned tag,
-        // mirroring the Lean decoder's refusal.
         22 => Event::AmmReservesReclaimed {
             resource: cursor.read_uint()?,
             amount: cursor.read_amount()?,
@@ -634,23 +599,6 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
         Event::TimeRecorded { time } => {
             write_uint(&mut out, *time);
         }
-        Event::DisputeFiled {
-            challenger,
-            target_idx,
-        } => {
-            write_uint(&mut out, *challenger);
-            write_uint(&mut out, *target_idx);
-        }
-        Event::DisputeWithdrawn { dispute_idx } => {
-            write_uint(&mut out, *dispute_idx);
-        }
-        Event::VerdictApplied {
-            dispute_idx,
-            outcome_tag,
-        } => {
-            write_uint(&mut out, *dispute_idx);
-            write_uint(&mut out, *outcome_tag);
-        }
         Event::RewardIssued {
             resource,
             recipient,
@@ -687,43 +635,6 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
         Event::LocalPolicyDeclared { actor, policy } => {
             write_uint(&mut out, *actor);
             write_byte_string(&mut out, policy);
-        }
-        Event::FaultProofGameOpened {
-            game_id,
-            challenger,
-            disputed_start_idx,
-            disputed_end_idx,
-            binding_hash,
-        } => {
-            write_uint(&mut out, *game_id);
-            write_uint(&mut out, *challenger);
-            write_uint(&mut out, *disputed_start_idx);
-            write_uint(&mut out, *disputed_end_idx);
-            write_byte_string(&mut out, binding_hash);
-        }
-        Event::FaultProofBisectionStep {
-            game_id,
-            round,
-            party,
-            idx,
-            commit,
-        } => {
-            write_uint(&mut out, *game_id);
-            write_uint(&mut out, *round);
-            write_uint(&mut out, *party);
-            write_uint(&mut out, *idx);
-            write_byte_string(&mut out, commit);
-        }
-        Event::FaultProofGameSettled {
-            game_id,
-            winner,
-            loser,
-            payout,
-        } => {
-            write_uint(&mut out, *game_id);
-            write_uint(&mut out, *winner);
-            write_uint(&mut out, *loser);
-            write_amount(&mut out, *payout);
         }
         Event::DepositWithFeeCredited {
             resource,
@@ -874,23 +785,6 @@ pub fn encode_event_checked(event: &Event) -> Result<Vec<u8>, EncodeError> {
         Event::TimeRecorded { time } => {
             write_uint(&mut out, *time);
         }
-        Event::DisputeFiled {
-            challenger,
-            target_idx,
-        } => {
-            write_uint(&mut out, *challenger);
-            write_uint(&mut out, *target_idx);
-        }
-        Event::DisputeWithdrawn { dispute_idx } => {
-            write_uint(&mut out, *dispute_idx);
-        }
-        Event::VerdictApplied {
-            dispute_idx,
-            outcome_tag,
-        } => {
-            write_uint(&mut out, *dispute_idx);
-            write_uint(&mut out, *outcome_tag);
-        }
         Event::RewardIssued {
             resource,
             recipient,
@@ -927,43 +821,6 @@ pub fn encode_event_checked(event: &Event) -> Result<Vec<u8>, EncodeError> {
         Event::LocalPolicyDeclared { actor, policy } => {
             write_uint(&mut out, *actor);
             write_byte_string(&mut out, policy);
-        }
-        Event::FaultProofGameOpened {
-            game_id,
-            challenger,
-            disputed_start_idx,
-            disputed_end_idx,
-            binding_hash,
-        } => {
-            write_uint(&mut out, *game_id);
-            write_uint(&mut out, *challenger);
-            write_uint(&mut out, *disputed_start_idx);
-            write_uint(&mut out, *disputed_end_idx);
-            write_byte_string(&mut out, binding_hash);
-        }
-        Event::FaultProofBisectionStep {
-            game_id,
-            round,
-            party,
-            idx,
-            commit,
-        } => {
-            write_uint(&mut out, *game_id);
-            write_uint(&mut out, *round);
-            write_uint(&mut out, *party);
-            write_uint(&mut out, *idx);
-            write_byte_string(&mut out, commit);
-        }
-        Event::FaultProofGameSettled {
-            game_id,
-            winner,
-            loser,
-            payout,
-        } => {
-            write_uint(&mut out, *game_id);
-            write_uint(&mut out, *winner);
-            write_uint(&mut out, *loser);
-            write_amount(&mut out, *payout);
         }
         Event::DepositWithFeeCredited {
             resource,
@@ -1166,33 +1023,6 @@ mod tests {
     }
 
     #[test]
-    fn round_trip_dispute_filed() {
-        let e = Event::DisputeFiled {
-            challenger: 3,
-            target_idx: 100,
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
-    fn round_trip_dispute_withdrawn() {
-        let e = Event::DisputeWithdrawn { dispute_idx: 99 };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
-    fn round_trip_verdict_applied() {
-        let e = Event::VerdictApplied {
-            dispute_idx: 99,
-            outcome_tag: 0,
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
     fn round_trip_reward_issued() {
         let e = Event::RewardIssued {
             resource: 2,
@@ -1241,44 +1071,6 @@ mod tests {
     #[test]
     fn round_trip_local_policy_revoked() {
         let e = Event::LocalPolicyRevoked { actor: 9 };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
-    fn round_trip_fault_proof_game_opened() {
-        let e = Event::FaultProofGameOpened {
-            game_id: 1,
-            challenger: 2,
-            disputed_start_idx: 3,
-            disputed_end_idx: 4,
-            binding_hash: vec![0xAB, 0xCD],
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
-    fn round_trip_fault_proof_bisection_step() {
-        let e = Event::FaultProofBisectionStep {
-            game_id: 1,
-            round: 5,
-            party: 7,
-            idx: 100,
-            commit: vec![0xCC; 32],
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
-    fn round_trip_fault_proof_game_settled() {
-        let e = Event::FaultProofGameSettled {
-            game_id: 1,
-            winner: 2,
-            loser: 3,
-            payout: Amount::from_u64(1000),
-        };
         let bytes = encode_event(&e);
         assert_eq!(decode_event(&bytes).unwrap(), e);
     }
@@ -1970,12 +1762,6 @@ mod tests {
                 resource: 0,
                 recipient: 0,
                 amount: Amount::from(u64::MAX),
-            },
-            Event::FaultProofGameSettled {
-                game_id: 1,
-                winner: 2,
-                loser: 3,
-                payout: Amount::from(u64::MAX),
             },
         ];
         for e in &events {

@@ -18,7 +18,7 @@ and `docs/economic_incentive_analysis.md`.
 
 | Component | Crate / artefact | Role |
 |-----------|------------------|------|
-| **Sequencer / network adaptor** | `knomosis-host` | TCP/TLS/Unix listener; admission + bounded queue + two-tier DRR fair scheduler (`--scheduler drr`); `CommandKernel` |
+| **Sequencer / network adaptor** | `knomosis-host` | TCP/TLS/Unix listener; admission + bounded queue + two-tier DRR fair scheduler (`--scheduler drr`); `PersistentKernel` over one `knomosis serve` process |
 | **Watchtower** | `knomosis-faultproof-observer` | off-chain bisection-game observer; honest strategy; L1 watcher; EIP-1559 submitter; persistence; chaos suite |
 | **L1 ingest** | `knomosis-l1-ingest` | L1 event watcher; ABI decoder; re-org tolerance; raw-TCP submitter |
 | **Event subscription** | `knomosis-event-subscribe` | log-tail reader → `extract-events`; bounded-lag eviction |
@@ -57,8 +57,7 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       are not genesis contracts; they deploy at migration time.)
 - [ ] Constructor parameters (`MIN_CHALLENGE_BOND`, bisection timeouts,
       `slashRatioBps`, `MIN_FEE_BPS` / `MAX_FEE_BPS`, TVL cap) — and the
-      off-Solidity L2 policy values `stakeAmount` (the Lean
-      `StakingPolicy`) + `maxDrainPerAction{Eth,Bold}` (the
+      off-Solidity L2 policy values `maxDrainPerAction{Eth,Bold}` (the
       `gasPoolActor` `LocalPolicy`), set in the genesis manifest —
       **sized per `docs/deployment_parameters.md`** (the per-parameter
       sizing guide mapping every immutable constructor value to its
@@ -129,8 +128,9 @@ and the SVC step-VM + SC SMT cross-stack corpora.
       CREATE3 bundler harness — see the `Deployer` note above).
 - [ ] The F.1.x cross-stack equivalence + SVC step-VM + SC SMT corpora
       pass against the deployed step-VM / verifiers.
-- [ ] `knomosis-bench` throughput on the target hardware meets the
-      deployment's TPS target (baseline ~7.5k ops/sec observed).
+- [ ] `knomosis-kernel-bench` on the target hardware, with the production
+      hash and verifier, meets the deployment's target, and the target is
+      below the data-availability limit (`docs/throughput.md`).
 
 ### 3.5 Operations
 - [ ] `docs/fault_proof_runbook.md` + `docs/gas_pool_runbook.md`
@@ -213,7 +213,7 @@ and the SVC step-VM + SC SMT cross-stack corpora.
 ## 4. Status & gaps
 
 **Ready (shipped & verified):** the full operational daemon set, the L1
-contract suite (~920 forge tests green across 65 suites, 0 skipped),
+contract suite (~825 forge tests green across 62 suites, 0 skipped),
 the cross-stack corpora, the F.3 acceptance harness, and the two
 operator runbooks.  The system is *functionally* deployable to a
 testnet today.

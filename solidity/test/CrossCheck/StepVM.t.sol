@@ -716,28 +716,21 @@ contract StepVMCrossCheck is CrossCheckFramework {
         }
     }
 
-    /// @notice The bulk pair and the retired kind 23 are refused, and
+    /// @notice The bulk pair and the retired kinds are refused, and
     ///         only those.
     /// @dev    The deployment decision made executable.  A gate never
     ///         observed to fire is indistinguishable from an absent
     ///         one, so both directions are checked.
-    function test_writeSet_refuses_the_bulk_pair_and_the_retired_kind() public {
+    function test_writeSet_refuses_the_bulk_pair_and_the_retired_kinds() public {
         // Long enough for EVERY adjudicable kind's `_need` floor: the
-        // widest is `depositWithFee` at 136 bytes once all three
-        // amounts — the Workstream SB seed included — ride the
-        // 32-byte field.
+        // widest is `depositWithFee` at 136 bytes.
         bytes memory fields = new bytes(136);
-        vm.expectRevert(
-            abi.encodeWithSelector(StepWrites.ActionNotAdjudicable.selector, uint8(6)));
-        proxy.deriveWriteSet(6, fields, 7, 0);
-        vm.expectRevert(
-            abi.encodeWithSelector(StepWrites.ActionNotAdjudicable.selector, uint8(7)));
-        proxy.deriveWriteSet(7, fields, 7, 0);
-        // The retired kind 23 (the L1-AMM ammSwap mirror) is a
-        // permanent hole, refused exactly like a never-assigned kind.
-        vm.expectRevert(
-            abi.encodeWithSelector(StepWrites.ActionNotAdjudicable.selector, uint8(23)));
-        proxy.deriveWriteSet(23, fields, 7, 0);
+        uint8[9] memory refused = [6, 7, 8, 9, 10, 11, 17, 18, 23];
+        for (uint256 i = 0; i < refused.length; i++) {
+            vm.expectRevert(abi.encodeWithSelector(
+                StepWrites.ActionNotAdjudicable.selector, refused[i]));
+            proxy.deriveWriteSet(refused[i], fields, 7, 0);
+        }
         // An unknown kind is refused too — a new `Action` constructor
         // must be considered rather than defaulting into the
         // kernel-identity family.  26 is the first unassigned index
@@ -748,7 +741,7 @@ contract StepVMCrossCheck is CrossCheckFramework {
         // ...and every adjudicable kind still derives.
         for (uint8 k = 0; k <= 25; k++) {
             beginEntry(string.concat("#", vm.toString(k)));
-            if (k == 6 || k == 7 || k == 23) continue;
+            if (!StepWrites.isAdjudicable(k)) continue;
             checkGe(proxy.deriveWriteSet(k, fields, 7, 0).length, 2,
                 "every adjudicable kind writes at least the uniform pair");
         }

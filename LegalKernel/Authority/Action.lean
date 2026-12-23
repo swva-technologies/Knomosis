@@ -30,7 +30,7 @@ runs.
 
 `toTransition` is not injective, by design: `Laws.freezeResource`
 ignores its resource, and every authority-level action (`replaceKey`,
-the dispute actions, identity and local-policy actions) runs the
+identity and local-policy actions) runs the
 kernel no-op.  Distinct actions are told apart where it matters, by
 the injective canonical encoding the signature covers
 (`Encoding.action_encode_injective`).
@@ -88,12 +88,10 @@ import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Bridge.AddressBook
 import LegalKernel.Bridge.State
-import LegalKernel.Disputes.Types
 
 namespace LegalKernel
 namespace Authority
 
-open LegalKernel.Disputes
 
 /-! ## The `Action` inductive (§4.13 / WU 3.1) -/
 
@@ -160,38 +158,6 @@ inductive Action
       actor `k`.  The strongest analogue of "burning `excluded`'s
       balance share" available without removing tokens. -/
   | proportionalDilute (r : ResourceId) (excluded : ActorId) (totalReward : Amount)
-  /-- File a dispute against a prior log entry (Phase 6 §8.4).  The
-      dispute carries the challenger's claim plus the standard nonce
-      + signature replay-protection envelope.  Kernel-level effect is
-      the identity on `State`; the dispute pipeline (`fileDispute`,
-      `checkEvidence`) reads the dispute's data from the log without
-      mutating state. -/
-  | dispute (d : Dispute)
-  /-- Withdraw a previously-filed dispute by referencing its log
-      index (Phase 6 §8.4 / WU 6.11).  Idempotent: filing
-      `disputeWithdraw idx` against an already-decided or already-
-      withdrawn dispute is a no-op at the kernel level (the
-      withdrawal is recorded in the log but takes no effect on the
-      already-closed dispute). -/
-  | disputeWithdraw (idx : Disputes.LogIndex)
-  /-- Apply a quorum-signed verdict (Phase 6 §8.4 / WU 6.9).  The
-      verdict references the dispute log entry's index; if upheld,
-      the runtime layer's `applyVerdict` function performs the
-      rollback computation by replaying `log[0..idx-1]`.  Kernel-
-      level effect is identity on `State`; the rollback semantics
-      live in the runtime layer. -/
-  | verdict (v : Verdict)
-  /-- A rollback marker recording that the runtime restored state
-      to the replay-target of `log[0..targetIdx-1]` after an upheld
-      verdict (Phase 6 §8.4 / WU 6.10).  Appended to the log AFTER
-      the runtime layer's `applyVerdict` performs the actual state
-      replacement.  Kernel-level effect on `State` is identity; the
-      runtime layer maintains a separate `rolledBackTo : Option
-      LogIndex` field so subsequent replay produces the correct
-      state.  The action exists primarily for audit-trail
-      readability (a log scanner can detect rollback points without
-      replaying the whole log). -/
-  | rollback (targetIdx : Disputes.LogIndex)
   /-- Register a new identity (Workstream B §6.3 / Ethereum
       integration).  Authoritative analogue of `replaceKey` for
       *first-time* identity registrations: `replaceKey` is signed
@@ -263,52 +229,6 @@ inductive Action
       actor can always revoke their own policy regardless of the
       policy's contents (the structural lockout-prevention proof). -/
   | revokeLocalPolicy
-  /-- Workstream H §12.1 — fault-proof challenge intent (frozen
-      index 17).  A user submits this action to record an intent
-      to challenge the sequencer's published state root for the
-      log range `[disputedStartIdx .. disputedEndIdx]`.
-
-      `bindingHash` is a 32-byte content hash binding
-      `(challenger, disputedStateRoot, challengerCommit,
-      deploymentId)`.  The L1 contract `KnomosisFaultProofGame`
-      assigns the actual `gameId` on `initiateChallenge`; the L2
-      runtime's L1-event watcher matches L2 challenge intents to
-      L1 games via this hash.
-
-      Kernel-level effect: identity (compiles to
-      `Laws.freezeResource 0`).  The L2 action is *advisory* — the
-      L1 contract is the authoritative game state.
-
-      Why a binding hash rather than a `gameId : Nat` field:
-      the L1 contract assigns gameIds at `initiateChallenge` time,
-      so the L2 challenger cannot know the gameId before the L1
-      game exists.  The hash binds the L2 intent to an L1 game
-      that is later opened with matching parameters. -/
-  | faultProofChallenge (bindingHash : ByteArray)
-                        (disputedStartIdx : Disputes.LogIndex)
-                        (disputedEndIdx : Disputes.LogIndex)
-                        (challengerCommit : ByteArray)
-  /-- Workstream H §12.1 — fault-proof game settlement mirror
-      (frozen index 18).  The L2 runtime's L1-event watcher
-      receives a `FaultProofGameSettled` event from L1 and emits
-      this action to record the settlement in the canonical L2
-      log.  Carries the same `bindingHash` as the corresponding
-      `faultProofChallenge`, plus the L1-assigned `gameId`,
-      `winner`, and `revertFromIdx`.
-
-      The actual rollback is **not** triggered by this L2 action;
-      it is triggered by the L1 contract's
-      `revertToPriorRoot` on the bridge.  This L2 action is
-      advisory-only: replicas that don't watch L1 directly can
-      still observe disputes through the canonical log.
-
-      Kernel-level effect: identity (compiles to
-      `Laws.freezeResource 0`).  Authority-level effect: none
-      (no registry / nonce-table / bridge-state / local-policy
-      mutation beyond the standard signer-nonce advance). -/
-  | faultProofResolution (bindingHash : ByteArray) (gameId : Nat)
-                          (winner : ActorId)
-                          (revertFromIdx : Disputes.LogIndex)
   /-- Workstream GP §15E (v1.0) — bridge deposit with user-chosen
       fee split (frozen index 19).  An L1-event-derived Knomosis
       action emitted by the L1 watcher when a user calls
@@ -557,8 +477,7 @@ inductive Action
       → the law of that name with `signer` as the payer or claimant;
     * `freezeResource r` → `Laws.freezeResource r`;
     * the authority-level actions (`replaceKey`, `registerIdentity`,
-      the dispute and fault-proof actions, the local-policy actions)
-      → the kernel no-op `Laws.freezeResource 0`; their effect is
+      the local-policy actions) → the kernel no-op `Laws.freezeResource 0`; their effect is
       applied outside the kernel step by the admission layer. -/
 def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   match a with
@@ -570,15 +489,6 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   | .reward r to a                => Laws.reward r to a
   | .distributeOthers r e a       => Laws.distributeOthers r e a
   | .proportionalDilute r e tr    => Laws.proportionalDilute r e tr
-  -- Phase-6 dispute-pipeline actions: kernel-level no-ops.  The
-  -- authority-level / runtime-level effects (recording the dispute,
-  -- closing the dispute, applying the verdict, performing the
-  -- rollback) all happen outside `apply_admissible`, in the dispute
-  -- pipeline modules under `LegalKernel/Disputes/`.
-  | .dispute _                    => Laws.freezeResource 0
-  | .disputeWithdraw _             => Laws.freezeResource 0
-  | .verdict _                    => Laws.freezeResource 0
-  | .rollback _                   => Laws.freezeResource 0
   -- Workstream B: identity registration.  Kernel-level no-op; the
   -- registry mutation happens in `applyActionToRegistry` inside
   -- `apply_admissible`.  Mirrors `replaceKey`'s compile semantics.
@@ -596,11 +506,6 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   -- `applyActionToLocalPolicies` inside `apply_admissible` (LP.5).
   | .declareLocalPolicy _           => Laws.freezeResource 0
   | .revokeLocalPolicy              => Laws.freezeResource 0
-  -- Workstream H: fault-proof actions.  Both compile to the
-  -- kernel-level no-op.  The L1 game contract is authoritative
-  -- for fault-proof game outcomes; the L2 actions are advisory.
-  | .faultProofChallenge _ _ _ _    => Laws.freezeResource 0
-  | .faultProofResolution _ _ _ _   => Laws.freezeResource 0
   -- Workstream GP (v1.0) + SB: bridge deposit with fee split.
   -- Compiles to the signer-independent `Laws.depositWithFee` law,
   -- which directly produces the kernel-level THREE-leg effect

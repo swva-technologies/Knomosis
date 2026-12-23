@@ -78,10 +78,6 @@ def Action.writeCells : Action → ActorId → List CellTag
       [.nonce signer, .epochBudget signer]
   | .proportionalDilute _ _ _,     signer =>
       [.nonce signer, .epochBudget signer]
-  | .dispute _,                    signer => [.nonce signer, .epochBudget signer]
-  | .disputeWithdraw _,            signer => [.nonce signer, .epochBudget signer]
-  | .verdict _,                    signer => [.nonce signer, .epochBudget signer]
-  | .rollback _,                   signer => [.nonce signer, .epochBudget signer]
   | .registerIdentity actor _,     signer =>
       [.registry actor, .nonce signer, .epochBudget signer]
   | .deposit r recipient _ d,      signer =>
@@ -101,8 +97,6 @@ def Action.writeCells : Action → ActorId → List CellTag
       [.localPolicy signer, .nonce signer, .epochBudget signer]
   -- Fault-proof actions: only mutate the signer's nonce (the L1
   -- contract is authoritative for game state).
-  | .faultProofChallenge _ _ _ _,  signer => [.nonce signer, .epochBudget signer]
-  | .faultProofResolution _ _ _ _, signer => [.nonce signer, .epochBudget signer]
   -- Workstream GP (v1.0) + SB: depositWithFee writes the recipient's
   -- balance, the poolActor's balance, the canonical AMM reserve's
   -- balance (the seed leg — the reserve target is a COMPILE-pinned

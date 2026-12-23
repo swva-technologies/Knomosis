@@ -456,8 +456,7 @@ theorem ammReserveGenesisState_preserves_gasPool_localPolicy
 theorem ammReservePolicy_fieldsBounded :
     Encoding.LocalPolicy.fieldsBounded ammReservePolicy := by
   unfold Encoding.LocalPolicy.fieldsBounded ammReservePolicy
-  simp only [List.length_cons, List.length_nil, Nat.zero_add]
-  refine ⟨by decide, ?_⟩
+  refine ⟨by decide, ?_, by set_option maxRecDepth 2048 in decide⟩
   simp only [List.all_cons, List.all_nil, Bool.and_true,
     decide_eq_true_eq,
     Encoding.LocalPolicyClause.fieldsBounded]

@@ -90,9 +90,9 @@ source ~/.elan/env            # put lean/lake on PATH for the current shell
 **The three canonical "did I break anything?" queries:**
 
 ```bash
-lake test                                   # Lean — ~3 235 tests across 170 suites
-(cd runtime  && cargo test --workspace)     # Rust — ~2 483 tests across the 14-crate workspace
-(cd solidity && forge test)                 # Solidity — ~920 tests across 65 suites
+lake test                                   # Lean — ~2 625 tests across 160 suites
+(cd runtime  && cargo test --workspace)     # Rust — ~2 260 tests across the 14-crate workspace
+(cd solidity && forge test)                 # Solidity — ~825 tests across 62 suites
 ```
 
 ## 3. Repository topology
@@ -105,7 +105,7 @@ three stacks agree byte-for-byte.
 Lean 4 kernel (source of truth)
   ├─ LegalKernel/Kernel.lean + RBMapLemmas.lean   ← the Trusted Computing Base
   ├─ Laws / Authority / Encoding / DSL / Events
-  ├─ Bridge / FaultProof / LocalPolicy / Disputes
+  ├─ Bridge / FaultProof / LocalPolicy
   └─ Lex language + governance tooling
         │  byte-equivalent commitments + fixture-verified behaviour
         ▼
@@ -445,10 +445,7 @@ Run these gates from `runtime/` before pushing any Rust change — they mirror
 cd runtime
 cargo fmt --all -- --check                              # style gate (run first)
 cargo build --workspace --all-targets --locked          # compile gate
-cargo test --workspace --locked                          # ~2 483 tests, 14 crates
-# Cross-stack fixture drift — CI runs this between test and clippy; required
-# whenever you touch the GP.6.1 fee-split encoder or its generator:
-cargo run --example gen_fee_split_fixtures --locked -- --check tests/cross-stack/l1_ingest_fee_split.cxsf
+cargo test --workspace --locked                          # ~2 260 tests, 14 crates
 cargo clippy --workspace --all-targets --locked -- -D warnings   # every lint is an error
 ```
 
@@ -467,10 +464,11 @@ Workspace conventions:
 - Centralised dependency versions live in `[workspace.dependencies]`; member
   crates reference them with `dependency.workspace = true`.
 
-The Rust CI workflow is **path-filtered** to `runtime/**` (plus one shared
-fixture), so Lean-only PRs do not trigger it. To regenerate a cross-stack
-fixture corpus, use the per-crate `examples/gen_*` generators (deterministic;
-commit the resulting `.cxsf` files) — see `runtime/README.md`.
+The Rust CI workflow is **path-filtered** to `runtime/**`, the Lean sources (its
+tests run the compiled `knomosis`) and the corpora Lean writes. To regenerate a cross-stack
+fixture corpus, run `lake test` with `KNOMOSIS_FIXTURES_OVERWRITE=1`, or
+`./scripts/verify_keccak_crossstack.sh` for the hash-dependent ones: see
+`runtime/tests/cross-stack/README.md`.
 
 Two further Rust lanes ride their own workflows rather than the
 `--workspace` gates:
@@ -497,7 +495,7 @@ and the fault-proof / SMT / step-VM plans.
 cd solidity
 ./scripts/vendor-deps.sh        # one-time: vendor OZ v5.0.2 + forge-std v1.9.4
 forge build
-forge test                      # ~920 tests across 65 suites
+forge test                      # ~825 tests across 62 suites
 make test-cross-stack           # CrossCheck/ only (Lean ↔ Solidity equivalence)
 make audit-caps                 # GP.5.2 constitutional fee-split-cap gate
 make audit-caps-selftest        # proves the cap gate actually trips
@@ -521,7 +519,7 @@ default of 256.
 **Immutability discipline (enforced by tests).** Every contract is deployed
 immutably — no proxy, no `initialize`, no generic admin role, no `pause()`.
 Whole-system halts use automatic, public-predicate circuit breakers; recovery is
-via the dispute pipeline / fault-proof game, not via code. A
+via the fault-proof game, not via code. A
 `test_no_admin_surface` assertion on every contract confirms admin selectors
 (`pause()`, `transferOwnership(...)`, `upgradeTo(...)`, …) are not callable. Keep
 new contracts inside this discipline.
@@ -544,7 +542,7 @@ Two first-party Python scripts; both run on stdlib only (no `pip install`):
 
 ```bash
 python3 scripts/regenerate_codemaps.py   # regenerate codemaps/*/codemap.json (CI gate)
-python3 scripts/economic_simulation.py   # IC-1..IC-6 economic-incentive simulation
+python3 scripts/economic_simulation.py   # economic-incentive simulation (IC-1 to IC-3, IC-6)
 ```
 
 - **`regenerate_codemaps.py`** is deterministic — it reads only tracked source
@@ -741,7 +739,7 @@ those two files.
 - **No custom `axiom` declarations.** The kernel may use only Lean's built-ins:
   `propext`, `Classical.choice`, `Quot.sound`. `#print axioms` on any kernel
   theorem must return a subset of those three. Non-Lean assumptions are exposed
-  as `opaque` declarations (`Verify`, `hashBytes`, `l1FaultProofVerifier`,
+  as `opaque` declarations (`Verify`, `hashBytes`,
   `l1GasReceiptVerifier`, `l1EthBoldRateOracle`), never as axioms, so the
   axiom set stays pristine.
   Adding an `axiom` is a Genesis-Plan amendment and triggers the two-reviewer
@@ -1213,10 +1211,8 @@ each isolated behind an `opaque` declaration (**not** an axiom), so
 2. **`Runtime.Hash.hashBytes`** — the production hash function (BLAKE3 via
    `@[extern]`; FNV-1a-64 fallback for tests) is collision-resistant.
 
-Three further deployment-supplied opaques follow the same pattern for the L1
-attestation surface: `l1FaultProofVerifier`
-(`LegalKernel/FaultProof/Witness.lean`) backs the fault-proof game's truth
-oracle, and `l1GasReceiptVerifier` + `l1EthBoldRateOracle`
+Two further deployment-supplied opaques follow the same pattern for the L1
+attestation surface: `l1GasReceiptVerifier` and `l1EthBoldRateOracle`
 (`LegalKernel/Bridge/ReceiptVerifiedClaim.lean`) back receipt-verified
 sequencer claims (the latter is the OQ-GP-8b ETH→BOLD conversion-rate
 oracle for the BOLD leg). `#print axioms` confirms each

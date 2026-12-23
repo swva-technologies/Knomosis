@@ -8,6 +8,7 @@
 -/
 
 import LegalKernel.FaultProof.ProductionApply
+import LegalKernel.Encoding.SignedAction
 import LegalKernel.Runtime.Step
 import LegalKernel.Meta.Attributes
 
@@ -24,6 +25,8 @@ proves what the refusal means where it matters:
   * `runtimeFold_skips_crossing`: a submission stream that contains the
     action reaches the state it reaches without it, so the crossing
     write is a no-op;
+  * `runtimeFold_skips_oversized`: so is an action that encodes past
+    `Encoding.MAX_SIGNED_ACTION_BYTES`;
   * `FaultProof.stepFunction_of_crossing`: the adjudicated step is a
     no-op too, so a sequencer that publishes a root including the write
     loses the dispute;
@@ -86,6 +89,23 @@ theorem fieldsBounded_of_runtimeStep_ok {cfg : RuntimeConfig} {es es' : Extended
   constructor
   · simp only [runtimeFold, he]
   · simp only [runtimeFoldLogged, he]
+
+/-- **An oversized action is a no-op**: one that encodes past
+    `MAX_SIGNED_ACTION_BYTES` cannot have passed the width gate, so a
+    stream that holds it reaches the state it reaches without it. -/
+@[api] theorem runtimeFold_skips_oversized (cfg : RuntimeConfig) (p : ReplayPoint)
+    (st : SignedAction) (rest : List SignedAction)
+    (hsig : st.sig.size = wireSignatureSize)
+    (hsize : Encoding.MAX_SIGNED_ACTION_BYTES
+      < (Encoding.Encodable.encode (T := SignedAction) st).length) :
+    runtimeFold cfg p (st :: rest) = runtimeFold cfg p rest ∧
+      runtimeFoldLogged cfg p (st :: rest) = runtimeFoldLogged cfg p rest := by
+  refine runtimeFold_skips_crossing cfg p st rest ?_
+  cases hgate : widthGate st.action st.signer (p.state.withAdvancedEpoch p.idx) with
+  | false => rfl
+  | true =>
+    exact absurd (Encoding.signedAction_encode_length_le st _ hgate hsig)
+      (Nat.not_le_of_lt hsize)
 
 /-! ## Preservation -/
 

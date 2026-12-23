@@ -32,7 +32,6 @@ namespace LegalKernel
 namespace FaultProof
 
 open LegalKernel.Authority
-open LegalKernel.Disputes
 open LegalKernel.Runtime
 
 /-! ## Honest-strategy definition

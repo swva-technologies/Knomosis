@@ -151,7 +151,7 @@ OQ-CA-1 (L1EscrowLedger type ownership)
 | ID | Topic | Status | Urgency | Recommendation |
 |----|-------|--------|---------|----------------|
 | OQ-X-1 | Rust toolchain pinning strategy | RESOLVED | (resolved — stable 1.97 pinned) | (a) Pin minor; quarterly bump |
-| OQ-X-2 | Cross-stack fixture corpus storage format | RESOLVED | (resolved — versioned `.cxsf` in-tree) | (a) In-tree CBE goldens |
+| OQ-X-2 | Cross-stack fixture corpus storage format | RESOLVED | (resolved — JSON in-tree) | (a) In-tree CBE goldens |
 | OQ-X-3 | Multi-deployment shared infrastructure | OPEN | Before Phase 7 | (a) Single-deployment for v1 |
 | OQ-X-4 | Mathlib in non-TCB modules | RESOLVED-DEFAULT | Long-term | (a) No Mathlib until specifically justified |
 | OQ-PA-1 | Stake-weighted quorum | OPEN | Before PA lands | (a) Equal-weight for v1 |
@@ -248,13 +248,10 @@ proofs.  The fixture format and versioning is informal.
 **Recommendation.**  (a) for ≤ 10 MB total; (c) for larger
 corpora.  Cross-stack corpus is currently under 5 MB.
 
-**Status.**  RESOLVED.  The format is no longer informal: the
-versioned, typed `.cxsf` container shipped with the RH corpus
-work (`runtime/knomosis-cross-stack/src/lib.rs`) — a 16-byte
-header carrying `FORMAT_VERSION`, a `MAX_RECORD_BYTES` (16 MiB)
-bound on every record length, and typed loader errors — with the
-format documented in `runtime/tests/cross-stack/README.md`.
-Storage stayed in-tree per recommendation (a).
+**Status.**  RESOLVED.  Lean writes every corpus as a JSON file with an
+identifier and version in its header, under
+`solidity/test/CrossCheck/fixtures/`; `runtime/tests/cross-stack/README.md`
+lists them.  Storage stayed in-tree per recommendation (a).
 
 ---
 

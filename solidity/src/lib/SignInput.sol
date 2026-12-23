@@ -30,9 +30,8 @@ import {CBEEncode} from "./CBEEncode.sol";
 ///         **Losslessness.**  `actionFieldsForL1`
 ///         (`FaultProof/StepVMCoherence.lean`) carries every CBE field
 ///         of every variant: structured variants pack them big-endian
-///         at fixed offsets, and the opaque variants (dispute /
-///         verdict / local-policy / fault-proof meta-actions) carry
-///         their CBE encodings VERBATIM.  So the transcode is exact —
+///         at fixed offsets, and the opaque local-policy variants
+///         carry their CBE encodings VERBATIM.  So the transcode is exact —
 ///         structured fields are re-emitted on the little-endian CBE
 ///         heads via `CBEEncode`, verbatim fields are appended
 ///         unchanged after the constructor tag.
@@ -90,7 +89,7 @@ library SignInput {
     ///         canonical CBE `Action` encoding
     ///         (`Encoding.Action.encode`): the 9-byte constructor tag
     ///         followed by the per-variant CBE fields.
-    /// @param  kind the frozen constructor index (`0..=25`).
+    /// @param  kind the frozen constructor index.
     /// @param  fields the packed `actionFieldsForL1` bytes.
     /// @return the CBE action bytes.
     function cbeAction(uint8 kind, bytes calldata fields)
@@ -138,15 +137,9 @@ library SignInput {
                 CBEEncode.bytesValue(fields[8:])
             );
         }
-        if (
-            kind == 8 || kind == 9 || kind == 10 || kind == 11 || kind == 15
-                || kind == 16 || kind == 17 || kind == 18
-        ) {
-            // Opaque variants: the packed fields ARE the CBE field
-            // encodings (dispute, disputeWithdraw, verdict, rollback,
-            // declareLocalPolicy, revokeLocalPolicy [empty],
-            // faultProofChallenge, faultProofResolution) — append
-            // verbatim after the tag.
+        if (kind == 15 || kind == 16) {
+            // declareLocalPolicy, revokeLocalPolicy (empty): the packed
+            // fields ARE the CBE field encodings.
             return bytes.concat(tag, fields);
         }
         if (kind == 13) {
@@ -226,10 +219,6 @@ library SignInput {
                 CBEEncode.uintValue(_u64BE(fields, 48))
             );
         }
-        // Kind 23 (the retired L1-AMM ammSwap mirror) is a permanent
-        // hole: the Lean encoder has no tag-23 arm and its decoder
-        // refuses the tag, so this mirror falls through to
-        // `UnknownActionKind` like any never-assigned kind.
         if (kind == 24) {
             // reclaimAmmReserves: u64 r ‖ u256 amount ‖ u64 reserveActor
             // ‖ u64 poolActor.

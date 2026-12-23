@@ -440,14 +440,14 @@ def tests : List TestCase :=
     }
   -- Audit-5: realistic-input canonical-manifest determinism.
   -- The audit-3 trivial test only exercised empty input; this
-  -- test loads the actual 17 kernel-built-in law sidecars and
+  -- test loads the actual 13 kernel-built-in law sidecars and
   -- verifies byte-stability across multiple regeneration runs.
   , { name := "audit-5: emitCanonicalManifest is byte-stable on real M2 corpus"
     , body := do
         match (← loadCodegenInputs codegenInputsDir) with
         | .ok decls =>
-          assert (decls.length ≥ 17)
-            s!"expected ≥ 17 codegen inputs, got {decls.length}"
+          assert (decls.length ≥ 13)
+            s!"expected ≥ 13 codegen inputs, got {decls.length}"
           let m1 := emitCanonicalManifest decls
           let m2 := emitCanonicalManifest decls
           let m3 := emitCanonicalManifest decls

@@ -302,15 +302,6 @@ fn decoder_round_trip_every_variant() {
         },
         Event::IdentityRevoked { actor: 7 },
         Event::TimeRecorded { time: 100 },
-        Event::DisputeFiled {
-            challenger: 8,
-            target_idx: 9,
-        },
-        Event::DisputeWithdrawn { dispute_idx: 10 },
-        Event::VerdictApplied {
-            dispute_idx: 11,
-            outcome_tag: 0,
-        },
         Event::RewardIssued {
             resource: 12,
             recipient: 13,
@@ -334,28 +325,7 @@ fn decoder_round_trip_every_variant() {
             policy: vec![0xCD; 16],
         },
         Event::LocalPolicyRevoked { actor: 24 },
-        Event::FaultProofGameOpened {
-            game_id: 25,
-            challenger: 26,
-            disputed_start_idx: 27,
-            disputed_end_idx: 28,
-            binding_hash: vec![0xEF; 32],
-        },
-        Event::FaultProofBisectionStep {
-            game_id: 29,
-            round: 30,
-            party: 31,
-            idx: 32,
-            commit: vec![0x12; 32],
-        },
-        Event::FaultProofGameSettled {
-            game_id: 33,
-            winner: 34,
-            loser: 35,
-            payout: Amount::from_u64(36),
-        },
     ];
-    assert_eq!(events.len(), 16);
     for e in &events {
         let bytes = encode_event(e);
         let decoded = decode_event(&bytes).unwrap();

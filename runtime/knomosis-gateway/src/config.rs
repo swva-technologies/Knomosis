@@ -17,7 +17,7 @@
 //! (`--auth-token-file`, G1.4); the per-credential rate cap
 //! (`--rate-limit-rps`, G1.3); the submit governors (`--host-addr`,
 //! `--host-pool-size`, `--host-max-inflight`, `--request-deadline-ms`,
-//! `--max-frame-size`, `--idempotency-ttl-secs`); and native HTTPS / mTLS
+//! `--idempotency-ttl-secs`); and native HTTPS / mTLS
 //! (`--tls-listen` / `--tls-cert` / `--tls-key` / `--mtls-client-ca` /
 //! `--mtls-crl` / `--tls-max-connections`, G4.2; see [`TlsConfig`]); the SSE
 //! fan-out tuning (`--sse-*`, see [`SseConfig`]); the browser CORS allowlist
@@ -123,18 +123,6 @@ pub const REQUEST_DEADLINE_MS_ENV: &str = "KNX_GW_REQUEST_DEADLINE_MS";
 
 /// Default end-to-end submit deadline in milliseconds (§9.2 / G2.1b).
 pub const DEFAULT_REQUEST_DEADLINE_MS: u64 = 5000;
-
-/// Environment variable mirroring `--max-frame-size`.
-pub const MAX_FRAME_SIZE_ENV: &str = "KNX_GW_MAX_FRAME_SIZE";
-
-/// Default `POST /v1/actions` body cap (1 MiB) — the host's default
-/// frame size (`knomosis_host::frame::DEFAULT_MAX_FRAME_SIZE`).
-pub const DEFAULT_MAX_FRAME_SIZE: usize = 1024 * 1024;
-
-/// Hard ceiling on `--max-frame-size` (16 MiB) — the host's hard frame
-/// cap (`knomosis_host::frame::HARD_MAX_FRAME_SIZE`); a larger body could
-/// never be framed anyway.
-pub const MAX_FRAME_SIZE_CEILING: usize = 16 * 1024 * 1024;
 
 /// Environment variable mirroring `--idempotency-ttl-secs`.
 pub const IDEMPOTENCY_TTL_SECS_ENV: &str = "KNX_GW_IDEMPOTENCY_TTL_SECS";
@@ -327,10 +315,6 @@ OPTIONS:
     --request-deadline-ms <N>
                        Per-operation host connect/read/write timeout (ms)
                        (env KNX_GW_REQUEST_DEADLINE_MS) [default: 5000]
-    --max-frame-size <N>
-                       POST /v1/actions body cap in bytes; a larger body
-                       is rejected 413 (ceiling 16 MiB)
-                       (env KNX_GW_MAX_FRAME_SIZE) [default: 1048576]
     --idempotency-ttl-secs <N>
                        Idempotency-Key response-cache TTL in seconds; a
                        duplicate key within the TTL returns the cached
@@ -674,10 +658,6 @@ pub struct Config {
     /// G2.1b): the per-operation connect / write / read timeout for a host
     /// round-trip.  Default [`DEFAULT_REQUEST_DEADLINE_MS`].
     pub request_deadline_ms: u64,
-    /// `POST /v1/actions` request-body cap in bytes (`--max-frame-size`,
-    /// G2.2): a larger body is rejected with `413` while reading.  Always
-    /// in `1..=MAX_FRAME_SIZE_CEILING`.  Default [`DEFAULT_MAX_FRAME_SIZE`].
-    pub max_frame_size: usize,
     /// `Idempotency-Key` response-cache TTL in seconds
     /// (`--idempotency-ttl-secs`, G2.4); `0` disables the cache.  Default
     /// [`DEFAULT_IDEMPOTENCY_TTL_SECS`].
@@ -775,7 +755,6 @@ impl Config {
         let host_pool_size = resolve_host_pool_size(raw.host_pool_size)?;
         let host_max_inflight = resolve_host_max_inflight(raw.host_max_inflight, host_pool_size)?;
         let request_deadline_ms = resolve_request_deadline_ms(raw.request_deadline_ms)?;
-        let max_frame_size = resolve_max_frame_size(raw.max_frame_size)?;
         // `--idempotency-ttl-secs` defaults to 120; `0` is valid (disables
         // the cache).
         let idempotency_ttl_secs = parse_optional_u64_flag(
@@ -824,7 +803,6 @@ impl Config {
             host_pool_size,
             host_max_inflight,
             request_deadline_ms,
-            max_frame_size,
             idempotency_ttl_secs,
             sse,
             tls,
@@ -862,7 +840,6 @@ impl Config {
             host_pool_size: 8,
             host_max_inflight: 8,
             request_deadline_ms: 5000,
-            max_frame_size: 1024 * 1024,
             idempotency_ttl_secs: 0,
             sse: SseConfig::default(),
             tls: None,
@@ -1166,31 +1143,6 @@ fn resolve_tls_max_connections(raw: Option<String>) -> Result<usize, ConfigError
     Ok(n)
 }
 
-/// Resolve `--max-frame-size`: CLI value > env var > the default,
-/// validating the `1..=MAX_FRAME_SIZE_CEILING` range.
-fn resolve_max_frame_size(cli_raw: Option<String>) -> Result<usize, ConfigError> {
-    match cli_raw.or_else(|| std::env::var(MAX_FRAME_SIZE_ENV).ok()) {
-        None => Ok(DEFAULT_MAX_FRAME_SIZE),
-        Some(raw) => {
-            let n = raw
-                .parse::<usize>()
-                .map_err(|e| ConfigError::InvalidValue {
-                    flag: "--max-frame-size".to_string(),
-                    value: raw.clone(),
-                    reason: e.to_string(),
-                })?;
-            if n == 0 || n > MAX_FRAME_SIZE_CEILING {
-                return Err(ConfigError::InvalidValue {
-                    flag: "--max-frame-size".to_string(),
-                    value: raw,
-                    reason: format!("must be in 1..={MAX_FRAME_SIZE_CEILING}"),
-                });
-            }
-            Ok(n)
-        }
-    }
-}
-
 /// Resolve `--host-pool-size`: CLI value > env var > the default,
 /// validating the `1..=MAX_HOST_POOL_SIZE` range.
 fn resolve_host_pool_size(cli_raw: Option<String>) -> Result<usize, ConfigError> {
@@ -1467,7 +1419,6 @@ struct RawArgs {
     host_pool_size: Option<String>,
     host_max_inflight: Option<String>,
     request_deadline_ms: Option<String>,
-    max_frame_size: Option<String>,
     idempotency_ttl_secs: Option<String>,
     tls_listen: Option<String>,
     tls_cert: Option<String>,
@@ -1547,9 +1498,6 @@ impl RawArgs {
                 "--request-deadline-ms" => {
                     raw.request_deadline_ms =
                         Some(take_value(args, &mut i, "--request-deadline-ms")?);
-                }
-                "--max-frame-size" => {
-                    raw.max_frame_size = Some(take_value(args, &mut i, "--max-frame-size")?);
                 }
                 "--idempotency-ttl-secs" => {
                     raw.idempotency_ttl_secs =
@@ -1964,7 +1912,6 @@ mod tests {
             super::HOST_POOL_SIZE_ENV,
             super::HOST_MAX_INFLIGHT_ENV,
             super::REQUEST_DEADLINE_MS_ENV,
-            super::MAX_FRAME_SIZE_ENV,
         ] {
             std::env::remove_var(var);
         }
@@ -1972,17 +1919,6 @@ mod tests {
         assert_eq!(cfg.host_pool_size, super::DEFAULT_HOST_POOL_SIZE);
         assert_eq!(cfg.host_max_inflight, super::DEFAULT_HOST_POOL_SIZE); // defaults to pool size
         assert_eq!(cfg.request_deadline_ms, super::DEFAULT_REQUEST_DEADLINE_MS);
-        assert_eq!(cfg.max_frame_size, super::DEFAULT_MAX_FRAME_SIZE);
-        // `--max-frame-size` is range-checked (0 and over-ceiling rejected).
-        assert!(matches!(
-            Config::parse(&argv(&["--max-frame-size", "0"])),
-            Err(ConfigError::InvalidValue { .. })
-        ));
-        let over = (super::MAX_FRAME_SIZE_CEILING + 1).to_string();
-        assert!(matches!(
-            Config::parse(&argv(&["--max-frame-size", &over])),
-            Err(ConfigError::InvalidValue { .. })
-        ));
         // `--host-max-inflight` is clamped down to the pool size.
         let cfg = Config::parse(&argv(&[
             "--host-pool-size",

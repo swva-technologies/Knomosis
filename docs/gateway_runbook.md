@@ -93,7 +93,6 @@ Secrets (the auth token file) are passed **by path, never argv/env value**.
 | `--host-addr` (`…_HOST_ADDR`) | unset → submit `503` | Host upstream (loopback plaintext); probed by `/readyz`. |
 | `--host-pool-size` / `--host-max-inflight` | `8` / = pool | Persistent host connections / concurrent-checkout cap. |
 | `--request-deadline-ms` | `5000` | Per-operation host connect/read/write timeout on the submit path (each of the three operations gets the full value, so a worst-case submit can take up to ~3×). |
-| `--max-frame-size` | `1 MiB` (ceiling 16 MiB) | `POST /v1/actions` body cap → `413`. |
 | `--event-subscribe-addr` (`…_EVENT_SUBSCRIBE_ADDR`) | unset → events `503` | Event-subscribe upstream; probed by `/readyz`; feeds the SSE fan-out + the backfill. |
 | `--upstream-subscriptions` (`…_UPSTREAM_SUBSCRIPTIONS`) | `1` | Shared live-tail subscriptions feeding the single SSE ring; `>1` is a redundancy knob, deduped on `(seq,index)`. Range `1..=64`. |
 | `--auth-token-file` (`…_AUTH_TOKEN_FILE`) | unset → **fail-closed** | Bearer token(s), one per line.  Must **not** be world-readable. |

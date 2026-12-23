@@ -389,7 +389,7 @@ theorem proportionalDilute_distributed_le_totalReward
     diluted resource, `proportionalDilute_supply_nondecreasing` (R.14)
     gives the result directly.  At any other resource, the
     `BalanceMap` is untouched and the supply is unchanged. -/
-instance proportionalDilute_isMonotonic
+@[api] instance proportionalDilute_isMonotonic
     (r : ResourceId) (excluded : ActorId) (totalReward : Amount) :
     IsMonotonic (proportionalDilute r excluded totalReward) where
   monotone := by

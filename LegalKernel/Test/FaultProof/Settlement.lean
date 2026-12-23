@@ -25,7 +25,6 @@ open LegalKernel
 open LegalKernel.Runtime (hashBytes)
 open LegalKernel.FaultProof
 open LegalKernel.Authority
-open LegalKernel.Disputes
 open LegalKernel.Test
 
 namespace LegalKernel.Test.FaultProof.Settlement

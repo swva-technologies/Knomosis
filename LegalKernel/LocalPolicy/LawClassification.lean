@@ -40,9 +40,6 @@ typeclasses.
 This module is **not** part of the trusted computing base.  Bugs
 here would be type-level only (the typeclass synthesis would fail
 or succeed wrongly); the kernel's invariant proofs are unaffected.
-
-Mirrors `LegalKernel/Disputes/LawClassification.lean` in shape and
-reasoning.
 -/
 
 import LegalKernel.Authority.Action

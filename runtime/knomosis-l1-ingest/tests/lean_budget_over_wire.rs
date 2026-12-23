@@ -8,7 +8,7 @@
 //! Budget admission decided by the Lean kernel, over the wire.
 //!
 //! An in-process `knomosis-host` drives the REAL `knomosis` binary
-//! (`CommandKernel`) built with the production secp256k1 verifier.
+//! (`PersistentKernel`) built with the production secp256k1 verifier.
 //! The genesis registry holds one test key (`--genesis-key`), the
 //! budget policy is `.bounded 1 1 1`, and real ECDSA-signed actions
 //! go over raw TCP.  The first action is admitted; the second is refused
@@ -32,10 +32,11 @@ use std::time::{Duration, Instant};
 
 use knomosis_host::budget::BudgetPolicy;
 use knomosis_host::frame::encode_frame;
-use knomosis_host::kernel::command::CommandKernel;
+use knomosis_host::kernel::persistent::{KernelSettings, PersistentKernel};
 use knomosis_host::kernel::Kernel;
 use knomosis_host::listener::tcp::TcpListener;
 use knomosis_host::server::{Server, ServerConfigBuilder};
+use knomosis_kernel_process::KernelCommand;
 
 use knomosis_l1_ingest::action::Action;
 use knomosis_l1_ingest::encoding::signing_input;
@@ -115,7 +116,7 @@ fn submit(addr: SocketAddr, body: &[u8]) -> (u8, String) {
 }
 
 /// Spawn a host over `kernel` on a random TCP port.
-fn spawn_host(kernel: CommandKernel) -> (SocketAddr, Arc<AtomicBool>, JoinHandle<()>) {
+fn spawn_host(kernel: PersistentKernel) -> (SocketAddr, Arc<AtomicBool>, JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0".parse().unwrap()).unwrap();
     let addr = listener.local_addr().unwrap();
     let cfg = ServerConfigBuilder::new()
@@ -147,13 +148,18 @@ fn lean_budget_rejection_over_wire() {
     };
     let temp = tempfile::tempdir().unwrap();
     let key = format!("{SIGNER}:{}", hex(&test_key().public_key_compressed()));
-    let kernel = CommandKernel::new(binary, temp.path().join("log"), temp.path().join("work"))
-        .unwrap()
-        // The binary links the production verifier but the fallback
-        // hash; the test exercises admission, not the hash.
-        .with_fallback_crypto_allowed()
-        .with_genesis_keys(vec![key])
-        .with_budget_policy(BudgetPolicy::mk_bounded(1, 1, 1, 0));
+    let kernel = PersistentKernel::start(
+        KernelCommand::new(binary, temp.path().join("log")),
+        &KernelSettings {
+            budget_policy: Some(BudgetPolicy::mk_bounded(1, 1, 1, 0)),
+            genesis_keys: vec![key],
+            // The binary links the production verifier but the fallback
+            // hash; the test exercises admission, not the hash.
+            allow_fallback_crypto: true,
+            ..KernelSettings::default()
+        },
+    )
+    .expect("kernel starts");
     let (addr, stop, handle) = spawn_host(kernel);
 
     // The free tier admits one action.

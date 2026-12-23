@@ -26,17 +26,11 @@ constructors:
     | identityRegistered (a : ActorId) (key : PublicKey)
     | identityRevoked  (a : ActorId)
     | timeRecorded     (t : Nat)
-    | disputeFiled     (d : Dispute)
-    | verdictApplied   (v : Verdict)
   ```
 
-Phase 5 ships the first five (`balanceChanged`, `nonceAdvanced`,
-`identityRegistered`, `identityRevoked`, `timeRecorded`).  The
-`disputeFiled` and `verdictApplied` constructors are deferred to
-Phase 6, when the `Dispute` and `Verdict` types land.  The
-constructor list is **append-only**: indexers serialising events
-under the Phase-5 schema must continue to deserialise them under any
-Phase 6+ schema (their constructor indices do not shift).
+The gas-pool, bridge and policy events were appended after them.  The
+constructor list is **append-only**: an index is never reassigned, and
+a deleted constructor leaves a permanent hole.
 
 This module is **not** part of the trusted computing base.  Bugs
 here produce wrong observations, but cannot violate any kernel
@@ -59,22 +53,15 @@ vocabulary.  Indexers consume events without re-deriving them from
 `State` diffs; the event vocabulary is designed for query efficiency
 without constraining the kernel.
 
-**Constructor-ordering policy (append-only).**  Constructors are
-listed in the order of their Genesis-Plan §8.9.2 listing.  Phase 5
-ships indices 0..4; Phase 6 base appends indices 5..7
-(`disputeFiled`, `disputeWithdrawn`, `verdictApplied`); the
-Phase-6 incentive-integration amendment appends index 8
-(`rewardIssued`).  The indices are part of the canonical event
-encoding and cannot shift retroactively without invalidating
-every indexed event in production. -/
+**Constructor-ordering policy (append-only).**  The indices are part
+of the canonical event encoding (`Event.tag` below lists them): new
+constructors are appended, and a deleted one leaves its index
+unused. -/
 
 open LegalKernel.Authority
 
 /-- The set of observable events the runtime extracts from each log
-    entry.  Phase-5 ships five constructors; Phase 6 base appends
-    three more (`disputeFiled`, `disputeWithdrawn`,
-    `verdictApplied`); the Phase-6 incentive-integration amendment
-    appends one more (`rewardIssued`). -/
+    entry. -/
 inductive Event
   /-- A balance changed for `(resource, actor)`.  The `oldV` and
       `newV` fields are the pre / post values from the kernel's
@@ -104,24 +91,6 @@ inductive Event
       deployments that track an external time oracle; Phase 5's
       core action set does not currently emit this event. -/
   | timeRecorded     (t : Nat)
-  /-- A dispute was filed against a log entry (Phase 6 §8.4.2).
-      Emitted by the `dispute` action.  `challenger` is the actor
-      filing the dispute; `targetIdx` is the impugned log index.
-      Indexers consume this event to maintain a "open disputes"
-      view per actor. -/
-  | disputeFiled     (challenger : ActorId) (targetIdx : Nat)
-  /-- A previously-filed dispute was withdrawn by the challenger
-      (Phase 6 §8.4.4 / WU 6.11).  `disputeIdx` is the log index of
-      the original dispute entry. -/
-  | disputeWithdrawn (disputeIdx : Nat)
-  /-- A quorum-signed verdict was applied (Phase 6 §8.4.2).
-      `disputeIdx` references the dispute entry; `outcomeTag`
-      records the outcome (0 = upheld, 1 = rejected,
-      2 = inconclusive — matching the `EvidenceVerdict` constructor
-      indices).  An `upheld` verdict triggers a subsequent
-      `rollback` action whose effect is observable via state-hash
-      diffing. -/
-  | verdictApplied   (disputeIdx : Nat) (outcomeTag : Nat)
   /-- A reward of `amount` units of `resource` was issued to
       `recipient` (Phase-6 incentive-integration amendment).
       Emitted IN ADDITION to `balanceChanged` so indexers can
@@ -167,30 +136,6 @@ inductive Event
   /-- An actor revoked their local policy (Workstream LP / LP.10).
       Carries the actor.  Frozen index 12. -/
   | localPolicyRevoked  (actor : ActorId)
-  /-- A fault-proof game was opened against a published state
-      root (Workstream H §12.3).  Carries the L1-assigned
-      `gameId`, the `challenger`, the disputed root range
-      `[disputedStartIdx .. disputedEndIdx]`, and the L2 binding
-      hash matching the corresponding `Action.faultProofChallenge`
-      to the L1 game.  Frozen index 13. -/
-  | faultProofGameOpened (gameId : Nat) (challenger : ActorId)
-                          (disputedStartIdx : Nat)
-                          (disputedEndIdx : Nat)
-                          (bindingHash : ByteArray)
-  /-- A bisection step was taken in an open fault-proof game
-      (Workstream H §12.3).  Carries the gameId, the round
-      number, the party who acted, and the midpoint claim
-      (idx + commit).  Emitted by the runtime's L1-event watcher
-      observing midpoint submissions on L1.  Frozen index 14. -/
-  | faultProofBisectionStep (gameId : Nat) (round : Nat)
-                              (party : ActorId)
-                              (idx : Nat) (commit : ByteArray)
-  /-- A fault-proof game was settled (Workstream H §12.3).
-      Carries the gameId, winner, loser, and bond payout.
-      Indexers consume this event to maintain a "settled games"
-      view.  Frozen index 15. -/
-  | faultProofGameSettled (gameId : Nat) (winner loser : ActorId)
-                            (payout : Amount)
   /-- A bridge `depositWithFee` was credited on L2 (Workstream GP
       §15E v1.0).  Carries the L1 deposit-receipt id, the L2
       recipient, the resource, the credited user amount, the
@@ -316,17 +261,17 @@ above):
   2  — `identityRegistered`
   3  — `identityRevoked`         (reserved for future revoke action)
   4  — `timeRecorded`            (reserved for deployment time-oracle)
-  5  — `disputeFiled`
-  6  — `disputeWithdrawn`
-  7  — `verdictApplied`
+  5  — RETIRED (`disputeFiled`; never reuse)
+  6  — RETIRED (`disputeWithdrawn`; never reuse)
+  7  — RETIRED (`verdictApplied`; never reuse)
   8  — `rewardIssued`
   9  — `withdrawalRequested`
   10 — `depositCredited`
   11 — `localPolicyDeclared`
   12 — `localPolicyRevoked`
-  13 — `faultProofGameOpened`
-  14 — `faultProofBisectionStep`
-  15 — `faultProofGameSettled`
+  13 — RETIRED (`faultProofGameOpened`; never reuse)
+  14 — RETIRED (`faultProofBisectionStep`; never reuse)
+  15 — RETIRED (`faultProofGameSettled`; never reuse)
   16 — `depositWithFeeCredited`  (Workstream GP §15E v1.0)
   17 — `actionBudgetTopUp`       (Workstream GP §15E v1.0)
   18 — `gasPoolClaim`            (Workstream GP §15E v1.0)
@@ -348,17 +293,11 @@ def Event.tag : Event → Nat
   | .identityRegistered   _ _         =>  2
   | .identityRevoked      _           =>  3
   | .timeRecorded         _           =>  4
-  | .disputeFiled         _ _         =>  5
-  | .disputeWithdrawn     _           =>  6
-  | .verdictApplied       _ _         =>  7
   | .rewardIssued         _ _ _       =>  8
   | .withdrawalRequested  _ _ _ _ _   =>  9
   | .depositCredited      _ _ _ _     => 10
   | .localPolicyDeclared  _ _         => 11
   | .localPolicyRevoked   _           => 12
-  | .faultProofGameOpened _ _ _ _ _   => 13
-  | .faultProofBisectionStep _ _ _ _ _ => 14
-  | .faultProofGameSettled  _ _ _ _   => 15
   | .depositWithFeeCredited _ _ _ _ _ _ _ => 16
   | .actionBudgetTopUp    _ _ _ _ _   => 17
   | .gasPoolClaim         _ _ _       => 18
@@ -392,17 +331,11 @@ def Event.actor : Event → Option ActorId
   | .identityRegistered a _       => some a
   | .identityRevoked a            => some a
   | .timeRecorded _               => none
-  | .disputeFiled c _             => some c
-  | .disputeWithdrawn _           => none
-  | .verdictApplied _ _           => none
   | .rewardIssued _ a _           => some a
   | .withdrawalRequested _ a _ _ _ => some a
   | .depositCredited _ a _ _      => some a
   | .localPolicyDeclared a _      => some a
   | .localPolicyRevoked a         => some a
-  | .faultProofGameOpened _ c _ _ _   => some c
-  | .faultProofBisectionStep _ _ p _ _ => some p
-  | .faultProofGameSettled _ w _ _    => some w
   | .depositWithFeeCredited _ a _ _ _ _ _ => some a
   | .actionBudgetTopUp a _ _ _ _      => some a
   | .gasPoolClaim _ s _               => some s
@@ -435,15 +368,6 @@ def Event.resource : Event → Option ResourceId
   | .reserveSeeded r _ _ _         => some r
   | _                              => none
 
-/-- True iff `e` records a dispute-pipeline observation
-    (filing / withdrawing / verdict).  Used by indexers that
-    track adjudication activity separately from balance flow. -/
-def Event.isDisputeEvent : Event → Bool
-  | .disputeFiled _ _     => true
-  | .disputeWithdrawn _   => true
-  | .verdictApplied _ _   => true
-  | _                     => false
-
 /-- True iff `e` is a `rewardIssued` event.  Used by indexers that
     subscribe specifically to deployment-level reward semantics
     (e.g. for bug-bounty leaderboards).  `balanceChanged` events
@@ -470,15 +394,6 @@ def Event.isLocalPolicyEvent : Event → Bool
   | .localPolicyDeclared _ _ => true
   | .localPolicyRevoked _    => true
   | _                        => false
-
-/-- True iff `e` is a fault-proof pipeline event
-    (`faultProofGameOpened`, `faultProofBisectionStep`, or
-    `faultProofGameSettled`).  Workstream H. -/
-def Event.isFaultProofEvent : Event → Bool
-  | .faultProofGameOpened _ _ _ _ _   => true
-  | .faultProofBisectionStep _ _ _ _ _ => true
-  | .faultProofGameSettled _ _ _ _    => true
-  | _                                 => false
 
 end Events
 end LegalKernel

@@ -46,6 +46,10 @@ path = "src/lib.rs"
 name = "knomosis-bench"
 path = "src/main.rs"
 
+[[bin]]
+name = "knomosis-kernel-bench"
+path = "src/bin/knomosis-kernel-bench.rs"
+
 [dependencies]
 # Shared CLI / logging helpers — every Knomosis binary uses these for
 # uniform `--help` / `--version` output and `tracing` initialisation.
@@ -56,6 +60,8 @@ knomosis-cli-common = { workspace = true }
 # mode, and the runner's frame layout / verdict-byte semantics
 # are documented in `knomosis_host`'s `frame` + `verdict` modules.
 knomosis-host = { path = "../knomosis-host" }
+# `knomosis-kernel-bench` drives the Lean kernel process itself.
+knomosis-kernel-process = { path = "../knomosis-kernel-process" }
 # `knomosis-l1-ingest` ships the Action enum + CBE encoder + signing
 # input + BridgeActorKey.  Reusing these avoids duplicating
 # cross-stack-equivalent primitives.  The benchmark uses them to
@@ -91,6 +97,8 @@ serde_json = { workspace = true }
 # `--unix-socket <PATH>` is supplied.  Workspace pin at ~3.14
 # (newer requires Rust 1.85).
 tempfile = { workspace = true }
+# `hex` prints the genesis keys `knomosis-kernel-bench` registers.
+hex = { workspace = true }
 
 # [dev-dependencies] is intentionally empty at this landing.
 # `tempfile` is needed by both the binary's auto-allocation path AND

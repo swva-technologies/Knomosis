@@ -84,7 +84,7 @@ hex = { workspace = true }
 # is *Event* CBE bytes.  The Lean side now ships the reference
 # encoder (`LegalKernel/Encoding/Event.lean::Event.encode`) and the
 # `knomosis extract-events` subcommand, so the byte-equivalence is
-# verified via a Lean-generated JSON corpus rather than a `.cxsf`:
+# verified via a Lean-generated JSON corpus:
 # `tests/cross_stack_lean_event.rs` consumes
 # `solidity/test/CrossCheck/fixtures/event_subscribe_cbe.json` (REAL
 # `Event.encode` bytes) and asserts the registry's `peek_event_tag` /

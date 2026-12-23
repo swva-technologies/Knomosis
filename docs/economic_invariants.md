@@ -71,7 +71,7 @@ Why a typeclass rather than a plain predicate?  Two reasons:
 1. **Automatic resolution.**  When constructing a `ConservativeLawSet`,
    the `isConservative` field is discharged by typeclass search:
    each conservative law — `transfer`, `freezeResource`, the
-   dispute-pipeline laws, the local-policy laws — provides an
+   local-policy laws — provides an
    `instance`, and downstream deployments compose conservative law
    sets without re-stating the proof.
 
@@ -264,8 +264,8 @@ the kernel.
   *frozen* resource genuinely change a per-actor balance —
   witnessing the necessity of the disjointness hypothesis).
 
-`lake test` runs every suite via the `Tests.lean` driver (~3 235
-total tests across 170 suites at the current version; `lake test`
+`lake test` runs every suite via the `Tests.lean` driver (~2 625
+total tests across 160 suites at the current version; `lake test`
 is the canonical query.  The per-section counts cited above are the
 Phase-2 baselines, with Phase-4-prelude bumps documented in the
 Phase-4-prelude section below) and exits non-zero on any failure; CI
@@ -413,49 +413,7 @@ even though individual laws may grow it.
 `[propext, Classical.choice, Quot.sound]`.  No custom axioms; no new
 opaque declarations.
 
-## Phase-6 incentive-integration amendment
-
-The Phase-6 base implementation (WUs 6.1 – 6.12) lands the §8.4
-four-stage dispute pipeline as a sibling to the kernel without
-any incentive integration: every dispute action constructor
-compiles to `Laws.freezeResource 0`, and verdict application
-either rolls back state (upheld) or leaves it unchanged
-(rejected/inconclusive).
-
-The Phase-6 incentive-integration amendment (WUs 6.13 – 6.23)
-extends the dispute pipeline to compose with the Phase-4-prelude
-positive-incentive mechanisms.  Concretely:
-
-### Type-level firewall composition
-
-The four dispute action constructors (`dispute`,
-`disputeWithdraw`, `verdict`, `rollback`) all compile to
-`Laws.freezeResource 0`, which has both `IsConservative` and
-`IsMonotonic` instances.  WU 6.13 materialises this as 8
-typeclass instances + a composite summary theorem.  WU 6.14
-constructs an explicit `disputableMonotonicLawSet` and proves
-the headline non-decrease theorem applies to it.
-
-**Boundary clarification.**  An upheld verdict's runtime-level
-rollback (`applyVerdict`) replaces state OUTSIDE
-`ReachableViaLaws`.  Within each "session" between rollbacks,
-supply is non-decreasing; rollbacks introduce a sawtooth into the
-cumulative supply trace.
-
-### Anti-fraud staking (WU 6.19)
-
-`StakingPolicy` (`LegalKernel/Disputes/Staking.lean`) provides
-*kernel-conservative* anti-fraud staking: the challenger
-transfers `stakeAmount` to a deployment-supplied escrow at filing
-time.  On upheld, the rollback implicitly returns the stake (per
-design decision D1 — the rollback target is BEFORE the staking
-transfer).  On rejected / inconclusive, the runtime emits an
-explicit `escrow → treasury` transfer (forfeiture).
-
-**Slashing is NOT burning.**  Total supply is preserved — every
-staking action is an `Action.transfer`.
-
-### Semantic event observability (WU 6.20)
+## Reward events
 
 `Event.rewardIssued (resource, recipient, amount)` (frozen index
 8) is emitted by `actionEvents` for every `Action.reward _ _ _`,
@@ -513,7 +471,6 @@ follows:
 | `withdraw`           | no (witnessed)   | no (witnessed)| yes           | yes                  |
 | `replaceKey`         | yes              | yes           | universal     | NO (Action mutates registry) |
 | `registerIdentity`   | yes              | yes           | universal     | NO (Action mutates registry) |
-| `dispute` × 4        | yes              | yes           | universal     | yes                  |
 | `declareLocalPolicy` | yes              | yes           | universal     | yes                  |
 | `revokeLocalPolicy`  | yes              | yes           | universal     | yes                  |
 

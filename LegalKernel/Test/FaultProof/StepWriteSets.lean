@@ -57,16 +57,6 @@ def base : ExtendedState :=
                        { lastSeenEpoch := 2, budgetBalance := 50 }
   , budgetPolicy  := .bounded 100 1 2 0 }
 
-/-- A minimal dispute, for the kernel-identity dispute actions. -/
-def probeDispute : LegalKernel.Disputes.Dispute :=
-  { challenger := 7, claim := .preconditionFalse 1
-  , evidence := ByteArray.empty, nonce := 0, sig := ByteArray.empty }
-
-/-- A minimal verdict. -/
-def probeVerdict : LegalKernel.Disputes.Verdict :=
-  { disputeId := 1, outcome := .upheld
-  , rationale := ByteArray.empty, signatures := [] }
-
 /-- Sign an action as actor 7. -/
 def sign (a : Authority.Action) : SignedAction :=
   { action := a, signer := 7, nonce := 3, sig := ByteArray.empty }
@@ -115,17 +105,11 @@ def tests : List TestCase :=
                  , .freezeResource 1
                  , .replaceKey 8 (ByteArray.mk (Array.replicate 33 9))
                  , .reward 1 8 5
-                 , .dispute probeDispute
-                 , .disputeWithdraw 0
-                 , .verdict probeVerdict
-                 , .rollback 0
                  , .registerIdentity 8 (ByteArray.mk (Array.replicate 33 9))
                  , .deposit 1 8 5 3
                  , .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero
                  , .declareLocalPolicy Authority.LocalPolicy.empty
                  , .revokeLocalPolicy
-                 , .faultProofChallenge ByteArray.empty 0 1 ByteArray.empty
-                 , .faultProofResolution ByteArray.empty 0 1 1
                  , .depositWithFee 1 8 9 4 1 2 3 1
                  , .topUpActionBudget 1 5 2 9
                  , .topUpActionBudgetFor 8 1 5 2 9

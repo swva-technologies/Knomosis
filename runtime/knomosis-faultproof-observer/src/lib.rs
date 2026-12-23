@@ -143,12 +143,10 @@
 //!   * RH-G.3 — Game-state machine.  **Complete** (Rust port +
 //!     property tests against the Lean reference's invariants).
 //!   * RH-G.4 — Honest-strategy computation.  **Complete**
-//!     (memory + subprocess truth oracle traits + the strategy
-//!     decision tree mirroring Lean's `honestStrategy`; the
-//!     Lean `knomosis replay-up-to LOG IDX` subcommand is shipped
-//!     and the production observer binary wires up the
-//!     `SubprocessTruthOracle` when `--knomosis-binary` +
-//!     `--knomosis-log` are supplied — audit-pass-4-round-6 fix).
+//!     (the truth-oracle traits + the strategy decision tree
+//!     mirroring Lean's `honestStrategy`; `--knomosis-binary` +
+//!     `--knomosis-log` make the oracle a `knomosis serve
+//!     --read-only` process, `KernelOracle`).
 //!   * RH-G.5 — Response submission + signing.  **Complete**
 //!     (calldata encoder + mock submitter + production
 //!     `JsonRpcSubmitter` with EIP-1559 transaction encoder +

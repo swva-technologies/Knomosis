@@ -24,17 +24,17 @@
 //! | 5   | `Reward`                  | `r, to, amount`                            |
 //! | 6   | `DistributeOthers`        | `r, excluded, amount`                      |
 //! | 7   | `ProportionalDilute`      | `r, excluded, total_reward`                |
-//! | 8   | `Dispute`                 | (encoded via `Encoding.Disputes`)         |
-//! | 9   | `DisputeWithdraw`         | `idx`                                      |
-//! | 10  | `Verdict`                 | (encoded via `Encoding.Disputes`)         |
-//! | 11  | `Rollback`                | `target_idx`                               |
+//! | 8   | RETIRED | a permanent hole; never reuse |
+//! | 9   | RETIRED | a permanent hole; never reuse |
+//! | 10  | RETIRED | a permanent hole; never reuse |
+//! | 11  | RETIRED | a permanent hole; never reuse |
 //! | 12  | `RegisterIdentity`        | `actor, pk`                                |
 //! | 13  | `Deposit`                 | `r, recipient, amount, deposit_id`         |
 //! | 14  | `Withdraw`                | `r, sender, amount, recipient_l1`          |
 //! | 15  | `DeclareLocalPolicy`      | (encoded via `Encoding.LocalPolicy`)      |
 //! | 16  | `RevokeLocalPolicy`       | (no fields)                                |
-//! | 17  | `FaultProofChallenge`     | `binding_hash, start, end, commit`         |
-//! | 18  | `FaultProofResolution`    | `binding_hash, game_id, winner, revert_from` |
+//! | 17  | RETIRED | a permanent hole; never reuse |
+//! | 18  | RETIRED | a permanent hole; never reuse |
 //! | 19  | `DepositWithFee`          | `r, recipient, pool_actor, user_amount, pool_amount, budget_grant, deposit_id, seed_amount` |
 //! | 20  | `TopUpActionBudget`       | `gas_resource, gas_amount, budget_increment, pool_actor` |
 //! | 21  | `TopUpActionBudgetFor`    | `recipient, gas_resource, gas_amount, budget_increment, pool_actor` |
@@ -51,8 +51,7 @@
 //! `Deposit` / `DepositWithFee` (the materialised L1 deposit
 //! credits; see `translation::preview_ingest_materialising`).
 //! Every other constructor's tag definition is included so the
-//! byte-level encoder can validate decoded fixtures via the full
-//! tag table and future work units extend this enum without
+//! byte-level encoder covers the full tag table and future work units extend this enum without
 //! breaking ABI.
 //!
 //! `Withdraw` (tag 14) is sketched here for forward-compatibility;
@@ -70,7 +69,7 @@
 //! reference `LegalKernel.Encoding.Action.encode a` (under the
 //! `Action.fieldsBounded` precondition).  This equality is the
 //! load-bearing cross-stack property; it is checked by every
-//! record in `runtime/tests/cross-stack/l1_ingest.cxsf`.
+//! row of the Lean-authored corpus `tests/lean_encoders.rs` reads.
 
 /// 64-bit ActorId — abbreviation for Lean's `Authority.ActorId`.
 pub type ActorId = u64;
@@ -92,10 +91,6 @@ pub type Amount = knomosis_amount::Amount;
 /// Per-actor monotone counter — abbreviation for Lean's
 /// `Authority.Nonce`.
 pub type Nonce = u128;
-
-/// 64-bit log-index — abbreviation for Lean's
-/// `Disputes.LogIndex`.
-pub type LogIndex = u64;
 
 /// 64-bit deposit-id — abbreviation for Lean's
 /// `Bridge.DepositId`.
@@ -250,19 +245,6 @@ pub enum Action {
         /// The total reward to distribute proportionally.
         total_reward: Amount,
     },
-    /// `disputeWithdraw(idx)`.  Tag 9.  (Tag 8 = `Dispute` and
-    /// tag 10 = `Verdict` carry first-order data the ingestor
-    /// never emits; we model the `LogIndex`-typed Tag 9 / 11
-    /// variants here for symmetry.)
-    DisputeWithdraw {
-        /// The log index of the dispute being withdrawn.
-        idx: LogIndex,
-    },
-    /// `rollback(targetIdx)`.  Tag 11.
-    Rollback {
-        /// The replay-target log index.
-        target_idx: LogIndex,
-    },
     /// `registerIdentity(actor, pk)`.  Tag 12.  Emitted by the
     /// ingestor on first-time `RegisteredECDSA` events.
     RegisterIdentity {
@@ -300,30 +282,6 @@ pub enum Action {
     },
     /// `revokeLocalPolicy`.  Tag 16.  No fields.
     RevokeLocalPolicy,
-    /// `faultProofChallenge(bindingHash, startIdx, endIdx,
-    /// commit)`.  Tag 17.
-    FaultProofChallenge {
-        /// The 32-byte binding hash.
-        binding_hash: Vec<u8>,
-        /// The start log index.
-        disputed_start_idx: LogIndex,
-        /// The end log index.
-        disputed_end_idx: LogIndex,
-        /// The challenger's commit.
-        challenger_commit: Vec<u8>,
-    },
-    /// `faultProofResolution(bindingHash, gameId, winner,
-    /// revertFromIdx)`.  Tag 18.
-    FaultProofResolution {
-        /// The 32-byte binding hash.
-        binding_hash: Vec<u8>,
-        /// The L1-assigned game id.
-        game_id: u128,
-        /// The settlement winner.
-        winner: ActorId,
-        /// The revert-from log index.
-        revert_from_idx: LogIndex,
-    },
     /// `depositWithFee(r, recipient, poolActor, userAmount,
     /// poolAmount, budgetGrant, depositId)`.  Tag 19 (Workstream
     /// GP).  The fee-split deposit credits the recipient with
@@ -416,9 +374,6 @@ pub enum Action {
         /// The gas-pool actor the refund is paid from.
         pool_actor: ActorId,
     },
-    // Tag 23 (the retired L1-AMM `ammSwap` mirror) is a permanent
-    // hole: the Lean decoder refuses it like a never-assigned tag, so
-    // no Rust mirror variant exists and none may ever be seated here.
     /// `reclaimAmmReserves(r, amount, reserveActor, poolActor)`.
     /// Tag 24 (Workstream GP.11.10).  Bridge-attested EXACT SWEEP of
     /// the disabled AMM's frozen L2 reserve balance at one resource
@@ -479,14 +434,10 @@ impl Action {
             Self::Reward { .. } => 5,
             Self::DistributeOthers { .. } => 6,
             Self::ProportionalDilute { .. } => 7,
-            Self::DisputeWithdraw { .. } => 9,
-            Self::Rollback { .. } => 11,
             Self::RegisterIdentity { .. } => 12,
             Self::Deposit { .. } => 13,
             Self::Withdraw { .. } => 14,
             Self::RevokeLocalPolicy => 16,
-            Self::FaultProofChallenge { .. } => 17,
-            Self::FaultProofResolution { .. } => 18,
             Self::DepositWithFee { .. } => 19,
             Self::TopUpActionBudget { .. } => 20,
             Self::TopUpActionBudgetFor { .. } => 21,
@@ -582,8 +533,6 @@ mod tests {
             .tag(),
             7
         );
-        assert_eq!(Action::DisputeWithdraw { idx: 0 }.tag(), 9);
-        assert_eq!(Action::Rollback { target_idx: 0 }.tag(), 11);
         assert_eq!(
             Action::RegisterIdentity {
                 actor: 0,
@@ -613,26 +562,6 @@ mod tests {
             14
         );
         assert_eq!(Action::RevokeLocalPolicy.tag(), 16);
-        assert_eq!(
-            Action::FaultProofChallenge {
-                binding_hash: vec![0u8; 32],
-                disputed_start_idx: 0,
-                disputed_end_idx: 0,
-                challenger_commit: vec![],
-            }
-            .tag(),
-            17
-        );
-        assert_eq!(
-            Action::FaultProofResolution {
-                binding_hash: vec![0u8; 32],
-                game_id: 0,
-                winner: 0,
-                revert_from_idx: 0,
-            }
-            .tag(),
-            18
-        );
         assert_eq!(
             Action::DepositWithFee {
                 r: 0,
@@ -678,8 +607,6 @@ mod tests {
             .tag(),
             24
         );
-        // Tag 23 (the retired ammSwap) is a permanent hole: no
-        // constructor carries it, and reserveSwap sits at 25, NOT 23.
         assert_eq!(
             Action::ReserveSwap {
                 from_resource: 0,

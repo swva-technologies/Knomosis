@@ -73,9 +73,9 @@ structure AttestedSnapshot where
 /-! ## Domain string
 
 The cross-protocol domain prefix for attestation signing inputs.
-Distinct from `signedActionDomain` and `verdictDomain` so that an
+Distinct from `signedActionDomain` so that an
 attestor's signature on a `Snapshot` cannot be re-interpreted as
-a `SignedAction` or `Verdict` signature (the bytes differ). -/
+a `SignedAction` signature (the bytes differ). -/
 
 /-- Domain-separation string for `AttestedSnapshot` signing inputs.
     Audit-3.2 cross-protocol replay protection. -/
@@ -99,8 +99,7 @@ deployment ids yield distinct signing-input bytes. -/
 
 /-- Audit-3.2: the bytes an attestor signs when attesting a
     snapshot.  Domain-separated to prevent cross-protocol replay
-    against `signingInput` (SignedAction) or
-    `verdictSigningInput` (Verdict). -/
+    against `signingInput`. -/
 def attestationSigningInput (snap : Snapshot) (deploymentId : ByteArray) : ByteArray :=
   let domainBytes : Stream :=
     cborHeadEncode cbeTagBytes attestedSnapshotDomain.toUTF8.size ++

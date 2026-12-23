@@ -354,15 +354,11 @@ fn spawn_standalone(
             knomosis_host::queue::DEFAULT_MAX_QUEUE_DEPTH
         }
     });
-    let max_frame_size = cfg
-        .max_frame_size
-        .unwrap_or(knomosis_host::frame::DEFAULT_MAX_FRAME_SIZE);
     // Allow far more concurrent connections than the bench's
     // worker count so the host's DoS cap doesn't reject our
     // submitters.  4× worker count is plenty.
     let max_concurrent = (cfg.worker_count.saturating_mul(4)).max(1024);
     let handler = HandlerConfig {
-        max_frame_size,
         max_concurrent_connections: max_concurrent,
         // Enable the host's persistent + pipelined path when the bench
         // drives it, so the embedded standalone host matches the client.

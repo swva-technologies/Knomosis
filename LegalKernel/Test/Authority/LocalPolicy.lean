@@ -210,21 +210,9 @@ def tests : List TestCase :=
         pure ()
     }
   , -- Bound constants.
-    { name := "MAX_CLAUSES_PER_POLICY = 64"
+    { name := "MAX_POLICY_ENCODE_BYTES = 1024"
     , body := do
-        assertEq (expected := 64) (actual := LocalPolicy.MAX_CLAUSES_PER_POLICY)
-    }
-  , { name := "MAX_TAGS_PER_DENY = 64"
-    , body := do
-        assertEq (expected := 64) (actual := LocalPolicy.MAX_TAGS_PER_DENY)
-    }
-  , { name := "MAX_RECIPIENTS_PER_REQUIRE = 64"
-    , body := do
-        assertEq (expected := 64) (actual := LocalPolicy.MAX_RECIPIENTS_PER_REQUIRE)
-    }
-  , { name := "MAX_POLICY_ENCODE_BYTES = 38601 (the proven bound)"
-    , body := do
-        assertEq (expected := 38601) (actual := LocalPolicy.MAX_POLICY_ENCODE_BYTES)
+        assertEq (expected := 1024) (actual := LocalPolicy.MAX_POLICY_ENCODE_BYTES)
     }
   ]
 

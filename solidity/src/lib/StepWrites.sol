@@ -929,6 +929,11 @@ library StepWrites {
     ///         them — mirrors `FaultProof.FaultProofAdjudicable`.
     error ActionNotAdjudicable(uint8 actionKind);
 
+    /// @dev    One bit per kind at or below 25 that has no derivable
+    ///         write set: the bulk pair 6 and 7, and the retired kinds
+    ///         8 to 11, 17, 18 and 23.
+    uint256 private constant RETIRED_OR_BULK_KINDS = 0x860FC0;
+
     /// @notice Whether the fault proof can adjudicate a step of this
     ///         kind.  Mirrors `FaultProof.FaultProofAdjudicable`.
     ///
@@ -939,13 +944,11 @@ library StepWrites {
     ///
     ///         False on exactly the two bulk variants — whose write set
     ///         is the actor set at a resource, which an L1 holding only
-    ///         the pre-root cannot enumerate — on the retired kind 23
-    ///         (the L1-AMM `ammSwap` mirror, a permanent hole the L2
-    ///         decoder refuses like a never-assigned tag), and on
-    ///         unknown kinds.
+    ///         the pre-root cannot enumerate — on the retired kinds (8
+    ///         to 11, 17, 18 and 23, permanent holes the L2 decoder
+    ///         refuses), and on unknown kinds.
     function isAdjudicable(uint8 actionKind) internal pure returns (bool) {
-        return actionKind <= 25 && actionKind != 6 && actionKind != 7
-            && actionKind != 23;
+        return actionKind <= 25 && (RETIRED_OR_BULK_KINDS >> actionKind) & 1 == 0;
     }
 
     /// @notice The action fields are shorter than the variant's layout.
@@ -1110,12 +1113,9 @@ library StepWrites {
             out[3] = Cell({kind: 0, keyA: toResource, keyB: user});
             _appendUniform(out, 4, signer);
         } else {
-            // The kernel-identity family (3, 8, 9, 10, 11, 17, 18):
-            // nothing but the uniform pair.  Enumerated by exclusion
-            // rather than listed, since every one has the same set.
-            //
-            // The bulk pair and unknown kinds fall here too and are
-            // refused: their write set is complete but not VERIFIABLE.
+            // freezeResource writes nothing but the uniform pair.  The
+            // bulk pair, the retired kinds and unknown kinds are
+            // refused: no write set can be VERIFIED for them.
             if (!isAdjudicable(actionKind)) revert ActionNotAdjudicable(actionKind);
             out = new Cell[](2);
             _appendUniform(out, 0, signer);

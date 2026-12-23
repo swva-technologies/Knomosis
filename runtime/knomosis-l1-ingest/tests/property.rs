@@ -14,11 +14,9 @@
 use knomosis_amount::Amount;
 use knomosis_l1_ingest::action::{Action, EthAddress, PublicKey};
 use knomosis_l1_ingest::address_book::AddressBook;
-use knomosis_l1_ingest::encoding::{encode_action, encode_signed_action, signing_input};
+use knomosis_l1_ingest::encoding::{encode_action, signing_input};
 use knomosis_l1_ingest::events::{decode_event, EventTopic, IngestedEvent, RawLog};
-use knomosis_l1_ingest::fixture::{FeeSplitInput, MAX_BUDGET_PER_DEPOSIT};
 use knomosis_l1_ingest::reorg::{AdvanceOutcome, BlockHeader, ReorgWindow};
-use knomosis_l1_ingest::translation::ingest;
 
 use proptest::prelude::*;
 
@@ -110,22 +108,7 @@ proptest! {
     }
 }
 
-// `encode_signed_action` is deterministic.
-proptest! {
-    #[test]
-    fn encode_signed_action_deterministic(
-        signer in 0u64..=u64::from(u32::MAX),
-        nonce in 0u128..1u128 << 32,
-        sig in proptest::collection::vec(any::<u8>(), 0..64),
-    ) {
-        let action = Action::FreezeResource { r: 1 };
-        let e1 = encode_signed_action(&action, signer, nonce, &sig).unwrap();
-        let e2 = encode_signed_action(&action, signer, nonce, &sig).unwrap();
-        prop_assert_eq!(e1, e2);
-    }
-}
-
-// `AddressBook::assign` produces monotonically-increasing ids.
+// `AddressBook::try_assign` produces monotonically-increasing ids.
 proptest! {
     #[test]
     fn address_book_monotone(addrs in proptest::collection::vec(any::<u8>(), 0..256)) {
@@ -133,7 +116,7 @@ proptest! {
         let mut last_id = 0u64;
         for byte in addrs {
             let addr = EthAddress::from_bytes(&[byte; 20]).unwrap();
-            let (id, is_new) = book.assign(&addr);
+            let (id, is_new) = book.try_assign(&addr).unwrap();
             if is_new {
                 prop_assert!(id > last_id);
                 last_id = id;
@@ -150,53 +133,8 @@ proptest! {
     ) {
         let addr = EthAddress::from_bytes(&addr_bytes).unwrap();
         let mut book = AddressBook::new();
-        let (assigned_id, _) = book.assign(&addr);
+        let (assigned_id, _) = book.try_assign(&addr).unwrap();
         prop_assert_eq!(book.lookup(&addr), Some(assigned_id));
-    }
-}
-
-// Translate-then-lookup: after `ingest` on a first-time
-// RegisteredECDSA, the address book has the assigned id.
-proptest! {
-    #[test]
-    fn translate_first_time_registers_address(
-        addr_byte in any::<u8>(),
-        pubkey in proptest::collection::vec(any::<u8>(), 1..33),
-        nonce in 0u128..1u128 << 32,
-    ) {
-        let addr = EthAddress::from_bytes(&[addr_byte; 20]).unwrap();
-        let mut book = AddressBook::new();
-        let event = IngestedEvent::RegisteredEcdsa {
-            actor: addr,
-            pubkey,
-            block_number: 0,
-            tx_hash: [0; 32],
-            log_index: 0,
-        };
-        let result = ingest(&mut book, &event, nonce);
-        prop_assert!(result.is_some());
-        prop_assert!(book.lookup(&addr).is_some());
-    }
-}
-
-// Translate `Revoked` always returns None.
-proptest! {
-    #[test]
-    fn translate_revoked_returns_none(
-        addr_byte in any::<u8>(),
-        nonce in 0u128..1u128 << 32,
-    ) {
-        let addr = EthAddress::from_bytes(&[addr_byte; 20]).unwrap();
-        let mut book = AddressBook::new();
-        let event = IngestedEvent::Revoked {
-            actor: addr,
-            block_number: 0,
-            tx_hash: [0; 32],
-            log_index: 0,
-        };
-        let result = ingest(&mut book, &event, nonce);
-        prop_assert!(result.is_none());
-        prop_assert!(book.is_empty());
     }
 }
 
@@ -361,38 +299,6 @@ proptest! {
         prop_assert_ne!(&a, &b);
         prop_assert_eq!(a[1], 20u8);
         prop_assert_eq!(b[1], 21u8);
-    }
-}
-
-// `FeeSplitInput::split` satisfies the cross-stack arithmetic
-// invariants for ANY input (mirrors Lean's `feeSplit_conserves`,
-// `feeSplit_pool_le`, `feeSplit_budget_le_max`): conservation,
-// pool-cap, and budget-cap.  `msg_value` ranges over a wide u128
-// band; `bps` over `[0, 10000]` (the universal admissibility bound).
-proptest! {
-    #[test]
-    fn fee_split_arithmetic_invariants(
-        msg_value in 0u128..(1u128 << 96),
-        chosen_fee_bps in 0u16..=10000u16,
-        wei_per_budget_unit in 1u64..(1u64 << 50),
-        resource_id in any::<u64>(),
-    ) {
-        let input = FeeSplitInput {
-            msg_value,
-            chosen_fee_bps,
-            wei_per_budget_unit,
-            resource_id,
-            recipient: 7,
-            pool_actor: 2,
-            deposit_id: 1,
-        };
-        let (user, pool, budget) = input.split();
-        // Conservation: user + pool = msg_value exactly.
-        prop_assert_eq!(user.checked_add(pool).unwrap(), msg_value);
-        // Pool cap: pool <= msg_value (bps <= 10000).
-        prop_assert!(pool <= msg_value);
-        // Budget cap.
-        prop_assert!(budget <= MAX_BUDGET_PER_DEPOSIT);
     }
 }
 

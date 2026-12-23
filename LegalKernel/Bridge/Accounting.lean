@@ -872,73 +872,6 @@ theorem applyActionToBridgeState_withdraw
 
 /-! ### Workstream H — fault-proof actions don't touch the bridge state -/
 
-/-- Workstream H: `applyActionToBridgeState` on `faultProofChallenge`
-    is the identity (the action is advisory; bridge state is not
-    mutated). -/
-theorem applyActionToBridgeState_faultProofChallenge
-    (bs : BridgeState) (bh : ByteArray) (sIdx eIdx : Disputes.LogIndex)
-    (cc : ByteArray) (idx : Nat) :
-    applyActionToBridgeState bs (.faultProofChallenge bh sIdx eIdx cc) idx = bs := by
-  unfold applyActionToBridgeState
-  rfl
-
-/-- Workstream H: `applyActionToBridgeState` on
-    `faultProofResolution` is the identity. -/
-theorem applyActionToBridgeState_faultProofResolution
-    (bs : BridgeState) (bh : ByteArray) (gid : Nat) (winner : ActorId)
-    (rfi : Disputes.LogIndex) (idx : Nat) :
-    applyActionToBridgeState bs (.faultProofResolution bh gid winner rfi) idx = bs := by
-  unfold applyActionToBridgeState
-  rfl
-
-/-- Workstream H: after a bridge-admissible `faultProofChallenge`,
-    `totalDeposited` and `totalWithdrawn` are unchanged.  Same shape
-    as `accounting_delta_declareLocalPolicy`; the action is
-    advisory and only mutates the signer's nonce. -/
-theorem accounting_delta_faultProofChallenge
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es st)
-    (hact : ∃ bh sIdx eIdx cc,
-              st.action = .faultProofChallenge bh sIdx eIdx cc)
-    (r : ResourceId) :
-    totalDeposited (apply_bridge_admissible_with verify P d es st idx h) r =
-      totalDeposited es r ∧
-    totalWithdrawn (apply_bridge_admissible_with verify P d es st idx h) r =
-      totalWithdrawn es r := by
-  obtain ⟨bh, sIdx, eIdx, cc, hst⟩ := hact
-  apply accounting_delta_non_bridge verify P d es st idx h
-  · intro r' rec am dep heq
-    rw [hst] at heq; cases heq
-  · intro r' rec po ua pa bg dep sa heq
-    rw [hst] at heq; cases heq
-  · intro r' s' am rcp heq
-    rw [hst] at heq; cases heq
-
-/-- Workstream H: after a bridge-admissible `faultProofResolution`,
-    `totalDeposited` and `totalWithdrawn` are unchanged. -/
-theorem accounting_delta_faultProofResolution
-    (verify : PublicKey → ByteArray → Signature → Bool)
-    (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState)
-    (st : SignedAction) (idx : Nat)
-    (h : BridgeAdmissibleWith verify P d es st)
-    (hact : ∃ bh gid winner rfi,
-              st.action = .faultProofResolution bh gid winner rfi)
-    (r : ResourceId) :
-    totalDeposited (apply_bridge_admissible_with verify P d es st idx h) r =
-      totalDeposited es r ∧
-    totalWithdrawn (apply_bridge_admissible_with verify P d es st idx h) r =
-      totalWithdrawn es r := by
-  obtain ⟨bh, gid, winner, rfi, hst⟩ := hact
-  apply accounting_delta_non_bridge verify P d es st idx h
-  · intro r' rec am dep heq
-    rw [hst] at heq; cases heq
-  · intro r' rec po ua pa bg dep sa heq
-    rw [hst] at heq; cases heq
-  · intro r' s' am rcp heq
-    rw [hst] at heq; cases heq
-
 /-! ## GP.4.2 — Per-action deltas for the user / pool deposit folds
 
 The deposit-mutating actions (`deposit`, `depositWithFee`) record a
@@ -1247,8 +1180,7 @@ The deltas above are stated about the constituent state-transformers
 (`applyActionToBridgeState` for the ledger, `Laws.depositWithFee` for
 the L2 balances).  The theorems in this section lift them onto the
 single *atomic* admitted step `apply_bridge_admissible_with` — the
-function the runtime layer (Phase 5 `processSignedActionWith`) and the
-dispute pipeline actually execute — and **derive deposit-id freshness
+function the runtime (`processSignedActionWith`) executes — and **derive deposit-id freshness
 from the `BridgeAdmissibleWith` witness** (conjunct 6b,
 `depositWithFeeIdFresh`) rather than taking it as a hypothesis.
 
@@ -1492,8 +1424,7 @@ theorem pool_solvency_preserved_by_admitted_depositWithFee
 /-! ## GP.4.2 — Coherence over the literal production runtime entry
 
 The atomic theorems above are stated over `apply_bridge_admissible_with`
-— the bridge step shared by the runtime and the dispute pipeline, and
-the granularity at which this module states every accounting delta.
+— the runtime's bridge step, and the granularity at which this module states every accounting delta.
 The runtime (`processSignedActionWith`) and replay paths actually apply
 via the *budget-gated* `apply_bridge_admissible_with_budget`, which (on
 every successful admission) returns the same state with only

@@ -10,30 +10,21 @@
 /-
 LegalKernel.Test.Bridge.CrossCheck.BoldDeposit — Workstream GP.6.5.
 
-Tri-stack (Lean authors; Rust + Solidity consume) byte-equivalence
-corpus for the BOLD-currency deposit-with-fee path.  Lean is the single
-source of truth: this generator builds ONE entry list and writes TWO
-artifacts from it —
+Corpus for the BOLD-currency deposit-with-fee path, authored by Lean as
+`solidity/test/CrossCheck/fixtures/bold_deposit.json` and consumed by the
+Solidity `BoldDepositFixtures` suite, which recomputes the expected
+values.
 
-  * `solidity/test/CrossCheck/fixtures/bold_deposit.json` (rich JSON,
-    consumed by the Solidity `BoldDepositFixtures` forge suite), and
-  * `runtime/tests/cross-stack/l1_ingest_bold.cxsf` (binary corpus,
-    consumed by the Rust `knomosis-l1-ingest` `cross_stack_bold` test).
-
-Both consumers recompute and assert byte-equality against the
-Lean-authored expected values.
-
-**The NEW dimension over GP.5.4 / GP.6.1.**  Earlier corpora pinned
-either the fee-split arithmetic + receiptHash (GP.5.4's `bold` JSON) or
-the raw `depositWithFee` CBE encoding (GP.6.1's fee-split `.cxsf`).
-This corpus additionally pins the *recipient `EpochBudgetState` budget
+**What it adds.**  GP.5.4's `bold` JSON pins the fee-split arithmetic
+and the receiptHash, and `signing_input.json` the raw `depositWithFee`
+CBE encoding.  This corpus additionally pins the *recipient `EpochBudgetState` budget
 mutation post-deposit*: each entry carries the encoded `ActorBudget`
 the admission gate's `ebs.topUp recipient currentEpoch freeTier
 budgetGrant` produces (`Bridge.Admissible.apply_bridge_admissible_with_budget`).
 Because the recipient cell is built through the REAL ledger API
 (`EpochBudgetState.topUp` on an empty ledger, then a cell lookup), the
 corpus budget byte-string IS the admission-gate result, byte-for-byte —
-so a Rust / Solidity consumer that recomputes `{0, budgetGrant}` is
+so a consumer that recomputes `{0, budgetGrant}` is
 cross-checked against the kernel's actual post-state.  Throughout,
 `freeTier = 0` and `currentEpoch = 0`, so `normalise` is a no-op on the
 empty cell `{0, 0}` and `topUp` yields `{lastSeenEpoch := 0,
@@ -43,10 +34,8 @@ budgetBalance := budgetGrant}`; `currentBudget = budgetGrant`.
 amount the L1 contract accepts as a `uint256` is deliberately DROPPED:
 an L2 `depositWithFee` `Action` carries `userAmount` / `poolAmount` as
 CBE uints whose 8-byte LE head only represents values `< 2^64`, so an
-amount whose user/pool legs reach `2^64` is unencodable as an L2 Action
-(the same reasoning the Rust generator records in
-`runtime/knomosis-l1-ingest/examples/gen_fee_split_fixtures.rs`).  The
-boundary entries use `2^64 - 1` at `0 %` (whole-on-user) and `50 %`
+amount whose user/pool legs reach `2^64` is unencodable as an L2 Action.
+The boundary entries use `2^64 - 1` at `0 %` (whole-on-user) and `50 %`
 (each leg `≈ 9.2 · 10^18 < 2^64`) so every leg stays encodable; each
 boundary case is mirrored on BOTH legs (6 boundary entries).
 
@@ -152,7 +141,7 @@ def budgetBytes (b : ActorBudget) : ByteArray :=
     poolAmount ‖ budgetGrant ‖ depositId ‖ seedAmount`.  This corpus
     pins the budget-grant gate, which is seed-independent, so every
     entry is seedless (`seedAmount = 0`); the seed byte-layout corners
-    live in `deposit_with_fee_action.json`. -/
+    live in `signing_input.json`. -/
 def actionFor (resourceId userAmount poolAmount budgetGrant depositId : Nat) :
     Action :=
   .depositWithFee (UInt64.ofNat resourceId) (UInt64.ofNat fixedRecipient)
@@ -485,34 +474,6 @@ def buildFixtureJson : Json :=
 /-- JSON fixture file name. -/
 def fixtureJsonName : String := "bold_deposit.json"
 
-/-! ## Binary (`.cxsf`) artifact -/
-
-/-- The on-disk `FixtureKind` tag for this corpus
-    (`FixtureKind::L1IngestBold` on the Rust side). -/
-def cxsfKindTag : UInt32 := 7
-
-/-- Binary fixture file name. -/
-def cxsfName : String := "l1_ingest_bold.cxsf"
-
-/-- Encode an entry's input as the EXACT 58-byte `FeeSplitInput` layout
-    the Rust `decode_fee_split_input` expects (all big-endian):
-    `msg_value (16) ‖ chosen_fee_bps (2) ‖ wei_per_budget_unit (8) ‖
-    resource_id (8) ‖ recipient (8) ‖ pool_actor (8) ‖ deposit_id (8)`. -/
-def encodeFeeSplitInput (e : Entry) : ByteArray :=
-  (beBytes e.amount 16)
-    |>.append (beBytes e.chosenFeeBps 2)
-    |>.append (beBytes e.weiPerBudgetUnit 8)
-    |>.append (beBytes e.resourceId 8)
-    |>.append (beBytes fixedRecipient 8)
-    |>.append (beBytes fixedPoolActor 8)
-    |>.append (beBytes e.depositId 8)
-
-/-- The `.cxsf` records: `input = 58-byte FeeSplitInput`,
-    `expected = actionCbe (153) ‖ recipientBudgetCbe (18) = 171 bytes`.
-    The Rust consumer splits `expected` at offset 153. -/
-def cxsfRecords : List (ByteArray × ByteArray) :=
-  allEntries.map (fun e => (encodeFeeSplitInput e, e.actionCbe.append e.recipientBudgetCbe))
-
 /-! ## Test cases -/
 
 /-- Count entries whose budget grant is clamped at the cap. -/
@@ -775,14 +736,6 @@ def tests : List TestCase :=
             throw <| IO.userError "resourceId byte not 0x00 (ETH) / 0x01 (BOLD)"
         | _, _ => throw <| IO.userError "missing canonical ETH/BOLD twin for resourceId-flip"
     }
-  , { name := "GP.6.5: every .cxsf input is 58 bytes; expected is 171 bytes"
-    , body := do
-        for rec in cxsfRecords do
-          if rec.1.size ≠ 58 then
-            throw <| IO.userError s!".cxsf input size {rec.1.size} ≠ 58"
-          if rec.2.size ≠ 171 then
-            throw <| IO.userError s!".cxsf expected size {rec.2.size} ≠ 171"
-    }
   , { name := "GP.6.5: feeSplit reference anchors (reused DepositFeeSplit.feeSplit)"
     , body := do
         -- Sanity-anchor the reused fee math at the boundary cases this
@@ -859,10 +812,6 @@ def tests : List TestCase :=
   , { name := "GP.6.5: write bold_deposit.json fixture file"
     , body :=
         Test.Bridge.CrossCheck.writeHashDependentFixture fixtureJsonName buildFixtureJson.encodeIndented
-    }
-  , { name := "GP.6.5: write l1_ingest_bold.cxsf binary fixture file"
-    , body :=
-        Test.Bridge.CrossCheck.writeBinFixture cxsfName (buildCxsf cxsfKindTag cxsfRecords)
     }
   ]
 

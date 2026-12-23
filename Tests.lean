@@ -38,6 +38,7 @@ land.
 -/
 
 import LegalKernel.Test.Framework
+import LegalKernel.Test.RetiredTags
 import LegalKernel.Test.KernelTests
 import LegalKernel.Test.RBMapLemmasTests
 import LegalKernel.Test.Umbrella
@@ -80,7 +81,6 @@ import LegalKernel.Test.Encoding.Event
 import LegalKernel.Test.Encoding.SignedAction
 import LegalKernel.Test.Encoding.State
 import LegalKernel.Test.Encoding.SignInput
-import LegalKernel.Test.Encoding.Disputes
 import LegalKernel.Test.Encoding.LocalPolicy
 import LegalKernel.Test.AxiomFootprint
 import LegalKernel.Test.Encoding.Injectivity
@@ -124,6 +124,7 @@ import LegalKernel.Test.Runtime.BudgetSidecar
 import LegalKernel.Test.Runtime.GasPoolSidecar
 import LegalKernel.Test.Runtime.AmmReserveSidecar
 import LegalKernel.Test.Gen.Case
+import LegalKernel.Test.Gen.Wire
 import LegalKernel.Test.Gen.Distribution
 import LegalKernel.Test.Gen.Rng
 import LegalKernel.Test.Gen.StepCorpus
@@ -132,15 +133,7 @@ import LegalKernel.Test.Runtime.GenesisKeySidecar
 import LegalKernel.Test.Runtime.LogConfig
 import LegalKernel.Test.Runtime.BridgeAdmission
 import LegalKernel.Test.Runtime.ExtractEvents
-import LegalKernel.Test.Disputes.Filing
-import LegalKernel.Test.Disputes.Evidence
-import LegalKernel.Test.Disputes.Verdict
-import LegalKernel.Test.Disputes.EndToEnd
-import LegalKernel.Test.Disputes.LawClassification
-import LegalKernel.Test.Disputes.MonotonicDeployment
-import LegalKernel.Test.Disputes.Staking
-import LegalKernel.Test.Disputes.IncentivizedEndToEnd
-import LegalKernel.Test.Disputes.WitnessHelpers
+import LegalKernel.Test.Runtime.Serve
 import LegalKernel.Test.Bridge.VerifyAdaptor
 import LegalKernel.Test.Bridge.HashAdaptor
 import LegalKernel.Test.Bridge.Eip712
@@ -161,7 +154,6 @@ import LegalKernel.Test.Bridge.ChainAccounting
 import LegalKernel.Test.Bridge.WithdrawalRoot
 import LegalKernel.Test.Bridge.WithdrawalProof
 import LegalKernel.Test.Bridge.WithdrawalProofCLI
-import LegalKernel.Test.Bridge.Finalisation
 import LegalKernel.Test.Bridge.WithdrawalRootGoldens
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 import LegalKernel.Test.Bridge.CrossCheck.EcdsaVerify
@@ -169,13 +161,12 @@ import LegalKernel.Test.Bridge.CrossCheck.Keccak256
 import LegalKernel.Test.Bridge.CrossCheck.DepositReceiptHash
 import LegalKernel.Test.Bridge.CrossCheck.DepositFeeSplit
 import LegalKernel.Test.Bridge.CrossCheck.DepositFeeSplitBold
-import LegalKernel.Test.Bridge.CrossCheck.DepositWithFeeAction
+import LegalKernel.Test.Bridge.CrossCheck.Ingest
 import LegalKernel.Test.Bridge.CrossCheck.SigningInput
 import LegalKernel.Test.Bridge.CrossCheck.BoldDeposit
 import LegalKernel.Test.Bridge.CrossCheck.AmmMath
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
 import LegalKernel.Test.Bridge.CrossCheck.WithdrawalProof
-import LegalKernel.Test.Bridge.CrossCheck.DisputeEvidence
 import LegalKernel.Test.Bridge.CrossCheck.MigrationAttestation
 import LegalKernel.Test.Bridge.CrossCheck.Goldens
 -- Workstream H — fault-proof migration test suites.
@@ -197,15 +188,10 @@ import LegalKernel.Test.FaultProof.Terminate
 import LegalKernel.Test.FaultProof.BoundsReachable
 import LegalKernel.Test.FaultProof.Step
 import LegalKernel.Test.FaultProof.Game
-import LegalKernel.Test.FaultProof.LawClassification
-import LegalKernel.Test.FaultProof.Encoding
-import LegalKernel.Test.FaultProof.EventEmission
-import LegalKernel.Test.FaultProof.Witness
 import LegalKernel.Test.FaultProof.AbsentCellCreation
 import LegalKernel.Test.FaultProof.GameTransitionEdgeCases
 import LegalKernel.Test.FaultProof.Coherence
 import LegalKernel.Test.FaultProof.Settlement
-import LegalKernel.Test.FaultProof.MigrationFreeze
 import LegalKernel.Test.Bridge.CrossCheck.StepVM
 import LegalKernel.Test.Bridge.CrossCheck.BisectionGame
 import LegalKernel.Test.Bridge.CrossCheck.FaultProofScenarios
@@ -356,18 +342,7 @@ def runSuites : IO UInt32 := do
                                     Runtime.BridgeAdmission.tests)
   failed := failed + (← runAll "runtime-extract-events"
                                     Runtime.ExtractEvents.tests)
-  failed := failed + (← runAll "encoding-disputes" Encoding.DisputesTests.tests)
-  failed := failed + (← runAll "disputes-filing"   Disputes.FilingTests.tests)
-  failed := failed + (← runAll "disputes-evidence" Disputes.EvidenceTests.tests)
-  failed := failed + (← runAll "disputes-verdict"  Disputes.VerdictTests.tests)
-  failed := failed + (← runAll "disputes-e2e"      Disputes.EndToEndTests.tests)
-  failed := failed + (← runAll "disputes-lawclass" Disputes.LawClassificationTests.tests)
-  failed := failed + (← runAll "disputes-monodepl" Disputes.MonotonicDeploymentTests.tests)
-  failed := failed + (← runAll "disputes-staking"  Disputes.StakingTests.tests)
-  failed := failed + (← runAll "disputes-incentivized-e2e"
-                                    Disputes.IncentivizedEndToEndTests.tests)
-  failed := failed + (← runAll "disputes-witness-helpers"
-                                    Disputes.WitnessHelpers.tests)
+  failed := failed + (← runAll "runtime-serve"                 Runtime.Serve.tests)
   failed := failed + (← runAll "property-encoding"
                                     Properties.Encoding.tests)
   failed := failed + (← runAll "property-bridge"
@@ -417,8 +392,6 @@ def runSuites : IO UInt32 := do
                                     Bridge.WithdrawalProofTests.tests)
   failed := failed + (← runAll "bridge-withdrawal-proof-cli"
                                     Bridge.WithdrawalProofCLI.tests)
-  failed := failed + (← runAll "bridge-finalisation"
-                                    Bridge.FinalisationTests.tests)
   failed := failed + (← runAll "bridge-withdrawal-goldens"
                                     Bridge.WithdrawalRootGoldens.tests)
   failed := failed + (← runAll "crosscheck-framework"
@@ -433,8 +406,7 @@ def runSuites : IO UInt32 := do
                                     Bridge.CrossCheck.DepositFeeSplit.tests)
   failed := failed + (← runAll "crosscheck-deposit-fee-split-bold"
                                     Bridge.CrossCheck.DepositFeeSplitBold.tests)
-  failed := failed + (← runAll "crosscheck-deposit-with-fee-action"
-                                    Bridge.CrossCheck.DepositWithFeeAction.tests)
+  failed := failed + (← runAll "crosscheck-ingest"  Bridge.CrossCheck.Ingest.tests)
   failed := failed + (← runAll "crosscheck-signing-input"
                                     Bridge.CrossCheck.SigningInput.tests)
   failed := failed + (← runAll "crosscheck-bold-deposit"
@@ -445,8 +417,6 @@ def runSuites : IO UInt32 := do
                                     Bridge.CrossCheck.EventCbe.tests)
   failed := failed + (← runAll "crosscheck-withdrawal-proof"
                                     Bridge.CrossCheck.WithdrawalProof.tests)
-  failed := failed + (← runAll "crosscheck-dispute-evidence"
-                                    Bridge.CrossCheck.DisputeEvidence.tests)
   failed := failed + (← runAll "crosscheck-migration-attestation"
                                     Bridge.CrossCheck.MigrationAttestation.tests)
   failed := failed + (← runAll "crosscheck-goldens"
@@ -488,14 +458,6 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.Step.tests)
   failed := failed + (← runAll "faultproof-game"
                                     LegalKernel.Test.FaultProof.Game.tests)
-  failed := failed + (← runAll "faultproof-lawclass"
-                                    LegalKernel.Test.FaultProof.LawClassification.tests)
-  failed := failed + (← runAll "faultproof-encoding"
-                                    LegalKernel.Test.FaultProof.Encoding.tests)
-  failed := failed + (← runAll "faultproof-events"
-                                    LegalKernel.Test.FaultProof.EventEmission.tests)
-  failed := failed + (← runAll "faultproof-witness"
-                                    LegalKernel.Test.FaultProof.Witness.tests)
   failed := failed + (← runAll "faultproof-absent-cell-creation"
                                     LegalKernel.Test.FaultProof.AbsentCellCreation.tests)
   failed := failed + (← runAll "faultproof-game-transition-edge-cases"
@@ -504,8 +466,6 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.Coherence.tests)
   failed := failed + (← runAll "faultproof-settlement"
                                     LegalKernel.Test.FaultProof.Settlement.tests)
-  failed := failed + (← runAll "faultproof-migration-freeze"
-                                    LegalKernel.Test.FaultProof.MigrationFreeze.tests)
   failed := failed + (← runAll "crosscheck-step-vm"
                                     Bridge.CrossCheck.StepVM.tests)
   failed := failed + (← runAll "crosscheck-bisection-game"

@@ -12,6 +12,7 @@ import LegalKernel.Runtime.Step
 import LegalKernel.FaultProof.Terminate
 import LegalKernel.Bridge.PolicyTables
 import LegalKernel.Test.MockCrypto
+import LegalKernel.Test.RetiredTags
 import LegalKernel.Test.Gen.Rng
 
 /-!
@@ -56,9 +57,9 @@ namespace LegalKernel.Test.Gen
 open LegalKernel
 open LegalKernel.Authority
 open LegalKernel.Bridge
-open LegalKernel.Disputes
 open LegalKernel.Runtime
 open LegalKernel.FaultProof
+open LegalKernel.Test
 open LegalKernel.Test.MockCrypto
 
 /-! ## The universe -/
@@ -68,9 +69,6 @@ def actors : List ActorId := [bridgeActor, gasPoolActor, sequencerActor, ammRese
 
 /-- The resources a case draws from: the ETH and BOLD legs and one more. -/
 def resources : List ResourceId := [0, 1, 2]
-
-/-- The action kinds drawn: every constructor index but the retired 23. -/
-def liveKinds : List Nat := (List.range 26).filter (· ≠ 23)
 
 /-- The deployment identifier every case signs under. -/
 def genDeploymentId : ByteArray := ByteArray.mk (Array.replicate 32 0x5A)
@@ -96,11 +94,6 @@ def genActor : Gen ActorId := pick bridgeActor actors
 
 /-- A resource. -/
 def genResource : Gen ResourceId := pick 0 resources
-
-/-- A small 32-byte blob, distinct per draw index. -/
-def genBytes32 : Gen ByteArray := do
-  let b ← below 256
-  pure (ByteArray.mk (Array.replicate 32 (UInt8.ofNat b)))
 
 /-- A balance: absent-like zero, small, or within three of the ceiling. -/
 def genBalance : Gen Amount :=
@@ -138,11 +131,22 @@ def genEthAddress : Gen EthAddress := do
 /-- A one-clause local policy of any of the four clause shapes. -/
 def genLocalPolicy : Gen LocalPolicy := do
   let clause ← weighted (pure (.denyTags []))
-    [ (1, do pure (.denyTags [← pick 0 liveKinds])),
+    [ (1, do pure (.denyTags [← pick 0 liveActionTags])),
       (1, do pure (.requireRecipientIn (← genResource) (← subset 1 2 actors))),
       (1, do pure (.capAmount (← genResource) (← range 0 20))),
       (2, do pure (.allowTopUpFrom (← subset 1 2 actors))) ]
   pure { clauses := [clause] }
+
+/-- A policy to declare: usually a small one, sometimes one just under
+    or just over the size limit (1,017, 1,023, 1,026 and 1,032 bytes; no
+    policy encodes to 1,024 or 1,025). -/
+def genDeclaredPolicy : Gen LocalPolicy := do
+  let deny (n : Nat) : LocalPolicyClause := .denyTags (List.replicate n 1)
+  weighted genLocalPolicy
+    [ (6, genLocalPolicy),
+      (2, do
+        let cap : LocalPolicyClause := .capAmount (← genResource) (← range 0 20)
+        pick .empty [⟨[deny 110]⟩, ⟨[cap, deny 105]⟩, ⟨[deny 111]⟩, ⟨[cap, deny 106]⟩]) ]
 
 /-! ## States -/
 
@@ -228,13 +232,6 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
   | 5  => pure (.reward r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)))
   | 6  => pure (.distributeOthers r a (← genAmountFor 10))
   | 7  => pure (.proportionalDilute r a (← genAmountFor 10))
-  | 8  => pure (.dispute { challenger := a, claim := .signatureInvalid (← range 0 5),
-                           evidence := ByteArray.empty, nonce := ← range 0 5,
-                           sig := ByteArray.empty })
-  | 9  => pure (.disputeWithdraw (← range 0 5))
-  | 10 => pure (.verdict { disputeId := ← range 0 5, outcome := .upheld,
-                           rationale := ByteArray.empty, signatures := [] })
-  | 11 => pure (.rollback (← range 0 5))
   | 12 => do
       -- Usually a first-time registration, which is all conjunct 7 admits.
       let fresh := actors.filter fun x => es.registry[x]?.isNone
@@ -242,10 +239,8 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
       pure (.registerIdentity who (← genKey))
   | 13 => pure (.deposit r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)) (← range 0 7))
   | 14 => pure (.withdraw r a (← genAmountFor (bal r a)) (← genEthAddress))
-  | 15 => pure (.declareLocalPolicy (← genLocalPolicy))
+  | 15 => pure (.declareLocalPolicy (← genDeclaredPolicy))
   | 16 => pure .revokeLocalPolicy
-  | 17 => pure (.faultProofChallenge (← genBytes32) (← range 0 5) (← range 5 10) (← genBytes32))
-  | 18 => pure (.faultProofResolution (← genBytes32) (← range 0 3) a (← range 0 5))
   | 19 => do
       let pool ← weighted genActor [(3, pure gasPoolActor), (1, genActor)]
       let poolAmount ← weighted (range 0 10)
@@ -317,8 +312,14 @@ def preferredSigner (kind : Nat) : Gen ActorId :=
     what the admission gate reads. -/
 def genCase : Gen GenCase := do
   let es ← genState
-  let kind ← pick 0 liveKinds
+  let kind ← pick 0 liveActionTags
   let signer ← weighted genActor [(7, preferredSigner kind), (3, genActor)]
+  -- A delegated top-up needs a recipient that names the signer, which a
+  -- drawn policy rarely does.
+  let es ← if kind = 21 && (← chance 1 2) then do
+      let consent : LocalPolicy := ⟨[.allowTopUpFrom [signer]]⟩
+      pure { es with localPolicies := es.localPolicies.insert (← pick 4 (actors.drop 4)) consent }
+    else pure es
   let action ← genActionOfKind es signer kind
   let idx ← range 0 12
   let expected := expectsNonce (es.withAdvancedEpoch idx) signer

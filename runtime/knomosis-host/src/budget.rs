@@ -9,7 +9,7 @@
 //!
 //! Budget admission is decided by the Lean kernel alone
 //! (`apply_bridge_admissible_with_budget`, reached through
-//! [`crate::kernel::command::CommandKernel`]).  The host keeps no
+//! [`crate::kernel::persistent::PersistentKernel`]).  The host keeps no
 //! budget ledger and re-implements no part of the gate: an exhausted
 //! budget comes back from the `knomosis` binary as the wire-stable
 //! `InsufficientBudget` reason (`docs/abi.md` §10.2.2).
@@ -18,8 +18,8 @@
 //! [`crate::config`] parses from `--budget-policy bounded
 //! --free-tier N --action-cost C --current-epoch E --epoch-length L`
 //! and what
-//! `CommandKernel::with_budget_policy` forwards to the binary, where
-//! it becomes Lean's `BudgetPolicy.mkBounded`.
+//! [`crate::kernel::persistent::KernelSettings`] forwards to the binary,
+//! where it becomes Lean's `BudgetPolicy.mkBounded`.
 
 /// The per-deployment budget mode, as the host forwards it to the
 /// `knomosis` binary.  Lean's `BudgetPolicy` (`Authority/Nonce.lean`)

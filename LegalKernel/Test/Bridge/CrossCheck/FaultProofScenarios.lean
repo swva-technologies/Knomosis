@@ -29,11 +29,10 @@ structure ScenarioFixture where
   /-- The number of `LogEntry`s in the synthetic L2 log this
       scenario exercises. -/
   logLength             : Nat
-  /-- Count of `Action.stateRootSubmission` L1 events the
+  /-- Count of L1 state-root submissions the
       scenario simulates. -/
   numStateRootSubmissions : Nat
-  /-- Count of `Action.faultProofChallenge` actions the scenario
-      simulates against the L1 submissions. -/
+  /-- Count of L1 challenges the scenario simulates against the L1 submissions. -/
   numChallenges         : Nat
   /-- Expected terminal outcome string (e.g. `"sequencer-wins"`,
       `"challenger-wins"`, `"timeout-sequencer-wins"`). -/

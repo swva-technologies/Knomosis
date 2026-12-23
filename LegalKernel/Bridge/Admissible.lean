@@ -212,17 +212,11 @@ theorem applyActionToBridgeState_non_bridge
   | reward _ _ _                  => rfl
   | distributeOthers _ _ _        => rfl
   | proportionalDilute _ _ _      => rfl
-  | dispute _                     => rfl
-  | disputeWithdraw _             => rfl
-  | verdict _                     => rfl
-  | rollback _                    => rfl
   | registerIdentity _ _          => rfl
   | deposit r recipient amount d  => exact absurd hact (hne_dep r recipient amount d)
   | withdraw r sender amount rcp  => exact absurd hact (hne_wd r sender amount rcp)
   | declareLocalPolicy _          => rfl
   | revokeLocalPolicy             => rfl
-  | faultProofChallenge _ _ _ _   => rfl
-  | faultProofResolution _ _ _ _  => rfl
   | depositWithFee r recipient poolActor ua pa bg d sa =>
       exact absurd hact (hne_dwf r recipient poolActor ua pa bg d sa)
   | topUpActionBudget _ _ _ _     => rfl

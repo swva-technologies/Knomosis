@@ -18,8 +18,7 @@ Exercises the `AttestedSnapshot` envelope:
   * Verify rejects when the attestor is not in the registry.
   * Verify rejects when the signature is wrong.
   * Cross-protocol distinguishability: the attestation
-    signing-input bytes differ from `signingInput` (SignedAction)
-    and any verdict-shape signing input.
+    signing-input bytes differ from `signingInput` (SignedAction).
   * `loadAttestedSnapshot` returns a `DecodeError` on missing file
     (rather than throwing an IO exception).
 -/
@@ -128,7 +127,7 @@ def verifyRejectsUnregistered : TestCase := {
 
 /-- `verifyAttestationWith` rejects when the signature is wrong
     (here: empty bytes — `mockVerify` rejects everything except the
-    canonical 64-byte 0xFF-prefixed form). -/
+    canonical 65-byte 0xFF-prefixed form). -/
 def verifyRejectsBadSignature : TestCase := {
   name := "verifyAttestationWith rejects bad signature"
   body := do

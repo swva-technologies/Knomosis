@@ -19,7 +19,7 @@ canonical bytes for that space.
 
 Encoding scheme (per Genesis Plan §8.8.3):
 
-  * Each `Action` is encoded as a constructor-tag uint (0..7) followed
+  * Each `Action` is encoded as a constructor-tag uint followed
     by the constructor's field encodings in declaration order.
   * Constructor indices are *frozen*: they match the inductive's
     declaration order.  Adding a new constructor must append at the
@@ -37,17 +37,17 @@ The constructor-tag map (frozen):
   | 5   | `reward`             | `r`, `to`, `amount`                                     |
   | 6   | `distributeOthers`   | `r`, `excluded`, `amount`                               |
   | 7   | `proportionalDilute` | `r`, `excluded`, `totalReward`                          |
-  | 8   | `dispute`            | `Dispute` (encoded via `Encoding.Disputes`)             |
-  | 9   | `disputeWithdraw`    | `idx`                                                   |
-  | 10  | `verdict`            | `Verdict` (encoded via `Encoding.Disputes`)             |
-  | 11  | `rollback`           | `targetIdx`                                             |
+  | 8   | RETIRED (`dispute`) | the decoder refuses the tag; never reuse |
+  | 9   | RETIRED (`disputeWithdraw`) | the decoder refuses the tag; never reuse |
+  | 10  | RETIRED (`verdict`) | the decoder refuses the tag; never reuse |
+  | 11  | RETIRED (`rollback`) | the decoder refuses the tag; never reuse |
   | 12  | `registerIdentity`   | `actor`, `pk` (CBE bstr)                                |
   | 13  | `deposit`            | `r`, `recipient`, `amount`, `depositId`                 |
   | 14  | `withdraw`           | `r`, `sender`, `amount`, `recipientL1` (CBE bstr 20B)   |
   | 15  | `declareLocalPolicy` | `policy` (encoded via `Encoding.LocalPolicy`)           |
   | 16  | `revokeLocalPolicy`  | (no fields)                                             |
-  | 17  | `faultProofChallenge` | `bindingHash`, `disputedStartIdx`, `disputedEndIdx`, `challengerCommit` |
-  | 18  | `faultProofResolution`| `bindingHash`, `gameId`, `winner`, `revertFromIdx`     |
+  | 17  | RETIRED (`faultProofChallenge`) | the decoder refuses the tag; never reuse |
+  | 18  | RETIRED (`faultProofResolution`) | the decoder refuses the tag; never reuse |
   | 19  | `depositWithFee`     | `resource`, `recipient`, `poolActor`, `userAmount`, `poolAmount`, `budgetGrant`, `depositId`, `seedAmount` |
   | 20  | `topUpActionBudget`  | `gasResource`, `gasAmount`, `budgetIncrement`, `poolActor` |
   | 21  | `topUpActionBudgetFor` | `recipient`, `gasResource`, `gasAmount`, `budgetIncrement`, `poolActor` |
@@ -73,7 +73,6 @@ invariant.
 import LegalKernel.Authority.Action
 import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Encoding.Encodable
-import LegalKernel.Encoding.Disputes
 import LegalKernel.Encoding.LocalPolicy
 import LegalKernel.Meta.Attributes
 
@@ -81,7 +80,6 @@ namespace LegalKernel
 namespace Encoding
 
 open LegalKernel.Authority
-open LegalKernel.Disputes
 
 /-! ## Numerical bound predicate
 
@@ -95,8 +93,8 @@ serialising. -/
     `< 2^256` for a wei-denominated amount, `< 2^64` for an
     identifier, unit count, nonce, epoch, index or deposit id.  For
     `replaceKey`, the public key's byte length is the relevant bound.
-    For dispute / verdict actions, the bound is delegated to the inner
-    type's `fieldsBounded`. -/
+    For `declareLocalPolicy` it is the policy's own
+    `fieldsBounded`. -/
 def Action.fieldsBounded : Action → Prop
   | .transfer r s r' a            =>
       r.toNat < 256 ^ 8 ∧ s.toNat < 256 ^ 8 ∧ r'.toNat < 256 ^ 8 ∧ a < 256 ^ 32
@@ -112,10 +110,6 @@ def Action.fieldsBounded : Action → Prop
       r.toNat < 256 ^ 8 ∧ e.toNat < 256 ^ 8 ∧ a < 256 ^ 32
   | .proportionalDilute r e tr    =>
       r.toNat < 256 ^ 8 ∧ e.toNat < 256 ^ 8 ∧ tr < 256 ^ 32
-  | .dispute d                    => Dispute.fieldsBounded d
-  | .disputeWithdraw idx          => idx < 256 ^ 8
-  | .verdict v                    => Verdict.fieldsBounded v ∧ Verdict.canonical v
-  | .rollback idx                 => idx < 256 ^ 8
   | .registerIdentity actor pk    => actor.toNat < 256 ^ 8 ∧ pk.size < 256 ^ 8
   | .deposit r recipient amount d =>
       r.toNat < 256 ^ 8 ∧ recipient.toNat < 256 ^ 8 ∧
@@ -130,10 +124,6 @@ def Action.fieldsBounded : Action → Prop
       amount < 256 ^ 32
   | .declareLocalPolicy p           => LocalPolicy.fieldsBounded p
   | .revokeLocalPolicy              => True
-  | .faultProofChallenge bh s e cc  =>
-      bh.size < 256 ^ 8 ∧ s < 256 ^ 8 ∧ e < 256 ^ 8 ∧ cc.size < 256 ^ 8
-  | .faultProofResolution bh gid w rfi =>
-      bh.size < 256 ^ 8 ∧ gid < 256 ^ 8 ∧ w.toNat < 256 ^ 8 ∧ rfi < 256 ^ 8
   -- Workstream GP (v1.0): depositWithFee + topUpActionBudget.
   | .depositWithFee r recipient poolActor userAmount poolAmount budgetGrant depositId seedAmount =>
       r.toNat < 256 ^ 8 ∧ recipient.toNat < 256 ^ 8 ∧ poolActor.toNat < 256 ^ 8 ∧
@@ -214,18 +204,6 @@ def Action.encode : Action → Stream
       Encodable.encode (T := Nat) r.toNat ++
       Encodable.encode (T := Nat) e.toNat ++
       encodeAmount tr
-  | .dispute d                    =>
-      Encodable.encode (T := Nat) 8 ++
-      Encodable.encode (T := Dispute) d
-  | .disputeWithdraw idx          =>
-      Encodable.encode (T := Nat) 9 ++
-      Encodable.encode (T := Nat) idx
-  | .verdict v                    =>
-      Encodable.encode (T := Nat) 10 ++
-      Encodable.encode (T := Verdict) v
-  | .rollback idx                 =>
-      Encodable.encode (T := Nat) 11 ++
-      Encodable.encode (T := Nat) idx
   | .registerIdentity actor pk    =>
       Encodable.encode (T := Nat) 12 ++
       Encodable.encode (T := Nat) actor.toNat ++
@@ -253,18 +231,6 @@ def Action.encode : Action → Stream
       Encodable.encode (T := LocalPolicy) p
   | .revokeLocalPolicy              =>
       Encodable.encode (T := Nat) 16
-  | .faultProofChallenge bh s e cc  =>
-      Encodable.encode (T := Nat) 17 ++
-      Encodable.encode (T := ByteArray) bh ++
-      Encodable.encode (T := Nat) s ++
-      Encodable.encode (T := Nat) e ++
-      Encodable.encode (T := ByteArray) cc
-  | .faultProofResolution bh gid w rfi =>
-      Encodable.encode (T := Nat) 18 ++
-      Encodable.encode (T := ByteArray) bh ++
-      Encodable.encode (T := Nat) gid ++
-      Encodable.encode (T := Nat) w.toNat ++
-      Encodable.encode (T := Nat) rfi
   -- Workstream GP (v1.0): depositWithFee + topUpActionBudget.
   | .depositWithFee r recipient poolActor userAmount poolAmount budgetGrant depositId seedAmount =>
       Encodable.encode (T := Nat) 19 ++
@@ -438,26 +404,6 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
         | .error e' => .error e'
       | .error e' => .error e'
     | .error e' => .error e'
-  | .ok (8, s₁) =>
-    -- dispute (Dispute)
-    match Encodable.decode (T := Dispute) s₁ with
-    | .ok (d, s₂) => .ok (.dispute d, s₂)
-    | .error e => .error e
-  | .ok (9, s₁) =>
-    -- disputeWithdraw (idx)
-    match Action.readNatField s₁ with
-    | .ok (idx, s₂) => .ok (.disputeWithdraw idx, s₂)
-    | .error e => .error e
-  | .ok (10, s₁) =>
-    -- verdict (Verdict)
-    match Encodable.decode (T := Verdict) s₁ with
-    | .ok (v, s₂) => .ok (.verdict v, s₂)
-    | .error e => .error e
-  | .ok (11, s₁) =>
-    -- rollback (targetIdx)
-    match Action.readNatField s₁ with
-    | .ok (idx, s₂) => .ok (.rollback idx, s₂)
-    | .error e => .error e
   | .ok (12, s₁) =>
     -- registerIdentity (actor, pk)
     match Action.readUInt64Field s₁ with
@@ -511,35 +457,6 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
   | .ok (16, s₁) =>
     -- revokeLocalPolicy (no fields)
     .ok (.revokeLocalPolicy, s₁)
-  | .ok (17, s₁) =>
-    -- faultProofChallenge (bindingHash, disputedStartIdx, disputedEndIdx,
-    -- challengerCommit)
-    match Encodable.decode (T := ByteArray) s₁ with
-    | .ok (bh, s₂) =>
-      match Action.readNatField s₂ with
-      | .ok (sIdx, s₃) =>
-        match Action.readNatField s₃ with
-        | .ok (eIdx, s₄) =>
-          match Encodable.decode (T := ByteArray) s₄ with
-          | .ok (cc, s₅) => .ok (.faultProofChallenge bh sIdx eIdx cc, s₅)
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (18, s₁) =>
-    -- faultProofResolution (bindingHash, gameId, winner, revertFromIdx)
-    match Encodable.decode (T := ByteArray) s₁ with
-    | .ok (bh, s₂) =>
-      match Action.readNatField s₂ with
-      | .ok (gid, s₃) =>
-        match Action.readUInt64Field s₃ with
-        | .ok (w, s₄) =>
-          match Action.readNatField s₄ with
-          | .ok (rfi, s₅) => .ok (.faultProofResolution bh gid w rfi, s₅)
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
   | .ok (19, s₁) =>
     -- depositWithFee (resource, recipient, poolActor, userAmount, poolAmount, budgetGrant, depositId)
     match Action.readUInt64Field s₁ with
@@ -856,51 +773,6 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     rw [readUInt64Field_roundtrip e _]
     dsimp only
     rw [readAmountField_roundtrip tr rest h3]
-  | dispute d =>
-    -- h : Action.fieldsBounded (.dispute d) = Dispute.fieldsBounded d
-    show Action.decode (Action.encode (.dispute d) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 8 ++ Encodable.encode (T := Dispute) d ++ rest =
-      Encodable.encode (T := Nat) 8 ++ (Encodable.encode (T := Dispute) d ++ rest)
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 8 _ (by decide)]
-    dsimp only
-    rw [show Encodable.decode (T := Dispute)
-              (Encodable.encode (T := Dispute) d ++ rest) = .ok (d, rest)
-        from dispute_roundtrip d rest h]
-  | disputeWithdraw idx =>
-    show Action.decode (Action.encode (.disputeWithdraw idx) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 9 ++ Encodable.encode (T := Nat) idx ++ rest =
-      Encodable.encode (T := Nat) 9 ++ (Encodable.encode (T := Nat) idx ++ rest)
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 9 _ (by decide)]
-    dsimp only
-    rw [readNatField_roundtrip idx rest h]
-  | verdict v =>
-    show Action.decode (Action.encode (.verdict v) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 10 ++ Encodable.encode (T := Verdict) v ++ rest =
-      Encodable.encode (T := Nat) 10 ++ (Encodable.encode (T := Verdict) v ++ rest)
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 10 _ (by decide)]
-    dsimp only
-    rw [show Encodable.decode (T := Verdict)
-              (Encodable.encode (T := Verdict) v ++ rest) = .ok (v, rest)
-        from verdict_roundtrip v rest h.1 h.2]
-  | rollback idx =>
-    show Action.decode (Action.encode (.rollback idx) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 11 ++ Encodable.encode (T := Nat) idx ++ rest =
-      Encodable.encode (T := Nat) 11 ++ (Encodable.encode (T := Nat) idx ++ rest)
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 11 _ (by decide)]
-    dsimp only
-    rw [readNatField_roundtrip idx rest h]
   | registerIdentity actor pk =>
     obtain ⟨_, h2⟩ := h
     show Action.decode (Action.encode (.registerIdentity actor pk) ++ rest) = .ok (_, rest)
@@ -986,54 +858,6 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     show Action.decode (Action.encode .revokeLocalPolicy ++ rest) = .ok (_, rest)
     unfold Action.encode Action.decode
     rw [nat_roundtrip 16 _ (by decide)]
-  | faultProofChallenge bh sIdx eIdx cc =>
-    obtain ⟨h1, h2, h3, h4⟩ := h
-    show Action.decode (Action.encode (.faultProofChallenge bh sIdx eIdx cc) ++ rest)
-        = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 17 ++ Encodable.encode (T := ByteArray) bh ++
-        Encodable.encode (T := Nat) sIdx ++
-        Encodable.encode (T := Nat) eIdx ++
-        Encodable.encode (T := ByteArray) cc ++ rest =
-      Encodable.encode (T := Nat) 17 ++ (Encodable.encode (T := ByteArray) bh ++
-        (Encodable.encode (T := Nat) sIdx ++
-        (Encodable.encode (T := Nat) eIdx ++
-        (Encodable.encode (T := ByteArray) cc ++ rest))))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 17 _ (by decide)]
-    dsimp only
-    rw [byteArray_roundtrip bh _ h1]
-    dsimp only
-    rw [readNatField_roundtrip sIdx _ h2]
-    dsimp only
-    rw [readNatField_roundtrip eIdx _ h3]
-    dsimp only
-    rw [byteArray_roundtrip cc rest h4]
-  | faultProofResolution bh gid w rfi =>
-    obtain ⟨h1, h2, h3, h4⟩ := h
-    show Action.decode (Action.encode (.faultProofResolution bh gid w rfi) ++ rest)
-        = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 18 ++ Encodable.encode (T := ByteArray) bh ++
-        Encodable.encode (T := Nat) gid ++
-        Encodable.encode (T := Nat) w.toNat ++
-        Encodable.encode (T := Nat) rfi ++ rest =
-      Encodable.encode (T := Nat) 18 ++ (Encodable.encode (T := ByteArray) bh ++
-        (Encodable.encode (T := Nat) gid ++
-        (Encodable.encode (T := Nat) w.toNat ++
-        (Encodable.encode (T := Nat) rfi ++ rest))))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 18 _ (by decide)]
-    dsimp only
-    rw [byteArray_roundtrip bh _ h1]
-    dsimp only
-    rw [readNatField_roundtrip gid _ h2]
-    dsimp only
-    rw [readUInt64Field_roundtrip w _]
-    dsimp only
-    rw [readNatField_roundtrip rfi rest h4]
   | depositWithFee r recipient poolActor userAmount poolAmount budgetGrant depositId seedAmount =>
     obtain ⟨_, _, _, h4, h5, h6, h7, h8⟩ := h
     show Action.decode (Action.encode
@@ -1268,10 +1092,6 @@ theorem Action.tag_matches_encode_tag (a : Action) :
   | reward r to am                => exact ⟨_, rfl⟩
   | distributeOthers r e am       => exact ⟨_, rfl⟩
   | proportionalDilute r e tr     => exact ⟨_, rfl⟩
-  | dispute d                     => exact ⟨_, rfl⟩
-  | disputeWithdraw idx           => exact ⟨_, rfl⟩
-  | verdict v                     => exact ⟨_, rfl⟩
-  | rollback idx                  => exact ⟨_, rfl⟩
   | registerIdentity actor pk     => exact ⟨_, rfl⟩
   | deposit r recipient amount d  => exact ⟨_, rfl⟩
   | withdraw r sender amount rcp  => exact ⟨_, rfl⟩
@@ -1282,8 +1102,6 @@ theorem Action.tag_matches_encode_tag (a : Action) :
          Encodable.encode (T := Nat) (Action.tag .revokeLocalPolicy) ++ []
     rw [List.append_nil]
     rfl
-  | faultProofChallenge _ _ _ _   => exact ⟨_, rfl⟩
-  | faultProofResolution _ _ _ _  => exact ⟨_, rfl⟩
   | depositWithFee _ _ _ _ _ _ _ _  => exact ⟨_, rfl⟩
   | topUpActionBudget _ _ _ _     => exact ⟨_, rfl⟩
   | topUpActionBudgetFor _ _ _ _ _ => exact ⟨_, rfl⟩

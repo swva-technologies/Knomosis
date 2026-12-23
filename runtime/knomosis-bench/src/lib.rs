@@ -69,11 +69,8 @@
 //!
 //!   * **Lean kernel throughput.**  The MockKernel returns `Ok`
 //!     immediately; per-request CPU cost is dominated by frame
-//!     parsing + queue dispatch.  Benchmarking against the real
-//!     Lean kernel (CommandKernel today, or a future `knomosis serve`
-//!     subprocess kernel) is a follow-up work unit; the harness
-//!     supports it by accepting `--connect <ADDR>` flag pointing
-//!     at any knomosis-host instance with any kernel.
+//!     parsing + queue dispatch.  To load the real Lean kernel,
+//!     point `--connect <ADDR>` at a knomosis-host running it.
 //!   * **TLS overhead.**  The benchmark uses plain TCP (or Unix
 //!     socket); TLS adds ~µs per handshake which is not the
 //!     RH-F target's concern.

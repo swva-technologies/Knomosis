@@ -98,17 +98,6 @@ def Event.encode : Event → Stream
   | .timeRecorded t =>
       Encodable.encode (T := Nat) 4 ++
       Encodable.encode (T := Nat) t
-  | .disputeFiled challenger targetIdx =>
-      Encodable.encode (T := Nat) 5 ++
-      Encodable.encode (T := Nat) challenger.toNat ++
-      Encodable.encode (T := Nat) targetIdx
-  | .disputeWithdrawn disputeIdx =>
-      Encodable.encode (T := Nat) 6 ++
-      Encodable.encode (T := Nat) disputeIdx
-  | .verdictApplied disputeIdx outcomeTag =>
-      Encodable.encode (T := Nat) 7 ++
-      Encodable.encode (T := Nat) disputeIdx ++
-      Encodable.encode (T := Nat) outcomeTag
   | .rewardIssued resource recipient amount =>
       Encodable.encode (T := Nat) 8 ++
       Encodable.encode (T := Nat) resource.toNat ++
@@ -142,26 +131,6 @@ def Event.encode : Event → Stream
   | .localPolicyRevoked actor =>
       Encodable.encode (T := Nat) 12 ++
       Encodable.encode (T := Nat) actor.toNat
-  | .faultProofGameOpened gameId challenger startIdx endIdx bindingHash =>
-      Encodable.encode (T := Nat) 13 ++
-      Encodable.encode (T := Nat) gameId ++
-      Encodable.encode (T := Nat) challenger.toNat ++
-      Encodable.encode (T := Nat) startIdx ++
-      Encodable.encode (T := Nat) endIdx ++
-      Encodable.encode (T := ByteArray) bindingHash
-  | .faultProofBisectionStep gameId round party idx commit =>
-      Encodable.encode (T := Nat) 14 ++
-      Encodable.encode (T := Nat) gameId ++
-      Encodable.encode (T := Nat) round ++
-      Encodable.encode (T := Nat) party.toNat ++
-      Encodable.encode (T := Nat) idx ++
-      Encodable.encode (T := ByteArray) commit
-  | .faultProofGameSettled gameId winner loser payout =>
-      Encodable.encode (T := Nat) 15 ++
-      Encodable.encode (T := Nat) gameId ++
-      Encodable.encode (T := Nat) winner.toNat ++
-      Encodable.encode (T := Nat) loser.toNat ++
-      encodeAmount payout
   | .depositWithFeeCredited resource recipient poolActor userAmount poolAmount budgetGrant depositId =>
       Encodable.encode (T := Nat) 16 ++
       Encodable.encode (T := Nat) resource.toNat ++
@@ -274,24 +243,6 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
     match Action.readNatField s₁ with
     | .ok (t, s₂) => .ok (.timeRecorded t, s₂)
     | .error e => .error e
-  | .ok (5, s₁) =>
-    match Action.readUInt64Field s₁ with
-    | .ok (challenger, s₂) =>
-      match Action.readNatField s₂ with
-      | .ok (targetIdx, s₃) => .ok (.disputeFiled challenger targetIdx, s₃)
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (6, s₁) =>
-    match Action.readNatField s₁ with
-    | .ok (disputeIdx, s₂) => .ok (.disputeWithdrawn disputeIdx, s₂)
-    | .error e => .error e
-  | .ok (7, s₁) =>
-    match Action.readNatField s₁ with
-    | .ok (disputeIdx, s₂) =>
-      match Action.readNatField s₂ with
-      | .ok (outcomeTag, s₃) => .ok (.verdictApplied disputeIdx outcomeTag, s₃)
-      | .error e => .error e
-    | .error e => .error e
   | .ok (8, s₁) =>
     match Action.readUInt64Field s₁ with
     | .ok (resource, s₂) =>
@@ -355,52 +306,6 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
   | .ok (12, s₁) =>
     match Action.readUInt64Field s₁ with
     | .ok (actor, s₂) => .ok (.localPolicyRevoked actor, s₂)
-    | .error e => .error e
-  | .ok (13, s₁) =>
-    match Action.readNatField s₁ with
-    | .ok (gameId, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (challenger, s₃) =>
-        match Action.readNatField s₃ with
-        | .ok (startIdx, s₄) =>
-          match Action.readNatField s₄ with
-          | .ok (endIdx, s₅) =>
-            match Encodable.decode (T := ByteArray) s₅ with
-            | .ok (bindingHash, s₆) =>
-              .ok (.faultProofGameOpened gameId challenger startIdx endIdx bindingHash, s₆)
-            | .error e => .error e
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (14, s₁) =>
-    match Action.readNatField s₁ with
-    | .ok (gameId, s₂) =>
-      match Action.readNatField s₂ with
-      | .ok (round, s₃) =>
-        match Action.readUInt64Field s₃ with
-        | .ok (party, s₄) =>
-          match Action.readNatField s₄ with
-          | .ok (idx, s₅) =>
-            match Encodable.decode (T := ByteArray) s₅ with
-            | .ok (commit, s₆) => .ok (.faultProofBisectionStep gameId round party idx commit, s₆)
-            | .error e => .error e
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (15, s₁) =>
-    match Action.readNatField s₁ with
-    | .ok (gameId, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (winner, s₃) =>
-        match Action.readUInt64Field s₃ with
-        | .ok (loser, s₄) =>
-          match Action.readAmountField s₄ with
-          | .ok (payout, s₅) => .ok (.faultProofGameSettled gameId winner loser payout, s₅)
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
     | .error e => .error e
   | .ok (16, s₁) =>
     match Action.readUInt64Field s₁ with
@@ -562,17 +467,11 @@ theorem Event.tag_matches_encode_tag (e : Event) :
   | identityRegistered _ _              => exact ⟨_, rfl⟩
   | identityRevoked _                   => exact ⟨_, rfl⟩
   | timeRecorded _                      => exact ⟨_, rfl⟩
-  | disputeFiled _ _                    => exact ⟨_, rfl⟩
-  | disputeWithdrawn _                  => exact ⟨_, rfl⟩
-  | verdictApplied _ _                  => exact ⟨_, rfl⟩
   | rewardIssued _ _ _                  => exact ⟨_, rfl⟩
   | withdrawalRequested _ _ _ _ _       => exact ⟨_, rfl⟩
   | depositCredited _ _ _ _             => exact ⟨_, rfl⟩
   | localPolicyDeclared _ _             => exact ⟨_, rfl⟩
   | localPolicyRevoked _                => exact ⟨_, rfl⟩
-  | faultProofGameOpened _ _ _ _ _      => exact ⟨_, rfl⟩
-  | faultProofBisectionStep _ _ _ _ _   => exact ⟨_, rfl⟩
-  | faultProofGameSettled _ _ _ _       => exact ⟨_, rfl⟩
   | depositWithFeeCredited _ _ _ _ _ _ _ => exact ⟨_, rfl⟩
   | actionBudgetTopUp _ _ _ _ _         => exact ⟨_, rfl⟩
   | gasPoolClaim _ _ _                  => exact ⟨_, rfl⟩

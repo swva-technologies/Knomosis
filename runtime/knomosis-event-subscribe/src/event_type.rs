@@ -89,17 +89,17 @@ pub const EVENT_TAG_HEAD_LEN: usize = 9;
 /// The exclusive upper bound of the ASSIGNED `Event` tag range on
 /// the Lean side (`LegalKernel/Events/Types.lean::Event.tag`,
 /// indices `0..=24`) — NOT the live-constructor count.  Bumped by
-/// amendment when the Lean inductive grows; GP.11.10 widened it
-/// from 22 → 23 (adding `AmmReservesReclaimed` at tag 22), and
-/// Workstream SB from 23 → 25 (adding `ReserveSwapExecuted` at tag
-/// 23 and `ReserveSeeded` at tag 24).  Tag 21 (the retired
-/// `ammSwapExecuted`, the excised L1-AMM mirror's event) is a
-/// permanent hole INSIDE the range: the count stays 25 and a
-/// tag-21 payload classifies as [`EventClass::Unknown`], exactly
-/// like a never-assigned tag.  The streaming path treats any
-/// unrecognised tag as [`EventClass::Unknown`] and forwards it
-/// verbatim (additive-extension policy, `docs/abi.md` §11).
+/// amendment when the Lean inductive grows.  The
+/// [`RETIRED_EVENT_TAGS`] are holes INSIDE the range: a payload
+/// carrying one classifies as [`EventClass::Unknown`], exactly like a
+/// never-assigned tag, and is forwarded verbatim
+/// (additive-extension policy, `docs/abi.md` §11).
 pub const KNOWN_EVENT_TAG_COUNT: u64 = 25;
+
+/// Tags whose constructor was deleted: the dispute and fault-proof
+/// game events (5, 6, 7, 13, 14, 15) and the L1-AMM mirror's event
+/// (21).  No constructor may ever be seated on one again.
+pub const RETIRED_EVENT_TAGS: [u64; 7] = [5, 6, 7, 13, 14, 15, 21];
 
 /// A canonical `Events.Event` constructor, identified by its frozen
 /// wire tag.
@@ -126,12 +126,6 @@ pub enum EventType {
     IdentityRevoked,
     /// A timestamp was recorded.  Tag 4.
     TimeRecorded,
-    /// A dispute was filed.  Tag 5.
-    DisputeFiled,
-    /// A dispute was withdrawn.  Tag 6.
-    DisputeWithdrawn,
-    /// A verdict was applied.  Tag 7.
-    VerdictApplied,
     /// A reward was issued.  Tag 8.
     RewardIssued,
     /// A withdrawal was requested (L2 → L1).  Tag 9.
@@ -142,12 +136,6 @@ pub enum EventType {
     LocalPolicyDeclared,
     /// An actor revoked their local policy.  Tag 12.
     LocalPolicyRevoked,
-    /// A fault-proof game was opened.  Tag 13.
-    FaultProofGameOpened,
-    /// A bisection step was taken in a fault-proof game.  Tag 14.
-    FaultProofBisectionStep,
-    /// A fault-proof game was settled.  Tag 15.
-    FaultProofGameSettled,
     /// A bridge `depositWithFee` was credited on L2 with its
     /// budget-grant breakdown (Workstream GP §15E v1.0).  Tag 16.
     DepositWithFeeCredited,
@@ -168,10 +156,6 @@ pub enum EventType {
     /// Indexers consume this event to compute current-epoch
     /// budget remaining.  Tag 20.
     BudgetConsumed,
-    // Tag 21 (the retired `ammSwapExecuted`, the excised L1-AMM
-    // mirror's event) is a permanent hole: no variant carries it,
-    // a wire payload with it classifies as `Unknown`, and no
-    // constructor may ever be seated here.
     /// The disabled AMM's frozen L2 reserve balance was swept into
     /// the gas-pool actor (the GP.11.10 post-disable reclamation —
     /// emitted by `Action.reclaimAmmReserves`, the bridge-attested
@@ -180,8 +164,7 @@ pub enum EventType {
     AmmReservesReclaimed,
     /// A USER-signed L2 AMM swap was executed against the reserve
     /// actor's live balances (Workstream SB; `Laws.reserveSwap`).
-    /// Unlike the bridge-attested tag 21, this event carries a user
-    /// party and a kernel-computed quote.  Tag 23.
+    /// Carries a user party and a kernel-computed quote.  Tag 23.
     ReserveSwapExecuted,
     /// The AMM reserve was seeded from a deposit's fee split — the
     /// `depositWithFee` seed leg's attribution event (Workstream
@@ -189,35 +172,26 @@ pub enum EventType {
     ReserveSeeded,
 }
 
-/// Every LIVE [`EventType`] in ascending frozen tag order.  The
-/// retired tag 21 is a permanent hole, so `ALL[i].tag() == i` holds
-/// only below it (`ALL[i].tag() == i + 1` above); iterating this
-/// array enumerates exactly the live tags of
-/// `0..KNOWN_EVENT_TAG_COUNT`.  Used by exhaustive coverage tests
-/// and by tooling that needs to walk the registry.
-pub const ALL_EVENT_TYPES: [EventType; 24] = [
+/// Every live [`EventType`] in ascending frozen tag order: exactly
+/// the tags of `0..KNOWN_EVENT_TAG_COUNT` outside
+/// [`RETIRED_EVENT_TAGS`].  Used by exhaustive coverage tests and by
+/// tooling that needs to walk the registry.
+pub const ALL_EVENT_TYPES: [EventType; 18] = [
     EventType::BalanceChanged,
     EventType::NonceAdvanced,
     EventType::IdentityRegistered,
     EventType::IdentityRevoked,
     EventType::TimeRecorded,
-    EventType::DisputeFiled,
-    EventType::DisputeWithdrawn,
-    EventType::VerdictApplied,
     EventType::RewardIssued,
     EventType::WithdrawalRequested,
     EventType::DepositCredited,
     EventType::LocalPolicyDeclared,
     EventType::LocalPolicyRevoked,
-    EventType::FaultProofGameOpened,
-    EventType::FaultProofBisectionStep,
-    EventType::FaultProofGameSettled,
     EventType::DepositWithFeeCredited,
     EventType::ActionBudgetTopUp,
     EventType::GasPoolClaim,
     EventType::DelegatedActionBudgetTopUp,
     EventType::BudgetConsumed,
-    // The retired tag 21 is a hole — no entry.
     EventType::AmmReservesReclaimed,
     EventType::ReserveSwapExecuted,
     EventType::ReserveSeeded,
@@ -234,23 +208,16 @@ impl EventType {
             Self::IdentityRegistered => 2,
             Self::IdentityRevoked => 3,
             Self::TimeRecorded => 4,
-            Self::DisputeFiled => 5,
-            Self::DisputeWithdrawn => 6,
-            Self::VerdictApplied => 7,
             Self::RewardIssued => 8,
             Self::WithdrawalRequested => 9,
             Self::DepositCredited => 10,
             Self::LocalPolicyDeclared => 11,
             Self::LocalPolicyRevoked => 12,
-            Self::FaultProofGameOpened => 13,
-            Self::FaultProofBisectionStep => 14,
-            Self::FaultProofGameSettled => 15,
             Self::DepositWithFeeCredited => 16,
             Self::ActionBudgetTopUp => 17,
             Self::GasPoolClaim => 18,
             Self::DelegatedActionBudgetTopUp => 19,
             Self::BudgetConsumed => 20,
-            // 21 is the retired ammSwapExecuted's permanent hole.
             Self::AmmReservesReclaimed => 22,
             Self::ReserveSwapExecuted => 23,
             Self::ReserveSeeded => 24,
@@ -269,17 +236,11 @@ impl EventType {
             Self::IdentityRegistered => "identityRegistered",
             Self::IdentityRevoked => "identityRevoked",
             Self::TimeRecorded => "timeRecorded",
-            Self::DisputeFiled => "disputeFiled",
-            Self::DisputeWithdrawn => "disputeWithdrawn",
-            Self::VerdictApplied => "verdictApplied",
             Self::RewardIssued => "rewardIssued",
             Self::WithdrawalRequested => "withdrawalRequested",
             Self::DepositCredited => "depositCredited",
             Self::LocalPolicyDeclared => "localPolicyDeclared",
             Self::LocalPolicyRevoked => "localPolicyRevoked",
-            Self::FaultProofGameOpened => "faultProofGameOpened",
-            Self::FaultProofBisectionStep => "faultProofBisectionStep",
-            Self::FaultProofGameSettled => "faultProofGameSettled",
             Self::DepositWithFeeCredited => "depositWithFeeCredited",
             Self::ActionBudgetTopUp => "actionBudgetTopUp",
             Self::GasPoolClaim => "gasPoolClaim",
@@ -589,7 +550,7 @@ impl EventStreamStats {
 mod tests {
     use super::{
         peek_event_tag, EventClass, EventStreamStats, EventTagError, EventType, ALL_EVENT_TYPES,
-        CBE_TAG_UINT, EVENT_TAG_HEAD_LEN, KNOWN_EVENT_TAG_COUNT,
+        CBE_TAG_UINT, EVENT_TAG_HEAD_LEN, KNOWN_EVENT_TAG_COUNT, RETIRED_EVENT_TAGS,
     };
 
     /// Build a well-formed CBE uint head for a given tag value
@@ -606,25 +567,20 @@ mod tests {
     fn constants_pinned() {
         assert_eq!(CBE_TAG_UINT, 0x00);
         assert_eq!(EVENT_TAG_HEAD_LEN, 9);
-        // GP.11.10 widened 22 → 23 (`AmmReservesReclaimed`);
-        // Workstream SB widened 23 → 25 (`ReserveSwapExecuted` +
-        // `ReserveSeeded`).  Tag 21 (the retired ammSwapExecuted)
-        // is a permanent hole INSIDE the range — the bound stays 25.
         assert_eq!(KNOWN_EVENT_TAG_COUNT, 25);
     }
 
     /// `ALL_EVENT_TYPES` is in ascending frozen tag order and
-    /// enumerates exactly the LIVE tags of
-    /// `0..KNOWN_EVENT_TAG_COUNT` — every assigned tag except the
-    /// retired tag-21 hole, which must never re-appear.
+    /// enumerates exactly the live tags.
     #[test]
     fn all_array_is_in_tag_order() {
-        assert_eq!(ALL_EVENT_TYPES.len() as u64, KNOWN_EVENT_TAG_COUNT - 1);
         let tags: Vec<u64> = ALL_EVENT_TYPES.iter().map(|t| t.tag()).collect();
-        let expected: Vec<u64> = (0..KNOWN_EVENT_TAG_COUNT).filter(|t| *t != 21).collect();
+        let expected: Vec<u64> = (0..KNOWN_EVENT_TAG_COUNT)
+            .filter(|t| !RETIRED_EVENT_TAGS.contains(t))
+            .collect();
         assert_eq!(
             tags, expected,
-            "live tags must be 0..{KNOWN_EVENT_TAG_COUNT} minus the retired 21, in order"
+            "live tags must be 0..{KNOWN_EVENT_TAG_COUNT} minus the retired ones, in order"
         );
     }
 
@@ -637,15 +593,14 @@ mod tests {
         }
     }
 
-    /// `from_tag` returns `None` for tags beyond the known set
-    /// (forward-compatibility: future tags are not errors here).
-    /// Workstream SB widened known tags 0..=22 → 0..=24, so the
-    /// first unknown tag past the range is 25 — and the retired
-    /// tag 21 INSIDE the range resolves identically to `None`,
-    /// like a never-assigned tag.
+    /// `from_tag` returns `None` for retired tags and for tags beyond
+    /// the known set (future tags are not errors here).
     #[test]
     fn from_tag_unknown_returns_none() {
-        for tag in [21u64, 25, 26, 99, 1_000, u64::MAX] {
+        for tag in RETIRED_EVENT_TAGS
+            .into_iter()
+            .chain([25, 26, 99, 1_000, u64::MAX])
+        {
             assert_eq!(
                 EventType::from_tag(tag),
                 None,

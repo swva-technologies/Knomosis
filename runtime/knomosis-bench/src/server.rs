@@ -43,9 +43,9 @@
 //! Per the plan §RH-F, the benchmark target is `knomosis-host`'s
 //! end-to-end throughput.  MockKernel returns `Ok` for every
 //! submission in O(µs); this isolates the host's framing / queue /
-//! worker overhead from the kernel's per-action work.  Benchmarks
-//! against a real Lean kernel are a follow-up (the harness's
-//! `--connect <ADDR>` mode supports it directly).
+//! worker overhead from the kernel's per-action work.  The
+//! figure is transport-only; `knomosis-kernel-bench` measures the Lean
+//! kernel.
 //!
 //! ## Concurrency model
 //!

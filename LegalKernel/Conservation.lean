@@ -660,7 +660,7 @@ structure MonotonicLawSet where
     leaves the *specific* resource `r₀` non-decreasing.  Most
     deployments will use the typeclass-driven
     `total_supply_globally_nondecreasing_via_law_set` corollary below. -/
-theorem total_supply_globally_nondecreasing
+@[api] theorem total_supply_globally_nondecreasing
     (r₀ : ResourceId) (s0 : State)
     (laws : List Transition)
     (h_monotone :
@@ -678,7 +678,7 @@ theorem total_supply_globally_nondecreasing
     a deployment that supplies a `MonotonicLawSet` gets per-resource
     non-decrease for every resource and every reachable state, "for
     free".  Parallels `total_supply_global_via_law_set` exactly. -/
-theorem total_supply_globally_nondecreasing_via_law_set
+@[api] theorem total_supply_globally_nondecreasing_via_law_set
     (r₀ : ResourceId) (s0 : State) (mls : MonotonicLawSet) :
     ∀ s, ReachableViaLaws mls.laws s0 s →
          TotalSupply s0 r₀ ≤ TotalSupply s r₀ := by
@@ -754,7 +754,6 @@ class LocalTo (S : List ResourceId) (t : Transition) : Prop where
 
     Every kernel-level identity transition (`Laws.freezeResource _`,
     which is what the Action ctors `freezeResource`, `replaceKey`,
-    `dispute`, `disputeWithdraw`, `verdict`, `rollback`,
     `registerIdentity`, `declareLocalPolicy`, `revokeLocalPolicy`
     all compile to) preserves freeze for every resource set
     *unconditionally*: the post-state's `balances` field is the same

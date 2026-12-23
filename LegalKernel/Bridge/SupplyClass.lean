@@ -28,7 +28,7 @@ Each action is, for the supply of every resource, one of three things:
 * **neutral**: it moves value between actors (or nothing), so total
   supply at every resource is unchanged: `transfer`, `reserveSwap`,
   `reclaimAmmReserves`, `freezeResource`, the identity, local-policy,
-  dispute and fault-proof metadata actions, both top-ups and the
+  both top-ups and the
   budget refund;
 * **bridge-backed**: it moves supply against an L1 flow the bridge
   ledger records: `deposit`, `depositWithFee`, `withdraw`;
@@ -62,10 +62,8 @@ inductive SupplyClass where
 
 /-- The supply class of each action. -/
 def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
-  | .transfer _ _ _ _ | .freezeResource _ | .replaceKey _ _ | .dispute _
-  | .disputeWithdraw _ | .verdict _ | .rollback _ | .registerIdentity _ _
-  | .declareLocalPolicy _ | .revokeLocalPolicy | .faultProofChallenge _ _ _ _
-  | .faultProofResolution _ _ _ _ | .topUpActionBudget _ _ _ _
+  | .transfer _ _ _ _ | .freezeResource _ | .replaceKey _ _ | .registerIdentity _ _
+  | .declareLocalPolicy _ | .revokeLocalPolicy | .topUpActionBudget _ _ _ _
   | .topUpActionBudgetFor _ _ _ _ _ | .claimBudgetRefund _ _ _ _
   | .reclaimAmmReserves _ _ _ _ | .reserveSwap _ _ _ _ _ _ => .neutral
   | .deposit _ _ _ _ | .depositWithFee _ _ _ _ _ _ _ _ | .withdraw _ _ _ _ => .bridgeBacked
@@ -100,19 +98,11 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   case freezeResource rr =>
     exact totalSupply_step_impl_of_conservative (Laws.freezeResource rr) s r
   case replaceKey => exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
-  case dispute => exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
-  case disputeWithdraw => exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
-  case verdict => exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
-  case rollback => exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
   case registerIdentity =>
     exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
   case declareLocalPolicy =>
     exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
   case revokeLocalPolicy =>
-    exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
-  case faultProofChallenge =>
-    exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
-  case faultProofResolution =>
     exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
   case topUpActionBudget gr ga bi pa =>
     exact totalSupply_step_impl_of_conservative (Laws.topUpActionBudget signer gr ga bi pa) s r

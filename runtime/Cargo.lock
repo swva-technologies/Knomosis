@@ -449,7 +449,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-amount"
-version = "0.14.17"
+version = "0.14.18"
 dependencies = [
  "crypto-bigint",
  "proptest",
@@ -460,11 +460,13 @@ dependencies = [
 
 [[package]]
 name = "knomosis-bench"
-version = "0.14.17"
+version = "0.14.18"
 dependencies = [
+ "hex",
  "knomosis-amount",
  "knomosis-cli-common",
  "knomosis-host",
+ "knomosis-kernel-process",
  "knomosis-l1-ingest",
  "serde",
  "serde_json",
@@ -477,7 +479,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-cli-common"
-version = "0.14.17"
+version = "0.14.18"
 dependencies = [
  "tempfile",
  "thiserror",
@@ -486,16 +488,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "knomosis-cross-stack"
-version = "0.14.17"
-dependencies = [
- "tempfile",
- "thiserror",
-]
-
-[[package]]
 name = "knomosis-event-subscribe"
-version = "0.14.17"
+version = "0.14.18"
 dependencies = [
  "hex",
  "knomosis-cli-common",
@@ -510,13 +504,13 @@ dependencies = [
 
 [[package]]
 name = "knomosis-faultproof-observer"
-version = "0.14.17"
+version = "0.14.18"
 dependencies = [
  "hex",
  "k256",
  "knomosis-cli-common",
- "knomosis-cross-stack",
  "knomosis-event-subscribe",
+ "knomosis-kernel-process",
  "knomosis-l1-ingest",
  "knomosis-storage",
  "proptest",
@@ -532,7 +526,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-gateway"
-version = "0.14.17"
+version = "0.14.18"
 dependencies = [
  "aws-lc-rs",
  "knomosis-amount",
@@ -555,7 +549,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-gateway-bench"
-version = "0.14.17"
+version = "0.14.18"
 dependencies = [
  "knomosis-amount",
  "knomosis-bench",
@@ -573,21 +567,21 @@ dependencies = [
 
 [[package]]
 name = "knomosis-hash-keccak256"
-version = "0.14.17"
+version = "0.14.18"
 dependencies = [
  "cc",
  "hex",
- "knomosis-cross-stack",
  "proptest",
  "sha3",
 ]
 
 [[package]]
 name = "knomosis-host"
-version = "0.14.17"
+version = "0.14.18"
 dependencies = [
  "knomosis-amount",
  "knomosis-cli-common",
+ "knomosis-kernel-process",
  "proptest",
  "rustls",
  "rustls-pki-types",
@@ -599,7 +593,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-indexer"
-version = "0.14.17"
+version = "0.14.18"
 dependencies = [
  "hex",
  "knomosis-amount",
@@ -615,15 +609,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "knomosis-kernel-process"
+version = "0.14.18"
+dependencies = [
+ "tempfile",
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
 name = "knomosis-l1-ingest"
-version = "0.14.17"
+version = "0.14.18"
 dependencies = [
  "hex",
  "k256",
  "knomosis-amount",
  "knomosis-cli-common",
- "knomosis-cross-stack",
  "knomosis-host",
+ "knomosis-kernel-process",
  "knomosis-verify-secp256k1",
  "proptest",
  "serde",
@@ -638,7 +641,7 @@ dependencies = [
 
 [[package]]
 name = "knomosis-storage"
-version = "0.14.17"
+version = "0.14.18"
 dependencies = [
  "knomosis-amount",
  "proptest",
@@ -650,13 +653,14 @@ dependencies = [
 
 [[package]]
 name = "knomosis-verify-secp256k1"
-version = "0.14.17"
+version = "0.14.18"
 dependencies = [
  "cc",
  "hex",
  "k256",
- "knomosis-cross-stack",
  "proptest",
+ "serde",
+ "serde_json",
  "sha3",
  "subtle",
 ]

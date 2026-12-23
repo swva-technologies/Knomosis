@@ -48,7 +48,6 @@ open LegalKernel.Test
 open LegalKernel.Laws
 open LegalKernel.Authority
 open LegalKernel.Bridge
-open LegalKernel.Disputes
 
 namespace Lex.Test.M2
 
@@ -175,51 +174,6 @@ private def bridgeTests : List TestCase :=
     }
   ]
 
-/-! ## LX.27 — dispute pipeline (indices 8 – 11) -/
-
-private def disputeTests : List TestCase :=
-  [ { name := "LX.27: legalkernel_dispute ≡ freezeResource 0 (rfl)"
-    , body := do
-        -- Synthesise a minimal Dispute fixture to exercise the
-        -- transition.  The dispute's content is irrelevant — the
-        -- kernel-level transition is identity regardless.
-        let d : Disputes.Dispute := {
-          challenger := 1,
-          claim := .preconditionFalse 0,
-          evidence := ByteArray.empty,
-          nonce := 0,
-          sig := ByteArray.empty
-        }
-        let _ : legalkernel_dispute_transition d =
-                Laws.freezeResource 0 := rfl
-        pure ()
-    }
-  , { name := "LX.27: legalkernel_disputeWithdraw ≡ freezeResource 0 (rfl)"
-    , body := do
-        let _ : legalkernel_disputeWithdraw_transition (5 : Disputes.LogIndex) =
-                Laws.freezeResource 0 := rfl
-        pure ()
-    }
-  , { name := "LX.27: legalkernel_verdict ≡ freezeResource 0 (rfl)"
-    , body := do
-        let v : Disputes.Verdict := {
-          disputeId := 0,
-          outcome := .rejected,
-          rationale := ByteArray.empty,
-          signatures := []
-        }
-        let _ : legalkernel_verdict_transition v =
-                Laws.freezeResource 0 := rfl
-        pure ()
-    }
-  , { name := "LX.27: legalkernel_rollback ≡ freezeResource 0 (rfl)"
-    , body := do
-        let _ : legalkernel_rollback_transition (3 : Disputes.LogIndex) =
-                Laws.freezeResource 0 := rfl
-        pure ()
-    }
-  ]
-
 /-! ## LX.28 — local-policy actions (indices 15, 16) -/
 
 private def localPolicyTests : List TestCase :=
@@ -287,14 +241,6 @@ private def milestoneGateTests : List TestCase :=
         let _ : LegalKernel.ResourceId → LegalKernel.ActorId →
                 LegalKernel.Amount → LegalKernel.Bridge.EthAddress →
                 LegalKernel.Transition := legalkernel_withdraw_transition
-        let _ : LegalKernel.Disputes.Dispute → LegalKernel.Transition :=
-          legalkernel_dispute_transition
-        let _ : LegalKernel.Disputes.LogIndex → LegalKernel.Transition :=
-          legalkernel_disputeWithdraw_transition
-        let _ : LegalKernel.Disputes.Verdict → LegalKernel.Transition :=
-          legalkernel_verdict_transition
-        let _ : LegalKernel.Disputes.LogIndex → LegalKernel.Transition :=
-          legalkernel_rollback_transition
         let _ : LegalKernel.Authority.LocalPolicy → LegalKernel.Transition :=
           legalkernel_declareLocalPolicy_transition
         let _ : LegalKernel.Transition := legalkernel_revokeLocalPolicy_transition
@@ -503,7 +449,7 @@ private def auditMathTests : List TestCase :=
 /-- The full M2 byte-equivalence regression suite. -/
 def tests : List TestCase :=
   transferTests ++ mintBurnTests ++ freezeRewardTests ++
-  authorityKeyTests ++ bridgeTests ++ disputeTests ++
+  authorityKeyTests ++ bridgeTests ++
   localPolicyTests ++ aggregateTests ++ milestoneGateTests ++
   auditMathTests
 

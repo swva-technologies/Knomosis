@@ -48,6 +48,7 @@ This module is non-TCB.
 
 import LegalKernel
 import LegalKernel.Test.Framework
+import LegalKernel.Test.RetiredTags
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 
 namespace LegalKernel.Test.Bridge.CrossCheck
@@ -82,17 +83,11 @@ def eventKind : Event → String
   | .identityRegistered ..         => "identityRegistered"
   | .identityRevoked ..            => "identityRevoked"
   | .timeRecorded ..               => "timeRecorded"
-  | .disputeFiled ..               => "disputeFiled"
-  | .disputeWithdrawn ..           => "disputeWithdrawn"
-  | .verdictApplied ..             => "verdictApplied"
   | .rewardIssued ..               => "rewardIssued"
   | .withdrawalRequested ..        => "withdrawalRequested"
   | .depositCredited ..            => "depositCredited"
   | .localPolicyDeclared ..        => "localPolicyDeclared"
   | .localPolicyRevoked ..         => "localPolicyRevoked"
-  | .faultProofGameOpened ..       => "faultProofGameOpened"
-  | .faultProofBisectionStep ..    => "faultProofBisectionStep"
-  | .faultProofGameSettled ..      => "faultProofGameSettled"
   | .depositWithFeeCredited ..     => "depositWithFeeCredited"
   | .actionBudgetTopUp ..          => "actionBudgetTopUp"
   | .gasPoolClaim ..               => "gasPoolClaim"
@@ -128,17 +123,11 @@ def canonicalEvents : List Event :=
   , .identityRegistered 1 (ByteArray.mk #[0xab, 0xcd, 0xef])
   , .identityRevoked 12
   , .timeRecorded 1700000000
-  , .disputeFiled 3 100
-  , .disputeWithdrawn 99
-  , .verdictApplied 99 0
   , .rewardIssued 2 5 1000000
   , .withdrawalRequested 4 7 50000 sampleAddr 42
   , .depositCredited 4 7 100000 42
   , .localPolicyDeclared 9 { clauses := [] }
   , .localPolicyRevoked 9
-  , .faultProofGameOpened 1 2 3 4 (ByteArray.mk #[0xAB, 0xCD])
-  , .faultProofBisectionStep 1 5 7 100 (ByteArray.mk #[0xCC, 0xDD, 0xEE])
-  , .faultProofGameSettled 1 2 3 1000
   , .depositWithFeeCredited 0 7 1 900 100 50 12
   , .actionBudgetTopUp 7 0 500 10 1
   , .gasPoolClaim 0 2 250
@@ -188,24 +177,18 @@ def fixtureName : String := "event_subscribe_cbe.json"
 
 /-! ## Test cases -/
 
-/-- The fixture has 31 entries (25 canonical 0..=24 + 6 gas-pool
-    edge cases including the `budgetConsumed` edge added in GP.6.4). -/
+/-- One entry per live event, plus the six gas-pool edge cases. -/
 def entryCount : TestCase := {
-  name := "SB: event_subscribe_cbe fixture has 31 entries"
+  name := "event_subscribe_cbe fixture entry count"
   body := do
-    assertEq (30 : Nat) entries.length "entry count"
+    assertEq (liveEventTags.length + 6) entries.length "entry count"
 }
 
-/-- The 24 canonical entries cover the LIVE tags — 0..24 minus the
-    retired 21 — in order (GP.11.10 added `ammReservesReclaimed` at
-    22; Workstream SB added `reserveSwapExecuted` + `reserveSeeded`
-    at 23/24; tag 21 retired with the excised L1 AMM). -/
+/-- The canonical entries cover the live tags, in order. -/
 def canonicalCoversAllTags : TestCase := {
-  name := "SB: canonical entries cover the live tags 0..24 \\ {21}"
+  name := "canonical entries cover the live tags"
   body := do
-    assertEq (24 : Nat) canonicalEvents.length "canonical count"
-    assertEq ((List.range 25).filter (· ≠ 21)) (canonicalEvents.map Event.tag)
-      "canonical tags are 0..24 minus the retired 21, in order"
+    assertEq liveEventTags (canonicalEvents.map Event.tag) "canonical tags, in order"
 }
 
 /-- The serialised JSON contains one entry-record per built entry

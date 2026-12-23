@@ -23,9 +23,8 @@
 //!     it's a logical pre-condition the benchmark assumes the
 //!     kernel honours.  Under MockKernel (the default), the
 //!     assumption is trivially true (every submission returns
-//!     Ok).  Under a future real kernel, the harness would need
-//!     to ship a `--genesis-log <FILE>` flag that pre-loads
-//!     matching genesis state.
+//!     Ok).  `knomosis-kernel-bench`, which drives the real kernel,
+//!     funds its accounts with deposits instead.
 //!   * **Pre-signed transfers.**  `transfer_count` valid
 //!     [`knomosis_l1_ingest::action::Action::Transfer`] payloads,
 //!     each signed with the sender's actor key.  Senders /
@@ -254,7 +253,7 @@ impl Fixture {
     }
 
     /// Average payload size in bytes.  Useful for sanity-checking
-    /// that the workload fits the host's `max_frame_size`.
+    /// that the workload fits the host's request limit.
     #[must_use]
     pub fn average_payload_bytes(&self) -> f64 {
         if self.payloads.is_empty() {

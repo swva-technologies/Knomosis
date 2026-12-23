@@ -54,15 +54,6 @@ fn event_strategy() -> impl Strategy<Value = Event> {
             actor: u64::from(a),
         }),
         any::<u64>().prop_map(|t| Event::TimeRecorded { time: t }),
-        (any::<u8>(), any::<u64>()).prop_map(|(c, t)| Event::DisputeFiled {
-            challenger: u64::from(c),
-            target_idx: t,
-        }),
-        any::<u64>().prop_map(|d| Event::DisputeWithdrawn { dispute_idx: d }),
-        (any::<u64>(), 0u64..=2).prop_map(|(d, o)| Event::VerdictApplied {
-            dispute_idx: d,
-            outcome_tag: o,
-        }),
         (any::<u8>(), any::<u8>(), 0u64..=1_000).prop_map(|(r, a, amt)| Event::RewardIssued {
             resource: u64::from(r),
             recipient: u64::from(a),

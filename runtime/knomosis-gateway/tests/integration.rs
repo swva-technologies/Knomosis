@@ -33,7 +33,7 @@ use std::time::Duration;
 use knomosis_gateway::config::{AdmissionStage, Config, LogFormat, SseConfig};
 use knomosis_gateway::http::spawn_plain_listener;
 use knomosis_gateway::state::AppState;
-use knomosis_host::frame::{read_frame, DEFAULT_MAX_FRAME_SIZE};
+use knomosis_host::frame::read_frame;
 use knomosis_host::verdict::{Verdict, VerdictResponse};
 use knomosis_indexer::balance::balance_key;
 use knomosis_indexer::budget_view::CURRENT_EPOCH_KEY;
@@ -163,7 +163,6 @@ fn start_harness_cfg(
         host_pool_size: 8,
         host_max_inflight: 8,
         request_deadline_ms: 5000,
-        max_frame_size: 1024 * 1024,
         idempotency_ttl_secs: 60,
         sse: SseConfig::default(),
         tls: None,
@@ -528,7 +527,7 @@ impl MockHost {
                             .ok();
                         let conn_frames = Arc::clone(&frames);
                         conns.push(thread::spawn(move || loop {
-                            match read_frame(&mut stream, DEFAULT_MAX_FRAME_SIZE) {
+                            match read_frame(&mut stream) {
                                 Ok(_payload) => {
                                     conn_frames.fetch_add(1, Ordering::Relaxed);
                                     let resp =
@@ -630,16 +629,32 @@ fn submit_unsupported_content_type_is_415() {
 fn submit_oversize_body_is_413() {
     let mock = MockHost::start(Verdict::Ok, "");
     let h = start_harness_full(0, Some(mock.addr));
-    // One byte over the 1 MiB --max-frame-size cap → 413, enforced while
-    // reading (the body is bounded before the host is ever contacted).
-    let big = vec![0u8; 1024 * 1024 + 1];
-    let resp = http_post(
-        h.addr,
-        "/v1/actions",
-        "application/octet-stream",
-        &big,
-        Some(TOKEN),
-    );
+    // One byte over the signed-action limit, and one over the HTTP body
+    // limit: refused without contacting the host.
+    for len in [
+        knomosis_host::frame::MAX_SIGNED_ACTION_BYTES + 1,
+        64 * 1024 + 1,
+    ] {
+        let body = vec![0u8; len];
+        let resp = http_post(
+            h.addr,
+            "/v1/actions",
+            "application/octet-stream",
+            &body,
+            Some(TOKEN),
+        );
+        assert_eq!(resp.status, 413, "{len} bytes");
+    }
+}
+
+/// `/rpc` takes no credential, so its body is bounded before the JSON
+/// parse, which costs many times the body's size in heap.
+#[test]
+fn rpc_oversize_body_is_413() {
+    let h = start_harness_full(0, None);
+    let body = format!("[{}]", vec!["0"; 32 * 1024].join(","));
+    assert!(body.len() > 64 * 1024);
+    let resp = http_post(h.addr, "/rpc", "application/json", body.as_bytes(), None);
     assert_eq!(resp.status, 413);
 }
 
@@ -951,7 +966,6 @@ fn start_sse_harness_cfg(event_subscribe_addr: SocketAddr, sse: SseConfig) -> Ss
         host_pool_size: 8,
         host_max_inflight: 8,
         request_deadline_ms: 5000,
-        max_frame_size: 1024 * 1024,
         idempotency_ttl_secs: 0,
         sse,
         tls: None,

@@ -93,7 +93,7 @@ def goodAttestation : AttestedSnapshot :=
     zero bytes, no `0xFF` leading byte → mockVerify rejects). -/
 def tamperedAttestation : AttestedSnapshot :=
   { goodAttestation with
-    sig := ByteArray.mk (List.replicate 64 (0 : UInt8)).toArray }
+    sig := ByteArray.mk (List.replicate 65 (0 : UInt8)).toArray }
 
 /-! ## Tests -/
 

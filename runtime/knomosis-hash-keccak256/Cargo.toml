@@ -11,8 +11,8 @@
 # implementation (Ethereum-flavoured, NOT FIPS-202 SHA3-256).
 #
 # Build artefacts:
-#   * `rlib`     — Rust callers (tests, fixture generator, future
-#                  Rust runtime crates).
+#   * `rlib`     — Rust callers (tests, future Rust runtime
+#                  crates).
 #   * `staticlib` — static-link integration tests.
 #   * `cdylib`   — production shared library a Lean deployment
 #                  links against.  Exports the three C ABI
@@ -38,18 +38,10 @@ build = "build.rs"
 path = "src/lib.rs"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
-# RH-A.2.d fixture-corpus generator lives under `examples/`; same
-# rationale as `knomosis-verify-secp256k1` — uses `knomosis-cross-stack`
-# as a dev-dep.
-[[example]]
-name = "gen_keccak256_fixtures"
-path = "examples/gen_keccak256_fixtures.rs"
-
 [dependencies]
 sha3 = { workspace = true }
 
 [dev-dependencies]
-knomosis-cross-stack = { workspace = true }
 hex = { workspace = true }
 proptest = { workspace = true }
 

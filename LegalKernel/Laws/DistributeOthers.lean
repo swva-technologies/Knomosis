@@ -293,7 +293,7 @@ theorem totalSupply_after_distributeOthers
     `post = pre + amount * k` with `k ≥ 0`, so `pre ≤ post`.  At any
     other resource, the BalanceMap is untouched and the supply is
     equal. -/
-instance distributeOthers_isMonotonic
+@[api] instance distributeOthers_isMonotonic
     (r : ResourceId) (excluded : ActorId) (amount : Amount) :
     IsMonotonic (distributeOthers r excluded amount) where
   monotone := by
