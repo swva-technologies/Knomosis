@@ -155,6 +155,161 @@ def CellTag.appendOnly : CellTag → Bool
   | .bridgePending _  => true
   | _                 => false
 
+/-- A cell value built from a non-empty byte list has non-zero size —
+    which is exactly what `setCell`'s absent-marker guard tests.
+
+    Stated on `.size = 0` rather than on `= ByteArray.empty` because
+    that is the form the guard takes, and because reducing
+    `ByteArray.empty` under `simp` loops on `ByteArray.size`. -/
+private theorem byteArray_mk_size_ne_zero (l : List UInt8) (h : l ≠ []) :
+    ¬ (ByteArray.mk l.toArray).size = 0 := by
+  intro hs
+  simp [ByteArray.size] at hs
+  exact h hs
+
+/-- At the append-only kinds an empty value holds nothing: every encoder
+    opens with a head. -/
+private theorem cellDatum_of_absent {es : ExtendedState} {t : CellTag}
+    (h_kind : t.appendOnly = true) (h : getCellValue es t = canonicalAbsentValue t) :
+    cellDatum es t = cellDatum .empty t := by
+  have empty_ne {bs : List UInt8} (hb : bs ≠ []) : ByteArray.mk bs.toArray ≠ .empty := fun he =>
+    byteArray_mk_size_ne_zero bs hb (congrArg ByteArray.size he)
+  rw [getCellValue_eq_value] at h
+  cases t with
+  | registry a =>
+    simp only [cellDatum] at h ⊢
+    cases h_r : es.registry[a]? with
+    | none => simp [ExtendedState.empty, KeyRegistry.empty]
+    | some pk =>
+      rw [h_r] at h
+      exact absurd h (empty_ne (by simp [Encodable.encode, encodeBytesList, cborHeadEncode]))
+  | bridgeConsumed d =>
+    simp only [cellDatum] at h ⊢
+    cases h_r : es.bridge.consumed[d]? with
+    | none => simp [ExtendedState.empty, BridgeState.empty]
+    | some rec =>
+      rw [h_r] at h
+      exact absurd h (empty_ne (by simp [Bridge.DepositRecord.encode, Encodable.encode, cborHeadEncode]))
+  | bridgePending w =>
+    simp only [cellDatum] at h ⊢
+    cases h_r : es.bridge.pending[w]? with
+    | none => simp [ExtendedState.empty, BridgeState.empty]
+    | some pw =>
+      rw [h_r] at h
+      exact absurd h (empty_ne
+        (by simp [Bridge.PendingWithdrawal.encode, Encodable.encode, cborHeadEncode]))
+  | _ => cases h_kind
+
+/-- **Writing what one state's cell reads makes another state hold it.**
+    The decoded form of `getCellValue_setCell_getCellValue`, whose
+    docstring explains the two side conditions. -/
+theorem cellDatum_setCell_getCellValue
+    (target source : ExtendedState) (t : CellTag)
+    (h_bounds : ExtendedState.CanonicalBounds source)
+    (h_append : t.appendOnly = true →
+      getCellValue source t = canonicalAbsentValue t →
+      getCellValue target t = canonicalAbsentValue t) :
+    cellDatum (setCell target t (getCellValue source t)) t = cellDatum source t := by
+  have amount {n : Nat} (h : n < 256 ^ 32) :
+      decodeAmount (amountCellValue n).data.toList = .ok (n, []) := by
+    simpa [amountCellValue] using amount_roundtrip_empty n h
+  have nat {n : Nat} (h : n < 256 ^ 8) :
+      Encodable.decode (T := Nat) (natCellValue n).data.toList = .ok (n, []) := by
+    simpa [natCellValue] using nat_roundtrip_empty n h
+  -- Writing the absent marker at an append-only kind changes nothing, and
+  -- the target's cell is absent already.
+  have absent (h_kind : t.appendOnly = true) (h_v : getCellValue source t = .empty)
+      (h_abs : canonicalAbsentValue t = .empty) (h_id : setCell target t .empty = target) :
+      cellDatum (setCell target t (getCellValue source t)) t = cellDatum source t := by
+    rw [h_v, h_id, cellDatum_of_absent h_kind (h_v.trans h_abs.symm),
+      cellDatum_of_absent h_kind (h_append h_kind (h_v.trans h_abs.symm))]
+  have hz : ByteArray.empty.size = 0 := rfl
+  cases t with
+  | balance r a =>
+    simp only [setCell, getCellValue_balance, cellDatum, LegalKernel.getBalance_setBalance_same,
+      amount (getBalance_lt_of_canonicalBounds source r a h_bounds)]
+  | nonce a =>
+    simp only [setCell, getCellValue_nonce, cellDatum,
+      nat (expectsNonce_lt_of_canonicalBounds source a h_bounds)]
+    simp only [expectsNonce, LegalKernel.RBMap.find?_insert_self, Option.getD_some]
+  | registry a =>
+    cases h_r : source.registry[a]? with
+    | none =>
+      exact absent rfl (by rw [getCellValue_registry, h_r]) rfl (by simp only [setCell, hz, if_true])
+    | some pk =>
+      have hne : ¬ (keyCellValue pk).size = 0 := byteArray_mk_size_ne_zero _
+        (by simp [Encodable.encode, encodeBytesList, cborHeadEncode])
+      have hd : Encodable.decode (T := ByteArray) (keyCellValue pk).data.toList = .ok (pk, []) := by
+        simpa [keyCellValue] using byteArray_roundtrip_empty pk
+          (registry_size_lt_of_canonicalBounds source a pk h_r h_bounds)
+      simp only [setCell, getCellValue_registry, h_r, hne, if_false, hd, cellDatum,
+        LegalKernel.RBMap.find?_insert_self]
+  | localPolicy a =>
+    cases h_p : source.localPolicies[a]? with
+    | none =>
+      simp only [setCell, getCellValue_localPolicy, h_p, hz, if_true, cellDatum,
+        LocalPolicies.revoke, Std.TreeMap.getElem?_erase_self]
+    | some p =>
+      have hne : ¬ (policyCellValue p).size = 0 := byteArray_mk_size_ne_zero _
+        (by simp [Encodable.encode, LocalPolicy.encode, encodeList, cborHeadEncode])
+      have hd : Encodable.decode (T := LocalPolicy) (policyCellValue p).data.toList
+          = .ok (p, []) := by
+        simpa [policyCellValue] using localPolicy_roundtrip_empty p
+          (localPolicy_bounded_of_canonicalBounds source a p h_p h_bounds)
+      simp only [setCell, getCellValue_localPolicy, h_p, hne, if_false, hd, cellDatum,
+        LocalPolicies.declare, LegalKernel.RBMap.find?_insert_self]
+  | bridgeConsumed d =>
+    cases h_d : source.bridge.consumed[d]? with
+    | none =>
+      exact absent rfl (by rw [getCellValue_bridgeConsumed, h_d]) rfl
+        (by simp only [setCell, hz, if_true])
+    | some rec =>
+      have hne : ¬ (depositCellValue rec).size = 0 := byteArray_mk_size_ne_zero _
+        (by simp [Bridge.DepositRecord.encode, Encodable.encode, cborHeadEncode])
+      have hd : Bridge.DepositRecord.decode (depositCellValue rec).data.toList = .ok (rec, []) := by
+        simpa [depositCellValue] using depositRecord_roundtrip rec []
+          (depositRecord_bounded_of_canonicalBounds source d rec h_d h_bounds)
+      simp only [setCell, getCellValue_bridgeConsumed, h_d, hne, if_false, hd, cellDatum,
+        BridgeState.markConsumed, LegalKernel.RBMap.find?_insert_self]
+  | bridgePending w =>
+    cases h_w : source.bridge.pending[w]? with
+    | none =>
+      exact absent rfl (by rw [getCellValue_bridgePending, h_w]) rfl
+        (by simp only [setCell, hz, if_true])
+    | some pw =>
+      obtain ⟨h_res, h_amt, h_idx, h_wid⟩ :=
+        pendingWithdrawal_bounded_of_canonicalBounds source w pw h_w h_bounds
+      have hne : ¬ (withdrawalCellValue pw).size = 0 := byteArray_mk_size_ne_zero _
+        (by simp [Bridge.PendingWithdrawal.encode, Encodable.encode, cborHeadEncode])
+      have hd : Bridge.PendingWithdrawal.decode (withdrawalCellValue pw).data.toList = .ok (pw, []) := by
+        simpa [withdrawalCellValue] using
+          pendingWithdrawal_roundtrip pw [] h_res h_amt h_idx h_wid
+      simp only [setCell, getCellValue_bridgePending, h_w, hne, if_false, hd, cellDatum,
+        LegalKernel.RBMap.find?_insert_self]
+  | bridgeNextWdId =>
+    simp only [setCell, getCellValue_bridgeNextWdId, nat h_bounds.bs_nxt, cellDatum]
+  | bridgeBoldTvlCap =>
+    rw [getCellValue_eq_value]
+    simp only [setCell, cellDatum, CellDatum.value, amount h_bounds.bs_tvlCap]
+  | bridgeBoldTotalLockedValue =>
+    rw [getCellValue_eq_value]
+    simp only [setCell, cellDatum, CellDatum.value, amount h_bounds.bs_totalLocked]
+  -- `setCell` stores `n != 0`, which inverts the 0 or 1 a flag is
+  -- written as.
+  | bridgeBoldCircuitClosed =>
+    rw [getCellValue_eq_value]
+    simp only [cellDatum]
+    cases source.bridge.boldCircuitClosed <;> rfl
+  | bridgeAmmDisabled =>
+    rw [getCellValue_eq_value]
+    simp only [cellDatum]
+    cases source.bridge.ammDisabled <;> rfl
+  | budget a =>
+    simp only [setCell, getCellValue_budget, cellDatum, nat (h_bounds.budget_val a),
+      BudgetState.balance_insert, if_true]
+  | actionCost =>
+    simp only [setCell, getCellValue_actionCost, nat h_bounds.cost_val, cellDatum]
+
 /-- **`setCell` round-trips the reader's own output.**
 
     Writing the value a cell reads in one state into the same cell of
@@ -184,119 +339,8 @@ theorem getCellValue_setCell_getCellValue
       getCellValue source t = canonicalAbsentValue t →
       getCellValue target t = canonicalAbsentValue t) :
     getCellValue (setCell target t (getCellValue source t)) t = getCellValue source t := by
-  cases t with
-  | balance r a =>
-    rw [getCellValue_balance]
-    refine getCellValue_setCell_balance target r a _ ?_
-    exact getBalance_lt_of_canonicalBounds source r a h_bounds
-  | nonce a =>
-    rw [getCellValue_nonce]
-    exact getCellValue_setCell_nonce target a _
-      (expectsNonce_lt_of_canonicalBounds source a h_bounds)
-  | registry a =>
-    cases h_r : source.registry[a]? with
-    | none =>
-      have h_v : getCellValue source (.registry a) = ByteArray.empty := by
-        rw [getCellValue_registry, h_r]
-      have h_t : getCellValue target (.registry a) = ByteArray.empty := h_append rfl h_v
-      rw [h_v]
-      -- Writing the absent marker is a no-op at this kind, so the
-      -- target's own value is what stands — and `h_append` is exactly
-      -- what says that value is already absent.
-      show getCellValue (setCell target (.registry a) ByteArray.empty) (.registry a)
-        = ByteArray.empty
-      rw [show setCell target (.registry a) ByteArray.empty = target from by
-        simp only [setCell]
-        rw [if_pos (show ByteArray.empty.size = 0 from rfl)]]
-      exact h_t
-    | some pk =>
-      have h_v : getCellValue source (.registry a) = keyCellValue pk := by
-        rw [getCellValue_registry, h_r]
-      rw [h_v]
-      exact getCellValue_setCell_registry target a pk
-        (registry_size_lt_of_canonicalBounds source a pk h_r h_bounds)
-  | localPolicy a =>
-    cases h_p : source.localPolicies[a]? with
-    | none =>
-      have h_v : getCellValue source (.localPolicy a) = ByteArray.empty := by
-        rw [getCellValue_localPolicy, h_p]
-      rw [h_v]
-      exact getCellValue_setCell_localPolicy_absent target a
-    | some p =>
-      have h_v : getCellValue source (.localPolicy a) = policyCellValue p := by
-        rw [getCellValue_localPolicy, h_p]
-      rw [h_v]
-      exact getCellValue_setCell_localPolicy target a p
-        (localPolicy_bounded_of_canonicalBounds source a p h_p h_bounds)
-  | bridgeConsumed d =>
-    cases h_d : source.bridge.consumed[d]? with
-    | none =>
-      have h_v : getCellValue source (.bridgeConsumed d) = ByteArray.empty := by
-        rw [getCellValue_bridgeConsumed, h_d]
-      have h_t : getCellValue target (.bridgeConsumed d) = ByteArray.empty :=
-        h_append rfl h_v
-      rw [h_v]
-      show getCellValue (setCell target (.bridgeConsumed d) ByteArray.empty)
-          (.bridgeConsumed d) = ByteArray.empty
-      rw [show setCell target (.bridgeConsumed d) ByteArray.empty = target from by
-        simp only [setCell]
-        rw [if_pos (show ByteArray.empty.size = 0 from rfl)]]
-      exact h_t
-    | some rec =>
-      have h_v : getCellValue source (.bridgeConsumed d) = depositCellValue rec := by
-        rw [getCellValue_bridgeConsumed, h_d]
-      rw [h_v]
-      exact getCellValue_setCell_bridgeConsumed target d rec
-        (depositRecord_bounded_of_canonicalBounds source d rec h_d h_bounds)
-  | bridgePending w =>
-    cases h_w : source.bridge.pending[w]? with
-    | none =>
-      have h_v : getCellValue source (.bridgePending w) = ByteArray.empty := by
-        rw [getCellValue_bridgePending, h_w]
-      have h_t : getCellValue target (.bridgePending w) = ByteArray.empty :=
-        h_append rfl h_v
-      rw [h_v]
-      show getCellValue (setCell target (.bridgePending w) ByteArray.empty)
-          (.bridgePending w) = ByteArray.empty
-      rw [show setCell target (.bridgePending w) ByteArray.empty = target from by
-        simp only [setCell]
-        rw [if_pos (show ByteArray.empty.size = 0 from rfl)]]
-      exact h_t
-    | some pw =>
-      have h_v : getCellValue source (.bridgePending w) = withdrawalCellValue pw := by
-        rw [getCellValue_bridgePending, h_w]
-      rw [h_v]
-      obtain ⟨h_res, h_amt, h_idx, h_wid⟩ :=
-        pendingWithdrawal_bounded_of_canonicalBounds source w pw h_w h_bounds
-      exact getCellValue_setCell_bridgePending target w pw h_res h_amt h_idx h_wid
-  | bridgeNextWdId =>
-    rw [getCellValue_bridgeNextWdId]
-    exact getCellValue_setCell_bridgeNextWdId target _ h_bounds.bs_nxt
-  | bridgeBoldCircuitClosed =>
-    show getCellValue (setCell target _
-        (natCellValue (if source.bridge.boldCircuitClosed then 1 else 0))) _
-      = natCellValue (if source.bridge.boldCircuitClosed then 1 else 0)
-    exact getCellValue_setCell_bridgeBoldCircuitClosed target _
-  | bridgeBoldTvlCap =>
-    show getCellValue (setCell target _ (amountCellValue source.bridge.boldTvlCap)) _
-      = amountCellValue source.bridge.boldTvlCap
-    exact getCellValue_setCell_bridgeBoldTvlCap target _ h_bounds.bs_tvlCap
-  | bridgeBoldTotalLockedValue =>
-    show getCellValue (setCell target _
-        (amountCellValue source.bridge.boldTotalLockedValue)) _
-      = amountCellValue source.bridge.boldTotalLockedValue
-    exact getCellValue_setCell_bridgeBoldTotalLockedValue target _ h_bounds.bs_totalLocked
-  | bridgeAmmDisabled =>
-    show getCellValue (setCell target _
-        (natCellValue (if source.bridge.ammDisabled then 1 else 0))) _
-      = natCellValue (if source.bridge.ammDisabled then 1 else 0)
-    exact getCellValue_setCell_bridgeAmmDisabled target _
-  | budget a =>
-    rw [getCellValue_budget]
-    exact getCellValue_setCell_budget target a _ (h_bounds.budget_val a)
-  | actionCost =>
-    rw [getCellValue_actionCost]
-    exact getCellValue_setCell_actionCost target _ h_bounds.cost_val
+  rw [getCellValue_eq_value (setCell _ _ _),
+    cellDatum_setCell_getCellValue target source t h_bounds h_append, ← getCellValue_eq_value]
 
 /-! ## A step's write list
 

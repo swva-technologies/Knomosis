@@ -397,13 +397,6 @@ theorem localPolicy_encode_injective
 
 /-! ## Encoded lengths of the CBE building blocks -/
 
-/-- Every CBE head is exactly 9 bytes: a 1-byte tag plus an 8-byte
-    little-endian length. -/
-theorem cborHeadEncode_length (major : UInt8) (n : Nat) :
-    (cborHeadEncode major n).length = 9 := by
-  unfold cborHeadEncode
-  simp [natToBytesLE_length]
-
 /-- A `Nat`'s canonical encoding is exactly one CBE head. -/
 theorem nat_encode_length (n : Nat) :
     (Encodable.encode (T := Nat) n).length = 9 :=

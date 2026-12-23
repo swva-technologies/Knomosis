@@ -51,18 +51,6 @@ open LegalKernel.Authority
 open LegalKernel.Bridge
 open LegalKernel.Encoding
 
-/-- A cell value built from a non-empty byte list has non-zero size —
-    which is exactly what `setCell`'s absent-marker guard tests.
-
-    Stated on `.size = 0` rather than on `= ByteArray.empty` because
-    that is the form the guard takes, and because reducing
-    `ByteArray.empty` under `simp` loops on `ByteArray.size`. -/
-private theorem byteArray_mk_size_ne_zero (l : List UInt8) (h : l ≠ []) :
-    ¬ (ByteArray.mk l.toArray).size = 0 := by
-  intro hs
-  simp [ByteArray.size] at hs
-  exact h hs
-
 /-! ## Canonical cell-value constructors
 
 `getCellValue` builds each cell's bytes inline.  Naming the seven
@@ -162,6 +150,75 @@ theorem getCellValue_bridgePending (es : ExtendedState) (w : WithdrawalId) :
        | some pw => withdrawalCellValue pw
        | none    => ByteArray.empty) := rfl
 
+/-! ## What a cell holds
+
+`getCellValue` gives a cell's bytes.  `cellDatum` gives what they
+encode, which is what a predicate over the state reads: two states with
+the same datum at a cell cannot be told apart there. -/
+
+/-- What one cell holds, by the shape of its encoding. -/
+inductive CellDatum where
+  /-- A value in wei, under the amount head. -/
+  | amount (n : Nat)
+  /-- A counter, a cost or a budget, under the uint head. -/
+  | counter (n : Nat)
+  /-- A flag, as 0 or 1 under the uint head. -/
+  | flag (b : Bool)
+  /-- A registered key, if any. -/
+  | key (pk : Option Authority.PublicKey)
+  /-- A declared policy, if any. -/
+  | policy (p : Option Authority.LocalPolicy)
+  /-- A consumed deposit's record, if any. -/
+  | deposit (rec : Option Bridge.DepositRecord)
+  /-- A pending withdrawal, if any. -/
+  | withdrawal (pw : Option Bridge.PendingWithdrawal)
+
+/-- The bytes that encode a datum; an absent entry has none. -/
+def CellDatum.value : CellDatum → ByteArray
+  | .amount n      => amountCellValue n
+  | .counter n     => natCellValue n
+  | .flag b        => natCellValue (if b then 1 else 0)
+  | .key pk        => pk.elim .empty keyCellValue
+  | .policy p      => p.elim .empty policyCellValue
+  | .deposit rec   => rec.elim .empty depositCellValue
+  | .withdrawal pw => pw.elim .empty withdrawalCellValue
+
+/-- What a state holds at a cell. -/
+def cellDatum (es : ExtendedState) : CellTag → CellDatum
+  | .balance r a                => .amount (LegalKernel.getBalance es.base r a)
+  | .nonce a                    => .counter (Authority.expectsNonce es a)
+  | .registry a                 => .key es.registry[a]?
+  | .localPolicy a              => .policy es.localPolicies[a]?
+  | .bridgeConsumed d           => .deposit es.bridge.consumed[d]?
+  | .bridgePending w            => .withdrawal es.bridge.pending[w]?
+  | .bridgeNextWdId             => .counter es.bridge.nextWdId
+  | .bridgeBoldCircuitClosed    => .flag es.bridge.boldCircuitClosed
+  | .bridgeBoldTvlCap           => .amount es.bridge.boldTvlCap
+  | .bridgeBoldTotalLockedValue => .amount es.bridge.boldTotalLockedValue
+  | .bridgeAmmDisabled          => .flag es.bridge.ammDisabled
+  | .budget a                   => .counter (es.budgets.balance a)
+  | .actionCost                 => .counter es.actionCost
+
+/-- A cell's bytes encode what it holds. -/
+theorem getCellValue_eq_value (es : ExtendedState) (t : CellTag) :
+    getCellValue es t = (cellDatum es t).value := by
+  cases t with
+  | registry a => rw [getCellValue_registry]; simp only [cellDatum]; cases es.registry[a]? <;> rfl
+  | localPolicy a =>
+    rw [getCellValue_localPolicy]; simp only [cellDatum]; cases es.localPolicies[a]? <;> rfl
+  | bridgeConsumed d =>
+    rw [getCellValue_bridgeConsumed]; simp only [cellDatum]; cases es.bridge.consumed[d]? <;> rfl
+  | bridgePending w =>
+    rw [getCellValue_bridgePending]; simp only [cellDatum]; cases es.bridge.pending[w]? <;> rfl
+  | _ => rfl
+
+/-- A partial reader of a bundle's proven pre-values, keyed by cell.
+
+    PARTIAL is the load-bearing half: a derivation reading a cell the
+    bundle does not open must produce nothing rather than a default, so
+    an omitted opening cannot be passed off as a zero. -/
+abbrev CellValueReader := CellTag → Option ByteArray
+
 /-! ## Locality
 
 The store law the fold consumes.  Note the hypothesis is tag
@@ -170,24 +227,20 @@ implies `t ≠ t₀` by congruence, so a caller holding the key form can
 use this without any injectivity assumption. -/
 
 set_option linter.unusedSimpArgs false in
-/-- **Writing one cell leaves every other cell's value alone.**
+/-- **Writing one cell leaves what every other cell holds alone.**
 
     Off the diagonal the write lands on a sub-state component the read
     does not look at; along it, the underlying map's
-    write-at-another-key equation does the work.
-
-    The nine bridge-shaped kinds are why this is not a statement about
-    `ExtendedState` FIELDS: they all read `es.bridge`, so "different
-    field" is too coarse and the case analysis has to run at the
-    granularity of the cell.
+    write-at-another-key equation does the work.  The bridge kinds all
+    read `es.bridge`, so the case analysis runs at the granularity of
+    the cell, not of the `ExtendedState` field.
 
     The linter option is scoped to this proof and is about the shared
-    automation, not the statement: one argument list serves 225 tag
-    pairs, so some argument is necessarily idle in some of them. -/
-@[headline "B-3" "Writing one cell leaves the rest"]
-theorem getCellValue_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : ByteArray)
+    automation, not the statement: one argument list serves every tag
+    pair, so some argument is necessarily idle in some of them. -/
+theorem cellDatum_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : ByteArray)
     (h : t ≠ t₀) :
-    getCellValue (setCell es t₀ v) t = getCellValue es t := by
+    cellDatum (setCell es t₀ v) t = cellDatum es t := by
   by_cases hk : t₀.kindIndex = t.kindIndex
   · -- Same kind: the mismatched pairs die on the index, the singleton
     -- kinds on `h`, and the seven keyed kinds are the map lemmas.
@@ -203,19 +256,14 @@ theorem getCellValue_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : Byt
         · exact Or.inl hr
       simp only [setCell]
       split
-      · rw [getCellValue_balance, getCellValue_balance]
-        show amountCellValue (LegalKernel.getBalance (LegalKernel.setBalance es.base r' a' _) r a)
-          = amountCellValue (LegalKernel.getBalance es.base r a)
-        rw [LegalKernel.getBalance_setBalance_other _ _ _ _ _ _ hne]
+      · simp only [cellDatum, LegalKernel.getBalance_setBalance_other _ _ _ _ _ _ hne]
       · rfl
     next a a' =>
       have hne : a' ≠ a := fun he => h (by rw [he])
       simp only [setCell]
       split
-      · rw [getCellValue_nonce, getCellValue_nonce]
-        show natCellValue ((es.nonces.next.insert a' _)[a]?.getD 0)
-          = natCellValue (es.nonces.next[a]?.getD 0)
-        rw [LegalKernel.RBMap.find?_insert_other _ a' a _ hne]
+      · simp only [cellDatum, Authority.expectsNonce,
+          LegalKernel.RBMap.find?_insert_other _ a' a _ hne]
       · rfl
     next a a' =>
       have hne : a' ≠ a := fun he => h (by rw [he])
@@ -223,30 +271,17 @@ theorem getCellValue_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : Byt
       split
       · rfl
       · split
-        · rw [getCellValue_registry, getCellValue_registry,
-            LegalKernel.RBMap.find?_insert_other _ a' a _ hne]
+        · simp only [cellDatum, LegalKernel.RBMap.find?_insert_other _ a' a _ hne]
         · rfl
     next a a' =>
       have hne : a' ≠ a := fun he => h (by rw [he])
+      have : compare a' a ≠ .eq := fun he => hne (Std.LawfulEqCmp.eq_of_compare he)
       simp only [setCell]
       split
-      · rw [getCellValue_localPolicy, getCellValue_localPolicy]
-        show (match (es.localPolicies.revoke a')[a]? with
-              | some p => policyCellValue p | none => ByteArray.empty)
-          = (match es.localPolicies[a]? with
-             | some p => policyCellValue p | none => ByteArray.empty)
-        unfold Authority.LocalPolicies.revoke
-        rw [Std.TreeMap.getElem?_erase]
-        have : compare a' a ≠ .eq := fun he => hne (Std.LawfulEqCmp.eq_of_compare he)
-        simp [this]
+      · simp [cellDatum, Authority.LocalPolicies.revoke, Std.TreeMap.getElem?_erase, this]
       · split
-        · rw [getCellValue_localPolicy, getCellValue_localPolicy]
-          show (match (es.localPolicies.declare a' _)[a]? with
-                | some p => policyCellValue p | none => ByteArray.empty)
-            = (match es.localPolicies[a]? with
-               | some p => policyCellValue p | none => ByteArray.empty)
-          unfold Authority.LocalPolicies.declare
-          rw [LegalKernel.RBMap.find?_insert_other _ a' a _ hne]
+        · simp only [cellDatum, Authority.LocalPolicies.declare,
+            LegalKernel.RBMap.find?_insert_other _ a' a _ hne]
         · rfl
     next d d' =>
       have hne : d' ≠ d := fun he => h (by rw [he])
@@ -254,13 +289,8 @@ theorem getCellValue_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : Byt
       split
       · rfl
       · split
-        · rw [getCellValue_bridgeConsumed, getCellValue_bridgeConsumed]
-          show (match (es.bridge.markConsumed d' _).consumed[d]? with
-                | some rec => depositCellValue rec | none => ByteArray.empty)
-            = (match es.bridge.consumed[d]? with
-               | some rec => depositCellValue rec | none => ByteArray.empty)
-          unfold Bridge.BridgeState.markConsumed
-          rw [LegalKernel.RBMap.find?_insert_other _ d' d _ hne]
+        · simp only [cellDatum, Bridge.BridgeState.markConsumed,
+            LegalKernel.RBMap.find?_insert_other _ d' d _ hne]
         · rfl
     next w w' =>
       have hne : w' ≠ w := fun he => h (by rw [he])
@@ -268,208 +298,29 @@ theorem getCellValue_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : Byt
       split
       · rfl
       · split
-        · rw [getCellValue_bridgePending, getCellValue_bridgePending,
-            LegalKernel.RBMap.find?_insert_other _ w' w _ hne]
+        · simp only [cellDatum, LegalKernel.RBMap.find?_insert_other _ w' w _ hne]
         · rfl
     next a a' =>
       have hne : a' ≠ a := fun he => h (by rw [he])
       simp only [setCell]
       split
-      · rw [getCellValue_budget, getCellValue_budget, BudgetState.balance_insert, if_neg hne]
+      · simp only [cellDatum, BudgetState.balance_insert, if_neg hne]
       · rfl
   · -- Different kind: after both tags are concrete the write is a
     -- record update of one component and the read a projection of a
     -- different one, so each pair reduces.
     cases t <;> cases t₀ <;> simp only [CellTag.kindIndex] at hk <;>
       first
-        | omega
+        | exact absurd trivial hk
         | rfl
         | (simp only [setCell]; split <;> first | rfl | (split <;> rfl))
-        | ((simp only [setCell]; split <;>
-              first | rfl | simp_all | (split <;> simp_all)); done)
 
-/-! ## Read-back
-
-`setCell` decodes the bytes it is handed, so read-back is conditional
-on the value being in the arm's encoder image — which is exactly what
-the canonical constructors above give, once their fields are in the
-encoder's bounded range.  The bounds are the same
-`ExtendedState.CanonicalBounds` figures the commitment layer already
-carries; they are taken as hypotheses here rather than assumed.
-
-Eight kinds, because eight are all an action ever writes: the bridge
-scalars and the action cost are genesis parameters, mutated by no
-`Action` constructor. -/
-
-/-- A balance write reads back. -/
-theorem getCellValue_setCell_balance (es : ExtendedState) (r : ResourceId) (a : ActorId)
-    (n : Nat) (h : n < 256 ^ 32) :
-    getCellValue (setCell es (.balance r a) (amountCellValue n)) (.balance r a)
-      = amountCellValue n := by
-  have hd : Encoding.decodeAmount (amountCellValue n).data.toList = .ok (n, []) := by
-    simpa [amountCellValue] using Encoding.amount_roundtrip_empty n h
-  simp only [setCell, hd, getCellValue_balance, LegalKernel.getBalance_setBalance_same]
-
-/-- A nonce write reads back. -/
-theorem getCellValue_setCell_nonce (es : ExtendedState) (a : ActorId)
-    (n : Nat) (h : n < 256 ^ 8) :
-    getCellValue (setCell es (.nonce a) (natCellValue n)) (.nonce a) = natCellValue n := by
-  have hd : Encodable.decode (T := Nat) (natCellValue n).data.toList = .ok (n, []) := by
-    simpa [natCellValue] using Encoding.nat_roundtrip_empty n h
-  simp only [setCell, hd, getCellValue_nonce, Authority.expectsNonce,
-    LegalKernel.RBMap.find?_insert_self, Option.getD_some]
-
-/-- A registry write reads back.  The written value is never the
-    absent marker: the CBE byte-string head is a `cons`, so the
-    encoding of even the empty key is non-empty. -/
-theorem getCellValue_setCell_registry (es : ExtendedState) (a : ActorId)
-    (pk : Authority.PublicKey) (h : pk.size < 256 ^ 8) :
-    getCellValue (setCell es (.registry a) (keyCellValue pk)) (.registry a)
-      = keyCellValue pk := by
-  have hne : ¬ (keyCellValue pk).size = 0 := by
-    unfold keyCellValue
-    exact byteArray_mk_size_ne_zero _
-      (by simp [Encodable.encode, Encoding.encodeBytesList, Encoding.cborHeadEncode])
-  have hd : Encodable.decode (T := ByteArray) (keyCellValue pk).data.toList = .ok (pk, []) := by
-    simpa [keyCellValue] using Encoding.byteArray_roundtrip_empty pk h
-  simp only [setCell, hne, if_false, hd, getCellValue_registry,
-    LegalKernel.RBMap.find?_insert_self]
-
-/-- A local-policy declaration reads back. -/
-theorem getCellValue_setCell_localPolicy (es : ExtendedState) (a : ActorId)
-    (p : Authority.LocalPolicy) (h : Encoding.LocalPolicy.fieldsBounded p) :
-    getCellValue (setCell es (.localPolicy a) (policyCellValue p)) (.localPolicy a)
-      = policyCellValue p := by
-  have hne : ¬ (policyCellValue p).size = 0 := by
-    unfold policyCellValue
-    exact byteArray_mk_size_ne_zero _
-      (by simp [Encodable.encode, Encoding.LocalPolicy.encode, Encoding.encodeList,
-                Encoding.cborHeadEncode])
-  have hd : Encodable.decode (T := Authority.LocalPolicy)
-      (policyCellValue p).data.toList = .ok (p, []) := by
-    simpa [policyCellValue] using Encoding.localPolicy_roundtrip_empty p h
-  simp only [setCell, hne, if_false, hd, getCellValue_localPolicy,
-    Authority.LocalPolicies.declare, LegalKernel.RBMap.find?_insert_self]
-
-/-- A local-policy revocation reads back as the absent marker.  This
-    is the one kind where writing the canonical absent value is a real
-    erase rather than a no-op, and `revokeLocalPolicy` needs it. -/
-theorem getCellValue_setCell_localPolicy_absent (es : ExtendedState) (a : ActorId) :
-    getCellValue (setCell es (.localPolicy a) ByteArray.empty) (.localPolicy a)
-      = ByteArray.empty := by
-  have hz : (ByteArray.empty).size = 0 := rfl
-  simp only [setCell, hz, if_true, getCellValue_localPolicy,
-    Authority.LocalPolicies.revoke, Std.TreeMap.getElem?_erase_self]
-
-/-- A consumed-deposit write reads back. -/
-theorem getCellValue_setCell_bridgeConsumed (es : ExtendedState) (d : DepositId)
-    (rec : Bridge.DepositRecord)
-    (h : rec.resource.toNat < 256 ^ 8 ∧ rec.amount < 256 ^ 32) :
-    getCellValue (setCell es (.bridgeConsumed d) (depositCellValue rec)) (.bridgeConsumed d)
-      = depositCellValue rec := by
-  have hne : ¬ (depositCellValue rec).size = 0 := by
-    unfold depositCellValue
-    exact byteArray_mk_size_ne_zero _
-      (by simp [Bridge.DepositRecord.encode, Encodable.encode, Encoding.cborHeadEncode])
-  have hd : Bridge.DepositRecord.decode (depositCellValue rec).data.toList
-      = .ok (rec, []) := by
-    simpa [depositCellValue] using Encoding.depositRecord_roundtrip rec [] h
-  simp only [setCell, hne, if_false, hd, getCellValue_bridgeConsumed,
-    Bridge.BridgeState.markConsumed, LegalKernel.RBMap.find?_insert_self]
-
-/-- A pending-withdrawal write reads back. -/
-theorem getCellValue_setCell_bridgePending (es : ExtendedState) (w : WithdrawalId)
-    (pw : Bridge.PendingWithdrawal)
-    (h_res : pw.resource.toNat < 256 ^ 8) (h_amt : pw.amount < 256 ^ 32)
-    (h_idx : pw.l2LogIndex < 256 ^ 8) (h_wid : pw.wdId < 256 ^ 8) :
-    getCellValue (setCell es (.bridgePending w) (withdrawalCellValue pw)) (.bridgePending w)
-      = withdrawalCellValue pw := by
-  have hne : ¬ (withdrawalCellValue pw).size = 0 := by
-    unfold withdrawalCellValue
-    exact byteArray_mk_size_ne_zero _
-      (by simp [Bridge.PendingWithdrawal.encode, Encodable.encode, Encoding.cborHeadEncode])
-  have hd : Bridge.PendingWithdrawal.decode (withdrawalCellValue pw).data.toList
-      = .ok (pw, []) := by
-    simpa [withdrawalCellValue] using
-      Encoding.pendingWithdrawal_roundtrip pw [] h_res h_amt h_idx h_wid
-  simp only [setCell, hne, if_false, hd, getCellValue_bridgePending,
-    LegalKernel.RBMap.find?_insert_self]
-
-/-- A next-withdrawal-id write reads back. -/
-theorem getCellValue_setCell_bridgeNextWdId (es : ExtendedState) (n : Nat)
-    (h : n < 256 ^ 8) :
-    getCellValue (setCell es .bridgeNextWdId (natCellValue n)) .bridgeNextWdId
-      = natCellValue n := by
-  have hd : Encodable.decode (T := Nat) (natCellValue n).data.toList = .ok (n, []) := by
-    simpa [natCellValue] using Encoding.nat_roundtrip_empty n h
-  simp only [setCell, hd, getCellValue_bridgeNextWdId]
-
-/-- A budget write reads back. -/
-theorem getCellValue_setCell_budget (es : ExtendedState) (a : ActorId) (n : Nat)
-    (h : n < 256 ^ 8) :
-    getCellValue (setCell es (.budget a) (natCellValue n)) (.budget a) = natCellValue n := by
-  have hd : Encodable.decode (T := Nat) (natCellValue n).data.toList = .ok (n, []) := by
-    simpa [natCellValue] using Encoding.nat_roundtrip_empty n h
-  simp only [setCell, hd, getCellValue_budget, BudgetState.balance,
-    LegalKernel.RBMap.find?_insert_self, Option.getD_some]
-
-/-! ## Read-back at the genesis cells
-
-No `Action` writes the bridge scalars or the action cost — they are
-deployment parameters.  The step VM still has to be able to write
-them, and for one reason: `stepCellWrites` sets each cell it names to
-the value the advance gives it, and the generic round-trip law below
-(`getCellValue_setCell_getCellValue`) quantifies over EVERY cell kind.
-A law with holes at six kinds would push a case split into every
-caller for the sake of six arms that are true. -/
-
-/-- The BOLD TVL cap reads back. -/
-theorem getCellValue_setCell_bridgeBoldTvlCap (es : ExtendedState) (n : Nat)
-    (h : n < 256 ^ 32) :
-    getCellValue (setCell es .bridgeBoldTvlCap (amountCellValue n))
-        .bridgeBoldTvlCap = amountCellValue n := by
-  simp only [setCell, amountCellValue, Encoding.amount_roundtrip_empty n h, getCellValue]
-
-/-- The BOLD total-locked-value reads back. -/
-theorem getCellValue_setCell_bridgeBoldTotalLockedValue (es : ExtendedState) (n : Nat)
-    (h : n < 256 ^ 32) :
-    getCellValue (setCell es .bridgeBoldTotalLockedValue (amountCellValue n))
-        .bridgeBoldTotalLockedValue = amountCellValue n := by
-  simp only [setCell, amountCellValue, Encoding.amount_roundtrip_empty n h, getCellValue]
-
-/-- The BOLD circuit-breaker flag reads back.
-
-    Stated over the 0/1 encoding rather than over an arbitrary `Nat`,
-    because the write is lossy: `setCell` stores `n != 0`, so every
-    non-zero value reads back as `1`.  The reader only ever emits 0 or
-    1, which is why the round-trip law below still holds at this
-    kind. -/
-theorem getCellValue_setCell_bridgeBoldCircuitClosed (es : ExtendedState) (b : Bool) :
-    getCellValue (setCell es .bridgeBoldCircuitClosed (natCellValue (if b then 1 else 0)))
-        .bridgeBoldCircuitClosed = natCellValue (if b then 1 else 0) := by
-  -- Both branches close by computation: the written value is a
-  -- literal, so the decoder runs to a `Nat` literal and the flag's
-  -- `!= 0` test decides.  No round-trip lemma is needed, which is
-  -- itself the reason the lossy write is safe HERE and nowhere else.
-  cases b <;> rfl
-
-/-- The AMM kill switch reads back.  Lossy in the same way as the
-    circuit breaker, and stated the same way. -/
-theorem getCellValue_setCell_bridgeAmmDisabled (es : ExtendedState) (b : Bool) :
-    getCellValue (setCell es .bridgeAmmDisabled (natCellValue (if b then 1 else 0)))
-        .bridgeAmmDisabled = natCellValue (if b then 1 else 0) := by
-  -- Both branches close by computation: the written value is a
-  -- literal, so the decoder runs to a `Nat` literal and the flag's
-  -- `!= 0` test decides.  No round-trip lemma is needed, which is
-  -- itself the reason the lossy write is safe HERE and nowhere else.
-  cases b <;> rfl
-
-/-- The action cost reads back. -/
-theorem getCellValue_setCell_actionCost (es : ExtendedState) (n : Nat) (h : n < 256 ^ 8) :
-    getCellValue (setCell es .actionCost (natCellValue n)) .actionCost = natCellValue n := by
-  have hd : Encodable.decode (T := Nat) (natCellValue n).data.toList = .ok (n, []) := by
-    simpa [natCellValue] using Encoding.nat_roundtrip_empty n h
-  simp only [setCell, hd, getCellValue_actionCost]
+/-- **Writing one cell leaves every other cell's value alone.** -/
+@[headline "B-3" "Writing one cell leaves the rest"]
+theorem getCellValue_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : ByteArray)
+    (h : t ≠ t₀) :
+    getCellValue (setCell es t₀ v) t = getCellValue es t := by
+  rw [getCellValue_eq_value, getCellValue_eq_value, cellDatum_setCell_ne es t t₀ v h]
 
 end FaultProof
 end LegalKernel

@@ -57,6 +57,17 @@ def fullTable : PolicyTable where
              , otherKinds := true }
   faultProofOnly := true
 
+/-- A one-row table with `scope` resources and `caps` amount caps, to
+    reach a chosen encoded size: 117 bytes, 9 per resource and 42 per
+    cap. -/
+def sizedTable (scope caps : Nat) : PolicyTable :=
+  { rows := [{ signer := 1,
+               rule := { grants := [{ kind := 0
+                                    , resources := some ((List.range scope).map Nat.toUInt64)
+                                    , amountCaps := (List.range caps).map (·.toUInt64, 1) }]
+                       , otherKinds := false } }]
+    default := .allowAll }
+
 /-- The canonical corpus tables, with names. -/
 def corpusTables : List (String × PolicyTable) :=
   [ ("unrestricted", unrestrictedTable)
@@ -64,6 +75,7 @@ def corpusTables : List (String × PolicyTable) :=
   , ("gasPoolWideCaps", gasPoolTable (2 ^ 255) (2 ^ 256 - 1))
   , ("ammReserve", ammReserveTable)
   , ("full", fullTable)
+  , ("largest", sizedTable 205 2)
   , ("emptyDeny", { rows := [], default := .deny })
   , ("deploymentAmm", deploymentTable none (some {}))
   , ("deploymentGasPoolAmm",
@@ -91,19 +103,11 @@ def rejects : List (String × ByteArray) :=
       rawTable [{ signer := 1, rule := .deny }, { signer := 1, rule := .allowAll }])
   , ("grants not ascending", rawGrants [{ kind := 1 }, { kind := 0 }])
   , ("duplicate kind", rawGrants [{ kind := 0 }, { kind := 0, selfBound := true }])
-  , ("too many grants",
-      rawGrants ((List.range (MAX_POLICY_KINDS + 1)).map fun k => { kind := k }))
   , ("default grants not ascending",
       rawTable [] { grants := [{ kind := 3 }, { kind := 2 }], otherKinds := true })
-  , ("scope too long",
-      rawGrants [{ kind := 0,
-                   resources := some ((List.range (MAX_POLICY_SCOPE + 1)).map Nat.toUInt64) }])
   , ("resources not ascending", rawGrants [{ kind := 0, resources := some [1, 0] }])
   , ("counterparties not ascending",
       rawGrants [{ kind := 0, counterparties := some [5, 5] }])
-  , ("too many caps",
-      rawGrants [{ kind := 0,
-                   amountCaps := (List.range (MAX_POLICY_CAPS + 1)).map fun r => (r.toUInt64, 1) }])
   , ("caps not ascending", rawGrants [{ kind := 0, amountCaps := [(1, 1), (0, 1)] }])
   , ("bool out of range",
       ⟨(Encodable.encode (T := List PolicyRow) [] ++ cborHeadEncode cbeTagArray 0 ++
@@ -127,6 +131,7 @@ def rejects : List (String × ByteArray) :=
         Encodable.encode (T := Bool) false ++
         cborHeadEncode cbeTagArray 0 ++ Encodable.encode (T := Bool) true ++
         Encodable.encode (T := Bool) false).toArray⟩)
+  , ("over the size limit", PolicyTable.encodeAsBytes (sizedTable 210 1))
   , ("trailing byte",
       ⟨(PolicyTable.encode unrestrictedTable ++ [0]).toArray⟩)
   , ("truncated",
@@ -200,6 +205,13 @@ def tests : List TestCase :=
           match decodeAll (PolicyTable.encodeAsBytes t) with
           | .ok t' => assert (PolicyTable.encode t' == PolicyTable.encode t) s!"{n} round-trip"
           | .error e => throw <| IO.userError s!"{n} failed to decode: {repr e}"
+    }
+  , { name := "policy-table: the size cases sit on either side of the limit"
+    , body := do
+        assertEq (expected := 2046) (actual := (PolicyTable.encode (sizedTable 205 2)).length)
+          "largest"
+        assertEq (expected := 2049) (actual := (PolicyTable.encode (sizedTable 210 1)).length)
+          "over the limit"
     }
   , { name := "policy-table: every reject is refused"
     , body := do

@@ -292,7 +292,9 @@ theorem incrementalRoot_eq_commitExtendedState_witness :
     witness_type% incrementalRoot_eq_commitExtendedState :=
   ⟨checksumHash, checksumHash_size, oneHolder, oneTransfer, 0,
    verifierWriteCells_eq_writeCellsAt oneHolder oneTransfer.action oneTransfer.signer rfl ▸
-     oneTransfer_keyInjective, trivial⟩
+     oneTransfer_keyInjective.mono fun _ h => (List.mem_append.mp h).elim
+       (fun h => List.mem_append_left _ (List.mem_append_left _ h)) (List.mem_append_right _),
+   trivial⟩
 
 /-- The pre-state's root, from the honest proof. -/
 @[witness_for multiFold_eq_commit_pre]
@@ -340,7 +342,7 @@ theorem honestTerminate_collisionFree {es : ExtendedState} {st : SignedAction} {
       (proveStateCells checksumHash es [.registry st.signer])) (cutHash checksumHash) := by
   have h_reads := bundleReads_stepMultiBundle (H := checksumHash) es st
   have h_live {u : CellTag} (h : getCellValue es u ≠ canonicalAbsentValue u) :=
-    List.mem_append_right (verifierWriteCells st.action st.signer es.bridge.nextWdId)
+    List.mem_append_right (verifierCells st.action st.signer es.bridge.nextWdId)
       (mem_stateCellTags_of_live es u h)
   have h_de := stateCellEntries_bitsDistinct_of_live checksumHash_size es fun t u ht hu =>
     h_inj t (h_live ht) u (h_live hu)

@@ -437,6 +437,13 @@ def cborAmountHeadDecode (s : Stream) :
     else
       natFromBytesLE rest 32
 
+/-- Every CBE head is exactly 9 bytes: a 1-byte tag plus an 8-byte
+    little-endian length. -/
+theorem cborHeadEncode_length (major : UInt8) (n : Nat) :
+    (cborHeadEncode major n).length = 9 := by
+  unfold cborHeadEncode
+  simp [natToBytesLE_length]
+
 /-- The amount head is 33 bytes wide. -/
 theorem cborAmountHeadEncode_length (n : Nat) :
     (cborAmountHeadEncode n).length = 33 := by

@@ -27,12 +27,11 @@
 //!          ++ array(uint resource ++ amount cap)
 //! ```
 //!
-//! Canonical form: every list within its cap and strictly ascending by
-//! its key (rows by signer, grants by kind, resource and counterparty
-//! lists by value, caps by resource).  The decoder checks the list caps
-//! as soon as it reads a count, so a hostile count costs nothing; the
-//! set of accepted inputs is still exactly Lean's (structure first,
-//! then `isCanonical`).
+//! Canonical form: at most [`MAX_POLICY_TABLE_BYTES`], with every list
+//! strictly ascending by its key (rows by signer, grants by kind,
+//! resource and counterparty lists by value, caps by resource).  A
+//! count above the bytes that remain is refused before anything is
+//! reserved for it, so a hostile count costs nothing.
 
 use knomosis_amount::Amount;
 use sha3::{Digest, Keccak256};
@@ -42,14 +41,8 @@ use crate::encoding::{AMOUNT_HEAD_LEN, CBE_TAG_AMOUNT, CBE_TAG_UINT, HEAD_LEN};
 /// CBE array head tag (Lean `cbeTagArray`).
 const CBE_TAG_ARRAY: u8 = 0x04;
 
-/// Most rows a canonical table holds (Lean `MAX_POLICY_ROWS`).
-pub const MAX_POLICY_ROWS: usize = 256;
-/// Most grants one rule holds (Lean `MAX_POLICY_KINDS`).
-pub const MAX_POLICY_KINDS: usize = 32;
-/// Most entries in a resource scope or counterparty list (Lean `MAX_POLICY_SCOPE`).
-pub const MAX_POLICY_SCOPE: usize = 64;
-/// Most amount caps one grant carries (Lean `MAX_POLICY_CAPS`).
-pub const MAX_POLICY_CAPS: usize = 16;
+/// Most bytes a canonical table encodes to (Lean `MAX_POLICY_TABLE_BYTES`).
+pub const MAX_POLICY_TABLE_BYTES: usize = 2048;
 
 /// Domain prefix of the hash pre-image (Lean `policyTableDomain`).
 pub const POLICY_TABLE_DOMAIN: &[u8] = b"knomosis/policy-table/v1";
@@ -118,16 +111,9 @@ pub enum PolicyTableError {
     /// An option array had a length other than 0 or 1.
     #[error("option length {0} is neither 0 nor 1")]
     BadOption(u64),
-    /// A list exceeded its cap.
-    #[error("{what} has {len} entries, more than {max}")]
-    TooLong {
-        /// Which list.
-        what: &'static str,
-        /// Its claimed length.
-        len: u64,
-        /// The cap.
-        max: usize,
-    },
+    /// The input is longer than [`MAX_POLICY_TABLE_BYTES`].
+    #[error("{0} bytes, more than {MAX_POLICY_TABLE_BYTES}")]
+    TooLong(usize),
     /// A list is not strictly ascending by its key.
     #[error("{0} are not strictly ascending")]
     NotAscending(&'static str),
@@ -193,37 +179,35 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn count(&mut self, what: &'static str, max: usize) -> Result<usize, PolicyTableError> {
+    /// An array head.  Every element takes at least one byte, so a count
+    /// above the bytes that remain cannot be honest.
+    fn count(&mut self) -> Result<usize, PolicyTableError> {
         let len = self.head(CBE_TAG_ARRAY)?;
         match usize::try_from(len) {
-            Ok(n) if n <= max => Ok(n),
-            _ => Err(PolicyTableError::TooLong { what, len, max }),
+            Ok(n) if n <= self.buf.len() - self.pos => Ok(n),
+            _ => Err(PolicyTableError::UnexpectedEof),
         }
     }
 
-    fn uints(&mut self, what: &'static str, max: usize) -> Result<Vec<u64>, PolicyTableError> {
-        let n = self.count(what, max)?;
+    fn uints(&mut self) -> Result<Vec<u64>, PolicyTableError> {
+        let n = self.count()?;
         (0..n).map(|_| self.uint()).collect()
     }
 
-    fn option_uints(
-        &mut self,
-        what: &'static str,
-        max: usize,
-    ) -> Result<Option<Vec<u64>>, PolicyTableError> {
+    fn option_uints(&mut self) -> Result<Option<Vec<u64>>, PolicyTableError> {
         match self.head(CBE_TAG_ARRAY)? {
             0 => Ok(None),
-            1 => Ok(Some(self.uints(what, max)?)),
+            1 => Ok(Some(self.uints()?)),
             v => Err(PolicyTableError::BadOption(v)),
         }
     }
 
     fn grant(&mut self) -> Result<KindGrant, PolicyTableError> {
         let kind = self.uint()?;
-        let resources = self.option_uints("resources", MAX_POLICY_SCOPE)?;
+        let resources = self.option_uints()?;
         let self_bound = self.boolean()?;
-        let counterparties = self.option_uints("counterparties", MAX_POLICY_SCOPE)?;
-        let n = self.count("amountCaps", MAX_POLICY_CAPS)?;
+        let counterparties = self.option_uints()?;
+        let n = self.count()?;
         let mut amount_caps = Vec::with_capacity(n);
         for _ in 0..n {
             let r = self.uint()?;
@@ -240,7 +224,7 @@ impl<'a> Reader<'a> {
     }
 
     fn rule(&mut self) -> Result<PolicyRule, PolicyTableError> {
-        let n = self.count("grants", MAX_POLICY_KINDS)?;
+        let n = self.count()?;
         let mut grants = Vec::with_capacity(n);
         for _ in 0..n {
             grants.push(self.grant()?);
@@ -260,8 +244,11 @@ impl<'a> Reader<'a> {
 /// Any [`PolicyTableError`]: the input is not the encoding of a
 /// canonical table (Lean's `decodeAll` refuses it too).
 pub fn decode(bytes: &[u8]) -> Result<PolicyTable, PolicyTableError> {
+    if bytes.len() > MAX_POLICY_TABLE_BYTES {
+        return Err(PolicyTableError::TooLong(bytes.len()));
+    }
     let mut r = Reader { buf: bytes, pos: 0 };
-    let n = r.count("rows", MAX_POLICY_ROWS)?;
+    let n = r.count()?;
     let mut rows: Vec<PolicyRow> = Vec::with_capacity(n);
     for _ in 0..n {
         let signer = r.uint()?;
@@ -332,14 +319,6 @@ impl KindGrant {
         Ok(())
     }
 
-    fn within_caps(&self) -> bool {
-        let scope_ok =
-            |o: &Option<Vec<u64>>| o.as_ref().is_none_or(|xs| xs.len() <= MAX_POLICY_SCOPE);
-        scope_ok(&self.resources)
-            && scope_ok(&self.counterparties)
-            && self.amount_caps.len() <= MAX_POLICY_CAPS
-    }
-
     fn write(&self, out: &mut Vec<u8>) {
         write_head(out, CBE_TAG_UINT, self.kind);
         write_option_uints(out, self.resources.as_ref());
@@ -360,10 +339,6 @@ impl PolicyRule {
             return Err(PolicyTableError::NotAscending("grants"));
         }
         self.grants.iter().try_for_each(KindGrant::check_ascending)
-    }
-
-    fn within_caps(&self) -> bool {
-        self.grants.len() <= MAX_POLICY_KINDS && self.grants.iter().all(KindGrant::within_caps)
     }
 
     fn write(&self, out: &mut Vec<u8>) {
@@ -395,10 +370,7 @@ impl PolicyTable {
     /// Whether the table is canonical (Lean `PolicyTable.isCanonical`).
     #[must_use]
     pub fn is_canonical(&self) -> bool {
-        self.rows.len() <= MAX_POLICY_ROWS
-            && self.rows.iter().all(|row| row.rule.within_caps())
-            && self.default.within_caps()
-            && self.check_ascending().is_ok()
+        self.encode().len() <= MAX_POLICY_TABLE_BYTES && self.check_ascending().is_ok()
     }
 
     /// The table's bytes (Lean `PolicyTable.encode`).
@@ -517,10 +489,16 @@ mod tests {
     fn a_hostile_row_count_is_refused_before_reading_rows() {
         let mut bytes = vec![CBE_TAG_ARRAY];
         bytes.extend_from_slice(&u64::MAX.to_le_bytes());
-        assert!(matches!(
-            decode(&bytes),
-            Err(PolicyTableError::TooLong { what: "rows", .. })
-        ));
+        assert_eq!(decode(&bytes), Err(PolicyTableError::UnexpectedEof));
+    }
+
+    #[test]
+    fn an_oversized_table_is_refused() {
+        let mut t = sample();
+        t.rows[0].rule.grants[0].resources = Some((0..220).collect());
+        let bytes = t.encode();
+        assert!(!t.is_canonical());
+        assert_eq!(decode(&bytes), Err(PolicyTableError::TooLong(bytes.len())));
     }
 
     #[test]

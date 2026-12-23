@@ -281,6 +281,7 @@ import LegalKernel.FaultProof.StepVariants
 import LegalKernel.FaultProof.StepWriteSets
 import LegalKernel.FaultProof.Terminate
 import LegalKernel.FaultProof.VerifierWrites
+import LegalKernel.FaultProof.VerifierAdmission
 import LegalKernel.FaultProof.PolicyTableAdjudicable
 import LegalKernel.FaultProof.Step
 import LegalKernel.FaultProof.Game

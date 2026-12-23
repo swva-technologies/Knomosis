@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "1723e1c26b3cc24ea2c31232baa9a69d79b043dd55a6d7d34081999e395c5b6e"
+    "source_digest": "4a6654825acfa7bc4a4554e8f303b339ca6715f0d0fa7e47e293a172beee5b83"
   },
   "summary": {
     "module_count": 193,
-    "declaration_count": 5608
+    "declaration_count": 5604
   },
   "modules": [
     {
@@ -17334,61 +17334,61 @@
         {
           "kind": "impl",
           "name": "TerminateBundle",
-          "line": 339,
+          "line": 340,
           "called": []
         },
         {
           "kind": "fn",
           "name": "has_batch_binding",
-          "line": 345,
+          "line": 346,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_TERMINATE_BUNDLE_JSON_BYTES",
-          "line": 358,
+          "line": 359,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_TERMINATE_BUNDLE_ACTION_FIELDS_BYTES",
-          "line": 366,
+          "line": 367,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_TERMINATE_BUNDLE_OPENED_CELLS",
-          "line": 376,
+          "line": 377,
           "called": []
         },
         {
           "kind": "struct",
           "name": "TreeProof",
-          "line": 389,
+          "line": 390,
           "called": []
         },
         {
           "kind": "impl",
           "name": "TreeProof",
-          "line": 416,
+          "line": 417,
           "called": []
         },
         {
           "kind": "const",
           "name": "SIBLING_BYTES",
-          "line": 418,
+          "line": 419,
           "called": []
         },
         {
           "kind": "const",
           "name": "WITNESS_BYTES",
-          "line": 420,
+          "line": 421,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_GAP_MASK_BYTES",
-          "line": 423,
+          "line": 424,
           "called": [
             "MAX_TERMINATE_BUNDLE_OPENED_CELLS"
           ]
@@ -17396,13 +17396,13 @@
         {
           "kind": "const",
           "name": "MAX_SIBLINGS_BYTES",
-          "line": 425,
+          "line": 426,
           "called": []
         },
         {
           "kind": "const",
           "name": "MAX_WITNESSES_BYTES",
-          "line": 427,
+          "line": 428,
           "called": [
             "MAX_TERMINATE_BUNDLE_OPENED_CELLS"
           ]
@@ -17410,7 +17410,7 @@
         {
           "kind": "fn",
           "name": "check_shape",
-          "line": 433,
+          "line": 434,
           "called": [
             "Err",
             "iter",
@@ -17420,13 +17420,13 @@
         {
           "kind": "const",
           "name": "TERMINATE_BUNDLE_ACTION_SIG_BYTES",
-          "line": 457,
+          "line": 458,
           "called": []
         },
         {
           "kind": "enum",
           "name": "TerminateBundleError",
-          "line": 461,
+          "line": 462,
           "called": [
             "LogIndex",
             "error",
@@ -17436,13 +17436,13 @@
         {
           "kind": "fn",
           "name": "serialize_bytes_hex_lower",
-          "line": 496,
+          "line": 497,
           "called": []
         },
         {
           "kind": "fn",
           "name": "deserialize_capped",
-          "line": 506,
+          "line": 507,
           "called": [
             "_"
           ]
@@ -17450,7 +17450,7 @@
         {
           "kind": "enum",
           "name": "HexOrArray",
-          "line": 514,
+          "line": 515,
           "called": [
             "Err",
             "len"
@@ -17459,7 +17459,7 @@
         {
           "kind": "fn",
           "name": "deserialize_bytes_hex_or_array",
-          "line": 534,
+          "line": 535,
           "called": [
             "MAX_TERMINATE_BUNDLE_ACTION_FIELDS_BYTES",
             "deserialize_capped"
@@ -17468,7 +17468,7 @@
         {
           "kind": "fn",
           "name": "deserialize_gap_mask",
-          "line": 541,
+          "line": 542,
           "called": [
             "deserialize_capped"
           ]
@@ -17476,7 +17476,7 @@
         {
           "kind": "fn",
           "name": "deserialize_siblings",
-          "line": 546,
+          "line": 547,
           "called": [
             "deserialize_capped"
           ]
@@ -17484,7 +17484,7 @@
         {
           "kind": "fn",
           "name": "deserialize_witnesses",
-          "line": 551,
+          "line": 552,
           "called": [
             "deserialize_capped"
           ]
@@ -17492,13 +17492,13 @@
         {
           "kind": "fn",
           "name": "serialize_bytes32_hex_lower",
-          "line": 557,
+          "line": 558,
           "called": []
         },
         {
           "kind": "fn",
           "name": "deserialize_bytes32_hex_or_array",
-          "line": 566,
+          "line": 567,
           "called": [
             "_"
           ]
@@ -17506,7 +17506,7 @@
         {
           "kind": "enum",
           "name": "HexOrArray",
-          "line": 573,
+          "line": 574,
           "called": [
             "Err",
             "_",
@@ -17517,19 +17517,19 @@
         {
           "kind": "fn",
           "name": "serialize_opt_bytes_hex_lower",
-          "line": 606,
+          "line": 607,
           "called": []
         },
         {
           "kind": "fn",
           "name": "serialize_opt_bytes32_hex_lower",
-          "line": 619,
+          "line": 620,
           "called": []
         },
         {
           "kind": "fn",
           "name": "deserialize_opt_bytes32_hex_or_array",
-          "line": 632,
+          "line": 633,
           "called": [
             "deserialize_bytes32_hex_or_array"
           ]
@@ -17537,7 +17537,7 @@
         {
           "kind": "fn",
           "name": "deserialize_opt_bytes_hex_or_array",
-          "line": 639,
+          "line": 640,
           "called": [
             "deserialize_bytes_hex_or_array"
           ]
@@ -17545,7 +17545,7 @@
         {
           "kind": "fn",
           "name": "parse_terminate_bundle_json",
-          "line": 662,
+          "line": 663,
           "called": [
             "Err",
             "LogIndex",
@@ -17563,7 +17563,7 @@
         {
           "kind": "fn",
           "name": "validate_batch_binding",
-          "line": 716,
+          "line": 717,
           "called": [
             "Err",
             "LogIndex",
@@ -17578,13 +17578,13 @@
         {
           "kind": "trait",
           "name": "TerminateBundleOracle",
-          "line": 780,
+          "line": 781,
           "called": []
         },
         {
           "kind": "fn",
           "name": "terminate_bundle_at",
-          "line": 796,
+          "line": 797,
           "called": [
             "LogIndex",
             "TerminateBundle",
@@ -17594,7 +17594,7 @@
         {
           "kind": "impl",
           "name": "TerminateBundleOracle for Box<T>",
-          "line": 808,
+          "line": 809,
           "called": [
             "TerminateBundleOracle"
           ]
@@ -17602,7 +17602,7 @@
         {
           "kind": "fn",
           "name": "terminate_bundle_at",
-          "line": 809,
+          "line": 810,
           "called": [
             "LogIndex",
             "TerminateBundle",
@@ -17612,7 +17612,7 @@
         {
           "kind": "struct",
           "name": "MemoryTerminateBundleOracle",
-          "line": 823,
+          "line": 824,
           "called": [
             "LogIndex",
             "TerminateBundle"
@@ -17621,19 +17621,19 @@
         {
           "kind": "impl",
           "name": "MemoryTerminateBundleOracle",
-          "line": 827,
+          "line": 828,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 830,
+          "line": 831,
           "called": []
         },
         {
           "kind": "fn",
           "name": "insert",
-          "line": 836,
+          "line": 837,
           "called": [
             "LogIndex",
             "TerminateBundle"
@@ -17642,19 +17642,19 @@
         {
           "kind": "fn",
           "name": "len",
-          "line": 842,
+          "line": 843,
           "called": []
         },
         {
           "kind": "fn",
           "name": "is_empty",
-          "line": 848,
+          "line": 849,
           "called": []
         },
         {
           "kind": "impl",
           "name": "TerminateBundleOracle for MemoryTerminateBundleOracle",
-          "line": 853,
+          "line": 854,
           "called": [
             "MemoryTerminateBundleOracle",
             "TerminateBundleOracle"
@@ -17663,7 +17663,7 @@
         {
           "kind": "fn",
           "name": "terminate_bundle_at",
-          "line": 857,
+          "line": 858,
           "called": [
             "LogIndex",
             "TerminateBundle",
@@ -17674,7 +17674,7 @@
         {
           "kind": "impl",
           "name": "TerminateBundleOracle for KernelOracle",
-          "line": 869,
+          "line": 870,
           "called": [
             "KernelOracle",
             "TerminateBundleOracle"
@@ -17683,7 +17683,7 @@
         {
           "kind": "fn",
           "name": "terminate_bundle_at",
-          "line": 870,
+          "line": 871,
           "called": [
             "LogIndex",
             "TerminateBundle",
@@ -17696,7 +17696,7 @@
         {
           "kind": "impl",
           "name": "TerminateBundleOracle for std::sync::Arc<T>",
-          "line": 884,
+          "line": 885,
           "called": [
             "TerminateBundleOracle"
           ]
@@ -17704,7 +17704,7 @@
         {
           "kind": "fn",
           "name": "terminate_bundle_at",
-          "line": 885,
+          "line": 886,
           "called": [
             "LogIndex",
             "TerminateBundle",
@@ -17714,7 +17714,7 @@
         {
           "kind": "enum",
           "name": "HonestMoveError",
-          "line": 896,
+          "line": 897,
           "called": [
             "LogIndex",
             "error"
@@ -17723,7 +17723,7 @@
         {
           "kind": "enum",
           "name": "HonestMove",
-          "line": 911,
+          "line": 912,
           "called": [
             "Claim",
             "StateCommit"
@@ -17732,13 +17732,13 @@
         {
           "kind": "impl",
           "name": "HonestMove",
-          "line": 935,
+          "line": 936,
           "called": []
         },
         {
           "kind": "fn",
           "name": "to_transition",
-          "line": 940,
+          "line": 941,
           "called": [
             "GameTransition",
             "commit"
@@ -17747,7 +17747,7 @@
         {
           "kind": "fn",
           "name": "compute_next_move",
-          "line": 972,
+          "line": 973,
           "called": [
             "Claim",
             "GameState",
@@ -17766,7 +17766,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 1040,
+          "line": 1041,
           "called": [
             "Claim",
             "DisputedRange",
@@ -17784,7 +17784,7 @@
         {
           "kind": "fn",
           "name": "commit",
-          "line": 1044,
+          "line": 1045,
           "called": [
             "StateCommit",
             "seed"
@@ -17793,7 +17793,7 @@
         {
           "kind": "fn",
           "name": "fresh_game",
-          "line": 1050,
+          "line": 1051,
           "called": [
             "Claim",
             "DisputedRange",
@@ -17807,7 +17807,7 @@
         {
           "kind": "fn",
           "name": "no_move_when_not_in_progress",
-          "line": 1077,
+          "line": 1078,
           "called": [
             "compute_next_move",
             "fresh_game"
@@ -17816,7 +17816,7 @@
         {
           "kind": "fn",
           "name": "no_move_when_not_my_turn",
-          "line": 1087,
+          "line": 1088,
           "called": [
             "compute_next_move",
             "fresh_game"
@@ -17825,7 +17825,7 @@
         {
           "kind": "fn",
           "name": "submit_truthful_midpoint",
-          "line": 1096,
+          "line": 1097,
           "called": [
             "commit",
             "compute_next_move",
@@ -17836,7 +17836,7 @@
         {
           "kind": "fn",
           "name": "submit_truth_missing_errors",
-          "line": 1112,
+          "line": 1113,
           "called": [
             "compute_next_move",
             "fresh_game"
@@ -17845,7 +17845,7 @@
         {
           "kind": "fn",
           "name": "respond_agree_when_midpoint_truthful",
-          "line": 1124,
+          "line": 1125,
           "called": [
             "Claim",
             "commit",
@@ -17857,7 +17857,7 @@
         {
           "kind": "fn",
           "name": "respond_disagree_when_midpoint_wrong",
-          "line": 1138,
+          "line": 1139,
           "called": [
             "Claim",
             "commit",
@@ -17869,7 +17869,7 @@
         {
           "kind": "fn",
           "name": "respond_truth_missing_errors",
-          "line": 1152,
+          "line": 1153,
           "called": [
             "Claim",
             "commit",
@@ -17880,7 +17880,7 @@
         {
           "kind": "fn",
           "name": "terminate_on_single_step",
-          "line": 1169,
+          "line": 1170,
           "called": [
             "commit",
             "compute_next_move",
@@ -17891,7 +17891,7 @@
         {
           "kind": "fn",
           "name": "terminate_truth_missing_errors",
-          "line": 1186,
+          "line": 1187,
           "called": [
             "compute_next_move",
             "fresh_game"
@@ -17900,7 +17900,7 @@
         {
           "kind": "fn",
           "name": "honest_move_to_transition_projection",
-          "line": 1195,
+          "line": 1196,
           "called": [
             "Claim",
             "_",
@@ -17911,7 +17911,7 @@
         {
           "kind": "fn",
           "name": "memory_oracle_round_trip",
-          "line": 1225,
+          "line": 1226,
           "called": [
             "commit",
             "commit_at",
@@ -17923,7 +17923,7 @@
         {
           "kind": "fn",
           "name": "end_to_end_honest_challenger_narrows_against_invalid_root",
-          "line": 1245,
+          "line": 1246,
           "called": [
             "Claim",
             "DisputedRange",
@@ -17943,7 +17943,7 @@
         {
           "kind": "fn",
           "name": "truth_oracle_is_object_safe",
-          "line": 1316,
+          "line": 1317,
           "called": [
             "TruthOracle",
             "commit",
@@ -17954,7 +17954,7 @@
         {
           "kind": "mod",
           "name": "terminate_bundle_tests",
-          "line": 1328,
+          "line": 1329,
           "called": [
             "MAX_TERMINATE_BUNDLE_JSON_BYTES",
             "MemoryTerminateBundleOracle",
@@ -17968,7 +17968,7 @@
         {
           "kind": "fn",
           "name": "sample_bundle",
-          "line": 1335,
+          "line": 1336,
           "called": [
             "OpenedCell",
             "TerminateBundle",
@@ -17978,7 +17978,7 @@
         {
           "kind": "fn",
           "name": "batch_bound_bundle",
-          "line": 1357,
+          "line": 1358,
           "called": [
             "TerminateBundle",
             "TreeProof",
@@ -17988,7 +17988,7 @@
         {
           "kind": "fn",
           "name": "memory_bundle_oracle_missed_default",
-          "line": 1378,
+          "line": 1379,
           "called": [
             "Err",
             "terminate_bundle_at"
@@ -17997,7 +17997,7 @@
         {
           "kind": "fn",
           "name": "memory_bundle_oracle_roundtrip",
-          "line": 1390,
+          "line": 1391,
           "called": [
             "clone",
             "insert",
@@ -18010,7 +18010,7 @@
         {
           "kind": "fn",
           "name": "memory_bundle_oracle_overwrite",
-          "line": 1403,
+          "line": 1404,
           "called": [
             "clone",
             "insert",
@@ -18022,7 +18022,7 @@
         {
           "kind": "fn",
           "name": "box_dyn_terminate_oracle_dispatches",
-          "line": 1418,
+          "line": 1419,
           "called": [
             "TerminateBundleOracle",
             "clone",
@@ -18034,7 +18034,7 @@
         {
           "kind": "fn",
           "name": "parse_minimal_bundle_round_trip",
-          "line": 1429,
+          "line": 1430,
           "called": [
             "json",
             "parse_terminate_bundle_json",
@@ -18044,7 +18044,7 @@
         {
           "kind": "fn",
           "name": "parse_batch_bound_bundle_round_trip",
-          "line": 1439,
+          "line": 1440,
           "called": [
             "batch_bound_bundle",
             "has_batch_binding",
@@ -18055,7 +18055,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_partial_batch_binding",
-          "line": 1451,
+          "line": 1452,
           "called": [
             "batch_bound_bundle",
             "json",
@@ -18065,7 +18065,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_wrong_signature_width",
-          "line": 1465,
+          "line": 1466,
           "called": [
             "batch_bound_bundle",
             "json",
@@ -18075,7 +18075,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_a_misshapen_proof",
-          "line": 1480,
+          "line": 1481,
           "called": [
             "Err",
             "TreeProof",
@@ -18089,7 +18089,7 @@
         {
           "kind": "fn",
           "name": "parse_accepts_the_widest_proof",
-          "line": 1524,
+          "line": 1525,
           "called": [
             "Err",
             "TreeProof",
@@ -18102,7 +18102,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_batch_idx_out_of_range_or_mismatched",
-          "line": 1545,
+          "line": 1546,
           "called": [
             "Err",
             "batch_bound_bundle",
@@ -18113,7 +18113,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_oversize_json",
-          "line": 1565,
+          "line": 1566,
           "called": [
             "MAX_TERMINATE_BUNDLE_JSON_BYTES",
             "parse_terminate_bundle_json"
@@ -18122,7 +18122,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_malformed_json",
-          "line": 1573,
+          "line": 1574,
           "called": [
             "parse_terminate_bundle_json"
           ]
@@ -18130,7 +18130,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_missing_fields",
-          "line": 1580,
+          "line": 1581,
           "called": [
             "json",
             "parse_terminate_bundle_json"
@@ -18139,7 +18139,7 @@
         {
           "kind": "fn",
           "name": "parse_hex_action_fields",
-          "line": 1588,
+          "line": 1589,
           "called": [
             "json",
             "parse_terminate_bundle_json"
@@ -18148,7 +18148,7 @@
         {
           "kind": "fn",
           "name": "parse_rejects_oversize_opened_cell_count",
-          "line": 1618,
+          "line": 1619,
           "called": [
             "OpenedCell",
             "TerminateBundle",
@@ -18162,7 +18162,7 @@
         {
           "kind": "fn",
           "name": "serde_round_trip_equality",
-          "line": 1647,
+          "line": 1648,
           "called": [
             "TerminateBundle",
             "json",
@@ -18172,7 +18172,7 @@
         {
           "kind": "fn",
           "name": "lean_emitted_json_compatible_with_rust_construction",
-          "line": 1657,
+          "line": 1658,
           "called": [
             "len",
             "parse_terminate_bundle_json",
@@ -51780,48 +51780,30 @@
     {
       "module": "runtime::knomosis-l1-ingest::src::policy_table",
       "path": "runtime/knomosis-l1-ingest/src/policy_table.rs",
-      "declaration_count": 52,
+      "declaration_count": 48,
       "declarations": [
         {
           "kind": "const",
           "name": "CBE_TAG_ARRAY",
-          "line": 42,
+          "line": 41,
           "called": []
         },
         {
           "kind": "const",
-          "name": "MAX_POLICY_ROWS",
-          "line": 45,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "MAX_POLICY_KINDS",
-          "line": 47,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "MAX_POLICY_SCOPE",
-          "line": 49,
-          "called": []
-        },
-        {
-          "kind": "const",
-          "name": "MAX_POLICY_CAPS",
-          "line": 51,
+          "name": "MAX_POLICY_TABLE_BYTES",
+          "line": 44,
           "called": []
         },
         {
           "kind": "const",
           "name": "POLICY_TABLE_DOMAIN",
-          "line": 54,
+          "line": 47,
           "called": []
         },
         {
           "kind": "struct",
           "name": "KindGrant",
-          "line": 58,
+          "line": 51,
           "called": [
             "Amount"
           ]
@@ -51829,7 +51811,7 @@
         {
           "kind": "struct",
           "name": "PolicyRule",
-          "line": 73,
+          "line": 66,
           "called": [
             "KindGrant"
           ]
@@ -51837,7 +51819,7 @@
         {
           "kind": "struct",
           "name": "PolicyRow",
-          "line": 82,
+          "line": 75,
           "called": [
             "PolicyRule",
             "rule",
@@ -51847,7 +51829,7 @@
         {
           "kind": "struct",
           "name": "PolicyTable",
-          "line": 91,
+          "line": 84,
           "called": [
             "PolicyRow",
             "PolicyRule",
@@ -51857,23 +51839,21 @@
         {
           "kind": "enum",
           "name": "PolicyTableError",
-          "line": 102,
+          "line": 95,
           "called": [
-            "error",
-            "len",
-            "max"
+            "error"
           ]
         },
         {
           "kind": "struct",
           "name": "Reader",
-          "line": 138,
+          "line": 124,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Reader<'a>",
-          "line": 143,
+          "line": 129,
           "called": [
             "Reader"
           ]
@@ -51881,7 +51861,7 @@
         {
           "kind": "fn",
           "name": "take",
-          "line": 144,
+          "line": 130,
           "called": [
             "PolicyTableError",
             "checked_add",
@@ -51892,7 +51872,7 @@
         {
           "kind": "fn",
           "name": "head",
-          "line": 157,
+          "line": 143,
           "called": [
             "Err",
             "HEAD_LEN",
@@ -51904,7 +51884,7 @@
         {
           "kind": "fn",
           "name": "uint",
-          "line": 170,
+          "line": 156,
           "called": [
             "CBE_TAG_UINT",
             "PolicyTableError",
@@ -51914,7 +51894,7 @@
         {
           "kind": "fn",
           "name": "amount",
-          "line": 174,
+          "line": 160,
           "called": [
             "AMOUNT_HEAD_LEN",
             "Amount",
@@ -51927,7 +51907,7 @@
         {
           "kind": "fn",
           "name": "boolean",
-          "line": 187,
+          "line": 173,
           "called": [
             "Err",
             "PolicyTableError",
@@ -51937,50 +51917,45 @@
         {
           "kind": "fn",
           "name": "count",
-          "line": 195,
+          "line": 183,
           "called": [
             "CBE_TAG_ARRAY",
             "Err",
             "PolicyTableError",
             "_",
             "head",
-            "len",
-            "max"
+            "len"
           ]
         },
         {
           "kind": "fn",
           "name": "uints",
-          "line": 203,
+          "line": 191,
           "called": [
             "PolicyTableError",
             "_",
             "count",
-            "max",
             "uint"
           ]
         },
         {
           "kind": "fn",
           "name": "option_uints",
-          "line": 208,
+          "line": 196,
           "called": [
             "CBE_TAG_ARRAY",
             "Err",
             "PolicyTableError",
             "head",
-            "max",
             "uints"
           ]
         },
         {
           "kind": "fn",
           "name": "grant",
-          "line": 220,
+          "line": 204,
           "called": [
             "KindGrant",
-            "MAX_POLICY_CAPS",
-            "MAX_POLICY_SCOPE",
             "PolicyTableError",
             "_",
             "amount",
@@ -51995,9 +51970,8 @@
         {
           "kind": "fn",
           "name": "rule",
-          "line": 241,
+          "line": 225,
           "called": [
-            "MAX_POLICY_KINDS",
             "PolicyRule",
             "PolicyTableError",
             "_",
@@ -52010,10 +51984,10 @@
         {
           "kind": "fn",
           "name": "decode",
-          "line": 261,
+          "line": 245,
           "called": [
             "Err",
-            "MAX_POLICY_ROWS",
+            "MAX_POLICY_TABLE_BYTES",
             "PolicyRow",
             "PolicyTable",
             "PolicyTableError",
@@ -52036,7 +52010,7 @@
         {
           "kind": "fn",
           "name": "write_head",
-          "line": 284,
+          "line": 271,
           "called": [
             "push",
             "tag",
@@ -52046,7 +52020,7 @@
         {
           "kind": "fn",
           "name": "write_len",
-          "line": 289,
+          "line": 276,
           "called": [
             "CBE_TAG_ARRAY",
             "write_head"
@@ -52055,7 +52029,7 @@
         {
           "kind": "fn",
           "name": "write_uints",
-          "line": 294,
+          "line": 281,
           "called": [
             "CBE_TAG_UINT",
             "len",
@@ -52066,7 +52040,7 @@
         {
           "kind": "fn",
           "name": "write_option_uints",
-          "line": 301,
+          "line": 288,
           "called": [
             "write_len",
             "write_uints"
@@ -52075,13 +52049,13 @@
         {
           "kind": "fn",
           "name": "ascending",
-          "line": 311,
+          "line": 298,
           "called": []
         },
         {
           "kind": "fn",
           "name": "option_ascending",
-          "line": 316,
+          "line": 303,
           "called": [
             "ascending",
             "iter"
@@ -52090,13 +52064,13 @@
         {
           "kind": "impl",
           "name": "KindGrant",
-          "line": 320,
+          "line": 307,
           "called": []
         },
         {
           "kind": "fn",
           "name": "check_ascending",
-          "line": 321,
+          "line": 308,
           "called": [
             "Err",
             "PolicyTableError",
@@ -52107,18 +52081,8 @@
         },
         {
           "kind": "fn",
-          "name": "within_caps",
-          "line": 334,
-          "called": [
-            "MAX_POLICY_CAPS",
-            "MAX_POLICY_SCOPE",
-            "len"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "write",
-          "line": 342,
+          "line": 321,
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
@@ -52134,13 +52098,13 @@
         {
           "kind": "impl",
           "name": "PolicyRule",
-          "line": 356,
+          "line": 335,
           "called": []
         },
         {
           "kind": "fn",
           "name": "check_ascending",
-          "line": 357,
+          "line": 336,
           "called": [
             "Err",
             "PolicyTableError",
@@ -52150,18 +52114,8 @@
         },
         {
           "kind": "fn",
-          "name": "within_caps",
-          "line": 364,
-          "called": [
-            "MAX_POLICY_KINDS",
-            "iter",
-            "len"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "write",
-          "line": 368,
+          "line": 343,
           "called": [
             "CBE_TAG_UINT",
             "len",
@@ -52172,13 +52126,13 @@
         {
           "kind": "impl",
           "name": "PolicyTable",
-          "line": 377,
+          "line": 352,
           "called": []
         },
         {
           "kind": "fn",
           "name": "check_ascending",
-          "line": 384,
+          "line": 359,
           "called": [
             "Err",
             "PolicyTableError",
@@ -52193,21 +52147,18 @@
         {
           "kind": "fn",
           "name": "is_canonical",
-          "line": 396,
+          "line": 371,
           "called": [
-            "MAX_POLICY_ROWS",
+            "MAX_POLICY_TABLE_BYTES",
             "check_ascending",
-            "default",
-            "iter",
-            "len",
-            "rule",
-            "within_caps"
+            "encode",
+            "len"
           ]
         },
         {
           "kind": "fn",
           "name": "encode",
-          "line": 405,
+          "line": 377,
           "called": [
             "CBE_TAG_UINT",
             "default",
@@ -52222,7 +52173,7 @@
         {
           "kind": "fn",
           "name": "hash",
-          "line": 420,
+          "line": 392,
           "called": [
             "encode",
             "hash_encoding"
@@ -52231,7 +52182,7 @@
         {
           "kind": "fn",
           "name": "hash_encoding",
-          "line": 428,
+          "line": 400,
           "called": [
             "POLICY_TABLE_DOMAIN",
             "bytes",
@@ -52241,13 +52192,13 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 436,
+          "line": 408,
           "called": []
         },
         {
           "kind": "fn",
           "name": "sample",
-          "line": 439,
+          "line": 411,
           "called": [
             "KindGrant",
             "PolicyRow",
@@ -52261,7 +52212,7 @@
         {
           "kind": "fn",
           "name": "encode_then_decode_round_trips",
-          "line": 474,
+          "line": 446,
           "called": [
             "decode",
             "encode",
@@ -52272,7 +52223,7 @@
         {
           "kind": "fn",
           "name": "descending_rows_are_refused",
-          "line": 481,
+          "line": 453,
           "called": [
             "Err",
             "decode",
@@ -52283,7 +52234,7 @@
         {
           "kind": "fn",
           "name": "unsorted_grants_and_caps_are_refused",
-          "line": 491,
+          "line": 463,
           "called": [
             "Err",
             "KindGrant",
@@ -52298,7 +52249,7 @@
         {
           "kind": "fn",
           "name": "a_hostile_row_count_is_refused_before_reading_rows",
-          "line": 516,
+          "line": 488,
           "called": [
             "CBE_TAG_ARRAY",
             "Err",
@@ -52309,8 +52260,23 @@
         },
         {
           "kind": "fn",
+          "name": "an_oversized_table_is_refused",
+          "line": 495,
+          "called": [
+            "Err",
+            "bytes",
+            "decode",
+            "encode",
+            "is_canonical",
+            "len",
+            "rule",
+            "sample"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "trailing_bytes_are_refused",
-          "line": 526,
+          "line": 504,
           "called": [
             "Err",
             "bytes",
@@ -52323,7 +52289,7 @@
         {
           "kind": "fn",
           "name": "hash_is_domain_separated",
-          "line": 533,
+          "line": 511,
           "called": [
             "bytes",
             "encode",

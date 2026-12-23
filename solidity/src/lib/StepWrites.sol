@@ -795,6 +795,33 @@ library StepWrites {
         }
     }
 
+    /// @notice The cells a step opens without writing them: the action
+    ///         cost every step reads, and the cells admission reads.
+    ///
+    /// @dev    Those are the signer's key and policy, the policy of an
+    ///         actor whose budget somebody else tops up, and the AMM kill
+    ///         switch for the two actions it governs.  Mirrors Lean's
+    ///         `Action.readCells`.  An entry may repeat a write or
+    ///         another read (a key rotation's own registry cell, a top-up
+    ///         for oneself); the frontier is their union.
+    function deriveReadSet(uint8 actionKind, bytes calldata fields, uint64 signer)
+        internal
+        pure
+        returns (Cell[] memory out)
+    {
+        bool swapPool = actionKind == 24 || actionKind == 25;
+        out = new Cell[](swapPool || actionKind == 20 ? 4 : 3);
+        out[0] = Cell({kind: 14, keyA: 0, keyB: 0});
+        out[1] = Cell({kind: 2, keyA: signer, keyB: 0});
+        out[2] = Cell({kind: 3, keyA: signer, keyB: 0});
+        if (swapPool) {
+            out[3] = Cell({kind: 12, keyA: 0, keyB: 0});
+        } else if (actionKind == 20) {
+            _need(actionKind, fields, 16);
+            out[3] = Cell({kind: 3, keyA: _fieldUint64(fields, 0), keyB: 0});
+        }
+    }
+
     /// @dev Length guard, extracted so each arm reads as one line.
     function _need(uint8 actionKind, bytes calldata fields, uint256 n)
         private

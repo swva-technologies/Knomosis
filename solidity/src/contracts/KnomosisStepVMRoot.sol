@@ -133,8 +133,8 @@ contract KnomosisStepVMRoot {
     error WriteSetMismatch(uint256 index);
 
     /// @notice A cell the step's frontier requires is not opened.
-    /// @param  index the write-set position, or `type(uint256).max`
-    ///         for the action-cost cell.
+    /// @param  index its position in the write set followed by the read
+    ///         set.
     error FrontierMissingCell(uint256 index);
 
     /// @notice The frontier's size is not the one the key set implies.
@@ -164,12 +164,12 @@ contract KnomosisStepVMRoot {
     }
 
     /// @notice The widest frontier any adjudicable action can produce:
-    ///         the largest write set over the frozen kinds, plus the
-    ///         action-cost cell.
+    ///         the largest write set plus read set over the frozen
+    ///         kinds, repeats counted.
     ///
     /// @dev    `probeFields` is a zero buffer long enough to satisfy
     ///         every variant's field-length requirement.  Only the
-    ///         write set's LENGTH is read, and that is a function of
+    ///         sets' LENGTHS are read, and those are functions of
     ///         the action kind alone — the field bytes determine which
     ///         cells, never how many — so degenerate values are exactly
     ///         as informative as real ones here.
@@ -190,7 +190,8 @@ contract KnomosisStepVMRoot {
         for (uint8 k = 0; k <= MAX_ACTION_KIND; k++) {
             if (!StepWrites.isAdjudicable(k)) continue;
             uint256 n =
-                StepWrites.deriveWriteSet(k, probeFields, 0, 0).length + 1;
+                StepWrites.deriveWriteSet(k, probeFields, 0, 0).length
+                    + StepWrites.deriveReadSet(k, probeFields, 0).length;
             if (n > widest) widest = n;
         }
     }
@@ -221,8 +222,8 @@ contract KnomosisStepVMRoot {
     ///           * **The proof's shape is derived from the key set**,
     ///             so a proof of any other shape is refused.
     ///
-    ///         The action-cost cell is in the frontier like the rest:
-    ///         every step reads it.
+    ///         The cells the step only reads are in the frontier like
+    ///         the rest.  They keep the value they were opened with.
     ///
     ///         Mirrors Lean's `verifierPostRootMulti` / `stepMultiPostRoot`;
     ///         pinned cross-stack by the corpus's `multiProofGoldens`.
@@ -232,8 +233,9 @@ contract KnomosisStepVMRoot {
     /// @param actionFields the variant's L1 field bytes.
     /// @param signer       the action's signer.
     /// @param l2LogIndex   the disputed entry's log index.
-    /// @param opened       the frontier: the written cells plus the
-    ///                     action cost, deduplicated, in ANY order.
+    /// @param opened       the frontier: the cells the step writes and
+    ///                     the cells it reads, deduplicated, in ANY
+    ///                     order.
     /// @param proof        their proof against `preStateRoot`.
     /// @return postStateRoot the root the merged fold reaches.
     function executeStepToRootMulti(
@@ -245,16 +247,16 @@ contract KnomosisStepVMRoot {
         OpenedCell[] calldata opened,
         SmtMultiVerifier.Proof calldata proof
     ) external pure returns (bytes32 postStateRoot) {
-        // 1. The write set, re-derived.  `nextWdIdPre` comes from the
+        // 1. The cells the step writes and then those it only reads,
+        //    re-derived.  `nextWdIdPre` comes from the
         //    bundle because it names WHICH pending cell `withdraw` writes — and a lie
         //    about it is caught the same way: `.bridgeNextWdId` is
         //    itself opened, so its claimed pre-value enters the PRE
         //    fold and a wrong one moves the aggregate off the root.
-        StepWrites.Cell[] memory cells = StepWrites.deriveWriteSet(
+        (StepWrites.Cell[] memory cells, uint256 writes) = _frontier(
             actionKind, actionFields, signer, _nextWdIdPreMulti(opened));
 
-        // 2. The frontier: the write set plus the action cost,
-        //    deduplicated.  Checked as a SET — every required cell is
+        // 2. The frontier: those cells, deduplicated.  Checked as a SET — every required cell is
         //    opened, and the counts agree — which with the strict
         //    ascent enforced inside the walk is set equality.
         _requireFrontier(cells, opened);
@@ -264,7 +266,7 @@ contract KnomosisStepVMRoot {
         //    cannot move it and both sides share the proof.
         bytes32 preRoot;
         (preRoot, postStateRoot) = SmtMultiVerifier.roots(
-            _leaves(cells, opened, actionKind, actionFields, signer, l2LogIndex),
+            _leaves(cells, writes, opened, actionKind, actionFields, signer, l2LogIndex),
             proof
         );
         if (preRoot != preStateRoot) revert PreRootMismatch(preStateRoot, preRoot);
@@ -321,28 +323,46 @@ contract KnomosisStepVMRoot {
         return opened[i].preValue;
     }
 
-    /// @dev How many DISTINCT cells the step's frontier holds: the
-    ///      write set deduplicated, plus the action cost.
-    ///
-    ///      The action cost never collides with an action's write — no
-    ///      adjudicable action names cell kind 14 — so it contributes
-    ///      exactly one.
+    /// @dev The write set followed by the read set, and the write set's
+    ///      length.  The writes lead, so a cell that is in both is found
+    ///      among them.
+    function _frontier(
+        uint8 actionKind,
+        bytes calldata actionFields,
+        uint64 signer,
+        uint256 nextWdIdPre
+    ) private pure returns (StepWrites.Cell[] memory cells, uint256 writes) {
+        StepWrites.Cell[] memory written =
+            StepWrites.deriveWriteSet(actionKind, actionFields, signer, nextWdIdPre);
+        StepWrites.Cell[] memory read =
+            StepWrites.deriveReadSet(actionKind, actionFields, signer);
+        writes = written.length;
+        cells = new StepWrites.Cell[](writes + read.length);
+        for (uint256 i = 0; i < writes; i++) cells[i] = written[i];
+        for (uint256 i = 0; i < read.length; i++) cells[writes + i] = read[i];
+    }
+
+    /// @dev Where a cell first appears among the first `end` of `cells`,
+    ///      or `end` when it is not one of them.
+    function _firstIndex(
+        StepWrites.Cell[] memory cells,
+        uint256 end,
+        uint8 kind,
+        uint256 keyA,
+        uint256 keyB
+    ) private pure returns (uint256 i) {
+        while (i < end
+            && (cells[i].kind != kind || cells[i].keyA != keyA || cells[i].keyB != keyB)) i++;
+    }
+
+    /// @dev How many DISTINCT cells the step's frontier holds.
     function _frontierSize(StepWrites.Cell[] memory cells)
         private
         pure
         returns (uint256 n)
     {
-        n = 1;
         for (uint256 i = 0; i < cells.length; i++) {
-            bool dup = false;
-            for (uint256 j = 0; j < i; j++) {
-                if (cells[j].kind == cells[i].kind && cells[j].keyA == cells[i].keyA
-                    && cells[j].keyB == cells[i].keyB) {
-                    dup = true;
-                    break;
-                }
-            }
-            if (!dup) n++;
+            if (_firstIndex(cells, i, cells[i].kind, cells[i].keyA, cells[i].keyB) == i) n++;
         }
     }
 
@@ -361,9 +381,6 @@ contract KnomosisStepVMRoot {
         if (opened.length != want) {
             revert FrontierLengthMismatch(want, opened.length);
         }
-        if (_findOpened(opened, CELL_ACTION_COST, 0, 0) == type(uint256).max) {
-            revert FrontierMissingCell(type(uint256).max);
-        }
         for (uint256 i = 0; i < cells.length; i++) {
             if (_findOpened(opened, cells[i].kind, cells[i].keyA, cells[i].keyB)
                 == type(uint256).max) {
@@ -375,6 +392,7 @@ contract KnomosisStepVMRoot {
     /// @dev Each opened cell's leaf before and after the step.
     function _leaves(
         StepWrites.Cell[] memory cells,
+        uint256 writes,
         OpenedCell[] calldata opened,
         uint8 actionKind,
         bytes calldata actionFields,
@@ -394,7 +412,8 @@ contract KnomosisStepVMRoot {
         for (uint256 i = 0; i < m; i++) {
             uint8 kind = opened[i].cellKind;
             bytes32 key = StepWrites.cellKey(kind, opened[i].keyA, opened[i].keyB);
-            bytes memory newValue = fits
+            bytes memory newValue = fits && _firstIndex(
+                cells, writes, kind, opened[i].keyA, opened[i].keyB) < writes
                 ? _deriveValueMulti(
                     i, cells, opened, actionKind, actionFields,
                     signer, l2LogIndex, costValue, plan)
@@ -525,7 +544,7 @@ contract KnomosisStepVMRoot {
                 return CBEEncode.amountValue(plan.newBal3);
             }
             // Unreachable: `_requireFrontier` admitted this cell, so it
-            // is in the write set, and only positions 0..3 are
+            // is in the frontier, and only positions 0..3 are
             // balances.
             revert WriteSetMismatch(i);
         }
@@ -538,7 +557,6 @@ contract KnomosisStepVMRoot {
                 plan.creditRecipient, plan.creditUnits
             );
         }
-        if (kind == CELL_ACTION_COST) return costValue;
         if (kind == CELL_REGISTRY) {
             return StepWrites.deriveRegistryFromFields(actionFields);
         }

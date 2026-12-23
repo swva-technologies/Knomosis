@@ -115,11 +115,11 @@ ROWS: list[tuple[str, str]] = [
     # the one whose cost is dominated by SMT walks rather than storage.
     (
         "executeStepToRootMulti_distinctCells",
-        "`executeStepToRootMulti` (terminal step, 4 distinct cells + policy)",
+        "`executeStepToRootMulti` (terminal step, 7 distinct cells)",
     ),
     (
         "executeStepToRootMulti_duplicateCell",
-        "`executeStepToRootMulti` (terminal step, one cell deduped to four)",
+        "`executeStepToRootMulti` (terminal step, one cell deduped, 6 cells)",
     ),
     # Workstream SB — the batched rollup pipeline: one submission per
     # batch (amortised over its actions), and the full terminal

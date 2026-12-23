@@ -202,8 +202,8 @@ def coreTests : List TestCase :=
           | some plan =>
             for t in multiFrontierOf hashBytes a 7 base.bridge.nextWdId do
               assertEq (expected := some (getCellValue post t).toList)
-                (actual := (derivedCellValue (bundleValueAt b)
-                  a 7 0 plan t).map ByteArray.toList)
+                (actual := (postCellValue (bundleValueAt b)
+                  a 7 0 base.bridge.nextWdId plan t).map ByteArray.toList)
                 s!"{name}: the derivation must reach the post-state at {repr t}"
     }
   , { name := "the honest merged fold lands on the published post-root"

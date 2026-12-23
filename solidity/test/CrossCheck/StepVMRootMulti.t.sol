@@ -429,8 +429,8 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     /// @notice **The opening cap is derived from the write set, and
     ///         every corpus probe sits under it.**
     ///
-    /// @dev    `assertConsistent` asks `deriveWriteSet` itself rather
-    ///         than restating a literal, so a variant whose write set
+    /// @dev    `assertConsistent` asks the derivation itself rather
+    ///         than restating a literal, so a variant whose frontier
     ///         grew past the cap fails at deploy time instead of
     ///         rejecting honest bundles at runtime — which on a
     ///         terminal step costs the responsible party the game by
@@ -439,9 +439,9 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     ///         plan said it was, and no probe exceeds it.
     function test_the_opening_cap_is_derived_from_the_write_set() public {
         vmRoot.assertConsistent();
-        // `depositWithFee` writes seven cells (Workstream SB's seed
-        // leg); plus the action cost.
-        assertEq(vmRoot.widestFrontier(new bytes(160)), 8, "widest frontier");
+        // `depositWithFee` writes seven cells and reads three more: the
+        // action cost, and the signer's key and policy.
+        assertEq(vmRoot.widestFrontier(new bytes(160)), 10, "widest frontier");
         assertLe(
             vmRoot.widestFrontier(new bytes(160)),
             vmRoot.MAX_CELL_OPENINGS(),

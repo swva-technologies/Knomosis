@@ -168,20 +168,20 @@ fn real_knomosis_export_terminate_bundle_transfer_round_trip() {
         32,
         "expected_post_commit is 32 bytes"
     );
-    // Transfer's frontier is 5 cells: `balance × 2, nonce,
-    // budget` — the cells `writeCellsAt` names — plus the
-    // read-only action cost, which is IN the frontier rather than
-    // beside it now that a read is a write of the same value.
+    // Transfer writes two balances, the nonce and the budget, and
+    // reads the action cost and the signer's key and policy.
     assert_eq!(
         bundle.opened_cells.len(),
-        5,
-        "Transfer frontier is 4 written cells plus the action cost"
+        7,
+        "Transfer frontier is 4 written cells plus 3 read ones"
     );
-    // ...and the policy cell is one of them.
-    assert!(
-        bundle.opened_cells.iter().any(|c| c.cell_kind == 14),
-        "the frontier must open the action-cost cell"
-    );
+    // The action cost, the signer's key and the signer's policy.
+    for kind in [14, 2, 3] {
+        assert!(
+            bundle.opened_cells.iter().any(|c| c.cell_kind == kind),
+            "the frontier must open cell kind {kind}"
+        );
+    }
     // The proofs are present; parsing has checked their shape.
     assert!(
         !bundle.proof.gap_mask.is_empty(),
@@ -256,11 +256,11 @@ fn real_knomosis_export_terminate_bundle_mint_variant() {
     // amount occupies [16..48] (uint256BE), so its LSB is byte 47.
     assert_eq!(bundle.action_fields[47], 42, "amount=42 in BE last byte");
     assert_eq!(bundle.signer, 11, "Mint signer is 11");
-    // Mint's frontier: balance, nonce, budget, plus the action cost.
+    // Mint writes the balance, the nonce and the budget.
     assert_eq!(
         bundle.opened_cells.len(),
-        4,
-        "Mint frontier is 3 written cells plus the action cost"
+        6,
+        "Mint frontier is 3 written cells plus 3 read ones"
     );
 }
 
@@ -319,11 +319,11 @@ fn real_knomosis_export_terminate_bundle_withdraw_variant() {
     // `(action, signer)`: its pending-withdrawal cell is keyed by the
     // PRE-state's counter, so it writes five cells — balance, nonce,
     // budget, the counter, and the cell it names — and the
-    // frontier adds the action cost.
+    // frontier adds the three cells every step reads.
     assert_eq!(
         bundle.opened_cells.len(),
-        6,
-        "Withdraw frontier is 5 written cells plus the action cost"
+        8,
+        "Withdraw frontier is 5 written cells plus 3 read ones"
     );
 }
 

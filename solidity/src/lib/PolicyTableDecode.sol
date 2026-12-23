@@ -32,19 +32,16 @@ import {CBEDecode} from "./CBEDecode.sol";
 ///                      ++ array(uint resource ++ amount cap)
 ///
 ///         `option` is an array of length 0 or 1; a bool is a uint 0 or
-///         1.  Every list count is checked against its cap before any
-///         element is read, so a hostile count costs one head, and every
-///         list must be strictly ascending by its key (rows by signer,
-///         grants by kind, id lists by value, caps by resource).
+///         1.  The whole encoding is at most `MAX_POLICY_TABLE_BYTES`,
+///         and a count above the bytes that remain is refused before
+///         memory is allocated for it.  Every list must be strictly
+///         ascending by its key (rows by signer, grants by kind, id
+///         lists by value, caps by resource).
 library PolicyTableDecode {
-    /// Most rows a canonical table holds (Lean `MAX_POLICY_ROWS`).
-    uint256 internal constant MAX_POLICY_ROWS = 256;
-    /// Most grants one rule holds (Lean `MAX_POLICY_KINDS`).
-    uint256 internal constant MAX_POLICY_KINDS = 32;
-    /// Most entries in a scope or counterparty list (Lean `MAX_POLICY_SCOPE`).
-    uint256 internal constant MAX_POLICY_SCOPE = 64;
-    /// Most amount caps one grant carries (Lean `MAX_POLICY_CAPS`).
-    uint256 internal constant MAX_POLICY_CAPS = 16;
+    /// Most bytes a canonical table encodes to (Lean
+    /// `MAX_POLICY_TABLE_BYTES`): a dispute carries the table in its
+    /// transaction.
+    uint256 internal constant MAX_POLICY_TABLE_BYTES = 2048;
 
     /// Domain prefix of the hash pre-image (Lean `policyTableDomain`).
     bytes internal constant DOMAIN = "knomosis/policy-table/v1";
@@ -84,18 +81,22 @@ library PolicyTableDecode {
     error PolicyTableBadBool(uint64 value);
     /// An option array had a length other than 0 or 1.
     error PolicyTableBadOption(uint64 length);
-    /// A list count exceeded its cap.
-    error PolicyTableTooLong(uint64 length, uint256 max);
+    /// The encoding exceeds `MAX_POLICY_TABLE_BYTES`, or a list count the
+    /// bytes that remain.
+    error PolicyTableTooLong(uint256 length, uint256 max);
     /// A list is not strictly ascending by its key.
     error PolicyTableNotAscending();
 
     /// @notice Decode a complete canonical policy table.
     /// @dev    Reverts on anything Lean's `decodeAll` refuses: a wrong
-    ///         tag, a short buffer, a bool or option out of range, a
-    ///         list over its cap or not strictly ascending, or trailing
+    ///         tag, a buffer too long or too short, a bool or option out
+    ///         of range, a list not strictly ascending, or trailing
     ///         bytes.
     function decode(bytes calldata buf) internal pure returns (Table memory t) {
-        (uint256 n, uint256 off) = _count(buf, 0, MAX_POLICY_ROWS);
+        if (buf.length > MAX_POLICY_TABLE_BYTES) {
+            revert PolicyTableTooLong(buf.length, MAX_POLICY_TABLE_BYTES);
+        }
+        (uint256 n, uint256 off) = _count(buf, 0);
         t.rows = new Row[](n);
         for (uint256 i = 0; i < n; ++i) {
             (t.rows[i].signer, off) = CBEDecode.readUint(buf, off);
@@ -133,7 +134,7 @@ library PolicyTableDecode {
         returns (Rule memory rule, uint256 next)
     {
         uint256 n;
-        (n, off) = _count(buf, off, MAX_POLICY_KINDS);
+        (n, off) = _count(buf, off);
         rule.grants = new Grant[](n);
         for (uint256 i = 0; i < n; ++i) {
             (rule.grants[i], off) = _grant(buf, off);
@@ -154,7 +155,7 @@ library PolicyTableDecode {
         (g.selfBound, off) = _bool(buf, off);
         (g.hasCounterparties, g.counterparties, off) = _optionUints(buf, off);
         uint256 n;
-        (n, off) = _count(buf, off, MAX_POLICY_CAPS);
+        (n, off) = _count(buf, off);
         g.capResources = new uint64[](n);
         g.caps = new uint256[](n);
         for (uint256 i = 0; i < n; ++i) {
@@ -167,15 +168,13 @@ library PolicyTableDecode {
         next = off;
     }
 
-    function _count(bytes calldata buf, uint256 off, uint256 max)
+    function _count(bytes calldata buf, uint256 off)
         private
         pure
         returns (uint256 n, uint256 next)
     {
-        uint64 len;
-        (len, next) = CBEDecode.readArrayHead(buf, off);
-        if (len > max) revert PolicyTableTooLong(len, max);
-        n = len;
+        (n, next) = CBEDecode.readArrayHead(buf, off);
+        if (n > buf.length - next) revert PolicyTableTooLong(n, buf.length - next);
     }
 
     function _optionUints(bytes calldata buf, uint256 off)
@@ -188,7 +187,7 @@ library PolicyTableDecode {
         if (len == 0) return (false, new uint64[](0), off);
         if (len != 1) revert PolicyTableBadOption(len);
         uint256 n;
-        (n, off) = _count(buf, off, MAX_POLICY_SCOPE);
+        (n, off) = _count(buf, off);
         xs = new uint64[](n);
         for (uint256 i = 0; i < n; ++i) {
             (xs[i], off) = CBEDecode.readUint(buf, off);

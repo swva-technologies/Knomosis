@@ -123,6 +123,18 @@ def Action.writeCells : Action → ActorId → List CellTag
       [.balance fr user, .balance fr ra, .balance tr ra, .balance tr user,
        .nonce signer, .budget signer]
 
+/-- The cells admission reads besides those the action writes: the
+    signer's key and policy, the policy of an actor whose budget somebody
+    else tops up, and the AMM kill switch for the two actions it
+    governs. -/
+def Action.readCells (a : Action) (signer : ActorId) : List CellTag :=
+  .registry signer :: .localPolicy signer ::
+    (match a with
+     | .topUpActionBudget recipient _   => [.localPolicy recipient]
+     | .reclaimAmmReserves _ _ _ _      => [.bridgeAmmDisabled]
+     | .reserveSwap _ _ _ _ _ _         => [.bridgeAmmDisabled]
+     | _                                => [])
+
 /-- The cells an action writes whose KEY is a function of the
     pre-state rather than of the action.
 

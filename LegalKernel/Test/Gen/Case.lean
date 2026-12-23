@@ -74,9 +74,12 @@ def genDeploymentId : ByteArray := ByteArray.mk (Array.replicate 32 0x5A)
 /-- The gas-pool caps of the generated deployment. -/
 def genGasPoolConfig : GasPoolConfig := { maxDrainPerActionEth := 5, maxDrainPerActionBold := 5 }
 
-/-- The generated deployment's authority policy: the binary's table with
-    the gas pool and the AMM reserve both enabled. -/
-def genPolicy : AuthorityPolicy := (deploymentTable (some genGasPoolConfig) (some {})).toPolicy
+/-- The generated deployment's policy table: the binary's, with the gas
+    pool and the AMM reserve both enabled. -/
+def genTable : PolicyTable := deploymentTable (some genGasPoolConfig) (some {})
+
+/-- The authority policy that table means. -/
+def genPolicy : AuthorityPolicy := genTable.toPolicy
 
 /-! ## Primitive draws -/
 

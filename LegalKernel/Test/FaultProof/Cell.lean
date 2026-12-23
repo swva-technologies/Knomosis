@@ -16,6 +16,7 @@ WUs H.3.1 + H.3.2).
 import LegalKernel.FaultProof.Cell
 import LegalKernel.FaultProof.CellStore
 import LegalKernel.FaultProof.CellValue
+import LegalKernel.FaultProof.CellWrites
 import LegalKernel.FaultProof.StateCells
 import LegalKernel.FaultProof.KeyDerivation
 import LegalKernel.FaultProof.StepVariants
@@ -159,16 +160,12 @@ def tests : List TestCase :=
         let _local : ∀ (es : ExtendedState) (t t₀ : CellTag) (v : ByteArray),
             t ≠ t₀ → getCellValue (setCell es t₀ v) t = getCellValue es t :=
           getCellValue_setCell_ne
-        let _bal : ∀ (es : ExtendedState) (r : ResourceId) (a : ActorId) (n : Nat),
-            n < 256 ^ 32 →
-            getCellValue (setCell es (.balance r a) (amountCellValue n)) (.balance r a)
-              = amountCellValue n :=
-          getCellValue_setCell_balance
-        let _nonce : ∀ (es : ExtendedState) (a : ActorId) (n : Nat),
-            n < 256 ^ 8 →
-            getCellValue (setCell es (.nonce a) (natCellValue n)) (.nonce a)
-              = natCellValue n :=
-          getCellValue_setCell_nonce
+        let _back : ∀ (target source : ExtendedState) (t : CellTag),
+            ExtendedState.CanonicalBounds source →
+            (t.appendOnly = true → getCellValue source t = canonicalAbsentValue t →
+              getCellValue target t = canonicalAbsentValue t) →
+            cellDatum (setCell target t (getCellValue source t)) t = cellDatum source t :=
+          cellDatum_setCell_getCellValue
         pure ()
     }
   , -- ===== SMT cell-key derivation =====
