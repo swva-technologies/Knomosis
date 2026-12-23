@@ -160,12 +160,6 @@ def terminatePreimages (H : ByteArray → ByteArray) (es : ExtendedState) (st : 
       registryProof.preimages H
         [openedAt H (.registry st.signer) registryValue])
 
-/-- A registered key's cell is never empty, the empty key's included. -/
-private theorem encode_key_ne_nil (pk : ByteArray) : Encodable.encode (T := ByteArray) pk ≠ [] := by
-  intro h
-  have := congrArg List.length h
-  simp [Encodable.encode, encodeBytesList, cborHeadEncode_length] at this
-
 /-- An admitted signer's registry cell holds the key its signature
     verified under. -/
 private theorem registered_of_runtimeStep_ok {cfg : RuntimeConfig} {es es' : ExtendedState}

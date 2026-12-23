@@ -1250,6 +1250,70 @@ status: approved
               (x7.idx - x6.idx) * LegalKernel.Bridge.legCap x1 x2 x3
 ```
 
+## LegalKernel.FaultProof.refute_sound
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Runtime.RuntimeConfig) (x3 : LegalKernel.Authority.PolicyTable),
+      x2.policy = x3.toPolicy →
+        x3.faultProofOnly = Bool.true →
+          ∀ (x6 : List LegalKernel.Runtime.L1Deposit) (x7 : LegalKernel.Authority.ExtendedState)
+            (x8 : List (Nat × LegalKernel.Runtime.ListEntry)) (x9 : ByteArray)
+            (x10 : List LegalKernel.FaultProof.MultiBundle),
+            LegalKernel.FaultProof.SegmentReady x7 x8 →
+              LegalKernel.Bridge.CollisionFreeOn
+                  (List.map LegalKernel.FaultProof.cellKeyPreimage
+                      (LegalKernel.FaultProof.stateCellTags x7) ++
+                    LegalKernel.FaultProof.segmentPreimages x0 x2 x6 x7 x8 x10)
+                  (LegalKernel.FaultProof.cutHash x0) →
+                LegalKernel.FaultProof.refuteSegment x0 x2.verify x3 x2.deploymentId x6 x8
+                      (LegalKernel.FaultProof.l1Root
+                        (LegalKernel.FaultProof.commitExtendedStateWith x0 x7))
+                      x9 x10 ≠
+                    LegalKernel.FaultProof.Verdict.badWitness →
+                  (LegalKernel.FaultProof.refuteSegment x0 x2.verify x3 x2.deploymentId x6 x8
+                        (LegalKernel.FaultProof.l1Root
+                          (LegalKernel.FaultProof.commitExtendedStateWith x0 x7))
+                        x9 x10 =
+                      LegalKernel.FaultProof.Verdict.refuted ↔
+                    x9 ≠
+                      LegalKernel.FaultProof.l1Root
+                        (LegalKernel.FaultProof.commitExtendedStateWith x0
+                          (LegalKernel.Runtime.runList x2 x6 x7 x8)))
+```
+
+## LegalKernel.FaultProof.refute_complete
+status: proposed
+```lean
+∀ {x0 : ByteArray → ByteArray},
+  LegalKernel.Bridge.Hash32 x0 →
+    ∀ (x2 : LegalKernel.Runtime.RuntimeConfig) (x3 : LegalKernel.Authority.PolicyTable),
+      x2.policy = x3.toPolicy →
+        x3.faultProofOnly = Bool.true →
+          ∀ (x6 : List LegalKernel.Runtime.L1Deposit) (x7 : LegalKernel.Authority.ExtendedState)
+            (x8 : List (Nat × LegalKernel.Runtime.ListEntry)) (x9 : ByteArray),
+            LegalKernel.FaultProof.SegmentReady x7 x8 →
+              (∀ (x11 : Nat × LegalKernel.Runtime.ListEntry),
+                  x11 ∈ x8 → LegalKernel.Runtime.ListEntry.Fits x6 x11.snd) →
+                LegalKernel.Bridge.CollisionFreeOn
+                    (List.map LegalKernel.FaultProof.cellKeyPreimage
+                        (LegalKernel.FaultProof.stateCellTags x7) ++
+                      LegalKernel.FaultProof.segmentKeyPreimages x2 x6 x7 x8)
+                    x0 →
+                  LegalKernel.FaultProof.refuteSegment x0 x2.verify x3 x2.deploymentId x6 x8
+                      (LegalKernel.FaultProof.l1Root
+                        (LegalKernel.FaultProof.commitExtendedStateWith x0 x7))
+                      x9 (LegalKernel.FaultProof.segmentBundles x0 x2 x6 x7 x8) =
+                    if
+                        x9 =
+                          LegalKernel.FaultProof.l1Root
+                            (LegalKernel.FaultProof.commitExtendedStateWith x0
+                              (LegalKernel.Runtime.runList x2 x6 x7 x8)) then
+                      LegalKernel.FaultProof.Verdict.upheld
+                    else LegalKernel.FaultProof.Verdict.refuted
+```
+
 ## LegalKernel.FaultProof.range_halves_on_response_agree
 status: baseline
 ```lean

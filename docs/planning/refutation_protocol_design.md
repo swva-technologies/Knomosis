@@ -106,6 +106,12 @@ The claimed roots, the start root and the settled root all have this
 form.  Collisions of the 31-byte hash are what the proofs already speak
 of (`cutHash`).
 
+The byte left out says what is at the top of the state tree: nothing, a
+single cell or a node.  L1 takes it to be a node.  That is always true of
+a ledger that starts with a price for an action and one account with a
+key, because neither ever goes away, so a deployment starts with both
+(`Anchored`, `wholeRoot_commit`).
+
 **The end root** is the root after the last segment of turn 59.  A claim
 does not state it separately, because a separate field could disagree
 with the list.
@@ -333,33 +339,31 @@ function.  The two meet in one hypothesis.
 ```lean
 inductive Verdict | refuted | upheld | badWitness
 
-/-- A segment, as L1 can read it: its first log position, and for each of
-    its slots the window of slots from there to the end of its batch, ten
-    at most. -/
-structure Segment where
-  first : Nat
-  windows : List (List Stream)
-
-/-- What the ledger does with it. -/
-def runSegment (cfg : RuntimeConfig) (es : ExtendedState) (seg : Segment) : ExtendedState
+/-- What the first entries of a segment do to a root. -/
+def advance (H) (verify) (T : PolicyTable) (d : ByteArray) (record : List L1Deposit) :
+    StateCommit → List (Nat × ListEntry) → List MultiBundle → Option StateCommit
 
 /-- What L1 says of the claim that `post` follows `pre`. -/
-def refuteSegment (H) (verify) (T : PolicyTable) (d : ByteArray)
-    (seg : Segment) (pre post : ByteArray) (bundles : List MultiBundle) : Verdict
+def refuteSegment (H) (verify) (T : PolicyTable) (d : ByteArray) (record : List L1Deposit)
+    (seg : List (Nat × ListEntry)) (pre post : ByteArray) (bundles : List MultiBundle) : Verdict
 ```
 
-- `runSegment` folds `slotStep`, and `refuteSegment` folds
-  `slotPostRoot`.  Both exist (`FaultProof/SlotVerifier.lean`), so
-  `refute_sound` follows from `osp_adjudicates_runtimeStep` and
-  `refute_complete` from `slot_step_total`, slot by slot.
+- A segment is a stretch of the action list of AD.3: slots of a posting,
+  actions from the queue and deposits, each with its log position.  The
+  ledger's side is therefore `runList`, and nothing new is defined for
+  it.  A posted slot comes with the slots after it, up to ten in all and
+  none past the end of its batch.
+- `advance` folds the check of one entry, `slotPostRoot` for a slot and
+  `actionPostRoot` for the other two, so `refute_sound` follows from
+  `osp_adjudicates_runtimeStep` and `refute_complete` from
+  `slot_step_total`, entry by entry (`FaultProof/Refutation.lean`).
 - An action that runs past its segment is read from the slots after it.
   The later segment finds continuation slots there, which do nothing.
-- That the windows are the ones L1 recorded is `slotsAt_sound`, under
+- That the slots are the ones L1 recorded is `slotsAt_sound`, under
   the binding of the blob commitment, and the inbox model (DA.6a).
 - A root on L1 is 31 bytes and `slotPostRoot` takes the whole root.
-  Between two slots the whole root is at hand.  At the start of a segment
-  only 31 bytes are, so the bundle's walk is compared with those, which
-  `cutHash` already allows.
+  Between two slots the whole root is at hand, and `advance` stores the
+  whole root.  At the start of a segment the last byte is a node's (§2).
 
 **The machine (RF.1).**  Its state is the marker, the settled roots, the
 claims, the bonds, the rivals shown, the age of each period's data and

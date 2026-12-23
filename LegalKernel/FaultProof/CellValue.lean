@@ -98,6 +98,12 @@ def writeEntry {κ α : Type} {cmp : κ → κ → Ordering} [Encodable α]
     | .ok (v, _) => m.insert k v
     | .error _   => m
 
+/-- A registered key's cell is never empty, the empty key's included. -/
+theorem encode_key_ne_nil (pk : ByteArray) : Encodable.encode (T := ByteArray) pk ≠ [] := by
+  intro h
+  have := congrArg List.length h
+  simp [Encodable.encode, encodeBytesList, cborHeadEncode_length] at this
+
 /-! ## `getCellValue` (§12.1.2 helper) -/
 
 /-- Read a single cell's CBE-encoded value from an

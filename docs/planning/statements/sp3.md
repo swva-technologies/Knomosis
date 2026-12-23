@@ -340,3 +340,68 @@ theorem only_recorded_deposits_credited {cfg : RuntimeConfig} {T : PolicyTable}
 
 - **Consumer, for both.**  DG.2 (the L1 record), AD.8 (the bridge signs
   nothing) and BF.8b (the exit returns what was never credited).
+
+## RF.2a, RF.2b: what L1 says of a claimed root
+
+### What the reviewer is asked
+
+1. `pre` and `post` are elements of the claim's blob.  L1 holds a zero
+   byte and the first 31 bytes of a root (`l1Root`).  An element of any
+   other form, or no element at all, is not a root and is refuted with
+   nothing shown.
+2. The segment is a stretch of the action list, and `runList` is what
+   the ledger does with it (AD.3).  So the theorems cover posted slots,
+   queue entries and deposits alike.
+3. `h_ready` asks for a ledger whose cells fit their widths, that has a
+   price for an action and one account with a key, and whose counters
+   have room to the end of the segment.  It holds everywhere if it holds
+   at genesis (`SegmentReady.run`).  The price and the key put a node at
+   the top of the state tree, which is what lets L1 leave out the last
+   byte of a root.
+4. In `refute_sound` the bundles are anybody's, and `segmentPreimages`
+   names the strings they hash, as in `osp_adjudicates_runtimeStep`.  The
+   theorem says nothing of `badWitness`, which has no effect on L1.
+5. In `refute_complete` the bundles are the honest ones, and only cell
+   keys must not collide.  `h_fits` is the width of queued actions and
+   deposits, which L1 reads from bytes of that width
+   (`fits_of_bridgeAccepts` for deposits).
+
+### `refute_sound`
+status: proposed · unit: RF.2b · headline
+
+```lean
+theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
+    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
+    (post : ByteArray) (bundles : List MultiBundle) (h_ready : SegmentReady es seg)
+    (h_cf : CollisionFreeOn ((stateCellTags es).map cellKeyPreimage ++
+      segmentPreimages H cfg record es seg bundles) (cutHash H))
+    (h : refuteSegment H cfg.verify T cfg.deploymentId record seg
+      (l1Root (commitExtendedStateWith H es)) post bundles ≠ .badWitness) :
+    refuteSegment H cfg.verify T cfg.deploymentId record seg
+        (l1Root (commitExtendedStateWith H es)) post bundles = .refuted ↔
+      post ≠ l1Root (commitExtendedStateWith H (runList cfg record es seg))
+```
+
+- **Witness.**  The honest bundles for a segment with one transfer, and the root it
+  leaves (`Meta/HashWitnesses.lean`).
+- **Consumer.**  RF.3, as the first of the two facts it assumes of a refuter.
+
+### `refute_complete`
+status: proposed · unit: RF.2b · headline
+
+```lean
+theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
+    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
+    (post : ByteArray) (h_ready : SegmentReady es seg) (h_fits : ∀ e ∈ seg, e.2.Fits record)
+    (h_cf : CollisionFreeOn ((stateCellTags es).map cellKeyPreimage ++
+      segmentKeyPreimages cfg record es seg) H) :
+    refuteSegment H cfg.verify T cfg.deploymentId record seg
+        (l1Root (commitExtendedStateWith H es)) post (segmentBundles H cfg record es seg) =
+      if post = l1Root (commitExtendedStateWith H (runList cfg record es seg)) then .upheld
+      else .refuted
+```
+
+- **Witness.**  The same segment, against an element that is no root.
+- **Consumer.**  RF.3, as the second; DG.1b mirrors `refuteSegment`.
