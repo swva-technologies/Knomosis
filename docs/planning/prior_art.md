@@ -38,6 +38,25 @@ withdrawn against what was found.
   (2011 onwards).**  The theory under every bisection game: with one
   honest server among several, the referee learns the right answer.
   Paper proofs.
+* **Al-Bassam, Sonnino and Buterin, "Fraud and Data Availability
+  Proofs" (arXiv 1809.09044, 2018).**  A state root after each short
+  period of transactions; a fraud proof is one period with witnesses
+  for the state it touches, and a light client re-executes it.  The
+  oldest single-round design found, and the pattern RF follows.  Paper
+  proofs (the last fifth of the paper was not read).
+* **Optimism's first version.**  Re-executed one whole transaction on
+  L1; replaced by a bisection game because of contract-size and gas
+  limits.  RF keeps the step small instead.  Known from secondary
+  sources only.
+* **Seres, Glaeser and Bonneau, "Naysayer Proofs" (ePrint 2023/1472).**
+  Accept a succinct proof optimistically and let anyone show its error
+  in one message.  Defines correctness and soundness of such a proof;
+  `refute_sound` and `refute_complete` are the same pair for a state
+  transition.  Nothing mechanised.
+* **Kailua (RISC Zero) and OP Succinct Lite.**  Single-transaction
+  disputes by validity proof, in production use.  They need a prover and
+  trust its verifier.  A 2025 review (ethresear.ch 23132) names the
+  costs of the shape: racing watchers, and a cheat that refutes itself.
 * **"BoLD: Fast and Cheap Dispute Resolution", Offchain Labs, AFT 2024
   (arXiv 2404.10491).**  The all-vs-all protocol the owner chose
   on 2026-12-11 and replaced on 2026-12-22.  Safety, honest-cost and completion-time results under
@@ -47,9 +66,9 @@ withdrawn against what was found.
   RF.0 says why it was replaced and takes its stake-sizing argument.
 * **"Dave: a decentralized, secure, and lively fraud-proof algorithm",
   Cartesi (arXiv 2411.05463), and Cartesi's permissionless refereed
-  tournaments.**  The other Sybil-resistant design; paper proofs.  RF.0
-  should compare it with one-transaction refutation, since both answer
-  the spoiler attack GM.4 records.
+  tournaments.**  The other Sybil-resistant design; paper proofs.
+  `refutation_protocol_design.md` §9 compares it with one-transaction
+  refutation, since both answer the spoiler attack GM.4 records.
 * **"Specular: Towards Secure, Trust-minimized Optimistic Blockchain
   Execution" (arXiv 2212.05219).**  Argues for a minimal, client-diverse
   one-step proof over an existing EVM client.  Design, not
@@ -74,7 +93,8 @@ withdrawn against what was found.
   game and of 1-of-m AnyTrust optimistic safety.  **Not read:** the
   page fetch was rate-limited twice and the repository is outside this
   session's GitHub scope; re-check before RF.0 lands.  On its
-  description it is two-party and pre-BoLD.
+  description it is two-party and pre-BoLD.  Searched for again on
+  2026-12-23: no search result, still not read.
 * **Optimism fault proofs (Cannon, `MIPS.sol`).**  The one-step proof
   is a MIPS interpreter on L1 against a Go program.  Runtime
   Verification's Kontrol reports cover the OP pausability mechanism and
@@ -82,7 +102,8 @@ withdrawn against what was found.
   was found.
 
 **Not found:** any machine-checked proof of BoLD, of Dave, or of any
-all-vs-all dispute protocol; any mechanised soundness proof of a
+all-vs-all dispute protocol, or (2026-12-23) of any single-round
+refutation protocol; any mechanised soundness proof of a
 rollup's one-step verifier against a state commitment.
 
 ## 2. Authenticated data structures and hash assumptions
