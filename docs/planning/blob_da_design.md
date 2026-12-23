@@ -89,10 +89,14 @@ through the slots it declares, and zeros fill the rest.  The action does
 nothing if
 
 - one of its continuation slots has a first byte other than 0,
-- it would run past the end of its batch,
+- it would run past the end of its blob or of its batch,
 - its bytes are not exactly one projection (section 4) followed by zeros,
   or
 - it could have been written in fewer slots.
+
+These are not four checks.  The reader decodes the action, writes it out
+again and compares the slots (`headResult` in
+`LegalKernel/Encoding/BlobSlots.lean`).
 
 A slot that starts with 0 does nothing, whether some action claims it or
 not.  So the result of slot `s` depends on slots `s` to `s + 9` and on
@@ -104,9 +108,9 @@ somebody's action inside a longer one: the longer one is what fails.
 
 | Slot | Slots in a blob | A transfer | A full turn | Verdict |
 |---|---|---|---|---|
-| 93 bytes, 3 elements | 1,365 | fits with 4 bytes to spare | 2.4 blobs | A withdrawal, a swap and a key change take two slots.  Three does not divide 64, so slots straddle cells |
-| **124 bytes, 4 elements** | **1,024** | **fits with 35 to spare** | **3.2 blobs** | **Every common action fits one slot** |
-| 248 bytes, 8 elements | 512 | wastes 159 | 6.4 blobs | A full turn does not fit the 6 blobs of one transaction |
+| 93 bytes, 3 elements | 1,365 | does not fit | 2.4 blobs | Every action that moves money takes two slots.  Three does not divide 64, so slots straddle cells |
+| **124 bytes, 4 elements** | **1,024** | **fits with 25 to spare** | **3.2 blobs** | **Every common action fits one slot** |
+| 248 bytes, 8 elements | 512 | wastes 149 | 6.4 blobs | A full turn does not fit the 6 blobs of one transaction |
 
 A smaller slot would save almost nothing.  At the lowest blob price a
 slot of 124 bytes costs the same as 8 gas.  What limits a turn is the
@@ -114,61 +118,64 @@ number of its roots, not its bytes (section 5).
 
 ## 4. What an action looks like on the wire
 
-The projection leaves out what the verifier already knows.
+The projection leaves out what the verifier already knows, and writes
+each number in as few bytes as it needs
+(`LegalKernel/Encoding/PostedAction.lean`).
 
-| Field | Form |
+| Field, in this order | Form |
 |---|---|
+| Signer | Short number |
+| Signature | The 65 bytes, as they are |
+| Flags, highest price per slot, last turn (from SQ.8a on) | 1 byte ("relay only" is bit 0, the rest must be 0), then two short numbers |
 | Kind | 1 byte, the frozen `Action` index |
-| Flags | 1 byte.  Bit 0: the acting account differs from the signer and is written out.  Bit 1: "relay only" (DA.6d).  Other bits must be 0 |
-| Signer, accounts, resources, unit counts, highest price per slot in gwei, last turn | LEB128 varint, shortest form only, at most 10 bytes |
-| Amount | One length byte (0 to 32), then that many big-endian bytes without a leading zero |
-| Registered key | 33 bytes |
-| L1 address | 20 bytes |
-| Policy | Varint length, then its CBE encoding exactly as the ledger stores it |
-| Signature | 64 bytes: `r`, then `s` with the recovery bit in its top bit |
+| The action's fields | Accounts, resources, counts and amounts as short numbers; a key as 33 bytes; an L1 address as 20 bytes; a policy in the CBE encoding the ledger stores |
 | Chain, deployment, nonce | Not written |
 
-**One form for each action.**  Shortest forms, the exact flag and the zero
-padding leave one way to write an action.  A flag that says "differs"
-beside an equal account does nothing.
+A **short number** is one byte that says how many bytes follow, then those
+bytes, lowest first.  Zero is the single byte 0.  An identifier has at
+most 8 bytes and an amount at most 32.
 
-**The signature.**  Only low `s` values are accepted, so the top bit of
-`s` is always free.  `expandProjection` puts it back as the 65th byte (27
-or 28), and the signature check does not change.
+**One form for each action.**  The reader does not check each number for
+its shortest form.  It rebuilds the slots the action would have been
+written to and compares them with the ones it read.  A long form of a
+number, a stray byte in the padding, a wrong slot count and a missing
+continuation all fail that one comparison.
+
+**What was left out on purpose.**  The plan asked to omit a field equal to
+the signer, and a signature could shed its last byte.  Together they
+would save 5 bytes, and no common action would take fewer slots, so
+neither is worth a rule that three stacks have to agree on.
 
 **The nonce.**  `expandProjection` takes it from the signer's nonce cell,
 which every step opens anyway.  An action signed for another nonce then
 fails its signature check and does nothing, as it does today.  A replayed
 action fails the same way.  A queued action has no signature, nonce,
-price or last turn on the wire: its origin says who sent it, and SQ.8a's
-fields come from its queue record.
+price or last turn on the wire: its origin says who sent it.
 
 ### 4.1 Byte targets
 
-Assumed: account numbers below 2^21, amounts below 2^64 wei (18 ETH), a
-price and a turn number of 3 bytes each.  75 bytes are common to every
-signed action: kind, flags, signer, price, last turn, signature.
+Assumed: account numbers below 2^24, amounts below 2^64 wei (18 ETH).
+The third column adds 9 bytes for the fields of SQ.8a, with a price and a
+turn number of 3 bytes each.  A test pins the second column.
 
-| Kind | CBE today, signed | Projection | Slots |
-|---|---|---|---|
-| `transfer` | 161 | 88 | 1 |
-| `withdraw` | 181 | 105 | 1 |
-| `reserveSwap` | 203 | 96 | 1 |
-| `replaceKey` | 152 | 108 | 1 |
-| `topUpActionBudget`, for oneself | 119 | 80 | 1 |
-| `topUpActionBudget`, for another | 119 | 83 | 1 |
-| `revokeLocalPolicy` | 101 | 75 | 1 |
-| `declareLocalPolicy`, policy of P bytes | 101 + P | 76 + P (77 + P from 128 bytes) | 1 up to P = 47 |
-| `declareLocalPolicy`, largest policy (1,024 bytes) | 1,125 | 1,101 | 9 |
-| `castVote` (GL.2a, estimate) | | about 82 | 1 |
-| `openRoom`, `propose` (estimate) | | 110 to 170 | 1 or 2 |
+| Kind | CBE today, signed | Projection today | With SQ.8a | Slots |
+|---|---|---|---|---|
+| `transfer` | 161 | 89 | 98 | 1 |
+| `withdraw` | 181 | 105 | 114 | 1 |
+| `reserveSwap` | 203 | 97 | 106 | 1 |
+| `replaceKey` | 152 | 107 | 116 | 1 |
+| `topUpActionBudget` | 119 | 78 | 87 | 1 |
+| `revokeLocalPolicy` | 101 | 70 | 79 | 1 |
+| `declareLocalPolicy`, policy of P bytes | 101 + P | 70 + P | 79 + P | 1 up to P = 44 |
+| `declareLocalPolicy`, largest policy (1,024 bytes) | 1,125 | 1,094 | 1,103 | 9 |
+| `castVote` (GL.2a, estimate) | | | about 90 | 1 |
+| `openRoom`, `propose` (estimate) | | | 115 to 175 | 1 or 2 |
 
-With every varint at its longest, the largest action is 1,122 bytes: ten
+With every number at its longest, the largest action is 1,118 bytes: ten
 slots.  That is well inside `MAX_SIGNED_ACTION_BYTES`, because the
-2,048-byte limit was set above what the width gate lets through.  The
-slot rule needs no constant of its own beyond ten, and DA.1a proves that
-no admitted action needs more.  The plan's target of 100 bytes for a
-transfer is met with 12 to spare.
+2,048-byte limit was set above what the width gate lets through.
+`posted_fits_slots` proves that no admissible action needs more than ten.
+The plan's target of 100 bytes for a transfer is met.
 
 ## 5. A turn
 
@@ -364,7 +371,7 @@ for this note.  `alloy` builds the same format with
 
 | Unit | Change |
 |---|---|
-| DA.1a | Slot of 124 bytes, first byte as in §3.1, run-on of 9; `expandProjection` takes the action's origin |
+| DA.1a | Slot of 124 bytes, first byte as in §3.1, run-on of 9.  Short numbers in place of varints, and nothing omitted for being equal to the signer |
 | DA.3 | At most two cells per segment; one commitment per refutation |
 | DA.6a | A batch's slot count is a multiple of eight.  `batch_slots_disjoint` is unchanged, because the padding belongs to the batch |
 | DA.6b | D = 64 blocks, and the price curve of §7.3 |

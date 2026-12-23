@@ -76,6 +76,7 @@ import LegalKernel.Test.Encoding.Encodable
 import LegalKernel.Test.Encoding.Action
 import LegalKernel.Test.Encoding.Event
 import LegalKernel.Test.Encoding.SignedAction
+import LegalKernel.Test.Encoding.BlobSlots
 import LegalKernel.Test.Encoding.State
 import LegalKernel.Test.Encoding.SignInput
 import LegalKernel.Test.Encoding.LocalPolicy
@@ -252,6 +253,7 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "encoding-action"    Encoding.ActionTests.tests)
   failed := failed + (← runAll "encoding-event"     Encoding.EventTests.tests)
   failed := failed + (← runAll "encoding-signed"    Encoding.SignedActionTests.tests)
+  failed := failed + (← runAll "encoding-blob-slots" Encoding.BlobSlotsTests.tests)
   failed := failed + (← runAll "encoding-state"     Encoding.StateTests.tests)
   failed := failed + (← runAll "encoding-signinput" Encoding.SignInputTests.tests)
   failed := failed + (← runAll "encoding-localpolicy"

@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "23d3c93dc5af5beb3fc6cc033fd115832bf5328aaae909c8a24f3d83edeecc22"
+    "source_digest": "c10413049a697bcde5cb905a6f14fe750b665f5ebe6e4c6d622669799f06de74"
   },
   "summary": {
-    "module_count": 352,
-    "declaration_count": 5443
+    "module_count": 355,
+    "declaration_count": 5524
   },
   "modules": [
     {
@@ -712,13 +712,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 310,
+          "line": 312,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 326,
+          "line": 328,
           "called": [
             "LegalKernel"
           ]
@@ -10945,6 +10945,375 @@
       ]
     },
     {
+      "module": "LegalKernel.Encoding.BlobSlots",
+      "path": "LegalKernel/Encoding/BlobSlots.lean",
+      "declaration_count": 36,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 34,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Encoding",
+          "line": 35,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "slotContentBytes",
+          "line": 40,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "maxActionSlots",
+          "line": 43,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "slotsPerBlob",
+          "line": 46,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "elementContentBytes",
+          "line": 50,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "elementsPerSlot",
+          "line": 53,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "slotToElements",
+          "line": 58,
+          "called": [
+            "Stream",
+            "elementContentBytes",
+            "elementsPerSlot"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "slotOfElements",
+          "line": 65,
+          "called": [
+            "Stream",
+            "elementContentBytes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slotOfElements_slotToElements",
+          "line": 70,
+          "called": [
+            "Stream",
+            "elementContentBytes",
+            "elementsPerSlot",
+            "slotContentBytes",
+            "slotOfElements",
+            "slotToElements"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "slotCount",
+          "line": 93,
+          "called": [
+            "Stream",
+            "slotContentBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "continuationSlots",
+          "line": 97,
+          "called": [
+            "Stream",
+            "slotContentBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "toSlots",
+          "line": 105,
+          "called": [
+            "Stream",
+            "continuationSlots",
+            "slotContentBytes",
+            "slotCount"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "continuationSlots_length",
+          "line": 111,
+          "called": [
+            "Stream",
+            "continuationSlots"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "continuationSlots_slot_length",
+          "line": 118,
+          "called": [
+            "Stream",
+            "continuationSlots",
+            "slotContentBytes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "toSlots_slot_length",
+          "line": 129,
+          "called": [
+            "Stream",
+            "continuationSlots_slot_length",
+            "slotContentBytes",
+            "toSlots"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "toSlots_length",
+          "line": 137,
+          "called": [
+            "Stream",
+            "continuationSlots_length",
+            "slotContentBytes",
+            "slotCount",
+            "toSlots"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "continuationSlots_content",
+          "line": 145,
+          "called": [
+            "Stream",
+            "continuationSlots",
+            "slotContentBytes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "toSlots_content",
+          "line": 168,
+          "called": [
+            "Stream",
+            "continuationSlots_content",
+            "slotContentBytes",
+            "slotCount",
+            "toSlots"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "SlotCodec",
+          "line": 185,
+          "called": [
+            "Stream",
+            "decode",
+            "encode"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "headResult",
+          "line": 194,
+          "called": [
+            "SlotCodec",
+            "Stream",
+            "maxActionSlots",
+            "toSlots"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "slotResult",
+          "line": 206,
+          "called": [
+            "SlotCodec",
+            "Stream",
+            "headResult"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "slotResults",
+          "line": 211,
+          "called": [
+            "SlotCodec",
+            "Stream",
+            "headResult"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "blobDecode",
+          "line": 216,
+          "called": [
+            "SlotCodec",
+            "Stream",
+            "slotResults"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "blobEncode",
+          "line": 221,
+          "called": [
+            "SlotCodec",
+            "Stream",
+            "empty",
+            "slotContentBytes",
+            "toSlots"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slot_result_local",
+          "line": 227,
+          "called": [
+            "SlotCodec",
+            "Stream",
+            "headResult",
+            "maxActionSlots",
+            "slotResult"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slotResults_length",
+          "line": 234,
+          "called": [
+            "SlotCodec",
+            "Stream",
+            "slotResults"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "slotResults_getElem?",
+          "line": 241,
+          "called": [
+            "SlotCodec",
+            "Stream",
+            "slotResult",
+            "slotResults"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "SlotCodec.Writes",
+          "line": 255,
+          "called": [
+            "SlotCodec",
+            "maxActionSlots",
+            "slotContentBytes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "headResult_toSlots",
+          "line": 260,
+          "called": [
+            "SlotCodec",
+            "Stream",
+            "headResult",
+            "maxActionSlots",
+            "slotContentBytes",
+            "slotCount",
+            "toSlots",
+            "toSlots_content",
+            "toSlots_length"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "blobDecode_continuationSlots",
+          "line": 285,
+          "called": [
+            "SlotCodec",
+            "Stream",
+            "blobDecode",
+            "continuationSlots"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "blobDecode_toSlots",
+          "line": 293,
+          "called": [
+            "SlotCodec",
+            "Stream",
+            "blobDecode",
+            "blobDecode_continuationSlots",
+            "headResult_toSlots",
+            "slotResults",
+            "toSlots"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "blobDecode_empty",
+          "line": 302,
+          "called": [
+            "SlotCodec",
+            "blobDecode",
+            "empty",
+            "slotContentBytes"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "blobDecode_blobEncode",
+          "line": 309,
+          "called": [
+            "SlotCodec",
+            "blobDecode",
+            "blobDecode_empty",
+            "blobDecode_toSlots",
+            "blobEncode",
+            "empty"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "blobEncode_injective",
+          "line": 320,
+          "called": [
+            "SlotCodec",
+            "blobDecode_blobEncode",
+            "blobEncode",
+            "empty"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "headResult_eq_some",
+          "line": 328,
+          "called": [
+            "Encoding",
+            "LegalKernel",
+            "SlotCodec",
+            "Stream",
+            "headResult",
+            "toSlots"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Encoding.BridgeInjective",
       "path": "LegalKernel/Encoding/BridgeInjective.lean",
       "declaration_count": 17,
@@ -13321,6 +13690,430 @@
             "PolicyTable.encodeAsBytes",
             "hashBytes",
             "policyTableDomain"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Encoding.PostedAction",
+      "path": "LegalKernel/Encoding/PostedAction.lean",
+      "declaration_count": 32,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 32,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Encoding",
+          "line": 33,
+          "called": [
+            "LegalKernel.Authority"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "shortWidth",
+          "line": 40,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "encodeShort",
+          "line": 44,
+          "called": [
+            "Stream",
+            "natToBytesLE",
+            "shortWidth"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readShort",
+          "line": 48,
+          "called": [
+            "Stream",
+            "natFromBytesLE"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "lt_pow_shortWidth",
+          "line": 54,
+          "called": [
+            "shortWidth"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "shortWidth_le",
+          "line": 66,
+          "called": [
+            "shortWidth"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "readShort_encodeShort",
+          "line": 76,
+          "called": [
+            "Stream",
+            "encodeShort",
+            "lt_pow_shortWidth",
+            "natFromBytesLE_append_natToBytesLE",
+            "readShort",
+            "shortWidth",
+            "shortWidth_le"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "encodeShort_length_le",
+          "line": 86,
+          "called": [
+            "encodeShort",
+            "natToBytesLE_length",
+            "shortWidth_le"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readId",
+          "line": 94,
+          "called": [
+            "Stream",
+            "readShort"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readAmount",
+          "line": 98,
+          "called": [
+            "Stream",
+            "readShort"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readBytes",
+          "line": 101,
+          "called": [
+            "Stream"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "readId_encodeShort",
+          "line": 105,
+          "called": [
+            "Stream",
+            "encodeShort",
+            "readId",
+            "readShort_encodeShort"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "readAmount_encodeShort",
+          "line": 111,
+          "called": [
+            "Stream",
+            "encodeShort",
+            "readAmount",
+            "readShort_encodeShort"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "readBytes_append",
+          "line": 116,
+          "called": [
+            "Stream",
+            "readBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "encodeShortAction",
+          "line": 124,
+          "called": [
+            "Action",
+            "LocalPolicy",
+            "Stream",
+            "burn",
+            "deposit",
+            "depositWithFee",
+            "distributeOthers",
+            "encodeShort",
+            "freezeResource",
+            "key",
+            "mint",
+            "proportionalDilute",
+            "reclaimAmmReserves",
+            "reserveSwap",
+            "reward",
+            "seed",
+            "transfer",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readMove",
+          "line": 153,
+          "called": [
+            "Action",
+            "ActorId",
+            "Amount",
+            "ResourceId",
+            "Stream",
+            "readAmount",
+            "readId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readKeyed",
+          "line": 161,
+          "called": [
+            "Action",
+            "ActorId",
+            "PublicKey",
+            "Stream",
+            "compressedKeySize",
+            "key",
+            "readBytes",
+            "readId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readShortAction",
+          "line": 167,
+          "called": [
+            "Action",
+            "LocalPolicy",
+            "Stream",
+            "burn",
+            "bytes",
+            "deposit",
+            "depositWithFee",
+            "distributeOthers",
+            "freezeResource",
+            "mint",
+            "proportionalDilute",
+            "readAmount",
+            "readBytes",
+            "readId",
+            "readKeyed",
+            "readMove",
+            "readShort",
+            "reclaimAmmReserves",
+            "reserveSwap",
+            "reward",
+            "seed",
+            "transfer",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "readShortAction_encode",
+          "line": 232,
+          "called": [
+            "Action",
+            "Action.fieldsBounded",
+            "LocalPolicy",
+            "Stream",
+            "compressedKeySize",
+            "depositWithFee",
+            "encodeShortAction",
+            "key",
+            "localPolicy_roundtrip",
+            "readAmount_encodeShort",
+            "readBytes_append",
+            "readId_encodeShort",
+            "readKeyed",
+            "readMove",
+            "readShortAction",
+            "readShort_encodeShort",
+            "registeredKeyFits",
+            "seed",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "encodeShortAction_length_le",
+          "line": 267,
+          "called": [
+            "Action",
+            "Action.fieldsBounded",
+            "LocalPolicy.encode",
+            "burn",
+            "compressedKeySize",
+            "deposit",
+            "depositWithFee",
+            "distributeOthers",
+            "encodeShort",
+            "encodeShortAction",
+            "encodeShort_length_le",
+            "freezeResource",
+            "key",
+            "mint",
+            "proportionalDilute",
+            "reclaimAmmReserves",
+            "registeredKeyFits",
+            "reserveSwap",
+            "reward",
+            "seed",
+            "transfer",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "PostedAction",
+          "line": 353,
+          "called": [
+            "Action",
+            "ActorId",
+            "Signature"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "projectSigned",
+          "line": 363,
+          "called": [
+            "PostedAction",
+            "SignedAction"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "expandProjection",
+          "line": 369,
+          "called": [
+            "ExtendedState",
+            "PostedAction",
+            "SignedAction",
+            "expectsNonce"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PostedAction.encode",
+          "line": 373,
+          "called": [
+            "PostedAction",
+            "Stream",
+            "encodeShort",
+            "encodeShortAction"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PostedAction.decode",
+          "line": 378,
+          "called": [
+            "PostedAction",
+            "Stream",
+            "readBytes",
+            "readId",
+            "readShortAction",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "postedCodec",
+          "line": 385,
+          "called": [
+            "PostedAction",
+            "PostedAction.decode",
+            "PostedAction.encode",
+            "SlotCodec",
+            "decode",
+            "encode"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "PostedAction.fits",
+          "line": 391,
+          "called": [
+            "Action.fieldsBounded",
+            "PostedAction",
+            "registeredKeyFits",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "projectSigned_fits",
+          "line": 397,
+          "called": [
+            "ExtendedState",
+            "SignedAction",
+            "projectSigned",
+            "widthGate",
+            "widthGateAt",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "readPosted_encode",
+          "line": 404,
+          "called": [
+            "PostedAction",
+            "PostedAction.decode",
+            "PostedAction.encode",
+            "Stream",
+            "readBytes_append",
+            "readId_encodeShort",
+            "readShortAction_encode",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "posted_fits_slots",
+          "line": 413,
+          "called": [
+            "PostedAction",
+            "PostedAction.encode",
+            "encodeShort",
+            "encodeShortAction_length_le",
+            "encodeShort_length_le",
+            "maxActionSlots",
+            "postedCodec",
+            "readPosted_encode",
+            "slotContentBytes",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "expandProjection_sound",
+          "line": 426,
+          "called": [
+            "AdmissibleWith",
+            "AuthorityPolicy",
+            "Encoding",
+            "ExtendedState",
+            "LegalKernel",
+            "PublicKey",
+            "Signature",
+            "SignedAction",
+            "deploymentId",
+            "expandProjection",
+            "expectsNonce",
+            "projectSigned"
           ]
         }
       ]
@@ -35078,14 +35871,17 @@
           "kind": "inductive",
           "name": "Status",
           "line": 77,
-          "called": []
+          "called": [
+            "malformed"
+          ]
         },
         {
           "kind": "def",
           "name": "Status.byte",
           "line": 87,
           "called": [
-            "Status"
+            "Status",
+            "malformed"
           ]
         },
         {
@@ -35249,6 +36045,7 @@
             "Reply",
             "Server",
             "SignedAction",
+            "malformed",
             "processSignedActionWith",
             "saveKept",
             "writer"
@@ -35275,6 +36072,7 @@
             "Request.decode",
             "Server",
             "catchUp",
+            "malformed",
             "submit"
           ]
         },
@@ -38636,14 +39434,17 @@
           "kind": "inductive",
           "name": "Outcome",
           "line": 60,
-          "called": []
+          "called": [
+            "malformed"
+          ]
         },
         {
           "kind": "def",
           "name": "Outcome.toString",
           "line": 72,
           "called": [
-            "Outcome"
+            "Outcome",
+            "malformed"
           ]
         },
         {
@@ -38682,7 +39483,8 @@
           "name": "realVectors",
           "line": 140,
           "called": [
-            "Outcome"
+            "Outcome",
+            "malformed"
           ]
         },
         {
@@ -38757,6 +39559,7 @@
             "bytesOfHex",
             "encode",
             "fixtureName",
+            "malformed",
             "readSeed",
             "seed",
             "writeHashDependentFixture"
@@ -45085,6 +45888,222 @@
             "withdrawHighBitRoundtrip",
             "withdrawRT",
             "withdrawVsBurnBytes"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Encoding.BlobSlots",
+      "path": "LegalKernel/Test/Encoding/BlobSlots.lean",
+      "declaration_count": 13,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Encoding",
+          "line": 20,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "BlobSlotsTests",
+          "line": 21,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.Test.Gen"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "someSig",
+          "line": 28,
+          "called": [
+            "Signature",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "posted",
+          "line": 31,
+          "called": [
+            "Action",
+            "PostedAction",
+            "someSig"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "generated",
+          "line": 34,
+          "called": [
+            "Action.fieldsBounded",
+            "Gen",
+            "PostedAction",
+            "projectSigned",
+            "registeredKeyFits",
+            "replicateGen",
+            "seed",
+            "wireSignedAction"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "sizes",
+          "line": 43,
+          "called": [
+            "Action",
+            "ActorId",
+            "TestCase",
+            "assertEq",
+            "bytes",
+            "encode",
+            "posted",
+            "reserveSwap",
+            "toSlots",
+            "transfer",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "generatedRoundTrip",
+          "line": 62,
+          "called": [
+            "TestCase",
+            "assert",
+            "assertEq",
+            "blobDecode",
+            "blobEncode",
+            "elementsPerSlot",
+            "generated",
+            "postedCodec",
+            "slotContentBytes",
+            "slotOfElements",
+            "slotResults",
+            "slotToElements"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "largestPolicy",
+          "line": 77,
+          "called": [
+            "Action.fieldsBounded",
+            "LocalPolicy",
+            "TestCase",
+            "assert",
+            "assertEq",
+            "blobDecode",
+            "blobEncode",
+            "posted",
+            "postedCodec",
+            "toSlots"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "malformed",
+          "line": 90,
+          "called": [
+            "PostedAction.decode",
+            "Stream",
+            "TestCase",
+            "assertEq",
+            "blobDecode",
+            "encodeShort",
+            "posted",
+            "postedCodec",
+            "set",
+            "slotOfElements",
+            "slotToElements",
+            "toSlots",
+            "transfer",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "randomSlots",
+          "line": 124,
+          "called": [
+            "TestCase",
+            "assert",
+            "assertEq",
+            "below",
+            "blobDecode",
+            "blobEncode",
+            "generated",
+            "postedCodec",
+            "set",
+            "toSlots",
+            "wireBytes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "expansion",
+          "line": 142,
+          "called": [
+            "ExtendedState",
+            "ExtendedState.empty",
+            "SignedAction",
+            "TestCase",
+            "advanceNonce",
+            "assertEq",
+            "expandProjection",
+            "projectSigned",
+            "signingInput",
+            "someSig",
+            "transfer"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "pins",
+          "line": 155,
+          "called": [
+            "AdmissibleWith",
+            "AuthorityPolicy",
+            "ExtendedState",
+            "PostedAction",
+            "PublicKey",
+            "Signature",
+            "SignedAction",
+            "SlotCodec",
+            "Stream",
+            "TestCase",
+            "blobDecode",
+            "blobDecode_blobEncode",
+            "blobEncode",
+            "deploymentId",
+            "empty",
+            "expandProjection",
+            "expandProjection_sound",
+            "maxActionSlots",
+            "posted_fits_slots",
+            "projectSigned",
+            "projectSigned_fits",
+            "slotResult",
+            "slot_result_local",
+            "widthGate",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 174,
+          "called": [
+            "BlobSlotsTests",
+            "LegalKernel.Test.Encoding",
+            "TestCase",
+            "expansion",
+            "generatedRoundTrip",
+            "largestPolicy",
+            "malformed",
+            "pins",
+            "randomSlots",
+            "sizes"
           ]
         }
       ]
@@ -64649,7 +65668,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 219,
+          "line": 220,
           "called": [
             "failed",
             "runAll"
@@ -64658,7 +65677,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 496,
+          "line": 498,
           "called": [
             "runSuites",
             "seed"
@@ -65405,7 +66424,8 @@
           "line": 29,
           "called": [
             "Event.decode",
-            "Event.encode"
+            "Event.encode",
+            "malformed"
           ]
         },
         {
