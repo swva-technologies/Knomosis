@@ -6,6 +6,7 @@ pragma solidity 0.8.36;
 
 import {ActionSignature} from "./ActionSignature.sol";
 import {CBEDecode} from "./CBEDecode.sol";
+import {LedgerAction} from "./LedgerAction.sol";
 import {PolicyTableDecode} from "./PolicyTableDecode.sol";
 import {RoomFields} from "./RoomFields.sol";
 import {StepPlan} from "./StepPlan.sol";
@@ -63,53 +64,50 @@ library Admission {
     /// @notice Whether the ledger admits the action.
     /// @param  table        the deployment's policy table.
     /// @param  deploymentId the deployment's id.
-    /// @param  kind         the action's kind.
-    /// @param  fields       its fields.
-    /// @param  signer       its signer.
-    /// @param  signature    its signature.
+    /// @param  action       the action.
+    /// @param  signature    its signature; a queued one has none.
     /// @param  logIndex     its position in the log.
     /// @param  opened       the cells the step opens.
     /// @return whether it does.
     function admits(
         PolicyTableDecode.Table memory table,
         bytes32 deploymentId,
-        uint8 kind,
-        bytes calldata fields,
-        uint64 signer,
+        LedgerAction calldata action,
         bytes calldata signature,
         uint256 logIndex,
         StepWrites.OpenedCell[] calldata opened
     ) internal view returns (bool) {
+        (uint8 kind, uint64 signer) = (action.kind, action.signer);
         if (!StepWrites.isAdjudicable(kind)) return false;
-        Facts memory facts = _facts(kind, fields);
+        Facts memory facts = _facts(kind, action.fields);
         return _tablePermits(table, kind, signer, facts)
             && _ownPolicyPermits(kind, signer, facts, opened)
-            && _bridgeRules(kind, fields, signer, opened) && _treasuriesSafe(kind, signer, facts)
-            && _applies(kind, fields, signer, logIndex, opened)
-            && ActionSignature.valid(
-                deploymentId, kind, fields, signer, signature,
+            && _bridgeRules(kind, action.fields, signer, opened)
+            && _treasuriesSafe(kind, signer, facts) && _applies(action, logIndex, opened)
+            && (action.queued || ActionSignature.valid(
+                deploymentId, kind, action.fields, signer, signature,
                 StepWrites.openedValue(opened, StepWrites.CELL_REGISTRY, signer, 0),
-                StepWrites.openedValue(opened, StepWrites.CELL_NONCE, signer, 0));
+                StepWrites.openedValue(opened, StepWrites.CELL_NONCE, signer, 0)));
     }
 
     /// @dev Whether the action's law applies, every field it writes fits,
     ///      and the signer can pay for it.
     function _applies(
-        uint8 kind,
-        bytes calldata fields,
-        uint64 signer,
+        LedgerAction calldata action,
         uint256 logIndex,
         StepWrites.OpenedCell[] calldata opened
     ) private pure returns (bool pays) {
+        uint64 signer = action.signer;
         StepPlan.Plan memory plan = StepPlan.planStep(
-            kind, fields, signer, logIndex,
-            StepWrites.deriveWriteSet(kind, fields, signer, StepWrites.openedNextWdId(opened)),
+            action.kind, action.fields, signer, logIndex,
+            StepWrites.deriveWriteSet(
+                action.kind, action.fields, signer, StepWrites.openedNextWdId(opened)),
             opened);
         if (!plan.fits || !plan.applies) return false;
         (pays,) = StepWrites.charge(
             StepWrites.openedValue(opened, StepWrites.CELL_ACTION_COST, 0, 0),
             StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, signer, 0),
-            signer, plan.creditRecipient, plan.creditUnits);
+            signer, action.queued, plan.creditRecipient, plan.creditUnits);
     }
 
     /* ---------------------------------------------------------- */

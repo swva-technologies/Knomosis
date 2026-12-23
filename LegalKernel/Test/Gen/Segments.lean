@@ -1,0 +1,328 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+/-
+  Knomosis  - A Societal Kernel
+  Copyright (C) 2026  Adam Hall
+  This program comes with ABSOLUTELY NO WARRANTY.
+  This is free software, and you are welcome to redistribute it
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+-/
+
+import LegalKernel.FaultProof.Refutation
+import LegalKernel.Test.Gen.StepCorpus
+import LegalKernel.Test.FaultProof.SlotVerifier
+
+/-!
+LegalKernel.Test.Gen.Segments — generated segments of a claim, and the
+corpus that holds `KnomosisRefuter` to them (remediation plan DG.1b,
+Genesis Plan §15D.9).
+
+A segment is drawn as L1 sees it: batches that hold its eight slots, each
+with its own place, some of them begun before the segment or going on
+after it.  A posting is a row of slots, so an action can run past the
+segment or past its batch.  The entries of the segment follow from the
+batches.
+
+One segment is one line: the ABI encoding of the consumer's `SegmentCase`
+(`solidity/test/RefutedSegments.t.sol`), in hex.  Lean cannot sign, so a
+signature that counts is written as a mark, and the consumer signs with the
+secret keys 1 to 8, whose public keys are `ourKeys`.  `Tests segments`
+writes the corpus.
+
+This module is not part of the trusted computing base.
+-/
+
+namespace LegalKernel.Test.Gen.Segments
+
+open LegalKernel
+open LegalKernel.Authority
+open LegalKernel.Bridge
+open LegalKernel.Encoding
+open LegalKernel.FaultProof
+open LegalKernel.FaultProof.StepVMCoherence
+open LegalKernel.Runtime
+open LegalKernel.Test
+open LegalKernel.Test.Bridge.CrossCheck (hexFromBytes)
+open LegalKernel.Test.FaultProof.SlotVerifier (table)
+open LegalKernel.Test.Gen.StepCorpus (Abi cellsAbi proofAbi)
+open LegalKernel.Test.MockCrypto
+
+/-! ## The deployment -/
+
+/-- The public keys of the secret keys 1 to 8, compressed. -/
+def ourKeys : List PublicKey :=
+  [ (0x02, 0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798),
+    (0x02, 0xc6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5),
+    (0x02, 0xf9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9),
+    (0x02, 0xe493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13),
+    (0x02, 0x2f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4),
+    (0x03, 0xfff97bd5755eeea420453a14355235d382f6472f8568a18b2f057a1460297556),
+    (0x02, 0x5cbdf0646e5db4eaa398f365f2ea7a0e3d419b7e0330e39ce92bddedcac4f9bc),
+    (0x02, 0x2f01e5e15cca351daff3843fb70f3c2f0a1bdd05e5af888a67784ef3e10a2a01)
+  ].map fun (parity, x) => ByteArray.mk #[parity] ++ uint256BE x
+
+/-- An account's key, one of ours. -/
+def ourKey (a : ActorId) : PublicKey := ourKeys.getD (a.toNat % 8) .empty
+
+/-- What stands for a signature by the account's key. -/
+def mark : Signature := mockSign .empty .empty
+
+/-- The mark counts where the key is one of ours. -/
+def verify (key : PublicKey) (_ : ByteArray) (sig : Signature) : Bool :=
+  ourKeys.contains key && sig == mark
+
+/-- The deployment's runtime. -/
+def config : RuntimeConfig :=
+  { verify, policy := table.toPolicy, deploymentId := genDeploymentId }
+
+/-! ## What L1 recorded -/
+
+/-- What a batch holds. -/
+inductive Content where
+  /-- Nothing: slots nobody used. -/
+  | nothing
+  /-- A blob's slots. -/
+  | posted (slots : List Stream)
+  /-- An action from the queue or a deposit: the entry, whom it acts for and
+      its short form. -/
+  | listed (entry : ListEntry) (account : ActorId) (short : Stream)
+
+/-- A batch and its slots of the turn. -/
+structure Batch where
+  /-- The first. -/
+  first : Nat
+  /-- The one after the last. -/
+  stop : Nat
+  /-- What they hold. -/
+  content : Content
+
+/-- What slot `slot` of the turn does. -/
+def entryAt (batches : List Batch) (slot : Nat) : ListEntry :=
+  match batches.find? fun b => b.first ≤ slot ∧ slot < b.stop with
+  | some ⟨first, _, .posted slots⟩ => .posted (slots.drop (slot - first))
+  | some ⟨first, _, .listed e _ _⟩ => if slot = first then e else .posted []
+  | _ => .posted []
+
+/-- Eight slots of a turn and the state before them. -/
+structure GenSegment where
+  /-- The state before. -/
+  es : ExtendedState
+  /-- The deposits L1 recorded. -/
+  record : List L1Deposit
+  /-- The turn. -/
+  turn : Nat
+  /-- The segment's number in it. -/
+  segment : Nat
+  /-- The batches that hold its slots, in order. -/
+  batches : List Batch
+
+namespace GenSegment
+
+/-- The segment's entries, each with its place in the action list. -/
+def seg (g : GenSegment) : List (Nat × ListEntry) :=
+  (List.range' (8 * g.segment) 8).map fun slot =>
+    (g.turn * Governance.slotsPerTurn + slot, entryAt g.batches slot)
+
+/-- The bundles an honest party shows. -/
+def bundles (g : GenSegment) : List MultiBundle :=
+  segmentBundles hashBytes config g.record g.es g.seg
+
+/-- The root before, as L1 holds it. -/
+def before (g : GenSegment) : ByteArray := l1Root (commitExtendedState g.es)
+
+/-- The true root after. -/
+def after (g : GenSegment) : ByteArray :=
+  l1Root (commitExtendedState (runList config g.record g.es g.seg))
+
+/-- What L1 says of a claimed root. -/
+def verdict (g : GenSegment) (post : ByteArray) (bundles : List MultiBundle := g.bundles) :
+    Verdict :=
+  refuteSegment hashBytes verify table genDeploymentId g.record g.seg g.before post bundles
+
+end GenSegment
+
+/-! ## Drawing one -/
+
+/-- A deposit, plain or with a part that buys budget. -/
+def genDeposit : Gen L1Deposit := do
+  let recipient ← genActor
+  if ← chance 1 2 then
+    pure ⟨recipient, ← genResource, ← range 1 40, 0, 0⟩
+  else
+    let pool := weiPerBudgetUnit * (← range 1 5)
+    pure ⟨recipient, 0, ← range 1 40, pool, ← range 0 pool⟩
+
+/-- An action aimed at `es` and its signer.  A key it registers is mostly
+    one of ours. -/
+def genAimedAction (es : ExtendedState) (turn : Nat) : Gen (ActorId × Action) := do
+  let kind ← pick 0 liveActionTags
+  if kind ≥ 26 then genRoomStep es (UInt64.ofNat turn) kind
+  else
+    let signer ← preferredSigner kind
+    let key (key : PublicKey) : Gen PublicKey := do
+      if key.size = 33 && (← chance 4 5) then pure (ourKey (← genActor)) else pure key
+    let action ← match ← genActionOfKind es signer kind with
+      | .replaceKey a k => pure (.replaceKey a (← key k))
+      | .registerIdentity a k => pure (.registerIdentity a (← key k))
+      | action => pure action
+    pure (signer, action)
+
+/-- A state whose keys are ours, for the most part. -/
+def genOurState : Gen ExtendedState := do
+  let es ← genState
+  let mut registry := es.registry.insert 4 (ourKey 4)
+  for (a, _) in es.registry.toList do
+    if ← chance 9 10 then registry := registry.insert a (ourKey a)
+  pure { es with registry }
+
+/-- The slots of one posted action, or of something that is none. -/
+def genPosted (es : ExtendedState) (turn : Nat) : Gen (List Stream) := do
+  let (signer, action) ← genAimedAction es turn
+  let sig ← weighted (pure mark) [(9, pure mark), (1, wireBytes wireSignatureSize)]
+  let slots := toSlots (PostedAction.encode { action, signer, sig })
+  match ← below 12 with
+  | 0 => pure [List.replicate 124 0]
+  -- A slot too few or too many, and a byte that is not the writer's.
+  | 1 => pure (slots.modifyHead (·.set 0 (UInt8.ofNat (← below 13))))
+  | 2 => pure (slots.modifyHead fun s => s.set 123 1)
+  | _ => pure slots
+
+/-- A batch from slot `first` on, and the state after it.  It holds
+    `room` slots or fewer, or it is a posting and goes on. -/
+def genBatch (es : ExtendedState) (record : List L1Deposit) (turn first room : Nat) :
+    Gen Batch := do
+  let listed (e : ListEntry) (account : ActorId) (action : Action) : Batch :=
+    let short := encodeShortAction action
+    -- The inbox records no action it cannot read back.
+    if readShortAction short = some (action, []) then
+      ⟨first, first + slotCount short, .listed e account short⟩
+    else ⟨first, first + 1, .nothing⟩
+  weighted (pure ⟨first, first + 1, .nothing⟩)
+    [ (4, do
+        let (signer, action) ← genAimedAction es turn
+        pure (listed (.queued signer action) signer action)),
+      (3, do
+        let id ← below record.length
+        pure (match record[id]? with
+          | some d => listed (.deposit id) bridgeActor (d.action id)
+          | none => ⟨first, first + 1, .nothing⟩)),
+      (1, do pure ⟨first, first + (← range 1 room), .nothing⟩),
+      (3, do
+        let wanted ← weighted (pure room) [(3, pure room), (1, range 1 room)]
+        let mut now := es
+        let mut slots := []
+        while slots.length < wanted do
+          let more ← genPosted now turn
+          now := (ListEntry.posted more).run config record now
+            (turn * Governance.slotsPerTurn + first + slots.length)
+          slots := slots ++ more
+        -- Sometimes the batch ends inside an action.
+        if ← chance 1 4 then slots := slots.take wanted
+        pure ⟨first, first + slots.length, .posted slots⟩) ]
+
+/-- A segment, each action aimed at the state the ones before it leave. -/
+def genSegment : Gen GenSegment := do
+  let es ← genOurState
+  let record ← replicateGen 8 genDeposit
+  let turn ← range 0 9
+  let segment ← range 0 30
+  let start := 8 * segment
+  let mut now := es
+  let mut batches := []
+  let mut slot := start
+  while slot < start + 8 do
+    let b ← genBatch now record turn slot (start + 8 - slot)
+    for s in List.range' slot (min b.stop (start + 8) - slot) do
+      now := (entryAt [b] s).run config record now (turn * Governance.slotsPerTurn + s)
+    -- The first may have begun before the segment.
+    let early ← if slot = start && 0 < segment && (← chance 1 2) then range 1 3 else pure 0
+    batches := batches ++ [match b.content with
+      | .posted slots => { b with
+          first := b.first - early
+          content := .posted (List.replicate early (List.replicate 124 0) ++ slots) }
+      | _ => b]
+    slot := b.stop
+  pure { es, record, turn, segment, batches }
+
+/-- The first `n` segments of the stream `seed` names. -/
+def genSegments (seed n : Nat) : List GenSegment := (replicateGen n genSegment).run' seed
+
+/-! ## The corpus -/
+
+/-- A batch as the consumer's `Piece`. -/
+def batchAbi (b : Batch) : Abi :=
+  let (kind, account, data) : Nat × Nat × Stream := match b.content with
+    | .nothing => (0, 0, [])
+    | .posted slots => (1, 0, (slots.flatMap slotToElements).flatten)
+    | .listed _ account short => (2, account.toNat, short)
+  .struct [.nat kind, .nat account, .nat b.first, .nat b.stop, .bytes ⟨data.toArray⟩]
+
+/-- Whether the refuter asks for the cells of an action: a dispute can settle
+    it, and its fields are ones an action can have. -/
+def steps? (a : Action) : Bool :=
+  FaultProofAdjudicable a && decide (Action.fieldsBounded a) && registeredKeyFits a
+
+/-- The segment as the consumer's `SegmentCase`, in hex.  A step is written
+    for each action whose cells the refuter asks for.  A mark says how many
+    steps come before a slot and what the root is there. -/
+def segmentLine (g : GenSegment) : String := Id.run do
+  let mut es := g.es
+  let mut steps : Array Abi := #[]
+  let mut marks : Array Abi := #[]
+  for ((idx, e), b) in g.seg.zip g.bundles do
+    marks := marks.push (.struct [.nat steps.size, .word (commitExtendedState es)])
+    if (e.action? g.record es).any (steps? ·.action) then
+      steps := steps.push (.struct [cellsAbi b, proofAbi b.proof])
+    es := e.run config g.record es idx
+  return hexFromBytes <| uint256BE 32 ++ (Abi.struct
+    [ .bytes (Encoding.PolicyTable.encodeAsBytes table)
+    , .word genDeploymentId
+    , .nat g.turn
+    , .nat g.segment
+    , .word g.before
+    , .word g.after
+    , .array (g.batches.map batchAbi)
+    , .array steps.toList
+    , .array marks.toList ]).encode
+
+/-- Write the first `n` segments of the stream `seed` names to `path`, one
+    per line.  Refused on a fallback-hash build, whose roots the EVM cannot
+    reach. -/
+def write (seed n : Nat) (path : System.FilePath) : IO UInt32 := do
+  unless isKeccak256Linked do
+    IO.eprintln "segments: this build hashes with the fallback, not keccak256"
+    return 1
+  IO.FS.withFile path .write fun h => do
+    let mut rng := Rng.ofSeed seed
+    for _ in [0:n] do
+      let (g, rng') := genSegment.run rng
+      rng := rng'
+      h.putStrLn (segmentLine g)
+  return 0
+
+/-- Tests. -/
+def tests : List TestCase :=
+  [ { name := "segments hold every kind of batch, and actions of every live kind"
+    , body := do
+        let mut kinds : List Nat := []
+        let mut early := 0
+        let mut late := 0
+        let mut cut := 0
+        for g in genSegments 41 120 do
+          for (slot, (_, e)) in (List.range' (8 * g.segment) 8).zip g.seg do
+            if let some st := e.action? g.record g.es then
+              kinds := st.action.tag :: kinds
+              if let .posted _ := e then
+                let taken := slotCount (PostedAction.encode
+                  { action := st.action, signer := st.signer, sig := mark })
+                if slot + taken > 8 * g.segment + 8 then late := late + 1
+            else if let .posted ((n :: _) :: rest) := e then
+              if n.toNat > rest.length + 1 && n.toNat ≤ 10 then cut := cut + 1
+          if (g.batches.head?.map (·.first)).any (· < 8 * g.segment) then early := early + 1
+        for k in liveActionTags do
+          assert (kinds.contains k) s!"kind {k} is never read"
+        assert (early ≥ 10 && late ≥ 3 && cut ≥ 3)
+          s!"{early} begin early, {late} actions run on, {cut} are cut off"
+    }
+  ]
+
+end LegalKernel.Test.Gen.Segments

@@ -29,12 +29,14 @@ import LegalKernel.Test.Gen.Wire
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 import LegalKernel.Encoding.BlobOpening
 import LegalKernel.Encoding.PostedAction
+import LegalKernel.FaultProof.StepVMCoherence
 
 namespace LegalKernel.Test.Bridge.CrossCheck
 namespace BlobSlots
 
 open LegalKernel.Encoding
 open LegalKernel.Authority
+open LegalKernel.FaultProof.StepVMCoherence
 open LegalKernel.Test
 
 /-- Rows of each kind. -/
@@ -72,14 +74,14 @@ def readWindow (els : List Stream) : Option PostedAction :=
 def lengthPrefixed (s : Stream) : Stream :=
   UInt8.ofNat (s.length / 256) :: UInt8.ofNat s.length :: s
 
-/-- One reading: the window, and what it holds.  An action is its signer
-    (8 bytes, lowest first), its signature and its CBE encoding; nothing is
-    the empty string. -/
+/-- One reading: the window, and what it holds.  An action is its signer in
+    8 bytes, its signature, its kind and the fields the step verifier takes;
+    nothing is the empty string. -/
 def reading (els : List Stream) : Stream :=
   lengthPrefixed els.flatten ++ lengthPrefixed (match readWindow els with
     | none   => []
-    | some p => natToBytesLE p.signer.toNat 8 ++ p.sig.data.toList ++
-        Encodable.encode (T := Action) p.action)
+    | some p => (uint64BE p.signer.toNat ++ p.sig).data.toList ++
+        UInt8.ofNat p.action.tag :: (actionFieldsForL1 p.action).data.toList)
 
 /-- Bytes as a JSON string. -/
 def hexStream (s : Stream) : Json := .str (hexFromBytes ⟨s.toArray⟩)
@@ -97,7 +99,7 @@ def buildFixture : Json :=
 /-- The reader's fixture: every reading, one after the other. -/
 def buildReadsFixture : Json :=
   .obj
-    [ ("identifier", .str "knomosis-blob/slot-reads/v1")
+    [ ("identifier", .str "knomosis-blob/slot-reads/v2")
     , ("readsHex", hexStream (windows.flatMap reading)) ]
 
 /-- The suite. -/

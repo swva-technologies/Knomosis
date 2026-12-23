@@ -6,26 +6,10 @@ pragma solidity 0.8.36;
 
 import {Test} from "forge-std/Test.sol";
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
-import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
 import {IKnomosisRefuter} from "src/interfaces/IKnomosisRefuter.sol";
 import {BlobDomain} from "src/lib/BlobDomain.sol";
 import {ElementOpening} from "src/lib/ElementOpening.sol";
-
-/// @notice An inbox that says what a test tells it.
-contract TestInbox is IKnomosisInbox {
-    mapping(uint256 => uint256) public slots;
-    mapping(uint256 => bool) public hasBatch;
-    mapping(uint256 => uint256) public reposted;
-
-    function record(uint256 turn, uint256 count) external {
-        slots[turn] += count;
-        hasBatch[turn / 60] = true;
-    }
-
-    function postAgain(uint256 period, uint256 inBlock) external {
-        reposted[period] = inBlock;
-    }
-}
+import {TestInbox} from "./utils/TestInbox.sol";
 
 /// @notice A ledger over numbers: a segment of a turn with a batch adds one,
 ///         any other does nothing.

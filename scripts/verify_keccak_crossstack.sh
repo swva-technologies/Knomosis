@@ -294,4 +294,33 @@ for ((done_runs = 0; done_runs < CLAIM_RUNS; done_runs += CLAIM_BATCH)); do
 done
 rm -rf "${CLAIM_DIR}"
 
+# ------------------------------------------------------------------
+# 9. Random segments of a claim (DG.1b): `KnomosisRefuter` has to reach
+#    the root Lean reaches, in one call and in two.  Seeded and sized like
+#    step 6.
+# ------------------------------------------------------------------
+SEGMENTS="${KNOMOSIS_SEGMENTS:-1000}"
+SEGMENT_SEED="${KNOMOSIS_SEGMENT_SEED:-1}"
+SEGMENT_BATCH=1000
+SEGMENT_SHARDS=4
+SEGMENT_DIR="${ROOT}/solidity/cache/segments"
+mkdir -p "${SEGMENT_DIR}"
+log "disputed segments: ${SEGMENTS} segments, seed ${SEGMENT_SEED} ..."
+for ((done_segments = 0; done_segments < SEGMENTS; done_segments += SEGMENT_BATCH)); do
+    pids=()
+    for ((shard = 0; shard < SEGMENT_SHARDS; shard++)); do
+        seed=$((SEGMENT_SEED * 1000000 + done_segments + shard))
+        .lake/build/bin/Tests segments "${seed}" $((SEGMENT_BATCH / SEGMENT_SHARDS)) \
+            "${SEGMENT_DIR}/shard-${shard}" &
+        pids+=("$!")
+    done
+    for pid in "${pids[@]}"; do wait "${pid}"; done
+    cat "${SEGMENT_DIR}"/shard-* > "${SEGMENT_DIR}/cases"
+    ( cd solidity && KNOMOSIS_SEGMENT_FILE=cache/segments/cases \
+        KNOMOSIS_SEGMENT_COUNT="${SEGMENT_BATCH}" \
+        forge test --gas-limit 5000000000000 \
+            --match-test test_generated_segments_match_lean )
+done
+rm -rf "${SEGMENT_DIR}"
+
 log "PASSED — Lean<->EVM keccak256 byte-equivalence verified across all corpora."

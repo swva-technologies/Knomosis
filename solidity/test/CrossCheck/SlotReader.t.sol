@@ -15,7 +15,7 @@ contract SlotReaderCrossCheck is CrossCheckFramework {
     string internal constant FIXTURE = "test/CrossCheck/fixtures/slot_reads.json";
 
     /// The corpus schema this suite is written against.
-    string internal constant IDENTIFIER = "knomosis-blob/slot-reads/v1";
+    string internal constant IDENTIFIER = "knomosis-blob/slot-reads/v2";
 
     /// @dev The library behind an external call, so that it reads calldata
     ///      and a revert is seen.
@@ -24,7 +24,7 @@ contract SlotReaderCrossCheck is CrossCheckFramework {
         pure
         returns (SlotReader.Posted memory)
     {
-        return SlotReader.read(elements);
+        return SlotReader.read(elements, 0);
     }
 
     /// Two bytes of length, then as many bytes.
@@ -61,21 +61,10 @@ contract SlotReaderCrossCheck is CrossCheckFramework {
         }
     }
 
-    /// An action as the corpus writes it: signer, signature, and its CBE.
+    /// An action as the corpus writes it: signer, signature, kind and fields.
     function _asWritten(SlotReader.Posted memory p) internal pure returns (bytes memory) {
         if (!p.found) return "";
-        return bytes.concat(
-            _lowestFirst(p.signer), p.signature, hex"00", _lowestFirst(p.kind), p.fields
-        );
-    }
-
-    function _lowestFirst(uint64 value) internal pure returns (bytes memory out) {
-        out = new bytes(8);
-        for (uint256 i = 0; i < 8; ++i) {
-            // The low byte is the one wanted.
-            // forge-lint: disable-next-line(unsafe-typecast)
-            out[i] = bytes1(uint8(value >> (8 * i)));
-        }
+        return abi.encodePacked(p.signer, p.signature, p.kind, p.fields);
     }
 
     /// The library and Lean agree on every window.

@@ -21,17 +21,17 @@ claim is backed by a theorem or a test that would fail if the claim
 were false, then to a Sepolia testnet whose fault proof is the only
 thing that protects the bridge, and then to a production-ready, secure
 L2.  Publication comes after that and gates nothing.  It is organised
-as 26 workstreams in five phases, broken into 206 units of work.  No
+as 26 workstreams in five phases, broken into 213 units of work.  No
 unit is larger than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
 
-The total is about 105 effort-weeks for one person working with agents.
+The total is about 112 effort-weeks for one person working with agents.
 Because agent-run lanes (mirrors, runtime, documentation, research)
 proceed while proof units wait on human statement review, the
 calendar estimate is shorter than the effort sum: the testnet
-milestone lands around week 55 and production readiness around week
-70.  The second date depends on an external auditor's calendar.  The
+milestone lands around week 56 and production readiness around week
+77.  The second date depends on an external auditor's calendar.  The
 papers are written after it.
 
 ---
@@ -216,6 +216,7 @@ as history; this section replaces them.
 | An exit for a chain that cannot settle (new units BF.8a, BF.8b) | With no role left, nothing else could free the funds of a chain whose refuter or data is lost for good | 31 days after the end of an unsettled period anyone may close the bridge, and each user is paid from the last settled state |
 | The other L1 contracts that hold or release funds are proved too (new unit MV.3) | MV.2 covers the refuter; an error in the claim chain, the inbox, the payout, the sale or the exit empties the bridge as well | No real money before MV.2 and MV.3 close |
 | 200 to 205 units, about 98 to about 105 effort-weeks | RX.10, AD.8, BF.8a, BF.8b and MV.3 are new; RF.1 and DG.2 grow from M to L | M4 moves from about week 54 to about 55, M5 from about week 67 to about 70 |
+| 206 to 213 units, about 105 to about 112 effort-weeks (2026-12-23) | GL.8 (a least number of approvals) comes before the testnet; GL.9a to GL.9f (a voted budget and trades for a room's agent) after it | M4 moves to about week 56. M5 moves to about week 77, because MV.2 proves the step contracts and so waits for the laws they gain |
 
 **Trial result.**  Total transaction gas for a segment of 8 slots, on a
 prototype contract with real KZG openings, signatures, policy checks
@@ -318,6 +319,8 @@ These are settled and are not re-opened by this plan.
 | What a wallet signs (2026-12-23) | The action's own fields, as EIP-712 typed data the wallet shows, with no network to add. Rejected: showing one hash, and a session key kept in the browser | LI.6 |
 | Where an account number is tied to its Ethereum address (2026-12-23) | In the L1 inbox contract, at the address's first accepted call.  Rejected: a copy in the ledger's own state, which every dispute over a queued action would have to open | DA.6a, DA.6b |
 | Refutation, open sequencing and swap rounds (2026-12-23) | The three design notes as written.  Of them: a batch's slots share its cost in place of a fixed gas per slot, a sequencer's bond is 4 ETH, poster and watchers each get a tenth of the cost, joining a claim has the 10-day limit too, an unused `advance` is not refunded, and the exit pays open swap orders | RF, SQ, SR; BF.8a |
+| Rooms where N of M must approve (2026-12-23) | A voting rule names the least number of approvals, beside its quorum and its threshold. Abstentions count toward the quorum, so a quorum alone lets one approval and two abstentions pass in a 2 of 3 room | GL.8 |
+| What a room's agent may do with money (2026-12-23) | It may spend within a budget the members voted and trade between the treasury's own assets within limits they voted, each a kernel law; planned now and built after the testnet | GL.9a to GL.9f |
 
 ### 3.2 Ground rules for every unit
 
@@ -449,7 +452,7 @@ entries in the phase sections.
 | PT | Authority policy as data | 1b | none | 1 | Every shipped deployment's policy is a `PolicyTable` with decidable predicates |
 | CB | Chain accounting over all actions | 1b | PT.1, KR.4 | 2.4 | Conservation and solvency proved over runtime traces under a named policy predicate |
 | BD | Canonical bounds and action size | 1b | RX.1 | 2.3 | Every `CanonicalBounds` field discharged or enforced at admission; no admissible action is too large for one dispute transaction |
-| GL | Governance laws for Licio | 1b, 2 | GL.0: LI.0 | 7 | Proposals, votes, ratification, charter updates, steward rotation and governed payouts are kernel laws, adjudicated by the step verifier on all three stacks, and Licio ratifies through them |
+| GL | Governance laws for Licio | 1b, 2, 4 | GL.0: LI.0; GL.9a: M4 | 13.5 | Proposals, votes, ratification, charter updates, steward rotation and governed payouts are kernel laws, adjudicated by the step verifier on all three stacks, and Licio ratifies through them |
 | DA | Data availability (blobs) and forced inclusion | 2 | DA.0: M1 | 7.0 | A party with only L1 execution and beacon access reconstructs every turn's action list and its per-slot roots |
 | RF | Refutation protocol: model and theorems | 2 | RF.0: DA.0 | 3.6 | Proved in Lean: a claimant that claims only true roots never loses a claim or its bond, a false claim always can be deleted, and every settled root is true if one watcher acts in time |
 | AD | Admission adjudication in the one-step proof | 2 | PT.1, VS.6 | 4.2 | A user-signed `mint` in a committed batch, and every malformed slot, is adjudicated as a no-op on all three stacks |
@@ -466,7 +469,7 @@ entries in the phase sections.
 | PB | Publication | 0, 4 | PB.1: none; PB.2: M5 | 3 | Paper A submitted with a reproducible artefact after M5; papers A2 and B drafted |
 | BA | Bulk distribution as an accumulator | after M5 | M5 | 1.6 | `distributeOthers` and `proportionalDilute` write O(1) cells, have no recipient cap, and are adjudicable on all three stacks |
 
-Total: about 105 weeks, of which about 26 are proof work gated on human
+Total: about 112 weeks, of which about 26 are proof work gated on human
 statement review and the rest can be run by agents in parallel lanes.
 
 ### 5.2 Dependency graph
@@ -1236,12 +1239,21 @@ The law list below is the proposal GL.0 starts from; GL.0 fixes it.
 | GL.5b | L | GL.4a, MX.4 | Done (2026-12-23): the encoders, the event-type registry and decoder, and indexer views for rooms, proposals and accounts (signer, next nonce, L1 address). `room_records.json` has Lean's own cells for a run of all six room actions, and the indexer's cells equal them byte for byte. Terminate bundles are built in Lean and the watcher passes any cell kind through, so it needed no change | Cross-stack corpus green; no decoder on any stack treats a new tag as unknown |
 | GL.6 | M | GL.5b, LI.5 | Done (2026-12-23): `/v1/rooms/{room}`, `/v1/rooms/{room}/proposals/{proposal}` with its tally, and, for LI.2, `/v1/addresses/{address}` and `/v1/actors/{actorId}`; the new event types in the §6.2 envelope; the `--dev` profile indexes one demo log that has an account, a room and a proposal | `ci-gateway.yml` lint green; `cross_stack_lean_event.rs` covers the new tags |
 | GL.7 | M | GL.6, LI.3 | In the Licio repository: the six governance action types are signed as Knomosis `SignedAction`s per LI.0's mapping; ratification in Licio's governance runtime reads the on-ledger outcome; the contract test runs propose, vote, ratify and payout against `knomosis-gateway`; OP.3 gains the same scenario | Licio has no ratification path that does not read Knomosis |
+| GL.8 | L | GL.7, DG.1b | A voting rule's least number of approvals, on all three stacks: `VoteRule`, its bounds, encodings and signed form, the tally check of `enact`, the step verifier, the room views, and Licio's law packs, which offer N of M again. `enacted_requires_quorum` says it too, so its statement goes to the owner first | In a 2 of 3 room one approval and two abstentions enact nothing, on every stack; the corpora hold votes one approval short |
+| GL.9a | M | M4 | Design note for the laws a room's agent acts under, with Licio's TM.0: who signs for the agent, the budget (per payment, per period, by category, its end and its pause), the trade limits (allocation bands, size, interval), the cells they write, and the theorem statements | Approved by the owner before any Lean |
+| GL.9b | L | GL.9a | The budget laws in Lean: set or end a budget by a vote, pause it, and pay within it | Along any run a room's agent moves no more in a period than its members voted |
+| GL.9c | L | GL.9a, SR.2 | The trade law in Lean: an order of the swap round for the treasury, inside the voted limits, whose proceeds return to the treasury | A trade outside the bands, over the size or too soon does nothing, by theorem |
+| GL.9d | L | GL.9b, GL.9c | Both in the step verifier and the admission rules in Lean, and `treasury_outflow_requires_enactment` restated over them | The approved soundness and completeness statements hold over the longer action list |
+| GL.9e | L | GL.9d | Solidity mirrors | The step corpus agrees and reaches every line and branch |
+| GL.9f | M | GL.9d | Rust encoders, indexer and gateway views | The cross-stack corpora agree |
 
 **Risk.**  GL is the one place this plan adds semantics before the
 testnet, and scope growth is the project's recorded failure mode
 (§14).  The lift covers the six action types Licio already defines.
-A seventh type, delegation, or parameterised voting rules go back
-under the §3.3 freeze.  If GL.4b or GL.5 threatens M4, the testnet
+GL.8 adds a field to the voting rule and GL.9 the agent's laws after the
+testnet, both by the owner's decision (2026-12-23); any other type,
+delegation, or parameterised voting rules go back under the §3.3
+freeze.  If GL.4b or GL.5 threatens M4, the testnet
 ships with governance laws admitted only in deployments whose policy
 table authorises them, and the Sepolia table leaves them off until
 GL.7 closes; that defers a capability and weakens no claim.
@@ -1451,7 +1463,7 @@ or a cell (SQ.7a, SQ.8a, SR.1) re-proves AD.4 and leaves RF.2b alone.
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | RF.0 | M | PB.1, DA.0 | Done (2026-12-23, approved by the owner). Design note: the period, the turns inside it and the claim format, the claim blobs (31-byte roots at position t + 60·j) and how two are opened, the settlement marker, the reused rings (128 periods, longer than the exit's 30 days), the one bond per claimant, the starting-root, rival and finality rules with their cut-off, how a refutation pauses and resumes and how the refund is split over the transactions that produced the deletion, late settlement (the 9-day pause, the 10-day limit for claims, re-posting) and the exit, segment size 8 with the trial's figures (§2.3) and the gas and size left for what it did not cover, the split of the refuter into contracts under 24 KB, and why BoLD and Dave were not chosen. T near 7 days (50,400 blocks at 12 seconds) sits inside the 18-day blob window with margin. Searches for prior single-round refutation protocols and their mechanisations | `docs/planning/refutation_protocol_design.md` reviewed before any Lean; `prior_art.md` §1 extended |
-| RF.1 | L | RF.0, SP3 | Done (2026-12-23): `LegalKernel/FaultProof/ClaimChain.lean`, with its choices in `refutation_protocol_design.md` §8. Executable model of the claim chain, with block height moving explicitly: the marker, claims and their bonds, refutation in one or more transactions, shown rivals, wrong starting roots, reuse of the rings, the age of data and its re-posting, the pause and the exit; a refutation is an abstract predicate here; `Tests claim-runs` emits runs with the expected observable state | The model is DG.3's oracle. Tag "model v1" freezes it for DG.1a |
+| RF.1 | L | RF.0, SP3 | Done (2026-12-23): `LegalKernel/FaultProof/ClaimChain.lean`, with its choices in `refutation_protocol_design.md` §8. Executable model of the claim chain, with block height moving explicitly: the marker, claims and their bonds, refutation in one or more transactions, shown rivals, wrong starting roots, reuse of the rings, the age of data and its re-posting, the pause and the exit; a refutation is an abstract predicate here; `Tests claim-runs` emits runs with the expected observable state | The model is DG.3's oracle. Model v1, frozen for DG.1a, is the model at commit `ff6b6a2a` on `main` |
 | RF.2a | L | RF.0, AD.2a, AD.4 | Done (2026-12-23): `LegalKernel/FaultProof/Refutation.lean`. `refuteSegment`: from opened slots and state-proof bundles for 8 slots to `refuted`, `upheld` or `badWitness`, with an action that runs past the segment read from the slots after it; the refutation of a missing or malformed root; and `advance`, which checks the first slots of a segment and yields the verified root the next transaction starts from | Total by type; runs the generated corpus; DG.1b mirrors it |
 | RF.2b | L | RF.2a, AD.4, VS.7, SP3 | Done (2026-12-23), statements approved: `refute_sound` and `refute_complete`, over posted slots, queue entries and deposits, from a state whose tree has a node at its top, which a ledger with an action price and one key keeps for ever (`SegmentReady.run`) | Merged with witnesses; `refute_complete` needs one slot to fit a transaction at the deepest path the tree allows (about 80 KB of siblings by the review's estimate, measured by DG.7), and if it does not, the depth bound becomes a hypothesis named in `TRUST_MODEL.md`; the only place the step verifier enters the protocol proofs |
 | RF.3 | M | RF.1, RF.2b | Done (2026-12-23), statements approved: `LegalKernel/FaultProof/ClaimChainProofs.lean`; `refuter_decides` (`ClaimChainRefuter.lean`) shows that `refuteSegment` is a refuter they hold for. `settled_root_true`, `honest_bond_safe`, and `true_claim_settles`: once the period before it has settled, a period with a true claim settles T after that claim was posted or as soon as the last rival shown against it is refuted, whichever is later | Quantified over all adversary transaction sequences and identities; witness run with two adversaries and one watcher |
@@ -1493,10 +1505,10 @@ would shield a false root.  `FaultProofAdjudicable`
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | DG.1a | L | RF.1 (model v1) | Done (2026-12-23): `solidity/src/contracts/KnomosisClaimChain.sol`, 9.0 KB, with `src/lib/ClaimClock.sol` and `src/lib/ElementOpening.sol`; the inbox and the refuter are the interfaces DG.2 and DG.1b fill. It opens the claimed roots itself, with EIP-4844's precompile. `KnomosisClaimChain`: the settlement marker, one bond per claimant, claims kept per bond and period in a ring reused only behind the marker (so no flood can overwrite an honest claim), `join` for roots already posted, starting roots, shown rivals and their cut-off, claims in several transactions, the late-settlement rules of RF.0 with re-posting, refusal of a claim whose 7 days would end after the exit opens, and a `confirmedStateRoot(period)` view that a period sets once; a genesis root is taken whole and refused unless it is a node's (`refutation_protocol_design.md` §2); no proxy, no owner surface | Under 24 KB without size-limit flags; unit tests; 500 runs of the Lean model agree on every PR, brought forward from DG.3 |
-| DG.1b | L | DG.1a, RF.2a, DA.3 | `KnomosisRefuter`: takes the two roots `KnomosisClaimChain` opened, opens 8 slots, re-runs them through admission and the step verifier, in one transaction or several (`advance`, stored by content so that it stays valid for any claim), and tells the claim chain whether they disagree; split into contracts under 24 KB (the trial's prototype is 32.8 KB) | A true segment is never refuted and a false one always is, on the generated corpus; unit tests |
+| DG.1b | L | DG.1a, RF.2a, DA.3 | Done (2026-12-23): `solidity/src/contracts/KnomosisRefuter.sol`, 9.0 KB, beside `KnomosisAdmission` and `KnomosisStepVMRoot`, all under 24 KB (the trial's prototype was 32.8 KB in one). It takes the two roots `KnomosisClaimChain` opened, has `BlobActionSource` open 8 slots, or takes a queued action by its hash, and re-runs them through admission and the step verifier, in one transaction or several (`advance`, stored by content so that it stays valid for any claim). What it needs from DG.2 is one view, `IKnomosisInbox.batch`: which batch holds a slot. Both checks take queued actions too, which carry no signature, use no nonce and pay nothing. `Tests segments` writes random segments with Lean's root after them (`LegalKernel/Test/Gen/Segments.lean`), and `solidity/test/RefutedSegments.t.sol` replays them in the keccak lane, in one call and in two | A true segment is never refuted and a false one always is, on the generated corpus: 1,000 segments per PR, 20,000 nightly; unit tests |
 | DG.1c | S | DG.1b | Delete `KnomosisFaultProofGame` and the per-root game registry, with the two-party model in `Game.lean`, its traces and the observer's move code, and the per-batch action tree (`ActionsRoot.lean`, `ActionsRoot.sol`) with the SB theorems over it; `KnomosisStepVMRoot`'s step stays as the refuter's core | No reference to the two-party game or to `actionsRoot` in `solidity/src`, `LegalKernel` or `runtime` |
 | DG.2 | L | DG.1a | `KnomosisInbox`: posting actions is separate from claiming roots. Every batch has its own record (§10.1): turn, first slot, slot count, sender, content hash, base fee and blob base fee, and for a posting the hash of the turn's opening block. A record is stored as its hash, one storage slot, and shown in full by whoever refutes. Records and the counts of each range sit in rings reused only once their old period has settled, however long that takes. A turn takes one posting, from its holder, after its opening block, and none that declares more slots than its blobs hold. The first inbox transaction of a period records L1's randomness for a later draw (SQ.0). It accepts no state root; `KnomosisStateRootSubmission` is deleted | A poster cannot assert a root; a claim by the poster goes through the same path as anyone's; an empty turn is provable from the ring, and a reused entry never passes for one; after the first lap no posting writes a new storage slot; a refutation opens at most one record per slot it re-runs, whatever anyone recorded |
-| DG.3 | M | DG.1b, RF.1 | Begun with DG.1a: `solidity/test/ClaimRuns.t.sol` replays the runs on the claim chain in the keccak lane; what is left is to put DG.1b's refuter and DG.2's inbox in the place of its two stand-ins. Model-based testing: `Tests claim-runs` produces random adversarial runs with the expected observable state after every transaction; a forge harness replays each and compares every field | 500 runs per PR and 10,000 nightly; any divergence fails. DG.4a onward are not called done before this is green; a divergence it finds in DG.1a, DG.1b or DG.2 reopens that unit |
+| DG.3 | M | DG.1b, RF.1 | Begun with DG.1a: `solidity/test/ClaimRuns.t.sol` replays the runs on the claim chain in the keccak lane; DG.1b's refuter has its own corpus of segments; what is left is DG.2's inbox, and then runs on all three contracts together. Model-based testing: `Tests claim-runs` produces random adversarial runs with the expected observable state after every transaction; a forge harness replays each and compares every field | 500 runs per PR and 10,000 nightly; any divergence fails. DG.4a onward are not called done before this is green; a divergence it finds in DG.1a, DG.1b or DG.2 reopens that unit |
 | DG.4a | M | DG.1b, DA.4, RX.5a | Rust watcher: per-segment roots from the log, and the refutation bundle (cell proofs, claimed roots, state proofs) for any segment. The kernel process drops the states it keeps from before the last settled period: they are what grows its memory (`docs/throughput.md`) | Bundles from the Lean exporter and the watcher are byte-equal on the corpus |
 | DG.4b | M | DG.4a, DA.5 | Watch, replay, refute and claim: compares every claim with its own replay, refutes the first false root it finds, submits privately first and publicly after a few blocks, because a refutation that loses a race still pays for its data, re-prices a stuck transaction, claims every period under its own bond, joining roots already posted when they are true, because a claim by somebody else disappears with that claimant's bond, and shows its claim as a rival when a refutation cannot run | The watcher's decisions match the Lean watcher on DG.3's runs; A22-24 closes |
 | DG.4c | M | DG.4b | Port the chaos suite | Chaos suite green |
@@ -1535,7 +1547,7 @@ finality ignores open disputes.
 | OP.4 | M | OP.3 | Sepolia: dry run, then broadcast with verified sources after an explicit go-ahead from the owner; `solidity/deployments/sepolia.json` committed; `docs/testnet_readiness.md` boxes ticked from evidence | First tagged release, so the release gate runs for real |
 | OP.5 | M | OP.2 | Minimum operations: monitoring of posting and claim events, alert on any false or rival claim, key-custody procedure for poster and watcher keys | `testnet_readiness.md` §4 item 3 closed |
 | OP.6 | M | OP.4 | Testnet soak: the Sepolia stack runs for 30 consecutive days with the OP.3 scenarios and the DG.5 attack suite replayed against it nightly, a second watcher and at least two sequencers operated independently of each other, and every OP.5 alert triaged in the audit register | 30 days with no unexplained root divergence, no missed batch or forced-inclusion deadline and no open high-severity alert; soak report committed |
-| OP.7 | L+ | OP.4; auditor engaged by the owner | Independent external security audit of the claim chain, refuter, step verifier, inbox, sequencer bond, bridge, withdrawal-sale, exit and blob action source contracts, the watcher and the batch poster.  Every finding enters `docs/audits/register.yaml` (TR.3a) with an owner unit; the fixes are split into units when the report arrives | No critical or high finding open; each medium finding closed or accepted in writing by the owner; the auditor's re-review recorded |
+| OP.7 | L+ | OP.4, GL.9e; auditor engaged by the owner | Independent external security audit of the claim chain, refuter, step verifier, inbox, sequencer bond, bridge, withdrawal-sale, exit and blob action source contracts, the watcher and the batch poster.  Every finding enters `docs/audits/register.yaml` (TR.3a) with an owner unit; the fixes are split into units when the report arrives | No critical or high finding open; each medium finding closed or accepted in writing by the owner; the auditor's re-review recorded |
 | OP.8 | S | OP.6, OP.7, LI.4, MV.2, MV.3 | Production-readiness review, `docs/production_readiness.md`, ticked from evidence: every `TRUST_MODEL.md` line removed by its unit or accepted by the owner; no open critical or high entry in the register; the release gate green on the candidate tag; runbooks for key custody, incident response and upgrade by redeployment | The owner signs the review; M5 is tagged |
 
 OP.6 to OP.8 run after M4 and are Phase 4 work (§12.2).  They are what
@@ -1795,7 +1807,7 @@ basis of a possible third paper.
 |---|---|---|---|---|
 | MV.0 | M | PB.1 | Done (2026-12-23): `docs/planning/evm_verification_design.md`, whose trial on our own bytecode passed; the owner decided to go, after the dispute work. Feasibility spike: the current state of EVM and Yul semantics in Lean 4 and of Rust-to-Lean extraction, tried on `SmtMultiVerifier.sol`'s walk and on the Rust CBE integer codec.  A second candidate target is compared with the per-kind derivations in `StepWrites.sol`: an L1 interpreter for the Lex IR, proved once, with each law compiled to IR, so a law GL adds needs no new mirror proof.  Start from the Lean EVM and Rust-extraction section of `docs/planning/prior_art.md` (PB.1) | Go or no-go note, citing `docs/planning/prior_art.md`, naming the target and the chosen route |
 | MV.1 | L+ | MV.0, VS.6, MX.2, RX.8b | Prove the chosen component equal to its Lean specification on all inputs within stated bounds (split into L units once MV.0 names the target) | The L1 verifier mirror is proved, the README names exactly which code, and the TR.3a register entry closes. A no-go from MV.0 defers the M4 release tag rather than weakening the claim |
-| MV.2 | L+ | MV.1, DG.7, RF.2b | The rest of the refutation path proved equal to `refuteSegment`: slot decoding, the batched cell opening (the BLS12-381 and hash precompiles stay assumptions), admission, the segment fold and the refuter's verdict. Two properties beyond equality: a verdict on every input, and an upper bound on gas for an honest witness (split into L units when MV.1 closes) | `refute_sound` and `refute_complete` hold of the deployed bytecode's model with no unproved step between; the gas bound is under 2^24 at the maximum sizes. Until it closes, no deployment holds real money |
+| MV.2 | L+ | MV.1, DG.7, RF.2b, GL.9e | The rest of the refutation path proved equal to `refuteSegment`: slot decoding, the batched cell opening (the BLS12-381 and hash precompiles stay assumptions), admission, the segment fold and the refuter's verdict. Two properties beyond equality: a verdict on every input, and an upper bound on gas for an honest witness (split into L units when MV.1 closes) | `refute_sound` and `refute_complete` hold of the deployed bytecode's model with no unproved step between; the gas bound is under 2^24 at the maximum sizes. Until it closes, no deployment holds real money |
 | MV.3 | L+ | MV.2, DG.5, WD.3, BF.8b, SQ.2 | The other L1 code that decides where funds go, proved equal to its Lean model: the claim chain (RF.1), the inbox's records, counts and rings (DA.6a), the bridge's payout with `SmtMultiVerifier`, the sale (WD.1) and the exit (BF.8a). The sequencer bond is left out, because it holds only sequencers' money and no root depends on it (split into L units when MV.2 closes) | `settled_root_true`, `withdrawal_paid_once` and `exit_paid_once` hold of the deployed bytecode's model. Until it closes, no deployment holds real money |
 
 ---
@@ -1897,8 +1909,8 @@ Each milestone is a version and a fact that can be checked.
 | M1 Verifier core | 12 | HP, RX.8, VS, GM.3; RX.3, RX.4 | 0.14.x | `verifierPostRootMulti_sound` merged; exporter divergence test green |
 | M2 Phase 1 exit | 24 | KR, PT, CB, BD, RX.5 to RX.7; MX and CK (Phase 3 exit); LI.0 to LI.3, LI.5; GL.0 to GL.3 | 0.15.0 | Every headline has a witness, a consumer and an approved statement; real-kernel throughput published; Licio contract test green against a pinned release; the governance laws and their theorems merged in Lean |
 | M3 Protocol proved | 40 | RF.0 to RF.3, AD.2 to AD.5, DA.0 to DA.3, DA.6a; DG.1a, DG.1b and DG.3 green; SQ.0, SQ.1, WD.1, SR.0, SR.1; GL.4a, GL.4b | 0.16.0 | `settled_root_true` merged; a blob-sourced refutation passes the generated corpus; verifier soundness covers the governance actions |
-| M4 Testnet | 55 | RF.4, the rest of DG, BF, DA and AD; WD, SQ, SR; OP.1 to OP.5; MV.1; GL.5a to GL.7 | 0.17.0 | Attack suite and end-to-end scenarios green, the governance, multi-sequencer and withdrawal-sale scenarios included; no privileged role on L1; a stuck chain pays out; Sepolia manifest committed; first tagged release |
-| M5 Production-ready L2 | about 70 | LI.4; OP.6 to OP.8; MV.2, MV.3 | 0.18.0 | 30-day soak report; external audit with no critical or high finding open; the refutation path and the other fund contracts proved; readiness review signed by the owner; Licio pinned to the Sepolia manifest |
+| M4 Testnet | 56 | RF.4, the rest of DG, BF, DA and AD; WD, SQ, SR; OP.1 to OP.5; MV.1; GL.5a to GL.8 | 0.17.0 | Attack suite and end-to-end scenarios green, the governance, multi-sequencer and withdrawal-sale scenarios included; no privileged role on L1; a stuck chain pays out; Sepolia manifest committed; first tagged release |
+| M5 Production-ready L2 | about 77 | LI.4; OP.6 to OP.8; GL.9a to GL.9f; MV.2, MV.3 | 0.18.0 | 30-day soak report; external audit with no critical or high finding open; the refutation path and the other fund contracts proved; readiness review signed by the owner; Licio pinned to the Sepolia manifest |
 | M6 Publication | after M5 | PB.2 to PB.5; BA runs beside it | none | Paper A submitted with its artefact; papers A2 and B drafted |
 
 Compared with the draft (M1 week 10, M2 week 21, M3 week 37, M4 week
@@ -1928,7 +1940,8 @@ certain, because MV.0's trial measured only the walk.
 
 The fixes of the fifth review, the same day, add about one week to M4
 (BF.8a and BF.8b, RX.10, AD.8) and about two more to M5 (MV.3), on the
-same kind of estimate.
+same kind of estimate.  GL.8 adds a week to M4, and GL.9 about five and a
+half more to M5.
 
 ### 13.2 Lane schedule
 
@@ -1941,8 +1954,8 @@ same kind of estimate.
 | 12 to 20 | KR.1, KR.3 to KR.6, CB, BD.3, GL.2a, GL.2b | BD.2a, BD.2b, BD.4a, BD.4b, AD.5, GL.1a to GL.1c, GL.3, CK.6, CK.7, BF.5 | DA.0, RF.0 design notes; LI.1 |
 | 20 to 24 | prepare SP3 | BF.3 | LI.3; SQ.0, SR.0 design notes |
 | 24 to 40 | DA.1b, DA.6a, RF.1, AD.2b, AD.2c, AD.4, RF.2b, RF.3, SQ.1, WD.1, SR.1, GL.4b; prepare the rest of SP4 (week 28) | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, AD.7, RF.2a, DG.1a, DG.1b, DG.2, DG.3, GL.4a | MV.1 |
-| 40 to 55 | RF.4, SQ.6, AD.8, BF.8a, SQ.7a, SQ.8a | DA.5, DA.6b, DA.6c, DA.6d, DA.8, DG.1c, DG.4a to DG.8, BF.1, BF.2, BF.4, BF.6a, BF.6b, BF.7, BF.8b, WD.2 to WD.4, SQ.2 to SQ.5, SQ.7b, SQ.8b, SR.2, SR.3, OP.1 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, trust-model updates |
-| 55 to 70 | MV.2, MV.3 | OP.6; OP.7 fixes as the report arrives | LI.4, OP.8 |
+| 40 to 56 | RF.4, SQ.6, AD.8, BF.8a, SQ.7a, SQ.8a | DA.5, DA.6b, DA.6c, DA.6d, DA.8, DG.1c, DG.4a to DG.8, BF.1, BF.2, BF.4, BF.6a, BF.6b, BF.7, BF.8b, WD.2 to WD.4, SQ.2 to SQ.5, SQ.7b, SQ.8b, SR.2, SR.3, OP.1 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, GL.8, trust-model updates |
+| 56 to 77 | GL.9b to GL.9d; MV.2, MV.3 | OP.6; GL.9e, GL.9f; OP.7 fixes as the report arrives | LI.4, OP.8 |
 | after M5 | | BA.1 to BA.3 | PB.2 to PB.5 |
 
 ---
@@ -2090,7 +2103,7 @@ above uses the corrected fact.
 | PT | PT.1 (M), PT.2 (M), PT.3 (S) | 3 |
 | CB | CB.1 (M), CB.2 (S), CB.3 (L), CB.4 (M), CB.5 (M), CB.6 (M) | 6 |
 | BD | BD.1 (S), BD.2a (M), BD.2b (M), BD.3 (M), BD.4a (M), BD.4b (M) | 6 |
-| GL | GL.0 (M), GL.1a (L), GL.1b (L), GL.1c (M), GL.2a (M), GL.2b (M), GL.3 (S), GL.4a (L), GL.4b (M), GL.5a (L), GL.5b (L), GL.6 (M), GL.7 (M) | 13 |
+| GL | GL.0 (M), GL.1a (L), GL.1b (L), GL.1c (M), GL.2a (M), GL.2b (M), GL.3 (S), GL.4a (L), GL.4b (M), GL.5a (L), GL.5b (L), GL.6 (M), GL.7 (M), GL.8 (L), GL.9a (M), GL.9b (L), GL.9c (L), GL.9d (L), GL.9e (L), GL.9f (M) | 20 |
 | DA | DA.0 (M), DA.1a (L), DA.1b (M), DA.2 (S), DA.3 (L), DA.4 (L), DA.5 (L), DA.6a (L), DA.6b (M), DA.6c (M), DA.6d (L), DA.8 (M), DA.9 (S) | 13 |
 | RF | RF.0 (M), RF.1 (L), RF.2a (L), RF.2b (L), RF.3 (M), RF.4 (M) | 6 |
 | AD | AD.2a (M), AD.2b (M), AD.2c (M), AD.3 (L), AD.4 (M), AD.5 (S), AD.6 (L), AD.7 (M), AD.8 (M) | 9 |
@@ -2105,4 +2118,4 @@ above uses the corrected fact.
 | MV | MV.0 (M), MV.1 (L+), MV.2 (L+), MV.3 (L+) | 4 |
 | LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S), LI.6 (L) | 7 |
 | BA | BA.1 (L), BA.2 (M), BA.3 (M) | 3 |
-| Total | | 206 |
+| Total | | 213 |

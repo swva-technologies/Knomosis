@@ -4721,7 +4721,11 @@ holds.  On L1 `BlobActionSource` proves which slots a blob holds, from
 the versioned hash its transaction recorded, and `SlotReader.sol` reads
 them.  `KnomosisAdmission` is the L1 mirror of the admission check, for
 one deployment's policy table, and agrees with Lean on the generated
-corpus.  The refuter asks it (plan unit DG.1b); the terminal step of the
+corpus.  `KnomosisRefuter` puts these together: it runs the eight slots of
+a segment from the root before it and says whether they reach another root
+than the claimed one, as Lean's `refuteSegment` does.  An action from the
+L1 queue and a deposit run in the same way, without a signature, a nonce
+or a charge.  Random segments agree with Lean.  The terminal step of the
 game that the refuter replaces checks the signature alone.
 `KnomosisClaimChain` decides which claimed state root settles.  Anyone with
 a bond claims the roots of a period, one refutation burns the bond of a
@@ -4729,8 +4733,8 @@ false claimant, and a root settles when its claim has stood seven days
 and every rival's bond is gone.  It is the L1 mirror of the machine in
 `FaultProof/ClaimChain.lean`, for which `settled_root_true`,
 `honest_bond_safe` and `true_claim_settles` are proved, and agrees with
-it on random runs.  It is not deployed before its inbox and its refuter
-exist (plan units DG.2 and DG.1b).
+it on random runs.  It is not deployed before its inbox exists (plan unit
+DG.2).
 An entry whose signature does not verify is
 INADMISSIBLE, so its truthful post-state is the pre-state: the
 adjudicated root is `low.commit`, the full no-op including the nonce,

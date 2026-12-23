@@ -131,11 +131,12 @@ def genLocalPolicy : Gen LocalPolicy := do
   pure { clauses := [clause] }
 
 /-- A cap within one of the amount `a` moves, and any small one where it
-    moves none.  A deposit's is always too low, since no cap binds one. -/
+    moves none.  A deposit's is always too low, since no cap binds one.
+    Always one a table can hold. -/
 def genCapFor (a : Action) : Gen Amount := do
   match a with
   | .deposit _ _ amount _ => pure (amount - 1 - (← below 3))
-  | a => pure (a.amount?.getD 5 + 1 - (← below 3))
+  | a => pure (min (a.amount?.getD 5 + 1 - (← below 3)) (Laws.maxAmount - 1))
 
 /-- A policy with one clause that concerns `a`: its kind is denied, its
     resource has a list of recipients, or a cap within one of its amount. -/

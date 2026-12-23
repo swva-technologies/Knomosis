@@ -10,6 +10,7 @@ import {KnomosisStepVMRoot} from "./KnomosisStepVMRoot.sol";
 
 import {ActionSignature} from "../lib/ActionSignature.sol";
 import {ActionsRoot} from "../lib/ActionsRoot.sol";
+import {LedgerAction} from "../lib/LedgerAction.sol";
 import {SmtMultiVerifier} from "../lib/SmtMultiVerifier.sol";
 import {StepWrites} from "../lib/StepWrites.sol";
 
@@ -604,7 +605,7 @@ contract KnomosisFaultProofGame is ReentrancyGuard {
         // at.  A withdrawal records it, so the game supplies it rather
         // than the caller.
         bytes32 computedPostCommit = stepVM.executeStepToRootMulti(
-            g.low.commit, actionKind, actionFields, signer,
+            g.low.commit, LedgerAction(actionKind, actionFields, signer, false),
             g.low.idx, opened, proof);
 
         // F-A: the SIGNATURE gate.  The batch leaf binds the 65-byte

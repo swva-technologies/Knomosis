@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "eb980601a5a32ac64365de8f4d37c33a48686a5b59f8888ab90ebae92f7e0436"
+    "source_digest": "de708d670e0a1ea1113d9aead5c48e37138cd79a47c61c714aef5a83470c4c66"
   },
   "summary": {
-    "module_count": 384,
-    "declaration_count": 6207
+    "module_count": 385,
+    "declaration_count": 6228
   },
   "modules": [
     {
@@ -2715,7 +2715,8 @@
             "deploymentId",
             "expectsNonce",
             "signed",
-            "signingInput"
+            "signingInput",
+            "verify"
           ]
         },
         {
@@ -2729,7 +2730,8 @@
             "PublicKey",
             "Signature",
             "next",
-            "signingInput"
+            "signingInput",
+            "verify"
           ]
         },
         {
@@ -2745,7 +2747,8 @@
             "PublicKey",
             "Signature",
             "deploymentId",
-            "localPolicyPermits"
+            "localPolicyPermits",
+            "verify"
           ]
         },
         {
@@ -2758,7 +2761,8 @@
             "ExtendedState",
             "LedgerAction",
             "PublicKey",
-            "Signature"
+            "Signature",
+            "verify"
           ]
         },
         {
@@ -2819,7 +2823,8 @@
             "LedgerAction",
             "PublicKey",
             "Signature",
-            "localPolicyPermits"
+            "localPolicyPermits",
+            "verify"
           ]
         },
         {
@@ -2883,7 +2888,8 @@
             "applyActionToLocalPolicies",
             "applyActionToRegistry",
             "base",
-            "step_impl"
+            "step_impl",
+            "verify"
           ]
         },
         {
@@ -2900,7 +2906,8 @@
             "Signature",
             "apply_admissible_with",
             "base",
-            "step_impl"
+            "step_impl",
+            "verify"
           ]
         },
         {
@@ -4352,7 +4359,8 @@
             "depositWithFee",
             "gasPoolActor",
             "reclaimAmmReserves",
-            "reserveSwap"
+            "reserveSwap",
+            "verify"
           ]
         },
         {
@@ -4366,7 +4374,8 @@
             "ExtendedState",
             "LedgerAction",
             "PublicKey",
-            "Signature"
+            "Signature",
+            "verify"
           ]
         },
         {
@@ -4381,7 +4390,8 @@
             "ExtendedState",
             "LedgerAction",
             "PublicKey",
-            "Signature"
+            "Signature",
+            "verify"
           ]
         },
         {
@@ -4395,7 +4405,8 @@
             "ExtendedState",
             "LedgerAction",
             "PublicKey",
-            "Signature"
+            "Signature",
+            "verify"
           ]
         },
         {
@@ -4413,7 +4424,8 @@
             "PublicKey",
             "ResourceId",
             "Signature",
-            "deposit"
+            "deposit",
+            "verify"
           ]
         },
         {
@@ -4430,7 +4442,8 @@
             "LedgerAction",
             "PublicKey",
             "Signature",
-            "depositWithFee"
+            "depositWithFee",
+            "verify"
           ]
         },
         {
@@ -4444,7 +4457,8 @@
             "ExtendedState",
             "LedgerAction",
             "PublicKey",
-            "Signature"
+            "Signature",
+            "verify"
           ]
         },
         {
@@ -4459,7 +4473,8 @@
             "LedgerAction",
             "PublicKey",
             "Signature",
-            "bridgeActor"
+            "bridgeActor",
+            "verify"
           ]
         },
         {
@@ -4478,7 +4493,8 @@
             "Signature",
             "ammReserveActor",
             "gasPoolActor",
-            "reclaimAmmReserves"
+            "reclaimAmmReserves",
+            "verify"
           ]
         },
         {
@@ -4495,7 +4511,8 @@
             "PublicKey",
             "ResourceId",
             "Signature",
-            "reserveSwap"
+            "reserveSwap",
+            "verify"
           ]
         },
         {
@@ -4509,7 +4526,8 @@
             "LedgerAction",
             "PublicKey",
             "Signature",
-            "bulkTags"
+            "bulkTags",
+            "verify"
           ]
         },
         {
@@ -4526,7 +4544,8 @@
             "PublicKey",
             "ResourceId",
             "Signature",
-            "reclaimAmmReserves"
+            "reclaimAmmReserves",
+            "verify"
           ]
         },
         {
@@ -4543,7 +4562,8 @@
             "PublicKey",
             "ResourceId",
             "Signature",
-            "reserveSwap"
+            "reserveSwap",
+            "verify"
           ]
         },
         {
@@ -4559,7 +4579,8 @@
             "Signature",
             "applyActionToBridgeState",
             "apply_admissible_with",
-            "deploymentId"
+            "deploymentId",
+            "verify"
           ]
         },
         {
@@ -4579,6 +4600,7 @@
             "nextGovernance",
             "topUpGate",
             "turnOf",
+            "verify",
             "widthGate"
           ]
         },
@@ -4600,6 +4622,7 @@
             "nextGovernance",
             "topUpGate",
             "turnOf",
+            "verify",
             "widthGate"
           ]
         },
@@ -4616,7 +4639,8 @@
             "Signature",
             "apply_bridge_admissible_with",
             "apply_bridge_admissible_with_budget",
-            "governance"
+            "governance",
+            "verify"
           ]
         },
         {
@@ -4630,7 +4654,8 @@
             "LedgerAction",
             "PublicKey",
             "Signature",
-            "apply_admissible_with"
+            "apply_admissible_with",
+            "verify"
           ]
         },
         {
@@ -4698,7 +4723,8 @@
             "Signature",
             "applyActionToBridgeState",
             "applyActionToBridgeState_preserves_amm_mirrors",
-            "apply_bridge_admissible_with"
+            "apply_bridge_admissible_with",
+            "verify"
           ]
         },
         {
@@ -4715,7 +4741,8 @@
             "Signature",
             "apply_bridge_admissible_with_budget",
             "apply_bridge_admissible_with_budget_eq_with_budgets",
-            "apply_bridge_admissible_with_preserves_amm_mirrors"
+            "apply_bridge_admissible_with_preserves_amm_mirrors",
+            "verify"
           ]
         },
         {
@@ -4732,7 +4759,8 @@
             "apply_bridge_admissible_with",
             "es0",
             "refl",
-            "step"
+            "step",
+            "verify"
           ]
         },
         {
@@ -4751,7 +4779,8 @@
             "apply_bridge_admissible_with_preserves_amm_mirrors",
             "es0",
             "refl",
-            "step"
+            "step",
+            "verify"
           ]
         },
         {
@@ -4765,7 +4794,8 @@
             "PublicKey",
             "Signature",
             "amm_mirrors_constant_over_admitted_trace",
-            "es0"
+            "es0",
+            "verify"
           ]
         },
         {
@@ -4787,6 +4817,7 @@
             "Signature",
             "applyActionToBridgeState",
             "apply_bridge_admissible_with",
+            "verify",
             "withdraw"
           ]
         }
@@ -5900,7 +5931,8 @@
             "apply_bridge_admissible_with",
             "apply_bridge_admissible_with_base",
             "base",
-            "step_impl"
+            "step_impl",
+            "verify"
           ]
         },
         {
@@ -5921,7 +5953,8 @@
             "TotalSupply",
             "apply_bridge_admissible_with",
             "base",
-            "deposit_step_base"
+            "deposit_step_base",
+            "verify"
           ]
         },
         {
@@ -5942,7 +5975,8 @@
             "apply_bridge_admissible_with",
             "apply_bridge_admissible_with_base",
             "base",
-            "step_impl"
+            "step_impl",
+            "verify"
           ]
         },
         {
@@ -5963,6 +5997,7 @@
             "TotalSupply",
             "apply_bridge_admissible_with",
             "base",
+            "verify",
             "withdraw_step_base"
           ]
         },
@@ -6013,7 +6048,8 @@
             "apply_bridge_admissible_with_base",
             "base",
             "gasPoolActor",
-            "step_impl"
+            "step_impl",
+            "verify"
           ]
         },
         {
@@ -6037,7 +6073,8 @@
             "base",
             "depositWithFee_step_base",
             "gasPoolActor",
-            "totalSupply_after_depositWithFee"
+            "totalSupply_after_depositWithFee",
+            "verify"
           ]
         },
         {
@@ -6079,7 +6116,8 @@
             "apply_bridge_admissible_with",
             "ledgerSum_insert_absent",
             "nextWdId_not_mem_of_monotonic",
-            "totalWithdrawn"
+            "totalWithdrawn",
+            "verify"
           ]
         },
         {
@@ -6099,7 +6137,8 @@
             "Signature",
             "applyActionToBridgeState",
             "apply_bridge_admissible_with",
-            "totalWithdrawn"
+            "totalWithdrawn",
+            "verify"
           ]
         },
         {
@@ -6119,7 +6158,8 @@
             "Signature",
             "applyActionToBridgeState",
             "apply_bridge_admissible_with",
-            "totalWithdrawn"
+            "totalWithdrawn",
+            "verify"
           ]
         },
         {
@@ -6141,7 +6181,8 @@
             "applyActionToBridgeState",
             "apply_bridge_admissible_with",
             "ledgerSum_insert_absent",
-            "totalDeposited"
+            "totalDeposited",
+            "verify"
           ]
         },
         {
@@ -6163,7 +6204,8 @@
             "applyActionToBridgeState",
             "apply_bridge_admissible_with",
             "ledgerSum_insert_absent",
-            "totalDeposited"
+            "totalDeposited",
+            "verify"
           ]
         },
         {
@@ -6183,7 +6225,8 @@
             "Signature",
             "applyActionToBridgeState",
             "apply_bridge_admissible_with",
-            "totalDeposited"
+            "totalDeposited",
+            "verify"
           ]
         },
         {
@@ -6203,6 +6246,7 @@
             "apply_bridge_admissible_with",
             "deposit",
             "depositWithFee",
+            "verify",
             "withdraw"
           ]
         },
@@ -6234,6 +6278,7 @@
             "deposit_step_withdrawn",
             "totalDeposited",
             "totalWithdrawn",
+            "verify",
             "withdraw",
             "withdraw_step_deposited",
             "withdraw_step_supply",
@@ -8733,7 +8778,8 @@
             "mBold",
             "mEth",
             "sequencerActor",
-            "step_impl"
+            "step_impl",
+            "verify"
           ]
         },
         {
@@ -8755,7 +8801,8 @@
             "getBalance",
             "mBold",
             "mEth",
-            "pool_signed_step_drain_le"
+            "pool_signed_step_drain_le",
+            "verify"
           ]
         },
         {
@@ -8777,7 +8824,8 @@
             "getBalance",
             "mBold",
             "mEth",
-            "pool_signed_step_drain_le"
+            "pool_signed_step_drain_le",
+            "verify"
           ]
         },
         {
@@ -8800,7 +8848,8 @@
             "getBalance_pool_transfer_other_leg",
             "sequencerActor",
             "step_impl",
-            "transfer"
+            "transfer",
+            "verify"
           ]
         },
         {
@@ -8823,7 +8872,8 @@
             "getBalance_pool_transfer_other_leg",
             "sequencerActor",
             "step_impl",
-            "transfer"
+            "transfer",
+            "verify"
           ]
         },
         {
@@ -8948,7 +8998,8 @@
             "base",
             "gasPoolActor",
             "getBalance",
-            "reclaimAmmReserves"
+            "reclaimAmmReserves",
+            "verify"
           ]
         },
         {
@@ -8965,7 +9016,8 @@
             "apply_admissible_with",
             "apply_bridge_admissible_with_budget",
             "apply_bridge_admissible_with_budget_eq_with_budgets",
-            "base"
+            "base",
+            "verify"
           ]
         },
         {
@@ -8989,7 +9041,8 @@
             "legCap",
             "mBold",
             "mEth",
-            "pool_signed_step_drain_le"
+            "pool_signed_step_drain_le",
+            "verify"
           ]
         },
         {
@@ -9009,7 +9062,8 @@
             "apply_bridge_admissible_with_budget_base_eq_apply",
             "gasPoolActor",
             "getBalance",
-            "pool_nondecreasing_of_does_not_debit"
+            "pool_nondecreasing_of_does_not_debit",
+            "verify"
           ]
         },
         {
@@ -9039,6 +9093,7 @@
             "step_impl",
             "topUpGate",
             "units",
+            "verify",
             "weiPerBudgetUnit"
           ]
         },
@@ -9072,6 +9127,7 @@
             "pool_nondecreasing_of_does_not_debit_budget",
             "pool_paid_for_credit",
             "total_nextBudgets_le",
+            "verify",
             "weiPerBudgetUnit"
           ]
         }
@@ -9148,7 +9204,8 @@
             "Signature",
             "apply_bridge_admissible_with",
             "base",
-            "step_impl"
+            "step_impl",
+            "verify"
           ]
         }
       ]
@@ -9884,6 +9941,7 @@
             "totalSupply_step_of_neutral",
             "totalSupply_step_of_unbacked",
             "totalWithdrawn",
+            "verify",
             "withBase",
             "withdrawalsMonotonic_step"
           ]
@@ -9903,7 +9961,8 @@
             "Signature",
             "bridgeGenesisOk_step",
             "refl",
-            "step"
+            "step",
+            "verify"
           ]
         },
         {
@@ -10421,7 +10480,8 @@
             "bridgeConserves_step_at",
             "exists_bridgeAction_of_bridgeBacked",
             "totalDeposited",
-            "totalWithdrawn"
+            "totalWithdrawn",
+            "verify"
           ]
         }
       ]
@@ -15774,7 +15834,8 @@
             "deploymentId",
             "expandProjection",
             "expectsNonce",
-            "projectSigned"
+            "projectSigned",
+            "verify"
           ]
         }
       ]
@@ -17767,7 +17828,8 @@
             "apply_bridge_admissible_with",
             "deploymentId",
             "refl",
-            "step"
+            "step",
+            "verify"
           ]
         },
         {
@@ -17785,7 +17847,8 @@
             "Signature",
             "apply_bridge_admissible_with",
             "base",
-            "expectsNonce"
+            "expectsNonce",
+            "verify"
           ]
         },
         {
@@ -17802,7 +17865,8 @@
             "apply_bridge_admissible_with",
             "deploymentId",
             "refl",
-            "step"
+            "step",
+            "verify"
           ]
         },
         {
@@ -17820,7 +17884,8 @@
             "expectsNonce",
             "expectsNonce_admissible_step_le",
             "refl",
-            "step"
+            "step",
+            "verify"
           ]
         },
         {
@@ -17835,7 +17900,8 @@
             "PublicKey",
             "Signature",
             "expectsNonce",
-            "expectsNonce_le_of_reachableIn"
+            "expectsNonce_le_of_reachableIn",
+            "verify"
           ]
         },
         {
@@ -17852,7 +17918,8 @@
             "Signature",
             "apply_bridge_admissible_with",
             "apply_bridge_admissible_with_base",
-            "balancesBounded_step_impl"
+            "balancesBounded_step_impl",
+            "verify"
           ]
         },
         {
@@ -17868,7 +17935,8 @@
             "Signature",
             "balancesBounded_admissible_step",
             "refl",
-            "step"
+            "step",
+            "verify"
           ]
         },
         {
@@ -17894,7 +17962,8 @@
             "PublicKey",
             "Signature",
             "balancesBounded_of_admissibleReachable",
-            "canonicalBounds_base_amt_of_balancesBounded"
+            "canonicalBounds_base_amt_of_balancesBounded",
+            "verify"
           ]
         }
       ]
@@ -21162,7 +21231,8 @@
             "deploymentId",
             "frontierNonce",
             "registryCellKey",
-            "step"
+            "step",
+            "verify"
           ]
         },
         {
@@ -21183,6 +21253,7 @@
             "range",
             "signatureAdmissible",
             "step",
+            "verify",
             "verifyActionProof",
             "verifyStateCell"
           ]
@@ -22355,7 +22426,8 @@
             "LedgerAction",
             "PublicKey",
             "Signature",
-            "faultProofAdjudicable_eq_true_iff_tag"
+            "faultProofAdjudicable_eq_true_iff_tag",
+            "verify"
           ]
         },
         {
@@ -22437,7 +22509,8 @@
             "PublicKey",
             "Signature",
             "apply_admissible_with",
-            "kernelCoreApply"
+            "kernelCoreApply",
+            "verify"
           ]
         },
         {
@@ -22465,7 +22538,8 @@
             "apply_admissible_with_eq_kernelCoreApply",
             "apply_bridge_admissible_with",
             "deploymentId",
-            "productionApply"
+            "productionApply",
+            "verify"
           ]
         },
         {
@@ -22515,6 +22589,7 @@
             "stepGatesAdmit",
             "topUpGate",
             "turnOf",
+            "verify",
             "widthGate"
           ]
         },
@@ -22671,7 +22746,8 @@
             "deposit",
             "posted",
             "record",
-            "slotPostRoot"
+            "slotPostRoot",
+            "verify"
           ]
         },
         {
@@ -22691,7 +22767,9 @@
             "emptyBundle",
             "entryPostRoot",
             "next",
-            "record"
+            "record",
+            "seg",
+            "verify"
           ]
         },
         {
@@ -22719,7 +22797,9 @@
             "isL1Root",
             "l1Root",
             "post",
-            "record"
+            "record",
+            "seg",
+            "verify"
           ]
         },
         {
@@ -22739,6 +22819,8 @@
             "post",
             "record",
             "refuteFrom",
+            "seg",
+            "verify",
             "wholeRoot"
           ]
         },
@@ -22758,7 +22840,9 @@
             "advance",
             "bundles",
             "next",
-            "record"
+            "record",
+            "seg",
+            "verify"
           ]
         },
         {
@@ -22779,7 +22863,9 @@
             "bundles",
             "post",
             "record",
-            "refuteFrom"
+            "refuteFrom",
+            "seg",
+            "verify"
           ]
         },
         {
@@ -22843,7 +22929,8 @@
             "ListEntry",
             "StateCellsWellFormed",
             "cells",
-            "expectsNonce"
+            "expectsNonce",
+            "seg"
           ]
         },
         {
@@ -22897,6 +22984,7 @@
             "runOrSkip",
             "run_eq_action",
             "runtimeStep_fields",
+            "seg",
             "stateCellsWellFormed_of_runtimeReachable",
             "step"
           ]
@@ -22912,7 +23000,8 @@
             "SegmentReady",
             "cfg",
             "record",
-            "runList"
+            "runList",
+            "seg"
           ]
         },
         {
@@ -22993,7 +23082,8 @@
             "RuntimeConfig",
             "cfg",
             "entryBundle",
-            "record"
+            "record",
+            "seg"
           ]
         },
         {
@@ -23011,6 +23101,7 @@
             "cfg",
             "emptyBundle",
             "record",
+            "seg",
             "verifierPreimages"
           ]
         },
@@ -23025,7 +23116,8 @@
             "RuntimeConfig",
             "actionKeyPreimages",
             "cfg",
-            "record"
+            "record",
+            "seg"
           ]
         },
         {
@@ -23116,6 +23208,7 @@
             "next",
             "record",
             "runList",
+            "seg",
             "segmentPreimages"
           ]
         },
@@ -23150,6 +23243,7 @@
             "refuteFrom",
             "refuteSegment",
             "runList",
+            "seg",
             "segmentPreimages",
             "stateCellTags",
             "wholeRoot_commit"
@@ -23208,6 +23302,7 @@
             "entryPostRoot_complete",
             "record",
             "runList",
+            "seg",
             "segmentBundles",
             "segmentKeyPreimages"
           ]
@@ -23240,6 +23335,7 @@
             "refuteFrom",
             "refuteSegment",
             "runList",
+            "seg",
             "segmentBundles",
             "segmentKeyPreimages",
             "stateCellTags",
@@ -23624,6 +23720,7 @@
             "outcome",
             "signatureAdmissible",
             "step",
+            "verify",
             "verifyActionProof",
             "verifyStateCell"
           ]
@@ -23643,6 +23740,7 @@
             "applyTransitionWith",
             "step",
             "terminate_ok_inversion",
+            "verify",
             "verifyActionProof"
           ]
         },
@@ -23960,7 +24058,8 @@
             "bundleShapeOk",
             "bundleValueAt",
             "verifierAdmissible",
-            "verifierPostRootMultiWith"
+            "verifierPostRootMultiWith",
+            "verify"
           ]
         },
         {
@@ -23990,7 +24089,8 @@
             "actionPostRoot",
             "bundleNonce",
             "headResult",
-            "postedCodec"
+            "postedCodec",
+            "verify"
           ]
         },
         {
@@ -24209,7 +24309,8 @@
             "postedCodec",
             "signer_mem_writeCells",
             "slotPostRoot",
-            "verifierCells"
+            "verifierCells",
+            "verify"
           ]
         },
         {
@@ -30461,6 +30562,7 @@
             "signer_mem_writeCells",
             "stepGatesAdmit",
             "topUpGate",
+            "verify",
             "widthGate",
             "widthGateAt",
             "withdraw",
@@ -30481,7 +30583,8 @@
             "Signature",
             "admissionCells",
             "openedState",
-            "stepGatesAdmit"
+            "stepGatesAdmit",
+            "verify"
           ]
         },
         {
@@ -30503,7 +30606,8 @@
             "getCellValue",
             "openedState_of_reads",
             "stepGatesAdmit",
-            "verifierAdmissible"
+            "verifierAdmissible",
+            "verify"
           ]
         },
         {
@@ -30555,7 +30659,8 @@
             "stepGatesAdmit_of_unbounded",
             "verifierAdmissible",
             "verifierAdmissible_of_reads",
-            "verifierPreimages"
+            "verifierPreimages",
+            "verify"
           ]
         }
       ]
@@ -35440,7 +35545,8 @@
             "RuntimeConfig",
             "deploymentId",
             "empty",
-            "policy"
+            "policy",
+            "verify"
           ]
         },
         {
@@ -36671,7 +36777,8 @@
             "RuntimeConfig",
             "deploymentId",
             "policy",
-            "slot_step_total"
+            "slot_step_total",
+            "verify"
           ]
         },
         {
@@ -36821,7 +36928,8 @@
             "AuthorityPolicy.unrestricted",
             "RuntimeConfig",
             "deploymentId",
-            "policy"
+            "policy",
+            "verify"
           ]
         },
         {
@@ -38031,7 +38139,8 @@
           "line": 325,
           "called": [
             "deploymentId",
-            "policy"
+            "policy",
+            "verify"
           ]
         },
         {
@@ -38110,6 +38219,7 @@
             "binaryTable",
             "deploymentId",
             "policy",
+            "verify",
             "witnessGasCfg"
           ]
         },
@@ -38559,7 +38669,8 @@
             "AuthorityPolicy.unrestricted",
             "acceptAll",
             "deploymentId",
-            "policy"
+            "policy",
+            "verify"
           ]
         },
         {
@@ -38917,7 +39028,8 @@
             "KeyRegistry",
             "PublicKey",
             "Signature",
-            "attestationSigningInput"
+            "attestationSigningInput",
+            "verify"
           ]
         },
         {
@@ -38996,6 +39108,7 @@
             "bootstrapFromSnapshotWith",
             "deploymentId",
             "policy",
+            "verify",
             "verifyAttestationWith"
           ]
         },
@@ -39544,7 +39657,8 @@
             "LegalKernel",
             "PublicKey",
             "Runtime",
-            "Signature"
+            "Signature",
+            "verify"
           ]
         }
       ]
@@ -39583,7 +39697,8 @@
             "Signature",
             "extractEvents",
             "next",
-            "replayStepWith"
+            "replayStepWith",
+            "verify"
           ]
         },
         {
@@ -39598,7 +39713,8 @@
             "PublicKey",
             "Signature",
             "extractEventsStepWith",
-            "replayStepWith"
+            "replayStepWith",
+            "verify"
           ]
         },
         {
@@ -41668,7 +41784,8 @@
             "RuntimeConfig",
             "Verify",
             "deploymentId",
-            "policy"
+            "policy",
+            "verify"
           ]
         },
         {
@@ -42256,7 +42373,8 @@
             "RuntimeState",
             "Signature",
             "deploymentId",
-            "policy"
+            "policy",
+            "verify"
           ]
         },
         {
@@ -42300,7 +42418,8 @@
             "entry",
             "extractEvents",
             "next",
-            "runtimeStep"
+            "runtimeStep",
+            "verify"
           ]
         },
         {
@@ -42347,6 +42466,7 @@
             "policy",
             "replay",
             "replayWith",
+            "verify",
             "zeroHash"
           ]
         },
@@ -42387,7 +42507,8 @@
             "replay",
             "replayFromSeedWith",
             "restoreSnapshot",
-            "seed"
+            "seed",
+            "verify"
           ]
         },
         {
@@ -42640,7 +42761,8 @@
             "LedgerAction",
             "PublicKey",
             "Signature",
-            "offBudget"
+            "offBudget",
+            "verify"
           ]
         },
         {
@@ -42656,7 +42778,8 @@
             "PublicKey",
             "Signature",
             "bridgeAdmissibleWith_iff_offBudget",
-            "offBudget"
+            "offBudget",
+            "verify"
           ]
         },
         {
@@ -42672,7 +42795,8 @@
             "Signature",
             "apply_bridge_admissible_with",
             "bridgeAdmissibleWith_iff_offBudget",
-            "offBudget"
+            "offBudget",
+            "verify"
           ]
         },
         {
@@ -42686,7 +42810,8 @@
             "LedgerAction",
             "PublicKey",
             "Signature",
-            "apply_bridge_admissible_with"
+            "apply_bridge_admissible_with",
+            "verify"
           ]
         },
         {
@@ -42703,7 +42828,8 @@
             "Signature",
             "apply_bridge_admissible_with",
             "apply_bridge_admissible_with_congr_state",
-            "offBudget_apply_bridge_admissible_with"
+            "offBudget_apply_bridge_admissible_with",
+            "verify"
           ]
         },
         {
@@ -42872,7 +42998,8 @@
             "deploymentId",
             "next",
             "policy",
-            "runtimeStep"
+            "runtimeStep",
+            "verify"
           ]
         },
         {
@@ -42888,7 +43015,8 @@
             "PublicKey",
             "ReplayError",
             "Signature",
-            "replayStepWith"
+            "replayStepWith",
+            "verify"
           ]
         },
         {
@@ -42906,6 +43034,7 @@
             "entries",
             "genesis",
             "replayLoopWith",
+            "verify",
             "zeroHash"
           ]
         },
@@ -42923,7 +43052,8 @@
             "Signature",
             "entries",
             "replayLoopWith",
-            "seed"
+            "seed",
+            "verify"
           ]
         },
         {
@@ -43280,7 +43410,8 @@
             "apply_bridge_admissible_with",
             "base",
             "expectsNonce",
-            "signed"
+            "signed",
+            "verify"
           ]
         },
         {
@@ -43817,7 +43948,8 @@
             "PublicKey",
             "Signature",
             "deploymentId",
-            "policy"
+            "policy",
+            "verify"
           ]
         },
         {
@@ -45038,6 +45170,7 @@
             "unbackedTable",
             "unrestrictedTable",
             "unrestrictedTable_agrees",
+            "verify",
             "withdraw"
           ]
         }
@@ -45435,7 +45568,8 @@
             "PublicKey",
             "Signature",
             "TestCase",
-            "apply_admissible_with"
+            "apply_admissible_with",
+            "verify"
           ]
         },
         {
@@ -45796,6 +45930,7 @@
             "mint",
             "reward",
             "transfer",
+            "verify",
             "withdraw",
             "withdraw_bumps_nextWdId"
           ]
@@ -46548,13 +46683,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel.Test.Bridge.CrossCheck",
-          "line": 32,
+          "line": 33,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "BlobSlots",
-          "line": 33,
+          "line": 34,
           "called": [
             "LegalKernel.Authority",
             "LegalKernel.Test"
@@ -46563,13 +46698,13 @@
         {
           "kind": "def",
           "name": "rowsPerKind",
-          "line": 40,
+          "line": 42,
           "called": []
         },
         {
           "kind": "def",
           "name": "generated",
-          "line": 43,
+          "line": 45,
           "called": [
             "Action.fieldsBounded",
             "SignedAction",
@@ -46580,7 +46715,7 @@
         {
           "kind": "def",
           "name": "largest",
-          "line": 49,
+          "line": 51,
           "called": [
             "SignedAction",
             "action",
@@ -46590,7 +46725,7 @@
         {
           "kind": "def",
           "name": "actions",
-          "line": 55,
+          "line": 57,
           "called": [
             "SignedAction",
             "after",
@@ -46601,13 +46736,13 @@
         {
           "kind": "def",
           "name": "readsPerKind",
-          "line": 60,
+          "line": 62,
           "called": []
         },
         {
           "kind": "def",
           "name": "windows",
-          "line": 63,
+          "line": 65,
           "called": [
             "Stream",
             "readsPerKind"
@@ -46616,7 +46751,7 @@
         {
           "kind": "def",
           "name": "readWindow",
-          "line": 67,
+          "line": 69,
           "called": [
             "PostedAction",
             "Stream",
@@ -46628,7 +46763,7 @@
         {
           "kind": "def",
           "name": "lengthPrefixed",
-          "line": 71,
+          "line": 73,
           "called": [
             "Stream"
           ]
@@ -46636,19 +46771,19 @@
         {
           "kind": "def",
           "name": "reading",
-          "line": 77,
+          "line": 79,
           "called": [
-            "Action",
             "Stream",
+            "actionFieldsForL1",
             "lengthPrefixed",
-            "natToBytesLE",
-            "readWindow"
+            "readWindow",
+            "uint64BE"
           ]
         },
         {
           "kind": "def",
           "name": "hexStream",
-          "line": 84,
+          "line": 86,
           "called": [
             "Json",
             "Stream",
@@ -46658,7 +46793,7 @@
         {
           "kind": "def",
           "name": "buildFixture",
-          "line": 87,
+          "line": 89,
           "called": [
             "Json",
             "SignedAction",
@@ -46672,7 +46807,7 @@
         {
           "kind": "def",
           "name": "buildReadsFixture",
-          "line": 97,
+          "line": 99,
           "called": [
             "Json",
             "hexStream",
@@ -46682,7 +46817,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 103,
+          "line": 105,
           "called": [
             "BlobSlots",
             "LegalKernel.Test.Bridge.CrossCheck",
@@ -47739,7 +47874,9 @@
           "kind": "inductive",
           "name": "WriteFixtureMode",
           "line": 255,
-          "called": []
+          "called": [
+            "verify"
+          ]
         },
         {
           "kind": "def",
@@ -47747,7 +47884,8 @@
           "line": 276,
           "called": [
             "WriteFixtureMode",
-            "fixturePath"
+            "fixturePath",
+            "verify"
           ]
         },
         {
@@ -47755,7 +47893,8 @@
           "name": "readWriteMode",
           "line": 293,
           "called": [
-            "WriteFixtureMode"
+            "WriteFixtureMode",
+            "verify"
           ]
         },
         {
@@ -47774,6 +47913,7 @@
           "called": [
             "fixturePath",
             "readWriteMode",
+            "verify",
             "writeFixture"
           ]
         },
@@ -47982,7 +48122,8 @@
           "line": 185,
           "called": [
             "goldensPath",
-            "readWriteMode"
+            "readWriteMode",
+            "verify"
           ]
         },
         {
@@ -47992,6 +48133,7 @@
           "called": [
             "goldensPath",
             "readWriteMode",
+            "verify",
             "writeGoldens"
           ]
         },
@@ -51535,7 +51677,8 @@
             "sequencerActor",
             "someUser",
             "testDeploymentId",
-            "transfer"
+            "transfer",
+            "verify"
           ]
         }
       ]
@@ -51744,7 +51887,8 @@
             "RuntimeConfig",
             "deploymentId",
             "mockVerify",
-            "policy"
+            "policy",
+            "verify"
           ]
         },
         {
@@ -51841,7 +51985,8 @@
             "totalSupply_step_of_neutral",
             "totalSupply_step_of_unbacked",
             "totalWithdrawn",
-            "unbackedMoverTags"
+            "unbackedMoverTags",
+            "verify"
           ]
         },
         {
@@ -51938,7 +52083,8 @@
             "RuntimeConfig",
             "deploymentId",
             "mockVerify",
-            "policy"
+            "policy",
+            "verify"
           ]
         },
         {
@@ -53964,6 +54110,7 @@
             "slotsAt_sound",
             "slotsOfElements",
             "slotsToOpen",
+            "verify",
             "widthGate",
             "wireSignatureSize"
           ]
@@ -57408,7 +57555,8 @@
             "getBalance",
             "nearMax",
             "stateAt",
-            "step_impl"
+            "step_impl",
+            "verify"
           ]
         }
       ]
@@ -58382,7 +58530,7 @@
     {
       "module": "LegalKernel.Test.FaultProof.Refutation",
       "path": "LegalKernel/Test/FaultProof/Refutation.lean",
-      "declaration_count": 13,
+      "declaration_count": 3,
       "declarations": [
         {
           "kind": "namespace",
@@ -58397,154 +58545,20 @@
             "LegalKernel.Test",
             "LegalKernel.Test.FaultProof.SlotVerifier",
             "LegalKernel.Test.Gen",
-            "config",
-            "table"
-          ]
-        },
-        {
-          "kind": "structure",
-          "name": "GenSegment",
-          "line": 34,
-          "called": [
-            "ExtendedState",
-            "L1Deposit",
-            "ListEntry",
-            "record"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "genDeposit",
-          "line": 43,
-          "called": [
-            "Gen",
-            "L1Deposit",
-            "chance",
-            "genActor",
-            "genResource",
-            "range",
-            "weiPerBudgetUnit"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "genEntry",
-          "line": 54,
-          "called": [
-            "ExtendedState",
-            "Gen",
-            "ListEntry",
-            "PostedAction.encode",
-            "action",
-            "deposit",
-            "genActionOfKind",
-            "genRoomStep",
-            "liveActionTags",
-            "mockSign",
-            "pick",
-            "posted",
-            "preferredSigner",
-            "range",
-            "toSlots",
-            "weighted"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "genSegment",
-          "line": 68,
-          "called": [
-            "Gen",
-            "GenSegment",
-            "config",
-            "entry",
-            "genDeposit",
-            "genEntry",
-            "genState",
-            "mockPubKey",
-            "range",
-            "record",
-            "replicateGen"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "genSegments",
-          "line": 82,
-          "called": [
-            "GenSegment",
-            "genSegment",
-            "replicateGen",
-            "seed"
-          ]
-        },
-        {
-          "kind": "namespace",
-          "name": "GenSegment",
-          "line": 84,
-          "called": []
-        },
-        {
-          "kind": "def",
-          "name": "bundles",
-          "line": 87,
-          "called": [
-            "GenSegment",
-            "MultiBundle",
-            "config",
-            "hashBytes",
-            "segmentBundles"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "before",
-          "line": 91,
-          "called": [
-            "GenSegment",
-            "commitExtendedState",
-            "l1Root"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "after",
-          "line": 94,
-          "called": [
-            "GenSegment",
-            "commitExtendedState",
-            "config",
-            "l1Root",
-            "runList"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "verdict",
-          "line": 98,
-          "called": [
-            "GenSegment",
-            "MultiBundle",
-            "Verdict",
-            "bundles",
-            "genDeploymentId",
-            "hashBytes",
-            "mockVerify",
-            "post",
-            "refuteSegment",
+            "LegalKernel.Test.Gen.Segments",
             "table"
           ]
         },
         {
           "kind": "def",
           "name": "spoil",
-          "line": 105,
+          "line": 34,
           "called": []
         },
         {
           "kind": "def",
           "name": "tests",
-          "line": 108,
+          "line": 37,
           "called": [
             "CollisionFreeOn",
             "ExtendedState",
@@ -58580,7 +58594,6 @@
             "genSegments",
             "hashBytes",
             "l1Root",
-            "mockVerify",
             "next",
             "post",
             "posted",
@@ -58591,12 +58604,14 @@
             "refute_sound",
             "run",
             "runList",
+            "seg",
             "segmentBundles",
             "segmentKeyPreimages",
             "segmentPreimages",
             "spoil",
             "stateCellTags",
             "table",
+            "verify",
             "wholeRoot"
           ]
         }
@@ -58895,7 +58910,8 @@
             "deploymentId",
             "genDeploymentId",
             "mockVerify",
-            "policy"
+            "policy",
+            "verify"
           ]
         },
         {
@@ -59460,6 +59476,7 @@
             "reward",
             "stepGatesAdmit",
             "transfer",
+            "verify",
             "withdraw"
           ]
         }
@@ -60017,7 +60034,8 @@
             "stepGatesAdmit",
             "verifierAdmissible",
             "verifierAdmissible_iff",
-            "verifierPreimages"
+            "verifierPreimages",
+            "verify"
           ]
         }
       ]
@@ -60266,7 +60284,7 @@
         {
           "kind": "def",
           "name": "genCapFor",
-          "line": 134,
+          "line": 135,
           "called": [
             "Action",
             "Amount",
@@ -60278,7 +60296,7 @@
         {
           "kind": "def",
           "name": "genAimedPolicy",
-          "line": 141,
+          "line": 142,
           "called": [
             "Action",
             "Gen",
@@ -60292,7 +60310,7 @@
         {
           "kind": "def",
           "name": "genDeclaredPolicy",
-          "line": 151,
+          "line": 152,
           "called": [
             "Gen",
             "LocalPolicy",
@@ -60308,13 +60326,13 @@
         {
           "kind": "def",
           "name": "rooms",
-          "line": 160,
+          "line": 161,
           "called": []
         },
         {
           "kind": "def",
           "name": "genRule",
-          "line": 164,
+          "line": 165,
           "called": [
             "Gen",
             "pick",
@@ -60325,7 +60343,7 @@
         {
           "kind": "def",
           "name": "genHash",
-          "line": 170,
+          "line": 171,
           "called": [
             "Gen",
             "below"
@@ -60334,7 +60352,7 @@
         {
           "kind": "def",
           "name": "genEffect",
-          "line": 173,
+          "line": 174,
           "called": [
             "Gen",
             "below",
@@ -60351,7 +60369,7 @@
         {
           "kind": "def",
           "name": "genGovernance",
-          "line": 183,
+          "line": 184,
           "called": [
             "Gen",
             "chance",
@@ -60377,7 +60395,7 @@
         {
           "kind": "def",
           "name": "genState",
-          "line": 218,
+          "line": 219,
           "called": [
             "BridgeState",
             "BudgetState",
@@ -60419,7 +60437,7 @@
         {
           "kind": "def",
           "name": "wellFormed",
-          "line": 270,
+          "line": 271,
           "called": [
             "ExtendedState"
           ]
@@ -60427,7 +60445,7 @@
         {
           "kind": "def",
           "name": "genActionOfKind",
-          "line": 283,
+          "line": 284,
           "called": [
             "Action",
             "ActorId",
@@ -60472,7 +60490,7 @@
         {
           "kind": "def",
           "name": "genRoomStep",
-          "line": 352,
+          "line": 353,
           "called": [
             "Action",
             "ActorId",
@@ -60495,7 +60513,7 @@
         {
           "kind": "def",
           "name": "genGrant",
-          "line": 389,
+          "line": 390,
           "called": [
             "Action",
             "Gen",
@@ -60510,7 +60528,7 @@
         {
           "kind": "def",
           "name": "genCaseTable",
-          "line": 402,
+          "line": 403,
           "called": [
             "Action",
             "ActorId",
@@ -60532,7 +60550,7 @@
         {
           "kind": "structure",
           "name": "GenCase",
-          "line": 424,
+          "line": 425,
           "called": [
             "ExtendedState",
             "PolicyTable",
@@ -60543,20 +60561,21 @@
         {
           "kind": "def",
           "name": "GenCase.config",
-          "line": 435,
+          "line": 436,
           "called": [
             "GenCase",
             "RuntimeConfig",
             "deploymentId",
             "genDeploymentId",
             "mockVerify",
-            "policy"
+            "policy",
+            "verify"
           ]
         },
         {
           "kind": "def",
           "name": "preferredSigner",
-          "line": 441,
+          "line": 442,
           "called": [
             "ActorId",
             "Gen",
@@ -60570,7 +60589,7 @@
         {
           "kind": "def",
           "name": "genCase",
-          "line": 449,
+          "line": 450,
           "called": [
             "Gen",
             "GenCase",
@@ -60604,7 +60623,7 @@
         {
           "kind": "def",
           "name": "genCases",
-          "line": 504,
+          "line": 505,
           "called": [
             "GenCase",
             "genCase",
@@ -60615,7 +60634,7 @@
         {
           "kind": "inductive",
           "name": "StepVerdict",
-          "line": 514,
+          "line": 515,
           "called": [
             "accepted"
           ]
@@ -60623,7 +60642,7 @@
         {
           "kind": "def",
           "name": "GenCase.verdict",
-          "line": 524,
+          "line": 525,
           "called": [
             "GenCase",
             "StepVerdict",
@@ -60634,7 +60653,7 @@
         {
           "kind": "def",
           "name": "GenCase.preHolds",
-          "line": 532,
+          "line": 533,
           "called": [
             "GenCase"
           ]
@@ -60642,7 +60661,7 @@
         {
           "kind": "def",
           "name": "GenCase.crossing",
-          "line": 537,
+          "line": 538,
           "called": [
             "GenCase",
             "widthGate"
@@ -60651,7 +60670,7 @@
         {
           "kind": "def",
           "name": "GenCase.frontier",
-          "line": 541,
+          "line": 542,
           "called": [
             "CellTag",
             "GenCase",
@@ -60662,7 +60681,7 @@
         {
           "kind": "def",
           "name": "GenCase.presentAbsent",
-          "line": 545,
+          "line": 546,
           "called": [
             "GenCase",
             "hashBytes",
@@ -60673,7 +60692,7 @@
         {
           "kind": "def",
           "name": "GenCase.duplicateCells",
-          "line": 551,
+          "line": 552,
           "called": [
             "GenCase",
             "LegalKernel.Test.Gen",
@@ -61275,9 +61294,408 @@
       ]
     },
     {
+      "module": "LegalKernel.Test.Gen.Segments",
+      "path": "LegalKernel/Test/Gen/Segments.lean",
+      "declaration_count": 28,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Gen.Segments",
+          "line": 33,
+          "called": [
+            "Abi",
+            "LegalKernel",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.FaultProof",
+            "LegalKernel.Runtime",
+            "LegalKernel.Test",
+            "LegalKernel.Test.Bridge.CrossCheck",
+            "LegalKernel.Test.FaultProof.SlotVerifier",
+            "LegalKernel.Test.Gen.StepCorpus",
+            "cellsAbi",
+            "hexFromBytes",
+            "proofAbi",
+            "table"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ourKeys",
+          "line": 51,
+          "called": [
+            "PublicKey",
+            "uint256BE"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ourKey",
+          "line": 63,
+          "called": [
+            "ActorId",
+            "PublicKey",
+            "empty"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "mark",
+          "line": 66,
+          "called": [
+            "Signature",
+            "empty",
+            "mockSign"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "verify",
+          "line": 69,
+          "called": [
+            "PublicKey",
+            "Signature",
+            "key",
+            "mark"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "config",
+          "line": 73,
+          "called": [
+            "RuntimeConfig",
+            "deploymentId",
+            "genDeploymentId",
+            "policy",
+            "verify"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "Content",
+          "line": 79,
+          "called": [
+            "ActorId",
+            "ListEntry",
+            "Stream",
+            "entry",
+            "posted"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Batch",
+          "line": 89,
+          "called": [
+            "Content"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "entryAt",
+          "line": 98,
+          "called": [
+            "Batch",
+            "ListEntry",
+            "batches",
+            "posted"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "GenSegment",
+          "line": 105,
+          "called": [
+            "Batch",
+            "ExtendedState",
+            "L1Deposit",
+            "batches",
+            "record"
+          ]
+        },
+        {
+          "kind": "namespace",
+          "name": "GenSegment",
+          "line": 117,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "seg",
+          "line": 120,
+          "called": [
+            "GenSegment",
+            "ListEntry",
+            "entryAt"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "bundles",
+          "line": 125,
+          "called": [
+            "GenSegment",
+            "MultiBundle",
+            "config",
+            "hashBytes",
+            "segmentBundles"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "before",
+          "line": 129,
+          "called": [
+            "GenSegment",
+            "commitExtendedState",
+            "l1Root"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "after",
+          "line": 132,
+          "called": [
+            "GenSegment",
+            "commitExtendedState",
+            "config",
+            "l1Root",
+            "runList"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "verdict",
+          "line": 136,
+          "called": [
+            "GenSegment",
+            "MultiBundle",
+            "Verdict",
+            "bundles",
+            "genDeploymentId",
+            "hashBytes",
+            "post",
+            "refuteSegment",
+            "table",
+            "verify"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genDeposit",
+          "line": 145,
+          "called": [
+            "Gen",
+            "L1Deposit",
+            "chance",
+            "genActor",
+            "genResource",
+            "range",
+            "weiPerBudgetUnit"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genAimedAction",
+          "line": 155,
+          "called": [
+            "Action",
+            "ActorId",
+            "ExtendedState",
+            "Gen",
+            "PublicKey",
+            "action",
+            "chance",
+            "genActionOfKind",
+            "genActor",
+            "genRoomStep",
+            "key",
+            "liveActionTags",
+            "ourKey",
+            "pick",
+            "preferredSigner"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genOurState",
+          "line": 169,
+          "called": [
+            "ExtendedState",
+            "Gen",
+            "chance",
+            "genState",
+            "ourKey"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genPosted",
+          "line": 177,
+          "called": [
+            "ExtendedState",
+            "Gen",
+            "PostedAction.encode",
+            "Stream",
+            "action",
+            "below",
+            "genAimedAction",
+            "mark",
+            "set",
+            "toSlots",
+            "weighted",
+            "wireBytes",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genBatch",
+          "line": 190,
+          "called": [
+            "Action",
+            "ActorId",
+            "Batch",
+            "ExtendedState",
+            "Gen",
+            "L1Deposit",
+            "ListEntry",
+            "action",
+            "below",
+            "bridgeActor",
+            "chance",
+            "config",
+            "deposit",
+            "encodeShortAction",
+            "genAimedAction",
+            "genPosted",
+            "posted",
+            "range",
+            "readShortAction",
+            "record",
+            "room",
+            "run",
+            "slotCount",
+            "weighted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genSegment",
+          "line": 222,
+          "called": [
+            "Gen",
+            "GenSegment",
+            "batches",
+            "chance",
+            "config",
+            "entryAt",
+            "genBatch",
+            "genDeposit",
+            "genOurState",
+            "posted",
+            "range",
+            "record",
+            "replicateGen",
+            "run",
+            "start"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "genSegments",
+          "line": 246,
+          "called": [
+            "GenSegment",
+            "genSegment",
+            "replicateGen",
+            "seed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "batchAbi",
+          "line": 251,
+          "called": [
+            "Abi",
+            "Batch",
+            "Stream",
+            "bytes",
+            "posted",
+            "slotToElements"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "steps?",
+          "line": 260,
+          "called": [
+            "Action",
+            "Action.fieldsBounded",
+            "FaultProofAdjudicable",
+            "registeredKeyFits"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "segmentLine",
+          "line": 266,
+          "called": [
+            "Abi",
+            "GenSegment",
+            "action",
+            "batchAbi",
+            "bytes",
+            "cellsAbi",
+            "commitExtendedState",
+            "config",
+            "encode",
+            "genDeploymentId",
+            "hexFromBytes",
+            "proofAbi",
+            "steps",
+            "steps?",
+            "table",
+            "uint256BE",
+            "word"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "write",
+          "line": 289,
+          "called": [
+            "Rng.ofSeed",
+            "isKeccak256Linked",
+            "seed",
+            "segmentLine"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 302,
+          "called": [
+            "LegalKernel.Test.Gen.Segments",
+            "PostedAction.encode",
+            "TestCase",
+            "action",
+            "assert",
+            "genSegments",
+            "kinds",
+            "liveActionTags",
+            "mark",
+            "posted",
+            "slotCount"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Test.Gen.StepCorpus",
       "path": "LegalKernel/Test/Gen/StepCorpus.lean",
-      "declaration_count": 22,
+      "declaration_count": 25,
       "declarations": [
         {
           "kind": "namespace",
@@ -61453,8 +61871,19 @@
         },
         {
           "kind": "def",
+          "name": "ledgerAction",
+          "line": 267,
+          "called": [
+            "GenCase",
+            "LedgerAction",
+            "SignedAction.toLedger",
+            "expectsNonce"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "attempts",
-          "line": 269,
+          "line": 274,
           "called": [
             "Attempt",
             "Gen",
@@ -61464,6 +61893,7 @@
             "commitExtendedState",
             "fieldKinds",
             "hashBytes",
+            "ledgerAction",
             "openedAt",
             "range",
             "shape",
@@ -61475,7 +61905,7 @@
         {
           "kind": "def",
           "name": "proofAbi",
-          "line": 294,
+          "line": 299,
           "called": [
             "Abi",
             "SmtMultiProof",
@@ -61485,14 +61915,25 @@
         },
         {
           "kind": "def",
+          "name": "cellsAbi",
+          "line": 304,
+          "called": [
+            "Abi",
+            "MultiBundle",
+            "bytes",
+            "keyA",
+            "keyB"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "attemptAbi",
-          "line": 299,
+          "line": 310,
           "called": [
             "Abi",
             "Attempt",
             "bytes",
-            "keyA",
-            "keyB",
+            "cellsAbi",
             "proofAbi",
             "uint256BE",
             "word"
@@ -61501,13 +61942,12 @@
         {
           "kind": "def",
           "name": "admitted",
-          "line": 315,
+          "line": 324,
           "called": [
             "GenCase",
-            "SignedAction.toLedger",
             "bundleValueAt",
-            "expectsNonce",
             "genDeploymentId",
+            "ledgerAction",
             "stepMultiBundle",
             "verifierAdmissible"
           ]
@@ -61515,7 +61955,7 @@
         {
           "kind": "def",
           "name": "caseLine",
-          "line": 321,
+          "line": 330,
           "called": [
             "Attempt",
             "GenCase",
@@ -61530,23 +61970,32 @@
         },
         {
           "kind": "def",
-          "name": "write",
-          "line": 333,
+          "name": "drawCase",
+          "line": 341,
           "called": [
+            "Attempt",
             "Gen",
-            "Rng.ofSeed",
+            "GenCase",
             "attempts",
+            "chance",
+            "genCase"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "write",
+          "line": 349,
+          "called": [
+            "Rng.ofSeed",
             "caseLine",
-            "genCase",
             "isKeccak256Linked",
-            "run",
             "seed"
           ]
         },
         {
           "kind": "def",
           "name": "tests",
-          "line": 348,
+          "line": 364,
           "called": [
             "FaultProofAdjudicable",
             "LegalKernel.Test.Gen.StepCorpus",
@@ -61559,6 +62008,7 @@
             "empty",
             "genCases",
             "hexFromBytes",
+            "ledgerAction",
             "stepFunction",
             "uint256BE"
           ]
@@ -63405,7 +63855,8 @@
             "reclaimAmmReserves_zeroes_reserve",
             "reclaim_inadmissible_while_amm_enabled",
             "setBalance",
-            "step_impl"
+            "step_impl",
+            "verify"
           ]
         }
       ]
@@ -63469,7 +63920,8 @@
             "reserveSwap_no_reserve_drain",
             "setBalance",
             "step_impl",
-            "transfer"
+            "transfer",
+            "verify"
           ]
         }
       ]
@@ -66005,7 +66457,8 @@
             "TestCase",
             "extractEventsStepWith",
             "extractEventsStepWith_state_eq_replayStepWith",
-            "replayStepWith"
+            "replayStepWith",
+            "verify"
           ]
         },
         {
@@ -68031,7 +68484,8 @@
             "deploymentId",
             "mockVerify",
             "policy",
-            "testDeploymentId"
+            "testDeploymentId",
+            "verify"
           ]
         },
         {
@@ -68115,7 +68569,8 @@
             "runtimeStep_agreeOffBudget",
             "runtimeStep_base_eq_apply_certified",
             "runtimeStep_ok_eq",
-            "runtime_trace_reachable"
+            "runtime_trace_reachable",
+            "verify"
           ]
         },
         {
@@ -68355,7 +68810,8 @@
             "deploymentId",
             "mockVerify",
             "policy",
-            "testDeploymentId"
+            "testDeploymentId",
+            "verify"
           ]
         },
         {
@@ -68460,7 +68916,8 @@
             "expectsNonce_apply_bridge",
             "nonce_never_reused",
             "runtimeFoldLogged",
-            "signed"
+            "signed",
+            "verify"
           ]
         },
         {
@@ -68521,7 +68978,8 @@
             "deploymentId",
             "policy",
             "sign",
-            "testDeploymentId"
+            "testDeploymentId",
+            "verify"
           ]
         },
         {
@@ -68698,6 +69156,7 @@
             "es0",
             "genesis",
             "interval",
+            "verify",
             "withLog",
             "writeLog"
           ]
@@ -69071,7 +69530,8 @@
             "deploymentId",
             "mockVerify",
             "policy",
-            "testDeploymentId"
+            "testDeploymentId",
+            "verify"
           ]
         },
         {
@@ -69831,7 +70291,9 @@
           "kind": "def",
           "name": "resolveLawName",
           "line": 632,
-          "called": []
+          "called": [
+            "seg"
+          ]
         },
         {
           "kind": "def",
@@ -72105,7 +72567,8 @@
           "line": 86,
           "called": [
             "GenState",
-            "genIdentSegment"
+            "genIdentSegment",
+            "seg"
           ]
         },
         {
@@ -74273,7 +74736,8 @@
             "RegistryEntry",
             "Violation",
             "entries",
-            "main"
+            "main",
+            "seg"
           ]
         },
         {
@@ -75127,6 +75591,7 @@
           "called": [
             "BlockSegmentation",
             "emitClauseGroup",
+            "seg",
             "sortClauseGroups",
             "stripTrailingWhitespace"
           ]
@@ -75161,6 +75626,7 @@
             "isBlankLine",
             "isBlockOpener",
             "isCommentLine",
+            "seg",
             "segmentBlockBody",
             "sortClauseGroups",
             "stripTrailingWhitespace"
@@ -75709,7 +76175,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 231,
+          "line": 232,
           "called": [
             "failed",
             "runAll"
@@ -75718,7 +76184,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 527,
+          "line": 529,
           "called": [
             "corpus",
             "runSuites",

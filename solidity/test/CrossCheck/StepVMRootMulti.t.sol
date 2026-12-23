@@ -10,6 +10,7 @@ import {CBEDecode} from "src/lib/CBEDecode.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
 import {PolicyTableDecode} from "src/lib/PolicyTableDecode.sol";
 import {RoomFields} from "src/lib/RoomFields.sol";
+import {LedgerAction} from "src/lib/LedgerAction.sol";
 import {SignInput} from "src/lib/SignInput.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
 import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
@@ -140,6 +141,8 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     struct StepCase {
         uint8 actionKind;
         uint64 signer;
+        /// @dev Whether the action came through the L1 inbox.
+        bool queued;
         uint256 logIndex;
         bytes policyTable;
         /// @dev Whether Lean admits the action, on the honest cells and any
@@ -217,8 +220,11 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         KnomosisAdmission admission =
             new KnomosisAdmission(this.hashOfTable(c.policyTable), OUR_DEPLOYMENT);
         return admission.admits(
-            c.policyTable, c.actionKind, a.actionFields, c.signer,
-            this.ourSignature(c.actionKind, a.actionFields, c.signer, nonce), c.logIndex, a.cells);
+            c.policyTable, LedgerAction(c.actionKind, a.actionFields, c.signer, c.queued),
+            c.queued
+                ? bytes("")
+                : this.ourSignature(c.actionKind, a.actionFields, c.signer, nonce),
+            c.logIndex, a.cells);
     }
 
     function hashOfTable(bytes calldata table) external pure returns (bytes32) {
@@ -246,7 +252,8 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         returns (string memory)
     {
         try vmRoot.executeStepToRootMulti(
-            a.preRoot, c.actionKind, a.actionFields, c.signer, c.logIndex, a.cells, a.proof
+            a.preRoot, LedgerAction(c.actionKind, a.actionFields, c.signer, c.queued), c.logIndex,
+            a.cells, a.proof
         ) returns (bytes32 got) {
             if (!a.accepted) return "accepted what Lean refuses";
             if (got == a.postRoot) return "";
@@ -453,7 +460,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
                     StepWrites.ActionNotAdjudicable.selector, kinds[i])
             );
             vmRoot.executeStepToRootMulti(
-                bytes32(0), kinds[i], hex"", 7, 0, none_, _singleEntryProof());
+                bytes32(0), LedgerAction(kinds[i], "", 7, false), 0, none_, _singleEntryProof());
         }
     }
 
@@ -546,9 +553,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     function probe(ProbeInput calldata input) external view returns (bytes32) {
         return vmRoot.executeStepToRootMulti(
             input.preRoot,
-            input.actionKind,
-            input.actionFields,
-            input.signer,
+            LedgerAction(input.actionKind, input.actionFields, input.signer, false),
             input.logIndex,
             input.cells,
             input.proof

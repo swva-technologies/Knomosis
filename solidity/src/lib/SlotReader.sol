@@ -32,7 +32,7 @@ library SlotReader {
         uint64 signer;
         /// The 65 bytes of the signature.
         bytes signature;
-        /// Its fields in CBE, as the step verifier takes them.
+        /// Its fields, as the step verifier takes them.
         bytes fields;
     }
 
@@ -61,39 +61,69 @@ library SlotReader {
     uint256 private constant HASH = 32;
     uint256 private constant ADDRESS = 20;
 
-    /// @notice Read the first slot of `elements`.
-    /// @param  elements the field elements from the slot on, up to the end
-    ///         of its batch or ten slots, whichever is nearer.
+    /// @notice Read the slot that starts at `elements[from]`.
+    /// @param  elements the field elements of slots that follow each other,
+    ///         up to the end of their batch or nine slots past this one.
+    /// @param  from the slot's first element.
     /// @return posted what the slot holds.
-    function read(bytes32[] calldata elements) internal pure returns (Posted memory posted) {
-        (Cursor memory c, uint256 slots) = _claim(elements);
+    function read(bytes32[] memory elements, uint256 from)
+        internal
+        pure
+        returns (Posted memory posted)
+    {
+        (Cursor memory c, uint256 slots) = _claim(elements, from);
         if (slots == 0) return posted;
         uint256 start = c.pos;
 
         uint64 signer = uint64(_short(c, 8));
         bytes memory signature = _copy(c.pos, SIGNATURE);
         _skip(c, SIGNATURE);
-        uint8 kind = uint8(_byte(c));
-        bytes memory fields = kind == 15
-            ? _policy(c)
-            : kind >= 26 && kind <= 31 ? _room(c, kind) : _plain(c, kind);
+        (uint8 kind, bytes memory fields) = _action(c);
 
         // The action ends in its last slot, and zeros follow it.
         if (c.bad || c.pos - start <= CONTENT * (slots - 1) || !_zeros(c.pos, c.end)) return posted;
         return Posted(true, kind, signer, signature, fields);
     }
 
+    /// @notice Read an action in its short form, as the queue records one.
+    /// @return found  whether the bytes are one and nothing else.
+    /// @return kind   its kind.
+    /// @return fields its fields, as the step verifier takes them.
+    function readAction(bytes calldata short)
+        internal
+        pure
+        returns (bool found, uint8 kind, bytes memory fields)
+    {
+        // Room for a word read at the end.
+        bytes memory content = bytes.concat(short, bytes32(0));
+        Cursor memory c;
+        assembly ("memory-safe") {
+            mstore(c, add(content, 32))
+        }
+        c.end = c.pos + short.length;
+        (kind, fields) = _action(c);
+        found = !c.bad && c.pos == c.end;
+    }
+
+    /// @dev Read an action's kind and fields.
+    function _action(Cursor memory c) private pure returns (uint8 kind, bytes memory fields) {
+        kind = uint8(_byte(c));
+        fields = kind == 15
+            ? _policy(c)
+            : kind >= 26 && kind <= 31 ? _room(c, kind) : _plain(c, kind);
+    }
+
     /// @dev The bytes the first slot claims, put side by side.  No slots
     ///      where it claims none, more than there are, or one that is not
     ///      a continuation.
-    function _claim(bytes32[] calldata elements)
+    function _claim(bytes32[] memory elements, uint256 from)
         private
         pure
         returns (Cursor memory c, uint256 slots)
     {
-        if (elements.length < ELEMENTS) return (c, 0);
-        slots = uint8(elements[0][1]);
-        if (slots > MAX_ACTION_SLOTS || slots * ELEMENTS > elements.length) return (c, 0);
+        if (elements.length < from + ELEMENTS) return (c, 0);
+        slots = uint8(elements[from][1]);
+        if (slots > MAX_ACTION_SLOTS || from + slots * ELEMENTS > elements.length) return (c, 0);
 
         // Each element's bytes are stored from the left, and the zeros
         // after them are overwritten by the next one's.
@@ -105,7 +135,7 @@ library SlotReader {
         c.pos = to;
         c.end = to + CONTENT * slots;
         for (uint256 i = 0; i < slots * ELEMENTS; ++i) {
-            uint256 element = uint256(elements[i]);
+            uint256 element = uint256(elements[from + i]);
             bool head = i % ELEMENTS == 0;
             // Above an element's own bytes stands a zero, and in the slots
             // after the first a second one.
@@ -148,11 +178,12 @@ library SlotReader {
         }
     }
 
-    /// @dev Read the short form of the fields and write them in CBE.
+    /// @dev Read the short form of the fields and write each in its full
+    ///      width, highest byte first (`actionFieldsForL1`).
     function _plain(Cursor memory c, uint8 kind) private pure returns (bytes memory fields) {
         bytes memory list = _layout(c, kind);
-        // An amount is the widest field after a key, at 42 bytes.
-        fields = new bytes(42 * list.length + 32);
+        // No field is wider than a key.
+        fields = new bytes(KEY * list.length + 32);
         uint256 start;
         assembly ("memory-safe") {
             start := add(fields, 32)
@@ -164,7 +195,6 @@ library SlotReader {
             if (field == "k" || field == "a") {
                 // A key's first byte says how long it is.
                 uint256 size = field == "k" ? _keySize(c, kind) : ADDRESS;
-                to = _head(to, CBEDecode.TAG_BYTES, size);
                 uint256 from = c.pos;
                 _skip(c, size);
                 assembly ("memory-safe") {
@@ -173,11 +203,12 @@ library SlotReader {
                 }
                 to += size;
             } else {
-                bool amount = field == "m";
-                uint256 value = _short(c, amount ? 32 : 8);
-                to = amount
-                    ? _head(to, CBEDecode.TAG_AMOUNT, value) + 24
-                    : _head(to, CBEDecode.TAG_UINT, value);
+                uint256 width = field == "m" ? 32 : 8;
+                uint256 value = _short(c, width);
+                assembly ("memory-safe") {
+                    mstore(to, shl(sub(256, shl(3, width)), value))
+                }
+                to += width;
                 // The ledger's record of a deposit holds the sum of the
                 // amounts for the user and for the pool.
                 if (kind == 19 && (i == 1 || i == 2)) {
@@ -192,17 +223,6 @@ library SlotReader {
             // Bytes past the last field are not part of it.
             mstore(fields, sub(to, start))
         }
-    }
-
-    /// @dev Write a CBE item's tag and its value, lowest byte first.
-    ///      Returns the place after eight bytes of value.
-    function _head(uint256 to, uint8 tag, uint256 value) private pure returns (uint256) {
-        value = _reverse(value);
-        assembly ("memory-safe") {
-            mstore8(to, tag)
-            mstore(add(to, 1), value)
-        }
-        return to + CBEDecode.HEAD_SIZE;
     }
 
     /// @dev Read a policy through: a list of clauses, already in CBE.
