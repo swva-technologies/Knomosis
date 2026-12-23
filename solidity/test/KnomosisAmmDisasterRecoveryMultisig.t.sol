@@ -201,7 +201,7 @@ contract KnomosisAmmDisasterRecoveryMultisigTest is DisasterRecoveryTestBase {
 
         // The pool is still fully operational: deposits still seed it.
         vm.prank(lp);
-        bridge.depositETHWithFee{value: 10 ether}(5000);
+        bridge.depositETHWithFee{value: 10 ether}(10 ether, 5000);
     }
 
     /// @notice End-to-end: the THIRD confirmation fires the kill switch in
@@ -379,7 +379,7 @@ contract KnomosisAmmDisasterRecoveryMultisigTest is DisasterRecoveryTestBase {
         assertFalse(bridge.boldCircuitClosed(), "BOLD circuit untouched");
         uint256 tvlBefore = bridge.totalLockedValue();
         vm.prank(lp);
-        bridge.depositETHWithFee{value: 5 ether}(1000);
+        bridge.depositETHWithFee{value: 5 ether}(5 ether, 1000);
         assertEq(bridge.totalLockedValue(), tvlBefore + 5 ether, "deposits still work");
     }
 

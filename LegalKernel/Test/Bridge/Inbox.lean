@@ -33,7 +33,7 @@ open LegalKernel.Authority
 open LegalKernel.Bridge
 open LegalKernel.Runtime
 open LegalKernel.Test
-open LegalKernel.Meta.Witnesses (queueLane acceptAllCfg nonceWitnessGenesis)
+open LegalKernel.Meta.Witnesses (acceptAllCfg nonceWitnessGenesis)
 
 /-- Address `n`. -/
 def address (n : Nat) : EthAddress :=

@@ -175,8 +175,7 @@ def wireDeploymentId : Gen ByteArray := do
 def wireEvent (addrs : List EthAddress) : Gen L1Event := do
   let addr ← pick EthAddress.zero addrs
   match ← below 6 with
-  | 0 => pure (.identityRevoked addr (← wireNat 8) (← wireNat 8))
-  | 1 => pure (.depositInitiated addr (← wireId) (← wireAmount) (← wireBytes 32)
+  | 0 => pure (.depositInitiated addr (← wireId) (← wireAmount) (← wireBytes 32)
                  (← wireNat 8) (← wireNat 8))
   | _ => pure (.identityRegistered addr (← wireBytes 33) (← wireNat 8) (← wireNat 8))
 

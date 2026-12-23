@@ -12,6 +12,7 @@ import {KnomosisDisputeVerifier} from "src/contracts/KnomosisDisputeVerifier.sol
 import {KnomosisSequencerStake} from "src/contracts/KnomosisSequencerStake.sol";
 import {KnomosisAmmDisasterRecoveryMultisig} from
     "src/contracts/KnomosisAmmDisasterRecoveryMultisig.sol";
+import {freeInbox} from "./utils/FreeInbox.sol";
 
 /// @title ConstructorHardeningTest
 /// @notice Negative-path coverage for the constructor-input hardening added
@@ -38,7 +39,7 @@ contract ConstructorHardeningTest is Test {
 
     // ---- KnomosisBridge: ZeroDisputeWindow / ZeroMaxAttestationStaleBlocks
 
-    function _validEthArgs() internal pure returns (KnomosisBridge.ConstructorArgs memory) {
+    function _validEthArgs() internal returns (KnomosisBridge.ConstructorArgs memory) {
         return KnomosisBridge.ConstructorArgs({
             knomosisVersionTag: keccak256("hardening-test"),
             attestor: address(0xA11CE),
@@ -49,7 +50,8 @@ contract ConstructorHardeningTest is Test {
             maxRedemptionWindowBlocks: 50,
             maxAttestationStaleBlocks: 200,
             cooldownBlocks: 50,
-            tvlCap: type(uint256).max,
+            tvlCap: 2 ** 192,
+            inbox: freeInbox(),
             minFeeBps: 0,
             maxFeeBps: 5000,
             boldTokenAddress: address(0),

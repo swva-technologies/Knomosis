@@ -16,6 +16,7 @@ import {
     ReturnsFalseBold
 } from "test/utils/MockBold.sol";
 import {WithdrawalFlowHarness} from "test/utils/WithdrawalFlowHarness.sol";
+import {freeInbox} from "./utils/FreeInbox.sol";
 
 /// @title BoldDepositTest
 /// @notice BOLD through the bridge: the constructor's authenticity
@@ -67,6 +68,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, WithdrawalFlowHarness, Bo
                 maxAttestationStaleBlocks: 200,
                 cooldownBlocks: 50,
                 tvlCap: tvlCap,
+                inbox: freeInbox(),
                 minFeeBps: 0,
                 maxFeeBps: 5000,
                 boldTokenAddress: boldAddr,
@@ -84,7 +86,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, WithdrawalFlowHarness, Bo
 
     /// @notice No other ERC-20 and no TVL ceiling.
     function _deployToken(address boldAddr) internal returns (KnomosisBridge) {
-        return _deploy(boldAddr, type(uint256).max, new uint64[](0), new address[](0));
+        return _deploy(boldAddr, 2 ** 192, new uint64[](0), new address[](0));
     }
 
     /// @notice One extra resource and no TVL ceiling.
@@ -96,7 +98,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, WithdrawalFlowHarness, Bo
         rids[0] = rid;
         address[] memory toks = new address[](1);
         toks[0] = tok;
-        return _deploy(boldAddr, type(uint256).max, rids, toks);
+        return _deploy(boldAddr, 2 ** 192, rids, toks);
     }
 
     /// @notice Deposit `amount` BOLD as alice with `value` wei alongside.
@@ -104,7 +106,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, WithdrawalFlowHarness, Bo
     ///         arm `vm.expectRevert` immediately before.
     function _deposit(KnomosisBridge bridge, uint256 amount, uint256 value) internal {
         vm.prank(alice);
-        bridge.depositERC20{value: value}(RESOURCE_BOLD, MockBold(BOLD), amount);
+        bridge.depositERC20{value: value}(RESOURCE_BOLD, MockBold(BOLD), amount, value);
     }
 
     // ------------------------------------------------------------------
@@ -208,7 +210,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, WithdrawalFlowHarness, Bo
         vm.prank(alice);
         tok.approve(address(bridge), 5);
         vm.prank(alice);
-        bridge.depositERC20{value: 3}(7, tok, 5);
+        bridge.depositERC20{value: 3}(7, tok, 5, 3);
         assertEq(bridge.totalLockedValue(), 8, "TVL counts both");
         assertEq(bridge.boldTotalLockedValue(), 0, "BOLD TVL untouched");
         assertEq(bridge.depositNonce(alice), 2, "two nonces");
@@ -376,7 +378,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, WithdrawalFlowHarness, Bo
         vm.prank(alice);
         genericTok.approve(address(bridge), 5 ether);
         vm.prank(alice);
-        bridge.depositERC20(RESOURCE_BOLD, genericTok, 5 ether);
+        bridge.depositERC20(RESOURCE_BOLD, genericTok, 5 ether, 0);
         assertEq(
             genericTok.balanceOf(address(bridge)),
             5 ether,
@@ -452,7 +454,7 @@ contract BoldDepositTest is Test, DepositEventDecoder, WithdrawalFlowHarness, Bo
         KnomosisBridge bridge = _deployToken(BOLD);
         vm.deal(alice, 1 ether);
         vm.prank(alice);
-        bridge.depositETHWithFee{value: 1 ether}(100);
+        bridge.depositETHWithFee{value: 1 ether}(1 ether, 100);
         assertEq(bridge.totalLockedValue(), 1 ether, "ETH leg unaffected by BOLD token quirk");
     }
 

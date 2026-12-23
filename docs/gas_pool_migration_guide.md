@@ -81,7 +81,7 @@ back from it and a changed cap is refused.
 
 Every action but the bridge actor's is charged `--action-cost` units
 (default 1), and every budget starts at zero.  An actor gets units from
-an ETH deposit with a fee (`depositETHWithFee`, or ETH sent along with a
+an ETH deposit with a fee (`depositETHWithFee`, or the `forBudget` of a
 token deposit), or by signing `topUpActionBudget`, which pays the gas
 pool 1 gwei of L2 ETH a unit and works from an empty budget.  Existing
 actors who hold L2 ETH therefore need nothing at migration; one who holds

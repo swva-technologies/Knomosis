@@ -12,6 +12,7 @@ import {CBEDecode} from "src/lib/CBEDecode.sol";
 
 import {Deployer} from "test/utils/Deployer.sol";
 import {MockERC20, FeeOnTransferMockERC20} from "test/utils/MockERC20.sol";
+import {freeInbox} from "./utils/FreeInbox.sol";
 
 /// @title KnomosisBridgeTest
 /// @notice Comprehensive tests for `KnomosisBridge.sol` — covers all
@@ -155,7 +156,7 @@ contract KnomosisBridgeTest is Test {
         emit DepositInitiated(alice, uint64(0), address(0), 1 ether, 0, expectedReceipt);
 
         vm.prank(alice);
-        bridge.depositETH{value: 1 ether}();
+        bridge.depositETH{value: 1 ether}(1 ether);
 
         assertEq(bridge.totalLockedValue(), 1 ether);
         assertEq(bridge.depositNonce(alice), 1);
@@ -164,9 +165,9 @@ contract KnomosisBridgeTest is Test {
 
     function test_depositETH_increments_nonce() public {
         vm.startPrank(alice);
-        bridge.depositETH{value: 1 ether}();
-        bridge.depositETH{value: 1 ether}();
-        bridge.depositETH{value: 1 ether}();
+        bridge.depositETH{value: 1 ether}(1 ether);
+        bridge.depositETH{value: 1 ether}(1 ether);
+        bridge.depositETH{value: 1 ether}(1 ether);
         assertEq(bridge.depositNonce(alice), 3);
         assertEq(bridge.totalLockedValue(), 3 ether);
         vm.stopPrank();
@@ -176,16 +177,16 @@ contract KnomosisBridgeTest is Test {
         // Deposit up to the cap.
         vm.deal(alice, TVL_CAP + 1);
         vm.startPrank(alice);
-        bridge.depositETH{value: TVL_CAP}();
+        bridge.depositETH{value: TVL_CAP}(TVL_CAP);
         vm.expectRevert(KnomosisBridge.TvlCapReached.selector);
-        bridge.depositETH{value: 1}();
+        bridge.depositETH{value: 1}(1);
         vm.stopPrank();
     }
 
     function test_depositERC20_happy_path() public {
         vm.startPrank(alice);
         token.approve(address(bridge), 100 ether);
-        bridge.depositERC20(ERC20_RESOURCE_ID, token, 100 ether);
+        bridge.depositERC20(ERC20_RESOURCE_ID, token, 100 ether, 0);
         vm.stopPrank();
 
         assertEq(token.balanceOf(address(bridge)), 100 ether);
@@ -197,7 +198,7 @@ contract KnomosisBridgeTest is Test {
         vm.startPrank(alice);
         token.approve(address(bridge), 100 ether);
         vm.expectRevert(KnomosisBridge.UnsupportedResource.selector);
-        bridge.depositERC20(uint64(999), token, 100 ether);
+        bridge.depositERC20(uint64(999), token, 100 ether, 0);
         vm.stopPrank();
     }
 
@@ -207,7 +208,7 @@ contract KnomosisBridgeTest is Test {
         vm.startPrank(alice);
         other.approve(address(bridge), 10 ether);
         vm.expectRevert(KnomosisBridge.UnsupportedResource.selector);
-        bridge.depositERC20(ERC20_RESOURCE_ID, other, 10 ether);
+        bridge.depositERC20(ERC20_RESOURCE_ID, other, 10 ether, 0);
         vm.stopPrank();
     }
 
@@ -217,7 +218,7 @@ contract KnomosisBridgeTest is Test {
         vm.startPrank(alice);
         token.approve(address(bridge), 1 ether);
         vm.expectRevert(KnomosisBridge.UnsupportedResource.selector);
-        bridge.depositERC20(uint64(0), token, 1 ether);
+        bridge.depositERC20(uint64(0), token, 1 ether, 0);
         vm.stopPrank();
     }
 
@@ -306,14 +307,14 @@ contract KnomosisBridgeTest is Test {
 
         vm.expectRevert(KnomosisBridge.AttestationStale.selector);
         vm.prank(alice);
-        bridge.depositETH{value: 1 ether}();
+        bridge.depositETH{value: 1 ether}(1 ether);
     }
 
     function test_breaker_AttestationStale_does_not_fire_on_initial_state() public {
         // No state root submitted yet; the stale-breaker must be inert.
         vm.roll(uint64(block.number) + MAX_ATTESTATION_STALE * 10);
         vm.prank(alice);
-        bridge.depositETH{value: 1 ether}();
+        bridge.depositETH{value: 1 ether}(1 ether);
         assertEq(bridge.totalLockedValue(), 1 ether);
     }
 
@@ -329,14 +330,14 @@ contract KnomosisBridgeTest is Test {
         // Stale: the guarded surface is closed, as intended.
         vm.expectRevert(KnomosisBridge.AttestationStale.selector);
         vm.prank(alice);
-        bridge.depositETH{value: 1 ether}();
+        bridge.depositETH{value: 1 ether}(1 ether);
 
         // ...but the RECOVERY action is reachable.  This reverted before.
         bridge.submitStateRoot(keccak256("r2"), 2, _signStateRoot(keccak256("r2"), 2));
 
         // ...and it cleared the breaker with no governance action.
         vm.prank(alice);
-        bridge.depositETH{value: 1 ether}();
+        bridge.depositETH{value: 1 ether}(1 ether);
         assertEq(bridge.totalLockedValue(), 1 ether, "deposits resume automatically");
     }
 
@@ -366,12 +367,12 @@ contract KnomosisBridgeTest is Test {
 
         vm.prank(alice);
         vm.expectRevert(KnomosisBridge.DisputeCooldown.selector);
-        bridge.depositETH{value: 1 ether}();
+        bridge.depositETH{value: 1 ether}(1 ether);
 
         // After cooldown elapses, deposit succeeds.
         vm.roll(markBlock + COOLDOWN_BLOCKS);
         vm.prank(alice);
-        bridge.depositETH{value: 1 ether}();
+        bridge.depositETH{value: 1 ether}(1 ether);
         assertEq(bridge.totalLockedValue(), 1 ether);
     }
 
@@ -418,7 +419,7 @@ contract KnomosisBridgeTest is Test {
         // Immediate next deposit reverts.
         vm.prank(alice);
         vm.expectRevert(KnomosisBridge.DisputeCooldown.selector);
-        bridge.depositETH{value: 1 ether}();
+        bridge.depositETH{value: 1 ether}(1 ether);
     }
 
     // ------------------------------------------------------------------
@@ -660,6 +661,7 @@ contract KnomosisBridgeTest is Test {
             maxAttestationStaleBlocks: MAX_ATTESTATION_STALE,
             cooldownBlocks: COOLDOWN_BLOCKS,
             tvlCap: TVL_CAP,
+            inbox: freeInbox(),
             minFeeBps: 0,
             maxFeeBps: 1000,
             boldTokenAddress: address(0),
@@ -716,7 +718,7 @@ contract KnomosisBridgeTest is Test {
             )
         );
         vm.prank(alice);
-        fotBridge.depositERC20(uint64(7), fotToken, 100);
+        fotBridge.depositERC20(uint64(7), fotToken, 100, 0);
     }
 
     function test_audit2_constructor_reverts_on_duplicate_tokens() public {
@@ -738,6 +740,7 @@ contract KnomosisBridgeTest is Test {
             maxAttestationStaleBlocks: MAX_ATTESTATION_STALE,
             cooldownBlocks: COOLDOWN_BLOCKS,
             tvlCap: TVL_CAP,
+            inbox: freeInbox(),
             minFeeBps: 0,
             maxFeeBps: 1000,
             boldTokenAddress: address(0),

@@ -4742,8 +4742,11 @@ L1 verifier; its soundness and completeness are theorems (§15B.2).
 
 ### 15B.5 L1 contract surface
 
-  * `KnomosisInbox`: one word per turn for the blobs it posted, and L1's
-    randomness, from which the holders of the turns are drawn.
+  * `KnomosisInbox`: what a turn runs.  First the queue, in which anybody
+    puts an action for its own account without a signature, then the
+    bridge's deposits, then the blobs the holder posted.  It gives every
+    address its account number, and keeps L1's randomness, from which the
+    holders of the turns are drawn.
   * `KnomosisClaimChain`: bonds, claims, rivals and settled roots.
   * `KnomosisRefuter`: runs the eight slots of a segment.
   * `BlobActionSource`: proves what the slots of a blob hold.
@@ -5019,7 +5022,7 @@ The integration adopts the **optimistic rollup** deployment shape:
 **Acceptance-test scenario** (the seven-step end-to-end script that
 F.3 testnet-acceptance dry-runs):
 
-  1. Alice deposits 1 ETH to `KnomosisBridge.sol` via `depositETH()`.
+  1. Alice deposits 1 ETH to `KnomosisBridge.sol` via `depositETH(1 ether)`.
   2. The L1 ingestor observes the `Deposited` event and forwards a
      bridge-signed `Action.deposit` to the L2 runtime; Alice's L2
      balance shows 1 ETH.
@@ -5387,13 +5390,15 @@ full per-contract inventory lives in `solidity/README.md` and
 **Workstream-E contracts (E.1 – E.5):**
 
   * `KnomosisBridge.sol` (E.1) — L1 escrow for deposits +
-    withdrawals.  Implements `depositETH() / depositERC20(...)`,
+    withdrawals.  Implements `depositETH(uint256) / depositERC20(...)`,
     the user-chosen fee-split entry
-    `depositETHWithFee(uint16 chosenFeeBps)` (GP.5.1; splits
-    `msg.value` into a user credit and a gas-pool fee, which buys
-    action budget at 1 gwei a unit).  BOLD goes through `depositERC20`;
-    ETH sent along with a token deposit becomes a second deposit that
-    is all fee, so a token depositor can arrive with budget.  The BOLD
+    `depositETHWithFee(uint256 amount, uint16 chosenFeeBps)` (GP.5.1; splits
+    `amount` into a user credit and a gas-pool fee, which buys
+    action budget at 1 gwei a unit).  BOLD goes through `depositERC20`,
+    whose `forBudget` makes a second deposit of ETH that
+    is all fee, so a token depositor can arrive with budget.  Each
+    deposit is recorded in `KnomosisInbox`, whose fee the call pays on
+    top; what is left goes back.  The BOLD
     token is **chain-conditional** (a §13.6 amendment): on mainnet
     (chainid 1) it must equal the constitutional `BOLD_TOKEN_ADDRESS`
     pin, off-mainnet it is an operator-supplied `symbol()=="BOLD"`
@@ -5432,8 +5437,8 @@ full per-contract inventory lives in `solidity/README.md` and
     `KeyRegistry`.  One register entry point, `registerECDSA`
     (verifies `keccak256(pubkey)[12:] == msg.sender` to prevent
     front-running).  Contract wallets need no registration: they
-    act through the L1 forced-inclusion queue, which authorises an
-    entry by its caller's address (plan units DA.6a to DA.6c).
+    act through the queue of `KnomosisInbox`, which authorises an
+    entry by its caller's address.  A key is disabled there too.
   * `KnomosisSequencerStake.sol` (E.4) — Sequencer's L1-bond
     escrow.  Slashable on upheld disputes:
     `slashRatioBps * stake / 10_000` goes to the challenger,
@@ -6351,6 +6356,7 @@ one-line summary, and a link to the amending discussion.
 | 1.46     | 2026-12-23 | **An action comes with a signature or from the L1 inbox** (unit DA.6a of the remediation plan; the Lean model, the contract is DA.6b).  `LedgerAction` replaces `SignedAction` wherever the ledger runs an action (§8.2).  An inbox entry is given its turn and slots when L1 records it: the first turn that opens 64 blocks later and has room for it whole, behind every entry before it.  Theorems: `forced_included`, `batch_slots_disjoint`, `queued_acts_only_as_caller`, `queued_ignores_nonce`, `queued_needs_no_budget`, `disabled_key_never_signs`.  An address gets its account number in the inbox contract, at its first accepted call; the L2 state does not hold the binding.  `replaceKey` may set the empty key, which switches an account's signing off, so a posted key is now a length byte and 33 bytes or none. |
 | 1.47     | 2026-12-23 | **Deposits come from L1's record, not from a signature** (unit AD.3 of the remediation plan; the Lean model).  A deposit's id is its place in the bridge's record, and the action list names it by that id, so a poster cannot choose what is credited or to whom.  `deposit_always_applies`: a deposit the bridge took is credited at its place, because the bridge refuses beforehand what the ledger would.  `only_recorded_deposits_credited`: nothing else is ever credited.  The binary still takes the bridge's signature until the contract side is built (DG.2, DA.6c, AD.8). |
 | 1.48     | 2026-12-23 | **The two-party dispute game is deleted, and actions have an inbox on L1** (units DG.1c and DG.2 of the remediation plan).  The bisection game, state-root submission, the second dispute verifier and its migration leave all three stacks, with the per-batch action root, the Rust observer that played the game and the submission breaker.  `KnomosisInbox` records what each turn posted, `KnomosisClaimChain` settles claims about it, and `KnomosisRefuter` deletes false ones.  §15B is rewritten to that protocol; the game's headlines give way to `settled_root_true`, `honest_bond_safe`, `true_claim_settles`, `refute_sound` and `refute_complete`. |
+| 1.49     | 2026-12-23 | **L1 has a queue no sequencer can refuse, and records the deposits** (unit DA.6b of the remediation plan, and the contract side of AD.3).  `KnomosisInbox.enqueue` gives an action the first turn that opens 64 blocks later with room for it, and the address that calls gets an account number and needs no signature.  The bridge records every deposit in the same contract, behind the queue.  A slot costs 20,000 L1 gas, and an eighth more for every turn of backlog.  Deposit functions take the amount as an argument, and the fee comes on top.  `KnomosisIdentityRegistry.revoke()`, which never reached L2, is deleted: a queued `replaceKey` disables a key (§15B.5). |
 
 ---
 

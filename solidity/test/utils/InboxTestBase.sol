@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+//  Knomosis  - A Societal Kernel
+//  Copyright (C) 2026  Adam Hall
+pragma solidity 0.8.36;
+
+import {Test} from "forge-std/Test.sol";
+import {Vm} from "forge-std/Vm.sol";
+
+import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
+import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
+import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
+import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
+import {IKnomosisRefuter} from "src/interfaces/IKnomosisRefuter.sol";
+import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
+
+/// @notice Two seats that take turns.
+contract TwoSeats is ISequencerSeats {
+    address internal immutable EVEN;
+    address internal immutable ODD;
+
+    constructor(address even, address odd) {
+        EVEN = even;
+        ODD = odd;
+    }
+
+    function holder(uint256 turn, uint256 draw) external view returns (address) {
+        return (turn + draw) % 2 == 0 ? EVEN : ODD;
+    }
+}
+
+/// @title InboxTestBase
+/// @notice The inbox beside the claim chain it asks, with nobody who refutes.
+abstract contract InboxTestBase is Test {
+    uint256 internal constant BOND = 1 ether;
+    uint256 internal constant GENESIS = (77 << 8) | 2;
+    uint256 internal constant PERIOD = 1800;
+    uint256 internal constant DAY = 7200;
+
+    KnomosisInbox internal inbox;
+    KnomosisClaimChain internal chain;
+    uint256 internal start;
+
+    address internal bridge;
+    address internal even = makeAddr("even");
+    address internal odd = makeAddr("odd");
+
+    /// What the inbox logged for each turn.
+    mapping(uint256 turn => KnomosisInbox.Posting) internal records;
+
+    function setUp() public virtual {
+        vm.roll(5_000_000);
+        start = block.number;
+        ISequencerSeats seats = new TwoSeats(even, odd);
+        address to = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1);
+        inbox = new KnomosisInbox(IKnomosisClaimChain(to), seats, bridge);
+        // The clock is the inbox's, whenever the chain is deployed.
+        vm.roll(start + 3);
+        chain = new KnomosisClaimChain(inbox, IKnomosisRefuter(address(0)), BOND, bytes32(GENESIS));
+        assertEq(address(chain), to);
+        assertEq(chain.START(), start);
+        vm.prevrandao(uint256(2));
+    }
+
+    // --------------------------------------------------------------- Helpers
+
+    function _goto(uint256 blockNumber) internal {
+        vm.roll(start + blockNumber);
+    }
+
+    /// Draw for a period, in the one before it.
+    function _drawFor(uint256 period) internal {
+        _goto((period - 1) * PERIOD);
+        inbox.draw();
+    }
+
+    function _blobs(uint256 seed, uint256 count) internal pure returns (bytes32[] memory out) {
+        out = new bytes32[](count);
+        for (uint256 i = 0; i < count; ++i) {
+            out[i] = keccak256(abi.encode(seed, i));
+        }
+    }
+
+    /// Post a turn in the block after its opening, by whoever holds it.
+    function _post(uint256 turn, uint256 segments) internal {
+        _goto(turn * 30 + 1);
+        _postNow(turn, segments);
+    }
+
+    function _postNow(uint256 turn, uint256 segments) internal {
+        vm.blobhashes(_blobs(turn, (segments + 127) / 128));
+        vm.recordLogs();
+        vm.prank(turn % 2 == 0 ? even : odd);
+        inbox.post(turn, segments);
+        Vm.Log memory log = vm.getRecordedLogs()[0];
+        assertEq(log.topics[0], KnomosisInbox.Posted.selector);
+        assertEq(uint256(log.topics[1]), turn);
+        records[turn] = abi.decode(log.data, (KnomosisInbox.Posting));
+    }
+
+    function _record(uint256 turn) internal view returns (bytes memory) {
+        return abi.encode(records[turn]);
+    }
+
+    function _assertBatch(
+        IKnomosisInbox.Batch memory b,
+        bytes32 content,
+        uint256 first,
+        uint256 end
+    ) internal pure {
+        assertEq(b.posted, content != 0, "posted");
+        assertEq(b.content, content, "content");
+        assertEq(b.first, first, "first");
+        assertEq(b.end, end, "end");
+    }
+
+    /// Settle the periods before `to`, in which nothing was posted.
+    function _settleEmpty(uint256 to) internal {
+        _goto(to * PERIOD + 25);
+        while (chain.marker() < to) chain.settleEmpty();
+    }
+
+    /// The most periods after which somebody has to settle.
+    function _settleAndDraw(uint256 to) internal {
+        for (uint256 p = chain.marker() + 30; p < to; p += 30) {
+            _settleEmpty(p);
+        }
+        _settleEmpty(to - 1);
+        _goto((to - 1) * PERIOD + 25);
+        inbox.draw();
+    }
+
+    /// Claim a period whose last turn has so many segments and settle it.
+    function _claimAndSettle(uint256 period, uint256 segments) internal {
+        uint256 blob = (59 + 60 * (segments - 1)) / 4096;
+        _settleEmpty(period);
+        _goto((period + 1) * PERIOD + 30);
+        vm.deal(even, BOND);
+        vm.startPrank(even);
+        uint256 bond = chain.lockBond{value: BOND}();
+        bytes32[] memory blobs = _blobs(99, blob + 1);
+        vm.blobhashes(blobs);
+        uint256 seen = block.number - 1;
+        chain.claim(bond, period, bytes32(uint256(77)), seen, blockhash(seen), true);
+        KnomosisClaimChain.Claim memory k = KnomosisClaimChain.Claim(
+            bond, period, bytes32(uint256(77)), blobs, block.number - start, block.number - start
+        );
+        _goto(k.since + 7 * DAY);
+        vm.mockCall(address(0x0a), "", abi.encode(uint256(4096), _fieldOrder()));
+        chain.settle(k, abi.encodePacked(uint256(78), blobs[blob], new bytes(64)), new uint256[](0));
+        vm.stopPrank();
+    }
+
+    function _fieldOrder() internal pure returns (uint256) {
+        return 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001;
+    }
+}

@@ -13,7 +13,6 @@ contract KnomosisIdentityRegistryTest is Test {
     // not let you `emit Interface.Event(...)`; re-declaring them
     // here is the canonical workaround.
     event RegisteredECDSA(address indexed actor, bytes pubkey);
-    event Revoked(address indexed actor);
 
     bytes32 private constant KNOMOSIS_VERSION = keccak256("knomosis/v1");
 
@@ -134,65 +133,5 @@ contract KnomosisIdentityRegistryTest is Test {
         );
         reg.registerECDSA(alicePubkey);
         vm.stopPrank();
-    }
-
-    // ------------------------------------------------------------------
-    // Revocation
-    // ------------------------------------------------------------------
-
-    function test_revoke_clears_record() public {
-        vm.startPrank(alice);
-        reg.registerECDSA(alicePubkey);
-        assertTrue(reg.isRegistered(alice));
-
-        vm.expectEmit(true, false, false, false);
-        emit Revoked(alice);
-        reg.revoke();
-
-        assertFalse(reg.isRegistered(alice));
-        IKnomosisIdentityRegistry.IdentityRecord memory rec = reg.lookup(alice);
-        assertEq(rec.pubkey.length, 0);
-        assertEq(rec.registeredAt, 0);
-        vm.stopPrank();
-    }
-
-    function test_revoke_reverts_when_not_registered() public {
-        vm.expectRevert(
-            abi.encodeWithSelector(KnomosisIdentityRegistry.NotRegistered.selector, alice)
-        );
-        vm.prank(alice);
-        reg.revoke();
-    }
-
-    function test_revoke_then_re_register_ECDSA_passes() public {
-        vm.startPrank(alice);
-        reg.registerECDSA(alicePubkey);
-        reg.revoke();
-        reg.registerECDSA(alicePubkey);
-        assertTrue(reg.isRegistered(alice));
-        vm.stopPrank();
-    }
-
-    // ------------------------------------------------------------------
-    // Cross-actor isolation
-    // ------------------------------------------------------------------
-
-    function test_revoke_does_not_touch_other_actors() public {
-        Vm.Wallet memory bobWallet = vm.createWallet("bob");
-        address bob = bobWallet.addr;
-
-        vm.prank(bob);
-        reg.registerECDSA(
-            abi.encodePacked(bobWallet.publicKeyX, bobWallet.publicKeyY)
-        );
-
-        // Alice registers + revokes.
-        vm.startPrank(alice);
-        reg.registerECDSA(alicePubkey);
-        reg.revoke();
-        vm.stopPrank();
-
-        // Bob's record is intact.
-        assertTrue(reg.isRegistered(bob));
     }
 }

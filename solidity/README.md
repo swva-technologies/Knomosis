@@ -29,7 +29,7 @@ solidity/
 │   │   ├── KnomosisClaimChain.sol                — claims, bonds and settled roots (DG.1a)
 │   │   ├── KnomosisDisputeVerifier.sol    (E.2)  — three-variant dispute pipeline
 │   │   ├── KnomosisIdentityRegistry.sol   (E.3)  — KeyRegistry mirror
-│   │   ├── KnomosisInbox.sol                     — what each turn posted, and who may post (DG.2)
+│   │   ├── KnomosisInbox.sol                     — what each turn runs, and who may post
 │   │   ├── KnomosisRefuter.sol                   — re-runs a disputed segment (DG.1b)
 │   │   ├── KnomosisSequencerStake.sol     (E.4)  — sequencer slash escrow
 │   │   ├── KnomosisMigration.sol          (E.5)  — attested handoff
@@ -267,25 +267,31 @@ The L1 escrow for deposits and withdrawals.
 
 | WU     | Function                                             |
 |--------|------------------------------------------------------|
-| E.1.1  | `depositETH()` / `depositERC20(...)` — deposit entry |
+| E.1.1  | `depositETH(uint256)` / `depositERC20(...)` — deposit entry |
 | E.1.2  | `submitStateRoot(...)` — attestor-signed state root  |
 | E.1.3  | `withdrawWithProof(...)` — proof-gated redemption    |
 | E.1.4  | `circuitOpen` modifier — automatic state-driven halt |
 | E.1.5  | `revertToPriorRoot(...)` — dispute-triggered rollback |
-| GP.5.1 | `depositETHWithFee(uint16 chosenFeeBps)` — user-chosen fee-split deposit |
-| GP.5.4 | `depositERC20(uint64, IERC20, uint256)` payable — BOLD, with ETH along for action budget |
+| GP.5.1 | `depositETHWithFee(uint256 amount, uint16 chosenFeeBps)` — user-chosen fee-split deposit |
+| GP.5.4 | `depositERC20(uint64, IERC20, uint256, uint256 forBudget)` payable — BOLD, with ETH along for action budget |
 | GP.5.5 | `closeBoldCircuit()` / `openBoldCircuit()` / `closeBoldCircuitIfAnyLiquityBranchShutdown()` / `setBoldTvlCap(uint256)` — BOLD circuit breaker + per-BOLD TVL cap |
 | GP.11.1 | `ammSeedRatioBps()` — the immutable deposit-seed ratio + its cap (the embedded-AMM reserve books this WU scaffolded were EXCISED under the one-AMM L2-primary topology) |
 | GP.11.2 | deposit-side AMM seed split — `_registerDepositWithFee` computes `floor(poolAmount * ammSeedRatioBps / 10000)` per fee-split deposit; the split is carried in `DepositWithFeeInitiated.ammSeedAmount`, bound in the `receiptHash`, and credited to the L2 reserve actor by the kernel (the backing wei stays in general escrow) |
 | GP.11.3 | `emergencyDisableAmm()` — one-way kill switch for the L2 AMM (`ammDisasterRecovery` role); flips the state-root-committed `ammDisabled` flag (the L1 `ammSwap` entry point this WU shipped was excised with the L1 venue) |
 | GP.11.9 | gas-cost benchmarks — `test/BenchmarkGasV1_3.t.sol` (per-call gas + exact calldata cost) + committed `test/BenchmarkGasV1_3.gas-baseline.json` + `make snapshot-gas{,-check,-selftest}` + one-sided >5%-increase CI gate + generated runbook table |
 
-**GP.5.1 fee deposit.**  `depositETHWithFee(chosenFeeBps)` lets the
+**Deposits go through the inbox.**  Each is recorded in `KnomosisInbox`
+as the action that credits it, so no sequencer can leave it out.  The
+inbox's fee (`depositFee()`, 20,000 gas at the base fee unless many wait)
+comes on top of the amount, out of what the call brings, and the rest goes
+back.  A call that brings too little reverts with `ValueTooLow(needed)`.
+
+**GP.5.1 fee deposit.**  `depositETHWithFee(amount, chosenFeeBps)` lets the
 caller pick a fee in basis points within the deployment's immutable
 `[minFeeBps, maxFeeBps]` band (capped above by the constitutional
-`MAX_FEE_BPS_CAP = 5000`).  `msg.value` splits into a `userAmount`
+`MAX_FEE_BPS_CAP = 5000`).  `amount` splits into a `userAmount`
 (credited to the caller on L2) and a `poolAmount` (the fee);
-`userAmount + poolAmount = msg.value` exactly, the floor-division
+`userAmount + poolAmount = amount` exactly, the floor-division
 residue going to the user.  On L2 the caller is credited one unit of
 action budget for each whole gwei the gas pool keeps, a rate fixed by
 the protocol, so the bridge holds no price.  Only ETH buys budget.
@@ -374,11 +380,10 @@ the zero-fee and dust cases, the receipt's binding, the deposits that
 seed nothing, a comparative gas pin and the conservation fuzz test).
 
 **GP.5.4 BOLD deposits.**  BOLD is deposited by
-`depositERC20(RESOURCE_ID_BOLD, boldToken, amount)` like any other
+`depositERC20(RESOURCE_ID_BOLD, boldToken, amount, forBudget)` like any other
 ERC-20, with the same balance-delta check against fee-on-transfer and
-rebasing tokens, plus the two GP.5.5 checks below.  The function is
-payable: ETH sent along is registered as a second deposit, all of it
-fee, so a depositor of another asset arrives on L2 with action budget.
+rebasing tokens, plus the two GP.5.5 checks below.  `forBudget` of the
+ETH sent along is registered as a second deposit, all of it fee, so a depositor of another asset arrives on L2 with action budget.
 BOLD support is **opt-in**: the
 constructor takes a `boldTokenAddress` that is either `address(0)`
 (BOLD disabled — the bridge still deploys on chains without BOLD, and
@@ -537,7 +542,8 @@ adding them requires a new dispute-verifier deployment + migration.
 Mirror of the Lean `KeyRegistry` (Authority/Identity.lean). One
 register entry point, `registerECDSA` (verifies
 `keccak256(pubkey)[12:] == msg.sender` for front-running
-protection).
+protection).  An address registers once; it changes or disables the key on
+L2, by a signed `replaceKey` or by one it queues in `KnomosisInbox`.
 
 ### `KnomosisSequencerStake.sol` (E.4)
 
@@ -573,7 +579,10 @@ Anyone may claim state roots under a bond, and anyone may delete a false
 claim with one transaction.  How to operate the contracts is in
 [`docs/fault_proof_runbook.md`](../docs/fault_proof_runbook.md).
 
-* **`KnomosisInbox`** records the blobs of each turn, one word a turn, and
+* **`KnomosisInbox`** says what each turn runs: the actions anybody queued
+  for itself, the bridge's deposits, and the blobs the turn's holder posted.
+  It gives addresses their account numbers
+  (`LegalKernel/Bridge/Inbox.lean`, `InboxSchedule.lean`), and records
   L1's randomness, from which `ISequencerSeats` draws the holders of the
   turns.  Anyone may post a period's blobs again.  `KnomosisSequencerStake`
   is the one seat until SQ.2 replaces it.

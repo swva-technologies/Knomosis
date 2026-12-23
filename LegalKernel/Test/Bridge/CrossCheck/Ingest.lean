@@ -71,8 +71,6 @@ def eventFields : L1Event → List (String × Json)
   | .identityRegistered addr pk _ _ =>
     [ ("event", .str "identityRegistered"), ("addressHex", .str (hexFromBytes addr.toBytes)),
       ("pubkeyHex", .str (hexFromBytes pk)) ]
-  | .identityRevoked addr _ _ =>
-    [ ("event", .str "identityRevoked"), ("addressHex", .str (hexFromBytes addr.toBytes)) ]
   | .depositInitiated addr resource amount receiptHash _ _ =>
     [ ("event", .str "depositInitiated"), ("addressHex", .str (hexFromBytes addr.toBytes)),
       ("resource", .num resource.toNat), ("amount", .str (toString amount)),
@@ -112,14 +110,11 @@ def tests : List TestCase :=
         let rotates := count fun s => match s.emitted with
           | some { action := .replaceKey .., .. } => true
           | _ => false
-        let revokes := count fun s => match s.event with
-          | .identityRevoked .. => s.emitted.isNone
-          | _ => false
         let deposits := count fun s => match s.event with
           | .depositInitiated .. => s.emitted.isNone
           | _ => false
         for (branch, n) in [("registration", registers), ("rotation", rotates),
-            ("revocation", revokes), ("deposit", deposits)] do
+            ("deposit", deposits)] do
           if n < 10 then
             throw <| IO.userError s!"only {n} steps take the {branch} branch"
     }

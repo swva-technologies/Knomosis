@@ -11,8 +11,9 @@ import {IKnomosisIdentityRegistry} from "src/interfaces/IKnomosisIdentityRegistr
 /// @dev    **Immutability discipline (§4.8 / §20).**  No proxy, no
 ///         `initialize`, no admin role, no upgrade hook.  Each user
 ///         registers their own key by calling `registerECDSA`
-///         directly.  Re-registration without revocation is
-///         forbidden.  Re-deploying this contract requires a new
+///         directly, and once.  It replaces or disables that key on
+///         L2, by a signed `replaceKey`, or by one it queues in
+///         `KnomosisInbox`, which needs no key.  Re-deploying this contract requires a new
 ///         bridge deployment + a `KnomosisMigration` handoff (§9.5).
 ///
 ///         **Front-running protection** (`registerECDSA`): we
@@ -35,11 +36,8 @@ contract KnomosisIdentityRegistry is IKnomosisIdentityRegistry {
     ///         0x04 prefix).
     error WrongPubkeyLength(uint256 actual);
 
-    /// @notice Re-registration without revocation forbidden.
+    /// @notice An address registers once.
     error AlreadyRegistered(address actor);
-
-    /// @notice Cannot revoke when not registered (defensive; UX).
-    error NotRegistered(address actor);
 
     /// @notice Constructor guard: the deployment version tag must be
     ///         non-zero; a zero tag signals an uninitialised/misconfigured
@@ -74,7 +72,7 @@ contract KnomosisIdentityRegistry is IKnomosisIdentityRegistry {
     }
 
     // ------------------------------------------------------------------
-    // External: register / revoke / lookup
+    // External: register / lookup
     // ------------------------------------------------------------------
 
     /// @inheritdoc IKnomosisIdentityRegistry
@@ -103,15 +101,6 @@ contract KnomosisIdentityRegistry is IKnomosisIdentityRegistry {
         });
 
         emit RegisteredECDSA(msg.sender, uncompressedPubkey);
-    }
-
-    /// @inheritdoc IKnomosisIdentityRegistry
-    function revoke() external {
-        if (!isRegistered(msg.sender)) {
-            revert NotRegistered(msg.sender);
-        }
-        delete _identities[msg.sender];
-        emit Revoked(msg.sender);
     }
 
     /// @inheritdoc IKnomosisIdentityRegistry

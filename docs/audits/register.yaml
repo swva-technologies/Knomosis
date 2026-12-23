@@ -1393,11 +1393,11 @@
   source: docs/planning/remediation_plan.md
   title: "revoke() on the L1 identity registry has no effect on L2: a key revoked on L1 can still sign on L2"
   severity: major
-  status: open
+  status: closed
   owner: DA.6b
   evidence:
-    - file: runtime/knomosis-l1-ingest/src/translation.rs
-    - note: "Revoked translates to no action, as in Lean Bridge.Ingest; docs/abi.md described a replaceKey-to-empty that nothing implements. DA.6a and DA.6b disable a key through the L1 queue and retire revoke()"
+    - file: solidity/src/contracts/KnomosisInbox.sol
+    - note: "revoke() and its event are deleted on all three stacks. A key is replaced or disabled by a replaceKey queued on L1, which needs no signature; nodes run the queue with DA.6c"
 
 - id: REM-04
   source: docs/planning/remediation_plan.md

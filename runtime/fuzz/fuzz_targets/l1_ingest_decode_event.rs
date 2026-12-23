@@ -49,9 +49,8 @@ struct FuzzLog {
 }
 
 /// Every canonical event `topic0`, indexed by `topic0_selector`.
-const REAL_TOPICS: [EventTopic; 5] = [
+const REAL_TOPICS: [EventTopic; 4] = [
     EventTopic::RegisteredEcdsa,
-    EventTopic::Revoked,
     EventTopic::DepositInitiated,
     EventTopic::DepositWithFeeInitiated,
     EventTopic::AmmDisabled,

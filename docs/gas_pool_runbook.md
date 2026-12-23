@@ -461,9 +461,9 @@ usd ≈ user-tx gas × gas-price-gwei × eth-usd × 10⁻⁹
 (To recover the execution component:
 `execution ≈ user-tx − 21 000 − calldata + refunds`.)  Worked
 examples at 30 gwei and $3 000/ETH: a first-time `depositETHWithFee`
-is a measured 61 514 gas ≈ **$5.5** of L1 gas, which the user absorbs
+is a measured 148 292 gas ≈ **$13.3** of L1 gas, which the user absorbs
 in their bridging UX; the `withdrawWithProof` exit leg is a measured
-≈ 247 500–263 900 gas ≈ **$22.3–23.7** — the dominant cost of the
+≈ 247 400–263 700 gas ≈ **$22.3–23.7** — the dominant cost of the
 round trip (see §9.3).
 
 ### 9.2 Baseline table
@@ -473,28 +473,29 @@ round trip (see §9.3).
 
 | Operation (scenario) | User tx (gas, measured) | of which calldata (gas) | $ @ 30 gwei, $3k/ETH |
 |---|---:|---:|---:|
-| `depositETH` (v1.0 reference, first deposit) | 57 773 | 64 | ~$5.2 |
-| `depositETHWithFee` (first deposit) | 60 020 | 204 | ~$5.4 |
-| `depositETHWithFee` (repeat deposit) | 42 920 | 204 | ~$3.9 |
-| `depositETHWithFee` (repeat, migration-wired bridge) | 46 024 | 204 | ~$4.1 |
-| `depositERC20` of BOLD (first deposit) | 90 814 | 784 | ~$8.2 |
-| `depositERC20` of BOLD (repeat deposit) | 73 714 | 784 | ~$6.6 |
-| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 79 666 | 784 | ~$7.2 |
+| `depositETH` (v1.0 reference, first deposit) | 142 030 | 264 | ~$12.8 |
+| `depositETHWithFee` (first deposit) | 148 292 | 404 | ~$13.3 |
+| `depositETHWithFee` (repeat deposit) | 109 035 | 404 | ~$9.8 |
+| `depositETHWithFee` (repeat, migration-wired bridge) | 112 139 | 404 | ~$10.1 |
+| `depositERC20` of BOLD (first deposit) | 176 347 | 912 | ~$15.9 |
+| `depositERC20` of BOLD (repeat deposit) | 137 090 | 912 | ~$12.3 |
+| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 193 413 | 984 | ~$17.4 |
 | BOLD `approve` (prerequisite, fresh allowance) | 45 961 | 644 | ~$4.1 |
-| `withdrawWithProof` ETH (canonical 64-sibling proof) | 247 130 | 38 148 | ~$22.2 |
-| `withdrawWithProof` BOLD (canonical 64-sibling proof) | 263 477 | 38 172 | ~$23.7 |
-| `closeBoldCircuit` | 44 742 | 64 | ~$4.0 |
-| `openBoldCircuit` | 22 924 | 64 | ~$2.1 |
-| `setBoldTvlCap` | 28 007 | 276 | ~$2.5 |
-| `emergencyDisableAmm` | 44 789 | 64 | ~$4.0 |
+| `withdrawWithProof` ETH (canonical 64-sibling proof) | 247 369 | 38 148 | ~$22.3 |
+| `withdrawWithProof` BOLD (canonical 64-sibling proof) | 263 663 | 38 172 | ~$23.7 |
+| `closeBoldCircuit` | 44 748 | 64 | ~$4.0 |
+| `openBoldCircuit` | 22 952 | 64 | ~$2.1 |
+| `setBoldTvlCap` | 28 036 | 276 | ~$2.5 |
+| `emergencyDisableAmm` | 44 817 | 64 | ~$4.0 |
 | `confirmDisable` (3-of-N multisig, non-final confirmation) | 59 615 | 64 | ~$5.4 |
-| `confirmDisable` (3-of-N multisig, threshold-th — executes disable) | 107 778 | 64 | ~$9.7 |
-| Auto-trigger close (first branch, ETH, in shutdown) | 53 618 | 64 | ~$4.8 |
-| Auto-trigger close (last branch, rETH, in shutdown) | 68 874 | 64 | ~$6.2 |
-| Auto-trigger probe (no shutdown — reverts) | 47 078 | 64 | ~$4.2 |
+| `confirmDisable` (3-of-N multisig, threshold-th — executes disable) | 107 806 | 64 | ~$9.7 |
+| Auto-trigger close (first branch, ETH, in shutdown) | 53 646 | 64 | ~$4.8 |
+| Auto-trigger close (last branch, rETH, in shutdown) | 68 902 | 64 | ~$6.2 |
+| Auto-trigger probe (no shutdown — reverts) | 47 103 | 64 | ~$4.2 |
 | `executeStepToRootMulti` (one action, 7 distinct cells) | 172 095 | 13 040 | ~$15.5 |
 | `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 156 674 | 12 328 | ~$14.1 |
-| `KnomosisInbox.post` (one full blob, after the first lap) | 48 499 | 356 | ~$4.4 |
+| `KnomosisInbox.post` (one full blob, after the first lap) | 52 077 | 356 | ~$4.7 |
+| `KnomosisInbox.enqueue` (a transfer, after the first lap) | 64 369 | 780 | ~$5.8 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 9.3 Cost-structure observations
@@ -502,21 +503,25 @@ round trip (see §9.3).
 Deltas between rows (useful when judging a future regression; all from
 the committed baseline, which is why adjacent variant rows exist):
 
-* **First-interaction premium = 17 100 gas exactly.**  A depositor's
-  first deposit writes a fresh `depositNonce` slot, and a swapper's
-  first-ever BOLD credits a fresh ERC-20 balance slot; both pairs of
-  rows differ by precisely the EVM's zero→non-zero SSTORE surcharge
-  (22 100 − 5 000).  Quote first-time users the "first" rows.
-* **Fee-split machinery overhead ≈ 2.3k gas.**  `depositETHWithFee`
+* **First-interaction premium ≈ 39k gas.**  A depositor's first deposit
+  writes a fresh `depositNonce` slot, and the inbox gives the address its
+  account number.  Quote first-time users the "first" rows.
+* **The inbox is most of a deposit.**  It records each deposit as the
+  action that credits it, so that no sequencer can leave it out: about 66k
+  of a repeat deposit's gas, 17k of it only until the ring of records has
+  gone round once, after 32 days.  Its fee comes on top: 20 000 gas at the base
+  fee, more with a backlog.
+* **Fee-split machinery overhead ≈ 6k gas.**  `depositETHWithFee`
   (first) minus the plain `depositETH` reference: the fee arithmetic,
-  the AMM seed split, the richer event and receipt hash, and the
-  slightly larger calldata, all-in.
-* **BOLD premium ≈ 31k gas.**  `depositERC20` of BOLD minus
+  the AMM seed split, the longer action and receipt, and the slightly
+  larger calldata, all-in.
+* **BOLD premium ≈ 28k gas.**  `depositERC20` of BOLD minus
   `depositETHWithFee`: the `transferFrom` pull, the two `balanceOf`
   delta reads, the allowance write (its clear-to-zero refund already
   netted), and the per-BOLD TVL accounting.
-* **Budget with a token deposit ≈ 6k gas.**  Sending ETH along with a
-  BOLD deposit adds the second, all-fee deposit in the same transaction.
+* **Budget with a token deposit ≈ 56k gas.**  `forBudget` adds the
+  second, all-fee deposit in the same transaction, with its own entry in
+  the inbox and its own fee.
 * **Migration-wired premium ≈ 3.1k gas per operation.**  Production
   deployments that pre-wire a predicted `KnomosisMigration` successor
   (solidity/README, "Production deployment notes") pay one external
@@ -530,7 +535,7 @@ the committed baseline, which is why adjacent variant rows exist):
   ~46k approve once — so infinite approval wins from the second
   operation onward.  The trade applies to BOLD's `depositERC20`.
 * **The exit leg dominates the round trip.**  `withdrawWithProof`
-  costs a measured ~247.5–263.9k per transaction (~5.6× a repeat
+  costs a measured ~247.4–263.7k per transaction (~2.3× a repeat
   deposit), of which ~38.1k is the 64-sibling proof calldata and the
   bulk of the execution is the CBE decode of that blob plus the
   64-keccak SMT walk.  Verification gas is essentially independent

@@ -22,9 +22,8 @@ type-level pinning of the bridge actor's authority boundary
 
 Design notes:
 
-  * `L1Event` enumerates the three event variants Knomosis ingests
-    from L1: identity registration, identity revocation, and
-    deposit initiation.  Each variant carries the originating
+  * `L1Event` enumerates the event variants Knomosis ingests
+    from L1: identity registration and deposit initiation.  Each variant carries the originating
     block number / log index so the runtime adaptor can
     deduplicate by `(blockHash, logIndex)`.
 
@@ -39,8 +38,7 @@ Design notes:
         first-time registrations) and the unsigned action is ready
         to be signed.
       - `(b, none)`           — the event has no Knomosis-side effect
-        (revocations and deposits in MVP scope; revocations are a
-        deployment-policy concern, deposits are reserved for
+        (deposits, which are reserved for
         Workstream C where `Action.deposit` lands at frozen index
         13).
 
@@ -100,8 +98,8 @@ Constructors are listed in append-only order; future event types
 enumeration without renumbering existing constructors. -/
 
 /-- An Ethereum L1 event the bridge translates into a Knomosis-side
-    `UnsignedBridgeAction`.  Three MVP variants: identity
-    registration, identity revocation, and deposit initiation. -/
+    `UnsignedBridgeAction`: an identity registration or a deposit
+    initiation. -/
 inductive L1Event
   /-- Identity-registration event from the L1
       `KnomosisIdentityRegistry.sol` contract.  Logged when an EOA
@@ -112,12 +110,6 @@ inductive L1Event
       function dispatches accordingly. -/
   | identityRegistered (addr : EthAddress) (pk : PublicKey)
                         (blockNum : Nat) (logIdx : Nat)
-  /-- Identity-revocation event from the L1 contract.  Workstream
-      B's `ingest` returns `none` for this variant; deployment-
-      level revocation policy is configured at the
-      `AuthorityPolicy` level (e.g. `intersect` with a no-revoked-
-      actors predicate). -/
-  | identityRevoked    (addr : EthAddress) (blockNum : Nat) (logIdx : Nat)
   /-- Deposit-initiation event from the L1 `KnomosisBridge.sol`
       contract.  Workstream B's `ingest` returns `none` for this
       variant; deposit translation is reserved for Workstream C
@@ -133,7 +125,6 @@ inductive L1Event
     `ingest_lookup_equivalent_for_distinct_addresses`. -/
 def L1Event.address : L1Event → EthAddress
   | .identityRegistered addr _ _ _    => addr
-  | .identityRevoked    addr _ _      => addr
   | .depositInitiated   addr _ _ _ _ _ => addr
 
 /-! ## UnsignedBridgeAction
@@ -185,10 +176,6 @@ locality-across-addresses. -/
         rotation case leaves the AddressBook unchanged because the
         `id ↔ addr` mapping is unchanged).
 
-      * `identityRevoked _ _ _`: returns `(b, none)`.  Revocation
-        handling is a deployment-policy concern; the kernel-level
-        action layer does not have a dedicated "revoke" action.
-
       * `depositInitiated _ _ _ _ _ _`: returns `(b, none)`.
         Deposit translation is reserved for Workstream C where
         `Action.deposit` lands.
@@ -215,12 +202,6 @@ def ingest (b : AddressBook) (currentNonce : Nonce) (e : L1Event) :
       (b, some { action := .replaceKey id pk
                  signer := bridgeActor
                  nonce  := currentNonce })
-  | .identityRevoked _ _ _ =>
-    -- Revocation handling: no Knomosis-side action.  Deployments
-    -- enforce revocation via per-actor authority-policy
-    -- intersection (e.g. `AuthorityPolicy.intersect` with a
-    -- no-revoked-actors predicate).
-    (b, none)
   | .depositInitiated _ _ _ _ _ _ =>
     -- Deposit handling: `ingest` returns `(b, none)` for every
     -- `depositInitiated` event.  The deposit flow at the Lean
@@ -259,8 +240,6 @@ theorem ingest_emits_bridge_actor
       simp only [hLookup] at h
       injection h with h_eq
       rw [← h_eq]
-  | identityRevoked addr blockNum logIdx =>
-    simp at h
   | depositInitiated addr resource amount receiptHash blockNum logIdx =>
     simp at h
 
@@ -273,8 +252,7 @@ theorem ingest_emits_bridge_actor
     `identityRegistered addr' _ _ _` case uses
     `assign_other_address_untouched` for the fresh-registration
     branch and leaves the book unchanged in the rotation branch.
-    The `identityRevoked` and `depositInitiated` cases are
-    no-ops on the AddressBook. -/
+    The `depositInitiated` case is a no-op on the AddressBook. -/
 theorem ingest_preserves_lookup_for_other_addresses
     (b : AddressBook) (n : Nonce) (e : L1Event) (addr : EthAddress)
     (h : e.address ≠ addr) :
@@ -293,7 +271,6 @@ theorem ingest_preserves_lookup_for_other_addresses
     | some _ =>
       -- Rotation: AddressBook unchanged.
       simp only [hLookup]
-  | identityRevoked _ _ _    => rfl
   | depositInitiated _ _ _ _ _ _ => rfl
 
 /-- Strong locality lemma: applying the same event to two books that
@@ -311,8 +288,7 @@ theorem ingest_preserves_lookup_for_other_addresses
       * `identityRegistered addr' _ _ _` with addr' ≠ addr:
         post.lookup addr = pre.lookup addr (locality), so
         post.isSome = pre.isSome.
-      * `identityRevoked _ _ _`: book unchanged; post.isSome = pre.isSome.
-      * `depositInitiated _ _ _ _ _ _`: same.
+      * `depositInitiated _ _ _ _ _ _`: book unchanged.
 
     All cases preserve isSome equality from pre to post. -/
 theorem ingest_lookup_isSome_pre_invariant
@@ -363,12 +339,6 @@ theorem ingest_lookup_isSome_pre_invariant
           ingest_preserves_lookup_for_other_addresses b₂ n₂
             (L1Event.identityRegistered addr' pk blockNum logIdx) addr hNe]
       exact h
-  | identityRevoked addr' blockNum logIdx =>
-    -- Book unchanged; post.lookup = pre.lookup; isSome unchanged.
-    show ((ingest b₁ n₁ (L1Event.identityRevoked addr' blockNum logIdx)).fst.lookup addr).isSome =
-         ((ingest b₂ n₂ (L1Event.identityRevoked addr' blockNum logIdx)).fst.lookup addr).isSome
-    unfold ingest
-    exact h
   | depositInitiated addr' resource amount receiptHash blockNum logIdx =>
     show ((ingest b₁ n₁
             (L1Event.depositInitiated addr' resource amount receiptHash blockNum logIdx)).fst.lookup
@@ -490,7 +460,7 @@ each ingestion step. -/
 
     For the `identityRegistered` fresh-registration case, this
     follows from `AddressBook.assign_preserves_consistent`.  For the
-    rotation, revocation, and deposit cases, the AddressBook is
+    rotation and deposit cases, the AddressBook is
     unchanged and consistency transfers trivially. -/
 theorem ingest_preserves_consistent
     (b : AddressBook) (n : Nonce) (e : L1Event)
@@ -510,19 +480,12 @@ theorem ingest_preserves_consistent
       -- Rotation: book unchanged.
       simp only [hLk]
       exact hCons
-  | identityRevoked _ _ _ =>
-    -- Revocation: book unchanged.
-    unfold ingest
-    exact hCons
   | depositInitiated _ _ _ _ _ _ =>
     -- Deposit: book unchanged (in MVP scope).
     unfold ingest
     exact hCons
 
 /-! ## Sanity smoke checks -/
-
-example (b : AddressBook) (n : Nonce) :
-    (ingest b n (.identityRevoked EthAddress.zero 0 0)).snd = none := rfl
 
 example (b : AddressBook) (n : Nonce) :
     (ingest b n (.depositInitiated EthAddress.zero 1 100 ⟨#[]⟩ 0 0)).snd = none := rfl

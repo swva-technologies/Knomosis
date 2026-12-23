@@ -18,8 +18,5 @@ interface IKnomosisIdentityRegistry {
 
     function registerECDSA(bytes calldata uncompressedPubkey) external;
 
-    function revoke() external;
-
     event RegisteredECDSA(address indexed actor, bytes pubkey);
-    event Revoked(address indexed actor);
 }

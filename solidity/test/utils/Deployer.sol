@@ -6,6 +6,7 @@ import {KnomosisDisputeVerifier} from "src/contracts/KnomosisDisputeVerifier.sol
 import {KnomosisSequencerStake} from "src/contracts/KnomosisSequencerStake.sol";
 import {KnomosisIdentityRegistry} from "src/contracts/KnomosisIdentityRegistry.sol";
 import {CREATE3} from "src/lib/CREATE3.sol";
+import {FreeInbox} from "./FreeInbox.sol";
 
 /// @title Deployer
 /// @notice Deploys the four core Knomosis contracts in the right
@@ -151,6 +152,8 @@ contract Deployer {
         bargs.maxAttestationStaleBlocks = p.maxAttestationStaleBlocks;
         bargs.cooldownBlocks = p.cooldownBlocks;
         bargs.tvlCap = p.tvlCap;
+        // Deployed, not etched: `make devnet` runs this on a live node.
+        bargs.inbox = new FreeInbox();
         bargs.minFeeBps = 0;
         bargs.maxFeeBps = 5000; // == KnomosisBridge.MAX_FEE_BPS_CAP
         bargs.boldTokenAddress = address(0);

@@ -58,9 +58,6 @@ enum Event {
         address_hex: String,
         pubkey_hex: String,
     },
-    IdentityRevoked {
-        address_hex: String,
-    },
     DepositInitiated {
         address_hex: String,
         resource: u64,
@@ -98,16 +95,6 @@ fn event(event: &Event) -> (EthAddress, IngestedEvent) {
             let event = IngestedEvent::RegisteredEcdsa {
                 actor,
                 pubkey: bytes(pubkey_hex),
-                block_number,
-                tx_hash,
-                log_index,
-            };
-            (actor, event)
-        }
-        Event::IdentityRevoked { address_hex } => {
-            let actor = address(address_hex);
-            let event = IngestedEvent::Revoked {
-                actor,
                 block_number,
                 tx_hash,
                 log_index,
