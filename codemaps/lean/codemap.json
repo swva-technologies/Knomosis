@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "ff85b99065877b03f6fa1291f7b1cd5f677c0a5e7192c679234292a5106f323a"
+    "source_digest": "53c457de2dd84647ef13521698c774cbe27e530056c6e97165b4903c8948595b"
   },
   "summary": {
-    "module_count": 374,
-    "declaration_count": 5877
+    "module_count": 376,
+    "declaration_count": 5927
   },
   "modules": [
     {
@@ -381,6 +381,7 @@
             "ActorId",
             "ExtendedState",
             "SignedAction",
+            "action",
             "exampleDeploymentId",
             "examplePubKey",
             "exampleSign",
@@ -397,6 +398,7 @@
             "ActorId",
             "BridgeAdmissibleWith",
             "ExtendedState",
+            "action",
             "apply_bridge_admissible_with_budget",
             "exampleDeploymentId",
             "examplePolicy",
@@ -412,6 +414,7 @@
             "Action",
             "ActorId",
             "ExtendedState",
+            "action",
             "applyExampleStep",
             "steps"
           ]
@@ -488,6 +491,7 @@
             "Action",
             "ActorId",
             "RuntimeState",
+            "action",
             "exampleDeploymentId",
             "exampleVerify",
             "mkExampleSignedAction",
@@ -714,13 +718,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 322,
+          "line": 323,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 338,
+          "line": 339,
           "called": [
             "LegalKernel"
           ]
@@ -767,6 +771,7 @@
             "reward",
             "room",
             "transfer",
+            "units",
             "withdraw"
           ]
         },
@@ -792,6 +797,7 @@
             "reward",
             "room",
             "transfer",
+            "units",
             "weiPerBudgetUnit",
             "withdraw"
           ]
@@ -867,7 +873,8 @@
           "line": 45,
           "called": [
             "ActorId",
-            "BudgetState"
+            "BudgetState",
+            "units"
           ]
         },
         {
@@ -908,7 +915,8 @@
             "BudgetState",
             "balance",
             "balance_insert",
-            "credit"
+            "credit",
+            "units"
           ]
         },
         {
@@ -942,7 +950,8 @@
             "BudgetState",
             "credit",
             "total",
-            "total_insert"
+            "total_insert",
+            "units"
           ]
         },
         {
@@ -985,6 +994,7 @@
             "Action",
             "ActorId",
             "depositWithFee",
+            "units",
             "weiPerBudgetUnit"
           ]
         },
@@ -995,7 +1005,9 @@
           "called": [
             "Action",
             "ActorId",
-            "budgetCredit"
+            "action",
+            "budgetCredit",
+            "units"
           ]
         },
         {
@@ -1013,7 +1025,9 @@
           "called": [
             "Action",
             "BudgetState",
-            "budgetCredit"
+            "action",
+            "budgetCredit",
+            "units"
           ]
         },
         {
@@ -1024,6 +1038,7 @@
             "Action",
             "ActorId",
             "BudgetState",
+            "action",
             "charge",
             "creditBudgets"
           ]
@@ -1036,6 +1051,7 @@
             "Action",
             "ActorId",
             "BudgetState",
+            "action",
             "balance",
             "budgetCredit",
             "budgetCreditTo",
@@ -1050,6 +1066,7 @@
             "Action",
             "ActorId",
             "BudgetState",
+            "action",
             "balance_creditBudgets",
             "budgetChargeTo",
             "budgetCreditTo",
@@ -1064,6 +1081,7 @@
             "Action",
             "ActorId",
             "BudgetState",
+            "action",
             "balance_creditBudgets",
             "budgetCreditTo",
             "nextBudgets"
@@ -1079,7 +1097,8 @@
             "budgetCredit",
             "budgetCreditTo",
             "nextBudgets",
-            "nextBudgets_eq_none_iff"
+            "nextBudgets_eq_none_iff",
+            "units"
           ]
         },
         {
@@ -1088,6 +1107,7 @@
           "line": 114,
           "called": [
             "Action",
+            "action",
             "budgetCredit"
           ]
         },
@@ -1099,6 +1119,7 @@
             "Action",
             "ActorId",
             "BudgetState",
+            "action",
             "budgetCredit",
             "budgetCreditTotal",
             "creditBudgets",
@@ -1133,6 +1154,7 @@
             "Action",
             "ActorId",
             "ExtendedState",
+            "action",
             "delegatedTopUpConsentBool"
           ]
         },
@@ -1143,7 +1165,9 @@
           "called": [
             "Action",
             "ActorId",
-            "budgetCredit"
+            "action",
+            "budgetCredit",
+            "units"
           ]
         },
         {
@@ -1152,6 +1176,7 @@
           "line": 196,
           "called": [
             "Action",
+            "action",
             "compressedKeySize"
           ]
         },
@@ -1161,6 +1186,7 @@
           "line": 203,
           "called": [
             "Action",
+            "action",
             "withdraw"
           ]
         },
@@ -1171,6 +1197,7 @@
           "called": [
             "Action",
             "ActorId",
+            "action",
             "budgetCreditFits",
             "registeredKeyFits",
             "withdrawalIdFits"
@@ -1185,6 +1212,7 @@
             "Authority",
             "ExtendedState",
             "LegalKernel",
+            "action",
             "widthGateAt"
           ]
         }
@@ -1284,6 +1312,7 @@
             "Action",
             "ActorId",
             "ResourceId",
+            "action",
             "burn",
             "deposit",
             "depositWithFee",
@@ -1305,7 +1334,8 @@
           "line": 45,
           "called": [
             "Action",
-            "ActorId"
+            "ActorId",
+            "action"
           ]
         },
         {
@@ -1319,6 +1349,7 @@
             "GovernanceState",
             "LegalKernel",
             "Turn",
+            "action",
             "firstTreasury",
             "room"
           ]
@@ -1840,6 +1871,7 @@
             "Action.tag",
             "ActorId",
             "LocalPolicyClause",
+            "action",
             "burn",
             "deposit",
             "distributeOthers",
@@ -1857,7 +1889,8 @@
             "Action",
             "Action.tag",
             "ActorId",
-            "LocalPolicyClause"
+            "LocalPolicyClause",
+            "action"
           ]
         },
         {
@@ -1868,6 +1901,7 @@
             "Action",
             "Action.tag",
             "ActorId",
+            "action",
             "permits"
           ]
         },
@@ -1938,6 +1972,7 @@
             "Action",
             "ActorId",
             "LocalPolicyClause",
+            "action",
             "permits"
           ]
         },
@@ -1954,7 +1989,8 @@
           "called": [
             "Action",
             "ActorId",
-            "LocalPolicy"
+            "LocalPolicy",
+            "action"
           ]
         },
         {
@@ -1964,7 +2000,8 @@
           "called": [
             "Action",
             "ActorId",
-            "LocalPolicy"
+            "LocalPolicy",
+            "action"
           ]
         },
         {
@@ -1975,6 +2012,7 @@
             "Action",
             "ActorId",
             "LocalPolicy.empty",
+            "action",
             "permits"
           ]
         },
@@ -1991,6 +2029,7 @@
             "LegalKernel",
             "LocalPolicy",
             "ResourceId",
+            "action",
             "permits",
             "transfer",
             "withdraw"
@@ -2533,7 +2572,8 @@
             "Action",
             "ActorId",
             "Nonce",
-            "Signature"
+            "Signature",
+            "action"
           ]
         },
         {
@@ -2553,7 +2593,8 @@
           "called": [
             "Action",
             "ActorId",
-            "Origin"
+            "Origin",
+            "action"
           ]
         },
         {
@@ -2616,6 +2657,7 @@
             "Action",
             "ActorId",
             "ExtendedState",
+            "action",
             "isMetaPolicyAction",
             "permits"
           ]
@@ -2628,6 +2670,7 @@
             "Action",
             "ActorId",
             "ExtendedState",
+            "action",
             "localPolicyPermits"
           ]
         },
@@ -3020,6 +3063,7 @@
             "ActorId",
             "ExtendedState",
             "LocalPolicies",
+            "action",
             "isMetaPolicyAction",
             "localPolicyPermits"
           ]
@@ -3033,6 +3077,7 @@
             "ActorId",
             "ExtendedState",
             "LocalPolicies.lookup",
+            "action",
             "localPolicyPermits"
           ]
         },
@@ -3294,7 +3339,8 @@
           "line": 1086,
           "called": [
             "ActorId",
-            "RegistryPreserving"
+            "RegistryPreserving",
+            "units"
           ]
         },
         {
@@ -3494,6 +3540,7 @@
             "roomTypedFields",
             "seed",
             "transfer",
+            "units",
             "withdraw",
             "word"
           ]
@@ -3507,6 +3554,7 @@
             "ActorId",
             "Nonce",
             "TypedField",
+            "action",
             "typedFields",
             "word"
           ]
@@ -3529,6 +3577,7 @@
             "ActorId",
             "H",
             "Nonce",
+            "action",
             "encodeFields",
             "signedFields",
             "typeString"
@@ -3553,6 +3602,7 @@
             "H",
             "Nonce",
             "SigningInput",
+            "action",
             "deploymentId",
             "domainPreimage",
             "eip712Prefix",
@@ -3589,6 +3639,7 @@
             "ActorId",
             "H",
             "Nonce",
+            "action",
             "deploymentId",
             "domainPreimage",
             "fieldBlobs",
@@ -4221,6 +4272,7 @@
           "called": [
             "Action",
             "Action.isBridgeOnly",
+            "action",
             "bridgeAuthorizedAction"
           ]
         },
@@ -4231,6 +4283,7 @@
           "called": [
             "Action",
             "BridgeState",
+            "action",
             "deposit",
             "depositWithFee",
             "withdraw"
@@ -4596,6 +4649,7 @@
             "Action",
             "BridgeState",
             "BridgeState.AmmMirrorsEq",
+            "action",
             "applyActionToBridgeState"
           ]
         },
@@ -4824,6 +4878,7 @@
             "Action",
             "Action.tag",
             "Action.tag_lt_denyListBound",
+            "action",
             "ammReserveDeniedTags"
           ]
         },
@@ -4833,6 +4888,7 @@
           "line": 136,
           "called": [
             "Action",
+            "action",
             "ammReserveActor",
             "ammReserveDeniedTags",
             "ammReservePolicy",
@@ -4845,6 +4901,7 @@
           "line": 146,
           "called": [
             "Action",
+            "action",
             "ammReserveActor",
             "ammReservePolicy_denies_all"
           ]
@@ -4866,6 +4923,7 @@
           "called": [
             "Action",
             "ExtendedState",
+            "action",
             "ammReserveActor",
             "ammReservePolicy"
           ]
@@ -4887,6 +4945,7 @@
           "called": [
             "Action",
             "ActorId",
+            "action",
             "ammReserveActor",
             "ammReserveActorAuthorized"
           ]
@@ -4916,6 +4975,7 @@
           "line": 257,
           "called": [
             "Action",
+            "action",
             "ammReserveActor",
             "ammReserveActorAuthorized",
             "ammReserveAuthorityPolicy"
@@ -4930,6 +4990,7 @@
             "ActorId",
             "AuthorityPolicy",
             "AuthorityPolicy.intersect",
+            "action",
             "ammReserveActor",
             "ammReserveActorAuthorized",
             "ammReserveAuthorityPolicy"
@@ -5044,6 +5105,7 @@
             "Action",
             "ActorId",
             "AuthorityPolicy",
+            "action",
             "ammReserveActor",
             "ammReserveAuthorityPolicy_other_actors_unrestricted",
             "ammReserveGenesisPolicy"
@@ -5056,6 +5118,7 @@
           "called": [
             "Action",
             "AuthorityPolicy",
+            "action",
             "ammReserveActor",
             "ammReserveAuthorityPolicy_rejects_all",
             "ammReserveGenesisPolicy"
@@ -5094,6 +5157,7 @@
           "called": [
             "Action",
             "AuthorityPolicy",
+            "action",
             "ammReserveActor_ne_gasPoolActor",
             "ammReserveAuthorityPolicy_other_actors_unrestricted",
             "ammReserveGenesisPolicy",
@@ -5154,6 +5218,7 @@
             "Action",
             "Amount",
             "AuthorityPolicy",
+            "action",
             "ammReserveActor",
             "ammReserveActor_ne_gasPoolActor",
             "gasPoolAuthorityPolicy_other_actors_unrestricted",
@@ -5211,6 +5276,7 @@
           "called": [
             "Action",
             "ActorId",
+            "action",
             "ammReserveActor",
             "reserveSwap"
           ]
@@ -5222,6 +5288,7 @@
           "called": [
             "Action",
             "ActorId",
+            "action",
             "reserveSwapUserBinding"
           ]
         },
@@ -5290,6 +5357,7 @@
             "ActorId",
             "AuthorityPolicy",
             "AuthorityPolicy.intersect",
+            "action",
             "reserveSwap",
             "reserveSwapBindingPolicy",
             "reserveSwapUserBinding"
@@ -5498,6 +5566,7 @@
           "line": 396,
           "called": [
             "AuthorityPolicy",
+            "action",
             "bridgeActor",
             "bridgeAuthorizedAction"
           ]
@@ -5691,7 +5760,8 @@
             "ActorId",
             "bridgeActor",
             "bridgeAuthorizedAction",
-            "bridgePolicy"
+            "bridgePolicy",
+            "units"
           ]
         },
         {
@@ -5701,6 +5771,7 @@
           "called": [
             "Action",
             "ActorId",
+            "action",
             "bridgeActor",
             "bridgePolicy"
           ]
@@ -5711,6 +5782,7 @@
           "line": 646,
           "called": [
             "Action",
+            "action",
             "bridgeAuthorizedAction",
             "deposit",
             "depositWithFee",
@@ -5742,6 +5814,7 @@
             "Bridge",
             "LegalKernel",
             "PublicKey",
+            "action",
             "ammReserveActor",
             "bridgeActor",
             "bridgeAuthorizedAction",
@@ -6422,6 +6495,7 @@
           "called": [
             "Action",
             "Action.tag",
+            "action",
             "room"
           ]
         },
@@ -6433,6 +6507,7 @@
             "Action",
             "Action.tag",
             "Action.tag_lt_denyListBound",
+            "action",
             "gasPoolDeniedTags"
           ]
         },
@@ -6444,6 +6519,7 @@
             "Action",
             "Action.tag",
             "Amount",
+            "action",
             "gasPoolActor",
             "gasPoolDeniedTags",
             "gasPoolPolicy",
@@ -6645,6 +6721,7 @@
             "Action",
             "Amount",
             "ExtendedState",
+            "action",
             "gasPoolActor",
             "gasPoolPolicy",
             "maxDrainPerActionBold",
@@ -6661,6 +6738,7 @@
             "Action.tag",
             "Amount",
             "ExtendedState",
+            "action",
             "gasPoolActor",
             "gasPoolPolicy",
             "gasPoolPolicy_admission_permits_iff",
@@ -6734,6 +6812,7 @@
             "Action",
             "ActorId",
             "Amount",
+            "action",
             "gasPoolActor",
             "mBold",
             "mEth",
@@ -6749,6 +6828,7 @@
             "Action",
             "ActorId",
             "Amount",
+            "action",
             "gasPoolActor",
             "gasPoolActorAuthorized",
             "mBold",
@@ -6787,6 +6867,7 @@
             "Action",
             "Action.tag",
             "Amount",
+            "action",
             "gasPoolActor",
             "gasPoolAuthorityPolicy",
             "mBold",
@@ -6877,6 +6958,7 @@
             "Amount",
             "AuthorityPolicy",
             "AuthorityPolicy.intersect",
+            "action",
             "gasPoolActor",
             "gasPoolActorAuthorized",
             "gasPoolAuthorityPolicy",
@@ -7018,6 +7100,7 @@
             "ActorId",
             "Amount",
             "AuthorityPolicy",
+            "action",
             "gasPoolActor",
             "gasPoolAuthorityPolicy_other_actors_unrestricted",
             "gasPoolGenesisPolicy",
@@ -7086,6 +7169,7 @@
             "Action.tag",
             "Amount",
             "AuthorityPolicy",
+            "action",
             "gasPoolActor",
             "gasPoolAuthorityPolicy_rejects_non_transfer",
             "gasPoolGenesisPolicy",
@@ -7404,7 +7488,8 @@
           "line": 32,
           "called": [
             "Action",
-            "EthAddress"
+            "EthAddress",
+            "action"
           ]
         },
         {
@@ -7425,6 +7510,7 @@
           "called": [
             "LedgerAction",
             "Placement",
+            "action",
             "place"
           ]
         },
@@ -7910,7 +7996,8 @@
           "called": [
             "Action",
             "ActorId",
-            "Nonce"
+            "Nonce",
+            "action"
           ]
         },
         {
@@ -7922,6 +8009,7 @@
             "L1Event",
             "Nonce",
             "UnsignedBridgeAction",
+            "action",
             "bridgeActor"
           ]
         },
@@ -8530,6 +8618,7 @@
           "called": [
             "Action",
             "Amount",
+            "action",
             "gasPoolActor",
             "gasPoolActorAuthorized",
             "mBold",
@@ -8738,6 +8827,7 @@
             "ActorId",
             "ResourceId",
             "State",
+            "action",
             "ammReserveActor",
             "burn",
             "debit_credit_nondecreasing",
@@ -8760,6 +8850,7 @@
             "step_impl",
             "step_impl_nondecreasing_of_apply_nondecreasing",
             "transfer",
+            "units",
             "withdraw"
           ]
         },
@@ -8771,6 +8862,7 @@
             "Action",
             "ActorId",
             "ResourceId",
+            "action",
             "gasPoolActor",
             "reclaimAmmReserves"
           ]
@@ -8783,7 +8875,8 @@
             "Action",
             "Action.doesNotDebitPoolAt",
             "ActorId",
-            "ResourceId"
+            "ResourceId",
+            "action"
           ]
         },
         {
@@ -8897,6 +8990,7 @@
             "getBalance_setBalance_same",
             "step_impl",
             "topUpGate",
+            "units",
             "weiPerBudgetUnit"
           ]
         },
@@ -9084,6 +9178,7 @@
             "Action",
             "Amount",
             "SequencerReimbursementVerified",
+            "action",
             "gasPoolActor",
             "maxDrainPerActionEth",
             "sequencerActor",
@@ -9097,6 +9192,7 @@
           "called": [
             "Action",
             "Amount",
+            "action",
             "gasPoolActor",
             "gasReceiptReimbursement",
             "l1GasReceiptVerifier",
@@ -9114,6 +9210,7 @@
           "called": [
             "Action",
             "Amount",
+            "action",
             "gasPoolActor",
             "gasPoolPolicy",
             "gasPoolPolicy_permits_sequencer_transfer_eth",
@@ -9183,6 +9280,7 @@
             "Amount",
             "ConsumedReceipts",
             "SequencerReimbursementVerifiedFresh",
+            "action",
             "gasPoolActor",
             "maxDrainPerActionEth",
             "sequencerActor",
@@ -9197,6 +9295,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "maxDrainPerActionEth",
             "receiptEnforcedClaimAdmissible",
             "receiptVerifiedClaimAdmissible"
@@ -9210,6 +9309,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "gasPoolActor",
             "gasPoolPolicy",
             "maxDrainPerActionBold",
@@ -9228,6 +9328,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "gasPoolActor",
             "gasReceiptReimbursement",
             "l1GasReceiptVerifier",
@@ -9243,6 +9344,7 @@
           "line": 392,
           "called": [
             "Action",
+            "action",
             "gasPoolActor",
             "sequencerActor",
             "transfer"
@@ -9256,6 +9358,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "isGasPoolEthClaim",
             "maxDrainPerActionEth",
             "receiptEnforcedClaimAdmissible"
@@ -9269,6 +9372,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "maxDrainPerActionEth",
             "receiptGatedAdmissible"
           ]
@@ -9281,6 +9385,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "isGasPoolEthClaim",
             "maxDrainPerActionEth",
             "receiptEnforcedClaimAdmissible",
@@ -9295,6 +9400,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "isGasPoolEthClaim",
             "maxDrainPerActionEth",
             "receiptGatedAdmissible"
@@ -9308,6 +9414,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "consumeReceipt",
             "gasPoolActor",
             "gasReceiptReimbursement",
@@ -9376,6 +9483,7 @@
             "Action",
             "Amount",
             "SequencerReimbursementVerifiedBold",
+            "action",
             "gasPoolActor",
             "maxDrainPerActionBold",
             "sequencerActor",
@@ -9389,6 +9497,7 @@
           "called": [
             "Action",
             "Amount",
+            "action",
             "boldReceiptReimbursement",
             "gasPoolActor",
             "l1EthBoldRateOracle",
@@ -9407,6 +9516,7 @@
           "called": [
             "Action",
             "Amount",
+            "action",
             "gasPoolActor",
             "gasPoolPolicy",
             "gasPoolPolicy_permits_sequencer_transfer_bold",
@@ -9446,6 +9556,7 @@
             "Amount",
             "ConsumedReceipts",
             "SequencerReimbursementVerifiedBoldFresh",
+            "action",
             "gasPoolActor",
             "maxDrainPerActionBold",
             "sequencerActor",
@@ -9460,6 +9571,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "maxDrainPerActionBold",
             "receiptEnforcedBoldClaimAdmissible",
             "receiptVerifiedBoldClaimAdmissible"
@@ -9473,6 +9585,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "gasPoolActor",
             "gasPoolPolicy",
             "maxDrainPerActionBold",
@@ -9491,6 +9604,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "boldReceiptReimbursement",
             "gasPoolActor",
             "l1EthBoldRateOracle",
@@ -9507,6 +9621,7 @@
           "line": 725,
           "called": [
             "Action",
+            "action",
             "gasPoolActor",
             "sequencerActor",
             "transfer"
@@ -9518,6 +9633,7 @@
           "line": 730,
           "called": [
             "Action",
+            "action",
             "isGasPoolBoldClaim",
             "isGasPoolEthClaim"
           ]
@@ -9530,6 +9646,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "isGasPoolBoldClaim",
             "isGasPoolEthClaim",
             "maxDrainPerActionBold",
@@ -9546,6 +9663,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "maxDrainPerActionBold",
             "maxDrainPerActionEth",
             "receiptGatedAdmissibleUnified"
@@ -9559,6 +9677,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "isGasPoolEthClaim",
             "maxDrainPerActionBold",
             "maxDrainPerActionEth",
@@ -9574,6 +9693,7 @@
             "Action",
             "Amount",
             "ConsumedReceipts",
+            "action",
             "isGasPoolBoldClaim",
             "maxDrainPerActionBold",
             "maxDrainPerActionEth",
@@ -9591,6 +9711,7 @@
             "Bridge",
             "ConsumedReceipts",
             "LegalKernel",
+            "action",
             "isGasPoolClaim",
             "maxDrainPerActionBold",
             "maxDrainPerActionEth",
@@ -10209,6 +10330,7 @@
             "step_impl",
             "totalSupply_step_impl_of_conservative",
             "transfer",
+            "units",
             "weiPerBudgetUnit"
           ]
         },
@@ -11574,6 +11696,7 @@
             "reward",
             "room",
             "transfer",
+            "units",
             "withdraw"
           ]
         },
@@ -11608,6 +11731,7 @@
             "reward",
             "room",
             "transfer",
+            "units",
             "withdraw"
           ]
         },
@@ -11664,6 +11788,7 @@
             "reward",
             "room",
             "transfer",
+            "units",
             "withdraw"
           ]
         },
@@ -11742,6 +11867,7 @@
             "room",
             "roomAction_roundtrip",
             "transfer",
+            "units",
             "withdraw"
           ]
         },
@@ -13637,7 +13763,8 @@
             "encodeAmount",
             "key",
             "policy",
-            "room"
+            "room",
+            "units"
           ]
         },
         {
@@ -13655,7 +13782,8 @@
             "Stream",
             "key",
             "policy",
-            "room"
+            "room",
+            "units"
           ]
         },
         {
@@ -15295,6 +15423,7 @@
             "room",
             "seed",
             "transfer",
+            "units",
             "withdraw"
           ]
         },
@@ -15355,6 +15484,7 @@
             "room",
             "seed",
             "transfer",
+            "units",
             "withdraw"
           ]
         },
@@ -15417,6 +15547,7 @@
             "roomAction_length_le",
             "seed",
             "transfer",
+            "units",
             "withdraw"
           ]
         },
@@ -15427,7 +15558,8 @@
           "called": [
             "Action",
             "ActorId",
-            "Signature"
+            "Signature",
+            "action"
           ]
         },
         {
@@ -15436,7 +15568,8 @@
           "line": 403,
           "called": [
             "PostedAction",
-            "SignedAction"
+            "SignedAction",
+            "action"
           ]
         },
         {
@@ -15447,6 +15580,7 @@
             "ExtendedState",
             "PostedAction",
             "SignedAction",
+            "action",
             "expectsNonce"
           ]
         },
@@ -15479,6 +15613,7 @@
           "called": [
             "PostedAction",
             "Stream",
+            "action",
             "readBytes",
             "readId",
             "readShortAction",
@@ -15646,6 +15781,7 @@
             "DecodeError",
             "SignedAction",
             "Stream",
+            "action",
             "wireSignatureSize"
           ]
         },
@@ -16099,7 +16235,8 @@
             "NonceState.encode",
             "State.encode",
             "Stream",
-            "encodeSortedPairs"
+            "encodeSortedPairs",
+            "units"
           ]
         },
         {
@@ -16540,6 +16677,7 @@
           "called": [
             "Action",
             "Event",
+            "action",
             "affectedActors",
             "balanceChangeEvents",
             "burn",
@@ -16576,6 +16714,7 @@
             "reserveSwap",
             "room",
             "signed",
+            "units",
             "weiPerBudgetUnit",
             "withdraw"
           ]
@@ -16588,7 +16727,8 @@
             "ExtendedState",
             "SignedAction",
             "SignedAction.toLedger",
-            "extractEvents"
+            "extractEvents",
+            "post"
           ]
         },
         {
@@ -16606,6 +16746,7 @@
             "expectsNonce",
             "extractEvents",
             "freezeResource",
+            "post",
             "signed"
           ]
         },
@@ -16623,6 +16764,7 @@
             "budgetChargeTo",
             "expectsNonce",
             "extractEvents",
+            "post",
             "signed"
           ]
         },
@@ -16637,7 +16779,8 @@
             "Origin",
             "ResourceId",
             "deposit",
-            "extractEvents"
+            "extractEvents",
+            "post"
           ]
         },
         {
@@ -16651,6 +16794,7 @@
             "Origin",
             "ResourceId",
             "extractEvents",
+            "post",
             "withdraw"
           ]
         },
@@ -16662,7 +16806,8 @@
             "ActorId",
             "ExtendedState",
             "Origin",
-            "extractEvents"
+            "extractEvents",
+            "post"
           ]
         },
         {
@@ -16673,7 +16818,8 @@
             "ActorId",
             "ExtendedState",
             "Origin",
-            "extractEvents"
+            "extractEvents",
+            "post"
           ]
         },
         {
@@ -16689,6 +16835,7 @@
             "budgetCreditTotal",
             "depositWithFee",
             "extractEvents",
+            "post",
             "weiPerBudgetUnit"
           ]
         },
@@ -16702,7 +16849,8 @@
             "ExtendedState",
             "Origin",
             "depositWithFee",
-            "extractEvents"
+            "extractEvents",
+            "post"
           ]
         },
         {
@@ -16714,6 +16862,8 @@
             "ExtendedState",
             "Origin",
             "extractEvents",
+            "post",
+            "units",
             "weiPerBudgetUnit"
           ]
         },
@@ -16727,7 +16877,8 @@
             "LedgerAction",
             "LegalKernel",
             "budgetChargeTo",
-            "extractEvents"
+            "extractEvents",
+            "post"
           ]
         }
       ]
@@ -16761,9 +16912,11 @@
             "Nonce",
             "PublicKey",
             "ResourceId",
+            "action",
             "key",
             "policy",
-            "room"
+            "room",
+            "units"
           ]
         },
         {
@@ -17058,6 +17211,7 @@
             "LegalKernel",
             "SignedAction",
             "SmtMultiProof",
+            "action",
             "actionBindingPreimages",
             "actionFieldsForL1_injective",
             "actionLeafPreimage_inj",
@@ -17522,6 +17676,7 @@
             "room",
             "sumOthers",
             "transfer",
+            "units",
             "withdraw"
           ]
         },
@@ -18340,6 +18495,7 @@
             "applyCellWrites",
             "getCellValue",
             "getCellValue_applyCellWrites_of_not_written",
+            "post",
             "setCell"
           ]
         },
@@ -18479,7 +18635,9 @@
             "ActorId",
             "CellWrite",
             "ExtendedState",
-            "getCellValue"
+            "action",
+            "getCellValue",
+            "post"
           ]
         },
         {
@@ -18490,7 +18648,9 @@
             "ActorId",
             "CellTag",
             "ExtendedState",
-            "getCellValue"
+            "action",
+            "getCellValue",
+            "post"
           ]
         },
         {
@@ -18503,12 +18663,14 @@
             "ExtendedState",
             "ExtendedState.CanonicalBounds",
             "WriteSetComplete",
+            "action",
             "applyCellWrites",
             "canonicalAbsentValue",
             "getCellValue",
             "getCellValue_applyCellWrites_of_not_written",
             "getCellValue_applyCellWrites_of_written",
             "getCellValue_setCell_getCellValue",
+            "post",
             "stepCellWrites"
           ]
         },
@@ -18520,6 +18682,7 @@
             "ActorId",
             "ExtendedState",
             "WriteSetComplete",
+            "action",
             "balance",
             "cellDatum_eq_roomDatum",
             "getCellValue",
@@ -18532,6 +18695,7 @@
             "getCellValue_localPolicy",
             "getCellValue_nonce",
             "getCellValue_registry",
+            "post",
             "proposal",
             "room",
             "roomDatum"
@@ -20369,6 +20533,7 @@
             "mem_stateCellTags_of_live",
             "openedAt",
             "openedOf",
+            "post",
             "smtCellKey",
             "stateCellEntries",
             "stateCellEntries_spec",
@@ -25426,6 +25591,7 @@
             "transfer",
             "uint256BE",
             "uint64BE",
+            "units",
             "withdraw"
           ]
         },
@@ -25664,7 +25830,8 @@
             "budgetCreditTo",
             "budget_changes_only_by_grant_or_charge",
             "nextBudgets",
-            "productionApplyBudget"
+            "productionApplyBudget",
+            "units"
           ]
         },
         {
@@ -25700,6 +25867,7 @@
           "called": [
             "Action",
             "BridgeState",
+            "action",
             "applyActionToBridgeState"
           ]
         },
@@ -25838,6 +26006,7 @@
             "reward",
             "room",
             "transfer",
+            "units",
             "weiPerBudgetUnit",
             "withdraw"
           ]
@@ -25852,7 +26021,8 @@
             "Action.writeCells",
             "Action.writeCellsAt",
             "ActorId",
-            "ExtendedState"
+            "ExtendedState",
+            "action"
           ]
         },
         {
@@ -25865,7 +26035,8 @@
             "Action.writeCells",
             "Action.writeCellsAt",
             "ActorId",
-            "ExtendedState"
+            "ExtendedState",
+            "action"
           ]
         },
         {
@@ -25980,7 +26151,9 @@
             "Action",
             "Action.writeCells",
             "ActorId",
-            "budgetCredit"
+            "action",
+            "budgetCredit",
+            "units"
           ]
         },
         {
@@ -26017,6 +26190,7 @@
             "stepFunction",
             "stepFunction_of_crossing",
             "stepFunction_of_width",
+            "units",
             "widthGate",
             "writeSetComplete_of_field_footprints"
           ]
@@ -26257,6 +26431,7 @@
             "reward",
             "room",
             "transfer",
+            "units",
             "weiPerBudgetUnit",
             "withdraw"
           ]
@@ -26333,6 +26508,7 @@
             "reward",
             "room",
             "transfer",
+            "units",
             "weiPerBudgetUnit",
             "withdraw"
           ]
@@ -26453,6 +26629,7 @@
             "multiFrontierOf",
             "openedAt",
             "plannedBalances",
+            "post",
             "postCellValue"
           ]
         },
@@ -26653,6 +26830,7 @@
             "room",
             "stateBalanceReader",
             "transfer",
+            "units",
             "verifierCells",
             "weiPerBudgetUnit",
             "withdraw"
@@ -26720,6 +26898,7 @@
             "room",
             "stateBalanceReader",
             "transfer",
+            "units",
             "weiPerBudgetUnit",
             "withdraw"
           ]
@@ -27504,6 +27683,7 @@
             "ExtendedState",
             "LogEntry",
             "TerminateBundle",
+            "action",
             "actionFieldsForL1",
             "actionKindByte",
             "cells",
@@ -27754,6 +27934,7 @@
             "LegalKernel",
             "LogEntry",
             "TerminateBundle",
+            "action",
             "actionFieldsForL1",
             "actionKindByte",
             "bytesHex",
@@ -28069,6 +28250,7 @@
           "called": [
             "Action",
             "ActorId",
+            "action",
             "budgetChargeTo",
             "budgetCreditTo"
           ]
@@ -32732,6 +32914,7 @@
             "LocalPolicy.empty",
             "Quiet",
             "State",
+            "action",
             "freezeResource",
             "nextBudgets",
             "nextGovernance",
@@ -33286,6 +33469,7 @@
           "line": 248,
           "called": [
             "SignedAction",
+            "action",
             "transfer"
           ]
         },
@@ -33464,6 +33648,7 @@
             "FaultProofAdjudicable",
             "SignedAction",
             "StateCellsWellFormed",
+            "action",
             "cellKeyPreimage",
             "checksumHash",
             "cutHash",
@@ -33494,6 +33679,7 @@
             "HonestStep",
             "PublicKey",
             "StateCellsWellFormed",
+            "action",
             "bundleNextWdId",
             "cellKeyPreimage",
             "checksumHash",
@@ -33604,6 +33790,7 @@
           "line": 492,
           "called": [
             "SignedAction",
+            "action",
             "room"
           ]
         },
@@ -33613,6 +33800,7 @@
           "line": 496,
           "called": [
             "SignedAction",
+            "action",
             "payout",
             "room"
           ]
@@ -34133,6 +34321,7 @@
           "line": 788,
           "called": [
             "CollisionFreeOn",
+            "action",
             "actionBindingPreimages",
             "actionKey_size",
             "actionLeafPreimage",
@@ -34598,12 +34787,12 @@
     {
       "module": "LegalKernel.Meta.Witnesses",
       "path": "LegalKernel/Meta/Witnesses.lean",
-      "declaration_count": 95,
+      "declaration_count": 102,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Meta.Witnesses",
-          "line": 54,
+          "line": 55,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -34614,7 +34803,7 @@
         {
           "kind": "def",
           "name": "tenUnits",
-          "line": 68,
+          "line": 69,
           "called": [
             "State",
             "setBalance",
@@ -34624,7 +34813,7 @@
         {
           "kind": "theorem",
           "name": "transfer_conserves_witness",
-          "line": 72,
+          "line": 73,
           "called": [
             "tenUnits",
             "transfer_conserves"
@@ -34633,7 +34822,7 @@
         {
           "kind": "def",
           "name": "sampleAction",
-          "line": 76,
+          "line": 77,
           "called": [
             "Action",
             "action_roundtrip",
@@ -34643,7 +34832,7 @@
         {
           "kind": "theorem",
           "name": "action_roundtrip_witness",
-          "line": 80,
+          "line": 81,
           "called": [
             "action_encode_injective",
             "action_roundtrip",
@@ -34653,7 +34842,7 @@
         {
           "kind": "theorem",
           "name": "action_encode_injective_witness",
-          "line": 86,
+          "line": 87,
           "called": [
             "action_encode_injective",
             "sampleAction"
@@ -34662,7 +34851,7 @@
         {
           "kind": "def",
           "name": "witnessKey",
-          "line": 90,
+          "line": 91,
           "called": [
             "PublicKey"
           ]
@@ -34670,9 +34859,10 @@
         {
           "kind": "def",
           "name": "sampleSigned",
-          "line": 93,
+          "line": 94,
           "called": [
             "SignedAction",
+            "action",
             "sampleAction",
             "signedAction_roundtrip"
           ]
@@ -34680,7 +34870,7 @@
         {
           "kind": "theorem",
           "name": "signedAction_roundtrip_witness",
-          "line": 98,
+          "line": 99,
           "called": [
             "sampleSigned",
             "signedAction_encode_injective",
@@ -34690,7 +34880,7 @@
         {
           "kind": "theorem",
           "name": "signedAction_encode_injective_witness",
-          "line": 103,
+          "line": 104,
           "called": [
             "sampleSigned",
             "signedAction_encode_injective"
@@ -34699,19 +34889,19 @@
         {
           "kind": "def",
           "name": "keyA",
-          "line": 109,
+          "line": 110,
           "called": []
         },
         {
           "kind": "def",
           "name": "keyB",
-          "line": 111,
+          "line": 112,
           "called": []
         },
         {
           "kind": "def",
           "name": "keyC",
-          "line": 113,
+          "line": 114,
           "called": [
             "pathLess_trans"
           ]
@@ -34719,7 +34909,7 @@
         {
           "kind": "theorem",
           "name": "pathLess_trans_witness",
-          "line": 118,
+          "line": 119,
           "called": [
             "keyA",
             "keyB",
@@ -34731,7 +34921,7 @@
         {
           "kind": "theorem",
           "name": "pathLess_total_witness",
-          "line": 124,
+          "line": 125,
           "called": [
             "expandMultiProof_buildMultiProof",
             "keyA",
@@ -34742,7 +34932,7 @@
         {
           "kind": "theorem",
           "name": "expandMultiProof_buildMultiProof_witness",
-          "line": 129,
+          "line": 130,
           "called": [
             "expandMultiProof_buildMultiProof",
             "isWellFormedFor_buildMultiProof"
@@ -34751,7 +34941,7 @@
         {
           "kind": "theorem",
           "name": "isWellFormedFor_buildMultiProof_witness",
-          "line": 135,
+          "line": 136,
           "called": [
             "getCellValue_setCell_ne",
             "isWellFormedFor_buildMultiProof"
@@ -34760,7 +34950,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_setCell_ne_witness",
-          "line": 145,
+          "line": 146,
           "called": [
             "base",
             "getCellValue_setCell_ne",
@@ -34770,7 +34960,7 @@
         {
           "kind": "theorem",
           "name": "total_supply_global_witness",
-          "line": 152,
+          "line": 153,
           "called": [
             "TotalSupplyEquals",
             "base",
@@ -34786,7 +34976,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_meta_action_independent_witness",
-          "line": 162,
+          "line": 163,
           "called": [
             "BalanceMap.encode_injective",
             "ExtendedState.empty",
@@ -34796,7 +34986,7 @@
         {
           "kind": "theorem",
           "name": "balanceMap_encode_injective_witness",
-          "line": 168,
+          "line": 169,
           "called": [
             "BalanceMap.encode_injective",
             "State.encode_injective"
@@ -34805,7 +34995,7 @@
         {
           "kind": "theorem",
           "name": "state_encode_injective_witness",
-          "line": 173,
+          "line": 174,
           "called": [
             "NonceState.encode_injective",
             "State.encode_injective"
@@ -34814,7 +35004,7 @@
         {
           "kind": "theorem",
           "name": "nonceState_encode_injective_witness",
-          "line": 178,
+          "line": 179,
           "called": [
             "NonceState.encode_injective"
           ]
@@ -34822,7 +35012,7 @@
         {
           "kind": "def",
           "name": "sampleDeposit",
-          "line": 182,
+          "line": 183,
           "called": [
             "DepositRecord"
           ]
@@ -34830,7 +35020,7 @@
         {
           "kind": "theorem",
           "name": "depositRecord_encode_injective_witness",
-          "line": 186,
+          "line": 187,
           "called": [
             "sampleDeposit"
           ]
@@ -34838,7 +35028,7 @@
         {
           "kind": "def",
           "name": "sampleWithdrawal",
-          "line": 191,
+          "line": 192,
           "called": [
             "EthAddress.zero",
             "PendingWithdrawal"
@@ -34847,7 +35037,7 @@
         {
           "kind": "theorem",
           "name": "pendingWithdrawal_encode_injective_witness",
-          "line": 195,
+          "line": 196,
           "called": [
             "sampleWithdrawal"
           ]
@@ -34855,7 +35045,7 @@
         {
           "kind": "theorem",
           "name": "bridgeState_encode_injective_witness",
-          "line": 201,
+          "line": 202,
           "called": [
             "verifyProof_complete"
           ]
@@ -34863,7 +35053,7 @@
         {
           "kind": "theorem",
           "name": "verifyProof_complete_witness",
-          "line": 207,
+          "line": 208,
           "called": [
             "SmtMultiProof.root_proveCells",
             "sampleWithdrawal",
@@ -34873,7 +35063,7 @@
         {
           "kind": "theorem",
           "name": "root_proveCells_witness",
-          "line": 214,
+          "line": 215,
           "called": [
             "Opens",
             "SmtMultiProof.root_proveCells",
@@ -34885,7 +35075,7 @@
         {
           "kind": "theorem",
           "name": "smtRoot_perm_witness",
-          "line": 220,
+          "line": 221,
           "called": [
             "keysSeparated_cellTags",
             "smtRoot_perm"
@@ -34894,7 +35084,7 @@
         {
           "kind": "theorem",
           "name": "keysSeparated_cellTags_witness",
-          "line": 225,
+          "line": 226,
           "called": [
             "balance",
             "keysSeparated_cellTags",
@@ -34904,7 +35094,7 @@
         {
           "kind": "theorem",
           "name": "pathSorted_frontierOf_witness",
-          "line": 230,
+          "line": 231,
           "called": [
             "balance",
             "frontierOf_keys_nodup",
@@ -34914,7 +35104,7 @@
         {
           "kind": "theorem",
           "name": "frontierOf_keys_nodup_witness",
-          "line": 235,
+          "line": 236,
           "called": [
             "balance",
             "frontierOf_keys_nodup",
@@ -34924,7 +35114,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_setCell_getCellValue_witness",
-          "line": 240,
+          "line": 241,
           "called": [
             "ExtendedState.empty",
             "adjacent_divBelow_ne",
@@ -34934,7 +35124,7 @@
         {
           "kind": "theorem",
           "name": "adjacent_divBelow_ne_witness",
-          "line": 253,
+          "line": 254,
           "called": [
             "adjacent_divBelow_ne",
             "keyA",
@@ -34946,7 +35136,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_key_congr_witness",
-          "line": 258,
+          "line": 259,
           "called": [
             "multiSiblings_key_congr",
             "plannedBalances_alias_consistent"
@@ -34955,7 +35145,7 @@
         {
           "kind": "theorem",
           "name": "plannedBalances_alias_consistent_witness",
-          "line": 263,
+          "line": 264,
           "called": [
             "plannedBalances_alias_consistent",
             "transfer"
@@ -34964,7 +35154,7 @@
         {
           "kind": "def",
           "name": "sampleClaim",
-          "line": 268,
+          "line": 269,
           "called": [
             "Claim"
           ]
@@ -34972,7 +35162,7 @@
         {
           "kind": "def",
           "name": "sampleGame",
-          "line": 271,
+          "line": 272,
           "called": [
             "GameState",
             "actionsRoot",
@@ -34985,7 +35175,7 @@
         {
           "kind": "theorem",
           "name": "range_halves_on_response_agree_witness",
-          "line": 280,
+          "line": 281,
           "called": [
             "range_halves_on_response_agree",
             "range_halves_on_response_disagree",
@@ -34996,7 +35186,7 @@
         {
           "kind": "theorem",
           "name": "range_halves_on_response_disagree_witness",
-          "line": 286,
+          "line": 287,
           "called": [
             "range_halves_on_response_disagree",
             "sampleClaim",
@@ -35006,7 +35196,7 @@
         {
           "kind": "theorem",
           "name": "emptyBalancesBounded",
-          "line": 292,
+          "line": 293,
           "called": [
             "BalancesBounded",
             "ExtendedState.empty",
@@ -35017,7 +35207,7 @@
         {
           "kind": "theorem",
           "name": "balancesBounded_apply_impl_witness",
-          "line": 297,
+          "line": 298,
           "called": [
             "balancesBounded_apply_impl",
             "emptyBalancesBounded",
@@ -35028,7 +35218,7 @@
         {
           "kind": "def",
           "name": "mintedState",
-          "line": 302,
+          "line": 303,
           "called": [
             "Action.toTransition",
             "ExtendedState",
@@ -35041,7 +35231,7 @@
         {
           "kind": "theorem",
           "name": "mintedBalancesBounded",
-          "line": 307,
+          "line": 308,
           "called": [
             "BalancesBounded",
             "balancesBounded_apply_impl",
@@ -35055,7 +35245,7 @@
         {
           "kind": "theorem",
           "name": "canonicalBounds_base_amt_of_reachable_witness",
-          "line": 312,
+          "line": 313,
           "called": [
             "AuthorityPolicy.unrestricted",
             "canonicalBounds_base_amt_of_reachable",
@@ -35066,7 +35256,7 @@
         {
           "kind": "def",
           "name": "denyAllTable",
-          "line": 321,
+          "line": 322,
           "called": [
             "PolicyTable"
           ]
@@ -35074,7 +35264,7 @@
         {
           "kind": "def",
           "name": "denyAllCfg",
-          "line": 324,
+          "line": 325,
           "called": [
             "deploymentId",
             "policy"
@@ -35083,7 +35273,7 @@
         {
           "kind": "theorem",
           "name": "emptyBridgeGenesisOk",
-          "line": 328,
+          "line": 329,
           "called": [
             "ExtendedState.empty"
           ]
@@ -35091,9 +35281,10 @@
         {
           "kind": "def",
           "name": "chainWitnessLog",
-          "line": 332,
+          "line": 333,
           "called": [
             "LedgerAction",
+            "action",
             "deposit",
             "reserveSwap",
             "signed",
@@ -35104,7 +35295,7 @@
         {
           "kind": "theorem",
           "name": "chain_conserves_witness",
-          "line": 340,
+          "line": 341,
           "called": [
             "ExtendedState.empty",
             "chainWitnessLog",
@@ -35116,7 +35307,7 @@
         {
           "kind": "theorem",
           "name": "chain_solvent_witness",
-          "line": 347,
+          "line": 348,
           "called": [
             "ExtendedState.empty",
             "chainWitnessLog",
@@ -35128,7 +35319,7 @@
         {
           "kind": "theorem",
           "name": "chain_accounting_equation_witness",
-          "line": 353,
+          "line": 354,
           "called": [
             "ExtendedState.empty",
             "chainWitnessLog",
@@ -35140,7 +35331,7 @@
         {
           "kind": "def",
           "name": "witnessGasCfg",
-          "line": 366,
+          "line": 367,
           "called": [
             "GasPoolConfig",
             "maxDrainPerActionBold",
@@ -35150,7 +35341,7 @@
         {
           "kind": "def",
           "name": "binaryPoolCfg",
-          "line": 369,
+          "line": 370,
           "called": [
             "binaryTable",
             "deploymentId",
@@ -35161,7 +35352,7 @@
         {
           "kind": "def",
           "name": "witnessGenesis",
-          "line": 375,
+          "line": 376,
           "called": [
             "ExtendedState",
             "NonceState.empty",
@@ -35176,9 +35367,10 @@
         {
           "kind": "def",
           "name": "poolWitnessLog",
-          "line": 384,
+          "line": 385,
           "called": [
             "LedgerAction",
+            "action",
             "gasPoolActor",
             "sequencerActor",
             "signed",
@@ -35188,7 +35380,7 @@
         {
           "kind": "theorem",
           "name": "pool_drain_bounded_on_runtime_trace_witness",
-          "line": 393,
+          "line": 394,
           "called": [
             "binaryPoolCfg",
             "binaryTable_poolGuarded",
@@ -35201,7 +35393,7 @@
         {
           "kind": "theorem",
           "name": "witnessGenesisCanonical",
-          "line": 401,
+          "line": 402,
           "called": [
             "ExtendedState.CanonicalBounds",
             "witnessGenesis"
@@ -35210,7 +35402,7 @@
         {
           "kind": "theorem",
           "name": "witnessGenesisHeadRoom",
-          "line": 419,
+          "line": 420,
           "called": [
             "NonceState.empty",
             "expectsNonce",
@@ -35220,7 +35412,7 @@
         {
           "kind": "theorem",
           "name": "canonicalBounds_of_runtimeReachable_witness",
-          "line": 430,
+          "line": 431,
           "called": [
             "binaryPoolCfg",
             "poolWitnessLog",
@@ -35231,7 +35423,7 @@
         {
           "kind": "theorem",
           "name": "witnessGenesisCells",
-          "line": 440,
+          "line": 441,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -35241,7 +35433,7 @@
         {
           "kind": "theorem",
           "name": "stateCellsWellFormed_of_runtimeReachable_witness",
-          "line": 446,
+          "line": 447,
           "called": [
             "binaryPoolCfg",
             "poolWitnessLog",
@@ -35252,9 +35444,10 @@
         {
           "kind": "def",
           "name": "replayWitnessLog",
-          "line": 452,
+          "line": 453,
           "called": [
             "LedgerAction",
+            "action",
             "gasPoolActor",
             "sequencerActor",
             "signed",
@@ -35264,9 +35457,10 @@
         {
           "kind": "def",
           "name": "depositReplayWitnessLog",
-          "line": 460,
+          "line": 461,
           "called": [
             "LedgerAction",
+            "action",
             "bridgeActor",
             "deposit",
             "depositWithFee",
@@ -35276,7 +35470,7 @@
         {
           "kind": "theorem",
           "name": "nonce_never_reused_witness",
-          "line": 468,
+          "line": 469,
           "called": [
             "binaryPoolCfg",
             "replayWitnessLog",
@@ -35286,7 +35480,7 @@
         {
           "kind": "theorem",
           "name": "deposit_never_reapplied_witness",
-          "line": 473,
+          "line": 474,
           "called": [
             "binaryPoolCfg",
             "depositReplayWitnessLog",
@@ -35296,7 +35490,7 @@
         {
           "kind": "def",
           "name": "queueLane",
-          "line": 480,
+          "line": 481,
           "called": [
             "Lane"
           ]
@@ -35304,7 +35498,7 @@
         {
           "kind": "def",
           "name": "inboxWitnessCalls",
-          "line": 483,
+          "line": 484,
           "called": [
             "InboxCall",
             "empty",
@@ -35315,7 +35509,7 @@
         {
           "kind": "theorem",
           "name": "batch_slots_disjoint_witness",
-          "line": 490,
+          "line": 491,
           "called": [
             "InboxCall.entry",
             "queueLane"
@@ -35324,7 +35518,7 @@
         {
           "kind": "theorem",
           "name": "forced_included_witness",
-          "line": 495,
+          "line": 496,
           "called": [
             "InboxCall.entry",
             "queueLane"
@@ -35333,7 +35527,7 @@
         {
           "kind": "theorem",
           "name": "queued_acts_only_as_caller_witness",
-          "line": 500,
+          "line": 501,
           "called": [
             "inboxWitnessCalls",
             "queueLane"
@@ -35342,7 +35536,7 @@
         {
           "kind": "theorem",
           "name": "queuedWitness_runs",
-          "line": 506,
+          "line": 507,
           "called": [
             "binaryPoolCfg",
             "witnessGenesis"
@@ -35351,7 +35545,7 @@
         {
           "kind": "theorem",
           "name": "queued_ignores_nonce_witness",
-          "line": 512,
+          "line": 513,
           "called": [
             "advanceNonce",
             "binaryPoolCfg",
@@ -35361,7 +35555,7 @@
         {
           "kind": "theorem",
           "name": "queued_needs_no_budget_witness",
-          "line": 518,
+          "line": 519,
           "called": [
             "binaryPoolCfg",
             "queuedWitness_runs"
@@ -35370,8 +35564,9 @@
         {
           "kind": "theorem",
           "name": "disabled_key_never_signs_witness",
-          "line": 524,
+          "line": 525,
           "called": [
+            "action",
             "binaryPoolCfg",
             "empty",
             "witnessGenesis"
@@ -35380,7 +35575,7 @@
         {
           "kind": "abbrev",
           "name": "acceptAll",
-          "line": 532,
+          "line": 533,
           "called": [
             "PublicKey",
             "Signature"
@@ -35389,7 +35584,7 @@
         {
           "kind": "def",
           "name": "nonceWitnessGenesis",
-          "line": 536,
+          "line": 537,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -35398,10 +35593,84 @@
         },
         {
           "kind": "def",
+          "name": "l1WitnessRecord",
+          "line": 548,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "l1WitnessRecord_accepted",
+          "line": 552,
+          "called": [
+            "DepositRecord.amountAt",
+            "bridgedResources",
+            "ids",
+            "l1WitnessRecord"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "l1Witness_deployment",
+          "line": 563,
+          "called": [
+            "ExtendedState.empty",
+            "binaryPoolCfg",
+            "binaryTable",
+            "bridgedResources",
+            "nonceWitnessGenesis",
+            "witnessGasCfg"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "l1WitnessList",
+          "line": 570,
+          "called": [
+            "deposit"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "l1WitnessList_callers",
+          "line": 574,
+          "called": [
+            "action",
+            "l1WitnessList"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "only_recorded_deposits_credited_witness",
+          "line": 583,
+          "called": [
+            "binaryPoolCfg",
+            "l1WitnessList",
+            "l1WitnessList_callers",
+            "l1WitnessRecord",
+            "l1WitnessRecord_accepted",
+            "l1Witness_deployment"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "deposit_always_applies_witness",
+          "line": 590,
+          "called": [
+            "binaryPoolCfg",
+            "l1WitnessList",
+            "l1WitnessList_callers",
+            "l1WitnessRecord",
+            "l1WitnessRecord_accepted",
+            "l1Witness_deployment"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "freezeAt",
-          "line": 542,
+          "line": 597,
           "called": [
             "LedgerAction",
+            "action",
             "freezeResource",
             "signed"
           ]
@@ -35409,7 +35678,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm0",
-          "line": 546,
+          "line": 601,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -35421,7 +35690,7 @@
         {
           "kind": "abbrev",
           "name": "nonceWitness1",
-          "line": 551,
+          "line": 606,
           "called": [
             "AuthorityPolicy.unrestricted",
             "ExtendedState",
@@ -35435,7 +35704,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm1",
-          "line": 556,
+          "line": 611,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -35447,7 +35716,7 @@
         {
           "kind": "abbrev",
           "name": "nonceWitness2",
-          "line": 561,
+          "line": 616,
           "called": [
             "AuthorityPolicy.unrestricted",
             "ExtendedState",
@@ -35461,7 +35730,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm2",
-          "line": 566,
+          "line": 621,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -35474,7 +35743,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_le_of_reachableIn_witness",
-          "line": 572,
+          "line": 627,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -35490,19 +35759,19 @@
         {
           "kind": "def",
           "name": "refusedExt",
-          "line": 582,
+          "line": 637,
           "called": []
         },
         {
           "kind": "def",
           "name": "acceptedExt",
-          "line": 585,
+          "line": 640,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "ext_impl_noop_if_not_pre_witness",
-          "line": 589,
+          "line": 644,
           "called": [
             "ExtendedState.empty",
             "refusedExt"
@@ -35511,7 +35780,7 @@
         {
           "kind": "theorem",
           "name": "ext_impl_refines_spec_witness",
-          "line": 595,
+          "line": 650,
           "called": [
             "ExtendedState.empty",
             "acceptedExt"
@@ -35520,7 +35789,7 @@
         {
           "kind": "def",
           "name": "acceptAllCfg",
-          "line": 600,
+          "line": 655,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -35531,7 +35800,7 @@
         {
           "kind": "theorem",
           "name": "firstFreezeAdmitted",
-          "line": 604,
+          "line": 659,
           "called": [
             "acceptAllCfg",
             "freezeAt",
@@ -35542,7 +35811,7 @@
         {
           "kind": "theorem",
           "name": "ext_invariant_preservation_witness",
-          "line": 611,
+          "line": 666,
           "called": [
             "BalancesBounded",
             "acceptAllCfg",
@@ -35556,7 +35825,7 @@
         {
           "kind": "theorem",
           "name": "firstFreezeBudgeted",
-          "line": 620,
+          "line": 675,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -35569,7 +35838,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_ext_witness",
-          "line": 626,
+          "line": 681,
           "called": [
             "LegalKernel.Meta.Witnesses",
             "acceptAllCfg",
@@ -36094,6 +36363,7 @@
             "ActorId",
             "KeyRegistry",
             "PublicKey",
+            "action",
             "applyActionToRegistry",
             "compressedKeySize",
             "get_insert_cases",
@@ -36111,6 +36381,7 @@
             "LocalPolicies",
             "LocalPolicy",
             "LocalPolicy.fieldsBounded",
+            "action",
             "applyActionToLocalPolicies",
             "get_erase",
             "get_insert_cases"
@@ -36126,6 +36397,7 @@
             "BridgeState",
             "DepositId",
             "DepositRecord",
+            "action",
             "applyActionToBridgeState",
             "get_insert_cases"
           ]
@@ -36140,6 +36412,7 @@
             "ExtendedState",
             "PendingWithdrawal",
             "WithdrawalId",
+            "action",
             "applyActionToBridgeState",
             "get_insert_cases",
             "withdrawalIdFits"
@@ -36195,6 +36468,7 @@
             "ActorId",
             "Effect.fieldsBounded",
             "Room.fieldsBounded",
+            "action",
             "get_insert_cases",
             "nextGovernance",
             "room"
@@ -36225,6 +36499,7 @@
           "called": [
             "Action",
             "BridgeState",
+            "action",
             "applyActionToBridgeState"
           ]
         },
@@ -37036,6 +37311,7 @@
             "ActorId",
             "GovernanceState",
             "Turn",
+            "action",
             "firstTreasury",
             "nextGovernance",
             "room"
@@ -37123,6 +37399,7 @@
             "ProposalId",
             "RoomId",
             "RuntimeConfig",
+            "action",
             "apply_proposal",
             "cfg",
             "enacted",
@@ -37147,6 +37424,7 @@
             "RoomAction.apply",
             "RoomId",
             "RuntimeConfig",
+            "action",
             "ballotKey",
             "cfg",
             "guard_eq_some",
@@ -37282,6 +37560,7 @@
             "RoomId",
             "RoomsNumbered",
             "RuntimeConfig",
+            "action",
             "cfg",
             "firstTreasury",
             "get_insert_cases",
@@ -37353,6 +37632,7 @@
             "RoomId",
             "RoomsNumbered",
             "RuntimeConfig",
+            "action",
             "balance_nondecreasing_of_not_debited",
             "cfg",
             "firstTreasury",
@@ -37405,6 +37685,7 @@
             "RoomId",
             "RoomsNumbered",
             "RuntimeConfig",
+            "action",
             "cfg",
             "empty",
             "enacted",
@@ -37432,6 +37713,7 @@
             "RoomId",
             "Runtime",
             "RuntimeConfig",
+            "action",
             "cfg",
             "nextGovernance_other",
             "room",
@@ -37981,6 +38263,568 @@
             "replayStepWith",
             "runtimeStep",
             "sound_push"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Runtime.L1Deposits",
+      "path": "LegalKernel/Runtime/L1Deposits.lean",
+      "declaration_count": 33,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Runtime",
+          "line": 28,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.FaultProof"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "L1Deposit",
+          "line": 34,
+          "called": [
+            "ActorId",
+            "Amount",
+            "ResourceId"
+          ]
+        },
+        {
+          "kind": "namespace",
+          "name": "L1Deposit",
+          "line": 46,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "entry",
+          "line": 49,
+          "called": [
+            "DepositRecord",
+            "L1Deposit"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "units",
+          "line": 52,
+          "called": [
+            "L1Deposit",
+            "weiPerBudgetUnit"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "action",
+          "line": 55,
+          "called": [
+            "Action",
+            "DepositId",
+            "L1Deposit",
+            "deposit",
+            "depositWithFee"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ledgerAction",
+          "line": 60,
+          "called": [
+            "DepositId",
+            "L1Deposit",
+            "LedgerAction",
+            "bridgeActor"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "depositedOnL1",
+          "line": 66,
+          "called": [
+            "L1Deposit",
+            "ResourceId",
+            "record"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "BridgeAccepts",
+          "line": 70,
+          "called": [
+            "L1Deposit",
+            "ResourceId",
+            "depositedOnL1",
+            "ids",
+            "maxAmount",
+            "record"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "ListEntry",
+          "line": 81,
+          "called": [
+            "Action",
+            "ActorId",
+            "DepositId",
+            "Stream",
+            "action",
+            "deposit",
+            "posted"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ListEntry.depositId?",
+          "line": 90,
+          "called": [
+            "DepositId",
+            "ListEntry",
+            "deposit"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "runOrSkip",
+          "line": 95,
+          "called": [
+            "ExtendedState",
+            "LedgerAction",
+            "RuntimeConfig",
+            "cfg",
+            "runtimeStep"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ListEntry.run",
+          "line": 103,
+          "called": [
+            "ExtendedState",
+            "L1Deposit",
+            "ListEntry",
+            "RuntimeConfig",
+            "action",
+            "cfg",
+            "deposit",
+            "posted",
+            "record",
+            "runOrSkip",
+            "slotStep"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "runList",
+          "line": 112,
+          "called": [
+            "ExtendedState",
+            "L1Deposit",
+            "ListEntry",
+            "RuntimeConfig",
+            "cfg",
+            "genesis",
+            "record",
+            "run"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "DepositsFromL1",
+          "line": 117,
+          "called": [
+            "BridgeBackedPolicy",
+            "BridgeGenesisOk",
+            "ExtendedState",
+            "L1Deposit",
+            "PolicyTable",
+            "ResourceId",
+            "RuntimeConfig",
+            "bridgeActor",
+            "cfg",
+            "genesis",
+            "policy"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "depositsFromL1_binaryTable",
+          "line": 140,
+          "called": [
+            "Action.principal?",
+            "AmmReserveConfig",
+            "BridgeGenesisOk",
+            "DepositsFromL1",
+            "ExtendedState",
+            "GasPoolConfig",
+            "RuntimeConfig",
+            "binaryTable",
+            "binaryTable_agrees",
+            "binaryTable_bridgeBacked",
+            "bridgeActor",
+            "bridgedResources",
+            "cfg",
+            "genesis",
+            "permits",
+            "policy"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runtimeStep_fields",
+          "line": 169,
+          "called": [
+            "ExtendedState",
+            "LedgerAction",
+            "RuntimeConfig",
+            "action",
+            "applyActionToBridgeState",
+            "applyActionToLocalPolicies",
+            "applyActionToRegistry",
+            "apply_bridge_admissible_with_budget_eq_with_budgets",
+            "cfg",
+            "runtimeStep",
+            "runtimeStep_ok_iff"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "creditAt",
+          "line": 182,
+          "called": [
+            "DepositId",
+            "L1Deposit",
+            "ResourceId",
+            "record"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Credited",
+          "line": 188,
+          "called": [
+            "BridgeGenesisOk",
+            "DepositId",
+            "ExtendedState",
+            "L1Deposit",
+            "ResourceId",
+            "bridgeActor",
+            "creditAt",
+            "record",
+            "total",
+            "totalDeposited"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "books_step",
+          "line": 198,
+          "called": [
+            "BridgeBackedPolicy",
+            "BridgeGenesisOk",
+            "ExtendedState",
+            "LedgerAction",
+            "PolicyTable",
+            "ResourceId",
+            "RuntimeConfig",
+            "cfg",
+            "chain_conserves",
+            "runtimeStep",
+            "step"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "credited_other",
+          "line": 208,
+          "called": [
+            "Action.isBridgeOnly",
+            "Credited",
+            "DepositId",
+            "DepositsFromL1",
+            "ExtendedState",
+            "L1Deposit",
+            "LedgerAction",
+            "LocalPolicies.declare",
+            "LocalPolicies.revoke",
+            "PolicyTable",
+            "ResourceId",
+            "RuntimeConfig",
+            "applyActionToLocalPolicies",
+            "applyActionToRegistry",
+            "books_step",
+            "bridgeActor",
+            "cfg",
+            "genesis",
+            "record",
+            "runOrSkip",
+            "runtimeStep_fields",
+            "runtimeStep_ok_iff",
+            "totalDeposited"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "credited_signed",
+          "line": 249,
+          "called": [
+            "Credited",
+            "DepositId",
+            "DepositsFromL1",
+            "ExtendedState",
+            "L1Deposit",
+            "LedgerAction",
+            "PolicyTable",
+            "ResourceId",
+            "RuntimeConfig",
+            "SignedAction",
+            "bridgeActor",
+            "cfg",
+            "credited_other",
+            "genesis",
+            "record",
+            "runOrSkip",
+            "runtimeStep_ok_iff"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "deposit_bridge",
+          "line": 267,
+          "called": [
+            "BridgeState",
+            "DepositId",
+            "L1Deposit",
+            "applyActionToBridgeState"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "credited_deposit",
+          "line": 276,
+          "called": [
+            "BridgeAccepts",
+            "Credited",
+            "DepositId",
+            "DepositRecord.amountAt",
+            "DepositsFromL1",
+            "ExtendedState",
+            "L1Deposit",
+            "PolicyTable",
+            "ResourceId",
+            "RuntimeConfig",
+            "action",
+            "books_step",
+            "cfg",
+            "creditAt",
+            "deposit_bridge",
+            "genesis",
+            "ledgerSum_insert_absent",
+            "record",
+            "runOrSkip",
+            "runtimeStep_fields",
+            "runtimeStep_ok_iff",
+            "totalDeposited"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "depositIds",
+          "line": 328,
+          "called": [
+            "DepositId",
+            "ListEntry"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "QueuedByCallers",
+          "line": 333,
+          "called": [
+            "ListEntry",
+            "action",
+            "bridgeActor"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "credited_runList",
+          "line": 337,
+          "called": [
+            "BridgeAccepts",
+            "Credited",
+            "DepositId",
+            "DepositsFromL1",
+            "ExtendedState",
+            "L1Deposit",
+            "ListEntry",
+            "ListEntry.depositId?",
+            "ListEntry.run",
+            "PolicyTable",
+            "QueuedByCallers",
+            "ResourceId",
+            "RuntimeConfig",
+            "action",
+            "cfg",
+            "credited_deposit",
+            "credited_other",
+            "credited_signed",
+            "deposit",
+            "depositIds",
+            "entry",
+            "genesis",
+            "posted",
+            "record",
+            "runList",
+            "slotStep"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "credited_genesis",
+          "line": 377,
+          "called": [
+            "Credited",
+            "DepositsFromL1",
+            "ExtendedState",
+            "L1Deposit",
+            "PolicyTable",
+            "ResourceId",
+            "RuntimeConfig",
+            "cfg",
+            "genesis",
+            "record",
+            "totalDeposited"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "credits_le_record",
+          "line": 387,
+          "called": [
+            "L1Deposit",
+            "ResourceId",
+            "creditAt",
+            "depositedOnL1",
+            "ids",
+            "record"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "only_recorded_deposits_credited",
+          "line": 431,
+          "called": [
+            "BridgeAccepts",
+            "DepositsFromL1",
+            "ExtendedState",
+            "L1Deposit",
+            "ListEntry",
+            "PolicyTable",
+            "QueuedByCallers",
+            "ResourceId",
+            "RuntimeConfig",
+            "cfg",
+            "credited_genesis",
+            "credited_runList",
+            "depositIds",
+            "entry",
+            "genesis",
+            "record",
+            "runList"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "amountBounded_of_supply",
+          "line": 444,
+          "called": [
+            "ActorId",
+            "Amount",
+            "AmountBounded",
+            "ResourceId",
+            "State",
+            "TotalSupply",
+            "getBalance_le_totalSupply",
+            "maxAmount"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "deposit_pre",
+          "line": 449,
+          "called": [
+            "Action.toTransition",
+            "AmountBounded",
+            "BridgeGenesisOk",
+            "DepositId",
+            "ExtendedState",
+            "L1Deposit",
+            "ResourceId",
+            "TotalSupply",
+            "amountBounded_of_supply",
+            "bridgeActor",
+            "gasPoolActor",
+            "getBalance",
+            "maxAmount",
+            "setBalance",
+            "totalDeposited",
+            "totalSupply_setBalance",
+            "totalWithdrawn"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "deposit_always_applies",
+          "line": 484,
+          "called": [
+            "Action.fieldsBounded",
+            "Action.tag",
+            "BridgeAccepts",
+            "BridgeAdmissibleWith",
+            "DepositId",
+            "DepositRecord.amountAt",
+            "DepositsFromL1",
+            "ExtendedState",
+            "L1Deposit",
+            "LegalKernel.Runtime",
+            "ListEntry",
+            "ListEntry.depositId?",
+            "LocalPolicies.lookup",
+            "LocalPolicy.empty",
+            "PolicyTable",
+            "QueuedByCallers",
+            "ResourceId",
+            "RuntimeConfig",
+            "after",
+            "bridgeActor",
+            "budgetCredit",
+            "budgetCreditFits",
+            "bulkTags",
+            "cfg",
+            "creditAt",
+            "credited_genesis",
+            "credited_runList",
+            "credits_le_record",
+            "deposit",
+            "depositIds",
+            "deposit_pre",
+            "genesis",
+            "maxAmount",
+            "nextGovernance",
+            "record",
+            "registeredKeyFits",
+            "runList",
+            "runtimeStep",
+            "runtimeStep_ok_iff",
+            "topUpGate",
+            "totalDeposited",
+            "widthGate",
+            "widthGateAt",
+            "withdrawalIdFits"
           ]
         }
       ]
@@ -38820,6 +39664,7 @@
             "LedgerAction.cost",
             "NonceState",
             "RuntimeConfig",
+            "action",
             "apply_bridge_admissible_with_budget",
             "cfg",
             "nextBudgets",
@@ -38840,6 +39685,7 @@
             "ExtendedState",
             "LedgerAction.cost",
             "RuntimeConfig",
+            "action",
             "budgetChargeTo",
             "budgetCreditFits",
             "budgetCreditTo",
@@ -38849,6 +39695,7 @@
             "nextBudgets_eq_none_iff",
             "runtimeStep",
             "runtimeStep_ok_iff",
+            "units",
             "widthGate",
             "widthGateAt"
           ]
@@ -39447,6 +40294,7 @@
             "RuntimeConfig",
             "SignedAction",
             "SignedAction.toLedger",
+            "after",
             "cfg",
             "genesis",
             "replayLoopWith_runtimeLog",
@@ -39640,6 +40488,7 @@
             "Nonce",
             "NonceState",
             "RuntimeConfig",
+            "action",
             "apply_bridge_admissible_with",
             "cfg",
             "expectsNonce",
@@ -39657,6 +40506,7 @@
             "LedgerAction",
             "LedgerAction.depositId?",
             "RuntimeConfig",
+            "action",
             "applyActionToBridgeState",
             "cfg",
             "deposit",
@@ -39754,6 +40604,7 @@
           "line": 54,
           "called": [
             "LogQuery",
+            "action",
             "submit"
           ]
         },
@@ -39947,6 +40798,7 @@
             "Reply",
             "Server",
             "SignedAction",
+            "action",
             "malformed",
             "processSignedActionWith",
             "refused",
@@ -39974,6 +40826,7 @@
             "Reply",
             "Request.decode",
             "Server",
+            "action",
             "catchUp",
             "malformed",
             "refused",
@@ -40500,6 +41353,7 @@
             "reclaimAmmReserves",
             "reward",
             "transfer",
+            "units",
             "withdraw"
           ]
         },
@@ -40585,6 +41439,7 @@
             "ActorId",
             "ExtendedState",
             "SignedAction",
+            "action",
             "depl",
             "expectsNonce",
             "mockPubKey",
@@ -40602,6 +41457,7 @@
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
             "ExtendedState",
+            "action",
             "apply_bridge_admissible_with_budget",
             "depl",
             "mockVerify",
@@ -40616,6 +41472,7 @@
             "Action",
             "ActorId",
             "ExtendedState",
+            "action",
             "run"
           ]
         },
@@ -40627,6 +41484,7 @@
             "Action",
             "ActorId",
             "ExtendedState",
+            "action",
             "assert",
             "run"
           ]
@@ -40665,6 +41523,7 @@
             "LegalKernel.Test.Authority",
             "TestCase",
             "accept",
+            "action",
             "ammReserveActor",
             "assert",
             "assertEq",
@@ -40689,6 +41548,7 @@
             "start",
             "topUp_never_stranded",
             "transfer",
+            "units",
             "weiPerBudgetUnit"
           ]
         }
@@ -40890,6 +41750,7 @@
             "ActorId",
             "ExtendedState",
             "SignedAction",
+            "action",
             "expectsNonce",
             "mockPubKey",
             "mockSign",
@@ -41123,6 +41984,7 @@
             "ExtendedState",
             "LocalPolicies",
             "TestCase",
+            "action",
             "isMetaPolicyAction",
             "localPolicyPermits",
             "localPolicy_meta_action_independent"
@@ -41137,6 +41999,7 @@
             "ActorId",
             "ExtendedState",
             "TestCase",
+            "action",
             "localPolicyPermits",
             "localPolicyPermits_no_policy"
           ]
@@ -41434,6 +42297,7 @@
             "ExtendedState.empty",
             "SignedAction",
             "TestCase",
+            "action",
             "advanceNonce",
             "assert",
             "expectsNonce",
@@ -41508,6 +42372,7 @@
             "Nonce",
             "SignedAction",
             "TestCase",
+            "action",
             "advanceNonce",
             "assert",
             "assertEq",
@@ -41693,6 +42558,7 @@
           "called": [
             "Action",
             "TestCase",
+            "action",
             "altDeploymentId",
             "signingInput",
             "testDeploymentId",
@@ -41706,6 +42572,7 @@
           "called": [
             "Action",
             "TestCase",
+            "action",
             "assertEq",
             "signingInput",
             "testDeploymentId",
@@ -41719,6 +42586,7 @@
           "called": [
             "Action",
             "TestCase",
+            "action",
             "altDeploymentId",
             "mockPubKey",
             "mockSign",
@@ -41815,7 +42683,8 @@
           "name": "oneOfEach",
           "line": 34,
           "called": [
-            "Action"
+            "Action",
+            "action"
           ]
         },
         {
@@ -42097,6 +42966,7 @@
             "ResourceId",
             "Signature",
             "TestCase",
+            "action",
             "applyActionToBridgeState",
             "applyActionToBridgeState_depositWithFee_consumed",
             "apply_admissible",
@@ -42230,6 +43100,7 @@
             "LocalPolicy",
             "LocalPolicy.empty",
             "TestCase",
+            "action",
             "allActionSamples",
             "ammReserveActor",
             "ammReserveAuthorityPolicy",
@@ -42334,6 +43205,7 @@
             "ActorId",
             "ExtendedState",
             "SignedAction",
+            "action",
             "expectsNonce",
             "mockPubKey",
             "mockSign",
@@ -42360,6 +43232,7 @@
             "PublicKey",
             "ResourceId",
             "TestCase",
+            "action",
             "ammReserveActor",
             "ammReserveActor_ne_bridgeActor",
             "ammReserveActor_ne_gasPoolActor",
@@ -42460,6 +43333,7 @@
             "Action",
             "ActorId",
             "Nonce",
+            "action",
             "seed",
             "sig65"
           ]
@@ -42894,6 +43768,7 @@
           "line": 49,
           "called": [
             "SignedAction",
+            "action",
             "wireSignatureSize"
           ]
         },
@@ -42903,6 +43778,7 @@
           "line": 55,
           "called": [
             "SignedAction",
+            "after",
             "largest"
           ]
         },
@@ -44447,6 +45323,7 @@
             "LegalKernel.Test.Bridge.CrossCheck.Ingest",
             "Step",
             "TestCase",
+            "action",
             "writeFixture"
           ]
         }
@@ -45067,6 +45944,7 @@
             "openedAt",
             "openedHash",
             "openedOf",
+            "post",
             "postOf",
             "smtCellKey",
             "wireJson",
@@ -45156,6 +46034,7 @@
             "getCellValue",
             "hashBytes",
             "openedOf",
+            "post",
             "postOf",
             "probes",
             "refusals",
@@ -45612,6 +46491,7 @@
           "called": [
             "GameTransition",
             "Trace",
+            "action",
             "base",
             "mkCommit",
             "mkInitialState",
@@ -45681,6 +46561,7 @@
             "LegalKernel.Test.Bridge.CrossCheck.ObserverGameTraces",
             "applyTransition",
             "corpus",
+            "ids",
             "writeCorpus"
           ]
         }
@@ -46054,6 +46935,7 @@
           "called": [
             "Action",
             "Json",
+            "action",
             "deploymentId",
             "fixtureDeploymentId",
             "fixtureSig",
@@ -46218,16 +47100,19 @@
             "ActorId",
             "ExtendedState",
             "SignedAction",
+            "action",
             "budgetCredit",
             "depositWithFee",
             "fixtureBase",
             "getCellValue",
             "mint",
+            "post",
             "probes",
             "stepFunction",
             "targets",
             "transfer",
             "uint256BE",
+            "units",
             "weiPerBudgetUnit",
             "withdraw"
           ]
@@ -46288,6 +47173,7 @@
             "KeyRegistry.empty",
             "ResourceId",
             "SignedAction",
+            "action",
             "actionFieldsForL1",
             "actionKindByte",
             "base",
@@ -46322,6 +47208,7 @@
             "Action",
             "ActorId",
             "FaultProofAdjudicable",
+            "action",
             "actionFieldsForL1",
             "actionKindByte",
             "burn",
@@ -46984,6 +47871,7 @@
             "LocalPolicyClause",
             "ResourceId",
             "TestCase",
+            "action",
             "assert",
             "assertEq",
             "base",
@@ -47365,6 +48253,7 @@
           "called": [
             "Action",
             "InboxCall",
+            "action",
             "address"
           ]
         },
@@ -47498,6 +48387,7 @@
             "RuntimeConfig",
             "SignedAction",
             "TestCase",
+            "action",
             "actionAt",
             "cfg",
             "disabled_key_never_signs",
@@ -47730,6 +48620,7 @@
             "ActorId",
             "ExtendedState",
             "SignedAction",
+            "action",
             "expectsNonce",
             "mockPubKey",
             "mockSign",
@@ -47797,6 +48688,7 @@
             "pool_signed_step_drain_le_bold",
             "pool_signed_step_drain_le_budget",
             "pool_signed_step_drain_le_eth",
+            "post",
             "sequencerActor",
             "someUser",
             "testDeploymentId",
@@ -47842,6 +48734,7 @@
             "SequencerReimbursementVerifiedBoldFresh",
             "SequencerReimbursementVerifiedFresh",
             "TestCase",
+            "action",
             "assert",
             "assertEq",
             "base",
@@ -48214,6 +49107,7 @@
             "ActorId",
             "Nonce",
             "SignedAction",
+            "action",
             "deploymentId",
             "mockPubKey",
             "mockSign",
@@ -48240,6 +49134,7 @@
           "called": [
             "Amount",
             "TestCase",
+            "after",
             "assert",
             "assertEq",
             "binaryTable",
@@ -48263,6 +49158,7 @@
             "Amount",
             "AuthorityPolicy.unrestricted",
             "TestCase",
+            "after",
             "assert",
             "assertEq",
             "cfg",
@@ -49013,6 +49909,7 @@
             "getBalance",
             "mint",
             "mint_isMonotonic",
+            "post",
             "reward",
             "reward_isMonotonic",
             "setBalance",
@@ -49194,6 +50091,7 @@
             "ActorId",
             "BridgeAdmissibleWith",
             "ExtendedState",
+            "action",
             "exampleDeploymentId",
             "examplePolicy",
             "exampleVerify",
@@ -49212,6 +50110,7 @@
             "GasPoolExampleTests",
             "LegalKernel.Test.Deployments",
             "TestCase",
+            "action",
             "admissibleAt",
             "apply_bridge_admissible_with_budget",
             "assert",
@@ -49675,6 +50574,7 @@
           "called": [
             "Action",
             "TestCase",
+            "action",
             "assertEq",
             "withdraw"
           ]
@@ -50005,6 +50905,7 @@
           "called": [
             "Action",
             "PostedAction",
+            "action",
             "someSig"
           ]
         },
@@ -50126,6 +51027,7 @@
             "ExtendedState.empty",
             "SignedAction",
             "TestCase",
+            "action",
             "advanceNonce",
             "assertEq",
             "expandProjection",
@@ -52091,6 +52993,7 @@
           "called": [
             "SignedAction",
             "TestCase",
+            "action",
             "assertEq",
             "transfer",
             "wireSignatureSize"
@@ -52105,6 +53008,7 @@
             "Signature",
             "SignedAction",
             "TestCase",
+            "action",
             "assertEq",
             "wireSignatureSize"
           ]
@@ -52116,6 +53020,7 @@
           "called": [
             "SignedAction",
             "TestCase",
+            "action",
             "transfer"
           ]
         },
@@ -52136,6 +53041,7 @@
             "MAX_SIGNED_ACTION_BYTES",
             "SignedAction",
             "TestCase",
+            "action",
             "allowlist",
             "assert",
             "assertEq",
@@ -52620,6 +53526,7 @@
             "dummySig",
             "extractEvents",
             "freezeResource",
+            "post",
             "preStateOneHundred"
           ]
         },
@@ -52635,6 +53542,7 @@
             "dummySig",
             "extractEvents",
             "freezeResource",
+            "post",
             "preStateOneHundred"
           ]
         },
@@ -52650,6 +53558,7 @@
             "dummySig",
             "extractEvents",
             "freezeResource",
+            "post",
             "preStateOneHundred"
           ]
         },
@@ -52662,7 +53571,8 @@
             "LedgerAction",
             "TestCase",
             "extractEvents",
-            "extractEvents_emits_budgetConsumed"
+            "extractEvents_emits_budgetConsumed",
+            "post"
           ]
         },
         {
@@ -52677,6 +53587,7 @@
             "assertEq",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred"
           ]
         },
@@ -52694,6 +53605,7 @@
             "dummySig",
             "extractEvents",
             "mint",
+            "post",
             "preStateOneHundred",
             "setBalance"
           ]
@@ -52712,6 +53624,7 @@
             "burn",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred",
             "setBalance"
           ]
@@ -52729,6 +53642,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred",
             "reward",
             "setBalance"
@@ -52747,6 +53661,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred",
             "reward"
           ]
@@ -52765,6 +53680,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred",
             "transfer"
           ]
@@ -52780,6 +53696,7 @@
             "assertEq",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred",
             "transfer"
           ]
@@ -52807,7 +53724,8 @@
             "SignedAction",
             "TestCase",
             "extractEvents",
-            "extractEvents_nonempty"
+            "extractEvents_nonempty",
+            "post"
           ]
         },
         {
@@ -52824,6 +53742,7 @@
             "deposit",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred",
             "setBalance"
           ]
@@ -52841,6 +53760,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred",
             "setBalance",
             "withdraw"
@@ -52858,6 +53778,7 @@
             "deposit",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred"
           ]
         },
@@ -52874,7 +53795,8 @@
             "TestCase",
             "deposit",
             "extractEvents",
-            "extractEvents_deposit_emits_credited"
+            "extractEvents_deposit_emits_credited",
+            "post"
           ]
         },
         {
@@ -52890,6 +53812,7 @@
             "TestCase",
             "extractEvents",
             "extractEvents_withdraw_emits_requested",
+            "post",
             "withdraw"
           ]
         },
@@ -52905,6 +53828,7 @@
             "assertEq",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred"
           ]
         },
@@ -52919,6 +53843,7 @@
             "assertEq",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred"
           ]
         },
@@ -52934,6 +53859,7 @@
             "assertEq",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred"
           ]
         },
@@ -52948,6 +53874,7 @@
             "assertEq",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred"
           ]
         },
@@ -52962,6 +53889,7 @@
             "TestCase",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred"
           ]
         },
@@ -52976,6 +53904,7 @@
             "TestCase",
             "dummySig",
             "extractEvents",
+            "post",
             "preStateOneHundred"
           ]
         },
@@ -52990,7 +53919,8 @@
             "Origin",
             "TestCase",
             "extractEvents",
-            "extractEvents_declareLocalPolicy_emits_localPolicyDeclared"
+            "extractEvents_declareLocalPolicy_emits_localPolicyDeclared",
+            "post"
           ]
         },
         {
@@ -53003,7 +53933,8 @@
             "Origin",
             "TestCase",
             "extractEvents",
-            "extractEvents_revokeLocalPolicy_emits_localPolicyRevoked"
+            "extractEvents_revokeLocalPolicy_emits_localPolicyRevoked",
+            "post"
           ]
         },
         {
@@ -53031,6 +53962,7 @@
             "distributeOthers",
             "dummySig",
             "extractEvents",
+            "post",
             "preBulkWithLiveZero",
             "step_impl"
           ]
@@ -53062,6 +53994,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "post",
             "proportionalDilute",
             "setBalance",
             "step_impl"
@@ -53081,6 +54014,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "post",
             "reserveSwap",
             "setBalance",
             "step_impl"
@@ -53099,6 +54033,7 @@
             "base",
             "dummySig",
             "extractEvents",
+            "post",
             "reserveSwap",
             "setBalance",
             "step_impl"
@@ -53387,7 +54322,8 @@
             "Nonce",
             "PublicKey",
             "ResourceId",
-            "TestCase"
+            "TestCase",
+            "units"
           ]
         },
         {
@@ -53471,6 +54407,7 @@
           "line": 34,
           "called": [
             "LogEntry",
+            "action",
             "transfer"
           ]
         },
@@ -53509,6 +54446,7 @@
             "cutHash",
             "entries",
             "entryWith",
+            "forged",
             "genesisChainSeed",
             "hashBytes",
             "hashBytes_size",
@@ -53687,6 +54625,7 @@
             "LegalKernel.Test.FaultProof.CellWrites",
             "ResourceId",
             "TestCase",
+            "action",
             "amountCellValue",
             "applyCellWrites",
             "assert",
@@ -53703,6 +54642,7 @@
             "lookup",
             "mint",
             "natCellValue",
+            "post",
             "probes",
             "reserveSwap",
             "smtCellKey",
@@ -53732,6 +54672,7 @@
           "line": 26,
           "called": [
             "SignedAction",
+            "action",
             "freezeResource"
           ]
         },
@@ -53741,6 +54682,7 @@
           "line": 34,
           "called": [
             "SignedAction",
+            "action",
             "depositWithFee"
           ]
         },
@@ -53749,7 +54691,8 @@
           "name": "topUpActionBudgetSignedAction",
           "line": 42,
           "called": [
-            "SignedAction"
+            "SignedAction",
+            "action"
           ]
         },
         {
@@ -53762,12 +54705,14 @@
             "LegalKernel.Test.FaultProof.Coherence",
             "SignedAction",
             "TestCase",
+            "action",
             "assertEq",
             "base",
             "commitExtendedState",
             "depositWithFee",
             "depositWithFeeSignedAction",
             "kernelCoreApply",
+            "post",
             "productionApplyBudget",
             "recomputeCommitment",
             "topUpActionBudgetSignedAction",
@@ -53996,6 +54941,7 @@
             "hashBytes",
             "openedOf",
             "otherHash",
+            "post",
             "productionApplyBudget",
             "proveStateCells",
             "smtCellKey",
@@ -54121,6 +55067,7 @@
             "entries",
             "expandMultiProof",
             "expandMultiProof_buildMultiProof",
+            "forged",
             "frontierOf",
             "gapCount",
             "getCellValue",
@@ -54133,6 +55080,7 @@
             "opened",
             "openedAt",
             "openedOf",
+            "post",
             "proveCells",
             "proveStateCells",
             "rootOf",
@@ -54236,6 +55184,7 @@
           "line": 93,
           "called": [
             "SignedAction",
+            "action",
             "testSig",
             "transfer"
           ]
@@ -54375,6 +55324,7 @@
             "SignedAction",
             "TestCase",
             "acceptingVerify",
+            "action",
             "actionLeafValue",
             "applyTransition",
             "applyTransitionWith",
@@ -54759,6 +55709,7 @@
             "keyB",
             "openedAt",
             "populated",
+            "post",
             "proveStateCells",
             "smtCellKey",
             "stateCellEntries",
@@ -54843,6 +55794,7 @@
             "commitExtendedState",
             "genCases",
             "hashBytes",
+            "post",
             "shape",
             "smtDepth",
             "stateTree",
@@ -54885,6 +55837,7 @@
           "line": 46,
           "called": [
             "SignedAction",
+            "action",
             "transfer"
           ]
         },
@@ -54971,9 +55924,11 @@
             "LocalPolicy.empty",
             "SignedAction",
             "TestCase",
+            "action",
             "actionFieldsForL1",
             "actionKindByte",
             "actions",
+            "after",
             "apply_bridge_admissible_with_budget_eq",
             "apply_bridge_admissible_with_eq_productionApply",
             "assert",
@@ -55034,7 +55989,8 @@
           "name": "sign",
           "line": 58,
           "called": [
-            "SignedAction"
+            "SignedAction",
+            "action"
           ]
         },
         {
@@ -55056,6 +56012,7 @@
             "assertEq",
             "base",
             "getCellValue",
+            "post",
             "probes",
             "sign",
             "stepFunction"
@@ -55077,6 +56034,7 @@
             "StateCommit",
             "TestCase",
             "WriteSetComplete",
+            "action",
             "assert",
             "assertEq",
             "balance",
@@ -55115,6 +56073,7 @@
             "mem_writeCellsAt_nonce",
             "mint",
             "openedOf",
+            "post",
             "productionApplyBudget",
             "productionApplyBudget_expectsNonce_signer",
             "proportionalDilute",
@@ -55166,7 +56125,8 @@
           "name": "sign",
           "line": 56,
           "called": [
-            "SignedAction"
+            "SignedAction",
+            "action"
           ]
         },
         {
@@ -55225,6 +56185,7 @@
             "multiFrontierOf",
             "openedOf",
             "plannedBalances",
+            "post",
             "postCellValue",
             "probes",
             "proveStateCells",
@@ -55287,6 +56248,7 @@
             "cells",
             "commitExtendedState",
             "distributeOthers",
+            "forged",
             "hashBytes",
             "multiFrontierOf",
             "natCellValue",
@@ -55415,6 +56377,7 @@
           "line": 36,
           "called": [
             "LogEntry",
+            "action",
             "transfer"
           ]
         },
@@ -55438,6 +56401,7 @@
             "LogEntry",
             "TerminateBundle",
             "TestCase",
+            "action",
             "actionFieldsForL1",
             "actionKindByte",
             "assert",
@@ -55988,6 +56952,7 @@
             "reward",
             "seed",
             "transfer",
+            "units",
             "weiPerBudgetUnit",
             "weighted",
             "withdraw"
@@ -56098,6 +57063,7 @@
             "Gen",
             "GenCase",
             "LocalPolicy",
+            "action",
             "ammReserveActor",
             "base",
             "below",
@@ -56852,6 +57818,7 @@
           "called": [
             "Gen",
             "SignedAction",
+            "action",
             "wireAction",
             "wireBytes",
             "wireId",
@@ -56898,6 +57865,7 @@
           "called": [
             "Action",
             "Gen",
+            "action",
             "below",
             "range",
             "replicateGen",
@@ -57564,6 +58532,7 @@
             "Signature",
             "SignedAction",
             "TestCase",
+            "action",
             "assertEq",
             "base",
             "bootstrapWith",
@@ -57630,6 +58599,7 @@
           "line": 46,
           "called": [
             "LogEntry",
+            "action",
             "transfer"
           ]
         },
@@ -57653,6 +58623,7 @@
             "LegalKernel.Test.Integration.ExportBatchCli",
             "LogEntry",
             "TestCase",
+            "action",
             "actionKey",
             "actionLeafValue",
             "actionsRoot",
@@ -57698,6 +58669,7 @@
           "line": 53,
           "called": [
             "LogEntry",
+            "action",
             "transfer"
           ]
         },
@@ -57817,6 +58789,7 @@
           "called": [
             "Action",
             "LogEntry",
+            "action",
             "buildTerminateBundle",
             "burn",
             "deposit",
@@ -57848,6 +58821,7 @@
           "line": 233,
           "called": [
             "LogEntry",
+            "action",
             "buildTerminateBundle",
             "entry",
             "exampleEntry",
@@ -57861,6 +58835,7 @@
           "line": 250,
           "called": [
             "LogEntry",
+            "action",
             "buildTerminateBundle",
             "entry",
             "exampleEntry",
@@ -58512,6 +59487,7 @@
             "State",
             "TestCase",
             "TotalSupply",
+            "action",
             "ammDisabled_constant_over_admitted_trace",
             "ammReserveDeniedTags",
             "amm_mirrors_constant_over_admitted_trace",
@@ -58526,6 +59502,7 @@
             "es0",
             "gasPoolDeniedTags",
             "getBalance",
+            "post",
             "reclaimAmmReserves",
             "reclaimAmmReserves_conserves_at",
             "reclaimAmmReserves_credits_pool",
@@ -58580,6 +59557,7 @@
             "State",
             "TestCase",
             "TotalSupply",
+            "action",
             "assert",
             "assertEq",
             "emptyState",
@@ -59891,6 +60869,7 @@
             "NonceState.empty",
             "PublicKey",
             "TestCase",
+            "action",
             "base",
             "burn",
             "distributeOthers",
@@ -60529,6 +61508,7 @@
             "ActorId",
             "ExtendedState",
             "SignedAction",
+            "action",
             "expectsNonce",
             "mockPubKey",
             "mockSign",
@@ -60777,6 +61757,7 @@
           "called": [
             "EthAddress.zero",
             "SignedAction",
+            "action",
             "withdraw"
           ]
         },
@@ -61005,6 +61986,7 @@
             "ActorId",
             "ExtendedState",
             "SignedAction",
+            "action",
             "expectsNonce",
             "mockPubKey",
             "mockSign",
@@ -61476,6 +62458,7 @@
           "called": [
             "SignedAction",
             "TestCase",
+            "action",
             "assertEq",
             "base",
             "burn",
@@ -61735,6 +62718,174 @@
       ]
     },
     {
+      "module": "LegalKernel.Test.Runtime.L1Deposits",
+      "path": "LegalKernel/Test/Runtime/L1Deposits.lean",
+      "declaration_count": 10,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Runtime",
+          "line": 25,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "L1DepositsTests",
+          "line": 26,
+          "called": [
+            "LegalKernel",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.Meta.Witnesses",
+            "LegalKernel.Runtime",
+            "LegalKernel.Test",
+            "binaryPoolCfg",
+            "l1WitnessList",
+            "l1WitnessRecord",
+            "nonceWitnessGenesis"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "after",
+          "line": 37,
+          "called": [
+            "ExtendedState",
+            "ListEntry",
+            "binaryPoolCfg",
+            "genesis",
+            "l1WitnessRecord",
+            "nonceWitnessGenesis",
+            "runList"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "post",
+          "line": 42,
+          "called": [
+            "Action",
+            "ActorId",
+            "ListEntry",
+            "PostedAction.encode",
+            "action",
+            "posted",
+            "toSlots",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "credited",
+          "line": 47,
+          "called": [
+            "TestCase",
+            "after",
+            "ammReserveActor",
+            "assertEq",
+            "gasPoolActor",
+            "getBalance",
+            "l1WitnessList"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "forged",
+          "line": 61,
+          "called": [
+            "PublicKey",
+            "TestCase",
+            "action",
+            "after",
+            "assert",
+            "assertEq",
+            "bridgeActor",
+            "deposit",
+            "depositWithFee",
+            "entry",
+            "key",
+            "nonceWitnessGenesis",
+            "post"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ids",
+          "line": 82,
+          "called": [
+            "TestCase",
+            "after",
+            "assertEq",
+            "deposit",
+            "getBalance"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "limits",
+          "line": 91,
+          "called": [
+            "L1Deposit",
+            "TestCase",
+            "assert",
+            "binaryPoolCfg",
+            "deposit",
+            "genesis",
+            "nonceWitnessGenesis",
+            "record",
+            "refuses",
+            "runList",
+            "runtimeStep",
+            "weiPerBudgetUnit"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "apiPins",
+          "line": 112,
+          "called": [
+            "BridgeAccepts",
+            "DepositId",
+            "DepositsFromL1",
+            "ExtendedState",
+            "L1Deposit",
+            "ListEntry",
+            "PolicyTable",
+            "QueuedByCallers",
+            "ResourceId",
+            "RuntimeConfig",
+            "TestCase",
+            "after",
+            "cfg",
+            "deposit",
+            "depositIds",
+            "deposit_always_applies",
+            "entry",
+            "genesis",
+            "only_recorded_deposits_credited",
+            "record",
+            "runList",
+            "runtimeStep"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 136,
+          "called": [
+            "L1DepositsTests",
+            "LegalKernel.Test.Runtime",
+            "TestCase",
+            "apiPins",
+            "credited",
+            "forged",
+            "ids",
+            "limits"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Test.Runtime.LogConfig",
       "path": "LegalKernel/Test/Runtime/LogConfig.lean",
       "declaration_count": 12,
@@ -61816,6 +62967,7 @@
             "ActorId",
             "ExtendedState",
             "SignedAction",
+            "action",
             "depositWithFee",
             "expectsNonce",
             "mockPubKey",
@@ -61861,6 +63013,7 @@
             "SignedAction",
             "SignedAction.toLedger",
             "TestCase",
+            "after",
             "assert",
             "assertEq",
             "cfg",
@@ -61914,6 +63067,7 @@
           "line": 39,
           "called": [
             "SignedAction",
+            "action",
             "transfer",
             "wireSignatureSize"
           ]
@@ -62245,6 +63399,7 @@
           "line": 496,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "truncateFile"
           ]
@@ -62330,6 +63485,7 @@
           "line": 50,
           "called": [
             "SignedAction",
+            "action",
             "transfer",
             "wireSignatureSize"
           ]
@@ -62644,6 +63800,7 @@
             "ActorId",
             "ExtendedState",
             "SignedAction",
+            "action",
             "expectsNonce",
             "mockPubKey",
             "mockSign",
@@ -63122,6 +64279,7 @@
           "line": 57,
           "called": [
             "SignedAction",
+            "action",
             "transfer"
           ]
         },
@@ -63318,6 +64476,7 @@
             "ActorId",
             "Nonce",
             "SignedAction",
+            "action",
             "mockPubKey",
             "mockSign",
             "signingInput",
@@ -63368,6 +64527,7 @@
             "Action",
             "LedgerAction.depositId?",
             "TestCase",
+            "action",
             "assertEq",
             "bridgeActor",
             "deposit",
@@ -63475,6 +64635,7 @@
           "called": [
             "Action",
             "SignedAction",
+            "action",
             "sign",
             "signingInput",
             "testDeploymentId",
@@ -64077,10 +65238,12 @@
             "deploymentId",
             "entry",
             "fixtures",
+            "forged",
             "genesis",
             "hashBytes",
             "mockVerify",
             "policy",
+            "post",
             "replayWith",
             "runtimeStep",
             "testDeploymentId",
@@ -64323,7 +65486,8 @@
           "name": "declareCap",
           "line": 135,
           "called": [
-            "SignedAction"
+            "SignedAction",
+            "action"
           ]
         },
         {
@@ -64351,6 +65515,7 @@
             "SignedAction",
             "TestCase",
             "acceptAllCfg",
+            "action",
             "assert",
             "assertEq",
             "declareCap",
@@ -64796,6 +65961,7 @@
             "ParsedDeployment",
             "entries",
             "entry",
+            "ids",
             "parseAuthorityBindings",
             "parseLawBindingEntry"
           ]
@@ -65267,6 +66433,7 @@
           "line": 356,
           "called": [
             "ParsedLaw",
+            "ids",
             "renderSyntax"
           ]
         },
@@ -66656,6 +67823,7 @@
           "called": [
             "Lex.Test.DSL.LawTests",
             "TestCase",
+            "after",
             "assert",
             "assertEq",
             "bytes",
@@ -67533,6 +68701,7 @@
           "line": 72,
           "called": [
             "TestCase",
+            "after",
             "assert",
             "computeLawDiff",
             "fixtureLawDecl"
@@ -67544,6 +68713,7 @@
           "line": 83,
           "called": [
             "TestCase",
+            "after",
             "assert",
             "computeLawDiff",
             "fixtureLawDecl"
@@ -67555,6 +68725,7 @@
           "line": 94,
           "called": [
             "TestCase",
+            "after",
             "assert",
             "computeLawDiff",
             "fixtureLawDecl"
@@ -67566,6 +68737,7 @@
           "line": 103,
           "called": [
             "TestCase",
+            "after",
             "assert",
             "computeLawDiff",
             "fixtureLawDecl"
@@ -67577,6 +68749,7 @@
           "line": 128,
           "called": [
             "TestCase",
+            "after",
             "assert",
             "computeLawDiff",
             "fixtureLawDecl"
@@ -67588,6 +68761,7 @@
           "line": 140,
           "called": [
             "TestCase",
+            "after",
             "assert",
             "computeLawDiff",
             "fixtureLawDecl"
@@ -67599,6 +68773,7 @@
           "line": 155,
           "called": [
             "TestCase",
+            "after",
             "assert",
             "computeLawDiff",
             "fixtureLawDecl"
@@ -67640,6 +68815,7 @@
           "line": 205,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "classifyVersionBump",
             "fixtureLawDecl"
@@ -67651,6 +68827,7 @@
           "line": 215,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "classifyVersionBump",
             "fixtureLawDecl"
@@ -67662,6 +68839,7 @@
           "line": 225,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "classifyVersionBump",
             "fixtureLawDecl"
@@ -67673,6 +68851,7 @@
           "line": 236,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "classifyVersionBump",
             "fixtureLawDecl"
@@ -67684,6 +68863,7 @@
           "line": 246,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "classifyVersionBump",
             "fixtureLawDecl"
@@ -67695,6 +68875,7 @@
           "line": 256,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "classifyVersionBump",
             "fixtureLawDecl"
@@ -67706,6 +68887,7 @@
           "line": 271,
           "called": [
             "TestCase",
+            "after",
             "assert",
             "fixtureLawDecl",
             "hasRefinementProof"
@@ -67738,6 +68920,7 @@
           "line": 303,
           "called": [
             "TestCase",
+            "after",
             "assert",
             "checkRefinementProof",
             "fixtureLawDecl"
@@ -67749,6 +68932,7 @@
           "line": 317,
           "called": [
             "TestCase",
+            "after",
             "checkVersionDeclaration",
             "fixtureLawDecl"
           ]
@@ -67759,6 +68943,7 @@
           "line": 331,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "checkVersionDeclaration",
             "fixtureLawDecl"
@@ -67803,6 +68988,7 @@
           "line": 382,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "computeDeploymentDiff",
             "fixtureLawDecl"
@@ -67834,6 +69020,7 @@
           "line": 422,
           "called": [
             "TestCase",
+            "after",
             "assert",
             "computeDeploymentDiff",
             "fixtureLawDecl",
@@ -67888,6 +69075,7 @@
           "line": 496,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "computeManifestDiff",
             "fixtureDeployment"
@@ -67910,6 +69098,7 @@
           "line": 522,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "computeManifestDiff",
             "fixtureDeployment"
@@ -67921,6 +69110,7 @@
           "line": 533,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "computeManifestDiff",
             "fixtureDeployment"
@@ -67932,6 +69122,7 @@
           "line": 544,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "computeManifestDiff",
             "fixtureDeployment"
@@ -67944,6 +69135,7 @@
           "called": [
             "DeploymentDiff",
             "TestCase",
+            "after",
             "assertEq",
             "combineManifestAndLawDiffs",
             "computeManifestDiff",
@@ -68036,6 +69228,7 @@
           "line": 712,
           "called": [
             "TestCase",
+            "after",
             "assert",
             "computeLawDiff",
             "fixtureLawDecl"
@@ -68047,6 +69240,7 @@
           "line": 730,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "classifyVersionBump",
             "fixtureLawDecl"
@@ -68058,6 +69252,7 @@
           "line": 741,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "classifyVersionBump",
             "fixtureLawDecl"
@@ -68069,6 +69264,7 @@
           "line": 754,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "classifyVersionBump",
             "fixtureLawDecl"
@@ -68080,6 +69276,7 @@
           "line": 765,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "classifyVersionBump",
             "fixtureLawDecl"
@@ -68101,6 +69298,7 @@
           "line": 803,
           "called": [
             "TestCase",
+            "after",
             "assert",
             "computeLawDiff",
             "fixtureLawDecl"
@@ -68112,6 +69310,7 @@
           "line": 814,
           "called": [
             "TestCase",
+            "after",
             "assertEq",
             "computeLawSetDiff",
             "fixtureLawDecl"
@@ -69493,7 +70692,9 @@
           "kind": "structure",
           "name": "Diff",
           "line": 74,
-          "called": []
+          "called": [
+            "after"
+          ]
         },
         {
           "kind": "inductive",
@@ -69524,7 +70725,8 @@
           "name": "diffString",
           "line": 142,
           "called": [
-            "Diff"
+            "Diff",
+            "after"
           ]
         },
         {
@@ -69537,6 +70739,7 @@
             "ParamSpec.render",
             "ProofOverride.render",
             "PropertyClaim",
+            "after",
             "diffString",
             "refinementProofPresent"
           ]
@@ -69571,7 +70774,8 @@
           "line": 234,
           "called": [
             "LawDecl",
-            "LawDiff"
+            "LawDiff",
+            "after"
           ]
         },
         {
@@ -69581,6 +70785,7 @@
           "called": [
             "LawDecl",
             "VersionBump",
+            "after",
             "computeLawDiff"
           ]
         },
@@ -69596,6 +70801,7 @@
           "line": 271,
           "called": [
             "LawDecl",
+            "after",
             "refinementProofName"
           ]
         },
@@ -69605,6 +70811,7 @@
           "line": 278,
           "called": [
             "LawDecl",
+            "after",
             "hasRefinementProof"
           ]
         },
@@ -69616,6 +70823,7 @@
             "Diagnostic",
             "LawDecl",
             "VersionBump",
+            "after",
             "classifyVersionBump"
           ]
         },
@@ -69749,6 +70957,7 @@
             "DeploymentDiff",
             "LawDecl",
             "LawDiff",
+            "after",
             "classifyVersionBump",
             "computeLawDiff",
             "hasRefinementProof",
@@ -69778,6 +70987,7 @@
             "AuthorityBindingDiff",
             "DeploymentDiff",
             "InvariantClaimDiff",
+            "after",
             "invariantClaimToString"
           ]
         },
@@ -70569,7 +71779,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 227,
+          "line": 228,
           "called": [
             "failed",
             "runAll"
@@ -70578,7 +71788,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 516,
+          "line": 518,
           "called": [
             "runSuites",
             "seed"
@@ -71455,6 +72665,7 @@
           "name": "splice",
           "line": 129,
           "called": [
+            "after",
             "beginMarker",
             "endMarker"
           ]

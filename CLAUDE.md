@@ -343,32 +343,26 @@ The Genesis Plan promises a small set of type-level guarantees
 | DA | A queued action ignores nonces | `Runtime.queued_ignores_nonce` | `Runtime/QueuedAction.lean` |
 | DA | A queued action needs no budget | `Runtime.queued_needs_no_budget` | `Runtime/QueuedAction.lean` |
 | DA | A disabled key signs nothing | `Runtime.disabled_key_never_signs` | `Runtime/QueuedAction.lean` |
-| B-3 | The root is order-independent | `FaultProof.smtRoot_perm` | `FaultProof/Smt.lean` |
-| B-3 | SMT root injectivity | `FaultProof.smtRoot_perm_of_eq_under_collision_free` | `FaultProof/SmtInjective.lean` |
+| CA | Chain bridge conservation | `Bridge.chain_conserves` | `Bridge/RuntimeAccounting.lean` |
+| CA | Chain bridge solvency | `Bridge.chain_solvent` | `Bridge/RuntimeAccounting.lean` |
+| CA | §7.6.4 escrow identity | `Bridge.chain_accounting_equation` | `Bridge/RuntimeAccounting.lean` |
 | E-D | SMT verifier completeness | `Bridge.verifyProof_complete` | `Bridge/WithdrawalRoot.lean` |
 | E-D | SMT verifier soundness | `Bridge.verifyProof_sound` | `Bridge/WithdrawalRoot.lean` |
-| B-3 | Published root determines every cell | `FaultProof.commitExtendedStateWith_determines_cells` | `FaultProof/StateCellsInjective.lean` |
-| B-3 | Root observes exactly the cells | `FaultProof.commitExtendedStateWith_eq_of_cells_agree` | `FaultProof/StateCellsInjective.lean` |
-| B-3 | Writing one cell leaves the rest | `FaultProof.getCellValue_setCell_ne` | `FaultProof/CellStore.lean` |
-| B-3 | setCell round-trips the reader | `FaultProof.getCellValue_setCell_getCellValue` | `FaultProof/CellWrites.lean` |
-| B-3 | A step's write set is complete | `FaultProof.writeSetComplete_stepFunction` | `FaultProof/StepWriteSets.lean` |
-| BD.3 | Reached states have well-formed cells | `Runtime.stateCellsWellFormed_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
-| BD.3 | Reached states keep the canonical bounds | `Runtime.canonicalBounds_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
-| Phase 3 | No signed action is logged twice | `Runtime.nonce_never_reused` | `Runtime/ReplayProtection.lean` |
-| E-C | No L1 deposit is credited twice | `Runtime.deposit_never_reapplied` | `Runtime/ReplayProtection.lean` |
-| GL.2 | A vote counts once | `Runtime.vote_counted_once` | `Runtime/GovernanceReachable.lean` |
-| GL.2 | A tally is the votes cast | `Runtime.tally_eq_votes_cast` | `Runtime/GovernanceReachable.lean` |
-| GL.2 | Enacted means quorum and threshold met | `Runtime.enacted_requires_quorum` | `Runtime/GovernanceReachable.lean` |
-| GL.2 | Only an enacted payout takes money from a treasury | `Runtime.treasury_outflow_requires_enactment` | `Runtime/GovernanceReachable.lean` |
+| B-3 | The root is order-independent | `FaultProof.smtRoot_perm` | `FaultProof/Smt.lean` |
 | M | Adjacent divergences are distinct | `FaultProof.adjacent_divBelow_ne` | `FaultProof/Frontier.lean` |
 | M | Path order is a strict total order | `FaultProof.pathLess_total`, `FaultProof.pathLess_trans` | `FaultProof/Frontier.lean` |
 | M | An empty bundle is refused | `FaultProof.frontierShapeOk_nil_of_cons` | `FaultProof/Frontier.lean` |
 | M | Cell keys always diverge | `FaultProof.keysSeparated_cellTags` | `FaultProof/Frontier.lean` |
 | M | The frontier is strictly ascending | `FaultProof.pathSorted_frontierOf` | `FaultProof/Frontier.lean` |
 | M | Its keys are distinct | `FaultProof.frontierOf_keys_nodup` | `FaultProof/Frontier.lean` |
+| B-3 | Writing one cell leaves the rest | `FaultProof.getCellValue_setCell_ne` | `FaultProof/CellStore.lean` |
+| B-3 | SMT root injectivity | `FaultProof.smtRoot_perm_of_eq_under_collision_free` | `FaultProof/SmtInjective.lean` |
+| B-3 | Published root determines every cell | `FaultProof.commitExtendedStateWith_determines_cells` | `FaultProof/StateCellsInjective.lean` |
+| B-3 | Root observes exactly the cells | `FaultProof.commitExtendedStateWith_eq_of_cells_agree` | `FaultProof/StateCellsInjective.lean` |
+| B-3 | setCell round-trips the reader | `FaultProof.getCellValue_setCell_getCellValue` | `FaultProof/CellWrites.lean` |
+| B-3 | A step's write set is complete | `FaultProof.writeSetComplete_stepFunction` | `FaultProof/StepWriteSets.lean` |
 | M | The wire is blind to entries off the frontier | `FaultProof.multiSiblings_congr` | `FaultProof/SmtWalk.lean` |
 | M | The wire is blind to the leaves | `FaultProof.multiSiblings_key_congr` | `FaultProof/SmtWalk.lean` |
-| CK.5 | The incremental root is the published root | `FaultProof.incrementalRoot_eq_commitExtendedState` | `FaultProof/StateTree.lean` |
 | M | The wire round-trips | `FaultProof.expandMultiProof_buildMultiProof` | `FaultProof/SmtProof.lean` |
 | M | An honest wire passes the shape check | `FaultProof.isWellFormedFor_buildMultiProof` | `FaultProof/SmtProof.lean` |
 | M | An honest proof walks to the root | `FaultProof.SmtMultiProof.root_proveCells` | `FaultProof/SmtProof.lean` |
@@ -380,16 +374,24 @@ The Genesis Plan promises a small set of type-level guarantees
 | M | Verifier soundness | `FaultProof.verifierPostRootMulti_sound` | `FaultProof/Terminate.lean` |
 | M | Refusal means a bad bundle | `FaultProof.verifierPostRootMulti_eq_none_iff` | `FaultProof/Terminate.lean` |
 | M | Verifier completeness | `FaultProof.verifierPostRootMulti_complete` | `FaultProof/Terminate.lean` |
-| DA | An inbox slot has one entry | `Bridge.Lane.batch_slots_disjoint` | `Bridge/InboxSchedule.lean` |
-| DA | Nobody can keep an inbox entry out | `Bridge.Lane.forced_included` | `Bridge/InboxSchedule.lean` |
-| DA | A queued action acts for its caller alone | `Bridge.Inbox.queued_acts_only_as_caller` | `Bridge/Inbox.lean` |
-| CA | Chain bridge conservation | `Bridge.chain_conserves` | `Bridge/RuntimeAccounting.lean` |
-| CA | Chain bridge solvency | `Bridge.chain_solvent` | `Bridge/RuntimeAccounting.lean` |
-| CA | §7.6.4 escrow identity | `Bridge.chain_accounting_equation` | `Bridge/RuntimeAccounting.lean` |
-| GP.7.3 | Pool drain bounded along a runtime trace | `Bridge.pool_drain_bounded_on_runtime_trace` | `Bridge/RuntimePoolDrain.lean` |
 | AD | The verifier admits what the runtime admits | `FaultProof.verifierAdmissible_iff` | `FaultProof/VerifierAdmission.lean` |
 | AD | The verifier decides what the runtime does with a slot | `FaultProof.osp_adjudicates_runtimeStep` | `FaultProof/SlotVerifier.lean` |
 | AD | Every slot has a verdict | `FaultProof.slot_step_total` | `FaultProof/SlotVerifier.lean` |
+| AD | Only a deposit made on L1 is credited | `Runtime.only_recorded_deposits_credited` | `Runtime/L1Deposits.lean` |
+| AD | A deposit the bridge took is always credited | `Runtime.deposit_always_applies` | `Runtime/L1Deposits.lean` |
+| BD.3 | Reached states have well-formed cells | `Runtime.stateCellsWellFormed_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
+| BD.3 | Reached states keep the canonical bounds | `Runtime.canonicalBounds_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
+| Phase 3 | No signed action is logged twice | `Runtime.nonce_never_reused` | `Runtime/ReplayProtection.lean` |
+| E-C | No L1 deposit is credited twice | `Runtime.deposit_never_reapplied` | `Runtime/ReplayProtection.lean` |
+| GL.2 | A vote counts once | `Runtime.vote_counted_once` | `Runtime/GovernanceReachable.lean` |
+| GL.2 | A tally is the votes cast | `Runtime.tally_eq_votes_cast` | `Runtime/GovernanceReachable.lean` |
+| GL.2 | Enacted means quorum and threshold met | `Runtime.enacted_requires_quorum` | `Runtime/GovernanceReachable.lean` |
+| GL.2 | Only an enacted payout takes money from a treasury | `Runtime.treasury_outflow_requires_enactment` | `Runtime/GovernanceReachable.lean` |
+| CK.5 | The incremental root is the published root | `FaultProof.incrementalRoot_eq_commitExtendedState` | `FaultProof/StateTree.lean` |
+| DA | An inbox slot has one entry | `Bridge.Lane.batch_slots_disjoint` | `Bridge/InboxSchedule.lean` |
+| DA | Nobody can keep an inbox entry out | `Bridge.Lane.forced_included` | `Bridge/InboxSchedule.lean` |
+| DA | A queued action acts for its caller alone | `Bridge.Inbox.queued_acts_only_as_caller` | `Bridge/Inbox.lean` |
+| GP.7.3 | Pool drain bounded along a runtime trace | `Bridge.pool_drain_bounded_on_runtime_trace` | `Bridge/RuntimePoolDrain.lean` |
 | H | Each response halves the range | `FaultProof.range_halves_on_response_agree`, `FaultProof.range_halves_on_response_disagree` | `FaultProof/Game.lean` |
 | SB | Terminate settles only authenticated actions | `FaultProof.terminate_ok_requires_authentication` | `FaultProof/Settlement.lean` |
 | H | Honest challenger wins | `FaultProof.honest_challenger_wins_against_invalid_state_root` | `FaultProof/Settlement.lean` |

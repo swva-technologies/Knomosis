@@ -275,3 +275,62 @@ where noted.
 - `honest_challenger_wins_against_invalid_state_root`,
   `anchored_challenger_wins`, `honest_sequencer_wins`: still about signed
   actions; the arrow is the inclusion of `SignedAction` in `LedgerAction`.
+
+## AD.3: deposits from L1
+
+### What the reviewer is asked
+
+1. The bridge's record is a list of deposits, and a deposit's id is its
+   place in it.  The action list names a deposit by id alone, so the poster
+   chooses neither the account nor the amount.
+2. `BridgeAccepts` is what the bridge checks before it takes a deposit: a
+   bridged asset, budget bought with ETH only, the swap pool's part no more
+   than the whole fee, and the sum of all deposits of an asset below 2^256.
+3. `DepositsFromL1` is what the deployment fixes.  The main point is that
+   the bridge has no key at genesis and nobody else may set one, so an
+   action posted in its name is always refused.  The binary's policy table
+   meets it (`depositsFromL1_binaryTable`).
+4. `h_budget` is a limit the bridge cannot see: the account's action budget
+   and what the deposit adds stay below 2^64 units of 1 gwei, which is
+   about 150 times all the ETH there is.
+5. `h_once` says that the list names no deposit twice.  L1 builds the list
+   that way: each batch takes the deposits after the last one taken (DG.2).
+
+### `deposit_always_applies`
+status: proposed · unit: AD.3 · headline
+
+```lean
+theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
+    {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
+    {list : List (Nat × ListEntry)}
+    (h_deployment : DepositsFromL1 cfg T bridged genesis)
+    (h_record : BridgeAccepts bridged record) (h_callers : QueuedByCallers list)
+    (h_once : (depositIds list).Nodup)
+    (before after : List (Nat × ListEntry)) (idx : Nat) (id : DepositId) (d : L1Deposit)
+    (h_list : list = before ++ (idx, .deposit id) :: after) (h_taken : record[id]? = some d)
+    (h_budget : (runList cfg record genesis before).budgets.balance d.recipient + d.units
+      < 2 ^ 64) :
+    ∃ es', runtimeStep cfg (runList cfg record genesis before) idx (d.ledgerAction id) =
+      .ok es'
+```
+
+- **Witness.**  Three deposits credited out of order, behind an action the
+  account queued.
+
+### `only_recorded_deposits_credited`
+status: proposed · unit: AD.3 · headline
+
+```lean
+theorem only_recorded_deposits_credited {cfg : RuntimeConfig} {T : PolicyTable}
+    {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
+    {list : List (Nat × ListEntry)}
+    (h_deployment : DepositsFromL1 cfg T bridged genesis)
+    (h_record : BridgeAccepts bridged record) (h_callers : QueuedByCallers list) :
+    ∀ id entry, (runList cfg record genesis list).bridge.consumed[id]? = some entry →
+      id ∈ depositIds list ∧ record[id]?.map L1Deposit.entry = some entry
+```
+
+- **Witness.**  The same list; the books hold the second deposit.
+
+- **Consumer, for both.**  DG.2 (the L1 record), AD.8 (the bridge signs
+  nothing) and BF.8b (the exit returns what was never credited).

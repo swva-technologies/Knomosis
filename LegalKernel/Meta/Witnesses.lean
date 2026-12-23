@@ -31,6 +31,7 @@ import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Bridge.RuntimePoolDrain
 import LegalKernel.Bridge.Inbox
 import LegalKernel.Runtime.QueuedAction
+import LegalKernel.Runtime.L1Deposits
 import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.CanonicalReachable
 
@@ -538,6 +539,60 @@ def nonceWitnessGenesis : ExtendedState :=
   { ExtendedState.empty with
     registry := KeyRegistry.empty.register 7 witnessKey
     budgets := BudgetState.empty.credit 7 10 }
+
+/-! ## AD: deposits from L1
+
+One deposit of ETH, one that also buys budget, and one of BOLD, credited to
+actor `7` out of order behind an action it queued. -/
+
+/-- What the bridge recorded. -/
+def l1WitnessRecord : List Runtime.L1Deposit :=
+  [⟨7, 0, 500, 0, 0⟩, ⟨7, 0, 100, 5000000000, 1000000000⟩, ⟨7, 1, 300, 0, 0⟩]
+
+/-- The bridge could take them. -/
+theorem l1WitnessRecord_accepted : Runtime.BridgeAccepts bridgedResources l1WitnessRecord where
+  bridged := by decide
+  ids := by decide
+  fee := by decide
+  bounded r := by
+    simp only [Runtime.depositedOnL1, l1WitnessRecord, List.map_cons, List.map_nil,
+      List.sum_cons, List.sum_nil, Runtime.L1Deposit.entry, DepositRecord.amountAt]
+    repeat' split
+    all_goals decide
+
+/-- Actor `7` has a key and a budget, and nobody has any money. -/
+theorem l1Witness_deployment : Runtime.DepositsFromL1 binaryPoolCfg
+    (binaryTable (some witnessGasCfg) none) bridgedResources nonceWitnessGenesis :=
+  Runtime.depositsFromL1_binaryTable (some witnessGasCfg) none rfl
+    ⟨fun k hk => by simp [nonceWitnessGenesis, ExtendedState.empty, BridgeState.empty] at hk,
+      by intro r _; rfl⟩ rfl rfl rfl
+
+/-- The entries. -/
+def l1WitnessList : List (Nat × Runtime.ListEntry) :=
+  [(0, .queued 7 .revokeLocalPolicy), (1, .deposit 1), (2, .deposit 0), (3, .deposit 2)]
+
+/-- None of them speaks for the bridge. -/
+theorem l1WitnessList_callers : Runtime.QueuedByCallers l1WitnessList := by
+  intro idx account action h
+  simp only [l1WitnessList, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false,
+    Runtime.ListEntry.queued.injEq, reduceCtorEq, and_false] at h
+  obtain ⟨_, rfl, _⟩ := h
+  decide
+
+/-- The books after the list hold deposit 1. -/
+@[witness_for Runtime.only_recorded_deposits_credited]
+theorem only_recorded_deposits_credited_witness :
+    witness_type% Runtime.only_recorded_deposits_credited :=
+  ⟨binaryPoolCfg, _, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
+    l1WitnessRecord_accepted, l1WitnessList_callers, 1, ⟨0, 5000000100⟩, rfl, trivial⟩
+
+/-- The deposit that buys budget, first of the three. -/
+@[witness_for Runtime.deposit_always_applies]
+theorem deposit_always_applies_witness : witness_type% Runtime.deposit_always_applies :=
+  ⟨binaryPoolCfg, _, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
+    l1WitnessRecord_accepted, l1WitnessList_callers, by decide,
+    l1WitnessList.take 1, l1WitnessList.drop 2, 1, 1, ⟨7, 0, 100, 5000000000, 1000000000⟩,
+    rfl, rfl, by decide +kernel, trivial⟩
 
 /-- Actor `7` freezing resource `0` at nonce `n`. -/
 def freezeAt (n : Nat) : LedgerAction :=

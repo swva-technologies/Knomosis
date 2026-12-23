@@ -219,6 +219,7 @@ import LegalKernel.Runtime.Step
 import LegalKernel.Runtime.Reachable
 import LegalKernel.Runtime.ExtTransition
 import LegalKernel.Runtime.QueuedAction
+import LegalKernel.Runtime.L1Deposits
 import LegalKernel.Runtime.WidthGate
 import LegalKernel.Runtime.CanonicalReachable
 import LegalKernel.Runtime.ReplayProtection
