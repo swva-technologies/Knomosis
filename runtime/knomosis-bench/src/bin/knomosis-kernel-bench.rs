@@ -33,8 +33,9 @@ use knomosis_bench::histogram::Histogram;
 use knomosis_host::kernel::persistent::KernelSettings;
 use knomosis_kernel_process::{KernelCommand, KernelProcess, Query, Reply, Status};
 use knomosis_l1_ingest::action::{Action, ActorId, Amount};
-use knomosis_l1_ingest::encoding::{encode_signed_action, signing_input};
+use knomosis_l1_ingest::encoding::encode_signed_action;
 use knomosis_l1_ingest::key::BridgeActorKey;
+use knomosis_l1_ingest::typed_action::signing_input;
 
 /// The accounts that sign transfers: actors 1000 to 1099.
 const SENDERS: u64 = 100;

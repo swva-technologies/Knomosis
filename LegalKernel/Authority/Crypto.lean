@@ -166,47 +166,9 @@ true`). -/
 @[extern "knomosis_verify_ecdsa"]
 opaque Verify (pk : PublicKey) (msg : ByteArray) (sig : Signature) : Bool
 
-/-! ## Canonical signing input (§8.2 / §8.8 stub)
-
-The full canonical encoding lives in Phase 4 (CBOR + sign-input
-domain separation).  Phase 3 needs *some* function from `(action,
-signer, nonce)` triples to `ByteArray` so that the `Admissible`
-predicate can refer to "the message under signature".  We declare it
-as `opaque` for now; Phase 4 supplies a concrete (CBOR-based)
-implementation.
-
-The replay theorems (`Runtime.nonce_never_reused`) do
-not depend on the encoding's structure — they reason purely about
-nonces — so leaving this opaque costs nothing.  Phase 4's
-`canonicalEncode_injective` theorem will then provide the byte-level
-basis for cross-deployment-replay rejection. -/
-
-/-- An opaque type representing the bytes that a signature is
-    computed over, namely the canonical encoding of `(action, signer,
-    nonce, deployment_id)`.  Phase 3 treats this as a black box;
-    Phase 4 will define the CBOR-based concrete encoding (§8.8) and
-    prove the associated round-trip and injectivity theorems. -/
+/-- The message a signature is over: `Authority.signingInput`
+    (`Authority/TypedAction.lean`). -/
 abbrev SigningInput : Type := ByteArray
-
-/-! ## Domain-separation prefix (§8.8.5 / AR.1)
-
-The shared domain-separation prefix `"legalkernel/v1/signedaction"`
-used by both `Authority.SignedAction.signingInput` (the kernel's
-pre-image function for signature verification) and
-`Encoding.SignInput.signInput` (the runtime-facing CBE encoder
-for the signing input).  AR.1 / M-7 consolidates the previously-
-duplicated string literals at two sites into one canonical
-definition. -/
-
-/-- The ASCII domain-separation prefix included in every signing
-    input.  27 bytes: `"legalkernel/v1/signedaction"`.  Reused by
-    `LegalKernel/Encoding/SignInput.lean` (via the `Encoding`
-    re-export) and `LegalKernel/Authority/SignedAction.lean`. -/
-def signedActionDomain : String := "legalkernel/v1/signedaction"
-
-/-- The ASCII bytes of `signedActionDomain`, pre-computed for the
-    encoders that need a `ByteArray` (vs. the `String` form). -/
-def signedActionDomainBytes : ByteArray := signedActionDomain.toUTF8
 
 end Authority
 end LegalKernel

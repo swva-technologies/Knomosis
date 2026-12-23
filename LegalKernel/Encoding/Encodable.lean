@@ -34,8 +34,8 @@ Phase 4 WU 4.1 + WU 4.2.  Defines:
 **Deviation from Genesis Plan §12 WU 4.1 (documented).**  The Genesis
 Plan §12 WU 4.1 acceptance criteria list `String` (CBE tstr) as one
 of the primitive instances.  Phase 4 *omits* the `String` instance:
-no in-tree consumer requires it (the `signInput` domain string is
-encoded byte-wise via `cborHeadEncode cbeTagBytes` directly), and
+no in-tree consumer requires it (domain strings are encoded
+byte-wise via `cborHeadEncode cbeTagBytes` directly), and
 proving its round-trip would require a `String.fromUTF8?_toUTF8`
 identity that Lean core does not currently expose.  A future Phase
 5 work unit (deployment-facing diagnostic event encoding) will land

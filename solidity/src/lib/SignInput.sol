@@ -4,249 +4,184 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
-import {CBEEncode} from "./CBEEncode.sol";
-
 /// @title SignInput
-/// @notice Recomputes the L2 signing digest on L1: the keccak256 of
-///         the canonical CBE sign-input bytes
-///         (`signInput(action, signer, nonce, deploymentId)`,
-///         Genesis Plan §8.8.5 / `docs/abi.md` §7) from the packed
-///         `(kind, fields)` pair the fault-proof game's terminal step
-///         already authenticates by inclusion proof.
+/// @notice The digest a wallet signs to act on the ledger, rebuilt on L1
+///         from the packed `(kind, fields)` pair a batch commits
+///         (Genesis Plan §8.8.5, §15D.7; `docs/abi.md` §7).
 ///
-/// @dev    **Why this exists (Workstream F-A).**  The batch
-///         actions-root leaf binds the disputed action's 65-byte
-///         signature (ruling R7), so terminate can authenticate WHICH
-///         bytes the sequencer committed — but verifying the signature
-///         needs the digest the signer attested, and that digest is
-///         over the CBE `signInput`, not over the packed L1 field
-///         layout.  This library is the packed → CBE transcoder plus
-///         the digest assembly: given `(kind, fields, signer, nonce,
-///         deploymentId)` it reproduces `Authority.signingInput`
-///         byte-for-byte and hashes it, so
-///         `ecrecover(digest, v, r, s)` can be compared against the
-///         signer's registered key.
+/// @dev    Lean's `Authority.signingInput`
+///         (`LegalKernel/Authority/TypedAction.lean`) is the byte
+///         authority.  Every kind has its own EIP-712 type, whose members
+///         are the action's fields, the signer and the nonce.  The packed
+///         fields are those same members big-endian and narrow, so each
+///         one is widened to a word, and a byte string is hashed.
 ///
-///         **Losslessness.**  `actionFieldsForL1`
-///         (`FaultProof/StepVMCoherence.lean`) carries every CBE field
-///         of every variant: structured variants pack them big-endian
-///         at fixed offsets, and the opaque local-policy variants
-///         carry their CBE encodings VERBATIM.  So the transcode is exact —
-///         structured fields are re-emitted on the little-endian CBE
-///         heads via `CBEEncode`, verbatim fields are appended
-///         unchanged after the constructor tag.
-///
-///         **Fail-closed.**  A structured variant whose `fields`
-///         length is not the frozen layout's reverts
-///         (`FieldsWrongLength`) rather than mis-parsing; an unknown
-///         kind reverts (`UnknownActionKind`).  Verbatim variants
-///         take no length gate: their fields are opaque CBE payloads,
-///         and a malformed blob simply produces a digest no genuine
-///         signature verifies against — the same verdict-shaped
-///         outcome the signature check itself delivers.
-///
-///         Byte authority: the Lean `Authority.signingInput`
-///         (`Authority/SignedAction.lean`), pinned per-variant by the
-///         `signing_input.json` cross-stack fixture.
+///         `signing_input.json` pins this library to Lean, and to
+///         Foundry's own EIP-712, on every kind.
 library SignInput {
-    /// @notice The action kind is outside the frozen `0..=25` range.
+    /// @notice No action has this kind.
     /// @param  kind the offending kind byte.
     error UnknownActionKind(uint8 kind);
 
-    /// @notice A structured variant's packed fields have the wrong
-    ///         length for its frozen layout.
+    /// @notice The packed fields are not as long as the kind's layout.
     /// @param  kind the action kind.
     /// @param  got the supplied length.
-    /// @param  expected the frozen layout's length.
+    /// @param  expected the layout's length, without a trailing byte
+    ///         string.
     error FieldsWrongLength(uint8 kind, uint256 got, uint256 expected);
 
-    /// @dev The §8.8.5 domain-separation string, 27 ASCII bytes.
-    ///      Mirrors `Authority.signedActionDomain`.
-    bytes internal constant DOMAIN = "legalkernel/v1/signedaction";
+    /// @dev A layout entry for the rest of the fields, as one byte string.
+    uint8 private constant REST = 0;
 
-    /// @dev Read a big-endian uint64 at `offset` in `fields`.
-    ///      Callers gate the length first.
-    function _u64BE(bytes calldata fields, uint256 offset) private pure returns (uint256) {
-        return uint64(bytes8(fields[offset:offset + 8]));
+    bytes32 private constant DOMAIN_TYPE_HASH =
+        keccak256("EIP712Domain(string name,string version,bytes32 salt)");
+    bytes32 private constant NAME_HASH = keccak256("Knomosis");
+    bytes32 private constant VERSION_HASH = keccak256("1");
+
+    /// @notice The EIP-712 domain separator of a deployment.  Its salt is
+    ///         the hash of the deployment id, which itself commits to the
+    ///         chain and the bridge.
+    /// @param  deploymentId the deployment's id.
+    /// @return the separator.
+    function domainSeparator(bytes memory deploymentId) internal pure returns (bytes32) {
+        return keccak256(
+            abi.encode(DOMAIN_TYPE_HASH, NAME_HASH, VERSION_HASH, keccak256(deploymentId))
+        );
     }
 
-    /// @dev Read a big-endian uint256 at `offset` in `fields`.
-    function _u256BE(bytes calldata fields, uint256 offset) private pure returns (uint256) {
-        return uint256(bytes32(fields[offset:offset + 32]));
-    }
-
-    /// @dev Revert unless `fields.length == expected`.
-    function _requireLen(uint8 kind, bytes calldata fields, uint256 expected)
-        private
-        pure
-    {
-        if (fields.length != expected) {
-            revert FieldsWrongLength(kind, fields.length, expected);
-        }
-    }
-
-    /// @notice Transcode a packed `(kind, fields)` pair into the
-    ///         canonical CBE `Action` encoding
-    ///         (`Encoding.Action.encode`): the 9-byte constructor tag
-    ///         followed by the per-variant CBE fields.
-    /// @param  kind the frozen constructor index.
-    /// @param  fields the packed `actionFieldsForL1` bytes.
-    /// @return the CBE action bytes.
-    function cbeAction(uint8 kind, bytes calldata fields)
-        internal
-        pure
-        returns (bytes memory)
-    {
-        bytes memory tag = CBEEncode.uintValue(kind);
+    /// @dev A kind's EIP-712 type hash, and the byte width of each packed
+    ///      field in order (`REST` for a trailing byte string).
+    function _layout(uint8 kind) private pure returns (bytes32, bytes memory) {
         if (kind == 0) {
-            // transfer: u64 r ‖ u64 sender ‖ u64 receiver ‖ u256 amount.
-            _requireLen(kind, fields, 56);
-            return bytes.concat(
-                tag,
-                CBEEncode.uintValue(_u64BE(fields, 0)),
-                CBEEncode.uintValue(_u64BE(fields, 8)),
-                CBEEncode.uintValue(_u64BE(fields, 16)),
-                CBEEncode.amountValue(_u256BE(fields, 24))
+            return (
+                keccak256(
+                    "Transfer(uint64 resource,uint64 sender,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce)"
+                ),
+                hex"08080820"
             );
         }
-        if (kind == 1 || kind == 2 || kind == 5 || kind == 6 || kind == 7) {
-            // mint / burn / reward / distributeOthers /
-            // proportionalDilute: u64 ‖ u64 ‖ u256.
-            _requireLen(kind, fields, 48);
-            return bytes.concat(
-                tag,
-                CBEEncode.uintValue(_u64BE(fields, 0)),
-                CBEEncode.uintValue(_u64BE(fields, 8)),
-                CBEEncode.amountValue(_u256BE(fields, 16))
+        if (kind == 1) {
+            return (
+                keccak256(
+                    "Mint(uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce)"
+                ),
+                hex"080820"
+            );
+        }
+        if (kind == 2) {
+            return (
+                keccak256(
+                    "Burn(uint64 resource,uint64 actor,uint256 amount,uint64 signer,uint64 nonce)"
+                ),
+                hex"080820"
             );
         }
         if (kind == 3) {
-            // freezeResource: u64 r.
-            _requireLen(kind, fields, 8);
-            return bytes.concat(tag, CBEEncode.uintValue(_u64BE(fields, 0)));
+            return (keccak256("FreezeResource(uint64 resource,uint64 signer,uint64 nonce)"), hex"08");
         }
-        if (kind == 4 || kind == 12) {
-            // replaceKey / registerIdentity: u64 actor ‖ raw key bytes
-            // (variable trailer → CBE byte string).
-            if (fields.length < 8) {
-                revert FieldsWrongLength(kind, fields.length, 8);
-            }
-            return bytes.concat(
-                tag,
-                CBEEncode.uintValue(_u64BE(fields, 0)),
-                CBEEncode.bytesValue(fields[8:])
+        if (kind == 4) {
+            return (
+                keccak256("ReplaceKey(uint64 actor,bytes newKey,uint64 signer,uint64 nonce)"),
+                hex"0800"
             );
         }
-        if (kind == 15 || kind == 16) {
-            // declareLocalPolicy, revokeLocalPolicy (empty): the packed
-            // fields ARE the CBE field encodings.
-            return bytes.concat(tag, fields);
+        if (kind == 5) {
+            return (
+                keccak256(
+                    "Reward(uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce)"
+                ),
+                hex"080820"
+            );
+        }
+        if (kind == 6) {
+            return (
+                keccak256(
+                    "DistributeOthers(uint64 resource,uint64 excluded,uint256 amount,uint64 signer,uint64 nonce)"
+                ),
+                hex"080820"
+            );
+        }
+        if (kind == 7) {
+            return (
+                keccak256(
+                    "ProportionalDilute(uint64 resource,uint64 excluded,uint256 amount,uint64 signer,uint64 nonce)"
+                ),
+                hex"080820"
+            );
+        }
+        if (kind == 12) {
+            return (
+                keccak256("RegisterIdentity(uint64 actor,bytes key,uint64 signer,uint64 nonce)"),
+                hex"0800"
+            );
         }
         if (kind == 13) {
-            // deposit: u64 r ‖ u64 recipient ‖ u256 amount ‖ u64 depositId.
-            _requireLen(kind, fields, 56);
-            return bytes.concat(
-                tag,
-                CBEEncode.uintValue(_u64BE(fields, 0)),
-                CBEEncode.uintValue(_u64BE(fields, 8)),
-                CBEEncode.amountValue(_u256BE(fields, 16)),
-                CBEEncode.uintValue(_u64BE(fields, 48))
+            return (
+                keccak256(
+                    "Deposit(uint64 resource,uint64 recipient,uint256 amount,uint64 depositId,uint64 signer,uint64 nonce)"
+                ),
+                hex"08082008"
             );
         }
         if (kind == 14) {
-            // withdraw: u64 r ‖ u64 sender ‖ u256 amount ‖ 20-byte L1
-            // address (CBE byte string on the Lean side).
-            _requireLen(kind, fields, 68);
-            return bytes.concat(
-                tag,
-                CBEEncode.uintValue(_u64BE(fields, 0)),
-                CBEEncode.uintValue(_u64BE(fields, 8)),
-                CBEEncode.amountValue(_u256BE(fields, 16)),
-                CBEEncode.bytesValue(fields[48:68])
+            return (
+                keccak256(
+                    "Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1,uint64 signer,uint64 nonce)"
+                ),
+                hex"08082014"
             );
         }
+        if (kind == 15) {
+            return (
+                keccak256("DeclareLocalPolicy(bytes policy,uint64 signer,uint64 nonce)"), hex"00"
+            );
+        }
+        if (kind == 16) {
+            return (keccak256("RevokeLocalPolicy(uint64 signer,uint64 nonce)"), "");
+        }
         if (kind == 19) {
-            // depositWithFee: u64 recipient ‖ u256 userAmount ‖
-            // u256 poolAmount ‖ u64 depositId ‖ u256 seedAmount.
-            _requireLen(kind, fields, 112);
-            return bytes.concat(
-                tag,
-                CBEEncode.uintValue(_u64BE(fields, 0)),
-                CBEEncode.amountValue(_u256BE(fields, 8)),
-                CBEEncode.amountValue(_u256BE(fields, 40)),
-                CBEEncode.uintValue(_u64BE(fields, 72)),
-                CBEEncode.amountValue(_u256BE(fields, 80))
+            return (
+                keccak256(
+                    "DepositWithFee(uint64 recipient,uint256 userAmount,uint256 poolAmount,uint64 depositId,uint256 seedAmount,uint64 signer,uint64 nonce)"
+                ),
+                hex"0820200820"
             );
         }
         if (kind == 20) {
-            // topUpActionBudget: u64 recipient ‖ u64 units.
-            _requireLen(kind, fields, 16);
-            return bytes.concat(
-                tag,
-                CBEEncode.uintValue(_u64BE(fields, 0)),
-                CBEEncode.uintValue(_u64BE(fields, 8))
+            return (
+                keccak256(
+                    "TopUpActionBudget(uint64 recipient,uint64 units,uint64 signer,uint64 nonce)"
+                ),
+                hex"0808"
             );
         }
         if (kind == 24) {
-            // reclaimAmmReserves: u64 r ‖ u256 amount ‖ u64 reserveActor
-            // ‖ u64 poolActor.
-            _requireLen(kind, fields, 56);
-            return bytes.concat(
-                tag,
-                CBEEncode.uintValue(_u64BE(fields, 0)),
-                CBEEncode.amountValue(_u256BE(fields, 8)),
-                CBEEncode.uintValue(_u64BE(fields, 40)),
-                CBEEncode.uintValue(_u64BE(fields, 48))
+            return (
+                keccak256(
+                    "ReclaimAmmReserves(uint64 resource,uint256 amount,uint64 reserveActor,uint64 poolActor,uint64 signer,uint64 nonce)"
+                ),
+                hex"08200808"
             );
         }
         if (kind == 25) {
-            // reserveSwap: u64 fromResource ‖ u64 toResource ‖ u64 user
-            // ‖ u256 amountIn ‖ u256 minAmountOut ‖ u64 reserveActor.
-            _requireLen(kind, fields, 96);
-            return bytes.concat(
-                tag,
-                CBEEncode.uintValue(_u64BE(fields, 0)),
-                CBEEncode.uintValue(_u64BE(fields, 8)),
-                CBEEncode.uintValue(_u64BE(fields, 16)),
-                CBEEncode.amountValue(_u256BE(fields, 24)),
-                CBEEncode.amountValue(_u256BE(fields, 56)),
-                CBEEncode.uintValue(_u64BE(fields, 88))
+            return (
+                keccak256(
+                    "ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,uint256 amountIn,uint256 minAmountOut,uint64 reserveActor,uint64 signer,uint64 nonce)"
+                ),
+                hex"080808202008"
             );
         }
         revert UnknownActionKind(kind);
     }
 
-    /// @notice Assemble the canonical sign-input bytes
-    ///         (`Authority.signingInput`): the CBE-wrapped domain
-    ///         string, the CBE-wrapped deployment id, the CBE action,
-    ///         the CBE signer and the CBE nonce, concatenated.
-    /// @param  kind the frozen constructor index.
+    /// @notice The digest a signature is over.
+    /// @param  kind the action kind.
     /// @param  fields the packed `actionFieldsForL1` bytes.
-    /// @param  signer the L2 signer's actor id.
-    /// @param  nonce the nonce the signature attests (at terminate:
-    ///         the pre-state's expected nonce, the only admissible
-    ///         value).
-    /// @param  deploymentId the deployment's genesis-state hash.
-    /// @return the sign-input bytes.
-    function signingInput(
-        uint8 kind,
-        bytes calldata fields,
-        uint64 signer,
-        uint64 nonce,
-        bytes memory deploymentId
-    ) internal pure returns (bytes memory) {
-        return bytes.concat(
-            CBEEncode.bytesValue(DOMAIN),
-            CBEEncode.bytesValue(deploymentId),
-            cbeAction(kind, fields),
-            CBEEncode.uintValue(signer),
-            CBEEncode.uintValue(nonce)
-        );
-    }
-
-    /// @notice The signing digest: `keccak256` of the sign-input
-    ///         bytes — what the production wire signature's
-    ///         `(r, s, v)` recovers against (`docs/abi.md` §7.1).
+    /// @param  signer the signer's actor id.
+    /// @param  nonce the nonce the signature attests: at terminate, the
+    ///         one the pre-state expects, the only admissible value.
+    /// @param  deploymentId the deployment's id.
+    /// @return what `ecrecover` takes.
     function signingDigest(
         uint8 kind,
         bytes calldata fields,
@@ -254,6 +189,34 @@ library SignInput {
         uint64 nonce,
         bytes memory deploymentId
     ) internal pure returns (bytes32) {
-        return keccak256(signingInput(kind, fields, signer, nonce, deploymentId));
+        (bytes32 typeHash, bytes memory widths) = _layout(kind);
+        uint256 count = widths.length;
+        // The type hash, one word per field, the signer and the nonce.
+        bytes32[] memory words = new bytes32[](count + 3);
+        words[0] = typeHash;
+        uint256 at = 0;
+        bool rest = false;
+        for (uint256 i = 0; i < count; i++) {
+            uint256 width = uint8(widths[i]);
+            if (width == REST) {
+                rest = true;
+                if (fields.length >= at) words[i + 1] = keccak256(fields[at:]);
+            } else {
+                if (fields.length >= at + width) {
+                    words[i + 1] = bytes32(fields[at:at + width]) >> (256 - 8 * width);
+                }
+                at += width;
+            }
+        }
+        if (rest ? fields.length < at : fields.length != at) {
+            revert FieldsWrongLength(kind, fields.length, at);
+        }
+        words[count + 1] = bytes32(uint256(signer));
+        words[count + 2] = bytes32(uint256(nonce));
+        return keccak256(
+            abi.encodePacked(
+                hex"1901", domainSeparator(deploymentId), keccak256(abi.encodePacked(words))
+            )
+        );
     }
 }

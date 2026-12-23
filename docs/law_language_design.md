@@ -1304,7 +1304,7 @@ on demand.
 
 The `deployment_id` field is a 32-byte unique identifier that flows
 into Audit-3.3/3.4's `signingInput` parameterisation
-(`Authority/SignedAction.lean` line 169):
+(`Authority/TypedAction.lean`):
 
 ```lean
 def signingInput
@@ -1315,7 +1315,7 @@ def signingInput
 A signature produced for `deployment_id = 0xDEAD…` will not verify
 against any other deployment's `Verify` invocation because the
 deployment-ID bytes are part of the message under signature
-(via the length-prefixed concatenation that makes `signingInput`
+(as the salt of the EIP-712 domain, which with the rest makes `signingInput`
 injective in `(action, signer, nonce, deploymentId)`).
 
 Concretely, the manifest elaborator emits two declarations that
@@ -2397,7 +2397,7 @@ against existing modules.
 | `LegalKernel/Authority/SignedAction.lean`          | the `Admissible` predicate Lex wires `signed_by` / `authorized_by` into     |
 | `LegalKernel/DSL/Law.lean` (Phase-4 WU 4.9)        | the existing `law` macro Lex supersedes (kept compiling for one minor)      |
 | `LegalKernel/Encoding/Action.lean`                 | the encode / decode / fieldsBounded branches Lex generates                  |
-| `LegalKernel/Encoding/SignInput.lean`              | the cross-deployment-replay layer Lex's `deployment_id` flows into          |
+| `LegalKernel/Authority/TypedAction.lean`           | the cross-deployment-replay layer Lex's `deployment_id` flows into          |
 | `LegalKernel/Events/Extract.lean`                  | the `actionEvents` branches Lex generates                                   |
 | `LegalKernel/Test/Property.lean` (Audit-3.9)       | the property-test harness Lex's auto-generation builds on                   |
 | `LegalKernel/Runtime/AttestedSnapshot.lean` (Audit-3.2) | the attestation pattern Lex manifests reuse for governance signing     |

@@ -19,10 +19,6 @@ interface IKnomosisDisputeVerifier {
     ///         Immutable.
     function sequencerStake() external view returns (address);
 
-    /// @notice The `KnomosisIdentityRegistry` consulted for verifying
-    ///         signer registration.  Immutable.
-    function identityRegistry() external view returns (address);
-
     /// @notice The `KnomosisMigration` address (may be `address(0)`).
     ///         Immutable.
     function migration() external view returns (address);

@@ -21,7 +21,7 @@ claim is backed by a theorem or a test that would fail if the claim
 were false, then to a Sepolia testnet whose fault proof is the only
 thing that protects the bridge, and then to a production-ready, secure
 L2.  Publication comes after that and gates nothing.  It is organised
-as 26 workstreams in five phases, broken into 205 units of work.  No
+as 26 workstreams in five phases, broken into 206 units of work.  No
 unit is larger than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
@@ -315,6 +315,7 @@ These are settled and are not re-opened by this plan.
 | Budget (2026-12-22) | Prepaid ETH, one unit to the gwei on L1 and L2, bought in ETH only and never refunded. A BOLD deposit may carry ETH for its budget | RX.10, SQ.6 |
 | Exit from a chain that cannot settle (2026-12-22) | 30 days after the end of an active period that has not settled, anyone may close the bridge for good; users are paid from the last settled state and unsettled deposits are returned. Accepted cost: everything after that state is undone, sold withdrawals included | BF.8a, BF.8b |
 | Funds with no L1 owner at the exit (2026-12-22) | A room treasury names an L1 address in its charter record and is paid there; the swap pool's reserves and the gas pool's surplus stay locked | BF.8a |
+| What a wallet signs (2026-12-23) | The action's own fields, as EIP-712 typed data the wallet shows, with no network to add. Rejected: showing one hash, and a session key kept in the browser | LI.6 |
 
 ### 3.2 Ground rules for every unit
 
@@ -1847,6 +1848,7 @@ Work in the Licio repository follows Licio's own conventions
 | LI.0 | S | none | Mapping (decided 2026-12-14: on-ledger).  For each of Licio's six action types (proposal signature, treasury deposit, grant payout, charter update, bounty contribution, steward rotation), the Knomosis action that expresses it: an existing law where one fits (default: a treasury deposit and a bounty contribution are `transfer`s to the room treasury actor) or a GL law (§9.6) | One page committed in both repositories; GL.0 starts from it |
 | LI.5 | S | none | Fix the OpenAPI event-tag description (0..24) and publish the document's version with each Knomosis release | Licio's pin equals the gateway's version |
 | LI.2 | M | LI.0, LI.5 | Rewrite `apps/api/src/knomosis/gateway.ts` schemas from the shipped OpenAPI document (generated where possible); handle `ParseError`, `Busy` and a null reason; consume `nextCursor` and `hasMore`; map kernel event types; refuse a contract-wallet (EIP-1271) signature before submission, since L2 admits only ECDSA and those wallets act through the L1 queue (DA.6c) | The zod schemas are derived from the OpenAPI file at a pinned Knomosis commit |
+| LI.6 | L | LI.0, MX.4 | Done (2026-12-23). What a user signs is EIP-712 typed data with one type per action kind, on all three stacks (`Authority/TypedAction.lean`, `SignInput.sol`, `typed_action.rs`), and one message names one action, signer, nonce and deployment. The unconnected EIP-712 envelope, the L2 chain ids, the gateway's `/rpc` endpoint and v1's `signatureInvalid` claim are deleted | `signingInputWith_injective`, witnessed; `signing_input.json` agrees with Lean, Solidity, Rust and Foundry's own EIP-712 on every row |
 | LI.1 | M | LI.0, MX.4 | TypeScript CBE encoder and `SignedAction` builder in `@licio/shared`, pinned by the MX.4 Lean vectors | Byte-equal on the corpus in Licio CI |
 | LI.3 | M | LI.1, LI.2, QG.6 | Contract test: Licio CI starts `knomosis-gateway --dev` from a pinned Knomosis release and runs submit, balance, budget and events against it | Replaces `FakeKnomosisGateway` as the evidence of compatibility |
 | LI.4 | S | OP.4 | Replace the sentinel pin with the Sepolia manifest; `check:knomosis-pins` verifies real hashes; a second, gated suite runs against the OP.2 stack | Licio residuals 1, 4 and 5 closed |
@@ -2127,6 +2129,6 @@ above uses the corrected fact.
 | MX | MX.1 (L), MX.2 (L), MX.3 (M), MX.4 (L), MX.5 (S), MX.6 (S), MX.7 (M), MX.8 (M) | 8 |
 | CK | CK.1 (L), CK.2 (M), CK.3 (S), CK.4 (M), CK.5 (L), CK.6 (M), CK.7 (M) | 7 |
 | MV | MV.0 (M), MV.1 (L+), MV.2 (L+), MV.3 (L+) | 4 |
-| LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S) | 6 |
+| LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S), LI.6 (L) | 7 |
 | BA | BA.1 (L), BA.2 (M), BA.3 (M) | 3 |
-| Total | | 205 |
+| Total | | 206 |

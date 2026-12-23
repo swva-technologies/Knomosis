@@ -630,7 +630,7 @@ Part of the row is Workstream F-A's signature check: a proof
 opening the signer's
 registry cell against the disputed range's pre-root, a MODEXP call
 decompressing the SEC1 key, `ecrecover` over the digest, and the
-canonical §8.8.5 sign-input rebuilt on-chain from the packed action
+§8.8.5 EIP-712 digest rebuilt on-chain from the packed action
 fields.  It buys the property the fault proof was missing — before
 it, a batch could commit an action nobody signed and the terminal
 step would DEFEND it, because the step VM cannot evaluate the

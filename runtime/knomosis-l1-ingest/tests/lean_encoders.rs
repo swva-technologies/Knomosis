@@ -17,11 +17,12 @@ use std::path::Path;
 
 use knomosis_amount::Amount;
 use knomosis_l1_ingest::action::{Action, EthAddress, PublicKey};
-use knomosis_l1_ingest::encoding::{encode_action, encode_signed_action, signing_input};
+use knomosis_l1_ingest::encoding::{encode_action, encode_signed_action};
+use knomosis_l1_ingest::typed_action::signing_input;
 use serde::Deserialize;
 
 const CORPUS: &str = "../../solidity/test/CrossCheck/fixtures/signing_input.json";
-const EXPECTED_IDENTIFIER: &str = "knomosis-faultproof/signing-input/v2";
+const EXPECTED_IDENTIFIER: &str = "knomosis-faultproof/signing-input/v3";
 
 /// The kinds no Rust component writes: `declareLocalPolicy` and
 /// `reserveSwap` are signed by users' own clients.
@@ -49,6 +50,9 @@ struct Row {
     deployment_id_hex: String,
     sig_hex: String,
     fields_hex: String,
+    /// Solidity's test builds the wallet's document from it.
+    #[serde(rename = "typeString")]
+    _type_string: serde::de::IgnoredAny,
     cbe_action_hex: String,
     signing_input_hex: String,
     signed_action_hex: String,
@@ -190,7 +194,9 @@ fn every_row_encodes_to_the_lean_bytes() {
             row.category
         );
         assert_eq!(
-            signing_input(&action, row.signer, nonce, &bytes(&row.deployment_id_hex)).unwrap(),
+            signing_input(&action, row.signer, nonce, &bytes(&row.deployment_id_hex))
+                .unwrap()
+                .to_vec(),
             bytes(&row.signing_input_hex),
             "{}: sign-input",
             row.category

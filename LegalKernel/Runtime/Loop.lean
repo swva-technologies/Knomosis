@@ -84,7 +84,7 @@ structure RuntimeState extends CommittedState where
       appends to this path; `bootstrap` reads from it on startup. -/
   logPath  : System.FilePath
   /-- AR.2.1 / M-1.  Deployment-specific domain-separation tag
-      that the runtime threads into every `signInput`
+      that the runtime threads into every `signingInput`
       computation.  Production runtime supplies a non-empty value
       via the `--deployment-id <hex>` CLI flag (AR.2.6); test
       harnesses and the dev-mode binary default to

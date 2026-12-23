@@ -171,7 +171,6 @@ contract Deployer {
                     knomosisVersionTag: VERSION_TAG,
                     bridge: bridgeAddr,
                     sequencerStake: stakeAddr,
-                    identityRegistry: address(d.registry),
                     migration: address(0),
                     quorumThreshold: p.quorumThreshold,
                     approvedAdjudicators: p.adjudicators,

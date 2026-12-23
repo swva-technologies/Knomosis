@@ -59,7 +59,7 @@ Phase status:
   * Phase 4 (DSL and Serialization): added the `Encodable` typeclass +
     CBE byte codec; per-type round-trip and injectivity proofs for
     primitives and headline types (`Action`, `SignedAction`, `State`,
-    `ExtendedState`); domain-separated `signInput` (§8.8.5); the `law`
+    `ExtendedState`); the EIP-712 signing input (§8.8.5); the `law`
     macro (`pre := ... ; impl := ...`).
   * Phase 5: added the deterministic `Runtime.Hash` (FNV-1a-64
     fallback for production BLAKE3); the Phase-5 `LogEntry` + framed
@@ -155,6 +155,7 @@ import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Authority.Nonce
 import LegalKernel.Authority.SignedAction
+import LegalKernel.Authority.TypedAction
 import LegalKernel.Authority.Budget
 import LegalKernel.Authority.BudgetGate
 import LegalKernel.Authority.PolicyTable
@@ -173,7 +174,6 @@ import LegalKernel.Encoding.StateInjective
 import LegalKernel.Encoding.LocalPolicyInjective
 import LegalKernel.Encoding.PolicyTable
 import LegalKernel.Encoding.BridgeInjective
-import LegalKernel.Encoding.SignInput
 import LegalKernel.DSL.Law
 import LegalKernel.DSL.LawSyntax
 import Lex.DSL.PreGrammar
@@ -327,6 +327,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.20"
+def kernelVersion : String := "0.14.21"
 
 end LegalKernel

@@ -113,15 +113,6 @@ done
 mf() { jq -er "$1" "${MANIFEST}"; }
 DEPLOYMENT_ID="$(mf '.deploymentId')" || die "manifest missing .deploymentId"
 CHAIN_ID="$(mf '.chainId')"           || die "manifest missing .chainId"
-# The canonical Knomosis L2 chain id (8357 production / 83572 test) the gateway
-# advertises via /v1/info + /rpc for wallet "Add Network".  REQUIRED: a manifest
-# without it predates the L2-chain-id scheme, so its deployed
-# KnomosisDisputeVerifier reconstructs the KnomosisAction domain with
-# block.chainid (the L1 id) rather than the L2 chain id.  Letting the gateway
-# fall back to its 83572 default there would make it advertise a chain id the
-# on-chain verifier does NOT expect, so a wallet-signed action could be
-# mis-verified as invalid during a dispute.  Fail closed on that version skew.
-L2_CHAIN_ID="$(mf '.l2ChainId')" || die "manifest missing .l2ChainId: it predates the L2 chain-id scheme, and its deployed KnomosisDisputeVerifier reconstructs the KnomosisAction domain with block.chainid (not the L2 chain id) — incompatible with the gateway's advertised L2 chain id.  Redeploy with the current contracts (make deploy-sepolia)."
 BRIDGE_ADDR="$(mf '.contracts.KnomosisBridge')"
 REGISTRY_ADDR="$(mf '.contracts.KnomosisIdentityRegistry')"
 GAME_ADDR="$(mf '.contracts.KnomosisFaultProofGame')"
@@ -274,7 +265,6 @@ GW_ARGS=(
     --action-cost "${ACTION_COST}"
 )
 [ -n "${GW_CORS_ORIGIN}" ] && GW_ARGS+=(--cors-origin "${GW_CORS_ORIGIN}")
-GW_ARGS+=(--l2-chain-id "${L2_CHAIN_ID}")   # required (validated at manifest parse)
 spawn gateway "${RUST_BIN_DIR}/knomosis-gateway" "${GW_ARGS[@]}"
 wait_tcp "${GW_LISTEN}" || die "gateway did not open ${GW_LISTEN}"
 
@@ -318,7 +308,6 @@ fi
 echo
 log "================= L2 stack up ================="
 log "Gateway (for the Licio BFF):  http://${GW_LISTEN}"
-[ -n "${L2_CHAIN_ID}" ] && log "  L2 chain id (wallet):       ${L2_CHAIN_ID} (add-network RPC: http://${GW_LISTEN}/rpc)"
 log "  Bearer token file (0600):   ${TOKEN_FILE}"
 log "                              (read it with:  cat ${TOKEN_FILE})"
 [ -n "${GW_CORS_ORIGIN}" ] && log "  Browser CORS origin:        ${GW_CORS_ORIGIN}"

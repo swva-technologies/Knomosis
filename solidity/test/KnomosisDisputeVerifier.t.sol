@@ -6,9 +6,7 @@ import {Test} from "forge-std/Test.sol";
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisDisputeVerifier} from "src/contracts/KnomosisDisputeVerifier.sol";
 import {KnomosisSequencerStake} from "src/contracts/KnomosisSequencerStake.sol";
-import {KnomosisIdentityRegistry} from "src/contracts/KnomosisIdentityRegistry.sol";
 
-import {KnomosisChainId} from "src/lib/KnomosisChainId.sol";
 import {Deployer} from "test/utils/Deployer.sol";
 
 /// @title KnomosisDisputeVerifierTest
@@ -19,7 +17,6 @@ contract KnomosisDisputeVerifierTest is Test, CbeTestEncoder {
     KnomosisBridge private bridge;
     KnomosisDisputeVerifier private verifier;
     KnomosisSequencerStake private stake;
-    KnomosisIdentityRegistry private registry;
 
     Deployer private deployer;
 
@@ -67,7 +64,6 @@ contract KnomosisDisputeVerifierTest is Test, CbeTestEncoder {
         bridge = d.bridge;
         verifier = d.verifier;
         stake = d.stake;
-        registry = d.registry;
     }
 
     // ------------------------------------------------------------------
@@ -77,7 +73,6 @@ contract KnomosisDisputeVerifierTest is Test, CbeTestEncoder {
     function test_constructor_pins_immutables() public view {
         assertEq(verifier.bridge(), address(bridge));
         assertEq(verifier.sequencerStake(), address(stake));
-        assertEq(verifier.identityRegistry(), address(registry));
         assertEq(verifier.quorumThreshold(), 2);
     }
 
@@ -178,6 +173,13 @@ contract KnomosisDisputeVerifierTest is Test, CbeTestEncoder {
         uint8 oracleMisreported = verifier.CLAIM_ORACLE_MISREPORTED();
         vm.expectRevert(KnomosisDisputeVerifier.InvalidClaimVariant.selector);
         verifier.fileDispute(uint64(0), oracleMisreported, hex"");
+    }
+
+    /// A bad action signature is the fault proof's to settle.
+    function test_fileDispute_rejects_signature_invalid() public {
+        uint8 signatureInvalid = verifier.CLAIM_SIGNATURE_INVALID();
+        vm.expectRevert(KnomosisDisputeVerifier.InvalidClaimVariant.selector);
+        verifier.fileDispute(uint64(0), signatureInvalid, hex"");
     }
 
     function test_isDisputeOpen() public {
@@ -309,180 +311,9 @@ contract KnomosisDisputeVerifierTest is Test, CbeTestEncoder {
         );
     }
 
-    /// @notice Build a CBE-encoded LogEntry with a known
-    ///         actionHash (instead of the default fingerprint).
-    ///         Used by signatureInvalid tests where the signer
-    ///         signs a *specific* actionHash.
-    function _logEntryBlobWithActionHash(
-        uint64 signer,
-        uint64 nonce,
-        bytes32 actionHash,
-        bytes memory sig
-    ) internal pure returns (bytes memory) {
-        return bytes.concat(
-            _cbeBytes32(bytes32(0)),
-            _cbeBytes32(actionHash),
-            _cbeUint(signer),
-            _cbeUint(nonce),
-            _cbeBytes(sig)
-        );
-    }
-
     // ==================================================================
     // Audit fix tests — added in the post-PR security audit.
     // ==================================================================
-
-    // ---- FIX 1+2: checkSignatureInvalid signer-id resolution + domain ----
-
-    function test_audit_checkSignatureInvalid_inconclusive_on_zero_address() public view {
-        bytes memory blob = _logEntryBlob(uint64(1), uint64(0), hex"00");
-        uint8 v = verifier.checkSignatureInvalid(blob, address(0));
-        assertEq(v, verifier.VERDICT_INCONCLUSIVE());
-    }
-
-    function test_audit_checkSignatureInvalid_inconclusive_on_unregistered_address()
-        public
-    {
-        bytes memory blob = _logEntryBlob(uint64(1), uint64(0), hex"00");
-        // Use a fresh, never-registered address.
-        address unreg = makeAddr("never-registered");
-        uint8 v = verifier.checkSignatureInvalid(blob, unreg);
-        assertEq(v, verifier.VERDICT_INCONCLUSIVE());
-    }
-
-    function test_audit_checkSignatureInvalid_upheld_on_invalid_signature_length()
-        public
-    {
-        // Register the well-known user (privkey = 1, secp256k1 G).
-        uint256 userPk = 1;
-        address userAddr = vm.addr(userPk);
-        bytes memory userPubkey = _vmAddrPubkey(userPk);
-        vm.prank(userAddr);
-        registry.registerECDSA(userPubkey);
-
-        // Build a blob whose `sig` is too short (not 65 bytes).
-        bytes memory blob = _logEntryBlob(uint64(1), uint64(0), hex"deadbeef");
-        uint8 v = verifier.checkSignatureInvalid(blob, userAddr);
-        // Length != 65 → upheld (signature is invalid).
-        assertEq(v, verifier.VERDICT_UPHELD());
-    }
-
-    /// @notice **REJECTED-path test (audit-3 addition).**  When the
-    ///         supplied signature DOES validate against the
-    ///         registered pubkey for the supplied signerHint, the
-    ///         claim "the signature is invalid" is REJECTED.  This
-    ///         test was missing in audit-2's coverage; without it,
-    ///         the REJECTED branch was untested.
-    function test_audit3_checkSignatureInvalid_rejected_when_signature_is_valid()
-        public
-    {
-        // Register the well-known user (privkey = 1, secp256k1 G).
-        uint256 userPk = 1;
-        address userAddr = vm.addr(userPk);
-        bytes memory userPubkey = _vmAddrPubkey(userPk);
-        vm.prank(userAddr);
-        registry.registerECDSA(userPubkey);
-
-        // Construct a SignedAction-shaped digest the user would
-        // sign.  Use a deterministic actionHash and the bridge's
-        // canonical EIP-712 wrap.
-        uint64 signerId = 999;
-        uint64 nonce = 0;
-        bytes32 actionHash = keccak256("test-action");
-        bytes32 ds = _actionDomainSeparator();
-        bytes32 sh = _actionStructHash(actionHash, signerId, nonce, bridge.deploymentId());
-        bytes32 digest = keccak256(abi.encodePacked(bytes2(0x1901), ds, sh));
-
-        // Sign with privkey = 1.
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(userPk, digest);
-        bytes memory sig = abi.encodePacked(r, s, v);
-
-        // Build the LogEntry blob with the signed actionHash.
-        bytes memory blob =
-            _logEntryBlobWithActionHash(signerId, nonce, actionHash, sig);
-
-        // The verifier should recover userAddr (matching the
-        // registered identity) and return REJECTED.
-        uint8 verdict = verifier.checkSignatureInvalid(blob, userAddr);
-        assertEq(verdict, verifier.VERDICT_REJECTED());
-    }
-
-    /// @notice **UPHELD-path test (audit-3 addition).**  When the
-    ///         signature recovers to a DIFFERENT address than the
-    ///         supplied signerHint, the claim is UPHELD.
-    function test_audit3_checkSignatureInvalid_upheld_on_signature_for_wrong_signer()
-        public
-    {
-        // Register the well-known user (privkey = 1).
-        uint256 userPk = 1;
-        address userAddr = vm.addr(userPk);
-        bytes memory userPubkey = _vmAddrPubkey(userPk);
-        vm.prank(userAddr);
-        registry.registerECDSA(userPubkey);
-
-        // Build the digest the user would sign.
-        uint64 signerId = 999;
-        uint64 nonce = 0;
-        bytes32 actionHash = keccak256("test-action-2");
-        bytes32 ds = _actionDomainSeparator();
-        bytes32 sh = _actionStructHash(actionHash, signerId, nonce, bridge.deploymentId());
-        bytes32 digest = keccak256(abi.encodePacked(bytes2(0x1901), ds, sh));
-
-        // Sign with privkey = 1.
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(userPk, digest);
-        bytes memory sig = abi.encodePacked(r, s, v);
-        bytes memory blob =
-            _logEntryBlobWithActionHash(signerId, nonce, actionHash, sig);
-
-        // Now query with a DIFFERENT expectedSignerAddr.  The
-        // registry lookup against this wrong address will return
-        // UNREGISTERED (or, if registered, a different pubkey),
-        // so the verifier returns INCONCLUSIVE (not registered) or
-        // UPHELD (registered with different pubkey, sig won't
-        // match).  Use an unregistered address — INCONCLUSIVE is
-        // the correct return for "we can't verify this signer".
-        address wrongAddr = makeAddr("wrong-addr");
-        uint8 verdict = verifier.checkSignatureInvalid(blob, wrongAddr);
-        assertEq(verdict, verifier.VERDICT_INCONCLUSIVE());
-    }
-
-    // ---- Audit-3 helpers for the EIP-712 digest reconstruction ----
-
-    function _actionDomainSeparator() internal view returns (bytes32) {
-        return keccak256(
-            abi.encode(
-                keccak256(
-                    "EIP712Domain(string name,string version,uint256 chainId,uint256 rollupId,bytes verifyingContract)"
-                ),
-                keccak256("KnomosisAction"),
-                keccak256("1"),
-                // The action domain binds the L2 chain id (not block.chainid),
-                // matching KnomosisDisputeVerifier.checkSignatureInvalid.
-                KnomosisChainId.l2ChainId(block.chainid),
-                uint256(0),
-                keccak256(abi.encodePacked(address(bridge)))
-            )
-        );
-    }
-
-    function _actionStructHash(
-        bytes32 actionHash,
-        uint64 signer,
-        uint64 nonce,
-        bytes32 deploymentId
-    ) internal pure returns (bytes32) {
-        return keccak256(
-            abi.encode(
-                keccak256(
-                    "KnomosisAction(bytes32 actionHash,uint64 signer,uint64 nonce,bytes deploymentId)"
-                ),
-                actionHash,
-                uint256(signer),
-                uint256(nonce),
-                keccak256(abi.encodePacked(deploymentId))
-            )
-        );
-    }
 
     // ---- FIX 3: verdictDigest binding ----
 
@@ -530,7 +361,7 @@ contract KnomosisDisputeVerifierTest is Test, CbeTestEncoder {
                 KnomosisDisputeVerifier.TooManySigners.selector, oversize, maxSigners
             )
         );
-        verifier.finalizeUpheld(uint64(0), hex"", address(0), bigSigners, bigSigs);
+        verifier.finalizeUpheld(uint64(0), hex"", bigSigners, bigSigs);
     }
 
     // ---- Malleable signature in the quorum tally (audit 22, A22-37) ----
@@ -582,7 +413,7 @@ contract KnomosisDisputeVerifierTest is Test, CbeTestEncoder {
         signers[2] = adjudicator2;
         sigs[2] = _sigBytes(ADJ2_PK, digest);
 
-        verifier.finalizeRejected(id, reEvidence, address(0), signers, sigs);
+        verifier.finalizeRejected(id, reEvidence, signers, sigs);
         (,,, uint8 status,) = verifier.disputeAt(id);
         assertEq(status, verifier.STATUS_REJECTED());
     }
@@ -603,7 +434,7 @@ contract KnomosisDisputeVerifierTest is Test, CbeTestEncoder {
         vm.expectRevert(
             abi.encodeWithSelector(KnomosisDisputeVerifier.QuorumNotMet.selector, uint256(1), uint256(2))
         );
-        verifier.finalizeRejected(id, reEvidence, address(0), signers, sigs);
+        verifier.finalizeRejected(id, reEvidence, signers, sigs);
     }
 
     // ---- FIX 6: evidenceBlob bound ----
@@ -657,27 +488,5 @@ contract KnomosisDisputeVerifierTest is Test, CbeTestEncoder {
         assertEq(cv, doubleApply);
         assertEq(status, verifier.STATUS_OPEN());
         assertEq(fab, uint64(block.number));
-    }
-
-    // ---- Helpers ----
-
-    /// @notice Reconstruct an ECDSA secp256k1 uncompressed pubkey
-    ///         from a private key, for registry registration in
-    ///         tests.  Hard-coded for the well-known privkey = 1
-    ///         (the secp256k1 generator); callers using other PKs
-    ///         must hard-code their pubkey.
-    function _vmAddrPubkey(uint256 pk) internal pure returns (bytes memory) {
-        // For privkey = 1 the pubkey is the secp256k1 generator.
-        // For other privkeys we'd need a per-pk lookup table.
-        if (pk == 1) {
-            return
-                hex"79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
-                hex"483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8";
-        }
-        // Default: dummy 64-byte pubkey (will fail address-derivation
-        // check); used by tests that don't care about the registry
-        // entry beyond its existence.
-        bytes memory dummy = new bytes(64);
-        return dummy;
     }
 }

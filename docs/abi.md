@@ -613,29 +613,64 @@ Encoded as the concatenation of:
 Snapshots are written to a single file with no framing; readers
 parse the entire file as one `Snapshot` record.
 
-## 7. The Sign-Input Encoding (§8.8.5)
+## 7. The Signed Message (§8.8.5)
 
-The bytes a signer attests to:
+What a user signs to act on the ledger is EIP-712 typed data, so a
+browser wallet shows the action's fields and signs it with
+`eth_signTypedData_v4`.  Each action kind has its own type:
 
 ```
-signInput(action, signer, nonce, deploymentId) :=
-  CBE-bytestring("legalkernel/v1/signedaction") ++
-  CBE-bytestring(deploymentId) ++
-  CBE(action) ++
-  CBE-uint(signer) ++
-  CBE-uint(nonce)
+message(action, signer, nonce, deploymentId) :=
+  0x19 0x01 ‖ keccak256(domain) ‖ keccak256(struct)
+
+domain :=
+  keccak256("EIP712Domain(string name,string version,bytes32 salt)") ‖
+  keccak256("Knomosis") ‖ keccak256("1") ‖ keccak256(deploymentId)
+
+struct :=
+  keccak256(type of the action's kind) ‖
+  one 32-byte word per member of that type
 ```
 
-The domain string `"legalkernel/v1/signedaction"` is 27 ASCII
-bytes; its CBE-bytestring form is `0x02 :: <0x1B 0x00 0x00 0x00
-0x00 0x00 0x00 0x00> :: <27 bytes>` = 36 bytes.  The deployment ID
-is the genesis state hash (32 bytes after Audit-3.1's fixed-width
-hash unification).
+Numbers are 32-byte big-endian words, an address is left-padded, and a
+`bytes` member is its keccak-256 hash.  The message is 66 bytes, and the
+signature is over its keccak-256 hash, which is the digest EIP-712
+defines.
 
-The admission gate passes the RAW sign-input bytes to `Verify`
-(the conjunct is literally `Verify pk (signingInput …) st.sig`);
-the deployment-supplied adaptor owns the digest recipe.  Under the
-production adaptor that recipe is §7.1's.
+| Kind | Type (every one ends with `,uint64 signer,uint64 nonce)`) |
+|---|---|
+| 0 | `Transfer(uint64 resource,uint64 sender,uint64 recipient,uint256 amount` |
+| 1 | `Mint(uint64 resource,uint64 recipient,uint256 amount` |
+| 2 | `Burn(uint64 resource,uint64 actor,uint256 amount` |
+| 3 | `FreezeResource(uint64 resource` |
+| 4 | `ReplaceKey(uint64 actor,bytes newKey` |
+| 5 | `Reward(uint64 resource,uint64 recipient,uint256 amount` |
+| 6 | `DistributeOthers(uint64 resource,uint64 excluded,uint256 amount` |
+| 7 | `ProportionalDilute(uint64 resource,uint64 excluded,uint256 amount` |
+| 12 | `RegisterIdentity(uint64 actor,bytes key` |
+| 13 | `Deposit(uint64 resource,uint64 recipient,uint256 amount,uint64 depositId` |
+| 14 | `Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1` |
+| 15 | `DeclareLocalPolicy(bytes policy` (the policy's CBE bytes) |
+| 16 | `RevokeLocalPolicy(` (its members are the signer and the nonce alone) |
+| 19 | `DepositWithFee(uint64 recipient,uint256 userAmount,uint256 poolAmount,uint64 depositId,uint256 seedAmount` |
+| 20 | `TopUpActionBudget(uint64 recipient,uint64 units` |
+| 24 | `ReclaimAmmReserves(uint64 resource,uint256 amount,uint64 reserveActor,uint64 poolActor` |
+| 25 | `ReserveSwap(uint64 fromResource,uint64 toResource,uint64 actor,uint256 amountIn,uint256 minAmountOut,uint64 reserveActor` |
+
+The domain has no `chainId`.  A wallet refuses typed data whose
+`chainId` is not the network it is on, and the ledger is not a network a
+wallet can be on.  The salt does that work: the deployment id already
+commits to the L1 chain and the bridge's address, so a signature for one
+deployment is good in no other.
+
+Lean's `Authority.signingInput` (`LegalKernel/Authority/TypedAction.lean`)
+is the byte authority.  `signingInputWith_injective` proves that one
+message names one action, signer, nonce and deployment.  The corpus
+`signing_input.json` holds the Rust and Solidity encoders to it, and
+compares it with Foundry's own EIP-712.
+
+The admission gate passes the 66 bytes to `Verify`; the adaptor hashes
+them.
 
 ### 7.1 The production signature convention (ECDSA secp256k1, v2)
 
@@ -643,7 +678,7 @@ One convention across every stack — the L2 signer, the admission
 gate, the batch actions-root leaf and L1 adjudication:
 
 ```
-digest := keccak256(signInput(action, signer, nonce, deploymentId))
+digest := keccak256(message(action, signer, nonce, deploymentId))
 sig    := (r ‖ s ‖ v)          -- 65 bytes: 32 + 32 + 1
 ```
 
@@ -660,7 +695,7 @@ sig    := (r ‖ s ‖ v)          -- 65 bytes: 32 + 32 + 1
     step.  A signer whose low-s normalisation negates `s` flips the
     recovery parity in lockstep (`knomosis-l1-ingest`'s
     `BridgeActorKey::sign_prehash`).
-  * The adaptor hashes the raw sign-input bytes ITSELF (no
+  * The adaptor hashes the message's bytes ITSELF (no
     length-based raw-vs-prehash branching), so the Lean conjunct
     composes with the signer with no convention seam.  (The v1
     adaptor demanded a 32-byte pre-hashed message and a 64-byte
@@ -2540,42 +2575,6 @@ once, replay for ANY dispute).  The audit-1 fix removes the
 parameter and derives the digest from `(disputeId, outcome,
 deploymentId)`.
 
-### 13.6 signatureInvalid claim signature shape
-
-`KnomosisDisputeVerifier.checkSignatureInvalid(logEntryBlob,
-signerHint)` reconstructs the digest the user signed when
-producing the impugned `LogEntry`:
-
-  domainSeparator = keccak256(EIP712Domain(
-      "KnomosisAction", "1", l2ChainId, 0,
-      bridgeAddress
-  ))
-  structHash = `actionStructHash(actionHash, signer, nonce,
-      bridge.deploymentId())`
-  digest = keccak256(0x1901 ‖ domainSeparator ‖ structHash)
-
-The `KnomosisAction` domain's `chainId` is the Knomosis **L2**
-chain id — `l2ChainId = KnomosisChainId.l2ChainId(block.chainid)`
-(`8357` when the bridge settles to mainnet, `83572` otherwise),
-NOT `block.chainid`.  This is the domain a wallet targets: a user
-signs an L2 action against the L2's own EIP-155 id (see §13.10),
-so the on-chain reconstruction binds the same L2 chain id (derived
-deterministically from the L1 the verifier runs on, so it matches
-the off-chain signer with no extra config).  This is the **only**
-EIP-712 domain that uses the L2 chain id; the verdict (§13.5),
-migration (§13.7), and state-root (§13.8) domains are genuinely
-L1-scoped and keep `block.chainid`.  Mirrors Lean
-`LegalKernel.Bridge.Eip712` (the `DomainParams.chainId` field
-carries the L2 chain id for this domain) and the Solidity
-`KnomosisChainId` library.
-
-The `signerHint` argument is the L1 address corresponding
-to the LogEntry's `uint64 signer` actor-id.  The runtime
-adaptor's L1 ingestor (workstream B.2) provides the
-resolution; the on-chain `KnomosisIdentityRegistry` keys
-records by address, so the dispute filer must supply the
-mapping.
-
 ### 13.7 Migration attestation shape
 
 The `KnomosisMigration` constructor's
@@ -2613,8 +2612,6 @@ bytes attestorSig)` expects a 65-byte ECDSA signature over:
   ))
   digest = keccak256(0x1901 ‖ domainSeparator ‖ structHash)
 
-This shape is the on-chain mirror of Lean's `signedActionDomain`.
-
 ### 13.9 Deployment-time contract addresses
 
 Per workstream E (and the integration plan §9), production
@@ -2628,49 +2625,6 @@ salts `keccak256("knomosis-bridge-salt")`,
 `keccak256("knomosis-sequencer-stake-salt")`.  Mainnet deployments
 should pick deployment-specific salts (e.g.
 `keccak256(abi.encode(deploymentId, "bridge"))`).
-
-### 13.10 L2 chain id and the wallet network-discovery shim
-
-The Knomosis **L2** has its own EIP-155 chain id, distinct from the
-L1 settlement chain and from `deploymentId`:
-
-| Chain            | id       | Selected when             |
-|------------------|----------|---------------------------|
-| Knomosis L2 (production) | `8357`   | the bridge settles to Ethereum mainnet (L1 chainid 1) |
-| Knomosis L2 (test)       | `83572`  | any other L1 (Sepolia 11155111, Holesky, a local devnet) |
-
-The value is derived deterministically from the L1 the bridge is
-deployed on — `l2ChainId(l1) = l1 == 1 ? 8357 : 83572` — with a
-single source of truth per stack: Solidity
-`solidity/src/lib/KnomosisChainId.sol`, Lean
-`LegalKernel.Bridge.Eip712` (`knomosisL2ChainIdMainnet` /
-`knomosisL2ChainIdTestnet` / `l2ChainIdForL1`), and the deploy
-manifest's `l2ChainId` field (`deployments/<network>.json`).  The
-L2 chain id is CONSTANT across L1 settlement layers of the same
-tier: settling to a different L1 changes `deploymentId` (which folds
-in `block.chainid`) but not the L2 chain id.
-
-**Where it is used.**  (1) The EIP-712 `KnomosisAction` domain
-(§13.6) — a wallet signs L2 actions against the L2 chain id.  (2)
-Wallet network-discovery: the gateway exposes it in `GET /v1/info`
-(`l2ChainId`) and answers a **minimal read-only Ethereum JSON-RPC
-shim** at `POST /rpc` so a browser wallet can "Add Network":
-
-  * `eth_chainId`        → the L2 chain id as a `0x`-hex quantity
-    (`0x20a5` = 8357, `0x14674` = 83572)
-  * `net_version`        → the L2 chain id as a decimal string
-  * `eth_blockNumber`    → the indexer cursor (event `seq`) as a
-    `0x`-hex advance height
-  * `web3_clientVersion` → the gateway build string
-
-Knomosis is **not** an EVM chain: there is no `eth_sendTransaction`
-or state/account surface.  Every other RPC method returns JSON-RPC
-error `-32601`; L2 actions are submitted via `POST /v1/actions` (a
-client-signed EIP-712 `SignedAction`).  The `/rpc` endpoint is
-auth-exempt (a wallet cannot present the gateway's bearer
-credential; every value it returns is public).  See the gateway
-contract `docs/api/gateway.openapi.yaml` and
-`docs/sepolia_deployment_runbook.md` §7.4 (wallet connection).
 
 ## 14. References
 
@@ -2692,7 +2646,7 @@ contract `docs/api/gateway.openapi.yaml` and
     `KnomosisAmmDisasterRecoveryMultisig`).
   * `solidity/src/lib/*.sol` — the 15 cross-cutting libraries:
     `ActionsRoot`, `AmmMath`, `CBEDecode`, `CBEEncode`, `CREATE3`,
-    `KnomosisChainId`, `KnomosisEip712`, `LogChain`,
+    `KnomosisEip712`, `LogChain`,
     `PolicyTableDecode`, `Secp256k1`, `SignInput`, `SmtMultiVerifier`, `SmtVerifier`, `StepPlan`,
     `StepWrites`.
   * Genesis Plan §8.7 (Persistence and Logging)
@@ -3297,7 +3251,6 @@ load-bearing entries:
   * §13.3 Frozen claim-variant indices.
   * §13.4 Withdrawal proof on-chain shape.
   * §13.5 Verdict signature shape (post-audit-1).
-  * §13.6 signatureInvalid claim signature shape.
   * §13.7 Migration attestation shape.
   * §13.8 EIP-712 sign-input shape (state root attestations).
   * §13.9 Deployment-time contract addresses (CREATE3 salts).

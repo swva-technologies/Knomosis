@@ -73,9 +73,9 @@ structure AttestedSnapshot where
 /-! ## Domain string
 
 The cross-protocol domain prefix for attestation signing inputs.
-Distinct from `signedActionDomain` so that an
-attestor's signature on a `Snapshot` cannot be re-interpreted as
-a `SignedAction` signature (the bytes differ). -/
+A `SignedAction`'s message starts with the EIP-712 prefix, so an
+attestor's signature on a `Snapshot` cannot be re-interpreted as one
+(the first bytes differ). -/
 
 /-- Domain-separation string for `AttestedSnapshot` signing inputs.
     Audit-3.2 cross-protocol replay protection. -/

@@ -2089,21 +2089,33 @@ all chain bytes are 32 bytes throughout.
 
 #### 8.8.5 Signing Domains
 
-Signatures are computed over **domain-separated** encodings to prevent
-cross-protocol replay:
+A signature is over EIP-712 typed data, one type per action kind, so
+that a browser wallet shows the user the action's own fields:
 
 ```
-sign_input(action, signer, nonce, deployment_id) :=
-  BLAKE3("legalkernel/v1/signedaction" ||
-         encode deployment_id ||
-         encode action ||
-         encode signer ||
-         encode nonce)
+message(action, signer, nonce, deploymentId) :=
+  0x19 0x01 ‖ keccak256(domain) ‖ keccak256(struct)
+
+domain :=
+  keccak256("EIP712Domain(string name,string version,bytes32 salt)") ‖
+  keccak256("Knomosis") ‖ keccak256("1") ‖ keccak256(deploymentId)
+
+struct :=
+  keccak256(type of the action's kind) ‖
+  one 32-byte word per member of that type
 ```
 
-The `deployment_id` is the `GenesisHash` of the deployment. A
-signature valid for deployment $D_1$ does not verify against deployment
-$D_2$ because their genesis hashes differ.
+The members are the action's fields, the signer and the nonce; the types
+are listed in `docs/abi.md` §7.  The `deploymentId` is the domain's
+salt, so a signature valid for one deployment verifies in no other.
+The domain names no chain: a wallet would refuse a chain it is not
+connected to, and the deployment id already commits to the L1 chain and
+the bridge.
+
+`signingInputWith_injective` (`Authority/TypedAction.lean`) proves that
+one message names one action, signer, nonce and deployment, for any
+32-byte hash without a collision among the strings the two messages
+hash.
 
 Every other signed payload uses its own domain string (a snapshot
 attestation starts with `"legalkernel/v1/attested-snapshot"`), so no
@@ -3408,7 +3420,7 @@ round-trip and injectivity proofs; a thin DSL for declaring laws.
 - Acceptance: theorem proved per type.
 
 **WU 4.8 — Sign-input domain separation.**
-- The `sign_input` function of Section 8.8.5.
+- The signed message of Section 8.8.5.
 - Acceptance: spot-checked against deployment-id-mixed test vectors;
   cross-deployment verification fails.
 
@@ -3530,22 +3542,10 @@ Implementation deviations from the §8.8 sketch (documented):
   introducing a typeclass that would have to be retro-fitted to
   every existing `Encodable` instance to recover the `LawfulEncodable
   α → LawfulEncodable (List α)` chain.
-* **`signInput` returns the bytes that would be hashed**, not the
-  hash itself.  The Genesis Plan §8.8.5 specifies `BLAKE3(...)`
-  for the actual sign-input.  Phase 4 returns the raw bytes; the
-  Phase-5 runtime adaptor wires BLAKE3 via `@[extern]` linkage at
-  the FFI boundary.  This makes the canonical-encoding pipeline
-  auditable at the Lean level without committing to a specific
-  hash function.
-* **Cross-deployment-distinguishability is value-level.**  The
-  §8.8.5 headline security property (signatures don't replay across
-  deployments) is verified at the value level via test vectors in
-  `LegalKernel/Test/Encoding/SignInput.lean` rather than as an
-  abstract Lean theorem; the byte-level abstract proof
-  ("extracting the common domain prefix and applying
-  `byteArray_encode_injective`") is straightforward in principle
-  but byte-surgery tedious, and the value-level tests cover every
-  concrete shape the runtime adaptor will encounter.
+* **The signed message is the string that is hashed**, not its hash:
+  `Verify`'s adaptor hashes it.  Since amendment 1.45 it is EIP-712
+  typed data (§8.8.5), and that one message names one deployment is the
+  theorem `signingInputWith_injective`.
 * **DSL `law` macro form.**  The final macro syntax is
   `law pre := <expr> ; impl := <expr>` (with explicit `;`
   separator) rather than the multi-line `law transfer ... where
@@ -3928,11 +3928,11 @@ LegalKernel/
 │   ├── Signed.lean          -- Section 8.2.
 │   ├── Nonce.lean           -- Section 8.5.
 │   ├── Crypto.lean          -- Section 8.2 Verify interface; WU 3.4.
+│   ├── TypedAction.lean     -- Section 8.8.5 the signed message.
 │   └── Capabilities.lean    -- Section 8.10 (Phase 7 WU 7.1).
 ├── Encoding/
 │   ├── Cbor.lean            -- Section 8.8.2 CBOR primitives.
-│   ├── Encodable.lean       -- Section 8.8.6 typeclass.
-│   └── SignInput.lean       -- Section 8.8.5 domain separation.
+│   └── Encodable.lean       -- Section 8.8.6 typeclass.
 ├── Events/
 │   ├── Types.lean           -- Section 8.9.2 Event inductive.
 │   └── Extract.lean         -- Section 8.9.1 extractEvents.
@@ -4425,7 +4425,7 @@ In those cases, the standard review is supplemented with:
 - [ ] All five `Admissible` conditions (Section 8.2) checked
       independently in the new path; no condition silently merged
       into another.
-- [ ] Domain separation (`sign_input` prefixes per action class)
+- [ ] Domain separation (one EIP-712 type per action kind)
       verified for any new signing primitive.
 - [ ] No timing-channel-sensitive comparisons inside trusted
       modules; constant-time discipline documented if relevant.
@@ -4655,8 +4655,8 @@ evaluate the signature scheme — so a batch could commit an action
 nobody signed and the terminal step would defend it.  The terminal
 step now VERIFIES the committed signature: the signer's registered
 public key is resolved by a single-cell opening of its registry cell
-against the disputed range's pre-state root, the canonical §8.8.5
-sign-input is rebuilt on-chain from the packed action fields (under
+against the disputed range's pre-state root, the §8.8.5
+digest is rebuilt on-chain from the packed action fields (under
 the game's own deployment id, over the nonce read from the frontier
 the step VM has already verified against that same root), and
 `ecrecover` must land on that key's address — with the EIP-2 low-s
@@ -5249,7 +5249,7 @@ Lean kernel + non-TCB law layer + the bridge state.
 **Trust-model delta.**  The integration introduces four operational
 trust assumptions (EUF-CMA secp256k1, keccak256 collision-
 resistance, L1 finality, Solidity-contract correctness) and adds **zero** Lean-level axioms.  Every
-new opaque (`eip712Wrap`, etc.) ships as `opaque`, not `axiom`;
+new opaque (a hash, a verifier) ships as `opaque`, not `axiom`;
 `#print axioms` on every Workstream-E theorem returns a subset of
 `[propext, Classical.choice, Quot.sound]`.
 
@@ -5348,7 +5348,7 @@ to the relevant theorems.
     in `Authority/Crypto.lean`, linked at runtime to
     `runtime/knomosis-verify-secp256k1` (RH-A.1).  *Consumes:*
     `nonce_never_reused`, `deposit_never_reapplied`,
-    `eip712Wrap_injective`.  *L1
+    `signingInputWith_injective`.  *L1
     mirror:* OpenZeppelin's `ECDSA.recover` enforces the same
     EUF-CMA hypothesis plus EIP-2 / BIP-62 low-s
     canonicalisation; Workstream RH-A.1's audited Rust verifier
@@ -5361,7 +5361,7 @@ to the relevant theorems.
     every `*_under_collision_free` lemma (most notably
     `commitExtendedStateWith_determines_cells`,
     `SmtMultiProof.opens_of_root`,
-    `verifyProof_sound`, `eip712Wrap_injective`).  *L1 mirror:*
+    `verifyProof_sound`, `signingInputWith_injective`).  *L1 mirror:*
     the EVM `KECCAK256` opcode.
   * **TA-2.3 L1 finality.**  *Statement:* L1 blocks at depth
     ≥ `N` do not reorder.  *Default:* `N = 12` (Ethereum mainnet
@@ -5636,8 +5636,9 @@ agreement across 64 randomised inputs between
 ### 15D.6 Dispute-pipeline integration
 
 **L1 mirror.**  `KnomosisDisputeVerifier.sol` (v1, Workstream
-E.2) ports three claim variants (`signatureInvalid`,
-`nonceMismatch`, `doubleApply`) to L1; the
+E.2) ports two claim variants (`nonceMismatch`,
+`doubleApply`) to L1; a bad signature is settled by the fault
+proof's last step; the
 `finalizeUpheld(verdict, sigs)` entry point triggers the L1-side
 rollback (calling `KnomosisBridge.revertToPriorRoot(...)`).  Quorum + slashing is
 enforced on the L1 side via `KnomosisSequencerStake.slash(...)`.
@@ -5652,123 +5653,23 @@ See `docs/abi.md` §13.3 for the frozen claim-variant indices and
 
 ### 15D.7 EIP-712 signing surface
 
-Workstream E-A.3 (`LegalKernel/Bridge/Eip712.lean`) ships the
-EIP-712-typed-data envelope that bridges Knomosis `signedAction`
-payloads onto Ethereum's wallet UX.  EIP-712 specifies:
+What a user signs to act on the ledger is the typed data of §8.8.5.
+`SignInput.sol` rebuilds its digest from the packed fields a batch
+commits, and the fault proof's last step recovers the signer from it.
 
-```
-sig_payload = 0x19 ‖ 0x01 ‖ domainSeparator ‖ structHash
-```
-
-**Domain separator construction.**  `eip712DomainSeparator p` =
-`keccak256(domainPreHash p)`, where:
-
-```
-domainPreHash p =
-  eip712DomainTypeHash ++
-  hashBytes p.name ++
-  hashBytes p.version ++
-  encodeUint256BE p.chainId ++
-  encodeUint256BE p.rollupId ++
-  hashBytes p.verifyingContract
-```
-
-The five `DomainParams` fields (`name`, `version`, `chainId`,
-`rollupId`, `verifyingContract`) collectively pin the signature
-to one specific Knomosis deployment.  The `chainId` field's
-meaning is domain-specific: for the **`KnomosisAction`** domain —
-the wallet-facing domain a user signs an L2 action against,
-reconstructed on L1 by
-`KnomosisDisputeVerifier.checkSignatureInvalid` — it is the
-Knomosis **L2** chain id (see §15D.7.1), so a wallet targets the
-L2's own chain; for the genuinely-L1 domains (state-root
-attestations, verdict signatures, migration attestations) it is
-the L1 chain id (1 mainnet / 11155111 Sepolia), keeping their
-replay protection scoped to the L1 the verifying contract lives
-on.  The `rollupId` field allows multiple Knomosis rollups to
-share an L1 chain without cross-rollup signature replay (`0`
-today, since the L2 chain id already distinguishes the L2).
-
-**Struct hash construction.**  For a Knomosis action payload
-`(action, signer, nonce, deploymentId)`:
-
-```
-structPreHash m =
-  knomosisActionTypeHash ++
-  m.actionHash ++                      -- 32 bytes (hashBytes signInput)
-  encodeUint256BE m.signer.toNat ++    -- 32 bytes
-  encodeUint256BE m.nonce ++           -- 32 bytes
-  hashBytes m.deploymentId             -- 32 bytes
-```
-
-(Total: 5 × 32 = 160 bytes pre-hash.)  The signer / nonce /
-deploymentId are redundantly included in the struct hash (they
-are already committed to via `actionHash`'s inner `signInput`
-hashing) because EIP-712 requires every declared field of the
-type string to appear in the encoded struct hash — without the
-redundant encoding, wallet UIs cannot parse the structured form.
-
-**Headline theorem.**  `eip712Wrap_injective` (`Bridge/Eip712.lean`):
-under `CollisionFreeOn` over the wrap's own pre-images,
-`eip712Wrap` is injective on its `(DomainParams, Eip712Message)`
-argument tuple.  Companion
-theorem `eip712DomainSeparator_distinguishes` proves that
-distinct `DomainParams` produce distinct domain separators —
-the cross-deployment-replay rejection property.
+`LegalKernel/Bridge/Eip712.lean` holds the domain of the messages that
+live on L1: state-root attestations, dispute verdicts and migration
+attestations.  Their domain separator hashes `name`, `version`, the L1
+`chainId`, `rollupId` (`0` today) and `verifyingContract`, and
+`eip712DomainSeparator_distinguishes` proves that distinct parameters
+give distinct separators.  `solidity/src/lib/KnomosisEip712.sol` is its
+L1 mirror; the F.1.x corpora hold the two together.
 
 **Signature normalisation.**  Production deployments link the
 Workstream-RH-A.1 secp256k1 verifier which enforces low-s
 canonical signatures via `k256`'s `IsHigh` filter.  This
 eliminates the malleability-driven double-spend window that
 unconstrained ECDSA otherwise admits.
-
-**L1 mirror.**  `solidity/src/lib/KnomosisEip712.sol` implements
-the same domain-separator + struct-hash construction; the F.1.x
-cross-stack corpus ratifies byte-for-byte agreement.
-
-#### 15D.7.1 The L2 chain id and wallet connection
-
-The Knomosis L2 has its own **EIP-155 chain id**, distinct from
-the L1 settlement chain and from `deploymentId`:
-
-| Chain | id | Selected when |
-|-------|----|---------------|
-| Knomosis L2 (production) | `8357` | the bridge settles to Ethereum mainnet (L1 chainid 1) |
-| Knomosis L2 (test) | `83572` | any other L1 (Sepolia 11155111, Holesky, a local devnet) |
-
-`l2ChainId(l1) = (l1 == 1) ? 8357 : 83572` is derived
-deterministically from the L1 the bridge is deployed on, with one
-source of truth per stack — Solidity
-`solidity/src/lib/KnomosisChainId.sol`, Lean
-`LegalKernel.Bridge.Eip712` (`knomosisL2ChainIdMainnet` /
-`knomosisL2ChainIdTestnet` / `l2ChainIdForL1`, with
-`l2ChainIdForL1_lt_two_pow_64` discharging the injectivity-bound
-side conditions), and the deploy manifest's `l2ChainId` field.  It
-is **constant across L1 settlement layers of the same tier**:
-migrating the bridge to a different L1 changes `deploymentId`
-(which folds in `block.chainid`, §15D.8.1) but not the L2 chain
-id, so an L2 remains the same chain to a wallet across an L1
-migration.  The L2 chain id does **not** enter `deploymentId` or
-the kernel's `signedActionDomain` sign-input (§8.8.5) — those axes
-stay orthogonal; it lives only at the Ethereum/wallet boundary
-(the `KnomosisAction` EIP-712 domain).
-
-**Wallet connection.**  Knomosis is not an EVM chain — a wallet
-interacts with the L2 purely by **EIP-712 typed-data signing**
-(`eth_signTypedData_v4` over the `KnomosisAction` domain, whose
-`chainId` is the L2 chain id); the signed `SignedAction` is
-submitted through the gateway `POST /v1/actions`.  So a wallet can
-"connect to the L2" and sign coherently against chain `8357` /
-`83572` whether the bridge currently settles to Sepolia or to
-mainnet.  For network discovery the gateway surfaces the L2 chain
-id in `GET /v1/info` (`l2ChainId`) and answers a minimal
-read-only Ethereum JSON-RPC shim at `POST /rpc` (`eth_chainId`,
-`net_version`, `eth_blockNumber`, `web3_clientVersion`) — enough
-for a browser wallet's "Add Network".  There is deliberately no
-`eth_sendTransaction` / account surface (`-32601` for any other
-method): the L2's write path is the signed-action submission, not
-EVM transactions.  See `docs/abi.md` §13.6 / §13.10 and
-`docs/sepolia_deployment_runbook.md` §7.4.
 
 ### 15D.8 Solidity contract surface
 
@@ -5818,9 +5719,8 @@ full per-contract inventory lives in `solidity/README.md` and
     never a single key (BF.3; `docs/TRUST_MODEL.md`).  Plan unit
     BF.6a deletes both roles: the cap becomes fixed at deployment and
     the public Liquity-shutdown trigger mandatory.
-  * `KnomosisDisputeVerifier.sol` (E.2, v1) — Three-variant
-    dispute pipeline (`signatureInvalid`, `nonceMismatch`,
-    `doubleApply`).  Upheld verdicts trigger
+  * `KnomosisDisputeVerifier.sol` (E.2, v1) — Two-variant
+    dispute pipeline (`nonceMismatch`, `doubleApply`).  Upheld verdicts trigger
     `KnomosisBridge.revertToPriorRoot(...)` and
     `KnomosisSequencerStake.slash(...)`.
   * `KnomosisIdentityRegistry.sol` (E.3) — Mirror of the Lean
@@ -5852,7 +5752,9 @@ this document; cross-reference for completeness):
 
 **Shared libraries:**
 
-  * `KnomosisEip712.sol` — EIP-712 domain + struct-hash helpers.
+  * `KnomosisEip712.sol` — EIP-712 domain + struct-hash helpers for
+    the L1-scoped messages.
+  * `SignInput.sol` — the digest of a signed ledger action (§8.8.5).
   * `CBEDecode.sol` — CBE byte decoder mirroring the Lean codec.
   * `SmtVerifier.sol` — withdrawal-tree SMT verifier (depth 64).
   * `SmtMultiVerifier.sol` — state-tree multiproof verifier.
@@ -6022,8 +5924,8 @@ workstream.
      can add a parallel signing surface that wraps
      `UserOperation` over the existing EIP-712 envelope.
   5. **Cross-rollup interop.**  The `deploymentId` already
-     gives cross-rollup replay rejection (TA-2.1 +
-     `signedActionDomain` discipline).  Bidirectional
+     gives cross-rollup replay rejection (TA-2.1 and the
+     signed message's salt, §8.8.5).  Bidirectional
      cross-rollup bridges (synchronous message passing,
      asset-graph reconciliation) are deferred.
   6. **Native ETH gas market.**  The MVP's economic model
@@ -6771,6 +6673,7 @@ one-line summary, and a link to the amending discussion.
 | 1.42     | 2026-12-22 | **The L2 dispute actions are deleted, and signed actions have a size limit** (owner decisions).  The adjudicated dispute pipeline of §8.4 and Phase 6, the two fault-proof record actions and their events are removed from Lean, Solidity and Rust: action kinds 8 to 11, 17 and 18 and event tags 5 to 7 and 13 to 15 become permanent holes, refused by every decoder.  L1 alone decides disputes, by re-running a step.  A stored policy encodes to at most 1,024 bytes and a signed action to at most 2,048, so that one L1 transaction can always open the disputed action.  The per-list policy limits are dropped, because the byte limit bounds them. |
 | 1.43     | 2026-12-23 | **Action budgets are prepaid ETH** (units RX.9 and RX.10 of the remediation plan, built together and ahead of AD.2a so that the state-level admissibility check is written once).  A budget is one number per actor, in units of 1 gwei: budget epochs, the free allowance, refunds, per-resource prices, caps, and buying budget with BOLD are deleted from all three stacks.  A fee-split deposit is ETH only and credits one unit per whole gwei the gas pool keeps; one top-up action buys budget with L2 ETH, for the signer or for an actor who consented.  `Action` 21 and 22 and `Event` 19 become permanent holes.  Budgets and the action cost are state cells, so the terminal step adjudicates both, and `DepositRecord` keeps one amount.  `pool_covers_budget_step` proves the gas pool's ETH covers every unspent budget as long as the pool pays nothing out.  §8.7, §15D.3, §15D.4 and §15E.3 to §15E.11 are rewritten accordingly. |
 | 1.44     | 2026-12-23 | **A step opens the cells its admission reads** (units AD.2a and AD.2b of the remediation plan).  The frontier of a disputed step now holds the signer's key and policy, a topped-up recipient's policy and the AMM kill switch next to the cells it writes, and `verifierAdmissible` decides admission from them alone, by running the runtime's own predicate (`verifierAdmissible_iff`).  A policy table encodes to at most 2,048 bytes, which replaces its per-list limits.  §8.2 and §15B.2 say so. |
+| 1.45     | 2026-12-23 | **Wallets sign the action they show** (owner decision; unit LI.6 of the remediation plan).  A signature is now over EIP-712 typed data with one type per action kind (§8.8.5), where it was over the hash of a private byte format no browser wallet can sign.  `signingInputWith_injective` proves that one message names one action, signer, nonce and deployment.  The earlier EIP-712 envelope, which nothing checked, is deleted with its theorems; so are the L2 chain ids (8357 and 83572) and the gateway's `/rpc` endpoint, whose only use was to add a network, and v1's `signatureInvalid` claim, which rebuilt a digest nobody signs and would have upheld a dispute against any honest signature. |
 
 ---
 
@@ -6820,7 +6723,7 @@ section reference.
 | `encode`                   | 8.8.6   | `[Encodable T] T → ByteArray`                  |
 | `decode`                   | 8.8.6   | `[Encodable T] ByteArray → Except DecodeError T` |
 | `DecodeError`              | 8.8.6   | `inductive`                                    |
-| `sign_input`               | 8.8.5   | domain-separated signing-input function        |
+| `signingInput`             | 8.8.5   | the EIP-712 message a signature is over        |
 | `ActionHash`               | 8.8.4   | `BLAKE3(encode action)`                        |
 | `LogEntryHash`             | 8.8.4   | hash chain over log entries                    |
 | `StateHash`                | 8.8.4   | `commitExtendedState state`, the state root    |

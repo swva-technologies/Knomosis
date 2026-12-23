@@ -8,113 +8,30 @@
 -/
 
 /-
-LegalKernel.Bridge.Eip712 — Workstream A.3 EIP-712 wrap module.
+LegalKernel.Bridge.Eip712: the parts of EIP-712 every typed signature
+here shares (Genesis Plan §15D.7).
 
-The Lean side of the EIP-712-typed-data envelope used to bridge
-Knomosis `signedAction` payloads onto Ethereum.  See §5.3 of the
-Ethereum integration plan for the full design.
+EIP-712 signs `0x19 ‖ 0x01 ‖ domainSeparator ‖ structHash`.  This module
+holds the prefix, the 32-byte number encoding, and the domain separator
+of the L1-scoped messages (`KnomosisEip712.sol`).  What a user signs to
+act on the ledger is `Authority/TypedAction.lean`.
 
-EIP-712 (`https://eips.ethereum.org/EIPS/eip-712`) specifies a
-wallet-friendly typed-data signing format:
+The L1 domain declares `verifyingContract` as `bytes` and adds a
+`rollupId`; a type string fixes how its members are encoded, so a
+compliant signer computes these same bytes.
 
-```
-sig_payload = 0x19 ‖ 0x01 ‖ domainSeparator ‖ structHash
-```
+It also holds `CollisionFreeOn`, the one form in which this project
+assumes anything about a hash: a hypothesis on the finite set of inputs
+a theorem hashes, never an axiom.
 
-where:
-
-  * `domainSeparator = keccak256(EIP712Domain_typeHash ‖
-       hash(name) ‖ hash(version) ‖ chainId ‖ rollupId ‖
-       address(verifyingContract))`
-  * `structHash = keccak256(knomosisAction_typeHash ‖ knomosisActionHash)`
-
-The structured form lets wallets (MetaMask, Ledger, etc.) display
-the action's fields to the user before signing — a UX win and a
-security win, since a malicious dApp cannot trick the user into
-signing an opaque blob whose meaning differs from the on-screen
-description.
-
-**Type-string conventions and EIP-712 spec compliance.**  The
-strict EIP-712 spec (`https://eips.ethereum.org/EIPS/eip-712`)
-encodes typed fields as follows:
-
-  * `bytesN` (1 ≤ N ≤ 32): the value, padded right with zeros to
-    32 bytes.  `bytes32` is encoded as 32 bytes verbatim.
-  * `uintN` / `intN`: 32-byte big-endian (zero-padded).
-  * `address`: 20-byte address left-padded with 12 zero bytes to
-    32 bytes.
-  * `string` / `bytes` (dynamic): `keccak256(value_bytes)` — i.e.,
-    a 32-byte hash of the underlying bytes.
-
-This module deliberately declares variable-width fields as
-`bytes` (or `string`) so the spec's "hash before encoding" rule
-applies, matching our internal hash-based canonicalisation.
-Concretely:
-
-  * `EIP712Domain` declares `bytes verifyingContract` (not
-    `address`).  The Lean `domainPreHash` then computes
-    `hashBytes p.verifyingContract` for the field encoding,
-    matching what an EIP-712-aware wallet would compute when
-    parsing this type string.  Production deployments that need
-    canonical `address` encoding (left-padded) instead supply a
-    *different* type string and a parallel encoder; this module
-    serves the canonical hash-based-canonicalisation form.
-  * `KnomosisAction` declares `bytes deploymentId` (not `bytes32`).
-    Same reasoning: my struct hash applies `hashBytes` to the
-    deploymentId, which matches the spec's `bytes` rule.
-  * `bytes32 actionHash` is encoded directly (verbatim 32 bytes,
-    since `hashBytes` always returns 32 bytes per
-    `Runtime.hashBytes_size`).
-
-Under this discipline, *the bytes a spec-compliant wallet computes
-for these type strings exactly match what `eip712Wrap` produces*.
-The §5.3 acceptance criterion ("MetaMask-produced EIP-712
-signature on a Knomosis `signInput` verifies via the A.1 binding")
-is satisfied at the byte level, not just the security-property
-level.
-
-**Struct hash encodes all four declared fields.**  An earlier
-version of this module had a `eip712StructHash` that committed
-only to `actionHash`, while the type string declared four fields
-— a real interop bug (a spec-compliant wallet would compute a
-different struct hash and the resulting signature would fail to
-verify).  The current implementation encodes all four:
-`typeHash ‖ actionHash ‖ signer_BE ‖ nonce_BE ‖ hashBytes(depId)`,
-matching the type-string declaration exactly.  Even though
-`actionHash` already commits to `(action, signer, nonce, depId)`
-via the inner `signInput` hashing, the redundant inclusion of
-`signer` / `nonce` / `deploymentId` in the struct hash is
-required by EIP-712 to enable wallet-UI parsing of the
-structured fields.
-
-This module is **not** part of the trusted computing base.  Bugs
-here weaken the EIP-712 envelope's wallet UX or interop
-guarantees but cannot violate any kernel invariant.
-
-Coverage map:
-
-  * §5.3 (WU A.3) — `eip712Prefix`, `eip712DomainSeparator`,
-    `knomosisActionTypeHash`, `eip712StructHash`, `eip712Wrap`,
-    `Eip712Message`, `DomainParams`.
-  * §12.6 — three theorems:
-    * `eip712Wrap_injective` (theorem #24)
-    * `eip712DomainSeparator_distinguishes` (theorem #25)
-    * `eip712Wrap_distinguishes` (theorem #26)
-
-The headline injectivity statements are stated under a Prop
-hypothesis `CollisionFreeOn ... H` (the deployment's keccak256 is
-collision-resistant), over any 32-byte hash `H`; the hypothesis is
-*not* a Lean axiom.  Real-world security depends on the production
-keccak256 binding (Workstream A.2).
+This module is not part of the trusted computing base.
 -/
 
-import LegalKernel.Encoding.SignInput
 import LegalKernel.Runtime.Hash
 import LegalKernel.Meta.Attributes
 
 namespace LegalKernel.Bridge
 
-open LegalKernel.Authority
 open LegalKernel.Encoding
 open LegalKernel.Runtime
 
@@ -190,7 +107,7 @@ List-level identities to ByteArray-level ones via `.data.toList`. -/
 
 /-- ByteArray equality reduces to `.data.toList` equality (since
     arrays are determined by their underlying lists). -/
-private theorem byteArray_eq_of_data_toList_eq (a b : ByteArray)
+theorem byteArray_eq_of_data_toList_eq (a b : ByteArray)
     (h : a.data.toList = b.data.toList) : a = b := by
   cases a with
   | mk a' =>
@@ -203,7 +120,7 @@ private theorem byteArray_eq_of_data_toList_eq (a b : ByteArray)
 /-- ByteArray append injectivity at a fixed-size left boundary:
     if `a ++ b = c ++ d` and `a.size = c.size`, then `a = c`
     and `b = d`.  Lifts `List.append_inj` via `.data.toList`. -/
-private theorem byteArray_append_inj_of_size_left
+theorem byteArray_append_inj_of_size_left
     (a b c d : ByteArray) (h : a ++ b = c ++ d) (hs : a.size = c.size) :
     a = c ∧ b = d := by
   have hlist : (a ++ b).data.toList = (c ++ d).data.toList := by rw [h]
@@ -241,19 +158,6 @@ def eip712DomainTypeString : String :=
   "EIP712Domain(string name,string version,uint256 chainId," ++
   "uint256 rollupId,bytes verifyingContract)"
 
-/-- The canonical EIP-712 type string for a Knomosis action message.
-    Four fields: `actionHash` (32-byte commitment to the canonical
-    Knomosis `signInput`), `signer` and `nonce` (uint64 values
-    widened to uint256 BE per EIP-712 uint encoding), and
-    `deploymentId` (the genesis-state hash, declared `bytes` so
-    the spec's hash-before-encoding rule applies and the
-    Lean-side `hashBytes m.deploymentId` matches what a
-    spec-compliant wallet computes).  Hashed once per
-    deployment to produce `knomosisActionTypeHash`. -/
-def knomosisActionTypeString : String :=
-  "KnomosisAction(bytes32 actionHash,uint64 signer," ++
-  "uint64 nonce,bytes deploymentId)"
-
 variable {H : ByteArray → ByteArray}
 
 /-- The 32-byte type hash for the EIP-712 domain.  Equals
@@ -262,18 +166,9 @@ variable {H : ByteArray → ByteArray}
 def eip712DomainTypeHash (H : ByteArray → ByteArray) : ByteArray :=
   H eip712DomainTypeString.toUTF8
 
-/-- The 32-byte type hash for the Knomosis action.  Equals
-    `keccak256(knomosisActionTypeString)` under production. -/
-def knomosisActionTypeHash (H : ByteArray → ByteArray) : ByteArray :=
-  H knomosisActionTypeString.toUTF8
-
 /-- The domain type hash has size 32 (matching the unified hash
     width). -/
 theorem eip712DomainTypeHash_size (hH : Hash32 H) : (eip712DomainTypeHash H).size = 32 :=
-  hH _
-
-/-- The action type hash has size 32. -/
-theorem knomosisActionTypeHash_size (hH : Hash32 H) : (knomosisActionTypeHash H).size = 32 :=
   hH _
 
 /-! ## 32-byte big-endian uint encoding
@@ -355,76 +250,16 @@ structure DomainParams where
   name : ByteArray
   /-- Protocol version, e.g. `"1"`.  Hashed for canonicalisation. -/
   version : ByteArray
-  /-- The chain id bound into this domain.  Its meaning depends on
-      which domain this is:
-
-        * For the **`KnomosisAction`** domain — the wallet-facing
-          domain a user signs an L2 action against, reconstructed on
-          L1 by `KnomosisDisputeVerifier.checkSignatureInvalid` — this
-          is the Knomosis **L2** chain id (`knomosisL2ChainIdMainnet`
-          = 8357 / `knomosisL2ChainIdTestnet` = 83572, selected by
-          `l2ChainIdForL1`).  A wallet targets the L2, so its
-          signatures bind the L2's own chain id.
-        * For the genuinely-L1 domains (state-root attestations,
-          verdict signatures, migration attestations) this is the
-          **L1** chain id (1 mainnet / 11155111 Sepolia), keeping
-          their replay protection scoped to the L1 the verifying
-          contract lives on. -/
+  /-- The L1 chain id: these messages are verified by a contract on L1,
+      so their replay protection is scoped to its chain. -/
   chainId : Nat
-  /-- Deployment-specific rollup id.  Lets multiple Knomosis rollups
-      share an L1 chain without collision.  With the L2 chain id
-      carried by `chainId` on the `KnomosisAction` domain, this stays
-      `0` today; a future multi-rollup deployment would populate it. -/
+  /-- Deployment-specific rollup id.  `0` today. -/
   rollupId : Nat
   /-- L1 contract address that verifies signatures (the
       `KnomosisBridge.sol` deployment).  Hashed in our canonical
       form (deviation from EIP-712 spec, which left-pads). -/
   verifyingContract : ByteArray
   deriving DecidableEq
-
-/-! ## Canonical Knomosis L2 chain identifiers
-
-The Knomosis L2 has its own EIP-155 chain id, distinct from the L1
-settlement chain.  It is what a wallet signs L2 actions against (the
-`KnomosisAction` domain — `chainId` above) and adds as a network.  It
-is CONSTANT across L1 settlement layers of the same tier: settling to
-a different L1 does not change the L2's identity; only the tier
-(production vs test) selects the value.  `l2ChainIdForL1` derives it
-deterministically from the L1 the bridge settles to, so every stack —
-the Solidity `KnomosisChainId` mirror, the deploy manifest, and the
-gateway `/v1/info` + JSON-RPC shim — obtains the same value with no
-separately-configured knob that could drift. -/
-
-/-- The Knomosis L2 chain id when the bridge settles to Ethereum
-    mainnet (L1 chain id 1): the production Knomosis L2. -/
-def knomosisL2ChainIdMainnet : Nat := 8357
-
-/-- The Knomosis L2 chain id when the bridge settles to any
-    non-mainnet L1 (Sepolia 11155111, Holesky, a local devnet): the
-    test Knomosis L2.  `mainnet * 10 + 2` (the Base 8453/84532
-    convention) so a wallet never confuses the test L2 with the
-    production L2. -/
-def knomosisL2ChainIdTestnet : Nat := 83572
-
-/-- The canonical Knomosis L2 chain id for a bridge deployed on the L1
-    identified by `l1ChainId`: mainnet L1 (1) selects
-    `knomosisL2ChainIdMainnet` (8357); every other L1 selects
-    `knomosisL2ChainIdTestnet` (83572).  Byte-for-byte mirror of the
-    Solidity `KnomosisChainId.l2ChainId`. -/
-def l2ChainIdForL1 (l1ChainId : Nat) : Nat :=
-  if l1ChainId = 1 then knomosisL2ChainIdMainnet else knomosisL2ChainIdTestnet
-
-/-- Every canonical L2 chain id fits in `uint64`.  This discharges the
-    `< 2 ^ 64` precondition of `encodeUint256BE_injective_uint64` (and
-    hence, via `pow_2_64_le_pow_256_32`, the `< 256 ^ 32` side
-    conditions of `domainPreHash_injective` /
-    `eip712DomainSeparator_distinguishes`), so binding the L2 chain id
-    into the `KnomosisAction` domain preserves every EIP-712
-    distinguishability theorem with no re-proof. -/
-theorem l2ChainIdForL1_lt_two_pow_64 (l1ChainId : Nat) :
-    l2ChainIdForL1 l1ChainId < 2 ^ 64 := by
-  unfold l2ChainIdForL1 knomosisL2ChainIdMainnet knomosisL2ChainIdTestnet
-  split <;> decide
 
 /-- The canonical pre-hash bytes for the domain separator.
     Concatenates the six 32-byte fields in EIP-712 order. -/
@@ -446,251 +281,7 @@ theorem eip712DomainSeparator_size (hH : Hash32 H) (p : DomainParams) :
     (eip712DomainSeparator H p).size = 32 :=
   hH _
 
-/-! ## Struct hash and full wrap -/
-
-/-- An EIP-712-wrapped Knomosis action.  Bundles the 4 message fields
-    so the wrap is uniformly defined and the proofs can quantify
-    over a single `m` parameter.  The structured form encodes via
-    the existing canonical `signInput`. -/
-structure Eip712Message where
-  /-- The Knomosis `Action` value to be authorised. -/
-  action : Action
-  /-- The signer's `ActorId`. -/
-  signer : ActorId
-  /-- The signer's expected nonce. -/
-  nonce : Nonce
-  /-- The deployment id (genesis-state hash). -/
-  deploymentId : ByteArray
-
-/-- The canonical CBE sign-input bytes for an `Eip712Message`.
-    Forwards to the existing `signInput` from `Encoding/SignInput.lean`. -/
-def Eip712Message.signInput (m : Eip712Message) : ByteArray :=
-  LegalKernel.Encoding.signInput m.action m.signer m.nonce m.deploymentId
-
-/-- The canonical 32-byte action hash for an EIP-712-wrapped message.
-    `keccak256(signInput)` — commits to the full `(action, signer,
-    nonce, deploymentId)` tuple via the canonical Knomosis CBE
-    encoding. -/
-def Eip712Message.actionHash (m : Eip712Message) (H : ByteArray → ByteArray) : ByteArray :=
-  H m.signInput
-
-/-- `actionHash` always returns exactly 32 bytes (since `hashBytes`
-    does, per `Runtime.hashBytes_size`).  Used inside
-    the size-arithmetic chains in the `eip712Wrap_injective` proof. -/
-theorem Eip712Message.actionHash_size (hH : Hash32 H) (m : Eip712Message) :
-    (m.actionHash H).size = 32 := by
-  unfold Eip712Message.actionHash
-  exact hH _
-
-/-- The canonical pre-hash bytes for the KnomosisAction struct hash.
-    Concatenates the five 32-byte fields in EIP-712 order
-    (typehash + four message fields).  Total: 5 × 32 = 160 bytes. -/
-def structPreHash (H : ByteArray → ByteArray) (m : Eip712Message) : ByteArray :=
-  knomosisActionTypeHash H ++
-  m.actionHash H ++
-  encodeUint256BE m.signer.toNat ++
-  encodeUint256BE m.nonce ++
-  H m.deploymentId
-
-/-- The KnomosisAction struct hash (EIP-712 §3.2 `hashStruct`).
-    `keccak256(knomosisActionTypeHash ‖ actionHash ‖ signer_BE ‖
-    nonce_BE ‖ hashBytes deploymentId)`.
-
-    Encodes all four fields declared in `knomosisActionTypeString`
-    per EIP-712 spec.  Field encodings:
-
-      * `actionHash` (`bytes32`): the 32 bytes verbatim (since
-        `hashBytes` returns exactly 32 bytes by
-        `Runtime.hashBytes_size`).
-      * `signer` (`uint64`): widened to 32-byte BE via
-        `encodeUint256BE m.signer.toNat`.
-      * `nonce` (`uint64`): same.
-      * `deploymentId` (`bytes`): hashed to 32 bytes via
-        `hashBytes` (matching EIP-712's
-        "hash-before-encoding" rule for `bytes` types).
-
-    A spec-compliant wallet parsing `knomosisActionTypeString` and
-    encoding a struct value of this type produces exactly the
-    same 160-byte preimage and exactly the same 32-byte struct
-    hash. -/
-def eip712StructHash (H : ByteArray → ByteArray) (m : Eip712Message) : ByteArray :=
-  H (structPreHash H m)
-
-/-- The struct hash has size 32. -/
-theorem eip712StructHash_size (hH : Hash32 H) (m : Eip712Message) :
-    (eip712StructHash H m).size = 32 :=
-  hH _
-
-/-- The struct pre-hash has size 5 × 32 = 160 bytes. -/
-theorem structPreHash_size (hH : Hash32 H) (m : Eip712Message) :
-    (structPreHash H m).size = 160 := by
-  show (knomosisActionTypeHash H ++ m.actionHash H ++
-        encodeUint256BE m.signer.toNat ++ encodeUint256BE m.nonce ++
-        H m.deploymentId).size = 160
-  simp only [ByteArray.size_append, knomosisActionTypeHash_size hH,
-    Eip712Message.actionHash_size hH, encodeUint256BE_size, hH _]
-
-/-- The full EIP-712 wrap.  Returns the bytes a wallet would sign:
-    `0x19 0x01 ‖ domainSeparator ‖ structHash`. -/
-def eip712Wrap (H : ByteArray → ByteArray) (m : Eip712Message) (domainSep : ByteArray) :
-    ByteArray :=
-  eip712Prefix ++ domainSep ++ eip712StructHash H m
-
-/-! ## Stability theorems
-
-Three sanity-check theorems pinning the wrap's structure: it
-begins with the EIP-712 prefix, has size determined by the
-domain separator, and is deterministic on equal inputs. -/
-
-/-- The wrap's size equals 2 (prefix) + domainSep.size + 32
-    (struct hash). -/
-theorem eip712Wrap_size (hH : Hash32 H) (m : Eip712Message) (domainSep : ByteArray) :
-    (eip712Wrap H m domainSep).size = 2 + domainSep.size + 32 := by
-  show (eip712Prefix ++ domainSep ++ eip712StructHash H m).size = _
-  rw [ByteArray.size_append, ByteArray.size_append]
-  rw [eip712Prefix_size, eip712StructHash_size hH]
-
-/-! ## Theorem 24 — `eip712Wrap_injective`
-
-Under collision-free hashing, equal wraps for a fixed domain
-separator imply equal sign-input bytes for the contained
-messages.
-
-Proof flow (for the 5-field struct preimage
-`knomosisActionTypeHash ‖ actionHash ‖ signer_BE ‖ nonce_BE ‖
-hashBytes(deploymentId)`):
-
-  1. From `eip712Wrap m₁ d = eip712Wrap m₂ d`, extract the
-     suffix struct-hash equality via byte-level append injectivity
-     at the boundary `(prefix ++ d).size`.
-  2. Apply collision-freeness to the struct hashes; lift
-     to equality of the pre-images (`structPreHash m₁ =
-     structPreHash m₂`).
-  3. Peel `knomosisActionTypeHash` (32 bytes) from the preimage:
-     leftover₁ = `actionHash₁ ++ signer₁ ++ nonce₁ ++ hashedDep₁`
-     and leftover₂ shaped the same.
-  4. Peel `m₁.actionHash` (32 bytes) from the leftover: get
-     `m₁.actionHash = m₂.actionHash` and the remaining-fields
-     equality.
-  5. Apply collision-freeness to the action hashes
-     (`actionHash = hashBytes signInput`); conclude
-     `m₁.signInput = m₂.signInput`.
-
-The `signInput`-bytes equality is the cryptographically
-meaningful conclusion: an attacker who produced equal EIP-712
-wraps on two different `Eip712Message`s would have to produce
-two distinct sign-inputs that share an `actionHash`.  Under
-keccak256 collision-resistance, this is impossible.
-
-The conclusion `m₁ = m₂` then follows from `signInput` injectivity
-in `(action, signer, nonce, deploymentId)`, which is a separate
-property of the Knomosis CBE encoding (provable but not stated here).
-The theorem below exposes the strongest provable conclusion: equal
-wraps imply equal sign-input bytes. -/
-
-/-- The pre-images `eip712Wrap_injective` hashes: the two struct
-    pre-images, and the two sign-input byte strings underneath them.
-    Naming the set is what makes the theorem's collision-resistance
-    hypothesis satisfiable — see `CollisionFreeOn`. -/
-def eip712WrapPreimages (H : ByteArray → ByteArray) (m₁ m₂ : Eip712Message) : List ByteArray :=
-  [structPreHash H m₁, structPreHash H m₂, m₁.signInput, m₂.signInput]
-
-/-- Theorem #24: under collision-free hashing, equal EIP-712 wraps
-    for a fixed domain separator imply equal sign-input bytes for
-    the contained `Eip712Message`s.
-
-    This is the cryptographically-meaningful injectivity property:
-    a malicious dApp cannot trick a user into producing two
-    distinct signatures on two distinct Knomosis actions whose
-    EIP-712 wraps happen to coincide.  Under keccak256
-    collision-resistance, the wraps differ whenever the sign-input
-    bytes differ.
-
-    Concluding `m₁ = m₂` (from equal sign-input bytes) requires
-    `signInput` injectivity in `(action, signer, nonce,
-    deploymentId)` — a separate property of the Knomosis CBE encoding,
-    not stated here.  The Lean-tractable headline is the
-    sign-input-bytes form.  Production wallet adaptors that need
-    structured field equality apply CBE field-injectivity at the
-    FFI boundary. -/
-@[headline "E-A" "EIP-712 wrap injectivity"]
-theorem eip712Wrap_injective
-    (hH : Hash32 H) (m₁ m₂ : Eip712Message) (d : ByteArray)
-    (hcf : CollisionFreeOn (eip712WrapPreimages H m₁ m₂) H)
-    (h : eip712Wrap H m₁ d = eip712Wrap H m₂ d) :
-    m₁.signInput = m₂.signInput := by
-  -- Step 1: extract struct-hash equality from the wrap concat.
-  unfold eip712Wrap at h
-  -- h : eip712Prefix ++ d ++ eip712StructHash m₁ =
-  --     eip712Prefix ++ d ++ eip712StructHash m₂
-  have h_left_size :
-      (eip712Prefix ++ d).size = (eip712Prefix ++ d).size := rfl
-  obtain ⟨_, hstruct⟩ :=
-    byteArray_append_inj_of_size_left _ _ _ _ h h_left_size
-  -- hstruct : eip712StructHash m₁ = eip712StructHash m₂
-  -- Step 2: apply collision-freedom to the struct hashes.
-  unfold eip712StructHash at hstruct
-  have hstructPre : structPreHash H m₁ = structPreHash H m₂ :=
-    hcf.apply (by simp [eip712WrapPreimages]) (by simp [eip712WrapPreimages]) hstruct
-  unfold structPreHash at hstructPre
-  -- hstructPre : knomosisActionTypeHash ++ m₁.actionHash ++
-  --                encodeUint256BE m₁.signer.toNat ++ encodeUint256BE m₁.nonce ++
-  --                hashBytes m₁.deploymentId
-  --             = knomosisActionTypeHash ++ m₂.actionHash ++
-  --                encodeUint256BE m₂.signer.toNat ++ encodeUint256BE m₂.nonce ++
-  --                hashBytes m₂.deploymentId
-  -- Step 3: peel `knomosisActionTypeHash ++ m_.actionHash` (the leftmost 64 bytes)
-  -- via fixed-size boundary extraction.  The 5-field preimage is
-  -- left-associated: ((((typeHash ++ ah) ++ s) ++ n) ++ d).
-  -- We peel from the LEFT to get `knomosisActionTypeHash ++ m_.actionHash`
-  -- (the leftmost 64 bytes), then peel again at the typeHash boundary
-  -- to get `m_.actionHash` equality.
-  -- First peel: extract the leftmost 128 bytes (typeHash ++ actionHash ++ signer ++ nonce).
-  have h_left₁_size :
-      (knomosisActionTypeHash H ++ m₁.actionHash H ++
-        encodeUint256BE m₁.signer.toNat ++ encodeUint256BE m₁.nonce).size =
-      (knomosisActionTypeHash H ++ m₂.actionHash H ++
-        encodeUint256BE m₂.signer.toNat ++ encodeUint256BE m₂.nonce).size := by
-    simp only [ByteArray.size_append, knomosisActionTypeHash_size hH,
-      Eip712Message.actionHash_size hH, encodeUint256BE_size]
-  obtain ⟨h_after_nonce, _h_dep⟩ :=
-    byteArray_append_inj_of_size_left _ _ _ _ hstructPre h_left₁_size
-  -- h_after_nonce : (((knomosisActionTypeHash ++ m₁.actionHash) ++ signer₁) ++ nonce₁) =
-  --                 (mirror for m₂)
-  -- Now peel three more 32-byte fields from the right to get to actionHash.
-  have h_left₂_size :
-      (knomosisActionTypeHash H ++ m₁.actionHash H ++
-        encodeUint256BE m₁.signer.toNat).size =
-      (knomosisActionTypeHash H ++ m₂.actionHash H ++
-        encodeUint256BE m₂.signer.toNat).size := by
-    simp only [ByteArray.size_append, knomosisActionTypeHash_size hH,
-      Eip712Message.actionHash_size hH, encodeUint256BE_size]
-  obtain ⟨h_after_signer, _h_nonce⟩ :=
-    byteArray_append_inj_of_size_left _ _ _ _ h_after_nonce h_left₂_size
-  -- h_after_signer : ((knomosisActionTypeHash ++ m₁.actionHash) ++ signer₁) =
-  --                  (mirror for m₂)
-  have h_left₃_size :
-      (knomosisActionTypeHash H ++ m₁.actionHash H).size =
-      (knomosisActionTypeHash H ++ m₂.actionHash H).size := by
-    simp only [ByteArray.size_append, knomosisActionTypeHash_size hH,
-      Eip712Message.actionHash_size hH]
-  obtain ⟨h_typeHash_actionHash, _h_signer⟩ :=
-    byteArray_append_inj_of_size_left _ _ _ _ h_after_signer h_left₃_size
-  -- h_typeHash_actionHash : knomosisActionTypeHash ++ m₁.actionHash =
-  --                         knomosisActionTypeHash ++ m₂.actionHash
-  -- Final peel: extract m_.actionHash via the knomosisActionTypeHash prefix.
-  have h_typeHash_size :
-      (knomosisActionTypeHash H).size = (knomosisActionTypeHash H).size := rfl
-  obtain ⟨_, hAH⟩ :=
-    byteArray_append_inj_of_size_left _ _ _ _ h_typeHash_actionHash h_typeHash_size
-  -- hAH : m₁.actionHash = m₂.actionHash
-  -- Step 4: apply collision-freedom to the action hashes.
-  unfold Eip712Message.actionHash at hAH
-  -- hAH : hashBytes m₁.signInput = hashBytes m₂.signInput
-  exact hcf.apply (by simp [eip712WrapPreimages])
-    (by simp [eip712WrapPreimages]) hAH
-
-/-! ## Theorem 25 — `eip712DomainSeparator_distinguishes`
+/-! ## `eip712DomainSeparator_distinguishes`
 
 Distinct `DomainParams` produce distinct `eip712DomainSeparator`
 outputs under collision-free hashing.
@@ -822,56 +413,5 @@ theorem eip712DomainSeparator_distinguishes
     hcf.apply (by simp) (by simp) h_eq
   exact domainPreHash_injective hH p₁ p₂
     (hcf.mono (fun _ hx => by simp [hx])) hcb₁ hcb₂ hrb₁ hrb₂ h_pre
-
-/-! ## Theorem 26 — `eip712Wrap_distinguishes`
-
-Composition of #24 and #25: distinct `(message, domainSep)`
-pairs produce distinct EIP-712 wraps.
-
-We state this in the practically-useful form: if two wraps over
-*possibly-different* domain separators of the same size are equal,
-then both the domain separators and the sign-input bytes must be
-equal. -/
-
-/-- Theorem #26: composing #24 + #25.  Equal EIP-712 wraps over
-    same-size domain separators imply both equal domain separators
-    AND equal sign-input bytes for the contained messages.
-
-    Proof: the wrap layout is `prefix ‖ domainSep ‖ structHash`.
-    Under append injectivity at the fixed-size prefix boundary
-    (after `ByteArray.append_assoc` reassociation), the trailing
-    `domainSep ‖ structHash` matches.  With same-size domain
-    separators, append injectivity peels the domain separator off,
-    leaving the struct hashes equal — which by #24 means equal
-    sign-input bytes. -/
-theorem eip712Wrap_distinguishes
-    (hH : Hash32 H) (m₁ m₂ : Eip712Message) (d₁ d₂ : ByteArray)
-    (hcf : CollisionFreeOn (eip712WrapPreimages H m₁ m₂) H)
-    (h_size : d₁.size = d₂.size)
-    (h : eip712Wrap H m₁ d₁ = eip712Wrap H m₂ d₂) :
-    d₁ = d₂ ∧ m₁.signInput = m₂.signInput := by
-  -- Reassociate the wrap to peel off the prefix uniformly.
-  unfold eip712Wrap at h
-  rw [show eip712Prefix ++ d₁ ++ eip712StructHash H m₁ =
-           eip712Prefix ++ (d₁ ++ eip712StructHash H m₁) from
-           ByteArray.append_assoc] at h
-  rw [show eip712Prefix ++ d₂ ++ eip712StructHash H m₂ =
-           eip712Prefix ++ (d₂ ++ eip712StructHash H m₂) from
-           ByteArray.append_assoc] at h
-  -- Peel off the prefix.
-  have h_pre_size : eip712Prefix.size = eip712Prefix.size := rfl
-  obtain ⟨_, h_after_prefix⟩ :=
-    byteArray_append_inj_of_size_left _ _ _ _ h h_pre_size
-  -- h_after_prefix : d₁ ++ eip712StructHash m₁ = d₂ ++ eip712StructHash m₂
-  -- Peel off the domain separator using the size hypothesis.
-  obtain ⟨h_d, h_struct⟩ :=
-    byteArray_append_inj_of_size_left _ _ _ _ h_after_prefix h_size
-  -- h_d : d₁ = d₂
-  -- h_struct : eip712StructHash m₁ = eip712StructHash m₂
-  -- Reconstruct the eip712Wrap-equality with d₁ = d₂ to invoke #24.
-  have hwrap : eip712Wrap H m₁ d₁ = eip712Wrap H m₂ d₁ := by
-    unfold eip712Wrap
-    rw [h_struct]
-  exact ⟨h_d, eip712Wrap_injective hH m₁ m₂ d₁ hcf hwrap⟩
 
 end LegalKernel.Bridge

@@ -138,7 +138,7 @@ import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.Identity
 import LegalKernel.Authority.SignedAction
 import LegalKernel.Encoding.Encodable
-import LegalKernel.Encoding.SignInput
+import LegalKernel.Encoding.SignedAction
 import LegalKernel.Runtime.Hash
 import Lex.Tools.Common
 import Lean.Elab.Command

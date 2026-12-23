@@ -158,13 +158,9 @@ LegalKernel.Bridge.eip712DomainSeparator_distinguishes
 LegalKernel.Bridge.eip712DomainSeparator_size
 LegalKernel.Bridge.eip712DomainTypeHash_size
 LegalKernel.Bridge.eip712Prefix_size
-LegalKernel.Bridge.eip712StructHash_size
-LegalKernel.Bridge.eip712Wrap_distinguishes
-LegalKernel.Bridge.eip712Wrap_size
 LegalKernel.Bridge.emptyLeafHash_size
 LegalKernel.Bridge.empty_assign_id_avoids_reserved
 LegalKernel.Bridge.empty_nextActorId_ge_reserved
-LegalKernel.Bridge.encodeUint256BE_injective_uint64
 LegalKernel.Bridge.expectedFallbackEmptyHash_size
 LegalKernel.Bridge.fresh_assign_avoids_reserved
 LegalKernel.Bridge.gasPoolActor_ne_bridgeActor
@@ -217,7 +213,6 @@ LegalKernel.Bridge.kat_abc_size
 LegalKernel.Bridge.kat_empty_size
 LegalKernel.Bridge.kat_helloWorld_size
 LegalKernel.Bridge.kat_singleZero_size
-LegalKernel.Bridge.l2ChainIdForL1_lt_two_pow_64
 LegalKernel.Bridge.legCap_zero
 LegalKernel.Bridge.mem_gasPoolDeniedTags_of_tag_ne_zero
 LegalKernel.Bridge.per_resource_pool_independence
@@ -259,7 +254,6 @@ LegalKernel.Bridge.sequencerActor_ne_bridgeActor
 LegalKernel.Bridge.sequencerReimbursementVerifiedBold_backed
 LegalKernel.Bridge.sequencerReimbursementVerified_backed
 LegalKernel.Bridge.siblingsHaveMatchingSizes_of_all_32
-LegalKernel.Bridge.structPreHash_size
 LegalKernel.Bridge.verifyProof_sound_all_32
 LegalKernel.Bridge.verifyProof_total
 LegalKernel.Bridge.withdraw_bumps_nextWdId
@@ -311,8 +305,6 @@ LegalKernel.Encoding.option_encode_injective
 LegalKernel.Encoding.option_roundtrip
 LegalKernel.Encoding.publicKey_encode_injective
 LegalKernel.Encoding.resourceId_encode_injective
-LegalKernel.Encoding.signInput_eq_signingInput
-LegalKernel.Encoding.signInput_nonempty
 LegalKernel.Encoding.uInt16_encode_injective
 LegalKernel.Encoding.uInt16_roundtrip
 LegalKernel.Encoding.uInt32_encode_injective

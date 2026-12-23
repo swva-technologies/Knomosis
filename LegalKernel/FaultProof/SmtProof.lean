@@ -31,6 +31,7 @@ format.
 This module is non-TCB.
 -/
 
+import LegalKernel.Authority.Crypto
 import LegalKernel.FaultProof.SmtWalk
 import LegalKernel.Meta.Attributes
 

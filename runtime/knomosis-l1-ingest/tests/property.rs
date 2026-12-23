@@ -13,9 +13,10 @@
 
 use knomosis_l1_ingest::action::{Action, EthAddress, PublicKey};
 use knomosis_l1_ingest::address_book::AddressBook;
-use knomosis_l1_ingest::encoding::{encode_action, signing_input};
+use knomosis_l1_ingest::encoding::encode_action;
 use knomosis_l1_ingest::events::{decode_event, EventTopic, IngestedEvent, RawLog};
 use knomosis_l1_ingest::reorg::{AdvanceOutcome, BlockHeader, ReorgWindow};
+use knomosis_l1_ingest::typed_action::signing_input;
 
 use proptest::prelude::*;
 
@@ -56,20 +57,6 @@ proptest! {
         let e1 = encode_action(&action1).unwrap();
         let e2 = encode_action(&action2).unwrap();
         prop_assert_ne!(e1, e2);
-    }
-}
-
-// `signing_input` is non-empty for any valid action.
-proptest! {
-    #[test]
-    fn signing_input_non_empty(
-        signer in 0u64..=u64::from(u32::MAX),
-        nonce in 0u128..1u128 << 64,
-        deployment in proptest::collection::vec(any::<u8>(), 0..100),
-    ) {
-        let action = Action::FreezeResource { r: 0 };
-        let bytes = signing_input(&action, signer, nonce, &deployment).unwrap();
-        prop_assert!(bytes.len() >= 36);
     }
 }
 

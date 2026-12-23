@@ -236,8 +236,8 @@
   status: closed
   owner: AR.1
   evidence:
-    - decl: signedActionDomain
-    - decl: signedActionDomainBytes
+    - decl: typeString
+    - note: "The domain string is gone: LI.6 signs EIP-712 typed data, whose type strings are this one Lean function, compared with the Solidity and Rust copies on every kind by signing_input.json"
 
 - id: A19-M-8
   source: docs/audits/19-findings-and-followups.md#m-8
@@ -934,8 +934,8 @@
   status: closed
   owner: G4
   evidence:
-    - test: runtime/knomosis-gateway/tests/integration.rs::rpc_oversize_body_is_413
-    - note: "http::conn refuses a declared Content-Length over 64 KiB on every route, before the body is read or parsed"
+    - test: runtime/knomosis-gateway/tests/integration.rs::submit_oversize_body_is_413
+    - note: "The endpoint is deleted (LI.6). http::conn refuses a declared Content-Length over 64 KiB on every route, before the body is read or parsed"
 
 - id: A22-28
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1497,6 +1497,17 @@
     - decl: topUp_never_stranded
     - note: "RX.10 deletes the cap; the width of the budget cell bounds a top-up. Run on 2026-12-22, before the fix: a top-up of 1,000,000 units was accepted and one of 1,200,000 refused"
 
+- id: REM-13
+  source: docs/planning/remediation_plan.md
+  title: "No browser wallet could sign a ledger action: the kernel, the L1 game and the Rust adaptor checked the hash of a private byte format, and the EIP-712 envelope the Genesis Plan promises was connected to nothing"
+  severity: major
+  status: closed
+  owner: LI.6
+  evidence:
+    - decl: signingInputWith_injective
+    - file: solidity/src/lib/SignInput.sol
+    - note: "SigningInputCrossCheck compares Lean, SignInput.sol and Foundry's own EIP-712 on every row of signing_input.json. The v1 verifier's signatureInvalid claim used the unconnected envelope and so would have upheld a dispute against an honest signature; it is deleted"
+
 # ---------------------------------------------------------------- owed witnesses (TR.4)
 #
 # Headlines tagged @[headline_owed]: stated, not yet witnessed by the vacuity
@@ -1524,7 +1535,7 @@
   status: closed
   owner: HP.4b
   evidence:
-    - decl: eip712Wrap_injective_witness
+    - decl: signingInputWith_injective_witness
     - decl: verifyProof_sound_witness
     - decl: smtRoot_perm_of_eq_under_collision_free_witness
     - decl: opens_of_root_witness

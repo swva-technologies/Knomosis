@@ -7,52 +7,63 @@ pragma solidity 0.8.36;
 import {SignInput} from "src/lib/SignInput.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
 
+/// @dev Foundry's own EIP-712, which the vendored `Vm` does not declare.
+interface VmTypedData {
+    /// @notice Hash an `eth_signTypedData_v4` document.
+    /// @param  jsonData the document.
+    /// @return the digest a wallet signs.
+    function eip712HashTypedData(string calldata jsonData) external pure returns (bytes32);
+}
+
 /// @title SigningInputCrossCheck
-/// @notice Pins `SignInput.sol`'s packed → CBE transcoder and
-///         sign-input assembly against the Lean reference corpus
-///         (`signing_input.json`, emitted by
-///         `LegalKernel.Test.Bridge.CrossCheck.SigningInput`) —
-///         Workstream F-A phase FA.1.
+/// @notice Pins `SignInput.sol` to Lean's `Authority.signingInput` over
+///         the corpus `LegalKernel.Test.Bridge.CrossCheck.SigningInput`
+///         writes, and both to Foundry's EIP-712.
 ///
-/// @dev    The corpus carries, per entry, the packed
-///         `actionFieldsForL1` bytes (what terminate receives and the
-///         batch leaf binds), the canonical CBE action encoding
-///         (`Encoding.Action.encode`) and the full §8.8.5 sign-input
-///         bytes (`Authority.signingInput`).  The consumer
-///         reconstructs BOTH from `(kind, fieldsHex, signer, nonce,
-///         deploymentIdHex)` alone, so a transcoder that mis-parses
-///         an offset, swaps an endianness, drops a field, or
-///         mis-assembles the envelope diverges on at least one entry.
-///         The corpus holds hand-written rows and generated ones of
-///         every live kind, drawn over the whole width of each field.
-///
-///         Hash-INDEPENDENT: the corpus pins bytes, not digests —
-///         `SignInput.signingDigest` is `keccak256` of the pinned
-///         bytes, natively computed here, so no keccak-linked gate is
-///         needed and the suite runs on every build.
+/// @dev    The corpus gives each row's packed fields, EIP-712 type and
+///         66-byte message.  The digest is rebuilt from the packed
+///         fields alone, so a wrong type string, width or member order
+///         differs from Lean on some row.  Foundry then hashes the same
+///         row as the document a wallet is given, built here from Lean's
+///         type string: that is what makes the message EIP-712 and not
+///         merely the same on both sides.
 contract SigningInputCrossCheck is CrossCheckFramework {
-    string internal constant FIXTURE =
-        "test/CrossCheck/fixtures/signing_input.json";
+    string internal constant FIXTURE = "test/CrossCheck/fixtures/signing_input.json";
 
     /// The corpus schema this suite is written against.
-    string internal constant IDENTIFIER = "knomosis-faultproof/signing-input/v2";
+    string internal constant IDENTIFIER = "knomosis-faultproof/signing-input/v3";
 
-    /// Exposes the library's revert paths to `vm.expectRevert` via an
-    /// external call boundary.
-    SignInputCaller internal caller;
-
-    function setUp() public {
-        caller = new SignInputCaller();
+    struct Row {
+        uint8 kind;
+        bytes fields;
+        uint64 signer;
+        uint64 nonce;
+        bytes deploymentId;
+        string typeString;
+        bytes message;
     }
 
-    function _fixture() internal view returns (string memory) {
-        return vm.readFile(FIXTURE);
+    function _row(string memory json, string memory base) internal pure returns (Row memory r) {
+        r.kind = uint8(vm.parseJsonUint(json, string.concat(base, ".kind")));
+        r.fields = _bytes(json, base, ".fieldsHex");
+        r.signer = uint64(vm.parseJsonUint(json, string.concat(base, ".signer")));
+        r.nonce = uint64(vm.parseJsonUint(json, string.concat(base, ".nonce")));
+        r.deploymentId = _bytes(json, base, ".deploymentIdHex");
+        r.typeString = vm.parseJsonString(json, string.concat(base, ".typeString"));
+        r.message = _bytes(json, base, ".signingInputHex");
     }
 
-    /// The CBE action transcode, per corpus entry: packed fields in,
-    /// `Encoding.Action.encode` bytes out.
-    function test_cbe_action_transcode_matches_lean() public {
-        string memory json = _fixture();
+    function _bytes(string memory json, string memory base, string memory key)
+        internal
+        pure
+        returns (bytes memory)
+    {
+        return vm.parseBytes(vm.parseJsonString(json, string.concat(base, key)));
+    }
+
+    /// Lean, this library and Foundry agree on every row.
+    function test_digest_matches_lean_and_foundry() public {
+        string memory json = vm.readFile(FIXTURE);
         _requireIdentifier(json, ".header.identifier", IDENTIFIER);
         uint256 count = vm.parseJsonUint(json, ".header.count");
         assertGt(count, 0, "empty corpus");
@@ -60,118 +71,51 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         for (uint256 i = 0; i < count; ++i) {
             string memory base = string.concat(".entries[", vm.toString(i), "]");
             beginEntry(base);
-            uint8 kind =
-                uint8(vm.parseJsonUint(json, string.concat(base, ".kind")));
-            bytes memory fields = vm.parseBytes(
-                vm.parseJsonString(json, string.concat(base, ".fieldsHex"))
-            );
-            string memory expected =
-                vm.parseJsonString(json, string.concat(base, ".cbeActionHex"));
-
-            bytes memory actual = caller.cbeAction(kind, fields);
+            Row memory r = _row(json, base);
+            bytes32 digest =
+                this.signingDigest(r.kind, r.fields, r.signer, r.nonce, r.deploymentId);
+            assertEq(digest, keccak256(r.message), string.concat("Lean differs at ", base));
             assertEq(
-                vm.toString(actual),
-                expected,
-                string.concat("CBE action bytes diverge at ", base)
+                digest,
+                VmTypedData(address(vm)).eip712HashTypedData(_document(r)),
+                string.concat("Foundry differs at ", base)
             );
         }
     }
 
-    /// The full sign-input assembly, per corpus entry — and the
-    /// digest as a self-consistency corollary.
-    function test_signing_input_assembly_matches_lean() public {
-        string memory json = _fixture();
-        _requireIdentifier(json, ".header.identifier", IDENTIFIER);
-        uint256 count = vm.parseJsonUint(json, ".header.count");
-
-        for (uint256 i = 0; i < count; ++i) {
-            string memory base = string.concat(".entries[", vm.toString(i), "]");
-            beginEntry(base);
-            uint8 kind =
-                uint8(vm.parseJsonUint(json, string.concat(base, ".kind")));
-            bytes memory fields = vm.parseBytes(
-                vm.parseJsonString(json, string.concat(base, ".fieldsHex"))
-            );
-            uint64 signer =
-                uint64(vm.parseJsonUint(json, string.concat(base, ".signer")));
-            uint64 nonce =
-                uint64(vm.parseJsonUint(json, string.concat(base, ".nonce")));
-            bytes memory deploymentId = vm.parseBytes(
-                vm.parseJsonString(json, string.concat(base, ".deploymentIdHex"))
-            );
-            string memory expected = vm.parseJsonString(
-                json, string.concat(base, ".signingInputHex")
-            );
-
-            bytes memory actual =
-                caller.signingInput(kind, fields, signer, nonce, deploymentId);
-            assertEq(
-                vm.toString(actual),
-                expected,
-                string.concat("sign-input bytes diverge at ", base)
-            );
-            // The digest is keccak256 of exactly those bytes.
-            assertEq(
-                caller.signingDigest(kind, fields, signer, nonce, deploymentId),
-                keccak256(actual),
-                "digest is not keccak256 of the sign-input bytes"
-            );
-        }
-    }
-
-    /// Fail-closed: retired kinds and the first unassigned one revert.
+    /// Retired kinds and the first unassigned one revert.
     function test_unknown_and_retired_kinds_revert() public {
-        uint8[8] memory refused = [8, 9, 10, 11, 17, 18, 23, 26];
+        uint8[10] memory refused = [8, 9, 10, 11, 17, 18, 21, 22, 23, 26];
         for (uint256 i = 0; i < refused.length; i++) {
-            vm.expectRevert(abi.encodeWithSelector(
-                SignInput.UnknownActionKind.selector, refused[i]));
-            caller.cbeAction(refused[i], "");
+            vm.expectRevert(
+                abi.encodeWithSelector(SignInput.UnknownActionKind.selector, refused[i])
+            );
+            this.signingDigest(refused[i], "", 0, 0, "");
         }
     }
 
-    /// Fail-closed: a structured variant with truncated fields
-    /// reverts rather than mis-parsing.  Kind 0 (transfer) expects
-    /// 56 bytes.
-    function test_truncated_structured_fields_revert() public {
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                SignInput.FieldsWrongLength.selector, 0, 55, 56
-            )
-        );
-        caller.cbeAction(0, new bytes(55));
+    /// Fields shorter or longer than a transfer's 56 bytes revert.
+    function test_wrong_length_fields_revert() public {
+        uint256[4] memory lengths = [uint256(0), 24, 55, 57];
+        for (uint256 i = 0; i < lengths.length; i++) {
+            vm.expectRevert(
+                abi.encodeWithSelector(
+                    SignInput.FieldsWrongLength.selector, 0, lengths[i], 56
+                )
+            );
+            this.signingDigest(0, new bytes(lengths[i]), 0, 0, "");
+        }
     }
 
-    /// Fail-closed: a variable-trailer variant (replaceKey) shorter
-    /// than its fixed prefix reverts.
-    function test_short_variable_trailer_reverts() public {
+    /// A replaced key's fields must reach past the actor id.
+    function test_short_fixed_prefix_reverts() public {
         vm.expectRevert(
             abi.encodeWithSelector(SignInput.FieldsWrongLength.selector, 4, 7, 8)
         );
-        caller.cbeAction(4, new bytes(7));
-    }
-}
-
-/// @notice Thin external wrapper so the library reads calldata and
-///         its reverts cross a call boundary `vm.expectRevert` can observe.
-contract SignInputCaller {
-    function cbeAction(uint8 kind, bytes calldata fields)
-        external
-        pure
-        returns (bytes memory)
-    {
-        return SignInput.cbeAction(kind, fields);
+        this.signingDigest(4, new bytes(7), 0, 0, "");
     }
 
-    function signingInput(
-        uint8 kind,
-        bytes calldata fields,
-        uint64 signer,
-        uint64 nonce,
-        bytes calldata deploymentId
-    ) external pure returns (bytes memory) {
-        return SignInput.signingInput(kind, fields, signer, nonce, deploymentId);
-    }
-
+    /// @dev External because the library reads the fields as calldata.
     function signingDigest(
         uint8 kind,
         bytes calldata fields,
@@ -180,5 +124,72 @@ contract SignInputCaller {
         bytes calldata deploymentId
     ) external pure returns (bytes32) {
         return SignInput.signingDigest(kind, fields, signer, nonce, deploymentId);
+    }
+
+    /// @dev The `eth_signTypedData_v4` document of a row.  Its members
+    ///      are read off the type string, `Name(type name,...)`, and
+    ///      their values cut from the packed fields by the type's width.
+    function _document(Row memory r) internal pure returns (string memory) {
+        string[] memory head = vm.split(r.typeString, "(");
+        string[] memory members = vm.split(vm.replace(head[1], ")", ""), ",");
+        string memory types;
+        string memory values;
+        uint256 at = 0;
+        for (uint256 i = 0; i < members.length; i++) {
+            string[] memory m = vm.split(members[i], " ");
+            string memory value;
+            if (i == members.length - 2) {
+                value = vm.toString(uint256(r.signer));
+            } else if (i == members.length - 1) {
+                value = vm.toString(uint256(r.nonce));
+            } else {
+                uint256 width = _width(m[0], r.fields.length - at);
+                bytes memory cut = _slice(r.fields, at, width);
+                value = _isUint(m[0])
+                    ? vm.toString(vm.parseUint(vm.toString(cut)))
+                    : vm.toString(cut);
+                at += width;
+            }
+            string memory comma = i == 0 ? "" : ",";
+            types =
+                string.concat(types, comma, '{"name":"', m[1], '","type":"', m[0], '"}');
+            values = string.concat(values, comma, '"', m[1], '":"', value, '"');
+        }
+        assertEq(at, r.fields.length, "the type string does not cover the fields");
+        return string.concat(
+            '{"types":{"EIP712Domain":[{"name":"name","type":"string"},',
+            '{"name":"version","type":"string"},{"name":"salt","type":"bytes32"}],"',
+            string.concat(head[0], '":[', types, ']},"primaryType":"', head[0]),
+            '","domain":{"name":"Knomosis","version":"1","salt":"',
+            vm.toString(keccak256(r.deploymentId)),
+            string.concat('"},"message":{', values, "}}")
+        );
+    }
+
+    function _isUint(string memory t) internal pure returns (bool) {
+        return _same(t, "uint64") || _same(t, "uint256");
+    }
+
+    function _width(string memory t, uint256 rest) internal pure returns (uint256) {
+        if (_same(t, "uint64")) return 8;
+        if (_same(t, "uint256")) return 32;
+        if (_same(t, "address")) return 20;
+        require(_same(t, "bytes"), "a member type the corpus does not use");
+        return rest;
+    }
+
+    function _same(string memory a, string memory b) internal pure returns (bool) {
+        return keccak256(bytes(a)) == keccak256(bytes(b));
+    }
+
+    function _slice(bytes memory b, uint256 at, uint256 width)
+        internal
+        pure
+        returns (bytes memory cut)
+    {
+        cut = new bytes(width);
+        for (uint256 i = 0; i < width; i++) {
+            cut[i] = b[at + i];
+        }
     }
 }

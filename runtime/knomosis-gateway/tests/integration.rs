@@ -159,7 +159,6 @@ fn start_harness_cfg(
         log_format: LogFormat::Json,
         dev: false,
         upstream_subscriptions: 1,
-        l2_chain_id: 83572,
     };
     let state = Arc::new(AppState::new(config).expect("open read-only state + load tokens"));
     let (addr, accept) =
@@ -627,17 +626,6 @@ fn submit_oversize_body_is_413() {
     }
 }
 
-/// `/rpc` takes no credential, so its body is bounded before the JSON
-/// parse, which costs many times the body's size in heap.
-#[test]
-fn rpc_oversize_body_is_413() {
-    let h = start_harness_full(0, None);
-    let body = format!("[{}]", vec!["0"; 32 * 1024].join(","));
-    assert!(body.len() > 64 * 1024);
-    let resp = http_post(h.addr, "/rpc", "application/json", body.as_bytes(), None);
-    assert_eq!(resp.status, 413);
-}
-
 #[test]
 fn submit_requires_auth() {
     let mock = MockHost::start(Verdict::Ok, "");
@@ -950,7 +938,6 @@ fn start_sse_harness_cfg(event_subscribe_addr: SocketAddr, sse: SseConfig) -> Ss
         log_format: LogFormat::Json,
         dev: false,
         upstream_subscriptions: 1,
-        l2_chain_id: 83572,
     };
     let state = Arc::new(AppState::new(config).expect("open SSE state"));
     // Start the mux (mirrors `serve`), with a long staleness timeout so the

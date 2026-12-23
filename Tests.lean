@@ -62,6 +62,7 @@ import LegalKernel.Test.Authority.LocalPolicyAdmissibility
 import LegalKernel.Test.Authority.Nonce
 import LegalKernel.Test.Authority.Budget
 import LegalKernel.Test.Authority.SignedAction
+import LegalKernel.Test.Authority.TypedAction
 import LegalKernel.Test.Authority.SignedActionHappyPath
 import LegalKernel.Test.Authority.PolicyTable
 import LegalKernel.Test.MockCrypto
@@ -78,7 +79,6 @@ import LegalKernel.Test.Encoding.Event
 import LegalKernel.Test.Encoding.SignedAction
 import LegalKernel.Test.Encoding.BlobSlots
 import LegalKernel.Test.Encoding.State
-import LegalKernel.Test.Encoding.SignInput
 import LegalKernel.Test.Encoding.LocalPolicy
 import LegalKernel.Test.AxiomFootprint
 import LegalKernel.Test.Encoding.Injectivity
@@ -245,6 +245,7 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "authority-nonce"    Authority.NonceTests.tests)
   failed := failed + (← runAll "authority-budget" Authority.BudgetTests.tests)
   failed := failed + (← runAll "authority-signed"   Authority.SignedActionTests.tests)
+  failed := failed + (← runAll "authority-typed-action" Authority.TypedActionTests.tests)
   failed := failed + (← runAll "authority-signed-happy-path"
                                     Authority.SignedActionHappyPath.tests)
   failed := failed + (← runAll "authority-policy-table"
@@ -256,7 +257,6 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "encoding-signed"    Encoding.SignedActionTests.tests)
   failed := failed + (← runAll "encoding-blob-slots" Encoding.BlobSlotsTests.tests)
   failed := failed + (← runAll "encoding-state"     Encoding.StateTests.tests)
-  failed := failed + (← runAll "encoding-signinput" Encoding.SignInputTests.tests)
   failed := failed + (← runAll "encoding-localpolicy"
                                     Encoding.LocalPolicyTests.tests)
   failed := failed + (← runAll "axiom-footprint"

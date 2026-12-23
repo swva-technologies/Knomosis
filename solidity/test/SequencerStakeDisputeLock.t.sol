@@ -366,14 +366,14 @@ contract SequencerStakeDisputeLockTest is Test, CbeTestEncoder {
         bytes memory blob = _concatBlob(impugnedIdx + 1, _entry(1, 5), _entry(2, 5));
         (address[] memory signers, bytes[] memory sigs) =
             _quorum(id, verifier.VERDICT_REJECTED());
-        verifier.finalizeRejected(id, blob, address(0), signers, sigs);
+        verifier.finalizeRejected(id, blob, signers, sigs);
     }
 
     function _finalizeUpheld(uint64 id, uint64 impugnedIdx) internal {
         (bytes memory blob,) = _upholdableConcat(impugnedIdx);
         (address[] memory signers, bytes[] memory sigs) =
             _quorum(id, verifier.VERDICT_UPHELD());
-        verifier.finalizeUpheld(id, blob, address(0), signers, sigs);
+        verifier.finalizeUpheld(id, blob, signers, sigs);
     }
 
     function _quorum(uint64 disputeId, uint8 outcome)

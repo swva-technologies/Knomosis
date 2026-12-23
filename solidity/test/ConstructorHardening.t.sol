@@ -96,9 +96,9 @@ contract ConstructorHardeningTest is Test {
         new KnomosisBridge(a);
     }
 
-    // ---- KnomosisDisputeVerifier: backward-ref code checks --------------
+    // ---- KnomosisDisputeVerifier: backward-ref code check --------------
 
-    function _verifierArgs(address bridge, address registry)
+    function _verifierArgs(address bridge)
         internal
         pure
         returns (KnomosisDisputeVerifier.ConstructorArgs memory a)
@@ -109,7 +109,6 @@ contract ConstructorHardeningTest is Test {
             knomosisVersionTag: keccak256("hardening-test"),
             bridge: bridge,
             sequencerStake: address(0x5E),
-            identityRegistry: registry,
             migration: address(0),
             quorumThreshold: 1,
             approvedAdjudicators: adj,
@@ -118,15 +117,9 @@ contract ConstructorHardeningTest is Test {
     }
 
     function test_verifier_rejects_codeless_bridge() public {
-        // Codeless bridge EOA -> BridgeNotContract (checked before registry).
+        // Codeless bridge EOA -> BridgeNotContract.
         vm.expectRevert(KnomosisDisputeVerifier.BridgeNotContract.selector);
-        new KnomosisDisputeVerifier(_verifierArgs(address(0xB0), _code(address(0xE1))));
-    }
-
-    function test_verifier_rejects_codeless_registry() public {
-        // Code-bearing bridge, codeless registry EOA -> IdentityRegistryNotContract.
-        vm.expectRevert(KnomosisDisputeVerifier.IdentityRegistryNotContract.selector);
-        new KnomosisDisputeVerifier(_verifierArgs(_code(address(0xB1)), address(0xE0)));
+        new KnomosisDisputeVerifier(_verifierArgs(address(0xB0)));
     }
 
     // ---- KnomosisSequencerStake: backward-ref code check ---------------
