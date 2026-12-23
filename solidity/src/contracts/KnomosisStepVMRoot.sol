@@ -70,7 +70,7 @@ contract KnomosisStepVMRoot {
     /// @dev    `preValue` is not trusted: it enters the walk that has to
     ///         reproduce the pre-state root.
     struct OpenedCell {
-        /// @dev The cell-kind discriminator (0..14).
+        /// @dev The cell-kind discriminator (0..18, less the holes 7 and 8).
         uint8 cellKind;
         /// @dev First key: resource / actor / depositId / withdrawal id.
         uint256 keyA;

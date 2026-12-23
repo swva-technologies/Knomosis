@@ -260,6 +260,8 @@ theorem oneHolder_canonical : ExtendedState.CanonicalBounds oneHolder where
   bs_totalLocked := by decide
   budget_val := BudgetState.balance_lt (by decide) (by decide)
   cost_val := by decide
+  gov_room := by decide
+  gov_effect := by decide
 
 /-- The step's cell keys do not collide. -/
 theorem oneTransfer_keys :
@@ -503,6 +505,8 @@ theorem disputeState_canonical : ExtendedState.CanonicalBounds disputeState wher
   bs_totalLocked := by decide +kernel
   budget_val := BudgetState.balance_lt (by decide) (by decide +kernel)
   cost_val := by decide +kernel
+  gov_room := by decide +kernel
+  gov_effect := by decide +kernel
 
 /-- The disputed step's cell keys do not collide. -/
 theorem dispute_keys :

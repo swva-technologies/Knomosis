@@ -85,7 +85,7 @@ status: approved
 ```
 
 ## LegalKernel.Authority.localPolicy_meta_action_independent
-status: approved
+status: proposed
 ```lean
 ∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 : LegalKernel.ActorId)
   (x2 : LegalKernel.Authority.Action),
@@ -93,11 +93,13 @@ status: approved
     ∀ (x4 x5 : LegalKernel.Authority.LocalPolicies),
       LegalKernel.Authority.localPolicyPermits
           { base := x0.base, nonces := x0.nonces, registry := x0.registry, bridge := x0.bridge,
-            localPolicies := x4, budgets := x0.budgets, actionCost := x0.actionCost }
+            localPolicies := x4, budgets := x0.budgets, actionCost := x0.actionCost,
+            governance := x0.governance }
           x1 x2 ↔
         LegalKernel.Authority.localPolicyPermits
           { base := x0.base, nonces := x0.nonces, registry := x0.registry, bridge := x0.bridge,
-            localPolicies := x5, budgets := x0.budgets, actionCost := x0.actionCost }
+            localPolicies := x5, budgets := x0.budgets, actionCost := x0.actionCost,
+            governance := x0.governance }
           x1 x2
 ```
 

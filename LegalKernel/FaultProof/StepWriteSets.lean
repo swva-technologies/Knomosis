@@ -672,6 +672,7 @@ theorem writeSetComplete_stepFunction
           subst he
           exact h (List.mem_cons_of_mem _ (List.mem_append_left _
             (mem_writeCells_budget_credited st.action st.signer a units hc)))))
+    rfl
 
 /-! ## Inverting write-set membership
 

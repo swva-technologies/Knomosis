@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "c0a5187ba3049ffc6957a5b2760ee2f8d96dc69792ca90aed1868d2cfffef5a9"
+    "source_digest": "343c76866b45f8dc4112a8b35f914480435b948d8e6108712ccd3f6de802bb41"
   },
   "summary": {
-    "module_count": 357,
-    "declaration_count": 5507
+    "module_count": 360,
+    "declaration_count": 5573
   },
   "modules": [
     {
@@ -631,7 +631,8 @@
           "called": [
             "PolicyTable",
             "centralBankActor",
-            "resources"
+            "resources",
+            "rule"
           ]
         },
         {
@@ -640,7 +641,8 @@
           "line": 132,
           "called": [
             "PolicyTable",
-            "centralBankActor"
+            "centralBankActor",
+            "rule"
           ]
         },
         {
@@ -712,13 +714,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 313,
+          "line": 314,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 329,
+          "line": 330,
           "called": [
             "LegalKernel"
           ]
@@ -1935,19 +1937,19 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 58,
+          "line": 59,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Authority",
-          "line": 59,
+          "line": 60,
           "called": []
         },
         {
           "kind": "structure",
           "name": "NonceState",
-          "line": 68,
+          "line": 69,
           "called": [
             "ActorId",
             "Nonce",
@@ -1957,7 +1959,7 @@
         {
           "kind": "def",
           "name": "NonceState.empty",
-          "line": 74,
+          "line": 75,
           "called": [
             "NonceState"
           ]
@@ -1965,7 +1967,7 @@
         {
           "kind": "structure",
           "name": "ExtendedState",
-          "line": 98,
+          "line": 99,
           "called": [
             "BudgetState",
             "KeyRegistry",
@@ -1973,13 +1975,15 @@
             "LocalPolicies.empty",
             "NonceState",
             "State",
-            "base"
+            "base",
+            "empty",
+            "governance"
           ]
         },
         {
           "kind": "def",
           "name": "ExtendedState.empty",
-          "line": 153,
+          "line": 157,
           "called": [
             "ExtendedState",
             "KeyRegistry.empty",
@@ -1992,7 +1996,7 @@
         {
           "kind": "def",
           "name": "expectsNonce",
-          "line": 166,
+          "line": 170,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -2002,7 +2006,7 @@
         {
           "kind": "def",
           "name": "advanceNonce",
-          "line": 171,
+          "line": 175,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -2012,7 +2016,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_strict_mono",
-          "line": 184,
+          "line": 188,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -2023,7 +2027,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_advance_other",
-          "line": 193,
+          "line": 197,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -2034,7 +2038,7 @@
         {
           "kind": "theorem",
           "name": "advanceNonce_base",
-          "line": 203,
+          "line": 207,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -2045,7 +2049,7 @@
         {
           "kind": "theorem",
           "name": "advanceNonce_registry",
-          "line": 208,
+          "line": 212,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -2055,7 +2059,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_after_advance_gt_old",
-          "line": 218,
+          "line": 222,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -2067,7 +2071,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_after_advance_ne_old",
-          "line": 229,
+          "line": 233,
           "called": [
             "ActorId",
             "Authority",
@@ -2201,7 +2205,8 @@
           "line": 163,
           "called": [
             "ActorId",
-            "PolicyRule"
+            "PolicyRule",
+            "rule"
           ]
         },
         {
@@ -2229,7 +2234,8 @@
           "line": 204,
           "called": [
             "KindGrant",
-            "PolicyRule"
+            "PolicyRule",
+            "rule"
           ]
         },
         {
@@ -2239,7 +2245,8 @@
           "called": [
             "Action",
             "ActorId",
-            "PolicyRule"
+            "PolicyRule",
+            "rule"
           ]
         },
         {
@@ -2369,7 +2376,8 @@
             "Action",
             "ActorId",
             "PolicyRule",
-            "PolicyRule.allows"
+            "PolicyRule.allows",
+            "rule"
           ]
         },
         {
@@ -2387,7 +2395,8 @@
           "line": 309,
           "called": [
             "PolicyRule",
-            "ResourceId"
+            "ResourceId",
+            "rule"
           ]
         },
         {
@@ -7217,6 +7226,7 @@
             "L1Event",
             "L1Event.address",
             "Nonce",
+            "address",
             "ingest",
             "ingest_preserves_lookup_for_other_addresses",
             "lookup"
@@ -7231,6 +7241,7 @@
             "EthAddress",
             "L1Event",
             "Nonce",
+            "address",
             "ingest",
             "ingest_preserves_lookup_for_other_addresses"
           ]
@@ -7244,6 +7255,7 @@
             "EthAddress",
             "L1Event",
             "Nonce",
+            "address",
             "ingest",
             "ingest_lookup_equivalent_for_distinct_addresses",
             "ingest_lookup_isSome_pre_invariant",
@@ -7310,7 +7322,8 @@
             "gasPoolActor",
             "gasPoolGrant",
             "mBold",
-            "mEth"
+            "mEth",
+            "rule"
           ]
         },
         {
@@ -7319,7 +7332,8 @@
           "line": 70,
           "called": [
             "PolicyTable",
-            "ammReserveActor"
+            "ammReserveActor",
+            "rule"
           ]
         },
         {
@@ -7434,7 +7448,8 @@
             "PolicyRow",
             "cfg",
             "gasPoolActor",
-            "gasPoolGrant"
+            "gasPoolGrant",
+            "rule"
           ]
         },
         {
@@ -7448,7 +7463,8 @@
             "ammReserveActor",
             "cfg",
             "gasPoolRow",
-            "reserveSwapBindingRule"
+            "reserveSwapBindingRule",
+            "rule"
           ]
         },
         {
@@ -13005,6 +13021,321 @@
       ]
     },
     {
+      "module": "LegalKernel.Encoding.Governance",
+      "path": "LegalKernel/Encoding/Governance.lean",
+      "declaration_count": 27,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 25,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Encoding",
+          "line": 26,
+          "called": [
+            "EthAddress",
+            "LegalKernel.Bridge"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Room.fieldsBounded",
+          "line": 32,
+          "called": [
+            "Room"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Effect.fieldsBounded",
+          "line": 35,
+          "called": [
+            "Effect",
+            "Room",
+            "Room.fieldsBounded"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "decodeEthAddress",
+          "line": 49,
+          "called": [
+            "DecodeError",
+            "EthAddress",
+            "EthAddress.ofBytes",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "instEncodableEthAddress",
+          "line": 58,
+          "called": [
+            "Encodable",
+            "EthAddress",
+            "decode",
+            "decodeEthAddress",
+            "encode"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "decodeHash",
+          "line": 63,
+          "called": [
+            "DecodeError",
+            "Stream"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "instEncodableVoteRule",
+          "line": 67,
+          "called": [
+            "Encodable",
+            "VoteRule",
+            "decode",
+            "encode"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "instEncodableRoom",
+          "line": 78,
+          "called": [
+            "Encodable",
+            "Room",
+            "decode",
+            "decodeHash",
+            "encode"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "instEncodableEffect",
+          "line": 93,
+          "called": [
+            "Effect",
+            "Encodable",
+            "decode",
+            "decodeAmount",
+            "decodeHash",
+            "encode",
+            "encodeAmount"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "instEncodableOutcome",
+          "line": 124,
+          "called": [
+            "Encodable",
+            "Outcome",
+            "decode",
+            "encode"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "instEncodableChoice",
+          "line": 134,
+          "called": [
+            "Choice",
+            "Encodable",
+            "decode",
+            "encode"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "instEncodableProposal",
+          "line": 144,
+          "called": [
+            "Encodable",
+            "Proposal",
+            "decode",
+            "encode",
+            "opened",
+            "outcome",
+            "rule"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "instEncodableProd",
+          "line": 161,
+          "called": [
+            "Encodable",
+            "decode",
+            "encode"
+          ]
+        },
+        {
+          "kind": "instance",
+          "name": "instEncodableGovernanceState",
+          "line": 169,
+          "called": [
+            "Encodable",
+            "GovernanceState",
+            "compare",
+            "decode",
+            "decodeMap",
+            "encode",
+            "encodeSortedPairs",
+            "pairCmp"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "ethAddress_roundtrip",
+          "line": 186,
+          "called": [
+            "EthAddress",
+            "EthAddress.ofBytes_toBytes",
+            "EthAddress.toBytes_size",
+            "Stream",
+            "byteArray_roundtrip",
+            "decodeEthAddress"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "hash_roundtrip",
+          "line": 192,
+          "called": [
+            "Stream",
+            "byteArray_roundtrip",
+            "decodeHash"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "voteRule_roundtrip",
+          "line": 199,
+          "called": [
+            "Stream",
+            "VoteRule",
+            "instEncodableVoteRule",
+            "uInt64_roundtrip"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "room_roundtrip",
+          "line": 205,
+          "called": [
+            "Room",
+            "Room.fieldsBounded",
+            "Stream",
+            "ethAddress_roundtrip",
+            "hash_roundtrip",
+            "instEncodableRoom",
+            "uInt64_roundtrip",
+            "voteRule_roundtrip"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "effect_roundtrip",
+          "line": 212,
+          "called": [
+            "Effect",
+            "Effect.fieldsBounded",
+            "Stream",
+            "amount_roundtrip",
+            "ethAddress_roundtrip",
+            "hash_roundtrip",
+            "instEncodableEffect",
+            "nat_roundtrip",
+            "uInt64_roundtrip",
+            "voteRule_roundtrip"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "outcome_roundtrip",
+          "line": 226,
+          "called": [
+            "Outcome",
+            "Stream",
+            "instEncodableOutcome",
+            "nat_roundtrip"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "choice_roundtrip",
+          "line": 232,
+          "called": [
+            "Choice",
+            "Stream",
+            "instEncodableChoice",
+            "nat_roundtrip"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "proposal_roundtrip",
+          "line": 238,
+          "called": [
+            "Effect.fieldsBounded",
+            "Proposal",
+            "Stream",
+            "effect_roundtrip",
+            "instEncodableProposal",
+            "outcome_roundtrip",
+            "uInt64_roundtrip",
+            "voteRule_roundtrip"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "eq_of_decode",
+          "line": 246,
+          "called": [
+            "Encodable"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "room_encode_injective",
+          "line": 254,
+          "called": [
+            "Room",
+            "Room.fieldsBounded",
+            "eq_of_decode",
+            "room_roundtrip"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "proposal_encode_injective",
+          "line": 259,
+          "called": [
+            "Effect.fieldsBounded",
+            "Proposal",
+            "eq_of_decode",
+            "proposal_roundtrip"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "choice_encode_injective",
+          "line": 264,
+          "called": [
+            "Choice",
+            "Encoding",
+            "LegalKernel",
+            "choice_roundtrip",
+            "eq_of_decode"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Encoding.LocalPolicy",
       "path": "LegalKernel/Encoding/LocalPolicy.lean",
       "declaration_count": 29,
@@ -13467,7 +13798,8 @@
           "line": 82,
           "called": [
             "KindGrant.isCanonical",
-            "PolicyRule"
+            "PolicyRule",
+            "rule"
           ]
         },
         {
@@ -13551,7 +13883,8 @@
           "called": [
             "KindGrant",
             "PolicyRule",
-            "Stream"
+            "Stream",
+            "rule"
           ]
         },
         {
@@ -13596,7 +13929,8 @@
             "DecodeError",
             "PolicyRow",
             "PolicyRule",
-            "Stream"
+            "Stream",
+            "rule"
           ]
         },
         {
@@ -13756,7 +14090,8 @@
             "cborHeadEncode_length",
             "length_encode_mem",
             "length_le_length_encode",
-            "list_roundtrip_bounded"
+            "list_roundtrip_bounded",
+            "rule"
           ]
         },
         {
@@ -13771,6 +14106,7 @@
             "PolicyRule.decode_encode",
             "PolicyRule.isCanonical",
             "Stream",
+            "rule",
             "uInt64_roundtrip"
           ]
         },
@@ -14439,13 +14775,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 84,
+          "line": 85,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Encoding",
-          "line": 85,
+          "line": 86,
           "called": [
             "LegalKernel.Authority"
           ]
@@ -14453,7 +14789,7 @@
         {
           "kind": "theorem",
           "name": "decodeNPairs_encode_foldr",
-          "line": 131,
+          "line": 132,
           "called": [
             "ElemRoundtrip",
             "Encodable",
@@ -14464,7 +14800,7 @@
         {
           "kind": "theorem",
           "name": "encodeSortedPairs_injective",
-          "line": 181,
+          "line": 182,
           "called": [
             "DecodeError",
             "ElemRoundtrip",
@@ -14479,7 +14815,7 @@
         {
           "kind": "theorem",
           "name": "decodeNPairs_encode_foldr_in",
-          "line": 253,
+          "line": 254,
           "called": [
             "Encodable",
             "Stream",
@@ -14489,7 +14825,7 @@
         {
           "kind": "theorem",
           "name": "encodeSortedPairs_injective_bounded",
-          "line": 303,
+          "line": 304,
           "called": [
             "DecodeError",
             "Encodable",
@@ -14503,7 +14839,7 @@
         {
           "kind": "theorem",
           "name": "encodeSortedPairs_self_delim_split",
-          "line": 373,
+          "line": 374,
           "called": [
             "DecodeError",
             "Encodable",
@@ -14517,7 +14853,7 @@
         {
           "kind": "theorem",
           "name": "encodeAsBytes_equiv_injective_of_encode_equiv_injective",
-          "line": 446,
+          "line": 447,
           "called": [
             "Stream",
             "encode"
@@ -14526,7 +14862,7 @@
         {
           "kind": "def",
           "name": "balanceMapPair",
-          "line": 488,
+          "line": 489,
           "called": [
             "ActorId",
             "Amount",
@@ -14536,7 +14872,7 @@
         {
           "kind": "theorem",
           "name": "balanceMapPair_injective",
-          "line": 493,
+          "line": 494,
           "called": [
             "ActorId",
             "Amount",
@@ -14546,7 +14882,7 @@
         {
           "kind": "def",
           "name": "BalanceMap.encode",
-          "line": 523,
+          "line": 524,
           "called": [
             "BalanceMap",
             "Stream",
@@ -14557,7 +14893,7 @@
         {
           "kind": "def",
           "name": "BalanceMap.encodeAsBytes",
-          "line": 541,
+          "line": 542,
           "called": [
             "BalanceMap",
             "BalanceMap.encode"
@@ -14566,7 +14902,7 @@
         {
           "kind": "def",
           "name": "State.encode",
-          "line": 550,
+          "line": 551,
           "called": [
             "BalanceMap.encodeAsBytes",
             "State",
@@ -14577,7 +14913,7 @@
         {
           "kind": "def",
           "name": "BalanceMap.decode",
-          "line": 561,
+          "line": 562,
           "called": [
             "ActorId",
             "Amount",
@@ -14592,7 +14928,7 @@
         {
           "kind": "def",
           "name": "State.decode",
-          "line": 576,
+          "line": 577,
           "called": [
             "BalanceMap",
             "BalanceMap.decode",
@@ -14608,7 +14944,7 @@
         {
           "kind": "instance",
           "name": "instEncodableState",
-          "line": 597,
+          "line": 598,
           "called": [
             "Encodable",
             "State",
@@ -14621,7 +14957,7 @@
         {
           "kind": "def",
           "name": "NonceState.encode",
-          "line": 610,
+          "line": 611,
           "called": [
             "NonceState",
             "Stream",
@@ -14631,7 +14967,7 @@
         {
           "kind": "def",
           "name": "KeyRegistry.encodeMap",
-          "line": 614,
+          "line": 615,
           "called": [
             "KeyRegistry",
             "Stream",
@@ -14641,7 +14977,7 @@
         {
           "kind": "def",
           "name": "Bridge.DepositRecord.encode",
-          "line": 642,
+          "line": 643,
           "called": [
             "Stream",
             "encodeAmount"
@@ -14650,7 +14986,7 @@
         {
           "kind": "def",
           "name": "Bridge.DepositRecord.decode",
-          "line": 646,
+          "line": 647,
           "called": [
             "DecodeError",
             "Stream",
@@ -14660,7 +14996,7 @@
         {
           "kind": "def",
           "name": "Bridge.DepositRecord.encodeAsBytes",
-          "line": 668,
+          "line": 669,
           "called": [
             "Bridge.DepositRecord.encode"
           ]
@@ -14668,7 +15004,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.encodeConsumed",
-          "line": 673,
+          "line": 674,
           "called": [
             "Bridge.DepositRecord.encodeAsBytes",
             "Stream",
@@ -14678,7 +15014,7 @@
         {
           "kind": "def",
           "name": "Bridge.PendingWithdrawal.encode",
-          "line": 685,
+          "line": 686,
           "called": [
             "Stream",
             "encodeAmount"
@@ -14687,7 +15023,7 @@
         {
           "kind": "def",
           "name": "Bridge.PendingWithdrawal.encodeAsBytes",
-          "line": 700,
+          "line": 701,
           "called": [
             "Bridge.PendingWithdrawal.encode"
           ]
@@ -14695,7 +15031,7 @@
         {
           "kind": "def",
           "name": "Bridge.PendingWithdrawal.decode",
-          "line": 705,
+          "line": 706,
           "called": [
             "DecodeError",
             "Stream",
@@ -14705,7 +15041,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.encodePending",
-          "line": 738,
+          "line": 739,
           "called": [
             "Bridge.PendingWithdrawal.encodeAsBytes",
             "Stream",
@@ -14715,7 +15051,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.encode",
-          "line": 752,
+          "line": 753,
           "called": [
             "Bridge.BridgeState.encodeConsumed",
             "Bridge.BridgeState.encodePending",
@@ -14726,7 +15062,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.decodeConsumed",
-          "line": 763,
+          "line": 764,
           "called": [
             "Bridge.DepositRecord.decode",
             "DecodeError",
@@ -14739,7 +15075,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.decodePending",
-          "line": 783,
+          "line": 784,
           "called": [
             "Bridge.PendingWithdrawal.decode",
             "DecodeError",
@@ -14752,7 +15088,7 @@
         {
           "kind": "def",
           "name": "Bridge.BridgeState.decode",
-          "line": 805,
+          "line": 806,
           "called": [
             "Bridge.BridgeState.decodeConsumed",
             "Bridge.BridgeState.decodePending",
@@ -14764,7 +15100,7 @@
         {
           "kind": "instance",
           "name": "instEncodableBridgeState",
-          "line": 839,
+          "line": 840,
           "called": [
             "Bridge.BridgeState.decode",
             "Bridge.BridgeState.encode",
@@ -14776,7 +15112,7 @@
         {
           "kind": "def",
           "name": "ExtendedState.encode",
-          "line": 844,
+          "line": 845,
           "called": [
             "Bridge.BridgeState.encode",
             "ExtendedState",
@@ -14791,7 +15127,7 @@
         {
           "kind": "def",
           "name": "NonceState.decode",
-          "line": 856,
+          "line": 858,
           "called": [
             "ActorId",
             "DecodeError",
@@ -14805,7 +15141,7 @@
         {
           "kind": "def",
           "name": "KeyRegistry.decodeMap",
-          "line": 866,
+          "line": 868,
           "called": [
             "ActorId",
             "DecodeError",
@@ -14818,7 +15154,7 @@
         {
           "kind": "def",
           "name": "ExtendedState.decode",
-          "line": 876,
+          "line": 878,
           "called": [
             "Bridge.BridgeState.decode",
             "BudgetState",
@@ -14830,13 +15166,14 @@
             "State.decode",
             "Stream",
             "base",
-            "compare"
+            "compare",
+            "governance"
           ]
         },
         {
           "kind": "instance",
           "name": "instEncodableExtendedState",
-          "line": 902,
+          "line": 908,
           "called": [
             "Encodable",
             "ExtendedState",
@@ -14849,7 +15186,7 @@
         {
           "kind": "theorem",
           "name": "balanceMap_encode_deterministic_of_equiv",
-          "line": 928,
+          "line": 934,
           "called": [
             "BalanceMap",
             "BalanceMap.encode"
@@ -14858,7 +15195,7 @@
         {
           "kind": "theorem",
           "name": "depositRecord_roundtrip",
-          "line": 940,
+          "line": 946,
           "called": [
             "Bridge.DepositRecord.decode",
             "Bridge.DepositRecord.encode",
@@ -14870,7 +15207,7 @@
         {
           "kind": "theorem",
           "name": "pendingWithdrawal_roundtrip",
-          "line": 960,
+          "line": 966,
           "called": [
             "Bridge.PendingWithdrawal.decode",
             "Bridge.PendingWithdrawal.encode",
@@ -14884,7 +15221,7 @@
         {
           "kind": "theorem",
           "name": "actorId_encode_injective",
-          "line": 1049,
+          "line": 1055,
           "called": [
             "ActorId",
             "Stream",
@@ -14894,7 +15231,7 @@
         {
           "kind": "theorem",
           "name": "resourceId_encode_injective",
-          "line": 1055,
+          "line": 1061,
           "called": [
             "ResourceId",
             "Stream",
@@ -14904,7 +15241,7 @@
         {
           "kind": "theorem",
           "name": "amount_encode_injective",
-          "line": 1061,
+          "line": 1067,
           "called": [
             "Amount",
             "nat_encode_injective"
@@ -14913,7 +15250,7 @@
         {
           "kind": "theorem",
           "name": "nonce_encode_injective",
-          "line": 1070,
+          "line": 1076,
           "called": [
             "Nonce",
             "nat_encode_injective"
@@ -14922,7 +15259,7 @@
         {
           "kind": "theorem",
           "name": "depositId_encode_injective",
-          "line": 1079,
+          "line": 1085,
           "called": [
             "nat_encode_injective"
           ]
@@ -14930,7 +15267,7 @@
         {
           "kind": "theorem",
           "name": "withdrawalId_encode_injective",
-          "line": 1089,
+          "line": 1095,
           "called": [
             "nat_encode_injective"
           ]
@@ -14938,7 +15275,7 @@
         {
           "kind": "theorem",
           "name": "publicKey_encode_injective",
-          "line": 1102,
+          "line": 1108,
           "called": [
             "Encoding",
             "LegalKernel",
@@ -16388,14 +16725,16 @@
           "line": 36,
           "called": [
             "ActorId",
+            "Effect.fieldsBounded",
             "ExtendedState",
-            "LocalPolicy.fieldsBounded"
+            "LocalPolicy.fieldsBounded",
+            "Room.fieldsBounded"
           ]
         },
         {
           "kind": "theorem",
           "name": "getBalance_lt_of_canonicalBounds",
-          "line": 86,
+          "line": 90,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -16406,7 +16745,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_lt_of_canonicalBounds",
-          "line": 102,
+          "line": 106,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -16416,7 +16755,7 @@
         {
           "kind": "theorem",
           "name": "registry_size_lt_of_canonicalBounds",
-          "line": 114,
+          "line": 118,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -16426,7 +16765,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_bounded_of_canonicalBounds",
-          "line": 120,
+          "line": 124,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -16437,7 +16776,7 @@
         {
           "kind": "theorem",
           "name": "depositRecord_bounded_of_canonicalBounds",
-          "line": 126,
+          "line": 130,
           "called": [
             "ExtendedState",
             "ExtendedState.CanonicalBounds"
@@ -16446,7 +16785,7 @@
         {
           "kind": "theorem",
           "name": "pendingWithdrawal_bounded_of_canonicalBounds",
-          "line": 134,
+          "line": 138,
           "called": [
             "ExtendedState",
             "ExtendedState.CanonicalBounds",
@@ -16464,58 +16803,68 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 42,
+          "line": 43,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "FaultProof",
-          "line": 43,
+          "line": 44,
           "called": [
             "LegalKernel.Authority",
-            "LegalKernel.Bridge"
+            "LegalKernel.Bridge",
+            "ProposalId",
+            "RoomId"
           ]
         },
         {
           "kind": "abbrev",
           "name": "StateCommit",
-          "line": 59,
+          "line": 61,
           "called": []
         },
         {
           "kind": "inductive",
           "name": "CellTag",
-          "line": 77,
+          "line": 79,
           "called": [
             "ActorId",
             "DepositId",
+            "ProposalId",
             "ResourceId",
+            "RoomId",
             "WithdrawalId",
-            "balance"
+            "balance",
+            "proposal",
+            "room"
           ]
         },
         {
           "kind": "def",
           "name": "CellTag.kindIndex",
-          "line": 127,
+          "line": 138,
           "called": [
             "CellTag",
-            "balance"
+            "balance",
+            "proposal",
+            "room"
           ]
         },
         {
           "kind": "def",
           "name": "CellTag.keyParts",
-          "line": 146,
+          "line": 161,
           "called": [
             "CellTag",
-            "balance"
+            "balance",
+            "proposal",
+            "room"
           ]
         },
         {
           "kind": "def",
           "name": "CellTag.flatKey",
-          "line": 172,
+          "line": 192,
           "called": [
             "CellTag",
             "FaultProof",
@@ -16527,7 +16876,7 @@
     {
       "module": "LegalKernel.FaultProof.CellStore",
       "path": "LegalKernel/FaultProof/CellStore.lean",
-      "declaration_count": 24,
+      "declaration_count": 25,
       "declarations": [
         {
           "kind": "namespace",
@@ -16547,31 +16896,31 @@
         {
           "kind": "def",
           "name": "amountCellValue",
-          "line": 61,
+          "line": 62,
           "called": []
         },
         {
           "kind": "def",
           "name": "natCellValue",
-          "line": 67,
+          "line": 68,
           "called": []
         },
         {
           "kind": "def",
           "name": "keyCellValue",
-          "line": 74,
+          "line": 75,
           "called": []
         },
         {
           "kind": "def",
           "name": "policyCellValue",
-          "line": 78,
+          "line": 79,
           "called": []
         },
         {
           "kind": "def",
           "name": "depositCellValue",
-          "line": 82,
+          "line": 83,
           "called": [
             "Bridge.DepositRecord.encode"
           ]
@@ -16579,7 +16928,7 @@
         {
           "kind": "def",
           "name": "withdrawalCellValue",
-          "line": 86,
+          "line": 87,
           "called": [
             "Bridge.PendingWithdrawal.encode"
           ]
@@ -16587,7 +16936,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_balance",
-          "line": 96,
+          "line": 97,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -16600,7 +16949,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_nonce",
-          "line": 100,
+          "line": 101,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -16611,7 +16960,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_registry",
-          "line": 104,
+          "line": 105,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -16622,7 +16971,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_localPolicy",
-          "line": 112,
+          "line": 113,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -16633,7 +16982,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_bridgeNextWdId",
-          "line": 120,
+          "line": 121,
           "called": [
             "ExtendedState",
             "getCellValue",
@@ -16643,7 +16992,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_budget",
-          "line": 124,
+          "line": 125,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -16654,7 +17003,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_bridgeConsumed",
-          "line": 131,
+          "line": 132,
           "called": [
             "DepositId",
             "ExtendedState",
@@ -16665,7 +17014,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_actionCost",
-          "line": 141,
+          "line": 142,
           "called": [
             "ExtendedState",
             "getCellValue",
@@ -16675,7 +17024,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_bridgePending",
-          "line": 146,
+          "line": 147,
           "called": [
             "ExtendedState",
             "WithdrawalId",
@@ -16686,35 +17035,44 @@
         {
           "kind": "inductive",
           "name": "CellDatum",
-          "line": 159,
+          "line": 160,
           "called": [
+            "Choice",
+            "Proposal",
+            "Room",
+            "Turn",
             "deposit",
             "key",
-            "policy"
+            "policy",
+            "proposal",
+            "room"
           ]
         },
         {
           "kind": "def",
           "name": "CellDatum.value",
-          "line": 176,
+          "line": 185,
           "called": [
             "CellDatum",
             "amountCellValue",
             "deposit",
             "depositCellValue",
             "empty",
+            "entryCellValue",
             "key",
             "keyCellValue",
             "natCellValue",
             "policy",
             "policyCellValue",
+            "proposal",
+            "room",
             "withdrawalCellValue"
           ]
         },
         {
           "kind": "def",
           "name": "cellDatum",
-          "line": 186,
+          "line": 199,
           "called": [
             "CellDatum",
             "CellTag",
@@ -16722,13 +17080,15 @@
             "balance",
             "deposit",
             "key",
-            "policy"
+            "policy",
+            "proposal",
+            "room"
           ]
         },
         {
           "kind": "theorem",
           "name": "getCellValue_eq_value",
-          "line": 202,
+          "line": 219,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -16743,28 +17103,38 @@
         {
           "kind": "abbrev",
           "name": "CellValueReader",
-          "line": 219,
+          "line": 236,
           "called": [
             "CellTag"
           ]
         },
         {
           "kind": "theorem",
+          "name": "getElem?_writeEntry_ne",
+          "line": 246,
+          "called": [
+            "Encodable",
+            "writeEntry"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "cellDatum_setCell_ne",
-          "line": 240,
+          "line": 269,
           "called": [
             "CellTag",
             "CellTag.kindIndex",
             "ExtendedState",
             "cellDatum",
             "compare",
+            "getElem?_writeEntry_ne",
             "setCell"
           ]
         },
         {
           "kind": "theorem",
           "name": "getCellValue_setCell_ne",
-          "line": 319,
+          "line": 351,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -16781,7 +17151,7 @@
     {
       "module": "LegalKernel.FaultProof.CellValue",
       "path": "LegalKernel/FaultProof/CellValue.lean",
-      "declaration_count": 12,
+      "declaration_count": 14,
       "declarations": [
         {
           "kind": "namespace",
@@ -16801,28 +17171,49 @@
         {
           "kind": "def",
           "name": "canonicalAbsentValue",
-          "line": 62,
+          "line": 64,
           "called": [
             "CellTag",
-            "balance"
+            "balance",
+            "proposal",
+            "room"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "entryCellValue",
+          "line": 87,
+          "called": [
+            "Encodable"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "writeEntry",
+          "line": 93,
+          "called": [
+            "Encodable"
           ]
         },
         {
           "kind": "def",
           "name": "getCellValue",
-          "line": 87,
+          "line": 110,
           "called": [
             "Bridge.DepositRecord.encode",
             "Bridge.PendingWithdrawal.encode",
             "CellTag",
             "ExtendedState",
-            "balance"
+            "balance",
+            "entryCellValue",
+            "proposal",
+            "room"
           ]
         },
         {
           "kind": "theorem",
           "name": "getCellValue_boldCircuitClosed",
-          "line": 178,
+          "line": 205,
           "called": [
             "ExtendedState",
             "getCellValue"
@@ -16831,7 +17222,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_boldTvlCap",
-          "line": 185,
+          "line": 212,
           "called": [
             "ExtendedState",
             "getCellValue"
@@ -16840,7 +17231,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_boldTotalLockedValue",
-          "line": 191,
+          "line": 218,
           "called": [
             "ExtendedState",
             "getCellValue"
@@ -16849,7 +17240,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_ammDisabled",
-          "line": 202,
+          "line": 229,
           "called": [
             "ExtendedState",
             "getCellValue"
@@ -16858,7 +17249,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_ammDisabled_distinguishes",
-          "line": 211,
+          "line": 238,
           "called": [
             "ExtendedState",
             "getCellValue"
@@ -16867,7 +17258,7 @@
         {
           "kind": "def",
           "name": "isCellAbsent",
-          "line": 223,
+          "line": 250,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -16878,7 +17269,7 @@
         {
           "kind": "instance",
           "name": "instDecidableIsCellAbsent",
-          "line": 228,
+          "line": 255,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -16888,7 +17279,7 @@
         {
           "kind": "def",
           "name": "setCell",
-          "line": 245,
+          "line": 272,
           "called": [
             "Bridge.DepositRecord.decode",
             "Bridge.PendingWithdrawal.decode",
@@ -16897,7 +17288,10 @@
             "FaultProof",
             "LegalKernel",
             "balance",
-            "base"
+            "base",
+            "proposal",
+            "room",
+            "writeEntry"
           ]
         }
       ]
@@ -16905,7 +17299,7 @@
     {
       "module": "LegalKernel.FaultProof.CellWrites",
       "path": "LegalKernel/FaultProof/CellWrites.lean",
-      "declaration_count": 15,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "namespace",
@@ -16984,8 +17378,19 @@
         },
         {
           "kind": "theorem",
+          "name": "getElem?_writeEntry_self",
+          "line": 170,
+          "called": [
+            "Encodable",
+            "byteArray_mk_size_ne_zero",
+            "entryCellValue",
+            "writeEntry"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "cellDatum_of_absent",
-          "line": 171,
+          "line": 186,
           "called": [
             "Bridge.DepositRecord.encode",
             "Bridge.PendingWithdrawal.encode",
@@ -17006,7 +17411,7 @@
         {
           "kind": "theorem",
           "name": "cellDatum_setCell_getCellValue",
-          "line": 205,
+          "line": 220,
           "called": [
             "Bridge.DepositRecord.decode",
             "Bridge.DepositRecord.encode",
@@ -17029,6 +17434,7 @@
             "cborHeadEncode",
             "cellDatum",
             "cellDatum_of_absent",
+            "choice_roundtrip",
             "decodeAmount",
             "depositCellValue",
             "depositRecord_bounded_of_canonicalBounds",
@@ -17050,6 +17456,7 @@
             "getCellValue_localPolicy",
             "getCellValue_nonce",
             "getCellValue_registry",
+            "getElem?_writeEntry_self",
             "keyCellValue",
             "localPolicy_bounded_of_canonicalBounds",
             "localPolicy_roundtrip_empty",
@@ -17058,15 +17465,20 @@
             "pendingWithdrawal_bounded_of_canonicalBounds",
             "pendingWithdrawal_roundtrip",
             "policyCellValue",
+            "proposal",
+            "proposal_roundtrip",
             "registry_size_lt_of_canonicalBounds",
+            "room",
+            "room_roundtrip",
             "setCell",
+            "uInt64_roundtrip",
             "withdrawalCellValue"
           ]
         },
         {
           "kind": "theorem",
           "name": "getCellValue_setCell_getCellValue",
-          "line": 334,
+          "line": 365,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -17081,7 +17493,7 @@
         {
           "kind": "def",
           "name": "stepCellWrites",
-          "line": 361,
+          "line": 392,
           "called": [
             "ActorId",
             "CellWrite",
@@ -17092,7 +17504,7 @@
         {
           "kind": "def",
           "name": "WriteSetComplete",
-          "line": 375,
+          "line": 406,
           "called": [
             "ActorId",
             "CellTag",
@@ -17103,7 +17515,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_applyCellWrites_stepCellWrites",
-          "line": 392,
+          "line": 423,
           "called": [
             "ActorId",
             "CellTag",
@@ -17122,7 +17534,7 @@
         {
           "kind": "theorem",
           "name": "writeSetComplete_of_field_footprints",
-          "line": 464,
+          "line": 495,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -17138,7 +17550,9 @@
             "getCellValue_budget",
             "getCellValue_localPolicy",
             "getCellValue_nonce",
-            "getCellValue_registry"
+            "getCellValue_registry",
+            "proposal",
+            "room"
           ]
         }
       ]
@@ -18500,7 +18914,7 @@
     {
       "module": "LegalKernel.FaultProof.KeyDerivation",
       "path": "LegalKernel/FaultProof/KeyDerivation.lean",
-      "declaration_count": 26,
+      "declaration_count": 28,
       "declarations": [
         {
           "kind": "namespace",
@@ -18687,19 +19101,38 @@
         },
         {
           "kind": "theorem",
+          "name": "CellTag.keyBounded_of_bridge",
+          "line": 340,
+          "called": [
+            "CellTag",
+            "balance",
+            "key",
+            "proposal",
+            "room"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "halves_inj",
+          "line": 357,
+          "called": []
+        },
+        {
+          "kind": "theorem",
           "name": "CellTag.flatKey_injective",
-          "line": 341,
+          "line": 367,
           "called": [
             "CellTag",
             "CellTag.flatKey",
             "CellTag.keyParts",
-            "CellTag.kindIndex"
+            "CellTag.kindIndex",
+            "halves_inj"
           ]
         },
         {
           "kind": "theorem",
           "name": "cellKeyPreimage_injective",
-          "line": 350,
+          "line": 376,
           "called": [
             "CellTag",
             "CellTag.flatKey_injective",
@@ -18711,7 +19144,7 @@
         {
           "kind": "def",
           "name": "smtCellKey",
-          "line": 367,
+          "line": 393,
           "called": [
             "CellTag",
             "H",
@@ -18721,7 +19154,7 @@
         {
           "kind": "theorem",
           "name": "smtCellKey_size",
-          "line": 371,
+          "line": 397,
           "called": [
             "CellTag",
             "H",
@@ -18732,7 +19165,7 @@
         {
           "kind": "theorem",
           "name": "smtCellKey_injective_under_collision_free",
-          "line": 385,
+          "line": 411,
           "called": [
             "CellTag",
             "FaultProof",
@@ -22437,7 +22870,7 @@
     {
       "module": "LegalKernel.FaultProof.StateCells",
       "path": "LegalKernel/FaultProof/StateCells.lean",
-      "declaration_count": 12,
+      "declaration_count": 13,
       "declarations": [
         {
           "kind": "namespace",
@@ -22464,18 +22897,27 @@
         },
         {
           "kind": "def",
+          "name": "governanceCellTags",
+          "line": 61,
+          "called": [
+            "CellTag"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "stateCellTags",
-          "line": 67,
+          "line": 74,
           "called": [
             "CellTag",
             "ExtendedState",
+            "governanceCellTags",
             "singletonCellTags"
           ]
         },
         {
           "kind": "def",
           "name": "stateCellEntries",
-          "line": 94,
+          "line": 102,
           "called": [
             "ExtendedState",
             "H",
@@ -22488,7 +22930,7 @@
         {
           "kind": "theorem",
           "name": "mem_stateCellEntries_of_ne_absent",
-          "line": 103,
+          "line": 111,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -22503,7 +22945,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_spec",
-          "line": 116,
+          "line": 124,
           "called": [
             "ExtendedState",
             "H",
@@ -22517,7 +22959,7 @@
         {
           "kind": "def",
           "name": "commitExtendedStateWith",
-          "line": 135,
+          "line": 143,
           "called": [
             "ExtendedState",
             "H",
@@ -22530,7 +22972,7 @@
         {
           "kind": "def",
           "name": "commitExtendedState",
-          "line": 144,
+          "line": 152,
           "called": [
             "ExtendedState",
             "StateCommit",
@@ -22540,7 +22982,7 @@
         {
           "kind": "theorem",
           "name": "singleton_tags_enumerated",
-          "line": 155,
+          "line": 163,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -22551,7 +22993,7 @@
         {
           "kind": "theorem",
           "name": "balance_tag_enumerated",
-          "line": 162,
+          "line": 170,
           "called": [
             "ActorId",
             "Amount",
@@ -22564,7 +23006,7 @@
         {
           "kind": "theorem",
           "name": "budget_tag_enumerated",
-          "line": 178,
+          "line": 186,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -22578,7 +23020,7 @@
     {
       "module": "LegalKernel.FaultProof.StateCellsInjective",
       "path": "LegalKernel/FaultProof/StateCellsInjective.lean",
-      "declaration_count": 27,
+      "declaration_count": 30,
       "declarations": [
         {
           "kind": "namespace",
@@ -22604,46 +23046,57 @@
         },
         {
           "kind": "theorem",
-          "name": "ne_of_kindIndex_ne",
-          "line": 79,
-          "called": [
-            "CellTag"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "kindIndex_of_mem_map",
-          "line": 85,
-          "called": [
-            "CellTag"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "treeMap_toList_keys_pairwise_ne",
-          "line": 93,
+          "line": 79,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "CellBlock",
+          "line": 87,
           "called": [
-            "compare"
+            "CellTag"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "CellBlock.append",
+          "line": 92,
+          "called": [
+            "CellBlock",
+            "CellTag"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "CellBlock.ofMap",
+          "line": 101,
+          "called": [
+            "CellBlock",
+            "CellTag",
+            "treeMap_toList_keys_pairwise_ne"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "governanceCellTags_block",
+          "line": 112,
+          "called": [
+            "CellBlock",
+            "CellBlock.ofMap",
+            "governanceCellTags",
+            "proposal"
           ]
         },
         {
           "kind": "theorem",
           "name": "stateCellTags_nodup",
-          "line": 105,
+          "line": 124,
           "called": [
-            "ActorId",
-            "CellTag",
-            "DepositId",
-            "DepositRecord",
+            "CellBlock",
+            "CellBlock.ofMap",
             "ExtendedState",
-            "LocalPolicy",
-            "Nonce",
-            "PendingWithdrawal",
-            "PublicKey",
-            "WithdrawalId",
-            "compare",
-            "kindIndex_of_mem_map",
-            "ne_of_kindIndex_ne",
+            "governanceCellTags_block",
             "pairwise_flatMap",
             "singletonCellTags",
             "stateCellTags",
@@ -22653,7 +23106,7 @@
         {
           "kind": "theorem",
           "name": "nonce_tag_enumerated",
-          "line": 242,
+          "line": 164,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -22664,7 +23117,7 @@
         {
           "kind": "theorem",
           "name": "registry_tag_enumerated",
-          "line": 250,
+          "line": 172,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -22675,7 +23128,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_tag_enumerated",
-          "line": 258,
+          "line": 180,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -22686,7 +23139,7 @@
         {
           "kind": "theorem",
           "name": "bridgeConsumed_tag_enumerated",
-          "line": 267,
+          "line": 189,
           "called": [
             "DepositId",
             "DepositRecord",
@@ -22697,7 +23150,7 @@
         {
           "kind": "theorem",
           "name": "bridgePending_tag_enumerated",
-          "line": 276,
+          "line": 198,
           "called": [
             "ExtendedState",
             "PendingWithdrawal",
@@ -22707,10 +23160,22 @@
         },
         {
           "kind": "theorem",
-          "name": "getCellValue_of_not_mem",
-          "line": 292,
+          "name": "governance_tag_enumerated",
+          "line": 207,
           "called": [
             "CellTag",
+            "ExtendedState",
+            "governanceCellTags",
+            "stateCellTags"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "getCellValue_of_not_mem",
+          "line": 219,
+          "called": [
+            "CellTag",
+            "Encodable",
             "ExtendedState",
             "balance",
             "balance_tag_enumerated",
@@ -22718,10 +23183,17 @@
             "bridgePending_tag_enumerated",
             "budget_tag_enumerated",
             "canonicalAbsentValue",
+            "empty",
+            "entry",
+            "entryCellValue",
             "getCellValue",
+            "governanceCellTags",
+            "governance_tag_enumerated",
             "localPolicy_tag_enumerated",
             "nonce_tag_enumerated",
+            "proposal",
             "registry_tag_enumerated",
+            "room",
             "singleton_tags_enumerated",
             "stateCellTags"
           ]
@@ -22729,7 +23201,7 @@
         {
           "kind": "theorem",
           "name": "mem_stateCellTags_of_live",
-          "line": 348,
+          "line": 286,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -22742,7 +23214,7 @@
         {
           "kind": "def",
           "name": "StateCellsWellFormed",
-          "line": 362,
+          "line": 300,
           "called": [
             "ExtendedState",
             "stateCellTags"
@@ -22751,7 +23223,7 @@
         {
           "kind": "def",
           "name": "stateCellKeyPreimages",
-          "line": 366,
+          "line": 304,
           "called": [
             "ExtendedState",
             "cellKeyPreimage",
@@ -22761,7 +23233,7 @@
         {
           "kind": "def",
           "name": "stateCommitSmtPreimages",
-          "line": 371,
+          "line": 309,
           "called": [
             "ExtendedState",
             "H",
@@ -22774,7 +23246,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_key_size",
-          "line": 380,
+          "line": 318,
           "called": [
             "ExtendedState",
             "H",
@@ -22787,7 +23259,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_keys_pairwise_ne",
-          "line": 387,
+          "line": 325,
           "called": [
             "CellTag",
             "CollisionFreeOn",
@@ -22804,7 +23276,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_bitsDistinct_of_live",
-          "line": 410,
+          "line": 348,
           "called": [
             "BitsDistinctBelow",
             "ExtendedState",
@@ -22823,7 +23295,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_bitsDistinct",
-          "line": 424,
+          "line": 362,
           "called": [
             "BitsDistinctBelow",
             "CollisionFreeOn",
@@ -22845,7 +23317,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_perm_of_commitSmt_eq",
-          "line": 444,
+          "line": 382,
           "called": [
             "CollisionFreeOn",
             "ExtendedState",
@@ -22867,7 +23339,7 @@
         {
           "kind": "theorem",
           "name": "cell_transfer",
-          "line": 464,
+          "line": 402,
           "called": [
             "CellTag",
             "CollisionFreeOn",
@@ -22888,7 +23360,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedStateWith_determines_cells",
-          "line": 493,
+          "line": 431,
           "called": [
             "CellTag",
             "CollisionFreeOn",
@@ -22912,7 +23384,7 @@
         {
           "kind": "theorem",
           "name": "mem_stateCellEntries_iff",
-          "line": 534,
+          "line": 472,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -22930,7 +23402,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_perm_of_cells_agree",
-          "line": 550,
+          "line": 488,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -22947,7 +23419,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedStateWith_eq_of_cells_agree",
-          "line": 585,
+          "line": 523,
           "called": [
             "BitsDistinctBelow",
             "CellTag",
@@ -23991,7 +24463,7 @@
         {
           "kind": "theorem",
           "name": "nonce_eq_signer",
-          "line": 693,
+          "line": 694,
           "called": [
             "Action",
             "Action.writeCells",
@@ -24001,7 +24473,7 @@
         {
           "kind": "theorem",
           "name": "budget_signer_mem",
-          "line": 699,
+          "line": 700,
           "called": [
             "Action",
             "Action.writeCells",
@@ -24011,7 +24483,7 @@
         {
           "kind": "theorem",
           "name": "registry_cases",
-          "line": 705,
+          "line": 706,
           "called": [
             "Action",
             "Action.writeCells",
@@ -24021,7 +24493,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_cases",
-          "line": 713,
+          "line": 714,
           "called": [
             "Action",
             "Action.writeCells",
@@ -24031,7 +24503,7 @@
         {
           "kind": "theorem",
           "name": "bridgeConsumed_cases",
-          "line": 721,
+          "line": 722,
           "called": [
             "Action",
             "Action.writeCells",
@@ -24043,7 +24515,7 @@
         {
           "kind": "theorem",
           "name": "bridgeNextWdId_cases",
-          "line": 728,
+          "line": 729,
           "called": [
             "Action",
             "Action.writeCells",
@@ -24887,10 +25359,7 @@
             "Action.readCells",
             "Action.writeCells",
             "ActorId",
-            "CellTag.KeyBounded",
-            "CellTag.keyParts",
-            "balance",
-            "key",
+            "CellTag.keyBounded_of_bridge",
             "verifierCells",
             "verifierWriteCells"
           ]
@@ -24898,7 +25367,7 @@
         {
           "kind": "theorem",
           "name": "stepCells_keyInjective",
-          "line": 1066,
+          "line": 1055,
           "called": [
             "Action.fieldsBounded",
             "CollisionFreeOn",
@@ -24916,7 +25385,7 @@
         {
           "kind": "theorem",
           "name": "collisionFreeOn_stepCells",
-          "line": 1075,
+          "line": 1064,
           "called": [
             "CollisionFreeOn",
             "ExtendedState",
@@ -24934,7 +25403,7 @@
         {
           "kind": "theorem",
           "name": "collisionFreeOn_walk",
-          "line": 1082,
+          "line": 1071,
           "called": [
             "CollisionFreeOn",
             "ExtendedState",
@@ -24954,7 +25423,7 @@
         {
           "kind": "theorem",
           "name": "stateCellEntries_distinct",
-          "line": 1092,
+          "line": 1081,
           "called": [
             "BitsDistinctBelow",
             "ExtendedState",
@@ -24972,7 +25441,7 @@
         {
           "kind": "theorem",
           "name": "bundleReads_of_shapeOk",
-          "line": 1102,
+          "line": 1091,
           "called": [
             "Action.fieldsBounded",
             "BundleReads",
@@ -25014,7 +25483,7 @@
         {
           "kind": "theorem",
           "name": "bundleWidthGate_of_reads",
-          "line": 1141,
+          "line": 1130,
           "called": [
             "Action.writeCells",
             "BundleReads",
@@ -25047,7 +25516,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMultiWith_of_reads",
-          "line": 1176,
+          "line": 1165,
           "called": [
             "BundleReads",
             "ExtendedState",
@@ -25082,7 +25551,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMultiWith_of_crossing",
-          "line": 1209,
+          "line": 1198,
           "called": [
             "BundleReads",
             "ExtendedState",
@@ -25105,7 +25574,7 @@
         {
           "kind": "theorem",
           "name": "stepFunction_off_frontier",
-          "line": 1226,
+          "line": 1215,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -25125,7 +25594,7 @@
         {
           "kind": "theorem",
           "name": "mem_stepCells_of_live",
-          "line": 1237,
+          "line": 1226,
           "called": [
             "CellTag",
             "ExtendedState",
@@ -25147,7 +25616,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMultiWith_of_shapeOk",
-          "line": 1249,
+          "line": 1238,
           "called": [
             "Action.fieldsBounded",
             "CollisionFreeOn",
@@ -25198,7 +25667,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_sound",
-          "line": 1301,
+          "line": 1290,
           "called": [
             "Action.fieldsBounded",
             "CollisionFreeOn",
@@ -25227,7 +25696,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_eq_none_iff",
-          "line": 1331,
+          "line": 1320,
           "called": [
             "Action.fieldsBounded",
             "CollisionFreeOn",
@@ -25250,7 +25719,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_complete",
-          "line": 1357,
+          "line": 1346,
           "called": [
             "Action.fieldsBounded",
             "BundleReads",
@@ -25296,7 +25765,7 @@
         {
           "kind": "def",
           "name": "stepMultiPostRoot",
-          "line": 1407,
+          "line": 1396,
           "called": [
             "ExtendedState",
             "FaultProof",
@@ -26944,6 +27413,189 @@
             "LegalKernel",
             "ResourceId",
             "deriveReserveSwapBalances"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Governance.State",
+      "path": "LegalKernel/Governance/State.lean",
+      "declaration_count": 19,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 31,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Governance",
+          "line": 32,
+          "called": [
+            "EthAddress",
+            "LegalKernel.Bridge"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "RoomId",
+          "line": 38,
+          "called": []
+        },
+        {
+          "kind": "abbrev",
+          "name": "ProposalId",
+          "line": 41,
+          "called": []
+        },
+        {
+          "kind": "abbrev",
+          "name": "Turn",
+          "line": 44,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "VoteRule",
+          "line": 47,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "Room",
+          "line": 63,
+          "called": [
+            "ActorId",
+            "EthAddress",
+            "VoteRule"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "Effect",
+          "line": 81,
+          "called": [
+            "ActorId",
+            "Amount",
+            "EthAddress",
+            "ResourceId",
+            "VoteRule"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "Outcome",
+          "line": 92,
+          "called": []
+        },
+        {
+          "kind": "inductive",
+          "name": "Choice",
+          "line": 102,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "Proposal",
+          "line": 112,
+          "called": [
+            "Effect",
+            "Outcome",
+            "Turn",
+            "VoteRule",
+            "opened",
+            "outcome",
+            "rule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Proposal.count",
+          "line": 132,
+          "called": [
+            "Choice",
+            "Proposal"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "pairCmp",
+          "line": 140,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "GovernanceState",
+          "line": 160,
+          "called": [
+            "ActorId",
+            "Choice",
+            "Proposal",
+            "ProposalId",
+            "Room",
+            "RoomId",
+            "Turn",
+            "compare",
+            "pairCmp"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "GovernanceState.empty",
+          "line": 173,
+          "called": [
+            "GovernanceState"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "GovernanceState.room?",
+          "line": 176,
+          "called": [
+            "GovernanceState",
+            "Room",
+            "RoomId",
+            "room"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "GovernanceState.role?",
+          "line": 180,
+          "called": [
+            "ActorId",
+            "GovernanceState",
+            "RoomId",
+            "Turn",
+            "room"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "GovernanceState.proposal?",
+          "line": 184,
+          "called": [
+            "GovernanceState",
+            "Proposal",
+            "ProposalId",
+            "RoomId",
+            "room"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "GovernanceState.vote?",
+          "line": 189,
+          "called": [
+            "ActorId",
+            "Choice",
+            "Governance",
+            "GovernanceState",
+            "LegalKernel",
+            "ProposalId",
+            "RoomId",
+            "room"
           ]
         }
       ]
@@ -30405,7 +31057,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_keys",
-          "line": 264,
+          "line": 266,
           "called": [
             "CollisionFreeOn",
             "cellKeyPreimage",
@@ -30420,7 +31072,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_complete_witness",
-          "line": 271,
+          "line": 273,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -30435,7 +31087,7 @@
         {
           "kind": "abbrev",
           "name": "oneTransferCells",
-          "line": 276,
+          "line": 278,
           "called": [
             "CellTag",
             "checksumHash",
@@ -30445,7 +31097,7 @@
         {
           "kind": "abbrev",
           "name": "oneTransferBundle",
-          "line": 280,
+          "line": 282,
           "called": [
             "MultiBundle",
             "checksumHash",
@@ -30457,7 +31109,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_keyInjective",
-          "line": 284,
+          "line": 286,
           "called": [
             "KeyInjectiveOn",
             "checksumHash",
@@ -30473,7 +31125,7 @@
         {
           "kind": "theorem",
           "name": "incrementalRoot_eq_commitExtendedState_witness",
-          "line": 290,
+          "line": 292,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -30487,7 +31139,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_pre_witness",
-          "line": 300,
+          "line": 302,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -30506,7 +31158,7 @@
         {
           "kind": "theorem",
           "name": "multiFold_eq_commit_post_witness",
-          "line": 310,
+          "line": 312,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -30529,7 +31181,7 @@
         {
           "kind": "theorem",
           "name": "honestTerminate_collisionFree",
-          "line": 328,
+          "line": 330,
           "called": [
             "CellTag",
             "CollisionFreeOn",
@@ -30578,7 +31230,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_collisionFree",
-          "line": 378,
+          "line": 380,
           "called": [
             "CollisionFreeOn",
             "checksumHash",
@@ -30595,7 +31247,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_sound_witness",
-          "line": 387,
+          "line": 389,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -30614,7 +31266,7 @@
         {
           "kind": "theorem",
           "name": "verifierPostRootMulti_eq_none_iff_witness",
-          "line": 395,
+          "line": 397,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -30630,7 +31282,7 @@
         {
           "kind": "theorem",
           "name": "oneTransfer_admissible",
-          "line": 402,
+          "line": 404,
           "called": [
             "oneHolder",
             "oneTransfer",
@@ -30640,7 +31292,7 @@
         {
           "kind": "theorem",
           "name": "verifierAdmissible_iff_witness",
-          "line": 409,
+          "line": 411,
           "called": [
             "apply_bridge_admissible_with_budget_eq",
             "bundleShapeOk",
@@ -30663,7 +31315,7 @@
         {
           "kind": "theorem",
           "name": "apply_bridge_admissible_with_budget_eq_witness",
-          "line": 425,
+          "line": 427,
           "called": [
             "apply_bridge_admissible_with_budget_eq",
             "oneHolder",
@@ -30674,7 +31326,7 @@
         {
           "kind": "def",
           "name": "disputeCfg",
-          "line": 438,
+          "line": 440,
           "called": [
             "AuthorityPolicy.unrestricted",
             "RuntimeConfig",
@@ -30685,7 +31337,7 @@
         {
           "kind": "def",
           "name": "transferAt",
-          "line": 443,
+          "line": 445,
           "called": [
             "SignedAction",
             "oneTransfer"
@@ -30694,7 +31346,7 @@
         {
           "kind": "def",
           "name": "disputeLog",
-          "line": 447,
+          "line": 449,
           "called": [
             "SignedAction",
             "transferAt"
@@ -30703,7 +31355,7 @@
         {
           "kind": "def",
           "name": "disputeBatch",
-          "line": 450,
+          "line": 452,
           "called": [
             "LogEntry"
           ]
@@ -30711,7 +31363,7 @@
         {
           "kind": "abbrev",
           "name": "disputeState",
-          "line": 454,
+          "line": 456,
           "called": [
             "ExtendedState",
             "disputeCfg",
@@ -30723,7 +31375,7 @@
         {
           "kind": "def",
           "name": "disputeGame",
-          "line": 458,
+          "line": 460,
           "called": [
             "GameState",
             "actionsRoot",
@@ -30740,7 +31392,7 @@
         {
           "kind": "abbrev",
           "name": "disputeActionProof",
-          "line": 468,
+          "line": 470,
           "called": [
             "SmtMultiProof",
             "buildActionProof",
@@ -30751,7 +31403,7 @@
         {
           "kind": "theorem",
           "name": "dispute_admitted",
-          "line": 471,
+          "line": 473,
           "called": [
             "disputeCfg",
             "disputeState",
@@ -30762,7 +31414,7 @@
         {
           "kind": "theorem",
           "name": "disputeState_wellFormed",
-          "line": 478,
+          "line": 480,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -30772,7 +31424,7 @@
         {
           "kind": "theorem",
           "name": "dispute_committed",
-          "line": 483,
+          "line": 485,
           "called": [
             "actionLeafValue",
             "actionsRoot",
@@ -30789,7 +31441,7 @@
         {
           "kind": "theorem",
           "name": "disputeState_canonical",
-          "line": 491,
+          "line": 493,
           "called": [
             "ExtendedState.CanonicalBounds",
             "disputeState"
@@ -30798,7 +31450,7 @@
         {
           "kind": "theorem",
           "name": "dispute_keys",
-          "line": 507,
+          "line": 511,
           "called": [
             "CollisionFreeOn",
             "cellKeyPreimage",
@@ -30812,7 +31464,7 @@
         {
           "kind": "theorem",
           "name": "dispute_keyInjective",
-          "line": 513,
+          "line": 517,
           "called": [
             "KeyInjectiveOn",
             "checksumHash",
@@ -30827,7 +31479,7 @@
         {
           "kind": "theorem",
           "name": "dispute_collisionFree",
-          "line": 518,
+          "line": 522,
           "called": [
             "CollisionFreeOn",
             "checksumHash",
@@ -30845,7 +31497,7 @@
         {
           "kind": "abbrev",
           "name": "disputeStep",
-          "line": 527,
+          "line": 531,
           "called": [
             "KernelStep",
             "buildKernelStep",
@@ -30859,7 +31511,7 @@
         {
           "kind": "theorem",
           "name": "dispute_settles",
-          "line": 533,
+          "line": 537,
           "called": [
             "applyTransitionWith",
             "checksumHash",
@@ -30887,7 +31539,7 @@
         {
           "kind": "theorem",
           "name": "dispute_disagree",
-          "line": 548,
+          "line": 552,
           "called": [
             "checksumHash",
             "disputeCfg",
@@ -30902,7 +31554,7 @@
         {
           "kind": "theorem",
           "name": "terminate_ok_requires_authentication_witness",
-          "line": 555,
+          "line": 559,
           "called": [
             "checksumHash",
             "disputeActionProof",
@@ -30916,7 +31568,7 @@
         {
           "kind": "theorem",
           "name": "honest_challenger_wins_against_invalid_state_root_witness",
-          "line": 562,
+          "line": 566,
           "called": [
             "checksumHash",
             "checksumHash_size",
@@ -30938,7 +31590,7 @@
         {
           "kind": "theorem",
           "name": "dispute_action_collisionFree",
-          "line": 571,
+          "line": 575,
           "called": [
             "CollisionFreeOn",
             "actionBindingPreimages",
@@ -30972,7 +31624,7 @@
         {
           "kind": "theorem",
           "name": "anchored_challenger_wins_witness",
-          "line": 602,
+          "line": 606,
           "called": [
             "anchored_challenger_wins",
             "checksumHash",
@@ -30998,7 +31650,7 @@
         {
           "kind": "theorem",
           "name": "honest_sequencer_wins_witness",
-          "line": 611,
+          "line": 615,
           "called": [
             "LegalKernel.Meta.Witnesses",
             "checksumHash",
@@ -31732,7 +32384,7 @@
         {
           "kind": "theorem",
           "name": "adjacent_divBelow_ne_witness",
-          "line": 247,
+          "line": 248,
           "called": [
             "adjacent_divBelow_ne",
             "keyA",
@@ -31744,7 +32396,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_key_congr_witness",
-          "line": 252,
+          "line": 253,
           "called": [
             "multiSiblings_key_congr",
             "plannedBalances_alias_consistent"
@@ -31753,7 +32405,7 @@
         {
           "kind": "theorem",
           "name": "plannedBalances_alias_consistent_witness",
-          "line": 257,
+          "line": 258,
           "called": [
             "plannedBalances_alias_consistent",
             "transfer"
@@ -31762,7 +32414,7 @@
         {
           "kind": "def",
           "name": "sampleClaim",
-          "line": 262,
+          "line": 263,
           "called": [
             "Claim"
           ]
@@ -31770,7 +32422,7 @@
         {
           "kind": "def",
           "name": "sampleGame",
-          "line": 265,
+          "line": 266,
           "called": [
             "GameState",
             "actionsRoot",
@@ -31783,7 +32435,7 @@
         {
           "kind": "theorem",
           "name": "range_halves_on_response_agree_witness",
-          "line": 274,
+          "line": 275,
           "called": [
             "range_halves_on_response_agree",
             "range_halves_on_response_disagree",
@@ -31794,7 +32446,7 @@
         {
           "kind": "theorem",
           "name": "range_halves_on_response_disagree_witness",
-          "line": 280,
+          "line": 281,
           "called": [
             "range_halves_on_response_disagree",
             "sampleClaim",
@@ -31804,7 +32456,7 @@
         {
           "kind": "theorem",
           "name": "emptyBalancesBounded",
-          "line": 286,
+          "line": 287,
           "called": [
             "BalancesBounded",
             "ExtendedState.empty",
@@ -31815,7 +32467,7 @@
         {
           "kind": "theorem",
           "name": "balancesBounded_apply_impl_witness",
-          "line": 291,
+          "line": 292,
           "called": [
             "balancesBounded_apply_impl",
             "emptyBalancesBounded",
@@ -31826,7 +32478,7 @@
         {
           "kind": "def",
           "name": "mintedState",
-          "line": 296,
+          "line": 297,
           "called": [
             "Action.toTransition",
             "ExtendedState",
@@ -31839,7 +32491,7 @@
         {
           "kind": "theorem",
           "name": "mintedBalancesBounded",
-          "line": 301,
+          "line": 302,
           "called": [
             "BalancesBounded",
             "balancesBounded_apply_impl",
@@ -31853,7 +32505,7 @@
         {
           "kind": "theorem",
           "name": "canonicalBounds_base_amt_of_reachable_witness",
-          "line": 306,
+          "line": 307,
           "called": [
             "AuthorityPolicy.unrestricted",
             "canonicalBounds_base_amt_of_reachable",
@@ -31864,7 +32516,7 @@
         {
           "kind": "def",
           "name": "denyAllTable",
-          "line": 315,
+          "line": 316,
           "called": [
             "PolicyTable"
           ]
@@ -31872,7 +32524,7 @@
         {
           "kind": "def",
           "name": "denyAllCfg",
-          "line": 318,
+          "line": 319,
           "called": [
             "deploymentId",
             "policy"
@@ -31881,7 +32533,7 @@
         {
           "kind": "theorem",
           "name": "emptyBridgeGenesisOk",
-          "line": 322,
+          "line": 323,
           "called": [
             "ExtendedState.empty"
           ]
@@ -31889,7 +32541,7 @@
         {
           "kind": "def",
           "name": "chainWitnessLog",
-          "line": 326,
+          "line": 327,
           "called": [
             "SignedAction",
             "deposit",
@@ -31901,7 +32553,7 @@
         {
           "kind": "theorem",
           "name": "chain_conserves_witness",
-          "line": 334,
+          "line": 335,
           "called": [
             "ExtendedState.empty",
             "chainWitnessLog",
@@ -31913,7 +32565,7 @@
         {
           "kind": "theorem",
           "name": "chain_solvent_witness",
-          "line": 341,
+          "line": 342,
           "called": [
             "ExtendedState.empty",
             "chainWitnessLog",
@@ -31925,7 +32577,7 @@
         {
           "kind": "theorem",
           "name": "chain_accounting_equation_witness",
-          "line": 347,
+          "line": 348,
           "called": [
             "ExtendedState.empty",
             "chainWitnessLog",
@@ -31937,7 +32589,7 @@
         {
           "kind": "def",
           "name": "witnessGasCfg",
-          "line": 360,
+          "line": 361,
           "called": [
             "GasPoolConfig",
             "maxDrainPerActionBold",
@@ -31947,7 +32599,7 @@
         {
           "kind": "def",
           "name": "binaryPoolCfg",
-          "line": 363,
+          "line": 364,
           "called": [
             "binaryTable",
             "deploymentId",
@@ -31958,7 +32610,7 @@
         {
           "kind": "def",
           "name": "witnessGenesis",
-          "line": 369,
+          "line": 370,
           "called": [
             "ExtendedState",
             "NonceState.empty",
@@ -31972,7 +32624,7 @@
         {
           "kind": "def",
           "name": "poolWitnessLog",
-          "line": 378,
+          "line": 379,
           "called": [
             "SignedAction",
             "gasPoolActor",
@@ -31983,7 +32635,7 @@
         {
           "kind": "theorem",
           "name": "pool_drain_bounded_on_runtime_trace_witness",
-          "line": 390,
+          "line": 391,
           "called": [
             "binaryPoolCfg",
             "binaryTable_poolGuarded",
@@ -31996,7 +32648,7 @@
         {
           "kind": "theorem",
           "name": "witnessGenesisCanonical",
-          "line": 398,
+          "line": 399,
           "called": [
             "ExtendedState.CanonicalBounds",
             "witnessGenesis"
@@ -32005,7 +32657,7 @@
         {
           "kind": "theorem",
           "name": "witnessGenesisHeadRoom",
-          "line": 414,
+          "line": 417,
           "called": [
             "NonceState.empty",
             "expectsNonce",
@@ -32015,7 +32667,7 @@
         {
           "kind": "theorem",
           "name": "canonicalBounds_of_runtimeReachable_witness",
-          "line": 425,
+          "line": 428,
           "called": [
             "binaryPoolCfg",
             "poolWitnessLog",
@@ -32026,7 +32678,7 @@
         {
           "kind": "theorem",
           "name": "witnessGenesisCells",
-          "line": 435,
+          "line": 438,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -32036,7 +32688,7 @@
         {
           "kind": "theorem",
           "name": "stateCellsWellFormed_of_runtimeReachable_witness",
-          "line": 441,
+          "line": 444,
           "called": [
             "binaryPoolCfg",
             "poolWitnessLog",
@@ -32047,7 +32699,7 @@
         {
           "kind": "def",
           "name": "replayWitnessLog",
-          "line": 447,
+          "line": 450,
           "called": [
             "SignedAction",
             "gasPoolActor",
@@ -32058,7 +32710,7 @@
         {
           "kind": "def",
           "name": "depositReplayWitnessLog",
-          "line": 459,
+          "line": 462,
           "called": [
             "SignedAction",
             "bridgeActor",
@@ -32069,7 +32721,7 @@
         {
           "kind": "theorem",
           "name": "nonce_never_reused_witness",
-          "line": 468,
+          "line": 471,
           "called": [
             "binaryPoolCfg",
             "replayWitnessLog",
@@ -32079,7 +32731,7 @@
         {
           "kind": "theorem",
           "name": "deposit_never_reapplied_witness",
-          "line": 473,
+          "line": 476,
           "called": [
             "binaryPoolCfg",
             "depositReplayWitnessLog",
@@ -32089,7 +32741,7 @@
         {
           "kind": "abbrev",
           "name": "acceptAll",
-          "line": 479,
+          "line": 482,
           "called": [
             "PublicKey",
             "Signature"
@@ -32098,7 +32750,7 @@
         {
           "kind": "def",
           "name": "nonceWitnessGenesis",
-          "line": 483,
+          "line": 486,
           "called": [
             "ExtendedState",
             "ExtendedState.empty"
@@ -32107,7 +32759,7 @@
         {
           "kind": "def",
           "name": "freezeAt",
-          "line": 489,
+          "line": 492,
           "called": [
             "SignedAction",
             "freezeResource"
@@ -32116,7 +32768,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm0",
-          "line": 493,
+          "line": 496,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -32128,7 +32780,7 @@
         {
           "kind": "abbrev",
           "name": "nonceWitness1",
-          "line": 498,
+          "line": 501,
           "called": [
             "AuthorityPolicy.unrestricted",
             "ExtendedState",
@@ -32142,7 +32794,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm1",
-          "line": 503,
+          "line": 506,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -32154,7 +32806,7 @@
         {
           "kind": "abbrev",
           "name": "nonceWitness2",
-          "line": 508,
+          "line": 511,
           "called": [
             "AuthorityPolicy.unrestricted",
             "ExtendedState",
@@ -32168,7 +32820,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm2",
-          "line": 513,
+          "line": 516,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -32181,7 +32833,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_le_of_reachableIn_witness",
-          "line": 519,
+          "line": 522,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -32197,19 +32849,19 @@
         {
           "kind": "def",
           "name": "refusedExt",
-          "line": 529,
+          "line": 532,
           "called": []
         },
         {
           "kind": "def",
           "name": "acceptedExt",
-          "line": 532,
+          "line": 535,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "ext_impl_noop_if_not_pre_witness",
-          "line": 536,
+          "line": 539,
           "called": [
             "ExtendedState.empty",
             "refusedExt"
@@ -32218,7 +32870,7 @@
         {
           "kind": "theorem",
           "name": "ext_impl_refines_spec_witness",
-          "line": 542,
+          "line": 545,
           "called": [
             "ExtendedState.empty",
             "acceptedExt"
@@ -32227,7 +32879,7 @@
         {
           "kind": "def",
           "name": "acceptAllCfg",
-          "line": 547,
+          "line": 550,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -32238,7 +32890,7 @@
         {
           "kind": "theorem",
           "name": "firstFreezeAdmitted",
-          "line": 551,
+          "line": 554,
           "called": [
             "acceptAllCfg",
             "freezeAt",
@@ -32249,7 +32901,7 @@
         {
           "kind": "theorem",
           "name": "ext_invariant_preservation_witness",
-          "line": 558,
+          "line": 561,
           "called": [
             "BalancesBounded",
             "acceptAllCfg",
@@ -32263,7 +32915,7 @@
         {
           "kind": "theorem",
           "name": "firstFreezeBudgeted",
-          "line": 567,
+          "line": 570,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -32276,7 +32928,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_ext_witness",
-          "line": 573,
+          "line": 576,
           "called": [
             "LegalKernel.Meta.Witnesses",
             "acceptAllCfg",
@@ -32696,7 +33348,7 @@
     {
       "module": "LegalKernel.Runtime.CanonicalReachable",
       "path": "LegalKernel/Runtime/CanonicalReachable.lean",
-      "declaration_count": 22,
+      "declaration_count": 21,
       "declarations": [
         {
           "kind": "namespace",
@@ -32750,7 +33402,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_gate",
-          "line": 92,
+          "line": 93,
           "called": [
             "Action.fieldsBounded",
             "ExtendedState",
@@ -32768,7 +33420,7 @@
         {
           "kind": "structure",
           "name": "CellsFit",
-          "line": 105,
+          "line": 106,
           "called": [
             "DepositId",
             "ExtendedState",
@@ -32777,30 +33429,24 @@
         },
         {
           "kind": "theorem",
-          "name": "toNat_key",
-          "line": 109,
-          "called": []
-        },
-        {
-          "kind": "theorem",
           "name": "stateCellsWellFormed_iff",
-          "line": 113,
+          "line": 111,
           "called": [
+            "CellTag.keyBounded_of_bridge",
             "CellsFit",
             "ExtendedState",
             "StateCellsWellFormed",
-            "balance",
             "bridgeConsumed_tag_enumerated",
             "bridgePending_tag_enumerated",
+            "governanceCellTags",
             "singletonCellTags",
-            "stateCellTags",
-            "toNat_key"
+            "stateCellTags"
           ]
         },
         {
           "kind": "theorem",
           "name": "registry_cases",
-          "line": 135,
+          "line": 126,
           "called": [
             "Action",
             "ActorId",
@@ -32815,7 +33461,7 @@
         {
           "kind": "theorem",
           "name": "policy_cases",
-          "line": 146,
+          "line": 137,
           "called": [
             "Action",
             "Action.fieldsBounded",
@@ -32831,7 +33477,7 @@
         {
           "kind": "theorem",
           "name": "consumed_cases",
-          "line": 159,
+          "line": 150,
           "called": [
             "Action",
             "Action.fieldsBounded",
@@ -32845,7 +33491,7 @@
         {
           "kind": "theorem",
           "name": "pending_cases",
-          "line": 174,
+          "line": 165,
           "called": [
             "Action",
             "Action.fieldsBounded",
@@ -32860,7 +33506,7 @@
         {
           "kind": "theorem",
           "name": "stateCellsWellFormed_of_runtimeReachable",
-          "line": 192,
+          "line": 183,
           "called": [
             "ReplayPoint",
             "RuntimeConfig",
@@ -32878,7 +33524,7 @@
         {
           "kind": "theorem",
           "name": "commitExtendedState_determines_reached_cells",
-          "line": 218,
+          "line": 209,
           "called": [
             "CellTag",
             "CollisionFreeOn",
@@ -32900,7 +33546,7 @@
         {
           "kind": "structure",
           "name": "HeadRoom",
-          "line": 234,
+          "line": 225,
           "called": [
             "ReplayPoint",
             "expectsNonce"
@@ -32909,7 +33555,7 @@
         {
           "kind": "theorem",
           "name": "HeadRoom.mono",
-          "line": 241,
+          "line": 232,
           "called": [
             "HeadRoom",
             "ReplayPoint"
@@ -32918,7 +33564,7 @@
         {
           "kind": "theorem",
           "name": "bridge_caps",
-          "line": 249,
+          "line": 240,
           "called": [
             "Action",
             "BridgeState",
@@ -32928,7 +33574,7 @@
         {
           "kind": "theorem",
           "name": "headRoom_step",
-          "line": 256,
+          "line": 247,
           "called": [
             "ExtendedState",
             "HeadRoom",
@@ -32943,7 +33589,7 @@
         {
           "kind": "theorem",
           "name": "canonicalBounds_step",
-          "line": 272,
+          "line": 263,
           "called": [
             "BalancesBounded",
             "ExtendedState",
@@ -32975,7 +33621,7 @@
         {
           "kind": "theorem",
           "name": "idx_le_of_runtimeReachable",
-          "line": 338,
+          "line": 331,
           "called": [
             "ReplayPoint",
             "RuntimeConfig",
@@ -32987,7 +33633,7 @@
         {
           "kind": "theorem",
           "name": "canonicalBounds_of_runtimeReachable",
-          "line": 349,
+          "line": 342,
           "called": [
             "ExtendedState.CanonicalBounds",
             "HeadRoom",
@@ -37394,7 +38040,8 @@
           "line": 32,
           "called": [
             "PolicyTable",
-            "resources"
+            "resources",
+            "rule"
           ]
         },
         {
@@ -37402,7 +38049,8 @@
           "name": "unbackedTable",
           "line": 39,
           "called": [
-            "PolicyTable"
+            "PolicyTable",
+            "rule"
           ]
         },
         {
@@ -37410,7 +38058,8 @@
           "name": "adjudicableTable",
           "line": 44,
           "called": [
-            "PolicyTable"
+            "PolicyTable",
+            "rule"
           ]
         },
         {
@@ -37418,7 +38067,8 @@
           "name": "bulkTable",
           "line": 52,
           "called": [
-            "PolicyTable"
+            "PolicyTable",
+            "rule"
           ]
         },
         {
@@ -37518,6 +38168,7 @@
             "proportionalDilute",
             "reserveSwap",
             "resources",
+            "rule",
             "runtimeFoldLogged_adjudicable",
             "runtimeStep_ok_adjudicable",
             "sampleActions",
@@ -39149,13 +39800,15 @@
           "line": 54,
           "called": [
             "CellTag",
-            "balance"
+            "balance",
+            "proposal",
+            "room"
           ]
         },
         {
           "kind": "def",
           "name": "entryJson",
-          "line": 76,
+          "line": 81,
           "called": [
             "CellTag",
             "Json",
@@ -39170,7 +39823,7 @@
         {
           "kind": "def",
           "name": "encodeFixture",
-          "line": 87,
+          "line": 92,
           "called": [
             "Json",
             "entryJson",
@@ -39181,13 +39834,13 @@
         {
           "kind": "def",
           "name": "fixtureName",
-          "line": 97,
+          "line": 102,
           "called": []
         },
         {
           "kind": "def",
           "name": "writeCorpus",
-          "line": 100,
+          "line": 105,
           "called": [
             "fixtureName",
             "writeHashDependentFixture"
@@ -39196,7 +39849,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 104,
+          "line": 109,
           "called": [
             "CellKey",
             "CellTag",
@@ -41831,7 +42484,8 @@
           "line": 44,
           "called": [
             "PolicyTable",
-            "resources"
+            "resources",
+            "rule"
           ]
         },
         {
@@ -41840,7 +42494,8 @@
           "line": 62,
           "called": [
             "PolicyTable",
-            "resources"
+            "resources",
+            "rule"
           ]
         },
         {
@@ -41875,7 +42530,8 @@
           "line": 94,
           "called": [
             "KindGrant",
-            "rawTable"
+            "rawTable",
+            "rule"
           ]
         },
         {
@@ -41893,6 +42549,7 @@
             "rawGrants",
             "rawTable",
             "resources",
+            "rule",
             "sizedTable",
             "unrestrictedTable"
           ]
@@ -41940,7 +42597,8 @@
           "called": [
             "Json",
             "PolicyRule",
-            "grantJson"
+            "grantJson",
+            "rule"
           ]
         },
         {
@@ -42360,13 +43018,15 @@
           "line": 503,
           "called": [
             "CellTag",
-            "balance"
+            "balance",
+            "proposal",
+            "room"
           ]
         },
         {
           "kind": "def",
           "name": "absentValueGoldens",
-          "line": 511,
+          "line": 512,
           "called": [
             "canonicalAbsentValue"
           ]
@@ -42374,7 +43034,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 520,
+          "line": 521,
           "called": [
             "LegalKernel.Test.Bridge.CrossCheck.StepVM",
             "absentValueGoldens",
@@ -43402,6 +44062,7 @@
             "UnsignedBridgeAction",
             "addr1",
             "addr2",
+            "address",
             "assert",
             "assertEq",
             "bridgeActor",
@@ -49429,6 +50090,8 @@
             "commitExtendedState",
             "getCellValue",
             "getCellValue_setCell_ne",
+            "proposal",
+            "room",
             "setCell",
             "smtCellKey"
           ]
@@ -50713,13 +51376,15 @@
           "line": 70,
           "called": [
             "CellTag",
-            "balance"
+            "balance",
+            "proposal",
+            "room"
           ]
         },
         {
           "kind": "def",
           "name": "checkComplete",
-          "line": 80,
+          "line": 81,
           "called": [
             "assertEq",
             "base",
@@ -50732,7 +51397,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 93,
+          "line": 94,
           "called": [
             "ActorId",
             "BalanceReader",
@@ -52341,6 +53006,147 @@
             "wireBytes",
             "wireId",
             "wireNat"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Governance.State",
+      "path": "LegalKernel/Test/Governance/State.lean",
+      "declaration_count": 11,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Governance.State",
+          "line": 18,
+          "called": [
+            "LegalKernel.Authority",
+            "LegalKernel.FaultProof",
+            "LegalKernel.Test"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "rule",
+          "line": 26,
+          "called": [
+            "VoteRule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "hash",
+          "line": 29,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "address",
+          "line": 31,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "room",
+          "line": 33,
+          "called": [
+            "Room",
+            "address",
+            "hash",
+            "rule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "proposal",
+          "line": 37,
+          "called": [
+            "Effect",
+            "Proposal",
+            "opened",
+            "outcome",
+            "rule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "effects",
+          "line": 40,
+          "called": [
+            "Effect",
+            "address",
+            "hash",
+            "rule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "governance",
+          "line": 44,
+          "called": [
+            "GovernanceState",
+            "RoomId",
+            "address",
+            "hash",
+            "proposal",
+            "room",
+            "rule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "withRooms",
+          "line": 51,
+          "called": [
+            "ExtendedState",
+            "ExtendedState.empty",
+            "governance"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readsBack",
+          "line": 54,
+          "called": [
+            "Encodable",
+            "assert"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "tests",
+          "line": 61,
+          "called": [
+            "Choice",
+            "Effect.fieldsBounded",
+            "ExtendedState.empty",
+            "GovernanceState",
+            "GovernanceState.empty",
+            "LegalKernel.Test.Governance.State",
+            "Proposal",
+            "Room",
+            "Room.fieldsBounded",
+            "TestCase",
+            "assert",
+            "assertEq",
+            "bytes",
+            "canonicalAbsentValue",
+            "choice_encode_injective",
+            "commitExtendedState",
+            "effects",
+            "empty",
+            "encodeSortedPairs",
+            "getCellValue",
+            "governance",
+            "governanceCellTags",
+            "proposal",
+            "proposal_encode_injective",
+            "readsBack",
+            "room",
+            "room_encode_injective",
+            "setCell",
+            "stateCellTags",
+            "withRooms"
           ]
         }
       ]
@@ -65490,7 +66296,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 221,
+          "line": 222,
           "called": [
             "failed",
             "runAll"
@@ -65499,7 +66305,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 500,
+          "line": 503,
           "called": [
             "runSuites",
             "seed"

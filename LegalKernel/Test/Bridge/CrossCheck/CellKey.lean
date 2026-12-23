@@ -71,6 +71,11 @@ def corpusTags : List CellTag :=
   , .bridgeBoldTotalLockedValue
   , .bridgeAmmDisabled
   , .actionCost
+  , .room 5
+  , .role 5 6
+  , .proposal 5 6
+  , .proposal 0xFFFFFFFFFFFFFFFF 0xFFFFFFFFFFFFFFFE  -- two halves of one word
+  , .vote 5 6 7
   ]
 
 /-- One corpus entry. -/

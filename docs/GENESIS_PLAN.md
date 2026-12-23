@@ -76,6 +76,7 @@ Genesis Plan wins until amended.
   - [8.8 Canonical Encoding](#88-canonical-encoding)
   - [8.9 Event Log and Observability](#89-event-log-and-observability)
   - [8.10 Capabilities (Alternative Authority Model)](#810-capabilities-alternative-authority-model)
+  - [8.11 Governed Rooms](#811-governed-rooms)
 - [9. Verification Methodology](#9-verification-methodology)
 - [10. Threat Model](#10-threat-model)
 - [11. Performance Considerations](#11-performance-considerations)
@@ -2305,6 +2306,25 @@ The plan's Phase 3 builds the ACL model. The capability model is
 deferred to Phase 7 as one of the advanced capabilities; it can be
 added without modifying the kernel TCB because it lives at the
 authority boundary.
+
+### 8.11 Governed Rooms
+
+`ExtendedState.governance` holds rooms, member roles, proposals and
+votes.  Six laws (`Action` 26 to 31) act on it.  A proposal states its
+effect when it is opened, copies the number of members and the voting
+rule in force, and is enacted at most once, by anyone, after its window
+and delay have passed and its counters meet the quorum and the
+threshold.  Tallies are counters, so every law writes a number of cells
+its action fixes and every governance step can be disputed.  A room's
+treasury is an account no key can ever be written for, and `enact` is
+the only law that debits it.  Time is the turn of the step's log
+position.
+
+The state is `LegalKernel/Governance/State.lean` and its encoding
+`LegalKernel/Encoding/Governance.lean`.  Each entry is a cell of the
+state root (kinds 15 to 18), and an empty component has none, so a
+deployment without rooms has the root it had before.  The full design is
+`docs/planning/governance_laws_design.md`.
 
 ---
 

@@ -552,9 +552,9 @@ contract StepVMCrossCheck is CrossCheckFramework {
                     string.concat("canonicalAbsentValue reverted ", describeRevert(err)));
             }
         }
-        // 15 assigned cell kinds (0..14) minus the two permanent holes
+        // 19 assigned cell kinds (0..18) minus the two permanent holes
         // left by the excised bridgeAmmReserve* books (7, 8).
-        assertEq(n, 13, "every live cell kind must be covered");
+        assertEq(n, 17, "every live cell kind must be covered");
     }
 
     /// @notice A NON-marker value is not classified as absent.

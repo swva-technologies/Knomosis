@@ -1042,26 +1042,15 @@ def verifierPreimages (H : ByteArray → ByteArray) (es : ExtendedState) (st : S
 private theorem verifierCells_keyBounded (a : Action) (signer : ActorId) (n : Nat)
     (h_action : Action.fieldsBounded a) (h_n : n < 256 ^ 8) :
     ∀ t ∈ verifierCells a signer n, t.KeyBounded := by
-  have key (u : UInt64) : u.toNat < 256 ^ 32 := Nat.lt_of_lt_of_le u.toNat_lt (by decide)
   have wide {d : Nat} (h : d < 256 ^ 8) : d < 256 ^ 32 := Nat.lt_of_lt_of_le h (by decide)
-  have zero : 0 < 256 ^ 32 := by decide
   intro t ht
-  unfold CellTag.KeyBounded
-  cases t with
-  | bridgeConsumed d =>
-    refine ⟨wide ?_, zero⟩
-    cases a <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
-      Action.readCells, Action.fieldsBounded, CellTag.keyParts, List.mem_append, List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false,
-      false_or, CellTag.bridgeConsumed.injEq]
-  | bridgePending w =>
-    refine ⟨wide ?_, zero⟩
-    cases a <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
-      Action.readCells, CellTag.keyParts,
-      List.mem_append, List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false, false_or,
-      CellTag.bridgePending.injEq]
-  | balance r x => exact ⟨key r, key x⟩
-  | nonce x | registry x | localPolicy x | budget x => exact ⟨key x, zero⟩
-  | _ => exact ⟨zero, zero⟩
+  refine CellTag.keyBounded_of_bridge (fun d he => wide ?_) (fun w he => wide ?_) <;> subst he
+  · cases a <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
+      Action.readCells, Action.fieldsBounded, List.mem_append, List.mem_cons, List.not_mem_nil,
+      reduceCtorEq, or_false, false_or, CellTag.bridgeConsumed.injEq]
+  · cases a <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
+      Action.readCells, List.mem_append, List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false,
+      false_or, CellTag.bridgePending.injEq]
 
 /-- **The step's cells have distinct keys.** -/
 theorem stepCells_keyInjective (es : ExtendedState) (st : SignedAction) (n : Nat)

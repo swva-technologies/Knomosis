@@ -167,6 +167,21 @@ private theorem byteArray_mk_size_ne_zero (l : List UInt8) (h : l ≠ []) :
   simp [ByteArray.size] at hs
   exact h hs
 
+/-- An entry written from its own bytes reads back, present or absent. -/
+private theorem getElem?_writeEntry_self {κ α : Type} {cmp : κ → κ → Ordering}
+    [Std.TransCmp cmp] [Encodable α] (m : Std.TreeMap κ α cmp) (k : κ) (o : Option α)
+    (h_ne : ∀ v : α, Encodable.encode v ≠ [])
+    (h : ∀ v, o = some v → Encodable.decode (Encodable.encode v) = .ok (v, [])) :
+    (writeEntry m k (entryCellValue o))[k]? = o := by
+  cases o with
+  | none => simp [writeEntry, entryCellValue, Std.TreeMap.getElem?_erase_self]
+  | some v =>
+    have hd := h v rfl
+    unfold writeEntry entryCellValue
+    rw [if_neg (byteArray_mk_size_ne_zero _ (h_ne v))]
+    simp only [hd]
+    exact Std.TreeMap.getElem?_insert_self
+
 /-- At the append-only kinds an empty value holds nothing: every encoder
     opens with a head. -/
 private theorem cellDatum_of_absent {es : ExtendedState} {t : CellTag}
@@ -309,6 +324,22 @@ theorem cellDatum_setCell_getCellValue
       BudgetState.balance_insert, if_true]
   | actionCost =>
     simp only [setCell, getCellValue_actionCost, nat h_bounds.cost_val, cellDatum]
+  | room r =>
+    exact congrArg CellDatum.room (getElem?_writeEntry_self _ _ _
+      (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v hv => by
+      simpa using room_roundtrip v [] (h_bounds.gov_room (r, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
+  | role r a =>
+    exact congrArg CellDatum.role (getElem?_writeEntry_self _ _ _
+      (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v _ => by
+      simpa using uInt64_roundtrip v [])
+  | proposal r n =>
+    exact congrArg CellDatum.proposal (getElem?_writeEntry_self _ _ _
+      (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v hv => by
+      simpa using proposal_roundtrip v [] (h_bounds.gov_effect ((r, n), v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
+  | vote r n a =>
+    exact congrArg CellDatum.vote (getElem?_writeEntry_self _ _ _
+      (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v _ => by
+      simpa using choice_roundtrip v [])
 
 /-- **`setCell` round-trips the reader's own output.**
 
@@ -483,7 +514,8 @@ theorem writeSetComplete_of_field_footprints
     (h_tvl : post.bridge.boldTotalLockedValue = pre.bridge.boldTotalLockedValue)
     (h_ammDisabled : post.bridge.ammDisabled = pre.bridge.ammDisabled)
     (h_eb : ∀ a, CellTag.budget a ∉ action.writeCellsAt pre signer →
-      post.budgets.balance a = pre.budgets.balance a) :
+      post.budgets.balance a = pre.budgets.balance a)
+    (h_gov : post.governance = pre.governance) :
     WriteSetComplete pre post action signer := by
   intro t h_notin
   cases t with
@@ -513,6 +545,8 @@ theorem writeSetComplete_of_field_footprints
   | budget a =>
     rw [getCellValue_budget, getCellValue_budget, h_eb a h_notin]
   | actionCost => exact absurd (List.mem_append_left _ List.mem_cons_self) h_notin
+  | room _ | role _ _ | proposal _ _ | vote _ _ _ =>
+    simp only [getCellValue, h_gov]
 
 end FaultProof
 end LegalKernel

@@ -83,11 +83,12 @@ private theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState
     es'.registry = applyActionToRegistry es.registry st.action ∧
     es'.localPolicies = applyActionToLocalPolicies es.localPolicies st.signer st.action ∧
     es'.bridge = applyActionToBridgeState es.bridge st.action idx ∧
-    es'.actionCost = es.actionCost := by
+    es'.actionCost = es.actionCost ∧
+    es'.governance = es.governance := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   have hn := fun a => expectsNonce_admissible_step_le (idx := idx) h a
   rw [apply_bridge_admissible_with_budget_eq_with_budgets happ]
-  exact ⟨rfl, hn, rfl, rfl, rfl, rfl, rfl⟩
+  exact ⟨rfl, hn, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- The width gate's four checks, read off a successful step. -/
 private theorem runtimeStep_gate (cfg : RuntimeConfig) (es es' : ExtendedState)
@@ -107,30 +108,20 @@ private structure CellsFit (es : ExtendedState) : Prop where
   consumed : ∀ (d : DepositId) r, es.bridge.consumed[d]? = some r → d < 256 ^ 32
   pending : ∀ (w : WithdrawalId) r, es.bridge.pending[w]? = some r → w < 256 ^ 32
 
-private theorem toNat_key (u : UInt64) : u.toNat < 256 ^ 32 :=
-  Nat.lt_of_lt_of_le u.toNat_lt (by decide)
-
 /-- `StateCellsWellFormed` is exactly `CellsFit`. -/
 private theorem stateCellsWellFormed_iff (es : ExtendedState) :
     StateCellsWellFormed es ↔ CellsFit es := by
   constructor
   · exact fun h => ⟨fun d r hg => (h _ (bridgeConsumed_tag_enumerated es d r hg)).1,
       fun w r hg => (h _ (bridgePending_tag_enumerated es w r hg)).1⟩
-  · intro h t ht
-    have key0 : (0 : Nat) < 256 ^ 32 := by decide
-    cases t with
-    | balance r a => exact ⟨toNat_key r, toNat_key a⟩
-    | nonce a | registry a | localPolicy a | budget a => exact ⟨toNat_key a, key0⟩
-    | bridgeConsumed d =>
-      cases hg : es.bridge.consumed[d]? with
-      | some r => exact ⟨h.consumed d r hg, key0⟩
-      | none => simp_all [stateCellTags, singletonCellTags]
-    | bridgePending w =>
-      cases hg : es.bridge.pending[w]? with
-      | some r => exact ⟨h.pending w r hg, key0⟩
-      | none => simp_all [stateCellTags, singletonCellTags]
-    | actionCost | bridgeNextWdId | bridgeBoldCircuitClosed | bridgeBoldTvlCap
-    | bridgeBoldTotalLockedValue | bridgeAmmDisabled => exact ⟨key0, key0⟩
+  · refine fun h t ht => CellTag.keyBounded_of_bridge (fun d he => ?_) (fun w he => ?_) <;>
+      subst he
+    · cases hg : es.bridge.consumed[d]? with
+      | some r => exact h.consumed d r hg
+      | none => simp_all [stateCellTags, singletonCellTags, governanceCellTags]
+    · cases hg : es.bridge.pending[w]? with
+      | some r => exact h.pending w r hg
+      | none => simp_all [stateCellTags, singletonCellTags, governanceCellTags]
 
 /-- A written registry holds old keys and 33-byte keys. -/
 private theorem registry_cases (kr : KeyRegistry) (action : Action)
@@ -276,7 +267,7 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint)
     ExtendedState.CanonicalBounds es' := by
   have hroom' := headRoom_step cfg p es' st k hroom hok
   obtain ⟨hb, hk, hw⟩ := runtimeStep_gate cfg _ es' _ st hok
-  obtain ⟨_, _, _, hr, hl, hbr, hbp⟩ := runtimeStep_fields cfg _ es' _ st hok
+  obtain ⟨_, _, _, hr, hl, hbr, hbp, hgov⟩ := runtimeStep_fields cfg _ es' _ st hok
   obtain ⟨htvl, hlock⟩ := bridge_caps p.state.bridge st.action p.idx
   have hbal : BalancesBounded es' :=
     balancesBounded_of_runtimeReachable cfg p ⟨p.idx + 1, es'⟩
@@ -333,7 +324,9 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint)
     bs_tvlCap := by rw [hbr, htvl]; exact hc.bs_tvlCap
     bs_totalLocked := by rw [hbr, hlock]; exact hc.bs_totalLocked
     budget_val := runtimeStep_budgetsFit cfg _ es' _ st hc.budget_val hok
-    cost_val := by rw [hbp]; exact hc.cost_val }
+    cost_val := by rw [hbp]; exact hc.cost_val
+    gov_room := by rw [hgov]; exact hc.gov_room
+    gov_effect := by rw [hgov]; exact hc.gov_effect }
 
 /-- A trace never lowers the log index. -/
 private theorem idx_le_of_runtimeReachable {cfg : RuntimeConfig} {p q : ReplayPoint}

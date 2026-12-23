@@ -76,160 +76,82 @@ cell would silently vanish from the root.  The
 enumeration must therefore be duplicate-free before any injectivity
 statement about the root can be applied to it. -/
 
-/-- Distinct kind indices give distinct tags. -/
-private theorem ne_of_kindIndex_ne {a b : CellTag}
-    (h : a.kindIndex ≠ b.kindIndex) : a ≠ b :=
-  fun h_eq => h (by rw [h_eq])
-
-/-- Every tag produced by a constant-kind constructor carries that
-    kind index. -/
-private theorem kindIndex_of_mem_map {α : Type} (f : α → CellTag) (k : Nat)
-    (h : ∀ x, (f x).kindIndex = k) (l : List α) :
-    ∀ t ∈ l.map f, t.kindIndex = k := by
-  intro t ht
-  obtain ⟨x, _, rfl⟩ := List.mem_map.mp ht
-  exact h x
-
 /-- The keys of a `TreeMap`'s `toList` are pairwise distinct. -/
-theorem treeMap_toList_keys_pairwise_ne {α β : Type} [Ord α]
-    [Std.TransCmp (compare (α := α))] [Std.LawfulEqCmp (compare (α := α))]
-    (m : Std.TreeMap α β compare) :
+theorem treeMap_toList_keys_pairwise_ne {α β : Type} {cmp : α → α → Ordering}
+    [Std.TransCmp cmp] [Std.LawfulEqCmp cmp] (m : Std.TreeMap α β cmp) :
     m.toList.Pairwise (fun a b => a.1 ≠ b.1) := by
   refine List.Pairwise.imp_of_mem ?_ Std.TreeMap.distinct_keys_toList
   intro a b _ _ h h_eq
-  exact h (by rw [h_eq]; exact Std.compare_self)
+  exact h (by rw [h_eq]; exact Std.ReflCmp.compare_self)
 
-/-- The seven keyed blocks of `stateCellTags`, each internally
-    duplicate-free.  Stated one per block so the assembly below is a
-    sequence of `pairwise_append` steps rather than one opaque
-    tactic. -/
+/-- A duplicate-free list of cells whose kinds are among `kinds`. -/
+private structure CellBlock (kinds : List Nat) (l : List CellTag) : Prop where
+  nodup : l.Pairwise (· ≠ ·)
+  kind : ∀ t ∈ l, t.kindIndex ∈ kinds
+
+/-- Blocks with no kind in common join. -/
+private theorem CellBlock.append {k₁ k₂ : List Nat} {l₁ l₂ : List CellTag}
+    (h₁ : CellBlock k₁ l₁) (h₂ : CellBlock k₂ l₂) (h : ∀ k ∈ k₁, k ∉ k₂) :
+    CellBlock (k₁ ++ k₂) (l₁ ++ l₂) where
+  nodup := List.pairwise_append.mpr ⟨h₁.nodup, h₂.nodup, fun a ha b hb he =>
+    h _ (h₁.kind a ha) (he ▸ h₂.kind b hb)⟩
+  kind t ht := (List.mem_append.mp ht).elim
+    (fun h => List.mem_append_left _ (h₁.kind t h)) (fun h => List.mem_append_right _ (h₂.kind t h))
+
+/-- One cell per entry of a map. -/
+private theorem CellBlock.ofMap {κ V : Type} {cmp : κ → κ → Ordering} [Std.TransCmp cmp]
+    [Std.LawfulEqCmp cmp] (m : Std.TreeMap κ V cmp) (f : κ → CellTag) (k : Nat)
+    (h_inj : ∀ a b, f a = f b → a = b) (h_kind : ∀ a, (f a).kindIndex = k) :
+    CellBlock [k] (m.toList.map fun p => f p.1) where
+  nodup := List.Pairwise.map _ (fun _ _ h h_eq => h (h_inj _ _ h_eq))
+    (treeMap_toList_keys_pairwise_ne m)
+  kind t ht := by
+    obtain ⟨p, _, rfl⟩ := List.mem_map.mp ht
+    exact List.mem_singleton.mpr (h_kind p.1)
+
+/-- The cells of a state's rooms. -/
+private theorem governanceCellTags_block (g : Governance.GovernanceState) :
+    CellBlock ([15] ++ [16] ++ [17] ++ [18]) (governanceCellTags g) :=
+  (((CellBlock.ofMap g.rooms CellTag.room 15 (by simp) (fun _ => rfl)).append
+    (.ofMap g.roles (fun k => .role k.1 k.2) 16 (by simp [Prod.ext_iff]) (fun _ => rfl))
+    (by decide)).append
+    (.ofMap g.proposals (fun k => .proposal k.1 k.2) 17 (by simp [Prod.ext_iff]) (fun _ => rfl))
+    (by decide)).append
+    (.ofMap g.votes (fun k => .vote k.1.1 k.1.2 k.2) 18
+      (by simp [Prod.ext_iff, and_assoc]) (fun _ => rfl)) (by decide)
+
+/-- The enumeration names no cell twice: each block comes from one map,
+    and no two blocks share a kind. -/
 theorem stateCellTags_nodup (es : ExtendedState) :
     (stateCellTags es).Pairwise (· ≠ ·) := by
-  -- Per-block kind indices, used for every cross-block obligation.
-  have k_bal : ∀ t ∈ (es.base.balances.toList.flatMap (fun rbm =>
-      rbm.2.toList.map (fun av => CellTag.balance rbm.1 av.1))), t.kindIndex = 0 := by
-    intro t ht
-    obtain ⟨rbm, _, ht'⟩ := List.mem_flatMap.mp ht
-    obtain ⟨_, _, rfl⟩ := List.mem_map.mp ht'
-    rfl
-  have k_nonce := kindIndex_of_mem_map (fun an : ActorId × Nonce => CellTag.nonce an.1)
-    1 (fun _ => rfl) es.nonces.next.toList
-  have k_reg := kindIndex_of_mem_map (fun ak : ActorId × PublicKey => CellTag.registry ak.1)
-    2 (fun _ => rfl) es.registry.toList
-  have k_lp := kindIndex_of_mem_map
-    (fun ap : ActorId × LocalPolicy => CellTag.localPolicy ap.1)
-    3 (fun _ => rfl) es.localPolicies.toList
-  have k_cons := kindIndex_of_mem_map
-    (fun dr : DepositId × DepositRecord => CellTag.bridgeConsumed dr.1)
-    4 (fun _ => rfl) es.bridge.consumed.toList
-  have k_pend := kindIndex_of_mem_map
-    (fun wp : WithdrawalId × PendingWithdrawal => CellTag.bridgePending wp.1)
-    5 (fun _ => rfl) es.bridge.pending.toList
-  have k_eb := kindIndex_of_mem_map
-    (fun ab : ActorId × Nat => CellTag.budget ab.1)
-    13 (fun _ => rfl) es.budgets.toList
-  have k_single : ∀ t ∈ singletonCellTags, 6 ≤ t.kindIndex ∧ t.kindIndex ≠ 13 := by
-    decide
-  -- Per-block internal distinctness.
-  have p_bal : (es.base.balances.toList.flatMap (fun rbm =>
-      rbm.2.toList.map (fun av => CellTag.balance rbm.1 av.1))).Pairwise (· ≠ ·) := by
-    refine pairwise_flatMap ?_ ?_ (treeMap_toList_keys_pairwise_ne es.base.balances)
-    · intro rbm _
-      refine List.Pairwise.map _ ?_ (treeMap_toList_keys_pairwise_ne rbm.2)
-      intro a b h h_eq
-      exact h (by injection h_eq)
-    · intro a b h_ne x hx y hy
+  have balances : CellBlock [0] (es.base.balances.toList.flatMap (fun rbm =>
+      rbm.2.toList.map (fun av => CellTag.balance rbm.1 av.1))) := by
+    constructor
+    · refine pairwise_flatMap (S := fun a b => a.1 ≠ b.1)
+        (fun rbm _ => (CellBlock.ofMap rbm.2 (CellTag.balance rbm.1) 0
+          (by simp) (fun _ => rfl)).nodup) ?_
+        (treeMap_toList_keys_pairwise_ne es.base.balances)
+      intro a b h_ne x hx y hy
       obtain ⟨_, _, rfl⟩ := List.mem_map.mp hx
       obtain ⟨_, _, rfl⟩ := List.mem_map.mp hy
-      intro h_eq
-      exact h_ne (by injection h_eq)
-  have p_map : ∀ {α : Type} [Ord α] [Std.TransCmp (compare (α := α))]
-      [Std.LawfulEqCmp (compare (α := α))] {β : Type}
-      (m : Std.TreeMap α β compare) (f : α → CellTag),
-      (∀ a b, f a = f b → a = b) →
-      (m.toList.map (fun p => f p.1)).Pairwise (· ≠ ·) := by
-    intro _ _ _ _ _ m f h_inj
-    refine List.Pairwise.map _ ?_ (treeMap_toList_keys_pairwise_ne m)
-    intro a b h h_eq
-    exact h (h_inj _ _ h_eq)
-  -- Assemble, left-associated, one `pairwise_append` per join.
-  unfold stateCellTags
-  refine List.pairwise_append.mpr ⟨?_, by decide, ?_⟩
-  · refine List.pairwise_append.mpr ⟨?_, p_map es.budgets CellTag.budget
-      (fun _ _ h => by injection h), ?_⟩
-    · refine List.pairwise_append.mpr ⟨?_, p_map es.bridge.pending CellTag.bridgePending
-        (fun _ _ h => by injection h), ?_⟩
-      · refine List.pairwise_append.mpr ⟨?_, p_map es.bridge.consumed CellTag.bridgeConsumed
-          (fun _ _ h => by injection h), ?_⟩
-        · refine List.pairwise_append.mpr ⟨?_, p_map es.localPolicies CellTag.localPolicy
-            (fun _ _ h => by injection h), ?_⟩
-          · refine List.pairwise_append.mpr ⟨?_, p_map es.registry CellTag.registry
-              (fun _ _ h => by injection h), ?_⟩
-            · exact List.pairwise_append.mpr ⟨p_bal,
-                p_map es.nonces.next CellTag.nonce (fun _ _ h => by injection h),
-                fun a ha b hb => ne_of_kindIndex_ne (by rw [k_bal a ha, k_nonce b hb]; decide)⟩
-            · intro a ha b hb
-              rcases List.mem_append.mp ha with ha' | ha'
-              · exact ne_of_kindIndex_ne (by rw [k_bal a ha', k_reg b hb]; decide)
-              · exact ne_of_kindIndex_ne (by rw [k_nonce a ha', k_reg b hb]; decide)
-          · intro a ha b hb
-            rcases List.mem_append.mp ha with ha' | ha'
-            · rcases List.mem_append.mp ha' with ha'' | ha''
-              · exact ne_of_kindIndex_ne (by rw [k_bal a ha'', k_lp b hb]; decide)
-              · exact ne_of_kindIndex_ne (by rw [k_nonce a ha'', k_lp b hb]; decide)
-            · exact ne_of_kindIndex_ne (by rw [k_reg a ha', k_lp b hb]; decide)
-        · intro a ha b hb
-          refine ne_of_kindIndex_ne ?_
-          rw [k_cons b hb]
-          rcases List.mem_append.mp ha with ha' | ha'
-          · rcases List.mem_append.mp ha' with ha'' | ha''
-            · rcases List.mem_append.mp ha'' with h3 | h3
-              · rw [k_bal a h3]; decide
-              · rw [k_nonce a h3]; decide
-            · rw [k_reg a ha'']; decide
-          · rw [k_lp a ha']; decide
-      · intro a ha b hb
-        refine ne_of_kindIndex_ne ?_
-        rw [k_pend b hb]
-        rcases List.mem_append.mp ha with ha' | ha'
-        · rcases List.mem_append.mp ha' with ha'' | ha''
-          · rcases List.mem_append.mp ha'' with h3 | h3
-            · rcases List.mem_append.mp h3 with h4 | h4
-              · rw [k_bal a h4]; decide
-              · rw [k_nonce a h4]; decide
-            · rw [k_reg a h3]; decide
-          · rw [k_lp a ha'']; decide
-        · rw [k_cons a ha']; decide
-    · intro a ha b hb
-      refine ne_of_kindIndex_ne ?_
-      rw [k_eb b hb]
-      rcases List.mem_append.mp ha with ha' | ha'
-      · rcases List.mem_append.mp ha' with ha'' | ha''
-        · rcases List.mem_append.mp ha'' with h3 | h3
-          · rcases List.mem_append.mp h3 with h4 | h4
-            · rcases List.mem_append.mp h4 with h5 | h5
-              · rw [k_bal a h5]; decide
-              · rw [k_nonce a h5]; decide
-            · rw [k_reg a h4]; decide
-          · rw [k_lp a h3]; decide
-        · rw [k_cons a ha'']; decide
-      · rw [k_pend a ha']; decide
-  · intro a ha b hb
-    refine ne_of_kindIndex_ne ?_
-    obtain ⟨h_ge, h_ne13⟩ := k_single b hb
-    rcases List.mem_append.mp ha with ha' | ha'
-    · rcases List.mem_append.mp ha' with ha'' | ha''
-      · rcases List.mem_append.mp ha'' with h3 | h3
-        · rcases List.mem_append.mp h3 with h4 | h4
-          · rcases List.mem_append.mp h4 with h5 | h5
-            · rcases List.mem_append.mp h5 with h6 | h6
-              · rw [k_bal a h6]; omega
-              · rw [k_nonce a h6]; omega
-            · rw [k_reg a h5]; omega
-          · rw [k_lp a h4]; omega
-        · rw [k_cons a h3]; omega
-      · rw [k_pend a ha'']; omega
-    · rw [k_eb a ha']; omega
+      exact fun h_eq => h_ne (by injection h_eq)
+    · intro t ht
+      obtain ⟨_, _, ht'⟩ := List.mem_flatMap.mp ht
+      obtain ⟨_, _, rfl⟩ := List.mem_map.mp ht'
+      exact List.mem_singleton.mpr rfl
+  have singletons : CellBlock [6, 9, 10, 11, 12, 14] singletonCellTags :=
+    ⟨by decide, by decide⟩
+  exact ((((((((balances.append
+    (.ofMap es.nonces.next CellTag.nonce 1 (by simp) (fun _ => rfl)) (by decide)).append
+    (.ofMap es.registry CellTag.registry 2 (by simp) (fun _ => rfl)) (by decide)).append
+    (.ofMap es.localPolicies CellTag.localPolicy 3 (by simp) (fun _ => rfl)) (by decide)).append
+    (.ofMap es.bridge.consumed CellTag.bridgeConsumed 4 (by simp) (fun _ => rfl))
+      (by decide)).append
+    (.ofMap es.bridge.pending CellTag.bridgePending 5 (by simp) (fun _ => rfl))
+      (by decide)).append
+    (.ofMap es.budgets CellTag.budget 13 (by simp) (fun _ => rfl)) (by decide)).append
+    (governanceCellTags_block es.governance) (by decide)).append
+    singletons (by decide)).nodup
 
 /-! ## Enumeration completeness for the keyed sub-states
 
@@ -244,16 +166,16 @@ theorem nonce_tag_enumerated (es : ExtendedState) (a : ActorId) (n : Nonce)
     (h : es.nonces.next[a]? = some n) : CellTag.nonce a ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
-    ⟨(a, n), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩))))))
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
+    ⟨(a, n), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))))))
 
 /-- A live registry entry is enumerated. -/
 theorem registry_tag_enumerated (es : ExtendedState) (a : ActorId) (pk : PublicKey)
     (h : es.registry[a]? = some pk) : CellTag.registry a ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
-    ⟨(a, pk), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))))
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
+    ⟨(a, pk), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩))))))
 
 /-- A live local-policy entry is enumerated. -/
 theorem localPolicy_tag_enumerated (es : ExtendedState) (a : ActorId)
@@ -261,8 +183,8 @@ theorem localPolicy_tag_enumerated (es : ExtendedState) (a : ActorId)
     CellTag.localPolicy a ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
-    ⟨(a, p), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩))))
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
+    ⟨(a, p), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))))
 
 /-- A live consumed-deposit entry is enumerated. -/
 theorem bridgeConsumed_tag_enumerated (es : ExtendedState) (d : DepositId)
@@ -270,8 +192,8 @@ theorem bridgeConsumed_tag_enumerated (es : ExtendedState) (d : DepositId)
     CellTag.bridgeConsumed d ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact Or.inl (Or.inl (Or.inl (Or.inr
-    ⟨(d, dr), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
+    ⟨(d, dr), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩))))
 
 /-- A live pending-withdrawal entry is enumerated. -/
 theorem bridgePending_tag_enumerated (es : ExtendedState) (w : WithdrawalId)
@@ -279,8 +201,13 @@ theorem bridgePending_tag_enumerated (es : ExtendedState) (w : WithdrawalId)
     CellTag.bridgePending w ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact Or.inl (Or.inl (Or.inr
-    ⟨(w, pw), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩))
+  exact Or.inl (Or.inl (Or.inl (Or.inr
+    ⟨(w, pw), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))
+
+/-- A room's cells are enumerated. -/
+private theorem governance_tag_enumerated {es : ExtendedState} {t : CellTag}
+    (h : t ∈ governanceCellTags es.governance) : t ∈ stateCellTags es :=
+  List.mem_append_left _ (List.mem_append_right _ h)
 
 /-- A cell the enumeration omits reads as the canonical absent value.
 
@@ -292,6 +219,13 @@ theorem bridgePending_tag_enumerated (es : ExtendedState) (w : WithdrawalId)
     absurd. -/
 theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
     (h : t ∉ stateCellTags es) : getCellValue es t = canonicalAbsentValue t := by
+  -- A room's cell: an entry would have been enumerated.
+  have entry {α : Type} [Encodable α] {o : Option α}
+      (hm : ∀ v, o = some v → t ∈ governanceCellTags es.governance) :
+      entryCellValue o = .empty := by
+    cases o with
+    | none => rfl
+    | some v => exact absurd (governance_tag_enumerated (hm v rfl)) h
   cases t with
   | balance r a =>
     have h_zero : LegalKernel.getBalance es.base r a = 0 := by
@@ -344,6 +278,10 @@ theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
     exact absurd (singleton_tags_enumerated es _ (by decide)) h
   | bridgeAmmDisabled => exact absurd (singleton_tags_enumerated es _ (by decide)) h
   | actionCost => exact absurd (singleton_tags_enumerated es _ (by decide)) h
+  | room r => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨v, hv⟩)
+  | role r a => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨v, hv⟩)
+  | proposal r n => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨v, hv⟩)
+  | vote r n a => exact entry (fun v hv => by simp [governanceCellTags]; exact ⟨r, n, a, ⟨v, hv⟩, rfl, rfl, rfl⟩)
 
 /-- A cell that holds a value is enumerated. -/
 theorem mem_stateCellTags_of_live (es : ExtendedState) (t : CellTag)

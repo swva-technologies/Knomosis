@@ -2477,7 +2477,8 @@ new variant requires a new dispute-verifier deployment plus a
 `KnomosisMigration` handoff (no in-place extension path).
 
   * `0` — `CLAIM_PRECONDITION_FALSE` (deferred to v2)
-  * `1` — `CLAIM_SIGNATURE_INVALID` (E.2.2; MVP)
+  * `1` — `CLAIM_SIGNATURE_INVALID` (refused: the fault proof
+    checks signatures)
   * `2` — `CLAIM_NONCE_MISMATCH` (E.2.3; MVP)
   * `3` — `CLAIM_ORACLE_MISREPORTED` (deferred to v2)
   * `4` — `CLAIM_DOUBLE_APPLY` (E.2.4; MVP)

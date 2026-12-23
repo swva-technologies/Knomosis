@@ -50,6 +50,7 @@ namespace FaultProof
 open LegalKernel.Authority
 open LegalKernel.Bridge
 open LegalKernel.Encoding
+open LegalKernel.Governance
 
 /-! ## Canonical cell-value constructors
 
@@ -172,6 +173,14 @@ inductive CellDatum where
   | deposit (rec : Option Bridge.DepositRecord)
   /-- A pending withdrawal, if any. -/
   | withdrawal (pw : Option Bridge.PendingWithdrawal)
+  /-- A room, if any. -/
+  | room (r : Option Room)
+  /-- The turn a member's role was written, if it is a member. -/
+  | role (since : Option Turn)
+  /-- A proposal, if any. -/
+  | proposal (p : Option Proposal)
+  /-- A vote, if any. -/
+  | vote (c : Option Choice)
 
 /-- The bytes that encode a datum; an absent entry has none. -/
 def CellDatum.value : CellDatum → ByteArray
@@ -182,6 +191,10 @@ def CellDatum.value : CellDatum → ByteArray
   | .policy p      => p.elim .empty policyCellValue
   | .deposit rec   => rec.elim .empty depositCellValue
   | .withdrawal pw => pw.elim .empty withdrawalCellValue
+  | .room r        => entryCellValue r
+  | .role since    => entryCellValue since
+  | .proposal p    => entryCellValue p
+  | .vote c        => entryCellValue c
 
 /-- What a state holds at a cell. -/
 def cellDatum (es : ExtendedState) : CellTag → CellDatum
@@ -198,6 +211,10 @@ def cellDatum (es : ExtendedState) : CellTag → CellDatum
   | .bridgeAmmDisabled          => .flag es.bridge.ammDisabled
   | .budget a                   => .counter (es.budgets.balance a)
   | .actionCost                 => .counter es.actionCost
+  | .room r                     => .room (es.governance.room? r)
+  | .role r a                   => .role (es.governance.role? r a)
+  | .proposal r n               => .proposal (es.governance.proposal? r n)
+  | .vote r n a                 => .vote (es.governance.vote? r n a)
 
 /-- A cell's bytes encode what it holds. -/
 theorem getCellValue_eq_value (es : ExtendedState) (t : CellTag) :
@@ -225,6 +242,18 @@ The store law the fold consumes.  Note the hypothesis is tag
 disequality, not key disequality: `smtCellKey t ≠ smtCellKey t₀`
 implies `t ≠ t₀` by congruence, so a caller holding the key form can
 use this without any injectivity assumption. -/
+
+/-- Writing one entry leaves the others alone. -/
+theorem getElem?_writeEntry_ne {κ α : Type} {cmp : κ → κ → Ordering} [Std.TransCmp cmp]
+    [Std.LawfulEqCmp cmp] [Encodable α] (m : Std.TreeMap κ α cmp) {k k' : κ} (value : ByteArray)
+    (h : k' ≠ k) : (writeEntry m k' value)[k]? = m[k]? := by
+  have hc : cmp k' k ≠ .eq := fun he => h (Std.LawfulEqCmp.eq_of_compare he)
+  unfold writeEntry
+  split
+  · rw [Std.TreeMap.getElem?_erase, if_neg hc]
+  · split
+    · rw [Std.TreeMap.getElem?_insert, if_neg hc]
+    · rfl
 
 set_option linter.unusedSimpArgs false in
 /-- **Writing one cell leaves what every other cell holds alone.**
@@ -306,6 +335,9 @@ theorem cellDatum_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : ByteAr
       split
       · simp only [cellDatum, BudgetState.balance_insert, if_neg hne]
       · rfl
+    all_goals
+      refine congrArg _ (getElem?_writeEntry_ne _ _ fun he => h ?_)
+      simp_all
   · -- Different kind: after both tags are concrete the write is a
     -- record update of one component and the read a projection of a
     -- different one, so each pair reduces.

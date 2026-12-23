@@ -169,6 +169,7 @@ import LegalKernel.Encoding.SignedAction
 import LegalKernel.Encoding.BlobSlots
 import LegalKernel.Encoding.BlobOpening
 import LegalKernel.Encoding.PostedAction
+import LegalKernel.Encoding.Governance
 import LegalKernel.Encoding.State
 import LegalKernel.Encoding.StateInjective
 import LegalKernel.Encoding.LocalPolicyInjective

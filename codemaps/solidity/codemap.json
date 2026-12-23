@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "cf19a3e45a1891b0c5634f7edf3ff8da2a427f003c550b9a8bd3f11e7ad2bb22"
+    "source_digest": "0f239fc3bfd321470faed3532c5b9de47a2b0d71f44d0c7feab0aea0b79e3742"
   },
   "summary": {
     "module_count": 100,
@@ -5487,7 +5487,7 @@
         {
           "kind": "function",
           "name": "isCanonicallyAbsent",
-          "line": 887,
+          "line": 886,
           "called": [
             "canonicalAbsentValue"
           ]
@@ -5495,13 +5495,13 @@
         {
           "kind": "function",
           "name": "cellKey",
-          "line": 910,
+          "line": 909,
           "called": []
         },
         {
           "kind": "function",
           "name": "cellLeaf",
-          "line": 921,
+          "line": 920,
           "called": [
             "isCanonicallyAbsent"
           ]

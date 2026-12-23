@@ -852,32 +852,31 @@ library StepWrites {
     ///         while producing different leaves, and the fold would
     ///         reach a root the sequencer never published.
     ///
-    /// @param  cellKind the cell-kind discriminator (0..14).
+    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7 and 8).
     /// @return the canonical absent bytes for that kind.
     function canonicalAbsentValue(uint8 cellKind)
         internal
         pure
         returns (bytes memory)
     {
-        // Balances and the four bridge amount scalars ride the amount
+        // Balances and the two bridge amount scalars ride the amount
         // head; nonces, the withdrawal counter, the 0/1 flags, budgets
         // and the action cost ride the uint head.
-        if (cellKind == 0 || cellKind == 7 || cellKind == 8
-            || cellKind == 10 || cellKind == 11) {
+        if (cellKind == 0 || cellKind == 10 || cellKind == 11) {
             return CBEEncode.amountValue(0);
         }
         if (cellKind == 1 || cellKind == 6 || cellKind == 9
             || (cellKind >= 12 && cellKind <= 14)) {
             return CBEEncode.uintValue(0);
         }
-        // Registry, local policy and the two bridge records read as
-        // genuinely EMPTY when absent — which is why their present
+        // Registry, local policy, the two bridge records and the four
+        // governance records read as genuinely EMPTY when absent — which is why their present
         // values go through the byte-string encoder, whose 9-byte head
         // is there even for a zero-length payload.  Without that a
         // registration with the empty key would be indistinguishable
         // from an absent one, and registration is an admissibility
         // gate.
-        if (cellKind == 2 || cellKind == 3 || cellKind == 4 || cellKind == 5) {
+        if ((cellKind >= 2 && cellKind <= 5) || (cellKind >= 15 && cellKind <= 18)) {
             return "";
         }
         revert ActionNotAdjudicable(cellKind);
@@ -904,7 +903,7 @@ library StepWrites {
     ///         rather than packed because Lean's deposit and withdrawal
     ///         ids are unbounded naturals.
     ///
-    /// @param  cellKind the cell-kind discriminator (0..14).
+    /// @param  cellKind the cell-kind discriminator (0..18, less the holes 7 and 8).
     /// @param  keyA     resource / actor / deposit id / withdrawal id;
     ///                  0 for the singletons.
     /// @param  keyB     the actor of a balance cell; 0 otherwise.

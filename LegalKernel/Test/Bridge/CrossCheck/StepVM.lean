@@ -499,14 +499,15 @@ step crediting a fresh actor opens one on its first line.
 -/
 
 /-- One representative tag per LIVE cell kind (7/8 are the retired
-    book-mirror holes), so the goldens cover all thirteen rather than
-    the handful a step happens to touch. -/
+    book-mirror holes), so the goldens cover them all rather than the
+    handful a step happens to touch. -/
 def absentValueProbeTags : List CellTag :=
   [ .balance 1 7, .nonce 7, .registry 7, .localPolicy 7
   , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
   , .bridgeBoldCircuitClosed, .bridgeBoldTvlCap
   , .bridgeBoldTotalLockedValue, .bridgeAmmDisabled
-  , .budget 7, .actionCost ]
+  , .budget 7, .actionCost
+  , .room 1, .role 1 7, .proposal 1 0, .vote 1 0 7 ]
 
 /-- The canonical absent bytes for every cell kind. -/
 def absentValueGoldens : List Test.Bridge.CrossCheck.Json :=

@@ -206,7 +206,7 @@ approved text over the longer action list (GL.4b).
 
 ## 9. Amendment text for `GENESIS_PLAN.md`
 
-To be added as §8.10 with GL.1a:
+Added as §8.11 with GL.1a:
 
 > **Governed rooms.**  `ExtendedState.governance` holds rooms, member
 > roles, proposals and votes.  Six laws (`Action` 26 to 31) act on it.  A
